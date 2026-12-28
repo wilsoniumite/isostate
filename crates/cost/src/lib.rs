@@ -49,6 +49,7 @@ mod food;
 pub mod given;
 mod ground;
 mod hands;
+pub mod hiring;
 mod line;
 pub mod masters;
 mod packed;
@@ -73,6 +74,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, rive
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
+pub use power::{Engine, Turner};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
@@ -163,13 +165,16 @@ pub fn royalty(look: &Look, ore: OreId) -> f64 {
     look.facts.ores.get(ore).and_then(|o| o.royalty).unwrap_or_else(|| look.given(&given::ROYALTY)).clamp(0.0, 0.9)
 }
 
-/// Pounds for an hour of a trade in a town, and the one answer to that question: the last
-/// market here; where there never was one, that of the nearest town by the road that has
-/// one; and where nobody anywhere was ever hired for it, a labourer's hour here and what
+/// Pounds for an hour of a trade in a town, and the one answer to that question: what it goes for here, where at least
+/// one hand was taken on in the last month ([`a_whole_hand`]); what those would come for who stand there without work; what was paid
+/// here in the last years; where the town cannot say, the same of the nearest town by the road that can;
+/// and where nobody anywhere has or wants such work, a labourer's hour here and what
 /// the years of learning are worth. Before anybody was paid at all, the [`FIRST_WAGE`].
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 {
     page::of(look).sheet(look, town).wages[trade.index()]
 }
+/// Has a town taken on a hand of a trade in the years that it remembers? If not, what stands on its board for an hour of it is what somebody gave for a crumb.
+pub fn is_hired(look: &Look, town: TownId, trade: TradeId) -> bool { town::line(look, town, look.facts.find.trade_ware[trade]).is_some_and(|l| town::hired_in_earnest(l, page::of(look).hand)) }
 /// The same for whoever asks it of several trades at once: the sheet of the day is looked for once.
 pub fn wages<R>(look: &Look, town: TownId, asks: impl FnOnce(&dyn Fn(TradeId) -> f64) -> R) -> R {
     let page = page::of(look);
@@ -246,8 +251,25 @@ pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience:
         if electric {
             return run::current(t, t).map(|(_, mwh)| (board::Power::Wire, mwh / 1000.0));
         }
-        power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw).map(|w| (w.by, w.cost.total()))
+        power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw, f64::INFINITY).map(|w| (w.by, w.cost.total()))
     })
+}
+
+/// Everything that turns a wheel in a town, and what a kilowatt hour of it costs whoever keeps it turning.
+pub fn turners(look: &Look, town: TownId) -> Vec<Turner> { with(look, town, |t| power::turners(&t.reckon(t.waiting))) }
+
+/// What an hour of a trade costs in a town ([`wage`]), and who says so.
+pub fn paid_from(look: &Look, town: TownId, trade: TradeId) -> (f64, &'static str) {
+    let hand = page::of(look).hand;
+    let seen = town::line(look, town, look.facts.find.trade_ware[trade]);
+    let whence = match seen {
+        Some(l) if l.sold.to_f64() >= hand => "taken on",
+        Some(l) if l.next.is_some() && town::left_over(l) >= hand => "standing there",
+        Some(l) if town::hired_in_earnest(l, hand) => "the last years",
+        _ if page::of(look).payers(look, trade).is_empty() => "learning",
+        _ => "the next town",
+    };
+    (wage(look, town, trade), whence)
 }
 
 /// Pounds for one measure of a good brought into a town: its price there, or its cost
@@ -272,6 +294,11 @@ pub fn a_whole_one(facts: &Catalogue, givens: &Givens, good: GoodId) -> f64 {
     // What is dug, felled or mown and thrown on a cart is fetched by the cart.
     givens.get(if g.travels == Travels::Loose && facts.find.raw[good] { &given::LOAD_T } else { &given::SACK_T }) / g.weight_t
 }
+
+/// The same of an hour of somebody's work, which is sold by the hours a day under one promise: one hand, for as long as people work in a day. A master who sends for a
+/// fitter for an hour to mend a pump gives what he has to, and what he gave is no wage: in the country of 1854 fitters
+/// were remembered at 91 pounds an hour in one town and at half a pound in the middle one, a labourer at 0.046, and every engine was reckoned by that.
+pub fn a_whole_hand(givens: &Givens, board: &board::Board) -> f64 { year::usual_day(givens, board) }
 
 /// Could somebody who builds in a town lay hands on a good within a season: is it sold there or
 /// within reach, or could somebody there make it with what stands there today, and are those who wait for
@@ -329,6 +356,10 @@ pub struct RunAsk<'a> {
     /// Leave out the plant, the ground and the waiting: what a run costs whoever has the
     /// plant already.
     pub only_run: bool,
+    /// The engines that turn its wheels today, if any stand there, and how large a part of those that it takes.
+    pub has: &'a [(GoodId, f64)],
+    /// Engines and fuels that he has asked for in vain: he turns his wheels with something else.
+    pub lacks: &'a [GoodId],
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -349,21 +380,19 @@ pub struct RunCost {
     pub hands: Vec<(TradeId, f64)>,
     pub fuel: Option<GoodId>,
     pub power: Option<board::Power>,
+    /// What turns the wheels, for whoever has to buy it whole. Its wear, its fuel and those who mind it stand among `takes` and `hands` as well.
+    pub engines: Vec<Engine>,
 }
 /// None when something it takes cannot be had here at any price.
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None, &[]))
-}
-/// The same for somebody who has asked for some things in vain, and turns his wheels with something else.
-pub fn run_without(look: &Look, ask: &RunAsk, lacks: &[GoodId]) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None, lacks))
+    with(look, ask.town, |t| run::run(t, ask, None))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel), &[]))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
 }
 /// Pounds a year for those who mind a plant whatever it makes, and however little.
 pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {

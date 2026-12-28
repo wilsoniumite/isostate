@@ -11,7 +11,8 @@ Make a folder called "saves" beside the program and everything is kept in there 
 whole of it can be carried on a stick.
 
 The first time a planet is wanted it is made, which takes some minutes; after that it opens at once. A
-region takes about a minute to begin. This is an early version: a game opens only in the
+region takes about a minute to begin. It comes in three sizes, small, usual and large, and beside each
+stands what a year of it takes on your computer: take a small one if you do not like to wait. This is an early version: a game opens only in the
 version that saved it.
 
 The computer may warn that it does not know who made this program: it has not been signed.

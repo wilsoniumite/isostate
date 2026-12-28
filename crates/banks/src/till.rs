@@ -551,8 +551,7 @@ impl Bank {
     }
 
     /// What it would give for so many hours, the dearest first, and never more than they are worth to it.
-    fn bids_for(&self, look: &Look, worth: Price, hours: f64) -> [(Price, Amount); 4] {
-        let most = self.an_hour_is_worth(look);
+    fn bids_for(&self, worth: Price, most: Price, hours: f64) -> [(Price, Amount); 4] {
         market::steps(worth, Amount::from_f64(hours), 0.5).map(|(price, much)| (price.min(most), much))
     }
 
@@ -574,7 +573,7 @@ impl Bank {
             who: Party::Bank(me),
             purse,
             store: Some(store),
-            steps: self.bids_for(look, worth, week),
+            steps: self.bids_for(worth, self.an_hour_is_worth(look), week),
             spend: Coin::from_f64(spend),
             days: 0,
             pledge: None,
@@ -594,15 +593,16 @@ impl Bank {
         if gap < 0.5 {
             return;
         }
-        let worth = Price::from_f64(cost::wage(look, self.town, clerk));
+        let lacks = cost::hiring::Lacks { trade: clerk, hours: gap, worth: self.an_hour_is_worth(look).to_f64() };
+        let (most, usual) = cost::hiring::names(look, self.town, &lacks, cost::hiring::Names::List);
         // Nobody is hired whose first month cannot be paid.
-        let spend = (worth.to_f64() * 2.0 * gap).min(c.till.to_f64() * 12.0 / DAYS_OF_WORK);
+        let spend = (usual * 2.0 * gap).min(c.till.to_f64() * 12.0 / DAYS_OF_WORK);
         let days = look.given(&given::JOB_DAYS) * look.luck(self.key, "how long a clerk stays").between(0.5, 1.5);
         tray.bid(self.town, ware, Bid {
             who: Party::Bank(me),
             purse,
             store: None,
-            steps: self.bids_for(look, worth, gap),
+            steps: self.bids_for(Price::from_f64(usual), Price::from_f64(most), gap),
             spend: Coin::from_f64(spend),
             days: days as i32,
             pledge: None,

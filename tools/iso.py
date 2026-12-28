@@ -16,10 +16,10 @@ for out in (sys.stdout, sys.stderr): out.reconfigure(encoding='utf-8', errors='r
 
 COUNTRIES = """
 How a country is called: its planet, and behind that in any order what is not as usual
-  7         planet 7, coarse, half settled in 1750, the region that the planet offers cut to 120 by 160 km, luck 1, for as long as the tool lives countries
+  7         planet 7, coarse, half settled in 1750, 120 by 160 km of the ground on which it is always tried, luck 1, for as long as the tool lives countries
   5:3       with luck 3                 5s        settled (full land)         7n        new land, with settlers who come by sea
   5@1900    begun in 1900               5/60x80   a smaller region            5:1+12    for twelve years
-  c         the cool country with poor soil: planet 5 at 48,-20               1w        the whole region, of a planet that is not coarse
+  c         the cool country with poor soil: planet 5 at 48,-20               1w        the usual region as the planet offers it, and not a coarse planet
   h         the hot lands, whole: planet and region of Stella's long game of December 2026, for whatever only a large country shows (eight threads)
 """
 HOT = '''spacing_km=0.6805860839784145 land=0.5969230961799622 plates=12 plate_speed=1.512820515036583 hotspots=1.6556776762008667 islands=1.7912088632583618

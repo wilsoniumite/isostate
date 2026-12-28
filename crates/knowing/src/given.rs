@@ -7,7 +7,7 @@ base::givens! { pub GIVENS:
     COMES = 0.18, "a year", ReadBefore, "half of all ideas within 3.9 years once nothing is lacking, nine in ten within 12.8 (C. Fink, C. Menendez and J. Raffo, WIPO working paper 91, table 1: 31 inventions in 139 countries). Design page 13 has a fifth";
     /// So many people try things out as the rate above is meant for. A quarter as many
     /// people find things half as often.
-    TINKERERS = 1_000_000.0, "people", Chosen, "about the people of the usual region in 1750";
+    TINKERERS = 1_000_000.0, "people", Chosen, "about the people of a large region in 1750, which was the usual one until 28 December 2026. The usual one has half as many now";
     /// Years by which the whole calendar of ideas is late (or early, below nought).
     CALENDAR_LATE = 0.0, "years", Chosen, "design page 13: one setting moves the whole calendar";
     /// How fast, and with that how far, things go on that nobody has seen yet: 1 as the facts guess, 2

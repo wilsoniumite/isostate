@@ -602,6 +602,8 @@ impl Carrier {
                 let short = 1.0 - has / wants;
                 // Freight has gone up by as much, so that is what an hour brings more.
                 let worth = wage(look, common, self.town, Some(trade)) * (1.0 + self.rush(look) + look.given(&SHORT_OF_HANDS) * short);
+                let lacks = cost::hiring::Lacks { trade, hours: wants - has, worth };
+                let (worth, _) = cost::hiring::names(look, self.town, &lacks, cost::hiring::Names::List);
                 let steps = market::steps(Price::from_f64(worth), Amount::from_f64(wants - has), look.given(&PUTS_OFF));
                 // The price is for an hour each working day; the purse has to last some weeks of it.
                 let days = books::WORKING_DAYS as f64 * self.purse_weeks as f64;

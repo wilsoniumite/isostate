@@ -108,7 +108,7 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
         let Some((sum, fuel)) = reckon(&other, w, look) else { continue };
         other.sum = sum;
         // Nobody gives up the coach for a lorry that nobody sells, and what the lorry costs has to come back.
-        let Some(outfit) = machine::still_to_buy(look, w.town, &other) else { continue };
+        let Some(outfit) = machine::still_to_buy(look, w.town, line, &other.sum.helps) else { continue };
         let each = other.sum.each + outfit * w.mind.patience / (other.full(facts) * other.out(facts) * look.given(&USE)).max(1e-9);
         if best.as_ref().is_none_or(|b| each < b.0) { best = Some((each, *id, other.sum, fuel)); }
     }

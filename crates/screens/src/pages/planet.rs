@@ -22,13 +22,14 @@ const SLIDERS: [fn(f64) -> Act; 32] = sliders!(0 1 2 3 4 5 6 7 8 9 10 11 12 13 1
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let [w, h] = st.size;
-    let k = st.settings.text.clamp(1.0, 2.0).sqrt();
-    let (gap, foot) = (12.0, 16.0 + 76.0 * st.settings.text.clamp(1.0, 2.0));
+    let text = st.settings.text.clamp(1.0, 2.0);
+    let k = text.sqrt();
+    let (gap, foot) = (12.0, 16.0 + 76.0 * text);
     let left = Rect { x: gap, y: gap, w: 236.0 * k, h: h - 3.0 * gap - foot };
     let right = Rect { x: w - gap - 320.0 * k, y: gap, w: 320.0 * k, h: h - 3.0 * gap - foot };
     // The settings, and under them the region. Once one is picked its card is what matters, and
     // has the larger part.
-    let high = if st.globe.region.is_some() && st.globe.making.is_none() { right.h * 0.6 } else { 120.0 * k };
+    let high = if st.globe.region.is_some() && st.globe.making.is_none() { right.h * 0.6 } else { 140.0 * text };
     let (upper, lower) = (Rect { h: right.h - high - 8.0, ..right }, Rect { y: right.y + right.h - high, h: high, ..right });
     let mut out = vec![
         place(left, panel(kept(st))),

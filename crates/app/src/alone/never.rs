@@ -363,8 +363,8 @@ impl<'a> Seen<'a> {
     fn paid(&self, town: TownId, p: Paid) -> String {
         match p {
             Paid::Hours(t) => {
-                let l = &self.last.board().wares[(town, self.facts.ware(Ware::Hours(t)))];
-                format!("the pay of a {}{}", self.facts.trades[t].name, l.price.or(l.slow).map_or(String::new(), |p| format!(" ({:.3} an hour)", p.to_f64())))
+                let (hour, told_by) = self.last.paid_from(town, t);
+                format!("the pay of a {} ({hour:.3} an hour, by {told_by})", self.facts.trades[t].name)
             }
             _ => self.thing(p),
         }
@@ -495,9 +495,12 @@ impl<'a> Seen<'a> {
             self.founders_say(good, |_| true, &towns)
         };
         if of == Of::Engine {
-            let mut by: BTreeMap<board::Power, usize> = BTreeMap::new();
-            for (t, _) in board.towns_alive() { if let Some((p, _)) = self.last.turns_cheapest(t) { *by.entry(p).or_default() += 1; } }
-            line.says += &format!("; where no river helps, a wheel is turned cheapest by {}", by.iter().map(|(p, n)| format!("{p:?} in {n} towns").to_lowercase()).collect::<Vec<_>>().join(", "));
+            // What it would have to beat, the river left out: that is not everywhere.
+            let all = self.last.turners(town);
+            let cheapest = all.iter().filter(|t| t.good != Some(good) && t.by != board::Power::Water).min_by(|a, b| a.kwh.total_cmp(&b.kwh));
+            if let (Some(own), Some(other)) = (all.iter().find(|t| t.good == Some(good)), cheapest) {
+                line.says += &format!("; a kilowatt hour of it comes to {} there, and by {} to {}", few(own.kwh), other.good.map_or("hand", |g| self.good(g)), few(other.kwh));
+            }
         }
         // Nobody asks for a machine that he has reckoned and found too dear.
         let users = self.users_of(good);

@@ -9,7 +9,7 @@ use board::{Beginning, Start};
 use facts::{Catalogue, Trouble};
 use game::{Game, Shelf};
 use matter::{Physics, Worked};
-use planet::{LatLon, Planet, Region, Settings};
+use planet::{LatLon, Planet, Region, Settings, Size};
 use std::path::PathBuf;
 use std::sync::Arc;
 use ui::Words;
@@ -31,9 +31,12 @@ macro_rules! setup_help {
                         lists them. Can be given several times
     --region LAT,LON[,WIDE_KM,TALL_KM]
                         its middle (default: the region the planet offers)
+    --sized SIZE        of the region that is offered, or that is laid round LAT,LON: small (120 by 160 km),
+                        usual (170 by 238, the default) or large (240 by 336)
     --cut WIDE_KM,TALL_KM
-                        the region the planet offers, but only so much of it round its middle.
-                        120,160 has some twenty towns and passes in seconds
+                        so much round the middle of the region that the planet offers. 120,160 has some five
+                        towns and is quick. For the coarse planets 1 to 12 it is the ground on which things have
+                        been tried since December 2026, wherever their offer lies now; 240,336 is their old usual region
     --start KIND        half (half settled, the default), settled or new
     --old LAT,LON       of a half settled region: the land on which this place lies is the old country, from
                         sea to sea, and every other land in the region is empty
@@ -160,10 +163,13 @@ pub(crate) fn keep_it(mut planet: Planet, shelf: &Shelf) -> Result<Planet, Strin
     Ok(planet)
 }
 
+/// Kilometres from point to point on a coarse planet.
+pub(crate) const COARSE_KM: f64 = 2.8;
+
 pub(crate) fn settings(args: &mut Args) -> Result<Settings, String> {
     let mut settings = Settings { seed: args.number("number", 1)?, ..Settings::default() };
     let mut turns = args.texts("set")?;
-    if args.flag("quick") { turns.insert(0, "spacing_km=2.8".to_string()); }
+    if args.flag("quick") { turns.insert(0, format!("spacing_km={COARSE_KM}")); }
     for turn in turns {
         let (name, value) = turn.split_once('=').ok_or(format!("--set {turn}: write NAME=VALUE"))?;
         let knob = planet::knobs().iter().find(|k| k.name == name).ok_or_else(|| unknown("setting", name, planet::knobs().iter().map(|k| k.name.to_string())))?;
@@ -176,18 +182,33 @@ pub(crate) fn settings(args: &mut Args) -> Result<Settings, String> {
 
 pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Result<Region, String> {
     let cut = args.numbers("cut")?;
+    let asked = args.text("sized")?;
+    let size = match asked.as_deref() {
+        None | Some("usual") => Size::Usual,
+        Some("small") => Size::Small,
+        Some("large") => Size::Large,
+        Some(other) => return Err(format!("--sized {other}: there is small, usual and large")),
+    };
+    if asked.is_some() && cut.is_some() { return Err("--cut says how large it is, and so does --sized".to_string()); }
     let region = match args.numbers("region")?.as_deref() {
         None => match cut.as_deref() {
-            None => planet.offer(facts),
-            Some([wide, tall]) => Region::rectangle(planet.offer(facts).middle, *wide, *tall),
+            None => planet.offer(facts, size),
+            Some([wide, tall]) => cut_from(planet, facts, *wide, *tall),
             Some(_) => return Err("--cut wants WIDE_KM,TALL_KM".to_string()),
         },
         Some(_) if cut.is_some() => return Err("--region says how large it is; --cut is for the region the planet offers".to_string()),
-        Some([lat, lon]) => planet.region_at(LatLon { lat: *lat, lon: *lon }),
+        Some([lat, lon]) => planet.region_at(LatLon { lat: *lat, lon: *lon }, size),
+        Some([_, _, _, _]) if asked.is_some() => return Err("--region says how large it is, and so does --sized".to_string()),
         Some([lat, lon, wide, tall]) => Region::rectangle(LatLon { lat: *lat, lon: *lon }, *wide, *tall),
         Some(_) => return Err("--region wants LAT,LON or LAT,LON,WIDE_KM,TALL_KM".to_string()),
     };
     Ok(region)
+}
+
+/// So much ground round the place where a planet is tried, or round the middle of what it offers.
+pub(crate) fn cut_from(planet: &Planet, facts: &Catalogue, wide_km: f64, tall_km: f64) -> Region {
+    let middle = super::worlds::middle_of_trials(planet).unwrap_or_else(|| planet.offer(facts, Size::Usual).middle);
+    Region::rectangle(middle, wide_km, tall_km)
 }
 
 /// For a command that looks at the ground alone: what a named world says of how a game begins there is of no use to it, and no fault.

@@ -186,9 +186,11 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 if w.promised.is_some() && w.lines.iter().any(|l| l.sum.helps.iter().any(|h| h.good == good)) && let Some(p) = &mut w.promised { p.buys_machines(t.coin.to_f64()); }
                 road::passes(w, good, amount, false, t.seller, look);
                 let Some(s) = w.shelf(good) else { continue };
+                // Whoever waits for an engine and gets a hundredth of one waits as he did.
+                let crumb = look.facts.goods[good].turns.is_some() && amount < 0.5 * crate::machine::lacking(w, good, look);
                 let shelf = &mut w.shelves[s];
-                shelf.bidding = false;
-                shelf.vain = 0;
+                shelf.bidding = crumb;
+                if !crumb { shelf.vain = 0; }
                 if amount > 0.0 {
                     // A crumb says little about what a thing costs, a week's need of it much.
                     let known = (shelf.need + shelf.owed).max(amount * 1e-3);

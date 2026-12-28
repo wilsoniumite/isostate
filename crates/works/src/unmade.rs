@@ -71,7 +71,22 @@ pub struct Way {
 #[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct Plant { pub id: WorksId, pub town: TownId, pub good: GoodId, pub recipe: RecipeId, pub count: u32, pub runs: [f64; 3], pub river: Option<ReachId>, pub hired: f64, pub hours: [f64; 3], pub lacks: Option<GoodId>, pub cold: bool, pub no_coin: bool, pub no_hands: bool, pub poor: bool }
 
+/// What a plant has to turn its wheels with: how many are there and are wanted, and for how many weeks it has asked in vain. `must` is what
+/// it goes by; otherwise it would do better with it than with what stands there.
+#[derive(Clone, Copy, Debug)]
+pub struct Drives { pub works: WorksId, pub town: TownId, pub recipe: RecipeId, pub good: GoodId, pub must: bool, pub there: f64, pub wants: f64, pub vain: u8 }
+
 impl Works {
+    pub fn engines(&self, look: &Look) -> Vec<Drives> {
+        let lines = self.works.iter().filter(|(_, w)| w.stands()).flat_map(|(id, w)| w.lines.iter().filter(|l| l.cold.is_none()).map(move |l| (id, w, l)));
+        lines.flat_map(|(id, w, l)| {
+            l.sum.helps.iter().filter(|h| look.facts.goods[h.good].turns.is_some()).map(move |h| Drives {
+                works: id, town: w.town, recipe: l.recipe, good: h.good, must: h.must, wants: h.wants,
+                there: l.machines.iter().find(|m| m.good == h.good).map_or(0.0, |m| m.count),
+                vain: w.shelf(h.good).map_or(0, |s| w.shelves[s].vain.min(255) as u8),
+            })
+        }).collect()
+    }
     /// Every plant that stands, for whoever asks what holds it up.
     pub fn plants(&self, look: &Look) -> Vec<Plant> {
         let mut out = Vec::new();

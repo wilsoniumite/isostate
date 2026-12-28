@@ -20,7 +20,7 @@ use base::*;
 use board::{Beginning, Edit, EditWhat, Start};
 use draw::Painter;
 use game::{Game, Player};
-use planet::{Planet, Region, Settings};
+use planet::{Planet, Region, Settings, Size};
 use scene::Stage;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -65,6 +65,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
+    Smoke { name: "works own what turns their wheels, and no pit waits for the wind with its water", run: wheels },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "whatever a country does not have is told with the gate at which it stops", run: what_never_was },
     Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
@@ -1248,8 +1249,8 @@ fn hands_for_all() -> Result<String, String> {
     Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
 }
 
-/// The same planet for all, made once. Its number means nothing: it is one whose offered
-/// region has land, sea and rivers.
+/// The same planet for all, made once. Its number means nothing: it is one on which the ground of the
+/// trials has land, sea and rivers.
 const NUMBER: u64 = 7;
 /// Kilometres. Some twenty towns stood on it when this was written.
 const SMALL: (f64, f64) = (120.0, 160.0);
@@ -1264,13 +1265,13 @@ fn common() -> Result<&'static Common, String> {
             let words = carried::words("en")?;
             let facts = Arc::new(work_out(&mut Args::new(Vec::new()))?.catalogue);
             let begun = now();
-            let settings = Settings { seed: NUMBER, spacing_km: 2.8, ..Settings::default() };
+            let settings = Settings { seed: NUMBER, spacing_km: super::setup::COARSE_KM, ..Settings::default() };
             let made: Option<(Planet, f64)> = std::env::var_os(SHARED).and_then(|folder| std::fs::read(PathBuf::from(folder).join(PLANET)).ok()).and_then(|bytes| keep::from_bytes(&bytes).ok());
             let (planet, took) = made.unwrap_or_else(|| {
                 let planet = planet::make(&settings, &matter::Here::default(), &facts, &Quiet);
                 (planet, begun.elapsed().as_secs_f64())
             });
-            let region = Region::rectangle(planet.offer(&facts).middle, SMALL.0, SMALL.1);
+            let region = super::setup::cut_from(&planet, &facts, SMALL.0, SMALL.1);
             // The unseen years only take time here.
             let beginning = Beginning { years_before: 0, ..Beginning::default() };
             Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None }, took })
@@ -1389,6 +1390,12 @@ fn a_planet() -> Result<String, String> {
     if keep::to_bytes(&again) != bytes { return Err("read back it is another planet".to_string()); }
     let card = planet.card(&common.setup.region, &common.setup.facts);
     if let Some(why) = &card.refused { return Err(format!("its region is refused: {why:?}")); }
+    for size in Size::ALL {
+        let (region, [wide, tall]) = (planet.offer(&common.setup.facts, size), size.km());
+        let card = planet.card(&region, &common.setup.facts);
+        if let Some(why) = &card.refused { return Err(format!("what it offers as {size:?} is refused: {why:?}")); }
+        if card.area_km2 < 0.99 * wide * tall { return Err(format!("what it offers as {size:?} has {:.0} km² and not {:.0}", card.area_km2, wide * tall)); }
+    }
     if !(card.land_share > 0.05 && card.land_share < 1.0) { return Err(format!("{:.0} in a hundred of its region are land", card.land_share * 100.0)); }
     Ok(format!("{} points in {:.1} s", planet.net.len(), common.took))
 }
@@ -1496,6 +1503,32 @@ fn together() -> Result<String, String> {
         said.push(format!("{homes:.0} homes would have a {thing}"));
     }
     Ok(said.join(", "))
+}
+
+/// The works of an old country have the wheels, the mills and the beasts that drive them, whole ones, and whoever pumps has something
+/// beside sails for a calm day. Mills had once gone by the wind at any hour with a thousandth of a windmill in their store,
+/// at a fifteenth of what steam would have cost; and no engine was ever made.
+fn wheels() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let facts = &setup.facts;
+    let world = begun(setup)?;
+    let drives = world.engines();
+    let (many, wants, there) = drives.iter().filter(|d| d.must).fold((0, 0.0, 0.0), |s, d| (s.0 + 1, s.1 + d.wants, s.2 + d.there));
+    if let Some(d) = drives.iter().find(|d| d.must && d.there < 0.5) { return Err(format!("a plant that {} drives has {} of it", facts.goods[d.good].name, d.there)); }
+    let mut said = format!("{many} plants with {there:.0} of the {wants:.0} that drive them");
+    let sails = |e: &cost::Engine| facts.goods[e.good].turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wind);
+    let pits: Vec<RecipeId> = facts.recipes.iter().filter(|(_, r)| r.pumps_kwh > 0.0 && r.knows.is_empty() && !r.forbidden).map(|r| r.0).collect();
+    for (town, _) in world.board().towns_alive() {
+        for pit in &pits {
+            let Some(run) = world.a_run(town, *pit) else { continue };
+            // Hands at a crank stand among the hands of the run and in no list of engines.
+            let hands = run.hands.iter().filter(|h| facts.trades[h.0].usual_for.contains(&facts::Task::Hauling)).map(|h| h.1).sum::<f64>();
+            let usual: f64 = facts.recipes[*pit].hours.iter().filter(|h| facts.trades[h.trade].usual_for.contains(&facts::Task::Hauling)).map(|h| h.hours).sum();
+            if !run.engines.is_empty() && run.engines.iter().all(sails) && hands <= usual { return Err(format!("{} would be pumped by the wind and nothing else", facts.recipes[*pit].name)); }
+        }
+    }
+    said.push_str(&format!("; {} ways to dig below the water, none that waits for the wind", pits.len()));
+    Ok(said)
 }
 
 /// With all that is ever known machines do a part of a clerk's hour and of a weaver's. Under the
