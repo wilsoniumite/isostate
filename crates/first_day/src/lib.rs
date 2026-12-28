@@ -45,7 +45,7 @@
 //!
 //! **It stands still** when for three turns running, by worth, everything off the land was grown as it was wanted to a twentieth (`CLOSE`), too much counting like too
 //! little, and all else had moved by less than that. Mostly it does not within `TRIED` turns: at a small difference a farmer goes over to another crop. Then the last turn
-//! is taken, at the mean of the latest prices, and [`board::Past::off`] says how far off it was; a tenth to a fifth is usual. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
+//! is taken, and [`board::Past::off`] says how far off it was; a tenth to a fifth is usual. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
 //! [`board::TownYear`] for each town.
 //!
 //! # The evening, in five rounds ([`Evening::round`])

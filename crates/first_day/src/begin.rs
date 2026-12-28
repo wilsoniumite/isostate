@@ -43,8 +43,6 @@ const LAST: f64 = 0.6;
 /// How far the price of something of which there is only so much goes at once to where as much of
 /// it is wanted as there is; half as far each time that it went too far, and a little farther again when it did not go far enough.
 const SCARCE: f64 = 0.5;
-/// And in each round so much less far at the most.
-const CALMS: f64 = 0.95;
 const TOO_FAR: f64 = 0.5;
 const NOT_YET: f64 = 1.2;
 /// And never less far than this: what has once swung may have a long way to go when others have moved.
@@ -56,9 +54,6 @@ const AT_ONCE: f64 = 0.2;
 /// hundred times what it had been: then nobody here lives by having it.
 const IN_VAIN: u32 = 5;
 const FOR_ONE: f64 = 100.0;
-/// Of what something fetches in the end so large a part is what it fetched in the last round, and so much less the round before: farmers go over from one
-/// crop to another at a small difference, and the price at which as much is grown as is wanted lies between two rounds of too much and too little.
-const LATELY: f64 = 0.2;
 /// How far what corn costs more in one town than in another goes at once to where each town has what it eats.
 const APART: f64 = 0.3;
 /// Rounds in which the plan of the year follows the prices each time, and those in which it
@@ -197,9 +192,9 @@ impl Asks {
 fn goes_by_cart(good: &facts::Good) -> bool { !matches!(good.travels, facts::Travels::OnFoot | facts::Travels::Never) }
 
 /// How many times as dear something is to be next, of which so many times what there is were wanted.
-fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64, tried: usize) -> f64 {
+fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64) -> f64 {
     let (off, pace, went) = (maths::ln(over.clamp(0.1, 10.0)), &mut pace[g.index()], &mut went[g.index()]);
-    *pace = (*pace * if off * *went < 0.0 { TOO_FAR } else { NOT_YET }).min(SCARCE * maths::pow(CALMS, tried as f64)).max(A_LITTLE);
+    *pace = (*pace * if off * *went < 0.0 { TOO_FAR } else { NOT_YET }).clamp(A_LITTLE, SCARCE);
     *went = off;
     maths::exp((off * *pace).clamp(-AT_ONCE, AT_ONCE))
 }
@@ -296,7 +291,6 @@ impl Eve<'_> {
         self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground);
         // How far each price goes at once, and which way it went last.
         let (mut pace, mut went) = (vec![SCARCE; goods], vec![0.0f64; goods]);
-        let mut lately: Vec<Option<f64>> = fetch.iter().map(|f| f.filter(|h| *h > 0.0).map(maths::ln)).collect();
         let sums = |year: &OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
@@ -346,7 +340,7 @@ impl Eve<'_> {
                 // What is dug, caught or felled in plenty is dug, caught or felled no faster. Of what is sown and kept too much is as wrong as too little.
                 let off = maths::ln(if ground.contains(&g) { over } else { over.max(1.0) }.clamp(0.1, 10.0));
                 (lacks, worth) = (lacks + now * wanted[g.index()] * off.abs().min(1.0), worth + now * wanted[g.index()]);
-                if now > 0.0 { fetch[g.index()] = Some(now * goes(&mut pace, &mut went, g, over, tried)).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
+                if now > 0.0 { fetch[g.index()] = Some(now * goes(&mut pace, &mut went, g, over)).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
             }
             // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
             // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
@@ -356,7 +350,7 @@ impl Eve<'_> {
                 // What it costs today to make some, and not what that cost when somebody first had some over: millers' bran once stood at a price of the first
                 // rounds while the barley that was ground into feed beside it went up a hundredfold, and went up because of it.
                 // Where not enough falls off for everybody the rest is made, and it is worth what that takes.
-                let (made, times) = (year.to_make()[g.index()] / hour, goes(&mut pace, &mut went, g, over, tried));
+                let (made, times) = (year.to_make()[g.index()] / hour, goes(&mut pace, &mut went, g, over));
                 if now > 0.0 { fetch[g.index()] = Some(if over > 1.0 { now * maths::pow(made / now, LAST) } else { (now * times).min(made) }).filter(|x| *x > 0.0); }
             }
             // A beast is worth no less than its meat and its hide.
@@ -370,7 +364,6 @@ impl Eve<'_> {
             // climbing as long as anybody counted on one: a tonne stood at 87 million pounds on the first day of 1900, orchards were let by that, and
             // the ground for a quarry came to 250 million.
             if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground); }
-            for (mean, now) in lately.iter_mut().zip(&fetch) { *mean = now.filter(|h| *h > 0.0).map(|h| { let now = maths::ln(h); mean.map_or(now, |was| was + (now - was) * LATELY) }); }
             if tried == 0 { continue; }
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
@@ -381,7 +374,6 @@ impl Eve<'_> {
             let corn = self.corn_costs(&never, &fetch);
             apart = country.dearer(&apart, corn, &grown, &eaten, APART);
         }
-        for g in &ground { fetch[g.index()] = lately[g.index()].map(maths::exp).or(fetch[g.index()]); }
         self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
         self.put_dug(&year, opening, &fetch);
         self.put_made(&dearer, &fetch);
