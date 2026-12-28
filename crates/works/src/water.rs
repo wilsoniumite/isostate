@@ -158,7 +158,7 @@ pub fn streams(look: &Look, tracts: impl Iterator<Item = TractId>, many: u32) ->
 
 /// The same for a town that stands on the board.
 pub fn streams_of(look: &Look, town: TownId, many: u32) -> Option<(ReachId, f32)> {
-    streams(look, look.board.tracts.iter().filter(|(_, l)| l.market == Some(town)).map(|t| t.0), many)
+    streams(look, look.board.tracts_in(town).map(|t| t.0), many)
 }
 
 /// Kilowatts that its plants would turn with if they had them, at full work.

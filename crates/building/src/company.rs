@@ -511,7 +511,7 @@ impl Building {
                     let c = &self.companies[i];
                     if c.links.is_empty() && c.under_way.is_none() && c.next.is_none() && look.day - c.asked > 3 {
                         // Its first piece came to nothing, and what was left has come back.
-                        self.wind_up(look, tray, i);
+                        self.wind_up(look, i);
                         continue;
                     }
                     if self.companies[i].next.is_some() && self.companies[i].under_way.is_none() { self.start_leg(look, tray, i); }
@@ -591,7 +591,7 @@ impl Building {
             c.standing = Standing::Folded;
             c.later.clear();
             let id = c.id;
-            self.closing.push(id);
+            self.ended.push((id, look.day));
         }
     }
 
@@ -744,30 +744,16 @@ impl Building {
         }
     }
 
-    /// Pays its lenders, gives the owners what is left in the purse, and ends.
-    pub(crate) fn wind_up(&mut self, look: &Look, tray: &mut Tray, i: usize) {
+    /// It ends. Its lenders are paid, and its owners have what is left (`world::over`).
+    pub(crate) fn wind_up(&mut self, look: &Look, i: usize) {
         let c = &mut self.companies[i];
-        let me = c.party();
         c.standing = Standing::Folded;
         c.raising = None;
         c.next = None;
         c.later.clear();
         let id = c.id;
         self.fresh.push(id);
-        let Some(purse) = self.companies[i].purse else { return };
-        let owes = self.companies[i].owes(look);
-        for d in look.books.owes(me) {
-            if matches!(look.books.deal(d).terms, Terms::Loan { .. }) { tray.book(me, tag::OTHER, BookAct::End { deal: d }); }
-        }
-        let owners = look.books.owners(me);
-        let weights: Vec<f64> = owners.iter().map(|o| o.3 as f64).collect();
-        let left = Coin::from_f64(look.books.can_pay(purse).to_f64() - owes).at_least_none();
-        for (o, n) in owners.iter().zip(share_out(left.0, &weights)) {
-            if n > 0 { tray.book(me, tag::OTHER, BookAct::Pay { from: purse, to: o.2, most: Coin(n), why: Why::WoundUp }); }
-            tray.book(me, tag::OTHER, BookAct::End { deal: o.0 });
-        }
-        // A purse that still owes stays open, so that its lender can say what is lost.
-        if owes <= 0.0 { self.closing.push(id); }
+        self.ended.push((id, look.day));
     }
 
     /// A lender or somebody else has taken a company over. The trains run the next day, and

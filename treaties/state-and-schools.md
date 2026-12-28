@@ -39,7 +39,6 @@ For whoever works on `state` or `knowing`: laws and who upholds them, councils a
 * *Mending ways* (10), `ways-and-water.md`: councils mend what belongs to nobody.
 * *Whose people* (36), `towns-and-houses.md`: councils plan for those in the town itself.
 * *Work kept for people* (64), `works-and-founders.md`: work that a law keeps for people.
-* *What the dead leave* (81), `general.md`: `state` passes on what comes to the dead.
 * *How good a works is* (101), `works-and-founders.md`: how good a town is at a trade follows from its works.
 * *Who keeps a market* (137), `towns-and-houses.md`: the hall of a new market is given to its council.
 * *What a town can drink* (156), `ways-and-water.md`: what a council may lift out of the river.

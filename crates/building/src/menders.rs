@@ -27,6 +27,7 @@ use facts::Ware;
 use land::GroundAct;
 use market::Habit;
 use serde::{Deserialize, Serialize};
+use std::sync::OnceLock;
 use ways::WayAct;
 
 /// Something that somebody keeps up.
@@ -106,6 +107,36 @@ const CRUMB: f64 = 1e-6;
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Doing { tag: u32, goods: Vec<(GoodId, f64)>, hours: f64 }
 
+/// The orders that a yard has taken on. In a country of two million a yard has some fifteen hundred of them, most of which wait for a pane or a pound of lead, and whoever orders is told what lies there
+/// that is spoken for already. So what all of them still want is added up once, and forgotten when any of them changes: that is only possible through [`Orders::change`].
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Orders {
+    all: Vec<Order>,
+    #[serde(skip)]
+    left: OnceLock<Vec<(GoodId, f64)>>,
+}
+
+impl std::ops::Deref for Orders {
+    type Target = [Order];
+    fn deref(&self) -> &[Order] { &self.all }
+}
+
+impl Orders {
+    pub fn change(&mut self) -> &mut Vec<Order> {
+        self.left = OnceLock::new();
+        &mut self.all
+    }
+    /// All the goods that have still to go into them.
+    pub fn goods_left(&self) -> &[(GoodId, f64)] {
+        self.left.get_or_init(|| {
+            let mut all = Vec::new();
+            for o in &self.all { for g in o.goods.iter().filter(|g| g.left > CRUMB) { put(&mut all, g.of, g.left); } }
+            all
+        })
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Menders {
     pub id: ProjectId,
@@ -118,7 +149,7 @@ pub struct Menders {
     pub habit: Habit,
     /// Orders for which the first coin has been asked; and those that are taken on, the oldest first.
     pub offers: Vec<Order>,
-    pub orders: Vec<Order>,
+    pub orders: Orders,
     pub jobs: Vec<Job>,
     pub rested: Vec<(TradeId, f64)>,
     /// What is going in today.
@@ -140,12 +171,7 @@ const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
 impl Menders {
     pub(crate) fn party(&self) -> Party { Party::Project(self.id) }
 
-    /// All the goods that have still to go into its orders; and the hours, of those whose owners have paid for last week.
-    pub fn goods_left(&self) -> Vec<(GoodId, f64)> {
-        let mut all = Vec::new();
-        for o in &self.orders { for g in o.goods.iter().filter(|g| g.left > CRUMB) { put(&mut all, g.of, g.left); } }
-        all
-    }
+    /// The hours that have still to go into its orders, of those whose owners have paid for last week.
     fn hours_left(&self) -> Vec<(TradeId, f64)> {
         let mut all = Vec::new();
         for o in self.orders.iter().filter(|o| o.owes <= 0.0) { for h in o.hours.iter().filter(|h| h.left > CRUMB) { put(&mut all, h.of, h.left); } }
@@ -170,12 +196,12 @@ impl Menders {
         let Some(from) = prices::purse_of(look.books, a.owner, self.town) else { return };
         // Whatever still waits of an older order for the same thing is counted in this one. What he gave for it is his.
         if a.all && let Some(i) = self.orders.iter().position(|o| o.what == a.what && o.owner == a.owner) {
-            let old = self.orders.remove(i);
+            let old = self.orders.change().remove(i);
             self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
             self.counts(&old);
         }
-        let left = self.goods_left();
+        let left = self.orders.goods_left();
         let spare = |g: GoodId| (look.books.has(yard, g).to_f64() - left.iter().find(|x| x.0 == g).map_or(0.0, |x| x.1)).max(0.0);
         // The stuff that he pays beforehand is that which can be brought and does not lie there yet.
         let (mut goods, mut stuff, mut costs) = (Vec::new(), 0.0, 0.0);
@@ -213,7 +239,7 @@ impl Menders {
     fn takes_on(&mut self, o: Order) {
         self.a_year += o.costs;
         for h in &o.hours { put(&mut self.crafts, h.of, h.left); }
-        self.orders.push(o);
+        self.orders.change().push(o);
     }
 
     fn unpaid(&mut self, much: f64) { (self.closed[0], self.closed[3]) = (self.closed[0] + much, self.closed[3] + much); }
@@ -242,7 +268,8 @@ impl Menders {
             // For next to nothing nobody comes; but he has paid that, and it goes back when the order is closed.
             if share < LEAST_PART { o.goods.clear(); o.hours.clear(); (o.whole, o.costs) = (0.0, 0.0); if coin <= 0.0 { return; } }
             self.takes_on(o);
-        } else if let Some(o) = self.orders.iter_mut().find(|o| o.tag == which) {
+        } else if let Some(i) = self.orders.iter().position(|o| o.tag == which) {
+            let o = &mut self.orders.change()[i];
             o.paid += coin;
             // A penny short is no debt.
             o.owes = if o.owes - coin > (o.owes * 0.01).max(0.01) { o.owes - coin } else { 0.0 };
@@ -269,7 +296,7 @@ impl Menders {
         // What the masters have in hand themselves is a part of the coin that lies there.
         let (coin, lies) = (stuff * 0.5 + work, goods.iter().map(|g| (g.of, Amount::from_f64(g.left * 0.5))).filter(|g| g.1.is_some()).collect::<Vec<_>>());
         let paid = (coin - Self::in_hand(look, self.a_year)).max(0.0);
-        self.orders.push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
+        self.orders.change().push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(coin) });
         if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand, rest: books::Rest::Usual }); }
         let none = (Price::default(), Amount::NONE);
@@ -341,7 +368,7 @@ impl Menders {
     pub fn winds_up(&mut self, look: &Look, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         let own = self.own(look);
-        for o in std::mem::take(&mut self.orders) { self.gives_back(&o, purse, tray); }
+        for o in std::mem::take(self.orders.change()) { self.gives_back(&o, purse, tray); }
         self.offers.clear();
         self.doing.clear();
         self.a_year = 0.0;
@@ -380,7 +407,7 @@ impl Menders {
         let free = (look.books.can_pay(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return done; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
-        let needs: Vec<Need> = self.goods_left().into_iter().map(|(g, n)| Need { good: g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: n, weeks_each: 0.0, holds_up: false }).collect();
+        let needs: Vec<Need> = self.orders.goods_left().iter().map(|&(g, n)| Need { good: g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: n, weeks_each: 0.0, holds_up: false }).collect();
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
         // A leaking roof can wait a week: nothing is lost by a dear one.
         buying::goods(look, tray, &by, &needs, free, 0.0);
@@ -402,7 +429,7 @@ impl Menders {
         if self.orders.is_empty() || !self.doing.is_empty() { return Vec::new(); }
         let shift = look.given(&given::MAKESHIFT);
         let mut rested = self.rested.clone();
-        let mut lies: Vec<(GoodId, f64)> = self.goods_left().into_iter().map(|(g, _)| (g, look.books.has(yard, g).to_f64())).collect();
+        let mut lies: Vec<(GoodId, f64)> = self.orders.goods_left().iter().map(|&(g, _)| (g, look.books.has(yard, g).to_f64())).collect();
         let mut takes: Vec<(GoodId, f64)> = Vec::new();
         for o in self.orders.iter().filter(|o| o.owes <= 0.0) {
             let needs: Vec<(TradeId, f64)> = o.hours.iter().filter(|h| h.left > CRUMB).map(|h| (h.of, h.left)).collect();
@@ -434,7 +461,7 @@ impl Menders {
         let on_top = self.on_top(look);
         let mut done = Vec::new();
         for d in std::mem::take(&mut self.doing) {
-            let Some(o) = self.orders.iter_mut().find(|o| o.tag == d.tag) else { continue };
+            let Some(o) = self.orders.change().iter_mut().find(|o| o.tag == d.tag) else { continue };
             for (good, n) in d.goods {
                 let Some(g) = o.goods.iter_mut().find(|g| g.of == good) else { continue };
                 let n = (n * ran).min(g.left);
@@ -470,13 +497,13 @@ impl Menders {
     fn closes(&mut self, look: &Look, tray: &mut Tray, purse: PurseId) {
         let (waits, lies) = (look.given(&given::MENDERS_WEEKS) as i32 * 7, look.given(&given::ORDER_LIES) as i32 * 7);
         let mut over = Vec::new();
-        self.orders.retain(|o| {
+        self.orders.change().retain(|o| {
             let idle = look.day - o.went_on;
             let gone = o.owes <= 0.0 && o.is_done() || idle > if o.owes > 0.0 { waits } else if o.waits_for_goods() { calendar::DAYS_IN_YEAR } else { lies };
             if gone { over.push(o.clone()); }
             !gone
         });
-        let idle: Vec<Order> = self.orders.iter_mut().filter(|o| look.day - o.went_on > waits && o.owes <= 0.0 && o.waits_for_goods() && o.his() > 0.0).map(|o| { let was = o.clone(); o.paid = o.comes_to; was }).collect();
+        let idle: Vec<Order> = self.orders.change().iter_mut().filter(|o| look.day - o.went_on > waits && o.owes <= 0.0 && o.waits_for_goods() && o.his() > 0.0).map(|o| { let was = o.clone(); o.paid = o.comes_to; was }).collect();
         for o in &idle { self.gives_back(o, purse, tray); }
         for o in &over { self.gives_back(o, purse, tray); }
         for o in &over { self.counts(o); }
@@ -539,7 +566,7 @@ impl Building {
             asked: look.day,
             habit: Habit::draw(look.givens, look.chance.who(key).why("how a builder reckons"), look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD)),
             offers: Vec::new(),
-            orders: Vec::new(),
+            orders: Orders::default(),
             jobs: Vec::new(),
             rested: Vec::new(),
             doing: Vec::new(),

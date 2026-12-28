@@ -1,0 +1,187 @@
+//! What becomes of all that somebody leaves who is no more (`TREATIES.md`, *What is over*).
+//!
+//! A family dies out or moves in with another, a merchant gives up, a works is torn down, a building site is finished, a town is no more. The part to which they
+//! belonged hands on what it knows of on that day: people their rooms and shares, a merchant his shelves to the shop next door. But coin and goods are always
+//! on their way to somebody: a rent that falls due next week, a customer's bill, half a house that the builders bring back, the milk of a morning. Each part had a
+//! list of its own of those who had still to be seen off, and each forgot some: in a game of a hundred years 39,000 merchant houses and 212,000
+//! families that were no more had 1.2 million purses, and in them a fifth of all coin.
+//!
+//! So there is one place where it is done, for everybody and by one rule. Once a week whoever is no more ([`board::Board::gone_since`]) and still stands in the books
+//! is gone through, until nothing of him is left:
+//!
+//! | Who is no more | Whose it is |
+//! |---|---|
+//! | a family | the family it went over into, wherever that has gone since |
+//! | a works | its firm |
+//! | a building site | whoever had it built |
+//! | a bank | the bank that took it over |
+//! | the farms or the council of a town | those of the nearest town that is still there |
+//! | a merchant house, a carrier, a firm, a company | what he owes is paid, then those who owned him have it (`books::Books::winds_up`) |
+//! | whoever has left nobody, and the council of a town that can pay for none any more | the lenders first, then the council, and where there is none the government |
+//!
+//! No public purse takes over what the dead owed. Their lenders get what there is.
+//!
+//! The ground they held goes the same way, once a month.
+
+use crate::World;
+use base::*;
+use board::{Board, Call, Look, Tray};
+use books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Terms};
+use land::GroundAct;
+use std::collections::BTreeSet;
+use ways::WayAct;
+
+const WEEK: i32 = 7;
+const MONTH: i32 = 30;
+/// Days that the parts have for what they hand on themselves. Until then builders bring back what they have left, and scrap comes out of a mill that is taken down: the
+/// books stay open, though all that is there goes on to whoever has it now.
+const GRACE: i32 = 10;
+/// And days after which it is shared out what somebody had in whose place nobody goes on. On the third day a merchant's last goods go to the shop next door.
+const SHARED_OUT: i32 = 4;
+
+/// The errands of today for everybody who is no more.
+pub(crate) fn see_off(world: &World) -> Tray {
+    let mut tray = Tray::new();
+    let look: Look = look!(world);
+    if look.day.0.rem_euclid(WEEK) == 0 {
+        for who in in_the_books(look.books, look.board) {
+            let Some(since) = look.board.gone_since(who) else { continue };
+            let late = look.day - since > A_YEAR_AND_A_DAY;
+            // Somebody who has only just come here has no purse before tomorrow.
+            let Some(after) = after(&look, who) else { continue };
+            if look.day - since < SHARED_OUT && matches!(after, After::Nobody(_)) { continue; }
+            for act in look.books.winds_up(who, after, late, look.day) {
+                if look.day - since < GRACE && matches!(act, BookAct::Close { .. }) { continue; }
+                // Whoever has to let go of a claim is told what he has lost. A bank hears it by the number under which it lets go of a debt itself.
+                if let BookAct::WriteOff { deal, coin } = act {
+                    let d = look.books.deal(deal);
+                    let bank = matches!(d.to, Party::Bank(_));
+                    match d.terms {
+                        Terms::Trust { owed, .. } => tray.call(Call::NotPaid { who, to: d.to, lost: owed.min(coin), lent: None }),
+                        Terms::Loan { owed, kind, .. } if !bank => tray.call(Call::NotPaid { who, to: d.to, lost: owed.min(coin), lent: Some(kind) }),
+                        _ => {}
+                    }
+                    if bank {
+                        tray.book(d.to, banks::LETS_GO + deal.0, act);
+                        continue;
+                    }
+                }
+                tray.book(who, 0, act);
+            }
+        }
+    }
+    if look.turn(key_of("what the dead leave"), MONTH, "a court sits") { land(&look, &mut tray); }
+    tray
+}
+
+/// Those who are no more and still have a purse, a store or a promise.
+fn in_the_books(books: &Books, board: &Board) -> BTreeSet<Party> {
+    books.purses().map(|(_, p)| p.owner).chain(books.stores().map(|(_, s)| s.owner)).filter(|who| board.gone_since(*who).is_some()).collect()
+}
+
+/// Ground, houses and ways of those who are no more.
+fn land(look: &Look, tray: &mut Tray) {
+    let sites = look.land.sites.iter().filter(|(_, s)| s.gone.is_none()).map(|(_, s)| s.holder);
+    let houses = look.land.streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| s.houses.iter().map(|h| h.owner));
+    // The houses of a council stand where they are, though it can pay for nobody who minds them, as long as there is the town.
+    let gone = |who: &Party| match who {
+        Party::Council(town) => look.board.towns.get(*town).is_some_and(|t| t.gone.is_some()),
+        _ => look.board.gone_since(*who).is_some_and(|since| look.day - since > GRACE),
+    };
+    for from in sites.chain(houses).filter(gone).collect::<BTreeSet<Party>>() {
+        let Some(After::GoesOn(to, _) | After::Nobody(Some((to, _)))) = after(look, from) else { continue };
+        tray.ground(from, 0, GroundAct::PassOn { from, to });
+        tray.way(from, 0, WayAct::PassOn { from, to });
+    }
+}
+
+/// Whose it is what somebody leaves. None as long as he who goes on in his place has no purse to put it in.
+fn after(look: &Look, who: Party) -> Option<After> {
+    // Whoever took his place may be gone himself by now.
+    let mut to = who;
+    while let Some(next) = next_of(look, to) {
+        to = next;
+        if look.board.gone_since(to).is_none() { break; }
+    }
+    // One who is being wound up himself has it as long as his books are open: it is paid out with the rest.
+    if to != who && !look.books.purses_of(to).is_empty() { return Some(After::GoesOn(to, home_of(look, to))); }
+    if to != who && look.board.gone_since(to).is_none() { return None; }
+    Some(After::Nobody(public(look, who)))
+}
+
+fn next_of(look: &Look, who: Party) -> Option<Party> {
+    match who {
+        _ if look.board.gone_since(who).is_none() => None,
+        Party::Farms(town) => nearest(look, town, |_| true).map(Party::Farms),
+        Party::Council(town) if look.board.towns.get(town).is_some_and(|t| t.gone.is_some()) => nearest(look, town, |t| has_council(look, t)).map(Party::Council),
+        _ => look.board.goes_on(who),
+    }
+}
+
+/// The council of the town where they had their own, or the nearest, or the government.
+fn public(look: &Look, who: Party) -> Option<(Party, TownId)> {
+    let town = home_of(look, who);
+    let state = || { let seat = look.board.treasury.seat?; (!look.books.purses_of(Party::State).is_empty()).then_some((Party::State, seat)) };
+    // What a town could not keep a council with is the government's before it is the next town's.
+    if matches!(who, Party::Council(_)) && let Some(state) = state() { return Some(state); }
+    if has_council(look, town) { return Some((Party::Council(town), town)); }
+    nearest(look, town, |t| has_council(look, t)).map(|t| (Party::Council(t), t)).or_else(state)
+}
+
+fn has_council(look: &Look, town: TownId) -> bool {
+    look.board.towns.get(town).is_some_and(|t| t.gone.is_none()) && look.board.councils.get(town).is_some_and(|c| c.stands) && !look.books.purses_of(Party::Council(town)).is_empty()
+}
+
+fn nearest(look: &Look, town: TownId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
+    let at = look.board.towns.get(town)?.middle;
+    look.board.towns_alive().filter(|(t, _)| *t != town && will_do(*t)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0)
+}
+
+fn home_of(look: &Look, who: Party) -> TownId {
+    match who {
+        Party::Group(id) => look.board.groups[id].town,
+        Party::Works(id) => look.board.works[id].town,
+        Party::Firm(id) => look.board.firms[id].home,
+        Party::Farms(town) | Party::Council(town) => town,
+        _ => look.books.purses_of(who).first().map_or(TownId(0), |p| look.books.purse(*p).home),
+    }
+}
+
+/// What still stands in the books of those who are no more.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Left {
+    /// How many of them, and their open purses and stores, and promises between them and anybody.
+    pub who: usize,
+    pub purses: usize,
+    pub stores: usize,
+    pub promises: usize,
+    /// What lies in their purses, and what they owe.
+    pub coin: Coin,
+    pub owes: Coin,
+}
+
+impl World {
+    /// Counted over all who have been gone for longer than so many days. For the watch over what never ends: in a game that is well nobody is on it who has been gone
+    /// for more than a year and some weeks, and hardly any coin.
+    pub fn left(&self, longer_than: i32) -> Left {
+        let (books, gone_at_all) = (&self.books, self.gone());
+        let gone = |who: Party| who != Party::Nobody && gone_at_all(who) && self.board.gone_since(who).is_none_or(|since| self.day - since > longer_than);
+        let mut out = Left::default();
+        let mut who: BTreeSet<Party> = BTreeSet::new();
+        for (_, p) in books.purses().filter(|(_, p)| gone(p.owner)) {
+            who.insert(p.owner);
+            out.purses += 1;
+            out.coin += p.coin;
+        }
+        for (_, s) in books.stores().filter(|(_, s)| gone(s.owner)) {
+            who.insert(s.owner);
+            out.stores += 1;
+        }
+        for (_, d) in books.deals().filter(|(_, d)| gone(d.from) || gone(d.to)) {
+            out.promises += 1;
+            if let (true, Terms::Loan { owed, .. } | Terms::Trust { owed, .. }) = (gone(d.from), &d.terms) { out.owes += *owed; }
+        }
+        out.who = who.len();
+        out
+    }
+}
