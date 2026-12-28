@@ -24,10 +24,9 @@
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
-//!   `folly`: what others owe to somebody who was wrong. `ventures`, `together`: for whoever wants to know how it goes, in the game and in
-//!   a country made up for it.
+//!   `folly`: what others owe to somebody who was wrong. `ventures`: for whoever wants to know how it goes.
 //! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
-//!   on it. `page`, `card`, `edit`: for others.
+//!   on it, and `dug_of_old`: the ore that was gone by then. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
 //!
@@ -60,6 +59,7 @@ mod came;
 mod card;
 mod commons;
 mod demand;
+mod dug_of_old;
 mod edit;
 mod ending;
 mod firm;
@@ -89,7 +89,6 @@ mod stores;
 mod study;
 mod sums;
 mod taking;
-pub mod together;
 mod trust;
 pub mod unmade;
 mod usual;
@@ -98,10 +97,13 @@ mod water;
 mod week;
 mod year;
 
-pub use given::{GIVENS, SEES_FAR};
+pub use given::GIVENS;
+/// A founder's judgement, for whoever lives a country of his own with it (`iso-run together`).
+pub use {demand::{Buyers, Outlet}, found::joins, given::{FIRST_STOCK, HORIZON, OTHERS_BEND, PROMISED, SEES_FAR, USE}};
 pub use open::{Usual, among_the_houses, of_an_age};
 pub use came::Promised;
-pub use memory::{Daring, Origin};
+pub use dug_of_old::{Bonanza, dug_of_old};
+pub use memory::{Daring, Origin, Working};
 pub use usual::OldYear;
 pub use ventures::Venture;
 pub use water::{Valley, valleys};
@@ -574,7 +576,7 @@ impl Part for Works {
             if self.firms.get(w.firm).is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)) { wrong.push(format!("works {} stands in no firm's list", id.0)); }
             for l in &w.lines {
                 let sound = [l.size, l.wished, l.runs, l.able, l.fed].iter().all(|x| x.is_finite() && *x >= 0.0);
-                if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week", id.0, l.size, l.wished)); }
+                if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week and does {}, able to {:e} and fed for {:e} of them", id.0, l.size, l.wished, l.runs, l.able, l.fed)); }
                 if look.facts.recipes.get(l.recipe).is_none_or(|r| r.plant != Some(l.build)) { wrong.push(format!("works {} has a plant that was not built for what it does", id.0)); }
             }
             if w.shelves.iter().any(|s| !s.flow.is_finite() || !s.drawn.is_finite()) { wrong.push(format!("works {} has lost count of its sales", id.0)); }

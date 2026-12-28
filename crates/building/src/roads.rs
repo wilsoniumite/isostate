@@ -2,6 +2,7 @@
 //! on them costs, and whose business roads are by law.
 
 use crate::prices;
+use base::geo::Bounds;
 use base::*;
 use board::Look;
 use facts::{BuildKind, Carrier, Medium, Travels, WayKind};
@@ -145,4 +146,39 @@ pub fn over(rate: &Rate, km: f64, climb_m: f64, hour: f64) -> [f64; 2] {
 /// What an hour of a traveller's time is worth here.
 pub fn travellers_hour(look: &Look, town: TownId) -> f64 {
     cost::travel_hour(look, prices::common(look, town).map_or(0.0, |c| c.1))
+}
+
+/// How closely one looks whether houses stand beside a road, and how far from the middle of their street.
+const LOOKS_M: f64 = 25.0;
+const BESIDE_M: f64 = 15.0;
+
+/// Between which of its metres a road runs among houses. A road behind a fence never does, nor does
+/// anything that is no road.
+pub fn among_houses(look: &Look, l: &ways::Link) -> Vec<[f32; 2]> {
+    if !look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Road && !is_fenced(k)) { return Vec::new(); }
+    houses_along(look, &l.line, l.length_m)
+}
+
+/// The same for a course on which somebody means to lay one.
+pub(crate) fn houses_along(look: &Look, course: &Line, length_m: f64) -> Vec<[f32; 2]> {
+    let mut out: Vec<[f32; 2]> = Vec::new();
+    let streets: Vec<(Bounds, &land::Street, f64)> = look
+        .land
+        .streets_in(&course.bounds().grown(BESIDE_M * 2.0), look.day)
+        .into_iter()
+        .map(|s| &look.land.streets[s])
+        .filter(|s| s.houses.iter().any(|h| h.count > 0))
+        .map(|s| { let aside = s.half_m as f64 + BESIDE_M; (s.line.bounds().grown(aside), s, aside) })
+        .collect();
+    if streets.is_empty() { return out; }
+    let n = (length_m / LOOKS_M).ceil().max(1.0) as usize;
+    let step = length_m / n as f64;
+    for i in 0..n {
+        let Some((at, _)) = course.at((i as f64 + 0.5) * step) else { continue };
+        if !streets.iter().any(|(b, s, aside)| b.holds(at) && s.line.nearest(at).is_some_and(|x| x.2 <= *aside)) { continue; }
+        let (from, to) = ((i as f64 * step) as f32, ((i + 1) as f64 * step) as f32);
+        // A gap between two houses is no open country.
+        match out.last_mut() { Some(last) if from - last[1] < 3.0 * LOOKS_M as f32 => last[1] = to, _ => out.push([from, to]) }
+    }
+    out
 }

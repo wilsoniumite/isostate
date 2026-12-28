@@ -329,7 +329,7 @@ impl Fields {
         }
         old.alive = false;
         old.first = None;
-        let in_corn = std::mem::take(&mut old.board);
+        let in_corn = std::mem::take(&mut old.in_corn);
         self.towns[town.index()] = old;
         // Nobody farms for a town that is not there, not even until tomorrow. `towns` names the land
         // it knew to be the town's, and that comes to the same. But a farmer may have chosen this
@@ -337,7 +337,7 @@ impl Fields {
         for (tract, to) in moves { ground::district(self, look, tract, to, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
-            if let Some(new) = self.towns.get_mut(to.index()) { new.board.extend(in_corn); }
+            if let Some(new) = self.towns.get_mut(to.index()) { new.in_corn.joins(&in_corn); }
             tray.book(Party::Farms(town), TAG_DEAL, BookAct::PassOn { from: Party::Farms(town), to: Party::Farms(to), home: to });
             tray.ground(Party::Farms(town), TAG_DEAL, GroundAct::PassOn { from: Party::Farms(town), to: Party::Farms(to) });
         }

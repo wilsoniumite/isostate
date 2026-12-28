@@ -319,7 +319,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     if w.has_masters() {
         let worth = w.own_worth();
         let mut less = 0.0;
-        let (kind, all) = w.jobs.iter().fold((0.0, 0.0), |s, j| (s.0 + j.hours * j.keep, s.1 + j.hours * j.wage));
+        let (kind, all) = w.jobs.iter().fold((0.0, 0.0), |s, j| (s.0 + j.hours * j.in_kind, s.1 + j.hours * j.wage));
         let in_kind = if all > 0.0 { kind / all } else { 0.0 };
         for (t, h) in &hands {
             let (wage, part) = (cost::wage(look, w.town, *t), w.own_part(*t));

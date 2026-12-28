@@ -107,6 +107,13 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
     acres::reap(&mut closing);
 
     let lying = lying(town);
+    // How deep the ropes of the day reach in each kind of mine: what lies below that nobody here can have at any cost ([`crate::winds_to`]).
+    let mut ropes: Vec<(BuildId, f64)> = Vec::new();
+    let mut reaches = |build: Option<BuildId>, deep_m: f64| {
+        let Some(b) = build else { return true };
+        if !ropes.iter().any(|r| r.0 == b) { ropes.push((b, crate::winds_to(&town.look, town.id, b))); }
+        ropes.iter().any(|r| r.0 == b && deep_m <= r.1)
+    };
     for id in &packed.order {
         let flat = &packed.recipes[id.index()];
         let r = &facts.recipes[*id];
@@ -114,7 +121,7 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
             None => true,
             // A recipe for digging is written for a depth and a richness. Only what lies
             // under this town's land counts, and only the way that is meant for it.
-            Some(ore) => lying.iter().any(|l| l.0 == ore && flat.lies.is_none_or(|at| at.holds(l.1, l.2))),
+            Some(ore) => lying.iter().any(|l| l.0 == ore && flat.lies.is_none_or(|at| at.holds(l.1, l.2)) && reaches(flat.plant, l.1)),
         };
         let known = here
             && !r.forbidden
@@ -545,9 +552,8 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
         };
         let Some(depth) = look.land.lode_top_m(id, at) else { continue };
         // The best of what is left. Whoever digs takes that first.
-        if let Some((_, grade)) = lode.left.iter().zip(lode.bed.grade).find(|(left, _)| left.is_some()) {
-            found.push((lode.bed.ore, depth, grade as f64));
-        }
+        // Where people have dug for centuries the ore no longer lies where the bed comes to the surface.
+        if let Some((_, grade)) = lode.next() { found.push((lode.bed.ore, depth + lode.dug_to_m(look.given(&crate::MINE_REACH)), grade)); }
     }
     found
 }

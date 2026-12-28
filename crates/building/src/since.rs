@@ -23,6 +23,7 @@ use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
 use books::BookAct;
 use facts::Medium;
+use judging::Answered;
 use market::Habit;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,16 +61,14 @@ pub struct Since {
     waited: usize,
     /// What was drawn up and found not to be worth it, and what it had been hoped to bring by the pencil.
     /// It is drawn again when that has become a good deal more.
-    tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
-    /// The year in which somebody last thought of a road round a town.
-    rounds: BTreeMap<TownId, i32>,
+    tried: BTreeMap<(TownId, TownId, WayKindId), Answered>,
     /// The year in which its council last thought of a quay.
     quays: BTreeMap<TownId, i32>,
     /// Only the watersides are looked at: the country of the first year of the calendar has its roads, and nobody has laid a line in it.
     only_quays: bool,
     /// The year in which the owners of the lines last thought about what they ask, and how often in it.
     asked: (i32, u8),
-    /// The year in which no line between two towns pays any more. A road round a town changes nothing in that.
+    /// The year in which no line between two towns pays any more.
     settled: i32,
     /// Stretches of road that were made better, by their first link and the kind they became.
     bettered: BTreeSet<(LinkId, WayKindId)>,
@@ -85,7 +84,7 @@ pub struct Since {
 
 impl Since {
     pub fn new(ideas: Table<IdeaId, Option<i32>>, scale: Vec<f64>, roads: Vec<u8>, pairs: Vec<Pair>, liquids: Vec<Pair>, until: i32) -> Since {
-        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), rounds: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
+        Since { ideas, scale, roads, pairs, liquids, near: Vec::new(), year: (calendar::FIRST_YEAR + STEP).min(until), until, waited: 0, tried: BTreeMap::new(), quays: BTreeMap::new(), only_quays: false, asked: (0, 0), settled: i32::MIN, bettered: BTreeSet::new(), good_enough: BTreeMap::new(), lean: BTreeMap::new(), judged: 0, done: false }
     }
     /// Only the quays and docks that old harbours have by then.
     pub fn quays_alone(self) -> Since { Since { only_quays: true, ..self } }
@@ -170,18 +169,11 @@ impl Building {
             self.lay_at_once(look, owner, leg.clone(), why, tray);
         }
         if !legs.is_empty() { return true; }
-        // Where the roads lie between the towns, somebody thinks of those who only pass through.
-        let rounds = {
-            let _step = watch!("ways laid since/lines thought of/round towns");
-            self.rounds_worth_laying(look, since)
-        };
-        let rounds = if rounds.is_empty() {
+        let better = {
             let _step = watch!("ways laid since/lines thought of/worse roads between better ones");
             self.stretches_worth_bettering(look, since)
-        } else {
-            rounds
         };
-        if rounds.is_empty() {
+        if better.is_empty() {
             if since.judged != since.year {
                 since.judged = since.year;
                 if self.give_up_of_old(look, since, tray) { return true; }
@@ -192,7 +184,7 @@ impl Building {
             if !since.next() { since.done = true; }
             return true;
         }
-        for (owner, leg, why) in rounds { self.lay_at_once(look, owner, leg, why, tray); }
+        for (owner, leg, why) in better { self.lay_at_once(look, owner, leg, why, tray); }
         true
     }
 
@@ -289,16 +281,6 @@ impl Building {
         any
     }
 
-    /// Roads round the towns that would pay in the year that is looked at. Each town thinks of one in ten
-    /// years.
-    fn rounds_worth_laying(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
-        let year = since.year;
-        let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).filter(|t| since.rounds.get(t) != Some(&year)).collect();
-        for t in &towns { since.rounds.insert(*t, year); }
-        let county = since.of_year(&since.roads) == Some(2);
-        towns.par_iter().with_max_len(1).filter_map(|t| self.round_of_old(look, *t).map(|(leg, why)| (if county { Party::State } else { Party::Council(*t) }, leg, why))).collect()
-    }
-
     /// The quays, docks and ports that would have paid by the year that is looked at, by the same sum by which a council of any other
     /// year goes ([`Building::quay_for`]). Each town thinks of one in ten years. True when any is laid.
     fn quays_of_old(&mut self, look: &Look, since: &mut Since, tray: &mut Tray) -> bool {
@@ -350,7 +332,7 @@ impl Building {
         let mut scored: Vec<(f64, usize)> = ideas.par_iter().enumerate().map(|(n, (a, b, k, payer))| (self.pencilled(look, *k, [*a, *b], payer), n)).collect();
         let least = look.given(&given::PENCIL).max(BY_THE_PENCIL);
         let key = |n: usize| (ideas[n].0, ideas[n].1, ideas[n].2);
-        scored.retain(|(score, n)| *score > least && since.tried.get(&key(*n)).is_none_or(|hoped| *score > hoped * look.given(&given::MORE_GOES)));
+        scored.retain(|(score, n)| *score > least && !since.tried.get(&key(*n)).is_some_and(|t| t.holds(look.day, *score, f64::INFINITY, look.given(&given::MORE_GOES))));
         scored.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
         scored.truncate(DRAWN);
         let drawn: Vec<(usize, Option<(f64, Leg)>)> = scored.par_iter().with_max_len(1).map(|(_, n)| { let (a, b, k, payer) = &ideas[*n]; (*n, leg_of_old(self, look, *k, [*a, *b], payer)) }).collect();
@@ -358,7 +340,7 @@ impl Building {
         for ((n, leg), (score, _)) in drawn.into_iter().zip(&scored) {
             match leg {
                 Some((gain, leg)) => out.push((gain, ideas[n].3, leg)),
-                None => { since.tried.insert(key(n), *score); }
+                None => { since.tried.insert(key(n), Answered { day: look.day, hoped: *score as f32 }); }
             }
         }
         out.sort_by(|x, y| y.0.total_cmp(&x.0));
@@ -369,7 +351,7 @@ impl Building {
             if leg.towns.iter().any(|t| busy.contains(t)) { continue; }
             busy.extend(leg.towns);
             // Whether it comes to lie there or not, nobody lays the same twice.
-            since.tried.insert((leg.towns[0], leg.towns[1], leg.line.kind), f64::INFINITY);
+            since.tried.insert((leg.towns[0], leg.towns[1], leg.line.kind), Answered { day: look.day, hoped: f32::INFINITY });
             lays.push((payer, leg));
         }
         lays

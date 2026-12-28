@@ -8,8 +8,9 @@ use crate::World;
 use base::*;
 use board::{TradeDone, Tray};
 use books::{BookAct, BookDone, Pledge, Terms, Why};
-use market::{Ask, Bid};
+use market::{Ask, Bid, Trade};
 use std::collections::BTreeMap;
+use std::sync::Arc;
 
 /// Whom to listen to, and at which stalls. Both lists sorted.
 #[derive(Clone, Debug, Default)]
@@ -36,7 +37,16 @@ pub struct Heard {
     pub sums: BTreeMap<(&'static str, String, GoodId), f64>,
     /// Of every debt in the whole region, what was given up for lost since somebody last asked.
     pub let_go: Vec<(DealId, Coin)>,
+    /// Of what somebody set out to make of stuff, by the first good that it gives: measures meant since somebody last asked, and those that came to nothing
+    /// because something was gone from the store when it was his turn.
+    pub fell_short: BTreeMap<(&'static str, GoodId), [f64; 2]>,
 }
+
+/// One good on one market day in one town, when all is said and sold: what it costs to make there, what was asked and bid with what was really there, and
+/// the trades, which name an ask and a bid by their places.
+pub struct Stall<'a> { pub day: Day, pub town: TownId, pub good: GoodId, pub costs: Option<Price>, pub asks: &'a [Ask], pub bids: &'a [Bid], pub trades: &'a [Trade] }
+/// For whoever adds up something at all of them. Towns hold their markets side by side, so it is called by several threads and in no order.
+pub type AtStalls = Arc<dyn Fn(&Stall) + Send + Sync>;
 
 #[derive(Clone, Debug)]
 pub struct Coins { pub from: Party, pub to: Party, pub why: String, pub coin: Coin }
@@ -87,6 +97,11 @@ impl World {
 
     /// The same for debts that were given up for lost.
     pub fn let_go(&mut self) -> Vec<(DealId, Coin)> { std::mem::take(&mut self.bench.heard.let_go) }
+    /// And for what was meant to be made and came to nothing.
+    pub fn fell_short(&mut self) -> BTreeMap<(&'static str, GoodId), [f64; 2]> { std::mem::take(&mut self.bench.heard.fell_short) }
+
+    /// Calls this at every stall from tomorrow on. Whatever it does, nobody at the market can tell.
+    pub fn at_stalls(&mut self, hears: AtStalls) { self.bench.at_stalls = Some(hears); }
 
     /// What lies in all stores, by who has it and by good, when somebody listens.
     pub(crate) fn weigh_stores(&self) -> Vec<(&'static str, Vec<f64>)> {
@@ -217,6 +232,10 @@ impl Heard {
     pub(crate) fn sum(&mut self, who: Party, act: &BookAct, done: &BookDone) {
         if let (BookAct::WriteOff { deal, .. }, BookDone::Paid(lost)) = (act, done) { self.let_go.push((*deal, *lost)); }
         let (BookAct::Run { takes, gives, why, .. }, BookDone::Ran(share)) = (act, done) else { return };
+        if let (false, Some((good, much))) = (takes.is_empty(), gives.first()) {
+            let row = self.fell_short.entry((kind(who), *good)).or_default();
+            *row = [row[0] + much.to_f64(), row[1] + much.to_f64() * (1.0 - share)];
+        }
         for (g, a) in takes.iter().map(|(g, a)| (*g, -a.to_f64())).chain(gives.iter().map(|(g, a)| (*g, a.to_f64()))) { *self.sums.entry((kind(who), word(*why), g)).or_default() += a * share; }
     }
     /// Something that was carried out for somebody who is listened to.

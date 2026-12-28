@@ -20,6 +20,7 @@ use crate::yards::Yard;
 use base::*;
 use board::{Look, Tray};
 use books::{BookAct, Why};
+use cost::roll::Roll;
 use facts::Travels;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -253,8 +254,8 @@ pub struct TownFarm {
     pub told_seed: Day,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
-    /// Hands who have a part of their wage in corn: the promise, and pounds an hour of it.
-    pub board: Vec<(DealId, f32)>,
+    /// Those of its hands who have a part of their wage in corn. Who else is in its pay it asks the books each time ([`crate::week::held`]).
+    pub in_corn: Roll,
     /// How the farms stand in trade, and what they have to find within the month for what they had on trust.
     pub trust: board::TrustLine,
     pub bound: f32,
@@ -375,7 +376,7 @@ impl TownFarm {
             key: _, alive: _, began: _,
             // The barn, the coin and what lies about: it comes along with the land, by hectares, when purse and barn are open (`follows`, and
             // `ground::hand_over` for each tract).
-            purse: _, store: _, follows: _, first: _, ricks: _, gate: _, pens: _, slops: _, backlog: _, cleared_at: _, harvest: _, barns: _, let_share: _, farmed_ha: _, small: _, board: _,
+            purse: _, store: _, follows: _, first: _, ricks: _, gate: _, pens: _, slops: _, backlog: _, cleared_at: _, harvest: _, barns: _, let_share: _, farmed_ha: _, small: _, in_corn: _,
             // Counted anew on the land and in the barn that they have there: every day,
             need: _, level: _, bread: _, teams: _, hands: _, idle: _, ripe: _, heads: _, short: _, restock: _, corn_a_day: _, broke: _, breaks: _, carted: _, drew: _, account: _,
             // or every week, and the first time within a week.

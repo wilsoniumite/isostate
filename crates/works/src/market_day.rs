@@ -17,6 +17,7 @@ use crate::stores::stands;
 use base::*;
 use board::{Look, Tray};
 use books::Pledge;
+use cost::roll::Goes;
 use facts::{LoanKind, Ware};
 use market::{Ask, Bid};
 
@@ -440,13 +441,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
 /// as the work of its weeks takes.
 pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let Some(purse) = w.purse else { return };
-    let none = (Price::default(), Amount::NONE);
-    for p in &w.posts {
-        let hours = Amount::from_f64(p.want - p.have);
-        if p.want - p.have < 0.05 || !hours.is_some() { continue; }
-        let steps = [(Price::from_f64(p.usual), hours), none, none, none];
-        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
-    }
+    for p in w.posts.iter().filter(|p| p.want - p.have >= 0.05) { cost::hiring::as_ever(look, tray, (Party::Works(id), purse, w.town), p.trade, p.want - p.have, look.given(&HIRED_FOR)); }
 }
 
 /// What a works that has long stood buys and sells in a usual month, on the same evening: for whoever writes down what it owes and is
@@ -469,31 +464,15 @@ pub fn trades(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
 }
 
 /// So many hours a day of a trade fewer. Whoever came last goes first.
-pub fn let_go(id: WorksId, w: &mut Workplace, trade: TradeId, mut hours: f64, tray: &mut Tray, look: &Look) {
-    use books::{BookAct, Terms};
-    let who = Party::Works(id);
-    for n in (0..w.jobs.len()).rev() {
-        if hours <= 1e-6 { break; }
-        if w.jobs[n].trade != trade { continue; }
-        let job = w.jobs[n];
-        if job.hours <= hours * 1.02 {
-            tray.book(who, 0, BookAct::End { deal: job.deal });
-            w.jobs.remove(n);
-            hours -= job.hours;
-        } else {
-            let fewer = job.hours - hours;
-            let terms = Terms::Job { trade, hours_a_day: Amount::from_f64(fewer), wage: Price::from_f64(job.wage - job.keep) };
-            tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: Some(look.day + look.given(&HIRED_FOR) as i32) });
-            w.jobs[n].hours = fewer;
-            hours = 0.0;
-        }
-    }
-    if let Some(p) = w.post(trade) { w.posts[p].have = w.posts[p].own + w.posts[p].boys + w.jobs.iter().filter(|j| j.trade == trade).map(|j| j.hours).sum::<f64>(); }
+pub fn let_go(id: WorksId, w: &mut Workplace, trade: TradeId, hours: f64, tray: &mut Tray, look: &Look) {
+    let until = look.day + look.given(&HIRED_FOR) as i32;
+    w.jobs.fewer(trade, hours, Goes::Cut { until }, |_| false, |act| tray.book(Party::Works(id), 0, act));
+    if let Some(p) = w.post(trade) { w.posts[p].have = w.posts[p].own + w.posts[p].boys + w.jobs.hours_of(trade); }
 }
 
 /// Everybody goes home.
 pub fn let_all_go(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
-    for job in w.jobs.drain(..) { tray.book(Party::Works(id), 0, books::BookAct::End { deal: job.deal }); }
+    w.jobs.all_go(|act| tray.book(Party::Works(id), 0, act));
     for p in &mut w.posts { p.have = p.own + p.boys; }
 }
 

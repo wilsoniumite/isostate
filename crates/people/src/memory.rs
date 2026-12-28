@@ -20,6 +20,7 @@ use crate::making::Bench;
 use crate::own::Own;
 use crate::placed::{AtBank, Placed, PutIn};
 use base::*;
+use cost::roll::Roll;
 use serde::{Deserialize, Serialize};
 
 /// What all of a group have, use and do together: rooms, bread for a week, pounds a year. With twice the people it is twice as much.
@@ -92,8 +93,6 @@ pub(crate) struct Means {
     pub hungry_months: f32,
     /// What it has had of everything that heals, by place in `Kit::heals`.
     pub healed: Vec<Healed>,
-    /// And of everything that is used up, year by year. Only for its card.
-    pub table: crate::table::Table,
     /// What each grown person smoked in a year, some years ago and a generation ago: kilograms.
     pub smoked: [f32; 2],
     /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
@@ -160,7 +159,7 @@ pub(crate) struct Habits {
 pub(crate) struct Holds {
     pub jobs: Vec<Held>,
     /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
-    pub servants: Vec<Held>,
+    pub servants: Roll,
     pub leases: Vec<DealId>,
     /// Streets in which it lets rooms to others.
     pub lets: Vec<StreetId>,
@@ -312,7 +311,7 @@ impl Sums {
 }
 
 impl Means {
-    pub fn new(kit: &Kit, since: Day) -> Means {
+    pub fn new(kit: &Kit) -> Means {
         Means {
             skill: 1.0,
             learnt: [1.0; 2],
@@ -323,7 +322,6 @@ impl Means {
             body: 1.4,
             hungry_months: 0.0,
             healed: vec![Healed::default(); kit.heals.len()],
-            table: crate::table::Table::new(since),
             smoked: [0.0; 2],
             froze: 0.0,
             fresh: 0.0,
@@ -339,7 +337,7 @@ impl Means {
 
     /// Others live with them from now on, so many of all heads, and so many of all women who live with a man.
     pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32) {
-        let Means { skill, learnt, school, life, childhood, usual, body, hungry_months, healed, table, smoked, froze, fresh, inside, near, put_off, plans, wish, child_costs, died } = self;
+        let Means { skill, learnt, school, life, childhood, usual, body, hungry_months, healed, smoked, froze, fresh, inside, near, put_off, plans, wish, child_costs, died } = self;
         let t = theirs;
         for (x, y) in [
             (skill, t.skill), (school, t.school), (life, t.life), (childhood, t.childhood), (usual, t.usual), (body, t.body), (hungry_months, t.hungry_months), (froze, t.froze), (fresh, t.fresh),
@@ -348,7 +346,6 @@ impl Means {
         for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
         for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
         crate::cures::blend(healed, &t.healed, by_heads);
-        table.joins(&t.table, by_heads);
     }
 }
 
@@ -394,7 +391,7 @@ impl Holds {
             saved: _, lends: _, lent: _, trust: _, bound: _, turns: _,
         } = theirs;
         self.jobs.extend(jobs);
-        self.servants.extend(servants);
+        self.servants.joins(&servants);
         self.leases.extend(leases);
         for street in lets { if !self.lets.contains(&street) { self.lets.push(street); } }
         crate::shop::joins(&mut self.shops, &shops);

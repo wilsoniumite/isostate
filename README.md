@@ -43,8 +43,8 @@ not right yet:
 - **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
   what they could. Within a quarter of a year half and more of them stand idle. Nobody has played from 1750 through to them yet.
 - **Mac and Linux** pass every test, and nobody has played on either.
-- **It is slow, and gets slower.** A year of a whole region takes about half a minute at full speed at the beginning and several minutes after a
-  hundred years; one of a smaller region takes several times less.
+- **It is slow, and gets slower.** A year of the usual region, half a million people in some ten towns, takes half a minute or so at full speed at the beginning and some minutes after a
+  hundred years. A small region takes a third of that and a large one twice as much. The page on which a game begins says what it will be on your computer.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it
@@ -99,7 +99,7 @@ the economy fares.
 says at its head what it is for. Every life leaves one line of counts for each year behind, `vitals.csv`: `iso-run run` beside its sheet, a
 game that is played in its folder.
 
-`iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
+`iso-run run --stopwatch` prints where the time of each year went, and what one row of each list stands for. What was found with it, and
 what to change next, stands in `SPEED.md`.
 
 ## Handing it to somebody

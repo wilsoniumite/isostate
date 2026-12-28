@@ -16,7 +16,6 @@ use crate::group::Group;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Tray};
-use books::BookAct;
 use market::Bid;
 
 /// What a rich house here would look for: of the trades for which one studies, the cheapest of those
@@ -53,7 +52,7 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
     if !town.shelf.meets_today(ctx, ware) { return; }
     for g in groups.iter_mut() {
         let Some(purse) = g.purse else { continue };
-        let kept = |g: &Group| g.holds.servants.iter().filter(|s| Some(s.trade) != ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>();
+        let kept = |g: &Group| g.holds.servants.iter().filter(|s| Some(s.trade) != ctx.kit.serves).map(|s| s.hours).sum::<f64>();
         let (want, have) = (wants(ctx, town, g, trade), kept(g));
         if want > have * 1.05 + 1.0 {
             let most = g.net() * ctx.given(&PATRONS_GIVE) / (want * cost::WORK_DAYS).max(1e-9);
@@ -61,11 +60,9 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
             let spend = Coin::from_f64((g.sums.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&PATRONS_GIVE)));
             let days = ctx.luck(g.key, "how long a scholar stays").between(0.7, 1.3) * calendar::DAYS_IN_YEAR as f64;
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps: market::steps(Price::from_f64(usual), Amount::from_f64(want - have), 1.0).map(|(price, much)| (price.min(Price::from_f64(most)), much)), spend, days: days as i32, pledge: None });
-        } else if have > want * 1.2 + 1.0
-            && let Some(n) = g.holds.servants.iter().rposition(|s| Some(s.trade) != ctx.kit.serves)
-        {
-            let s = g.holds.servants.remove(n);
-            tray.book(g.party(), TAG_WORK, BookAct::End { deal: s.deal });
+        } else if have > want * 1.2 + 1.0 {
+            let who = g.party();
+            g.holds.servants.last_goes(|s| Some(s.trade) != ctx.kit.serves, |act| tray.book(who, TAG_WORK, act));
         }
     }
 }

@@ -347,9 +347,9 @@ impl People {
         // they died.
         if !first { theirs.inside = g.means.inside; } else if rest.is_some() { theirs.inside = 1.0 - village; }
         (theirs.near, theirs.died) = (g.means.near, g.means.died);
-        // Not told of them so far: how long they have been hungry, the frost they have slept out, and what they had to eat and to burn; and, where others are
-        // before them, how well they are used to live and how many children they would like.
-        (theirs.hungry_months, theirs.froze, theirs.table) = (g.means.hungry_months, g.means.froze, g.means.table.clone());
+        // Not told of them so far: how long they have been hungry, and the frost they have slept out; and, where others are before them, how well they are used
+        // to live and how many children they would like.
+        (theirs.hungry_months, theirs.froze) = (g.means.hungry_months, g.means.froze);
         if !first { (theirs.usual, theirs.wish, theirs.child_costs) = (g.means.usual, g.means.wish, g.means.child_costs); }
         g.means.joins(&theirs, part, of_wives);
         // Where nobody was before them they are as they were, to the last digit.

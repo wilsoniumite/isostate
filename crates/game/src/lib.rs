@@ -32,6 +32,7 @@
 //! | `inside`, `player` | all that the threads share, and picking it up | |
 //! | `alone` | a run with nobody looking | |
 //! | `pieces`, `paper`, `shelf` | files | |
+//! | `pace` | what a year will take on this computer, for the page on which a game begins | |
 //! | `vitals` | one line of counts for each year that is lived, `vitals.csv` in the folder of the game | |
 //!
 //! **A state is known by what led to it:** the beginning and the edits made up to its day
@@ -57,6 +58,7 @@ mod life;
 mod line;
 mod opened;
 mod orders;
+pub mod pace;
 mod paper;
 mod past;
 mod pieces;
@@ -67,6 +69,7 @@ pub mod vitals;
 pub use world::{Layer, Sketch, all_givens};
 
 pub use opened::Opened;
+pub use pace::Pace;
 
 pub mod shelf;
 pub use shelf::{Fits, KeptGame, KeptPlanet, Shelf};

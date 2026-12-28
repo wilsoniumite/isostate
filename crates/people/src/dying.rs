@@ -27,6 +27,7 @@ use crate::group::{Group, MEN, WOMEN, whole};
 use crate::town::{Ages, Cause, Ctx, Town};
 use crate::{cures, hours, sickness, using};
 use base::*;
+use board::BORN_WITHIN;
 
 /// What a hard life can add, in the order of [`Danger::adds`].
 const ADDS: [Cause; 7] = [Cause::Thin, Cause::Cold, Cause::Crowd, Cause::Water, Cause::Smoke, Cause::Fever, Cause::Tobacco];
@@ -201,7 +202,7 @@ fn widow(g: &mut Group, men: u32, dead: u32, luck: Chance) {
     if dead == 0 || wed == 0 || men == 0 { return; }
     let mut left = whole(dead as f64 * (wed as f64 / men as f64).min(1.0), luck.nth(0)).min(wed);
     // The older sooner: their husbands were older too.
-    let weights: Vec<f64> = g.grown.iter().map(|c| c.wed as f64 * (1.0 + 0.05 * (g.kind.born as f64 + 10.0 - c.born as f64).max(0.0))).collect();
+    let weights: Vec<f64> = g.grown.iter().map(|c| c.wed as f64 * (1.0 + 0.05 * ((g.kind.born + BORN_WITHIN) as f64 - c.born as f64).max(0.0))).collect();
     let all: f64 = weights.iter().sum();
     let many = left;
     for (i, (c, w)) in g.grown.iter_mut().zip(weights).enumerate() {

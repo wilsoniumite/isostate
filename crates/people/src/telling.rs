@@ -341,7 +341,6 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
 
-    blocks.extend(crate::table::turned(ctx, town, g));
     blocks.extend(crate::stores::card(ctx, town, g));
     blocks.extend(crate::placed::card(ctx, g));
 
@@ -804,7 +803,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         let learns: u32 = g.kids.iter().filter(|k| k.trade == Some(t)).map(|k| k.n[0] + k.n[1]).sum();
         if learns > 0 { out.push((format!("learns.{}", trade.name), learns as f64)); }
     }
-    let kept: f32 = g.holds.servants.iter().filter(|s| look.facts.trades[s.trade].study_years > 0.0).map(|s| s.hours).sum();
+    let kept: f32 = g.holds.servants.iter().filter(|s| look.facts.trades[s.trade].study_years > 0.0).map(|s| s.hours as f32).sum();
     if kept > 0.0 { out.push(("keeps.scholars".into(), kept as f64)); }
     for (level, name) in ["first", "high", "study"].iter().enumerate() {
         out.push((format!("school.{name}.asks"), g.sums.school_need[level] as f64));
