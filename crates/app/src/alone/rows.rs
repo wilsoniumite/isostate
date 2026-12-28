@@ -173,7 +173,9 @@ impl Rows {
             if l.long == 0 && was.long == 0 { continue; }
             let half = was.middle() / 2.0;
             // A step that nobody took stands there with a question mark: it has another name by now, or its day has not come.
-            let each = days.max(1) as f64 * ((l.each.len() + was.each.len()) as f64 / 2.0).max(1.0);
+            // The days that were measured had so many rows in the mean; those of a world that was put away long before had others.
+            let many = if self.day - start.day <= days { (l.each.len() + was.each.len()) as f64 / 2.0 } else { l.each.len() as f64 };
+            let each = days.max(1) as f64 * many.max(1.0);
             let steps: Vec<(&str, Option<f64>)> = l.steps.iter().map(|s| (*s, watched.of(s).map(|t| t * 1.0e6 / each))).collect();
             let costs = if days == 0 || steps.is_empty() { String::new() } else { format!("{:>8.1}  {}", steps.iter().filter_map(|s| s.1).sum::<f64>(), steps.iter().map(|(name, us)| us.map_or(format!("{name} ?"), |us| format!("{name} {us:.1}"))).collect::<Vec<_>>().join(", ")) };
             println!("  {:<18}{:>9}{:>9}{:>10}{:>10}{:>8}{:>10}{:>10}{:>10}  {:<46}{costs}", l.name, l.long, l.each.len(), short(l.mean()), short(l.middle()), l.below(half), was.each.len(), short(was.mean()), short(was.middle()), l.of);

@@ -37,9 +37,10 @@ pub struct AtBench {
     pub brings: f64,
 }
 
-/// Hours a week of a group: those that it has for benches, and pounds that one of rest is worth to it.
+/// Hours a week that a group has for benches, pounds that one of rest is worth to it, and those that all its benches have brought in a week of late, also the ones
+/// that it has given up and at which it only sells what is left.
 #[derive(Clone, Copy, Debug)]
-pub struct Spare { pub town: TownId, pub group: GroupId, pub hours: f64, pub rest: f64 }
+pub struct Spare { pub town: TownId, pub group: GroupId, pub hours: f64, pub rest: f64, pub brings: f64 }
 
 /// Work that hands could take up in a town, in hours a week of practised ones: asked for, offered, and asked for in vain; pounds for one of
 /// them; and how many of its own each group with hours to spare would need for one of those, if it could do it at all.
@@ -51,7 +52,7 @@ impl People {
     pub fn benches(&self, look: &Look) -> (Vec<AtBench>, Vec<Spare>) {
         let (mut all, mut spare) = (Vec::new(), Vec::new());
         self.seen_by(look, |ctx, town| for g in &town.groups {
-            spare.push(Spare { town: town.id, group: g.id, hours: spare_hours(g), rest: rest(town.times.rest, g) });
+            spare.push(Spare { town: town.id, group: g.id, hours: spare_hours(g), rest: rest(town.times.rest, g), brings: g.benches.iter().map(|b| b.brings()).sum() });
             let free = (g.purse.map_or(0.0, |p| ctx.look.books.coin(p).to_f64()) - g.bound as f64).max(0.0);
             let spends = free.min(g.turns as f64) + (free - free.min(g.turns as f64)) * 0.5;
             for b in &g.benches {

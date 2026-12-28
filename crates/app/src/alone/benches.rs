@@ -101,14 +101,11 @@ pub(crate) struct OpenBench {
 }
 
 pub(crate) fn open_benches(world: &World) -> Vec<OpenBench> {
-    let (benches, spare) = world.benches();
-    let mut brings: BTreeMap<GroupId, f64> = BTreeMap::new();
-    for b in &benches { *brings.entry(b.group).or_default() += b.brings; }
     // Of each group with hours to spare: those hours, and what an hour has to bring that it does something else.
     struct Idle { town: TownId, trade: Option<TradeId>, hours: f64, asks: f64 }
-    let idle: BTreeMap<GroupId, Idle> = spare.iter().filter_map(|s| {
+    let idle: BTreeMap<GroupId, Idle> = world.benches().1.iter().filter_map(|s| {
         let hours = world.thinks(Party::Group(s.group)).into_iter().find(|t| t.0 == "own.idle")?.1;
-        (hours > 0.0).then(|| (s.group, Idle { town: s.town, trade: world.board().groups[s.group].trade, hours, asks: s.rest.max(brings.get(&s.group).copied().unwrap_or(0.0) / s.hours.max(1.0)) }))
+        (hours > 0.0).then(|| (s.group, Idle { town: s.town, trade: world.board().groups[s.group].trade, hours, asks: s.rest.max(s.brings / s.hours.max(1.0)) }))
     }).collect();
     world.for_hands().into_iter().map(|c| {
         let here = || idle.values().filter(|i| i.town == c.town);
