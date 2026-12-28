@@ -922,18 +922,20 @@ impl Eye<'_> {
     }
 
     /// Who could break new ground here. The farm that hires reckons by the wage, and has as many hours as it has coin for. Families who have
-    /// ground here reckon an hour at what it would bring them elsewhere, and need half as many again: it is the sum by which they hold a
-    /// field at all ([`held::would_hold`]). They have the hours that they are idle in a year, and take no more than those would keep.
+    /// ground here break it in hours that they have over, and reckon one of those at what it is worth to them. For the work on it afterwards they need half as
+    /// many hours again as a great farm, each at what it would bring them elsewhere: it is the sum by which they hold a
+    /// field at all ([`held::would_hold`]). They take no more than the hours that they are idle in a year would keep.
     fn breakers(&self, gate: &Gate) -> Vec<Breaker> {
         let (tf, s) = (gate.tf, &gate.tf.small);
         let farm = Breaker { whose: Whose::Farm, hour: gate.hour[OTHER], saves: 0.0, hours: tf.could[0] as f64, ha: f64::INFINITY };
         let theirs = self.farm.own as f64 * held::fields_of(self.ground) as f64;
         if theirs < 0.1 || !s.shared { return vec![farm]; }
-        let more = 1.0 + self.look.given(&SMALL_HOURS);
-        let hour = if s.hour > 0.0 { s.hour as f64 } else { gate.tf.wage as f64 * self.look.given(&FIRST_PLACE) } * more;
+        let wage = (tf.wage as f64).max(1e-9);
+        let hour = if s.hour > 0.0 { s.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
+        let over = if s.over_at > 0.0 { s.over_at as f64 } else { hour };
         let keeps = s.idle as f64 * DAYS as f64 / (s.a_hectare as f64).max(20.0);
         let ha = keeps - (s.open[0] + s.takes[0] + s.fresh) as f64;
-        vec![farm, Breaker { whose: Whose::Families, hour, saves: 1.0 - hour / (gate.tf.wage as f64).max(1e-9), hours: tf.could[1] as f64, ha }]
+        vec![farm, Breaker { whose: Whose::Families, hour: over, saves: 1.0 - hour * (1.0 + self.look.given(&SMALL_HOURS)) / wage, hours: tf.could[1] as f64, ha }]
     }
 
     /// Hands ground over from the use that leaves least to the one that leaves most, as far

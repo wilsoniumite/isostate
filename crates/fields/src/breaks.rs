@@ -226,8 +226,10 @@ pub(crate) fn split(f: &mut Fields, i: usize, into: &[(usize, f32)]) {
 pub(crate) fn week(look: &Look, town: TownId, tf: &TownFarm, s: &mut held::Small) -> f32 {
     let year = DAYS as f32;
     let on_land = |g: &board::GroupLine| g.town == town && g.gone.is_none() && g.lives_on == board::LivesOn::Land;
-    let idle: f32 = look.board.groups_alive().filter(|(_, g)| on_land(g)).map(|(_, g)| g.spare_hours.max(0.0)).sum::<f32>() * WORKING + tf.broke[1];
+    let (over, worth) = look.board.groups_alive().filter(|(_, g)| on_land(g)).map(|(_, g)| (g.spare_hours.max(0.0), g.hour.max(0.0))).fold((0.0f32, 0.0f32), |a, (n, hour)| (a.0 + n, a.1 + n * hour));
+    let idle = over * WORKING + tf.broke[1];
     s.idle = if s.idle <= 0.0 { idle } else { s.idle + (idle - s.idle) * 7.0 / year };
+    if over > 0.0 { let now = worth / over; s.over_at = if s.over_at <= 0.0 { now } else { s.over_at + (now - s.over_at) * 7.0 / year }; }
     s.fresh *= 1.0 - 7.0 / year;
 
     // What somebody has staked out on land that has come under another town, or that a lake has covered, is no longer his here.

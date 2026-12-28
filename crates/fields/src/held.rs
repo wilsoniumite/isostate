@@ -119,8 +119,9 @@ pub struct Small {
     pub takes: [f32; 2],
     pub fresh: f32,
     /// Hours a day that those who live from the land have no use for, and those among them that they give to new ground: the mean of a
-    /// year, for the winter is long and the harvest short.
+    /// year, for the winter is long and the harvest short. And pounds that one of them is worth to those who have them.
     pub idle: f32,
+    pub over_at: f32,
 }
 
 /// What one group has of it.
@@ -1201,7 +1202,7 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.seed, h.sown, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour, s.idle, s.fresh]).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.care, h.seed, h.sown, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour, s.idle, s.over_at, s.fresh]).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
     if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }
