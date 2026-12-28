@@ -314,11 +314,11 @@ pub(crate) struct Outcrop { pub bed: BedId, pub at: Spot, pub town: usize, pub l
 /// at it, or else the one where it lies least deep. Anybody can see who walks about what shows; of what
 /// does not a country knows only where somebody has bored ([`board::Past::found`]).
 pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
-    let old = mine::Workings::of_old(opening);
+    let (old, lands) = (mine::Workings::of_old(opening), look.land.large_lands());
     let mut out = Vec::new();
     for (bed, lode) in look.land.beds.iter() {
         let mut best: Vec<(usize, f64, Working, Spot)> = Vec::new();
-        for (town, far, at) in spots_of(look, opening, bed, lode).into_iter().filter(|s| s.1 <= FAR_M) {
+        for (town, far, at) in spots_of(look, opening, &lands, bed, lode).into_iter().filter(|s| s.1 <= FAR_M) {
             // How deep it lies there by now, for somebody may have dug down to it long ago.
             let Some(lode) = look.land.lode_top_m(bed, at).and_then(|_| mine::next_ore(look, bed, at, old.near(look, bed, at))) else { continue };
             // Every five metres of rock on top are worth a kilometre's walk.
@@ -334,12 +334,19 @@ pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     out
 }
 
-/// Where one gets at a bed that somebody can see or has bored into: of every spot the town to which it is nearest, and how far that is.
-pub(crate) fn spots_of(look: &Look, opening: &Opening, bed: BedId, lode: &land::Lode) -> Vec<(usize, f64, Spot)> {
+/// Where one gets at a bed that somebody can see or has bored into: of every spot the town to which it is nearest, and how far that is. Not over
+/// a sea: nobody has gone there yet (`lands` are [`land::Land::large_lands`]).
+pub(crate) fn spots_of(look: &Look, opening: &Opening, lands: &[Option<TractId>], bed: BedId, lode: &land::Lode) -> Vec<(usize, f64, Spot)> {
     let bored = || opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
     let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else if bored() { under_towns(lode, opening) } else { return Vec::new() };
     let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
-    spots.into_iter().filter_map(|at| nearest(at).map(|t| (t, opening.towns[t].at.far(at), at))).collect()
+    spots.into_iter().filter_map(|at| nearest(at).filter(|t| one_walks(look, lands, opening.towns[*t].at, at)).map(|t| (t, opening.towns[t].at.far(at), at))).collect()
+}
+
+/// Is there no sea between two spots? An island is of any coast.
+pub(crate) fn one_walks(look: &Look, lands: &[Option<TractId>], a: Spot, b: Spot) -> bool {
+    let on = |s: Spot| look.land.tract_at(s).and_then(|t| lands.get(t.index()).copied().flatten());
+    on(a).is_none_or(|here| on(b).is_none_or(|there| here == there))
 }
 
 /// Where a shaft would go down to a bed that shows nowhere: on the side of each town near by, a little
