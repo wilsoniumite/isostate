@@ -851,7 +851,7 @@
 "record.many.merchants_began" = "{1} dealers set up in {0}"
 "record.died.year" = "Hunger and want took {0} lives in {2}, {1} of all deaths"
 "record.left.town" = "{1} more people left {0} this year than came, {2} of its people"
-"record.left.to" = "Most of them went to {0}"
+"record.left.to" = "More of them went to {0} than anywhere else"
 "record.left.region" = "{0} people left the country by ship this year, {1} of all"
 "record.idle" = "{0} of what workshops and factories could make isn't made. They have room for {1} more workers"
 "record.idle.closed" = "Counted by the workers they have room for, {0} of them are closed"

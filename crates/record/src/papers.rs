@@ -294,7 +294,7 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
         TownOvertook if h.said.word.0.starts_with("record.once.town_f") => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.people", n, Unit::Count)),
         Hunger => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.hungry", n, Unit::Count)),
         Settlers => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.settlers", n, Unit::Count)),
-        HarvestPoor | HarvestGood => said(Unit::Share).map_or_else(by_size, |n| number("news.earned.harvest", n, Unit::Share)),
+        HarvestPoor | HarvestGood if h.said.word.0.starts_with("fields.harvest.") => said(Unit::Share).map_or_else(by_size, |n| number("news.earned.harvest", n, Unit::Share)),
         PriceRan if touched.is_some() => said(Unit::Ratio).or_else(|| beside_the_usual(h)).map_or_else(by_size, |n| number("news.earned.price", n, Unit::Ratio)),
         WorksOpened | WorksGrew | WorksChanged | WorksReopened | WorksClosed | WorksSold | WorksSlack | MineSunk | MineSpent => {
             let works = h.of.iter().find_map(|t| if let Thing::Works(w) = t { Some(*w) } else { None });

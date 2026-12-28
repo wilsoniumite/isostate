@@ -162,7 +162,11 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
         TownOvertook if word.starts_with("record.once.town_passes") || word.starts_with("record.once.town_falls") => Some(People(count(0)? * 0.2)),
         // From how many it fell to how many.
         TownOvertook if count(1).is_some() => Some(People((count(0)? - count(1)?).max(1.0) * 1.1)),
-        HousesFell | HousesBuilt => Some(People(count(0)? * A_FAMILY * 0.4)),
+        HousesFell => Some(People(count(0)? * A_FAMILY * 0.4)),
+        // Nobody loses by a new house or by a sale: whoever lives there has a better roof, and the coin has another owner. Weighed as a loss, a field for a
+        // hundred pounds stood in the paper of a small country every eleventh day.
+        HousesBuilt => Some(People(count(0)? * A_FAMILY * 0.1)),
+        LandSold => last(0.1),
         // By what it cost, which its teller gives as the root of years of pay in tens: water in the street
         // is mended with a broom and some lime, and whoever loses a year's pay has a family to feed.
         Flood if word == FLOOD => Some(People(years * A_FAMILY)),
@@ -195,7 +199,7 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
         // Of the fields that wait for seed today. What comes of it is told again at the harvest.
         HarvestPoor if word.starts_with("fields.seed") => Some(People(c.town(h) * share()? * 0.1)),
         HarvestPoor => Some(People(c.town(h) * share()? * 0.2)),
-        LandSold | LandTaken => last(1.0),
+        LandTaken => last(1.0),
         // By how much a tax or a rate moved: what it brings now, less what it brought.
         LawChanged if word.starts_with("state.rate") || word.starts_with("state.taxes") => {
             let times = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Ratio) = a { Some(*n) } else { None }).filter(|t| *t > 0.0)?;
