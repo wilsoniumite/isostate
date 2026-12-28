@@ -680,6 +680,9 @@ impl Building {
 
     /// Once a year, while it is being laid: what would go by it today, and what should be asked for it? A line takes years, and what was carried when it was drawn up
     /// is an old story by then: one stood still as not worth its rest by the loads of five years before, while a third more went that way.
+    ///
+    /// Each year's answer counts as much as every one before it, and no more. Carting is dear in one year and cheap in the next, and a line serves for forty: one that was
+    /// two thirds dug was given up for what a tonne cost by the road in one spring.
     fn reckons_anew(&mut self, look: &Look, i: usize) {
         let c = &self.companies[i];
         // Of a longer line only the whole can say what its first piece will bring.
@@ -690,8 +693,10 @@ impl Building {
         let (id, beside) = (p.id, beside(look, &Some(gains)));
         self.companies[i].gains = Some(gains);
         let Some(p) = self.project_mut(id) else { return };
+        let years = 1.0 + look.day.years_since(p.since).floor().max(1.0);
+        let on = |was: f64, now: f64| was + (now - was) / years;
         // Whatever it is, it is not nothing: a plan without a yearly sum is one of which nobody can say what it brings.
-        (p.plan.a_year, p.beside, p.toll, p.fresh) = (Coin::from_f64((tolls - upkeep).max(1.0)), beside, toll, true);
+        (p.plan.a_year, p.beside, p.toll, p.fresh) = (Coin::from_f64(on(p.plan.a_year.to_f64(), tolls - upkeep).max(1.0)), on(p.beside, beside), toll, true);
     }
 
     /// Begins the next piece, with all the coin there is for it.
