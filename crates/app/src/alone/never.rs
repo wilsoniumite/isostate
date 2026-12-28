@@ -572,7 +572,7 @@ impl<'a> Seen<'a> {
         let known = |r: &&RecipeId| self.ideas_of(**r).iter().all(|i| board.knows(town, *i));
         let (recipe, [goods, hours]) = all.iter().filter(known).filter_map(|r| Some((*r, sums(*r)?))).min_by(|a, b| (a.1[0] + a.1[1]).total_cmp(&(b.1[0] + b.1[1])))?;
         let fetches = price(self.facts.recipes[recipe].main())?;
-        if goods + hours <= fetches { return Some(Gate::Says("its stuff and hours would pay, but not its plant, its fuel and the way there".into())); }
+        if goods + hours <= fetches { return Some(Gate::Says("stuff and hours would pay, but not plant, fuel and the way there".into())); }
         let mut paid = BTreeMap::new();
         self.share_out(town, recipe, goods, hours, 4, &mut paid);
         let (p, share) = Seen::most_of(&paid)?;
@@ -921,7 +921,7 @@ fn tell(s: &Seen, how: &How) -> Result<(), String> {
     let mut gates: Vec<(Gate, Vec<&str>)> = gates.into_iter().collect();
     gates.sort_by(|a, b| b.1.len().cmp(&a.1.len()).then(a.0.cmp(&b.0)));
     println!("\nThe gates, and how much of the list hangs on each");
-    for (gate, on) in &gates { println!("  {:>4}  {:<56} {}{}", on.len(), s.gate(gate), on.iter().take(8).copied().collect::<Vec<_>>().join(", "), if on.len() > 8 { " and others" } else { "" }); }
+    for (gate, on) in &gates { println!("  {:>4}  {:<64}  {}{}", on.len(), s.gate(gate), on.iter().take(8).copied().collect::<Vec<_>>().join(", "), if on.len() > 8 { " and others" } else { "" }); }
     if let Some(out) = &how.out {
         let cell = |t: &str| format!("\"{}\"", t.replace('"', "'"));
         let year = |y: Option<i32>| y.map_or(String::new(), |y| y.to_string());

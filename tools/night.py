@@ -3,6 +3,8 @@ import datetime, glob, math, os, re, shutil, subprocess, sys
 from iso import MAIN, PROOFS, Country, Queue, last_words, name_of, planets, program
 from goals import FIGURES, figure, written, years
 COUNTRIES = ['5:1+100', '7:1+100', '5s:1+100', 'c:1+100', '7n:1+100', '5@1850:1+50', 'h:1+100']
+# Of these it is asked what they never had: one with coal and one without.
+NEVER = ['5:1', '7:1']
 # What stands on the page. The decades have the rest.
 PAGE = ['hectares under the plough', 'share of the land that is wild', 'ideas that somebody works by', 'share of that work done by them', 'hands at water and wind', 'hands at steam, engine and wire',
         'works at work', 'done of what they could do', 'invested, of all that is made', 'people who live off the land', 'each of them feeds', 'people in towns',
@@ -30,6 +32,11 @@ commit = f'the program {name_of(built)}' if os.environ.get('ISO_PROGRAM') else s
 planets(exe, countries); queue = Queue()
 for c in sorted(countries, key=lambda c: -c.threads): queue.live(exe, c, f'{folder}/lives', ['--hours', str(hours), '--keep-at', '1775,1800,1825'])
 queue.wait()
+away = {c.key: w[-1] for c in countries if c.key in NEVER and (w := sorted(glob.glob(f'{folder}/lives/{c.file}-*.world')))}
+for c in countries:
+    # As it stood when it was put away last: with --to it would go on living.
+    if c.key in away: a = c.args(); i = a.index('--to'); queue.run([exe, 'never', *a[:i], *a[i + 2:], '--take-up', away[c.key], '--out', f'{folder}/never-{c.file}.csv'], f'{folder}/never-{c.file}.txt', 4)
+queue.wait()
 
 # ---------------------------------------------------------------- the page
 lived = {c.key: years(f'{folder}/lives', c) for c in countries}
@@ -43,6 +50,12 @@ for c in countries:
     # The program itself marks what grew by more than half for each head within ten years (game::vitals).
     grew = re.findall(r'^  ! (\w+)\s+(\S+) times, .*?(\d{4}) to (\d{4})$', text, flags=re.M)
     if grew: red.append(f'{c.key}: ' + ', '.join(f'{k} {t} times {a} to {b}' + (f' ({KNOWN[k]})' if k in KNOWN else '') for k, t, a, b in grew))
+
+
+def gates(c, most=5):
+    """What a country could have had for twenty years and never had, by the gates on which most of it hangs."""
+    text = open(f'{folder}/never-{c.file}.txt', encoding='utf-8', errors='replace').read().partition('\nThe gates')[2]
+    return '; '.join(f'{n} {gate}' for n, gate in re.findall(r'^ +(\d+)  (.+?)(?:  +|$)', text, flags=re.M)[:most]) or f'it came to nothing: {folder}/never-{c.file}.txt'
 
 
 def moved():
@@ -59,6 +72,7 @@ def moved():
 page += [f'# The night to {today}: {commit}', '', 'What grew by more than half for each head within ten years, by country (in brackets the piece that is to mend it):', '']
 page += [f'- {r}' for r in red] or ['- nothing']
 page += ['', f'What moved most since {os.path.basename(before)}:' if before else 'There is no night before to hold it against.', ''] + [f'- {m}' for m in (moved() if before else [])]
+if away: page += ['', 'What could have been for twenty years and never was, by what stands in its way (never-*.txt beside this page has the list):', ''] + [f'- {c.key} in {away[c.key][-10:-6]}: {gates(c)}' for c in countries if c.key in away]
 # The first year, and the last or the mean of the last ten.
 ends = lambda rows, read, fold, form: f'{written(form, figure(rows[:1], read, fold))} > {written(form, figure(rows[-10:], read, fold))}' if rows else '-'
 wide = {k: max([len(k), 11] + [len(ends(r, *f[1:])) for f in rows if f[0] in PAGE]) for k, r in lived.items()}
@@ -77,5 +91,5 @@ open(f'{folder}/decades.md', 'w', encoding='utf-8', newline='\n').write('\n'.joi
 
 # Countries that were put away are large: those of the last two nights are enough.
 for old in sorted(glob.glob(f'{NIGHTS}/*/'), key=os.path.getmtime)[:-2]:
-    for w in glob.glob(f'{old}/lives/*.world*'): os.remove(w)
+    for w in glob.glob(f'{old}/lives/*.world*') + glob.glob(f'{old}/lives/*.record'): os.remove(w)
 print('\n'.join(page)); print(f'\n{folder}/night.md, and decades.md beside it')
