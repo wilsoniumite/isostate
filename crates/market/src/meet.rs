@@ -844,4 +844,17 @@ mod tests {
         assert_eq!(offers, [400.0, 5.0]);
         assert_eq!(crate::use_in_vain(&bids[..2], &had[..2])[1], None);
     }
+
+    /// Whoever has the only boats and wants three more finds nobody who sells him any, whatever he asks for his own. Where somebody else has one it is to
+    /// be had, and too dear for him.
+    #[test]
+    fn nobody_sells_to_himself() {
+        let bids = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::NO_TRUST)];
+        let own = Ask { who: bids[0].who, ..ask(1, 0.5, 7000.0) };
+        for (asks, short) in [(vec![own.clone()], 3.0), (vec![own, ask(2, 0.5, 7000.0)], 0.0)] {
+            for m in [meet(&asks, &bids, OnTrust::default(), Chance::new(7)), posted(&asks, &bids, OnTrust::default(), Chance::new(7))] {
+                assert_eq!((m.short.to_f64(), m.price, m.next.is_some()), (short, None, short == 0.0));
+            }
+        }
+    }
 }
