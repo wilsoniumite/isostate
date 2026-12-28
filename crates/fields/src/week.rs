@@ -817,10 +817,9 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         // What it adds to their harvests, and not a share more than it cost last week: that climbed without an end.
         if prices[n].is_some() && left > 0.0 { tf.wants.push(Want { good, amount: left * 0.25, worth: worth[n] / wish[n], day: 0, sows: false }); }
     }
-    let whole = takes.whole();
-    if whole.is_empty() { return; }
+    if takes.whole().is_empty() { return; }
     if let Some(store) = tf.store {
-        out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: whole, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
+        use_up(&takes, town, store, out);
         for i in list {
             let farm = &rows.farms[*i as usize];
             let share = [0, 1, 2].map(|n| if takes_it(farm, n) { share[n] } else { 0.0 });

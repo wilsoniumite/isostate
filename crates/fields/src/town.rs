@@ -258,6 +258,9 @@ pub struct TownFarm {
     /// How the farms stand in trade, and what they have to find within the month for what they had on trust.
     pub trust: board::TrustLine,
     pub bound: f32,
+    /// What the teams and machines have used of the barn this morning. The beasts are fed out of what is left.
+    #[serde(skip)]
+    pub drew: Load,
     /// What has come and gone outside the books since the world was last begun or read ([`crate::account`]).
     #[serde(skip)]
     pub account: crate::account::Account,
@@ -381,7 +384,7 @@ impl TownFarm {
 }
 
 /// Goods to be entered in the books together.
-#[derive(Clone, Default)]
+#[derive(Clone, Debug, Default)]
 pub struct Load(pub Vec<(GoodId, f32)>);
 impl Load {
     pub fn add(&mut self, good: GoodId, n: f32) {
@@ -395,6 +398,13 @@ impl Load {
     pub fn whole(&self) -> Vec<(GoodId, Amount)> {
         self.0.iter().map(|(g, n)| (*g, Amount::from_f64(*n as f64))).filter(|(_, n)| n.is_some()).collect()
     }
+}
+
+/// What a farm has used up is taken out of its barn, each thing by itself: hay for a cow and meal for a pig do not need one another, and a run in the books does
+/// only as much of all as there is of the scarcest. Written as one, a day on which the hay was gone fed every beast of the town for nothing: on planet 7 half
+/// of the corn that they ate in 1752 was never taken out of any barn.
+pub(crate) fn use_up(what: &Load, town: TownId, store: StoreId, out: &mut Tray) {
+    for good in what.whole() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: vec![good], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
 }
 
 /// Of what nobody bought and would spoil, the part that a pig can still eat.
@@ -547,10 +557,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
             for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
             tf.account.took(lay, Way::Teams, &Load::default(), &used);
-            let takes = used.whole();
-            if !takes.is_empty() {
-                out.book(Party::Farms(TownId(t as u32)), TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
-            }
+            use_up(&used, TownId(t as u32), store, &mut out);
+            tf.drew = used;
             out
         })
         .collect();
@@ -626,7 +634,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         for (_, n) in order {
             let (k, dry) = list[n];
             let good = lay.goods[k as usize];
-            let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - crate::seed::in_barn(lay, tf, k);
+            let there = look.books.has(store, good).to_f64() as f32 - tf.drew.of(good) - eaten.of(good) - crate::seed::in_barn(lay, tf, k);
             let takes = (lacks / dry).min(there).max(0.0);
             eaten.add(good, takes);
             lacks -= takes * dry;
@@ -810,8 +818,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     if droves > 0.0 { work(tf, OTHER, droves, 0.0); }
     tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / 30.0;
 
-    let takes = eaten.whole();
-    if !takes.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
+    use_up(&eaten, town, store, &mut out);
     let gives = brought.whole();
     if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     crate::yards::run(look, lay, town, tf, store, &mut out);
