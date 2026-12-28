@@ -7,33 +7,33 @@ use books::Why;
 use facts::Ware;
 
 pub(super) const LIST: &[Measure] = &[
-    // What it costs here, now, to buy one.
+    // What one cost here: what was paid in the month, each market weighed by what was sold on it, and not what the last of them asked. One
+    // market day stood for a whole month once, and a week in which fruit was scarce made it a fifth of all that the country produced.
     Measure::new("price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("sold"), |s, put| {
-        wares(s, |t, w, l| if let Some(p) = l.price { put(At::TownWare(t, w), p.to_f64() as f32); });
+        wares(s, |t, w, l| if let Some(p) = l.went_for() { put(At::TownWare(t, w), p.to_f64() as f32); });
     }),
     // What those paid for it who use it themselves, and no merchant who sells it again.
     Measure::new("use_price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("used"), |s, put| {
         wares(s, |t, w, l| if let Some(p) = l.use_paid { put(At::TownWare(t, w), p.to_f64() as f32); });
     }),
-    // What it would cost to make here by the cheapest way known here.
+    // What it would cost to make here by the cheapest way known here, whatever comes along with it bearing its part ([`board::Shown`]).
     Measure::new("cost", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("made"), |s, put| {
         costs(s, |t, w, l| if let Some(c) = l.cost { put(At::TownWare(t, w), c.to_f64() as f32); });
     }),
     Measure::new("made", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.made)).nought(),
     Measure::new("used", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.used)).nought(),
     Measure::new("sold", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
-    // Wanted at the old cost and not to be had.
+    // Wanted at the old cost and not to be had, by whomever: users, dealers who would carry it off or lay it by, and people who only fill a
+    // store. For whoever makes it they are customers alike. What people went without is `unmet`.
     Measure::new("short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.short)).nought(),
     // What those went without who would have used it here: neither merchants who would carry it off, whose customers are counted
     // in the other town, nor whoever only wants to fill a store and asks for the same again each week.
-    Measure::new("unmet", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| (l.lacking_here() - l.to_keep).at_least_none())).nought(),
+    Measure::new("unmet", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.users_lack())).nought(),
+    // And all the rest of what was wanted in vain: orders of dealers, and stores that somebody would fill.
+    Measure::new("dealers_short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |_, _| {}).two("short", "unmet", beyond).nought(),
     // All that was wanted here for use. A song and a haircut are used as they are sold, and nobody writes that down a second time.
     Measure::new("demand", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| {
-        wares(s, |t, w, l| {
-            let gone_at_once = matches!(s.facts.wares[w], Ware::Good(g) if s.facts.goods[g].spoils_a_day > 0.99);
-            let used = if gone_at_once { l.used.max(l.sold) } else { l.used };
-            if let Some(v) = a_year(used + (l.lacking_here() - l.to_keep).at_least_none()) { put(At::TownWare(t, w), v); }
-        });
+        wares(s, |t, w, l| if let Some(v) = a_year(used_up(s, w, l) + l.users_lack()) { put(At::TownWare(t, w), v); });
     })
     .nought(),
     // Brought from other towns and sent to them.
@@ -49,7 +49,7 @@ pub(super) const LIST: &[Measure] = &[
     // How far the price lies above what making it costs.
     Measure::new("price_over_cost", Unit::Share, TownWares, Sides, Mean, Mean, |s, put| {
         costs(s, |t, w, l| {
-            let price = s.board.wares[(t, w)].price.map(|p| p.to_f64() as f32);
+            let price = s.board.wares[(t, w)].went_for().map(|p| p.to_f64() as f32);
             if let Some(v) = over(price, l.cost.map(|c| c.to_f64() as f32)) { put(At::TownWare(t, w), v); }
         });
     })
@@ -59,11 +59,11 @@ pub(super) const LIST: &[Measure] = &[
     })
     .two("made", "used", less),
     Measure::new("balance", Unit::OfGoodAYear, TownWares, Sides, Mean, Add, |_, _| {}).two("made", "demand", less),
-    // Of all that was wanted, the share that was not to be had.
+    // Of all that was wanted for use, the share that was not to be had.
     Measure::new("want", Unit::Share, TownWares, Even, Mean, Mean, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = share(a_year(l.short), a_year(l.sold)) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = share(a_year(l.users_lack()), a_year(used_up(s, w, l))) { put(At::TownWare(t, w), v); });
     })
-    .two("short", "sold", share),
+    .two("unmet", "demand", |unmet, all| share(unmet, less(all, unmet))),
     // How long the stores would last.
     Measure::new("stores", Unit::Weeks, TownWares, Ratio, Mean, Mean, |s, put| {
         wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), a_year(l.used)) { put(At::TownWare(t, w), v); });
@@ -120,6 +120,8 @@ fn share(short: Option<f32>, sold: Option<f32>) -> Option<f32> {
     let (short, sold) = (short.unwrap_or(0.0).max(0.0), sold.unwrap_or(0.0).max(0.0));
     (short + sold > 0.0).then(|| short / (short + sold))
 }
+/// What of a sum is not in one of its parts.
+fn beyond(all: Option<f32>, part: Option<f32>) -> Option<f32> { all.map(|a| (a - part.unwrap_or(0.0)).max(0.0)) }
 fn weeks(stored: Option<f32>, used: Option<f32>) -> Option<f32> {
     let used = used.filter(|u| *u > 0.0)?;
     Some(stored.unwrap_or(0.0) / used * (DAYS_IN_YEAR as f32 / 7.0))
@@ -133,6 +135,12 @@ fn times(amount: Option<f32>, price: Option<f32>) -> Option<f32> { both(amount, 
 
 fn a_year(month: Amount) -> Option<f32> { month.is_some().then(|| (month.to_f64() * MONTHS_A_YEAR) as f32) }
 
+/// A song and a haircut are used as they are sold, and nobody writes that down a second time. Nor does anybody write down what hours, rooms and
+/// loans are used for: they are used by whoever has bought them.
+fn used_up(s: &Sight, w: WareId, l: &WareLine) -> Amount {
+    match s.facts.wares[w] { Ware::Good(g) if s.facts.goods[g].spoils_a_day <= 0.99 => l.used, _ => l.used.max(l.sold) }
+}
+
 /// Every ware of every town that stands.
 fn wares(s: &Sight, mut each: impl FnMut(TownId, WareId, &WareLine)) {
     let rows = s.board.wares.rows();
@@ -142,12 +150,12 @@ fn wares(s: &Sight, mut each: impl FnMut(TownId, WareId, &WareLine)) {
 }
 
 /// Every good that somebody could make, in every town that stands.
-fn costs(s: &Sight, mut each: impl FnMut(TownId, WareId, &board::CostLine)) {
+fn costs(s: &Sight, mut each: impl FnMut(TownId, WareId, &board::Shown)) {
     let rows = s.board.costs.rows().min(s.board.wares.rows());
     for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
         for (g, line) in s.board.costs.row(t).iter().enumerate() {
-            if line.cost.is_none() { continue; }
-            if let Some(w) = s.facts.find.good_ware.get(GoodId::new(g)) { each(t, *w, line); }
+            if line.shown.cost.is_none() { continue; }
+            if let Some(w) = s.facts.find.good_ware.get(GoodId::new(g)) { each(t, *w, &line.shown); }
         }
     }
 }
@@ -157,7 +165,7 @@ fn amounts(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
 }
 
 fn worth(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
-    wares(s, |t, w, l| if let Some(v) = times(a_year(of(l)), l.price.map(|p| p.to_f64() as f32)) { put(At::TownWare(t, w), v); });
+    wares(s, |t, w, l| if let Some(v) = times(a_year(of(l)), l.went_for().map(|p| p.to_f64() as f32)) { put(At::TownWare(t, w), v); });
 }
 
 fn workers(s: &Sight, put: Put) {
@@ -174,7 +182,7 @@ fn workers(s: &Sight, put: Put) {
 
 /// The mean over the towns that make a good, by how much each makes. Where nobody makes it
 /// yet, the mean of what it would cost in all towns that could.
-fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::CostLine) -> Option<f64>) {
+fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::Shown) -> Option<f64>) {
     // Sum and weight over the makers, then over all.
     let mut sums = vec![[0.0f64; 4]; s.facts.wares.len()];
     costs(s, |t, w, l| {

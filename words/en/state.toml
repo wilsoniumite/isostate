@@ -83,6 +83,7 @@
 "state.council.ends" = "{0} gives up its council"
 "state.because.can_pay" = "There is enough to tax to pay its clerks"
 "state.because.cannot_pay" = "There is not enough to tax to pay its clerks"
+"state.because.no_clerks" = "It could pay its clerks, but for a year nobody has worked at its desks"
 "state.because.seat_gone" = "The town it sat in is gone"
 
 "state.buys" = "The state buys {0} from its owners for {1}"
@@ -113,6 +114,7 @@
 "state.borrows" = "The government borrows {0}, at {1} a year"
 "state.because.chest_low" = "Its chest would not last the month"
 "state.because.for_towns" = "Towns ask it for a loan to build water works, drains and schools"
+"state.because.chest_and_towns" = "Its chest would not last the month, and {0} of it is for towns that build water works, drains and schools"
 "state.lends" = "The government lends {0} {1} for {2}"
 "state.because.saves_long" = "Out of its rate the town would have saved for it for {0}"
 "state.short" = "The treasury cannot pay all it has promised"

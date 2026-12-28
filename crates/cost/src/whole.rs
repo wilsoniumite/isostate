@@ -36,7 +36,7 @@ use crate::run::{Practice, burnt, current, has_office, office};
 use crate::sum::{Had, NEVER, Size, Sum};
 use crate::town::{Shelf, Town};
 use base::*;
-use board::CostLine;
+use board::{CostLine, Shown};
 use facts::Task;
 use std::cell::Cell;
 
@@ -78,6 +78,8 @@ pub(crate) struct Closing<'c> {
     later: Vec<RecipeId>,
     /// The same as `made` for what a run is done for, if what falls off beside it brought no more than its part ([`Closing::in_earnest`]).
     fair: Vec<Option<Made>>,
+    /// And of everything that comes of a run, for whoever shows a cost ([`board::Shown`]).
+    shown: Vec<Option<Made>>,
     earnest: bool,
 }
 
@@ -189,6 +191,7 @@ impl<'c> Closing<'c> {
             queued: vec![false; facts.recipes.len()],
             later: Vec::new(),
             fair: vec![None; facts.goods.len()],
+            shown: vec![None; facts.goods.len()],
             earnest: false,
         }
     }
@@ -392,12 +395,17 @@ impl<'c> Closing<'c> {
                 continue;
             };
             let cost = (bears / one.1).max(town.least(one.0));
-            if n < from && !self.earnest {
-                let cost = (fair / one.1).max(town.least(one.0));
-                let known = &mut self.fair[one.0.index()];
-                if known.is_none_or(|m| cost < m.cost) { *known = Some(Made { cost, recipe, sum: sum.times(cost / all), share: cost / all }); }
+            let made = |cost: f64| Made { cost, recipe, sum: sum.times(cost / all), share: cost / all };
+            if !self.earnest {
+                let lower = |known: &mut Option<Made>, bears: f64| {
+                    let its_part = made((bears / one.1).max(town.least(one.0)));
+                    if known.is_none_or(|m| its_part.cost < m.cost) { *known = Some(its_part); }
+                };
+                if n < from { lower(&mut self.fair[one.0.index()], fair); }
+                // The parts of all of them are the whole cost, also of a run that brings less than it takes.
+                lower(&mut self.shown[one.0.index()], if n < from && main > 0.0 { all * main / (main + beside) } else { bears });
             }
-            self.sinks(one.0, Made { cost, recipe, sum: sum.times(cost / all), share: cost / all });
+            self.sinks(one.0, made(cost));
         }
     }
 
@@ -472,23 +480,20 @@ impl<'c> Closing<'c> {
             if known > 0.0 && own.is_finite() && own > 0.0 { known / own * paid } else { paid * a_pound }
         };
         let soon = town.within_a_season(&|g| self.made[g.index()].is_some());
-        let line = |(made, soon): (&Option<Made>, bool)| {
-            let Some(m) = made else { return CostLine { soon, ..CostLine::default() } };
+        let hours = |m: &Made| {
             let goods = match m.recipe {
                 Some(id) => facts.recipes[id].takes.iter().map(|(g, n)| n * hours_in(*g)).sum::<f64>() * m.share,
                 None => m.sum.goods * a_pound,
             };
             let bought = (m.sum.fuel + m.sum.wear + m.sum.carriage) * a_pound;
-            CostLine {
-                cost: Some(Price::from_f64(m.cost)),
-                recipe: m.recipe,
-                parts: m.sum.parts(),
-                hours: (goods + bought + m.sum.wages / town.sheet.common) as f32,
-                soon,
-                ..CostLine::default()
-            }
+            (goods + bought + m.sum.wages / town.sheet.common) as f32
         };
-        self.made.iter().zip(soon).map(line).collect()
+        let line = |((made, shown), soon): ((&Option<Made>, &Option<Made>), bool)| {
+            let Some(m) = made else { return CostLine { soon, ..CostLine::default() } };
+            let shown = shown.as_ref().map_or(Shown::default(), |m| Shown { cost: Some(Price::from_f64(m.cost)), recipe: m.recipe, parts: m.sum.parts(), hours: hours(m) });
+            CostLine { cost: Some(Price::from_f64(m.cost)), recipe: m.recipe, parts: m.sum.parts(), hours: hours(m), shown, soon, ..CostLine::default() }
+        };
+        self.made.iter().zip(&self.shown).zip(soon).map(line).collect()
     }
 }
 

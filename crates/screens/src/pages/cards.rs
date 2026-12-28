@@ -328,9 +328,10 @@ pub(crate) fn story(c: &Ctx, of: Thing, many: usize) -> El<Act> {
     };
     let mut out = vec![El::Rule, row(8.0, vec![fill(term(c.w("card.story"), TextLook::Heading, tip("card.story"))), tipped(c.w("story.read"), Act::Show(Side::Story(of)), tip("story.read"))])];
     // A seaman who buys a hundred square metres of a field is written down as well, and forty such in a row hid
-    // the flood of the same spring. They stand with the older ones, folded away.
+    // the flood of the same spring. They stand with the older ones, folded away, and so does what is added up of them once the month is over.
     const TRIFLE: f32 = 0.1;
-    let on_top: Vec<usize> = (0..all.len()).rev().filter(|n| all[*n].weight >= TRIFLE || all[*n].what == board::What::ByHand).take(many).collect();
+    let small = |h: &board::Happening| h.weight < TRIFLE || h.said.word.0.starts_with(record::MANY);
+    let on_top: Vec<usize> = (0..all.len()).rev().filter(|n| !small(all[*n]) || all[*n].what == board::What::ByHand).take(many).collect();
     out.extend(on_top.iter().map(|n| line(all[*n])));
     if all.len() > on_top.len() {
         let rest = (0..all.len()).rev().filter(|n| !on_top.contains(n)).take(80).map(|n| line(all[n])).collect();

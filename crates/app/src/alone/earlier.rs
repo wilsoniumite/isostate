@@ -151,7 +151,7 @@ fn board_and_record(walk: &Walk, but: &[&str]) -> Result<String, String> {
         let people = of("people", At::Town(t));
         if people != Some(f64::from(line.people)) { return Err(format!("{} has {} people on the board and {people:?} in the record", line.name, line.people)); }
         for (w, l) in sight.board.wares.row(t).iter().enumerate() {
-            let (board, written) = (l.price.map(|p| p.to_f64()), of("price", At::TownWare(t, WareId::new(w))));
+            let (board, written) = (l.went_for().map(|p| p.to_f64()), of("price", At::TownWare(t, WareId::new(w))));
             let same = match (board, written) { (Some(a), Some(b)) => alike(a, b), (a, b) => a.is_none() && b.is_none() };
             if !same { return Err(format!("ware {w} in {} costs {board:?} on the board and {written:?} in the record", line.name)); }
             prices += usize::from(board.is_some());

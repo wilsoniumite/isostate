@@ -67,6 +67,8 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.towns("market_area", |t, v| if let Some(l) = b.towns.get_mut(t) { l.area_km2 = v as f32; });
     of.towns("rooms", |t, v| if let Some(l) = b.towns.get_mut(t) { l.rooms = whole(v); });
     of.towns("rooms_empty", |t, v| if let Some(l) = b.towns.get_mut(t) { l.rooms_empty = whole(v); });
+    of.towns("rooms_let", |t, v| if let Some(l) = b.towns.get_mut(t) { l.on_lease = [v as f32, 0.0]; });
+    of.towns("rent_paid", |t, v| if let Some(l) = b.towns.get_mut(t) { l.on_lease[1] = l.on_lease[0] * v as f32; });
     of.towns("heard_hope", |t, v| if let Some(h) = b.hearing.heard.get_mut(t) { h.hope = v as f32; });
     of.towns("town_rent", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[0] = Price::from_f64(v / HECTARE); });
     of.towns("town_rent_edge", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[1] = Price::from_f64(v / HECTARE); });
@@ -188,7 +190,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
             for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.to_use, &mut l.use_usual, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
-        ware("price", &|l, v| l.price = Some(Price::from_f64(v)));
+        ware("price", &|l, v| (l.price, l.going) = (Some(Price::from_f64(v)), Some(Price::from_f64(v))));
         ware("use_price", &|l, v| l.use_paid = Some(Price::from_f64(v)));
         ware("made", &|l, v| l.made = month(v));
         ware("used", &|l, v| l.used = month(v));
@@ -201,12 +203,13 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         ware("went", &|l, v| l.went = month(v));
         ware("stored", &|l, v| l.stored = Amount::from_f64(v));
         if t.index() < b.costs.rows() {
-            for l in b.costs.row_mut(t) { if l.cost.is_some() { l.cost = None; } }
+            for l in b.costs.row_mut(t) { (l.cost, l.shown.cost) = (None, None); }
             of.each("cost", At::Town(t), |at, v| if let At::TownWare(_, w) = at && let Some(Ware::Good(good)) = later.facts.wares.get(w) {
                 let l = &mut b.costs[(t, *good)];
-                l.cost = Some(Price::from_f64(v));
+                // What the page of costs is for, in whose place only what was shown is written down.
+                (l.cost, l.shown.cost) = (Some(Price::from_f64(v)), Some(Price::from_f64(v)));
                 // What is in it, as the parts were to one another at the end of the year.
-                let p = &mut l.parts;
+                let p = &mut l.shown.parts;
                 let parts = [&mut p.goods, &mut p.fuel, &mut p.wages, &mut p.ground, &mut p.wear, &mut p.waiting, &mut p.carriage];
                 let was: f64 = parts.iter().map(|x| f64::from(**x)).sum();
                 if was > 0.0 { for x in parts { *x = (f64::from(*x) * v / was) as f32; } }
@@ -219,7 +222,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     // What a works made is written down by its worth: so much of everything as comes to that at the prices of the month.
     let worth = |b: &Board, l: &board::WorksLine| -> f64 {
         let good = |o: &board::Output| later.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| later.facts.find.good_ware[m.0]);
-        let price = |w: WareId| b.wares[(l.town, w)].price.map_or(0.0, |p| p.to_f64());
+        let price = |w: WareId| b.wares[(l.town, w)].went_for().map_or(0.0, |p| p.to_f64());
         if l.town.index() < b.wares.rows() { l.makes.iter().filter_map(|o| Some(f64::from(o.a_month) * price(good(o)?) * MONTHS_A_YEAR)).sum() } else { 0.0 }
     };
     let mut made: Vec<(WorksId, f64)> = Vec::new();
@@ -390,7 +393,9 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "ridden_road", "ridden_rail", "ridden_water", "ridden_air", "rate_road", "rate_boat", "rate_rail", "carriage", "parks", "public_buildings",
     // What an economist looks for is added up over all that was paid, owed, begun and had.
     "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
-    "unequal_income", "unequal_wealth", "bought_many", "adds",
+    "unequal_income", "unequal_wealth", "bought_many", "adds", "plants_shut", "income_dividend", "land_farmed", "land_farmed_share", "ideas_used",
+    // Which doors were open is not written down, only what each house asked.
+    "banks_open", "banks_lend", "banks_venture", "lent_anew", "savings_shut",
 ];
 
 /// Which figures a sight tells otherwise than they are written down for a day, each with how many

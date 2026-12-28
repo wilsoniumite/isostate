@@ -43,4 +43,7 @@ pub enum What {
     BankFailed, BankShort, BankLost,
     LawChanged, TreasuryShort,
     ByHand,
+    /// What only somebody with a memory can say, at the end of a year (`record`): that far more people left a town or the country than came, that
+    /// most of what the works could make is not made, and that hardly anybody follows a trade any more that once fed thousands.
+    PeopleLeft, WorksIdle, TradeGone,
 }

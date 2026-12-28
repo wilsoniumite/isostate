@@ -104,7 +104,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         let w = &b.works[*id];
         for o in &w.makes {
             let Some(good) = c.facts().recipes.get(o.recipe).map(|r| r.main()) else { continue };
-            let price = (w.town.index() < b.wares.rows()).then(|| b.price(w.town, c.facts().find.good_ware[good])).flatten().map_or(0.0, |p| p.to_f64());
+            let price = (w.town.index() < b.wares.rows()).then(|| b.went_for(w.town, c.facts().find.good_ware[good])).flatten().map_or(0.0, |p| p.to_f64());
             *made.entry(good).or_default() += f64::from(o.a_month) * MONTHS * price;
         }
     }
