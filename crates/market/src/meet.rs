@@ -313,11 +313,13 @@ fn wish(bid: &Bid) -> i64 {
 /// Nobody sells to himself. A bargeman who wants three boats more names a price for the half of one that he has, at which he would do without; where nobody
 /// else has any for sale, nobody sells any to him, and all that he came for was wanted in vain. By that price of his own a town in which he had offered ten times what
 /// a boat costs heard that one was to be had and nobody asked for it, and no boat was built in it for years.
+///
+/// Only what he would use up himself. A merchant who has the only plaster in town and would buy more of it at half his price lacks none.
 fn only_his_own(out: &mut Meeting, asks: &[Ask], bids: &[Bid]) {
     let mut offered = asks.iter().filter(|a| a.amount.0 > 0).map(|a| a.who);
     let Some(who) = offered.next() else { return };
     if offered.any(|other| other != who) { return; }
-    let his = bids.iter().filter(|b| b.who == who).map(|b| (wish(b), b.is_to_keep())).filter(|b| b.0 > 0);
+    let his = bids.iter().filter(|b| b.who == who && b.is_to_use()).map(|b| (wish(b), b.is_to_keep())).filter(|b| b.0 > 0);
     let (lacks, to_keep) = his.fold((0i64, 0i64), |(all, keeps), (much, keep)| (all.saturating_add(much), keeps.saturating_add(if keep { much } else { 0 })));
     if lacks <= 0 { return; }
     (out.unmet, out.short, out.to_keep, out.next) = (Amount(lacks), Amount(lacks), Amount(to_keep), None);
@@ -851,6 +853,8 @@ mod tests {
     fn nobody_sells_to_himself() {
         let bids = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::NO_TRUST)];
         let own = Ask { who: bids[0].who, ..ask(1, 0.5, 7000.0) };
+        let deals = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::TO_SELL)];
+        assert_eq!(meet(std::slice::from_ref(&own), &deals, OnTrust::default(), Chance::new(7)).short, Amount::NONE);
         for (asks, short) in [(vec![own.clone()], 3.0), (vec![own, ask(2, 0.5, 7000.0)], 0.0)] {
             for m in [meet(&asks, &bids, OnTrust::default(), Chance::new(7)), posted(&asks, &bids, OnTrust::default(), Chance::new(7))] {
                 assert_eq!((m.short.to_f64(), m.price, m.next.is_some()), (short, None, short == 0.0));
