@@ -6,7 +6,6 @@ Who lays a line, who pays for it, where it runs (`ways`, `building`).
 * **A country left alone lays no canal and no railway in a hundred years, and no motorway was ever seen being laid** | `building/promote.rs`; `building/company.rs` | broken | `iso-run ways`; Stella's game | ways_laid, great_works; read-features, A4, A5
 * **Most railways stand empty: of twenty that opened in a trial eight carry over thirty tonnes a day** | `building/traffic.rs`, `case` | broken | `iso-run ways --trial railway`, planets 5 and 7, four years | great_works
 * **A promoter counts all that passes on the quietest stretch between two towns, though most of it turns off before the end** | `building/traffic.rs`, `case` | broken | read in the code | great_works
-* **What people along a line would put in is reckoned from one month taken twelve times** | `cost/along.rs`, `along`: `a_month` times 12 | broken | read in the code | great_works
 * **A dock or a port saves nothing beyond a quay in any fare; only the council's sum knows it** | `building/parish.rs`, `quay_for`; `trade/legs.rs` | broken | read in the code | great_works; read-features, A8
 * **A road through a hill raised by hand lies in a trench as deep as the hill** | `world/edits.rs`:167 | broken | `iso-run edits`, `shape`, 200 m | ways_rest
 * **Who looks for a line knows the depth under a bridge and not its width, and may hang a road over miles of sea** | `ways/line/search.rs` | broken | planet 7, region 48,20, 1930: 5.8 of 8.5 km | water_rest
