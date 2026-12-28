@@ -605,7 +605,7 @@ impl People {
         for a in self.towns[town.index()].askers.iter_mut().filter(|a| a.whose == Some(id)) { a.whose = Some(into); }
         self.gone.push((id, look.day));
         let Some(g) = self.group_mut(into) else { return };
-        let (a, b) = (g.heads() as f32, old.heads() as f32);
+        let (a, b, wives) = (g.heads() as f32, old.heads() as f32, old.wed() as f32);
         let Group {
             kind, lived, grown, kids, sent, sums, mut means, holds,
             // They live as those do who take them in, on their days and by their temper.
@@ -620,7 +620,7 @@ impl People {
             let part = b / (a + b);
             // Whoever comes from another trade has not learnt this one.
             if kind.trade != g.kind.trade { means.learnt = [0.0; 2]; }
-            g.means.joins(&means, part, part, look.given(&HUNGRY_UNDER) as f32);
+            g.means.joins(&means, part, wives / (g.wed() as f32 + wives).max(1.0), look.given(&HUNGRY_UNDER) as f32);
             g.lived.hears(&lived, part as f64);
         }
         g.lived.joins(look.givens, &lived);
