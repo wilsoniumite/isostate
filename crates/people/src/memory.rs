@@ -4,16 +4,15 @@
 //! | | Cut in two | Two become one | One begins with people of another |
 //! |---|---|---|---|
 //! | [`Sums`]: what all of them have, use and do together | each side has its part by heads | added up | as large a part as they were of the other |
-//! | [`Means`]: what is true of one of them, taken all in all | both go on with the same | blended by heads | the same |
+//! | [`Means`]: what is true of one of them, taken all in all | both go on with the same | blended by heads, and what couples think by wives | the same |
 //! | [`Habits`]: what they go by | both go on with the same | whoever comes falls in with those who are there | the same |
-//! | [`Holds`]: what stands in the books in their name | goes whole, with the promise | one list | nothing yet: the promises come after them |
+//! | [`Holds`]: what stands in the books in their name | goes whole, with the promise, within days; until then the hours that are promised are parted | one list | those hours, and else nothing yet |
 //! | [`Days`]: when they last did something | both go on with the same | of those who are there | the same |
 //! | [`Coming`]: what is on its way to a group without a purse | stays | | nothing |
 //!
 //! Beside these stands in [`crate::group::Group`] itself what tells one group from another, its people, and what they have lived through, which
 //! has a rule of its own ([`judging::Lived`]).
 
-use crate::cures::Healed;
 use crate::group::{Able, Held, Slot, WantNow, Week};
 use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
@@ -45,6 +44,8 @@ pub(crate) struct Sums {
     pub spared: f32,
     /// Units of help in the house bought on the spot since the last week was added up.
     pub helped: f32,
+    /// Measures of everything that heals bought or given since the last week was added up, by place in `Kit::heals`.
+    pub heals: Vec<f32>,
     /// Kilograms of tobacco smoked since its people were last counted.
     pub smokes: f32,
     /// By level of school: months of it to be bought in a year, and those bought since its people were last counted.
@@ -74,7 +75,7 @@ pub(crate) struct Sums {
 }
 
 /// What is true of one of them, taken all in all: how well he lives, how much of his trade he has. With twice the people it is the same.
-#[derive(Clone, Debug, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Means {
     /// How much of the trade its people have, 0 to 1, and which share of the women and of
     /// the men have learnt it at all.
@@ -91,8 +92,8 @@ pub(crate) struct Means {
     /// Food eaten beside the least a body can live on, over some weeks. 1 is the least.
     pub body: f32,
     pub hungry_months: f32,
-    /// What it has had of everything that heals, by place in `Kit::heals`.
-    pub healed: Vec<Healed>,
+    /// What each of them has had of everything that heals, by place in `Kit::heals`: measures a year, slowly.
+    pub healed: Vec<f32>,
     /// What each grown person smoked in a year, some years ago and a generation ago: kilograms.
     pub smoked: [f32; 2],
     /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
@@ -207,9 +208,10 @@ pub(crate) struct Coming {
     pub given: Vec<(GoodId, Amount)>,
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
-    /// The day on which its things come over from the group that its people were part of, when their
-    /// land has gone to another market ([`crate::along`]). Until then it goes on as before.
+    /// The day on which the things come over of those who have come along with their land ([`crate::along`]). Until then nobody sits down over his week.
     pub unpacks: Option<Day>,
+    /// Its week fell on such a day, and is still to be held.
+    pub late: bool,
 }
 
 impl Sums {
@@ -227,6 +229,7 @@ impl Sums {
             mouths: 0.0,
             spared: 0.0,
             helped: 0.0,
+            heals: vec![0.0; kit.heals.len()],
             smokes: 0.0,
             school_need: [0.0; LEVELS],
             school_had: [0.0; LEVELS],
@@ -248,11 +251,13 @@ impl Sums {
         let mut goes = self.clone();
         goes.keeps_part(share);
         self.keeps_part(1.0 - share);
+        for b in &mut goes.benches { b.leaves_what_is_begun(); }
         // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
         goes.last_coin = self.last_coin.at_least_none().share(share);
         self.last_coin -= goes.last_coin;
         goes.income = self.part_income(&crate::passing::EARNED, share);
         (goes.rent, goes.taken) = (self.rent * share as f32, self.taken * share as f32);
+        (self.rent, self.taken) = (self.rent - goes.rent, self.taken - goes.taken);
         // What it earned since the last week was added up was paid to those who stay, and so is the carrier paid by them. Nobody goes along who studies.
         (goes.week, goes.carried_t, goes.places) = (Week::default(), 0.0, 0.0);
         goes
@@ -262,7 +267,7 @@ impl Sums {
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, places: _,
         } = self;
         for x in wants { x.keeps_part(by); }
@@ -272,13 +277,13 @@ impl Sums {
         roofs.keeps_part(by);
         for x in benches { x.keeps_part(share); }
         for x in [rooms, lasting, mouths, spared, helped, smokes, freight, spends, drawer] { *x *= by; }
-        for x in leased.iter_mut().chain(school_need).chain(school_had) { *x *= by; }
+        for x in leased.iter_mut().chain(school_need).chain(school_had).chain(heals) { *x *= by; }
     }
 
     /// Two are one from now on, and all that they have, use and do is one heap.
     pub fn joins(&mut self, theirs: Sums) {
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
             last_coin, week, income, rent, taken, carried_t, places,
         } = self;
         let t = theirs;
@@ -287,14 +292,43 @@ impl Sums {
         able.joins(&t.able);
         own.joins(&t.own);
         roofs.joins(&t.roofs);
-        Bench::joins(benches, t.benches);
+        benches.extend(t.benches);
         for (x, y) in [
             (rooms, t.rooms), (lasting, t.lasting), (mouths, t.mouths), (spared, t.spared), (helped, t.helped), (smokes, t.smokes), (freight, t.freight), (spends, t.spends), (drawer, t.drawer),
             (rent, t.rent), (taken, t.taken), (carried_t, t.carried_t), (places, t.places),
         ] { *x += y; }
         for (x, y) in leased.iter_mut().zip(t.leased).chain(school_need.iter_mut().zip(t.school_need)).chain(school_had.iter_mut().zip(t.school_had)).chain(income.iter_mut().zip(t.income)) { *x += y; }
+        if heals.len() < t.heals.len() { heals.resize(t.heals.len(), 0.0); }
+        for (x, y) in heals.iter_mut().zip(&t.heals) { *x += y; }
         *last_coin += t.last_coin;
         week.joins(&t.week);
+    }
+
+    /// Everything in it that can be counted, under its name: for whoever holds two groups against the one that they were.
+    pub fn counts(&self) -> Vec<(&'static str, f64)> {
+        let Sums {
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
+            last_coin, week, income, rent, taken, carried_t, places,
+        } = self;
+        let all = |of: &[f32]| of.iter().map(|x| *x as f64).sum::<f64>();
+        let want = |of: fn(&WantNow) -> f32| wants.iter().map(|w| of(w) as f64).sum::<f64>();
+        let bench: [f64; 17] = benches.iter().fold([0.0; 17], |s, b| { let b = b.counts_up(); std::array::from_fn(|n| s[n] + b[n]) });
+        let mut out = vec![
+            ("wants: heads", want(|w| w.heads)), ("wants: plan", want(|w| w.plan)), ("wants: base", want(|w| w.base)), ("wants: least", want(|w| w.least)), ("wants: had", want(|w| w.had)),
+            ("wants: fresh", want(|w| w.fresh)), ("wants: coin", want(|w| w.coin)), ("wants: aside", want(|w| w.aside)), ("wants: free", want(|w| w.free)),
+            ("slots", slots.iter().map(|s| (s.need + s.got) as f64).sum()),
+            ("hours", all(&[able.own, able.other, able.kitchen, able.house])), ("hands", able.hands as f64),
+            ("hours on their own ground", own.work.iter().map(|w| w.1 as f64).sum()), ("corn to spare", all(&[own.over, own.beyond])),
+            ("own houses", all(&roofs.farm) + all(&roofs.street)), ("the house they raise", all(&[roofs.wants, roofs.raises, roofs.put_in, roofs.mends, roofs.of_masons])),
+            ("without a room", all(&[roofs.lodged, roofs.out])), ("paid off on houses", roofs.pays_off as f64),
+            ("rooms", *rooms as f64), ("rooms that last", *lasting as f64), ("rooms rented", all(leased)), ("mouths", *mouths as f64), ("hours spared", *spared as f64), ("help bought", *helped as f64),
+            ("what heals", all(heals)), ("tobacco", *smokes as f64), ("school needed", all(school_need)), ("school had", all(school_had)), ("months at a university", *places as f64),
+            ("paid to the carrier", *freight as f64), ("tonnes carried", *carried_t as f64), ("means to spend", *spends as f64), ("drawer", *drawer as f64),
+            ("coin", last_coin.to_f64()), ("the week's coin", (week.came.iter().copied().sum::<Coin>() + week.stuff + week.rent + week.gave).to_f64()), ("income", all(income)), ("rent", *rent as f64), ("taken", *taken as f64),
+        ];
+        const BENCH: [&str; 17] = ["bench: seats", "bench: hours", "bench: the week", "wished hours", "meant hours", "means", "hopes", "first lot", "brought", "sat", "worked", "stuff used", "takings", "finished goods", "held ready", "sold", "pace"];
+        out.extend(BENCH.into_iter().zip(bench));
+        out
     }
 
     /// So large a part of what it is used to live on goes with those who leave, of these kinds
@@ -321,7 +355,7 @@ impl Means {
             usual: 1.5,
             body: 1.4,
             hungry_months: 0.0,
-            healed: vec![Healed::default(); kit.heals.len()],
+            healed: vec![0.0; kit.heals.len()],
             smoked: [0.0; 2],
             froze: 0.0,
             fresh: 0.0,
@@ -335,17 +369,25 @@ impl Means {
         }
     }
 
-    /// Others live with them from now on, so many of all heads, and so many of all women who live with a man.
-    pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32) {
+    /// Others live with them from now on, so many of all heads, and so many of all women who live with a man. They eat from one table, and so they are hungry
+    /// together or not at all: where all of them have eaten `enough`, taken together, the hunger that some of them brought is over.
+    pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32, enough: f32) {
         let Means { skill, learnt, school, life, childhood, usual, body, hungry_months, healed, smoked, froze, fresh, inside, near, put_off, plans, wish, child_costs, died } = self;
         let t = theirs;
         for (x, y) in [
             (skill, t.skill), (school, t.school), (life, t.life), (childhood, t.childhood), (usual, t.usual), (body, t.body), (hungry_months, t.hungry_months), (froze, t.froze), (fresh, t.fresh),
-            (inside, t.inside), (wish, t.wish), (child_costs, t.child_costs), (died, t.died),
+            (inside, t.inside), (died, t.died),
         ] { blend(x, y, by_heads); }
+        // Whoever has not thought yet of how many children he would like has nothing to say to it.
+        if t.wish > 0.0 {
+            let part = if *wish > 0.0 { by_heads } else { 1.0 };
+            for (x, y) in [(wish, t.wish), (child_costs, t.child_costs)] { blend(x, y, part); }
+        }
         for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
         for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
-        crate::cures::blend(healed, &t.healed, by_heads);
+        if *body >= enough { *hungry_months = 0.0; }
+        if healed.len() < t.healed.len() { healed.resize(t.healed.len(), 0.0); }
+        for (n, x) in healed.iter_mut().enumerate() { blend(x, t.healed.get(n).copied().unwrap_or(0.0), by_heads); }
     }
 }
 
@@ -383,12 +425,25 @@ impl Habits {
 }
 
 impl Holds {
+    /// So large a part of its people goes along with the land they live on, and as many of the hours that are promised. Their places at work follow them in
+    /// the books within days (`fields::places`, [`crate::along::follow_their_work`]). Until each reads there what is his, these hours are nobody's to offer again.
+    pub fn parts(&mut self, share: f64) -> Vec<Held> {
+        let by = share.clamp(0.0, 1.0) as f32;
+        let goes = self.jobs.iter().map(|j| Held { hours: j.hours * by, ..*j }).collect();
+        for j in &mut self.jobs { j.hours *= 1.0 - by; }
+        goes
+    }
+    /// They have come, with so many hours that are promised: of a place of which some hours are here already so many more.
+    pub fn takes_places(&mut self, theirs: Vec<Held>) {
+        for t in theirs { match self.jobs.iter_mut().find(|j| j.deal == t.deal) { Some(j) => j.hours += t.hours, None => self.jobs.push(t) } }
+    }
+
     /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
     pub fn joins(&mut self, theirs: Holds, day: Day) {
         let Holds {
-            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings,
-            // Added up out of the promises again, in their next week.
-            saved: _, lends: _, lent: _, trust: _, bound: _, turns: _,
+            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings, saved, lends, lent, bound, turns,
+            // How long they have been in trade, and whether they are good for what they owe, is said of those who are there, and in their next week of both.
+            trust: _,
         } = theirs;
         self.jobs.extend(jobs);
         self.servants.joins(&servants);
@@ -401,6 +456,21 @@ impl Holds {
         self.put_in.extend(put_in);
         self.at_bank.extend(at_bank);
         self.savings.extend(savings);
+        (self.saved, self.lent, self.lends) = (self.saved + saved, self.lent + lent, self.lends + lends);
+        (self.bound, self.turns) = (self.bound + bound, self.turns + turns);
+    }
+}
+
+impl Coming {
+    /// Is this the day on which a group sits down over its week? On its own weekday (`own_day`), if everything is there; and if not, on the first day after. Whoever begins
+    /// waits until he has unpacked. Whoever was there before the others came waits for a day and no longer: where many
+    /// fields change their market, one today and another tomorrow, somebody comes nearly every evening. Of all weeks of the households of the cool country 12 to 19 in 100 fell
+    /// out so in 1752 and 1753, and in a week that falls out nobody eats what lies in his larder.
+    pub fn holds_week(&mut self, day: Day, own_day: bool) -> bool {
+        if !own_day && !self.late { return false; }
+        let waits = self.unpacks.is_some_and(|d| day <= d && (d == crate::along::SOME_DAY || !self.late));
+        self.late = waits;
+        !waits
     }
 }
 

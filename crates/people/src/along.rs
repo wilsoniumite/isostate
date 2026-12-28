@@ -13,8 +13,9 @@
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
 //! ([`crate::memory::Coming`]).
 
-use crate::group::{Group, Kind};
+use crate::group::{Group, Held, Kind};
 use crate::kit::Kit;
+use crate::making::Bench;
 use crate::memory::{Days, Habits, Means, Sums};
 use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
@@ -24,7 +25,7 @@ use books::{BookAct, Deal, Leased, Terms, Why};
 use judging::Temper;
 
 /// Not before their things are there, and nobody knows yet when that will be.
-const SOME_DAY: Day = Day(i32::MAX);
+pub(crate) const SOME_DAY: Day = Day(i32::MAX);
 
 /// Those who live on a piece of land when they do not live from it: the smiths and weavers of its
 /// villages. Landlords and masters stay with what is theirs.
@@ -34,7 +35,8 @@ const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
 struct Part { pass: Pass, goes: Goes, share: f64 }
 
 /// What those who go have been so far and have at home, for a group that begins with them or takes them in.
-struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, known_since: Day }
+#[derive(Clone)]
+struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, jobs: Vec<Held>, known_since: Day }
 
 impl People {
     /// Land sells in another town now, and whoever lives on it goes along: those who work it,
@@ -95,7 +97,7 @@ impl People {
                 let new = !self.towns[to.index()].groups.iter().any(|g| g.kind == pass.to);
                 let id = pass.from;
                 let Some(into) = self.pass(look, kit, pass, tray) else { continue };
-                if let Some(g) = self.group_mut(into) { g.goes_on_as(goes, new); }
+                if let Some(g) = self.group_mut(into) { g.goes_on_as(goes, new, look.day); }
                 tray.call(Call::Along { from: id, to: into, town: to, share: share as f32 });
             }
         }
@@ -165,29 +167,85 @@ impl Group {
             purse: _, store: _, coming: _,
             recount: _,
         } = self;
-        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, known_since: holds.trust.since }
+        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, jobs: holds.parts(share), known_since: holds.trust.since }
     }
 
     /// These have come along with their land. A group that begins with them (`new`) goes on as they did; one that was there already has them beside
     /// its own. What they are like it knows already ([`People::join`]).
-    fn goes_on_as(&mut self, goes: Goes, new: bool) {
-        let Goes { phase, temper, sums, means, habits, days, known_since } = goes;
-        self.coming.unpacks = Some(SOME_DAY);
+    fn goes_on_as(&mut self, goes: Goes, new: bool, today: Day) {
+        let Goes { phase, temper, sums, means, habits, days, jobs, known_since } = goes;
+        // Whoever begins waits for all that he has. To those who have a purse and a barn already it comes tomorrow.
+        self.coming.unpacks = Some(if new || self.coming.unpacks == Some(SOME_DAY) { SOME_DAY } else { today + 1 });
+        self.holds.takes_places(jobs);
         if !new {
-            // Not taken along so far: their hours, their schooling, and what they pay in taxes.
-            self.sums.joins(Sums { able: Default::default(), school_need: Default::default(), school_had: Default::default(), taken: 0.0, ..sums });
+            self.sums.joins(sums);
+            self.sums.benches = Bench::as_one(std::mem::take(&mut self.sums.benches));
             return;
         }
         (self.phase, self.temper) = (phase, temper);
-        self.sums = Sums { drawer: self.sums.drawer, ..sums };
-        let m = &self.means;
-        self.means = Means { skill: m.skill, learnt: m.learnt, childhood: m.childhood, put_off: m.put_off, died: m.died, ..means };
+        (self.sums, self.means) = (sums, means);
+        // Only couples put off children, and it may be that none of these went.
+        if self.wed() == 0 { self.means.put_off = 0.0; }
         // In another market they look round anew for a fair and for a harvest to go to.
         self.habits = Habits { goes: 0.0, away: None, ..habits };
         self.days = Days { touched: self.days.touched, ..days };
         // What was bought on trust is owed by those who stay, and so much coin was left with them. But
         // everybody knows how long these have been in trade.
         self.holds.trust.since = known_since;
+    }
+}
+
+/// Of two lists of what can be counted, whatever is no longer what it was.
+fn apart(which: &str, was: &[(&'static str, f64)], is: &[(&'static str, f64)], out: &mut Vec<String>) {
+    for ((what, was), (_, is)) in was.iter().zip(is) {
+        if (was - is).abs() > 1e-4 * was.abs() + 1e-2 { out.push(format!("{which}: {what} was {was:.3} and is {is:.3}")); }
+    }
+}
+
+impl People {
+    /// Cuts every group in two and joins it again, and lets the smallest of every town move in with others, all in a copy in which nobody lives. Says how
+    /// many there were of each, or what there is less or more of afterwards. For `iso-run check`.
+    pub fn cut_and_joined(&self, look: &Look) -> Result<[usize; 2], Vec<String>> {
+        let kit = Kit::new(look.facts, look.givens);
+        let (mut me, mut faults, mut cut, mut moved) = (self.clone(), Vec::new(), 0, 0);
+        let counts = |g: &Group| { let mut all = g.sums.counts(); all.push(("hours promised", g.at_work().iter().map(|h| *h as f64).sum())); all };
+        for g in me.towns.iter_mut().flat_map(|t| &mut t.groups) {
+            let (which, was, like) = (format!("group {}", g.id.0), counts(g), g.means.clone());
+            let lists = (g.sums.benches.len(), g.holds.jobs.len());
+            let goes = g.gives(0.3);
+            let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
+            new.goes_on_as(goes.clone(), true, look.day);
+            let both: Vec<_> = counts(g).into_iter().zip(counts(&new)).map(|(a, b)| (a.0, a.1 + b.1)).collect();
+            apart(&format!("{which} and those who left it"), &was, &both, &mut faults);
+            g.goes_on_as(goes, false, look.day);
+            apart(&format!("{which}, cut in two and joined"), &was, &counts(g), &mut faults);
+            // It can happen every few days, and then a list that grows a little each time grows without end.
+            if g.sums.benches.len() > lists.0 || g.holds.jobs.len() > lists.1 { faults.push(format!("{which} has more benches or places at work since it was cut in two and joined")); }
+            g.means.joins(&like, 0.3, 0.2, look.given(&crate::given::HUNGRY_UNDER) as f32);
+            if g.means != like { faults.push(format!("{which} is no longer what it was when people like its own have joined it")); }
+            cut += 1;
+        }
+        // Everybody together: what goes by the head, and what each of them is.
+        let all = |me: &People| -> Vec<(&'static str, f64)> {
+            let mut out: Vec<(&'static str, f64)> = Vec::new();
+            for g in me.towns.iter().flat_map(|t| &t.groups) {
+                let (heads, m) = (g.heads() as f64, &g.means);
+                let each = [("women", g.women() as f64), ("men", g.men() as f64), ("children", g.children() as f64), ("wives", g.wed() as f64)];
+                let mean = [("how well they live", m.life), ("how well they are used to live", m.usual), ("their childhood", m.childhood), ("what they eat", m.body), ("their school", m.school)];
+                let these = counts(g).into_iter().chain(each).chain(mean.map(|(what, n)| (what, n as f64 * heads)));
+                if out.is_empty() { out = these.collect(); } else { for (all, this) in out.iter_mut().zip(these) { all.1 += this.1; } }
+            }
+            out
+        };
+        for t in 0..self.towns.len() {
+            let Some(id) = me.towns[t].groups.iter().filter(|g| g.grown_ups() > 0).min_by_key(|g| (g.grown_ups(), g.id)).map(|g| g.id) else { continue };
+            let was = all(&me);
+            me.fold(look, id, &mut Tray::new());
+            if me.now(id) == id { continue; }
+            apart(&format!("group {} moved in with {}", id.0, me.now(id).0), &was, &all(&me), &mut faults);
+            moved += 1;
+        }
+        if faults.is_empty() { Ok([cut, moved]) } else { Err(faults) }
     }
 }
 
