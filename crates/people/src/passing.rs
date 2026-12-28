@@ -642,7 +642,7 @@ impl People {
         }
         g.kids.extend(old.kids.iter().copied());
         g.jobs.extend(old.jobs.iter().copied());
-        g.servants.extend(old.servants.iter().copied());
+        g.servants.joins(&old.servants);
         crate::shop::joins(&mut g.shops, &old.shops);
         g.leases.extend(old.leases.iter().copied());
         g.savings.extend(old.savings.iter().copied());
