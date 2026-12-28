@@ -797,7 +797,7 @@ fn one(smoke: &Smoke) -> (bool, f64) {
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
-/// stores, where they eat from it. Every beast among them is somebody's: all their parts of the herd of a town together are the whole of it, whoever has come and gone. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
+/// stores, where they eat from it. Every beast among them is somebody's: all their parts of the herd of a town together are the whole of it, whoever has come and gone, and whoever has them when a common is fenced owes for them. In a half settled country they break new ground beside their fields with the hours that they have over, whatever the farm that
 /// hires can pay for.
 fn own_ground() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
@@ -826,7 +826,16 @@ fn own_ground() -> Result<String, String> {
         let (parts, worth) = board.holdings.iter().filter(|h| h.town == t).fold((0.0f64, 0.0f64), |s, h| (s.0 + h.beasts as f64, s.1 + h.worth as f64));
         if board.to_farm.get(t).is_some_and(|f| f.stock > 0.0) && ((parts - 1.0).abs() > 0.02 || worth <= 0.0) { return Err(format!("the families of {} have {parts:.3} of the beasts that they have, and what they have on the land is worth {worth:.0} pounds", line.name)); }
     }
-    Ok(format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over"))
+    let said = format!("{holders} groups hold {last:.0} ha, {owned:.0} of them their own, and give them {hours:.0} hours a day; {fresh:.0} ha are new, with {idle:.0} hours a day over");
+    // The law fences the commons. The cows that stood there go to whoever has the grass now, and he owes for them or has paid.
+    let (law, answer) = setup.facts.laws.iter().find_map(|(id, l)| Some((id, l.answers.iter().position(|a| a.effects.iter().any(|e| e.what == "law.common" && e.to == Some(0.0)))?))).ok_or("no law fences the commons")?;
+    let owes = |w: &World| w.board().towns_alive().map(|(t, _)| w.thinks(Party::Farms(t)).into_iter().find(|x| x.0 == "small.turned").map_or(0.0, |x| (-x.1).max(0.0))).sum::<f64>();
+    let before = owes(&world);
+    world.day(&[Edit { day: world.today() + 1, what: EditWhat::Law { law, answer: answer as u8 }, off: false }]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    let mut most = before;
+    for _ in 0..5 { live(&mut world, 7, &setup)?; most = most.max(owes(&world)); }
+    if most <= before + 1.0 { return Err(format!("the commons are fenced, and the great farms owe nobody for the beasts that stood there: {before:.0} pounds before and {most:.0} after")); }
+    Ok(format!("{said}; when the commons are fenced the great farms owe {:.0} pounds for the beasts that stood there", most - before))
 }
 
 /// What lies in all stores, ricks and lofts is as much more after two months as was reaped, milked and made, less what was sown, fed,
