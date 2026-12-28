@@ -170,6 +170,8 @@ pub struct LiesYear {
     /// Of the fields those that families work for themselves, and pounds that a hectare of all of them leaves.
     pub own: f64,
     pub leaves: f64,
+    /// Of the hay that its farmers are short of, the part that their neighbours have over.
+    pub lent: f64,
     /// Hours of hands in each month, on the fields and with the beasts.
     pub months: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.

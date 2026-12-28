@@ -393,7 +393,8 @@ impl OldYear {
         // Of the woods it is asked together how much of what grows is felled for beams and for the fire.
         let grows: f64 = asks.land.iter().map(|l| l.grows_m3).sum();
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
-        let felled: f64 = wood.iter().map(|(g, m3)| need(g.index()) * m3).sum();
+        // Beside what the coppices give, which belong to the farms.
+        let felled: f64 = wood.iter().map(|(g, m3)| (need(g.index()) - there[g.index()]).max(0.0) * m3).sum();
         let of_woods = wood.iter().map(|(g, _)| (*g, felled / grows.max(1e-9)));
         // And what can only fall off beside something else, and is shared out among those who make a thing of it ([`Plan::ration`]), is worth as much
         // as brings them to go another way. At a fifth of what its oil and its cake came to, cotton seed of

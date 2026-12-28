@@ -55,8 +55,8 @@ const TOO_FAR: f64 = 0.5;
 const NOT_YET: f64 = 1.2;
 /// And never less far than this: what has once swung may have a long way to go when others have moved.
 const A_LITTLE: f64 = 0.03;
-/// And no price moves by more than about a fifth from one round to the next: with a pace of a half alone the first rounds threw barley from fifteen pounds to
-/// sixty and back to four, and the ground went over with it each time.
+/// And no price moves by more than about a fifth from one round to the next: with a pace of a half alone the first rounds threw barley from 300 hours a tonne to
+/// 3,000 and back to 200, and the ground went over with it each time.
 const AT_ONCE: f64 = 0.2;
 /// So many rounds running the ground has borne less than one measure for so many that were wanted, while the price climbed to some
 /// hundred times what it had been: then nobody here lives by having it.
