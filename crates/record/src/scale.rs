@@ -172,6 +172,9 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
         WorksOpened | WorksReopened | MineSunk => Some(People(hands * 0.7)),
         WorksGrew => Some(People(hands * 0.4)),
         FirmFounded if word == "works.firm_founded" => Some(People(hands * 0.4)),
+        // A dealer and his family, or all those together whom a month's line tells of. What a line touches is no sum of weights: ten of them who gave up in
+        // one town came out as a headline by that, and in the long game that would have been thirteen thousand of them.
+        FirmFounded | FirmFailed if word.starts_with("merchant.house") || word.starts_with("record.many.merchants") => Some(People(count(0).unwrap_or(1.0) * A_FAMILY * if h.what == FirmFailed { 0.5 } else { 0.4 })),
         FirmFounded => coin(0, 0.3),
         FirmFailed if word == "works.firm_failed" => Some(People(hands * 0.5)),
         // What was lost by it, which stands behind what was owed.
@@ -230,13 +233,15 @@ pub(crate) fn size(h: &Happening, first: bool, c: &Country) -> f32 {
     if h.what == What::ByHand { size.clamp(NEWS, 1.4) } else { size }
 }
 
-/// Of a thing that goes on, by what it is known again: its kind, and whose it is. None where each is an event of its own, such as a road or a mark that is passed
-/// once, or already counts for a whole year or month.
-pub(crate) fn thread(h: &Happening) -> Option<(What, Thing)> {
+/// Of a thing that goes on, by what it is known again: the same is said of the same thing, by the same name where it has one, as each sickness has. By the kind
+/// alone the end of a government went on with its beginning, a toll of the dead with the hunger that took them, and the best harvest with the worst.
+/// None where each is an event of its own, such as a road or a mark that is passed once, or already counts for a whole year.
+pub(crate) fn thread(h: &Happening) -> Option<(&str, Thing, Option<&str>)> {
     use What::*;
     let goes_on = matches!(h.what, Hunger | Sickness | OnTheRoad | NoRoof | PeopleLeft | WorksIdle | PriceRan | HarvestPoor | HarvestGood | Flood | Ice | BankFailed | BankShort | BankLost | TreasuryShort | LawChanged | WorksSlack | WorksClosed | WorksReopened | WorksSold)
         && !h.said.word.0.starts_with(OF_A_YEAR);
-    h.of.first().filter(|_| goes_on).map(|t| (if h.what == HarvestGood { HarvestPoor } else { h.what }, *t))
+    let name = h.said.args.iter().find_map(|a| if let Arg::Phrase(w) = a { Some(&*w.0) } else { None });
+    h.of.first().filter(|_| goes_on).map(|t| (&*h.said.word.0, *t, name))
 }
 
 /// How the words begin of what the record adds up at the end of each year.
@@ -262,5 +267,22 @@ mod tests {
         let small = told(What::BankFailed, "banks.shut", vec![Arg::Town(TownId(0)), coin(0.49e6), Arg::Number(0.0, Unit::Share)], 4.74);
         let queue = told(What::BankShort, "banks.short", vec![Arg::Town(TownId(0)), coin(178.0)], 636_120.0);
         assert!(bank > hunger && hunger > small && small > NEWS && queue < NEWS, "{bank} {hunger} {small} {queue}");
+        // Thirty dealers of one town who gave up in a month, each with 0.2 by his teller.
+        let dealers = told(What::FirmFailed, "record.many.merchants_ended", vec![Arg::Town(TownId(0)), Arg::Number(30.0, Unit::Count)], 6.0);
+        assert!(dealers < NEWS, "{dealers}");
+    }
+
+    /// One year a good harvest and the next a poor one, a hunger and then its toll, smallpox and then typhus: each is news of its own.
+    #[test]
+    fn what_ends_does_not_go_on() {
+        let of = |what: What, word: &'static str, args: Vec<Arg>| Happening { day: Day(0), what, of: vec![Thing::Town(TownId(0))], at: None, said: args.into_iter().fold(Said::new(word), Said::with), because: None, weight: 1.0 };
+        let named = |name: &'static str| of(What::Sickness, "people.sickness", vec![Arg::Phrase(Word::new(name))]);
+        let all = [
+            of(What::HarvestGood, "fields.harvest.good", vec![]), of(What::HarvestPoor, "fields.harvest.poor", vec![]), of(What::Hunger, "people.hunger", vec![]), of(What::Hunger, "record.died.hunger", vec![]),
+            of(What::LawChanged, "state.begins", vec![]), of(What::LawChanged, "state.ends", vec![]), named("sickness.smallpox"), named("sickness.typhus"),
+        ];
+        let threads: std::collections::BTreeSet<_> = all.iter().filter_map(thread).collect();
+        assert_eq!(threads.len(), all.len());
+        assert_eq!(thread(&all[2]), thread(&of(What::Hunger, "people.hunger", vec![Arg::Number(9000.0, Unit::Count)])));
     }
 }

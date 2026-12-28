@@ -143,7 +143,7 @@ impl Told {
         /// Two and a half times as much of the country.
         const GROWN: f32 = 0.3;
         if from >= to { return Vec::new(); }
-        let mut before: BTreeMap<(What, Thing), Vec<(Day, f32)>> = BTreeMap::new();
+        let mut before: BTreeMap<(&str, Thing, Option<&str>), Vec<(Day, f32)>> = BTreeMap::new();
         let mut out = Vec::new();
         for i in self.place_after(self.all[from].day - OVER - 1).min(from)..to {
             let (h, size) = (&self.all[i], self.size(i));
