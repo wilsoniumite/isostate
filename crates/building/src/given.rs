@@ -136,6 +136,8 @@ base::givens! { pub GIVENS:
     WOULD_TURN = 0.7, "share", Chosen, "a guess: some of it is only going to the next village";
     /// What a line costs beside its bare surface, before anybody has built one here.
     EARTH_TOO = 3.0, "ratio", Chosen, "a guess, replaced by the first line that is walked";
+    /// How far somebody who has heard what a line came to moves from what he thought before to that.
+    LEARNS_BY = 0.3, "share", Chosen, "a guess: the next hill is not the last one";
     /// How far promoters look for a town to join, as the crow flies.
     LOOKS_KM = 140.0, "km", Chosen, "about London to Birmingham and a little more";
     /// Years before the same line is looked for again, unless much more passes.

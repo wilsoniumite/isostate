@@ -171,8 +171,8 @@ pub struct Building {
 
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,
-    /// What a metre of each kind has come to beside its bare surface, in lines looked for.
-    over: BTreeMap<WayKindId, Beside>,
+    /// What a metre of each kind has come to beside its bare surface, in lines looked for, by how steep the ground was.
+    over: BTreeMap<(WayKindId, u8), Beside>,
     /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
     town_works: Vec<board::TownWork>,
     tolling: BTreeMap<LinkId, Tolling>,
@@ -241,6 +241,8 @@ impl Building {
         told
     }
 
+    /// What somebody would find who walked a line between two towns today ([`promote::walk_out`]).
+    pub fn walks_out(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { promote::walk_out(self, look, kind, towns) }
     /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
     pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.asked.day, l.end)) }
     /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
@@ -293,10 +295,9 @@ impl Building {
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
         let me = &*self;
         let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t, None)).collect();
-        for f in found {
-            for (kind, guess) in f.first { self.over.entry(kind).or_insert(guess); }
+        for (town, f) in today.iter().zip(found) {
             for (key, looked) in f.looked {
-                if looked.over > 0.0 { self.over.entry(key.2).or_insert(Beside { over: looked.over, earth: looked.earth, walked: false }).learn(&looked); }
+                self.learn_from(look, *town, key.2, &looked);
                 self.looked.insert(key, looked);
             }
             let Some((venture, payer, cost)) = f.venture else { continue };

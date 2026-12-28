@@ -34,57 +34,56 @@ pub struct Looked {
     pub asked: Answered,
     /// What came of it.
     pub end: EndOfIt,
-    /// What a metre came to beside its bare surface; nought where no line was found.
-    pub over: f32,
-    /// What moving a cubic metre of earth cost then, beside a metre of the bare surface.
-    pub earth: f32,
+    /// How steep the ground lies between its ends ([`steepness`]), and what a metre came to beside its bare surface, in cubic metres of earth
+    /// that could have been moved for it; nought where no line was found.
+    pub steep: u8,
+    pub cubes: f32,
 }
 
-/// What promoters go by with the pencil: how many times its bare surface a line of a kind
-/// has come to, and how dear earth was at that time. When a shovel makes digging cheaper the
-/// part of it that is earth is reckoned down at once, and not only when somebody has walked
-/// another line.
+/// What promoters go by with the pencil for all that a line takes beside its bare surface: earth, bridges, locks and ground. It is what the last ones came
+/// to that were walked over ground as steep as this, told in cubic metres of earth moved for each metre of line. So a shovel that digs cheaper, or a town where
+/// rails or stone are dear, change the one part of the bill and not the other.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Beside {
-    pub over: f32,
-    pub earth: f32,
-    /// False while it is only what everybody supposes.
-    pub walked: bool,
+    pub cubes: f32,
+    /// The day on which the last of them was walked. What was learnt so long ago that nobody talks of it any more is no better than what everybody supposes.
+    pub day: Day,
 }
 
 impl Beside {
-    fn now(&self, earth: f64) -> f64 {
-        let dearer = earth / self.earth.max(1e-9) as f64;
-        let dearer = if self.earth > 0.0 && dearer.is_finite() { dearer } else { 1.0 };
-        1.0 + (self.over as f64 - 1.0).max(0.0) * dearer
+    fn now(&self, look: &Look, supposed: f64) -> f64 {
+        let left = maths::pow(0.5, look.day.years_since(self.day).max(0.0) / look.given(&given::TALKED_OF).max(0.1));
+        supposed + (self.cubes as f64 - supposed) * left
     }
 
-    /// Learns from another line that was walked.
-    pub fn learn(&mut self, looked: &Looked) {
-        if self.walked {
-            // What was known, at the earth of today, and a part of the way to what is new.
-            let known = self.now(looked.earth as f64) as f32;
-            self.over = known + (looked.over - known) * 0.3;
-        } else {
-            self.over = looked.over;
-        }
-        self.earth = looked.earth;
-        self.walked = true;
+    /// Another line was walked: a part of the way from what was known to what is new.
+    fn learn(&mut self, look: &Look, looked: &Looked, supposed: f64) {
+        let known = self.now(look, supposed);
+        *self = Beside { cubes: (known + (looked.cubes as f64 - known) * look.given(&given::LEARNS_BY)) as f32, day: look.day };
     }
 }
 
-/// What a cubic metre of earthwork costs beside a metre of a kind's bare surface.
-fn earth_beside(seen: &cost::Prices, kind: WayKindId) -> f64 {
-    let share = ways::LinePrices::fill(seen) / ways::LinePrices::metre(seen, kind).max(1e-9);
-    if share.is_finite() { share } else { 0.0 }
+/// How steep the ground lies between two places, as anybody knows who has gone from the one to the other: metres up and down for each metre of the way, in
+/// four sorts. A canal takes its locks by them, a railway its cuttings.
+fn steepness(look: &Look, a: Spot, b: Spot) -> u8 {
+    const LOOKS_M: f64 = 500.0;
+    const SORTS: [f64; 3] = [0.015, 0.04, 0.08];
+    let far = a.far(b);
+    let n = (far / LOOKS_M).ceil().max(1.0) as usize;
+    let highs = (0..=n).map(|i| look.land.height(a.toward(b, i as f64 / n as f64)) as f64);
+    let (mut last, mut all) = (None, 0.0);
+    for h in highs { if let Some(l) = last.replace(h) { all += f64::abs(h - l); } }
+    SORTS.iter().take_while(|s| all / far.max(1.0) >= **s).count() as u8
 }
 
 /// What everybody supposes before a line of a kind has been walked here. A road is made where
 /// carts have gone before: they found the easy slopes, and its bed lies there. Whatever needs a
-/// line of its own has to cut and fill for it.
-fn supposed(look: &Look, kind: WayKindId) -> f64 {
+/// line of its own has to cut and fill for it. In cubic metres of earth for each metre of line.
+fn supposed(look: &Look, seen: &cost::Prices, kind: WayKindId) -> f64 {
     let lies = look.facts.way_kinds.get(kind).is_some_and(|k| !roads::is_own_line(k));
-    if lies { 1.0 } else { look.given(&given::EARTH_TOO) }
+    if lies { return 0.0; }
+    let cubes = (look.given(&given::EARTH_TOO) - 1.0) * ways::LinePrices::metre(seen, kind) / ways::LinePrices::fill(seen).max(1e-9);
+    if cubes.is_finite() { cubes } else { 0.0 }
 }
 
 /// Two ends of a line, sorted, and its kind. A pit is known by its works, beyond all towns.
@@ -95,8 +94,6 @@ pub enum Payer { Company, State }
 
 pub struct Found {
     pub looked: Vec<(Looking, Looked)>,
-    /// Kinds that nobody has reckoned with here before, and how dear earth is beside them.
-    pub first: Vec<(WayKindId, Beside)>,
     pub venture: Option<(Venture, Payer, f64)>,
 }
 
@@ -227,7 +224,7 @@ impl Building {
     /// One town's yearly look round. Changes nothing, so towns can look at the same time.
     /// `told` hears of every line that was thought of, if anybody listens.
     pub(crate) fn promote(&self, look: &Look, town: TownId, mut told: Option<&mut Vec<Thought>>) -> Found {
-        let mut found = Found { looked: Vec::new(), first: Vec::new(), venture: None };
+        let mut found = Found { looked: Vec::new(), venture: None };
         let Some(here) = End::of(look, town) else { return found };
         let kinds: Vec<(WayKindId, &WayKind, Rate)> = roads::known_kinds(look, town)
             .into_iter()
@@ -245,11 +242,6 @@ impl Building {
         let seen = cost::Prices::new(*look, town);
         let reach = look.given(&given::LOOKS_KM) * 1000.0;
         let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
-        for (id, _, _) in &kinds {
-            let earth = earth_beside(&seen, *id) as f32;
-            if !self.over.contains_key(id) && earth > 0.0 { found.first.push((*id, Beside { over: supposed(look, *id) as f32, earth, walked: false })); }
-        }
-
         let mut ideas: Vec<Idea> = Vec::new();
         // `hops` are the towns on the way and what goes from each to the next and no further. A line of a
         // hundred kilometres lives by journeys of twenty, and whoever looks only at its two ends does not
@@ -296,8 +288,9 @@ impl Building {
                     let left = |i: usize| (case.now[i] - new[i] - t.toll[i] * km).max(0.0);
                     t.tolls + company::beside(look, &Some(Gains { towns: [town, to.town], tonne: left(0), person: left(1), was: case.now[0] }))
                 };
-                let over = self.over.get(id).map_or_else(|| supposed(look, *id), |o| o.now(earth_beside(&seen, *id)));
-                let metres = km * 1000.0 * ways::LinePrices::metre(&seen, *id) * over;
+                let bare = ways::LinePrices::metre(&seen, *id);
+                let metre = bare + self.beside_it(look, &seen, *id, here.spot, to.spot) * ways::LinePrices::fill(&seen);
+                let metres = km * 1000.0 * metre;
                 let ends = self.rough_ends(look, town, k, &t);
                 let cost = metres + ends;
                 let score = if cost > 0.0 { brings * years / cost } else { 0.0 };
@@ -306,7 +299,7 @@ impl Building {
                 let place = told.as_ref().map_or(0, |t| t.len());
                 if let Some(told) = &mut told {
                     let goods = if to.works.is_none() { traffic::would_go(look, town, to.town, k.medium, case.now[0], [new[0] + t.toll[0] * km, new[0]]) } else { Vec::new() };
-                    thought.sum = PencilSum { tolls: t.tolls, saves: t.saves, beside: brings - t.tolls, toll: t.toll.map(|x| x * km), go: [t.tonnes, t.people], metre: ways::LinePrices::metre(&seen, *id), over, ends, hour: prices::common(look, town).map_or(0.0, |c| c.1), goods };
+                    thought.sum = PencilSum { tolls: t.tolls, saves: t.saves, beside: brings - t.tolls, toll: t.toll.map(|x| x * km), go: [t.tonnes, t.people], metre: bare, over: metre / bare.max(1e-9), ends, hour: prices::common(look, town).map_or(0.0, |c| c.1), goods };
                     told.push(thought);
                 }
                 ideas.push(Idea { to, kind: *id, of: k, rate: *rate, case, waits, km, cost, score, thought: place });
@@ -383,8 +376,8 @@ impl Building {
             let metre = ways::LinePrices::metre(&seen, idea.kind).max(1e-9);
             let (cost, metres) = legs.iter().fold((0.0, 0.0), |(c, m), l| (c + l.cost, m + l.line.length_m));
             let (all, long) = learnt.iter().fold((cost, metres), |(c, m), l| (c + l.0, m + l.1));
-            let over = if long > 0.0 { all / long / metre } else { 0.0 };
-            found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), over: over as f32, earth: earth_beside(&seen, idea.kind) as f32 }));
+            let cubes = if long > 0.0 { ((all / long - metre) / ways::LinePrices::fill(&seen).max(1e-9)).max(0.0) } else { 0.0 };
+            found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), steep: steepness(look, here.spot, idea.to.spot), cubes: cubes as f32 }));
             if let Some(why) = stuck {
                 end(idea, why, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
                 continue;
@@ -430,6 +423,19 @@ impl Building {
             break;
         }
         found
+    }
+
+    /// What a metre of a line comes to beside its bare surface, by the pencil, in cubic metres of earth.
+    fn beside_it(&self, look: &Look, seen: &cost::Prices, kind: WayKindId, a: Spot, b: Spot) -> f64 {
+        let supposed = supposed(look, seen, kind);
+        self.over.get(&(kind, steepness(look, a, b))).map_or(supposed, |o| o.now(look, supposed))
+    }
+
+    /// Somebody has come home from walking a line.
+    pub(crate) fn learn_from(&mut self, look: &Look, home: TownId, kind: WayKindId, looked: &Looked) {
+        if looked.cubes <= 0.0 { return; }
+        let supposed = supposed(look, &cost::Prices::new(*look, home), kind);
+        self.over.entry((kind, looked.steep)).or_insert(Beside { cubes: looked.cubes, day: look.day }).learn(look, looked, supposed);
     }
 
     /// Who would lay a kind of way, as the law stands: a company for its tolls, or the
@@ -525,7 +531,10 @@ impl Building {
     /// Was it walked in the last years, and has it not become much better by the pencil since,
     /// because more goes there or a shovel makes it cheaper?
     fn was_looked_at(&self, look: &Look, here: End, idea: &Idea) -> Option<Looked> {
-        self.looked.get(&looking(here, idea.to, idea.kind)).filter(|l| l.asked.holds(look.day, idea.score, look.given(&given::LOOKS_AGAIN), look.given(&given::MORE_GOES))).copied()
+        self.looked.get(&looking(here, idea.to, idea.kind))
+            // Where only a place for the station was wanting somebody looks again next year: a yard is sold, a field is let go.
+            .filter(|l| l.asked.holds(look.day, idea.score, if l.end == EndOfIt::NoStop { 1.0 } else { look.given(&given::LOOKS_AGAIN) }, look.given(&given::MORE_GOES)))
+            .copied()
     }
 
     /// The two pits or works of a town, away from its middle, that send and take most.
@@ -789,9 +798,10 @@ impl Building {
             let elsewhere = |p: &land::Plot| n > 0 || !shuns.iter().any(|s| s.far(p.gate) < begin::SHUNS_M);
             // Nobody drives over a runway.
             let in_one_piece = |p: &land::Plot| kind.medium != Medium::Air || !is_crossed(look, &p.edge);
-            // A handful of plots is offered at a time, and a mile of ground without a lane is not among each.
+            // A handful of plots is offered at a time. A mile of ground without a lane is not among each, nor is a level field by a town in the hills; and
+            // whoever means to lay thirty miles of line walks round the town for more than a day.
             const LOOKS_AGAIN: i64 = 8;
-            let plot = (0..if kind.medium == Medium::Air { LOOKS_AGAIN } else { 1 }).find_map(|again| {
+            let plot = (0..LOOKS_AGAIN).find_map(|again| {
                 plots(again)
                     .into_iter()
                     .filter(|(_, p)| elsewhere(p) && in_one_piece(p))
@@ -874,6 +884,25 @@ pub fn leg_between(me: &Building, look: &Look, home: TownId, kind: WayKindId, to
     (leg.a_year >= 0.0 && me.hope(look, home, leg.a_year + leg.reckons.beside, leg.weeks).worth() >= leg.cost).then_some(leg)
 }
 
+/// What somebody would come home with who went out today to walk a line between two towns, whatever it cost and whoever had walked it before: metres of line,
+/// metres up and down, pounds for all of it and in a year after its upkeep, and what speaks against it. For whoever asks why nobody lays one.
+pub fn walk_out(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> {
+    let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
+    let k = look.facts.way_kinds.get(kind)?;
+    let case = traffic::case(look, &me.traffic, towns[0], towns[1])?;
+    let waits = Waiting::between(look, towns[0], towns[1], k.medium, case.now[0]);
+    let seen = cost::Prices::new(*look, towns[0]);
+    let payer = me.payer(look, towns[0], k)?;
+    let mut learnt = Vec::new();
+    Some(match me.leg(look, towns[0], kind, ends, &case, &waits, &Takings::default(), &payer, &seen, 1.0e12, &mut learnt) {
+        Ok(leg) => {
+            let worth = me.hope(look, towns[0], leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth();
+            (leg.line.length_m, (leg.line.climb_m[0] + leg.line.climb_m[1]) as f64, leg.cost, leg.a_year, if worth < leg.cost { EndOfIt::NotWorthIt } else { EndOfIt::Begun })
+        }
+        Err(why) => { let (cost, long) = learnt.first().copied().unwrap_or_default(); (long, 0.0, cost, 0.0, why) }
+    })
+}
+
 /// The same between two towns for whoever would have laid it, whatever he could pay, and how many times
 /// its cost it is hoped to be worth. None where it is not worth it.
 pub fn leg_of_old(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2], payer: &Payer) -> Option<(f64, Leg)> {
@@ -905,7 +934,7 @@ impl Building {
             let t = traffic::takings(look, &case, new, km, &|c| waits.at(c));
             let brings = if matches!(payer, Payer::State) { t.saves } else { t.tolls };
             let seen = cost::Prices::new(*look, towns[0]).unasked();
-            let cost = km * 1000.0 * ways::LinePrices::metre(&seen, kind) * supposed(look, kind) + self.rough_ends(look, towns[0], k, &t);
+            let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t);
             Some(brings * maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS)) / cost.max(1e-9))
         };
         sum().filter(|s| s.is_finite()).unwrap_or(0.0)
