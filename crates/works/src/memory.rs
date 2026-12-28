@@ -542,11 +542,11 @@ pub fn lost_in_a_week(good: &Good) -> f64 {
 // ---------------------------------------------------------------- asking a works about itself
 
 impl Line {
-    /// What turns its wheels, if most of one stands there and still does its work, and how large a part that is of those it takes. Beside a wheel that is worn out and
-    /// that nobody makes anew he goes on by hand, as he did before it had come; and whoever has one horse of ten has nine to pay for.
+    /// What turns its wheels, if most of one stands there, and how large a part of those that it takes still does its work: whoever has one horse of ten has nine to
+    /// pay for, and a wheel that is worn out is no reason to have another like it.
     pub fn engines(&self, look: &Look) -> Vec<(GoodId, f64)> {
-        let works = self.machines.iter().filter(|m| look.facts.goods[m.good].turns.is_some()).map(|m| (m.good, crate::machine::at_work(self, m.good, look)));
-        works.filter(|m| m.1 >= 0.5).map(|(g, n)| (g, (n / crate::machine::wants_of(&self.sum.helps, g).max(1.0)).min(1.0))).collect()
+        let there = self.machines.iter().filter(|m| m.count >= 0.5 && look.facts.goods[m.good].turns.is_some());
+        there.map(|m| (m.good, (crate::machine::at_work(self, m.good, look) / crate::machine::wants_of(&self.sum.helps, m.good).max(1.0)).min(1.0))).collect()
     }
     /// What it began in the weeks before the first morning and is not ready yet: hides in the pits, beer in the cellar, hams in the
     /// smoke. Without them a country that has tanned for ages had no leather for a year, and no bacon until the middle of
