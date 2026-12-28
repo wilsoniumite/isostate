@@ -724,6 +724,10 @@ impl Engines {
                 if !about[idea.index()].contains(&by) { about[idea.index()].push(by); }
             }
         }
+        // A tractor and a saw have their engine in them, and current comes over a wire from somewhere else: whether anybody in a town uses those is not
+        // seen by what turns the wheels of its works.
+        for h in all.helpers.iter().filter(|h| !h.burns.is_empty()) { for i in &h.knows { about[i.index()].clear(); } }
+        about.iter_mut().filter(|a| a.contains(&Power::Wire)).for_each(Vec::clear);
         let mut turns: Vec<Vec<Power>> = vec![Vec::new(); board.towns.len()];
         for w in board.works.rows().iter().filter(|w| w.hands > 0.0 && !matches!(w.state, WorksState::Gone | WorksState::Rising)) {
             if let Some(here) = turns.get_mut(w.town.index()).filter(|t| !t.contains(&w.power)) { here.push(w.power); }
