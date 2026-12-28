@@ -57,7 +57,7 @@ pub(crate) fn foot(c: &Ctx, at: Rect) -> Place<Act> {
 
 fn tick_ink(what: What) -> Ink {
     match what {
-        What::Hunger | What::Sickness | What::NoRoof | What::HarvestPoor | What::Flood | What::FirmFailed | What::BankFailed | What::TownGone => inks::falls(),
+        What::Hunger | What::Sickness | What::NoRoof | What::HarvestPoor | What::Flood | What::FirmFailed | What::BankFailed | What::TownGone | What::PeopleLeft | What::WorksIdle | What::TradeGone => inks::falls(),
         What::ByHand => inks::orange(),
         _ => inks::rises(),
     }
@@ -83,9 +83,9 @@ pub(crate) fn graph_times(c: &Ctx, wanted: Vec<Wanted>, years: Option<i32>, by_r
     let first = wanted.iter().find(|w| !w.behind).map(|w| w.figure);
     for w in &wanted {
         let by = times(w.figure);
-        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.line(w.figure), by), colour: if w.behind { inks::faint(inks::grey(), 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
+        lines.push(GraphLine { name: w.name.clone(), points: in_span(&c.drawn(w.figure, years), by), colour: if w.behind { inks::faint(inks::grey(), 0.6) } else { w.ink }, dashed: false, faint: w.behind, wide: if w.behind { 1.2 } else { 2.0 } });
         if w.behind { continue; }
-        if let Some(other) = c.line_beside(w.figure) {
+        if let Some(other) = c.drawn_beside(w.figure, years) {
             lines.push(GraphLine { name: String::new(), points: in_span(&other, by), colour: w.ink, dashed: true, faint: false, wide: 1.5 });
         }
         // One shade is enough to read; it goes with the first line.

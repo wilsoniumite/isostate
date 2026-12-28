@@ -52,7 +52,8 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
     if !mine.is_empty() {
         // One line for the firm, and each large works faint behind it.
-        let points = if mine.len() == 1 { (*c.line(mine[0])).clone() } else { c.record.sum_line(&mine) };
+        let from = c.run.span.zip(c.record.last()).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR);
+        let points = c.record.drawn(&mine, from);
         let mut g = graph(c, Vec::new(), c.run.span, false);
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);

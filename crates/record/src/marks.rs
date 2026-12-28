@@ -7,7 +7,7 @@
 //! 1890 reads the same in 1900 and in 2050, when the months of 1890 are long gone.
 
 use crate::causes;
-use crate::papers;
+use crate::scale;
 use crate::told::mark;
 use crate::turns::{Bend, Step, Way};
 use crate::{At, Figure, MeasureId, Page, Record, Sight, WHOLE, ask};
@@ -27,8 +27,6 @@ const TOWN_FROM: f64 = 10_000.0;
 const REGION_FROM: f64 = 100_000.0;
 
 pub(crate) fn look(r: &mut Record, s: &Sight) {
-    price_of_a_town(r, s);
-    harvest_of_a_town(r, s);
     let mut new = Vec::new();
     prices(r, s, &mut new);
     gone(r, s, &mut new);
@@ -37,6 +35,7 @@ pub(crate) fn look(r: &mut Record, s: &Sight) {
     died(r, s, &mut new);
     heat(r, s, &mut new);
     wage(r, s, &mut new);
+    of_the_year(r, s, &mut new);
     r.told.add(new);
 }
 
@@ -95,18 +94,19 @@ fn tell(s: &Sight, what: What, of: Vec<Thing>, at: Option<Spot>, said: Said, bec
 /// How much it matters that a price has run, for whoever tells of it: how many buy there, and what the run
 /// takes from what they live on, or adds to it. That is the share of what they spend that goes to the good, times the logarithm
 /// of how far it ran: whoever finds plums twenty times as dear eats apples. Bread at twice its price takes a
-/// quarter, vegetables at a twelfth give seven in a hundred, and a telescope is nobody's loss.
-fn price_matters(times: f32, share: f32, people: f64) -> f32 {
-    /// Where so much of a living is gone it is as hard as hunger; and the less, by the root of it.
+/// quarter, vegetables at a twelfth give seven in a hundred, and a telescope is nobody's loss. Gives how many people it touches, each as hard as hunger.
+fn price_matters(times: f32, share: f32, people: f64) -> f64 {
+    /// Where so much of a living is gone it is as hard as hunger. A tenth of that is no tenth as hard but a hundredth: whoever pays a fiftieth of what
+    /// he has for hides at twice their price grumbles, and nobody of fifty goes hungry for it.
     const AS_HUNGER: f64 = 0.5;
-    let part = share.max(0.0) as f64 * maths::ln((times as f64).max(1e-9)).abs();
-    papers::weight_of(papers::by_people(people) * maths::sqrt((part / AS_HUNGER).min(1.0)))
+    let part = (share.max(0.0) as f64 * maths::ln((times as f64).max(1e-9)).abs() / AS_HUNGER).min(1.0);
+    people * part * part
 }
 
 /// The world tells of a price that has run away in one town by how far it ran, and somebody who asked
 /// eighty thousand pounds for a horse that nobody bought would be the news of the decade. So it is
 /// weighed by what is spent on the good in that town in a usual month, out of all that is spent there.
-fn price_of_a_town(r: &mut Record, s: &Sight) {
+pub(crate) fn price_of_a_town(r: &mut Record, s: &Sight) {
     let Some(before) = r.months.len().checked_sub(2).map(|n| r.months[n].day) else { return };
     let told = r.told.between(before, s.day).iter().any(|h| h.what == What::PriceRan && matches!(h.of.first(), Some(Thing::Good(_))));
     if !told { return; }
@@ -136,25 +136,10 @@ fn price_of_a_town(r: &mut Record, s: &Sight) {
             let mut told = h.said.args.iter().filter_map(|a| if let Arg::Price(p) = a { Some(p.to_f64() as f32) } else { None });
             let (now, usual) = (told.next()?, told.next().filter(|u| *u > 0.0)?);
             let people = s.board.towns.get(town).map_or(0.0, |t| t.everybody() as f64);
-            Some((h.day, good, town, price_matters(now / usual, spent(town, good, usual), people)))
+            Some((h.day, good, town, scale::thousands(price_matters(now / usual, spent(town, good, usual), people))))
         })
         .collect();
     r.told.weigh(before, |h| weights.iter().find(|w| h.what == What::PriceRan && w.0 == h.day && h.of.contains(&Thing::Good(w.1)) && h.of.contains(&Thing::Town(w.2))).map(|w| w.3));
-}
-
-/// Farmers tell of a harvest by how far it is from the usual. Round a city that is more bread than round a
-/// post in the hills, so it is weighed by who eats from it: ordinary is one that leaves two thousand
-/// people without their year's bread, or gives it to them.
-fn harvest_of_a_town(r: &mut Record, s: &Sight) {
-    const ORDINARY: f64 = 2000.0;
-    let before = r.months.len().checked_sub(2).map_or(Day(i32::MIN), |n| r.months[n].day);
-    let eat = |h: &Happening| {
-        if !matches!(h.what, What::HarvestPoor | What::HarvestGood) || !h.said.word.0.starts_with("fields.harvest.") { return None; }
-        let town = h.of.iter().find_map(|t| if let Thing::Town(t) = t { s.board.towns.get(*t) } else { None })?;
-        let share = h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some(*n) } else { None })?;
-        Some((town.everybody() as f64 * (1.0 - share).abs() / ORDINARY) as f32)
-    };
-    r.told.weigh(before, eat);
 }
 
 /// What share of all that is sold each ware is, by value, at its price of that month or at another.
@@ -184,8 +169,8 @@ fn prices(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         if p.is_nan() || u.is_nan() || u <= 0.0 || p <= 0.0 { continue; }
         // Each of the last months, and not the middle of them alone: two dear ones after a usual one are no run yet.
         if !late.iter().all(|m| if p > u { m[w.index()] / u >= FAR } else { u / m[w.index()] >= FAR }) { continue; }
-        let weight = price_matters(p / u, share[w.index()], people);
-        if weight < 0.5 { continue; }
+        let touched = price_matters(p / u, share[w.index()], people);
+        if scale::by_people(touched, people) < 0.5 { continue; }
         let word = if p > u { "record.price_up" } else { "record.price_down" };
         // That it ran away in one town the world has told, week by week. Here it is the whole
         // region's price, and that is told once, whichever way it went. What swings up and down with every
@@ -200,7 +185,7 @@ fn prices(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
             .with(Arg::Price(Price::from_f64(u as f64)))
             .with(Arg::Price(Price::from_f64(p as f64)));
         let because = why_price(r, before, now, w, good, many, p - u);
-        new.push(tell(s, What::PriceRan, vec![Thing::Good(good)], None, said, because, weight));
+        new.push(tell(s, What::PriceRan, vec![Thing::Good(good)], None, said, because, scale::thousands(touched)));
     }
 }
 
@@ -484,5 +469,100 @@ fn wage(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         let said = Said::new("record.once.wage_times").with(Arg::Number(times as f64, Unit::Ratio)).with(Arg::Year(year.day.year()));
         if was < times * began && once(r, What::PriceRan, &said) { new.push(tell(s, What::PriceRan, vec![Thing::Region], None, said, None, 4.0)); }
         times *= 2.0;
+    }
+}
+
+// ---------------------------------------------------------------- at the end of a year
+
+/// What nobody else tells of, because it is no event of any day: how many hunger took in all, that people go away, that works stand idle, that a trade is dying.
+fn of_the_year(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    if !s.day.is_year_end() || r.years.len() < 2 { return; }
+    died_hungry(r, s, new);
+    left(s, new);
+    idle(r, s, new);
+    trades(r, s, new);
+}
+
+fn count(n: f64) -> Arg { Arg::Number(n.round(), Unit::Count) }
+fn part(n: f64) -> Arg { Arg::Number(n, Unit::Share) }
+
+/// The toll of a hunger that never ends: the towns tell when it begins, and the notice of the dead waits until it is over. Each year has its own.
+fn died_hungry(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    /// Fewer than one in two thousand people is what a poor country loses in the best of years.
+    const LEAST: f64 = 0.0005;
+    let of = |key: &str| Figure::of(key, At::Region).and_then(|f| ask::value(r, f, s.day)).map(f64::from);
+    let (Some(hungry), Some(deaths), Some(people)) = (of("died_hungry"), of("deaths"), of("all_people")) else { return };
+    if hungry < LEAST * people || deaths <= 0.0 { return; }
+    // Where the end of it was told in the same twelve months, that says it all.
+    if r.told.about(Thing::Region).iter().rev().take_while(|h| s.day - h.day < DAYS_IN_YEAR).any(|h| h.said.word.0 == "record.died.region.hunger") { return; }
+    let said = Said::new(scale::OF_A_YEAR).with(count(hungry)).with(part(hungry / deaths)).with(Arg::Year(s.day.year()));
+    new.push(tell(s, What::Hunger, vec![Thing::Region], None, said, None, scale::thousands(hungry)));
+}
+
+/// Of those who live in a place, that so many more went away in a year than came.
+fn left(s: &Sight, new: &mut Vec<Happening>) {
+    /// One in ten of a town is a street that stands empty; and one in five hundred of a country a shipload each week.
+    const OF_A_TOWN: f64 = 0.1;
+    const OF_ALL: f64 = 0.002;
+    /// Who leaves has somewhere to go to: it is not as hard as hunger.
+    const HARD: f64 = 0.6;
+    let (mut all, mut by_ship) = (0.0, 0.0);
+    for (t, line) in s.board.towns_alive() {
+        let Some(l) = s.board.living.get(t) else { continue };
+        let [_, _, came, went, from_sea, ship, ..] = l.in_a_year.map(f64::from);
+        let people = f64::from(line.everybody());
+        (all, by_ship) = (all + people, by_ship + ship);
+        let gone = went - came - from_sea;
+        // Beside those who were there before they went.
+        if gone < OF_A_TOWN * (people + gone.max(0.0)) || gone < 1.0 { continue; }
+        let said = Said::new("record.left.town").with(Arg::Town(t)).with(count(gone)).with(part(gone / (people + gone)));
+        let because = l.moved_to.first().map(|m| Said::new("record.left.to").with(Arg::Town(m.0)));
+        new.push(tell(s, What::PeopleLeft, vec![Thing::Town(t)], Some(line.middle), said, because, scale::thousands(gone * HARD)));
+    }
+    if by_ship < OF_ALL * all || by_ship < 1.0 { return; }
+    new.push(tell(s, What::PeopleLeft, vec![Thing::Region], None, Said::new("record.left.region").with(count(by_ship)).with(part(by_ship / (all + by_ship))), None, scale::thousands(by_ship * HARD)));
+}
+
+/// That most of what the works could make is not made. Told when it is so for the first time, and again when it has become much worse or nobody remembers.
+fn idle(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    const MOST: f64 = 0.5;
+    /// Whoever would have worked there does something else, and earns less by it.
+    const HARD: f64 = 0.2;
+    const FEEDS: f64 = 4.0;
+    let [does, ready, shut] = crate::list::hands_of_plants(s);
+    let (could, stands_still) = (ready + shut, ready - does + shut);
+    if could <= 0.0 || stands_still < MOST * could { return; }
+    let share = stands_still / could;
+    let told = r.told.about(Thing::Region).into_iter().rev().find(|h| h.what == What::WorksIdle);
+    let before = told.and_then(|h| h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Share) = a { Some((s.day - h.day, *n)) } else { None }));
+    // Twice as little is made as when it was told last.
+    if before.is_some_and(|(days, was)| days < 20 * DAYS_IN_YEAR && 1.0 - share > (1.0 - was) / 2.0) { return; }
+    let said = Said::new("record.idle").with(part(share)).with(count(stands_still));
+    // Below a hundredth it would be told as none at all.
+    let closed = (shut >= 0.01 * could).then(|| Said::new("record.idle.closed").with(part(shut / could)));
+    new.push(tell(s, What::WorksIdle, vec![Thing::Region], None, said, closed, scale::thousands(stands_still * FEEDS * HARD)));
+}
+
+/// That a trade by which many lived has hardly anybody left in it.
+fn trades(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
+    /// A trade was one that everybody knew if it fed so many of the people; and it is gone when so many of its hands are left.
+    const KNOWN: f32 = 0.002;
+    const LEFT: f32 = 0.2;
+    const HARD: f64 = 0.4;
+    const FEEDS: f64 = 4.0;
+    let line = |f: Figure| r.years.iter().map(move |p| (p.day.year(), ask::on_page(r, f, p))).map(|(y, v)| (y, if v.is_finite() { v } else { 0.0 }));
+    let Some(people) = Figure::of("all_people", At::Region) else { return };
+    let all: Vec<f32> = line(people).map(|p| p.1).collect();
+    for (trade, _) in s.facts.trades.iter() {
+        let Some(f) = Figure::of("workers", At::Ware(s.facts.ware(Ware::Hours(trade)))) else { continue };
+        let hands: Vec<(i32, f32)> = line(f).collect();
+        let [.., (_, was), (_, now)] = hands[..] else { continue };
+        let Some((at, (year, most))) = hands.iter().copied().enumerate().max_by(|a, b| a.1.1.total_cmp(&b.1.1).then(b.0.cmp(&a.0))) else { continue };
+        // Told in the year in which it has held for two: one bad year is no end of a trade.
+        let before = hands.len().checked_sub(3).map_or(most, |n| hands[n].1);
+        if most < KNOWN * all[at] || now > LEFT * most || was > LEFT * most || before <= LEFT * most { continue; }
+        if r.told.about(Thing::Trade(trade)).iter().any(|h| h.what == What::TradeGone && s.day - h.day < 30 * DAYS_IN_YEAR) { continue; }
+        let said = Said::new("record.trade_gone").with(Arg::Trade(trade)).with(count(f64::from(now))).with(count(f64::from(most))).with(Arg::Year(year));
+        new.push(tell(s, What::TradeGone, vec![Thing::Trade(trade), Thing::Region], None, said, None, scale::thousands(f64::from(most - now) * FEEDS * HARD)));
     }
 }

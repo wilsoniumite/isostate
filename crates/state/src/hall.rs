@@ -138,6 +138,9 @@ pub(crate) enum Wished {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Ledger(pub Vec<(Why, f64)>);
 
+/// Of what stands in a ledger for the last year, what is left of it a day later.
+pub(crate) const STAYS: f64 = 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
+
 impl Ledger {
     pub fn add(&mut self, why: Why, pounds: f64) {
         match self.0.binary_search_by(|l| l.0.cmp(&why)) {
@@ -146,8 +149,7 @@ impl Ledger {
         }
     }
     pub fn fade(&mut self) {
-        let stays = 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
-        self.0.iter_mut().for_each(|l| l.1 *= stays);
+        self.0.iter_mut().for_each(|l| l.1 *= STAYS);
         // What has shrunk to nothing is taken off the list.
         self.0.retain(|l| l.1 >= 0.01);
     }

@@ -282,6 +282,7 @@ impl<'a> Names<'a> {
         if let Some(name) = self.given_to(thing) { return name; }
         let named = match thing {
             Thing::Region => Some(self.word("name.region")),
+            Thing::State => Some(self.word("name.state")),
             Thing::Street(s) => self.sight.and_then(|x| {
                 let village = x.board.lane_of.get(s).copied().flatten();
                 let s = x.land.streets.get(s)?;
@@ -328,7 +329,7 @@ pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
         Thing::Trade(x) => Arg::Trade(x),
         Thing::Want(x) => Arg::Want(x),
         Thing::WayKind(x) => Arg::WayKind(x),
-        Thing::Region | Thing::Street(_) | Thing::Reach(_) | Thing::Lake(_) | Thing::Plant(_) | Thing::Animal(_) => return None,
+        Thing::Region | Thing::State | Thing::Street(_) | Thing::Reach(_) | Thing::Lake(_) | Thing::Plant(_) | Thing::Animal(_) => return None,
     })
 }
 

@@ -80,11 +80,11 @@ pub(super) fn parts(ask: &Asking) -> Plotted {
             if let (Some(town), Some(good)) = (ask.town(), good_of(ask, ware)) {
                 let board = &ask.sight.board;
                 if town.index() >= board.costs.rows() || town.index() >= board.wares.rows() { return out; }
-                let p = board.costs[(town, good)].parts;
+                let p = board.costs[(town, good)].shown.parts;
                 let each = [p.goods, p.fuel, p.wages, p.ground, p.wear, p.waiting, p.carriage];
                 out.columns.truncate(1);
                 out.bars = ask.spec.measures.iter().zip(each).map(|(m, v)| (part_name(m), vec![v])).collect();
-                if let Some(price) = board.wares[(town, ware)].price { left_over(&mut out.bars, &[price.to_f64() as f32]); }
+                if let Some(price) = board.wares[(town, ware)].went_for() { left_over(&mut out.bars, &[price.to_f64() as f32]); }
             } else {
                 let on = |key: &str, day: Day| Figure::of(key, At::Ware(ware)).and_then(|f| ask.record.value(f, day));
                 let known = |day: Day| ask.spec.measures.iter().any(|m| on(m, day).is_some());
@@ -149,8 +149,8 @@ fn works(ask: &Asking) -> Vec<(Said, Vec<f32>)> {
         let Some(good) = all.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
         let a_year = o.a_month as f64 * months;
         let line = &board.wares[(w.town, all.ware(facts::Ware::Good(good)))];
-        sales += a_year * line.price.or(line.slow).map_or(0.0, |p| p.to_f64());
-        let p = board.costs[(w.town, good)].parts;
+        sales += a_year * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64());
+        let p = board.costs[(w.town, good)].shown.parts;
         for (s, v) in parts.iter_mut().zip([p.goods, p.fuel, p.wages, p.ground, p.wear, p.waiting, p.carriage]) { *s += v as f64 * a_year; }
     }
     let names = ["cost_goods", "cost_fuel", "cost_wages", "cost_ground", "cost_wear", "cost_waiting", "cost_carriage"];

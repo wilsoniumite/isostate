@@ -206,7 +206,7 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
                 let part = (pot * sums::heads(g) / all_heads).min(pot);
                 pot -= part;
                 s.pot = Coin::from_f64(pot);
-                s.slips.pay(tray, look.day, me, [chest, purse], part, Why::Relief, 0.0);
+                s.slips.pay(tray, look.day, me, [chest, purse], part, Why::Dividend, 0.0);
             }
             for (much, why) in [(due.pension, Why::Pension), (due.from_state, Why::Relief)] {
                 let pays = s.can_pay(much * s.able * seen);
