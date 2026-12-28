@@ -261,6 +261,35 @@ pub(crate) fn sum_line(r: &Record, list: &[Figure]) -> Vec<(Day, Option<f32>)> {
     out
 }
 
+/// Has a line that begins on a day (or as early as anything is known) to be told by its years? It has where the months of its first years are gone:
+/// a month after a hundred yearly means swings as no year does, and whoever saw both in one line took the last ten years for a storm.
+pub(crate) fn by_years(r: &Record, from: Option<Day>) -> bool {
+    let (Some(first), Some(known), false) = (r.months.first(), first(r), r.years.is_empty()) else { return false };
+    begins(first) > from.map_or(known, |f| f.max(known))
+}
+
+/// The figures added up, by the months from first to last or by the years from first to last, and then the last twelve months where a year is not over yet.
+pub(crate) fn drawn(r: &Record, list: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> {
+    let kept = |line: Vec<(Day, Option<f32>)>| line.into_iter().filter(|p| from.is_none_or(|f| p.0 >= f)).collect();
+    if !by_years(r, from) { return kept(sum_line(r, list)); }
+    let mut pages: Vec<&Page> = r.years.iter().collect();
+    let over = pages.last().map_or(Day(i32::MIN), |p| p.day);
+    let late: Vec<&Page> = if r.months.last().is_some_and(|p| p.day > over) { r.months.iter().rev().take(12).rev().collect() } else { Vec::new() };
+    let years = pages.len();
+    pages.extend(&late);
+    let mut out: Vec<(Day, Option<f32>)> = pages[..years].iter().map(|p| (p.day, None)).chain(late.last().map(|p| (p.day, None))).collect();
+    for f in list {
+        let all = figures(r, *f, &pages);
+        let of_late: Vec<f32> = all[years..].iter().copied().filter(|v| !v.is_nan()).collect();
+        let now = match f.measure.measure().months {
+            Sum::Last => all[years..].last().copied().and_then(some),
+            _ => (!of_late.is_empty()).then(|| of_late.iter().sum::<f32>() / of_late.len() as f32),
+        };
+        for (to, v) in out.iter_mut().zip(all[..years].iter().copied().map(some).chain(late.last().map(|_| now))) { if let Some(v) = v { *to.1.get_or_insert(0.0) += v; } }
+    }
+    kept(out)
+}
+
 pub(crate) fn on_page(r: &Record, f: Figure, page: &Page) -> f32 { resolve(r, f, page, &mut |page, id, cell| by_tile(r, page, id, cell)) }
 
 pub(crate) fn value(r: &Record, f: Figure, day: Day) -> Option<f32> {

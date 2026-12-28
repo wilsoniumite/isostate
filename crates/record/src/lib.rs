@@ -174,6 +174,11 @@ impl Record {
     /// Several figures added up over time, such as what all works of a firm earn. A gap only
     /// where none of them is known.
     pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
+    /// The same to be drawn from a day on, or from the first: one kind of point from end to end. By the months where all of them are kept, and
+    /// otherwise by the years, whose last point is that of the twelve months that ended last. Whoever wants the months asks for ten years.
+    pub fn drawn(&self, figures: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> { ask::drawn(self, figures, from) }
+    /// Is that told by its years?
+    pub fn drawn_by_years(&self, from: Option<Day>) -> bool { ask::by_years(self, from) }
     /// The day on which the page ends that tells of a day: the last of its month, or of its year
     /// where the months are gone.
     pub fn told_on(&self, day: Day) -> Option<Day> { ask::page_of(self, day).map(|p| p.day) }

@@ -94,7 +94,7 @@ fn shown(c: &Ctx, all: &Chosen) -> Vec<Shown> {
             (_, Some((_, f))) => shelf::unit_of_divided(unit, f.measure.unit_at(f.at, c.facts())),
             _ => unit,
         };
-        Shown { name, unit, points: of(&|f| Some(c.line(f))).unwrap_or_default(), beside: of(&|f| c.line_beside(f)), own_town }
+        Shown { name, unit, points: of(&|f| Some(c.drawn(f, c.run.span))).unwrap_or_default(), beside: of(&|f| c.drawn_beside(f, c.run.span)), own_town }
     }).collect()
 }
 
@@ -199,10 +199,13 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     // Of the whole month that is on show, as every card and tooltip has it.
     let month = Day::of_month_count(c.day().month_count() + 1) - 1;
     let last = |s: &Shown| shelf::last(&s.points, month);
+    let by_years = c.record.drawn_by_years(c.run.span.zip(c.record.last()).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR));
     let mut used = 78.0;
     for (n, s) in lines.iter().enumerate() {
+        // A long line ends with the mean of twelve months, and not with its last one.
+        let of_year = by_years && all.lines[n].about().months != record::Sum::Last;
         let (value, when, change) = match last(s) {
-            Some((day, v, change)) => (c.num(f64::from(v), s.unit), c.month(day), change),
+            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(c.month(day)))) } else { c.month(day) }, change),
             None => ("–".to_string(), String::new(), None),
         };
         let change = change.filter(|_| all.how != Turned::Change).map(|by| c.say(&Said::new("figures.on_a_year").with(Arg::Name(c.st.words.change(f64::from(by), Unit::Share)))));

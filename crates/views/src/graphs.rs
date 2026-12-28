@@ -190,8 +190,8 @@ impl Asking<'_> {
     /// One of the measures at a place, over the time asked for.
     pub fn line(&self, key: &str, at: At) -> Vec<(Day, Option<f32>)> { Figure::of(key, at).map(|f| self.cut(f)).unwrap_or_default() }
     pub fn cut(&self, figure: Figure) -> Vec<(Day, Option<f32>)> {
-        let mut all = self.record.line(figure);
-        all.retain(|p| p.0 >= self.from && p.0 <= self.to);
+        let mut all = self.record.drawn(&[figure], Some(self.from));
+        all.retain(|p| p.0 <= self.to);
         all
     }
     pub fn everywhere(&self, key: &str, of: At, day: Day) -> Vec<(At, f32)> {

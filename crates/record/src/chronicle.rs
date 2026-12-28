@@ -51,6 +51,6 @@ impl Record {
         let before = Day(from.0 - calendar::DAYS_IN_YEAR);
         items.extend(self.news(sight, before, to).into_iter().filter(|i| i.what == What::ByHand && !i.great));
         items.sort_by_key(|i| i.day);
-        Some(Chronicle { from, to, beside, line: Figure::of("all_people", At::Region).map_or(Vec::new(), |f| self.line(f)), items })
+        Some(Chronicle { from, to, beside, line: Figure::of("all_people", At::Region).map_or(Vec::new(), |f| self.drawn(&[f], None)), items })
     }
 }
