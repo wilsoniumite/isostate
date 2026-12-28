@@ -239,11 +239,12 @@ fn sleeps(ctx: &Ctx, g: &Group) -> f64 { g.heads() as f64 * (1.0 - crate::servan
 fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 
 /// Is there no room to let in this town for a group that lacks so many: fewer stand empty than all who sleep in the open here would fill, or they have looked for some
-/// weeks in vain? Then whoever has none puts one up himself.
+/// weeks in vain, or one would take more of what a home has in a year than anybody gives for his rent? Then whoever has none puts one up himself.
 pub(crate) fn none_to_let(ctx: &Ctx, town: &Town, g: &Group, lack: f64) -> bool {
     let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
     let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
-    in_vain || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack))
+    let too_dear = town.shelf.rents[ON_THE_LAND].min(town.shelf.rents[IN_TOWN]) * 12.0 > ctx.given(&RENT_AT_MOST) * g.yearly() / homes(ctx, g).max(1.0);
+    in_vain || too_dear || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack))
 }
 
 /// Pounds a year that a room of such a house comes to for this group, if it has the use of it for so many
