@@ -7,7 +7,7 @@
 //! it can keep its height, or follow the ground as fast as its steepest slope allows, or do
 //! so gently; what holds it up on the way is priced metre by metre.
 
-use super::bill::{Cross, locks_for};
+use super::bill::Cross;
 use super::tracks::How;
 use super::{CLOSE_M, Case};
 use crate::ground::usual_deep;
@@ -218,6 +218,9 @@ pub(crate) fn over(c: &Case, step: f64, within: &Within, last: bool) -> Option<V
                 let all = cost + left(q as usize, high);
                 if done[i] || !(all < come[i].cost + left(q as usize, come[i].high)) { return; }
                 if spent + far(to) * bare > most { return; }
+                // Whoever has saved a lock too many stands at the foot of the last bank and cannot get up. The lines that began to climb in time are dearer so far, and
+                // would have been given up for his.
+                if bill.locks && (places[goal as usize].high - high).abs() > far(to) * bill.steepest * 1.001 + 0.01 { return; }
                 let key = whole(all);
                 if key >= FAR { return; }
                 let (heading, long) = if b.long < 1.0 { (here.heading, here.long) } else { (b.heading, b.long) };
@@ -604,9 +607,10 @@ fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds>
     // it would be too steep something has to be dug.
     let treads = bill.kind.worn;
     let each = b.long / b.looks.len().max(1) as f64;
-    let mut build = b.long * bill.metre + bill.locked(to - from);
+    // Where its locks stand is chosen along the finished course (`level`). Here a rise costs its part of one: with a whole lock for every thirty metres on which the
+    // ground goes up a little nobody would ever come up a bank.
+    let mut build = b.long * bill.metre + if bill.locks { bill.locked(LOCK_RISE_M.value) * (to - from).abs() / LOCK_RISE_M.value } else { 0.0 };
     let mut used = b.long * bill.run + bill.hauled(to - from);
-    if bill.locks && locks_for((to - from).abs()) * FLIGHT_LONG_M.value > b.long && (to - from).abs() > 0.05 { return None; }
     for (k, (look, side, land)) in b.looks.iter().enumerate() {
         let high = maths::lerp(from, to, (k as f64 + 0.5) / b.looks.len() as f64);
         let off = high - look.high;
