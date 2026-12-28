@@ -1371,7 +1371,7 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b
     // What the bench cannot pay for today it may have on trust. Bread comes first, so its coin stays in the purse as long
     // as somebody trusts it. Whoever has neither coin nor trust need not reckon what he would take.
     let trusted = g.holds.trust.a_month.is_some() && g.holds.trust.slate > 0;
-    let left = left.get_or_insert_with(|| ctx.look.books.coin(purse).to_f64());
+    let left = left.get_or_insert_with(|| ctx.look.books.can_pay(purse).to_f64());
     if !trusted && *left <= g.holds.bound as f64 { return; }
     let runs = b.runs_a_week();
     // What a run brings, less all the stuff in it and the hours at what they are worth for

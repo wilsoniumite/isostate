@@ -29,7 +29,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
     let books = ctx.look.books;
     let week = ctx.day.0.div_euclid(7);
     let out = ctx.look.board.towns.get(town.id).map_or([0.0; board::LIVINGS.len()], |t| t.out);
-    // What each purse can still spend today, looked up when it is first opened.
+    // What each purse can still spend today, with what lies at the bank, looked up when it is first opened.
     let mut purses: Vec<Option<f64>> = vec![None; groups.len()];
     // And what of it each keeps for the bread and the rent of the next weeks.
     let mut backs: Vec<Option<f64>> = vec![None; groups.len()];
@@ -58,7 +58,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             }
             // Some of them buy it in another town ([`crate::journeys`]).
             let stay = if far_off && g.habits.goes > 0.0 { 1.0 - g.habits.goes as f64 } else { 1.0 };
-            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
+            let left = left.get_or_insert_with(|| books.can_pay(purse).to_f64());
             let back = *back.get_or_insert_with(|| keeps_back(ctx, town, g));
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
             let starves = k.eaten && g.starves_for(kit) > 0.0;
@@ -76,9 +76,9 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
                 let there = lying.has(n, k.good);
                 if there > 0.0 { lying.at_home(n, g, k.good, there).max(0.0) } else { 0.0 }
             };
-            // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
-            // as good as that.
-            let over = (*left - (g.sums.drawer as f64 - g.holds.saved.to_f64()).max(back)).max(0.0);
+            // For what is to lie in the house there is what need not be kept, be it in the drawer or at the bank: that is
+            // as good.
+            let over = (*left - (g.sums.drawer as f64).max(back)).max(0.0);
             let (take, lays) = wanted(ctx, town, (g, homes[n]), h, &steps, have, round, over > 0.0, some);
             if take[3] <= 0.0 && lays[3] <= 0.0 {
                 continue;

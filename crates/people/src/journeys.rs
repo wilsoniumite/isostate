@@ -188,7 +188,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     // Some weeks of bread and rent stay at home, and what the bench has to pay for its stuff.
     let keep = crate::buying::keeps_back(ctx, town, g);
-    let coin = Coin::from_f64(takes.min(books.coin(home).to_f64() - keep));
+    let coin = Coin::from_f64(takes.min(books.can_pay(home).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
     let people = (g.hearths() * g.habits.goes as f64 * WEEK) as f32;
@@ -225,7 +225,7 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             if g.habits.goes <= SOME || g.habits.ln_worth == 0.0 || !comes(g.phase, k.phase, week, every) { continue; }
             let who = g.party();
             let (Some(purse), Some(store), Some(home)) = (books.purse_at(who, fair.town), books.store_at(who, fair.town), g.store) else { continue };
-            let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
+            let left = left.get_or_insert_with(|| books.can_pay(purse).to_f64());
             if *left <= 0.0 { continue; }
             let Some((prices, take)) = asks(ctx, town, g, f, stall, books.has(home, k.good).to_f64() + books.has(store, k.good).to_f64()) else { continue };
             let stair = UP_TO * haggles(g.phase, k.phase, ctx.day);
