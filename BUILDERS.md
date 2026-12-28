@@ -176,6 +176,7 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   tried it. Try what you build on sensible ground (`--quick --number 5 --cut 120,160`: coal, coke, iron, limestone, 17,000 km² of land) and
   beside it on hard ground (`--number 7`: half sea, no coal). "The region is too small" can hide a fault, so it has to be shown: the thing comes when the ways are longer or
   the people more. Mend what is broken; make nothing cheaper so that it turns up.
+  Worlds on which one thing alone differs, such as free land beyond a sea or none, have names: `--world two_shores` beside `--world old_shore_alone` (`iso-run worlds`).
 - **Say it in keys.** No sentence for the player in the code: `Said::new("works.closed.no_buyers")`
   with its arguments. Write the English for every key you use into `words/en/<crate>.toml`,
   flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term

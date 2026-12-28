@@ -30,8 +30,22 @@ She wants a good mix of worlds that we always run on, above all one with two ric
 when it is traced to somebody who acts as nobody would.
 
 **The worlds** (a proposal, to be built after `own_measure`): (1) an old land, full, with coal; (2) the same without coal; (3) the same half empty; (4) new land alone; (5) the full land and an empty one with a cheap sea between; (6) the same with a dear sea, by the freight and not by another map; and the cool country as poor soil.
-**Not before the list of features is closed** (Stella, 25 December: big tests "will end up being slow", and every large feature throws their numbers over). Until then as now: smoke tests, and many times and places for a few years. After it the long lives run by themselves while nobody needs the computer; they are read, and hold up nothing: no figure of them is ever kept as the right one. At no cost, and at once: of the grounds of a weighing some are fully settled and not all half empty. Missing for (5) and (6): a start in which one shore is full and the other empty. To be kept in mind: ideas do not come before their year here, so our worlds can show why one takes them up and another does not, and not why nobody thought of them sooner;
+**Not before the list of features is closed** (Stella, 25 December: big tests "will end up being slow", and every large feature throws their numbers over). Until then as now: smoke tests, and many times and places for a few years. After it the long lives run by themselves while nobody needs the computer; they are read, and hold up nothing: no figure of them is ever kept as the right one. At no cost, and at once: of the grounds of a weighing some are fully settled and not all half empty. To be kept in mind: ideas do not come before their year here, so our worlds can show why one takes them up and another does not, and not why nobody thought of them sooner;
 and a region of some hundred thousand people may be too small a market for some machines whatever else is right.
+
+**They have names since 28 December 2026** (`iso-run worlds` lists them; `--world NAME` stands for their words on the line of any command). All but the last lie on planet 27, coarse, with coal and ore at their usual:
+two lands with 142 km of sea between them, 5,700 km² that feed 316,000 people and 3,100 km² that would feed 249,000, both under a temperate sky with coal, iron, limestone and fireclay as the planet's past left them.
+
+| World | What it is |
+|---|---|
+| `two_shores` (5) | the one full, the other empty |
+| `two_shores_far` (6) | the same to the last tree, but the open sea is forty times as wide, about the Atlantic |
+| `old_shore_alone` | the same once more, and nobody ever gets across: its first day is that of the other two, so whatever comes otherwise later comes of the empty land |
+| `old_land` (1), `old_land_no_coal` (2), `old_land_half` (3) | the old shore by itself: full; without coal; half of it empty |
+| `new_land` (4) | the empty shore by itself, where some thousands have just landed |
+| `cool_country` | poor soil under a cool sky (planet 5), half empty |
+
+Another pair of shores is found with `iso-run shores --quick --numbers 1,40 --land 6000,10500`; which land is the old one is said with `--old LAT,LON`, how wide the sea is with `--given OPEN_SEA=TIMES`. `iso-run lands --world two_shores --to 1775 --out FILE` tells of each land by itself, year by year.
 
 ## Zoom-outs
 
