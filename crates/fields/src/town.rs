@@ -431,12 +431,17 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             };
             // Before the families' ground is shared out neighbours do all of it between them.
             let together = !tf.small.shared;
-            let mut wants = [0.0f32; 2];
+            let (mut wants, mut first) = ([0.0f32; 2], [0.0f32; 2]);
             for job in 0..JOBS {
                 let need = tf.small.need[job];
-                if need > 0.0 { wants[(job == BEASTS) as usize] += need * crate::week::by_hand(lay, tf, job, tf.small.level[job] / need); }
+                if need <= 0.0 { continue; }
+                let hands = need * crate::week::by_hand(lay, tf, job, tf.small.level[job] / need);
+                wants[(job == BEASTS) as usize] += hands;
+                // The bread of these days is threshed first as well.
+                let part = if job == THRESHING { (tf.small.bread / need).min(1.0) } else { (job != WEEDING && IN_SEASON.contains(&job)) as u8 as f32 };
+                first[(job == BEASTS) as usize] += hands * part;
             }
-            let [theirs, on_new] = held::hands(look, &mut tf.small, wants, tf.wage);
+            let [theirs, on_new] = held::hands(look, &mut tf.small, wants, first);
             tf.small.hands = theirs;
             let on_new = if together { 0.0 } else { on_new * WORKING };
             let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { theirs * WORKING - on_new }];

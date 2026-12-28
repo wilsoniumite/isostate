@@ -240,23 +240,22 @@ pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2], in_the_woods: f32) {
 /// as far as an hour there bears more than rest. Without that they went on for a fortnight as if
 /// nothing were ripe, and stood idle beside their own uncut hay.
 ///
-/// The second figure is what of it goes to ground that they are breaking: an hour there is worth what somebody hired for it would ask (`wage`), so it comes
-/// after whatever bears more today, and before hoeing that bears less.
-pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2], wage: f32) -> [f32; 2] {
+/// The second figure is what of it goes to ground that they are breaking. A tree can wait: that comes after all that has its week, of which there
+/// is so much today (`first`), and before hoeing, as far as they have said that they would give hours to it. When an hour of it went by what
+/// a hired man would ask, settlers in a new country, where hands are dear, felled trees in the weeks of sowing.
+pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2], first: [f32; 2]) -> [f32; 2] {
     let ha = s.holds().max(1e-6);
     let all: f32 = s.work.iter().map(|w| w.1).sum();
-    let above = |least: f32| if all > 0.0 { s.work.iter().filter(|w| w.0 > least).map(|w| w.1).sum::<f32>() / all } else { 1.0 };
-    let dearer = above(wage);
     let mut sum = [0.0; 2];
     for h in &mut s.held {
         let Some(g) = look.board.groups.get(h.group) else {
             h.gives = 0.0;
             continue;
         };
-        let pays = above(g.rest);
-        let wants = (wants[0] * h.ha / ha + wants[1] * h.beasts) / WORKING;
+        let pays = if all > 0.0 { s.work.iter().filter(|w| w.0 > g.rest).map(|w| w.1).sum::<f32>() / all } else { 1.0 };
+        let [wants, first] = [wants, first].map(|n| (n[0] * h.ha / ha + n[1] * h.beasts) / WORKING);
         h.gives = g.own_hours.max((wants * pays).min(g.own_hours + g.spare_hours));
-        sum = [sum[0] + h.gives, sum[1] + (h.gives - wants * dearer).min(h.breaks).max(0.0)];
+        sum = [sum[0] + h.gives, sum[1] + (h.gives - first).min(h.breaks).max(0.0)];
     }
     sum
 }
