@@ -245,8 +245,8 @@ impl Like {
         for w in &mut like.wants { w.fresh = 0.0; }
         if home {
             // Whoever has only just left home has not smoked for long, has put off nothing, and knows how it was there. The rest know as much of their
-            // childhood as before.
-            (like.means.smoked, like.means.put_off, like.habits.grew) = ([0.0; 2], 0.0, true);
+            // childhood as before. How many children he would like he has not thought yet: what stands here is what his parents think of it.
+            (like.means.smoked, like.means.put_off, like.means.wish, like.habits.grew) = ([0.0; 2], 0.0, 0.0, true);
         }
         like
     }
