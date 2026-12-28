@@ -681,6 +681,14 @@ fn founded(world: &World, setup: &Setup) {
         let towns = c.towns.map_or("-".to_string(), |t| t.map(|t| board.towns[t].name.clone()).join(" to "));
         let list = c.list.map_or(String::new(), |(wants, least, came)| format!("; list {} / {} / {}", n(wants), n(least), n(came)));
         println!("  {:<12} {towns:<28} since {} {:?} {}{list}; brings {} and {} beside, worth {}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.brings[0]), n(c.brings[1]), n(c.brings[2]), n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
+        // What went between its two towns in the last year, by whatever way.
+        let both = c.towns.map(|[a, b]| [a.min(b), a.max(b)]);
+        let mut went: Vec<_> = world.board().goes_between.iter().filter(|g| Some(g.towns) == both).collect();
+        went.sort_by(|a, b| b.tonnes.total_cmp(&a.tonnes).then(a.good.cmp(&b.good)));
+        if !went.is_empty() {
+            let goods: Vec<String> = went.iter().take(9).map(|g| format!("{} {}", n(g.tonnes as f64), facts.goods[g.good].name)).collect();
+            println!("      between the two went {} t in the last year: {}", n(went.iter().map(|g| g.tonnes as f64).sum()), goods.join(", "));
+        }
         let Some((id, (parts, _, first))) = c.project.and_then(|p| Some((p, world.bill_of(p)?))) else { continue };
         let goods: Vec<String> = parts.goods.iter().take(8).map(|(g, much, coin)| format!("{} {} for {}", n(*much), facts.goods[*g].name, n(*coin))).collect();
         let hands: Vec<String> = parts.hands.iter().take(5).map(|(t, hours, coin)| format!("{} hours of a {} for {}", n(*hours), facts.trades[*t].name, n(*coin))).collect();
