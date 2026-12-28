@@ -70,8 +70,12 @@ pub(crate) fn crossings(f: &mut Fields, look: &Look, by: GroupId, town: TownId) 
     let mut out: Vec<Crossing> = Vec::new();
     for (i, land) in lands.iter().enumerate() {
         let Some(land) = land.filter(|l| *l != home) else { continue };
-        let reach = crate::choose::reach(look, TractId(i as u32));
-        let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(f.farms[i].road.km)) else { continue };
+        let r = crate::choose::reach(look, TractId(i as u32));
+        let from_here = [(r.near, r.km), (r.next, r.next_km)].into_iter().find(|x| x.0.is_some_and(|n| n.0 == town)).map(|x| x.1);
+        if from_here.is_none() && f.town_of[i] != town.0 { continue; }
+        // Ground that was given to this market and lies nearer to two others says nothing of the way from here: as nought kilometres it made
+        // the passage free. As long as no other tract over there does either nobody knows the way.
+        let km = from_here.unwrap_or(f32::INFINITY);
         match out.iter_mut().find(|c| c.land == land) {
             Some(c) => c.km = c.km.min(km),
             None => out.push(Crossing { land, km, fare: f64::INFINITY, can: 0.0, leaves: 0.0 }),
@@ -85,7 +89,7 @@ pub(crate) fn crossings(f: &mut Fields, look: &Look, by: GroupId, town: TownId) 
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
     let hour = cost::travel_hour(look, wage);
     let a_year = wage * cost::year_hours(look, town);
-    for c in &mut out {
+    for c in out.iter_mut().filter(|c| c.km.is_finite()) {
         c.fare = c.km as f64 * rate.person(hour) + rate.hours_load * hour;
         // Families of one group differ: where the mean could just pay, half of them can.
         let x = each / c.fare.max(1e-9);
