@@ -27,7 +27,7 @@ base::givens! { pub(crate) GIVENS:
     /// With less dry land than this there are few towns and many goods nobody can make.
     LAND_LEAST_KM2 = 15000.0, "km²", Chosen, "a little over a third of the usual region";
     /// With more, the late years run slowly.
-    LAND_MOST_KM2 = 60000.0, "km²", Chosen, "more than twice the land of the usual region, and three quarters of the large one";
+    LAND_MOST_KM2 = 60000.0, "km²", Chosen, "twice the land of a usual region, and as much as a large one has where three quarters of it are dry";
 }
 
 /// Kilometres from west to east and from south to north. The usual one was as large as the large one until
