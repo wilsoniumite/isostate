@@ -256,6 +256,16 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
     best
 }
 
+/// What a thing is to be had for by a carrier who reckons his fares. Where not one whole boat was sold in a month, what somebody gave for a splinter of one says nothing of what a boat
+/// costs, and it is what one costs to make here if that is more: a fare that was reckoned with barges at seven pounds could never pay for one at forty, so no bargeman bought any, and loads
+/// waited for years beside a new canal.
+fn to_be_had_for(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let has = cost::to_have(look, town, good).filter(|p| *p > 0.0);
+    if look.facts.goods[good].measure != facts::Measure::Piece || line(look, town, look.facts.ware(Ware::Good(good))).sold.to_f64() >= 1.0 { return has; }
+    let made = if town.index() < look.board.costs.rows() { look.board.costs[(town, good)].cost.map(Price::to_f64) } else { None };
+    has.into_iter().chain(made).reduce(f64::max)
+}
+
 /// What the carriers of one town see. Calls `with` with it, because it borrows closures.
 pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience: f64, has: &dyn Fn(GoodId) -> bool, drawn: &[f64], with: impl FnOnce(&Sees) -> R) -> R {
     let hour = wage(look, common, town, common.labourer);
@@ -273,7 +283,7 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         drawn,
         manger: &common.manger,
         beast: &|g| common.manger.beast(g).map(|_| (cost::works_years(look, g).unwrap_or(1.0), butcher(g))),
-        price: &|g| common.manger.costs(g, |g| cost::to_have(look, town, g).filter(|p| *p > 0.0)),
+        price: &|g| common.manger.costs(g, |g| to_be_had_for(look, town, g)),
         wage: &|t| wage(look, common, town, Some(t)),
         knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
         may: &|spares| cost::may_spare(look, town, spares),

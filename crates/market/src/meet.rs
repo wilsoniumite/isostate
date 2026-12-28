@@ -314,6 +314,8 @@ fn wish(bid: &Bid) -> i64 {
 /// else has any for sale, nobody sells any to him, and all that he came for was wanted in vain. By that price of his own a town in which he had offered ten times what
 /// a boat costs heard that one was to be had and nobody asked for it, and no boat was built in it for years.
 ///
+/// So it is too where another had a splinter of one, which was gone at once ([`by_the_door`]).
+///
 /// Only what he would use up himself. A merchant who has the only plaster in town and would buy more of it at half his price lacks none.
 fn only_his_own(out: &mut Meeting, asks: &[Ask], bids: &[Bid]) {
     let mut offered = asks.iter().filter(|a| a.amount.0 > 0);
@@ -732,7 +734,13 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
         return out;
     }
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
-    if slate.left.iter().all(|l| *l == 0) {
+    // What is left stands only with him who wants more of it himself: to all others the shelves are empty.
+    let his_own = || {
+        let mut left = slate.sources.iter().zip(&slate.left).filter(|(_, l)| **l > 0).map(|(s, _)| &asks[s.2 as usize]);
+        let Some(who) = left.next().filter(|a| a.store.is_some()).map(|a| a.who) else { return false };
+        left.all(|a| a.who == who) && bids.iter().enumerate().any(|(i, b)| b.who == who && b.is_to_use() && want(b, last) > slate.got[i].0)
+    };
+    if slate.left.iter().all(|l| *l == 0) || his_own() {
         // The shelves are empty. Whoever came too late would have bought so much more at the last door.
         let (mut lacks, mut to_keep) = (0i64, 0i64);
         for (i, got) in &slate.gets {
@@ -856,6 +864,8 @@ mod tests {
         let own = Ask { who: bids[0].who, store: Some(StoreId(1)), ..ask(1, 0.5, 7000.0) };
         let deals = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::TO_SELL)];
         assert_eq!(meet(std::slice::from_ref(&own), &deals, OnTrust::default(), Chance::new(7)).short, Amount::NONE);
+        // A splinter of one that another had is no answer either.
+        assert_eq!(posted(&[own.clone(), Ask { store: Some(StoreId(2)), ..ask(2, 0.001, 10.0) }], &bids, OnTrust::default(), Chance::new(7)).short.to_f64(), 2.999);
         for (asks, short) in [(vec![own.clone()], 3.0), (vec![own, ask(2, 0.5, 7000.0)], 0.0)] {
             for m in [meet(&asks, &bids, OnTrust::default(), Chance::new(7)), posted(&asks, &bids, OnTrust::default(), Chance::new(7))] {
                 assert_eq!((m.short.to_f64(), m.price, m.next.is_some()), (short, None, short == 0.0));
