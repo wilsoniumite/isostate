@@ -87,6 +87,7 @@ mod walls;
 mod water;
 mod wells;
 
+pub use company::Standing;
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
@@ -199,6 +200,24 @@ pub struct Building {
     fresh: Vec<ProjectId>,
 }
 
+/// How a company for ways stands ([`Building::how_companies_stand`]).
+#[derive(Clone, Debug)]
+pub struct CompanyTold {
+    pub kind: WayKindId,
+    pub towns: Option<[TownId; 2]>,
+    pub since: Day,
+    pub standing: Standing,
+    /// Pounds asked for, at the least before anything begins, and that have come.
+    pub list: Option<(f64, f64, f64)>,
+    pub bill: f64,
+    pub spent: f64,
+    pub done: f64,
+    pub in_hand: f64,
+    pub phase: String,
+    pub why: Option<Said>,
+    pub links: usize,
+}
+
 impl Building {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
@@ -246,6 +265,30 @@ impl Building {
     pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.asked.day, l.end)) }
     /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
     pub fn ventures(&self) -> impl Iterator<Item = (WayKindId, Day, bool, usize, Day)> + '_ { self.companies.iter().map(|c| (c.kind, c.since, c.standing == company::Standing::Folded, c.links.len(), c.asked)) }
+
+    /// How each company for ways stands: what it lays, between which towns, since when; what it asks for on its list, what has to come before it begins and what has come;
+    /// and the work under way: its bill, what has been spent on it, how much of it is done and what it waits for. For whoever asks what became of a line.
+    pub fn how_companies_stand(&self, look: &Look) -> Vec<CompanyTold> {
+        let of = |c: &Company| {
+            let p = c.under_way.and_then(|p| self.project(p));
+            let towns = p.and_then(|p| self.leg_towns.get(&p.id)).copied().or(c.next.as_ref().map(|l| l.towns)).or_else(|| c.links.first().and_then(|l| self.link_towns.get(l)).copied());
+            CompanyTold {
+                kind: c.kind,
+                towns,
+                since: c.since,
+                standing: c.standing,
+                list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
+                bill: p.map_or(c.next.as_ref().map_or(0.0, |l| l.cost), |p| p.bill),
+                spent: p.map_or(0.0, |p| p.spent.to_f64()),
+                done: p.map_or(0.0, |p| p.share_done()),
+                in_hand: p.and_then(|p| p.purse).or(c.purse).map_or(0.0, |x| look.books.can_pay(x).to_f64()),
+                phase: p.map_or(String::new(), |p| format!("{:?}", p.phase)),
+                why: p.and_then(|p| p.why.clone()),
+                links: c.links.len(),
+            }
+        };
+        self.companies.iter().map(of).collect()
+    }
 
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }

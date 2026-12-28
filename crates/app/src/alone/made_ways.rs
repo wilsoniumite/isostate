@@ -150,6 +150,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     for text in &drawn { draw(&world, &setup, text)?; }
     if !best.is_empty() {
         fires(&world, &setup);
+        founded(&world, &setup);
         for kind in &best { the_best(&world, &setup, kind, top, walk)?; }
         return stopped.map_or(Ok(()), Err);
     }
@@ -662,6 +663,23 @@ fn standing(world: &World, setup: &Setup) {
         );
     }
     if !any { println!("    none"); }
+}
+
+/// Lines that were walked, by kind and year and what came of them; and how each company for ways stands.
+fn founded(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    let mut by: BTreeMap<(WayKindId, EndOfIt), Vec<i32>> = BTreeMap::new();
+    for (kind, day, end) in world.lines_walked() { by.entry((kind, end)).or_default().push(day.year()); }
+    println!("\nLines that were walked, the last time for each two places");
+    for ((kind, end), mut years) in by { years.sort_unstable(); println!("  {:<14} {:<18} {}", facts.way_kinds[kind].name, format!("{end:?}"), years.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(" ")); }
+    println!("\nCompanies for ways: pounds asked for on the list, before the first spade, and come; the bill, what was spent, how much is done, and what is in hand");
+    let names = Plain { board: Some(board), ..setup.names() };
+    let n = |x: f64| figures::short(Some(x as f32));
+    for c in world.way_companies_stand() {
+        let towns = c.towns.map_or("-".to_string(), |t| t.map(|t| board.towns[t].name.clone()).join(" to "));
+        let list = c.list.map_or(String::new(), |(wants, least, came)| format!("; list {} / {} / {}", n(wants), n(least), n(came)));
+        println!("  {:<12} {towns:<28} since {} {:?} {}{list}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
+    }
 }
 
 /// What is burnt in each town, and what as much heat costs in each fuel: a canal carries coal to where wood is dearer than coal and its way.
