@@ -60,6 +60,8 @@ pub(crate) struct Page {
     watched: Vec<(TownId, WareId, WareLine)>,
 
     pub packed: Arc<Packed>,
+    /// Hours a day of one hand ([`crate::a_whole_hand`]).
+    pub hand: f64,
     /// What an hour of each trade is worth for its years of learning, beside common work.
     pub learnt: Vec<f64>,
     common: OnceLock<f64>,
@@ -112,7 +114,7 @@ fn slots<T>(n: usize) -> Box<[OnceLock<T>]> {
     (0..n).map(|_| OnceLock::new()).collect()
 }
 
-/// A town that has paid for an hour of a trade, and how much.
+/// A town that can say what an hour of a trade costs, and how much that is.
 type Payer = (TownId, f64);
 /// A town where a good can be had, at what, and whether anybody bought it there.
 type Seller = (TownId, f64, bool);
@@ -124,7 +126,7 @@ type Digger = (TownId, f64, bool);
 struct Rows { payers: Vec<(u32, Payer)>, sellers: Vec<(u32, Seller)>, diggers: Vec<(u32, Digger)> }
 
 impl Rows {
-    fn of(look: &Look, town: TownId) -> Rows {
+    fn of(look: &Look, town: TownId, hand: f64) -> Rows {
         let facts = look.facts;
         let sells = |g: GoodId| {
             let line = line(look, town, facts.find.good_ware[g])?;
@@ -141,7 +143,7 @@ impl Rows {
         let diggers = facts.goods.ids().filter_map(digs).map(|(g, (town, cost, _))| (g, (town, cost, sold(g)))).collect();
         Rows {
             diggers,
-            payers: facts.trades.ids().filter_map(|t| Some((t.0, (town, paid(look, town, t)?)))).collect(),
+            payers: facts.trades.ids().filter_map(|t| Some((t.0, (town, paid(look, town, hand, t)?)))).collect(),
             sellers,
         }
     }
@@ -202,6 +204,7 @@ impl Page {
             givens: look.givens.clone(),
             watched: watch(look),
             packed,
+            hand: crate::a_whole_hand(look.givens, look.board),
             learnt: trades.iter().map(|t| maths::pow(a_year, years(t) - least)).collect(),
             common: OnceLock::new(),
             towns_by_ware: OnceLock::new(),
@@ -266,7 +269,7 @@ impl Page {
     /// All lists are made in one go. The page of wares is long and has a row for each town, so
     /// it is read town by town and not once from top to bottom for each ware.
     fn towns_by_ware(&self, look: &Look) -> &Lists {
-        self.towns_by_ware.get_or_init(|| Lists::of(look, look.board.towns_alive().map(|(town, _)| Rows::of(look, town)).collect()))
+        self.towns_by_ware.get_or_init(|| Lists::of(look, look.board.towns_alive().map(|(town, _)| Rows::of(look, town, self.hand)).collect()))
     }
 
     /// Makes these lists before anybody asks. Whoever asks first would otherwise make them
@@ -274,17 +277,17 @@ impl Page {
     pub fn make_ready(&self, look: &Look) {
         if self.towns_by_ware.get().is_none() {
             let towns: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
-            let rows = towns.par_iter().map(|town| Rows::of(look, *town)).collect();
+            let rows = towns.par_iter().map(|town| Rows::of(look, *town, self.hand)).collect();
             self.towns_by_ware.get_or_init(|| Lists::of(look, rows));
         }
     }
 
-    /// Every town where somebody was paid for an hour of a trade, and how much.
+    /// Every town that can say what an hour of a trade costs, and how much that is.
     pub fn payers(&self, look: &Look, trade: TradeId) -> &[Payer] {
         self.towns_by_ware(look).payers.of_one(trade.index())
     }
 
-    /// An hour of common work where nobody anywhere was ever paid for carrying: what the
+    /// An hour of common work where no town can say what carrying costs: what the
     /// trade that is learnt soonest is paid, less what the learning is worth, as the mean of
     /// the towns by their people. The first wage of all where nobody was ever paid.
     pub fn common(&self, look: &Look) -> f64 {

@@ -94,6 +94,8 @@ base::givens! { pub GIVENS:
     LET_GO_FROM = 0.06, "share", Chosen, "a guess";
     LET_GO_AFTER = 4.0, "weeks", Chosen, "a guess: finding hands again costs something";
     LET_GO = 0.4, "share", Chosen, "a guess";
+    /// Weeks for which whoever has a new hall waits for the mill or the engine that he ordered before he puts something else beside it.
+    ENGINE_IN_VAIN = 8.0, "weeks", Chosen, "a guess: a season in which nobody has one for sale and nobody has begun one for him";
     /// How much of the way to the wage of the place a wage goes when it is talked over,
     /// every quarter; and how far apart the two are before anybody speaks of it.
     WAGE_FOLLOWS = 0.5, "share", Chosen, "a guess; up and down alike, which design page 10 leaves open";

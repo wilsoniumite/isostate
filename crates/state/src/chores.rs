@@ -128,8 +128,10 @@ fn run_without(look: &Look, town: TownId, recipe: RecipeId, without: &[GoodId]) 
         river_kw: 0.0,
         ground: None,
         only_run: true,
+        has: &[],
+        lacks: without,
     };
-    cost::run_without(look, &ask, without)
+    cost::run(look, &ask)
 }
 
 /// Of the water that the works of a town could lift, the part that there is: all works drink of one river.

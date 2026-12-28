@@ -229,6 +229,7 @@ impl<'a> Folder<'a> {
         self.one_fire(&mut one, way, times);
         self.one_plant(&mut one, way, times);
         one.power_kwh += way.power_kwh * times;
+        one.pumps_kwh += way.pumps_kwh * times;
         one.electric_kwh += way.electric_kwh * times;
         one.water_m3 += way.water_m3 * times;
         one.air_t += way.air_t * times;
