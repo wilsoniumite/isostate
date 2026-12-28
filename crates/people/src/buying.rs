@@ -47,17 +47,17 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
         // Food and fire come before the rest when the purse is thin.
         let first = shelf.main(kit, h).is_some_and(|(w, _)| kit.wants[w].least > 0.0);
         for (((n, g), left), back) in groups.iter().enumerate().zip(&mut purses).zip(&mut backs) {
-            if k.eaten && g.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
+            if k.eaten && g.means.body < 1.0 && offer.sure > 0.0 { base::toll::note("stalls", g.id.0, || vec![g.heads() as f64, f64::from(u8::from(comes(g.phase, k.phase, week, offer.every))), offer.every as f64, f64::from(u8::from(k.fresh))]); }
             // Of a street some come this week and some another. A house or two come all together, once in so many weeks.
             let some = offer.every > 1 && homes[n] >= 2.0 * offer.every as f64;
             let part = if some { 1.0 / offer.every as f64 } else if comes(g.phase, k.phase, week, offer.every) { 1.0 } else { continue };
             let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
             // It has not sat down over its purse yet.
-            if g.ln_worth == 0.0 {
+            if g.habits.ln_worth == 0.0 {
                 continue;
             }
             // Some of them buy it in another town ([`crate::journeys`]).
-            let stay = if far_off && g.goes > 0.0 { 1.0 - g.goes as f64 } else { 1.0 };
+            let stay = if far_off && g.habits.goes > 0.0 { 1.0 - g.habits.goes as f64 } else { 1.0 };
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
             let back = *back.get_or_insert_with(|| keeps_back(ctx, town, g));
             // Some weeks of bread and rent are kept back from everything else, and what the bench has to pay for its stuff.
@@ -67,7 +67,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             let can = (*left - keep).max(0.0);
             // Whoever has nothing for it, and whom nobody would let have it on the slate, need not reckon how much he would like.
             const SMALLEST: Coin = Coin(1);
-            let slate = first && g.trust.a_month.is_some();
+            let slate = first && g.holds.trust.a_month.is_some();
             if can < SMALLEST.to_f64() && !slate { continue; }
             let have = if k.fresh {
                 0.0
@@ -78,7 +78,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
             };
             // For what is to lie in the house there is the coin that need not lie in the drawer. What the bank keeps for them is
             // as good as that.
-            let over = (*left - (g.drawer as f64 - g.saved.to_f64()).max(back)).max(0.0);
+            let over = (*left - (g.sums.drawer as f64 - g.holds.saved.to_f64()).max(back)).max(0.0);
             let (take, lays) = wanted(ctx, town, (g, homes[n]), h, &steps, have, round, over > 0.0, some);
             if take[3] <= 0.0 && lays[3] <= 0.0 {
                 continue;
@@ -130,7 +130,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
 /// Pounds that a group does not touch for anything that can wait: some weeks of bread and rent, and what the bench
 /// has to pay for its stuff.
 pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    g.bound.max(g.turns) as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS)
+    g.holds.bound.max(g.holds.turns) as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.sums.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS)
 }
 
 /// How much a group would carry home of one good at each of the four prices, in measures; and how much more of it to have
@@ -146,7 +146,7 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
 
     // For its want.
     if steps.serves && let Some((w, gives)) = shelf.main(kit, h) {
-        let (want, now, aisle) = (&kit.wants[w], &g.wants[w], &shelf.aisles[w]);
+        let (want, now, aisle) = (&kit.wants[w], &g.sums.wants[w], &shelf.aisles[w]);
         let open = g.open_for(&k.gates);
         // What spoils within days nobody lays in, and of what lasts one has as many as one uses.
         let usual = if k.fresh || k.lasts > 0.0 || !lays_in && have <= 0.0 { None } else { stores::usual(ctx, town.id, g, k.good).map(|p| p + offer.haul) };
@@ -155,7 +155,7 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
         let short = if want.least > 0.0 && now.plan > 0.0 { (1.0 - (now.had / now.plan) as f64).clamp(0.0, 1.0) } else { 0.0 };
         // What lies in the larder from their own ground they need not buy, nor what comes along with
         // something else.
-        let bought = now.to_buy(kit) * if Some(w) == kit.food { 1.0 - g.own.food as f64 } else { 1.0 };
+        let bought = now.to_buy(kit) * if Some(w) == kit.food { 1.0 - g.sums.own.food as f64 } else { 1.0 };
         let ln_dear = now.ln_dear();
         for n in 0..4 {
             let a_year = shelf.a_year(kit, g, (w, gives), &steps.at[n], open, ln_dear).0 * (1.0 + short) * bought;
@@ -188,7 +188,7 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
     // The hungry take whatever fills them, and do not ask what it is liked for.
     let lacks = if k.eaten { g.starves_for(kit) } else { 0.0 };
     if lacks > 0.0 {
-        let coin = kit.food.filter(|_| g.poor).map(|f| g.wants[f].coin as f64);
+        let coin = kit.food.filter(|_| g.habits.poor).map(|f| g.sums.wants[f].coin as f64);
         for (t, price) in take.iter_mut().zip(steps.price) {
             let a_year = shelf.to_fill(ctx, h, price, lacks, coin);
             *t += (a_year * every - have).max(0.0) * steps.memory;
@@ -200,8 +200,8 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
     // where the line costs more than the telephone gives, the telephone falls silent, and a child stays at
     // home whose lessons cost more than the family can spare for them.
     let (need, bears) = match k.slot {
-        Some(slot) => (g.slots[slot as usize].need as f64, g.slots[slot as usize].bears as f64),
-        None => kit.level(h).map_or((0.0, 0.0), |level| (g.school_need[level] as f64, crate::learning::would_give(ctx, g, level))),
+        Some(slot) => (g.sums.slots[slot as usize].need as f64, g.sums.slots[slot as usize].bears as f64),
+        None => kit.level(h).map_or((0.0, 0.0), |level| (g.sums.school_need[level] as f64, crate::learning::would_give(ctx, g, level))),
     };
     if need > 0.0 {
         let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };

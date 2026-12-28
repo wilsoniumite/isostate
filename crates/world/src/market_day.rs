@@ -701,6 +701,7 @@ impl World {
         for hall in &halls {
             self.bench.trades.extend_from_slice(&hall.trades);
         }
+        self.note_served();
         in_order(&self.bench.trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
         self.bench.halls = halls;
     }

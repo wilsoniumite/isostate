@@ -24,7 +24,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let slate = pays_in(ctx, g);
     // What comes in until then, and the part of it that shops count on.
     let earns = g.net() * slate as f64 / 365.0 * ctx.given(&ON_THE_SLATE);
-    let since = if g.trust.since != Day::default() { g.trust.since } else { g.since };
+    let since = if g.holds.trust.since != Day::default() { g.holds.trust.since } else { g.days.since };
     let (line, [owes, _, _, comes]) = cost::stand(look, g.party(), cost::InHand {
         key: g.key,
         since,
@@ -37,11 +37,11 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         patience: look.given(&cost::WAITING),
         slate,
     });
-    g.trust = TrustLine { lets: Coin::NONE, ..line };
+    g.holds.trust = TrustLine { lets: Coin::NONE, ..line };
     // What the finished things bring belongs to whoever sold the stuff, from the first day and not only when he comes for it. Whoever
     // took it for his own would have eaten it by then.
-    g.bound = (owes - comes).max(0.0) as f32;
-    g.turns = crate::making::turns_over(ctx, g, store) as f32;
+    g.holds.bound = (owes - comes).max(0.0) as f32;
+    g.holds.turns = crate::making::turns_over(ctx, g, store) as f32;
     for act in cost::pays_late(look, g.party(), look.books.can_pay(purse).to_f64() / 2.0) { tray.book(g.party(), 0, act); }
 }
 
@@ -69,7 +69,7 @@ fn pays_in(ctx: &Ctx, g: &Group) -> i32 {
 pub(crate) fn trades(ctx: &Ctx, g: &Group, tray: &mut Tray) {
     let (Some(purse), Some(store)) = (g.purse, g.store) else { return };
     let none = (Price::default(), Amount::NONE);
-    for (good, a_month) in g.benches.iter().flat_map(|b| b.uses_a_month()) {
+    for (good, a_month) in g.sums.benches.iter().flat_map(|b| b.uses_a_month()) {
         let ware = ctx.look.facts.ware(facts::Ware::Good(good));
         let Some(price) = ctx.look.board.wares[(g.kind.town, ware)].price else { continue };
         let amount = Amount::from_f64(a_month);

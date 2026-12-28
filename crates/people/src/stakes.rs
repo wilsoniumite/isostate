@@ -82,8 +82,8 @@ pub(crate) struct Spare {
 }
 
 pub(crate) fn to_spare(givens: &Givens, g: &Group) -> Spare {
-    let (homes, coin, keeps) = (g.homes().max(1.0), g.last_coin.to_f64().max(0.0), (g.drawer as f64).max(1e-6));
-    let out = g.placed.iter().map(|p| p.coin.to_f64()).sum::<f64>();
+    let (homes, coin, keeps) = (g.homes().max(1.0), g.sums.last_coin.to_f64().max(0.0), (g.sums.drawer as f64).max(1e-6));
+    let out = g.holds.placed.iter().map(|p| p.coin.to_f64()).sum::<f64>();
     let own = coin + out;
     if own <= 0.0 { return Spare { coin: 0.0, homes: 0.0, most: 0.0 }; }
     let differ = givens.get(&HOMES_DIFFER).max(0.01);
@@ -174,7 +174,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
             let m2 = (a.m2 as i128 * parts as i128 / a.parts as i128) as i64;
             tray.call(Call::GroundSold { by: a.by, to: g.party(), to_purse: purse, town: town.id, m2, coin: pays });
             a.lacks -= pays;
-            g.last_coin -= pays;
+            g.sums.last_coin -= pays;
             has -= pays;
             spare -= pays.to_f64();
             continue;
@@ -199,10 +199,10 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
             }),
         );
         a.lacks -= pays;
-        g.last_coin -= pays;
+        g.sums.last_coin -= pays;
         has -= pays;
         spare -= pays.to_f64();
-        g.owns = true;
-        g.put_in.push(PutIn { with: a.by, coin: pays, day: ctx.day });
+        g.holds.owns = true;
+        g.holds.put_in.push(PutIn { with: a.by, coin: pays, day: ctx.day });
     }
 }

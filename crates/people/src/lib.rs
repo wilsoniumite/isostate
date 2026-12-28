@@ -35,7 +35,8 @@
 //! | `studies`, `patrons` | going away to a university, and where they settle afterwards; a scholar in a rich house |
 //! | `frontier` | what a farm of one's own on free land would bring |
 //! | `living` | what living costs, linked from year to year |
-//! | `passing` | who joins which group, and what they bring |
+//! | `memory` | everything that a group remembers, sorted by what becomes of it when groups are cut in two, joined or begun |
+//! | `passing`, `along` | who joins which group, and what they bring; who goes along with his land |
 //! | `usual`, `opening` | what the households of an old country do in a year; the first day |
 //! | `telling` | the board, cards and checks |
 //!
@@ -65,6 +66,7 @@ mod life;
 mod living;
 mod lying;
 mod making;
+mod memory;
 mod mortgages;
 mod moving;
 mod near;
@@ -168,6 +170,9 @@ pub struct People {
     free: Survey,
     /// Groups that ended today, for the board.
     gone: Vec<(GroupId, Day)>,
+    /// Those of them who have brought their benches to others today: who, to whom, and behind how many of theirs. Nobody asks for it after the evening.
+    #[serde(skip)]
+    brought: Vec<(GroupId, GroupId, usize)>,
     /// People a player wants in a town that does not stand yet.
     awaited: Vec<(Spot, u32)>,
     /// Land that came under a town which a player founded this morning, and which nobody has
@@ -319,13 +324,13 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let Some(n) = place(*who) else { continue };
         let g = &mut groups[n];
         match flow {
-            Flow::Came(kind, coin) => g.week.came[*kind] += *coin,
+            Flow::Came(kind, coin) => g.sums.week.came[*kind] += *coin,
             Flow::Shop(works, coin) => {
-                g.week.came[SALES] += *coin;
-                if let Some(s) = g.shops.iter_mut().find(|s| s.works == *works) { s.came += *coin; }
+                g.sums.week.came[SALES] += *coin;
+                if let Some(s) = g.holds.shops.iter_mut().find(|s| s.works == *works) { s.came += *coin; }
             }
-            Flow::Rent(coin) => g.week.rent += *coin,
-            Flow::Gave(coin) => g.week.gave += *coin,
+            Flow::Rent(coin) => g.sums.week.rent += *coin,
+            Flow::Gave(coin) => g.sums.week.gave += *coin,
             Flow::Back(from, coin) => g.has_back(*from, *coin),
             Flow::Called(coin) => g.loses(look, judging::On::Share, *coin),
             Flow::Regained(coin) => g.regains(look, *coin),
@@ -333,12 +338,12 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, share) in ran {
         let Some(n) = place(*who) else { continue };
-        if let Some((bench, at)) = making::step_of(&mut groups[n].benches, *tag) { bench.did(look.facts, at, *share); }
+        if let Some((bench, at)) = making::step_of(&mut groups[n].sums.benches, *tag) { bench.did(look.facts, at, *share); }
     }
     for (who, tag, tonnes) in found {
         let Some(n) = place(*who) else { continue };
         let Some(store) = groups[n].store else { continue };
-        let Some(step) = making::step_of(&mut groups[n].benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
+        let Some(step) = making::step_of(&mut groups[n].sums.benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
         step.pending = tonnes / step.tonnes.max(1e-12);
         if *tonnes <= 0.0 { continue; }
@@ -368,8 +373,8 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             for (who, at, tonnes) in [(t.buyer, buyer, n * each * buys * (1.0 - sells)), (t.seller, seller, n * each * sells * (1.0 - buys))] {
                 let Some(at) = at else { continue };
                 // Whoever has dug it went to town with it himself, and his hours are in its price.
-                if who == t.seller && groups[at].benches.iter().any(|b| b.goods.has(good) && b.digs(good)) { continue; }
-                groups[at].carried_t += tonnes as f32;
+                if who == t.seller && groups[at].sums.benches.iter().any(|b| b.goods.has(good) && b.digs(good)) { continue; }
+                groups[at].sums.carried_t += tonnes as f32;
             }
             if matches!(t.buyer, Party::Group(_)) && let Some(h) = kit.place(good) { shelf.bought(h, n * buys, n * buys * (1.0 - sells)); }
         }
@@ -378,22 +383,22 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             match ware {
                 Ware::Good(good) => {
                     if let Some(h) = kit.place(good) {
-                        g.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32;
+                        g.sums.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32;
                         told.bought(kit, h, g.kind.lives, t.amount.to_f64());
                     }
-                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.benches.iter().any(|b| b.goods.has(good) && b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
+                    if kit.place(good).is_some_and(|h| kit.goods[h].fresh) || g.sums.benches.iter().any(|b| b.goods.has(good) && b.works_up(good)) { baskets.push((n, good, t.amount, t.coin)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
                     let rooms = t.amount.to_f64() as f32;
-                    let streets = g.inside * g.rooms + if t.ware == kit.lanes { 0.0 } else { rooms };
-                    g.inside = streets / (g.rooms + rooms).max(1e-6);
-                    g.rooms += rooms;
-                    g.lasting += rooms;
-                    g.leased[(t.ware == kit.lanes) as usize] += rooms;
+                    let streets = g.means.inside * g.sums.rooms + if t.ware == kit.lanes { 0.0 } else { rooms };
+                    g.means.inside = streets / (g.sums.rooms + rooms).max(1e-6);
+                    g.sums.rooms += rooms;
+                    g.sums.lasting += rooms;
+                    g.sums.leased[(t.ware == kit.lanes) as usize] += rooms;
                 }
                 Ware::Hours(_) => {
-                    if let Some(new) = g.servants.took_on(look, t) {
+                    if let Some(new) = g.holds.servants.took_on(look, t) {
                         // By what a day of it comes to, until its own day, on which it reads the wage itself in the books.
                         new.wage = t.coin.to_f64() / new.hours;
                         servants::rounds(new);
@@ -413,18 +418,18 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { work[trade.index()].hour };
                         // A place for one in a hundred is no comfort to the other ninety-nine.
                         let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
-                        g.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
-                        g.idle_weeks *= 1.0 - part;
+                        g.holds.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
+                        g.habits.idle_weeks *= 1.0 - part;
                         // Counted afresh once a week (`working::town_trades`), and on the first evening for the first time.
                         work[trade.index()].hired += hours;
                         // So that nobody counts on those hours for their own ground tonight.
-                        g.touched = look.day;
+                        g.days.touched = look.day;
                     }
                 }
                 Ware::Good(good) => {
                     // Two benches may have some of it. Whichever has most has sold it.
                     let has = |b: &making::Bench| b.outs.iter().find(|o| o.good == good).map_or(Amount(-1), |o| o.stock);
-                    let Some(bench) = g.benches.iter_mut().filter(|b| b.goods.has(good)).max_by_key(|b| has(b)) else { continue };
+                    let Some(bench) = g.sums.benches.iter_mut().filter(|b| b.goods.has(good)).max_by_key(|b| has(b)) else { continue };
                     if let Some(o) = bench.outs.iter_mut().find(|o| o.good == good) {
                         o.stock = (o.stock - t.amount).at_least_none();
                         o.sold += t.amount;
@@ -450,9 +455,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let before = g.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - bought;
         let fresh = kit.place(good).filter(|h| kit.goods[*h].fresh);
         // Whoever has no use for it keeps nothing of it, unless a rounding makes it look as if less than nothing had been there.
-        let kept = g.benches.iter().filter(|b| b.goods.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
+        let kept = g.sums.benches.iter().filter(|b| b.goods.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
         let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
-        if bought > 0.0 { g.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
+        if bought > 0.0 { g.sums.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
         let Some(h) = fresh else { continue };
         let eaten = Amount::from_f64(bought - kept);
         enjoy(kit, g, h, eaten.to_f64(), shelf.beyond_walking(kit, h));
@@ -471,24 +476,24 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
     let k = &kit.goods[h];
     let used = k.slot.map_or(0.0, |s| {
         // What runs a lamp or a set serves through it. Only the rest serves by itself.
-        let slot = &mut g.slots[s as usize];
+        let slot = &mut g.sums.slots[s as usize];
         let runs = f64::min(much, (slot.need as f64 / 4.0 - slot.got as f64).max(0.0));
         slot.got += runs as f32;
         runs
     });
     for &(w, n) in &k.serves {
-        g.wants[w].fresh += ((much - used) * n * gives) as f32;
+        g.sums.wants[w].fresh += ((much - used) * n * gives) as f32;
         if k.spares && Some(w) == kit.home_things {
-            g.helped += ((much - used) * n) as f32;
+            g.sums.helped += ((much - used) * n) as f32;
         }
     }
     if let Some(level) = kit.level(h) {
-        g.school_had[level] += much as f32;
-        if level == kit::STUDY { g.places += much as f32; }
+        g.sums.school_had[level] += much as f32;
+        if level == kit::STUDY { g.sums.places += much as f32; }
     }
     if let Some(n) = k.heal {
-        if g.healed.len() <= n as usize { g.healed.resize(kit.heals.len(), cures::Healed::default()); }
-        g.healed[n as usize].since += much as f32;
+        if g.sums.heals.len() <= n as usize { g.sums.heals.resize(kit.heals.len(), 0.0); }
+        g.sums.heals[n as usize] += much as f32;
     }
 }
 
@@ -500,6 +505,7 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
         self.gone.clear();
+        self.brought.clear();
         self.laid_out = false;
         self.meet_new_towns(look, &kit, &ages);
         self.hand_over(look, tray);
@@ -550,7 +556,7 @@ impl Part for People {
             for g in &mut groups {
                 opening::last_week(&ctx, town, year, g, tray);
                 crate::trust::trades(&ctx, g, tray);
-                g.trust.since = crate::trust::since_grown(&ctx, g);
+                g.holds.trust.since = crate::trust::since_grown(&ctx, g);
             }
             town.groups = groups;
         }
@@ -590,9 +596,10 @@ impl Part for People {
         for (who, tag, answer) in &done.book {
             if let (Party::Group(g), BookDone::Ran(share)) = (who, answer)
                 && *tag >= TAG_MAKE
-                && let Some(p) = self.places.get(*g)
+                && let (g, tag) = self.at_bench_now(*g, *tag)
+                && let Some(p) = self.places.get(g)
             {
-                ran[p.town.index()].push((*g, *tag, *share));
+                ran[p.town.index()].push((g, tag, *share));
             }
         }
 
@@ -600,10 +607,11 @@ impl Part for People {
         for (who, tag, answer) in &done.ground {
             if let Party::Group(g) = who
                 && *tag >= TAG_MAKE
-                && let Some(p) = self.places.get(*g)
+                && let (g, tag) = self.at_bench_now(*g, *tag)
+                && let Some(p) = self.places.get(g)
             {
                 let tonnes = if let Ok(land::GroundDone::Tonnes(t)) = answer { t.iter().map(|a| a.to_f64()).sum() } else { 0.0 };
-                found[p.town.index()].push((*g, *tag, tonnes));
+                found[p.town.index()].push((g, tag, tonnes));
             }
         }
 
@@ -749,19 +757,19 @@ impl People {
         }
         (g.purse, g.store) = (Some(purse), Some(store));
         let who = Party::Group(id);
-        if let Some(coin) = g.first.take()
+        if let Some(coin) = g.coming.first.take()
             && coin.is_some()
         {
-            g.coin_comes = Some(look.day + 1);
+            g.coming.coin_comes = Some(look.day + 1);
             tray.book(who, TAG_OPEN, BookAct::Coin { purse, coin });
         }
-        let fed = std::mem::take(&mut g.fed_first);
-        if fed || !g.given.is_empty() {
+        let fed = std::mem::take(&mut g.coming.fed_first);
+        if fed || !g.coming.given.is_empty() {
             // On new land everybody has brought food until his first corn is in. No two larders are equally full, or
             // everybody would be back at the market in the same week; but nobody has less than that.
             let full = look.chance.who(g.key).why("how full the larder is").between(1.0, 1.0 + look.given(&given::LARDERS_DIFFER));
             let mut gives = if fed { opening::larder(look, kit, &warmth, purse::mouths(g).max(g.heads() as f64 * 0.8), full) } else { Vec::new() };
-            for (good, n) in std::mem::take(&mut g.given) {
+            for (good, n) in std::mem::take(&mut g.coming.given) {
                 match gives.iter_mut().find(|x| x.0 == good) {
                     Some(x) => x.1 += n,
                     None => gives.push((good, n)),
@@ -790,7 +798,7 @@ impl People {
                 let luck = look.luck(g.key, "taken away by hand");
                 g.take(now, |_| part, true, luck);
                 g.tidy();
-                g.touched = look.day;
+                g.days.touched = look.day;
             }
         }
         tray.tell(telling::by_hand(look, town, people));

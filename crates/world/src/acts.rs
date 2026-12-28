@@ -226,6 +226,7 @@ impl World {
         });
         let _step = watch!("carrying out/what is left over");
         self.weigh_walls(walls);
+        self.note_homes(std::mem::take(&mut weighed.homes));
         let slip = Scales::of(&self.facts, &self.board, &self.ledger).weigh(&weighed);
         self.settle_slip(slip);
         self.weigh_digs(digs);

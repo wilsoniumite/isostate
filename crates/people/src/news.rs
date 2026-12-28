@@ -53,7 +53,7 @@ impl Told {
                 if k.lasts <= 0.0 { continue; }
                 let has = ctx.look.books.has(store, k.good).to_f64();
                 if has <= 0.0 { continue; }
-                let runs = k.uses.iter().fold(1.0, |f, &(slot, _)| f64::min(f, g.slots.get(slot as usize).map_or(0.0, |s| s.fed as f64)));
+                let runs = k.uses.iter().fold(1.0, |f, &(slot, _)| f64::min(f, g.sums.slots.get(slot as usize).map_or(0.0, |s| s.fed as f64)));
                 hours[n][g.kind.lives as usize] += (has * each * runs) as f32;
             }
         }

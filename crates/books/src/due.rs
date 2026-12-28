@@ -79,49 +79,32 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
     let mut owing: Vec<Owing> = deals.par_iter().with_min_len(256).filter_map(|id| falls_due(seen, *id, on)).collect();
     owing.par_sort_unstable_by_key(Owing::order);
 
+    // What comes from elsewhere is brought first, and then everybody reckons with what has come. As long as they reckoned with what had been said
+    // to them, a bank down to its last pence could pay one of its savers less than that, and he handed on more than he had.
     // Between the purses of one owner first: nobody goes to the bank who has the coin in another drawer.
-    let moves = brings(b, &owing);
-    let mut more: BTreeMap<PurseId, i64> = BTreeMap::new();
-    for (from, to, coin) in &moves {
-        *more.entry(*from).or_default() -= coin;
-        *more.entry(*to).or_default() += coin;
-    }
-    let brought = |purse: PurseId| more.get(&purse).copied().unwrap_or(0);
-
-    let drawn = draws(b, &owing, brought);
-    let mut fetched: Vec<(PurseId, i64)> = Vec::new();
+    for (from, to, coin) in brings(b, &owing) { hand(b, from, to, coin); }
+    let drawn = draws(b, &owing);
     if !drawn.is_empty() {
         owing.extend(drawn);
         owing.par_sort_unstable_by_key(Owing::order);
         // The banks first, because what they pay out is what the savers then pay with.
         // Banks draw on nobody here, so none of them waits for another.
         for purse in owing.chunk_by_mut(|x, y| x.purse == y.purse) {
-            if purse.iter().any(|o| o.for_purse.is_some()) {
-                serve(means(b, purse[0].purse), purse);
-                fetched.extend(purse.iter().filter_map(|o| Some((o.for_purse?, o.paid))));
-            }
+            if purse.iter().any(|o| o.for_purse.is_some()) { serve(means(b, purse[0].purse), purse); }
         }
-        fetched.sort_unstable();
+        for o in &mut owing {
+            let Some(to) = o.for_purse else { continue };
+            // Whoever was paid before him may have had notes of this house, and it gave coin for them: then there is so much less in its till.
+            o.paid = o.paid.min(means(b, o.purse));
+            hand(b, o.purse, to, o.paid);
+            owe(b, o.deal, -o.paid);
+            kept.push(Kept { deal: o.deal, due: Coin(o.due), paid: Coin(o.paid) });
+        }
     }
     for purse in owing.chunk_by_mut(|x, y| x.purse == y.purse) {
-        if purse.iter().any(|o| o.for_purse.is_some()) {
-            continue;
-        }
-        let id = purse[0].purse;
-        let from = fetched.partition_point(|f| f.0 < id);
-        let drew: i64 = fetched[from..].iter().take_while(|f| f.0 == id).map(|f| f.1).sum();
-        serve(means(b, id) + brought(id) + drew, purse);
+        if purse.iter().all(|o| o.for_purse.is_none()) { serve(means(b, purse[0].purse), purse); }
     }
 
-    // All is decided; now it is carried out. What comes from elsewhere first, so that no purse
-    // is below nothing even for a moment.
-    for (from, to, coin) in moves { hand(b, from, to, coin); }
-    for o in &owing {
-        let Some(to) = o.for_purse else { continue };
-        hand(b, o.purse, to, o.paid);
-        owe(b, o.deal, -o.paid);
-        kept.push(Kept { deal: o.deal, due: Coin(o.due), paid: Coin(o.paid) });
-    }
     let mut next: Vec<(Day, DealId)> = Vec::with_capacity(owing.len());
     for o in owing.iter().filter(|o| o.for_purse.is_none()) {
         carry_out(b, o, on, kept);
@@ -202,14 +185,14 @@ fn brings(b: &Books, owing: &[Owing]) -> Vec<(PurseId, PurseId, i64)> {
 
 /// What the savers among today's payers fetch from their banks, as claims on the banks: out of the books that are paid into this purse first,
 /// and then out of those that belong to another of theirs.
-fn draws(b: &Books, owing: &[Owing], brought: impl Fn(PurseId) -> i64) -> Vec<Owing> {
+fn draws(b: &Books, owing: &[Owing]) -> Vec<Owing> {
     let mut out = Vec::new();
     // Two purses of one owner may be short on one day, and what stands in a book is there once.
     let mut asked: BTreeMap<DealId, i64> = BTreeMap::new();
     for purse in owing.chunk_by(|x, y| x.purse == y.purse) {
         let into = purse[0].purse;
         let due: i64 = purse.iter().map(|o| o.due).sum();
-        let mut short = due - means(b, into) - brought(into);
+        let mut short = due - means(b, into);
         if short <= 0 {
             continue;
         }
@@ -260,7 +243,7 @@ fn serve(coin: i64, owing: &mut [Owing]) {
 }
 
 fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
-    let mut paid = o.paid;
+    let mut paid = o.paid.min(means(b, o.purse));
     if let Terms::Supply { good, .. } = b.deals[o.deal].terms
         && paid > 0
     {
