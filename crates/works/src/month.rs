@@ -119,12 +119,15 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
     (line.recipe, line.sum, line.fuel) = (id, sum, fuel);
 }
 
+/// In one of so many months wages are talked over.
+const TALKS: i32 = 3;
+
 /// Who has left, and what everybody is paid. Once a quarter wages are talked over: they go
 /// part of the way to what the place pays now, up or down, and whoever is wanted is asked
 /// to stay another year.
 fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     still_here(id, w, look);
-    if !look.turn_among(w.key, 30, 3, "wages") { return; }
+    if !look.turn_among(w.key, 30, TALKS, "wages") { return; }
     let who = Party::Works(id);
     let follows = look.given(&WAGE_FOLLOWS);
     let year = look.given(&HIRED_FOR) as i32;
@@ -132,7 +135,8 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
         let line = ware_line(look.board, w.town, look.facts.find.trade_ware[job.trade]);
         let Some(price) = line.price.map(Price::to_f64) else { continue };
         let until = look.books.deal(job.deal).until;
-        let ends_soon = until.is_some_and(|u| u - look.day < 120);
+        // The first talk of one quarter and the last of the next lie half a year apart, and whoever is not asked before his year is up is gone.
+        let ends_soon = until.is_some_and(|u| u - look.day < 2 * TALKS * 30);
         let wage = if (price - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (price - job.wage) * follows } else { job.wage };
         if !ends_soon && wage == job.wage { continue; }
         job.wage = wage;
