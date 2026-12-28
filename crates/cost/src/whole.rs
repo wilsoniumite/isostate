@@ -390,10 +390,13 @@ impl<'c> Closing<'c> {
             let cost = (bears / one.1).max(town.least(one.0));
             let made = |cost: f64| Made { cost, recipe, sum: sum.times(cost / all), share: cost / all };
             if !self.earnest {
-                let its_part = made(if n < from { (fair / one.1).max(town.least(one.0)) } else { cost });
-                let lower = |known: &mut Option<Made>| if known.is_none_or(|m| its_part.cost < m.cost) { *known = Some(its_part); };
-                if n < from { lower(&mut self.fair[one.0.index()]); }
-                lower(&mut self.shown[one.0.index()]);
+                let lower = |known: &mut Option<Made>, bears: f64| {
+                    let its_part = made((bears / one.1).max(town.least(one.0)));
+                    if known.is_none_or(|m| its_part.cost < m.cost) { *known = Some(its_part); }
+                };
+                if n < from { lower(&mut self.fair[one.0.index()], fair); }
+                // The parts of all of them are the whole cost, also of a run that brings less than it takes.
+                lower(&mut self.shown[one.0.index()], if n < from && main > 0.0 { all * main / (main + beside) } else { bears });
             }
             self.sinks(one.0, made(cost));
         }
