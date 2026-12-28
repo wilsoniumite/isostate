@@ -77,9 +77,9 @@ impl Ground {
 }
 
 /// Houses that somebody would put up: pounds for all of them, what they would bring in a year and what that is worth to him, and
-/// what a pound of it brings.
+/// what a pound of it brings; and the half-built row on which he goes on, if it is one.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pick { pub home: Home, pub count: u32, pub outlay: f64, pub a_year: f64, pub worth: f64, pub brings: f64 }
+pub(crate) struct Pick { pub home: Home, pub count: u32, pub outlay: f64, pub a_year: f64, pub worth: f64, pub brings: f64, pub walls: Option<ProjectId> }
 
 impl Pick {
     /// And no more than so many of them.
