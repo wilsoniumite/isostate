@@ -39,9 +39,9 @@ impl Workings {
 
     /// What was dug before the first day.
     pub fn of_old(opening: &board::Opening) -> Workings {
-        let mut old = Workings::default();
-        for d in &opening.dug { old.add(d.bed, d.at, d.tonnes.iter().map(|t| t.to_f64()).sum()); }
-        old
+        let mut all: Vec<(BedId, Spot, f64)> = opening.dug.iter().map(|d| (d.bed, d.at, d.tonnes.iter().map(|t| t.to_f64()).sum())).collect();
+        all.sort_by_key(|x| x.0);
+        Workings { all }
     }
     pub fn add(&mut self, bed: BedId, at: Spot, tonnes: f64) {
         let n = self.all.partition_point(|x| x.0 <= bed);

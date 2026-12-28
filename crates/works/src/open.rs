@@ -101,7 +101,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                     continue;
                 }
             };
-            place(&mut all, &users, look, opening, n, work, build, size, lode, tray);
+            place(&mut all, &users, &old, look, opening, n, work, build, size, lode, tray);
         }
     }
     if !opening.towns.is_empty() { commons(&mut all, look, opening); }
@@ -168,7 +168,7 @@ const MOST_ROWS: u32 = 24;
 
 /// So much plant in one town: as many small ones as it takes, or works with a gate.
 #[allow(clippy::too_many_arguments)]
-fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
+fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Look, opening: &Opening, n: usize, work: &WorkYear, build: BuildId, size: f64, lode: Option<(Working, Spot)>, tray: &mut Tray) {
     let facts = look.facts;
     let recipe = work.recipe;
     let town = TownId(n as u32);
@@ -223,7 +223,7 @@ fn place(all: &mut Works, users: &roofs::Users, look: &Look, opening: &Opening, 
         let made = if quick(&facts.goods[good]) { 0.0 } else { made * w.cover_of(good, look) };
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
-            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, look, opening, tray); }
+            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, old, look, tray); }
             all.dug = mine::Workings::of(all);
         }
         if all.works[id].has_ground() {
@@ -279,11 +279,11 @@ fn dam_of_old(all: &mut Works, look: &Look, n: usize, work: &WorkYear, (build, s
 /// People have dug there before: on the first day there is a hole, as large as the years make it, and the ore out of it is gone. How deep it is
 /// the plan has said ([`mine::after_years`]); `runs` is what the plan has it do in a year.
 #[allow(clippy::too_many_arguments)]
-fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: Chance, look: &Look, opening: &Opening, tray: &mut Tray) {
+fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: Chance, old: &mine::Workings, look: &Look, tray: &mut Tray) {
     let r = &look.facts.recipes[recipe];
     let Some(new) = all.works[id].lode else { return };
     // What was dug before any of them is no longer in the bed, and nobody's part of what is.
-    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at) - mine::Workings::of_old(opening).near(look, new.bed, all.works[id].at);
+    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at) - old.near(look, new.bed, all.works[id].at);
     // Whoever dug beside it before has taken his part, and must not be left on dry ground.
     let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN) - others;
     // One a little longer than the other.
