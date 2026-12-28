@@ -285,6 +285,19 @@ pub(crate) fn pumps(by: &Reckon, kwh: f64) -> Option<Wheels> {
     known.reduce(|best, one| if one.again < best.again { one } else { best }).map(|t| Wheels { by: movers[t.mover].by, cost: t.cost, first: (t, 1.0), second: None, waits: 1.0, calm: None })
 }
 
+/// One thing that turns a wheel or lifts water in a town, as it is never idle: pounds for a kilowatt hour and what they are for. For `iso-run wheels`.
+#[derive(Clone, Copy, Debug)]
+pub struct Turner { pub good: Option<GoodId>, pub by: Power, pub kwh: f64, pub engine: f64, pub fuel: f64, pub wages: f64, pub burns: Option<GoodId>, pub price: f64 }
+
+/// All of them that can be had. Sails stand among them with what they cost for the hours in which there is wind.
+pub(crate) fn turners(by: &Reckon) -> Vec<Turner> {
+    let one = |(n, m): (usize, &Mover)| {
+        let t = turning(by, n, f64::INFINITY, m.blows)?;
+        Some(Turner { good: m.good, by: m.by, kwh: t.cost.total(), engine: t.cost.wear + t.cost.waiting, fuel: t.cost.fuel, wages: t.cost.wages, burns: t.burns.map(|b| b.0), price: m.good.map_or(0.0, |g| by.town.had(g).each) })
+    };
+    by.town.packed.movers.iter().enumerate().filter_map(one).collect()
+}
+
 /// What a kilowatt hour costs by bare hands: at a kitchen table nobody has an engine.
 pub(crate) fn arms(by: &Reckon) -> Option<Sum> {
     turning(by, 0, f64::INFINITY, 1.0).map(|t| t.cost)

@@ -67,6 +67,7 @@ mod view;
 mod walk;
 mod wanted;
 mod water;
+mod wheels;
 mod who;
 mod worth;
 
@@ -120,6 +121,7 @@ static COMMANDS: &[Command] = &[
     together::TOGETHER,
     mine::MINE,
     water::WATER,
+    wheels::WHEELS,
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,

@@ -74,7 +74,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, rive
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HIRED_FOR, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use line::{Prices, bridge_for, slopes};
-pub use power::Engine;
+pub use power::{Engine, Turner};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
@@ -253,6 +253,23 @@ pub fn power(look: &Look, town: TownId, electric: bool, river_kw: f64, patience:
         }
         power::wheels(&t.reckon(Patience::new(patience)), f64::INFINITY, river_kw, f64::INFINITY).map(|w| (w.by, w.cost.total()))
     })
+}
+
+/// Everything that turns a wheel in a town, and what a kilowatt hour of it costs whoever keeps it turning.
+pub fn turners(look: &Look, town: TownId) -> Vec<Turner> { with(look, town, |t| power::turners(&t.reckon(t.waiting))) }
+
+/// What an hour of a trade costs in a town ([`wage`]), and who says so.
+pub fn paid_from(look: &Look, town: TownId, trade: TradeId) -> (f64, &'static str) {
+    let hand = page::of(look).hand;
+    let seen = town::line(look, town, look.facts.find.trade_ware[trade]);
+    let whence = match seen {
+        Some(l) if l.sold.to_f64() >= hand => "taken on",
+        Some(l) if l.next.is_some() && town::left_over(l) >= hand => "standing there",
+        Some(l) if town::hired_in_earnest(l, hand) => "the last years",
+        _ if page::of(look).payers(look, trade).is_empty() => "learning",
+        _ => "the next town",
+    };
+    (wage(look, town, trade), whence)
 }
 
 /// Pounds for one measure of a good brought into a town: its price there, or its cost
