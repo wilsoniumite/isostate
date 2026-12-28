@@ -237,22 +237,24 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let n = line.count.max(1) as f64;
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
     let has = line.engines(facts);
-    // All that turns a wheel and does not stand there, but for what is for sale here today; and these in any case.
+    // Something turns its wheels already, be it hands at a crank.
+    let goes = !has.is_empty() || line.runs > 0.0;
+    // All that turns a wheel and does not stand there, but for what is for sale here today where nothing goes yet; and these in any case.
     let without = |these: &[GoodId]| -> Vec<GoodId> {
         let sold = |g: GoodId| { let l = good_line(look, w.town, g); l.price.is_some() || l.next.is_some() };
-        facts.goods.iter().filter(|(id, g)| g.turns.is_some() && (these.contains(id) || !has.contains(id) && (!has.is_empty() || !sold(*id)))).map(|g| g.0).collect()
+        facts.goods.iter().filter(|(id, g)| g.turns.is_some() && (these.contains(id) || !has.contains(id) && (goes || !sold(*id)))).map(|g| g.0).collect()
     };
     let mixed = |parts: Vec<(Vec<IdeaId>, f64)>| -> Option<(RunCost, Vec<Help>)> {
         let mut all: Option<(RunCost, Vec<Help>)> = None;
         for (but, part) in parts {
             let with = |lacks: &[GoodId]| run_but(look, &but, w.town, line.recipe, line.size / n, pace / n, Some(w.skill_of(line)), line.fuel, w.mind.patience, kw, true, &has, lacks);
             let best = with(&[])?;
-            // What he would have to turn his wheels with is one thing and what stands there another. Until the better one has come he goes on with the old one; and
-            // where there is none yet, and he has asked for it for some weeks in vain, with whatever somebody has for sale here: a horse, or hands at a crank.
+            // What he would have to turn his wheels with is one thing and what stands there another. Until the better one has come he goes on as he did, with the old one or by hand; and
+            // where nothing goes yet, and he has asked for it for some weeks in vain, with whatever somebody has for sale here: a horse, or hands at a crank.
             let turns = machine::engines(look, w.town, &best);
             let instead = turns.iter().find(|e| !has.contains(&e.good)).and_then(|e| {
                 let vain = w.shelf(e.good).is_some_and(|s| w.shelves[s].vain as f64 >= look.given(&ENGINE_IN_VAIN));
-                if has.is_empty() && !vain { return None; }
+                if !goes && !vain { return None; }
                 Some((with(&without(&[e.good]))?, e))
             });
             let (sum, sought) = match instead {
