@@ -99,7 +99,7 @@ const HEADS: [(&str, &str); 37] = [
     ("born", "births in the year for a thousand people"),
     ("died", "deaths in the year for a thousand people"),
     ("kin_over", "people of this land who live on another, or from there who live here, within a generation"),
-    ("went_over", "people who went to live in a town on another land in the last year"),
+    ("went_over", "people who went to live in a town on another land in the last month or so"),
     ("ha_over", "hectares farmed on other land by people whose market is here"),
     ("goods_over", "tonnes a year that go over the sea to or from other lands"),
     ("coin_over", "pounds' worth of them"),
