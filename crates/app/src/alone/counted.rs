@@ -7,11 +7,13 @@
 use super::figures::short;
 use super::planet::save;
 use super::run::sight;
+use crate::pace::now;
 use base::*;
 use board::Happening;
 use game::vitals::{self, Counting, LIST, Of, Per, Year};
 use record::Record;
 use std::path::PathBuf;
+use std::time::Instant;
 use world::World;
 
 pub(crate) struct Counts {
@@ -19,6 +21,8 @@ pub(crate) struct Counts {
     counting: Counting,
     /// Seconds that the threads worked for the record: no work of the country.
     aside: f64,
+    /// When the last evening was over.
+    since: Instant,
     years: Vec<Year>,
     /// Where the lines go, after every year: a life of a hundred years may be broken off.
     file: Option<PathBuf>,
@@ -26,10 +30,16 @@ pub(crate) struct Counts {
 
 impl Counts {
     /// On the evening before the first day.
-    pub fn begin(world: &World, file: Option<PathBuf>) -> Counts { Counts { record: Record::default(), counting: Counting::begin(world), aside: 0.0, years: Vec::new(), file } }
+    pub fn begin(world: &World, file: Option<PathBuf>) -> Counts { Counts { record: Record::default(), counting: Counting::begin(world), aside: 0.0, since: now(), years: Vec::new(), file } }
 
     /// On every evening.
     pub fn evening(&mut self, world: &World, happenings: Vec<Happening>) {
+        self.counting.day(self.since.elapsed().as_secs_f64());
+        self.month(world, happenings);
+        self.since = now();
+    }
+
+    fn month(&mut self, world: &World, happenings: Vec<Happening>) {
         self.record.tell(happenings);
         let day = world.today();
         if !day.is_month_end() { return; }

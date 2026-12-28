@@ -19,6 +19,8 @@ impl State {
             // ---------------------------------------------------- getting about
             Act::ToStart => { self.puts.remove("surprise.number"); self.go(Where::Start); }
             Act::ToPlanets => {
+                // What the last game took is known by now.
+                self.pace_coming = Some(pages::pace_of(&self.games));
                 self.globe.kept = self.shelf.planets();
                 self.globe.look_again();
                 if self.globe.planet.is_none() && !self.globe.busy() {
@@ -174,8 +176,9 @@ impl State {
             Act::PickRegion(at) => self.globe.pick_region(at),
             Act::StretchRegion([lat, lon, wide, tall]) => {
                 let clock = self.clock;
-                self.globe.set_region(Region::rectangle(planet::LatLon { lat, lon }, wide, tall), clock);
+                self.globe.set_region(Region::rectangle(planet::LatLon { lat, lon }, wide, tall), crate::globe::Came::Drawn, clock);
             }
+            Act::SizeRegion(size) => if let Some(facts) = self.facts().cloned() { self.globe.resize(size, &facts); },
             Act::OfferRegion => if let Some(facts) = self.facts().cloned() { self.globe.offer(&facts); },
             Act::ClearRegion => self.globe.clear_region(),
             Act::BeginSetting(what, to) => match what.as_str() {
