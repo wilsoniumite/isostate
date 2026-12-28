@@ -291,7 +291,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     }
     if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
-    b.look_over_again();
+    b.look_over_again(&later.land);
     b
 }
 

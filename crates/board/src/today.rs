@@ -3,11 +3,13 @@
 //! The world makes it every night when everybody has posted ([`Board::look_over`]), and again when a game is taken up. Nothing on it is a figure of
 //! its own: throw it away, make it again, and the same comes out. So it is not kept with a game, and nobody but the world writes here.
 //! **Whoever finds himself going through a whole page of the board for each of his questions looks here first, and lays here what is missing.**
-//! What hangs from the ground of this morning as well has no place here, since people dig and build all day.
+//! What hangs from the ground of this very hour has no place here, since people dig and build all day.
 
 use crate::hearing::Hearing;
-use crate::pages::{Board, GroupLine, LIVINGS, LivesOn, ProjectLine};
+use crate::pages::{Board, GroupLine, LIVINGS, LivesOn, ProjectLine, TractLine};
 use base::*;
+use land::Land;
+use std::borrow::Cow;
 use std::sync::Arc;
 
 #[derive(Clone, Debug, Default)]
@@ -25,7 +27,30 @@ pub struct Today {
     seen: [usize; 2],
     /// The households of each town, in the order of their numbers.
     groups_in: Vec<Vec<GroupId>>,
+    /// The pieces of land that sell in each town, in the order of their numbers.
+    tracts_in: Vec<Vec<TractId>>,
+    beds: Vec<BedLeft>,
     news: News,
+}
+
+/// Where a bed of ore lies in which something is left and of which somebody has heard: its middle, and how far it reaches from there. Four beds in five are heaps
+/// of rubbish that have long been gone through. By last night: whoever goes to one looks what is left there now.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BedLeft { pub bed: BedId, pub middle: Spot, pub round_m: f64 }
+
+impl BedLeft {
+    /// How far it is from a spot to the circle round the bed. Below nought it lies in it.
+    pub fn off_m(&self, at: Spot) -> f64 { self.middle.far(at) - self.round_m }
+
+    fn all(board: &Board, land: &Land) -> Vec<BedLeft> {
+        let is_there = |(id, line): &(BedId, &crate::LodeLine)| line.found.is_some() && land.beds.get(*id).is_some_and(|l| l.left.iter().any(|a| a.is_some()));
+        let lies = |bed: BedId| {
+            let edge = &land.beds[bed].edge;
+            let middle = edge.middle();
+            BedLeft { bed, middle, round_m: edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max) }
+        };
+        board.lodes.iter().filter(is_there).map(|(id, _)| lies(id)).collect()
+    }
 }
 
 /// How many days old news from one town is when it is heard in another, for every two towns and each way of living. Merchants ask it for every gap between two
@@ -68,18 +93,25 @@ impl Hearing {
 
 impl Board {
     /// Makes the sheet for tomorrow, when all pages are written.
-    pub fn look_over(&mut self) {
+    pub fn look_over(&mut self, land: &Land) {
         let mut today = Arc::unwrap_or_clone(std::mem::take(&mut self.today));
         today.strike_out(self);
         today.news = News::of(&self.hearing, self.towns.len());
+        today.beds = BedLeft::all(self, land);
         today.of = Some(self.day);
         self.today = Arc::new(today);
     }
 
+    /// Once a month what lies in the heaps is laid out anew when the board is written already.
+    pub fn look_at_beds(&mut self, land: &Land) {
+        let beds = BedLeft::all(self, land);
+        Arc::make_mut(&mut self.today).beds = beds;
+    }
+
     /// The same for a board on which some of the gone have come back: that of an earlier day, put together from a later one.
-    pub fn look_over_again(&mut self) {
+    pub fn look_over_again(&mut self, land: &Land) {
         self.today = Arc::new(Today { weekdays: self.today.weekdays.clone(), ..Today::default() });
-        self.look_over();
+        self.look_over(land);
     }
 
     /// Does the sheet say what the pages say? Not while they are being written.
@@ -123,6 +155,15 @@ impl Board {
         let new = (if done { self.groups.len() } else { self.today.seen[0] }..self.groups.len()).map(GroupId::new);
         list.into_iter().flatten().copied().chain(new).map(|id| (id, &self.groups[id])).filter(move |(_, g)| g.town == town && g.gone.is_none())
     }
+    /// The pieces of land that sell in a town, in the order of their numbers.
+    pub fn tracts_in(&self, town: TownId) -> impl Iterator<Item = (TractId, &TractLine)> + '_ {
+        let done = self.is_looked_over();
+        let known = if done { self.today.tracts_in.get(town.index()) } else { None };
+        let all = (0..if done { 0 } else { self.tracts.len() }).map(TractId::new);
+        known.into_iter().flatten().copied().chain(all).map(|id| (id, &self.tracts[id])).filter(move |(_, t)| t.market == Some(town))
+    }
+    /// The beds of ore that still hold something and of which somebody has heard, in the order of their numbers.
+    pub fn beds_left(&self, land: &Land) -> Cow<'_, [BedLeft]> { if self.is_looked_over() { Cow::Borrowed(&self.today.beds) } else { Cow::Owned(BedLeft::all(self, land)) } }
     pub fn projects_alive(&self) -> impl Iterator<Item = (ProjectId, &ProjectLine)> + '_ {
         let new = (self.today.seen[1]..self.projects.len()).map(ProjectId::new);
         self.today.projects.iter().copied().chain(new).map(|id| (id, &self.projects[id])).filter(|(_, p)| !p.is_over())
@@ -142,5 +183,8 @@ impl Today {
         self.groups_in.resize(board.towns.len(), Vec::new());
         self.groups_in.iter_mut().for_each(Vec::clear);
         for id in &self.groups { if let Some(here) = self.groups_in.get_mut(board.groups[*id].town.index()) { here.push(*id); } }
+        self.tracts_in.resize(board.towns.len(), Vec::new());
+        self.tracts_in.iter_mut().for_each(Vec::clear);
+        for (id, t) in board.tracts.iter() { if let Some(here) = t.market.and_then(|m| self.tracts_in.get_mut(m.index())) { here.push(id); } }
     }
 }

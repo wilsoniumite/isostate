@@ -16,7 +16,6 @@ use crate::Works;
 use crate::mine;
 use base::*;
 use board::{LivesOn, Look};
-use rayon::prelude::*;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
@@ -61,10 +60,10 @@ impl Overview {
         }
         of_works.sort_unstable();
         of_works.dedup();
-        let live: Vec<(GoodId, BedId, Spot, Key)> = look.land.beds.rows().par_iter().enumerate().with_min_len(4096).filter(|(_, l)| holds_something(l)).map(|(n, l)| (look.facts.ores[l.bed.ore].good, BedId::new(n), l.edge.middle(), outline(&l.edge))).collect();
         let mut beds: Vec<Vec<Bed>> = (0..look.facts.goods.len()).map(|_| Vec::new()).collect();
         let mut known = known.0.into_iter().peekable();
-        for (good, id, middle, outline) in live {
+        for (id, middle, lode) in look.board.beds_left(look.land).iter().map(|l| (l.bed, l.middle, &look.land.beds[l.bed])).filter(|l| holds_something(l.2)) {
+            let (good, outline) = (look.facts.ores[lode.bed.ore].good, outline(&lode.edge));
             while known.next_if(|k| k.0 < id).is_some() {}
             let from = known.next_if(|k| k.0 == id).filter(|k| k.1 == outline).map_or(Vec::new(), |k| k.2);
             beds[good.index()].push(Bed { id, middle, outline, from: Mutex::new(from) });

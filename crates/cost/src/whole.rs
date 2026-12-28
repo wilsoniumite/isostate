@@ -496,8 +496,10 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
     // As if its land were round, and somewhat further.
     let reach_m = maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0 * look.given(&DIGS_TO);
     let mut found = Vec::new();
-    for (id, line) in look.board.lodes.iter() {
-        if line.known_t <= 0.0 || !look.board.has_heard_of_bed(town.id, board::LivesOn::Business, id) {
+    for lies in look.board.beds_left(look.land).iter() {
+        let (id, line) = (lies.bed, &look.board.lodes[lies.bed]);
+        // A metre more than the reach, so that nothing hangs on how the circle was rounded.
+        if lies.off_m(here.middle) > reach_m + 1.0 || line.known_t <= 0.0 || !look.board.has_heard_of_bed(town.id, board::LivesOn::Business, id) {
             continue;
         }
         let Some(lode) = look.land.beds.get(id) else { continue };

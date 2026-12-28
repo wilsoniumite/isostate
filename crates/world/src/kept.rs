@@ -291,7 +291,7 @@ pub(crate) fn fetch(bytes: &[u8]) -> Result<World, Unreadable> {
 impl World {
     /// Makes again whatever follows from the rest and is not kept.
     pub(crate) fn wake(&mut self) {
-        self.board.look_over();
+        self.board.look_over(&self.land);
         self.bench.crowd.read(&self.board.groups);
         let look = look!(self);
         self.bench.stalls.learn(&look);
