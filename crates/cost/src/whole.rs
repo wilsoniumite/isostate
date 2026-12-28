@@ -340,10 +340,11 @@ impl<'c> Closing<'c> {
         if flat.kwh > 0.0 {
             // Those who stand there may wait for the wind with it.
             let turn = if flat.home { self.arms? } else { self.wheels?.for_a_crew((sum.wages - others + plant.wages) / flat.kwh) };
-            // What only lifts the water of a pit may do that for less.
-            let pump = self.pumps.filter(|p| !flat.home && p.total() < turn.total());
-            sum += turn.times(if pump.is_some() { flat.kwh - flat.pumps } else { flat.kwh });
-            if let Some(pump) = pump { sum += pump.times(flat.pumps); }
+            // The water of a pit does not wait for the wind, and what only lifts it may do that for less.
+            let steady = if flat.home { turn } else { self.wheels?.cost };
+            let pump = self.pumps.filter(|p| !flat.home && p.total() < steady.total()).unwrap_or(steady);
+            sum += turn.times(flat.kwh - flat.pumps);
+            sum += pump.times(flat.pumps);
         }
         sum.waiting += sum.paid() * town.waiting.rate * lies / calendar::DAYS_IN_YEAR as f64;
         sum += plant;

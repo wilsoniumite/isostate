@@ -89,22 +89,22 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     sum += crew.cost;
     let mut power = None;
     let mut engines = Vec::new();
-    if let Some(pumps) = pumps {
-        sum += pumps.cost.times(flat.pumps);
-        pumps.takes(&by, flat.pumps, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
-        power = Some(pumps.by);
-    }
     if let Some(turned) = turned {
         let apart = if pumps.is_some() { flat.pumps } else { 0.0 };
         let kwh = flat.kwh - apart + crew.kwh;
         sum += turned.cost.times(flat.kwh - apart);
         turned.takes(&by, kwh, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
-        if kwh > apart { power = Some(turned.by); }
+        power = Some(turned.by);
         if turned.waits > 1.0 {
             // Those who wait for the wind are paid for the calm.
             sum.wages += (crew.cost.wages + turned.cost.wages * (flat.kwh - apart)) * (turned.waits - 1.0);
             for h in &mut crew.hands { h.1 *= turned.waits; }
         }
+    }
+    if let Some(pumps) = pumps {
+        sum += pumps.cost.times(flat.pumps);
+        pumps.takes(&by, flat.pumps, &mut crew.goods, &mut crew.hands, None, Some(&mut engines));
+        if power.is_none() || flat.pumps > flat.kwh + crew.kwh - flat.pumps { power = Some(pumps.by); }
     }
     if r.plant.is_some_and(|b| is_dam(facts, ask.recipe, b)) { power = Some(board::Power::Water); }
 
@@ -290,8 +290,8 @@ pub fn is_dam(all: &facts::Catalogue, recipe: RecipeId, build: BuildId) -> bool 
     all.builds[build].kind == facts::BuildKind::Water && all.goods[all.recipes[recipe].main()].is_current()
 }
 
-/// The hands of a run with whatever turns their machines, and what lifts the water apart from that, where an engine that can do nothing
-/// else does it for less. How much power there is to pay
+/// The hands of a run with whatever turns their machines, and what lifts the water apart from that, where another engine
+/// does it for less. How much power there is to pay
 /// for depends on the machines, and which machines pay depends on what power costs. It is
 /// asked with an engine that is never idle first; if that would mostly stand still, once
 /// more with what it would really cost.
@@ -305,18 +305,20 @@ fn turned(by: &Reckon, work: &[(u32, f64)], flat: &Flat, runs: f64, river_kw: f6
     if all <= 0.0 {
         return (crew, None, None);
     }
-    let one = if crew.kwh <= 0.0 { first } else { wheels(by, all * runs, river_kw, crew.cost.wages / all) };
-    // One engine for all of it, or one for the water and another for the rest.
-    let pumps = if flat.pumps > 0.0 { pumps(by, flat.pumps * runs) } else { None };
-    let (one, pumps) = match pumps {
-        None => (one, None),
-        Some(p) => {
-            let rest = (all - flat.pumps).max(0.0);
-            let pay = crew.cost.wages / rest.max(1e-9);
-            let apart = if rest > 1e-9 * all { wheels(by, rest * runs, river_kw, pay) } else { None };
-            let costs = p.again(0.0) * flat.pumps + apart.map_or(0.0, |w| w.again(pay) * rest);
-            if one.is_some_and(|w| w.again(crew.cost.wages / all) * all <= costs) { (one, None) } else { (apart, Some(p)) }
-        }
+    let pay = |kwh: f64| crew.cost.wages / kwh.max(1e-9);
+    let (one, pumps) = if flat.pumps <= 0.0 {
+        (if crew.kwh <= 0.0 { first } else { wheels(by, all * runs, river_kw, pay(all)) }, None)
+    } else {
+        // The water comes in whether or not there is wind, and a pit that waits for it drowns. So one engine does all of it at any hour, or one lifts the water
+        // and another does the rest, for which those who hew may wait.
+        let rest = (all - flat.pumps).max(0.0);
+        let river = |part: f64| river_kw * part / all;
+        let one = wheels(by, all * runs, river_kw, f64::INFINITY);
+        let lifts = [pumps(by, flat.pumps * runs), wheels(by, flat.pumps * runs, river(flat.pumps), f64::INFINITY)];
+        let lifts = lifts.into_iter().flatten().reduce(|a, b| if b.again(0.0) < a.again(0.0) { b } else { a });
+        let apart = if rest > 1e-9 * all { wheels(by, rest * runs, river(rest), pay(rest)) } else { None };
+        let two = lifts.map_or(f64::INFINITY, |p| p.again(0.0) * flat.pumps + apart.map_or(0.0, |w| w.again(pay(rest)) * rest));
+        if one.is_some_and(|w| w.again(0.0) * all <= two) { (one, None) } else { (apart, lifts) }
     };
     let crew = if crew.kwh > 0.0 { Crew::set(by, work, runs, one.as_ref()) } else { crew };
     if kwh + crew.kwh > 0.0 { (crew, one, pumps) } else { (crew, None, None) }
