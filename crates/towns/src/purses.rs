@@ -4,7 +4,8 @@
 //! him. He knows the streets of his town and the lanes round it. For each he reckons what one more room there would let
 //! for, once all that are rising are to be let as well, and what the best house for that ground would cost him with
 //! the plot. He orders where a pound brings most, as many as still pay after those that he has ordered, and goes on to the next
-//! best place, until the next house would not pay, or his coin ends, or nobody could say when there would be doors for it. Where
+//! best place, until the next house would not pay, or his coin ends, or nobody could say when there would be doors for it. Whoever would build and
+//! has only to wait for doors asks the joiner again every month. Where
 //! all plots of a street are taken he may have another laid out from its end: that is a place like the others, by the same sum.
 //!
 //! So how many houses go up, and whether they stand by the market place or in a village, follows from what a room brings and from who
@@ -104,10 +105,12 @@ struct Kind {
 pub(crate) struct Reckons<'a> { look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, pub who: Builder, kinds: Vec<Kind> }
 
 impl<'a> Reckons<'a> {
-    pub fn of(look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, who: Builder, luck: Chance) -> Reckons<'a> {
+    pub fn of(look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, who: Builder) -> Reckons<'a> {
+        // For life, or whoever asks again would find a cheaper bill one day.
+        let luck = look.chance.who(today::key_of_party(look, who.who)).why("how they reckon");
         let kind = |h: &Home| {
             // Of the kind of house and not of its height: how high to build is the ground's to say.
-            let taste = luck.why("how they reckon").nth(h.build.index() as i64).around(1.0, look.given(&DIFFER));
+            let taste = luck.nth(h.build.index() as i64).around(1.0, look.given(&DIFFER));
             let hope = |a_year: f64, scrap: f64| Hope { a_year, scrap, ..streets::hope(look.givens, h, today.takes_months(town, h), 0.0, 0.0, 0.0, who.rate) }.worth();
             Kind { home: *h, taste, a_year: hope(1.0, 0.0), scrap: hope(0.0, 1.0), takes: OnceCell::new() }
         };
@@ -206,27 +209,38 @@ enum At {
 /// that he would put there.
 struct Place { at: At, ground: Ground, seen: bool, brings: f64 }
 
+/// Why somebody orders no more today.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Ends { Pays, Coin, Goods }
+
 /// So many who ask him for rooms on the land he hears out, before he thinks no more of building there this year.
 const HEARS_OUT: i64 = 4;
 
 impl Towns {
     /// Those whose day it is think where they would build.
     pub(crate) fn purses_day(&mut self, look: &Look, today: &Today, tray: &mut board::Tray) {
+        // Whoever has died, or has waited for a year, wants it no more: he thinks of it afresh on his day.
+        self.would_build.retain(|who, since| look.day - *since < 365 && look.board.gone_since(*who).is_none());
         let me: &Towns = self;
-        let year = look.turns(365, "what houses would bring him");
+        let (year, again) = (look.turns(365, "what houses would bring him"), look.turns(look.given(&ASKS_AGAIN) as i32, "asks the joiner again"));
+        let thinks = |who: Party| { let key = today::key_of_party(look, who); year.is(key) || me.would_build.contains_key(&who) && again.is(key) };
         let ids: Vec<TownId> = me.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id) && !t.homes.is_empty()).map(|t| t.0).collect();
-        let deeds: Vec<Deed> = ids
+        let deeds: Vec<(Deed, Vec<(Party, bool)>)> = ids
             .par_iter()
             .map(|id| {
                 let (mut deed, mut o) = (Deed::default(), Ordered::default());
                 // One after the other, so that two of one day know of each other.
-                for (who, spare) in has_coin(look, today, *id, &me.towns[*id], |who| year.is(today::key_of_party(look, who))) {
-                    if let Some(b) = as_builder(look, today, *id, who, spare) { me.lays_out(look, today, *id, b, &mut o, &mut deed); }
-                }
-                deed
+                let waits = has_coin(look, today, *id, &me.towns[*id], thinks).into_iter().map(|(who, spare)| {
+                    let ends = as_builder(look, today, *id, who, spare).map_or(Ends::Coin, |b| me.lays_out(look, today, *id, b, &mut o, &mut deed));
+                    (who, ends == Ends::Goods)
+                }).collect();
+                (deed, waits)
             })
             .collect();
-        for d in deeds { self.enter_deed(None, d, tray); }
+        for (d, waits) in deeds {
+            self.enter_deed(None, d, tray);
+            for (who, waits) in waits { if waits { self.would_build.entry(who).or_insert(look.day); } else { self.would_build.remove(&who); } }
+        }
     }
 
     /// The streets of a town as he knows them, and the land round it. A council builds in its own streets alone.
@@ -271,11 +285,11 @@ impl Towns {
     }
 
     /// One purse, on its day.
-    fn lays_out(&self, look: &Look, today: &Today, town: TownId, who: Builder, o: &mut Ordered, deed: &mut Deed) {
+    fn lays_out(&self, look: &Look, today: &Today, town: TownId, who: Builder, o: &mut Ordered, deed: &mut Deed) -> Ends {
         let t = &self.towns[town];
         let luck = look.luck(today::key_of_party(look, who.who), "what houses would bring him");
         let rents = [false, true].map(|lane| streets::rent_of_a_room(look, today, town, t, lane));
-        let mut he = Reckons::of(look, today, town, t, who, luck);
+        let mut he = Reckons::of(look, today, town, t, who);
         let mut places = self.places(look, today, town, o, !matches!(who.who, Party::Council(_) | Party::State));
         let full_m = streets::least_front(t) * 2.0;
         let walls = |at: At| if let At::Street(s) = at { streets::walls(look, s) } else { &[] };
@@ -290,7 +304,11 @@ impl Towns {
                 now
             });
             let better = |a: &usize, b: &usize| places[*a].brings.total_cmp(&places[*b].brings).then(b.cmp(a));
-            let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else { break };
+            let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else {
+                // Would he have built, if he could have everything?
+                let any = rooms.each_ref().map(|r| r.iter().map(|x| (x.0, true)).collect::<Vec<_>>());
+                return if places.iter().any(|p| he.brings(o, &any[p.ground.lane as usize], &p.ground, &[]) > 1.0) { Ends::Goods } else { Ends::Pays };
+            };
             let (at, ground) = (places[n].at, places[n].ground);
             // He goes there before he orders anything: a yard may have taken the corner, and the ground may lean.
             if !places[n].seen {
@@ -338,6 +356,7 @@ impl Towns {
             }
             first = None;
         }
+        Ends::Coin
     }
 
     /// Another street from one that is built up.

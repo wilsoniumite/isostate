@@ -161,6 +161,8 @@ base::givens! { pub GIVENS:
     PUTS_IN = 0.5, "share", Chosen, "nobody lays out all they have at once";
     /// Share of a council's coin that it puts into homes when rooms are short.
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
+    /// Days after which somebody who would build asks again whether the joiner has time for him.
+    ASKS_AGAIN = 28.0, "days", Chosen, "a guess: when he is at the market for something else, or his neighbour's house is finished";
     /// How differently people reckon the same bill, and how differently patient they are.
     DIFFER = 0.15, "spread", Chosen, "a guess: two in three within a seventh";
     /// Of that, what a whole town shares: its masons have their hand in with brick, or its carpenters

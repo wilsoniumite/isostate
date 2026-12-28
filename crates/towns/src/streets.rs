@@ -133,7 +133,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     }
     // Nobody pulls a house down for the sake of its plot while there is one beside it.
     let Some(ground) = plots(me, look, today, sid, &Ordered::default()).filter(|g| g.free_m < least_front(t)) else { return deed };
-    if let Some(rent) = lets { deed.clearing = replace(look, today, t, a, s, &ground, rent, hour, today.rate(look, a.town), look.luck(s.key, "a street's year")); }
+    if let Some(rent) = lets { deed.clearing = replace(look, today, t, a, s, &ground, rent, hour, today.rate(look, a.town)); }
     deed
 }
 
@@ -343,7 +343,7 @@ fn buy_plots(look: &Look, s: &land::Street, who: &Builder, m2: f64, price_m2: f6
 /// it for their own houses: what the new ones are worth less all they cost, pulling down
 /// and all, against what the old ones will still bring.
 #[allow(clippy::too_many_arguments)]
-fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, ground: &Ground, rent: f64, hour: f64, typical: f64, luck: Chance) -> Option<Clearing> {
+fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, ground: &Ground, rent: f64, hour: f64, typical: f64) -> Option<Clearing> {
     let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0);
     let let_out = 1.0 - look.given(&EMPTY_USUAL);
     let mut best_one: Option<(f64, Clearing)> = None;
@@ -369,7 +369,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         // The ground is theirs already, so it costs them nothing more; but it is what the
         // old house stood on, and is counted in its worth.
         let here = Ground { free_m: land::plot_of(b).front_m * h.count as f64, clears: down, ..*ground };
-        let he = Reckons::of(look, today, a.town, t, who, luck.why("in its place").who(look.facts.builds[h.build].key));
+        let he = Reckons::of(look, today, a.town, t, who);
         let Some(p) = he.best(&Ordered::default(), &here, rent, &[], 1.0) else { continue };
         let new_m2 = p.count as f64 * p.home.plot_m2 as f64;
         let clears = (new_m2 / plot).ceil().min(h.count as f64);

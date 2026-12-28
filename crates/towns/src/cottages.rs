@@ -66,7 +66,7 @@ impl Towns {
         let row = Row { at: site.gate, ways, near_m, hands: n.lacks as f64, walk: n.all.max(n.lacks) as f64, why };
         let luck = look.luck(site.key, "a row of cottages");
         let mut deed = streets::Deed::default();
-        streets::row_out_there(look, today, n.town, t, &Reckons::of(look, today, n.town, t, builder, luck), &Ordered::default(), &row, 1.0, luck, &mut deed)?;
+        streets::row_out_there(look, today, n.town, t, &Reckons::of(look, today, n.town, t, builder), &Ordered::default(), &row, 1.0, luck, &mut deed)?;
         Some(deed)
     }
 
