@@ -72,7 +72,7 @@ pub static LIST: &[Vital] = &[
     v("dearest", Of::Guard, Per::Itself),
     // Of all coin, the share that has not moved for a year where it should.
     v("coin_lies", Of::Guard, Per::Itself),
-    // Seconds of one processor for a day of this country.
+    // Seconds of one processor for a day of this country. Others at work on the computer make them up to twice as many, though far less than those by the clock.
     v("thread_seconds", Of::Health, Per::Head),
     // Megabytes of the state that is kept at the end of the year, before they are pressed.
     v("year_mb", Of::Health, Per::Head),
