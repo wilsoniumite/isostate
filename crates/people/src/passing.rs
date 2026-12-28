@@ -52,7 +52,8 @@ pub(crate) struct Pass {
     pub coin: Coin,
     /// What they carry with them, out of the house and off the bench.
     pub goods: Vec<(GoodId, Amount)>,
-    pub deals: Vec<DealId>,
+    /// And how much of each: a share in a mill goes whole, of fields that are let a part.
+    pub deals: Vec<(DealId, f32)>,
     pub houses: Vec<SomeHouses>,
     /// Agreements for the rooms they live in, where these come under another town with them.
     pub homes: Vec<DealId>,
@@ -123,7 +124,8 @@ pub(crate) struct Will {
     pub to: GroupId,
     pub coin: Coin,
     pub goods: Vec<(GoodId, Amount)>,
-    pub deals: Vec<DealId>,
+    /// And how much of each: a share in a mill goes whole, of fields that are let a part.
+    pub deals: Vec<(DealId, f32)>,
     pub houses: Vec<SomeHouses>,
     pub homes: Vec<DealId>,
     /// They live where they lived, and it is the market of their land that has changed.
@@ -140,7 +142,8 @@ pub(crate) fn can_pass(terms: &Terms) -> bool {
 
 /// Once a year: what those who died have left goes to the generation after them. A share in
 /// a mill or a house passes whole, now one and now another, so that over the years as much has
-/// passed as people have died.
+/// passed as people have died. All fields that a group has let to the farms of a town are one lease, and
+/// of those each year's dead leave their part.
 pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let books = ctx.look.books;
     let owned: Vec<DealId> = books
@@ -156,7 +159,14 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
         return;
     }
     let luck = ctx.luck(g.key, "inherit");
-    let deals: Vec<DealId> = owned.into_iter().enumerate().filter(|(i, _)| luck.nth(*i as i64).happens(died)).map(|(_, id)| id).collect();
+    let deals: Vec<(DealId, f32)> = owned
+        .into_iter()
+        .enumerate()
+        .filter_map(|(i, id)| match books.deal(id).terms {
+            Terms::Lease { .. } => Some((id, died as f32)),
+            _ => luck.nth(i as i64).happens(died).then_some((id, 1.0)),
+        })
+        .collect();
     let coin = g.last_coin.at_least_none().share(died);
     let houses = some_houses(ctx, g, [died; 2], luck);
     let ground = if ctx.look.board.holds(g.id).is_some() { died as f32 } else { 0.0 };
@@ -532,7 +542,7 @@ impl People {
                 };
                 tray.ground(Party::Group(w.from), TAG_PASS, act);
             }
-            for id in w.deals {
+            for (id, part) in w.deals {
                 let deal = look.books.deal(id);
                 if deal.ended.is_some() || deal.to != Party::Group(w.from) {
                     continue;
@@ -542,8 +552,15 @@ impl People {
                     tray.book(Party::Group(w.from), TAG_PASS, BookAct::Bequeath { deal: id, to: Party::Group(w.to), purse: to });
                     continue;
                 }
-                let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
-                tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id });
+                let mut new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
+                match &mut new.terms {
+                    Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if part < 1.0 => {
+                        (*m2, *a_month) = ((*m2 as f64 * part as f64) as i64, a_month.share(part as f64));
+                        if *m2 <= 0 { continue; }
+                        tray.book(Party::Group(w.from), TAG_PASS, BookAct::Fields { deal: id, m2: -*m2, a_month: -*a_month, until: None });
+                    }
+                    _ => tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id }),
+                }
                 tray.book(Party::Group(w.to), TAG_PASS, BookAct::Agree(new));
                 // And the coin that stands in it, which only the family knows.
                 if let Terms::Owned { of, .. } = deal.terms {

@@ -612,7 +612,7 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
         // Whoever has a shop is in it, however well it goes: he hires a hand more and looks in ([`crate::shop`]).
         if can_pass(terms) && !g.shops.iter().any(|s| s.deal == id) {
             firm |= matches!(terms, Terms::Owned { of: Party::Firm(_) | Party::Bank(_) | Party::Project(_), .. });
-            deals.push(id);
+            deals.push((id, 1.0));
         }
     }
     let luck = ctx.luck(g.key, "live on their own");
