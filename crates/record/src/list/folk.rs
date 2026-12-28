@@ -74,7 +74,7 @@ pub(super) const LIST: &[Measure] = &[
     // Of a pound lent on something new, or put into it, what those reckon to lose in a year who have coin.
     Measure::new("fears_loss", Unit::ShareAYear, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
-        for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.coin.is_some()) {
+        for g in s.board.groups_alive().map(|g| g.1).filter(|g| g.coin.is_some()) {
             let Some(sum) = sums.get_mut(g.town.index()) else { continue };
             sum.0 += g.coin.to_f64() * g.loses[board::On::Venture as usize] as f64;
             sum.1 += g.coin.to_f64();
@@ -111,7 +111,7 @@ pub(super) const LIST: &[Measure] = &[
     // Pounds for an hour, over all trades as many work in them.
     Measure::new("wage", Unit::PoundsAnHour, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
-        for g in s.board.groups.rows().iter().filter(|g| g.at_work > 0) {
+        for g in s.board.groups_alive().map(|g| g.1).filter(|g| g.at_work > 0) {
             let (Some(trade), Some(sum)) = (g.trade, sums.get_mut(g.town.index())) else { continue };
             if g.town.index() >= s.board.wares.rows() { continue; }
             let Some(price) = s.board.went_for(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
@@ -181,7 +181,7 @@ fn some(x: f32) -> Option<f64> { (x > 0.0).then_some(x as f64) }
 fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
 
 fn alive(s: &Sight) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
-    s.board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.women + g.men + g.children > 0)
+    s.board.groups_alive().filter(|(_, g)| g.women + g.men + g.children > 0)
 }
 
 fn groups(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> Option<f64>) {

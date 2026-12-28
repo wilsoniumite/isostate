@@ -24,7 +24,11 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/markets", markets(all, look));
     // Many tracts change their market on one day, and few of them have a works on them.
     if done.calls.iter().any(|c| matches!(c, Call::District { .. })) {
-        let mut on: Vec<(TractId, WorksId)> = all.works.iter().filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone).filter_map(|(id, w)| Some((look.land.tract_at(w.at)?, id))).collect();
+        // Those that lie in the pieces of ground out of which these tracts were ever cut, by the boxes round them. On which tract is only asked of these.
+        let whole = |tract: TractId| std::iter::successors(look.land.tracts.get(tract), |t| look.land.tracts.get(t.from?)).last().map(|t| t.edge.bounds());
+        let near: Vec<geo::Bounds> = done.calls.iter().filter_map(|c| if let Call::District { tract, .. } = c { whole(*tract) } else { None }).collect();
+        let may_lie = |w: &Workplace| w.site.is_some() && w.state != WorksState::Gone && near.iter().any(|b| b.holds(w.at));
+        let mut on: Vec<(TractId, WorksId)> = all.works.rows().par_iter().enumerate().filter(|(_, w)| may_lie(w)).filter_map(|(n, w)| Some((look.land.tract_at(w.at)?, WorksId::new(n)))).collect();
         on.sort_unstable();
         for call in &done.calls {
             let Call::District { tract, to, .. } = call else { continue };
@@ -284,8 +288,8 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
 /// After today's markets: what the sales say, and who came home with nothing.
 fn markets(all: &mut Works, look: &Look) {
     let today = look.day.of_week() as u8;
-    for w in all.works.rows_mut() {
-        if w.state == WorksState::Gone { continue; }
+    // Each for itself.
+    all.works.rows_mut().par_iter_mut().filter(|w| w.state != WorksState::Gone).for_each(|w| {
         for s in 0..w.shelves.len() {
             if w.shelves[s].weekday != today { continue; }
             crate::stores::lived(w, s, look);
@@ -302,7 +306,7 @@ fn markets(all: &mut Works, look: &Look) {
                 p.vain = p.vain.saturating_add(1);
             }
         }
-    }
+    });
 }
 
 // ---------------------------------------------------------------- calls

@@ -921,7 +921,7 @@ fn hearsay() -> Result<String, String> {
         if board.day.0 % 10 == 0 {
             let bare = board::Board { today: Default::default(), ..board.clone() };
             let takes = |b: &board::Board| -> Vec<Option<f64>> { b.towns.ids().flat_map(|a| b.towns.ids().flat_map(move |t| LIVINGS.map(|l| b.news_takes(a, l, t)))).collect() };
-            let alive = |b: &board::Board| (b.groups_alive().map(|g| g.0).collect::<Vec<_>>(), b.projects_alive().map(|p| p.0).collect::<Vec<_>>(), b.towns.ids().flat_map(|t| b.groups_in(t).map(|g| g.0)).collect::<Vec<_>>());
+            let alive = |b: &board::Board| (b.groups_alive().map(|g| g.0).collect::<Vec<_>>(), b.projects_alive().map(|p| p.0).collect::<Vec<_>>(), b.towns.ids().flat_map(|t| b.groups_in(t).map(|g| g.0)).collect::<Vec<_>>(), b.towns.ids().flat_map(|t| b.tracts_in(t).map(|x| x.0)).collect::<Vec<_>>(), b.beds_left(world.land()).into_owned());
             if takes(&bare) != takes(board) || bare.oldest_news() != board.oldest_news() || alive(&bare) != alive(board) { return Err("the sheet of the day does not say what the board says".to_string()); }
         }
         paid.push((board.day, (0..board.wares.rows()).map(|t| board.wares.row(TownId::new(t)).iter().map(|w| w.price).collect()).collect()));
