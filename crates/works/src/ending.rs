@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
 use crate::memory::WEEKS_IN_YEAR;
-use crate::sums::day_hours;
+use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState};
@@ -86,8 +86,8 @@ impl Works {
         }
     }
 
-    /// A firm with nothing left to run sells what still lies on its shelves, each thing on its market day. When that is gone, or nobody has wanted it for a year at half
-    /// of what it costs, the firm is no more: its lenders are paid, those who owned it have what is over, and who has most of it may keep what nobody wanted (`world::over`).
+    /// A firm with nothing left to run sells what still lies on its shelves, each thing on its market day, for what goods bring in a hurry. When that is gone, or nobody has wanted it for a year at that,
+    /// the firm is no more: its lenders are paid, those who owned it have what is over, and who has most of it may keep what nobody wanted (`world::over`).
     fn sells_out(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
         let who = Party::Firm(id);
         let since = *self.firms[id].idle.get_or_insert(look.day);
@@ -104,8 +104,8 @@ impl Works {
             for (good, amount) in &s.goods {
                 let ware = look.facts.find.good_ware[*good];
                 if !look.meets(s.town, ware) { continue; }
-                let least = Price::from_f64(cost::to_have(look, s.town, *good).unwrap_or(0.0) * look.given(&SOLD_OFF)).max(Price(1));
-                tray.ask(s.town, ware, Ask { who, purse, store: Some(store), amount: *amount, least, each: None, what: None });
+                let least = if_kept(look, &self.firms[id].temper.habit, s.town, *good, None) * look.given(&judging::IN_A_HURRY);
+                tray.ask(s.town, ware, Ask { who, purse, store: Some(store), amount: *amount, least: Price::from_f64(least).max(Price(1)), each: None, what: None });
             }
         }
         if goods && look.day - since < base::calendar::DAYS_IN_YEAR { return; }

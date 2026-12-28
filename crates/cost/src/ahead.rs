@@ -9,10 +9,8 @@
 //! One rule for merchants and for works, each at their own patience.
 
 use crate::given::*;
-use crate::town::line;
 use base::*;
 use board::{Look, WareLine};
-use facts::{RoomKind, Ware};
 
 const MONTHS: usize = 12;
 /// Weeks in a month.
@@ -75,31 +73,6 @@ pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
     if today < 2.0 * cheap { return 0.0; }
     let half = (today + cheap) / 2.0;
     (1..MONTHS).find(|k| (by_month[(first + k) % MONTHS] as f64) < half).map_or(0.0, |k| ((k as f64 - day.through_month()) * WEEKS).max(0.0))
-}
-
-/// Pounds a month for which a room at the front of a house comes, for goods, a bench or a counter: what families pay for one in the same town, since whoever lets it could let it
-/// to them. Whoever hires one begins with that, as whoever hires a hand begins with what hands come for ([`crate::hiring::comes_for`]), and never with what the last one was let
-/// for: that was perhaps his own bid. While all began there and asked for more rooms than there were, a room for which a family gave a tenth of a pound a month cost a merchant
-/// eighteen. None where nobody has let one yet.
-pub fn room_comes_for(look: &Look, town: TownId) -> Option<f64> {
-    let l = line(look, town, look.facts.ware(Ware::Room(RoomKind::Home)))?;
-    l.slow.or(l.price).map(Price::to_f64).filter(|p| *p > 0.0)
-}
-
-/// Pounds a month for such a room by whoever adds up what it costs him to have one: what they were let for in this month, and where none was, what one comes for.
-pub fn a_room(look: &Look, town: TownId) -> Option<f64> {
-    let let_for = line(look, town, look.facts.ware(Ware::Room(RoomKind::Shop)))?.going.map(Price::to_f64);
-    let_for.filter(|p| *p > 0.0).or_else(|| room_comes_for(look, town))
-}
-
-/// What a year on the shelf takes of a good, as a part of what it is `worth`: what rots, and the room. It is bought
-/// again as it rots, so of milk that is many times its price. (Beside it stands the waiting, which each asks
-/// for himself, and the thieves of a shop.)
-pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
-    let g = &look.facts.goods[good];
-    let m3 = g.under_a_roof_m3();
-    let room = if m3 <= 0.0 { 0.0 } else { a_room(look, town).unwrap_or(0.0) * 12.0 * m3 / look.given(&ROOM_M3) };
-    calendar::DAYS_IN_YEAR as f64 * g.spoils_a_day + room / worth.max(1e-9)
 }
 
 /// What the market of a town alone would have given somebody this week who came for a ware with as much coin

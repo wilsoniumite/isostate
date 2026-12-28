@@ -138,7 +138,7 @@ fn by_goods(now: &[Shop]) {
 fn one(world: &World, s: &Shop) {
     let town = world.board().towns.get(s.town).map_or("?", |t| t.name.as_str());
     println!(
-        "  {:>5} {:<12} {:<9} since {} sells {:>9.1} adds {:>8.2} gains {:>8.2} living {:>6.2} coin {:>8.1} stock {:>8.1} worth {:>9.1} desks {:>2} shelves {:>3} selling {:>3}  {}",
-        s.id.0, town, s.set_up.unwrap_or("old"), names::written(s.since), s.sells, s.adds, s.gains, s.living, s.coin, s.stock, s.worth, s.desks, s.shelves, s.selling, s.families.join(", "),
+        "  {:>5} {:<12} {:<9} since {} sells {:>9.1} adds {:>8.2} gains {:>8.2} living {:>6.2} coin {:>8.1} keeps {:>8.1} own {:>8.1} stock {:>8.1} worth {:>9.1} desks {:>2} shelves {:>3} selling {:>3}  {}",
+        s.id.0, town, s.set_up.unwrap_or("old"), names::written(s.since), s.sells, s.adds, s.gains, s.living, s.coin, s.keeps, s.own, s.stock, s.worth, s.desks, s.shelves, s.selling, s.families.join(", "),
     );
 }
