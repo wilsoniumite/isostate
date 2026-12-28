@@ -182,7 +182,8 @@ impl Choice {
     /// whoever has coin builds there (`towns`, `purses`).
     pub fn in_town(&self, givens: &Givens, works_at: [f32; 2], rents: [f64; 2]) -> f64 {
         let costs = [rents[IN_TOWN] + self.streets, rents[ON_THE_LAND] + self.lanes];
-        let unlike = ((rents[IN_TOWN] + rents[ON_THE_LAND]) / 2.0).max(1e-9) * givens.get(&STREETS_OR_LANES);
+        // By the lesser of the two rents: whatever is asked in the one, nobody likes it so much the better.
+        let unlike = rents[IN_TOWN].min(rents[ON_THE_LAND]).max(1e-6) * givens.get(&STREETS_OR_LANES);
         // Those few lanes that are near have no more rooms than they have.
         let way = -unlike * maths::ln((self.near + (1.0 - self.near) * maths::exp(-self.way / unlike)).max(1e-12));
         let rather = |a: f64, b: f64| 1.0 / (1.0 + maths::exp(((a - b) / unlike).clamp(-20.0, 20.0)));

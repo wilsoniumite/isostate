@@ -148,8 +148,9 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
             let gap = (theirs - here).max(0.0).min((all - have).max(0.0) + (for_work - here).max(0.0));
             // Whoever has a roof fills half of the gap and looks again. A tenth of a room is
             // not worth moving for. Whoever has to leave his room in a month looks for the next where he would live, and anywhere if there is none to let there;
-            // and whoever has none at all takes one wherever it is.
-            let lacks = (least - have).max(0.0) * if other_full || g.roofs.out >= 1.0 { 1.0 } else { would };
+            // and whoever has none at all takes one wherever it is. But nobody takes one at any price: a few who had to have a room, whatever it cost, once drove
+            // the rent in a small town up twofold week after week, to thousands of pounds a year.
+            let lacks = (least.min((u + more) * part) - have).max(0.0) * if other_full || g.roofs.out >= 1.0 { 1.0 } else { would };
             let take = lacks + (gap - lacks).max(0.0) * 0.5;
             let take = if take < 0.05 * have { 0.0 } else { take };
             steps[n] = (Price::from_f64(price * stair), Amount::from_f64((take - asked).max(0.0)));
