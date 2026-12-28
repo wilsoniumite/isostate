@@ -40,9 +40,11 @@ FIGURES = [
         ('people who live off the land', key('off_the_land'), ENDS, '{:.1%}', -1),
         ('each of them feeds', key('each_feeds'), ENDS, '{:.2f}', 1),
         ('people in towns', key('in_towns'), ENDS, '{:.1%}', 1),
+        ('1000 hours of work make, pounds', lambda r: (lambda v: None if v is None else 1000 * v)(of(r, 'output_hour')), ENDS, '{:.2f}', 1),
     ]),
     ('GUARDS', [
         ('people', key('all_people'), ENDS, '{:,.0f}', 0),
+        ('homes use a head, pounds', key('homes_use'), ENDS, '{:.2f}', 1),
         ('hungry, mean of the years', key('hungry'), MEAN, '{:,.0f}', -1),
         ('deaths in all', key('deaths'), SUM, '{:,.0f}', -1),
         ('price level', key('price_level'), ENDS, '{:.0f}', 0),

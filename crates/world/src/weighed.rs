@@ -96,14 +96,19 @@ struct Lot { who: Party, town: TownId, why: Why, rest: Rest, takes: Vec<(GoodId,
 
 /// What one thread has noted of the runs that it carried out, by what they are alike in.
 #[derive(Default)]
-pub(crate) struct Lots(BTreeMap<u64, Lot>);
+pub(crate) struct Lots {
+    by: BTreeMap<u64, Lot>,
+    /// What families ate, burnt and wore out at home: neither the stuff of their benches nor the seed of their fields.
+    pub homes: BTreeMap<GoodId, i64>,
+}
 
 impl Lots {
     /// In the order of the threads' work, which is the same on every machine.
     pub fn join(&mut self, other: Lots) {
-        for (key, lot) in other.0 {
-            match self.0.get_mut(&key) {
-                None => { self.0.insert(key, lot); }
+        for (good, much) in other.homes { *self.homes.entry(good).or_default() += much; }
+        for (key, lot) in other.by {
+            match self.by.get_mut(&key) {
+                None => { self.by.insert(key, lot); }
                 Some(l) => for (sums, more) in [(&mut l.takes, lot.takes), (&mut l.gives, lot.gives), (&mut l.of, lot.of)] {
                     for (sum, x) in sums.iter_mut().zip(more) { sum.1 += x.1; }
                 },
@@ -176,7 +181,11 @@ impl<'a> Scales<'a> {
     /// same town are weighed together in the evening ([`Scales::weigh`]).
     #[allow(clippy::too_many_arguments)]
     pub fn run(&self, who: Party, town: TownId, why: Why, rest: &Rest, takes: &[(GoodId, Amount)], gives: &[(GoodId, Amount)], share: f64, lots: &mut Lots) {
-        if !self.on || share <= 0.0 { return; }
+        if share <= 0.0 { return; }
+        if matches!(who, Party::Group(_)) && !matches!(why, Why::Made | Why::Grown | Why::Dug) {
+            for (g, a) in takes { *lots.homes.entry(*g).or_default() += (a.0.max(0) as f64 * share) as i64; }
+        }
+        if !self.on { return; }
         // Whole grains, as the books moved them.
         let much = |a: &Amount| (a.0.max(0) as f64 * share).floor() / ONE as f64;
         let of: &[(GoodId, Amount)] = if let Rest::OutOf(of) = rest { of } else { &[] };
@@ -188,7 +197,7 @@ impl<'a> Scales<'a> {
             for (g, _) in list { key = key.and(g.0 as u64); }
             key = key.and(u64::MAX);
         }
-        let lot = lots.0.entry(key.0).or_insert_with(|| {
+        let lot = lots.by.entry(key.0).or_insert_with(|| {
             let none = |list: &[(GoodId, Amount)]| list.iter().map(|x| (x.0, 0.0)).collect();
             Lot { who, town, why, rest: if let Rest::OutOf(_) = rest { Rest::OutOf(Vec::new()) } else { rest.clone() }, takes: none(takes), gives: none(gives), of: none(of) }
         });
@@ -200,7 +209,7 @@ impl<'a> Scales<'a> {
     /// Weighs what was noted down on a day.
     pub fn weigh(&self, lots: &Lots) -> Slip {
         let mut slip = Slip::default();
-        for l in lots.0.values() { self.lot(l, &mut slip); }
+        for l in lots.by.values() { self.lot(l, &mut slip); }
         slip
     }
 
