@@ -190,6 +190,13 @@ impl Folk {
             let mut seeks = Seeks::default();
             for _ in 0..BILLS {
                 out = self.bought(town, &g, n, rents, ctx.given(&cost::WAITING));
+                if !self.new_land {
+                    let again = opening::goes_bad(look, kit, town.id, &out.uses);
+                    for (good, much) in again {
+                        out.costs += much * kit.place(good).and_then(|h| shelf.price(h)).unwrap_or(0.0);
+                        if let Some(u) = out.uses.iter_mut().find(|u| u.0 == good) { u.1 += much; }
+                    }
+                }
                 out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
                 out.costs += fees / n;
                 g.rent = (out.rent * n) as f32;
@@ -381,7 +388,7 @@ impl Households for Folk {
         const EATS: f64 = 0.8;
         opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, 1.0 + 0.5 * look.given(&LARDERS_DIFFER)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
-    fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
+    fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, [f64; 2])> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn at_rest(&self, look: &Look, town: TownId) -> [f64; 2] {
         let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);

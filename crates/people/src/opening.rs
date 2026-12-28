@@ -186,7 +186,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let differ = ctx.given(&LARDERS_DIFFER);
         let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
-        let mut lies = laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land);
+        let mut lies: Vec<(GoodId, f64)> = laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land).into_iter().map(|(g, [trip, kept])| (g, trip + kept)).collect();
         for (good, n) in &mut lies { if let Some(b) = year.brought.iter().find(|b| b.0 == *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1 * b.1)); } }
         g.given.extend(lies.into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
@@ -508,23 +508,36 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
 /// ([`crate::shelf::every`]); and beyond that what a household keeps at other times ([`crate::stores`]) that has only
 /// heard of shortages. What is eaten within days is bought when it is wanted.
 /// Those who begin on new land have their food with them ([`larder`]).
-pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, f64)> {
+pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, [f64; 2])> {
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
     let price = |good: GoodId| look.board.wares.row(town).get(look.facts.ware(facts::Ware::Good(good)).index()).and_then(|l| l.price).map_or(0.0, Price::to_f64);
     // The want for which it is bought: sugar for the table, though it fills as well.
-    let want = |good: GoodId| kit.place(good).and_then(|h| kit.goods[h].serves.get(kit.goods[h].first as usize)).map(|s| s.0);
-    let bill = |of: &dyn Fn(GoodId) -> bool| uses.iter().filter(|u| of(u.0)).map(|u| u.1 * price(u.0)).sum::<f64>();
-    let all = bill(&|_| true).max(1e-9);
+    let want = |k: &crate::kit::HomeGood| k.serves.get(k.first as usize).map(|s| s.0);
+    let mut bills = vec![0.0; kit.wants.len()];
+    let mut all = 0.0;
+    for (good, a_year) in uses {
+        let bill = a_year * price(*good);
+        all += bill;
+        if let Some(w) = kit.place(*good).and_then(|h| want(&kit.goods[h])) { bills[w] += bill; }
+    }
+    let all = f64::max(all, 1e-9);
     let one = |(good, a_year): &(GoodId, f64)| {
         let k = &kit.goods[kit.place(*good)?];
         let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
-        if k.fresh || k.lasts > 0.0 || k.serves.is_empty() || food && new_land { return None; }
-        let part = bill(&|g| want(g) == want(*good)) / all;
+        if k.fresh || k.lasts > 0.0 || food && new_land { return None; }
+        let w = want(k)?;
         // On the middle it is half way between two journeys, with the week of the journey still to go.
         let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * price(*good) / all));
-        Some((*good, a_year * (trip + crate::stores::at_first(look, kit, town, *good, want(*good)?, part, price(*good))) / weeks))
+        Some((*good, [trip, crate::stores::at_first(look, kit, town, *good, w, bills[w] / all, price(*good))].map(|n| a_year * n / weeks)))
     };
     uses.iter().filter_map(one).collect()
+}
+
+/// What of all that a household keeps against a bad year goes bad in a year, and is bought again. It is all that the reserve of an old country takes
+/// of its fields: what is laid in was laid in long ago.
+pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+    let a_year = calendar::DAYS_IN_YEAR as f64;
+    laid_in(look, kit, town, uses, false).into_iter().map(|(g, [_, kept])| (g, kept * look.facts.goods[g].spoils_a_day * a_year)).filter(|x| x.1 > 0.0).collect()
 }
 
 /// Food for whoever has landed on new ground, until his first corn is reaped and threshed there: of what keeps, and grows in a

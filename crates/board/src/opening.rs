@@ -247,8 +247,8 @@ pub trait Households: Sync {
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
     /// What lies in a larder on the first day, a head.
     fn larder(&self, look: &crate::Look, town: TownId) -> Vec<(GoodId, f64)>;
-    /// And what else a household that uses so much of each thing in a year has laid in by then.
-    fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
+    /// And what else a household that uses so much of each thing in a year has laid in by then: until it goes to market again, and against a bad year.
+    fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, [f64; 2])>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
     /// Those who have stopped working, as a share of all people of a town; and pounds a year that a head of them lives on, which those who
@@ -306,6 +306,8 @@ pub struct TownYear {
     /// Measures for each head that lie in the larders and on the woodpiles on the first day. The rest
     /// of the harvest and of the winter's wood is in the barns and yards.
     pub larder: Vec<(GoodId, f64)>,
+    /// What of that they keep against a bad year. It was laid in long ago, and no barn has less of the last harvest for it.
+    pub kept: Vec<(GoodId, f64)>,
     /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
     pub lies: LiesYear,
     pub rent: f64,

@@ -522,7 +522,7 @@ impl Country {
     }
 
     /// Lets every so-manieth farmer think at the prices on the board, with his land laid out as
-    /// it would then be, and tells what one would know of each. What his ground holds goes most
+    /// it would then be, and tells what one would know of each. What his ground holds goes half
     /// of the way to what it would hold after centuries of that ([`old_ground`]).
     fn asked<T: Send>(&mut self, look: &Look, every: usize, wanted: &[f64], tells: impl Fn(&Fields, &choose::Verdict) -> T + Sync) -> Vec<T> {
         self.look_round(look);
@@ -972,7 +972,8 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
         (of(&y.makes) / of(&y.uses).max(1e-9)).min(1.0)
     });
     for (good, each) in year.into_iter().flat_map(|y| &y.larder) {
-        let much = each * people as f64 * ours(*good);
+        let kept = year.and_then(|y| y.kept.iter().find(|k| k.0 == *good)).map_or(0.0, |k| k.1);
+        let much = (each - kept).max(0.0) * people as f64 * ours(*good);
         if lay.good(*good).is_some() {
             taken.add(*good, much as f32);
             continue;

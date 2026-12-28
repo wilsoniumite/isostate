@@ -109,14 +109,6 @@ pub(crate) fn close(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Ter
     Closed { goods, recipes }
 }
 
-/// Only the costs of the goods, for each of some rents of a hectare. Everything else is the same for all of
-/// them and written out once.
-pub(crate) fn close_at(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, rents: &[f64], set: &[(GoodId, f64)]) -> Vec<Table<GoodId, Option<f64>>> {
-    let page = Page::open(all, known, terms, set, &[]);
-    let one = |rent: &f64| Table::from_vec(settled(&page, *rent).1.cost.rows().iter().map(|c| Some(*c).filter(|c| c.is_finite())).collect());
-    rents.par_iter().with_max_len(1).map(one).collect()
-}
-
 /// Hours to put up one of each of these.
 pub(crate) fn raised(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms, builds: &[BuildId], of: Option<MaterialId>) -> Vec<Option<crate::Raised>> {
     let page = Page::open(all, known, terms, &[], builds);
