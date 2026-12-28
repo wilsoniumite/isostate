@@ -367,6 +367,27 @@ impl TownFarm {
     }
 }
 
+/// Every team and machine that the farms of a town know for a job, for whoever wants to see how they choose: hands' hours that it does in one of its own, pounds for
+/// one hand's hour by it as things stand and if all of its beasts had to be bought, the part of its beasts that stands in the yards, and of its beasts the
+/// price and what one saves before it is worn out, for less than which nobody sends for one ([`beast_saves`]).
+pub fn ways(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, patience: f64) -> Vec<(u16, [f64; 6])> {
+    let Some(store) = tf.store else { return Vec::new() };
+    let season = season_hours(look, job);
+    lay.tools_for[job].iter().filter_map(|k| {
+        let h = &lay.helpers[*k as usize];
+        let facts = &look.facts.helpers[h.helper];
+        if !crate::prices::knows(look, town, &facts.knows) { return None; }
+        let does = does_here(look, town, h);
+        let price = cost::to_have(look, town, facts.good).filter(|p| p.is_finite()).unwrap_or(f64::NAN);
+        let there = stands(look, h, does as f32, tf.yearly[job]).map(|(g, n)| if n > 0.0 { look.books.has(store, g).to_f64() / n as f64 } else { 0.0 }).fold(1.0, f64::min);
+        let hour = |new: f64| an_hour(look, lay, town, h, tf.wage as f64, price, tf.turns, new).map_or(f64::NAN, |run| (run + price * patience / season) / does);
+        let beast = h.burns.iter().map(|b| b.0).find(|g| cost::works_years(look, *g).is_some());
+        let costs = beast.map_or(f64::NAN, |g| cost::to_have(look, town, g).unwrap_or(f64::NAN));
+        let saves = beast.map_or(f64::NAN, |g| helper_saves(look, lay, town, tf, job, h, does, g));
+        Some((*k, [does, hour(1.0 - there), hour(1.0), there, costs, saves]))
+    }).collect()
+}
+
 impl TownFarm {
     /// What the farms of a country do each kind of work with on the day on which it is laid out, of all that is known there by then. As in any
     /// other week those of each size have taken to a machine that pays them, and as many of them as would have come round to it since it was

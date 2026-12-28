@@ -595,6 +595,13 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 asked[(job == BEASTS) as usize] += hand * theirs;
                 if job == FELLING { in_the_woods = hand * theirs; }
                 (tf.got[job], tf.small.got[job]) = (got[0], got[1]);
+                for (side, part) in [1.0 - theirs, theirs].into_iter().enumerate() {
+                    let row = &mut tf.account.work[job][side];
+                    for (sum, x) in row.iter_mut().zip([both[side], done * part * got[side], hand * part * got[side], both[side] * (1.0 - got[side])]) { *sum += f64::from(x); }
+                    let month = &mut tf.account.months[look.day.month().0 as usize % 12][side];
+                    month[0] += f64::from(hand * part * got[side]);
+                    if IN_SEASON.contains(&job) { month[1] += f64::from(hand * part * (1.0 - got[side])); }
+                }
                 // So much of the work with teams was done, for the one and for the other.
                 let [ours, own] = [got[0] * (1.0 - theirs), got[1] * theirs];
                 // They owe for it what a team and its plough really cost, and more than the great farm,
@@ -626,6 +633,10 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let wants = if n == 0 { tf.breaks[0] } else { tf.breaks[1] + tf.breaks[2] };
                 tf.broke[n] = (wants / crate::breaks::SEASON).min(*left);
                 *left -= tf.broke[n];
+            }
+            for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING + on_new }].into_iter().enumerate() {
+                let row = &mut tf.account.gave[n];
+                (row[0], row[1]) = (row[0] + f64::from(had), row[1] + f64::from(tf.broke[n]));
             }
             held::keeps(look, &mut tf.small, asked, in_the_woods);
             let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));
@@ -661,6 +672,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let [d, small]: [Side; 2] = d.sides;
     if tf.account.turned.len() < d.turned.len() { tf.account.turned.resize(d.turned.len(), [0.0; 6]); }
     for (a, b) in tf.account.turned.iter_mut().zip(&d.turned) { a.iter_mut().zip(b).for_each(|(a, b)| *a += f64::from(*b)); }
+    for (n, side) in [&d, &small].into_iter().enumerate() { tf.account.day(lay, n, side); }
     for k in 0..2 { tf.harvest[k] += small.harvest[k]; }
     held::barn(look, lay, town, tf, &small, &mut out);
     let who = Party::Farms(town);

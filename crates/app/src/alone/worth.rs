@@ -36,7 +36,9 @@ cost beside the first day; coin and notes a head; works that stand and what they
   --out FILE          the table is written there after each column, and is not only printed at the end; and
                       beside it FILE.vitals.csv, a line of counts for each year (`run --out` says what that is)
   --sheet FILE        everything that was added up, year by year, for a sheet: each good with what each gave and took of it, its
-                      price, each way of making, each trade, hours
+                      price, each way of making, each trade, hours; and as `land` what the farms say of an hour and a hectare: hours asked, done by
+                      teams, given by hands and left undone by job and by month, hectares sown and tonnes cut, soil, what a yield is made of, who
+                      goes by which idea (`python tools/hectare.py` lays it out)
   --goods N           at each column: the N goods of which homes use most, each by itself (default 40)
   --ways N            at each column: the N things of which most is made, and which share by which way (default 40)
   --works N           at each column: the N trades with most works: how many, what they could do, wish and do (default 40)
@@ -547,6 +549,24 @@ fn farms_now(world: &World) {
     }
 }
 
+/// By town: with what the farms plough, how much of it is done so, and of every team that they know what it costs and whether anybody would buy a beast for it.
+fn teams_now(world: &World) {
+    println!("  how the farms of each town plough: pounds for what a hand does in an hour, as things stand and if all beasts had to be bought; the part of its beasts that is there; what a beast costs, and what one saves");
+    for (t, line) in world.board().towns_alive() {
+        let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
+        let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
+        let mean: Vec<String> = has.iter().filter(|k| k.0.starts_with("tool.plough.")).map(|(k, x)| format!("{} {x:.2}", &k[12..])).collect();
+        println!("    {:<16} by hand {:.5}; they mean to use {}, for {:.2} of it, and {:.2} of that is done; {:.0} beasts lacking", line.name, of("wage"), mean.join(", "), of("meant.plough"), of("drawn.plough"), of("lacks_beasts"));
+        let mut names: Vec<&str> = has.keys().filter_map(|k| k.strip_prefix("teams.plough.")?.strip_suffix(".does")).collect();
+        names.sort_unstable();
+        for n in names {
+            let x = |w: &str| of(&format!("teams.plough.{n}.{w}"));
+            let word = if x("beast_costs").is_nan() { "nobody has one" } else if x("beast_saves") < x("beast_costs") { "nobody sends for one" } else { "" };
+            println!("        {n:<28}{:>10.5}{:>10.5}{:>8.2}{:>10.2}{:>10.2}   {word}", x("an_hour"), x("an_hour_all_bought"), x("there"), x("beast_costs"), x("beast_saves"));
+        }
+    }
+}
+
 /// How well each want is met, and what an hour's pay is worth to people by that: what they would work for it. In the units of
 /// the head of `facts/people/wants.toml`, where an hour's pay of a labourer of 1750 is worth 0.036.
 fn wants_now(world: &World) {
@@ -612,6 +632,31 @@ fn stalls(world: &World, goods: &[GoodId]) {
     }
 }
 
+/// What the farms say of an hour and of a hectare (`fields::show::hectare`), added up over the towns, for a sheet. What is counted from day to day goes on from
+/// the evening on which the world was begun or fetched, so that a year is the difference of two.
+fn on_the_land(world: &World, year: i32) -> String {
+    let mut sum: BTreeMap<String, f64> = BTreeMap::new();
+    for (t, _) in world.board().towns_alive() {
+        for (k, x) in world.thinks(Party::Farms(t)) {
+            let keep = k.starts_with("hectare.") || k.starts_with("account.") || k.starts_with("turned.") || k.starts_with("heads.") || k.starts_with("grass.");
+            if keep { *sum.entry(k).or_default() += x; }
+        }
+    }
+    let mut lives: BTreeMap<String, f64> = BTreeMap::new();
+    for (_, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none()) {
+        let on = format!("{:?}", g.lives_on).to_lowercase();
+        *lives.entry(format!("lives.{on}.heads")).or_default() += (g.women + g.men + g.children) as f64;
+        *lives.entry(format!("lives.{on}.grown")).or_default() += (g.women + g.men) as f64;
+    }
+    for (_, s) in world.books().stores() {
+        for name in ["horses", "oxen", "buffaloes", "plough", "seed_drill"] {
+            let Some(g) = world.facts().good(name) else { continue };
+            for (_, n) in s.goods.iter().filter(|x| x.0 == g) { *lives.entry(format!("stores.{name}")).or_default() += n.to_f64(); }
+        }
+    }
+    sum.iter().chain(&lives).map(|(k, x)| format!("{year}\tland\t{k}\t{x:e}\n")).collect()
+}
+
 /// The first prices lie beside a world that was put away.
 fn beside(file: &Path) -> PathBuf { file.with_extension("first") }
 
@@ -656,6 +701,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         homes_now(&world);
         wants_now(&world);
         farms_now(&world);
+        teams_now(&world);
         sites_now(&world);
         return Ok(());
     }
@@ -684,7 +730,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         if let Some(file) = &sheet {
             use std::io::Write;
             let fault = |e: std::io::Error| format!("{}: {e}", file.display());
-            std::fs::OpenOptions::new().create(true).append(!begun).truncate(begun).write(true).open(file).map_err(fault)?.write_all(this.sheet(year, &setup.facts, &first).as_bytes()).map_err(fault)?;
+            std::fs::OpenOptions::new().create(true).append(!begun).truncate(begun).write(true).open(file).map_err(fault)?.write_all((this.sheet(year, &setup.facts, &first) + &on_the_land(&world, year)).as_bytes()).map_err(fault)?;
             begun = false;
         }
         sums.add(&this);
