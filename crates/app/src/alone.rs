@@ -72,6 +72,7 @@ mod walk;
 mod wanted;
 mod water;
 mod who;
+mod without;
 mod worlds;
 mod worth;
 
@@ -116,6 +117,7 @@ static COMMANDS: &[Command] = &[
     stuck::STUCK,
     unmade::UNMADE,
     never::NEVER,
+    without::WITHOUT,
     worth::WORTH,
     lives::LIVES,
     hungry::HUNGRY,
