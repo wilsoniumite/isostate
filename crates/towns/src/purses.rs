@@ -1,12 +1,12 @@
 //! Where somebody builds who has coin for a house.
 //!
-//! Whoever has more coin than he needs to live on thinks once a year, on a day of his own, of what houses would bring
-//! him. He knows the streets of his town and the lanes round it. For each he reckons what one more room there would let
-//! for, once all that are rising are to be let as well, and what the best house for that ground would cost him with
-//! the plot. He orders where a pound brings most, as many as still pay after those that he has ordered, and goes on to the next
-//! best place, until the next house would not pay, or his coin ends, or nobody could say when there would be doors for it. Whoever would build and
-//! has only to wait for doors asks again on every market day. Where
-//! all plots of a street are taken he may have another laid out from its end: that is a place like the others, by the same sum.
+//! Every home that has more coin than it keeps in the drawer thinks once a year, on a day of its own, of what houses would bring
+//! it, and so does a council where rooms are lacking. They know the streets of their town and the lanes round it. For each they reckon
+//! what one more room there would let for, once all that are rising are to be let as well, and what the best house for that ground would
+//! cost with the plot. They order where a pound brings most, as many as still pay after those that they have ordered, and go on to the
+//! next best place, until the next house would not pay, or their coin ends, or nobody could say when there would be doors for it.
+//! Whoever would build and has only to wait for doors asks again on every market day. Where all plots of a street are taken another
+//! may be laid out from it, and old walls may be made into flats: those are places like the others, by the same sum.
 //!
 //! So how many houses go up, and whether they stand by the market place or in a village, follows from what a room brings and from who
 //! has coin. As long as each street and each lane had a day of its own, on which somebody with coin was drawn for that one row and
@@ -165,7 +165,7 @@ impl<'a> Reckons<'a> {
     /// Two things keep somebody from building though it seems to pay. He knows from the street how long such a house takes here
     /// ([`Today::takes_months`]), and waits so long for the first rent. And he asks the joiner when he could have his
     /// doors: if those who wait for some already are not served within the season, he does not begin, and
-    /// thinks of it again next year.
+    /// asks again on the next market day.
     pub fn best(&self, o: &Ordered, ground: &Ground, rent: f64, walls: &[board::HalfLine], elsewhere: f64) -> Option<Pick> {
         let g = self.look.givens;
         let mut found: Option<Pick> = None;
@@ -241,7 +241,7 @@ enum At {
 /// that he would put there.
 struct Place { at: At, ground: Ground, seen: bool, brings: f64 }
 
-/// So many who ask him for rooms on the land he hears out, before he thinks no more of building there this year.
+/// So many who ask him for rooms on the land he hears out, before he thinks no more of building there that day.
 const HEARS_OUT: i64 = 4;
 
 impl Towns {

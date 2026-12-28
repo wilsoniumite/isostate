@@ -15,8 +15,8 @@
 //!
 //! And it is what keeps half-built rows out of the streets. That a room lets for more than it costs is not
 //! enough while doors are short. Whoever would build asks the joiner when he could have his, and goes by how long
-//! the last houses here have taken; if he would have to wait he keeps his coin and thinks of it again
-//! next year. So no more is begun than can be finished, and what is short decides how much a town grows, though rents say that
+//! the last houses here have taken; if he would have to wait he keeps his coin and asks again
+//! on the next market day. So no more is begun than can be finished, and what is short decides how much a town grows, though rents say that
 //! it should grow faster.
 //!
 //! It also gives a town its shape with one rule. Ground costs what the curve in `worth.rs`
