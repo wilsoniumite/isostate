@@ -195,13 +195,14 @@ pub(crate) fn at_table(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 pub(crate) fn is_bound(ctx: &Ctx, g: &Group, trade: TradeId) -> bool { g.kind.trade != Some(trade) && ctx.look.facts.trades[trade].asks_a_master() }
 
 /// Two groups are one from now on, and so are those of them who have shops of a kind.
-pub(crate) fn joins(mine: &mut Vec<Shop>, others: &[Shop]) {
-    for o in others {
-        let Some(s) = mine.iter_mut().find(|s| s.works == o.works) else { mine.push(*o); continue };
-        let part = o.masters / (s.masters + o.masters).max(1e-6);
-        s.knows += (o.knows - s.knows) * part;
-        for (x, y) in [(&mut s.masters, o.masters), (&mut s.part, o.part), (&mut s.own, o.own), (&mut s.other, o.other), (&mut s.kitchen, o.kitchen), (&mut s.hours, o.hours), (&mut s.brings, o.brings), (&mut s.instead, o.instead)] { *x += y; }
-        (s.came, s.put, s.since) = (s.came + o.came, s.put + o.put, s.since.min(o.since));
+pub(crate) fn joins(mine: &mut Vec<Shop>, theirs: &[Shop]) {
+    for t in theirs {
+        let Some(s) = mine.iter_mut().find(|s| s.works == t.works) else { mine.push(*t); continue };
+        let Shop { knows, masters, part, own, other, kitchen, hours, brings, instead, came, put, since, works: _, deal: _, trade: _ } = s;
+        *knows += (t.knows - *knows) * (t.masters / (*masters + t.masters).max(1e-6));
+        for (x, y) in [(masters, t.masters), (part, t.part), (own, t.own), (other, t.other), (kitchen, t.kitchen), (hours, t.hours), (brings, t.brings), (instead, t.instead)] { *x += y; }
+        for (x, y) in [(came, t.came), (put, t.put)] { *x += y; }
+        *since = t.since.min(*since);
     }
 }
 

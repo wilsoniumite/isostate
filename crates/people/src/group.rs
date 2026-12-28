@@ -126,6 +126,21 @@ impl WantNow {
     }
 }
 
+impl WantNow {
+    /// So large a part of its people is left, or goes. Of one unit it stays true what it was: what is closed to them, what it costs them, and how they
+    /// reckon to run short of it.
+    pub fn keeps_part(&mut self, by: f32) {
+        let WantNow { heads, plan, base, least, had, fresh, coin, aside, free, miss: _, miss_least: _, dear: _, hard: _, hurt: _, lacks: _ } = self;
+        for x in [heads, plan, base, least, had, fresh, coin, aside, free] { *x *= by; }
+    }
+    /// Others want it with them from now on. What one unit is to all of them together is asked in their next week.
+    pub fn joins(&mut self, theirs: &WantNow) {
+        let WantNow { heads, plan, base, least, had, fresh, coin, aside, free, miss: _, miss_least: _, dear: _, hard: _, hurt: _, lacks: _ } = self;
+        let t = theirs;
+        for (x, y) in [(heads, t.heads), (plan, t.plan), (base, t.base), (least, t.least), (had, t.had), (fresh, t.fresh), (coin, t.coin), (aside, t.aside), (free, t.free)] { *x += y; }
+    }
+}
+
 impl Default for WantNow {
     fn default() -> WantNow {
         WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0, lacks: None }
@@ -144,6 +159,17 @@ pub(crate) struct Slot {
     /// Pounds that a measure of it is worth for what the things that run on it give. Without end
     /// where nothing shows what that is.
     pub bears: f32,
+}
+
+impl Slot {
+    pub fn keeps_part(&mut self, by: f32) {
+        let Slot { need, got, fed: _, bears: _ } = self;
+        (*need, *got) = (*need * by, *got * by);
+    }
+    pub fn joins(&mut self, theirs: &Slot) {
+        let Slot { need, got, fed: _, bears: _ } = self;
+        (*need, *got) = (*need + theirs.need, *got + theirs.got);
+    }
 }
 
 /// Hours hired out under one promise.
@@ -172,13 +198,10 @@ pub(crate) struct Week {
 }
 
 impl Week {
-    pub fn add(&mut self, other: &Week) {
-        for (mine, theirs) in self.came.iter_mut().zip(other.came) {
-            *mine += theirs;
-        }
-        self.stuff += other.stuff;
-        self.rent += other.rent;
-        self.gave += other.gave;
+    pub fn joins(&mut self, theirs: &Week) {
+        let Week { came, stuff, rent, gave } = self;
+        for (mine, theirs) in came.iter_mut().zip(theirs.came) { *mine += theirs; }
+        for (x, y) in [(stuff, theirs.stuff), (rent, theirs.rent), (gave, theirs.gave)] { *x += y; }
     }
 }
 
@@ -209,6 +232,18 @@ pub(crate) struct Able {
     pub her_part: f32,
     /// The same of those in the trade of the household.
     pub her_part_own: f32,
+}
+
+impl Able {
+    /// Of one house and one hour it stays true what it was: how well it is kept, and which part of them is the women's.
+    pub fn keeps_part(&mut self, by: f32) {
+        let Able { own, other, kitchen, house, hands, kept: _, hers: _, her_part: _, her_part_own: _ } = self;
+        for x in [own, other, kitchen, house, hands] { *x *= by; }
+    }
+    pub fn joins(&mut self, theirs: &Able) {
+        let Able { own, other, kitchen, house, hands, kept: _, hers: _, her_part: _, her_part_own: _ } = self;
+        for (x, y) in [(own, theirs.own), (other, theirs.other), (kitchen, theirs.kitchen), (house, theirs.house), (hands, theirs.hands)] { *x += y; }
+    }
 }
 
 /// The households themselves. Everything they remember is sorted by what becomes of it when they are cut in two, become one with others, or
@@ -378,17 +413,6 @@ impl Group {
     /// How much better its people live than they did as children. 1 is as well.
     pub fn better(&self) -> f64 {
         (self.means.life as f64 / (self.means.childhood as f64).max(0.1)).max(0.05)
-    }
-    /// So large a part of what it is used to live on goes with those who leave, of these kinds
-    /// of income. They go on reckoning with it until they have seen what they get where they
-    /// are now.
-    pub fn part_income(&mut self, of: &[usize], share: f64) -> [f32; 5] {
-        let mut out = [0.0; 5];
-        for &kind in of {
-            out[kind] = self.sums.income[kind] * share.clamp(0.0, 1.0) as f32;
-            self.sums.income[kind] -= out[kind];
-        }
-        out
     }
     /// Which share of its homes can use a good that needs these gates open.
     pub fn open_for(&self, gates: &[u16]) -> f64 {

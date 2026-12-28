@@ -193,7 +193,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, stock: &[f64], taken: &mut [f64]) {
     }
 }
 
-/// Whoever joins a group brings along what they have had.
+/// Whoever joins a group brings along what they have had. What they have bought since the last week was added up, in days, is not told of them.
 pub(crate) fn blend(mine: &mut Vec<Healed>, theirs: &[Healed], part: f32) {
     if mine.len() < theirs.len() { mine.resize(theirs.len(), Healed::default()); }
     for (n, m) in mine.iter_mut().enumerate() {

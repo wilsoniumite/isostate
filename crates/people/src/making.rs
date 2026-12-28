@@ -211,13 +211,52 @@ pub(crate) struct Made {
 impl Bench {
     /// So large a part of the hands sits at it from now on. Answers to what was begun go to those who
     /// began it.
-    pub fn goes_by(&mut self, share: f64) {
-        for x in [&mut self.seats, &mut self.hours, &mut self.week, &mut self.full, &mut self.meant, &mut self.means, &mut self.hopes, &mut self.lot, &mut self.brought, &mut self.sat, &mut self.spent, &mut self.used] { *x *= share; }
-        for s in &mut self.steps { s.pending = 0.0; }
+    fn goes_by(&mut self, share: f64) {
+        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, steps, trade: _, needs: _, lays: _, outs: _, run_hours: _, took: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
+        for x in [seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used] { *x *= share; }
+        for s in steps { s.pending = 0.0; }
     }
-    /// More hands that do the same.
-    pub fn adds(&mut self, others: &Bench) {
-        for (x, y) in [(&mut self.seats, others.seats), (&mut self.hours, others.hours), (&mut self.week, others.week), (&mut self.full, others.full), (&mut self.meant, others.meant), (&mut self.means, others.means), (&mut self.hopes, others.hopes), (&mut self.lot, others.lot), (&mut self.brought, others.brought), (&mut self.sat, others.sat), (&mut self.spent, others.spent), (&mut self.used, others.used)] { *x += y; }
+    /// More hands that do the same. What a run takes and gives, and what holds it up, is as those say who were there before.
+    fn adds(&mut self, theirs: &Bench) {
+        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, steps: _, trade: _, needs: _, lays: _, outs: _, run_hours: _, took: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
+        let t = theirs;
+        for (x, y) in [(seats, t.seats), (hours, t.hours), (week, t.week), (full, t.full), (meant, t.meant), (means, t.means), (hopes, t.hopes), (lot, t.lot), (brought, t.brought), (sat, t.sat), (spent, t.spent), (used, t.used)] { *x += y; }
+    }
+
+    /// So large a part of the hands that sit at it, and of what they have made.
+    pub fn keeps_part(&mut self, share: f64) {
+        let share = share.clamp(0.0, 1.0);
+        self.goes_by(share);
+        for o in &mut self.outs {
+            let Made { stock, ready, sold, pace, good: _, ask: _, floor: _ } = o;
+            for x in [stock, ready, sold] { *x = x.share(share); }
+            *pace *= share;
+        }
+    }
+
+    /// Others bring their bench. They sit down beside whoever does the same, and there is one more where nobody does. (Too many of them are cleared
+    /// up when somebody next looks round.)
+    pub fn joins(mine: &mut Vec<Bench>, theirs: Vec<Bench>) {
+        let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
+        for b in theirs {
+            match mine.iter_mut().find(|m| what(m) == what(&b)) { Some(m) => m.takes_in(b), None => mine.push(b) }
+        }
+    }
+
+    /// What they had made of something else is sold here too.
+    fn takes_in(&mut self, theirs: Bench) {
+        let same = matches!((self.steps.first(), theirs.steps.first()), (Some(a), Some(b)) if a.recipe == b.recipe);
+        if same { self.adds(&theirs); }
+        self.goods = self.goods.or(&theirs.goods);
+        for o in theirs.outs {
+            match self.outs.iter_mut().find(|x| x.good == o.good) {
+                Some(x) => {
+                    let Made { stock, pace, good: _, ready: _, ask: _, floor: _, sold: _ } = x;
+                    (*stock, *pace) = (*stock + o.stock, *pace + if same { o.pace } else { 0.0 });
+                }
+                None => self.outs.push(o),
+            }
+        }
     }
 
     /// How much of a good in the store belongs to the bench and not to the kitchen.

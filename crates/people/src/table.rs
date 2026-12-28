@@ -69,7 +69,7 @@ impl Table {
         }
     }
 
-    /// Two groups become one, of which the other is this part.
+    /// Two groups become one, of which the other is this part. What a thing cost here they knew who were here, and how many years are told.
     pub fn joins(&mut self, other: &Table, part: f32) {
         for o in &other.had { if let Err(at) = self.had.binary_search_by_key(&o.good, |h| h.good) { self.had.insert(at, Had { much: [0.0; YEARS], ..*o }); } }
         for h in &mut self.had {

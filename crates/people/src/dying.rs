@@ -164,7 +164,7 @@ fn by_cause(ages: &Ages, age: f64, sex: usize, d: &Danger) -> [f64; Cause::ALL] 
 pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let mut danger = dangers(ctx, town, g);
     // Of the nights without a roof all are counted, and not those of today alone.
-    danger.freezing = std::mem::take(&mut g.sums.roofs.froze) as f64 / years.max(1.0e-6);
+    danger.freezing = std::mem::take(&mut g.means.froze) as f64 / years.max(1.0e-6);
     let luck = ctx.luck(g.key, "death");
     let mut of = [0.0; Cause::ALL];
     // How many of so many of one age and sex die.

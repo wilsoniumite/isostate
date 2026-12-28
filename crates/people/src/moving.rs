@@ -326,7 +326,7 @@ fn go_as(ctx: &Ctx, g: &mut Group, to: Kind, share: impl Fn(f64) -> f64, why: Pa
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
     let same = to.trade == g.kind.trade;
-    let (income, rent) = (g.part_income(&EARNED, share), g.sums.rent * share as f32);
+    let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     let mut p = Pass { grown, kids, coin, income, rent, ..Pass::from(g, to, why) };
     // Whoever comes with nothing but his hands does what anybody can.
     if !same { (p.skill, p.learnt) = (1.0, [1.0; 2]); }

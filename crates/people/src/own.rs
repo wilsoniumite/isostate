@@ -46,6 +46,19 @@ pub(crate) struct Own {
     pub hour: f32,
 }
 
+impl Own {
+    pub fn keeps_part(&mut self, by: f32) {
+        let Own { work, over, beyond, misses: _, food: _, hour: _ } = self;
+        for w in work { w.1 *= by; }
+        (*over, *beyond) = (*over * by, *beyond * by);
+    }
+    /// What there is to do on the ground of both, and what an hour of it bears, they see when they next go round it.
+    pub fn joins(&mut self, theirs: &Own) {
+        let Own { over, beyond, work: _, misses: _, food: _, hour: _ } = self;
+        (*over, *beyond) = (*over + theirs.over, *beyond + theirs.beyond);
+    }
+}
+
 impl Group {
     /// Hours of a working day that go to its own ground, when those for the roof are given: those between children and meals first,
     /// as far as they go, and then hours that somebody might have hired.

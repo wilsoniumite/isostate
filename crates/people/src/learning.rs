@@ -489,7 +489,7 @@ fn goes_to(ctx: &Ctx, town: &Town, g: &mut Group, to: Kind, knows_it: f64, grown
     let share = part_of(&grown, g);
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
-    let (income, rent) = (g.part_income(&EARNED, share), g.sums.rent * share as f32);
+    let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     // Nobody leaves his own house because he works at something else.
     let houses = some_houses(ctx, g, [0.0, share], ctx.luck(g.key, "they stay in their house").nth(to.trade.map_or(-1, |t| t.0 as i64)));
     out.passes.push(Pass { grown, kids, skill: knows_it as f32, learnt: knows(ctx, town, to.trade), coin, houses, income, rent, ..Pass::from(g, to, PassWhy::ChangedTrade) });
@@ -581,7 +581,7 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
     // Their wages end with their work. What the parish or their children gave them goes on.
-    let mut income = g.part_income(&EARNED, share);
+    let mut income = g.sums.part_income(&EARNED, share);
     (income[WAGES], income[SALES]) = (0.0, 0.0);
     let rent = g.sums.rent * share as f32;
     let to = Kind { lives: LivesOn::Savings, trade: None, ..g.kind };
@@ -630,8 +630,8 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     let coin = g.sums.last_coin.at_least_none().share(part);
     g.sums.last_coin -= coin;
     // All that is owned goes with them, and no wage.
-    let income = g.part_income(&[RENTS, SHARES], 1.0);
-    g.part_income(&[WAGES, SALES], part);
+    let income = g.sums.part_income(&[RENTS, SHARES], 1.0);
+    g.sums.part_income(&[WAGES, SALES], part);
     let rent = g.sums.rent * part as f32;
     let to = Kind { lives, trade: None, ..g.kind };
     out.passes.push(Pass { grown, kids, skill: 0.0, learnt: [0.0; 2], coin, deals, houses, income, rent, ..Pass::from(g, to, PassWhy::LivesOnOwn) });

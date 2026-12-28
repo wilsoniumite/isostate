@@ -302,7 +302,7 @@ impl People {
         let share = (n[0] + n[1]) as f64 / before as f64;
         let coin = g.sums.last_coin.at_least_none().share(share);
         g.sums.last_coin -= coin;
-        g.part_income(&[crate::group::RELIEF], share);
+        g.sums.part_income(&[crate::group::RELIEF], share);
         let mut p = Pass::from(g, Kind { town: to, lives: kit.lives(trade), trade, born: decade(s.born) }, PassWhy::Graduates);
         g.recount = true;
         g.tidy();

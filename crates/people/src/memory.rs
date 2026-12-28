@@ -96,6 +96,9 @@ pub(crate) struct Means {
     pub table: crate::table::Table,
     /// What each grown person smoked in a year, some years ago and a generation ago: kilograms.
     pub smoked: [f32; 2],
+    /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
+    /// ([`crate::roofs::freezes`]) times the part of a year for which it held.
+    pub froze: f32,
     /// The part of it that came from the country or over the sea and has not met what goes about in
     /// a town.
     pub fresh: f32,
@@ -240,6 +243,72 @@ impl Sums {
             drawer: 0.0,
         }
     }
+
+    /// So large a part of its people goes along with the land they live on ([`crate::along`]). Gives what they take with them, and leaves the rest.
+    pub fn parts(&mut self, share: f64) -> Sums {
+        let mut goes = self.clone();
+        goes.keeps_part(share);
+        self.keeps_part(1.0 - share);
+        // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
+        goes.last_coin = self.last_coin.at_least_none().share(share);
+        self.last_coin -= goes.last_coin;
+        goes.income = self.part_income(&crate::passing::EARNED, share);
+        (goes.rent, goes.taken) = (self.rent * share as f32, self.taken * share as f32);
+        // What it earned since the last week was added up was paid to those who stay, and so is the carrier paid by them. Nobody goes along who studies.
+        (goes.week, goes.carried_t, goes.places) = (Week::default(), 0.0, 0.0);
+        goes
+    }
+
+    /// So large a part of everything that goes by the head. The coin does not, and has a rule of its own ([`Sums::parts`]).
+    fn keeps_part(&mut self, share: f64) {
+        let by = share.clamp(0.0, 1.0) as f32;
+        let Sums {
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, places: _,
+        } = self;
+        for x in wants { x.keeps_part(by); }
+        for x in slots { x.keeps_part(by); }
+        able.keeps_part(by);
+        own.keeps_part(by);
+        roofs.keeps_part(by);
+        for x in benches { x.keeps_part(share); }
+        for x in [rooms, lasting, mouths, spared, helped, smokes, freight, spends, drawer] { *x *= by; }
+        for x in leased.iter_mut().chain(school_need).chain(school_had) { *x *= by; }
+    }
+
+    /// Two are one from now on, and all that they have, use and do is one heap.
+    pub fn joins(&mut self, theirs: Sums) {
+        let Sums {
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            last_coin, week, income, rent, taken, carried_t, places,
+        } = self;
+        let t = theirs;
+        for (x, y) in wants.iter_mut().zip(&t.wants) { x.joins(y); }
+        for (x, y) in slots.iter_mut().zip(&t.slots) { x.joins(y); }
+        able.joins(&t.able);
+        own.joins(&t.own);
+        roofs.joins(&t.roofs);
+        Bench::joins(benches, t.benches);
+        for (x, y) in [
+            (rooms, t.rooms), (lasting, t.lasting), (mouths, t.mouths), (spared, t.spared), (helped, t.helped), (smokes, t.smokes), (freight, t.freight), (spends, t.spends), (drawer, t.drawer),
+            (rent, t.rent), (taken, t.taken), (carried_t, t.carried_t), (places, t.places),
+        ] { *x += y; }
+        for (x, y) in leased.iter_mut().zip(t.leased).chain(school_need.iter_mut().zip(t.school_need)).chain(school_had.iter_mut().zip(t.school_had)).chain(income.iter_mut().zip(t.income)) { *x += y; }
+        *last_coin += t.last_coin;
+        week.joins(&t.week);
+    }
+
+    /// So large a part of what it is used to live on goes with those who leave, of these kinds
+    /// of income. They go on reckoning with it until they have seen what they get where they
+    /// are now.
+    pub fn part_income(&mut self, of: &[usize], share: f64) -> [f32; 5] {
+        let mut out = [0.0; 5];
+        for &kind in of {
+            out[kind] = self.income[kind] * share.clamp(0.0, 1.0) as f32;
+            self.income[kind] -= out[kind];
+        }
+        out
+    }
 }
 
 impl Means {
@@ -256,6 +325,7 @@ impl Means {
             healed: vec![Healed::default(); kit.heals.len()],
             table: crate::table::Table::new(since),
             smoked: [0.0; 2],
+            froze: 0.0,
             fresh: 0.0,
             inside: 0.0,
             near: [0.0; 2],
@@ -266,7 +336,24 @@ impl Means {
             died: 0.0,
         }
     }
+
+    /// Others live with them from now on, so many of all heads, and so many of all women who live with a man.
+    pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32) {
+        let Means { skill, learnt, school, life, childhood, usual, body, hungry_months, healed, table, smoked, froze, fresh, inside, near, put_off, plans, wish, child_costs, died } = self;
+        let t = theirs;
+        for (x, y) in [
+            (skill, t.skill), (school, t.school), (life, t.life), (childhood, t.childhood), (usual, t.usual), (body, t.body), (hungry_months, t.hungry_months), (froze, t.froze), (fresh, t.fresh),
+            (inside, t.inside), (wish, t.wish), (child_costs, t.child_costs), (died, t.died),
+        ] { blend(x, y, by_heads); }
+        for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
+        for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
+        crate::cures::blend(healed, &t.healed, by_heads);
+        table.joins(&t.table, by_heads);
+    }
 }
+
+/// Mixes what newcomers bring into a mean, by how many they are.
+fn blend(mean: &mut f32, new: f32, part: f32) { *mean += (new - *mean) * part; }
 
 impl Habits {
     pub fn new(kit: &Kit) -> Habits {
@@ -286,6 +373,37 @@ impl Habits {
             away: None,
             grew: true,
         }
+    }
+
+    /// Somebody leaves the house he lived in, for another town or another trade, and is the first there of his kind. He goes by what he went by.
+    /// But how much work there is, what an hour at a bench brings and where one goes to market from there he does not know yet, nor whether he is
+    /// poor.
+    pub fn begins_as(&mut self, theirs: Habits) {
+        let Habits { ln_worth, tight, school_to, school_got, gates, other, hers, grew, poor: _, rests: _, bench_hour: _, idle_weeks: _, goes: _, away: _ } = theirs;
+        (self.ln_worth, self.tight, self.school_to, self.school_got) = (ln_worth, tight, school_to, school_got);
+        (self.gates, self.other, self.hers, self.grew) = (gates, other, hers, grew);
+    }
+}
+
+impl Holds {
+    /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
+    pub fn joins(&mut self, theirs: Holds, day: Day) {
+        let Holds {
+            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings,
+            // Added up out of the promises again, in their next week.
+            saved: _, lends: _, lent: _, trust: _, bound: _, turns: _,
+        } = theirs;
+        self.jobs.extend(jobs);
+        self.servants.extend(servants);
+        self.leases.extend(leases);
+        for street in lets { if !self.lets.contains(&street) { self.lets.push(street); } }
+        crate::shop::joins(&mut self.shops, &shops);
+        self.owns |= owns;
+        // A share stands in the books in another name from tomorrow. So that they still know what they gave for it, it counts as newly put in.
+        self.put_in.extend(placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day }));
+        self.put_in.extend(put_in);
+        self.at_bank.extend(at_bank);
+        self.savings.extend(savings);
     }
 }
 

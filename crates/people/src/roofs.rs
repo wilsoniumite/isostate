@@ -71,23 +71,26 @@ pub(crate) struct Roofs {
     pub since: Option<Day>,
     /// Pounds a year that have to be paid on what stands on their houses, and what they are behind with.
     pub pays_off: f32,
-    /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
-    /// ([`freezes`]) times the part of a year for which it held.
-    pub froze: f32,
 }
 
 impl Roofs {
     pub fn rooms(&self) -> f32 { self.farm[0] + self.street[0] }
-    /// So large a part of the houses on the farms goes along with its people, or stays.
+    /// So large a part of the houses goes along with its people, or stays. Both go on with the house that they were putting up, with what they
+    /// have ordered, and with where they sleep.
     pub fn keeps_part(&mut self, by: f32) {
-        for x in self.farm.iter_mut().chain(&mut self.street).chain([&mut self.wants, &mut self.of_masons, &mut self.pays_off, &mut self.raises, &mut self.mends, &mut self.put_in, &mut self.lodged, &mut self.out]) { *x *= by; }
+        let Roofs { farm, street, wants, raises, put_in, mends, of_masons, lodged, out, pays_off, builds: _, ordered: _, serves: _, since: _ } = self;
+        for x in farm.iter_mut().chain(street).chain([wants, of_masons, pays_off, raises, mends, put_in, lodged, out]) { *x *= by; }
     }
-    pub fn adds(&mut self, o: &Roofs) {
-        for (x, y) in self.farm.iter_mut().zip(o.farm).chain(self.street.iter_mut().zip(o.street)) { *x += y; }
-        for (x, y) in [(&mut self.wants, o.wants), (&mut self.of_masons, o.of_masons), (&mut self.put_in, o.put_in), (&mut self.lodged, o.lodged), (&mut self.out, o.out)] { *x += y; }
-        self.builds = self.builds.or(o.builds);
-        self.ordered = self.ordered.or(o.ordered);
-        self.since = match (self.since, o.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
+    /// They go on with one house, whichever of them had begun one. How many hours they give to it and to the old ones they say in their next week, and
+    /// how many of them live with a master; and what is to be paid on the houses is read in the books then.
+    pub fn joins(&mut self, theirs: &Roofs) {
+        let Roofs { farm, street, wants, put_in, of_masons, lodged, out, builds, ordered, since, raises: _, mends: _, pays_off: _, serves: _ } = self;
+        let t = theirs;
+        for (x, y) in farm.iter_mut().zip(t.farm).chain(street.iter_mut().zip(t.street)) { *x += y; }
+        for (x, y) in [(wants, t.wants), (of_masons, t.of_masons), (put_in, t.put_in), (lodged, t.lodged), (out, t.out)] { *x += y; }
+        *builds = builds.or(t.builds);
+        *ordered = ordered.or(t.ordered);
+        *since = match (*since, t.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
     }
     /// The farm goes to those who come after, and as large a part of the houses on it.
     pub fn farm_goes(&mut self, share: f32) -> [f32; 2] {
@@ -330,7 +333,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     g.sums.roofs.lodged = (over * town.farms.lodging as f64) as f32;
     g.sums.roofs.out = (over as f32 - g.sums.roofs.lodged).max(0.0);
     // The dead are counted once in two months, and by then most have a roof again. What the nights did stays.
-    g.sums.roofs.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
+    g.means.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
     if g.sums.roofs.out < 1.0 { (g.sums.roofs.out, g.sums.roofs.since) = (0.0, None); } else if g.sums.roofs.since.is_none() { g.sums.roofs.since = Some(ctx.day); }
 
     is_put_out(ctx, town, g, tray);
