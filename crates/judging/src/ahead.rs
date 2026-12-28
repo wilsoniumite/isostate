@@ -27,9 +27,11 @@
 //! the barns, and why a barn that is too full sells after all: more lies there, the last of it waits longer, and each
 //! sack is worth less. And in a dear year `usual` is below `now`: whoever waits gets less for it, and the barns open.
 //!
-//! **Where less lies there than is used until there is more** ([`Lies::lacks`]) somebody will have to do without. Then the last sack will be as dear as makes people
-//! and beasts eat so much less ([`crate::DO_WITHOUT`]), and everybody who has one knows it in the autumn: so the price rises when the harvest is seen to be poor and
-//! not when the barns are empty, pigs are killed while there is still bread, and what there is lasts.
+//! **Of what people live on everybody can see how much there is** ([`Lies::lacks`]): the ricks and barns of the town beside what it eats until there is more. If that is just
+//! enough the last sack will cost what it usually does, however cheaply those have sold who needed coin for the rent. If there is less somebody will have to do without,
+//! and it will be as dear as makes people and beasts eat so much less ([`crate::DO_WITHOUT`]): so the price rises in the autumn, when the harvest is seen to be
+//! poor, and not when the barns are empty; pigs are killed while there is still bread, and what there is lasts. And if there is more it will be cheap by the same measure, or lies
+//! until the next year.
 
 use crate::{Costs, SPELL};
 use base::*;
@@ -87,8 +89,9 @@ impl Ahead {
         if in_season < 1e-3 { return self.now * kept_for(years); }
         // What it costs on the day before there is more.
         let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / WEEKS);
-        let dearest = if lies.lacks > 1.0 { last * maths::pow(lies.lacks, 1.0 / givens.get(&crate::DO_WITHOUT).max(0.05)) } else { 0.0 };
-        let season = Ahead { now: self.now / in_season, usual: last }.in_years(givens, years).max(dearest) * kept_for(years);
+        // Of what people live on everybody sees how much there is.
+        let then = if lies.lacks > 0.0 { last * maths::pow(lies.lacks, 1.0 / givens.get(&crate::DO_WITHOUT).max(0.05)) } else { Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) };
+        let season = then * kept_for(years);
         // Or he keeps it for the next year, in the middle of which it fetches the usual price, and more where he sees that his neighbours have sown less
         // than is used.
         let next = until + 0.5 * lies.every.max(0.0) / WEEKS;

@@ -150,14 +150,15 @@ fn a_barn() -> Result<String, String> {
     let givens = Givens::default();
     let costs = Costs { waits: 0.1, wastes: 0.2 };
     // Corn that has always cost three pounds, and as much of it in the town as lasts until the harvest in thirty weeks.
-    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0, lacks: 1.0 });
+    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0, lacks: 0.0 });
     let [cheap, dear] = [1.5, 6.0].map(|now| ahead(now).to_keep(&givens, costs, just));
     if !(cheap > 1.5 && cheap < 3.0 && dear < 6.0 && dear > 3.0) { return Err(format!("at 1.50 pounds it is worth {cheap:.2} to keep it, and at 6.00 {dear:.2}")); }
-    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0, lacks: 30.0 / weeks }));
+    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0, lacks: 0.0 }));
     if !(fuller < full && full < ahead(2.5).to_keep(&givens, costs, just)) { return Err(format!("with corn for 80 weeks a sack is worth {full:.2}, and with corn for 200 {fuller:.2}")); }
-    // With corn for twenty weeks of the thirty everybody knows in the autumn that somebody will do without.
-    let scarce = ahead(3.0).to_keep(&givens, costs, Lies { weeks: 20.0, lacks: 1.5, ..just });
-    if !(scarce > 2.0 * ahead(3.0).to_keep(&givens, costs, just)) { return Err(format!("with corn for twenty weeks of thirty a sack is worth {scarce:.2}")); }
+    // Of bread everybody sees how much there is. With just enough of it a sack is worth the same to whoever keeps it, whatever it goes for this week; and with corn for twenty
+    // weeks of the thirty everybody knows in the autumn that somebody will do without.
+    let bread = |now: f64, weeks: f64| ahead(now).to_keep(&givens, costs, Lies { weeks, lacks: 30.0 / weeks, ..just });
+    if !((bread(1.5, 30.0) - bread(6.0, 30.0)).abs() < 0.01 && bread(3.0, 20.0) > 2.0 * bread(3.0, 30.0)) { return Err(format!("with just enough corn a sack is worth {:.2} and {:.2}, and with corn for twenty weeks of thirty {:.2}", bread(1.5, 30.0), bread(6.0, 30.0), bread(3.0, 20.0))); }
     let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0, lacks: 0.0 });
     if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
     // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
