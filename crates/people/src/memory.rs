@@ -337,8 +337,9 @@ impl Means {
         }
     }
 
-    /// Others live with them from now on, so many of all heads, and so many of all women who live with a man.
-    pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32) {
+    /// Others live with them from now on, so many of all heads, and so many of all women who live with a man. They eat from one table, and so they are hungry
+    /// together or not at all: where all of them have eaten `enough`, taken together, the hunger that some of them brought is over.
+    pub fn joins(&mut self, theirs: &Means, by_heads: f32, by_wives: f32, enough: f32) {
         let Means { skill, learnt, school, life, childhood, usual, body, hungry_months, healed, table, smoked, froze, fresh, inside, near, put_off, plans, wish, child_costs, died } = self;
         let t = theirs;
         for (x, y) in [
@@ -347,6 +348,7 @@ impl Means {
         ] { blend(x, y, by_heads); }
         for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
         for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
+        if *body >= enough { *hungry_months = 0.0; }
         crate::cures::blend(healed, &t.healed, by_heads);
         table.joins(&t.table, by_heads);
     }

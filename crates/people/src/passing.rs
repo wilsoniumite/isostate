@@ -353,11 +353,11 @@ impl People {
         // they died.
         if !first { theirs.inside = g.means.inside; } else if rest.is_some() { theirs.inside = 1.0 - village; }
         (theirs.near, theirs.died) = (g.means.near, g.means.died);
-        // Not told of them so far: how long they have been hungry, the frost they have slept out, and what they had to eat and to burn; and, where others are
+        // Not told of them so far: the frost they have slept out, and what they had to eat and to burn; and, where others are
         // before them, how well they are used to live and how many children they would like.
-        (theirs.hungry_months, theirs.froze, theirs.table) = (g.means.hungry_months, g.means.froze, g.means.table.clone());
+        (theirs.froze, theirs.table) = (g.means.froze, g.means.table.clone());
         if !first { (theirs.usual, theirs.wish, theirs.child_costs) = (g.means.usual, g.means.wish, g.means.child_costs); }
-        g.means.joins(&theirs, part, of_wives);
+        g.means.joins(&theirs, part, of_wives, look.given(&HUNGRY_UNDER) as f32);
         // Where nobody was before them they are as they were, to the last digit.
         if first { (g.means.life, g.means.body, g.means.usual, g.means.plans, g.means.wish, g.means.child_costs, g.means.inside) = (theirs.life, theirs.body, theirs.usual, theirs.plans, theirs.wish, theirs.child_costs, theirs.inside); }
         if let Some((heads, since, habits, wants, drawer, lived)) = rest {
@@ -623,9 +623,9 @@ impl People {
             let part = b / (a + b);
             // Whoever comes from another trade has not learnt this one.
             if kind.trade != g.kind.trade { means.learnt = [0.0; 2]; }
-            // Not told of them so far: how long they have been hungry, and that some of them have died since things were handed down.
-            (means.hungry_months, means.died) = (g.means.hungry_months, g.means.died);
-            g.means.joins(&means, part, part);
+            // Not told of them so far: that some of them have died since things were handed down.
+            means.died = g.means.died;
+            g.means.joins(&means, part, part, look.given(&HUNGRY_UNDER) as f32);
             g.lived.hears(&lived, part as f64);
         }
         g.lived.joins(look.givens, &lived);
