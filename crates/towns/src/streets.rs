@@ -468,16 +468,16 @@ pub(crate) fn onward(me: &Towns, look: &Look, sid: StreetId, he: &Reckons, groun
 }
 
 /// A street through open ground beside the town, as near to its market place as one can lie, with so many houses as pay there: along a road that leads out of the town, or
-/// across a field. Whoever holds the ground is paid what plots there are worth, or what it is worth as a field if that is more. As far as
+/// across a field to the nearest street. Whoever holds the ground is paid what plots there are worth, or what it is worth as a field if that is more. As far as
 /// anybody lives who goes to the town every day: beyond that it is a village. `p` is what he would build at the edge of the town.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn through_a_field(me: &Towns, look: &Look, today: &Today, town: TownId, he: &Reckons, rent: f64, p: &Pick, elsewhere: f64, luck: Chance, o: &mut Ordered, deed: &mut Deed) -> Option<Pick> {
-    /// From one ring round the market place to the next, and directions in which each is walked.
+    /// From one ring round the market place to the next, and places on each from which somebody walks in to the town.
     const RING_M: f64 = 70.0;
     const WAYS: i64 = 16;
-    let (t, land, winds, most) = (&me.towns[town], look.land, look.given(&WINDS), look.given(&STREET_MOST_M));
+    let (t, land, winds, most, least) = (&me.towns[town], look.land, look.given(&WINDS), look.given(&STREET_MOST_M), look.given(&STREET_LEAST_M));
     let deep_m = p.home.deep_m();
-    let long_m = (p.count as f64 * p.home.front_m() / 2.0 * 1.15 + deep_m).clamp(2.0 * look.given(&STREET_LEAST_M), most);
+    let long_m = (p.count as f64 * p.home.front_m() / 2.0 * 1.15 + deep_m).clamp(2.0 * least, most);
     // Half of the way out to the usual edge there is nothing but houses and gardens.
     let built_m = maths::sqrt(t.built_m2.max(0) as f64 / maths::PI);
     let rings = |ring: i64| ring as f64 * RING_M;
@@ -492,17 +492,23 @@ pub(crate) fn through_a_field(me: &Towns, look: &Look, today: &Today, town: Town
         let line = &look.ways.links[l].line;
         (0..(line.length_m() / RING_M) as i64).filter_map(move |n| line.at(n as f64 * RING_M)).map(move |(s, _)| ((s.far(t.at) / RING_M) as i64, s, l))
     }).collect();
-    let wanted = |plan: StreetPlan| Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
+    let wanted = |plan: StreetPlan, long_m: f64| Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
     // Of any use only if it has houses on both sides for most of its length.
     let fits = |f: &layout::Fitted| f.front_m >= 0.8 * f.line.length_m() && f.front_m >= p.home.front_m();
     let turn = luck.why("which side of the town").between(0.0, maths::TAU);
     let (fitted, plan) = (first..last).find_map(|ring| {
-        let along = roads.iter().filter(|r| r.0 == ring).find_map(|(_, s, l)| room.may_lie(None, layout::onward(&look.ways.links[*l].line, *s, t.at, long_m)?, &wanted(StreetPlan::OldRoad)).filter(fits));
+        let along = roads.iter().filter(|r| r.0 == ring).find_map(|(_, s, l)| room.may_lie(None, layout::onward(&look.ways.links[*l].line, *s, t.at, long_m)?, &wanted(StreetPlan::OldRoad, long_m)).filter(fits));
         if let Some(f) = along { return Some((f, StreetPlan::OldRoad)); }
+        // Somebody walks in from the field until he comes to a street: a new one that is joined to no other is of no use to anybody. It begins at that corner, and later ones go on from its other end.
         (0..WAYS).find_map(|k| {
             let way = turn + k as f64 * maths::TAU / WAYS as f64;
-            room.may_lie(None, layout::road(land, t.at.step(way, rings(ring)), way, long_m, long_m * 0.8, luck.nth(ring * WAYS + k))?, &wanted(StreetPlan::Lane)).filter(fits)
-        }).map(|f| (f, StreetPlan::Lane))
+            let line = layout::road(land, t.at.step(way, rings(ring)), way + maths::PI, most, least, luck.nth(ring * WAYS + k))?;
+            let mut f = room.may_lie(None, line, &wanted(StreetPlan::Lane, most)).filter(fits)?;
+            let corner = *f.line.0.last()?;
+            if !laid.iter().any(|l| l.line.nearest_within(corner, 1.0).is_some()) { return None; }
+            f.line.0.reverse();
+            Some((f, StreetPlan::Lane))
+        })
     }).or_else(|| { o.no_field = true; None })?;
     let line = fitted.line;
     let (middle, _) = line.at(line.length_m() / 2.0)?;
