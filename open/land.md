@@ -2,7 +2,7 @@
 
 What is wrong or missing in `fields` and in the ground itself: fields, crops, herds, woods, seed, who holds what. New land is in `first-day.md`.
 
-* **A horse costs 80 to 370 pounds and 3 to 16 to rear, yet nobody breeds: half the young are sold, and other beasts get the grass** | `fields/breed.rs`, `week`; `ground.rs`, `herds` | broken | `iso-run coin`, `iso-run gaps` | carts_and_horses, mad_prices; look-markets, horses-died-out; look-land, plough_back_to_spade
+* **A horse still costs 19 to 46 pounds on planet 7 in 1775, two to five times what it takes to rear one, though there are twice as many since mares no longer eat the oats of a horse at work** | `fields/breed.rs`, `week`; `ground.rs`, `herds` | broken | `run --number 7 --cut 120,160 --to 1776`, two lucks | carts_and_horses, mad_prices; look-markets, horses-died-out
 * **Each town lacks seed about once in three years: in January it costs up to ten times bread corn, and such fields then lie bare for years** | `fields/seed.rs`, `sow_others` | broken | `iso-run echo --good rye`; the News of planet 7 | no_echo, harvests; look-land, fields_without_seed
 * **Tobacco runs away: 1,400 to 17,000 hectares in ten months of 1750, and 63,000 to 90,000 in the second year from 1900, where the plan has 1,500** | `fields/choose.rs` | broken | `iso-run morning --plan --streams`; `iso-run food --from 1900` | leaves_its_plan, first_bread
 * **Firewood costs ten times as much after four years: woods are felled faster than they grow** | `fields/forest.rs`, `choose.rs` | broken | `iso-run food --number 3 --luck 6 --months 84` | corn_over; look-merchants, markets_do_not_grow_together

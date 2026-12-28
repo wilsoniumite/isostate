@@ -331,7 +331,8 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     };
     let hay = serve(&mut s.rough, d.hay);
     // Horses and cows first. Whoever has less corn than they need until there is new, with what will still go into the bin from the ricks, buys for them. But nobody
-    // buys corn for a pig that he could have eaten himself: pigs and hens live on what is over then, and one that this does not feed goes to the butcher.
+    // buys corn for a beast while his own bread will not last until then: a cow lives on grass alone and gives a little less. And for a pig nobody does at all:
+    // pigs and hens live on what is over, and one that this does not feed goes to the butcher.
     let theirs = in_ricks(lay, &s);
     let comes = if theirs > 0.0 { ricks * (s.over / theirs).clamp(0.0, 1.0) } else { 0.0 };
     let (graze, days) = ((d.corn - d.door).max(0.0), until.max(1.0));
@@ -339,7 +340,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let corn = serve(&mut s.bin, graze);
     let door = if d.door > 1e-6 { serve(&mut s.bin, d.door.min(beyond)) * d.door.min(beyond) / d.door } else { 1.0 };
     s.fed = [hay, corn, door];
-    s.lacks = (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0);
+    s.lacks = if s.over > 0.0 { (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0) } else { 0.0 };
     // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
     s.rough *= 1.0 - 1.0 / (4.0 * year);
     let winter: f32 = lay.herds.iter().zip(&d.heads).map(|(k, n)| n * k.eats * k.grass).sum::<f32>() * 0.8;
