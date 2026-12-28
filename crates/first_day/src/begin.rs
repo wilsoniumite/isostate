@@ -32,10 +32,14 @@ const PLANNING: f32 = 0.30;
 const PRICES: f32 = 0.46;
 const OPENING: f32 = 0.93;
 
-/// How often households, makers and farmers are asked at the most what they would use and grow. It ends
-/// when three times running there was as much of all that the land gives as is wanted, but for so small a part of it. And
-/// how far what is wanted goes to the last answer.
-const TRIED: usize = 40;
+/// How often households, makers and farmers are asked at the most what they would use and grow, and how far what is wanted goes to the last answer.
+///
+/// It ends when it first stands still: while every farmer was asked once ([`fields::ASKED`] rounds) all that comes off the land was grown to a seventh as it was wanted, by worth, and
+/// nothing else moved by more than a twentieth. Mostly that is after some thirty rounds. The first time, and not the last: on poor soil what is ploughed for want of bread makes the
+/// fields poorer, more has to be ploughed for that, and after a hundred rounds the cool country had a hectare under the plough for each head and stood still again. It has been lived as
+/// well, and more people starved in it.
+const TRIED: usize = 80;
+const STILL: f64 = 0.15;
 const CLOSE: f64 = 0.05;
 /// And where there is nothing to search for, since prices were brought along: until who does what and who buys what agree.
 const LANDED: usize = 12;
@@ -56,9 +60,8 @@ const IN_VAIN: u32 = 5;
 const FOR_ONE: f64 = 100.0;
 /// How far what corn costs more in one town than in another goes at once to where each town has what it eats.
 const APART: f64 = 0.3;
-/// Rounds in which the plan of the year follows the prices each time, and those in which it
-/// closes when they stand.
-const FOLLOWS: usize = 3;
+/// How often the year goes round its ring each time that prices have moved, and how often all of it is done once more when they stand. When it went round three times it had not
+/// yet heard what they mean: prices came to rest beside a year that went on moving, and in the end a fifth more was asked of the land of the cool country than it gave.
 const CLOSES: usize = 10;
 const CLOSED: usize = 3;
 
@@ -295,19 +298,20 @@ impl Eve<'_> {
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
         let was = people::an_hour_was_worth(opening.beginning.as_of() as f64);
-        let mut closed = 0;
+        // How much too much or too little of all that comes off the land there was in each round.
+        let mut lately: Vec<f64> = Vec::new();
         // What is made of coal and ore pays for the pits of this country, and not for the shaft that the facts have in mind: by that one coal cost half of
         // what the black coal did that it was sorted out of.
         let mut at_the_pit = vec![0.0; goods];
         let with_pits = |fetch: &[Option<f64>], pits: &[f64]| -> Vec<Option<f64>> { fetch.iter().zip(pits).map(|(f, pit)| if *pit > 0.0 { Some(f.unwrap_or(0.0).max(*pit)) } else { *f }).collect() };
         for tried in 0..TRIED {
-            told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * tried as f32 / TRIED as f32)?;
+            told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * maths::sqrt(tried as f64 / TRIED as f64) as f32)?;
             self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
             at_the_pit = self.put_dug(&year, opening, &fetch);
             self.put_made(&dearer, &fetch);
             let asks = self.asks(opening, &mut country, &wanted, false);
             // The people were parted anew, and first have to find what they lived from.
-            year.go_on(&look!(self), opening, &asks.with(), if tried == 0 && known { CLOSES } else { FOLLOWS });
+            year.go_on(&look!(self), opening, &asks.with(), CLOSES);
             let moved = if opening.beginning.start == board::Start::NewLand { 0.0 } else { self.made_dearer(&year, &mut dearer, &fetch, &wanted) };
             // Rest and a clean house are weighed against an hour's pay in this country, and how much people work and
             // earn for it goes by that in its turn: so the two are looked for together until they agree.
@@ -368,8 +372,9 @@ impl Eve<'_> {
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
-            closed = if lacks < CLOSE * worth && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { closed + 1 } else { 0 };
-            if closed == 3 { break; }
+            lately.push(if worth > 0.0 { lacks / worth } else { 0.0 });
+            let all_asked = &lately[lately.len().saturating_sub(fields::ASKED)..];
+            if all_asked.len() == fields::ASKED && all_asked.iter().sum::<f64>() < STILL * fields::ASKED as f64 && off.abs() < CLOSE && moved < CLOSE && older < CLOSE * CLOSE { break; }
             // Between the towns corn is dearer where the land round about does not feed the people.
             let corn = self.corn_costs(&never, &fetch);
             apart = country.dearer(&apart, corn, &grown, &eaten, APART);

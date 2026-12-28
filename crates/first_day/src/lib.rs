@@ -43,9 +43,10 @@
 //! * between the towns a tonne off the land is dearer where the country round about does not feed them, and by no more than the way costs;
 //! * with that go what an hour of rest is worth, the year of work, and how old the people are, who marry and die by how they live.
 //!
-//! **It stands still** when for three turns running, by worth, everything off the land was grown as it was wanted to a twentieth (`CLOSE`), too much counting like too
-//! little, and all else had moved by less than that. Mostly it does not within `TRIED` turns: at a small difference a farmer goes over to another crop. Then the last turn
-//! is taken, and [`board::Past::off`] says how far off it was; a tenth to a fifth is usual. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
+//! **It stands still** when, while every farmer was asked once, everything off the land was grown to a seventh as it was wanted, by worth, too much counting like too
+//! little, and all else had moved by less than a twentieth (`STILL`, `CLOSE`). So a country in which people would have to go without bread that they could pay for is not through. That
+//! takes some thirty turns. Where it does not come within `TRIED` the last one
+//! is taken, and [`board::Past::off`] says how far off it was. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
 //! [`board::TownYear`] for each town.
 //!
 //! # The evening, in five rounds ([`Evening::round`])

@@ -99,7 +99,7 @@ pub struct Country {
 }
 
 /// One tract in so many is asked in a round, the others in the rounds after it, and every one where a few thousand have only just landed.
-const ASKED: usize = 5;
+pub const ASKED: usize = 5;
 /// How often every farmer is asked before a country without a plan opens, until what he sows and keeps and
 /// what his ground holds agree.
 const SOILS_ASKED: usize = 5;

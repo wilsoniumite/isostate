@@ -104,7 +104,7 @@ mod yards;
 
 pub use almanac::{Almanac, Harvest, dunged};
 pub use given::{FED, GIVENS};
-pub use open::Country;
+pub use open::{ASKED, Country};
 
 use base::keep::Unreadable;
 use base::*;
