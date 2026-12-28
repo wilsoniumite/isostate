@@ -43,6 +43,22 @@ impl World {
         }
     }
 
+    /// Measures of each good that families have eaten, burnt, worn out and had done for them since this world was woken: what they live on, whether they
+    /// bought it or grew it, and nothing of what goes into their benches and their fields. Whoever wants it of a year takes off what it was at the beginning.
+    pub fn used_at_home(&self) -> Vec<f64> { self.facts.goods.ids().map(|g| self.bench.homes.get(g.index()).map_or(0.0, |n| Amount(*n).to_f64())).collect() }
+
+    pub(crate) fn note_homes(&mut self, used: impl IntoIterator<Item = (GoodId, i64)>) {
+        self.bench.homes.resize(self.facts.goods.len(), 0);
+        for (good, much) in used { self.bench.homes[good.index()] += much; }
+    }
+
+    /// A song and a haircut are had as they are sold, and nobody writes that down a second time.
+    pub(crate) fn note_served(&mut self) {
+        let served = |ware: WareId| if let facts::Ware::Good(g) = self.facts.wares[ware] { (self.facts.goods[g].spoils_a_day > 0.5).then_some(g) } else { None };
+        let had: Vec<(GoodId, i64)> = self.bench.trades.iter().filter(|t| matches!(t.buyer, Party::Group(_))).filter_map(|t| Some((served(t.ware)?, t.amount.0))).collect();
+        self.note_homes(had);
+    }
+
     /// Goes through the books once.
     pub fn counts(&self) -> Counts {
         let (books, gone) = (&self.books, self.gone());
