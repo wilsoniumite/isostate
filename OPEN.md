@@ -7,4 +7,9 @@
 * **What was struck** when this page was sorted on 28 December, and why: `archive/open-struck.md`. The stories and tables went to the ends of the reports. The old page whole: `git show b5ba88199:OPEN.md`.
 
 **A new point goes at the end of this page**, in that form and at most 300 bytes long; a longer story goes into its report. From here the lines are sorted into `open/` now and then, and no page there grows beyond 10 KB.
-
+* **Engine works open and close for want of cast iron: ten of them made one winding engine from 1773 to 1780** | `works/prospect.rs`, `is_enough`; `works/found.rs` | broken | `iso-run run --quick --number 5 --cut 80,100 --before 0 --to 1800 --news 0.05` | engines
+* **The smallest shop for looms or engines makes more in a year than a small country asks for, so a plan for one mostly ends at too few buyers** | `works/prospect.rs`, `Not::Few`; facts/goods/machine.toml, `sizes` | hard ground | the same country from 1840, `--first power_loom` | engines
+* **A shaft of 60 m asks 6 kWh for a tonne of coal, as a pit of about 1900 with its fans; the pumping of 4 t of water is 1.1 of it** | facts/goods/fuel.toml, `black_coal.shaft` | guess | read in the facts, 28 Dec | engines
+* **Farms buy what a threshing machine burns and never the engine that turns it** | `fields/tools.rs`, `turning` | not there yet | read in the code, 28 Dec | engines
+* **`power_steam` and its like count hands by what the sum of a works would turn its wheels with, also where that stands half paid for** | `record/list/money.rs`, `turned`; `works/page.rs` | small | read in the code, 28 Dec | engines
+* **Coal and wrought iron are made less since wind is not free: 32 and 18 in 100 less on planet 5 in 1750 to 1756. It may be true and nobody has followed one pit** | `cost/run.rs`, `turned` | guess | four pairs of runs | engines

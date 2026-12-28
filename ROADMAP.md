@@ -68,6 +68,7 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | World | Its words | What it is for |
 |---|---|---|
 | Sensible ground | `--quick --number 5 --cut 120,160` | coal, coke, iron, limestone, 17,000 km² of land. Whatever is said about works, ways and machines is tried here |
+| The coal country | `--quick --number 5 --cut 80,100`, and `--from 1800` or `--from 1840` for engines at work | 8,000 km², some nine towns, black and coking coal, siderite, limestone; half the time of the ground above. Engines, pits and looms are tried here (`iso-run wheels`) |
 | Hard ground | `--quick --number 7 --cut 120,160` | half sea, no coal; quick, and beside planet 5 in every trial |
 | Full land | the same with `--start settled` | without this word a country begins half settled. A full country has to know that it is full |
 | Poor soil | `--quick --number 5 --region 48,-20,120,160` | the cool country, which shows every small change in what people eat first |

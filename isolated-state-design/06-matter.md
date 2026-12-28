@@ -115,7 +115,7 @@ Within each kind the tasks run from the easiest for a machine to the hardest. A 
 
 Heat has an amount and a temperature. The amount is what parts or joins the stuffs, plus what the furnace loses. As for the temperature, charcoal and bellows melt copper, at 1,085 °C, and steel at 1,500 °C waits for better furnaces with better linings. Fuels also leave things behind: raw coal spoils iron with its sulphur, so it is baked to coke first.
 
-Power is whatever turns, lifts, pumps, crushes or rolls. A recipe asks for so much and does not say from where. It comes from a person, a horse, falling water, wind, steam, an engine or a wire, whichever is cheapest on that spot. A horse is paid for in oats, hay and the ground they grow on. A water wheel cannot plough, so a field waits for an animal, an engine on wheels or a wire.
+Power is whatever turns, lifts, pumps, crushes or rolls. A recipe asks for so much and does not say from where. It comes from a person, a horse, falling water, wind, steam, an engine or a wire, whichever is cheapest on that spot. A horse is paid for in oats, hay and the ground they grow on. A water wheel cannot plough, so a field waits for an animal, an engine on wheels or a wire. Wind is there for a part of the hours and nobody knows for which, so sails want something beside them for a calm day, or hands that are paid while they wait; and the water in a pit does not wait.
 
 ## Machines and buildings wear out
 
