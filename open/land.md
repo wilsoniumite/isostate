@@ -27,7 +27,7 @@ What is wrong or missing in `fields` and in the ground itself: fields, crops, he
 * **Two districts are equally alike however far apart they lie, and rain and warmth know nothing of each other** | `fields/sky.rs`, `SKY_SHARED` | not there yet | no figure for the distance was found | harvests
 * **Potato blight is missing, and what some thirty crops fear is from memory** | `facts/living/crops.toml` | not there yet | read in the facts | harvests
 * **New ground begins without mould, though black prairie earth bore for decades without dung** | `fields/ground.rs`, `Soil` | not there yet | read in the code; no figure was looked for | harvests
-* **No family borrows to buy a field, or the beasts of a farm to begin on: only whoever has coin over can, and no lender takes a beast on the grass as security** | `people/stakes.rs`; `people/farms.rs` | not there yet | read in the code | land_and_herds; farm-door
+* **No family borrows to buy a field, or the beasts of a farm to begin on: only whoever has coin over can, and no lender takes a beast on the grass as security. It would not open the land to all: lent every pound of it, 2 to 260 a year would begin from the shop trades** | `people/stakes.rs`; `people/farms.rs` | not there yet | read in the code; a trial, planet 5, 80 by 100 km, luck 1, 1750 to 1754 | land_and_herds; farm-door
 * **There are no furs, so hunters bring meat and hides alone** | `facts/goods` | not there yet | read in the facts | land_and_herds
 * **Foul ground and its cleaning do not exist** | nowhere in the code | not there yet | read in the code | later_life
 * **A family that sells corn does not ask what it is worth in a beast of its own** | `people/own.rs`, `sell` | not there yet | read in the code, 28 Dec | money
