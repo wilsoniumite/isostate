@@ -194,7 +194,7 @@ fn holds(world: &World) {
     let mut homes_by: Vec<(f64, f64, f64)> = Vec::new();
     let mut all = [0.0f64; 5];
     let mut rents = 0.0;
-    let mut ground: Vec<String> = Vec::new();
+    let (mut ground, mut begins): (Vec<String>, Vec<String>) = (Vec::new(), Vec::new());
     let field = world.facts().trade("farmhand");
     for (t, line) in board.towns_alive() {
         let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
@@ -215,10 +215,12 @@ fn holds(world: &World) {
         let wage = field.map_or(0.0, |f| board.wares[(t, world.facts().ware(facts::Ware::Hours(f)))].price.map_or(0.0, Price::to_f64));
         let let_ha = (of("small.ha") - of("small.owned")).max(0.1);
         ground.push(format!("{}: hoped {:.2}, left of late {:.2}, families pay {:.2} for {:.0} ha, a hectare sells for {:.2}", line.name, of("rent"), of("left_a_year") / (of("farmed_ha") - of("small.owned") - of("small.common")).max(1.0), of("small.pays") / let_ha, let_ha, of("land_rent") * of("land_years")));
+        if let Some(f) = board.to_farm.get(t) { begins.push(format!("{}: {:.2} for beasts and seed, brings {:.2} for {:.0} hours, rent {:.2}, {:.0} in 100 who ask find some; beasts worth {:.0}, of that {:.0} the great farm's", line.name, f.stock, f.brings, f.hours, f.rent, 100.0 * f.place, of("small.worth.beasts"), of("small.turned"))); }
         println!("  {:<18}{:>12.0}{:>14.0}{:>16.0}{:>8.0}{:>6.0}{:>8.0} | {} | {} | {:.5} {:.5}", line.name, of("small.ha"), great, of("small.owned"), of("small.wish"), of("small.open"), of("small.free"), told(&rows[0]), told(&rows[1]), of("small.hour"), wage);
     }
     println!("  in all: families {:.0} ha, great farms {:.0} ha; {:.0} homes of farmers and {:.0} of farmhands have {:.2} ha each and pay {:.2} pounds for it", all[0], all[1], all[2], all[3], all[4] / (all[2] + all[3]).max(1.0), rents / (all[2] + all[3]).max(1.0));
     println!("  pounds a hectare and year that ground leaves: {}", ground.join("; "));
+    println!("  whoever begins on a farm, by the hectare: {}", begins.join("; "));
     homes_by.sort_by(|a, b| a.0.total_cmp(&b.0));
     let whole: f64 = homes_by.iter().map(|h| h.1).sum();
     for (from, to) in [(0.0, 0.5), (0.5, 1.0), (1.0, 2.0), (2.0, 4.0), (4.0, 8.0), (8.0, 16.0), (16.0, f64::INFINITY)] {
