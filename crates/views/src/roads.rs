@@ -317,7 +317,7 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
             set_down(line.middle, route.hours, &mut best);
             // The hours of a journey are shared out over its kilometres by how fast each kind
             // of way is, and made to add up to what the whole takes.
-            let pace = |l: &ways::Link| sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.length_m / 1000.0) as f32;
+            let pace = |l: &ways::Link| sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.to_go_m() / 1000.0) as f32;
             let links: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(id, forth)| sight.ways.links.get(*id).map(|l| (l, *forth))).collect();
             let all: f32 = links.iter().map(|(l, _)| pace(l)).sum();
             if all <= 0.0 { continue; }

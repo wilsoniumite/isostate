@@ -111,7 +111,7 @@ fn laid(s: &Sight, put: Put, counts: impl Fn(Medium, bool) -> bool) {
 fn over_links(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool, passes: impl Fn(&Link) -> f64) {
     let mut sum = 0.0;
     for (_, l) in standing(s) {
-        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += passes(l) * l.length_m / 1000.0 * DAYS; }
+        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += passes(l) * l.to_go_m() / 1000.0 * DAYS; }
     }
     put(At::Region, sum as f32);
 }

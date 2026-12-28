@@ -5,6 +5,9 @@ use base::Given;
 base::givens! { pub GIVENS:
     /// Of what trades and shops sell one another in a month of 1750, the part that is not paid for on the day.
     NOT_PAID_YET = 0.67, "share", Read, "D. Defoe, The Complete English Tradesman (1726): of all the trade of England two thirds may be reckoned to be carried on upon credit, and in some trades four parts of five";
+    /// How many times as wide as on the map the open sea is, beyond ten kilometres from every coast, for goods, for people and for news: so
+    /// the same two shores can be near each other or an ocean apart. It is asked for once, when a game begins.
+    OPEN_SEA = 1.0, "times", Chosen, "the map as it is; a planet of ours is eighteen times smaller than the Earth, so at forty a strait of a hundred kilometres is about as wide as the Atlantic";
     /// How many times its mean of three years a price has to stand at before it is told as
     /// news.
     RAN = 2.0, "times", Chosen, "design page 20: prices that rose fivefold were what one noticed; twice is where people begin to talk";

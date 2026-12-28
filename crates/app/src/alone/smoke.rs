@@ -37,6 +37,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
+    Smoke { name: "of two shores one is old country and the other empty, and the sea between them can be made wider", run: two_shores },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "a region begins in 1900 and lives", run: later },
@@ -84,6 +85,40 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// A region with two lands and a wide sea, found on the planet of these tests. Whichever of the two is called the old one is all old country
+/// and the other all empty, and left to itself the border falls on the sea too. No world.
+fn two_shores() -> Result<String, String> {
+    let c = &common()?.setup;
+    let (planet, facts, givens) = (&c.planet, &c.facts, Givens::default());
+    let grain = facts.crops.iter().filter(|(_, x)| x.knows.is_empty() && x.gives.iter().any(|g| Some(g.0) == facts.good("wheat") || Some(g.0) == facts.good("rye"))).map(|x| x.0).collect();
+    let ask = planet::ShoresAsk { land_km2: [6_000.0, 20_000.0], apart_km: 60.0, grain, grounds: Vec::new(), most: 1 };
+    let found = planet.shores(facts, &ask).into_iter().next().ok_or("no two shores on this planet")?;
+    let land = land::Land::cut(planet, &found.region, facts);
+    let radius_km = planet.settings.radius_km;
+    let spots = [0, 1].map(|n| found.region.to_spot(found.lands[n].at.way(), radius_km).unwrap_or_default());
+    let isle = land.lands();
+    let of = spots.map(|s| land.tract_at(s).and_then(|t| isle[t.index()]));
+    if of[0].is_none() || of[1].is_none() || of[0] == of[1] { return Err(format!("its two lands are {of:?}")); }
+    let mut told = Vec::new();
+    for old_land in [Some(spots[0]), Some(spots[1]), None] {
+        let opening = world::almanac::old_country(&land, facts, &givens, &Beginning { old_land, ..Beginning::default() });
+        let m2 = |of: Option<TractId>, tracts: &mut dyn Iterator<Item = TractId>| -> f64 { tracts.filter(|t| isle[t.index()] == of).map(|t| land.tracts[t].area_m2 as f64).sum() };
+        // Of each land the part that is old country.
+        let part = of.map(|l| m2(l, &mut opening.old_country.iter().copied()) / m2(l, &mut land.in_use().map(|t| t.0)).max(1.0));
+        let (most, least) = (part[0].max(part[1]), part[0].min(part[1]));
+        // Where not even a boat goes nobody has settled, and that may be a rock or two.
+        if most < 0.97 || least > 0.0 || old_land.is_some_and(|s| s == spots[0]) && part[0] < part[1] || old_land.is_some_and(|s| s == spots[1]) && part[1] < part[0] { return Err(format!("with {old_land:?} as the old land {:.2} of the one and {:.2} of the other are old country", part[0], part[1])); }
+        told.push(opening.towns.len());
+    }
+    let near = ways::Ways::from_water(&land, facts);
+    let mut far = near.clone();
+    far.widen_sea(&land, 20.0);
+    let longer: Vec<f64> = near.links.iter().zip(far.links.iter()).map(|((_, a), (_, b))| b.to_go_m() / a.to_go_m()).collect();
+    let (most, same) = (longer.iter().copied().fold(0.0, f64::max), longer.iter().filter(|x| **x == 1.0).count());
+    if !(most > 10.0 && most <= 20.001 && same * 2 > longer.len()) { return Err(format!("with a sea twenty times as wide one lane is {most:.1} times as far, and {same} of {} are as before", longer.len())); }
+    Ok(format!("{:.0} km of sea between {:.0} and {:.0} km²; {}, {} or {} towns on the old one; twenty times as wide, {} of {} lanes take longer", found.apart_km, found.lands[0].km2, found.lands[1].km2, told[0], told[1], told[2], longer.len() - same, longer.len()))
+}
 
 /// What corn is worth to whoever has a barn, in cheap years and dear ones, and what he asks for each part of it. No world.
 fn a_barn() -> Result<String, String> {

@@ -334,7 +334,7 @@ pub fn carried_by(kind: &facts::WayKind, piece: &ways::Piece) -> Option<(BuildId
         PieceWhat::Lock => kind.lock.map(|b| (b, true)),
         PieceWhat::Ferry => kind.ferry.map(|b| (b, true)),
         PieceWhat::Rope => kind.rope.map(|b| (b, true)),
-        PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford => None,
+        PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford | PieceWhat::OpenSea => None,
     }
 }
 
