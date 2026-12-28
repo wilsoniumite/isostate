@@ -138,7 +138,8 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     s.turned += shifts;
     s.worth[0] += his + shifts;
     let row = Held { group: by, ha: turned, owned: turned, beasts: his, ricks: 0.0, stands: 0.0, care: 1.0, seed: 0.0, clears: 0.0, claims: 0.0, breaks: 0.0, brings: 0.0, gives: 0.0 };
-    s.comes_in(by, &row);
+    let waits = s.waits();
+    s.comes_in(by, &row, waits);
     (n as f32 * f.lay.herds[h].hours).min(hours)
 }
 /// So large a part of his herd a farmer parts with at once.

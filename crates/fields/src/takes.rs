@@ -78,10 +78,14 @@ impl Small {
     /// Pounds for the beasts of a hectare, and for the seed that lies in the loft for it.
     pub fn stock_ha(&self) -> f32 { if self.ha > 0.1 { (self.worth[0] + self.worth[3]) / self.ha } else { 0.0 } }
 
-    /// Somebody has come here with his land, and what he has in pounds stands among the sums already ([`held::hand_over`]). Of those it is so large a part from now on.
-    pub fn comes_in(&mut self, group: GroupId, row: &Held) {
-        let part = |pounds: f32, all: f32| if all > 0.0 { (pounds / all).clamp(0.0, 1.0) } else { 0.0 };
-        let row = Held { beasts: part(row.beasts, self.worth[0]), ricks: part(row.ricks, self.worth[1]), ..*row };
+    /// Pounds of beasts and of ricks that belong to those who have come with their land and whose names here are not known yet.
+    pub fn waits(&self) -> [f32; 2] { self.comes.iter().fold([0.0; 2], |s, c| [s[0] + c.1.beasts, s[1] + c.1.ricks]) }
+
+    /// Somebody has come here with his land, and what he has in pounds stands among the sums already ([`held::hand_over`]). Of what belongs to those who are here it is so large a
+    /// part from now on. `waits` are the pounds of all others who have come and are not here yet.
+    pub fn comes_in(&mut self, group: GroupId, row: &Held, waits: [f32; 2]) {
+        let part = |pounds: f32, all: f32, waits: f32| if pounds > 0.0 { pounds / (all - waits).max(pounds) } else { 0.0 };
+        let row = Held { beasts: part(row.beasts, self.worth[0] - self.of_the_farm(), waits[0]), ricks: part(row.ricks, self.worth[1], waits[1]), ..*row };
         for h in &mut self.held { (h.beasts, h.ricks) = (h.beasts * (1.0 - row.beasts), h.ricks * (1.0 - row.ricks)); }
         self.enters(group, &row);
     }

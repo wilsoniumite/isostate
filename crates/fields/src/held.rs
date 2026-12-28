@@ -651,9 +651,11 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
     // Families who have come along with their land work what they worked. What nobody has claimed by
     // now is free.
     let (mut left, mut left_own) = (0.0f32, 0.0f32);
+    let mut waits = s.waits();
     for (since, row) in std::mem::take(&mut s.comes) {
         if here.binary_search_by_key(&row.group, |x| x.0).is_ok() {
-            s.comes_in(row.group, &row);
+            waits = [waits[0] - row.beasts, waits[1] - row.ricks];
+            s.comes_in(row.group, &row, waits);
         } else if look.day - since > CLAIMED_WITHIN {
             (left, left_own) = (left + row.ha, left_own + row.owned);
         } else {
@@ -982,6 +984,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
     part(&mut old.over, &mut new.over);
     part(&mut old.owes, &mut new.owes);
     part(&mut old.turned, &mut new.turned);
+    for (from, to) in old.worth.iter_mut().zip(&mut new.worth) { part(from, to); }
     part(&mut old.given, &mut new.given);
     let [a, b] = &mut old.barn;
     let [c, d] = &mut new.barn;
@@ -997,7 +1000,10 @@ pub(crate) fn along(f: &mut Fields, from: GroupId, to: GroupId, town: TownId) {
     let (theirs, others) = std::mem::take(&mut s.comes).into_iter().partition(|c: &(Day, Held)| c.1.group == from);
     s.comes = others;
     let theirs: Vec<(Day, Held)> = theirs;
-    for (_, row) in &theirs { s.comes_in(to, row); }
+    for (n, (_, row)) in theirs.iter().enumerate() {
+        let waits = theirs[n + 1..].iter().fold(s.waits(), |w, c| [w[0] + c.1.beasts, w[1] + c.1.ricks]);
+        s.comes_in(to, row, waits);
+    }
 }
 
 // ---------------------------------------------------------------- free ground
