@@ -1283,7 +1283,7 @@ fn common() -> Result<&'static Common, String> {
             let region = super::setup::cut_from(&planet, &facts, SMALL.0, SMALL.1);
             // The unseen years only take time here.
             let beginning = Beginning { years_before: 0, ..Beginning::default() };
-            Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None }, took })
+            Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None, anew: false }, took })
         })
         .as_ref()
         .map_err(String::clone)
@@ -1292,7 +1292,7 @@ fn common() -> Result<&'static Common, String> {
 impl Common {
     fn starting(&self, start: Start) -> Setup {
         let s = &self.setup;
-        Setup { words: s.words.clone(), facts: s.facts.clone(), planet: s.planet.clone(), region: s.region.clone(), beginning: Beginning { start, ..s.beginning.clone() }, givens: s.givens.clone(), take_up: None }
+        Setup { words: s.words.clone(), facts: s.facts.clone(), planet: s.planet.clone(), region: s.region.clone(), beginning: Beginning { start, ..s.beginning.clone() }, givens: s.givens.clone(), take_up: None, anew: false }
     }
 }
 

@@ -950,7 +950,7 @@ fn ends_of(look: &Look, kind: &WayKind, tonnes: f64, people: f64) -> Vec<(BuildI
             if people > 0.0 || tonnes <= 0.0 { add(named.station, people / 365.0 / look.given(&given::STATION_DAY), SiteUse::Station); }
             if tonnes > 0.0 { add(named.goods_yard, tonnes / 365.0 / look.given(&given::GOODS_DAY), SiteUse::Station); }
         }
-        Medium::Canal => add(named.quay, tonnes / look.given(&given::QUAY_T), SiteUse::Harbour),
+        Medium::Canal => add(named.wharf.or(named.quay), tonnes / look.given(&given::QUAY_T), SiteUse::Harbour),
         Medium::Air => add(named.airfield, people / 1_000_000.0, SiteUse::Station),
         Medium::Road | Medium::River | Medium::Sea | Medium::Pipe | Medium::Wire => {}
     }

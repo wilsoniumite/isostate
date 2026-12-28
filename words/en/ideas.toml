@@ -982,6 +982,7 @@
 "build.canal_metre" = "Canal"
 "build.lock" = "Lock"
 "build.quay_metre" = "Quay"
+"build.wharf_metre" = "Wharf"
 "build.dock" = "Dock"
 "build.ferry_landing" = "Ferry landing"
 "build.container_port" = "Container port"

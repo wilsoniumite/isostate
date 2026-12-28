@@ -109,6 +109,8 @@ pub(crate) struct Bill<'a> {
     pub steepest: f64,
     pub tightest: f64,
     leans: f64,
+    /// Of a canal: how deep its water stands, and how wide its bed is at the bottom.
+    channel: Option<[f64; 2]>,
     /// Draining a square metre of marsh, as cubic metres of digging.
     drain: f64,
 }
@@ -165,6 +167,7 @@ impl<'a> Bill<'a> {
             steepest: if locks { LOCK_RISE_M.value / LOCK_LONG_M.value } else { kind.steepest.max(0.001) },
             tightest: kind.tightest_m.max(0.5),
             leans: land::BATTER.value,
+            channel: locks.then(|| [CHANNEL_DEEP_M.value, (kind.wide_m - CHANNEL_EDGE_M.value - 2.0 * land::BATTER.value * CHANNEL_DEEP_M.value).max(1.0)]),
             drain: land::DRAIN_HOURS.value / DIG_HOURS.value,
         })
     }
@@ -194,6 +197,7 @@ impl<'a> Bill<'a> {
             e.bank = off * (w + lean * off);
             e.wide = w + 2.0 * lean * off;
         }
+        if let Some(channel) = self.channel { self.channel_dug(channel, off, cover, &mut e); }
         // Along a hillside the upper half is cut and the lower half filled. Where the slope
         // is nearly as steep as the earth can lie, a wall holds it.
         let across = side * self.leans;
@@ -203,6 +207,22 @@ impl<'a> Bill<'a> {
         e.bank += bench;
         if across > 0.8 { e.wall = w * side / 2.0; }
         e
+    }
+
+    /// The bed of a canal is dug: `off` is where its water stands. In a cutting all of it lies below what was dug already. Where the
+    /// water stands above the ground, the bed is dug as far down as is lacking, and its sides are banks for which that is just what is wanted. So
+    /// over level fields a canal lies half in the ground and half between its banks.
+    fn channel_dug(&self, [deep, floor]: [f64; 2], off: f64, cover: f64, e: &mut Earth) {
+        let holds = |d: f64| d * (floor + self.leans * d);
+        let below = (deep - off.max(0.0)).max(0.0);
+        let dug = holds(below);
+        // What of it lies in rock.
+        let over = (-off).max(0.0);
+        let hard = if below > 0.0 { 1.0 - ((cover - over) / below).clamp(0.0, 1.0) } else { 0.0 };
+        e.soft += dug * (1.0 - hard);
+        e.hard += dug * hard;
+        // Where a bank was reckoned as one piece the water stands now.
+        if off > 0.0 { e.bank = (e.bank - (holds(deep) - dug)).max(0.0); }
     }
 
     pub fn dig_soft(&self) -> f64 { self.soft }

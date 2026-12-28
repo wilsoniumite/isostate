@@ -349,6 +349,22 @@ impl World {
     pub fn keep_year(&self) -> Vec<u8> { kept::keep_year(self) }
     /// A world again, from its ground and what [`World::keep_year`] gave.
     pub fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch_year(ground, bytes) }
+    /// Goes on by other facts than those it was lived with: a trial of a number, from a day on that took hours to come to. Whatever was
+    /// there has to stand in the same place in both. What only came in at the end does no harm.
+    pub fn go_by(&mut self, facts: Arc<Catalogue>) -> Result<(), String> {
+        fn same<I: Copy + PartialEq>(what: &str, old: &std::collections::BTreeMap<String, I>, new: &std::collections::BTreeMap<String, I>) -> Result<(), String> {
+            old.iter().find(|(key, id)| new.get(*key) != Some(id)).map_or(Ok(()), |(key, _)| Err(format!("{what} {key} stands at another place in these facts, or is gone")))
+        }
+        let (old, new) = (&self.facts.find, &facts.find);
+        same("the good", &old.good, &new.good)?;
+        same("the build", &old.build, &new.build)?;
+        same("the trade", &old.trade, &new.trade)?;
+        if self.facts.recipes.len() > facts.recipes.len() || self.facts.wares.len() != facts.wares.len() || self.facts.ideas.len() > facts.ideas.len() { return Err("these facts have other recipes, wares or ideas".to_string()); }
+        self.ground = Arc::new(Ground { land: self.ground.land.clone(), facts: Arc::clone(&facts) });
+        self.facts = facts;
+        self.wake();
+        Ok(())
+    }
 
     /// Two worlds of one beginning that agree on it are the same to the last bit, and kept alike. The number [`FORM`] is not in
     /// it: that somebody raised it changes nobody's life. Whether two that are kept otherwise tell the same, `Record::says` knows.

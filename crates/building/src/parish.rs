@@ -150,8 +150,10 @@ impl Building {
         let Some(rate) = roads::rate(look, town, kind) else { return Err((NoQuay::NoLoads, [tonnes, 0.0, 0.0])) };
 
         let named = Named::of(look.facts);
+        // Boats on a river draw a metre, and ships at sea several.
+        let by_river = look.facts.way_kinds.get(kind).is_some_and(|k| k.medium == Medium::River);
         let choices = [
-            (named.quay, look.given(&given::QUAY_T), look.given(&given::QUAY_SAVES)),
+            (if by_river { named.wharf.or(named.quay) } else { named.quay }, look.given(&given::QUAY_T), look.given(&given::QUAY_SAVES)),
             (named.dock, look.given(&given::DOCK_T), look.given(&given::DOCK_SAVES)),
             (named.container_port, look.given(&given::PORT_T), look.given(&given::PORT_SAVES)),
         ];

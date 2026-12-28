@@ -290,6 +290,7 @@ pub(crate) fn begin(setup: &Setup) -> Result<World, String> {
     if let Some(file) = &setup.take_up {
         let bytes = std::fs::read(file).map_err(|e| format!("{}: {e}", file.display()))?;
         let mut world = World::fetch(&bytes).map_err(|e| format!("{}: {e}", file.display()))?;
+        if setup.anew { world.go_by(setup.facts.clone())?; }
         let mut changes: Vec<EditWhat> = setup.givens.changed().map(|(key, value)| EditWhat::Given { key: key.to_string(), value }).collect();
         // The history has begun already, so another luck is one coin in another purse.
         if setup.beginning.seed > 1 { changes.push(EditWhat::OneCoin { luck: setup.beginning.seed }); }
