@@ -105,7 +105,7 @@ impl Towns {
             }
         }
         while self.streets.len() <= id.index() { self.streets.add(None); }
-        self.streets[id] = Some(Along { town, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None });
+        self.streets[id] = Some(Along { town, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None, no_way: None });
         put_in(&mut self.towns[town].streets, id);
         if let Some(v) = village { put_in(&mut self.villages[v].streets, id); }
         // Laid for one town and come to another: the land hears whose it is.

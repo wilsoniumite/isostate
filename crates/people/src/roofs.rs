@@ -35,7 +35,7 @@
 use crate::TAG_ROOMS;
 use crate::given::*;
 use crate::group::Group;
-use crate::near::ON_THE_LAND;
+use crate::near::{IN_TOWN, ON_THE_LAND};
 use crate::purse::units;
 use crate::town::{Ctx, Out, Town};
 use base::*;
@@ -75,6 +75,8 @@ pub(crate) struct Roofs {
 
 impl Roofs {
     pub fn rooms(&self) -> f32 { self.farm[0] + self.street[0] }
+    /// And so many hearths have one of them for their home.
+    fn houses(&self) -> f64 { (self.farm[1] + self.street[1]) as f64 }
     /// So large a part of the houses goes along with its people, or stays. Both go on with the house that they were putting up, with what they
     /// have ordered, and with where they sleep.
     pub fn keeps_part(&mut self, by: f32) {
@@ -123,6 +125,41 @@ impl Group {
 
 /// Of the hearths of a group, the part that has no house of its own.
 pub(crate) fn tenants(g: &Group) -> f64 { (1.0 - (g.sums.roofs.farm[1] + g.sums.roofs.street[1]) as f64 / g.hearths().max(1e-6)).max(0.0) }
+
+/// Of the hearths of a group, the part that has a house of its own in the streets, and the part that has it in a lane or on a farm.
+fn owners(ctx: &Ctx, g: &Group) -> [f64; 2] {
+    let [_, _, inside] = ctx.look.board.at_home.get(g.id).copied().unwrap_or_default();
+    let streets = (inside / g.sums.roofs.street[0].max(1e-6)).clamp(0.0, 1.0) as f64;
+    let part = 1.0 / (g.hearths().max(1e-6)).max((g.sums.roofs.farm[1] + g.sums.roofs.street[1]) as f64);
+    [g.sums.roofs.street[1] as f64 * streets * part, (g.sums.roofs.street[1] as f64 * (1.0 - streets) + g.sums.roofs.farm[1] as f64) * part]
+}
+
+/// Of the hearths of a group, the part that has a house of its own in the one place and has had its work in the other for some months: those who should have a room in the streets, and those
+/// who should have one in the lanes. A clothier whose cottage is in a village and whose work has come to be in the town takes a room there and lets the cottage.
+pub(crate) fn moves_to_work(ctx: &Ctx, g: &Group) -> [f64; 2] {
+    let [streets, lanes] = owners(ctx, g);
+    [lanes * g.means.near[IN_TOWN] as f64, streets * g.means.near[ON_THE_LAND] as f64]
+}
+
+/// Whoever has taken a room by his work leaves the house that he has elsewhere, and from then on it is let or sold like any other. One family has one home: as many houses go as there
+/// are more of them, with the rooms that others of the group rent, than families.
+fn leaves_his_house(ctx: &Ctx, town: TownId, g: &Group, homes: f64, tray: &mut Tray) {
+    if g.sums.roofs.street[1] < 1.0 || !ctx.luck(g.key, "lets the house he has left").happens(1.0 / 4.0) { return; }
+    let Some(room) = ctx.kit.room else { return };
+    let each = (g.sums.wants[room].plan as f64 / homes.max(1e-6)).max(0.2);
+    let rent = g.sums.leased.map(|n| n as f64 / each);
+    let mut over = (g.sums.roofs.houses() + rent[0] + rent[1] - homes).max(0.0).floor() as u32;
+    for (here, theirs) in [IN_TOWN, ON_THE_LAND].into_iter().zip(rent) {
+        let mut moved = over.min(theirs.min(homes * g.means.near[here] as f64) as u32);
+        if moved == 0 { continue; }
+        for (street, h) in own_rows(ctx, town, g).into_iter().filter(|x| crate::near::place_of(&ctx.look, x.0) != here) {
+            let less = moved.min(h.own);
+            if less == 0 { continue; }
+            (moved, over) = (moved - less, over - less);
+            tray.ground(g.party(), TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - less });
+        }
+    }
+}
 
 /// Hearths that need a roof of their own: servants sleep where they serve.
 fn homes(ctx: &Ctx, g: &Group) -> f64 { g.hearths() * (1.0 - crate::servants::live_in(ctx, g)) }
@@ -201,11 +238,31 @@ fn sleeps(ctx: &Ctx, g: &Group) -> f64 { g.heads() as f64 * (1.0 - crate::servan
 /// Is the ground of this month hard with frost?
 fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 
+/// Is there no room to let in this town for a group that lacks so many: fewer stand empty than all who sleep in the open here would fill, or they have looked for some
+/// weeks in vain, or one would take more of what a home has in a year than anybody gives for his rent? Then whoever has none puts one up himself.
+pub(crate) fn none_to_let(ctx: &Ctx, town: &Town, g: &Group, lack: f64) -> bool {
+    let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
+    let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
+    let too_dear = town.shelf.rents[ON_THE_LAND].min(town.shelf.rents[IN_TOWN]) * 12.0 > ctx.given(&RENT_AT_MOST) * g.yearly() / homes(ctx, g).max(1.0);
+    in_vain || too_dear || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack))
+}
+
 /// Pounds a year that a room of such a house comes to for this group, if it has the use of it for so many
 /// years, and the coin that each house takes, as far as what it needs from a shop is to be had.
-fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) {
+fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) { a_room_at(ctx, town, g, c, years, (g.sums.own.hour as f64).max(0.0)) }
+
+/// Pounds a year that a room of one's own comes to in the cheapest house that a family here puts up without a mason and without coin: the most that anybody gives for one that is
+/// to let because he has to have one. The hours go at the common wage, for as much is paid for them in a house that somebody else has built. And a room to let is the better one.
+pub(crate) fn room_of_his_own(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let hour = crate::working::common_hour(ctx, town);
+    let worse = |c: &CabinLine| if ctx.look.facts.builds[c.build].for_oneself { 1.0 + ctx.given(&CABINS_ARE_WORSE) } else { 1.0 };
+    let cabins = ctx.look.board.cabins.get(town.id).map_or(&[][..], |c| c);
+    cabins.iter().filter(|c| c.coin <= 0.0).map(|c| a_room_at(ctx, town, g, c, c.years as f64, hour).0 * worse(c)).filter(|a| *a > 0.0).fold(f64::INFINITY, f64::min)
+}
+
+/// The same with an hour of his at so many pounds.
+fn a_room_at(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64, hour: f64) -> (f64, f64) {
     let coin: f64 = c.buys.iter().map(|(good, n)| *n as f64 * asked(ctx, town.id, *good).unwrap_or(0.0)).sum();
-    let hour = (g.sums.own.hour as f64).max(0.0);
     let coin = coin + c.coin as f64;
     let whole = c.hours as f64 * hour + coin;
     ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
@@ -259,9 +316,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Whoever is short of a roof has no time to compare: he looks for a room every week, and meanwhile builds.
     // Whoever has no ground builds only where nobody has a room to let: fewer stand empty than all who sleep
     // in the open here would fill, or he has looked for some weeks in vain.
-    let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
-    let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
-    let none_to_let = in_vain || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack));
+    let none_to_let = none_to_let(ctx, town, g, lack);
     // Who still lives in the lane of a neighbouring district looks for his next room here, and where there is none
     // he does not wait until the lease is over.
     if none_to_let { lack = lack.max(homes - g.sums.rooms as f64 + left_behind(ctx, town.id, g)); }
@@ -464,6 +519,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
         }
         return;
     }
+    leaves_his_house(ctx, town.id, g, homes, tray);
     if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.means.hungry_months > 0.5 || g.habits.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
     let let_to_them = (g.sums.rooms - g.sums.roofs.rooms()).max(0.0) as f64;
     if let_to_them < 1.0 { return; }
@@ -494,7 +550,9 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let price = n as f64 * h.price as f64;
     // Whoever has it all pays it all.
     let pays = if spare >= price { price } else { price * on.down };
-    tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(ctx.kit.rooms) });
+    // The price of a house is no rent, and nobody who has sold one lives from it (`income_of`): it goes by the plot on which it stands, as that of half-built walls does.
+    let plot = ctx.look.facts.ware(facts::Ware::Ground(facts::GroundKind::Town));
+    tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(plot) });
     let left_on_it = Coin::from_f64(price - pays);
     if left_on_it.to_f64() >= ctx.given(&cost::LEAST_LOAN) {
         let days = (on.years * calendar::DAYS_IN_YEAR as f64) as i32;

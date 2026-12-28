@@ -151,6 +151,9 @@ pub(crate) fn times(b: &Build, storeys: u32) -> f64 {
     storeys as f64 / ((lo + hi) / 2.0)
 }
 
+/// Metres of a street that a house of a kind takes. What is put into old walls takes none.
+pub(crate) fn front_of(b: &Build) -> f64 { if b.within { 0.0 } else { land::plot_of(b).front_m } }
+
 /// Rooms in one house of a kind at a height.
 pub(crate) fn rooms_in(all: &Catalogue, build: BuildId, storeys: u8) -> f64 { cost::rooms_in(all, build, storeys) }
 

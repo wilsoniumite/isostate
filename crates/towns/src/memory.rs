@@ -88,6 +88,8 @@ pub(crate) struct Town {
     pub hall: Option<SiteId>,
     /// Hands that could keep a market here, and merchants who have a store in it, when it last asked itself.
     pub keepers: (f32, u16),
+    /// When somebody last looked in vain for a field beside the town through which a street could go.
+    pub no_field: Option<Day>,
 }
 
 impl Town {
@@ -101,7 +103,7 @@ impl Town {
             offers: Vec::new(), looked: None, reach: 1.0,
             way_km: 0.0, trips: 0.0,
             lets: Vec::new(), rooms: 0.0, empty: 0.0, lanes: [0.0; 2], on_lease: [0.0; 2], built_m2: 0, streets_m: 0.0,
-            people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None, hall: None, keepers: (0.0, 0),
+            people: 0, country: 0, out: [0.0; board::LIVINGS.len()], counted: false, inside: 0.0, most: (0, day), poor_since: None, hall: None, keepers: (0.0, 0), no_field: None,
         }
     }
     pub fn stands(&self) -> bool { self.gone.is_none() }
@@ -185,7 +187,7 @@ pub(crate) struct Let { pub deal: DealId, pub street: StreetId, pub rooms: f32, 
 
 /// Houses the builders were told of, which are not on their page yet.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Called { pub since: Day, pub town: TownId, pub street: StreetId, pub rooms: f32, pub m2: f32 }
+pub(crate) struct Called { pub since: Day, pub town: TownId, pub street: StreetId, pub rooms: f32, pub front_m: f32 }
 
 /// Houses that were finished in a town these last years, or given up half built, and how many months it took from
 /// the day they were ordered. It is from these, and from those that still stand open, that people know how long
@@ -208,6 +210,8 @@ pub(crate) struct Along {
     pub asked: Option<Day>,
     pub empty_since: Option<Day>,
     pub clearing: Option<Clearing>,
+    /// When somebody last looked in vain for a way for another street from here.
+    pub no_way: Option<Day>,
 }
 
 /// Houses that are let no more, because something better is to stand there.
