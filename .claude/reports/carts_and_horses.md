@@ -179,3 +179,65 @@ All of the 35 passed, in 162 s
 - D:/WS/isostate-work/scratch/carts-and-horses-eyes/pics/good_cart.png
 - D:/WS/isostate-work/scratch/carts-and-horses-eyes/pics/news_all.png
 - D:/WS/isostate-work/scratch/carts-and-horses-eyes/pics/news.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **What a yard cannot carry** (25 December, `trade/carrier.rs`). A carrier with a last plank of a barge kept his loads for fourteen years, where one without any handed them to the next town.
+  What his family itself can drive goes on any day now (`look_over`). That he buys carts and hires hands for what waits at his door, and not only for what he carried last month, sounds
+  right and was tried for five years on planets 5 and 7 with two kinds of luck: the roads carried an eighth less, so it is out again, and nobody has looked why. Towns just founded still
+  say that loads wait for hundreds of days (Broadholt and Eadforce on planet 5, up to 1,500 on the mean of a year).
+
+  **After the piece `carts-and-horses`**, mean of four kinds of luck on two small regions (`iso-run gaps`). Three figures stand in each place: the program that the piece began from; the same with
+  its mends; and with `own_roof` merged as well and its last mend, that merchants and farmers go by what a market says and not by what a crumb fetched there (`WareLine::told`). The price of a
+  horse is that of the middle town, freight stands beside what the way costs, and a spread is as above:
+
+  | planet 7 | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | carts made | 785, 825, 840 | 44, 644, 346 | 101, 863, 703 | 120, 615, 484 | 172, 275, 122 |
+  | horses that came to market | 619, 847, 856 | 58, 168, 171 | 62, 188, 252 | 70, 104, 104 | 28, 86, 93 |
+  | pounds for a horse | 73, 559, 335 | 104, 596, 324 | 139, 583, 354 | 140, 507, 368 | 129, 438, 374 |
+  | oxen broken in | 0, 34, 0 | 0, 419, 190 | 0, 648, 1668 | 0, 560, 698 | 0, 495, 98 |
+  | freight, times its cost | 1.0, 1.3, 1.2 | 1.2, 2.8, 2.7 | 1.7, 2.3, 2.9 | 1.8, 1.8, 1.7 | 1.8, 1.4, 1.1 |
+  | tonne-kilometres a day by road | 3101, 3120, 3138 | 3024, 3149, 2950 | 2953, 4708, 3342 | 2940, 5234, 4332 | 2809, 5278, 3624 |
+  | pounds a week from town to town | 3318, 3097, 2294 | 3517, 4237, 3475 | 4308, 5506, 3435 | 4952, 6948, 2902 | 5858, 4927, 2157 |
+  | spread, maize | 0.19, 0.18, 0.14 | 0.36, 0.37, 0.29 | 0.48, 0.44, 0.42 | 0.56, 0.44, 0.48 | 0.52, 0.41, 0.51 |
+  | spread, wheat | 0.17, 0.21, 0.24 | 0.31, 0.28, 0.40 | 0.43, 0.47, 0.57 | 0.54, 0.48, 0.61 | 0.48, 0.51, 0.55 |
+  | spread, cattle | 0.45, 0.15, 0.14 | 0.39, 0.21, 0.20 | 0.37, 0.34, 0.25 | 0.82, 0.26, 0.24 | 0.30, 0.21, 0.26 |
+  | spread, meat | 0.21, 0.30, 0.25 | 0.45, 0.57, 0.56 | 0.47, 0.65, 0.64 | 0.33, 0.52, 0.53 | 0.33, 0.31, 0.30 |
+  | spread, butter and cheese | 0.12, 0.12, 0.11 | 0.23, 0.19, 0.20 | 0.28, 0.25, 0.27 | 0.23, 0.31, 0.24 | 0.24, 0.31, 0.21 |
+  | spread, firewood | 0.53, 0.49, 0.45 | 0.80, 0.63, 0.76 | 0.57, 0.74, 0.96 | 0.41, 0.69, 0.90 | 0.45, 0.71, 0.90 |
+
+  | planet 5 | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | carts made | 1338, 1417, 1422 | 225, 746, 493 | 484, 1133, 609 | 395, 719, 414 | 419, 384, 294 |
+  | horses that came to market | 1350, 1718, 1820 | 20, 324, 347 | 389, 378, 362 | 318, 239, 186 | 753, 191, 175 |
+  | pounds for a horse | 98, 194, 102 | 116, 226, 111 | 112, 225, 105 | 124, 183, 106 | 121, 156, 81 |
+  | oxen broken in | 0, 109, 1 | 0, 479, 333 | 0, 602, 1140 | 0, 970, 562 | 0, 502, 262 |
+  | freight, times its cost | 1.2, 1.6, 1.5 | 2.4, 2.7, 2.4 | 3.0, 2.3, 2.4 | 2.6, 1.6, 1.8 | 2.5, 1.2, 1.4 |
+  | tonne-kilometres a day by road | 5745, 5675, 5609 | 5822, 5530, 5222 | 6537, 7431, 5899 | 7628, 8383, 6368 | 6925, 7802, 5806 |
+  | pounds a week from town to town | 6416, 5670, 4638 | 10707, 7963, 7148 | 11610, 8455, 7295 | 11012, 9970, 8496 | 10538, 6641, 4871 |
+  | spread, maize | 0.21, 0.25, 0.23 | 0.42, 0.42, 0.35 | 0.54, 0.53, 0.43 | 0.56, 0.54, 0.47 | 0.52, 0.52, 0.48 |
+  | spread, wheat | 0.37, 0.43, 0.38 | 0.55, 0.68, 0.54 | 0.54, 0.62, 0.55 | 0.57, 0.61, 0.52 | 0.71, 0.53, 0.51 |
+  | spread, cattle | 0.59, 0.26, 0.23 | 0.51, 0.27, 0.19 | 0.53, 0.31, 0.24 | 0.44, 0.35, 0.23 | 0.51, 0.78, 0.37 |
+  | spread, meat | 0.19, 0.19, 0.23 | 0.35, 0.31, 0.27 | 0.47, 0.37, 0.32 | 0.35, 0.44, 0.44 | 0.36, 0.43, 0.53 |
+  | spread, butter and cheese | 0.07, 0.07, 0.07 | 0.14, 0.10, 0.07 | 0.14, 0.13, 0.07 | 0.12, 0.17, 0.15 | 0.23, 0.19, 0.24 |
+  | spread, firewood | 0.73, 0.57, 0.59 | 0.90, 0.40, 0.34 | 0.61, 0.42, 0.38 | 0.67, 0.39, 0.46 | 0.65, 0.41, 0.43 |
+
+  **Like with like, by a second pair of eyes** (25 December). The table sets a program with `own_roof` in it beside one without. Beside main of the same evening (with who hears whom), two kinds of luck, main first
+  and the piece after it: tonne-kilometres a day by road on planet 7 3021, 3171 | 3016, 3026 | 2518, 3418 | 2194, 4064 | 2298, 4432, and on planet 5 5958, 5642 | 5893, 5532 | 6492, 6982 | 8852, 7294 | 8237, 7538 (1750 to 1754).
+  So it was `own_roof` and not the piece that took trade away. What a tonne-kilometre is asked for, in hundredths of a pound: 0.7, 0.9 | 0.9, 2.0 | 1.2, 2.8 | 1.8, 2.1 | 2.1, 2.0 on planet 7 and 0.8, 1.4 | 1.7, 2.2 | 2.9, 3.2 |
+  2.9, 3.6 | 2.6, 2.4 on planet 5: dearer for four years and as dear in the fifth. That freight comes down to its cost is in good part because the cost has gone up, by four to nine tenths by 1754. Slower beasts are some of that,
+  and nobody has taken the rest apart. Hay at 48 pounds a tonne in 1753 and at 423 in 1754 and rice at thousands are in main as well.
+
+  Cattle lie much closer. Corn does not, beyond the noise, though carts are there and freight comes down to its cost: the want of room on the carts kept 12 to 37 in 100 of the worth of all gaps
+  from moving before and 0 to 25 after, and what is left is held by merchants who have as much on the road as they can sell or think that it would not pay. In 1750 and 1751 freight is dearer than before, since every carrier now asks for all that he lacks and farmers bring more to be carted. Rice at hundreds to thousands of
+  pounds a tonne is most of the pounds in every list of gaps. **And it is the crop that makes dung dear** on planet 5: in 1750 and 1751 a tonne of dung was worth 1.3
+  pounds on the mean and 11 at the most to whoever had rice in his fields, beside 0.1 to 0.3 with most other crops (rye and tobacco went to 12 and 6 in a few places). On planet 7 it was vegetables,
+  2.3 pounds on the mean and 26 at the most. Why rice is so dear nobody has followed.
+
+  `comparison/reading/markets.md` has no figure for how far prices lay apart between towns, and one is wanted before this is fitted. What it has fits half: tonnes fall by 1.2 to 1.5
+  in a hundred for each one in a hundred further (whole region, two runs), and Wolf found 1.36 for Germany by rail. Of what a load fetches 31 to 41 in 100 (there; in the small region 16 to 65 from one December to the next) is more than it cost
+  where it was bought, and the shop is not in that; in the America of 1869 shop, wholesale and carriage together kept 32 to 33, and the shop 23 of them. So the way and the merchant take two to
+  three times too large a part, as (a) says and as things cost too little beside wages.

@@ -168,3 +168,23 @@ All of the 20 passed, in 136 s
 - C:\Users\wilso\AppData\Local\Temp\claude\s\788085012346\scratchpad\water-wires-eyes\last\round2.png
 - C:\Users\wilso\AppData\Local\Temp\claude\s\788085012346\scratchpad\water-wires-eyes\pics\bh.png
 - C:\Users\wilso\AppData\Local\Temp\claude\s\788085012346\scratchpad\water-wires-eyes\pics\w4.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* In a hundred years of the small region of planet 7, with people living on it, nothing was laid in a
+  street: no gasworks was founded, and no council had the coin for a water works. Relief and wages
+  take all that the rate brings. (An earlier run of 105 years said nothing at all about it: the country
+  had starved, and one person was left by 1765.) Where five gasworks were put down by hand in 1750, the
+  firms of three laid mains of their own by 1753, 2.3 km in 17 streets of Greyclearing, and about a
+  quarter of the homes before them were joined twelve years later. In a second such run no firm did.
+* River walls wait for coin as well. With 80,000 pounds a month given to each council and floods made five
+  times as frequent, some twenty to forty went up in two years, round villages and before towns; by
+  themselves four in eight years of planet 3 at one time, and none in twelve since the first day has its
+  plan. Each stretch of river asks for itself, so two walls may close round one village.
+* Farmers begin dams for their fields (two on planet 1 in 1757, one on planet 3 in 1758) and give them up
+  within weeks as too dear, before anything is bought. The bill follows the price of clay and stone, and
+  that moves by a factor of three to fifty between the plan and the first look at the market: 4,800
+  pounds and then 249,000, 54,000 and then 133,000. In eight years such dams were reckoned at anything
+  from 2,000 pounds to 1.3 million. The same prices decide on every river wall. No lake stands for fields.

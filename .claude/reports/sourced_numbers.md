@@ -159,3 +159,17 @@ passed 33.5 s a region begins settled and lives: 5 towns, until 1750-03-31 | pas
 
 **pictures**
 
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Goods weigh too little against wages**, as `comparison/reading/ways.md` says too. By `iso-run matter --real` things come to 0.28 of what they sold for, in the middle of sixteen, when the price is turned into hours by a labourer's wage: corn and coal of 1750, tunnels and a lock 0.28 to 0.47, bricks 0.57, but bar iron 0.19, steel rails of 1902 0.13, a tramway 0.12, meat 0.10 and light in 1800 0.03. A sum in hours leaves out the road between one works and the next, stocks that lie about, merchants, taxes and tithe, and the land that lies fallow beside the corn. The region adds all of these by itself when it runs; nobody has yet looked at how much of the gap is left then. **In a region that runs nothing can be read of it yet** (24 December 2026, with posted prices, small region of planet 7, the last price at eight year's ends over the common wage of that day, in hours a tonne): bricks 190 to 540 (really 28), wrought iron 840 to 15,700 (3,165), wheat 23 to 200 (1,527), oats 1,500 to 23,400 (912), a tonne-kilometre by road 5 to 20, or 9 to 32 hours a ton-mile (really 3 to 4), where the sum in hours says 0.8. So what is made and what is carried stand far above life and corn far below it, and none of that says whether the hours in the facts are right. Horses, where one is sold at all, go at 110 to 600 pounds and once at 600,000, where 15 are usual; I take that for the main reason why carting is dear.
+
+* **The land** (planet, 23 December 2026). The causes are real, the sizes were chosen by trying
+  some eighty mixtures on planets 1 to 8 and looked at once more on 9 to 16: SWELL 500, SWELLS_LAST
+  15, HEAT_LIFTS 1000 (1,600 by memory of the source), CUTS_SHALE 1 (granite is then cut at a third
+  of the least its source gives), CHALK_FALLS 20, STREAM_BEGINS 100, MELTS 20, HILLSIDE_KM2 2,
+  CREEPS 0.1. Middle height is 217 m where the Earth has 376, land over 2,000 m 1 part in 100 where
+  it has 6, coal under 2.4 parts in 100 where page 3 says 4. The builder's guess at the next cause:
+  the floor of the sea grows too old (270 to 310 million years, the Earth's 60 to 80), so little of
+  it sinks and arcs add little new land. That would move the continents.

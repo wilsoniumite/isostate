@@ -175,3 +175,36 @@ All of the 22 passed, in 74 s
 - D:/WS/isostate-work/scratch/households-eyes/pics/law_on_womens_pay.png
 - D:/WS/isostate-work/scratch/households-eyes/pics/law/work_of_a_group.png
 - D:/WS/isostate-work/scratch/households-eyes/pics/law/law_on_womens_pay.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **What a household does with a shilling and an hour** (24 December, `people` shelf, purse, using, hours). (a) **Cloth is
+  wanted now, and less of it is made than wanted.** The plan of the first day gives the wheel and the loom their work again. In
+  a region the makers used to fall away within months: weavers waited for the milk in which linen is bleached, and eighty-five
+  groups doubled thread that nobody spun. Both are mended (`making.rs`: what wears holds up nothing; a bench makes its own stuff where
+  nobody has it for a sensible price, and reckons with what can be had). In the small region of planet 7 people buy half as much
+  clothing at the end of 1750 as the plan has, at twelve times its price, beside 40,000 hands who look for work. A group
+  sits at several benches since, and a part of those at one leaves it at a time. (b) The
+  weights of the wants follow from budgets that were read, but at prices of a unit of which only those of food were
+  read; the rest are from memory. The shares in a game follow what things cost there: drink costs a sixth of its true
+  price in work and takes one to three in a hundred and not eleven. (c) How soon somebody tires who has only the least (`TIRED`, `RESTED`) is from
+  memory of Fogel, and it makes hunger worse: whoever eats too little earns less. (d) The split of the gap in women's
+  pay between strength and closed doors (`WEAKER`, `KEPT_DOWN`) is half and half by choice. (e) The women of a group fall back
+  on a trade of their own now (`Group::hers`) and crowd into those that ask for little strength; that this presses the pay there has not been
+  looked at over years, nor how much of `KEPT_DOWN` it makes needless. (f) What a clean house does for health
+  (`CLEAN_SAVES`), a hot dinner for the table (`HOT_DINNERS`) and a good table for the sick (`TABLE_HELPS`) are guesses; no run has
+  been long enough to show them. (g) No stove but those three takes a fuel of its own; peat and brown coal have only the open fire. (h) **Beer is drunk less than before**, and
+  not more: the plan of the first day has 9 kilograms a head where it had 47 without this piece, since the table and the coat take the coin. In June 1750
+  the largest group of the small region meant to give half of its purse to drink, because tea was the only one on sale: a want that is soon met
+  (`sates` 2 for drink) takes more of a purse the dearer it is, and nothing says that it can be done without. (i) **Nearly half of the rooms stand empty on the first
+  morning**, 474,000 of 1.12 million on the whole of planet 7, where it was 1 in 100. `towns` lays out nine rooms to ten people (`ROOMS_A_HEAD`), and people want six, at
+  200 hours of work a room (`FIRST_ROOM_HOURS`, from memory). At 85 hours they want as many as stand, for 7 in 100 of a labourer's purse, which is what
+  the page has. The plan finds the rent of a field and not that of a room: it should. (j) **The year of work shortens from the first month on**, by some eighteen hours a year in the
+  small region (2,668 to 2,577 in five), and Mondays off grow from 32 to 40, where the sources have them go until 1800. An hour's pay buys about as much worth as an hour of
+  rest there, and people go out for it at 1.7 times that (`TOIL`). (k) **What the ground leaves is dear in the plan and reaches nobody.** It is 1,070 hours of common work a hectare farmed on the
+  whole of planet 7, 240 without this piece, and England paid some 280: people want meat, and meat takes ground. But those who own stand at the least that the plan allows them
+  (`works/usual.rs`, two in a hundred of what the others earn), at four pounds a head; it was 75 before the harvests came in, and is 10 without this piece. (l) A purse that does not reach
+  for the least is planned to half as much again as it holds: bread for all of the coin set aside for it, and bacon beside it. (m) More than half of the clothes in the plan are of skins.
+  (n) The year of work has been watched through three centuries on its own only (`iso-run purse --hours`), and in a region for five years.

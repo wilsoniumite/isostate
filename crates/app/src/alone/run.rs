@@ -4,7 +4,7 @@
 use super::Command;
 use super::args::Args;
 use super::edits::Edits;
-use super::figures::{Column, Paper, Row, USUAL, short};
+use super::figures::{Column, Marks, Paper, Row, USUAL, short};
 use super::names::{Plain, Telling, written};
 use super::setup::{Setup, setup_help};
 use super::stopwatch::{self, Sheet as Watched};
@@ -37,7 +37,11 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --every N           prints only every Nth year; the file has them all
   --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets
   --marks             a fingerprint of the whole region at the end of each year. Two runs
-                      are the same history for as long as theirs agree
+                      are the same history for as long as theirs agree. With --out two more: of
+                      all that the record tells, which stays when the same things are only kept in
+                      another form; and of what it tells of towns and the region, which stays
+                      when works or families are numbered anew. What each figure said in each
+                      month goes into FILE.told. `tools/alike.sh` holds two programs together by them
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
   --news X            tells what happened, from this weight up (1 is ordinary)
   --books             at the end: coin, the largest payments, goods made and used, and what still stands
@@ -179,6 +183,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let last = asked.days.map_or_else(|| Day::of(asked.to, Month(0), 1), |n| world.today() + 1 + n);
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut stopped = None;
+    let mut said = Vec::new();
     while world.today() + 1 < last {
         let day = world.today() + 1;
         let edits = asked.edits.on(day, &world);
@@ -210,7 +215,7 @@ fn run(args: &mut Args) -> Result<(), String> {
             let row = Row {
                 year: day.year(),
                 seconds: living,
-                mark: asked.marks.then(|| world.fingerprint()),
+                mark: asked.marks.then(|| Marks::of(&world, &record, day.year(), &mut said)),
                 values: asked.columns.iter().map(|c| c.value(&record, world.board(), day)).collect(),
             };
             let print = (row.year - calendar::FIRST_YEAR) % asked.every == 0 || day + 1 >= last;
@@ -225,7 +230,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
 
     // What there is, is written, also when it came to a stop: that is when it is wanted.
-    if let Some(out) = &asked.out { paper.write(out)?; }
+    if let Some(out) = &asked.out {
+        paper.write(out)?;
+        if asked.marks { Paper::write_told(out, &said)?; }
+    }
     if asked.days.is_none() { speed(&paper, keeping); }
     if asked.stopwatch {
         watched.end();
@@ -311,7 +319,7 @@ fn print_head(heads: &[String]) {
 
 fn print_row(row: &Row) {
     let cells: String = row.values.iter().map(|v| format!(" {:>12}", short(*v))).collect();
-    let mark = row.mark.map(|m| format!("  {m:016x}")).unwrap_or_default();
+    let mark = row.mark.map(|m| format!("  {:016x}", m.exact)).unwrap_or_default();
     println!("{} {:>7.2}{cells}{mark}", row.year, row.seconds);
 }
 

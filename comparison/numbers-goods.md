@@ -112,4 +112,4 @@ I held the new heats of forming against the old copy of the American tables. Of 
 - **Say what was assumed.** About a dozen of my 38 rows rest on an assumed working day or year.
 - **Open one count of a real workshop for each trade** before tuning. Four such counts, for clay and glass, are what showed the widest gaps here.
 
-The old game has files on the eleven missing chemicals. They are named at the foot of [matter.md](matter.md). I took nothing from them.
+The old game has files on the eleven missing chemicals. They are named at the foot of [matter.md](../archive/comparison/matter.md). I took nothing from them.
