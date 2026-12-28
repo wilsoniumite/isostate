@@ -32,3 +32,6 @@
 * **Used-up heaps stay on the list of pits** (189,291 of 195,636 rows, 1854). They can go once the line above is mended | works/commons.rs, `places_of` | small | tried on 28 Dec: another history in the first year | look-speed
 * **Where a household that is gone still has a field it is ploughed by the hours that it had**, a hundred years on | fields/held.rs, `hands` | small | about 1 of 43,000 hours a day in a town of 1843 | look-speed
 * **A menders' yard has some 1,500 orders open, nearly all done but for a pane or some lead** (113,336 in 76 yards, 1854) | building/menders.rs, `closes` | hard ground | building/menders.json of laid/state-last | look-speed
+* **Nothing in the game can use a pumping engine: 34 ways to make one, an idea and a picture.** And the voltaic battery opens nothing | `facts/goods/machine.toml`; `facts/ideas` | broken | `iso-run never --static` | never_and_without
+* **What stopped a thing forty years ago nobody wrote down**: `iso-run never` asks the last evening, but for lines that were walked and companies | app/alone/never.rs, `founders_say` | not there yet | read in the code | never_and_without
+* **Which council would build a library or a well by a bore, and why none does, no part can say** ("nobody ever ordered one") | state/build.rs | not there yet | `iso-run never`, the long game | never_and_without

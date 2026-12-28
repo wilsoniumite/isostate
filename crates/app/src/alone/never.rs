@@ -467,7 +467,7 @@ impl<'a> Seen<'a> {
         let mut line = Line { of, name: g.name.clone(), could: self.good[good.index()].as_ref().ok().copied(), was, much: made.values().next_back().map_or(String::new(), |x| format!("{} in the last year", few(*x))), gate: Gate::None, says: String::new(), size: 0.0 };
         if was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
         if let Err(why) = &self.good[good.index()] { line.gate = if *why == Gate::None { Gate::Says("nobody knows how it could be had".into()) } else { why.clone() }; return line; }
-        if self.facts.find.raw[good] && !self.facts.ores.iter().any(|(_, o)| o.good == good) { line.gate = Gate::Says("nobody grows or keeps it here".into()); return line; }
+        if self.facts.find.raw[good] && !self.facts.ores.iter().any(|(_, o)| o.good == good) { line.gate = Gate::Says("nobody grows, keeps or gathers it here".into()); return line; }
         let who = self.would_give(good);
         let (most, many) = who.values().fold((0.0f64, 0.0), |a, x| (a.0.max(x.0), a.1 + x.1));
         let vain = self.asked_in_vain(good, never);
@@ -501,7 +501,7 @@ impl<'a> Seen<'a> {
         }
         // Nobody asks for a machine that he has reckoned and found too dear.
         let users = self.users_of(good);
-        if let Some((could, why, hands)) = users { line.size = could; line.says += &format!("; of {} hands whose work it would change {} have none, most of them since {}", few(could), few(hands), because(why)); }
+        if let Some((could, why, hands)) = users { line.size = could; line.says += &format!("; of {} hands whose work it would change {} have none since {}", few(could), few(hands), because(why)); }
         line.gate = if !self.used.contains(&good) { Gate::Says("nothing in the game can use it".into()) }
             else if users.is_some_and(|u| u.1 == WhyNot::TooDear) && least > most { Gate::Dear(main) }
             else if many + vain <= 0.0 { self.for_a_way(good).map_or(Gate::Says("nobody asks for it".into()), Gate::Way) }
@@ -530,8 +530,12 @@ impl<'a> Seen<'a> {
         for (w, year) in [self.first.map(|w| (w, self.years[0])), Some((self.last, self.years[1]))].into_iter().flatten() {
             for l in w.board().works.rows().iter().filter(|l| !matches!(l.state, WorksState::Rising | WorksState::Gone)) { for m in &l.makes { enter(m.recipe, year); } }
         }
-        for h in self.record.iter().flat_map(|r| r.happenings()).filter(|h| matches!(h.what, What::WorksOpened | What::WorksGrew | What::WorksChanged | What::MineSunk)) {
-            for a in &h.said.args { if let Arg::Recipe(r) = a { enter(*r, h.day.year()); } }
+        // Told is by which way a works begins or changes; after that it goes on by it for as long as it is spoken of.
+        let mut goes_by: BTreeMap<WorksId, RecipeId> = BTreeMap::new();
+        for h in self.record.iter().flat_map(|r| r.happenings()) {
+            let Some(works) = h.of.iter().find_map(|t| if let board::Thing::Works(w) = t { Some(*w) } else { None }) else { continue };
+            if matches!(h.what, What::WorksOpened | What::WorksGrew | What::WorksChanged | What::MineSunk) { for a in &h.said.args { if let Arg::Recipe(r) = a { goes_by.insert(works, *r); } } }
+            if let Some(r) = goes_by.get(&works) { enter(*r, h.day.year()); }
         }
         let ores = self.ores_here();
         // By the good and the plant it is made in: what goes in is the founder's own affair. What a family does at its own bench it is not told here again.
