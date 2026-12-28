@@ -842,6 +842,7 @@ impl Town {
         let (mut heads, mut hungry, mut grown, mut schooled, mut life) = (0.0, 0u32, 0.0, 0.0, 0.0);
         let (mut wages, mut hers) = (0.0, 0.0);
         let (mut coin, mut asks) = (0.0, 0.0);
+        let mut worked = [0.0f64; 2];
         for g in groups.iter() {
             let mut add = |born: i16, n: [u32; 2]| {
                 let step = step_of(ctx.day, born);
@@ -852,6 +853,7 @@ impl Town {
             g.kids.iter().for_each(|k| add(k.born, k.n));
             let (n, ups) = (g.heads(), g.grown_ups() as f64);
             heads += n as f64;
+            worked = std::array::from_fn(|k| worked[k] + g.works(ctx.look.books)[k]);
             lives[g.kind.lives as usize] += n as f32;
             life += g.means.life as f64 * n as f64;
             grown += ups;
@@ -923,6 +925,7 @@ impl Town {
             },
             kin: crate::news::kin(self),
             lives,
+            on_the_land: if worked[0] > 0.0 { (worked[1] / worked[0]) as f32 } else { 0.0 },
             news: self.told.week(ctx, groups, &lives),
             goes_to: crate::journeys::told(self, groups),
             about: about::of(ctx, self, groups, &ages),

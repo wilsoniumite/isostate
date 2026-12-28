@@ -1210,6 +1210,9 @@ pub struct LivingLine {
     pub kin: Vec<(TownId, f32)>,
     /// How many people live in each way, in the order of [`LIVINGS`], children among them.
     pub lives: [f32; LIVINGS.len()],
+    /// Of all hours that they work, for hire, at a bench or in a shop of their own and on ground of their own, the part that goes to fields, beasts and woods,
+    /// whoever's these are. Who lives off the land says nothing of it: he may weave half of the year, and a weaver has a cow.
+    pub on_the_land: f32,
     /// Hours in a year that somebody of each of them hears others' voices by what he has bought: letters, papers,
     /// a set. By the good, in the order of their ids.
     pub news: Vec<(GoodId, [f32; LIVINGS.len()])>,
