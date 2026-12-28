@@ -8,7 +8,7 @@
 //!   out his brothers, and nobody pays his parents. A child that stays on the land has a farm as long as that of its parents can be divided ([`heirs`]), and it chooses what to learn by
 //!   what it would have there ([`at_home`]).
 //! * **Who comes** has laid by what a holding costs that a home can live from ([`beginning`]), or he stays what he is. He weighs it once a year like any other change of trade
-//!   (`learning::change_trade`), by what he would have there himself, as a beginner, on ground that he can get. Whoever has nothing goes to work for a farmer, or out to where nobody
+//!   (`learning::change_trade`), by what he would have there himself, on ground that he can get, when he has learnt the work. Whoever has nothing goes to work for a farmer, or out to where nobody
 //!   has been, and claims what he can break ([`crate::own`]).
 //!
 //! Until 28 December 2026 whoever had idle hours became a farmer within weeks, and had an equal part of what all of them had.
