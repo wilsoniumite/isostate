@@ -246,6 +246,11 @@ impl Building {
         told
     }
 
+    /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
+    pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.day, l.end)) }
+    /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
+    pub fn ventures(&self) -> impl Iterator<Item = (WayKindId, Day, bool, usize, Day)> + '_ { self.companies.iter().map(|c| (c.kind, c.since, c.standing == company::Standing::Folded, c.links.len(), c.asked)) }
+
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
     /// What is still to be paid for a project, part by part, the coin it has, and what it takes to begin.

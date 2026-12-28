@@ -346,6 +346,9 @@ impl World {
         Some((building::by_the_gate(&look, w)?[0], self.ways.route(&self.land, gate, middle, &self.board.rates, facts::Travels::Loose, &self.facts)?))
     }
     pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
+    /// Lines that were walked, and companies that were founded for ways, since the first day ([`building::Building::walked`], [`building::Building::ventures`]).
+    pub fn lines_walked(&self) -> Vec<(WayKindId, Day, EndOfIt)> { self.parts.building.walked().collect() }
+    pub fn way_companies(&self) -> Vec<(WayKindId, Day, bool, usize, Day)> { self.parts.building.ventures().collect() }
 
     /// Everything, to be read back exactly as it was. The planet is kept by the game.
     ///
