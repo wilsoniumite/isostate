@@ -80,6 +80,7 @@ impl Trade {
             let sells = h.shelf_for(look, good, 0, &mut events);
             let s = &mut h.shelves[sells];
             s.sells += a_week as f32;
+            s.goes = s.sells;
             s.worth = fetches as f32;
             s.want = s.sells * weeks as f32;
             s.lead = (far / look.given(&A_DAY_KM) + 1.0) as f32 / 7.0;
@@ -348,6 +349,7 @@ impl Trade {
                 let s = &mut h.shelves[s];
                 let new = s.sells <= 0.0;
                 s.sells += (old.sells as f64 * part) as f32;
+                s.goes += (old.goes as f64 * part) as f32;
                 s.want += (old.want as f64 * part) as f32;
                 s.asked += old.want as f64 * part;
                 if s.worth <= 0.0 { s.worth = old.worth; }

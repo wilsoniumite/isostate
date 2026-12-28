@@ -176,6 +176,7 @@ impl House {
             // before the first cart has come.
             let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
             let custom = (s.sold - s.passed).max(0.0) as f64;
+            s.goes += ((custom - s.goes as f64) / WEEKS_IN_YEAR) as f32;
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
