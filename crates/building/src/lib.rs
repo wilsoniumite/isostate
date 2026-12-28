@@ -171,7 +171,6 @@ pub struct Building {
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,
     /// What a metre of each kind has come to beside its bare surface, in lines looked for, by how steep the ground was.
-    #[serde(deserialize_with = "promote::over_or_old")]
     over: BTreeMap<(WayKindId, u8), Beside>,
     /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
     town_works: Vec<board::TownWork>,
