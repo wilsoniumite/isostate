@@ -10,9 +10,8 @@ By Stella's goals for the first hundred years (`ROADMAP.md`), the worst first; w
 6. **People out of the fields, works.** Doors, glass and timber hold up nearly every building, and half of what wants mending is not mended | `open/towns-and-houses.md`, the first lines
 7. **Works.** Nothing ends a large works because nobody buys from it: 1,387 of 8,901 had used under 2 in 100 of what they could for ten years | look-works, no-end-for-idleness (brief `said_once`, part 4)
 8. **Investment.** Banks stopped lending on works: a clerk's hours are always shared out over 100 pounds, and a full till makes nobody ask less | look-banks, venture-loans and rates-are-a-ceiling (brief `coin_at_work`)
-9. **Investment.** Merchant houses that have ended hold 9.0 of 41.5 million pounds of coin and cannot pay with it, and all who are gone fill the books, which makes each year slower | look-merchants, dead_houses_keep_their_coin (`piece/what-is-over`)
-10. **Works.** Silver costs a fiftieth of what the mint pays for it, so a country with a lode first goes through a flood of coin, and prices rise tenfold in 25 years | look-money, silver-fifty-times-too-cheap
-11. **Technologies.** No country left alone lays a railway or a canal: one dear line in the hills condemns all others, a station is looked for once, and lists fold after 63 days | read-features, A4 and A5
-12. **People out of the fields.** A new market starves for two years and is mostly given up after eight, it seems because tradesmen are moved along with the land while masters stay | look-towns, new_markets_starve and markets_flicker
-13. **Technologies.** Doctors die out and there was never an engineer: a child is let in by the mean of its whole year | read-features, A6
-14. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again when 2 to 4 are mended | `open/works.md`; look-land, full_land_no_better_hectare
+9. **Works.** Silver costs a fiftieth of what the mint pays for it, so a country with a lode first goes through a flood of coin, and prices rise tenfold in 25 years | look-money, silver-fifty-times-too-cheap
+10. **Technologies.** No country left alone lays a railway or a canal: one dear line in the hills condemns all others, a station is looked for once, and lists fold after 63 days | read-features, A4 and A5
+11. **People out of the fields.** A new market starves for two years and is mostly given up after eight, it seems because tradesmen are moved along with the land while masters stay | look-towns, new_markets_starve and markets_flicker
+12. **Technologies.** Doctors die out and there was never an engineer: a child is let in by the mean of its whole year | read-features, A6
+13. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again when 2 to 4 are mended | `open/works.md`; look-land, full_land_no_better_hectare

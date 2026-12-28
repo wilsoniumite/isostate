@@ -500,6 +500,8 @@ pub struct Firm {
     pub home: TownId,
     pub purse: Option<PurseId>,
     pub founded: Day,
+    /// Since when it has had nothing to run.
+    pub idle: Option<Day>,
     pub gone: Option<Day>,
     pub works: Vec<WorksId>,
     /// Whoever founded it goes on in it: what he is like, and what has been lost since by what it built.

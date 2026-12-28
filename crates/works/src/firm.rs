@@ -5,10 +5,9 @@ use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
 use crate::memory::{Sells, WEEKS_IN_YEAR, Workplace};
-use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{LivesOn, Look, Tray, WorksState};
-use books::{BookAct, Terms, Why};
+use books::{After, BookAct, Terms, Why};
 use cost::Hope;
 use judging::On;
 use market::Habit;
@@ -47,9 +46,8 @@ impl Works {
     }
 
     /// Once a quarter, each on its own day: the owners are looked up, a part of what came
-    /// in is kept for plans and for lenders who wait, and the rest is shared out. Lenders come
-    /// before owners (design page 11): a firm that has nothing more to run pays them off with
-    /// all it has before anybody gets a share.
+    /// in is kept for plans and for lenders who wait, and the rest is shared out. A firm that has nothing more to
+    /// run pays off its lenders with what its last things fetch, and then its owners, as everybody does who ends.
     pub(crate) fn share_out(&mut self, id: FirmId, look: &Look, tray: &mut Tray) {
         let who = Party::Firm(id);
         if self.firms[id].purse.is_none() { return; }
@@ -73,24 +71,24 @@ impl Works {
 
         self.goes_through(id, look);
         self.looks_back(id, look);
+        if self.firms[id].works.is_empty() && self.firms[id].pledged.is_none() {
+            for act in look.books.winds_up(who, After::Nobody(None), false, look.day) { if !matches!(act, BookAct::Close { .. } | BookAct::PassOn { .. }) { tray.book(who, 0, act); } }
+            return;
+        }
         let coin = self.firms[id].free(look);
-        let ends = self.firms[id].works.is_empty();
         // Wages and rents that were never paid come before the lenders, and fall due by
         // themselves.
-        let first = unpaid(look, who);
-        let (keep, share) = if ends { (first + self.pay_lenders(id, (coin - first).max(0.0), look, tray), 1.0) } else { (first + self.waited_for(id, look), look.given(&SHARED_OUT)) };
+        let keep = unpaid(look, who) + self.waited_for(id, look);
         let f = &mut self.firms[id];
-        let plans = if ends { 0.0 } else { (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving) };
+        let plans = (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
         f.quarter = 0.0;
         // What was kept and no plan came for goes to the owners too, by and by.
         f.saving *= 0.75;
-        let out = (coin - keep - plans).max(0.0) * share;
+        let out = (coin - keep - plans).max(0.0) * look.given(&SHARED_OUT);
         let shares = share_out(Coin::from_f64(out).0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
-        // Paid on the share itself, so that the books know what for. What its last things have fetched is no
-        // earning: it is what the owners put in, or what is left of it.
-        for ((deal, _, to, _), part) in owners.iter().zip(shares) {
-            if part <= 0 { continue; }
-            tray.book(who, 0, if ends { BookAct::Pay { from: look.books.deal(*deal).from_purse, to: *to, most: Coin(part), why: Why::WoundUp } } else { BookAct::Settle { deal: *deal, coin: Coin(part) } });
+        // Paid on the share itself, so that the books know what for.
+        for ((deal, ..), part) in owners.iter().zip(shares) {
+            if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
         }
     }
 
@@ -188,26 +186,6 @@ impl Works {
             .collect();
         loans.sort_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         loans.into_iter().map(|l| l.1).collect()
-    }
-
-    /// Pays off as much of them as so many pounds will. Tells how much that was.
-    fn pay_lenders(&self, id: FirmId, most: f64, look: &Look, tray: &mut Tray) -> f64 {
-        let mut left = most;
-        for id_ in self.loans_of(id, look) {
-            if left <= 0.0 { break; }
-            let deal = look.books.deal(id_);
-            let (owed, rate) = match &deal.terms {
-                Terms::Loan { owed, rate, .. } => (*owed, *rate),
-                Terms::Trust { owed, .. } => (*owed, Price(0)),
-                _ => continue,
-            };
-            // With the interest since the last payment, which the books add on the day.
-            let all = owed.to_f64() * (1.0 + rate.to_f64() * deal.every as f64 / DAYS_IN_YEAR as f64);
-            let act = if left >= all { BookAct::End { deal: id_ } } else { BookAct::Settle { deal: id_, coin: Coin::from_f64(left) } };
-            tray.book(Party::Firm(id), 0, act);
-            left -= all.min(left);
-        }
-        most - left
     }
 
     /// Pounds that the hands of its works and the lenders of both should have had already, and

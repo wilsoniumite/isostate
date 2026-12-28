@@ -166,8 +166,6 @@ pub struct People {
     wills: Vec<Will>,
     /// Ground that nobody uses, and what a farm there would bring.
     free: Survey,
-    /// Purses to be closed, and when.
-    closing: Vec<(GroupId, Day)>,
     /// Groups that ended today, for the board.
     gone: Vec<(GroupId, Day)>,
     /// People a player wants in a town that does not stand yet.
@@ -745,11 +743,8 @@ impl People {
     /// A purse and a store are there. On the first day some coin and food go into them.
     fn opened(&mut self, look: &Look, kit: &Kit, id: GroupId, purse: PurseId, store: StoreId, tray: &mut Tray) {
         let Some(place) = self.places.get(id).copied() else { return };
-        if place.into.is_some() {
-            // It moved in with somebody before its purse was ready.
-            self.closing.push((id, look.day + 1));
-            return;
-        }
+        // It moved in with somebody before its purse was ready.
+        if place.into.is_some() { return; }
         // Whoever lets houses in another town has a purse there too. That is not this one.
         if look.books.purse(purse).home != place.town {
             return;

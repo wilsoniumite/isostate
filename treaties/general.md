@@ -12,7 +12,7 @@ Whoever writes any part reads this first: the order of a day, ids, of which day 
 | **A week of hired work** (18) | Six days |
 | **Ids that lead nowhere** (28) | A ledger answers `Refused`. No id from a part may stop the program |
 | **Closed by the player** (43) | Stays closed until the player opens it. Nobody buys or reopens it |
-| **What the dead leave** (81) | Each part hands on what its own people leave on the day it happens. Whatever comes to them later a court passes on once a month (`state`, estates): to the heir (`GroupLine::heir`, the firm of a works, the farms and council of the next town), and where there is none to the lenders as far as the coin goes and then to the council |
+| **What the dead leave** (81) | Each part hands on what its own people leave on the day it happens. Whatever is left, and whatever comes to them later, goes the way of *What is over* (`TREATIES.md`): coin, goods and promises once a week, ground, houses and ways once a month (`world/over.rs`) |
 
 ## Figures
 
