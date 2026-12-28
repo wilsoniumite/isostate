@@ -372,7 +372,7 @@ impl Country {
             // When each of them is to be done.
             let mut when = [[0.0f64; 12]; JOBS];
             let month = |day: i32| (day.rem_euclid(DAYS) * 12 / DAYS) as usize;
-            let mut lies = LiesYear { plough: g[PLOUGH] as f64, sown: v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.1 * g[PLOUGH]) as f64).sum(), meadow: g[MEADOW] as f64, grass: (g[PASTURE] + g[COMMON]) as f64, trees: g[ORCHARD] as f64, ..LiesYear::default() };
+            let mut lies = LiesYear { plough: g[PLOUGH] as f64, sown: v.plan.iter().filter(|p| p.0 != NONE).map(|p| (p.1 * g[PLOUGH]) as f64).sum(), meadow: g[MEADOW] as f64, grass: (g[PASTURE] + g[COMMON]) as f64, trees: (g[ORCHARD] + g[PLANTED]) as f64, ..LiesYear::default() };
             // A family with a few strips takes longer over each of them.
             let longer = 1.0 + v.would as f64 * look.given(&SMALL_HOURS);
             let sown = v.plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (share * g[PLOUGH]) as f64, 1.0 - again * *share as f64));

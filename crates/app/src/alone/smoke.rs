@@ -1411,9 +1411,17 @@ fn lives(start: Start) -> Result<String, String> {
     let [tied, villages] = tied_to_market(&world, &setup);
     if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
     let old = long_dug(&world, start)?;
+    let off = grown_as_wanted(&world)?;
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, fields off what is wanted of them by {:.0} in 100, until {}", world.board().towns_alive().count(), off * 100.0, written(world.today())))
+}
+
+/// The farmers of the first morning grow what is wanted of them, by worth: the search for the first prices has come near enough to standing still. Where it has not the second
+/// harvest is that of another country. On new land nothing is looked for.
+fn grown_as_wanted(world: &World) -> Result<f64, String> {
+    let off = world.past().off;
+    if off < 0.5 { Ok(off) } else { Err(format!("on the first morning the farmers grow {:.0} in 100 too much or too little of what is wanted of them, by worth", off * 100.0)) }
 }
 
 /// Silver that would have paid at the mint was dug long ago wherever an old country could get at it, or the first ten years drown in coin; and
