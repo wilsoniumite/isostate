@@ -5,8 +5,8 @@
 //! is a list: hours of those who have no work now, and the least each would take. That
 //! least comes from what else the hours could do: things made at home and sold, ground of one's
 //! own, other work anybody can do, or rest, which is worth more to whoever has something to live
-//! on. Those without work hold out for what the trade pays, and
-//! come down as the weeks go by. The door between hire and home opens both ways: whoever is
+//! on. Whoever stands there holds out for what the trade pays, as far as he can hope to be
+//! taken on at it ([`Holds`]), and those without work come down as the weeks go by. The door between hire and home opens both ways: whoever is
 //! paid less than the bench at home brings goes home, a few at a time.
 
 use crate::TAG_WORK;
@@ -169,15 +169,15 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // Whoever stands in two or three of these markets has his bench only once, so each hears of a part of its hours.
             let part = hours as f64 / ((free[0] + free[1]) as f64).max(1e-9);
             let bench = (at_bench(g).0 * part).min(hours as f64);
-            let idle = least(ctx, town, g, id, own);
+            let holds = Holds::of(ctx, town, g, id, own);
             let mut left = hours as f64 - bench;
             let mut lots = [(0.0, 0.0); 7];
             for (lot, (pays, hours)) in lots[2..].iter_mut().zip(g.from_the_field()) {
                 let much = (hours * part).min(left);
                 left -= much;
-                *lot = (much, f64::max(idle, pays));
+                *lot = (much, holds.out_for(pays));
             }
-            (lots[0], lots[1]) = ((left, idle), (bench, f64::max(idle, g.bench_hour as f64)));
+            (lots[0], lots[1]) = ((left, holds.out_for(0.0)), (bench, holds.out_for(g.bench_hour as f64)));
             for (much, least) in lots {
                 let (amount, least) = (Amount::from_f64(much), Price::from_f64(least));
                 if amount.is_some() && least.0 > 0 {
@@ -188,32 +188,59 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     }
 }
 
-/// Pounds for an hour below which this group would do something else with it. What the bench
-/// brings is asked for beside it, for the hours that are spent there ([`at_bench`]).
-fn least(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> f64 {
-    let now = &town.trades[trade.index()];
-    let seen = ctx.look.board.seen(town.id, ctx.kit.trade(trade).ware);
-    let going = g.temper.habit.expects(&seen, None).map(|p| p.to_f64()).filter(|p| *p > 0.0).unwrap_or(now.hour);
-    let floor = rest(town.times.rest, g);
-    let floor = match g.other {
-        Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
-        _ => floor,
-    };
-    // How much of what they hold out for they still hold to after so many weeks. What free land
-    // would bring is no reason to hold out: whoever wants some goes and clears it
-    // ([`crate::own`]), and then his hours stand here at what they bear there.
-    let holds = maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS));
-    // Of what the trade is said to pay they let go by degrees, and only of a part while others are
-    // still hired at it. Where next to nobody is, it is a memory and no wage: the mean of three
-    // years stands still when nothing is sold, and a village would wait for it beside unreaped corn.
-    let line = &ctx.look.board.wares[(town.id, ctx.kit.trade(trade).ware)];
-    let hired = if line.offered.is_some() { (line.sold.to_f64() / line.offered.to_f64()).min(1.0) } else { 1.0 };
-    let gives_way = maths::lerp(1.0, ctx.given(&GIVES_WAY), maths::sqrt(hired)) * (1.0 - holds);
-    // Members of a union hold out together: they give way more slowly, and while there is
-    // work for all of them they ask for a little more each time.
-    let union = if own { town.times.union } else { 0.0 };
-    let more = if g.idle_weeks < 1.0 { ctx.given(&UNION_ASKS) * union } else { 0.0 };
-    f64::max(floor, going * (1.0 + more - gives_way / (1.0 + union)))
+/// What somebody holds out for who stands where his trade is hired.
+///
+/// He knows what it pays, how many of his trade have a place and how many stand there with him, and what else the hour would bring him. Whoever
+/// says no to less than the usual wage has that wage for the part of the time in which he has a place, and for the rest what the hour brings him otherwise. So he
+/// would as soon take at once a wage of which the usual one makes up so large a part as those with a place have of all who live by the trade.
+/// Where nearly everybody has one that is nearly all of it. Where nobody
+/// has it is nothing, and he comes for a little more than he has at his bench, whatever was paid once.
+///
+/// As long as people held out for what the trade was said to pay, and gave way only for the weeks in which they had nothing to do at all, a miner who sat
+/// at a bench for a third of a penny an hour asked thirty shillings for an hour in a pit, for ninety-six years, because the borers of one summer had been paid that.
+#[derive(Clone, Copy, Debug)]
+struct Holds {
+    /// What an hour is worth to him if he has nothing else to do with it: rest, or work that anybody can do.
+    floor: f64,
+    /// What the trade pays, and how much of the way to it from what he has otherwise he holds out for.
+    going: f64,
+    hopes: f64,
+}
+
+impl Holds {
+    fn of(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId, own: bool) -> Holds {
+        let now = &town.trades[trade.index()];
+        let ware = ctx.kit.trade(trade).ware;
+        // What a crumb fetched is no wage of the trade.
+        let seen = Some(ctx.look.board.seen(town.id, ware)).filter(|_| cost::is_hired(&ctx.look, town.id, trade));
+        let going = seen.and_then(|seen| g.temper.habit.expects(&seen, None)).map(|p| p.to_f64()).filter(|p| *p > 0.0).unwrap_or(now.hour);
+        let floor = rest(town.times.rest, g);
+        // What free land would bring is no reason to hold out: whoever wants some goes and clears it
+        // ([`crate::own`]), and then his hours stand here at what they bear there.
+        let floor = match g.other {
+            Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
+            _ => floor,
+        };
+        // Nobody hires himself out for less than bed and board, which is what a master gave a pauper's child and nobody ever less. Hungry people do not weigh rest, and
+        // where hardly any of them was hired they came down to a hundredth of a penny. But where bread is dear beyond all reason they take what the trade pays.
+        let floor = floor.max((town.shelf.bare / year(town).max(1.0)).min(going));
+        // Of all hours of the trade those that have a place, beside those that stood here at one market.
+        let stood = ctx.look.board.wares[(town.id, ware)].offered.to_f64() * 7.0 / 30.0;
+        let hired = if stood > 0.0 { now.hired / (now.hired + stood) } else { 1.0 };
+        // Members of a union hold out together: they give way more slowly, and while there is
+        // work for all of them they ask for a little more each time.
+        let union = if own { town.times.union } else { 0.0 };
+        let more = if g.idle_weeks < 1.0 { ctx.given(&UNION_ASKS) * union } else { 0.0 };
+        // Whoever has been without work for long cannot wait for as long as that again.
+        let gives_way = ctx.given(&GIVES_WAY) * (1.0 - maths::exp(-g.idle_weeks as f64 / ctx.given(&HOLDS_WEEKS))) / (1.0 + union);
+        Holds { floor, going: going * (1.0 + more), hopes: hired * (1.0 - gives_way) }
+    }
+
+    /// Pounds for an hour that would otherwise bring him so much, at the bench or on ground of his own.
+    fn out_for(&self, brings: f64) -> f64 {
+        let has = f64::max(self.floor, brings);
+        has + (self.going - has).max(0.0) * self.hopes
+    }
 }
 
 /// Some of a group who are taken on in a trade that nobody left here has learnt.
@@ -290,7 +317,8 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let mut stays = vec![0.0f64; kit.trades.len()];
     for g in groups {
         for j in &g.jobs {
-            now[j.trade.index()].jobs += j.hours as f64;
+            let n = &mut now[j.trade.index()];
+            (n.jobs, n.hired) = (n.jobs + j.hours as f64, n.hired + j.hours as f64);
         }
         if let Some(t) = g.kind.trade {
             now[t.index()].hands += g.able.own as f64;
@@ -316,8 +344,11 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             now[t.index()].jobs += g.on_ground().iter().sum::<f64>();
         }
     }
+    let hand = cost::a_whole_hand(ctx.look.givens, ctx.look.board);
     let seen = |t: usize| -> Option<f64> {
         let line = &ctx.look.board.wares[(town.id, kit.trades[t].ware)];
+        // What a crumb of it fetched is no wage. Where nobody has been taken on this month it is what those would come for who stand there, or what the last ones were promised.
+        if line.sold.to_f64() < hand { return cost::is_hired(&ctx.look, town.id, TradeId::new(t)).then(|| cost::wage(&ctx.look, town.id, TradeId::new(t))); }
         let paid = match (line.price.map(Price::to_f64), line.slow.map(Price::to_f64)) {
             (Some(a), Some(b)) => Some(0.5 * (a + b)),
             (a, b) => a.or(b),

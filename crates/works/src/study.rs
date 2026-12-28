@@ -45,7 +45,7 @@ pub fn keeps(w: &Workplace, look: &Look) -> Option<(TradeId, f64)> {
         .filter_map(|l| {
             let year = l.runs * WEEKS_IN_YEAR;
             let kw = w.river.map_or(0.0, |r| r.1 as f64);
-            let at = |skill: f64| run_but(look, &but, w.town, l.recipe, l.size, year, Some(skill), l.fuel, w.mind.patience, kw, true).map(|s| s.whole);
+            let at = |skill: f64| run_but(look, &but, w.town, l.recipe, l.size, year, Some(skill), l.fuel, w.mind.patience, kw, true, &l.engines(look), &[]).map(|s| s.whole);
             let skill = w.skill_of(l);
             let further = (skill + look.given(&AHEAD)).min(1.0);
             if further <= skill { return None; }

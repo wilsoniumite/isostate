@@ -79,9 +79,12 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
         let same = |table: &Table<OreId, f64>| ores.iter().filter(|(_, o)| o.good == ore.good).map(|(o, _)| table[o]).sum::<f64>();
         let (mut lacking, mut given) = (0.0, None::<Price>);
         for (t, _) in look.board.towns_alive() {
-            let Some(w) = crate::row(&look.board.wares, t).get(ware.index()) else { continue };
+            let row = crate::row(&look.board.wares, t);
+            let Some(w) = row.get(ware.index()) else { continue };
             lacking += w.lacking_here().to_f64();
             given = given.max(w.turned_away);
+            // Whoever asks for coal asks for what is dug as black coal, and has never heard of the difference.
+            for (becomes, part) in as_it_is(look, ore.good) { lacking += row.get(look.facts.find.good_ware[becomes].index()).map_or(0.0, |w| w.lacking_here().to_f64() * part); }
         }
         let need = same(&dug) + lacking * 12.0 * weight;
         let priced = given.map(Price::to_f64).or_else(|| k.seen.price(ore.good)).map(|p| p / weight);
@@ -102,9 +105,51 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
     out
 }
 
+/// What a thing from the ground is sold as when nothing has been done to it but to pick it over, and how much of it goes into one of that: coal is dug as black coal, as
+/// anthracite and as coking coal.
+fn as_it_is<'a>(look: &Look<'a>, good: GoodId) -> impl Iterator<Item = (GoodId, f64)> + 'a {
+    let facts = look.facts;
+    facts.find.used_by[good].iter().map(|r| &facts.recipes[*r]).filter_map(move |r| {
+        let only = r.at_home && !r.forbidden && r.takes.len() == 1 && r.makes.len() == 1 && r.wears.is_empty() && r.heat_mj <= 0.0 && r.knows.is_empty();
+        only.then(|| (r.makes[0].0, r.takes[0].1 / r.makes[0].1.max(1e-9)))
+    })
+}
+
+/// Pounds for a tonne of something that burns and that nobody sells yet, and the tonnes of it that would go in a year: whoever has a fire would give for it what the
+/// same heat costs him in what he burns now. In the mean of the towns, by how much is burnt there. None where nothing is burnt
+/// that it could stand in for.
+fn by_its_fire(look: &Look, good: GoodId) -> Option<(f64, f64)> {
+    let goods = &look.facts.goods;
+    let mj = |g: GoodId| goods[g].burns.as_ref().map(|b| b.mj).filter(|mj| *mj > 0.0);
+    let mut best: Option<(f64, f64)> = None;
+    for (sold_as, part) in std::iter::once((good, 1.0)).chain(as_it_is(look, good)) {
+        let Some(heat) = mj(sold_as) else { continue };
+        let serves = |g: GoodId| goods[g].serves.iter().any(|a| goods[sold_as].serves.iter().any(|b| a.0 == b.0));
+        let burnt: Vec<(WareId, f64)> = goods.ids().filter(|g| *g != sold_as && serves(*g)).filter_map(|g| Some((look.facts.find.good_ware[g], mj(g)?))).collect();
+        let (mut coin, mut all) = (0.0, 0.0);
+        for (t, _) in look.board.towns_alive() {
+            let row = crate::row(&look.board.wares, t);
+            let fires = burnt.iter().filter_map(|(ware, mj)| { let w = row.get(ware.index())?; Some((w.used.to_f64() * mj, w.going.or(w.slow)?.to_f64() / mj)) });
+            let (used, least) = fires.filter(|f| f.0 > 0.0).fold((0.0, f64::INFINITY), |(used, least), (n, each)| (used + n, f64::min(least, each)));
+            if used > 0.0 { (coin, all) = (coin + used * least, all + used); }
+        }
+        if all <= 0.0 { continue; }
+        let tonne = heat / (goods[good].weight_t * part).max(1e-9);
+        let one = (coin / all * tonne, all * 12.0 / tonne);
+        if best.is_none_or(|b| one.0 > b.0) { best = Some(one); }
+    }
+    best
+}
+
 /// Pounds for a tonne of something nobody sells yet, by the best thing known to be made of
-/// it, and the tonnes that one plant would take in a year.
+/// it, and the tonnes that one plant would take in a year; or by the fires in which it would be burnt.
 fn by_its_use(k: &Knowing, look: &Look, good: GoodId) -> Option<(f64, f64)> {
+    let made = made_of_it(k, look, good);
+    let burnt = by_its_fire(look, good);
+    made.into_iter().chain(burnt).max_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
+}
+
+fn made_of_it(k: &Knowing, look: &Look, good: GoodId) -> Option<(f64, f64)> {
     let weight = look.facts.goods[good].weight_t.max(1e-9);
     look.facts.find.used_by[good]
         .iter()

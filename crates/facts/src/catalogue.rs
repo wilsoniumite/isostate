@@ -218,6 +218,7 @@ pub struct Turns {
     pub feed: Vec<GoodId>,
     pub minding: f64,
     pub upkeep_share: f64,
+    pub only_pumps: bool,
 }
 
 /// Hours of one trade doing one task.
@@ -249,6 +250,8 @@ pub struct Recipe {
     /// Fuels hot and clean enough. The cheapest in the place is burnt.
     pub fuels: Vec<GoodId>,
     pub power_kwh: f64,
+    /// Of that, what lifts water out of the ground, which an engine without a wheel can do as well.
+    pub pumps_kwh: f64,
     pub electric_kwh: f64,
     pub plant: Option<BuildId>,
     pub runs_a_year: f64,

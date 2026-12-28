@@ -516,6 +516,8 @@ pub struct Turns {
     pub minding: f64,
     /// Repairs over its life, as a share of its price.
     pub upkeep_share: f64,
+    /// A beam that goes up and down and turns no wheel: it lifts water out of the ground (`pumps_kwh` of a recipe) and does nothing else.
+    pub only_pumps: bool,
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -639,6 +641,8 @@ pub struct Recipe {
     pub fuels: Vec<String>,
     /// Turning, lifting, crushing. Any power will do that the place has.
     pub power_kwh: f64,
+    /// Of that, what lifts water out of the ground. Nobody writes it: `matter` works it out from the depth of what is dug.
+    pub pumps_kwh: f64,
     /// What only a wire can give: electrolysis, light, chips.
     pub electric_kwh: f64,
     /// The plant it is done in, a key of a [`Build`]. Empty for what is done at home.
