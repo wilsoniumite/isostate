@@ -75,12 +75,13 @@ pub(crate) struct Met {
     pub to_use: Amount,
     pub use_ln: f64,
     pub use_offer: Option<Price>,
+    pub users_offer: Option<Price>,
 }
 
 impl Met {
     pub fn uses(&mut self, much: Amount, price: Price) { self.to_use += much; self.use_ln += much.to_f64() * maths::ln(price.to_f64().max(1e-9)); }
     /// The whole market went to people who use it at one price, as on the first day and for all that nobody can sell again.
-    pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), use_offer: self.turned_away, ..self } }
+    pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), use_offer: self.turned_away, users_offer: self.turned_away, ..self } }
 }
 
 /// What happened to goods outside the market.
@@ -451,7 +452,7 @@ impl OfTown {
         line.long = cell.long(self.level);
         line.to_use = if good.is_some() { Amount::from_f64(cell.uses[0][0] as f64) } else { Amount::NONE };
         line.use_usual = if good.is_some() { cell.usually_used() } else { Amount::NONE };
-        line.use_offer = m.use_offer;
+        (line.use_offer, line.users_offer) = (m.use_offer, m.users_offer);
         line.going = line.sold.is_some().then(|| {
             let slow = line.slow.map_or(0.0, Price::to_f64);
             // Of this market's own size there was nothing to compare with the first time.
