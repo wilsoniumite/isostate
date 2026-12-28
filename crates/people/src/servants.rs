@@ -13,7 +13,8 @@ use crate::group::Group;
 use crate::town::{Ctx, Town};
 use base::*;
 use board::{LivesOn, Look, Tray};
-use books::{BookAct, Terms};
+use books::Terms;
+use cost::roll::Place;
 use market::Bid;
 
 /// Hours a working day of servants that a house keeps whose household has so many pounds a year and so many
@@ -27,8 +28,11 @@ pub(crate) fn kept(look: &Look, town: TownId, trade: TradeId, lives: LivesOn, po
     if hours < look.given(&TAKES_ON) * day { 0.0 } else { hours }
 }
 
+/// A house writes down hours and wages with seven figures, like all that it keeps in its head.
+pub(crate) fn rounds(s: &mut Place) { (s.hours, s.wage) = (s.hours as f32 as f64, s.wage as f32 as f64); }
+
 /// Pounds a year that those in its service are paid, a scholar among them ([`crate::patrons`]).
-pub(crate) fn cost(g: &Group) -> f64 { g.servants.iter().map(|s| (s.hours * s.wage) as f64).sum::<f64>() * cost::WORK_DAYS }
+pub(crate) fn cost(g: &Group) -> f64 { g.servants.iter().map(|s| (s.hours as f32 * s.wage as f32) as f64).sum::<f64>() * cost::WORK_DAYS }
 
 /// How many a whole group would keep, in hours a working day.
 fn wants(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
@@ -39,7 +43,7 @@ fn wants(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 /// Reads in the books who is in its service. Once a week, with its other promises; and what they did
 /// in that week is had like service bought by the hour.
 pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
-    let hours: f64 = g.servants.iter().filter(|s| Some(s.trade) == ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>() * books::WORKING_DAYS as f64;
+    let hours = ctx.kit.serves.map_or(0.0, |t| g.servants.hours_of(t)) * books::WORKING_DAYS as f64;
     if hours <= 0.0 { return; }
     if let Some(h) = ctx.kit.service { crate::enjoy(ctx.kit, g, h as usize, hours * ctx.kit.service_an_hour, 1.0); }
 }
@@ -52,7 +56,7 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
     if !town.shelf.meets_today(ctx, ware) { return; }
     for g in groups.iter_mut().filter(|g| matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) || !g.servants.is_empty()) {
         let Some(purse) = g.purse else { continue };
-        let (want, have) = (wants(ctx, town, g), g.servants.iter().filter(|s| s.trade == trade).map(|s| s.hours as f64).sum::<f64>());
+        let (want, have) = (wants(ctx, town, g), g.servants.hours_of(trade));
         if want > have * 1.05 + 1.0 {
             // An hour is worth to them what the part of their income that goes there comes to, over the hours for which the house has work.
             let most = g.net() * ctx.given(&SERVANTS_COST) / (want * cost::WORK_DAYS).max(1e-9);
@@ -63,22 +67,16 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps: market::steps(Price::from_f64(usual), Amount::from_f64(want - have), 1.0).map(|(price, much)| (price.min(Price::from_f64(most)), much)), spend, days: days as i32, pledge: None });
         } else if have > want * 1.2 + 1.0 {
             let mut over = have - want;
-            while over > 0.0 && let Some(n) = g.servants.iter().rposition(|s| s.trade == trade) {
-                let s = g.servants.remove(n);
-                over -= s.hours as f64;
-                tray.book(g.party(), TAG_WORK, BookAct::End { deal: s.deal });
-            }
+            let who = g.party();
+            while over > 0.0 && let Some(s) = g.servants.last_goes(|s| s.trade == trade, |act| tray.book(who, TAG_WORK, act)) { over -= s.hours; }
         }
     }
 }
 
 /// On the evening on which an old country is laid out: as many as the plan gives it.
 pub(crate) fn as_ever(ctx: &Ctx, town: TownId, g: &Group, hours: f64, tray: &mut Tray) {
-    let (Some(trade), Some(purse), hours) = (ctx.kit.serves, g.purse, Amount::from_f64(hours)) else { return };
-    if !hours.is_some() { return; }
-    let none = (Price::default(), Amount::NONE);
-    let steps = [(Price::from_f64(cost::wage(&ctx.look, town, trade)), hours), none, none, none];
-    tray.bid(town, ctx.kit.trade(trade).ware, Bid { who: g.party(), purse, store: None, steps, spend: ctx.look.books.coin(purse), days: calendar::DAYS_IN_YEAR, pledge: None });
+    let (Some(trade), Some(purse)) = (ctx.kit.serves, g.purse) else { return };
+    cost::hiring::as_ever(&ctx.look, tray, (g.party(), purse, town), trade, hours, calendar::DAYS_IN_YEAR as f64);
 }
 
 /// The part of those who work for hire in this group who sleep in the house of whom they serve.

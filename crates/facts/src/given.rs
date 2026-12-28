@@ -12,6 +12,9 @@ base::givens! { pub GIVENS:
     /// before. Only for a trade that nobody in the region has been hired for yet: there is no
     /// wage to be seen.
     LEARNING = 0.11, "a year", ReadBefore, "a craftsman of the 1750s had 1.57 times his labourer's pay and one of the 1790s 1.50 (G. Clark 2005, table A2, in Acemoglu and Johnson 2024, table 4), which is 1.53 for a mason's four years here. It holds to about 1910; by 1950 the same craftsman had 1.19";
+    /// How wide a face has to be for a man to stand at it with a hammer and a bar. Where the ore is thinner
+    /// he breaks barren rock beside it.
+    ROOM = 0.76, "metres", Read, "30 inches: 'the minimum stoping width which can be consistently broken with hand-holes' (H. C. Hoover, Principles of Mining, 1909, chapter X, p. 101; the text of Project Gutenberg, no. 26697). With machine drills he asks for four feet";
     /// Hours of common work that a hectare of ploughland is let for by the year.
     GROUND_HOURS = 276.0, "h/ha", Unchecked, "twelve shillings an acre in England about 1750, from memory, at 12.89 pence for a day of ten hours, which is read (cost::given::FIRST_WAGE)";
 }

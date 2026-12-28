@@ -113,6 +113,8 @@ pub(crate) struct Square<'a> {
     pub interest: Option<Price>,
     /// Who would have goods on trust from whom, stall by stall in the order of towns and wares.
     pub trusts: Vec<Trusts>,
+    /// Whoever wants to hear of every stall.
+    pub hears: Option<&'a crate::ear::AtStalls>,
 }
 
 /// Who would have goods on trust from whom at one stall, how much and for how long: by where the slip of the buyer lies, then that
@@ -286,10 +288,9 @@ impl Hall {
             (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, &self.rooms, luck.why("market")),
             _ => meet(sq.facts, kind, &self.asks, &self.bids, market::OnTrust { pairs: &self.pairs, lets: &self.lets }, luck.why("market")),
         };
-        if let Ware::Good(good) = kind {
+        if let (Ware::Good(good), Some(hears)) = (kind, sq.hears) {
             let costs = (town.index() < sq.board.costs.rows()).then(|| sq.board.costs[(town, good)].cost).flatten().or(sq.board.wares[(town, ware)].slow);
-            crate::echo::note(town, good, &self.asks, &self.bids, &meeting.trades);
-            crate::unmet::note(town, ware, sq.day, costs, &self.bids, &meeting.trades);
+            hears(&crate::ear::Stall { day: sq.day, town, good, costs, asks: &self.asks, bids: &self.bids, trades: &meeting.trades });
         }
         let mut met = Met {
             price: meeting.price,
@@ -666,6 +667,7 @@ impl World {
             papers,
             interest,
             trusts,
+            hears: self.bench.at_stalls.as_ref(),
         };
         let stalls = &self.bench.stalls;
         let desks = {

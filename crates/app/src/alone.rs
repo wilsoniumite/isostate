@@ -7,6 +7,7 @@
 
 mod a_town;
 mod args;
+mod benches;
 mod chains;
 mod coin;
 mod compare;
@@ -25,6 +26,7 @@ mod founding;
 mod gaps;
 mod roofs;
 mod housing;
+mod in_vain;
 mod json;
 mod opened;
 mod harvests;
@@ -33,6 +35,7 @@ mod lands;
 mod landscapes;
 mod ledger;
 mod loans;
+mod made_up;
 mod made_ways;
 mod market;
 mod matter;
@@ -40,8 +43,10 @@ mod mine;
 mod morning;
 mod purse;
 pub(crate) mod names;
+mod never;
 mod planet;
 mod real;
+mod rows;
 mod run;
 mod same;
 mod schooling;
@@ -72,6 +77,7 @@ mod wanted;
 mod water;
 mod wheels;
 mod who;
+mod without;
 mod worlds;
 mod worth;
 
@@ -94,6 +100,7 @@ static COMMANDS: &[Command] = &[
     worlds::LIST,
     planet::READY,
     run::RUN,
+    rows::ROWS,
     run::CHECK,
     morning::MORNING,
     purse::PURSE,
@@ -115,6 +122,8 @@ static COMMANDS: &[Command] = &[
     echo::ECHO,
     stuck::STUCK,
     unmade::UNMADE,
+    never::NEVER,
+    without::WITHOUT,
     worth::WORTH,
     lives::LIVES,
     hungry::HUNGRY,

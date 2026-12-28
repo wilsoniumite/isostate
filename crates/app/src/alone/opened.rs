@@ -192,7 +192,7 @@ fn state(world: &World, out: &Path) -> Result<(), String> {
     json::file(&out.join("ventures.json"), &world.ventures()).map_err(bad)?;
     json::file(&out.join("shops.json"), &world.shops()).map_err(bad)?;
     json::file(&out.join("yards.json"), &world.yards()).map_err(bad)?;
-    json::file(&out.join("seats.json"), &world.seats()).map_err(bad)?;
+    json::file(&out.join("seats.json"), &super::benches::seats(&world)).map_err(bad)?;
     json::file(&out.join("how_works_stand.json"), &world.how_works_stand()).map_err(bad)?;
     println!("{} is laid out in {}", super::names::written(world.today()), out.display());
     Ok(())

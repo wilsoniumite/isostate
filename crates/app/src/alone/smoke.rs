@@ -67,6 +67,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "works own what turns their wheels, and no pit waits for the wind with its water", run: wheels },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
+    Smoke { name: "whatever a country does not have is told with the gate at which it stops", run: what_never_was },
     Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
@@ -995,14 +996,13 @@ fn masters() -> Result<String, String> {
 fn nothing_runs_away() -> Result<String, String> {
     const YEARS: i32 = 2;
     let setup = common()?.starting(Start::HalfSettled);
-    world::echo::listen();
     let mut world = begun(&setup)?;
-    world::echo::sums();
+    let mut year = super::echo::Year::listen(&mut world);
     let facts = setup.facts.clone();
     let first = super::worth::prices_of(&world, &setup)?;
     let (mut mad, mut went_round) = (super::dear::Alarm::default(), String::new());
     for _ in 0..YEARS {
-        let mut year = super::echo::Year::default();
+        year.again();
         loop {
             let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
             if done.month_end { mad.month(&world, &facts, &first); year.month(&world, &facts); }
@@ -1244,7 +1244,8 @@ fn hands_for_all() -> Result<String, String> {
     if !undrawn.is_empty() { return Err(format!("{} small pictures are missing or broken:\n{}", undrawn.len(), undrawn[..undrawn.len().min(12)].join("\n"))); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
-    Ok(format!("{} recipes", facts.recipes.len()))
+    let unused = super::never::unused(&facts);
+    Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
 }
 
 /// The same planet for all, made once. Its number means nothing: it is one on which the ground of the
@@ -1405,9 +1406,23 @@ fn lives(start: Start) -> Result<String, String> {
     // The roads and lanes of an old country lie there before its first morning.
     let [tied, villages] = tied_to_market(&world, &setup);
     if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
+    let old = long_dug(&world, start)?;
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, until {}", world.board().towns_alive().count(), written(world.today())))
+}
+
+/// Silver that would have paid at the mint was dug long ago wherever an old country could get at it, or the first ten years drown in coin; and
+/// on new land nobody has touched it. Says how many old workings there are.
+fn long_dug(world: &World, start: Start) -> Result<usize, String> {
+    let old = world.left_places();
+    if start == Start::NewLand {
+        return if old.is_empty() { Ok(0) } else { Err(format!("{} old workings where nobody ever lived", old.len())) };
+    }
+    if let Some(b) = world.bonanzas().first() {
+        return Err(format!("near {} a tonne of {} costs {:.0} pounds to dig and brings {:.0}, and in all the centuries nobody dug it", world.board().towns[b.town].name, world.facts().ores[world.land().beds[b.bed].bed.ore].name, b.each, b.brings));
+    }
+    Ok(old.len())
 }
 
 /// Whoever has landed on new land has broken ground and brought bread until it bears: nearly all are farmers who hold their own fields, and
@@ -1572,6 +1587,14 @@ fn put_away() -> Result<String, String> {
     live(&mut world, 50, setup)?;
     live(&mut again, 50, setup)?;
     alike(&world, &again)
+}
+
+/// The list of `iso-run never`, of a country three weeks old.
+fn what_never_was() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun_anew(setup)?;
+    live(&mut world, 21, setup)?;
+    super::never::tried(&world)
 }
 
 /// The same with a whole game and its files on the disc, beside a world that was never kept.
@@ -2135,7 +2158,7 @@ impl Drop for Folder {
 /// In the made-up country of `iso-run together`: where everybody believes the prices of today nothing is ever begun, and where
 /// each is wrong in a way of his own all three stand in most of the lives it could have.
 fn wrong_founders() -> Result<String, String> {
-    use world::works::together::{Trial, live};
+    use super::made_up::{Trial, live};
     let lives = |spread: f64| {
         let mut givens = Givens::default();
         givens.set(judging::HOPES_DIFFER.key, spread);

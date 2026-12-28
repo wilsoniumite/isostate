@@ -21,7 +21,7 @@ mod standing;
 pub mod stuffs;
 
 pub use catalogue::*;
-pub use given::{GIVENS, GROUND_HOURS, HAND_KW, LEARNING, YEAR_HOURS};
+pub use given::{GIVENS, GROUND_HOURS, HAND_KW, LEARNING, ROOM, YEAR_HOURS};
 pub use load::{Trouble, load, load_from};
 pub use standing::{Standing, standing};
 pub use stuffs::{How, Old, Stuffs};

@@ -47,11 +47,6 @@ impl Building {
                 let Some(t) = kinds.filter_map(|(id, _)| self.tram_for(look, town, id).ok()).next() else { return };
                 (t.plan, begin::Extra { toll: t.toll, ..begin::Extra::default() })
             }
-            TownWorkWhat::Round => {
-                let Some(r) = self.round(look, town, crate::round::Asks::GoesAhead, None).0 else { return };
-                let what = ProjectWhat::Way { line: Box::new(r.line), lanes: 1, ends: r.ends };
-                (Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::from_f64(r.cost), a_year: Coin::from_f64(r.saves), own: Coin::NONE, why: r.why }, begin::Extra::default())
-            }
         };
         let own = own.min(plan.cost).min(look.books.can_pay(purse));
         self.begin(look, Plan { for_whom: who, purse, own, ..plan }, extra, tray);

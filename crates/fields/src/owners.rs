@@ -22,6 +22,7 @@ use crate::town::*;
 use base::*;
 use board::{Call, LivesOn, Look, Plan, ProjectWhat, Tray};
 use books::{BookAct, Deal, Leased, Terms};
+use cost::roll::{Place, Roll};
 use facts::{GroundKind, Ware};
 use market::{Ask, Bid};
 use std::collections::BTreeMap;
@@ -147,16 +148,14 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     let books = look.books;
     let coin = books.can_pay(purse).to_f64();
 
-    let (mut wages, mut rents) = (0.0, 0.0);
-    let (mut jobs, mut leases, mut loans, mut owners) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+    let mut hands = Roll::of(books, who);
+    let a_week = |p: &Place| p.hours * p.wage * books::WORKING_DAYS as f64;
+    let wages: f64 = hands.iter().map(a_week).sum();
+    let mut rents = 0.0;
+    let (mut leases, mut loans, mut owners) = (Vec::new(), Vec::new(), Vec::new());
     for id in books.owes(who) {
         let d = books.deal(id);
         match &d.terms {
-            Terms::Job { hours_a_day, wage, .. } => {
-                let week = hours_a_day.to_f64() * wage.to_f64() * books::WORKING_DAYS as f64;
-                wages += week;
-                jobs.push((d.since, id, week));
-            }
             Terms::Lease { a_month, .. } => {
                 rents += a_month.to_f64();
                 leases.extend(Lease::of(id, d));
@@ -174,13 +173,9 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
 
     // Who cannot pay next month's hands lets some of them go now, the last hired first.
     if wages > 0.0 && coin < wages * 2.0 {
-        jobs.sort_by(|a, b| b.0.cmp(&a.0).then(b.1.cmp(&a.1)));
+        hands.oldest_first();
         let mut left = wages;
-        for (_, id, week) in jobs {
-            if left * 2.0 <= coin { break; }
-            left -= week;
-            out.book(who, TAG_DEAL, BookAct::End { deal: id });
-        }
+        while left * 2.0 > coin && let Some(p) = hands.last_goes(|_| true, |act| out.book(who, TAG_DEAL, act)) { left -= a_week(&p); }
     }
 
     // What the month has really left, as a year of such months, gliding over a year.

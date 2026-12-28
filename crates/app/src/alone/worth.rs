@@ -214,7 +214,7 @@ impl Sums {
             }, h);
             self.wages = [self.wages[0] + h * wage.to_f64(), self.wages[1] + h];
         }
-        for s in world.seats() {
+        for s in super::benches::seats(world) {
             if let Some(g) = s.makes {
                 let far = board.groups.get(s.group).map_or(0.0, |g| 1.0 - g.inside as f64);
                 let land = f64::from(u8::from(s.lives == board::LivesOn::Land));

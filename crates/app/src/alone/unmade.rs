@@ -6,6 +6,7 @@
 //! everybody who reads the board.
 
 use super::Command;
+use super::benches::{open_benches, seats};
 use super::edits::Edits;
 use super::names::written;
 use super::run::{begin, why_stopped};
@@ -176,7 +177,6 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     args.done()?;
     let mut world = begin(&setup)?;
     let first = super::worth::prices_of(&world, &setup)?;
-    world::listen_to_runs();
     super::streams::begin(&mut world);
     let mut years: Vec<Row> = Vec::new();
     let mut year = Row::default();
@@ -202,7 +202,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
                 if goods > 0 { by_good(&world, &first, goods); }
                 if hands { by_hands(&world); for_hire(&world); }
                 if towns { by_town(&world, &first); }
-                if benches > 0 { came_to_nothing(&world, benches); by_bench(&world, benches); open(&world, benches); }
+                if benches > 0 { came_to_nothing(&mut world, &first, benches); by_bench(&world, benches); open(&world, benches); }
                 continue;
             }
         }
@@ -291,15 +291,17 @@ fn by_town(world: &World, first: &[f64]) {
     }
 }
 
-/// Hours of a year that were meant at the benches with all stuff there, and those that came to nothing since the store was
-/// emptied before the work was written down.
-fn came_to_nothing(world: &World, most: usize) {
-    let facts = world.facts();
-    let mut rows: Vec<(GoodId, [f64; 2])> = world::listen_to_runs().into_iter().collect();
-    rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
-    let all = rows.iter().fold([0.0; 2], |s, r| [s[0] + r.1[0], s[1] + r.1[1]]);
-    println!("  hours a week in the mean of the year for which there was stuff: {:.0}, and {:.0} of them came to nothing ({:.1} in 100): {}", all[0] / 52.0, all[1] / 52.0, 100.0 * all[1] / all[0].max(1.0),
-        rows.iter().take(most).map(|(g, r)| format!("{} {:.0} of {:.0}", facts.goods[*g].name, r[1] / 52.0, r[0] / 52.0)).collect::<Vec<_>>().join(", "));
+/// What was set out to be made of stuff that lay there, in pounds at the first prices, and what of it came to nothing since the store was emptied before it
+/// was somebody's turn; at the benches and by everybody else.
+fn came_to_nothing(world: &mut World, first: &[f64], most: usize) {
+    let mut by: BTreeMap<&str, Vec<(GoodId, [f64; 2])>> = BTreeMap::new();
+    for ((who, good), n) in world.fell_short() { by.entry(who).or_default().push((good, n.map(|x| x * first[good.index()]))); }
+    for (who, mut rows) in by {
+        rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
+        let all = rows.iter().fold([0.0; 2], |s, r| [s[0] + r.1[0], s[1] + r.1[1]]);
+        println!("  {who} set out to make things for {:.0} pounds in the year, and {:.0} of it came to nothing ({:.1} in 100): {}", all[0], all[1], 100.0 * all[1] / all[0].max(1.0),
+            rows.iter().filter(|r| r.1[1] >= 0.5).take(most).map(|(g, r)| format!("{} {:.0} of {:.0}", world.facts().goods[*g].name, r[1], r[0])).collect::<Vec<_>>().join(", "));
+    }
 }
 
 /// Hours a week that are meant for the benches, by what is made there, and why not all of them are worked.
@@ -309,10 +311,11 @@ fn by_bench(world: &World, most: usize) {
     let mut goods: BTreeMap<Option<GoodId>, [f64; 8]> = BTreeMap::new();
     let mut lacks: BTreeMap<GoodId, f64> = BTreeMap::new();
     let mut all = [0.0; 8];
-    let mut whys: BTreeMap<world::Lacks, f64> = BTreeMap::new();
+    let mut whys: BTreeMap<super::benches::Lacks, f64> = BTreeMap::new();
     // Of all groups with a bench: how many benches, and how many of those where less than a tenth of the hours is worked.
     let mut groups: BTreeMap<GroupId, (u32, u32)> = BTreeMap::new();
-    for s in world.seats() {
+    let seats = seats(world);
+    for s in &seats {
         if s.lacks.is_some() { *whys.entry(s.why).or_default() += s.stuff; }
         if s.makes.is_some() && s.meant > 1.0 { let g = groups.entry(s.group).or_default(); (g.0, g.1) = (g.0 + 1, g.1 + (s.worked < 0.1 * s.meant) as u32); }
         let row = [s.meant, s.worked, s.rests, s.buyers, s.stuff, s.brought * s.worked, s.pays * s.meant, s.rest * s.meant];
@@ -328,7 +331,7 @@ fn by_bench(world: &World, most: usize) {
     for (good, r) in rows.iter().take(most) { line(good.map_or("(no bench)", |g| facts.goods[g].name.as_str()), r); }
     let vain: Vec<(GoodId, f64)> = {
         let mut sums: BTreeMap<GoodId, f64> = BTreeMap::new();
-        for s in world.seats() {
+        for s in &seats {
             let Some(g) = s.makes else { continue };
             let l = &world.board().wares[(s.town, facts.ware(Ware::Good(g)))];
             if l.lacking() > l.sold && s.buyers > 0.0 { *sums.entry(g).or_default() += s.buyers; }
@@ -350,7 +353,7 @@ fn by_bench(world: &World, most: usize) {
 fn open(world: &World, most: usize) {
     let facts = world.facts();
     let mut rows: BTreeMap<RecipeId, [f64; 8]> = BTreeMap::new();
-    for o in world.open_benches().into_iter().filter(|o| o.in_vain > 0.0) {
+    for o in open_benches(world).into_iter().filter(|o| o.in_vain > 0.0) {
         for (sum, x) in rows.entry(o.recipe).or_default().iter_mut().zip([o.in_vain, o.wanted, o.offered, o.an_hour * o.in_vain, o.masters_idle * books::WORKING_DAYS as f64, o.would * books::WORKING_DAYS as f64, o.idle * books::WORKING_DAYS as f64, o.slow * o.idle * books::WORKING_DAYS as f64]) { *sum += x; }
     }
     let mut rows: Vec<_> = rows.into_iter().collect();
@@ -365,7 +368,7 @@ fn open(world: &World, most: usize) {
 /// who sits at it.
 fn benches_of(world: &World, goods: &[GoodId]) {
     let (board, facts) = (world.board(), world.facts());
-    let (seats, open) = (world.seats(), world.open_benches());
+    let (seats, open) = (seats(world), open_benches(world));
     for good in goods {
         for (town, line) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
             let l = &board.wares[(town, facts.ware(Ware::Good(*good)))];
@@ -378,7 +381,7 @@ fn benches_of(world: &World, goods: &[GoodId]) {
                 if let Some(h) = facts.recipes[o.recipe].hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)) { trades.push(h.trade); }
             }
             for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == town) {
-                let theirs: Vec<&world::Seat> = seats.iter().filter(|s| s.group == id).collect();
+                let theirs: Vec<&super::benches::Seat> = seats.iter().filter(|s| s.group == id).collect();
                 if !(g.trade.is_some_and(|t| trades.contains(&t)) || theirs.iter().any(|s| s.makes == Some(*good))) { continue; }
                 print!("      G{} {} born {}, {} hands, {} idle, coin {:.1}:", id.0, g.trade.map_or("-", |t| facts.trades[t].name.as_str()), g.born, g.at_work + g.looking, g.looking, g.coin.to_f64());
                 for s in theirs {

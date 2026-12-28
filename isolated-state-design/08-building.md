@@ -83,7 +83,7 @@ People travel as well as goods: to work, to the shops, to school, to see each ot
 
 **Pipes and wires** reach only as far as they have been laid, street by street from the works outward, and a house pays to be joined to them. Water and gas can be stored for a day. Electricity can hardly be stored before the battery, so a power station is as large as its busiest hour asks.†
 
-A railway opens in pieces, and the first piece earns while the next is built. A road is bettered where it lies before a new one is cut, and it keeps to one bank of a winding river. A ring round a town is a few bypasses that happened to meet. Every way ends on the ground, at the level of the place it serves.
+A railway opens in pieces, and the first piece earns while the next is built. A road is bettered where it lies before a new one is cut, and it keeps to one bank of a winding river. A road round a town for those who only pass through (`building/round.rs`, until December 2026) was taken out: 76 towns built none in 104 years, and once motors crawl through a town a promoter's ordinary line that shuns the houses (`LineAsk::shuns`) can be one. A ring would be a few of those that happened to meet. Every way ends on the ground, at the level of the place it serves.
 
 ## Changing carriers
 

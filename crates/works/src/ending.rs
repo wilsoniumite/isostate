@@ -160,8 +160,7 @@ impl Works {
         });
     }
 
-    /// The books of a row of small shops are kept as one, but it is one master who cannot pay and not all of them. As many shut as owe what the row has not, and the others
-    /// go on, with what the lenders have let go off their books too. False where it was the only shop, or a works.
+    /// So many of a row of small shops shut as owe what the row has not ([`judging::how_many_fail`]), and the others go on, with what the lenders have let go off their books too. False where it was the only shop, or a works.
     fn some_of_them_fail(&mut self, id: FirmId, look: &Look, tray: &mut Tray) -> bool {
         let f = &self.firms[id];
         let rows: Vec<WorksId> = f.works.iter().copied().filter(|w| self.works[*w].has_masters()).collect();
@@ -172,9 +171,7 @@ impl Works {
             let w = &self.works[id];
             let owes = w.tab.owes + w.loans.iter().map(|d| crate::market_day::owed(look, *d)).sum::<f64>();
             let has = w.free(look) + w.tab.stock + w.tab.owed;
-            let part = if owes > 0.0 { ((owes - has) / owes).clamp(0.0, 1.0) } else { 0.0 };
-            let many = ((shops(w) as f64 * part).round() as u32).max(1);
-            self.fewer_by(id, many, &Word::new("works.closed.could_not_pay"), look, tray);
+            self.fewer_by(id, judging::how_many_fail(shops(w), owes, has), &Word::new("works.closed.could_not_pay"), look, tray);
         }
         true
     }

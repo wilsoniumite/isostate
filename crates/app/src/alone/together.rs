@@ -1,10 +1,10 @@
-//! How long it takes until things that pay only together stand, in a made-up country: `works::together` with each of
+//! How long it takes until things that pay only together stand, in a made-up country ([`super::made_up`]) with each of
 //! the rules switched on by itself.
 
 use super::Command;
 use super::args::Args;
+use super::made_up::{Came, NAMES, Trial, live};
 use base::*;
-use world::works::together::{Came, NAMES, Trial, live};
 
 pub(crate) const TOGETHER: Command = Command {
     name: "together",

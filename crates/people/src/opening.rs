@@ -17,7 +17,7 @@ use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use crate::{People, Place, TAG_OPEN};
 use base::*;
-use board::{FirstTown, FolkYear, LivesOn, Look, Opening, TownYear, Tray, WorkPlace};
+use board::{BORN_WITHIN, FirstTown, FolkYear, LivesOn, Look, Opening, TownYear, Tray, WorkPlace};
 use books::BookAct;
 use std::sync::Arc;
 
@@ -466,7 +466,7 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     // Those at an age to work, from whom the few of a rare trade are taken.
     let least = ctx.given(&FEW) * 1.5;
     // The only doctor of a town is a man of forty and not one of seventy-five, or there is none two years later.
-    let at_work = |born: i16| (20.0..ctx.given(&RESTS_FROM)).contains(&(ctx.now - born as f64 - 5.0));
+    let at_work = |born: i16| (20.0..ctx.given(&RESTS_FROM)).contains(&(ctx.now - born as f64 - BORN_WITHIN as f64 / 2.0));
     let working: Vec<(i16, i64)> = decades.iter().copied().filter(|d| at_work(d.0) && d.1 as f64 > least && d.1 as f64 > 0.05 * all).collect();
     let mut out = Vec::new();
     for (n, folk) in year.folk.iter().enumerate().filter(|f| f.1.lives != LivesOn::Savings) {
@@ -495,7 +495,7 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
     // Those at rest are the old: of each decade so many beside the others as have stopped by that age.
     if let Some(folk) = year.folk.iter().find(|f| f.lives == LivesOn::Savings && f.share > 0.0) {
         for (born, _) in decades {
-            let part = crate::learning::rests_by(ctx, town, ctx.now - *born as f64 - 5.0).min(0.99);
+            let part = crate::learning::rests_by(ctx, town, ctx.now - *born as f64 - BORN_WITHIN as f64 / 2.0).min(0.99);
             let others: f64 = out.iter().filter(|w: &&Way| w.folk.lives != LivesOn::Savings && (w.born.0..=w.born.1).contains(born)).map(|w| w.share).sum();
             if part > 0.0 && others > 0.0 { out.push(Way { folk, born: (*born, *born), share: others * part / (1.0 - part), rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) }); }
         }

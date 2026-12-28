@@ -83,7 +83,7 @@ fn blank() -> ProjectLine {
 }
 
 fn of_project(night: &Night, p: &Project, day_h: f64) -> ProjectLine {
-    let hours: f64 = p.jobs.iter().map(|j| j.a_day).sum();
+    let hours: f64 = p.jobs.hours();
     // Nobody can say when a court is done or a lender found; a plan is taken to need a
     // quarter of a year before its first spade.
     let waits = if matches!(p.phase, Phase::Rising | Phase::Ending(_)) { 0.0 } else { 13.0 };
