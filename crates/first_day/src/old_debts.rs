@@ -10,7 +10,7 @@
 //! then, as much of it as was not paid on the table, from one of those who sell it there. Nobody owes more than he has in the
 //! purse, and nobody has let out more beside his own coin than such houses do. They have known one another for some years.
 
-use crate::World;
+use crate::Eve;
 use base::*;
 use board::Tray;
 use books::{BookAct, Deal, Terms};
@@ -20,7 +20,7 @@ use std::collections::BTreeMap;
 /// Somebody who buys or sells a good in a town, and for how many pounds in a month.
 struct Side { who: Party, purse: PurseId, a_month: f64 }
 
-impl World {
+impl Eve<'_> {
     pub(crate) fn old_debts(&mut self, trays: &[Tray]) {
         let mut stalls: BTreeMap<(TownId, GoodId), [Vec<Side>; 2]> = BTreeMap::new();
         let good_of = |ware: WareId| if let Some(Ware::Good(good)) = self.facts.wares.get(ware) { Some(*good) } else { None };

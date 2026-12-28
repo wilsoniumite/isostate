@@ -14,12 +14,9 @@
 //!
 //! Families live in their rooms in the same way, by leases that began in one year or another ([`house`]).
 
-use crate::World;
-use crate::market_day::in_order;
-use crate::parts::{MANY, take_calls};
-use crate::wares::Met;
+use crate::{Eve, Evening, Week};
 use base::*;
-use board::{Done, Happening, Opening, TradeDone};
+use board::{Happening, Opening, TradeDone};
 use books::{BookAct, BookDone, Deal, Leased, Terms};
 use facts::Ware;
 use market::{Ask, Bid};
@@ -36,20 +33,21 @@ struct Stall { town: TownId, ware: WareId, places: Vec<(Bid, i64)>, hands: Vec<(
 /// A bargain that has stood for a while.
 struct Struck { ware: WareId, town: TownId, bid: Bid, ask: Ask, much: Amount, price: Price }
 
-impl World {
-    /// One more round of the evening on which a country is laid out: what everybody wanted done
-    /// about it is done, and heard.
-    pub(crate) fn once_more(&mut self, news: &mut Vec<Happening>) {
-        let mut trays = std::mem::take(&mut self.carried);
-        let mut done = Done::default();
-        done.calls.append(&mut self.calls);
-        let mut tomorrow = Vec::new();
-        take_calls(&mut trays, &mut tomorrow);
-        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
-        self.carry_out(&mut trays, &mut done);
-        self.evening(done, tomorrow, news, true);
-    }
+/// Everybody has the hands in his pay that the plan gives him.
+pub(crate) fn standing_jobs<W: Evening>(world: &mut W, opening: &Opening, news: &mut Vec<Happening>) {
+    let trays = world.engage(opening);
+    let mut eve = world.eve();
+    eve.old_debts(&trays);
+    let mut trades = Vec::new();
+    eve.settle_stalls(&trays, &mut trades);
+    // Everybody lives where his work is, so the rooms come when it stands in the books who works for whom.
+    let homes = world.house(opening);
+    world.eve().settle_stalls(&homes, &mut trades);
+    // What else they put there is carried out with the rest of the evening.
+    world.round(trays.into_iter().chain(homes).collect(), trades, news);
+}
 
+impl Eve<'_> {
     /// What a usual month has looked like on the markets of an old country, by the plan of its first day.
     /// Whoever reads the board tomorrow morning sees what has been sold, made, used and brought there for
     /// as long as anybody remembers, and prices are remembered from some of those months. What
@@ -80,34 +78,6 @@ impl World {
                 self.figures.stands_good(line, town, ware, sold, [makes[g], used, came[g], went[g]], self.day, self.givens.get(&judging::REMEMBERS));
             }
         }
-    }
-
-    /// Everybody has the hands in his pay that the plan gives him.
-    pub(crate) fn standing_jobs(&mut self, opening: &Opening, news: &mut Vec<Happening>) {
-        let mut trays: Vec<board::Tray> = (0..MANY).map(|_| board::Tray::new()).collect();
-        {
-            let look = look!(self);
-            cost::make_ready(&look);
-            self.parts.engage(&look, opening, &mut trays);
-        }
-        self.old_debts(&trays);
-        let mut trades = Vec::new();
-        self.settle_stalls(&trays, &mut trades);
-        // Everybody lives where his work is, so the rooms come when it stands in the books who works for whom.
-        let mut homes: Vec<board::Tray> = (0..MANY).map(|_| board::Tray::new()).collect();
-        self.parts.house(&look!(self), opening, &mut homes);
-        self.settle_stalls(&homes, &mut trades);
-        trays.append(&mut homes);
-        let mut done = Done::default();
-        done.calls.append(&mut self.calls);
-        in_order(&trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
-        // What else they put there is carried out with the rest of the evening.
-        trays.append(&mut self.carried);
-        let mut tomorrow = Vec::new();
-        take_calls(&mut trays, &mut tomorrow);
-        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
-        self.carry_out(&mut trays, &mut done);
-        self.evening(done, tomorrow, news, true);
     }
 
     /// Brings those together who have put something about hours or rooms on these trays, and writes down what they have agreed on.
@@ -181,7 +151,7 @@ impl World {
 /// from the market place out to the last village. Where there are fewer rooms than all of them together
 /// would have, everybody has so many less; where there are more the last ones stand empty. Rooms are let
 /// whole.
-fn house(s: &Stall, luck: Chance) -> (Vec<Struck>, Met) {
+fn house(s: &Stall, luck: Chance) -> (Vec<Struck>, Week) {
     let (wanted, there): (i64, i64) = (s.places.iter().map(|p| p.1).sum(), s.hands.iter().map(|h| h.1 / ONE).sum());
     let share = (there as f64 * ONE as f64 / wanted.max(1) as f64).min(1.0);
     let mut struck: Vec<Struck> = Vec::new();
@@ -207,11 +177,11 @@ fn house(s: &Stall, luck: Chance) -> (Vec<Struck>, Met) {
     }
     let again = Amount::from_f64(again);
     let lacks = Amount((wanted - there * ONE).max(0));
-    (struck, Met { price, sold: again, unmet: Amount::NONE, kept: Amount::NONE, to_keep: Amount::NONE, short: lacks.min(again), offered: Amount((there - let_out) * ONE) + again, ..Met::default() })
+    (struck, Week { price, sold: again, unmet: Amount::NONE, short: lacks.min(again), offered: Amount((there - let_out) * ONE) + again })
 }
 
 /// Who works for whom at one stall, and what a usual month there looks like.
-fn bring_together(s: &Stall, wage: Price, luck: Chance) -> (Vec<Struck>, Met) {
+fn bring_together(s: &Stall, wage: Price, luck: Chance) -> (Vec<Struck>, Week) {
     let (wanted, there): (i64, i64) = (s.places.iter().map(|p| p.1).sum(), s.hands.iter().map(|h| h.1).sum());
     let mut struck = Vec::new();
     let sold = wanted.min(there);
@@ -243,15 +213,12 @@ fn bring_together(s: &Stall, wage: Price, luck: Chance) -> (Vec<Struck>, Met) {
         }
     }
     let again = again as i64;
-    let met = Met {
+    let met = Week {
         price: Some(wage),
         sold: Amount(again),
         unmet: Amount((wanted - sold).max(0)),
-        kept: Amount::NONE,
-        to_keep: Amount::NONE,
         short: Amount((wanted - sold).max(0)),
         offered: Amount(there - sold + again),
-        ..Met::default()
     };
     (struck, met)
 }

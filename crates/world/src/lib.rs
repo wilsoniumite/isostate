@@ -20,10 +20,7 @@
 //!
 //! | File | Holds |
 //! |---|---|
-//! | `laid` | the ways that such a country has laid since |
-//! | `between` | what came about before a game that opens later than the calendar begins |
-//! | `begin` | cutting a region, opening the parts, the years before the first day |
-//! | `standing` | the bargains that an old country opens with: whose hands work for whom |
+//! | `eve` | the evening before the first day, which `first_day` lays out, and the years that may be lived after it unseen |
 //! | `day` | the order above, and nothing else |
 //! | `parts` | doing something with all nine |
 //! | `edits` | what a player changes that belongs to no part |
@@ -62,8 +59,6 @@ extern crate board;
 
 mod acts;
 pub mod almanac;
-mod begin;
-mod between;
 mod cards;
 mod check;
 mod counts;
@@ -72,21 +67,19 @@ mod differ;
 mod drawn;
 mod ear;
 mod edits;
+mod eve;
 mod fair;
 mod given;
 mod hands;
 mod joined;
 mod kept;
-mod laid;
 mod laid_out;
 mod leavings;
 mod market_day;
 mod paid;
 mod parts;
-mod old_debts;
 pub mod over;
 pub mod purses;
-mod standing;
 mod wares;
 pub mod weighed;
 
@@ -100,6 +93,7 @@ pub use differ::Apart;
 pub use ear::{AtStalls, Coins, Ear, Heard, Lent, Ran, Stall, kind};
 pub use given::GIVENS;
 pub use fair::{Carts, Fair};
+pub use first_day::Waiting;
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
 pub use laid_out::Takes;
@@ -192,17 +186,11 @@ impl Stopped {
     pub fn was_let_go(&self) -> bool { self.others.first().is_some_and(|o| o == Self::LET_GO) }
 }
 
-/// Somebody waiting while a region is made ready.
-pub trait Waiting: Sync {
-    fn stage(&self, said: Said, share: f32);
-    fn stop(&self) -> bool { false }
-}
-
 impl World {
     /// Cuts the land, draws the old country, opens every part, and lets the years before
     /// the first day go by. Afterwards [`World::today`] is the day before the first.
     pub fn begin(planet: &planet::Planet, region: &planet::Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<World, Stopped> {
-        rayon::scope(|_| begin::begin(planet, region, facts, beginning, givens, waiting))
+        rayon::scope(|_| eve::begin(planet, region, facts, beginning, givens, waiting))
     }
 
     /// One day, the one after [`World::today`]. `edits` are those that take effect on it.
