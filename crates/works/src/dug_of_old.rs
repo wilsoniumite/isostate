@@ -11,13 +11,14 @@
 //! reaches. That is worked out here, bed by bed, from the ways of digging that are known, what they cost in the
 //! nearest town on the first day, and the cart. There is no list of old mines, and no ore is named.
 //!
-//! Far from every town nobody has dug, and the rich ore still lies at the surface there. So it was in Mexico and Peru.
+//! Beyond the settled land, and farther from every town than its last villages, nobody has dug, and the rich ore still lies at the
+//! surface there. So it was in Mexico and Peru.
 //!
 //! The holes stay ([`crate::commons`], as places that were left), and what came out of them is gone from the bed.
 
 use crate::given::*;
 use crate::mine::{self, Workings};
-use crate::open::{FAR_M, spots_near};
+use crate::open::{FAR_M, spots_of};
 use crate::sums::{known, plant_of};
 use base::*;
 use board::{Look, OldDigging, Opening, Start, Takes};
@@ -72,11 +73,17 @@ pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes, always: &[(Good
     if opening.beginning.start == Start::NewLand || opening.towns.is_empty() { return Vec::new(); }
     let mut sums = Sums::new(look, carts, always);
     let reach = look.given(&MINE_REACH);
+    let mut settled = vec![false; look.land.tracts.len()];
+    for t in &opening.old_country { settled[t.index()] = true; }
     let mut out = Vec::new();
     for (bed, lode) in look.land.beds.iter().filter(|(_, l)| l.heap.is_none()) {
         let ore = lode.bed.ore;
         if !sums.asked_for(ore) { continue; }
-        let mut spots = spots_near(look, opening, bed, lode);
+        // Whoever ploughs over a vein knows of it, however far he lives from a town (`knowing` has the same of the first day). For silver no way
+        // to the mint is too long.
+        let ours = look.land.tracts_in(&lode.edge).iter().any(|t| settled[t.index()]);
+        let mut spots = spots_of(look, opening, bed, lode);
+        spots.retain(|s| ours || s.1 <= FAR_M);
         spots.sort_by(|a, b| a.1.total_cmp(&b.1).then(a.2.cmp(&b.2)));
         let mut left = lode.left.map(|a| a.to_f64());
         let area = lode.edge.area_m2().max(1.0);
@@ -116,7 +123,7 @@ pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes, always: &[(Good
 pub struct Bonanza { pub town: TownId, pub bed: BedId, pub at: Spot, pub deep_m: f64, pub rock: f64, pub each: f64, pub brings: f64 }
 
 impl crate::Works {
-    /// Every place within the reach of a town where the next tonne of such an ore brings more than it costs, the best first.
+    /// Every place that the towns know of where the next tonne of such an ore brings more than it costs, the best first.
     pub fn bonanzas(&self, look: &Look, carts: &Takes) -> Vec<Bonanza> {
         let always: Vec<(GoodId, Price)> = look.board.treasury.mint.into_iter().collect();
         let mut sums = Sums::new(look, carts, &always);
@@ -124,8 +131,9 @@ impl crate::Works {
         let mut out = Vec::new();
         for (bed, lode) in look.land.beds.iter().filter(|(_, l)| l.heap.is_none() && l.bed.shows) {
             if !sums.asked_for(lode.bed.ore) { continue; }
+            let known = look.board.lodes.get(bed).is_some_and(|l| l.found.is_some());
             for at in crate::commons::spots(look, bed) {
-                let Some((town, far)) = look.board.towns_alive().map(|(id, t)| (id, t.middle.far(at))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|t| t.1 <= FAR_M) else { continue };
+                let Some((town, far)) = look.board.towns_alive().map(|(id, t)| (id, t.middle.far(at))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|t| known || t.1 <= FAR_M) else { continue };
                 let Some(next) = mine::next_ore(look, bed, at, dug.near(look, bed, at)) else { continue };
                 let (deep_m, rock) = (next.depth_m as f64, next.grade as f64);
                 let (Some(brings), Some(way)) = (sums.brings(town, lode.bed.ore, far), sums.way(town, lode.bed.ore, deep_m, rock)) else { continue };

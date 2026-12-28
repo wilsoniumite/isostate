@@ -431,8 +431,9 @@ impl Lode {
     pub fn dug_to_m(&self, reach_m: f64) -> f64 {
         if self.heap.is_some() { return 0.0; }
         let was: f64 = self.bed.tonnes.iter().sum();
-        if was <= 0.0 { return 0.0; }
-        self.span_m(reach_m) * (1.0 - self.left.iter().map(|a| a.to_f64()).sum::<f64>() / was).clamp(0.0, 1.0)
+        let gone = 1.0 - self.left.iter().map(|a| a.to_f64()).sum::<f64>() / was.max(1e-9);
+        // Most beds nobody has touched, and every town asks all of its own each night.
+        if gone < 1e-9 { 0.0 } else { self.span_m(reach_m) * gone.min(1.0) }
     }
 }
 

@@ -318,7 +318,7 @@ pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     let mut out = Vec::new();
     for (bed, lode) in look.land.beds.iter() {
         let mut best: Vec<(usize, f64, Working, Spot)> = Vec::new();
-        for (town, far, at) in spots_near(look, opening, bed, lode) {
+        for (town, far, at) in spots_of(look, opening, bed, lode).into_iter().filter(|s| s.1 <= FAR_M) {
             // How deep it lies there by now, for somebody may have dug down to it long ago.
             let Some(lode) = look.land.lode_top_m(bed, at).and_then(|_| mine::next_ore(look, bed, at, old.near(look, bed, at))) else { continue };
             // Every five metres of rock on top are worth a kilometre's walk.
@@ -334,13 +334,12 @@ pub(crate) fn ore_in_reach(look: &Look, opening: &Opening) -> Vec<Outcrop> {
     out
 }
 
-/// Where the old country can get at a bed: of every spot the town to which it is nearest and how far that is. None where nobody knows of the bed,
-/// and none beyond the farthest villages.
-pub(crate) fn spots_near(look: &Look, opening: &Opening, bed: BedId, lode: &land::Lode) -> Vec<(usize, f64, Spot)> {
+/// Where one gets at a bed that somebody can see or has bored into: of every spot the town to which it is nearest, and how far that is.
+pub(crate) fn spots_of(look: &Look, opening: &Opening, bed: BedId, lode: &land::Lode) -> Vec<(usize, f64, Spot)> {
     let bored = || opening.past.found.binary_search_by_key(&bed, |f| f.0).is_ok();
     let spots = if lode.bed.shows { crate::commons::spots(look, bed) } else if bored() { under_towns(lode, opening) } else { return Vec::new() };
     let nearest = |s: Spot| (0..opening.towns.len()).min_by(|a, b| opening.towns[*a].at.far(s).total_cmp(&opening.towns[*b].at.far(s)).then(a.cmp(b)));
-    spots.into_iter().filter_map(|at| nearest(at).map(|t| (t, opening.towns[t].at.far(at), at))).filter(|s| s.1 <= FAR_M).collect()
+    spots.into_iter().filter_map(|at| nearest(at).map(|t| (t, opening.towns[t].at.far(at), at))).collect()
 }
 
 /// Where a shaft would go down to a bed that shows nowhere: on the side of each town near by, a little
