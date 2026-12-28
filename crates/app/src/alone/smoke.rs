@@ -70,6 +70,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
     Smoke { name: "whatever a country does not have is told with the gate at which it stops", run: what_never_was },
     Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
+    Smoke { name: "whoever has his coin at the bank buys his bread and his yarn with it", run: bought_from_the_bank },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
     Smoke { name: "gas comes to a town, street by street, and homes are joined to it", run: a_net },
@@ -321,6 +322,36 @@ fn a_bank_shuts() -> Result<String, String> {
     let told = world.board().towns_alive().filter(|t| t.0 != home).filter(|t| world.board().first_lost(world.givens(), t.0, LivesOn::Business, On::Bank, 0.0, Default::default()) > 0.0).count();
     if told == 0 { return Err("no other town has heard of it after two months".to_string()); }
     Ok(format!("it shut after {days} days; of a hundred pounds in a year its savers reckon to lose up to {:.1}, and in {told} other towns it is heard of", here * 100.0))
+}
+
+/// Families with more at the bank than in the drawer, twice: with the coin in their drawers, and with all of that taken away. For a week they buy as much, for
+/// the stall draws on what lies at the bank. They once bid by what was in the drawer alone, and went without until their next errand to the bank, a month later.
+fn bought_from_the_bank() -> Result<String, String> {
+    use world::{Ear, books::Terms};
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    // Until some of them have been to the bank. They go once a month, each on a day of their own.
+    live(&mut world, 12, &setup)?;
+    let books = world.books();
+    let mut saved: BTreeMap<Party, Coin> = BTreeMap::new();
+    for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
+    let savers: Vec<Party> = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
+    if savers.is_empty() { return Err("no family has more at a bank than in its drawer".to_string()); }
+    let bought = |empty: bool| -> Result<f64, String> {
+        let mut world = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
+        world.listen(Some(Ear::new(savers.clone(), Vec::new())));
+        let takes: Vec<Edit> = savers.iter().filter(|_| empty).map(|who| Edit { day: world.today() + 1, what: EditWhat::GiveCoin { to: *who, coin: Coin(-1_000_000 * ONE) }, off: false }).collect();
+        let mut all = 0.0;
+        for day in 0..7 {
+            world.day(if day == 0 { &takes } else { &[] }).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+            // On the first day some of them had bid before anybody came.
+            if day > 0 { all += world.heard().trades.iter().filter(|t| savers.contains(&t.buyer) && matches!(setup.facts.wares[t.ware], facts::Ware::Good(_))).map(|t| (t.coin - t.later).to_f64()).sum::<f64>(); }
+        }
+        Ok(all)
+    };
+    let (with, without) = (bought(false)?, bought(true)?);
+    if without < 0.5 * with { return Err(format!("{} groups with coin at a bank buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies in their drawers", savers.len())); }
+    Ok(format!("{} groups with more at a bank than in the drawer buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies there", savers.len()))
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
