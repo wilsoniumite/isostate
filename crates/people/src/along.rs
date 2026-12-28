@@ -13,7 +13,7 @@
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
 //! ([`crate::memory::Coming`]).
 
-use crate::group::{Group, Kind};
+use crate::group::{Group, Held, Kind};
 use crate::kit::Kit;
 use crate::memory::{Days, Habits, Means, Sums};
 use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
@@ -35,7 +35,7 @@ struct Part { pass: Pass, goes: Goes, share: f64 }
 
 /// What those who go have been so far and have at home, for a group that begins with them or takes them in.
 #[derive(Clone)]
-struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, known_since: Day }
+struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, jobs: Vec<Held>, known_since: Day }
 
 impl People {
     /// Land sells in another town now, and whoever lives on it goes along: those who work it,
@@ -166,14 +166,15 @@ impl Group {
             purse: _, store: _, coming: _,
             recount: _,
         } = self;
-        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, known_since: holds.trust.since }
+        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, jobs: holds.parts(share), known_since: holds.trust.since }
     }
 
     /// These have come along with their land. A group that begins with them (`new`) goes on as they did; one that was there already has them beside
     /// its own. What they are like it knows already ([`People::join`]).
     fn goes_on_as(&mut self, goes: Goes, new: bool) {
-        let Goes { phase, temper, sums, means, habits, days, known_since } = goes;
+        let Goes { phase, temper, sums, means, habits, days, jobs, known_since } = goes;
         self.coming.unpacks = Some(SOME_DAY);
+        self.holds.jobs.extend(jobs);
         if !new {
             self.sums.joins(sums);
             return;
@@ -204,15 +205,16 @@ impl People {
     pub fn cut_and_joined(&self, look: &Look) -> Result<[usize; 2], Vec<String>> {
         let kit = Kit::new(look.facts, look.givens);
         let (mut me, mut faults, mut cut, mut moved) = (self.clone(), Vec::new(), 0, 0);
+        let counts = |g: &Group| { let mut all = g.sums.counts(); all.push(("hours promised", g.at_work().iter().map(|h| *h as f64).sum())); all };
         for g in me.towns.iter_mut().flat_map(|t| &mut t.groups) {
-            let (which, was, like) = (format!("group {}", g.id.0), g.sums.counts(), g.means.clone());
+            let (which, was, like) = (format!("group {}", g.id.0), counts(g), g.means.clone());
             let goes = g.gives(0.3);
             let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
             new.goes_on_as(goes.clone(), true);
-            let both: Vec<_> = g.sums.counts().into_iter().zip(new.sums.counts()).map(|(a, b)| (a.0, a.1 + b.1)).collect();
+            let both: Vec<_> = counts(g).into_iter().zip(counts(&new)).map(|(a, b)| (a.0, a.1 + b.1)).collect();
             apart(&format!("{which} and those who left it"), &was, &both, &mut faults);
             g.goes_on_as(goes, false);
-            apart(&format!("{which}, cut in two and joined"), &was, &g.sums.counts(), &mut faults);
+            apart(&format!("{which}, cut in two and joined"), &was, &counts(g), &mut faults);
             g.means.joins(&like, 0.3, 0.2, look.given(&crate::given::HUNGRY_UNDER) as f32);
             if g.means != like { faults.push(format!("{which} is no longer what it was when people like its own have joined it")); }
             cut += 1;
@@ -224,7 +226,7 @@ impl People {
                 let (heads, m) = (g.heads() as f64, &g.means);
                 let each = [("women", g.women() as f64), ("men", g.men() as f64), ("children", g.children() as f64), ("wives", g.wed() as f64)];
                 let mean = [("how well they live", m.life), ("how well they are used to live", m.usual), ("their childhood", m.childhood), ("what they eat", m.body), ("their school", m.school)];
-                let these = g.sums.counts().into_iter().chain(each).chain(mean.map(|(what, n)| (what, n as f64 * heads)));
+                let these = counts(g).into_iter().chain(each).chain(mean.map(|(what, n)| (what, n as f64 * heads)));
                 if out.is_empty() { out = these.collect(); } else { for (all, this) in out.iter_mut().zip(these) { all.1 += this.1; } }
             }
             out

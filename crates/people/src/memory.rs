@@ -427,6 +427,15 @@ impl Habits {
 }
 
 impl Holds {
+    /// So large a part of its people goes along with the land they live on, and as many of the hours that are promised. Their places at work follow them in
+    /// the books within days (`fields::places`, [`crate::along::follow_their_work`]). Until each reads there what is his, these hours are nobody's to offer again.
+    pub fn parts(&mut self, share: f64) -> Vec<Held> {
+        let by = share.clamp(0.0, 1.0) as f32;
+        let goes = self.jobs.iter().map(|j| Held { hours: j.hours * by, ..*j }).collect();
+        for j in &mut self.jobs { j.hours *= 1.0 - by; }
+        goes
+    }
+
     /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
     pub fn joins(&mut self, theirs: Holds, day: Day) {
         let Holds {
