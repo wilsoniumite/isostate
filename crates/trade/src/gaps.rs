@@ -244,7 +244,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let laid_out = here + way.pounds;
     let safe = crate::stores::usual(look, common, usual, to, good, there, laid_out);
     let weeks = way.weeks + safe;
-    let keeps = keeping(look, common, usual, to, good, there) * weeks;
+    let keeps = keeping(look, usual, to, good, there) * weeks;
     let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / crate::common::WEEKS_IN_YEAR) * weeks;
     let shop = counter(look, common, to, good);
     let had = h.offered.to_f64() / WEEKS_IN_MONTH;

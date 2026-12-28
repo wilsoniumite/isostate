@@ -256,17 +256,19 @@ impl House {
         }
     }
 
-    /// What goes in sacks, boxes and barrels wants a roof. Rents what is missing for what ought to lie here.
+    /// What goes in sacks, boxes and barrels wants a roof. Rents what is missing for what lies here and is on its way, and not for what he would like to have: a house
+    /// means to have ten times what it has, and while each asked for a roof over that some hundred rooms were wanted in every town for each that stood empty.
     fn rent_rooms(&mut self, d: usize, look: &Look, common: &Common, out: &mut Out) {
         let Some(ware) = common.shop_room else { return };
         let desk = &self.desks[d];
         let Some((purse, store)) = desk.open() else { return };
-        let Some(price) = line(look, desk.town, ware).price else { return };
+        let Some(rent) = cost::room_comes_for(look, desk.town) else { return };
         let m3: f64 = self
             .shelves
             .iter()
-            .filter(|s| s.desk as usize == d)
-            .map(|s| s.want as f64 * look.facts.goods[s.good].under_a_roof_m3())
+            .enumerate()
+            .filter(|(_, s)| s.desk as usize == d)
+            .map(|(at, s)| self.at_hand(look, at) * look.facts.goods[s.good].under_a_roof_m3())
             .sum();
         let has: f64 = desk
             .rooms
@@ -281,7 +283,7 @@ impl House {
         if lacks < 1.0 {
             return;
         }
-        let steps = market::steps(price, Amount::from_f64(lacks), look.given(&PUTS_OFF));
+        let steps = market::steps(Price::from_f64(rent), Amount::from_f64(lacks), look.given(&PUTS_OFF));
         let spend = look.books.can_pay(purse).share(look.given(&FOR_SERVICES));
         // For about a year, and for each room a time of its own.
         let long = 365.0 * look.luck(self.key, "rented for").nth(d as i64).between(0.7, 1.3);
