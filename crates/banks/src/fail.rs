@@ -259,10 +259,13 @@ impl Bank {
         // Has he the coin by now, in whatever drawer? Then he pays what is due, and nobody has to give him time for it.
         if pays_now(look, &family, me_party, first, tray) { return; }
         // Whoever has been given time already, and has let it go by, is worth what a hurried sale brings, and is given no more of it.
+        let missed = look.books.deal(id).missed;
         let again = match look.books.deal(id).terms {
-            Terms::Trust { .. } => look.books.deal(id).missed > on_trust::IN_VAIN,
+            Terms::Trust { .. } => missed > on_trust::IN_VAIN,
             _ => self.loans.get(&id).is_some_and(|n| n.waits),
         };
+        // A payment on a loan is due again within the month. Whoever has just been given time for it has it: he is asked as often as one who had goods on trust.
+        if again && missed < on_trust::IN_VAIN { return; }
         if !again && has.kept >= first + owed {
             let deal = look.books.deal(id);
             // Whoever sold him goods waits another quarter, all of them alike.

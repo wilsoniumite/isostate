@@ -40,7 +40,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       are the same history for as long as theirs agree
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
   --news X            tells what happened, from this weight up (1 is ordinary)
-  --books             at the end: coin, the largest payments, goods made and used
+  --books             at the end: coin, the largest payments, goods made and used, and what still stands
+                      in the books of those who are no more
   --limits            at the end: every limit that decided something, and how often
   --first GOOD,GOOD   at the end, for each town that has none: what somebody would come to who
                       thought of being the first to make it there. With --wishes, also what the
