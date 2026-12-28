@@ -11,7 +11,6 @@
 //! purse, and nobody has let out more beside his own coin than such houses do. They have known one another for some years.
 
 use crate::World;
-use crate::paid::key_of;
 use base::*;
 use board::Tray;
 use books::{BookAct, Deal, Terms};
@@ -44,14 +43,14 @@ impl World {
             for ((_, good), [buyers, sellers]) in &stalls {
                 let weights: Vec<f64> = sellers.iter().map(|s| s.a_month).collect();
                 for b in buyers {
-                    let key = key_of(&self.board, b.who).and(self.facts.ware_key(self.facts.find.good_ware[*good]).0);
+                    let key = self.board.key_of(b.who).and(self.facts.ware_key(self.facts.find.good_ware[*good]).0);
                     let luck = look.chance.who(key).why("whom he owes since when");
                     for month in 0..12 {
                         // From one house in one month, and mostly from the same in the next.
                         let Some(n) = luck.nth(month / 3).pick(&weights) else { break };
                         let s = &sellers[n];
                         if s.who == b.who { continue; }
-                        let days = cost::waits(&look, key_of(&self.board, s.who), *good);
+                        let days = cost::waits(&look, self.board.key_of(s.who), *good);
                         let since = month as i32 * 30 + luck.why("fetched").nth(month).below(30) as i32;
                         if since >= days { break; }
                         let has = |p: PurseId| self.books.coin(p).to_f64();
@@ -62,7 +61,7 @@ impl World {
                         (*had, *given) = (*had + owed, *given + owed);
                         bills.push((
                             Deal {
-                                key: key.and(key_of(&self.board, s.who).0).and(month as u64),
+                                key: key.and(self.board.key_of(s.who).0).and(month as u64),
                                 from: b.who,
                                 from_purse: b.purse,
                                 to: s.who,

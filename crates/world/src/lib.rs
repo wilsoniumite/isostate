@@ -57,22 +57,8 @@
 //! kept from one day to the next only to be quick (`Bench`) follows from the rest and is
 //! made again after reading.
 
-/// What a part may look at, lent out piece by piece, so that the parts themselves can be
-/// changed while it is out.
-macro_rules! look {
-    ($w:ident) => {
-        board::Look {
-            day: $w.day,
-            facts: &*$w.facts,
-            givens: &$w.givens,
-            board: &$w.board,
-            books: &$w.books,
-            land: &$w.land,
-            ways: &$w.ways,
-            chance: base::Chance::new($w.seed),
-        }
-    };
-}
+#[macro_use(look)]
+extern crate board;
 
 mod acts;
 pub mod almanac;

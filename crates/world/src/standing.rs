@@ -16,7 +16,6 @@
 
 use crate::World;
 use crate::market_day::in_order;
-use crate::paid::key_of;
 use crate::parts::{MANY, take_calls};
 use crate::wares::Met;
 use base::*;
@@ -147,7 +146,7 @@ impl World {
 
     /// Enters a bargain in the books as if it had stood for some weeks.
     fn write_down_old(&mut self, one: Struck, luck: Chance) -> Option<TradeDone> {
-        let key = key_of(&self.board, one.bid.who).and(key_of(&self.board, one.ask.who).0).and(one.ware.0 as u64).and(one.bid.days as u64);
+        let key = self.board.key_of(one.bid.who).and(self.board.key_of(one.ask.who).0).and(one.ware.0 as u64).and(one.bid.days as u64);
         let key = if let Some(Leased::Rooms { street, .. }) = one.ask.what { key.and(self.land.streets.get(street)?.key.0) } else { key };
         let luck = luck.who(key);
         let (every, terms) = match self.facts.wares[one.ware] {
