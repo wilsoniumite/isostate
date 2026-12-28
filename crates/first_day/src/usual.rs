@@ -42,7 +42,7 @@ const STEPS: usize = 4;
 const TOWARDS: f64 = 0.4;
 
 /// The plan as far as it has got. Prices are looked for at the same time as the plan is made
-/// (`world`), so it is taken up again whenever they have moved.
+/// (`begin`), so it is taken up again whenever they have moved.
 pub struct OldYear {
     shows: Vec<Outcrop>,
     /// What had been dug before anybody dug who does so in this year.

@@ -1,9 +1,89 @@
-//! How a country comes about on the evening before its first day (design page 15).
+//! How a country comes about, from the empty ground to the evening before its first day (design page 15; `treaties/first-day.md`).
 //!
-//! Knows: how the plan of a usual year is thought out, what came about before it, and the rounds of the one evening on which an old
-//! country opens. Every rule by which somebody decides belongs to the part that lives by it afterwards, and is asked there.
-//! Does not know: what an evening is. Carrying out, letting everybody hear and writing the board belong to whoever lives the days that follow
-//! ([`Evening`]), and so does the memory of prices ([`Remembers`]).
+//! An old country is a going concern when it opens. Every field is somebody's, the smith owes the ironmonger since October, and everybody knows
+//! what bread costs. Nobody has lived any of it. So one usual year of that country is thought out, such that everything would be as it was if it were lived again, and on
+//! one evening everybody takes his place in it.
+//!
+//! Knows: who is asked, in which order, and how the prices are looked for at which their answers agree.
+//! Does not know: any rule by which somebody decides. Eighteen faults sat here while it guessed what a part could have been asked. Whoever
+//! lays out a clerk, a field or a loan calls the function by which that is decided on every other day.
+//!
+//! # From beginning to end ([`begin`])
+//!
+//! 1. **The ground.** The region is cut, and it is found where boats can go. `towns` says where the towns of the old country stand, which land is
+//!    theirs and how many people live there. That is the [`board::Opening`]: from here on everybody gets it, and it fills up.
+//! 2. **The years before** (`between`). A country of 1750 has what was old by then. For a later one the years are gone through for the country as a
+//!    whole: ideas, births and deaths, harvests, and who went to school.
+//! 3. **What everybody has long known** goes on the board: the towns, what is known in them, the laws, what the mint pays. The silver that was
+//!    to be had cheaply is gone from the land.
+//! 4. **The usual year** is thought out, with its prices (next heading). A later country goes through it twice, for only then is it known how many hands
+//!    the land needs, and so how many people live in towns.
+//! 5. **The evening** (the heading after that).
+//! 6. **What lies between the towns** (`laid`): roads, lanes and quays; in a later country also every line in the year in which it would have paid.
+//!
+//! # The usual year (`Eve::think_out`)
+//!
+//! | Who is asked | For what | By what name |
+//! |---|---|---|
+//! | `people` | what a household buys with so many pounds, how long it works and for how little, whom it keeps | [`board::Households`] |
+//! | `fields` | what the land gives and takes at these prices, and how it lies | `fields::Country` |
+//! | `state`, `building` | what halls, houses and roads take to stay as they are | `usual` in each |
+//! | `trade` | what a tonne takes for a kilometre, and the rounds to the villages | `usual_carts`, `usual_rounds` |
+//! | `works` | by which ways a thing can be made and how far a new one has got, where ore lies, what water turns | `works::plan` |
+//! | `cost`, `matter` | what all of it costs, followed back to hours and ground | as on any day |
+//!
+//! Neither the year nor its prices can be known without the other. So they are looked for in turn, each turn a night of its own:
+//!
+//! * the prices go on the board (`put_worth`, `put_dug`, `put_made`) and everybody is asked (`asks`);
+//! * the year goes some times round its ring (`usual`): what is bought has to be made, that takes hours, those who have the hours are
+//!   paid for them, and buy;
+//! * what there is too little of grows dearer and what lies over cheaper. With that go the rents, what an hour of rest is worth, the year of work, and
+//!   how old the people are, who marry and die by how they live.
+//!
+//! **It stands still** when for three turns running all of that has moved by less than a twentieth (`CLOSE`). Where it does not within `TRIED` turns the last one
+//! is taken, and nobody says so. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
+//! [`board::TownYear`] for each town.
+//!
+//! # The evening, in five rounds ([`Evening::round`])
+//!
+//! In each what was asked for is carried out, everybody hears of it, and the board is written. No day passes.
+//!
+//! 1. Every part opens to the plan (`open` in each). Purses are asked for, and the streets are laid.
+//! 2. Everybody puts into his purse and his store what he has. It is said whose the small shops are.
+//! 3. The houses go up with their owners, and the masters say that they are in their shops.
+//! 4. The shops have heard it.
+//! 5. Whoever keeps hands bids for the hours that the plan gives him, whoever goes out to work asks for his ([`board::Part::engage`]), and they are brought together once
+//!    (`standing`). Everybody in trade owes and is owed what is usual (`old_debts`). Then landlords and tenants are, by where everybody
+//!    works ([`board::Part::house`]).
+//!
+//! # What is promised
+//!
+//! * No day has been lived and no market has met. The board is that of last night, for whoever acts tomorrow morning.
+//! * The books hold what was put into them on this evening and balance, and every bargain in them has an age, so they run out on different days.
+//! * Every part has opened from the plan and guessed nothing of its own. Whoever adds somebody who keeps hands gives him an `engage`.
+//! * The same planet, beginning, givens and luck give the same country on every machine.
+//! * What was planned can still be read afterwards ([`Eve::planned`]; `iso-run morning --plan`).
+//!
+//! It is **not** promised that the country stays as it was planned. Nothing here is a target: it is what the rules, prices and facts say, and wrong with
+//! them. What is known to be off stands in `open/first-day.md` and `open/later-starts.md`.
+//!
+//! **New land** is another matter: everybody landed last summer. Nothing is looked for but who does what, at the prices of home. There are no works
+//! and no pits, and what a works would have to make they have brought for a year (`Plan::brings`).
+//!
+//! # Where things are
+//!
+//! | File | Holds |
+//! |---|---|
+//! | `begin` | the order above, the search for the prices, and the first four rounds of the evening |
+//! | `between` | what came about before a game that opens later than the calendar begins |
+//! | `usual` | the ring of the year; in the folder: `making` (by which ways), `digging` (where), `living` (who lives from what), `loads` (from town to town), `harvests` (what goes bad before it is used) |
+//! | `standing`, `old_debts` | who works for whom and lives where; who owes whom |
+//! | `laid` | the ways that such a country has laid since |
+//!
+//! # Below the world
+//!
+//! What an evening is belongs to whoever lives the days that follow: carrying out, letting everybody hear and writing the board ([`Evening`]), and
+//! remembering prices ([`Remembers`]). He lends all that he holds as an [`Eve`]. So `world` uses this crate, and not the other way round.
 
 #[macro_use(look)]
 extern crate board;

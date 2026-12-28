@@ -2,7 +2,7 @@
 //! traded for centuries, and their carts have worn dirt roads between them. Nobody ever
 //! paid for these, and nobody keeps them but the wheels.
 //!
-//! All of them lie there before the first morning: `world` lays them on the evening on which the country is
+//! All of them lie there before the first morning: `first_day` lays them on the evening on which the country is
 //! laid out, round by round ([`Building::next_of_old`]). A village that begins later wears its lane likewise,
 //! a day or two after it has begun.
 
