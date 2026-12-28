@@ -8,7 +8,7 @@ use crate::making::Bench;
 use crate::own::Own;
 use crate::placed::{AtBank, Placed, PutIn};
 use base::*;
-use board::LivesOn;
+use board::{BORN_WITHIN, LivesOn};
 use judging::{Lived, Temper};
 use serde::{Deserialize, Serialize};
 
@@ -34,9 +34,9 @@ impl Kind {
     }
 }
 
-/// The ten years a year of birth falls in.
+/// The first of those years that a group is born within ([`BORN_WITHIN`]) into which a year of birth falls.
 pub(crate) fn decade(year: i16) -> i16 {
-    year.div_euclid(10) * 10
+    year.div_euclid(BORN_WITHIN) * BORN_WITHIN
 }
 
 /// Grown people born in one year: women, men. Of the women, how many live with a man, and how many
@@ -628,7 +628,7 @@ impl Group {
     }
     /// The mean age of its grown people.
     pub fn mean_age(&self, now: f64) -> f64 {
-        now - (self.kind.born as f64 + 5.0)
+        now - (self.kind.born as f64 + BORN_WITHIN as f64 / 2.0)
     }
     /// Drops lines with nobody in them and joins children who are alike.
     pub fn tidy(&mut self) {

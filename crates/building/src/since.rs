@@ -23,6 +23,7 @@ use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
 use books::BookAct;
 use facts::Medium;
+use judging::Answered;
 use market::Habit;
 use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
@@ -60,7 +61,7 @@ pub struct Since {
     waited: usize,
     /// What was drawn up and found not to be worth it, and what it had been hoped to bring by the pencil.
     /// It is drawn again when that has become a good deal more.
-    tried: BTreeMap<(TownId, TownId, WayKindId), f64>,
+    tried: BTreeMap<(TownId, TownId, WayKindId), Answered>,
     /// The year in which its council last thought of a quay.
     quays: BTreeMap<TownId, i32>,
     /// Only the watersides are looked at: the country of the first year of the calendar has its roads, and nobody has laid a line in it.
@@ -331,7 +332,7 @@ impl Building {
         let mut scored: Vec<(f64, usize)> = ideas.par_iter().enumerate().map(|(n, (a, b, k, payer))| (self.pencilled(look, *k, [*a, *b], payer), n)).collect();
         let least = look.given(&given::PENCIL).max(BY_THE_PENCIL);
         let key = |n: usize| (ideas[n].0, ideas[n].1, ideas[n].2);
-        scored.retain(|(score, n)| *score > least && since.tried.get(&key(*n)).is_none_or(|hoped| *score > hoped * look.given(&given::MORE_GOES)));
+        scored.retain(|(score, n)| *score > least && !since.tried.get(&key(*n)).is_some_and(|t| t.holds(look.day, *score, f64::INFINITY, look.given(&given::MORE_GOES))));
         scored.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.1.cmp(&y.1)));
         scored.truncate(DRAWN);
         let drawn: Vec<(usize, Option<(f64, Leg)>)> = scored.par_iter().with_max_len(1).map(|(_, n)| { let (a, b, k, payer) = &ideas[*n]; (*n, leg_of_old(self, look, *k, [*a, *b], payer)) }).collect();
@@ -339,7 +340,7 @@ impl Building {
         for ((n, leg), (score, _)) in drawn.into_iter().zip(&scored) {
             match leg {
                 Some((gain, leg)) => out.push((gain, ideas[n].3, leg)),
-                None => { since.tried.insert(key(n), *score); }
+                None => { since.tried.insert(key(n), Answered { day: look.day, hoped: *score as f32 }); }
             }
         }
         out.sort_by(|x, y| y.0.total_cmp(&x.0));
@@ -350,7 +351,7 @@ impl Building {
             if leg.towns.iter().any(|t| busy.contains(t)) { continue; }
             busy.extend(leg.towns);
             // Whether it comes to lie there or not, nobody lays the same twice.
-            since.tried.insert((leg.towns[0], leg.towns[1], leg.line.kind), f64::INFINITY);
+            since.tried.insert((leg.towns[0], leg.towns[1], leg.line.kind), Answered { day: look.day, hoped: f32::INFINITY });
             lays.push((payer, leg));
         }
         lays

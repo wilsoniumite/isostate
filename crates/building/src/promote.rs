@@ -21,6 +21,7 @@ use crate::{Building, begin, given, prices, roads, stretch};
 use base::*;
 use board::{Gains, Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
+use judging::Answered;
 use land::SiteUse;
 use serde::{Deserialize, Serialize};
 use ways::{LineAsk, LinePlan, Rate};
@@ -28,10 +29,9 @@ use ways::{LineAsk, LinePlan, Rate};
 /// What came of looking for a line.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Looked {
-    pub day: Day,
     /// By the pencil: what it was hoped to bring in all the years one reckons with, beside what it
     /// was thought to cost.
-    pub hoped: f32,
+    pub asked: Answered,
     /// What came of it.
     pub end: EndOfIt,
     /// What a metre came to beside its bare surface; nought where no line was found.
@@ -304,7 +304,7 @@ impl Building {
         ideas.retain(|i| {
             if i.score <= pencil_off { return false; }
             let known = self.was_looked_at(look, here, i);
-            end(i, known.map_or(EndOfIt::OthersFirst, |l| l.end), None, known.map(|l| l.day));
+            end(i, known.map_or(EndOfIt::OthersFirst, |l| l.end), None, known.map(|l| l.asked.day));
             known.is_none()
         });
         ideas.sort_by(|a, b| b.score.total_cmp(&a.score).then(a.to.number().cmp(&b.to.number())).then(a.kind.cmp(&b.kind)));
@@ -356,7 +356,7 @@ impl Building {
             let (cost, metres) = legs.iter().fold((0.0, 0.0), |(c, m), l| (c + l.cost, m + l.line.length_m));
             let (all, long) = learnt.iter().fold((cost, metres), |(c, m), l| (c + l.0, m + l.1));
             let over = if long > 0.0 { all / long / metre } else { 0.0 };
-            found.looked.push((key, Looked { day: look.day, hoped: idea.score as f32, end: stuck.unwrap_or(EndOfIt::NotWorthIt), over: over as f32, earth: earth_beside(&seen, idea.kind) as f32 }));
+            found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), over: over as f32, earth: earth_beside(&seen, idea.kind) as f32 }));
             if let Some(why) = stuck {
                 end(idea, why, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
                 continue;
@@ -497,8 +497,7 @@ impl Building {
     /// Was it walked in the last years, and has it not become much better by the pencil since,
     /// because more goes there or a shovel makes it cheaper?
     fn was_looked_at(&self, look: &Look, here: End, idea: &Idea) -> Option<Looked> {
-        let l = self.looked.get(&looking(here, idea.to, idea.kind))?;
-        (look.day.years_since(l.day) < look.given(&given::LOOKS_AGAIN) && idea.score < l.hoped as f64 * look.given(&given::MORE_GOES)).then_some(*l)
+        self.looked.get(&looking(here, idea.to, idea.kind)).filter(|l| l.asked.holds(look.day, idea.score, look.given(&given::LOOKS_AGAIN), look.given(&given::MORE_GOES))).copied()
     }
 
     /// The two pits or works of a town, away from its middle, that send and take most.

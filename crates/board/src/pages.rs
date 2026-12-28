@@ -856,7 +856,7 @@ pub struct GroupLine {
     pub town: TownId,
     pub lives_on: LivesOn,
     pub trade: Option<TradeId>,
-    /// The first of the ten years in which its people were born.
+    /// The first of the years in which its people were born ([`BORN_WITHIN`]).
     pub born: i16,
     pub gone: Option<Day>,
     /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
@@ -925,6 +925,14 @@ pub struct GroupNow {
     pub loses: [f32; judging::ON.len()],
 }
 base::nobody!(GroupNow);
+
+/// A group is people born within so many years, the first of which ends in nought.
+pub const BORN_WITHIN: i16 = 10;
+
+impl GroupLine {
+    /// How old those in the middle of it are in a year.
+    pub fn age(&self, year: f64) -> f64 { year - self.born as f64 - BORN_WITHIN as f64 / 2.0 }
+}
 
 impl std::ops::Deref for GroupLine {
     type Target = GroupNow;
