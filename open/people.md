@@ -12,7 +12,7 @@ What families earn, eat, buy, learn at the bench, fall ill of; who marries and w
 * **34 to 42 are born a year to 1,000 people, where England had 34: the young marry twice as readily as about 1700** | `people/couples.rs`, `means` | broken | `iso-run lives` | lives; fifty_judge
 * **Whoever moves to another town brings nothing to eat; only those who go with their land bring the larder** | `people/passing.rs`:104 | broken | 72 of 81 hungry at Winterham | few_markets; look-towns, new_markets_starve
 * **Landlords burn a tonne of lamp oil a head: light is the want that goes on longest, and they save nothing** | `people/purse.rs`, `stops` | broken | 22 of 61 pounds a head, planet 7, 24 December | leaves_its_plan
-* **A family is one lot: a carter's wife who spins goes where he goes** | `people/near.rs` | hard ground | from the report | towns_hold
+* **A family is one lot: a carter's wife who spins goes where he goes, and a farmer's daughter in service is of the town only while she lives in** | `people/near.rs` | hard ground | from the report | towns_hold
 * **From fleece to coat there are four markets a week apart, so benches wait for stuff** | `people/making.rs` | hard ground | half of their hours in March 1750; lent to other work since | leaves_its_plan; at_the_bench
 * **There is no clothier who brings yarn and fetches cloth: hours at home between meals, by trade, are no ware** | `people/working.rs` | not there yet | from the report | own_masters
 * **Nobody dies of work by the place: a clay pit kills as many as a deep coal mine** | `facts/people/trades.toml`, `killed`; `people/dying.rs` | not there yet | read in the code | lives

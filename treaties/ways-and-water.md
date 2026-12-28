@@ -59,9 +59,3 @@ For whoever works on `ways`, or on roads, rails, canals, pipes, wires, walls and
 * *Who goes where* (166), `trade-and-carriers.md`: who only passes through a place.
 * *Lines of the years before* (170), `first-day.md`: lines of the years before a later first day.
 * *How a road comes over a motorway* (239), `screens-and-picture.md`: how a junction looks is no matter of the ways.
-
-## Still open between the parts
-
-* Routes between all towns, with every link, are most of what a kept year weighs. They cannot
-  simply be left out, because a game read back has to go on exactly as it was.
-* A town's traffic all takes the one cheapest route.

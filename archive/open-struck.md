@@ -28,10 +28,10 @@ One line each: what stood there, and why it goes. "Moved" means that the words s
 * Lines 136 to 149, beside the mains of 25 December, a table: moved to bread_moves. That half of the hungry lack coin is an entry in people.md.
 * Line 152, too much corn is sent now and then: it says itself that this is as it should be; moved to bread_moves.
 * Lines 154 and 155, two other brakes on a merchant's purse, and hoped sales told apart from sales: tried, more people were hungry or it was no better; moved to bread_moves.
-* Lines 164 to 166, the rule of the first morning carries nothing on planets 3, 5 and 7 from 1750: trials; moved to corn_over and first_people. That it cannot go elsewhere is an entry in first-days.md.
+* Lines 164 to 166, the rule of the first morning carries nothing on planets 3, 5 and 7 from 1750: trials; moved to corn_over and first_people. That it cannot go elsewhere is an entry in first-day.md.
 * Line 171, the commands to look at it again: moved to corn_over, and they stand in the entries.
 * Lines 172 and 173, a town burned small trees only: mended, a stem that nobody wants for timber is cut up for the hearth; moved to corn_over. The price that goes on rising is an entry in land.md.
-* Lines 178 to 186, a country that begins in 1900 lives now, its figures: done; moved to first_bread. The edge of 1850 is an entry in first-days.md.
+* Lines 178 to 186, a country that begins in 1900 lives now, its figures: done; moved to first_bread. The edge of 1850 is an entry in later-starts.md.
 * Lines 189 to 193, coin on building sites, current, hand spinning, oil and tractors: mended, `Project::takes_home` and the others; moved to first_bread.
 * Line 205, leaving out works that run for less than half of the year: tried and taken back, 1900 lost by it; moved to first_bread.
 * Lines 206 to 208, the season of a sugar house counted twice: mended, only stuff is laid in by `campaign_months` (`works/usual.rs`); moved to first_bread.
@@ -66,7 +66,7 @@ The full wording of every line below stands at the end of the report that its pl
 - 417 (c), a shop has no master who works in it: mended by `own_masters`.
 - 427 (a), families pay 67 in 100 on the day and farms lose 9 to 12: no longer so; among the living 9 in 100 pounds are late, 3 for families and none for farms (look-merchants: trust_among_the_living_works).
 - 427 (k), a merchant whose load does not sell leaves thousands of pounds behind: the cause is found, look-merchants: dead_houses_keep_their_coin.
-- 435, a family asks parts of the last price for its corn: mended by `harvests` and `corn_over`. What it lacks still is in prices-and-trade.md.
+- 435, a family asks parts of the last price for its corn: mended by `harvests` and `corn_over`. What it lacks still is in land.md.
 - 441, Coin stands still, and 36,800 of 85,900 houses stand empty: overtaken; the coin of buildings that stopped goes home, and in a long game hardly a room is empty (look-money: works-that-rise-for-ever, dead-merchants-hold-the-coin; look-towns: streets_do_not_pay).
 
 ### A guess that stands beside its givens! mark or in the facts
@@ -131,7 +131,7 @@ One line each: what stood there, and why it goes. "Moved" means that the words s
 * 526, (e), a plank door without glass: tried, it changed nothing; moved to houses_finished.
 * 527 and 528, second half of (f), shutters until the glazier comes: tried, no more houses were finished; moved to houses_finished.
 * 530, second half of (i), 324,000 people on main and 318,400 and 321,300 with the piece: one luck each, so it shows nothing; moved to houses_finished.
-* 466 to 469 and 533 to 536, (i) and (a), why rooms are empty on the first morning: one fault that stood twice; it is one entry now, in first-days.md; moved to both reports.
+* 466 to 469 and 533 to 536, (i) and (a), why rooms are empty on the first morning: one fault that stood twice; it is one entry now, in first-day.md; moved to both reports.
 * 536, second half of (b), CABINS_ARE_WORSE: a guessed number, marked in `people/given.rs`; moved to own_roof.
 * 540 to 542, first half of (f), what is owed on a house and what a bank does with it: how it works, and it stands at the head of `people/roofs.rs` and in `banks/fail.rs`; moved to own_roof. What is lacking has three entries, in money.md.
 * 543, end of (g), the walls of a farmhouse leave no scrap: mended by matter_stays on 26 December, a heap keeps everything they were made of; moved to own_roof.
@@ -157,7 +157,7 @@ One line each: what stood there, and why it goes. "Moved" means that the words s
 * 587, what the three kinds of founders do in ten years: a before and after; fifty_years has the answer for fifty years, half as many works again are at work; moved to bold_founders.
 * 588, most of them were silver works: mended, `is_enough` in `works/demand.rs`; moved to bold_founders.
 * 589, the News has not yet told of a true folly: no longer true, it told of ten in the fifty years of 25 December (fifty_years); moved to bold_founders.
-* 590, births in 1990 with masters and without: a before and after; moved to bold_founders. That later centuries run down is an entry in first-days.md.
+* 590, births in 1990 with masters and without: a before and after; moved to bold_founders. That later centuries run down is an entry in later-starts.md.
 * 591, what stopped the other half of all plans: told anew and for a whole game in look-works, most-of-the-cost-is-never-finished; moved to bold_founders.
 * 592, first half, a tailor began with a weaving shed: mended, founders begin simply where that pays; look-works (making-it-oneself-fails-half-the-time) has what is left; moved to bold_founders.
 * 593, what a bid costs in time and what crumbs would bring: moved to bold_founders; the wish has an entry with her words.
@@ -173,12 +173,12 @@ One line each: what stood there, and why it goes. "Moved" means that the words s
 * 628 and 629, (a), MILLS_SURER: a guessed number, marked in `building/given.rs`; moved to true_bills.
 * 638 to 640, merchants were asked 209 times and gave nothing: things seen; moved to true_bills. Who lives along a line has two entries.
 * 645 to 648, second half of (a), gaps in prices are not why farmers go so far: an answer; moved to few_markets. look-towns (markets_flicker) has what comes of it.
-* 660 and 661, (e), half-built rows that nobody takes on: stood twice, one entry in people.md; moved to few_markets.
+* 660 and 661, (e), half-built rows that nobody takes on: stood twice, one entry in towns-and-houses.md; moved to few_markets.
 * 661 and 662, (f), kin on the list of the old town: stood twice, one entry in people.md; moved to few_markets.
 * 664 and 665, (h), debts on trust stay with those who stay: they keep as much coin for it, and `goes_on_as` in `people/along.rs` says so; moved to few_markets.
 * 668 to 671, (l), on new land a post can hardly begin: mended on 25 December by first_people, hands who follow their customers count, `hands_for` in `towns/founders.rs`; moved to few_markets.
 * 671 to 673, (m), no market beyond FAR_KM counts for a farm while another is nearer: meant so, and `fields/choose.rs`:341 says why; moved to few_markets.
-* 673, of (n), 14 days in `people/journeys.rs`: no longer there. The other bare numbers have an entry in people.md.
+* 673, of (n), 14 days in `people/journeys.rs`: no longer there. The other bare numbers have an entry in towns-and-houses.md.
 * 674 and 675, (o), everything over twenty-five years is one luck: true of the figures that moved to few_markets, and the lives of each night that read-tests (T3) asks for would end it.
 
 ## Lines 676 to 1019
@@ -237,7 +237,7 @@ One line each: where it stood, what it said, and why it goes. *Mended*: the code
 One line each: what stood there, and why it goes. "Moved" means that the words stand whole in the reports. Read against the code of commit b5ba88199; nothing was built or run.
 
 * Lines 1021 to 1025, 1065, 1091, 1249, 1251, 1293 to 1295 and 1313, headings and introductions: no entry.
-* Line 1046, how much floor shops and offices want is given to the sample by the year: explained at the head of `towns/sample.rs`; what is open of it (nobody has seen the middle of a city grow in a game) is an entry in people.md.
+* Line 1046, how much floor shops and offices want is given to the sample by the year: explained at the head of `towns/sample.rs`; what is open of it (nobody has seen the middle of a city grow in a game) is an entry in towns-and-houses.md.
 * Line 1056, shadows of 14 to 22 million triangles over a large city: the figures are older than the cut of 24 December (99a09b8f6, `View::sees_shadow`), which halved them; SPEED.md has the new ones and what comes next.
 * Line 1059, slabs with an end wall without a window: the ends have a strip of windows up the stair (`drawn/old/forms/flats.rs`, `slab`), but for the far shape.
 * Line 1060, five in a hundred fewer people in the first year since the towns are built otherwise: history, and it stands in town_look; the first day has been made anew since.
@@ -290,16 +290,16 @@ One line each: what it said | why it is struck | where it stands. The numbers ar
 * 1440 Two of twelve kinds of luck put all settlers on an islet without a field | mended | `towns/plan.rs`, `isles`; first_people
 * 1447 People at rest, the hours of that year, horses and machines on the farms are in the plan | says itself that it is in | three treaties, *The year of work of a later start*, *The machines of a later start*, *Who is at rest in the plan*
 * 1448 Fevers of the first years | mended; what is left out of the sum is told at the function | `people/sickness.rs`, `lived_through`; the story is at the end of the report under first_people
-* 1462 The plan of a later year closes, and what was wrong in it | mended; only the coal is left (now in first-days.md) | three treaties, *A price of the plan can fall*, *Not every furnace burns the same*, *As deep as its years*
+* 1462 The plan of a later year closes, and what was wrong in it | mended; only the coal is left (now in later-starts.md) | three treaties, *A price of the plan can fall*, *Not every furnace burns the same*, *As deep as its years*
 * 1466 A works offers for the smallest thing what stands still without it | is so in the code, with its reason beside it | `works/market_day.rs`, `holds_up`
 * 1470 Banks of a later first day are as many as there were | mended | `banks/given.rs`, `LATER_BANKS`, `BANKS_BY`
 * 1470 The treasury of 1950 holds | mended | late_works; the figures are at the end of the report
-* 1476 One student in a country of 844,000 people of 1990 | no longer so: students of the years before are at their universities from the second week on, 41,000 of them in a later run | `people/studies.rs`, `students_of_old`; as_many_as_eat. What is wrong with them now is in state-and-schools.md
+* 1476 One student in a country of 844,000 people of 1990 | no longer so: students of the years before are at their universities from the second week on, 41,000 of them in a later run | `people/studies.rs`, `students_of_old`; as_many_as_eat. What is wrong with them now is in later-starts.md
 * 1490 Now and then a station of the years before stands where no road gets to | three causes were mended, and the last opening that was looked through had none | `building/joins.rs`; ways_rest
 
 ### Explains how something works, and stands there
 
-* 1370 A ready planet is carried as a number and settings and made when it is first wanted | explanation; the wish in it is in first-days.md | `packing/READ-ME.txt`, README.md, the heads of `packing/linux.sh` and `macos.sh`
+* 1370 A ready planet is carried as a number and settings and made when it is first wanted | explanation; the wish in it is in first-day.md | `packing/READ-ME.txt`, README.md, the heads of `packing/linux.sh` and `macos.sh`
 * 1383 A world gets no quicker beyond sixteen threads | explanation; what holds them up is in read-speed, one-hand-chains | `game/inside.rs`, `MOST`; SPEED.md
 * 1392 `World::keep_year` is known by the number `FORM`, which somebody has to raise | explanation, and wanted so (read-papers, Leave alone); that the number is part of a world's mark is in read-tests, T2 | `world/kept.rs`, `FORM`
 * 1400 Deaths beyond the usual are told against 35 in a thousand a year at most | a chosen number that has its reason and its source beside it now | `record/marks.rs`, `USUAL_AT_MOST`
@@ -310,18 +310,19 @@ One line each: what it said | why it is struck | where it stands. The numbers ar
 * 1411 How far old walls, students and work by wire slow a year down has not been measured | no fault: `people` and `works` together took 3.6 of 13.5 seconds a year with them in | later_life
 * 1473 Antibiotics, robots, motorways, buses, trams and a school law were followed from maker to effect and work | nothing is wrong | the story is at the end of the report under late_works
 * 1477 There are no artificial minds in 2010 | they come after 2020 | the same
-* 1484 What lies there on the first day changes with each change to its plan | follows from having a plan; what is a guess in it is in first-days.md | the figures are at the end of the report under start_later
+* 1484 What lies there on the first day changes with each change to its plan | follows from having a plan; what is a guess in it is in later-starts.md | the figures are at the end of the report under start_later
 * 1497 Nobody lays an airfield on a region of this size | Stella is content with it, and the sum that laid three by mistake is mended | TOY.md, What a small region leaves out; `building/traffic.rs`, `case_by_air`; the story is at the end of the report under ways_rest
 
 ### Into a report as they stood, without an entry of their own
 
-* 1421 What the first day has now: the table of seven years with three kinds of luck, and the second reader's figures | a before and after | the report first_people; what is open in it is in people.md (children) and first-days.md (day labourers)
-* 1457 Four years on a later country is better off on one ground and not on the other | a before and after | the report late_works; what is open in it is in works.md, money.md and prices-and-trade.md
+* 1421 What the first day has now: the table of seven years with three kinds of luck, and the second reader's figures | a before and after | the report first_people; what is open in it is in later-starts.md (children, day labourers)
+* 1457 Four years on a later country is better off on one ground and not on the other | a before and after | the report late_works; what is open in it is in later-starts.md and prices.md
 
 ## Struck when the six parts were put together
 
 * Picture: "A mill made into flats is drawn, and no rule makes works into homes": no longer so, `towns/lofts.rs` does it since `later_life`. Whether the picture draws `MillFlats` there was not looked at.
 * Ten doubles were joined into one line each: the horse, seed, tobacco, silver, merchants' houses that fail, insurance, walls paid twice, carters and empty rooms of the first day, junctions of a motorway.
+* From the end of the old TREATIES.md, "Still open between the parts": routes between all towns are most of what a kept year weighs. No longer so: 42 MB of 1,486 in Stella's country of 1854 (read-speed, Leave alone). The other point there, one way for all loads, is an entry in ways.md.
 
 ## A story without a report
 
