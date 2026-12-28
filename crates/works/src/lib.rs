@@ -68,6 +68,7 @@ mod found;
 mod rooms;
 mod given;
 mod hear;
+mod long_gone;
 mod machine;
 mod market_day;
 mod masters;
@@ -475,6 +476,7 @@ impl Part for Works {
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         // From the first morning on nobody is given a shop for nothing.
         self.laid_out = false;
+        self.forget_the_long_gone(look);
         base::timed!("act/works/sorted by town", self.sort_by_town(look.board.towns.len()));
         base::timed!("act/works/projects read", self.read_projects(look, tray));
         {

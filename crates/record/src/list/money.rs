@@ -11,7 +11,7 @@ pub(super) const LIST: &[Measure] = &[
     // For each head of all who live there, and for each km² of the land that sells there.
     Measure::new("output_head", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, Mean, |s, put| {
         let mut all = vec![0.0f32; s.board.towns.len()];
-        for g in s.board.groups.rows() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
+        for (_, g) in s.board.groups_alive() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
         output(s, &mut |at, v| {
             let At::Town(t) = at else { return };
             if let Some(n) = beside(Some(v), all.get(t.index()).copied()) { put(at, n); }

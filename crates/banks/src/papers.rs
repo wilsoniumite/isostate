@@ -25,6 +25,7 @@ use crate::given;
 use crate::memory::{Bank, Note, Waiting, at};
 use crate::worth;
 use base::*;
+use std::collections::BTreeMap;
 use board::{Call, Door, Halt, Look, ProjectLine, ProjectState, ProjectWhat, Tray};
 use books::{BookAct, Pledge, Terms};
 use cost::Hope;
@@ -69,6 +70,9 @@ pub(crate) fn others_on(look: &Look, who: Party, against: Pledge, but: DealId) -
     }
     sum
 }
+
+/// Of a plan that is finished: what it was, its ground or its way, and what it came to.
+pub(crate) type Finished<'c> = (&'c ProjectWhat, Option<SiteId>, Option<LinkId>, Coin);
 
 impl Bank {
     /// Notes down a loan that was agreed today and reads the papers.
@@ -326,18 +330,18 @@ impl Bank {
         }
     }
 
-    /// Something was finished. From the day its owner has it, the loan is against the thing.
-    pub fn built(&mut self, project: ProjectId, what: &ProjectWhat, site: Option<SiteId>, link: Option<LinkId>, cost: Coin) {
-        for note in self.loans.values_mut().filter(|n| n.project == Some(project)) {
-            note.paid = Some(cost.to_f64());
-            note.becomes = match what {
-                ProjectWhat::Plant { onto: Some(works), .. } => Some(Pledge::Works(*works)),
-                ProjectWhat::Homes { street: Some(street), .. } => Some(Pledge::Houses(*street)),
-                ProjectWhat::Ground { tract, .. } => Some(Pledge::Ground(*tract)),
-                _ => link.map(Pledge::Link),
-            };
-            if note.becomes.is_none() && matches!(what, ProjectWhat::Plant { .. }) {
-                note.site = site;
+    /// What was finished today, by its plan. From the day its owner has it, the loan is against the thing.
+    pub fn built(&mut self, today: &BTreeMap<ProjectId, Vec<Finished>>) {
+        for note in self.loans.values_mut() {
+            for (what, site, link, cost) in note.project.and_then(|p| today.get(&p)).into_iter().flatten() {
+                note.paid = Some(cost.to_f64());
+                note.becomes = match what {
+                    ProjectWhat::Plant { onto: Some(works), .. } => Some(Pledge::Works(*works)),
+                    ProjectWhat::Homes { street: Some(street), .. } => Some(Pledge::Houses(*street)),
+                    ProjectWhat::Ground { tract, .. } => Some(Pledge::Ground(*tract)),
+                    _ => link.map(Pledge::Link),
+                };
+                if note.becomes.is_none() && matches!(what, ProjectWhat::Plant { .. }) { note.site = *site; }
             }
         }
     }

@@ -88,7 +88,7 @@ pub struct Ground { town: Option<TownId>, all: f64, of_the_farm: f64, parts: Vec
 impl Ground {
     pub fn of(look: &Look, town: TownId) -> Ground {
         let tilled = |t: &board::TractLine| t.crops.iter().map(|c| c.1 as f64).sum::<f64>();
-        let of_the_farm: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| tilled(t) * (1.0 - t.own as f64)).sum();
+        let of_the_farm: f64 = look.board.tracts_in(town).map(|(_, t)| tilled(t) * (1.0 - t.own as f64)).sum();
         let of_families: f64 = look.board.holdings.iter().filter(|h| h.town == town).map(|h| h.owned as f64).sum();
         let owners = look.books.owners(Party::Farms(town));
         let sum: f64 = owners.iter().map(|o| o.3 as f64).sum();
