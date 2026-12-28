@@ -1,7 +1,7 @@
 //! One history that is being lived: its world, the last day it has lived, and its scribe.
 
 use crate::cellar::{Job, Start};
-use crate::inside::Inside;
+use crate::inside::{Inside, now};
 use crate::pieces::{Label, What};
 use crate::scribe::{Gone, Scribe};
 use crate::vitals::Counting;
@@ -11,6 +11,7 @@ use record::{Record, Sight};
 use std::any::Any;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
+use std::time::Instant;
 use world::{Stopped, Waiting, World};
 
 pub(crate) struct Line {
@@ -52,6 +53,7 @@ impl Line {
         let day = self.lived + 1;
         if self.broken { return Err(Stopped { day, faults: Vec::new(), others: Vec::new() }); }
         if self.counting.is_none() && self.history.what == HistoryWhat::Played { self.counting = Some(Counting::begin(&self.world)); }
+        let begun = now();
         let edits = self.history.on(day);
         let world = &mut self.world;
         let paper = guard(day, || world.day(&edits)).inspect_err(|_| self.broken = true)?;
@@ -60,17 +62,20 @@ impl Line {
         self.scribe.tell(paper.happenings);
         if !edits.is_empty() { self.scribe.edited(day); }
         if day.is_month_end() { self.hand(true)?; }
-        if keeps_years && day.is_year_end() { self.end_of_year(inside)?; }
+        if keeps_years && day.is_year_end() { self.end_of_year(inside, begun)?; } else { self.took(begun); }
         Ok(Lived { edited: !edits.is_empty(), shown: day.is_month_end() })
     }
 
     /// Keeps the year, and writes a line of counts for it. A state that lies there already was lived by this very history, and so was the line.
-    fn end_of_year(&mut self, inside: &Inside) -> Result<(), Stopped> {
+    fn end_of_year(&mut self, inside: &Inside, begun: Instant) -> Result<(), Stopped> {
         let kept = self.keep(inside, What::Year);
+        self.took(begun);
         let (Some(bytes), Some(counting)) = (kept, &mut self.counting) else { return Ok(()) };
         let counted = counting.year(&self.world, Some(bytes), 0.0);
         self.scribe.count(&self.history, counted).map_err(|Gone| self.without_record())
     }
+
+    fn took(&mut self, begun: Instant) { if let Some(counting) = &mut self.counting { counting.day(begun.elapsed().as_secs_f64()); } }
 
     /// Shows the region as it stands, in the middle of a month.
     pub fn show(&mut self) -> Result<(), Stopped> { self.hand(false) }

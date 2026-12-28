@@ -16,7 +16,7 @@ pub enum Act {
     Find(String), Web(String),
     // The planet page
     NewPlanet, MakePlanet, StopMaking, KeepPlanet(String), OpenPlanet(PathBuf), DeletePlanet(PathBuf), PlanetSetting { knob: usize, to: f64 }, PlanetAge(Option<usize>), PlanetLayer(usize), PlanetFlat(bool), Heights(f32), RemakeFrom(usize),
-    PickRegion(planet::LatLon), StretchRegion([f64; 4]), OfferRegion, Start,
+    PickRegion(planet::LatLon), StretchRegion([f64; 4]), SizeRegion(planet::Size), OfferRegion, Start,
     BeginSetting(String, f64), Name(String),
     Surprise, SurpriseNumber(String), LoadGame(PathBuf), CopyGame(PathBuf), LiveAgain(PathBuf), RenameGame(PathBuf, String), DeleteGame(PathBuf),
     // Time

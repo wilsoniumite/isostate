@@ -4,6 +4,7 @@
 
 use super::Command;
 use super::args::Args;
+use planet::{LatLon, Planet, Settings};
 
 pub(crate) struct World {
     pub name: &'static str,
@@ -56,6 +57,31 @@ pub(crate) static WORLDS: &[World] = &[
         words: "--number 5 --quick --region 48,-20,120,160 --start half",
     },
 ];
+
+/// The middles of the ground that `--cut` leaves of the coarse planets 1 to 12, north and east in degrees. These they
+/// offered until 28 December 2026. What is tried again and again, and held against hundreds of printouts, stays where it
+/// is however much the offer learns: `--number 5 --quick --cut 120,160` is the same country to the last bit in every program.
+const TRIED: [[f64; 2]; 12] = [
+    [36.82868571206887, 62.915058289401756],
+    [-31.490105878030644, -37.3458094457623],
+    [-35.887163612959654, -10.812815289007437],
+    [-27.365175544602536, 153.24032746641294],
+    [28.376111137549724, 51.27728812261011],
+    [-34.425978108211694, 69.5575696716269],
+    [-30.596537186373993, -9.73156208026775],
+    [-28.158138900253256, 104.74239783194734],
+    [-35.130325555353586, -144.24982253690993],
+    [31.865175059769342, -174.1324081057013],
+    [20.100050719879327, 94.14602299664413],
+    [27.316318797555034, -60.6468848707966],
+];
+
+/// Where the trials of a planet stand, if it is one of those and every setting as usual.
+pub(crate) fn middle_of_trials(planet: &Planet) -> Option<LatLon> {
+    let s = &planet.settings;
+    let [lat, lon] = *TRIED.get((s.seed as usize).checked_sub(1)?)?;
+    (*s == Settings { seed: s.seed, spacing_km: super::setup::COARSE_KM, ..Settings::default() }).then_some(LatLon { lat, lon })
+}
 
 pub(crate) const LIST: Command = Command {
     name: "worlds",
