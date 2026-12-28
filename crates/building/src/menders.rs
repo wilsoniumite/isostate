@@ -18,10 +18,11 @@
 
 use crate::bill::{Stage, put, wear};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
-use crate::project::{Job, share_by_hours, spend_hours, stands, tag};
+use crate::project::{share_by_hours, spend_hours, tag};
 use crate::{Building, SELF, given, prices};
 use base::*;
 use board::{HousesToMend, Look, RowToMend, Tray};
+use cost::roll::Roll;
 use books::{BookAct, Deal, Terms, Why};
 use facts::Ware;
 use land::GroundAct;
@@ -150,7 +151,7 @@ pub struct Menders {
     /// Orders for which the first coin has been asked; and those that are taken on, the oldest first.
     pub offers: Vec<Order>,
     pub orders: Orders,
-    pub jobs: Vec<Job>,
+    pub jobs: Roll,
     pub rested: Vec<(TradeId, f64)>,
     /// What is going in today.
     pub doing: Vec<Doing>,
@@ -392,7 +393,7 @@ impl Menders {
         let me = self.party();
         let weekday = look.day.of_week() as u64 == self.key.0 % 7;
         if weekday {
-            self.jobs.retain(|j| stands(look, me, j));
+            self.jobs.as_agreed(look.books, me, look.day);
             for x in [&mut self.a_year, &mut self.home].into_iter().chain(&mut self.closed) { *x *= 1.0 - 1.0 / WEEKS_IN_YEAR; }
             self.crafts.iter_mut().for_each(|c| c.1 *= 1.0 - 1.0 / WEEKS_IN_YEAR);
             self.closes(look, tray, purse);
@@ -403,7 +404,7 @@ impl Menders {
         if look.turn(self.key, 365, "whose the menders' yard is") { self.whose(look, tray); }
         if self.orders.is_empty() { return done; }
         let week = prices::WEEK_DAYS;
-        let spoken = 2.0 * week * self.jobs.iter().map(|j| j.a_day * j.wage).sum::<f64>();
+        let spoken = 2.0 * week * self.jobs.a_day();
         let free = (look.books.can_pay(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return done; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
@@ -415,7 +416,7 @@ impl Menders {
             .hours_left()
             .iter()
             .map(|(t, h)| {
-                let hired: f64 = self.jobs.iter().filter(|j| j.trade == *t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * week;
+                let hired: f64 = self.jobs.hours_after(*t, look.day + 6) * week;
                 (*t, (h / all_in - hired).max(0.0), h / all_in)
             })
             .collect();
@@ -513,13 +514,7 @@ impl Menders {
     }
 
     pub fn bought(&mut self, look: &Look, trade: &board::TradeDone) {
-        if let (Ware::Hours(t), Some(deal)) = (look.facts.wares[trade.ware], trade.deal) {
-            let d = look.books.deal(deal);
-            if let Terms::Job { hours_a_day, wage, .. } = &d.terms {
-                let until = d.until.unwrap_or(look.day + look.given(&given::HIRED_DAYS) as i32);
-                self.jobs.push(Job { deal, trade: t, a_day: hours_a_day.to_f64(), wage: wage.to_f64(), until });
-            }
-        }
+        self.jobs.took_on(look, trade);
     }
 }
 
@@ -567,7 +562,7 @@ impl Building {
             habit: Habit::draw(look.givens, look.chance.who(key).why("how a builder reckons"), look.given(&cost::WAITING), look.given(&given::PATIENCE_SPREAD)),
             offers: Vec::new(),
             orders: Orders::default(),
-            jobs: Vec::new(),
+            jobs: Roll::default(),
             rested: Vec::new(),
             doing: Vec::new(),
             a_year: 0.0,
