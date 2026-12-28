@@ -219,6 +219,7 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     let whole: f64 = heads.iter().sum::<f64>().max(1.0);
     let pounds = |g: GoodId, t: usize| world.board().wares[(TownId::new(t), facts.ware(Ware::Good(g)))].price.map_or(0.0, Price::to_f64);
     println!("\nTHE PLAN  {} people in {} towns", n(whole), years.len());
+    println!("  what its farmers grow is off what is wanted of them by {:.0} in 100, by worth", world.past().off * 100.0);
     let mut by: BTreeMap<String, [f64; 7]> = BTreeMap::new();
     for (t, y) in years.iter().enumerate() {
         for f in &y.folk {

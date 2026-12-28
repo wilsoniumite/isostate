@@ -115,6 +115,9 @@ pub struct Past {
     pub schooled: f64,
     /// Beds of ore that show nowhere and were bored into, and the year of it.
     pub found: Vec<(BedId, i32)>,
+    /// How far the plan of the first day was from standing still when the search for it ended: of all that is wanted off the land, by worth, how much too much or
+    /// too little of each thing its farmers grow. Over a fifth or so its first harvests will not be like one another.
+    pub off: f64,
 }
 
 impl Past {

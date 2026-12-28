@@ -395,6 +395,12 @@ impl Eve<'_> {
         let asks = self.asks(opening, &mut country, &wanted, true);
         let look = look!(self);
         year.go_on(&look, opening, &asks.with(), CLOSES);
+        let (mut off, mut all) = (0.0, 0.0);
+        for (g, over) in year.wanted_over(&asks.with(), &ground, &caught).into_iter().filter(|x| ground.contains(&x.0)) {
+            let worth = wanted[g.index()] * fetch[g.index()].unwrap_or(0.0);
+            (off, all) = (off + worth * maths::ln(over.clamp(0.1, 10.0)).abs(), all + worth);
+        }
+        opening.past.off = if all > 0.0 { off / all } else { 0.0 };
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
         Ok(Found { apart, fetch, alone, wanted, dearer, danger: year.dangers(opening) })
