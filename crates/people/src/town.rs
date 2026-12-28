@@ -855,7 +855,7 @@ impl Town {
             g.kids.iter().for_each(|k| add(k.born, k.n));
             let (n, ups) = (g.heads(), g.grown_ups() as f64);
             heads += n as f64;
-            worked = std::array::from_fn(|k| worked[k] + g.works(ctx.look.books)[k]);
+            for (all, one) in worked.iter_mut().zip(g.works(ctx.look.books)) { *all += one; }
             lives[g.kind.lives as usize] += n as f32;
             life += g.means.life as f64 * n as f64;
             grown += ups;
