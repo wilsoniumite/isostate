@@ -264,6 +264,15 @@ impl World {
         let hour = cost::hour(&look!(self), town, trade, task, self.givens.get(&cost::WAITING));
         (hour.cost, hour.hands)
     }
+    /// What a kilowatt hour costs in a town by everything that turns a wheel there, and what an hour of a trade costs and who says so.
+    pub fn turners(&self, town: TownId) -> Vec<cost::Turner> { cost::turners(&look!(self), town) }
+    pub fn paid_from(&self, town: TownId, trade: TradeId) -> (f64, &'static str) { cost::paid_from(&look!(self), town, trade) }
+    /// What works have to turn their wheels with, and what they would rather have.
+    pub fn engines(&self) -> Vec<works::unmade::Drives> { self.parts.works.engines(&look!(self)) }
+    /// A run of a way of making in a town, for somebody who has nothing yet and no river.
+    pub fn a_run(&self, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> {
+        cost::run(&look!(self), &cost::RunAsk { recipe, town, runs_a_year: 0.0, size: 1.0, skill: Some(1.0), but: &[], patience: self.givens.get(&cost::WAITING), river_kw: 0.0, ground: None, only_run: false, has: &[], lacks: &[] })
+    }
     /// Does the law of the day let anybody in a town make things this way?
     pub fn lets(&self, town: TownId, recipe: RecipeId) -> bool { cost::may_spare(&look!(self), town, &self.facts.recipes[recipe].spares) }
     /// What somebody in a town would come to who thought of being the first to make a good there.

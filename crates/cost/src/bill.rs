@@ -273,7 +273,7 @@ impl Heap {
         }
         let kwh = self.kwh + crew.kwh;
         if let Some(wheels) = town.wheels().filter(|_| kwh > 0.0) {
-            wheels.takes(&by, kwh, &mut crew.goods, &mut crew.hands, Some(&mut crew.hired));
+            wheels.takes(&by, kwh, &mut crew.goods, &mut crew.hands, Some(&mut crew.hired), None);
         }
         crew.goods.append(&mut self.goods);
         crew.put_in_order();

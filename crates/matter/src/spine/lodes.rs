@@ -453,6 +453,11 @@ impl<'a> Ground<'a> {
             Way::Open | Way::Shaft => (r.power_kwh + pumped(at_m) * self.gravity - pumped(from_m)).max(0.0) * leaner,
             Way::Well => r.power_kwh * leaner * deeper * self.gravity,
         };
+        r.pumps_kwh = match way {
+            Way::Gathered | Way::Row => 0.0,
+            Way::Open | Way::Shaft => (pumped(at_m) * self.gravity * leaner).min(r.power_kwh),
+            Way::Well => r.power_kwh,
+        };
         if way == Way::Row && at_m > from_m {
             let bell_t = BELL_FLOOR.value * thick_m.min(BELL_HIGH.value) * self.ore.density.max(0.5) * grade;
             r.hours.hauling += BELL_SINK.value * at_m / bell_t;

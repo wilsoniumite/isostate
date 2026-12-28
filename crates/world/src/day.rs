@@ -252,7 +252,8 @@ impl World {
         if !first {
             let _step = watch!("night/wares met");
             let met: Vec<&[(WareId, Met)]> = self.bench.halls.iter().map(|h| h.met.as_slice()).collect();
-            self.figures.evening(&mut self.board.wares, &met, day, &self.facts, &self.givens, news);
+            let hand = cost::a_whole_hand(&self.givens, &self.board);
+            self.figures.evening(&mut self.board.wares, &met, day, &self.facts, &self.givens, hand, news);
         }
 
         self.board.day = day;
