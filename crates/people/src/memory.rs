@@ -209,9 +209,10 @@ pub(crate) struct Coming {
     pub given: Vec<(GoodId, Amount)>,
     /// The day on which its first coin arrives. It does not reckon before that.
     pub coin_comes: Option<Day>,
-    /// The day on which its things come over from the group that its people were part of, when their
-    /// land has gone to another market ([`crate::along`]). Until then it goes on as before.
+    /// The day on which the things come over of those who have come along with their land ([`crate::along`]). Until then nobody sits down over his week.
     pub unpacks: Option<Day>,
+    /// Its week fell on such a day, and is still to be held.
+    pub late: bool,
 }
 
 impl Sums {
@@ -460,6 +461,18 @@ impl Holds {
         self.savings.extend(savings);
         (self.saved, self.lent, self.lends) = (self.saved + saved, self.lent + lent, self.lends + lends);
         (self.bound, self.turns) = (self.bound + bound, self.turns + turns);
+    }
+}
+
+impl Coming {
+    /// Is this the day on which a group sits down over its week? On its own weekday (`own_day`), if everything is there; and if not, on the first day after. Whoever begins
+    /// waits until he has unpacked. Whoever was there before the others came waits for a day and no longer: where fields go back and forth between
+    /// two towns somebody comes every evening, and people had no week for a month.
+    pub fn holds_week(&mut self, day: Day, own_day: bool) -> bool {
+        if !own_day && !self.late { return false; }
+        let waits = self.unpacks.is_some_and(|d| day <= d && (d == crate::along::SOME_DAY || !self.late));
+        self.late = waits;
+        !waits
     }
 }
 

@@ -25,7 +25,7 @@ use books::{BookAct, Deal, Leased, Terms, Why};
 use judging::Temper;
 
 /// Not before their things are there, and nobody knows yet when that will be.
-const SOME_DAY: Day = Day(i32::MAX);
+pub(crate) const SOME_DAY: Day = Day(i32::MAX);
 
 /// Those who live on a piece of land when they do not live from it: the smiths and weavers of its
 /// villages. Landlords and masters stay with what is theirs.
@@ -97,7 +97,7 @@ impl People {
                 let new = !self.towns[to.index()].groups.iter().any(|g| g.kind == pass.to);
                 let id = pass.from;
                 let Some(into) = self.pass(look, kit, pass, tray) else { continue };
-                if let Some(g) = self.group_mut(into) { g.goes_on_as(goes, new); }
+                if let Some(g) = self.group_mut(into) { g.goes_on_as(goes, new, look.day); }
                 tray.call(Call::Along { from: id, to: into, town: to, share: share as f32 });
             }
         }
@@ -172,9 +172,10 @@ impl Group {
 
     /// These have come along with their land. A group that begins with them (`new`) goes on as they did; one that was there already has them beside
     /// its own. What they are like it knows already ([`People::join`]).
-    fn goes_on_as(&mut self, goes: Goes, new: bool) {
+    fn goes_on_as(&mut self, goes: Goes, new: bool, today: Day) {
         let Goes { phase, temper, sums, means, habits, days, jobs, known_since } = goes;
-        self.coming.unpacks = Some(SOME_DAY);
+        // Whoever begins waits for all that he has. To those who have a purse and a barn already it comes tomorrow.
+        self.coming.unpacks = Some(if new || self.coming.unpacks == Some(SOME_DAY) { SOME_DAY } else { today + 1 });
         self.holds.takes_places(jobs);
         if !new {
             self.sums.joins(sums);
@@ -213,10 +214,10 @@ impl People {
             let lists = (g.sums.benches.len(), g.holds.jobs.len());
             let goes = g.gives(0.3);
             let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
-            new.goes_on_as(goes.clone(), true);
+            new.goes_on_as(goes.clone(), true, look.day);
             let both: Vec<_> = counts(g).into_iter().zip(counts(&new)).map(|(a, b)| (a.0, a.1 + b.1)).collect();
             apart(&format!("{which} and those who left it"), &was, &both, &mut faults);
-            g.goes_on_as(goes, false);
+            g.goes_on_as(goes, false, look.day);
             apart(&format!("{which}, cut in two and joined"), &was, &counts(g), &mut faults);
             // It can happen every few days, and then a list that grows a little each time grows without end.
             if g.sums.benches.len() > lists.0 || g.holds.jobs.len() > lists.1 { faults.push(format!("{which} has more benches or places at work since it was cut in two and joined")); }
