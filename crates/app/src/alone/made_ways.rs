@@ -681,6 +681,10 @@ fn founded(world: &World, setup: &Setup) {
         let towns = c.towns.map_or("-".to_string(), |t| t.map(|t| board.towns[t].name.clone()).join(" to "));
         let list = c.list.map_or(String::new(), |(wants, least, came)| format!("; list {} / {} / {}", n(wants), n(least), n(came)));
         println!("  {:<12} {towns:<28} since {} {:?} {}{list}; brings {} and {} beside, worth {}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.brings[0]), n(c.brings[1]), n(c.brings[2]), n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
+        let Some((id, (parts, _, first))) = c.project.and_then(|p| Some((p, world.bill_of(p)?))) else { continue };
+        let goods: Vec<String> = parts.goods.iter().take(8).map(|(g, much, coin)| format!("{} {} for {}", n(*much), facts.goods[*g].name, n(*coin))).collect();
+        let hands: Vec<String> = parts.hands.iter().take(5).map(|(t, hours, coin)| format!("{} hours of a {} for {}", n(*hours), facts.trades[*t].name, n(*coin))).collect();
+        println!("      P{}: {} weeks left, {} to begin; still to be had: {}; {}", id.0, n(parts.weeks), n(first), goods.join(", "), hands.join(", "));
     }
 }
 

@@ -206,6 +206,8 @@ pub struct CompanyTold {
     pub kind: WayKindId,
     pub towns: Option<[TownId; 2]>,
     pub since: Day,
+    /// The work under way.
+    pub project: Option<ProjectId>,
     pub standing: Standing,
     /// Pounds asked for, at the least before anything begins, and that have come.
     pub list: Option<(f64, f64, f64)>,
@@ -278,6 +280,7 @@ impl Building {
                 kind: c.kind,
                 towns,
                 since: c.since,
+                project: c.under_way,
                 standing: c.standing,
                 list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
                 brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners(look)]),

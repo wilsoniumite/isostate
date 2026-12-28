@@ -695,7 +695,7 @@ parts = [
   { key = "digging and props", goods = { timber = 0.5, explosives = 0.006 }, instead = { explosives = { hours = { hauling = 360 } } }, grows = "volume", years = 500 },
   { key = "lining", asks = { arch_tunnel_canal = 1 }, grows = "volume", years = 150 },
 ]
-hours = { hauling = 300, tending = 100, judging = 7 }
+hours = { hauling = 800, tending = 250, judging = 15 }
 craft = "miner"
 floor_m2 = 0
 yard_m2 = 0
@@ -704,7 +704,7 @@ weighs_t_m2 = 0
 months = 0.3
 sizes = [30, 6000]
 mark = "unchecked"
-source = "Taken from its nearest kin, the railway tunnel, with half the ground to move."
+source = "Hands on the spot, from the nearest kin that was counted: the railway tunnel at Standedge (4,880 m, one track, 1846 to 1848) had 1,953 navvies at the most and two thirds of that in the mean, supposed, for two years of 300 days of eleven hours, which is some 1,760 hours a metre for a bore of 30 square metres (comparison/reading/ways.md); a canal tunnel has some 18. With its lining and its stuff real ones came to 2,400 to 3,500 hours of common work a metre (Standedge 1794 to 1811, Harecastle 1827). Until 28 December 2026 it had 407, and lines through hills dug ten kilometres of tunnel rather than a flight of locks"
 
 [[build]]
 key = "road_tunnel_metre"
