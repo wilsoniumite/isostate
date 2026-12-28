@@ -19,9 +19,9 @@ use std::time::Duration;
 /// Short sums to a year for each head, by the years that a country has been lived in. Measured on 28 December
 /// 2026: planets 1, 2, 3, 5 and 7, 170 by 238 km, to 1760. After four years a head costs no more from year to year (a
 /// small country to 1781), and in Stella's large one of 1854 it cost some third more.
-const A_HEAD: [(f64, f64); 4] = [(0.0, 0.0030), (1.0, 0.0038), (4.0, 0.0050), (100.0, 0.0065)];
+const A_HEAD: [(f64, f64); 4] = [(0.0, 0.015), (1.0, 0.019), (4.0, 0.025), (100.0, 0.0325)];
 /// And for the land of a usual region with hardly anybody on it: woods, rivers and weather want their day too.
-const THE_LAND: f64 = 150.0;
+const THE_LAND: f64 = 750.0;
 const ITS_KM2: f64 = 27_000.0;
 
 /// People to a square kilometre of an old country as full as England was in 1750, by its first year.
@@ -70,7 +70,7 @@ fn between(points: &[(f64, f64)], x: f64) -> f64 {
 fn sums(land_km2: f64, people: f64, years: f64) -> f64 { THE_LAND * land_km2 / ITS_KM2 + people * between(&A_HEAD, years) }
 
 impl Pace {
-    /// Reads what the games that were kept took. Where there is none it does the sum, which takes a second or two: for a
+    /// Reads what the games that were kept took. Where there is none it does the sum, which takes two seconds: for a
     /// thread of its own.
     pub fn of(games: &[KeptGame]) -> Pace {
         let own: Vec<Lived> = games
@@ -111,24 +111,26 @@ impl Pace {
 
 /// The seconds of the sum on this computer, with as many threads as a game gets.
 fn a_sum_here() -> f64 {
+    const ROUNDS: usize = 60;
     let hands = rayon::ThreadPoolBuilder::new().num_threads(Hands::many()).build();
     let lists: Vec<Vec<u64>> = (0..40_000u64).map(|i| (0..40).map(|k| (i * 2_654_435_761 + k * 40_503).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 20).collect()).collect();
-    // While it is done a page opens and a planet is looked at, so it is spread over a second or two, and the times when others
-    // were at work count for little.
-    let mut took = [0; 7].map(|_| {
-        std::thread::sleep(Duration::from_millis(150));
+    // While it is done a page opens and a planet is looked at, and others may be at work on the computer: whoever is sent to sleep
+    // with a piece in his hands stops all the others. So it is done many times, a few thousandths of a second each, and the
+    // quicker tenth of them counts.
+    let mut took: Vec<f64> = (0..ROUNDS).map(|_| {
+        std::thread::sleep(Duration::from_millis(20));
         match &hands { Ok(h) => h.install(|| the_sum(&lists)), Err(_) => the_sum(&lists) }
-    });
+    }).collect();
     took.sort_unstable_by(f64::total_cmp);
-    took[1]
+    took[ROUNDS / 10]
 }
 
 /// The seconds of a sum that goes like a day: many steps one after another, of which each has a little that one thread
 /// does by itself and much that is parted among all, and the next one waits until the last of them is done. What they do is
-/// to look up short lists all over the memory, put them in order and go through them. Held against a year of 1750 on
-/// one, four, eight and sixteen threads it told the clock of that year within a quarter.
+/// to look up short lists all over the memory, put them in order and go through them. Held against the year 1750 of a small
+/// region it told the clock within a tenth on one, four and eight threads, and a quarter too little on sixteen.
 fn the_sum(lists: &[Vec<u64>]) -> f64 {
-    const STEPS: usize = 40;
+    const STEPS: usize = 8;
     const PIECES: usize = 32;
     const LISTS: usize = 150;
     let begun = now();
