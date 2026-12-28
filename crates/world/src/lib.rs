@@ -365,6 +365,9 @@ impl World {
         self.ground = Arc::new(Ground { land: self.ground.land.clone(), facts: Arc::clone(&facts) });
         self.facts = facts;
         self.wake();
+        let mut building = std::mem::take(&mut self.parts.building);
+        building.traffic_of_last_month(&look!(self));
+        self.parts.building = building;
         Ok(())
     }
 

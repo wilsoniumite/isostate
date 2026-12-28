@@ -123,6 +123,7 @@ pub struct Board {
     /// What towns would have built and have no coin for. By `building`.
     pub town_works: Vec<TownWork>,
     /// What went between each two towns in the last year. By `building`.
+    #[serde(deserialize_with = "goes_between_or_old")]
     pub goes_between: Vec<GoesBetween>,
     /// What farmers would lead to their fields if the river had it in summer. By `fields`.
     pub thirst: Vec<ThirstLine>,
@@ -1669,6 +1670,13 @@ pub struct Flow {
     pub to: TownId,
     pub a_month: Amount,
     pub coin: Coin,
+}
+
+/// TRIAL ONLY: a country put away before is read all the same.
+fn goes_between_or_old<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<GoesBetween>, D::Error> {
+    if std::env::var_os("ISO_OLD_FORM").is_none() { return Deserialize::deserialize(from); }
+    let _: Vec<([TownId; 2], [f32; 2], [f32; 2])> = Deserialize::deserialize(from)?;
+    Ok(Vec::new())
 }
 
 /// What went of one good between two towns in the last year, both ways together, the lower number first: tonnes and pounds. Sorted by the towns and the good.

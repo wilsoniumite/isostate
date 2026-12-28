@@ -241,6 +241,8 @@ impl Building {
         told
     }
 
+    /// TRIAL ONLY
+    pub fn traffic_of_last_month(&mut self, look: &Look) { if self.traffic.0.is_empty() { self.traffic = Traffic(Traffic::last_month(look)); } }
     /// What somebody would find who walked a line between two towns today ([`promote::walk_out`]).
     pub fn walks_out(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { promote::walk_out(self, look, kind, towns) }
     /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
