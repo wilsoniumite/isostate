@@ -112,6 +112,8 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         };
         l.gone = None;
         let l = &mut *l.now;
+        // Old years are thinned out when a game grows large. Who had been gone for long when the next one was kept has only a stone there, without a row for his wants.
+        l.met.resize(later.facts.wants.len(), 0.0);
         let was = f64::from(l.women + l.men + l.children);
         let all = whole(v);
         if was > 0.0 {

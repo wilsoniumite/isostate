@@ -733,7 +733,7 @@ pub enum LivesOn {
 pub const LIVINGS: [LivesOn; 7] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings, LivesOn::Study];
 
 /// Is there only a stone from this New Year on of somebody who went on that day? He went before the year that has just ended: an earlier day of a year is told from
-/// how that year ended (`record::then`), and for some months others still ask what he was.
+/// how that year ended (`record::then`; of a year that was thinned out, from the next one that is kept), and for some months others still ask what he was.
 pub fn is_long_gone(went: Day, new_year: Day) -> bool { went.year() < new_year.year() - 1 }
 
 /// A household, for as long as anybody asks for it: its stone, and what it has while it lives ([`Life`]).
