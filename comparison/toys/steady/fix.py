@@ -38,6 +38,9 @@ def measure(f,ys,W,food=None):
       land=n((2,3)),benches=n((1,)),works=n((4,)),made=n((1,2,3,4,6,7)),build=-n((5,)),hours=sum(m['hours'][h] for h in H),hland=m['hours']['own ground']+m['hours']['farms'],hbench=m['hours']['benches'],hworks=m['hours']['works'],wage=1e3*m['wage'])
     dv=lambda a,b: 1e3*a/b if b else 0
     r['an_hour']=dv(r['made'],r['hours']); r['land_hour']=dv(r['land'],r['hland']); r['bench_hour']=dv(r['benches'],r['hbench']); r['works_hour']=dv(r['works'],r['hworks'])
+    # How it stands at home: hours of housework a head and year, and for a hearth and day beside children and the old; how well the house is kept; the year of work by custom; ready to marry, children to a woman, years a newborn would live
+    h=m['home']
+    if h: r.update(housework=365*(h['house']+h['small']+h['old']),a_hearth=h['house']/max(h['hearths'],1e-9),kept=h['kept'],all_work=r['hours']+365*(h['house']+h['small']+h['old']),year=h['year'],ready=h['ready'],children=h['born'],lives=h['lives'])
     return r
 if __name__=='__main__':
     W=weights(sys.argv[1]); cols=[]

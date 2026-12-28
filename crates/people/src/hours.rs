@@ -21,6 +21,14 @@
 //! where people live well, Saturdays and weeks in summer come. How long a day is was for the master to
 //! say until his people could agree among themselves; then it comes down to the length that tires least
 //! for what is done in it. The law stands above both. All of it is asked of [`cost::year`].
+//!
+//! **By whose measure.** What rest and a clean house are worth was read of England and America, from what people did
+//! there when an hour's pay was worth so much to them ([`an_hour_was_worth`]). In another country things cost fewer hours or
+//! more, and an hour's pay is worth less or more to those who live there: on planet 7 less than a quarter. Held against
+//! the English figure people there kept more Saint Mondays from the first weeks on, and swept twice as long. But a labourer
+//! weighed one more day against what a day's pay bought where he lived. So both are told in the country's own measure
+//! ([`Ctx::taste`], [`board::Measure`]), which is found with the plan of its first day and stays as it is: whoever finds
+//! more to buy later, or dearer bread, works longer for it, and whoever has plenty less.
 
 use crate::given::*;
 use crate::group::{Able, Group, MEN, WOMEN};
@@ -58,9 +66,21 @@ pub(crate) fn by_strength(ctx: &Ctx, strength: f64) -> f64 { 1.0 - ctx.given(&WE
 /// bring in any. Nobody keeps a girl from what boys of her age do.
 pub(crate) fn let_do(ctx: &Ctx, town: &Town, age: f64) -> f64 { 1.0 - ctx.given(&KEPT_DOWN) * (1.0 - town.open as f64) * maths::ease(15.0, 25.0, age) }
 
+/// What an hour's pay of common work was worth in some years to those of whom rest and housework were read, by the
+/// reckoning at the head of `facts/people/wants.toml`: a decent English family of 1750, a workman's in a British town
+/// in 1904, and all town families of the United States in 1950 and 2002.
+const WAS_WORTH: [(f64, f64); 4] = [(1750.0, 0.036), (1904.0, 0.0197), (1950.0, 0.0049), (2002.0, 0.0018)];
+
+/// The same in any year: by ratio between two of them, and before and after as in the first and the last.
+pub fn an_hour_was_worth(year: f64) -> f64 {
+    let (first, last) = (WAS_WORTH[0], WAS_WORTH[WAS_WORTH.len() - 1]);
+    let year = year.clamp(first.0, last.0);
+    WAS_WORTH.windows(2).find(|w| year <= w[1].0).map_or(last.1, |w| w[0].1 * maths::pow(w[1].1 / w[0].1, (year - w[0].0) / (w[1].0 - w[0].0)))
+}
+
 /// What a further hour of rest is worth here in the units of worth of `wants.toml`: more where the year
 /// of work is long, and much less where people have evenings and Saturdays already.
-pub(crate) fn rest_worth(ctx: &Ctx, year: f64) -> f64 { ctx.given(&REST) * maths::pow(year / ctx.given(&cost::YEAR_HOURS).max(1.0), ctx.given(&REST_BENDS)) }
+pub(crate) fn rest_worth(ctx: &Ctx, year: f64) -> f64 { ctx.taste(&REST) * maths::pow(year / ctx.given(&cost::YEAR_HOURS).max(1.0), ctx.given(&REST_BENDS)) }
 
 /// What an hour of rest is worth to a group, in pounds, where such an hour is worth so much to whoever
 /// works the whole year ([`rest_worth`]). A coin is worth less to those who have many, so they want
@@ -98,7 +118,7 @@ fn house(ctx: &Ctx, hour: f64, spared: f64) -> House {
     let goes = 1.0 / (1.0 - spared.clamp(-0.5, 0.8));
     let (enough, sates) = (ctx.given(&HOUSE_ENOUGH), ctx.given(&HOUSE_SATES).max(0.05));
     // The formula at the head of wants.toml, solved for what one has; its unit is an hour by hand.
-    let much = enough * maths::pow(1.0 + hour * enough / (ctx.given(&HOUSE_WEIGHT) * goes).max(1e-9), -1.0 / sates);
+    let much = enough * maths::pow(1.0 + hour * enough / (ctx.taste(&HOUSE_WEIGHT) * goes).max(1e-9), -1.0 / sates);
     let much = much.max(ctx.given(&HOUSE_LEAST));
     House { hours: much / goes, kept: (much / enough).min(1.0) }
 }
@@ -107,7 +127,7 @@ fn house(ctx: &Ctx, hour: f64, spared: f64) -> House {
 /// a home gives to itself and how well it is kept by that, where an hour is worth so many hours of rest
 /// elsewhere and things do such a part of the work.
 pub(crate) fn a_home(ctx: &Ctx, hour: f64, spared: f64) -> [f64; 2] {
-    let h = house(ctx, hour * ctx.given(&REST), spared);
+    let h = house(ctx, hour * ctx.taste(&REST), spared);
     [h.hours, h.kept]
 }
 /// And what somebody of an age does in an hour of work that asks so much for strength beside a man in his
@@ -115,6 +135,37 @@ pub(crate) fn a_home(ctx: &Ctx, hour: f64, spared: f64) -> [f64; 2] {
 pub(crate) fn an_hour_at(ctx: &Ctx, age: f64, strength: f64) -> [f64; 2] {
     let his = ctx.ages.does(age, strength);
     [his, his * by_strength(ctx, strength) * (1.0 - ctx.given(&KEPT_DOWN) * maths::ease(15.0, 25.0, age))]
+}
+
+/// Hours of a day from morning to night that the houses of a group take, whoever gives them, and how well they are kept by it.
+pub(crate) struct Housework {
+    /// Fire, water, cooking, washing and sweeping; for the old who cannot be left alone; and for children under six.
+    pub house: f64,
+    pub old: f64,
+    pub small: f64,
+    pub kept: f64,
+}
+
+/// One pot, one fire and one floor serve parents, children, the old and whoever has not married yet, so the house is
+/// counted by the hearth and not by the couple. By couples and those who live alone a family with a grown daughter and
+/// a widowed mother had three kitchens, and planet 7 was laid out with 8 hours a day for each hearth where 5 were read.
+pub(crate) fn housework(ctx: &Ctx, town: &Town, g: &Group) -> Housework {
+    let hearths = g.hearths();
+    let houses = hearths * g.large_house(ctx.given(&HOUSE_ROOMS));
+    // What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
+    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    let hour = if g.ln_worth == 0.0 { ctx.taste(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, any)).max(town.times.rest * g.rests as f64) };
+    let spared = if houses > 0.0 { g.spared as f64 / (houses * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
+    let home = house(ctx, hour, 1.0 - (1.0 - spared) * town.times.house);
+    let small: f64 = g.kids.iter().filter(|k| ctx.age(k.born) < 6.0).map(|k| (k.n[0] + k.n[1]) as f64).sum();
+    Housework { house: houses * home.hours, old: hearths * town.tends, small: small * ctx.given(&CHILD_HOURS), kept: home.kept }
+}
+
+/// Hours a day that one of its houses would take beside children and the old if an hour of hers always found work at the pay of the
+/// day: what was read of people who had some, for whoever wants to hold the rule against it.
+pub(crate) fn where_there_is_work(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let any = g.other.map_or(0.5, |t| ctx.kit.trade(t).strength);
+    house(ctx, maths::exp(g.ln_worth) * crate::working::common_hour(ctx, town) * effect(ctx, town, WOMEN, any), 1.0 - town.times.house).hours
 }
 
 /// Counts the hours a group has. Asked whenever its people are counted.
@@ -151,14 +202,11 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
             any_by[sex] += n * ctx.ages.does(age, any) * place(any);
         }
     }
-    // Children earn from about ten, until school or the law keeps them. Those who are still
-    // too small, and those at school, help a little in the house.
-    let (mut small, mut help, mut child, mut learning) = (0.0, 0.0, 0.0, 0.0);
+    // Children earn from about ten, until school or the law keeps them. Until then, and beside
+    // school, they help a little in the house.
+    let (mut help, mut child, mut learning) = (0.0, 0.0, 0.0);
     for k in &g.kids {
         let (age, n) = (ctx.age(k.born), (k.n[0] + k.n[1]) as f64);
-        if age < 6.0 {
-            small += n;
-        }
         let full = |asks: f64| n * ctx.ages.does(age, asks) * fit;
         if age < g.school_to as f64 {
             help += full(0.5) * ctx.given(&PUPILS_HELP);
@@ -174,12 +222,9 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
         }
     }
 
-    // The house. What an hour of hers is worth elsewhere: her pay, as far as there is work, or rest.
-    let homes = g.homes() * g.large_house(ctx.given(&HOUSE_ROOMS));
-    let hour = if g.ln_worth == 0.0 { ctx.given(&REST) * ctx.given(&HOUR_AT_FIRST) } else { (maths::exp(g.ln_worth) * g.own.hour as f64 * effect(ctx, town, WOMEN, other)).max(times.rest * g.rests as f64) };
-    let spared = if homes > 0.0 { g.spared as f64 / (homes * ctx.given(&HOUSE_BY_HAND)) } else { 0.0 };
-    let home = house(ctx, hour, 1.0 - (1.0 - spared) * times.house);
-    let asks = homes * (home.hours + town.tends) + small * ctx.given(&CHILD_HOURS);
+    // What the house takes.
+    let home = housework(ctx, town, g);
+    let asks = home.house + home.old + home.small;
     let house = (asks - help * long).max(asks * 0.5);
     // By custom most of it falls to the women, and the less so the more of a year they are paid for.
     let by_women = 0.5 + ctx.given(&HOUSE_CUSTOM) * (1.0 - g.able.hers as f64);
@@ -224,14 +269,14 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     }
 }
 
-/// Hours a day for each home of a town that go to the old who cannot be left alone, but for those whom somebody looks after
-/// for pay (`care`, by the month, at home or in a care home).
+/// Hours a day for each hearth of a town that go to the old who cannot be left alone, but for those whom somebody looks after
+/// for pay (`care`, by the month, at home or in a care home). [`hands`] takes them back by the same hearths, so that none are lost.
 pub(crate) fn tends(ctx: &Ctx, town: TownId, groups: &[Group]) -> f64 {
     let frail = |age: f64| ctx.given(&FRAIL) * maths::ease(70.0, 90.0, age);
     let old: f64 = groups.iter().flat_map(|g| &g.grown).map(|c| (c.n[0] + c.n[1]) as f64 * frail(ctx.age(c.born))).sum();
     let paid = ctx.look.facts.good("care").map_or(0.0, |g| ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[g])].sold.to_f64());
-    let homes: f64 = groups.iter().map(|g| g.homes()).sum();
-    if homes > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / homes } else { 0.0 }
+    let hearths: f64 = groups.iter().filter(|g| g.kind.lives != LivesOn::Study).map(|g| g.hearths()).sum();
+    if hearths > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / hearths } else { 0.0 }
 }
 
 /// How much more than on the mean of the year people on the land do in a day at this time of it: by
@@ -266,7 +311,7 @@ pub(crate) fn would_work(ctx: &Ctx, town: &Town, g: &Group) -> Option<f64> {
 
 /// The same for whoever is paid so much worth for an hour.
 fn wishes(ctx: &Ctx, pay: f64) -> f64 {
-    let one = ctx.given(&REST) * ctx.given(&TOIL);
+    let one = ctx.taste(&REST) * ctx.given(&TOIL);
     let hours = ctx.given(&cost::YEAR_HOURS) * maths::pow((pay / one).max(1e-6), 1.0 / ctx.given(&REST_BENDS).max(0.1));
     hours.min(cost::WORK_DAYS * ctx.given(&LONGEST_DAY))
 }
@@ -372,7 +417,7 @@ pub(crate) fn through_the_years(ctx: &Ctx, pay: &[(f64, f64)], agree_from: f64, 
         let now = first + n as f64 / weeks;
         while out.len() < tell.len() && now + 1.0 / weeks > tell[out.len()] { out.push(year); }
         let worth = pay.windows(2).find(|w| now < w[1].0).map_or(pay[pay.len() - 1].1, |w| w[0].1 * maths::pow(w[1].1 / w[0].1, (now - w[0].0) / (w[1].0 - w[0].0)));
-        let wish = wishes(ctx, worth * ctx.given(&REST));
+        let wish = wishes(ctx, worth * ctx.taste(&REST));
         moves(ctx, &mut year, wish, now >= agree_from);
     }
     out

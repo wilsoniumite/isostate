@@ -116,10 +116,10 @@ pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
     let (kit, k) = (ctx.kit, &ctx.kit.goods[h]);
     let (c, w) = (k.cure.as_ref()?, kit.care?);
     let there = || groups.iter().filter(|g| g.ln_worth != 0.0);
-    let homes: f64 = there().map(|g| g.homes()).sum();
+    let homes: f64 = there().map(|g| g.hearths()).sum();
     if homes <= 0.0 { return None; }
     // From a price at which only the well off would have it, down to one that keeps nobody away.
-    let coin = there().map(|g| g.ln_worth * g.homes()).sum::<f64>() / homes;
+    let coin = there().map(|g| g.ln_worth * g.hearths()).sum::<f64>() / homes;
     let mut pounds = 8.0 * k.heals_by * maths::exp(-coin - kit.wants[w].scale);
     let mut line = WishLine { good: k.good, want: WantId::new(w), steps: [WishStep::default(); WISH_STEPS] };
     for step in &mut line.steps {
@@ -127,7 +127,7 @@ pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
         for g in there() {
             let much = likes(kit, g, k, pounds);
             many += much;
-            in_homes += g.homes() * much / (c.a_head * g.wants[w].heads as f64).max(1e-12);
+            in_homes += g.hearths() * much / (c.a_head * g.wants[w].heads as f64).max(1e-12);
         }
         *step = WishStep { pounds: pounds as f32, many: many as f32, homes: in_homes as f32 };
         pounds /= 2.0;

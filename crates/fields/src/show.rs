@@ -425,6 +425,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         ("hands", tf.hands),
         ("idle", tf.idle),
         ("farmed_ha", tf.farmed_ha),
+        ("let_ha", crate::owners::is_let(tf) as f32 / 10_000.0),
         ("on_the_road", (0..lay.goods.len()).filter(|k| look.facts.goods[lay.goods[*k]].travels == facts::Travels::OnFoot).map(|k| tf.gate[k]).sum()),
         ("road", tf.road),
         ("rent", tf.rent),
