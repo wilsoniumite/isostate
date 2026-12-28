@@ -37,7 +37,9 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost, but:
         // What the recipe itself takes or wears is bought by the week. An hour of somebody
         // else's machine is hired and not owned.
         let own = r.takes.iter().chain(&r.wears).any(|t| t.0 == *good);
-        if *wear <= 0.0 || own || fleeting(&facts.goods[*good]) { continue; }
+        // Nor is what turns the wheels a help to anybody's hands: a pit has horses at its gin, and others on its roadways.
+        let wear = wear - sum.engines.iter().filter(|e| e.good == *good).map(|e| e.wear).sum::<f64>();
+        if wear <= 1e-12 || own || fleeting(&facts.goods[*good]) { continue; }
         // Where several ways of using such a machine are known, the best is meant.
         let used = facts
             .helpers
@@ -60,7 +62,7 @@ pub fn in_a_run(look: &Look, town: TownId, recipe: RecipeId, sum: &RunCost, but:
         let minding: f64 = minds.iter().map(|(t, n)| n * cost::wage(look, town, *t)).sum();
         let burning: f64 = burns.iter().map(|(g, a)| a * cost::to_have(look, town, *g).unwrap_or(0.0)).sum();
         let saves = does * cost::wage(look, town, trade) - minding - burning;
-        out.push(Help { good: *good, hours, wear: *wear, instead: (trade, does), minds, burns, saves, price, by: 1.0, wants: 0.0, there: 0.0, must: false });
+        out.push(Help { good: *good, hours, wear, instead: (trade, does), minds, burns, saves, price, by: 1.0, wants: 0.0, there: 0.0, must: false });
     }
     out
 }
@@ -146,6 +148,9 @@ pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f6
 /// bought whole.
 pub fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_hours(look, town) - 1e-9).ceil().max(1.0) }
 
+/// How many of a kind a plant wants for all that they do there: horses for the gin of a pit and others for its roadways.
+fn wants_of(helps: &[Help], good: GoodId) -> f64 { helps.iter().filter(|h| h.good == good).map(|h| h.wants).sum() }
+
 /// How many of a kind a plant wants at some pace. Of small shops that are counted together each that
 /// goes by it wants its own, for its own work, and the others want none.
 fn wanted(look: &Look, town: TownId, line: &Line, h: &Help, pace: f64) -> f64 {
@@ -174,9 +179,12 @@ fn at_work(line: &Line, good: GoodId, look: &Look) -> f64 {
 /// machines is not bought with the week's goods but a machine at a time, so it leaves the
 /// list of what a run takes and stays in what it costs.
 pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64, sum: &mut RunCost, mut helps: Vec<Help>) -> Vec<Help> {
+    for h in &mut helps { h.wants = wanted(look, town, line, h, pace); }
+    // Without the horses at its gin a pit does nothing, so those on its roadways are what is left of all.
+    let first: Vec<(GoodId, f64)> = helps.iter().filter(|h| h.must).map(|h| (h.good, h.wants)).collect();
     for h in &mut helps {
-        h.wants = wanted(look, town, line, h, pace);
-        h.there = (at_work(line, h.good, look) / h.wants.max(1e-12)).clamp(0.0, 1.0);
+        let left = at_work(line, h.good, look) - if h.must { 0.0 } else { of(&first, h.good) };
+        h.there = (left / h.wants.max(1e-12)).clamp(0.0, 1.0);
         put(&mut sum.takes, h.good, -h.wear);
         let lacks = 1.0 - h.there;
         if lacks <= 0.0 || h.must || is_sought(h) { continue; }
@@ -238,7 +246,7 @@ pub fn as_meant(look: &Look, town: TownId, line: &Line, pace: f64, there: Vec<He
     for h in &mut meant { h.wants = wanted(look, town, line, h, pace); }
     for mut h in there {
         let done = h.wear * h.there;
-        match meant.iter_mut().find(|m| m.good == h.good) {
+        match meant.iter_mut().find(|m| m.good == h.good && m.must == h.must) {
             Some(m) => m.there = if m.wear > 0.0 { done / m.wear } else { 0.0 },
             None => {
                 let has = line.machines.iter().find(|m| m.good == h.good).map_or(0.0, |m| m.count);
@@ -264,17 +272,18 @@ pub fn outlay(look: &Look, town: TownId, recipe: RecipeId, run: &RunCost, pace: 
 
 /// How many of a kind one plant waits for: those that would pay and are not there, and new
 /// ones for those that are worn out.
-fn lacks_in(line: &Line, h: &Help, look: &Look) -> f64 {
-    let (count, worn) = line.machines.iter().find(|m| m.good == h.good).map_or((0.0, 0.0), |m| (m.count, m.worn));
-    let more = (h.wants - count).max(0.0);
+fn lacks_in(line: &Line, good: GoodId, look: &Look) -> f64 {
+    let wants = wants_of(&line.sum.helps, good);
+    let (count, worn) = line.machines.iter().find(|m| m.good == good).map_or((0.0, 0.0), |m| (m.count, m.worn));
+    let more = (wants - count).max(0.0);
     // Those that nobody needs any more wear out unreplaced.
-    let anew = if worn > count * look.given(&WORN_FROM) { (worn - (count - h.wants).max(0.0)).max(0.0) } else { 0.0 };
+    let anew = if worn > count * look.given(&WORN_FROM) { (worn - (count - wants).max(0.0)).max(0.0) } else { 0.0 };
     more + anew
 }
 
 /// The same for all the plants of a works.
 pub fn lacking(w: &Workplace, good: GoodId, look: &Look) -> f64 {
-    w.lines.iter().filter(|l| l.cold.is_none()).flat_map(|l| l.sum.helps.iter().filter(move |h| h.good == good).map(move |h| lacks_in(l, h, look))).sum()
+    w.lines.iter().filter(|l| l.cold.is_none()).map(|l| lacks_in(l, good, look)).sum()
 }
 
 /// What one is worth to a works: what it saves in a year for as long as it lasts, at its
@@ -295,7 +304,11 @@ pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 
 /// Pounds that all the machines a works waits for would come to.
 pub fn to_pay(w: &Workplace, look: &Look) -> f64 {
-    w.lines.iter().filter(|l| l.cold.is_none()).flat_map(|l| l.sum.helps.iter().map(move |h| lacks_in(l, h, look) * h.price)).sum()
+    let kinds = |l: &Line| -> f64 {
+        let helps = &l.sum.helps;
+        helps.iter().enumerate().filter(|(n, h)| helps[..*n].iter().all(|o| o.good != h.good)).map(|(_, h)| lacks_in(l, h.good, look) * h.price).sum()
+    };
+    w.lines.iter().filter(|l| l.cold.is_none()).map(kinds).sum()
 }
 
 // ---------------------------------------------------------------- putting them up
@@ -309,7 +322,7 @@ pub fn put_up(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         if l.cold.is_some() || l.fitting.is_some() { continue; }
         let ready = l.sum.helps.iter().find_map(|h| {
             let lies = look.books.has(store, h.good).to_f64() - w.mending_of(h.good) - of(&taken, h.good);
-            let takes = lies.min(lacks_in(l, h, look));
+            let takes = lies.min(lacks_in(l, h.good, look));
             (takes * ONE as f64 >= 1.0).then_some((h.good, takes))
         });
         let Some((good, takes)) = ready else { continue };
@@ -327,6 +340,7 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
     let came = came * share;
     if came <= 0.0 { return; }
     let help = line.sum.helps.iter().find(|h| h.good == good).cloned();
+    let wants = wants_of(&line.sum.helps, good);
     let k = line.machines.iter().position(|m| m.good == good).unwrap_or_else(|| {
         line.machines.push(Machines { good, count: 0.0, worn: 0.0 });
         line.machines.len() - 1
@@ -334,7 +348,7 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
     let m = &mut line.machines[k];
     let first = m.count <= 0.0;
     // Those that were lacking first, and then new ones where worn ones stood.
-    let anew = (came - help.as_ref().map_or(came, |h| (h.wants - m.count).max(0.0))).clamp(0.0, m.worn);
+    let anew = if help.is_some() { (came - (wants - m.count).max(0.0)).clamp(0.0, m.worn) } else { 0.0 };
     m.count += came - anew;
     m.worn -= anew;
     let runs = line.wished.max(line.runs);
@@ -405,5 +419,7 @@ pub fn clear_out(w: &mut Workplace) {
 
 /// A plant that has always stood there has the machines that belong to it.
 pub fn as_ever(line: &mut Line) {
-    line.machines = line.sum.helps.iter().map(|h| Machines { good: h.good, count: h.wants, worn: 0.0 }).collect();
+    let mut all: Vec<(GoodId, f64)> = Vec::new();
+    for h in &line.sum.helps { put(&mut all, h.good, h.wants); }
+    line.machines = all.into_iter().map(|(good, count)| Machines { good, count, worn: 0.0 }).collect();
 }
