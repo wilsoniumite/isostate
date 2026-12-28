@@ -97,10 +97,10 @@ impl Pass {
             to,
             grown: Vec::new(),
             kids: Vec::new(),
-            skill: g.skill,
-            learnt: g.learnt,
-            school: g.school,
-            childhood: g.childhood,
+            skill: g.means.skill,
+            learnt: g.means.learnt,
+            school: g.means.school,
+            childhood: g.means.childhood,
             coin: Coin::NONE,
             goods: Vec::new(),
             deals: Vec::new(),
@@ -149,9 +149,9 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
     let owned: Vec<DealId> = books
         .is_owed(g.party())
         .into_iter()
-        .filter(|id| can_pass(&books.deal(*id).terms) && !g.shops.iter().any(|s| s.deal == *id))
+        .filter(|id| can_pass(&books.deal(*id).terms) && !g.holds.shops.iter().any(|s| s.deal == *id))
         .collect();
-    let died = std::mem::take(&mut g.died) as f64;
+    let died = std::mem::take(&mut g.means.died) as f64;
     // A shop goes to somebody who can work in it, and to him alone.
     crate::shop::left_behind(ctx, g, died, "died", out);
     // What is left while some of them live belongs to them. Small sums stay in the family.
@@ -167,7 +167,7 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
             _ => luck.nth(i as i64).happens(died).then_some((id, 1.0)),
         })
         .collect();
-    let coin = g.last_coin.at_least_none().share(died);
+    let coin = g.sums.last_coin.at_least_none().share(died);
     let houses = some_houses(ctx, g, [died; 2], luck);
     let ground = if ctx.look.board.holds(g.id).is_some() { died as f32 } else { 0.0 };
     if coin.is_none() && deals.is_empty() && houses.is_empty() && ground <= 0.0 {
@@ -181,8 +181,8 @@ pub(crate) fn hand_down(ctx: &Ctx, g: &mut Group, out: &mut Out) {
 /// The first are found by the rooms let in them; one that stands empty waits for its tenant.
 pub(crate) fn some_houses(ctx: &Ctx, g: &Group, [part, lived_in]: [f64; 2], luck: Chance) -> Vec<SomeHouses> {
     let mut houses = Vec::new();
-    let mut streets = g.lets.clone();
-    if g.roofs.street[1] > 0.0 && lived_in > 0.0 {
+    let mut streets = g.holds.lets.clone();
+    if g.sums.roofs.street[1] > 0.0 && lived_in > 0.0 {
         let own = |s: &StreetId| ctx.look.land.streets.get(*s).is_some_and(|s| s.houses.iter().any(|h| h.own > 0 && h.owner == g.party()));
         for street in ctx.look.land.houses_of(g.party()).into_iter().filter(own) { if !streets.contains(&street) { streets.push(street); } }
     }
@@ -273,8 +273,8 @@ impl People {
         let key = kind.key(town.key, kind.trade.map(|t| look.facts.trades[t].key), look.day);
         let mut g = Group::new(id, kind, key, look.chance, look.day, look.givens, kit);
         // Its own affairs begin at once: it does not wait two months to be counted.
-        g.counted = look.day - 1;
-        g.reckoned = look.day - 1000;
+        g.days.counted = look.day - 1;
+        g.days.reckoned = look.day - 1000;
         self.places.add(Place { town: kind.town, into: None });
         town.groups.push(g);
         tray.book(Party::Group(id), TAG_OPEN, BookAct::Open { owner: Party::Group(id), town: kind.town });
@@ -298,33 +298,33 @@ impl People {
             g.temper = temper;
         }
         let like = self.group(p.from).map(|f| Like {
-            ln_worth: f.ln_worth,
-            life: f.life,
-            body: f.body,
-            grew: f.grew,
-            since: f.since,
-            school_to: f.school_to,
-            school_got: f.school_got,
-            gates: f.gates.clone(),
-            other: f.other,
-            hers: f.hers,
-            wants: f.wants.clone(),
+            ln_worth: f.habits.ln_worth,
+            life: f.means.life,
+            body: f.means.body,
+            grew: f.habits.grew,
+            since: f.days.since,
+            school_to: f.habits.school_to,
+            school_got: f.habits.school_got,
+            gates: f.habits.gates.clone(),
+            other: f.habits.other,
+            hers: f.habits.hers,
+            wants: f.sums.wants.clone(),
             heads: f.heads() as f32,
-            healed: f.healed.clone(),
-            usual: f.usual,
-            put_off: f.put_off,
-            plans: f.plans,
-            wish: f.wish,
-            child_costs: f.child_costs,
+            healed: f.means.healed.clone(),
+            usual: f.means.usual,
+            put_off: f.means.put_off,
+            plans: f.means.plans,
+            wish: f.means.wish,
+            child_costs: f.means.child_costs,
             // Whoever has only just left home has not smoked for long.
-            smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.smoked },
-            fresh: f.fresh,
+            smoked: if p.why == PassWhy::LeftHome { [0.0; 2] } else { f.means.smoked },
+            fresh: f.means.fresh,
             lives: f.kind.lives,
-            inside: f.inside,
+            inside: f.means.inside,
             // What they ran short of goes along with everybody, and children have a part of it from home.
             lived: if p.why == PassWhy::LeftHome { f.lived.told(look.given(&TOLD_AT_HOME)) } else { f.lived.told(1.0) },
-            tight: f.tight,
-            drawer: f.drawer,
+            tight: f.habits.tight,
+            drawer: f.sums.drawer,
         });
         // In the country they have not met what goes about in streets, and beyond the sea it is
         // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
@@ -334,7 +334,7 @@ impl People {
         let from = self.places.get(p.from).map(|x| x.town);
         let out = |town: Option<TownId>, lives: LivesOn| town.and_then(|t| look.board.towns.get(t)).map_or(0.0, |t| t.out[lives as usize].clamp(0.0, 1.0));
         // By where those live who are of their kind here already; and where there are none, by all who live by the same.
-        let village = self.group(id).filter(|g| g.heads() > 0).map_or(out(Some(p.to.town), p.to.lives), |g| 1.0 - g.inside);
+        let village = self.group(id).filter(|g| g.heads() > 0).map_or(out(Some(p.to.town), p.to.lives), |g| 1.0 - g.means.inside);
         let Some(g) = self.group_mut(id) else { return id };
         let (old, new) = (g.heads() as f32, p.heads() as f32);
         let part = if old + new > 0.0 { new / (old + new) } else { 1.0 };
@@ -347,52 +347,52 @@ impl People {
                 l.fresh + (1.0 - l.fresh) * new
             }
         };
-        blend(&mut g.fresh, fresh, part);
+        blend(&mut g.means.fresh, fresh, part);
         let wives = p.grown.iter().map(|c| c.wed).sum::<u32>() as f32;
         let of_wives = if wives > 0.0 { wives / (wives + g.wed() as f32) } else { 0.0 };
         if let Some(like) = like {
             g.lived.hears(&like.lived, part as f64);
-            crate::cures::blend(&mut g.healed, &like.healed, part);
+            crate::cures::blend(&mut g.means.healed, &like.healed, part);
             // Whoever has only just married has put nothing off.
-            blend(&mut g.put_off, if p.why == PassWhy::LeftHome { 0.0 } else { like.put_off }, of_wives);
-            blend(&mut g.plans, like.plans, if old <= 0.0 { 1.0 } else { of_wives });
-            for (mine, theirs) in g.smoked.iter_mut().zip(like.smoked) { blend(mine, theirs, part); }
+            blend(&mut g.means.put_off, if p.why == PassWhy::LeftHome { 0.0 } else { like.put_off }, of_wives);
+            blend(&mut g.means.plans, like.plans, if old <= 0.0 { 1.0 } else { of_wives });
+            for (mine, theirs) in g.means.smoked.iter_mut().zip(like.smoked) { blend(mine, theirs, part); }
             if old <= 0.0 {
-                g.inside = 1.0 - village;
-                (g.usual, g.wish, g.child_costs) = (like.usual, like.wish, like.child_costs);
-                (g.ln_worth, g.life, g.body) = (like.ln_worth, like.life, like.body);
-                (g.tight, g.drawer) = (like.tight, like.drawer * new / (like.heads + new).max(1.0));
-                (g.school_to, g.school_got, g.gates, g.other, g.hers) = (like.school_to, like.school_got, like.gates, like.other, like.hers);
+                g.means.inside = 1.0 - village;
+                (g.means.usual, g.means.wish, g.means.child_costs) = (like.usual, like.wish, like.child_costs);
+                (g.habits.ln_worth, g.means.life, g.means.body) = (like.ln_worth, like.life, like.body);
+                (g.habits.tight, g.sums.drawer) = (like.tight, like.drawer * new / (like.heads + new).max(1.0));
+                (g.habits.school_to, g.habits.school_got, g.habits.gates, g.habits.other, g.habits.hers) = (like.school_to, like.school_got, like.gates, like.other, like.hers);
                 // Whoever leaves home knows how it was there. The rest know as much of their
                 // childhood as before.
-                (g.grew, g.since) = (like.grew || p.why == PassWhy::LeftHome, like.since);
+                (g.habits.grew, g.days.since) = (like.grew || p.why == PassWhy::LeftHome, like.since);
                 // It goes on wanting what it had at home, each for their share, until it has
                 // reckoned for itself.
-                for (now, was) in g.wants.iter_mut().zip(like.wants) {
+                for (now, was) in g.sums.wants.iter_mut().zip(like.wants) {
                     let share = new / (like.heads + new).max(1.0);
                     (now.plan, now.had, now.coin) = (was.plan * share, was.had * share, was.coin * share);
                 }
             } else {
-                blend(&mut g.life, like.life, part);
-                blend(&mut g.body, like.body, part);
+                blend(&mut g.means.life, like.life, part);
+                blend(&mut g.means.body, like.body, part);
             }
         }
-        for (all, theirs) in g.income.iter_mut().zip(p.income) {
+        for (all, theirs) in g.sums.income.iter_mut().zip(p.income) {
             *all += theirs;
         }
-        g.rent += p.rent;
+        g.sums.rent += p.rent;
         for c in &p.grown {
             g.add_grown(c);
         }
         g.kids.extend(p.kids.iter().copied());
-        blend(&mut g.skill, p.skill, part);
-        blend(&mut g.learnt[0], p.learnt[0], part);
-        blend(&mut g.learnt[1], p.learnt[1], part);
-        blend(&mut g.school, p.school, part);
-        blend(&mut g.childhood, p.childhood, part);
+        blend(&mut g.means.skill, p.skill, part);
+        blend(&mut g.means.learnt[0], p.learnt[0], part);
+        blend(&mut g.means.learnt[1], p.learnt[1], part);
+        blend(&mut g.means.school, p.school, part);
+        blend(&mut g.means.childhood, p.childhood, part);
         g.recount = true;
         g.tidy();
-        g.touched = look.day;
+        g.days.touched = look.day;
         id
     }
 
@@ -466,7 +466,7 @@ impl People {
             // Whoever goes home is at home again. Everybody else has kin in two places now.
             if p.why == PassWhy::WentHome { more(&mut from.roots, into, -n) } else { more(&mut from.kin, into, n) }
             let fevers = from.fevers.clone();
-            let country = self.group(p.from).map_or(0.0, |g| 1.0 - g.inside as f64);
+            let country = self.group(p.from).map_or(0.0, |g| 1.0 - g.means.inside as f64);
             let to_town = &mut self.towns[into.index()];
             if p.why == PassWhy::WentHome { more(&mut to_town.kin, home, -n) } else { more(&mut to_town.roots, home, n) }
             to_town.counted.add(Turn::Came, n);
@@ -486,11 +486,11 @@ impl People {
             tray.call(Call::Ground { from: p.from, to, share: p.ground });
             // And of the houses that stand on it.
             if let Some(g) = self.group_mut(p.from) {
-                let goes = g.roofs.farm_goes(p.ground);
-                (g.rooms, g.lasting) = ((g.rooms - goes[0]).max(0.0), (g.lasting - goes[0]).max(0.0));
+                let goes = g.sums.roofs.farm_goes(p.ground);
+                (g.sums.rooms, g.sums.lasting) = ((g.sums.rooms - goes[0]).max(0.0), (g.sums.lasting - goes[0]).max(0.0));
                 if let Some(h) = self.group_mut(to) {
-                    h.roofs.farm = [h.roofs.farm[0] + goes[0], h.roofs.farm[1] + goes[1]];
-                    (h.rooms, h.lasting) = (h.rooms + goes[0], h.lasting + goes[0]);
+                    h.sums.roofs.farm = [h.sums.roofs.farm[0] + goes[0], h.sums.roofs.farm[1] + goes[1]];
+                    (h.sums.rooms, h.sums.lasting) = (h.sums.rooms + goes[0], h.sums.lasting + goes[0]);
                 }
             }
         }
@@ -520,7 +520,7 @@ impl People {
         for mut w in wills {
             (w.from, w.to) = (self.now(w.from), self.now(w.to));
             if w.from == w.to {
-                if let Some(g) = self.group_mut(w.to) { g.unpacks = None; }
+                if let Some(g) = self.group_mut(w.to) { g.coming.unpacks = None; }
                 continue;
             }
             let purses = (self.group(w.from).and_then(|g| g.purse), self.group(w.to).and_then(|g| g.purse));
@@ -533,7 +533,7 @@ impl People {
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
             crate::along::follow_their_work(look, &w, to, tray);
-            if let Some(g) = self.group_mut(w.to).filter(|g| g.unpacks.is_some_and(|d| d > look.day)) { g.unpacks = Some(look.day); }
+            if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
             for h in w.houses {
                 let [from, to] = [w.from, w.to].map(Party::Group);
                 let act = match h.home {
@@ -566,10 +566,10 @@ impl People {
                 if let Terms::Owned { of, .. } = deal.terms {
                     let coin = self.group_mut(w.from).map_or(Coin::NONE, |g| g.hands_share(id));
                     self.goes_along(look, w.from, w.to, coin);
-                    if let Some(g) = self.group_mut(w.to).filter(|_| coin.is_some()) { g.put_in.push(PutIn { with: of, coin, day: look.day }); }
+                    if let Some(g) = self.group_mut(w.to).filter(|_| coin.is_some()) { g.holds.put_in.push(PutIn { with: of, coin, day: look.day }); }
                 }
                 if let Some(g) = self.group_mut(w.to) {
-                    g.owns = true;
+                    g.holds.owns = true;
                 }
             }
             for id in w.homes {
@@ -622,55 +622,55 @@ impl People {
         if b > 0.0 {
             let part = b / (a + b);
             for (mean, new) in [
-                (&mut g.skill, old.skill), (&mut g.school, old.school), (&mut g.childhood, old.childhood), (&mut g.life, old.life), (&mut g.body, old.body),
-                (&mut g.usual, old.usual), (&mut g.put_off, old.put_off), (&mut g.plans, old.plans), (&mut g.wish, old.wish), (&mut g.child_costs, old.child_costs), (&mut g.fresh, old.fresh), (&mut g.inside, old.inside),
+                (&mut g.means.skill, old.means.skill), (&mut g.means.school, old.means.school), (&mut g.means.childhood, old.means.childhood), (&mut g.means.life, old.means.life), (&mut g.means.body, old.means.body),
+                (&mut g.means.usual, old.means.usual), (&mut g.means.put_off, old.means.put_off), (&mut g.means.plans, old.means.plans), (&mut g.means.wish, old.means.wish), (&mut g.means.child_costs, old.means.child_costs), (&mut g.means.fresh, old.means.fresh), (&mut g.means.inside, old.means.inside),
             ] {
                 blend(mean, new, part);
             }
-            crate::cures::blend(&mut g.healed, &old.healed, part);
-            g.table.joins(&old.table, part);
-            for (mine, theirs) in g.smoked.iter_mut().zip(old.smoked) { blend(mine, theirs, part); }
-            blend(&mut g.roofs.froze, old.roofs.froze, part);
-            g.smokes += old.smokes;
-            blend(&mut g.learnt[0], if old.kind.trade == g.kind.trade { old.learnt[0] } else { 0.0 }, part);
-            blend(&mut g.learnt[1], if old.kind.trade == g.kind.trade { old.learnt[1] } else { 0.0 }, part);
+            crate::cures::blend(&mut g.means.healed, &old.means.healed, part);
+            g.means.table.joins(&old.means.table, part);
+            for (mine, theirs) in g.means.smoked.iter_mut().zip(old.means.smoked) { blend(mine, theirs, part); }
+            blend(&mut g.sums.roofs.froze, old.sums.roofs.froze, part);
+            g.sums.smokes += old.sums.smokes;
+            blend(&mut g.means.learnt[0], if old.kind.trade == g.kind.trade { old.means.learnt[0] } else { 0.0 }, part);
+            blend(&mut g.means.learnt[1], if old.kind.trade == g.kind.trade { old.means.learnt[1] } else { 0.0 }, part);
             g.lived.hears(&old.lived, part as f64);
-            for (mine, theirs) in g.near.iter_mut().zip(old.near) { blend(mine, theirs, part); }
+            for (mine, theirs) in g.means.near.iter_mut().zip(old.means.near) { blend(mine, theirs, part); }
         }
         for c in &old.grown {
             g.add_grown(c);
         }
         g.kids.extend(old.kids.iter().copied());
-        g.jobs.extend(old.jobs.iter().copied());
-        g.servants.extend(old.servants.iter().copied());
-        crate::shop::joins(&mut g.shops, &old.shops);
-        g.leases.extend(old.leases.iter().copied());
-        g.savings.extend(old.savings.iter().copied());
-        g.lets.extend(old.lets.iter().copied().filter(|s| !g.lets.contains(s)).collect::<Vec<_>>());
-        for (x, y) in g.income.iter_mut().zip(old.income) {
+        g.holds.jobs.extend(old.holds.jobs.iter().copied());
+        g.holds.servants.extend(old.holds.servants.iter().copied());
+        crate::shop::joins(&mut g.holds.shops, &old.holds.shops);
+        g.holds.leases.extend(old.holds.leases.iter().copied());
+        g.holds.savings.extend(old.holds.savings.iter().copied());
+        g.holds.lets.extend(old.holds.lets.iter().copied().filter(|s| !g.holds.lets.contains(s)).collect::<Vec<_>>());
+        for (x, y) in g.sums.income.iter_mut().zip(old.sums.income) {
             *x += y;
         }
-        (g.rent, g.taken) = (g.rent + old.rent, g.taken + old.taken);
-        (g.rooms, g.lasting) = (g.rooms + old.rooms, g.lasting + old.lasting);
-        for (x, y) in g.leased.iter_mut().zip(old.leased) { *x += y; }
-        g.roofs.adds(&old.roofs);
-        for (now, was) in g.wants.iter_mut().zip(&old.wants) {
+        (g.sums.rent, g.sums.taken) = (g.sums.rent + old.sums.rent, g.sums.taken + old.sums.taken);
+        (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + old.sums.rooms, g.sums.lasting + old.sums.lasting);
+        for (x, y) in g.sums.leased.iter_mut().zip(old.sums.leased) { *x += y; }
+        g.sums.roofs.adds(&old.sums.roofs);
+        for (now, was) in g.sums.wants.iter_mut().zip(&old.sums.wants) {
             (now.plan, now.had, now.fresh, now.coin) = (now.plan + was.plan, now.had + was.had, now.fresh + was.fresh, now.coin + was.coin);
         }
         for (trade, n) in &old.sent { g.sent_out(*trade, *n); }
-        g.week.add(&old.week);
-        g.last_coin += old.last_coin;
-        g.carried_t += old.carried_t;
-        g.freight += old.freight;
-        g.places += old.places;
-        g.owns |= old.owns;
+        g.sums.week.add(&old.sums.week);
+        g.sums.last_coin += old.sums.last_coin;
+        g.sums.carried_t += old.sums.carried_t;
+        g.sums.freight += old.sums.freight;
+        g.sums.places += old.sums.places;
+        g.holds.owns |= old.holds.owns;
         g.lived.joins(look.givens, &old.lived);
-        g.drawer += old.drawer;
-        g.put_in.extend(old.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
-        g.put_in.extend(old.put_in);
-        g.at_bank.extend(old.at_bank);
+        g.sums.drawer += old.sums.drawer;
+        g.holds.put_in.extend(old.holds.placed.iter().filter(|p| p.on == judging::On::Share).map(|p| PutIn { with: p.with, coin: p.coin, day: look.day }));
+        g.holds.put_in.extend(old.holds.put_in);
+        g.holds.at_bank.extend(old.holds.at_bank);
         g.recount = true;
-        g.touched = look.day;
+        g.days.touched = look.day;
         g.tidy();
         let (from, to) = (Party::Group(id), Party::Group(into));
         tray.book(from, TAG_PASS, BookAct::PassOn { from, to, home });
@@ -707,7 +707,7 @@ impl People {
             let mut g = from.remove(at);
             g.kind.town = next;
             g.recount = true;
-            g.touched = look.day;
+            g.days.touched = look.day;
             let to = &mut self.towns[next.index()].groups;
             let at = to.partition_point(|x| x.id < id);
             to.insert(at, g);
@@ -788,10 +788,10 @@ impl People {
             if let Some(g) = self.group_mut(id) {
                 match g.purse {
                     Some(purse) => {
-                        g.last_coin += coin;
+                        g.sums.last_coin += coin;
                         tray.book(Party::Group(id), TAG_PASS, BookAct::Coin { purse, coin });
                     }
-                    None => g.first = Some(g.first.unwrap_or(Coin::NONE) + coin),
+                    None => g.coming.first = Some(g.coming.first.unwrap_or(Coin::NONE) + coin),
                 }
             }
         }

@@ -843,9 +843,9 @@ impl Shelf {
     /// the stove or the wire for it. `ln_dear` is what [`WantNow::ln_dear`] says of its want: whoever asks at four prices asks that once.
     pub fn a_year(&self, kit: &Kit, g: &Group, main: (usize, f64), among: &Among, open: f64, ln_dear: f64) -> (f64, f64) {
         let (w, gives) = main;
-        let now: &WantNow = &g.wants[w];
+        let now: &WantNow = &g.sums.wants[w];
         let needed = self.needs(kit, w, among.least);
-        let (least, more) = units(&kit.wants[w], now, g.ln_worth, g.poor, needed, among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
+        let (least, more) = units(&kit.wants[w], now, g.habits.ln_worth, g.habits.poor, needed, among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
         let of_it = least * among.share_least(open, now.miss_least as f64) + more * among.share(open, now.miss as f64);
         let all = least + more;
         (of_it / gives, if all > 0.0 { (of_it / all).min(1.0) } else { 0.0 })
@@ -857,12 +857,12 @@ impl Shelf {
     /// grams of cabbage made the price of the town. Nobody weighs out forty grams, and nobody gives for one dish what he has for the whole table of
     /// that week. Homes differ in that, so they give it up one after another.
     pub fn takes_whole(&self, ctx: &Ctx, g: &Group, h: usize, w: usize, (price, among, ln_dear): (f64, &Among, f64), every: f64) -> f64 {
-        let (kit, now) = (ctx.kit, &g.wants[w]);
+        let (kit, now) = (ctx.kit, &g.sums.wants[w]);
         let a_piece = price * kit.goods[h].piece;
         let homes = g.hearths().max(1e-6);
         // Of what costs a small part of the week's money a home takes as little or as much as it likes.
-        if a_piece * homes <= f64::from(g.spends) * every * SMALL_CHANGE { return 1.0; }
-        let (least, more) = units(&kit.wants[w], now, g.ln_worth, g.poor, self.needs(kit, w, among.least), among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
+        if a_piece * homes <= f64::from(g.sums.spends) * every * SMALL_CHANGE { return 1.0; }
+        let (least, more) = units(&kit.wants[w], now, g.habits.ln_worth, g.habits.poor, self.needs(kit, w, among.least), among.least * now.dear.max(1.0) as f64, among.ln_more + ln_dear);
         let on_it = (least * among.least + more * maths::exp(among.ln_more)) * every / homes;
         if a_piece > on_it { cube(on_it / a_piece) } else { 1.0 }
     }
@@ -877,12 +877,12 @@ impl Shelf {
         let kit = ctx.kit;
         let k = &kit.goods[h];
         if self.offers[h].sure > 0.0 || k.serves.is_empty() || k.seat { return None; }
-        let homes: f64 = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.hearths()).sum();
+        let homes: f64 = groups.iter().filter(|g| g.habits.ln_worth != 0.0).map(|g| g.hearths()).sum();
         if homes <= 0.0 { return None; }
         // What a coin is worth to a home in the middle: that sets a worth on a want for which
         // nothing is sold here at all. It is what they would give for one unit more who had half
         // of what is enough.
-        let coin = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| g.ln_worth * g.hearths()).sum::<f64>() / homes;
+        let coin = groups.iter().filter(|g| g.habits.ln_worth != 0.0).map(|g| g.habits.ln_worth * g.hearths()).sum::<f64>() / homes;
         let worth = |&(w, much): &(usize, f64)| much * if self.aisles[w].open() { self.aisles[w].more } else { maths::exp(-coin - kit.wants[w].scale) };
         let all: f64 = k.serves.iter().map(worth).sum();
         let main = k.serves.iter().copied().max_by(|a, b| worth(a).total_cmp(&worth(b)).then(b.0.cmp(&a.0)))?;
@@ -893,7 +893,7 @@ impl Shelf {
         let mut line = WishLine { good: k.good, want: WantId::new(main.0), steps: [WishStep::default(); WISH_STEPS] };
         let mut pounds = all * 4.0;
         // What of each group is the same at every price.
-        let who: Vec<(&Group, f64, f64, f64)> = groups.iter().filter(|g| g.ln_worth != 0.0).map(|g| (g, g.hearths(), would_open(kit, g, k), g.wants[main.0].ln_dear())).collect();
+        let who: Vec<(&Group, f64, f64, f64)> = groups.iter().filter(|g| g.habits.ln_worth != 0.0).map(|g| (g, g.hearths(), would_open(kit, g, k), g.sums.wants[main.0].ln_dear())).collect();
         for step in &mut line.steps {
             let among = self.among(ctx, main.0, pounds * own / main.1, (liking, self.most(kit, h)), &others);
             let (mut many, mut homes) = (0.0, 0.0);
@@ -923,7 +923,7 @@ impl Shelf {
             if pull > 0.0 { cost / pull } else { f64::INFINITY }
         };
         // What somebody gives for one unit more who has half of what is enough.
-        let worth = |w: usize| if g.ln_worth == 0.0 { f64::INFINITY } else { maths::exp(-g.ln_worth - ctx.kit.wants[w].scale) };
+        let worth = |w: usize| if g.habits.ln_worth == 0.0 { f64::INFINITY } else { maths::exp(-g.habits.ln_worth - ctx.kit.wants[w].scale) };
         let gives: f64 = k.serves.iter().map(|&(w, n)| n * another(w).min(worth(w))).sum();
         let rest: f64 = k.uses.iter().filter(|u| u.0 != slot).map(|&(s, n)| n * self.offers[ctx.kit.slots[s as usize] as usize].price).sum();
         ((gives - rest) / much).max(0.0)
@@ -945,7 +945,7 @@ impl Shelf {
 /// fuel has its cost to count (`works::demand`).
 fn would_open(kit: &Kit, g: &Group, k: &HomeGood) -> f64 {
     k.gates.iter().fold(1.0, |open, n| match kit.gates[*n as usize] {
-        Gate::Joined(_) => f64::min(open, g.wealthy().max(g.gates[*n as usize] as f64)),
+        Gate::Joined(_) => f64::min(open, g.wealthy().max(g.habits.gates[*n as usize] as f64)),
         Gate::Own(_) => open,
     })
 }

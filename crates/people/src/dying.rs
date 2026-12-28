@@ -57,7 +57,7 @@ impl Danger {
 
 /// How much of a town's air, streets and markets somebody of this group meets: all of it in the town
 /// itself, and little in its villages.
-pub(crate) fn in_town(ctx: &Ctx, g: &Group) -> f64 { maths::lerp(ctx.given(&COUNTRY_MEETS), 1.0, (g.inside as f64).clamp(0.0, 1.0)) }
+pub(crate) fn in_town(ctx: &Ctx, g: &Group) -> f64 { maths::lerp(ctx.given(&COUNTRY_MEETS), 1.0, (g.means.inside as f64).clamp(0.0, 1.0)) }
 
 /// Of the harm that foul water does in a town, what is left here. A main without drains fills the
 /// cellars, and drains without water stand still: only the two together take it away.
@@ -67,15 +67,15 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     let times = &town.times;
     let kit = ctx.kit;
     // Food. Well fed is a good deal more than not starving.
-    let fed = g.body as f64;
+    let fed = g.means.body as f64;
     let thin = ctx.given(&THIN) * ((ctx.given(&WELL_FED) - using::nourished(ctx, g)) / (ctx.given(&WELL_FED) - 1.0)).clamp(0.0, 1.0);
     // A body that has a little too little gives way slowly, and one that has half of what it needs is
     // dead within the year.
     let starving = ctx.given(&HUNGER_KILLS) * maths::pow((1.0 - fed).max(0.0), ctx.given(&HUNGER_BITES));
     // Warmth: less than twice the least a body can bear.
     let cold = match kit.warmth {
-        Some(w) if kit.wants[w].least > 0.0 && g.wants[w].heads > 0.0 => {
-            let had = g.wants[w].had as f64 / (kit.wants[w].least * g.wants[w].heads as f64);
+        Some(w) if kit.wants[w].least > 0.0 && g.sums.wants[w].heads > 0.0 => {
+            let had = g.sums.wants[w].had as f64 / (kit.wants[w].least * g.sums.wants[w].heads as f64);
             ctx.given(&COLD_KILLS) * (1.0 - had / 2.0).clamp(0.0, 1.0)
         }
         _ => 0.0,
@@ -84,7 +84,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     // out among its three causes.
     let street = in_town(ctx, g) * town.crowd / (town.crowd + ctx.given(&CROWDED));
     // Nobody lies closer than people can lie: who finds no place in a room is not in it.
-    let to_a_room = g.heads() as f64 / (g.rooms as f64).max(g.heads() as f64 / ctx.given(&LIE_IN_A_ROOM)).max(1e-6);
+    let to_a_room = g.heads() as f64 / (g.sums.rooms as f64).max(g.heads() as f64 / ctx.given(&LIE_IN_A_ROOM)).max(1e-6);
     let room = (to_a_room - 1.0).max(0.0) / (to_a_room + 2.0);
     let (kills, by_water, by_smoke) = (ctx.given(&CROWDING_KILLS), ctx.given(&WATER_PART), ctx.given(&SMOKE_PART));
     // Whoever washes and sweeps keeps a part of the street's sicknesses and of its water outside the door.
@@ -96,7 +96,7 @@ pub(crate) fn dangers(ctx: &Ctx, town: &Town, g: &Group) -> Danger {
     let soot = town.smoke / ctx.given(&SMOKE_USUAL);
     let smoke = kills * in_town(ctx, g) * by_smoke * soot / (1.0 + soot);
     let fevers = sickness::kills(ctx, town, g);
-    let tobacco = ctx.given(&TOBACCO_KILLS) * g.smoked[1] as f64 * times.inhaled;
+    let tobacco = ctx.given(&TOBACCO_KILLS) * g.means.smoked[1] as f64 * times.inhaled;
 
     let (thin_grown, grown, old) = (ctx.given(&THIN_GROWN), ctx.given(&GROWN_FEEL), ctx.given(&OLD_FEEL));
     let town_harm = |n: f64| [n, grown * n, old * n];
@@ -124,13 +124,13 @@ fn at_work(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
     let mut dead = [0.0; 2];
     let mut add = |hours: f64, a_year: f64, own: bool| {
         // By custom few trades let women in, and those who are not in them are not killed by them.
-        let w = women * if own { g.learnt[WOMEN] as f64 } else { 1.0 };
-        let m = men * if own { g.learnt[MEN] as f64 } else { 1.0 };
+        let w = women * if own { g.means.learnt[WOMEN] as f64 } else { 1.0 };
+        let m = men * if own { g.means.learnt[MEN] as f64 } else { 1.0 };
         let all = (w + m).max(1e-9);
         dead[WOMEN] += hours / day * a_year * w / all;
         dead[MEN] += hours / day * a_year * m / all;
     };
-    for j in &g.jobs {
+    for j in &g.holds.jobs {
         let k = ctx.kit.trade(j.trade);
         add(j.hours as f64, k.killed.unwrap_or(usual) * town.safe[j.trade.index()], Some(j.trade) == g.kind.trade);
     }
@@ -164,7 +164,7 @@ fn by_cause(ages: &Ages, age: f64, sex: usize, d: &Danger) -> [f64; Cause::ALL] 
 pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let mut danger = dangers(ctx, town, g);
     // Of the nights without a roof all are counted, and not those of today alone.
-    danger.freezing = std::mem::take(&mut g.roofs.froze) as f64 / years.max(1.0e-6);
+    danger.freezing = std::mem::take(&mut g.sums.roofs.froze) as f64 / years.max(1.0e-6);
     let luck = ctx.luck(g.key, "death");
     let mut of = [0.0; Cause::ALL];
     // How many of so many of one age and sex die.
@@ -188,8 +188,8 @@ pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
         for sex in [WOMEN, MEN] { k.n[sex] -= dead(k.n[sex], k.born, sex, luck.nth(2000 + 2 * i as i64 + sex as i64)); }
     }
     widow(g, men, husbands, luck.why("whose husband"));
-    if of.iter().sum::<f64>() > 0.0 { base::toll::note("dead", g.id.0, || [g.body as f64].into_iter().chain(of).collect()); }
-    for (n, cause) in of.into_iter().zip(Cause::EACH) { town.dies(cause, n, g.inside as f64, ctx.given(&COUNTRY_MEETS)); }
+    if of.iter().sum::<f64>() > 0.0 { base::toll::note("dead", g.id.0, || [g.means.body as f64].into_iter().chain(of).collect()); }
+    for (n, cause) in of.into_iter().zip(Cause::EACH) { town.dies(cause, n, g.means.inside as f64, ctx.given(&COUNTRY_MEETS)); }
     // The town's usual dangers, for the length of a life here.
     let weight = (g.heads() as f64 / town.face.people.max(1.0)).min(1.0);
     for (r, d) in town.risk.iter_mut().zip(danger.usual()) { *r += (d - *r) * weight * 0.5; }

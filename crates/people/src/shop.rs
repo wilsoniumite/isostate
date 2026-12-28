@@ -63,13 +63,13 @@ pub(crate) struct Shop {
 
 impl Group {
     /// Hours of a working day that go into shops of its own: of its trade, of any other kind, and between children and meals.
-    pub fn in_shops(&self) -> [f32; 3] { self.shops.iter().fold([0.0; 3], |s, x| [s[0] + x.own, s[1] + x.other, s[2] + x.kitchen]) }
+    pub fn in_shops(&self) -> [f32; 3] { self.holds.shops.iter().fold([0.0; 3], |s, x| [s[0] + x.own, s[1] + x.other, s[2] + x.kitchen]) }
     /// Hours between children and meals that are left for the garden and the wheel.
-    pub fn between_meals(&self) -> f32 { (self.able.kitchen - self.in_shops()[2]).max(0.0) }
+    pub fn between_meals(&self) -> f32 { (self.sums.able.kitchen - self.in_shops()[2]).max(0.0) }
     /// Of its homes, those that live by a shop of their own.
-    pub fn masters(&self) -> f64 { self.shops.iter().map(|s| s.masters as f64).sum() }
+    pub fn masters(&self) -> f64 { self.holds.shops.iter().map(|s| s.masters as f64).sum() }
     /// Pounds a year that these have brought home of late.
-    pub fn from_shops(&self) -> f64 { self.shops.iter().map(|s| s.brings as f64).sum::<f64>().max(0.0) * WEEKS }
+    pub fn from_shops(&self) -> f64 { self.holds.shops.iter().map(|s| s.brings as f64).sum::<f64>().max(0.0) * WEEKS }
 }
 
 impl Shop {
@@ -81,7 +81,7 @@ impl Shop {
         let knows = grade(ctx, self.knows as f64);
         let theirs = self.trade.is_some() && self.trade == g.kind.trade;
         // What the hours of a trade do is counted in them already.
-        [(g.able.own as f64 * part, if theirs { 1.0 } else { knows }), (g.able.other as f64 * part, if theirs || self.trade.is_none() { raw } else { knows }), (g.able.kitchen as f64 * part, raw)]
+        [(g.sums.able.own as f64 * part, if theirs { 1.0 } else { knows }), (g.sums.able.other as f64 * part, if theirs || self.trade.is_none() { raw } else { knows }), (g.sums.able.kitchen as f64 * part, raw)]
     }
 }
 
@@ -89,7 +89,7 @@ fn line_of<'a>(ctx: &'a Ctx, works: WorksId) -> Option<&'a WorksLine> { ctx.look
 
 /// Once a week, while a group reads in the books what is its own: the small shops among it.
 pub(crate) fn reads(ctx: &Ctx, g: &mut Group, owned: &[(DealId, FirmId, u32)]) {
-    let before = std::mem::take(&mut g.shops);
+    let before = std::mem::take(&mut g.holds.shops);
     // Those who have stopped working, and those who study, sit at no bench. What is theirs others look after.
     if matches!(g.kind.lives, LivesOn::Savings | LivesOn::Study) { return; }
     for &(deal, firm, parts) in owned {
@@ -100,12 +100,12 @@ pub(crate) fn reads(ctx: &Ctx, g: &mut Group, owned: &[(DealId, FirmId, u32)]) {
             let Some(line) = line_of(ctx, *works).filter(|l| l.town == g.kind.town) else { continue };
             let masters = (line.own.shops as f64 * part) as f32;
             let trade = line.makes.first().and_then(|m| whose(&ctx.look.facts.recipes[m.recipe]));
-            g.shops.push(match before.iter().find(|s| s.works == *works) {
+            g.holds.shops.push(match before.iter().find(|s| s.works == *works) {
                 Some(s) => Shop { deal, part: part as f32, masters, trade, ..*s },
                 // A country in which shops have always stood has masters who know what they do, and so has one that a journeyman opens. Whoever has bought
                 // his way in learns it now.
                 None => {
-                    let old = ctx.day <= Day::FIRST || ctx.day - line.since > calendar::DAYS_IN_YEAR && line.since < Day::FIRST && ctx.day - g.since < 60;
+                    let old = ctx.day <= Day::FIRST || ctx.day - line.since > calendar::DAYS_IN_YEAR && line.since < Day::FIRST && ctx.day - g.days.since < 60;
                     Shop { works: *works, deal, part: part as f32, trade, masters, knows: if old || trade == g.kind.trade { 1.0 } else { 0.0 }, own: 0.0, other: 0.0, kitchen: 0.0, hours: 0.0, came: Coin::NONE, put: Coin::NONE, brings: 0.0, instead: 0.0, since: ctx.day }
                 }
             });
@@ -115,8 +115,8 @@ pub(crate) fn reads(ctx: &Ctx, g: &mut Group, owned: &[(DealId, FirmId, u32)]) {
 
 /// Once a week, before the benches are shared out: how many hours the shops have of their masters, what goes there from the purse, and what has come of it.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
-    if g.shops.is_empty() { return; }
-    let mut shops = std::mem::take(&mut g.shops);
+    if g.holds.shops.is_empty() { return; }
+    let mut shops = std::mem::take(&mut g.holds.shops);
     for s in &mut shops {
         let Some(line) = line_of(ctx, s.works).map(|l| l.own) else { continue };
         weigh(ctx, g, s, &line);
@@ -126,7 +126,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         tray.call(Call::Sits { by: g.id, works: s.works, hours: s.hours, worth });
         puts_in(ctx, g, s, &line, tray);
     }
-    g.shops = shops;
+    g.holds.shops = shops;
 }
 
 /// The small shops of an old country have had their masters for as long as anybody remembers. On the evening on which it is laid out these say so, before anybody is
@@ -135,15 +135,15 @@ pub(crate) fn as_ever(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) ->
     let books = ctx.look.books;
     let owned: Vec<(DealId, FirmId, u32)> = books.is_owed(g.party()).into_iter().filter_map(|id| match books.deal(id).terms { Terms::Owned { of: Party::Firm(firm), parts } if books.deal(id).ended.is_none() => Some((id, firm, parts)), _ => None }).collect();
     reads(ctx, g, &owned);
-    let mut shops = std::mem::take(&mut g.shops);
+    let mut shops = std::mem::take(&mut g.holds.shops);
     for s in &mut shops {
         let Some(line) = line_of(ctx, s.works).map(|l| l.own) else { continue };
         sits(ctx, town, g, s, &line);
         // Nobody has reckoned yet what else his hours would bring. A journeyman's wage, for one who knows the trade.
         tray.call(Call::Sits { by: g.id, works: s.works, hours: s.hours, worth: line.saves });
     }
-    g.shops = shops;
-    !g.shops.is_empty()
+    g.holds.shops = shops;
+    !g.holds.shops.is_empty()
 }
 
 /// Children of a town who learn a trade that is not their parents', for which one is bound to a master: by trade, how many, and what each does in a day.
@@ -165,7 +165,7 @@ pub(crate) fn who_is_bound(ctx: &Ctx, town: &Town, groups: &[Group]) -> Vec<(Tra
 /// Pounds a year that one more at the table costs a master: bread, what goes with it, and a warm room, as those have them who live by a trade here.
 pub(crate) fn keep(ctx: &Ctx, town: &Town, groups: &[Group]) -> f64 {
     let (mut coin, mut heads) = (0.0, 0.0);
-    for g in groups.iter().filter(|g| g.kind.lives == LivesOn::Shopwork && g.ln_worth != 0.0) {
+    for g in groups.iter().filter(|g| g.kind.lives == LivesOn::Shopwork && g.habits.ln_worth != 0.0) {
         let bill = crate::purse::bill(ctx, town, g);
         coin += [ctx.kit.food, ctx.kit.table, ctx.kit.warmth].into_iter().flatten().map(|w| bill[w]).sum::<f64>();
         heads += crate::purse::mouths(g);
@@ -185,9 +185,9 @@ pub(crate) fn bound(ctx: &Ctx, town: TownId) -> Vec<f32> {
 /// Heads who eat and sleep in its shops and are none of its own, less those of its own who do so with a master of theirs.
 pub(crate) fn at_table(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let day = town.times.day_hours.max(1.0);
-    let hands: f64 = g.jobs.iter().map(|j| j.hours as f64 * ctx.look.board.at_table(j.deal).1).sum::<f64>() / day;
+    let hands: f64 = g.holds.jobs.iter().map(|j| j.hours as f64 * ctx.look.board.at_table(j.deal).1).sum::<f64>() / day;
     let boys: f64 = g.kids.iter().filter_map(|k| Some((k, k.trade.filter(|t| is_bound(ctx, g, *t))?))).map(|(k, t)| (k.n[0] + k.n[1]) as f64 * town.bound.get(t.index()).map_or(0.0, |b| *b as f64)).sum();
-    let theirs: f64 = g.shops.iter().filter_map(|s| Some((ctx.look.board.works.get(s.works)?.own.boards + ctx.look.board.works.get(s.works)?.own.boys) as f64 * s.part as f64)).sum();
+    let theirs: f64 = g.holds.shops.iter().filter_map(|s| Some((ctx.look.board.works.get(s.works)?.own.boards + ctx.look.board.works.get(s.works)?.own.boys) as f64 * s.part as f64)).sum();
     theirs - hands - boys
 }
 
@@ -207,7 +207,7 @@ pub(crate) fn joins(mine: &mut Vec<Shop>, others: &[Shop]) {
 
 /// Pounds for which its masters would sooner do something else in an hour, reckoned as one of somebody who knows the trade.
 fn worth(ctx: &Ctx, town: &Town, g: &Group, s: &Shop) -> f64 {
-    let an_hour = f64::max(rest(town.times.rest, g), g.own.hour as f64);
+    let an_hour = f64::max(rest(town.times.rest, g), g.sums.own.hour as f64);
     // The hours that they give do so much, all kinds together; and where none is given yet, his own.
     let all = (s.own + s.other + s.kitchen) as f64;
     let does = if all > 1e-6 { s.hours as f64 / all } else { s.could(ctx, g).into_iter().find(|c| c.0 > 0.0).map_or(1.0, |c| c.1) };
@@ -242,14 +242,14 @@ fn puts_in(ctx: &Ctx, g: &mut Group, s: &mut Shop, line: &OwnShop, tray: &mut Tr
     let lacks = line.lacks as f64 * s.part as f64;
     let Some(purse) = g.purse.filter(|_| lacks > 0.0) else { return };
     let part = (s.masters as f64 / g.homes().max(1e-9)).max(s.brings as f64 * WEEKS / g.yearly().max(1e-9)).min(1.0);
-    let has = (g.last_coin.to_f64() - g.turns.max(g.bound) as f64).max(0.0) * part * EATS_FIRST;
+    let has = (g.sums.last_coin.to_f64() - g.holds.turns.max(g.holds.bound) as f64).max(0.0) * part * EATS_FIRST;
     let pays = Coin::from_f64(lacks.min(has)).min(ctx.look.books.can_pay(purse));
     let Some(to) = ctx.look.books.purses_of(Party::Works(s.works)).first().copied().filter(|_| pays.is_some()) else { return };
     tray.book(g.party(), crate::TAG_STAKE, BookAct::Pay { from: purse, to, most: pays, why: Why::Moved });
-    g.last_coin -= pays;
+    g.sums.last_coin -= pays;
     s.put += pays;
     // It comes off what the shop brings, like the yarn at a bench.
-    g.week.stuff += pays;
+    g.sums.week.stuff += pays;
 }
 /// Of the coin that lies at home, the part that a family would lay out for stuff: the same as for a bench.
 pub(crate) const EATS_FIRST: f64 = 0.5;
@@ -258,7 +258,7 @@ pub(crate) const EATS_FIRST: f64 = 0.5;
 fn weigh(ctx: &Ctx, g: &Group, s: &mut Shop, line: &OwnShop) {
     let (came, put) = (std::mem::take(&mut s.came), std::mem::take(&mut s.put));
     let hours = (s.own + s.other + s.kitchen) as f64 * DAYS;
-    let instead = hours * g.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
+    let instead = hours * g.sums.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
     // Over a year, and not over some months as at a bench: flax is laid in after the harvest and pigs are killed in November, and whoever judged his shop by the
     // last quarter gave it up in the very weeks in which he had paid for his stuff. Bread for the journeyman and the boy is none for the family.
     Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table as f64 * s.part as f64 / WEEKS, WEEKS);
@@ -268,8 +268,8 @@ fn weigh(ctx: &Ctx, g: &Group, s: &mut Shop, line: &OwnShop) {
 /// A few times a year, each on a day of his own, a master asks himself whether he would not live better without the shop, by what the last year has brought. Those give up first
 /// for whom it was worst, and a shop that has only just been opened is given its year.
 pub(crate) fn whether_to_go_on(ctx: &Ctx, g: &mut Group, out: &mut Out) {
-    for n in 0..g.shops.len() {
-        let s = g.shops[n];
+    for n in 0..g.holds.shops.len() {
+        let s = g.holds.shops[n];
         let better = s.instead as f64 * (1.0 - ctx.given(&BEARS));
         if ctx.day - s.since < calendar::DAYS_IN_YEAR || s.brings as f64 >= better { continue; }
         let luck = ctx.luck(g.key, "whether to keep the shop").nth(n as i64);
@@ -284,7 +284,7 @@ pub(crate) fn whether_to_go_on(ctx: &Ctx, g: &mut Group, out: &mut Out) {
 /// So large a part of the grown people of a group has died, or rests from now on. The shops of the masters among them are for whoever comes after.
 pub(crate) fn left_behind(ctx: &Ctx, g: &Group, part: f64, why: &'static str, out: &mut Out) {
     let luck = ctx.luck(g.key, "a shop without a master").why(why);
-    for (n, s) in g.shops.iter().enumerate() {
+    for (n, s) in g.holds.shops.iter().enumerate() {
         let many = whole(s.masters as f64 * part.clamp(0.0, 1.0), luck.nth(n as i64)).min(s.masters.ceil() as u32);
         if many > 0 { out.shops.push(Handed { from: g.id, works: s.works, deal: s.deal, shops: many, of: s.masters, heirs: true, why: Word::new("works.closed.no_heir") }); }
     }
@@ -292,7 +292,7 @@ pub(crate) fn left_behind(ctx: &Ctx, g: &Group, part: f64, why: &'static str, ou
 
 /// What the card of a group says: how many of it are masters, of what, and whether that is worth their while.
 pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
-    let mut shops: Vec<&Shop> = g.shops.iter().filter(|s| s.masters > 0.05).collect();
+    let mut shops: Vec<&Shop> = g.holds.shops.iter().filter(|s| s.masters > 0.05).collect();
     if shops.is_empty() { return Vec::new(); }
     shops.sort_by(|a, b| b.masters.total_cmp(&a.masters).then(a.works.cmp(&b.works)));
     let mut out = vec![Block::Fact(Fact { term: Word::new("people.card.masters"), value: Value::Number(g.masters(), Unit::Count), parts: vec![(Word::new("people.shop.homes"), g.homes().round())], measure: None })];
@@ -353,9 +353,9 @@ impl crate::People {
                 if g.id == h.from || g.purse.is_none() || trade.is_none() || g.kind.trade != trade || !(18.0..look.given(&TIRES_FROM)).contains(&age) || g.kind.lives == LivesOn::Study { return 0.0; }
                 // Whoever has a shop already does not need a second.
                 let free = (g.homes() - g.masters()).max(0.0);
-                if an_hour * (1.0 - look.given(&BEARS)) < g.own.hour as f64 { return 0.0; }
+                if an_hour * (1.0 - look.given(&BEARS)) < g.sums.own.hour as f64 { return 0.0; }
                 let child = h.heirs && g.kind.born - old >= 20;
-                let pays = (g.last_coin.to_f64() - g.drawer as f64).max(0.0);
+                let pays = (g.sums.last_coin.to_f64() - g.sums.drawer as f64).max(0.0);
                 if !child && pays < price { return 0.0; }
                 free * if child { 1.0 + 1.0 / look.given(&FOLLOWS) } else { 1.0 }
             };
@@ -369,7 +369,7 @@ impl crate::People {
             tray.book(Party::Group(h.from), crate::TAG_KIN, act);
             let child = to.and_then(|id| self.group(id)).is_some_and(|g| h.heirs && g.kind.born - old >= 20);
             let coin = self.group_mut(h.from).map_or(Coin::NONE, |g| {
-                if gives >= part { g.shops.retain(|s| s.deal != h.deal); } else { for s in g.shops.iter_mut().filter(|s| s.deal == h.deal) { s.masters = (s.masters - h.shops as f32).max(0.0); } }
+                if gives >= part { g.holds.shops.retain(|s| s.deal != h.deal); } else { for s in g.holds.shops.iter_mut().filter(|s| s.deal == h.deal) { s.masters = (s.masters - h.shops as f32).max(0.0); } }
                 g.recount = true;
                 g.gives_share(h.deal, gives as f64 / part as f64)
             });
@@ -402,8 +402,8 @@ impl crate::People {
                 tray.book(Party::Group(to), crate::TAG_KIN, BookAct::Pay { from: purse, to: old, most: pays, why: Why::Moved });
             }
             if let Some(g) = self.group_mut(to) {
-                g.last_coin -= pays;
-                g.put_in.push(crate::placed::PutIn { with: Party::Firm(firm), coin: if child { coin } else { pays }, day: look.day });
+                g.sums.last_coin -= pays;
+                g.holds.put_in.push(crate::placed::PutIn { with: Party::Firm(firm), coin: if child { coin } else { pays }, day: look.day });
                 g.recount = true;
             }
         }

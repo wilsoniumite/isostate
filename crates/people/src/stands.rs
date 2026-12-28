@@ -84,7 +84,7 @@ pub(crate) fn seats(ctx: &Ctx, town: &Town, g: &Group, out: &mut Vec<Seat>) {
     let asks = rest(town.times.rest, g);
     let seat = |makes, meant| Seat { town: town.id, group: g.id, lives: g.kind.lives, trade: g.kind.trade, makes, recipe: None, meant, worked: 0.0, rests: 0.0, buyers: 0.0, stuff: 0.0, lacks: None, why: Lacks::NotSold, pays: 0.0, brought: 0.0, rest: asks };
     let mut left = spare;
-    for b in &g.benches {
+    for b in &g.sums.benches {
         let Some(first) = b.steps.first() else { continue };
         let main = first.gives[0];
         let mut s = seat(Some(main.0), b.meant);
@@ -115,9 +115,9 @@ fn why(ctx: &Ctx, town: &Town, g: &Group, b: &crate::making::Bench, lacks: GoodI
     let per = b.needs.iter().find(|n| n.0 == lacks).map_or(0.0, |n| n.1);
     let week = b.seats * ctx.given(&FIRST_LOT) / b.run_hours.max(1e-9) * per * price;
     let coin = g.purse.map_or(0.0, |p| ctx.look.books.coin(p).to_f64());
-    let free = (coin - g.bound as f64).max(0.0);
-    let spends = free.min(g.turns as f64) + (free - free.min(g.turns as f64)) * 0.5;
-    if spends < week && !(g.trust.a_month.is_some() && g.trust.slate > 0) { return Lacks::NoCoin; }
+    let free = (coin - g.holds.bound as f64).max(0.0);
+    let spends = free.min(g.holds.turns as f64) + (free - free.min(g.holds.turns as f64)) * 0.5;
+    if spends < week && !(g.holds.trust.a_month.is_some() && g.holds.trust.slate > 0) { return Lacks::NoCoin; }
     if spends < week && line.sold.is_some() { return Lacks::NoCoin; }
     if b.pays(ctx, town) < rest(town.times.rest, g) { return Lacks::TooDear; }
     Lacks::Outbid
@@ -134,7 +134,7 @@ pub(crate) fn open(ctx: &Ctx, town: &Town, out: &mut Vec<OpenBench>) {
             if c.trade.is_some() && g.kind.trade == c.trade { o.masters_idle += idle; }
             let Some(slow) = slow(ctx, g, c) else { continue };
             o.slow += slow * idle;
-            let now = g.benches.iter().map(|b| b.brings()).sum::<f64>() / spare_hours(g).max(1.0);
+            let now = g.sums.benches.iter().map(|b| b.brings()).sum::<f64>() / spare_hours(g).max(1.0);
             if c.an_hour / slow > f64::max(now, rest(town.times.rest, g)) { o.would += idle; }
         }
         o.slow /= o.idle.max(1e-9);

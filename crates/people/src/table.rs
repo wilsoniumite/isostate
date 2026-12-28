@@ -103,7 +103,7 @@ const PART: f32 = 0.002;
 /// What this group had less of in its last year because it had grown dear, beside the year before, and what it had more of
 /// for the same want: for the card.
 pub(crate) fn turned(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
-    let t = &g.table;
+    let t = &g.means.table;
     // Two whole years, or nobody can say that anything has changed.
     if t.over < 2 { return Vec::new(); }
     struct Turn { less: usize, more: Option<usize>, coin: f32 }

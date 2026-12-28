@@ -50,15 +50,15 @@ impl Group {
     /// Hours of a working day that go to its own ground, when those for the roof are given: those between children and meals first,
     /// as far as they go, and then hours that somebody might have hired.
     pub fn on_ground(&self) -> [f64; 2] {
-        let wish: f64 = self.own.work.iter().map(|w| w.1 as f64).sum();
+        let wish: f64 = self.sums.own.work.iter().map(|w| w.1 as f64).sum();
         let [own, other] = self.free();
         let at_home = wish.min(self.between_meals() as f64);
-        [at_home, (wish - at_home).min(((own + other) as f64 - self.roofs.raises as f64).max(0.0))]
+        [at_home, (wish - at_home).min(((own + other) as f64 - self.sums.roofs.raises as f64).max(0.0))]
     }
     /// Those of the second kind, by what they bear.
     pub fn from_the_field(&self) -> impl Iterator<Item = (f64, f64)> + '_ {
         let [mut at_home, mut left] = self.on_ground();
-        self.own.work.iter().map(move |&(pays, hours)| {
+        self.sums.own.work.iter().map(move |&(pays, hours)| {
             let indoors = at_home.min(hours as f64);
             at_home -= indoors;
             let out = (hours as f64 - indoors).min(left);
@@ -72,7 +72,7 @@ impl Group {
         let bench = self.at_benches() / books::WORKING_DAYS as f64;
         let [at_home, out] = self.on_ground();
         let bench = (bench - (self.between_meals() as f64 - at_home)).max(0.0);
-        ((own + other) as f64 - out - bench - self.roofs.raises as f64).max(0.0)
+        ((own + other) as f64 - out - bench - self.sums.roofs.raises as f64).max(0.0)
     }
 }
 
@@ -84,9 +84,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let free = g.free();
     // The best paid first, and each as far as an hour of it is worth more than the rest that is left
     // when it is done: whoever has little else to do weeds for what no hired man would.
-    let all = g.able.kitchen + g.able.own + g.able.other;
-    let whole = if g.ln_worth == 0.0 || g.poor || g.body < 1.0 { 0.0 } else { town.times.rest * maths::exp(-g.ln_worth) };
-    let mut busy = (all - g.between_meals() - free[0] - free[1] + g.roofs.raises).max(0.0) as f64;
+    let all = g.sums.able.kitchen + g.sums.able.own + g.sums.able.other;
+    let whole = if g.habits.ln_worth == 0.0 || g.habits.poor || g.means.body < 1.0 { 0.0 } else { town.times.rest * maths::exp(-g.habits.ln_worth) };
+    let mut busy = (all - g.between_meals() - free[0] - free[1] + g.sums.roofs.raises).max(0.0) as f64;
     for w in &mut work {
         // As busy as this at the most.
         let most = if whole > 0.0 { maths::pow((w.0 as f64 / whole).max(0.0), 1.0 / ctx.given(&REST_BENDS)) * all as f64 } else { f64::INFINITY };
@@ -95,43 +95,43 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         busy += w.1 as f64;
     }
     // Whoever has no roof puts one up before he goes to the field.
-    let mut left = (g.between_meals() + free[0] + free[1] - g.roofs.raises).max(0.0);
-    g.own.misses = 0.0;
+    let mut left = (g.between_meals() + free[0] + free[1] - g.sums.roofs.raises).max(0.0);
+    g.sums.own.misses = 0.0;
     for w in &work {
         if w.1 > left + 0.05 && w.1 > 0.0 {
-            g.own.misses = w.0;
+            g.sums.own.misses = w.0;
             break;
         }
         left -= w.1;
     }
-    g.own.work = work;
+    g.sums.own.work = work;
     // Corn that was a wage feeds them as well as corn they grew.
-    let corn = g.jobs.iter().any(|j| ctx.look.board.in_corn(j.deal) > 0.0);
-    (g.own.food, g.own.beyond, g.own.over) = if hold.is_some() || corn { in_store(ctx, town, g, hold.as_ref()) } else { (0.0, 0.0, 0.0) };
+    let corn = g.holds.jobs.iter().any(|j| ctx.look.board.in_corn(j.deal) > 0.0);
+    (g.sums.own.food, g.sums.own.beyond, g.sums.own.over) = if hold.is_some() || corn { in_store(ctx, town, g, hold.as_ref()) } else { (0.0, 0.0, 0.0) };
 
     // What an hour brings that is not taken up yet: hire if a place is to be had, or the bench;
     // and next to nothing where many of them are idle.
-    let place = [ctx.kit.common, g.kind.trade, g.other, g.hers].into_iter().flatten().map(|t| &town.trades[t.index()]).map(|t| t.hour * t.place.min(1.0)).fold(0.0, f64::max);
+    let place = [ctx.kit.common, g.kind.trade, g.habits.other, g.habits.hers].into_iter().flatten().map(|t| &town.trades[t.index()]).map(|t| t.hour * t.place.min(1.0)).fold(0.0, f64::max);
     let place = if place > 0.0 { place } else { common_hour(ctx, town) };
     let idle = g.idle();
-    let able = (g.able.own + g.able.other) as f64;
+    let able = (g.sums.able.own + g.sums.able.other) as f64;
     let slack = |hours: f64| if able > 0.0 { maths::ease(0.02, 0.3, hours / able) } else { 0.0 };
     // An hour at the bench is no idle one, and yet it is to be had for no more than it brings there: whoever spins gives up
     // an hour at the wheel for a row of turnips, and not a day's wage. Counted by the wage, the fields of small people went out of
     // corn as soon as their benches had enough to do.
     let whole = rest(town.times.rest, g).min(place);
-    let bench = maths::lerp(place, (g.bench_hour as f64).clamp(whole, place), slack(idle + crate::working::at_bench(g).0));
-    g.own.hour = maths::lerp(bench, whole, slack(idle)) as f32;
+    let bench = maths::lerp(place, (g.habits.bench_hour as f64).clamp(whole, place), slack(idle + crate::working::at_bench(g).0));
+    g.sums.own.hour = maths::lerp(bench, whole, slack(idle)) as f32;
 
     // Free land. A family with idle hands looks round for some now and then, unless it is too
     // weak to begin. And so does one that sits at a bench which brings it less than the same hours would on a field of its own.
-    let spins = if town.land.place > 0.0 && (g.bench_hour as f64) < town.land.hour { crate::working::at_bench(g).0 } else { 0.0 };
+    let spins = if town.land.place > 0.0 && (g.habits.bench_hour as f64) < town.land.hour { crate::working::at_bench(g).0 } else { 0.0 };
     let free_for_it = idle + spins;
-    let looks = spins > idle || g.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32;
+    let looks = spins > idle || g.habits.idle_weeks > ctx.given(&LOOKS_FOR_GROUND) as f32;
     // And unless it has nothing to live on until the first corn is ripe out there.
     let least = (town.bare_goods(ctx) * crate::purse::mouths(g) * ctx.given(&FED_UNTIL)).max(1e-9);
-    let fed = (g.own.food as f64 + g.last_coin.to_f64().max(0.0) / least).min(1.0);
-    if g.kind.lives == LivesOn::Land && g.body > 0.7 && slack(free_for_it) > 0.5 && fed > 0.2 && looks
+    let fed = (g.sums.own.food as f64 + g.sums.last_coin.to_f64().max(0.0) / least).min(1.0);
+    if g.kind.lives == LivesOn::Land && g.means.body > 0.7 && slack(free_for_it) > 0.5 && fed > 0.2 && looks
         && crate::roofs::in_time(ctx, town, g)
         // Whoever has not half of what a home lives from goes as soon as he can, and does not wait for a day on which he thinks of it.
         && (hold.map_or(0.0, |h| h.all_ha() as f64) < 0.5 * ctx.given(&FARM_HA) * g.homes() || ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS)))
@@ -152,7 +152,7 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
         let benched = g.benched_of(&worked, good, amount.to_f64());
         there += (amount.to_f64() - benched).max(0.0) * much;
     }
-    let a_day = (g.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
+    let a_day = (g.sums.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
     let wait = ctx.given(&NEW_CORN_DAYS);
     let reaps = h.map(|h| h.reaps).filter(|r| *r != u16::MAX);
     let since = reaps.map_or(200.0, |r| (ctx.day.of_year() - r as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64);
@@ -184,7 +184,7 @@ pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mu
         let there = lying.has(n, k.good);
         if there <= 0.0 { continue; }
         // As much of a day's food as people like to have of one thing.
-        let takes = (there * 0.98).min(g.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
+        let takes = (there * 0.98).min(g.sums.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
         let much = Amount::from_f64(takes);
         if much.is_none() { continue; }
         enjoy(ctx.kit, g, h, much.to_f64(), 1.0);
@@ -198,7 +198,7 @@ pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mu
 pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
     let line = &ctx.look.board.wares[(g.kind.town, ctx.look.facts.ware(facts::Ware::Good(good)))];
     let price = line.slow.or(line.price).map_or(0.0, Price::to_f64);
-    g.week.came[SALES] += Coin::from_f64(much * price);
+    g.sums.week.came[SALES] += Coin::from_f64(much * price);
 }
 
 /// On the market day of each good: what the ground has borne beyond their own needs.
@@ -209,10 +209,10 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray
     if today.is_empty() { return; }
     for (n, g) in groups.iter().enumerate() {
         let (Some(purse), Some(store)) = (g.purse, g.store) else { continue };
-        if today.iter().all(|good| lying.has(n, *good) <= 0.0) || g.own.over <= 0.0 && ctx.look.board.holds(g.id).is_none() { continue; }
+        if today.iter().all(|good| lying.has(n, *good) <= 0.0) || g.sums.own.over <= 0.0 && ctx.look.board.holds(g.id).is_none() { continue; }
         // Whoever has less in his purse than a quarter's rent has to sell for that.
-        let lacks = (g.rent as f64 / 4.0 - g.last_coin.to_f64()).max(0.0);
-        let over = food.map_or(0.0, |f| g.own.over as f64 * town.shelf.aisles[f].least);
+        let lacks = (g.sums.rent as f64 / 4.0 - g.sums.last_coin.to_f64()).max(0.0);
+        let over = food.map_or(0.0, |f| g.sums.own.over as f64 * town.shelf.aisles[f].least);
         let pressed = if lacks <= 0.0 { 0.0 } else if over > 0.0 { (lacks / over).min(1.0) } else { 1.0 };
         // Each kind of corn in the measure in which it lies there. That takes a look at the whole larder, and is asked only when there is some of it.
         let mut part = None;
@@ -226,10 +226,10 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
                 there
             } else if of_food > 0.0 {
-                there * *part.get_or_insert_with(|| if g.own.over > 0.0 { (g.own.over as f64 / in_all(ctx, g, lying.worked(n), store).max(1e-9)).min(1.0) } else { 0.0 })
+                there * *part.get_or_insert_with(|| if g.sums.own.over > 0.0 { (g.sums.own.over as f64 / in_all(ctx, g, lying.worked(n), store).max(1e-9)).min(1.0) } else { 0.0 })
             } else {
                 // Hay for a horse stays; wool and hides are for sale.
-                let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
+                let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.sums.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
                 (there - keeps).max(0.0) / 3.0
             };
             let sells = Amount::from_f64(sells);

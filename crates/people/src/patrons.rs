@@ -53,17 +53,17 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
     if !town.shelf.meets_today(ctx, ware) { return; }
     for g in groups.iter_mut() {
         let Some(purse) = g.purse else { continue };
-        let kept = |g: &Group| g.servants.iter().filter(|s| Some(s.trade) != ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>();
+        let kept = |g: &Group| g.holds.servants.iter().filter(|s| Some(s.trade) != ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>();
         let (want, have) = (wants(ctx, town, g, trade), kept(g));
         if want > have * 1.05 + 1.0 {
             let worth = town.trades[trade.index()].hour * (1.0 + ctx.given(&BEARS));
-            let spend = Coin::from_f64((g.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&PATRONS_GIVE)));
+            let spend = Coin::from_f64((g.sums.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&PATRONS_GIVE)));
             let days = ctx.luck(g.key, "how long a scholar stays").between(0.7, 1.3) * calendar::DAYS_IN_YEAR as f64;
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps: market::steps(Price::from_f64(worth), Amount::from_f64(want - have), 1.0), spend, days: days as i32, pledge: None });
         } else if have > want * 1.2 + 1.0
-            && let Some(n) = g.servants.iter().rposition(|s| Some(s.trade) != ctx.kit.serves)
+            && let Some(n) = g.holds.servants.iter().rposition(|s| Some(s.trade) != ctx.kit.serves)
         {
-            let s = g.servants.remove(n);
+            let s = g.holds.servants.remove(n);
             tray.book(g.party(), TAG_WORK, BookAct::End { deal: s.deal });
         }
     }

@@ -69,11 +69,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
             // As long as fresh is worth more than kept it lies there, and what the table takes until then is not touched.
             let (fresh, spoils) = (way.per * worth(main), all.goods[main].spoils_a_day.max(1e-6));
             let days = (maths::ln((fresh / way.kept).max(1.0)) / spoils).max(1.0);
-            let eats = all.goods[main].serves.iter().find(|s| Some(s.0.index()) == ctx.kit.food).and_then(|s| Some(g.wants[ctx.kit.food?].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / s.1)).unwrap_or(0.0);
+            let eats = all.goods[main].serves.iter().find(|s| Some(s.0.index()) == ctx.kit.food).and_then(|s| Some(g.sums.wants[ctx.kit.food?].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / s.1)).unwrap_or(0.0);
             // Nor does anybody dry more than the house will use in a year.
             let room = ctx.kit.place(makes[0].0).and_then(|h| town.shelf.main(ctx.kit, h).map(|(w, gives)| {
                 let like = if Some(w) == ctx.kit.food { ctx.given(&OF_ONE_THING) } else { 1.0 };
-                g.wants[w].plan as f64 * like / gives.max(1e-12) - books.has(store, makes[0].0).to_f64()
+                g.sums.wants[w].plan as f64 * like / gives.max(1e-12) - books.has(store, makes[0].0).to_f64()
             })).unwrap_or(0.0);
             let runs = ((spare - eats * days) / way.per).min(hours / way.run).min(lies(books, store, &way.takes, &gone)).min(room / makes[0].1);
             if runs <= 1e-9 { continue; }

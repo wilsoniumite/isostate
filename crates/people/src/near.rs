@@ -76,7 +76,7 @@ pub(crate) fn works_at(ctx: &Ctx, town: &Town, g: &Group) -> [f64; 2] {
     if all_owned > 0.0 { return owns.map(|n| n / all_owned); }
     // The family goes with whoever has learnt its trade; where nobody has, by all that they do. Hours that he has at a bench of his own, or has no
     // work for, hold him nowhere: a widow digs a garden, and could dig one elsewhere.
-    let theirs = if g.able.own > 0.0 { g.able.own } else { g.able.other } as f64;
+    let theirs = if g.sums.able.own > 0.0 { g.sums.able.own } else { g.sums.able.other } as f64;
     let of = theirs.max(hours[0] + hours[1]).max(1e-9);
     let [inside, outside] = hours.map(|h| h / of);
     let villages = look.board.towns.get(town.id).map_or(0, |t| t.villages) as f64;
@@ -102,9 +102,9 @@ pub(crate) fn with_masters(ctx: &Ctx, g: &Group, rooms: f64) -> f64 {
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
     let now = works_at(ctx, town, g);
     // Those who have only just come here go by what they have found so far.
-    let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.since).max(0) as f64 / 7.0);
+    let weeks = ctx.given(&MOVES_FOR_WORK_WEEKS).min(1.0 + (ctx.day - g.days.since).max(0) as f64 / 7.0);
     let part = (1.0 / weeks) as f32;
-    for (x, now) in g.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
+    for (x, now) in g.means.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
 }
 
 /// What somebody who looks for a room can choose between: rooms in the streets and in the lanes; pounds a year that one in the lanes costs him

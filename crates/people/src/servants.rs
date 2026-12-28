@@ -28,18 +28,18 @@ pub(crate) fn kept(look: &Look, town: TownId, trade: TradeId, lives: LivesOn, po
 }
 
 /// Pounds a year that those in its service are paid, a scholar among them ([`crate::patrons`]).
-pub(crate) fn cost(g: &Group) -> f64 { g.servants.iter().map(|s| (s.hours * s.wage) as f64).sum::<f64>() * cost::WORK_DAYS }
+pub(crate) fn cost(g: &Group) -> f64 { g.holds.servants.iter().map(|s| (s.hours * s.wage) as f64).sum::<f64>() * cost::WORK_DAYS }
 
 /// How many a whole group would keep, in hours a working day.
 fn wants(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
     let (Some(trade), homes) = (ctx.kit.serves, g.hearths().max(1e-6)) else { return 0.0 };
-    kept(&ctx.look, town.id, trade, g.kind.lives, g.net() / homes, g.rooms as f64 / homes) * homes
+    kept(&ctx.look, town.id, trade, g.kind.lives, g.net() / homes, g.sums.rooms as f64 / homes) * homes
 }
 
 /// Reads in the books who is in its service. Once a week, with its other promises; and what they did
 /// in that week is had like service bought by the hour.
 pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
-    let hours: f64 = g.servants.iter().filter(|s| Some(s.trade) == ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>() * books::WORKING_DAYS as f64;
+    let hours: f64 = g.holds.servants.iter().filter(|s| Some(s.trade) == ctx.kit.serves).map(|s| s.hours as f64).sum::<f64>() * books::WORKING_DAYS as f64;
     if hours <= 0.0 { return; }
     if let Some(h) = ctx.kit.service { crate::enjoy(ctx.kit, g, h as usize, hours * ctx.kit.service_an_hour, 1.0); }
 }
@@ -50,19 +50,19 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
     let Some(trade) = ctx.kit.serves else { return };
     let ware = ctx.kit.trade(trade).ware;
     if !town.shelf.meets_today(ctx, ware) { return; }
-    for g in groups.iter_mut().filter(|g| matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) || !g.servants.is_empty()) {
+    for g in groups.iter_mut().filter(|g| matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) || !g.holds.servants.is_empty()) {
         let Some(purse) = g.purse else { continue };
-        let (want, have) = (wants(ctx, town, g), g.servants.iter().filter(|s| s.trade == trade).map(|s| s.hours as f64).sum::<f64>());
+        let (want, have) = (wants(ctx, town, g), g.holds.servants.iter().filter(|s| s.trade == trade).map(|s| s.hours as f64).sum::<f64>());
         if want > have * 1.05 + 1.0 {
             let worth = cost::wage(&ctx.look, town.id, trade);
             // Not more than can be paid for some months out of what lies in the purse.
-            let spend = Coin::from_f64((g.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&SERVANTS_COST)));
+            let spend = Coin::from_f64((g.sums.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&SERVANTS_COST)));
             let days = ctx.luck(g.key, "how long a servant stays").between(0.7, 1.3) * calendar::DAYS_IN_YEAR as f64;
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps: market::steps(Price::from_f64(worth * (1.0 + ctx.given(&BEARS))), Amount::from_f64(want - have), 1.0), spend, days: days as i32, pledge: None });
         } else if have > want * 1.2 + 1.0 {
             let mut over = have - want;
-            while over > 0.0 && let Some(n) = g.servants.iter().rposition(|s| s.trade == trade) {
-                let s = g.servants.remove(n);
+            while over > 0.0 && let Some(n) = g.holds.servants.iter().rposition(|s| s.trade == trade) {
+                let s = g.holds.servants.remove(n);
                 over -= s.hours as f64;
                 tray.book(g.party(), TAG_WORK, BookAct::End { deal: s.deal });
             }
@@ -88,5 +88,5 @@ pub(crate) fn live_in(ctx: &Ctx, g: &Group) -> f64 {
 pub(crate) fn sleeps_there(books: &books::Books, trade: Option<TradeId>, g: &Group) -> f64 {
     if g.kind.trade.is_none() || g.kind.trade != trade { return 0.0; }
     let hours: f64 = books.is_owed(g.party()).into_iter().map(|d| books.deal(d)).filter(|d| d.ended.is_none() && matches!(d.from, Party::Group(_))).map(|d| if let Terms::Job { hours_a_day, .. } = d.terms { hours_a_day.to_f64() } else { 0.0 }).sum();
-    (hours / (g.able.own as f64).max(1e-6)).min(1.0)
+    (hours / (g.sums.able.own as f64).max(1e-6)).min(1.0)
 }

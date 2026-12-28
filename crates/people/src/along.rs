@@ -11,7 +11,7 @@
 //!
 //! It takes three evenings: they hear of their market and are a group of it; their purse and store
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
-//! ([`Group::unpacks`]).
+//! ([`crate::memory::Coming`]).
 
 use crate::given::*;
 use crate::group::{Group, Kind};
@@ -110,13 +110,13 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
     g.keeps_part(1.0 - share);
     // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
-    let coin = g.last_coin.at_least_none().share(share);
-    g.last_coin -= coin;
+    let coin = g.sums.last_coin.at_least_none().share(share);
+    g.sums.last_coin -= coin;
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
-    g.touched = look.day;
+    g.days.touched = look.day;
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
-    let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
+    let (income, rent) = (g.part_income(&EARNED, share), g.sums.rent * share as f32);
     let own = own_homes(look, &was, to);
     let homes = homes_of(look, &was, &own, to, share);
     let houses = own.into_iter().filter(|h| h.0 == to).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
@@ -135,7 +135,7 @@ fn own_homes(look: &Look, g: &Group, to: TownId) -> Vec<(TownId, StreetId, land:
 /// all its tenants, and those who live there in a house of their own; of the leases in the other lanes so many go with
 /// them as they still need. Who owns the house he lives in is among those who stay, if it does.
 fn homes_of(look: &Look, g: &Group, own: &[(TownId, StreetId, land::Houses)], to: TownId, share: f64) -> Vec<DealId> {
-    let mut all: Vec<(DealId, f64, bool)> = g.leases.iter().filter_map(|id| {
+    let mut all: Vec<(DealId, f64, bool)> = g.holds.leases.iter().filter_map(|id| {
         let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
         Some((*id, rooms as f64, look.land.streets.get(street).is_some_and(|s| s.town == to)))
     }).collect();
@@ -161,57 +161,57 @@ impl Group {
     /// wants and is used to have, its hours, and what its benches do.
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
-        for w in &mut self.wants { for x in [&mut w.heads, &mut w.plan, &mut w.base, &mut w.least, &mut w.aside, &mut w.free, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
-        for s in &mut self.slots { (s.need, s.got) = (s.need * by, s.got * by); }
-        for w in &mut self.own.work { w.1 *= by; }
-        let a = &mut self.able;
+        for w in &mut self.sums.wants { for x in [&mut w.heads, &mut w.plan, &mut w.base, &mut w.least, &mut w.aside, &mut w.free, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
+        for s in &mut self.sums.slots { (s.need, s.got) = (s.need * by, s.got * by); }
+        for w in &mut self.sums.own.work { w.1 *= by; }
+        let a = &mut self.sums.able;
         for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
-        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends, &mut self.drawer, &mut self.own.beyond] { *x *= by; }
-        for x in self.school_need.iter_mut().chain(&mut self.school_had).chain(&mut self.leased).chain([&mut self.freight]) { *x *= by; }
-        self.roofs.keeps_part(by);
-        for b in &mut self.benches { b.keeps_part(share); }
+        for x in [&mut self.sums.own.over, &mut self.sums.spared, &mut self.sums.mouths, &mut self.sums.rooms, &mut self.sums.lasting, &mut self.sums.helped, &mut self.sums.smokes, &mut self.sums.spends, &mut self.sums.drawer, &mut self.sums.own.beyond] { *x *= by; }
+        for x in self.sums.school_need.iter_mut().chain(&mut self.sums.school_had).chain(&mut self.sums.leased).chain([&mut self.sums.freight]) { *x *= by; }
+        self.sums.roofs.keeps_part(by);
+        for b in &mut self.sums.benches { b.keeps_part(share); }
     }
 
     /// Those who have come along were so large a part of `was`. A group that begins with them (`new`)
     /// goes on as they did; one that was there already has them beside its own.
     fn goes_on_as(&mut self, mut was: Group, share: f64, coin: Coin, new: bool) {
         was.keeps_part(share);
-        self.unpacks = Some(SOME_DAY);
-        self.last_coin += coin;
+        self.coming.unpacks = Some(SOME_DAY);
+        self.sums.last_coin += coin;
         if !new {
-            for (mine, theirs) in self.wants.iter_mut().zip(&was.wants) {
+            for (mine, theirs) in self.sums.wants.iter_mut().zip(&was.sums.wants) {
                 for (x, y) in [(&mut mine.heads, theirs.heads), (&mut mine.plan, theirs.plan), (&mut mine.base, theirs.base), (&mut mine.least, theirs.least), (&mut mine.aside, theirs.aside), (&mut mine.free, theirs.free), (&mut mine.had, theirs.had), (&mut mine.fresh, theirs.fresh), (&mut mine.coin, theirs.coin)] { *x += y; }
             }
-            for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
-            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends), (&mut self.drawer, was.drawer), (&mut self.own.beyond, was.own.beyond)] { *x += y; }
-            for (x, y) in self.leased.iter_mut().zip(was.leased) { *x += y; }
-            self.freight += was.freight;
-            self.roofs.adds(&was.roofs);
+            for (mine, theirs) in self.sums.slots.iter_mut().zip(&was.sums.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
+            for (x, y) in [(&mut self.sums.own.over, was.sums.own.over), (&mut self.sums.spared, was.sums.spared), (&mut self.sums.mouths, was.sums.mouths), (&mut self.sums.rooms, was.sums.rooms), (&mut self.sums.lasting, was.sums.lasting), (&mut self.sums.helped, was.sums.helped), (&mut self.sums.smokes, was.sums.smokes), (&mut self.sums.spends, was.sums.spends), (&mut self.sums.drawer, was.sums.drawer), (&mut self.sums.own.beyond, was.sums.own.beyond)] { *x += y; }
+            for (x, y) in self.sums.leased.iter_mut().zip(was.sums.leased) { *x += y; }
+            self.sums.freight += was.sums.freight;
+            self.sums.roofs.adds(&was.sums.roofs);
             // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
             // up when somebody next looks round).
-            for theirs in was.benches {
+            for theirs in was.sums.benches {
                 let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
-                match self.benches.iter_mut().find(|b| what(b) == what(&theirs)) {
+                match self.sums.benches.iter_mut().find(|b| what(b) == what(&theirs)) {
                     Some(mine) => mine.takes_in(theirs),
-                    None => self.benches.push(theirs),
+                    None => self.sums.benches.push(theirs),
                 }
             }
             return;
         }
         // What it earned since the last week was added up was paid to those who stayed.
         (self.phase, self.temper) = (was.phase, was.temper);
-        (self.wants, self.slots, self.healed, self.gates, self.table) = (was.wants, was.slots, was.healed, was.gates, was.table);
-        (self.school_to, self.school_need, self.school_got, self.school_had) = (was.school_to, was.school_need, was.school_got, was.school_had);
-        (self.ln_worth, self.poor, self.mouths, self.taken) = (was.ln_worth, was.poor, was.mouths, was.taken * share as f32);
-        (self.able, self.other, self.hers, self.idle_weeks) = (was.able, was.other, was.hers, was.idle_weeks);
-        (self.rests, self.spends) = (was.rests, was.spends);
+        (self.sums.wants, self.sums.slots, self.means.healed, self.habits.gates, self.means.table) = (was.sums.wants, was.sums.slots, was.means.healed, was.habits.gates, was.means.table);
+        (self.habits.school_to, self.sums.school_need, self.habits.school_got, self.sums.school_had) = (was.habits.school_to, was.sums.school_need, was.habits.school_got, was.sums.school_had);
+        (self.habits.ln_worth, self.habits.poor, self.sums.mouths, self.sums.taken) = (was.habits.ln_worth, was.habits.poor, was.sums.mouths, was.sums.taken * share as f32);
+        (self.sums.able, self.habits.other, self.habits.hers, self.habits.idle_weeks) = (was.sums.able, was.habits.other, was.habits.hers, was.habits.idle_weeks);
+        (self.habits.rests, self.sums.spends) = (was.habits.rests, was.sums.spends);
         // What was bought on trust is owed by those who stay, and so much coin was left with them. But
         // everybody knows how long these have been in trade.
-        self.trust.since = was.trust.since;
-        (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
-        (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting, self.roofs, self.leased, self.near, self.inside, self.freight) = (was.rooms, was.lasting, was.roofs, was.leased, was.near, was.inside, was.freight);
-        (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
+        self.holds.trust.since = was.holds.trust.since;
+        (self.sums.benches, self.habits.bench_hour, self.sums.own, self.sums.spared) = (was.sums.benches, was.habits.bench_hour, was.sums.own, was.sums.spared);
+        (self.means.body, self.means.hungry_months, self.sums.helped, self.sums.smokes) = (was.means.body, was.means.hungry_months, was.sums.helped, was.sums.smokes);
+        (self.sums.rooms, self.sums.lasting, self.sums.roofs, self.sums.leased, self.means.near, self.means.inside, self.sums.freight) = (was.sums.rooms, was.sums.lasting, was.sums.roofs, was.sums.leased, was.means.near, was.means.inside, was.sums.freight);
+        (self.days.counted, self.days.reckoned, self.days.looked_round, self.days.thought) = (was.days.counted, was.days.reckoned, was.days.looked_round, was.days.thought);
     }
 }
 
