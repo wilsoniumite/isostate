@@ -466,8 +466,8 @@ impl Holds {
 
 impl Coming {
     /// Is this the day on which a group sits down over its week? On its own weekday (`own_day`), if everything is there; and if not, on the first day after. Whoever begins
-    /// waits until he has unpacked. Whoever was there before the others came waits for a day and no longer: where fields go back and forth between
-    /// two towns somebody comes every evening, and people had no week for a month.
+    /// waits until he has unpacked. Whoever was there before the others came waits for a day and no longer: where many
+    /// fields change their market, one today and another tomorrow, somebody comes nearly every evening, and people had no week for a month.
     pub fn holds_week(&mut self, day: Day, own_day: bool) -> bool {
         if !own_day && !self.late { return false; }
         let waits = self.unpacks.is_some_and(|d| day <= d && (d == crate::along::SOME_DAY || !self.late));

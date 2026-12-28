@@ -239,8 +239,8 @@ impl Bench {
 
     /// Whoever does the same as another sits down beside him. (Others have brought their benches, and too many of them are cleared up when somebody
     /// next looks round.) Not on the day on which a small group moves in: what it set to work on that morning is told of the bench by its place
-    /// ([`crate::People::at_bench_now`]). But at once where people come along with their land: fields go back and forth between two towns, and each time
-    /// both sides have the whole list.
+    /// ([`crate::People::at_bench_now`]). But at once where people come along with their land: in some months a field goes from one town to another every day and
+    /// the next one back, and each time both sides have the whole list.
     pub fn as_one(benches: Vec<Bench>) -> Vec<Bench> {
         let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
         let mut out: Vec<Bench> = Vec::with_capacity(benches.len());
