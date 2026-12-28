@@ -59,8 +59,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     // More rooms than they would rent today, or rooms far from their work, now that they have others near it: the dearest are given
     // up, a part at a time.
     let Some(room) = ctx.kit.room else { return };
-    // A family lives under one roof: those who have a house of their own rent nothing beside it.
-    let wish = g.wants[room].plan as f64 * crate::roofs::tenants(g);
+    // A family lives under one roof: those who have a house of their own rent nothing beside it, unless their work is far from it.
+    let wish = g.wants[room].plan as f64 * (crate::roofs::tenants(g) + crate::roofs::moves_to_work(ctx, g).iter().sum::<f64>());
     let over = rents - wish;
     if over < 1.0 { return; }
     // Nobody pays for a room here and for one there for longer than a move takes.
@@ -100,7 +100,8 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
     let first = || ctx.given(&FIRST_ROOM_HOURS) * working::common_hour(ctx, town) / 12.0;
     let rents = ctx.look.board.rents(ctx.look.facts, town.id, near::asked).unwrap_or_else(|| [first(); 2]);
     let want = &kit.wants[room];
-    let choice = near::Choice::of(&ctx.look, town.id);
+    // Is there any room to let in the other of the two?
+    let other_full = ctx.look.board.towns.get(town.id).is_some_and(|t| if place == IN_TOWN { t.lane_rooms_empty } else { t.rooms_empty.saturating_sub(t.lane_rooms_empty) } == 0);
     // What the carrier takes for bringing out what they buy and work up, by the room in which somebody lives out there: some have a heavy trade, and
     // whoever has nobody out there goes by all the others.
     let outside = |g: &Group| g.rooms as f64 * (1.0 - g.inside as f64);
@@ -111,15 +112,16 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
         let now = &g.wants[room];
         let stair = UP_TO * haggles(g.phase, ware.0, ctx.day);
         let least = want.least * now.heads as f64;
-        // Whoever has a house of his own lives in it, and rents nothing beside it. What the others will still
+        // Whoever has a house of his own by his work lives in it, and rents nothing beside it. What the others will still
         // have in a month; the rest they have to agree on anew.
         let part = crate::roofs::tenants(g);
+        let come = crate::roofs::moves_to_work(ctx, g)[place];
         let (own, wish) = (g.roofs.rooms() as f64, now.plan as f64);
-        // A house of theirs that stands empty comes first.
+        // A house of theirs that stands empty comes first, where they could go to their work from it.
         let more = wish * (1.0 - part) - own;
-        let lacks = if more > 0.0 { more } else { wish - g.lasting as f64 };
+        let lacks = if more > 0.0 { more } else { wish - g.lasting as f64 } * (1.0 - g.near[1 - place] as f64);
         let moves = if lacks > 0.0 { crate::roofs::into_his_own(ctx, town.id, g, place, lacks, tray) } else { 0.0 };
-        if part <= 0.0 { continue; }
+        if part + come <= 0.0 { continue; }
         let least = least * part;
         let have = (g.lasting as f64 - own + moves).max(0.0);
         // Those without a roof look every week, the others about once in two months.
@@ -128,24 +130,27 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
         }
         let here = g.leased[place] as f64;
         let brings = if outside(g) >= 0.1 * g.rooms as f64 && outside(g) >= 1.0 { g.freight as f64 / outside(g) } else { usual };
-        let choice = near::Choice { walk: choice.walk + brings, ..choice };
+        let choice = near::Choice::of(ctx, town, g, wish, brings);
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {
             let price = rents[place] * rung;
             let (u, more) = units(want, now, g.ln_worth, false, shelf.needs(kit, room, price * 12.0), price * 12.0, maths::ln(price * 12.0));
-            let all = (u + more) * part;
             // How many of them they would have here if a room cost that; and those for which their work is the reason, for which they would
-            // leave others that they have where it is not.
+            // leave others that they have where it is not. Those who have a house of their own there come for that reason alone.
             let mut ask = rents.map(|r| r * 12.0);
             ask[place] = price * 12.0;
-            let in_town = choice.in_town(ctx.look.givens, g.near, ask);
-            let theirs = all * if place == IN_TOWN { in_town } else { 1.0 - in_town };
-            let for_work = (all * g.near[place] as f64).min(theirs);
+            let rather = |works_at: [f32; 2]| { let in_town = choice.in_town(ctx.look.givens, works_at, ask); if place == IN_TOWN { in_town } else { 1.0 - in_town } };
+            let (would, bound) = (rather(g.near), if g.near[place] > 0.0 { rather(PLACES.map(|p| (p == place) as u8 as f32)) } else { 0.0 });
+            let all = (u + more) * (part + come);
+            let theirs = (u + more) * (part * would + come * bound);
+            let for_work = ((u + more) * (part * g.near[place] as f64 + come) * bound).min(theirs);
             let gap = (theirs - here).max(0.0).min((all - have).max(0.0) + (for_work - here).max(0.0));
             // Whoever has a roof fills half of the gap and looks again. A tenth of a room is
-            // not worth moving for. Whoever has none takes one wherever it is.
-            let take = if have >= least { gap * 0.5 } else { (least - have) + (gap - (least - have)).max(0.0) * 0.5 };
+            // not worth moving for. Whoever has to leave his room in a month looks for the next where he would live, and anywhere if there is none to let there;
+            // and whoever has none at all takes one wherever it is.
+            let lacks = (least - have).max(0.0) * if other_full || g.roofs.out >= 1.0 { 1.0 } else { would };
+            let take = lacks + (gap - lacks).max(0.0) * 0.5;
             let take = if take < 0.05 * have { 0.0 } else { take };
             steps[n] = (Price::from_f64(price * stair), Amount::from_f64((take - asked).max(0.0)));
             asked = f64::max(asked, take);

@@ -409,7 +409,7 @@ pub struct TownLine {
     /// Rooms that families have had on a lease for a month and more, and pounds a month that they pay for all of them together: whoever is behind
     /// with his rent pays none. What one pays who moves in today is the price of a room on the board; what people pay who live here is this.
     pub on_lease: [f32; 2],
-    /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
+    /// Pounds a year that a room out there costs its people more than one in the streets beside its rent, in ways to market and to keep warm, less what its garden gives; and the part of
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,
     pub near: f32,

@@ -15,6 +15,7 @@ use crate::Towns;
 use crate::given::*;
 use crate::layout;
 use crate::memory::*;
+use crate::purses::{self, Ordered, Reckons};
 use crate::streets::{self, Row};
 use crate::today::{self, Today};
 use base::*;
@@ -56,14 +57,17 @@ impl Towns {
         if rising { return None; }
         let who = Party::Firm(n.firm);
         let purse = today::purse_in(look, who, n.town)?;
-        let builder = streets::as_builder(look, today, n.town, who, look.books.can_pay(purse).to_f64())?;
+        let builder = purses::as_builder(look, today, n.town, who, look.books.can_pay(purse).to_f64())?;
         let why = Said::new("towns.build.cottages").with(Arg::Works(n.works)).with(Arg::Number(near_m / 1000.0, Unit::Kilometres));
         // Out of the gate and away from the yard, straight on or to one side.
         let yard = site.edge.bounds();
         let away = layout::angle_to(yard.lo.toward(yard.hi, 0.5), site.gate);
         let ways = [0.0, 0.5, -0.5, 1.0, -1.0, 1.5, -1.5].map(|turn| away + turn).to_vec();
-        let row = Row { at: site.gate, ways, near_m, hands: n.lacks as f64, walk: n.all.max(n.lacks) as f64, who: builder, why };
-        streets::row_out_there(look, today, n.town, t, &row, look.luck(site.key, "a row of cottages"))
+        let row = Row { at: site.gate, ways, near_m, hands: n.lacks as f64, walk: n.all.max(n.lacks) as f64, why };
+        let luck = look.luck(site.key, "a row of cottages");
+        let mut deed = streets::Deed::default();
+        streets::row_out_there(look, today, n.town, t, &Reckons::of(look, today, n.town, t, builder, luck), &Ordered::default(), &row, 1.0, luck, &mut deed)?;
+        Some(deed)
     }
 
     /// The works is closed. Whoever lives in its cottages has to look for another room.

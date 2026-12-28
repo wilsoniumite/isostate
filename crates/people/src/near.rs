@@ -2,8 +2,10 @@
 //!
 //! A clerk of the council, a merchant's carter and the hands of a mill by the bridge have their work in the town, and a
 //! farmhand, a miner and a ploughman theirs out on the land. A weaver, a widow and somebody who lives from rents can do what they do
-//! in one as well as in the other. On foot nobody goes twenty kilometres to work every morning, so the first look for a room
-//! in the streets, the second in the lanes, and the third where it is cheaper to live ([`Choice`]). Both have a rent of their own.
+//! in one as well as in the other. On foot nobody goes twenty kilometres to work every morning ([`Way`]), so the first look for a room
+//! in the streets, the second in the lanes, and the third where it is cheaper to live, with the ways to market, the garden and the sicknesses of
+//! the streets in the sum ([`Choice`]). Both have a rent of their own. It makes no difference whether somebody has a house of his own in the other of the two:
+//! he takes a room by his work, and lets the house ([`crate::roofs::moves_to_work`]).
 //!
 //! That is what makes a town: work that is only there. If there is more of it, rooms in the streets are asked for and get dear, weavers move out
 //! to a village and landlords build; if a mill closes, its hands take a room elsewhere when they have found work there. Nobody
@@ -15,6 +17,7 @@
 use crate::given::*;
 use crate::group::Group;
 use crate::town::{Ctx, Town};
+use crate::working;
 use base::*;
 use board::{LivesOn, Look};
 use books::Terms;
@@ -107,34 +110,95 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group) {
     for (x, now) in g.near.iter_mut().zip(now) { *x += (now as f32 - *x) * part; }
 }
 
-/// What somebody who looks for a room can choose between: rooms in the streets and in the lanes; pounds a year that one in the lanes costs him
-/// in ways to market, and for the carrier who comes out from there; and the part of the lanes from which one gets to work in the town and home again in a day.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Choice { pub rooms: [f64; 2], pub walk: f64, pub near: f64 }
+/// What it takes to have one's work in the one of the two places and one's bed in the other, too far off for a walk every morning.
+///
+/// Whoever has five kilometres to go walks them twice a day. Whoever has twenty takes a bed there for the week and goes home on Saturday. He does what costs him
+/// less, and either costs him something.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Way {
+    /// Hours of each working day that he is on the road, and pounds a year that they and the bed are worth, for each hand.
+    pub hours: f64,
+    pub pounds: f64,
+}
+
+impl Way {
+    /// `km` is how far they are apart by road, and `bed` pounds a year for one.
+    pub fn of(ctx: &Ctx, town: &Town, km: f64, bed: f64) -> Way {
+        let kmh = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.about.kmh as f64).max(ctx.given(&cost::WALKS_KMH));
+        let hour = working::common_hour(ctx, town) * ctx.given(&cost::HOUR_WALKING);
+        let day = 2.0 * km / kmh;
+        let (daily, weekly) = (day, day / books::WORKING_DAYS as f64);
+        let [on_foot, lodges] = [daily, weekly].map(|h| h * cost::WORK_DAYS * hour);
+        if on_foot <= lodges + bed { Way { hours: daily, pounds: on_foot } } else { Way { hours: weekly, pounds: lodges + bed } }
+    }
+
+    /// Between the town and the usual village on its land.
+    pub fn out_there(ctx: &Ctx, town: &Town) -> Way {
+        let bed = town.shelf.rents[IN_TOWN] * 12.0 / ctx.given(&TAKES_IN);
+        ctx.look.board.towns.get(town.id).map_or(Way::default(), |t| Way::of(ctx, town, t.way_km as f64, bed))
+    }
+}
+
+/// The part of a group's people who have their work in the one place and their bed in the other, and could not walk there and home again in a day.
+pub(crate) fn far_from_work(look: &Look, town: TownId, g: &Group) -> f64 {
+    let near = look.board.towns.get(town).map_or(0.0, |t| t.near.clamp(0.0, 1.0)) as f64;
+    let (inside, [town, land]) = (g.inside as f64, g.near.map(|n| n as f64));
+    ((town - inside).max(0.0) + (land - (1.0 - inside)).max(0.0)) * (1.0 - near)
+}
+
+/// What somebody who looks for a room weighs beside the rents: pounds a year for each of his rooms.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Choice {
+    /// What it costs him to live in the lanes: his ways to market and those of the carrier who comes out from there, and what the usual house there takes more to
+    /// warm than one in the streets, less what its garden gives (`TownLine::walk`).
+    pub lanes: f64,
+    /// What it costs him to live in the streets: people are buried there who would have lived on the land.
+    pub streets: f64,
+    /// The part of the lanes from which one gets to work in the town and home again in a day; and so large a part of the fields can be worked from the town.
+    pub near: f64,
+    /// What it costs whoever sleeps in the one and works in the other, where that is too far.
+    pub way: f64,
+}
 
 impl Choice {
-    pub fn of(look: &Look, town: TownId) -> Choice {
-        look.board.towns.get(town).map_or(Choice { rooms: [0.0; 2], walk: 0.0, near: 0.0 }, |t| {
-            Choice { rooms: [t.rooms.saturating_sub(t.lane_rooms) as f64, t.lane_rooms as f64], walk: t.walk as f64, near: t.near.clamp(0.0, 1.0) as f64 }
-        })
+    /// How a group weighs them that would have so many rooms, and pays the carrier so much for each of them out there.
+    pub fn of(ctx: &Ctx, town: &Town, g: &Group, rooms: f64, carrier: f64) -> Choice {
+        let Some(t) = ctx.look.board.towns.get(town.id) else { return Choice::default() };
+        let rooms = rooms.max(1.0);
+        Choice {
+            lanes: t.walk as f64 + carrier,
+            streets: dies_sooner(&ctx.look, town.id) * ctx.given(&DEATHS_SHUNNED) * g.yearly() / rooms,
+            near: t.near.clamp(0.0, 1.0) as f64,
+            way: Way::out_there(ctx, town).pounds * g.able.hands as f64 / rooms,
+        }
     }
 
     /// The part of a group's rooms that it would have in the streets of the town, if a room costs so many pounds a year there and so many in
     /// the lanes.
     ///
-    /// Whoever is free to choose is offered a room in the streets as often as there are such among all rooms that
-    /// there are, and takes the cheaper ones sooner, by a rule by which families differ (a multinomial logit; D. McFadden 1978, "Modelling the choice of
-    /// residential location", weighs places by their number of homes in the same way). So where both cost the same as many live in the streets
-    /// as there are rooms.
+    /// Whoever has his work in one of the two would have to come from the other every week. Whoever is bound to neither goes where it costs him less to live, everything
+    /// counted. Families differ in what they like, so not all of them do the same (a logit; D. McFadden 1978, "Modelling the choice of
+    /// residential location"). How many rooms there are of each kind does not come into it: where people would rather live than rooms can be had they get dear, and
+    /// whoever has coin builds there (`towns`, `purses`).
     pub fn in_town(&self, givens: &Givens, works_at: [f32; 2], rents: [f64; 2]) -> f64 {
-        let [streets, lanes] = self.rooms;
-        let costs = [rents[0], rents[1] + self.walk];
-        let usual = ((costs[0] + costs[1]) / 2.0).max(1e-9) * givens.get(&STREETS_OR_LANES);
-        // Of all who could live in either, where only so large a part of the lanes is any use to them.
-        let there = lanes * maths::exp(((costs[0] - costs[1]) / usual).clamp(-20.0, 20.0));
-        let of = |part: f64| if streets <= 0.0 { 0.0 } else { streets / (streets + there * part) };
+        let costs = [rents[IN_TOWN] + self.streets, rents[ON_THE_LAND] + self.lanes];
+        let unlike = ((rents[IN_TOWN] + rents[ON_THE_LAND]) / 2.0).max(1e-9) * givens.get(&STREETS_OR_LANES);
+        // Those few lanes that are near have no more rooms than they have.
+        let way = -unlike * maths::ln((self.near + (1.0 - self.near) * maths::exp(-self.way / unlike)).max(1e-12));
+        let rather = |a: f64, b: f64| 1.0 / (1.0 + maths::exp(((a - b) / unlike).clamp(-20.0, 20.0)));
         let [town, land] = works_at.map(|n| n.clamp(0.0, 1.0) as f64);
-        // Whoever works out there lives in the town only if he could go to work from it.
-        (town * of(self.near) + land * self.near * of(1.0) + (1.0 - town - land).max(0.0) * of(1.0)).clamp(0.0, 1.0)
+        let [streets, lanes] = costs;
+        (town * rather(streets, lanes + way) + land * rather(streets + way, lanes) + (1.0 - town - land).max(0.0) * rather(streets, lanes)).clamp(0.0, 1.0)
     }
+}
+
+/// How many more of those who live in the streets of a town die in a year than of those who live on its land, as a share of them: the parson counts his burials, and everybody
+/// knows of which parish they were.
+fn dies_sooner(look: &Look, town: TownId) -> f64 {
+    let (Some(l), Some(t)) = (look.board.living.get(town), look.board.towns.get(town)) else { return 0.0 };
+    let (streets, all) = (l.in_streets[1] as f64, l.in_a_year[1] as f64);
+    // Of a handful of houses nobody can say.
+    const SOME: f64 = 20.0;
+    if streets < SOME || t.people == 0 || t.country == 0 { return 0.0; }
+    (streets / t.people as f64 - (all - streets).max(0.0) / t.country as f64).max(0.0)
 }

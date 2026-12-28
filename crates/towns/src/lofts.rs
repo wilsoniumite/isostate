@@ -12,7 +12,8 @@
 
 use crate::given::*;
 use crate::memory::*;
-use crate::streets::{Builder, builder, call, content_to_wait, rooms_after, rent_of_a_room};
+use crate::purses::{Builder, as_builder, has_coin};
+use crate::streets::{call, content_to_wait, rooms_after, rent_of_a_room};
 use crate::today::{self, Today};
 use crate::{Towns, homes};
 use base::*;
@@ -60,7 +61,9 @@ impl Towns {
         let of_the_town = |s: &&StreetId| self.streets.get(**s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
         let (street, _) = t.streets.iter().filter(of_the_town).filter_map(|s| Some((*s, near(s)?))).filter(|s| s.1 < look.given(&NEXT_DOOR_M)).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
         let rent = rent_of_a_room(look, today, w.town, t, false)?;
-        let who: Builder = builder(look, today, w.town, t, look.luck(w.key, "who walks round it"))?;
+        let all = has_coin(look, today, w.town, t, |_| true);
+        let (who, spare) = all[look.luck(w.key, "who walks round it").pick(&all.iter().map(|a| a.1).collect::<Vec<f64>>())?];
+        let who: Builder = as_builder(look, today, w.town, who, spare)?;
         let let_out = 1.0 - look.given(&EMPTY_USUAL);
         let can = ((who.spare * look.given(&PUTS_IN) - asked) / (bill.coin * who.own_share).max(1e-9)).floor();
         let mut n = fits.min(can);

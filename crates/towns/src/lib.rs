@@ -23,7 +23,8 @@
 //! | `wear` | which houses are worth mending, and which fall |
 //! | `farmsteads` | houses that stand among the fields, and what a family can put up by itself |
 //! | `sale` | houses in the streets in which their owner lives, and which a landlord would sell |
-//! | `streets`, `layout` | what is built, replaced and laid out, and along which line |
+//! | `purses` | who has coin for a house, and where it brings him most |
+//! | `streets`, `layout` | what a place offers whoever builds there, what is replaced, and along which line a street is laid |
 //! | `cottages` | rows that a works far from any rooms puts up for its hands |
 //! | `lofts` | homes in old walls that stand empty |
 //! | `pays` | what a room lets for beside what one costs to build, for whoever asks why so many are begun |
@@ -34,7 +35,7 @@
 //!
 //! # What keeps it still
 //!
-//! Each street, each town and each piece of land has a day of its own in the year. Rents
+//! Each street, each town, each piece of land and each purse has a day of its own in the year. Rents
 //! move with what landlords ask, and they can wait. Builders count all the rooms that
 //! somebody has begun, and begin none for which doors and glass would not come in time. Ground is worth what being near is worth in ordinary times, not in a
 //! year without rooms. And founding, keeping and ending a town are one sum, so a town that
@@ -81,6 +82,7 @@ mod pays;
 mod place;
 mod plan;
 mod premises;
+mod purses;
 mod rooms;
 mod sale;
 mod sample;
@@ -318,7 +320,6 @@ impl Towns {
                 Some(ground::TractWish::Follows { tract, to }) => {
                     if self.towns[to].stands() { self.move_tract(look.land, tract, to, tray); }
                 }
-                Some(ground::TractWish::Lane(d)) => self.enter_deed(None, *d, tray),
                 None => {}
             }
             if let Some(along) = line { tray.ground(Party::Nobody, NO_ANSWER, GroundAct::Split { tract: id, along }); }
@@ -437,6 +438,7 @@ impl Part for Towns {
         base::timed!("act/towns/after floods", self.after_floods(look, tray));
         base::timed!("act/towns/towns day", self.towns_day(look, &today, tray));
         base::timed!("act/towns/streets day", self.streets_day(look, &today, tray));
+        base::timed!("act/towns/purses day", self.purses_day(look, &today, tray));
         base::timed!("act/towns/lofts day", self.lofts_day(look, &today, tray));
         base::timed!("act/towns/cottages day", self.cottages_day(look, &today, tray));
         base::timed!("act/towns/farms day", self.farms_day(look, &today));
@@ -587,7 +589,7 @@ impl Part for Towns {
             line.rooms_empty = t.empty.max(0.0) as u32;
             (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
             line.on_lease = t.on_lease;
-            (line.walk, line.near, line.villages) = (t.walk, t.near, villages[id.index()]);
+            (line.walk, line.near, line.villages) = (t.walk + t.lane_warm - t.usual_warm, t.near, villages[id.index()]);
             line.harbour = t.harbour;
             line.seat = seat;
         }

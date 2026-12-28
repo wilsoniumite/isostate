@@ -35,7 +35,7 @@
 use crate::TAG_ROOMS;
 use crate::given::*;
 use crate::group::Group;
-use crate::near::ON_THE_LAND;
+use crate::near::{IN_TOWN, ON_THE_LAND};
 use crate::purse::units;
 use crate::town::{Ctx, Out, Town};
 use base::*;
@@ -78,6 +78,8 @@ pub(crate) struct Roofs {
 
 impl Roofs {
     pub fn rooms(&self) -> f32 { self.farm[0] + self.street[0] }
+    /// And so many hearths have one of them for their home.
+    fn houses(&self) -> f64 { (self.farm[1] + self.street[1]) as f64 }
     /// So large a part of the houses on the farms goes along with its people, or stays.
     pub fn keeps_part(&mut self, by: f32) {
         for x in self.farm.iter_mut().chain(&mut self.street).chain([&mut self.wants, &mut self.of_masons, &mut self.pays_off, &mut self.raises, &mut self.mends, &mut self.put_in, &mut self.lodged, &mut self.out]) { *x *= by; }
@@ -121,6 +123,41 @@ impl Group {
 
 /// Of the hearths of a group, the part that has no house of its own.
 pub(crate) fn tenants(g: &Group) -> f64 { (1.0 - (g.roofs.farm[1] + g.roofs.street[1]) as f64 / g.hearths().max(1e-6)).max(0.0) }
+
+/// Of the hearths of a group, the part that has a house of its own in the streets, and the part that has it in a lane or on a farm.
+fn owners(ctx: &Ctx, g: &Group) -> [f64; 2] {
+    let [_, _, inside] = ctx.look.board.at_home.get(g.id).copied().unwrap_or_default();
+    let streets = (inside / g.roofs.street[0].max(1e-6)).clamp(0.0, 1.0) as f64;
+    let part = 1.0 / (g.hearths().max(1e-6)).max((g.roofs.farm[1] + g.roofs.street[1]) as f64);
+    [g.roofs.street[1] as f64 * streets * part, (g.roofs.street[1] as f64 * (1.0 - streets) + g.roofs.farm[1] as f64) * part]
+}
+
+/// Of the hearths of a group, the part that has a house of its own in the one place and has had its work in the other for some months: those who should have a room in the streets, and those
+/// who should have one in the lanes. A clothier whose cottage is in a village and whose work has come to be in the town takes a room there and lets the cottage.
+pub(crate) fn moves_to_work(ctx: &Ctx, g: &Group) -> [f64; 2] {
+    let [streets, lanes] = owners(ctx, g);
+    [lanes * g.near[IN_TOWN] as f64, streets * g.near[ON_THE_LAND] as f64]
+}
+
+/// Whoever has taken a room by his work leaves the house that he has elsewhere, and from then on it is let or sold like any other. One family has one home: as many houses go as there
+/// are more of them, with the rooms that others of the group rent, than families.
+fn leaves_his_house(ctx: &Ctx, town: TownId, g: &Group, homes: f64, tray: &mut Tray) {
+    if g.roofs.street[1] < 1.0 || !ctx.luck(g.key, "lets the house he has left").happens(1.0 / 4.0) { return; }
+    let Some(room) = ctx.kit.room else { return };
+    let each = (g.wants[room].plan as f64 / homes.max(1e-6)).max(0.2);
+    let rent = g.leased.map(|n| n as f64 / each);
+    let over = (g.roofs.houses() + rent[0] + rent[1] - homes).max(0.0);
+    for (here, theirs) in [IN_TOWN, ON_THE_LAND].into_iter().zip(rent) {
+        let mut over = over.min(theirs).min(homes * g.near[here] as f64).floor() as u32;
+        if over == 0 { continue; }
+        for (street, h) in own_rows(ctx, town, g).into_iter().filter(|x| crate::near::place_of(&ctx.look, x.0) != here) {
+            let less = over.min(h.own);
+            if less == 0 { continue; }
+            over -= less;
+            tray.ground(g.party(), TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - less });
+        }
+    }
+}
 
 /// Hearths that need a roof of their own: servants sleep where they serve.
 fn homes(ctx: &Ctx, g: &Group) -> f64 { g.hearths() * (1.0 - crate::servants::live_in(ctx, g)) }
@@ -462,6 +499,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
         }
         return;
     }
+    leaves_his_house(ctx, town.id, g, homes, tray);
     if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.hungry_months > 0.5 || g.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
     let let_to_them = (g.rooms - g.roofs.rooms()).max(0.0) as f64;
     if let_to_them < 1.0 { return; }

@@ -7,7 +7,6 @@ use crate::given::*;
 use crate::carting::{self, Work};
 use crate::markets;
 use crate::memory::*;
-use crate::streets::{self, Deed};
 use crate::today::{self, Today};
 use base::*;
 use board::{LivesOn, Look, Tray};
@@ -181,7 +180,6 @@ pub(crate) enum TractWish {
     Moves { tract: TractId, from: Option<TownId>, to: TownId },
     /// Its farmer has gone to another market already.
     Follows { tract: TractId, to: TownId },
-    Lane(Box<Deed>),
 }
 
 /// The two nearest markets of a tract. One cut since the last sweep goes by its parent.
@@ -202,8 +200,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Op
         Some(_) => {}
         None => if let Some((from, to)) = better_market(me, look, today, tract) { return Some(TractWish::Moves { tract, from, to }); },
     }
-    let town = me.sells.get(tract).copied().flatten()?;
-    streets::farm_lane(me, look, today, tract, town).map(|d| TractWish::Lane(Box::new(d)))
+    None
 }
 
 /// Where does this land sell? Whoever farms it decides that for himself, by everything he

@@ -81,6 +81,8 @@ pub struct Dwelling {
     /// Rooms that were finished since the first day in the streets and in the lanes, and rooms in rows that were given up after their first walls stood.
     pub finished: [f64; 2],
     pub given_up: [f64; 2],
+    /// Of a thousand people who sleep in the streets, how many died in the last year, and of a thousand on the land.
+    pub died: [f64; 2],
 }
 
 impl World {
@@ -98,7 +100,12 @@ impl World {
             for (x, n) in d.sleep_there.iter_mut().zip([first, farmers, (inside - first - farmers).max(0.0)]) { *x += heads * n; }
         }
         let kinds = [RoomKind::Home, RoomKind::Lane];
+        let mut heads = [0.0f64; 2];
         for (id, t) in board.towns_alive() {
+            if let Some(l) = board.living.get(id) {
+                let [streets, all] = [l.in_streets[1], l.in_a_year[1]].map(f64::from);
+                (d.died, heads) = ([d.died[0] + streets, d.died[1] + (all - streets).max(0.0)], [heads[0] + f64::from(t.people), heads[1] + f64::from(t.country)]);
+            }
             d.largest = d.largest.max(f64::from(t.people));
             let rooms = [t.rooms.saturating_sub(t.lane_rooms), t.lane_rooms].map(f64::from);
             for (n, kind) in kinds.into_iter().enumerate() {
@@ -107,6 +114,7 @@ impl World {
                 (d.rooms[n], d.rents[n]) = (d.rooms[n] + rooms[n], d.rents[n] + rent * rooms[n]);
             }
         }
+        for (died, heads) in d.died.iter_mut().zip(heads) { *died *= 1000.0 / heads.max(1.0); }
         for (rent, rooms) in d.rents.iter_mut().zip(d.rooms) { *rent /= rooms.max(1.0); }
         let pays = self.rooms_pay();
         d.has_to_bring = pays.iter().map(|x| x.1.pays_from * x.1.rooms).sum::<f64>() / pays.iter().map(|x| x.1.rooms).sum::<f64>().max(1.0);

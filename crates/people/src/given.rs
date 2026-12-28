@@ -94,8 +94,10 @@ base::givens! { pub GIVENS:
     /// How much longer or shorter than that one agreement is than another.
     LEASES_DIFFER = 0.5, "share", Chosen, "a guess; if all were alike, a town would look for rooms in one month of every second year";
     /// How unlike families are in what a room in the streets is worth to them beside one in a village: where one costs so much of a rent less than
-    /// the other, it is taken nearly three times (e) as often for each that there is.
+    /// the other, nearly three times (e) as many take it.
     STREETS_OR_LANES = 0.2, "of a rent", Chosen, "a guess: whoever has a garden, a brother or an alehouse in one of the two does not move for a shilling or two a year";
+    /// What people give up of what they live on to live where fewer die: so many years of it for each death.
+    DEATHS_SHUNNED = 5.0, "years of an income", Unchecked, "from memory: labourers in the towns of the north of England between 1834 and 1905 were paid some 3 to 7 in 100 more for all that was worse there (J. G. Williamson 1981, on urban disamenities), where about 10 in 1,000 more died each year than in the villages";
     /// For how many weeks somebody has had his work in the town, or out of it, before he takes a room there.
     MOVES_FOR_WORK_WEEKS = 13.0, "weeks", Chosen, "a guess: nobody gives up his room for the harvest or for one ship";
     /// Days before an agreement runs out that a family looks for the next.
