@@ -157,7 +157,7 @@ base::givens! { pub GIVENS:
     FIRST_RENT = 20.0, "h a month", Unchecked, "a labourer of 1750 paid about a tenth of what he earned for his room";
     /// The least share of a house that its builder pays with coin of their own.
     OWN_LEAST = 0.33, "share", Unchecked, "a mortgage was two thirds of a house's worth";
-    /// Share of what they can spare that people put into one row of houses.
+    /// Share of what they can spare that people put into houses on one day.
     PUTS_IN = 0.5, "share", Chosen, "nobody lays out all they have at once";
     /// Share of a council's coin that it puts into homes when rooms are short.
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";

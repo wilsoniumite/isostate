@@ -34,9 +34,13 @@ use rayon::prelude::*;
 use std::cell::RefCell;
 use std::collections::{BTreeMap, BTreeSet};
 
-/// Somebody who could build.
+/// Somebody who could build: what he has to spare, and what of it he would lay out today.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Builder { pub who: Party, pub purse: PurseId, pub spare: f64, pub rate: f64, pub own_share: f64 }
+pub(crate) struct Builder { pub who: Party, pub purse: PurseId, pub spare: f64, pub lays: f64, pub rate: f64, pub own_share: f64 }
+
+impl Builder {
+    fn has(self, look: &Look, spare: f64) -> Builder { Builder { spare, lays: spare * look.given(&PUTS_IN), ..self } }
+}
 
 /// Somebody with so many pounds to spare as a builder: what is his own of a house, and what he asks for waiting.
 pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, spare: f64) -> Option<Builder> {
@@ -50,7 +54,7 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
     let (rate, own_share) = loan.map_or((patient, 1.0), |l| (own * patient + (1.0 - own) * l, own));
     // What houses of theirs will still cost that are going up here is spoken for.
     let spare = spare.min(look.books.can_pay(purse).to_f64()) - today.has_to_pay(look, town, who) * own;
-    (spare > 0.0).then_some(Builder { who, purse, spare, rate: rate.max(0.001), own_share })
+    (spare > 0.0).then(|| Builder { who, purse, spare, lays: 0.0, rate: rate.max(0.001), own_share }.has(look, spare))
 }
 
 /// What those of a town have ordered since the morning who lay out their coin today. It stands on no page yet, and whoever comes
@@ -131,13 +135,21 @@ impl Kind {
 }
 
 /// Somebody with his purse, and how he reckons.
-pub(crate) struct Reckons<'a> { look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, pub who: Builder, kinds: Vec<Kind> }
+/// `first` as long as he has not ordered anything.
+pub(crate) struct Reckons<'a> { look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, pub who: Builder, first: bool, kinds: Vec<Kind> }
 
 impl<'a> Reckons<'a> {
     pub fn of(look: &'a Look<'a>, today: &'a Today, town: TownId, t: &'a Town, who: Builder) -> Reckons<'a> {
         // For life, or whoever asks again would find a cheaper bill one day.
         let luck = look.chance.who(today::key_of_party(look, who.who)).why("how they reckon");
-        Reckons { look, today, town, t, who, kinds: t.homes.iter().map(|h| Kind::of(look, today, town, h, who.rate, luck)).collect() }
+        Reckons { look, today, town, t, who, first: true, kinds: t.homes.iter().map(|h| Kind::of(look, today, town, h, who.rate, luck)).collect() }
+    }
+
+    /// How many houses he can pay his part of that cost him so much each. Whoever has the whole share of one house alone builds one.
+    fn can(&self, outlay: f64) -> f64 {
+        let share = (outlay * self.who.own_share).max(1e-9);
+        let n = (self.who.lays / share).floor();
+        if n < 1.0 && self.first && self.who.spare >= share { 1.0 } else { n }
     }
 
     /// Could he have all that goes into so many houses in time ([`streets::would_come`])?
@@ -173,7 +185,6 @@ impl<'a> Reckons<'a> {
     /// doors: if those who wait for some already are not served within the season, he does not begin, and
     /// asks again on the next market day.
     pub fn best(&self, o: &Ordered, ground: &Ground, rent: f64, walls: &[board::HalfLine], elsewhere: f64) -> Option<Pick> {
-        let g = self.look.givens;
         let mut found: Option<Pick> = None;
         for k in &self.kinds {
             let h = &k.home;
@@ -181,10 +192,7 @@ impl<'a> Reckons<'a> {
             let fits = half.map_or((ground.free_m / h.front_m()).floor(), |w| w.count as f64);
             if fits < 1.0 || !Self::stands(h, ground) { continue; }
             let (outlay, ..) = self.one(k, ground, half, 0.0);
-            let can = (self.who.spare * g.get(&PUTS_IN) / (outlay * self.who.own_share).max(1e-9)).floor();
-            // Whoever can pay for one house alone builds one, if they have the whole share.
-            let can = if can < 1.0 && self.who.spare >= outlay * self.who.own_share { 1.0 } else { can };
-            let mut n = fits.min(can);
+            let mut n = fits.min(self.can(outlay));
             while n >= 1.0 {
                 let (_, a_year, worth) = self.one(k, ground, half, self.room(o, ground.lane, rent, n * h.rooms as f64));
                 let brings = worth / outlay.max(1e-9);
@@ -202,7 +210,7 @@ impl<'a> Reckons<'a> {
     fn flats(&self, o: &Ordered, w: &OldWalls, rent: f64) -> Option<Pick> {
         let k = Kind::of(self.look, self.today, self.town, &w.flat, self.who.rate, self.look.chance.who(today::key_of_party(self.look, self.who.who)).why("how they reckon"));
         let (outlay, ..) = self.one(&k, &w.ground, None, 0.0);
-        let mut n = w.ground.free_m.min(((self.who.spare * self.look.given(&PUTS_IN) - w.asked) / (outlay * self.who.own_share).max(1e-9)).floor());
+        let mut n = w.ground.free_m.min(((self.who.lays - w.asked) / (outlay * self.who.own_share).max(1e-9)).floor());
         while n >= 1.0 {
             let (_, a_year, worth) = self.one(&k, &w.ground, None, self.room(o, false, rent, n * w.flat.rooms as f64));
             let (outlay, worth) = (outlay * n, worth * n);
@@ -219,8 +227,7 @@ impl<'a> Reckons<'a> {
             let comes = *comes || half.is_some_and(|w| streets::would_come(self.look, self.today, self.town, &self.today.takes(self.look, self.town, k.home.build, k.home.storeys), k.home.months as f64, ground.lane, 1.0 - w.done as f64, o));
             if !comes || half.is_none() && ground.free_m < k.home.front_m() || !Self::stands(&k.home, ground) { return None; }
             let (outlay, _, worth) = self.one(k, ground, half, *room);
-            // Whoever has not his share of a house builds none.
-            (self.who.spare >= outlay * self.who.own_share).then(|| worth / outlay.max(1e-9))
+            (self.can(outlay) >= 1.0).then(|| worth / outlay.max(1e-9))
         });
         each.fold(0.0, f64::max)
     }
@@ -292,7 +299,7 @@ impl Towns {
             let homes = homes.round().max(1.0);
             let think = look.luck(l.key, "whose day it is to think of houses").how_many(homes as u64, every / 365.0) as f64;
             if think + waits(who) <= 0.0 { continue; }
-            if let Some(b) = as_builder(look, today, town, who, coin) { all.push(Builder { spare: (b.spare * think / homes + waits(who)).min(b.spare), ..b }); }
+            if let Some(b) = as_builder(look, today, town, who, coin) { all.push(b.has(look, (b.spare * think / homes + waits(who)).min(b.spare))); }
         }
         // The council borrows on its taxes at the price of a safe loan. It builds where rooms
         // were wanted in vain and nobody else has answered.
@@ -366,7 +373,7 @@ impl Towns {
         let (mut heard, mut in_vain) = (0, 0);
         let mut waits = false;
         let mut anew = true;
-        while he.who.spare > 1.0 {
+        while he.who.lays > 0.0 {
             if std::mem::take(&mut anew) {
                 rooms = first(&he, o);
                 for p in &mut places {
@@ -404,7 +411,7 @@ impl Towns {
             let done = match at {
                 At::Street(s) => he.best(o, &ground, rent, &walls(at, o), elsewhere).inspect(|p| streets::orders(look, town, s, &he.who, &ground, rent, p, deed)),
                 At::From(s) => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| self.lays_another(look, s, &he, &ground, rent, p, luck.why("a new street").nth(s.0 as i64), o, deed)),
-                At::Walls(n) => he.flats(o, &old[n], rent).inspect(|p| { buys_walls(look, town, &he.who, &old[n], rent, p, deed); he.who.spare -= old[n].asked; }),
+                At::Walls(n) => he.flats(o, &old[n], rent).inspect(|p| { buys_walls(look, town, &he.who, &old[n], rent, p, deed); (he.who.spare, he.who.lays) = (he.who.spare - old[n].asked, he.who.lays - old[n].asked); }),
                 At::OutThere if in_vain >= HEARS_OUT => None,
                 At::OutThere => {
                     heard += 1;
@@ -416,7 +423,8 @@ impl Towns {
                 if at == At::OutThere && in_vain < HEARS_OUT { in_vain += 1; } else { places.swap_remove(n); }
                 continue;
             };
-            he.who.spare -= p.outlay * he.who.own_share;
+            let his = p.outlay * he.who.own_share;
+            (he.who.spare, he.who.lays, he.first) = (he.who.spare - his, he.who.lays - his, false);
             o.takes(look, today, town, ground.lane, &p, deed);
             match at {
                 // The walls stand on plots of their own.
@@ -433,7 +441,7 @@ impl Towns {
             }
             anew = true;
         }
-        if waits { he.who.spare } else { 0.0 }
+        if waits { he.who.lays.max(0.0) / look.given(&PUTS_IN).max(1e-9) } else { 0.0 }
     }
 
     /// Another street from one that is built up, if nobody has looked in vain this year for a way for one.
