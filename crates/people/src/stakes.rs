@@ -98,18 +98,18 @@ pub(crate) fn to_spare(givens: &Givens, g: &Group) -> Spare {
     Spare { coin: spare, homes: (homes * under(far - differ)).max(1.0), most: best.clamp(0.0, spare) }
 }
 
-/// The most of that which goes into any one thing: the bold put in more.
-pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
-
-/// Pounds that the best off of its homes could lay out for a shop of its own ([`GroupLine::one_home`]).
-pub(crate) fn one_home(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g).most } }
-
 /// The same for its line on the board: pounds, and how many of its homes have any.
 pub(crate) fn spares(givens: &Givens, g: &Group) -> [f32; 2] {
     if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return [0.0; 2]; }
     let spare = to_spare(givens, g);
     [spare.coin, spare.homes].map(|n| n as f32)
 }
+
+/// The most of that which goes into any one thing: the bold put in more.
+pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
+
+/// Pounds that the best off of its homes could lay out for a shop of its own ([`GroupLine::one_home`]).
+pub(crate) fn one_home(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g).most } }
 
 /// Of its homes the part that could each lay out so much beyond what it keeps in the drawer, by how homes of one group differ ([`to_spare`]). What is out with others already is
 /// not at hand.
