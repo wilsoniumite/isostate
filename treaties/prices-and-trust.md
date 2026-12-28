@@ -6,7 +6,7 @@ For whoever works on `market`, `cost` or `judging`: what a price says, which tow
 
 | Matter | Settled |
 |---|---|
-| **How short a thing is** (4) | `WareLine::short` (what was lacking at the old cost) and not `unmet`, which is nearly nought once the price has climbed. Founders, searchers and whoever draws a road read it less what merchants asked for to carry it away, since they look at the other town as well (*What a town lacks for itself*). Councils and benches read all of it. Nobody sells to himself: where the only one who has any for sale wants more of it, all that he bids for is short, whatever he names for his own |
+| **How short a thing is** (4) | `WareLine::short` (what was lacking at the old cost) and not `unmet`, which is nearly nought once the price has climbed. Founders, searchers and whoever draws a road read it less what merchants asked for to carry it away, since they look at the other town as well (*What a town lacks for itself*). Councils and benches read all of it. Nobody sells to himself: where all that is left on the shelves is his who wants more of it himself, what he and others went without is short, whatever he names for his own |
 | **A first sale** (13) | A meeting with asks and no bids still posts the cheapest ask as `WareLine::next` |
 | **A crumb and a cartload** (32) | The remembered price weighs each market by what was sold there. A meeting that sold next to nothing hardly moves it |
 | **Offered in vain** (56) | `WareLine::turned_away` is the price at which a tenth of the want would still have bought, not the single highest offer. Nobody takes it for the usual price of what he buys himself |
