@@ -149,7 +149,7 @@ pub struct Held {
     pub breaks: f32,
     /// Pounds that have come of it in about a year.
     pub brings: f32,
-    /// Hours that it gives to it today.
+    /// Hours that it gives today to what it has, beside those for ground that is being broken.
     pub gives: f32,
 }
 
@@ -242,7 +242,8 @@ pub fn keeps(look: &Look, s: &mut Small, asked: [f32; 2], in_the_woods: f32) {
 ///
 /// The second figure is what of it goes to ground that they are breaking. A tree can wait: that comes after all that has its week, of which there
 /// is so much today (`first`), and before hoeing, as far as they have said that they would give hours to it. When an hour of it went by what
-/// a hired man would ask, settlers in a new country, where hands are dear, felled trees in the weeks of sowing.
+/// a hired man would ask, settlers in a new country, where hands are dear, felled trees in the weeks of sowing. Those hours are none that
+/// he gave to his fields, and whoever left his own unhoed for them has kept them no better than one who stayed in bed ([`keeps`]).
 pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2], first: [f32; 2]) -> [f32; 2] {
     let ha = s.holds().max(1e-6);
     let all: f32 = s.work.iter().map(|w| w.1).sum();
@@ -254,8 +255,10 @@ pub fn hands(look: &Look, s: &mut Small, wants: [f32; 2], first: [f32; 2]) -> [f
         };
         let pays = if all > 0.0 { s.work.iter().filter(|w| w.0 > g.rest).map(|w| w.1).sum::<f32>() / all } else { 1.0 };
         let [wants, first] = [wants, first].map(|n| (n[0] * h.ha / ha + n[1] * h.beasts) / WORKING);
-        h.gives = g.own_hours.max((wants * pays).min(g.own_hours + g.spare_hours));
-        sum = [sum[0] + h.gives, sum[1] + (h.gives - first).min(h.breaks).max(0.0)];
+        let gives = g.own_hours.max((wants * pays).min(g.own_hours + g.spare_hours));
+        let on_new = (gives - first).min(h.breaks).max(0.0);
+        h.gives = gives - on_new;
+        sum = [sum[0] + gives, sum[1] + on_new];
     }
     sum
 }
