@@ -94,5 +94,7 @@ pub(crate) fn beginning(ctx: &Ctx, town: &Town, g: &Group) -> Option<Beginning> 
     // A farm hand who has a cow already brings her along.
     let needs = (line.stock as f64 * ctx.given(&FARM_HA) - each_has(ctx, g)).max(0.0);
     let able = if needs > 0.0 { could_lay_out(ctx.look.givens, g, needs) } else { 1.0 };
-    Some(Beginning { needs, pays: pays(ctx, town, line, crate::hours::grade(ctx, ctx.given(&NEW_HAND))), able })
+    // Nor is he a beginner on the land.
+    let knows = if g.kind.trade == ctx.kit.field { (g.means.skill as f64).max(ctx.given(&NEW_HAND)) } else { ctx.given(&NEW_HAND) };
+    Some(Beginning { needs, pays: pays(ctx, town, line, crate::hours::grade(ctx, knows)), able })
 }

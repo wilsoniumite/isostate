@@ -502,7 +502,8 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
         let n = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64;
         let brings = Coin::from_f64(f.needs * n / (g.grown_ups() as f64 + n).max(1.0) * (g.homes() + n / 2.0).max(1.0)).min(g.sums.last_coin.at_least_none().share(0.9));
         g.sums.last_coin -= brings;
-        goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, ctx.given(&NEW_HAND), grown, kids, brings, out);
+        let knows_it = if g.kind.trade == ctx.kit.field { (g.means.skill as f64).max(ctx.given(&NEW_HAND)) } else { ctx.given(&NEW_HAND) };
+        goes_to(ctx, town, g, Kind { lives: LivesOn::Land, trade: None, ..g.kind }, knows_it, grown, kids, brings, out);
         return;
     }
     let knows_it = if ctx.kit.trades[t].quick { ctx.given(&NEW_HAND) } else { ctx.given(&NEW_LEARNER) };
