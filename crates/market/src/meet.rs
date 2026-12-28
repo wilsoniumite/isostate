@@ -90,6 +90,7 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
         _ if from == 0 => {
             out.next = Some(Price(first.0));
             out.turned_away = in_earnest(bids, i64::MAX);
+            only_his_own(&mut out, asks, bids);
             return out;
         }
         // All that are needed are used up. The price climbs, at most to the next source.
@@ -307,6 +308,19 @@ fn wish(bid: &Bid) -> i64 {
         coin -= costs(some, most.0);
     }
     amount
+}
+
+/// Nobody sells to himself. A bargeman who wants three boats more names a price for the half of one that he has, at which he would do without; where nobody
+/// else has any for sale, nobody sells any to him, and all that he came for was wanted in vain. By that price of his own a town in which he had offered ten times what
+/// a boat costs heard that one was to be had and nobody asked for it, and no boat was built in it for years.
+fn only_his_own(out: &mut Meeting, asks: &[Ask], bids: &[Bid]) {
+    let mut offered = asks.iter().filter(|a| a.amount.0 > 0).map(|a| a.who);
+    let Some(who) = offered.next() else { return };
+    if offered.any(|other| other != who) { return; }
+    let his = bids.iter().filter(|b| b.who == who).map(|b| (wish(b), b.is_to_keep())).filter(|b| b.0 > 0);
+    let (lacks, to_keep) = his.fold((0i64, 0i64), |(all, keeps), (much, keep)| (all.saturating_add(much), keeps.saturating_add(if keep { much } else { 0 })));
+    if lacks <= 0 { return; }
+    (out.unmet, out.short, out.to_keep, out.next) = (Amount(lacks), Amount(lacks), Amount(to_keep), None);
 }
 
 /// All that was wanted where nobody sells, and what of it was only to lie somewhere.
@@ -711,6 +725,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     out.next = slate.sources.get(opened).map(|s| Price(s.0));
     if sold <= 0 {
         out.turned_away = in_earnest(bids, i64::MAX);
+        only_his_own(&mut out, asks, bids);
         return out;
     }
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));

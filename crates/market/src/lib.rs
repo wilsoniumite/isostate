@@ -301,8 +301,8 @@ pub struct Meeting {
     pub turned_away: Option<Price>,
     /// How much another maker could have sold. When everything was sold, that is what more
     /// would have been bought at the ask of the last source, before the price climbed:
-    /// `unmet` is small in a shortage, because the climb sends people home. Where nobody sold
-    /// anything, it is all that was wanted.
+    /// `unmet` is small in a shortage, because the climb sends people home. Where nobody sells
+    /// any, it is all that was wanted; and so it is for him who has the only ones for sale himself.
     pub short: Amount,
 }
 
