@@ -56,6 +56,8 @@ impl Claim {
         self.work += o.work * n;
         self.road += o.road * n;
     }
+    /// Where only a part of it comes about, as on a pasture that has beasts for half of its grass.
+    fn only(&mut self, part: f64) { for x in [&mut self.gross, &mut self.cost, &mut self.work, &mut self.road] { *x *= part; } }
 }
 
 /// What one market would make of a tract.
@@ -178,9 +180,9 @@ struct Gate<'a> {
 /// Somebody who could break new ground on a tract.
 struct Breaker {
     whose: Whose,
-    /// What an hour of it costs him, and the part of all work on a field that costs him less than it costs whoever pays wages for it.
+    /// What an hour of it costs him; and pounds that the work of a year on a hectare costs him less than whoever pays wages for all of it, by use.
     hour: f64,
-    saves: f64,
+    saves: [f64; COVERS],
     /// Hours that he has for it within the year, and hectares that he could keep.
     hours: f64,
     ha: f64,
@@ -885,8 +887,7 @@ impl Eye<'_> {
     fn with_hay(&self, gate: &Gate, r: &Reckon) -> Reckon {
         let mut r = self.wintered(gate, r, self.ground);
         let stocked = self.stocked(gate);
-        r.uses[PASTURE].gross *= stocked;
-        r.uses[PASTURE].cost *= stocked;
+        r.uses[PASTURE].only(stocked);
         r
     }
 
@@ -895,8 +896,7 @@ impl Eye<'_> {
         let mut r = r.clone();
         let carries = self.carries(gate, &r, g, 1.0);
         if carries >= 1.0 || r.herds.is_empty() { return r; }
-        r.uses[PASTURE].gross *= carries;
-        r.uses[PASTURE].cost *= carries;
+        r.uses[PASTURE].only(carries);
         let lacks = ((1.0 - carries) / HAY_PRESSES).min(1.0);
         r.uses[MEADOW].gross = r.uses[MEADOW].gross.max(r.hay_ha * r.hay_bears * lacks);
         r
@@ -925,17 +925,24 @@ impl Eye<'_> {
     /// Who could break new ground here. The farm that hires reckons by the wage, and has as many hours as it has coin for. Families who have
     /// ground here break it in hours that they have over, and reckon one of those at what it is worth to them. For the work on it afterwards they need half as
     /// many hours again as a great farm, each at what it would bring them elsewhere: it is the sum by which they hold a
-    /// field at all ([`held::would_hold`]). They take no more than the hours that they are idle in a year would keep.
-    fn breakers(&self, gate: &Gate) -> Vec<Breaker> {
+    /// field at all ([`held::would_hold`]), and the days of a team they pay for dearer than that farm. They take no more than the hours that they are idle in a year would keep.
+    fn breakers(&self, gate: &Gate, r: &Reckon, v: &Verdict) -> Vec<Breaker> {
         let (tf, s) = (gate.tf, &gate.tf.small);
-        let farm = Breaker { whose: Whose::Farm, hour: gate.hour[OTHER], saves: 0.0, hours: tf.could[0] as f64, ha: f64::INFINITY };
+        let farm = Breaker { whose: Whose::Farm, hour: gate.hour[OTHER], saves: [0.0; COVERS], hours: tf.could[0] as f64, ha: f64::INFINITY };
         let theirs = self.farm.own as f64 * held::fields_of(self.ground) as f64;
         if theirs < 0.1 || !s.shared { return vec![farm]; }
         let wage = (tf.wage as f64).max(1e-9);
         let hour = if s.hour > 0.0 { s.hour as f64 } else { wage * self.look.given(&FIRST_PLACE) };
         let over = if s.over_at > 0.0 { s.over_at as f64 } else { hour };
         let ha = (s.keeps - s.open[0] - s.takes[0] - s.fresh) as f64;
-        vec![farm, Breaker { whose: Whose::Families, hour: over, saves: 1.0 - hour * (1.0 + self.look.given(&SMALL_HOURS)) / wage, hours: tf.could[1] as f64, ha }]
+        let part = 1.0 - hour * (1.0 + self.look.given(&SMALL_HOURS)) / wage;
+        let saves = std::array::from_fn(|u| {
+            let mut one = [0.0; COVERS];
+            one[u] = 1.0;
+            let machines = self.machines(gate, v, &one);
+            (r.uses[u].work - machines).max(0.0) * part - machines * self.look.given(&SMALL_DEARER)
+        });
+        vec![farm, Breaker { whose: Whose::Families, hour: over, saves, hours: tf.could[1] as f64, ha }]
     }
 
     /// Hands ground over from the use that leaves least to the one that leaves most, as far
@@ -946,7 +953,7 @@ impl Eye<'_> {
         if area < 0.5 { return; }
         let spread = self.look.given(&GROUND_SPREAD);
         let pace = 1.0 / self.look.given(&COURSE_YEARS);
-        let margin = |g: &Ground, u: usize, saves: f64| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost + r.uses[u].work * saves;
+        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost;
         let woods = &self.f.woods[self.i];
         let stand: f64 = woods.ages.iter().sum::<f32>() as f64;
         let could = (g[WILD] + g[IDLE] + g[WOOD]) as f64;
@@ -955,7 +962,7 @@ impl Eye<'_> {
         let m3 = self.f.lay.kinds.get(woods.kind as usize).copied().flatten().map_or(0.0, |k| k.0 as f64);
         let timber = if could > 0.0 { woods.ages.iter().zip(GROWN).map(|(a, s)| (a * s) as f64).sum::<f64>() * m3 / could } else { 0.0 };
         let common_open = gate.tf.common_open;
-        let mut breakers = self.breakers(gate);
+        let mut breakers = self.breakers(gate, r, v);
         // Over the sea nobody can be hired to clear: whoever goes there clears for himself.
         if crate::over_sea::parted(self.f, self.look, self.i, gate.town) { breakers.retain(|b| b.whose != Whose::Farm); }
         // As it will lie when all that is meant is done. What somebody has staked out is his.
@@ -973,7 +980,7 @@ impl Eye<'_> {
             // Which of the breakers, where it is new ground.
             let mut best: Option<(f64, usize, usize, f64, usize)> = None;
             for to in [PLOUGH, MEADOW, PASTURE, ORCHARD, PLANTED, IDLE] {
-                let gets = if to == IDLE { 0.0 } else { margin(&p, to, 0.0) };
+                let gets = if to == IDLE { 0.0 } else { margin(&p, to) };
                 if to != IDLE && r.uses[to].gross <= 0.0 { continue; }
                 for from in 0..COVERS {
                     if from == to || p[from] < 0.05 || done.contains(&(from, to, 0)) { continue; }
@@ -983,7 +990,7 @@ impl Eye<'_> {
                     if matches!(from, WOOD | PLANTED) && self.keeper == Keeper::State { continue; }
                     // The law keeps a common open.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&p, from, 0.0) };
+                    let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&p, from) };
                     let hours = self.work_to_turn(from, to, thick);
                     if !wild {
                         let gain = gets - gives - hours * gate.hour[OTHER] * self.patience;
@@ -997,7 +1004,7 @@ impl Eye<'_> {
                         // Woods and what is planted for wood belong to the farm that hires.
                         let theirs = b.whose == Whose::Farm || from != WOOD && to != PLANTED;
                         if !theirs || b.hours < hours * 0.1 || b.ha < 0.1 || done.contains(&(from, to, n + 1)) { continue; }
-                        let gain = margin(&p, to, b.saves) - gives - self.breaks(b.hour, to, thick, logs);
+                        let gain = gets + b.saves[to] - gives - self.breaks(b.hour, to, thick, logs);
                         if gain > 0.0 && best.is_none_or(|b| gain > b.0) { best = Some((gain, from, to, hours, n + 1)); }
                     }
                 }
@@ -1006,12 +1013,14 @@ impl Eye<'_> {
             done.push((from, to, by));
             let bend = 2.0 * spread * (r.uses[from].gross.max(0.0) + r.uses[to].gross).max(1e-6);
             let settled = !matches!(from, WILD | IDLE | COMMON | WOOD);
-            let free = p[from] as f64 * if settled { pace } else { 1.0 };
-            let free = if from == PLOUGH { free.min(p[PLOUGH] as f64 - bread) } else { free };
+            // Only what is a field today is laid out for something else, and not what somebody has yet to break.
+            let there = if settled { g[from] } else { p[from] } as f64;
+            let free = there * if settled { pace } else { 1.0 };
+            let free = if from == PLOUGH { free.min(there - bread) } else { free };
             let ha = (gain / bend * area * pace).min(free);
             if ha < 0.1 { continue; }
             // The last corner goes with the rest.
-            let ha = if p[from] as f64 - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { p[from] as f64 } else { ha };
+            let ha = if there - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { there } else { ha };
             let what = match to { MEADOW => r.hay, ORCHARD => r.trees, PLANTED => r.coppice, _ => None };
             let piece = |whose: Whose, ha: f64| Break { from: from as u8, to: to as u8, whose, what: what.unwrap_or(NONE), ha: ha as f32, left: (ha * hours) as f32, each: hours as f32 };
             if by > 0 {
