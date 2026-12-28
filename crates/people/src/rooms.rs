@@ -131,14 +131,19 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
         let here = g.sums.leased[place] as f64;
         let brings = if outside(g) >= 0.1 * g.sums.rooms as f64 && outside(g) >= 1.0 { g.sums.freight as f64 / outside(g) } else { usual };
         let choice = near::Choice::of(ctx, town, g, wish, brings);
+        // Nobody gives more for a room than one of his own would cost him in a lane; and for one in the streets as much more as it spares him to live there. A few who
+        // had to have a room, whatever it cost, once drove the rent in a new town up twofold week after week, to thousands of pounds a year, until a third of the town
+        // starved beside cheap bread.
+        let own_room = crate::roofs::room_of_his_own(ctx, town, g);
+        let most = PLACES.map(|p| own_room + if p == IN_TOWN { (choice.lanes + choice.way - choice.streets).max(0.0) } else { 0.0 });
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {
-            let price = rents[place] * rung;
+            let price = (rents[place] * rung).min(most[place] / 12.0);
             let (u, more) = units(want, now, g.habits.ln_worth, false, shelf.needs(kit, room, price * 12.0), price * 12.0, maths::ln(price * 12.0));
             // How many of them they would have here if a room cost that; and those for which their work is the reason, for which they would
             // leave others that they have where it is not. Those who have a house of their own there come for that reason alone.
-            let mut ask = rents.map(|r| r * 12.0);
+            let mut ask = PLACES.map(|p| (rents[p] * 12.0).min(most[p]));
             ask[place] = price * 12.0;
             let rather = |works_at: [f32; 2]| { let in_town = choice.in_town(ctx.look.givens, works_at, ask); if place == IN_TOWN { in_town } else { 1.0 - in_town } };
             let (would, bound) = (rather(g.means.near), if g.means.near[place] > 0.0 { rather(PLACES.map(|p| (p == place) as u8 as f32)) } else { 0.0 });
@@ -148,9 +153,8 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
             let gap = (theirs - here).max(0.0).min((all - have).max(0.0) + (for_work - here).max(0.0));
             // Whoever has a roof fills half of the gap and looks again. A tenth of a room is
             // not worth moving for. Whoever has to leave his room in a month looks for the next where he would live, and anywhere if there is none to let there;
-            // and whoever has none at all takes one wherever it is. But nobody takes one at any price: a few who had to have a room, whatever it cost, once drove
-            // the rent in a small town up twofold week after week, to thousands of pounds a year.
-            let lacks = (least.min((u + more) * part) - have).max(0.0) * if other_full || g.sums.roofs.out >= 1.0 { 1.0 } else { would };
+            // and whoever has none at all takes one wherever it is.
+            let lacks = (least - have).max(0.0) * if other_full || g.sums.roofs.out >= 1.0 { 1.0 } else { would };
             let take = lacks + (gap - lacks).max(0.0) * 0.5;
             let take = if take < 0.05 * have { 0.0 } else { take };
             steps[n] = (Price::from_f64(price * stair), Amount::from_f64((take - asked).max(0.0)));

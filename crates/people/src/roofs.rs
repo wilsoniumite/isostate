@@ -240,9 +240,20 @@ fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 
 /// Pounds a year that a room of such a house comes to for this group, if it has the use of it for so many
 /// years, and the coin that each house takes, as far as what it needs from a shop is to be had.
-fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) {
+fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) { a_room_at(ctx, town, g, c, years, (g.sums.own.hour as f64).max(0.0)) }
+
+/// Pounds a year that a room of one's own comes to in the cheapest house that a family here puts up without a mason and without coin: the most that anybody gives for one that is
+/// to let. The hours go at the common wage, for as much is paid for them in a house that somebody else has built. And a room to let is the better one.
+pub(crate) fn room_of_his_own(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
+    let hour = crate::working::common_hour(ctx, town);
+    let worse = |c: &CabinLine| if ctx.look.facts.builds[c.build].for_oneself { 1.0 + ctx.given(&CABINS_ARE_WORSE) } else { 1.0 };
+    let cabins = ctx.look.board.cabins.get(town.id).map_or(&[][..], |c| c);
+    cabins.iter().filter(|c| c.coin <= 0.0).map(|c| a_room_at(ctx, town, g, c, c.years as f64, hour).0 * worse(c)).filter(|a| *a > 0.0).fold(f64::INFINITY, f64::min)
+}
+
+/// The same with an hour of his at so many pounds.
+fn a_room_at(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64, hour: f64) -> (f64, f64) {
     let coin: f64 = c.buys.iter().map(|(good, n)| *n as f64 * asked(ctx, town.id, *good).unwrap_or(0.0)).sum();
-    let hour = (g.sums.own.hour as f64).max(0.0);
     let coin = coin + c.coin as f64;
     let whole = c.hours as f64 * hour + coin;
     ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
