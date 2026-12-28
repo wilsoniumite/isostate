@@ -567,7 +567,7 @@
 # ------------------------------------------------------------------ terms
 
 "term.price" = "Price"
-"tip.term.price" = "The price on the last market day. If no one is selling, there's no price. For the region, it's the average price paid."
+"tip.term.price" = "The average price paid over the last month. If no one is selling, there's no price."
 "term.cost" = "Cost to make"
 "tip.term.cost" = "By the cheapest way known in the town, everything that goes into it counted."
 "term.made" = "Made"

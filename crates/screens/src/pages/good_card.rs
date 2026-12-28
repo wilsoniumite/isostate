@@ -238,7 +238,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
         out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), since(c, now, was)])));
     }
     // What is left between the price and the cost is the owners'.
-    if let Some(price) = b.price(at, c.facts().find.good_ware[good]).map(Price::to_f64) {
+    if let Some(price) = b.went_for(at, c.facts().find.good_ware[good]).map(Price::to_f64) {
         out.push(pair(term(c.w("good.over"), TextLook::Small, tip("good.over")), El::Text { text: c.st.words.change(price - cost, Unit::PoundsEach), look: if price >= cost { TextLook::Good } else { TextLook::Bad } }));
     }
     if line.hours > 0.0 { out.push(pair(term(c.w("good.hours"), TextLook::Small, tip("good.hours")), small(c.num(f64::from(line.hours), Unit::HoursOfWork)))); }

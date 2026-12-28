@@ -84,7 +84,7 @@ pub(super) fn parts(ask: &Asking) -> Plotted {
                 let each = [p.goods, p.fuel, p.wages, p.ground, p.wear, p.waiting, p.carriage];
                 out.columns.truncate(1);
                 out.bars = ask.spec.measures.iter().zip(each).map(|(m, v)| (part_name(m), vec![v])).collect();
-                if let Some(price) = board.wares[(town, ware)].price { left_over(&mut out.bars, &[price.to_f64() as f32]); }
+                if let Some(price) = board.wares[(town, ware)].went_for() { left_over(&mut out.bars, &[price.to_f64() as f32]); }
             } else {
                 let on = |key: &str, day: Day| Figure::of(key, At::Ware(ware)).and_then(|f| ask.record.value(f, day));
                 let known = |day: Day| ask.spec.measures.iter().any(|m| on(m, day).is_some());

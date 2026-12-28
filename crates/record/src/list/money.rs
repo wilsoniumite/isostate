@@ -38,7 +38,7 @@ pub(super) const LIST: &[Measure] = &[
             for o in &w.makes {
                 let Some(good) = s.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
                 let line = &s.board.wares[(w.town, s.facts.find.good_ware[good])];
-                sum += o.a_month as f64 * line.price.or(line.slow).map_or(0.0, |p| p.to_f64()) * MONTHS_A_YEAR;
+                sum += o.a_month as f64 * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64()) * MONTHS_A_YEAR;
             }
             if sum > 0.0 { put(At::Works(id), sum as f32); }
         });
@@ -143,9 +143,9 @@ fn output(s: &Sight, put: Put) {
     towns(s, put, |t, _| if t.index() < s.board.wares.rows() { sums[t.index()].or(Some(0.0)) } else { None });
 }
 
-/// What making each good adds in each town, in pounds a year. Materials and fuel are taken at what they cost by the cheapest way
-/// known in the town: the board says that, and not which works used what. A by-product nobody would make for itself
-/// has no cost of its own, and all its price counts.
+/// What making each good adds in each town, in pounds a year: at what it went for in the month ([`board::WareLine::went_for`]). Materials and fuel are
+/// taken at what they cost by the cheapest way known in the town: the board says that, and not which works used what. Of what a run takes each of the
+/// things that come of it bears its part.
 pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, f64)) {
     let rows = s.board.wares.rows();
     for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {

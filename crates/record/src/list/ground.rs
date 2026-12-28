@@ -128,7 +128,7 @@ pub(super) const LIST: &[Measure] = &[
 
 fn rents(s: &Sight, put: Put, kind: facts::RoomKind) {
     let ware = s.facts.ware(facts::Ware::Room(kind));
-    towns(s, put, |t, _| (t.index() < s.board.wares.rows()).then(|| s.board.price(t, ware)).flatten().map(|p| p.to_f64()));
+    towns(s, put, |t, _| (t.index() < s.board.wares.rows()).then(|| s.board.went_for(t, ware)).flatten().map(|p| p.to_f64()));
 }
 
 /// Every tract in use that is not water through and through.

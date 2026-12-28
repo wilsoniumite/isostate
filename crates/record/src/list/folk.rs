@@ -114,7 +114,7 @@ pub(super) const LIST: &[Measure] = &[
         for g in s.board.groups.rows().iter().filter(|g| g.at_work > 0) {
             let (Some(trade), Some(sum)) = (g.trade, sums.get_mut(g.town.index())) else { continue };
             if g.town.index() >= s.board.wares.rows() { continue; }
-            let Some(price) = s.board.price(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
+            let Some(price) = s.board.went_for(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
             sum.0 += price.to_f64() * g.at_work as f64;
             sum.1 += g.at_work as f64;
         }

@@ -212,6 +212,8 @@ impl Board {
     }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// The same over the last month: what every page shows ([`WareLine::went_for`]).
+    pub fn went_for(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].went_for() }
     /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
     /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
     pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
@@ -515,6 +517,9 @@ pub struct WareLine {
 }
 
 impl WareLine {
+    /// What it has cost these weeks: every market of the last month, each weighed by what was sold there; where nothing was sold in it, what is
+    /// asked. For whoever adds up a month, or shows a price beside what was made and sold in one (treaty 104).
+    pub fn went_for(&self) -> Option<Price> { self.going.or(self.price) }
     /// What can be seen of its price here, by whoever has to guess at the next one.
     pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and

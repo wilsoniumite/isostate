@@ -34,7 +34,7 @@ pub(crate) fn card(c: &Ctx, room: Rect) -> Place<Act> {
     let known: Vec<TownId> = towns.iter().map(|t| t.1).filter(|t| t.index() < b.wares.rows()).collect();
     let worth = |g: GoodId| -> (usize, f64, f64) {
         let w = c.facts().find.good_ware[g];
-        known.iter().filter_map(|t| { let l = &b.wares[(*t, w)]; let p = l.price?.to_f64(); Some((l.sold.to_f64() * p, l.stored.to_f64() * p)) }).fold((0, 0.0, 0.0), |s, v| (s.0 + 1, s.1 + v.0, s.2 + v.1))
+        known.iter().filter_map(|t| { let l = &b.wares[(*t, w)]; let p = l.went_for()?.to_f64(); Some((l.sold.to_f64() * p, l.stored.to_f64() * p)) }).fold((0, 0.0, 0.0), |s, v| (s.0 + 1, s.1 + v.0, s.2 + v.1))
     };
     let largest = c.facts().goods.ids().map(|g| (worth(g), g)).filter(|((towns, sold, stored), _)| *towns > 1 && sold + stored > 0.0).max_by(|(a, g), (b, h)| a.1.total_cmp(&b.1).then(a.2.total_cmp(&b.2)).then(h.cmp(g)));
     if let (Some((_, good)), Some(view)) = (largest, views::find("price")) {

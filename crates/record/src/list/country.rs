@@ -30,7 +30,7 @@ pub(super) const LIST: &[Measure] = &[
             let (mut sum, mut sold) = (0.0, 0.0);
             for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < s.board.wares.rows()) {
                 let line = &s.board.wares[(t, w)];
-                if let Some(p) = line.price { sum += p.to_f64() * line.sold.to_f64(); sold += line.sold.to_f64(); }
+                if let Some(p) = line.went_for() { sum += p.to_f64() * line.sold.to_f64(); sold += line.sold.to_f64(); }
             }
             if sum > 0.0 { put(At::Ware(w), (coin * sold / sum) as f32); }
         }

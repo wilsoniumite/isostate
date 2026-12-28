@@ -188,7 +188,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
             for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.to_use, &mut l.use_usual, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
-        ware("price", &|l, v| l.price = Some(Price::from_f64(v)));
+        ware("price", &|l, v| (l.price, l.going) = (Some(Price::from_f64(v)), Some(Price::from_f64(v))));
         ware("use_price", &|l, v| l.use_paid = Some(Price::from_f64(v)));
         ware("made", &|l, v| l.made = month(v));
         ware("used", &|l, v| l.used = month(v));
@@ -219,7 +219,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     // What a works made is written down by its worth: so much of everything as comes to that at the prices of the month.
     let worth = |b: &Board, l: &board::WorksLine| -> f64 {
         let good = |o: &board::Output| later.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| later.facts.find.good_ware[m.0]);
-        let price = |w: WareId| b.wares[(l.town, w)].price.map_or(0.0, |p| p.to_f64());
+        let price = |w: WareId| b.wares[(l.town, w)].went_for().map_or(0.0, |p| p.to_f64());
         if l.town.index() < b.wares.rows() { l.makes.iter().filter_map(|o| Some(f64::from(o.a_month) * price(good(o)?) * MONTHS_A_YEAR)).sum() } else { 0.0 }
     };
     let mut made: Vec<(WorksId, f64)> = Vec::new();

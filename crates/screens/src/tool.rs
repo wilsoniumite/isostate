@@ -275,7 +275,7 @@ pub(crate) fn price(sight: &Sight, town: TownId, good: GoodId) -> Option<f64> {
 /// An hour of a trade in a town.
 pub(crate) fn hour(sight: &Sight, town: TownId, trade: TradeId) -> Option<f64> {
     if town.index() >= sight.board.wares.rows() { return None; }
-    sight.board.price(town, *sight.facts.find.trade_ware.get(trade)?).map(Price::to_f64).filter(|p| *p > 0.0)
+    sight.board.went_for(town, *sight.facts.find.trade_ware.get(trade)?).map(Price::to_f64).filter(|p| *p > 0.0)
 }
 
 // ---------------------------------------------------------------- what can be picked
