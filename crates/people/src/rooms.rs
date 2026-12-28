@@ -131,15 +131,16 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
         let here = g.sums.leased[place] as f64;
         let brings = if outside(g) >= 0.1 * g.sums.rooms as f64 && outside(g) >= 1.0 { g.sums.freight as f64 / outside(g) } else { usual };
         let choice = near::Choice::of(ctx, town, g, wish, brings);
-        // A room that he has to have he takes at any rent, but not at more than one of his own would cost him in a lane, and for one in the streets as much more as it spares him to
-        // live there: he puts one up himself. Whoever would have more rooms gives what they are worth to him, as ever. A few who had to have a room, whatever it cost,
-        // once drove the rent in a new town up twofold week after week, to thousands of pounds a year, until a third of the town starved beside cheap bread.
+        // Whoever has to have a room and finds none to let puts one up himself, so he gives no more for one than his own would cost him in a lane, and for one in the streets as much more
+        // as it spares him to live there. Whoever has the least that he needs, or finds rooms to let, gives what they are worth to him. A few who had to have a room, whatever it
+        // cost, once drove the rent in a new town up twofold week after week, to thousands of pounds a year, until a third of the town starved beside cheap bread.
         let own_room = crate::roofs::room_of_his_own(ctx, town, g);
         let most = PLACES.map(|p| own_room + if p == IN_TOWN { (choice.lanes + choice.way - choice.streets).max(0.0) } else { 0.0 });
+        let puts_up = have < least && crate::roofs::none_to_let(ctx, town, g, least - have);
         let mut steps = [(Price::default(), Amount::NONE); 4];
         let mut asked = 0.0;
         for (n, rung) in RUNGS.iter().enumerate() {
-            let price = rents[place] * rung;
+            let price = if puts_up { (rents[place] * rung).min(most[place] / 12.0) } else { rents[place] * rung };
             let has_to = shelf.needs(kit, room, price * 12.0) && price * 12.0 <= most[place];
             let (u, more) = units(want, now, g.habits.ln_worth, false, has_to, price * 12.0, maths::ln(price * 12.0));
             // How many of them they would have here if a room cost that; and those for which their work is the reason, for which they would

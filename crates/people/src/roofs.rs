@@ -238,6 +238,14 @@ fn sleeps(ctx: &Ctx, g: &Group) -> f64 { g.heads() as f64 * (1.0 - crate::servan
 /// Is the ground of this month hard with frost?
 fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 
+/// Is there no room to let in this town for a group that lacks so many: fewer stand empty than all who sleep in the open here would fill, or they have looked for some
+/// weeks in vain? Then whoever has none puts one up himself.
+pub(crate) fn none_to_let(ctx: &Ctx, town: &Town, g: &Group, lack: f64) -> bool {
+    let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
+    let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
+    in_vain || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack))
+}
+
 /// Pounds a year that a room of such a house comes to for this group, if it has the use of it for so many
 /// years, and the coin that each house takes, as far as what it needs from a shop is to be had.
 fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) { a_room_at(ctx, town, g, c, years, (g.sums.own.hour as f64).max(0.0)) }
@@ -307,9 +315,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Whoever is short of a roof has no time to compare: he looks for a room every week, and meanwhile builds.
     // Whoever has no ground builds only where nobody has a room to let: fewer stand empty than all who sleep
     // in the open here would fill, or he has looked for some weeks in vain.
-    let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
-    let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
-    let none_to_let = in_vain || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack));
+    let none_to_let = none_to_let(ctx, town, g, lack);
     // Who still lives in the lane of a neighbouring district looks for his next room here, and where there is none
     // he does not wait until the lease is over.
     if none_to_let { lack = lack.max(homes - g.sums.rooms as f64 + left_behind(ctx, town.id, g)); }
