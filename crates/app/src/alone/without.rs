@@ -41,6 +41,7 @@ bundle that hurts is cut in half, and each half is tried again, until it is know
   --planets N,N     (default 5,7)    --lucks N,N   (default 1,2)    --cut WIDE_KM,TALL_KM (default 120,160)
   --at-once N       so many countries side by side, one thread each (default 4)
   --no-halves       does not cut what hurts
+  --list            says only which bundles it would begin with
   --out FOLDER      where the lives are kept (default: saves/trials/without). What lies there already is not lived again, so
                     the same with more lucks costs only those. The lives of another program are not taken
   --program FILE    another iso-run that lives them (default: this one)
@@ -108,8 +109,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     let program = args.text("program")?.map_or_else(std::env::current_exe, |p| Ok(PathBuf::from(p))).map_err(|e| e.to_string())?;
     let shelf = args.text("shelf")?.map_or_else(|| out.join("shelf"), PathBuf::from);
     let trial = Trial { program, shelf, years, planets, lucks, cut: args.text("cut")?.unwrap_or("120,160".to_string()), at_once: args.number("at-once", 4)?.max(1), out };
-    let halves = !args.flag("no-halves");
+    let (halves, list) = (!args.flag("no-halves"), args.flag("list"));
     args.done()?;
+    if list {
+        for (n, b) in bundle.chunks(by.min(bundle.len())).enumerate() { println!("{:>3}  {}", n + 1, named(b)); }
+        return Ok(());
+    }
     trial.is_ours()?;
 
     let begun = now();
