@@ -802,7 +802,7 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         // served or lost is worth no more than what goes into it.
         let own = Some(o.floor).filter(|c| Some(o.good) == main && *c > 0.0);
         let ahead = own.map(|c| judging::Ahead { now: c, usual: c }).or_else(|| judging::Ahead::of(&g.temper.habit, &seen, None));
-        let kept = || ahead.map_or(0.0, |a| cost::if_kept(&ctx.look, town.id, o.good, a, g.temper.patience().max(0.0) + g.tight as f64, cost::lies(&ctx.look, town.id, o.good)));
+        let kept = || ahead.map_or(0.0, |a| cost::if_kept(&ctx.look, town.id, o.good, a, g.temper.patience().max(0.0) + g.habits.tight as f64, cost::lies(&ctx.look, town.id, o.good)));
         let least = Price::from_f64(if served(ctx, o.good) { stuff_each } else { own.map_or_else(kept, |c| kept().min(c)) });
         let stood = o.ask;
         o.ask = if seen.raw { g.temper.habit.of_the_day(worth, least, weeks, WEEKS_WANTED) } else { g.temper.habit.next_ask(worth, least, weeks, WEEKS_WANTED) };

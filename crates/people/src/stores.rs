@@ -275,7 +275,7 @@ pub(crate) fn usual(ctx: &Ctx, town: TownId, g: &Group, good: GoodId) -> Option<
 pub(crate) fn if_kept(ctx: &Ctx, town: &Town, g: &Group, good: GoodId, price: f64) -> (f64, Lies) {
     let line = &ctx.look.board.wares[(town.id, ctx.look.facts.ware(facts::Ware::Good(good)))];
     let lies = cost::lies(&ctx.look, town.id, good);
-    let kept = Ahead::of(&g.temper.habit, &line.seen(), None).map_or(price, |ahead| cost::if_kept(&ctx.look, town.id, good, ahead, g.temper.patience().max(0.0) + g.tight as f64, lies));
+    let kept = Ahead::of(&g.temper.habit, &line.seen(), None).map_or(price, |ahead| cost::if_kept(&ctx.look, town.id, good, ahead, g.temper.patience().max(0.0) + g.habits.tight as f64, lies));
     (kept, lies)
 }
 
