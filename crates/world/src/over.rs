@@ -36,6 +36,8 @@ const MONTH: i32 = 30;
 /// Days that the parts have for what they hand on themselves. Until then builders bring back what they have left, and scrap comes out of a mill that is taken down: the
 /// books stay open, though all that is there goes on to whoever has it now.
 const GRACE: i32 = 10;
+/// And days after which it is shared out what somebody had in whose place nobody goes on. On the third day a merchant's last goods go to the shop next door.
+const SHARED_OUT: i32 = 4;
 
 /// The errands of today for everybody who is no more.
 pub(crate) fn see_off(world: &World) -> Tray {
@@ -47,6 +49,7 @@ pub(crate) fn see_off(world: &World) -> Tray {
             let late = look.day - since > A_YEAR_AND_A_DAY;
             // Somebody who has only just come here has no purse before tomorrow.
             let Some(after) = after(&look, who) else { continue };
+            if look.day - since < SHARED_OUT && matches!(after, After::Nobody(_)) { continue; }
             for act in look.books.winds_up(who, after, late, look.day) {
                 if look.day - since < GRACE && matches!(act, BookAct::Close { .. }) { continue; }
                 // Whoever has to let go of a claim is told what he has lost. A bank hears it by the number under which it lets go of a debt itself.
@@ -157,25 +160,28 @@ pub struct Left {
     pub owes: Coin,
 }
 
-/// Counted over all who have been gone for longer than so many days. For the watch over what never ends: in a game that is well nobody is on it who has been gone
-/// for more than a year and some weeks, and hardly any coin.
-pub fn left(books: &Books, board: &Board, day: Day, longer_than: i32) -> Left {
-    let gone = |who: Party| board.gone_since(who).is_some_and(|since| day - since > longer_than);
-    let mut out = Left::default();
-    let mut who: BTreeSet<Party> = BTreeSet::new();
-    for (_, p) in books.purses().filter(|(_, p)| gone(p.owner)) {
-        who.insert(p.owner);
-        out.purses += 1;
-        out.coin += p.coin;
+impl World {
+    /// Counted over all who have been gone for longer than so many days. For the watch over what never ends: in a game that is well nobody is on it who has been gone
+    /// for more than a year and some weeks, and hardly any coin.
+    pub fn left(&self, longer_than: i32) -> Left {
+        let (books, gone_at_all) = (&self.books, self.gone());
+        let gone = |who: Party| who != Party::Nobody && gone_at_all(who) && self.board.gone_since(who).is_none_or(|since| self.day - since > longer_than);
+        let mut out = Left::default();
+        let mut who: BTreeSet<Party> = BTreeSet::new();
+        for (_, p) in books.purses().filter(|(_, p)| gone(p.owner)) {
+            who.insert(p.owner);
+            out.purses += 1;
+            out.coin += p.coin;
+        }
+        for (_, s) in books.stores().filter(|(_, s)| gone(s.owner)) {
+            who.insert(s.owner);
+            out.stores += 1;
+        }
+        for (_, d) in books.deals().filter(|(_, d)| gone(d.from) || gone(d.to)) {
+            out.promises += 1;
+            if let (true, Terms::Loan { owed, .. } | Terms::Trust { owed, .. }) = (gone(d.from), &d.terms) { out.owes += *owed; }
+        }
+        out.who = who.len();
+        out
     }
-    for (_, s) in books.stores().filter(|(_, s)| gone(s.owner)) {
-        who.insert(s.owner);
-        out.stores += 1;
-    }
-    for (_, d) in books.deals().filter(|(_, d)| gone(d.from) || gone(d.to)) {
-        out.promises += 1;
-        if let (true, Terms::Loan { owed, .. } | Terms::Trust { owed, .. }) = (gone(d.from), &d.terms) { out.owes += *owed; }
-    }
-    out.who = who.len();
-    out
 }

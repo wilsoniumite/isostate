@@ -732,8 +732,7 @@ impl Part for Trade {
         board.trust.retain(|l| !matches!(l.0, Party::Merchant(_)));
         board.trust.extend(self.houses.iter().filter(|h| h.gone.is_none() && h.trust.days > 0).map(|h| (h.party(), h.trust)));
         board.trust.sort_unstable_by_key(|l| l.0);
-        // As soon as its last goods are with the shop next door.
-        let houses = self.houses.iter().filter_map(|h| Some((h.party(), h.gone.filter(|d| night.day - *d > founding::GOODS_FOLLOW)?)));
+        let houses = self.houses.iter().filter_map(|h| Some((h.party(), h.gone?)));
         let carriers = self.carriers.iter().filter_map(|c| Some((c.party(), c.gone?)));
         board.have_ended(|who| matches!(who, Party::Merchant(_)), houses.chain(carriers).filter(|o| !night.books.purses_of(o.0).is_empty()));
         let towns = self.fresh.routes.iter().map(|r| r.0.index() + 1).max().unwrap_or(0).max(board.towns.len());

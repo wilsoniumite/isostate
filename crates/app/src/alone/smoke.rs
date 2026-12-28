@@ -798,8 +798,7 @@ fn coin_goes_round() -> Result<String, String> {
         if still > A_TRIFLE * all && still > then { return Err(format!("coin gets stuck: {still:.0} of {all:.0} pounds have not moved for a year and belong to {}; a year ago it was {then:.0}", super::coin::in_words(w))); }
     }
     // Whoever is no more is out of the books within a year and a day, and a few weeks. Before that there are those whose customers have still to pay.
-    let gone = |longer_than: i32| world::over::left(world.books(), world.board(), world.today(), longer_than);
-    let (never, soon) = (gone(world::books::A_YEAR_AND_A_DAY + 21), gone(60));
+    let (never, soon) = (world.left(world::books::A_YEAR_AND_A_DAY + 21), world.left(60));
     if never.who > 0 { return Err(format!("{} who have been gone for more than a year still have {} purses, {} stores and {} promises, with {:.0} pounds", never.who, never.purses, never.stores, never.promises, never.coin.to_f64())); }
     if soon.coin.to_f64() > 0.01 * all { return Err(format!("{:.0} of {all:.0} pounds lie with {} who have been gone for two months", soon.coin.to_f64(), soon.who)); }
     let [there, owned, busy] = yards(&world);

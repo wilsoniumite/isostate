@@ -485,8 +485,8 @@ impl Trade {
     }
 }
 
-/// Days after which a house that has ended sends after the others what was still on the road to it.
-pub(crate) const GOODS_FOLLOW: i32 = 3;
+/// Days after which a house that has ended sends after the others what was still on the road to it. Its books are gone through from the day after (`world::over`).
+const GOODS_FOLLOW: i32 = 3;
 
 impl House {
     /// Goods that come in after a house has ended go after the others, to the shop that took those over. For its coin, for what it owes and for what its customers owe it, one

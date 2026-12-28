@@ -3,6 +3,7 @@
 
 use super::Command;
 use super::args::Args;
+use super::counted::Counts;
 use super::edits::Edits;
 use super::figures::{Column, Marks, Paper, Row, USUAL, short};
 use super::names::{Plain, Telling, written};
@@ -11,7 +12,7 @@ use super::stopwatch::{self, Sheet as Watched};
 use crate::pace::now;
 use base::*;
 use board::{Board, Edit, EditWhat};
-use record::{Record, Sight};
+use record::Sight;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -35,7 +36,11 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       Without any, the usual fourteen
   --also NAME         a column beside the usual ones
   --every N           prints only every Nth year; the file has them all
-  --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets
+  --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets; and beside it
+                      FILE.vitals.csv, one line of counts for each year: how the country does by the
+                      goals of its first century, what is out of joint, and whether the program stays
+                      well. A game that is played has the same in its folder. Where a figure is a mean
+                      over the months that file has the whole year's, and the sheet has December's
   --marks             a fingerprint of the whole region at the end of each year. Two runs
                       are the same history for as long as theirs agree. With --out two more: of
                       all that the record tells, which stays when the same things are only kept in
@@ -179,7 +184,7 @@ fn run(args: &mut Args) -> Result<(), String> {
 
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
     print_head(&paper.heads);
-    let mut record = Record::default();
+    let mut counts = Counts::begin(&world, asked.out.as_ref().map(|out| out.with_extension("vitals.csv")));
     let last = asked.days.map_or_else(|| Day::of(asked.to, Month(0), 1), |n| world.today() + 1 + n);
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut stopped = None;
@@ -199,29 +204,25 @@ fn run(args: &mut Args) -> Result<(), String> {
                 break;
             }
         };
-        if !edits.is_empty() { record.edited(day); }
+        if !edits.is_empty() { counts.record.edited(day); }
         if let Some(least) = asked.news { tell(&done.happenings, least, &setup, world.board()); }
 
         let at = now();
-        record.tell(done.happenings);
-        if done.month_end {
-            let seen = sight(&world);
-            let _step = watch!("a month recorded");
-            record.take(&seen);
-        }
+        counts.evening(&world, done.happenings);
         keeping += at.elapsed().as_secs_f64();
 
         if day.is_year_end() || asked.days.is_some() && day + 1 >= last {
             let row = Row {
                 year: day.year(),
                 seconds: living,
-                mark: asked.marks.then(|| Marks::of(&world, &record, day.year(), &mut said)),
-                values: asked.columns.iter().map(|c| c.value(&record, world.board(), day)).collect(),
+                mark: asked.marks.then(|| Marks::of(&world, &counts.record, day.year(), &mut said)),
+                values: asked.columns.iter().map(|c| c.value(&counts.record, world.board(), day)).collect(),
             };
             let print = (row.year - calendar::FIRST_YEAR) % asked.every == 0 || day + 1 >= last;
             if print { print_row(&row); }
             if asked.stopwatch {
-                if !asked.marks { drop(world.keep_year()); }
+                // At the end of a year it was written already.
+                if !day.is_year_end() { drop(world.keep_year()); }
                 watched.year(row.year, print);
             }
             paper.rows.push(row);
@@ -235,6 +236,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if asked.marks { Paper::write_told(out, &said)?; }
     }
     if asked.days.is_none() { speed(&paper, keeping); }
+    counts.end();
     if asked.stopwatch {
         watched.end();
         stopwatch::lists(&world);
@@ -323,13 +325,12 @@ fn print_row(row: &Row) {
     println!("{} {:>7.2}{cells}{mark}", row.year, row.seconds);
 }
 
-/// Against the bar of page 21: the slowest year under six seconds, and three the aim.
+/// By the clock, so it says as much of who else is at work on the computer. Whether a year grows dearer for each head, `counted` says.
 fn speed(paper: &Paper, keeping: f64) {
     let Some(slowest) = paper.rows.iter().max_by(|a, b| a.seconds.total_cmp(&b.seconds)) else { return };
     let all: f64 = paper.rows.iter().map(|r| r.seconds).sum();
     let many = paper.rows.len() as f64;
-    let verdict = if slowest.seconds <= 3.0 { "within the aim of three seconds" } else if slowest.seconds <= 6.0 { "within the bar of six seconds" } else { "over the bar of six seconds" };
-    println!("\n{many:.0} years in {all:.1} s, {:.2} s a year; the slowest, {}, took {:.2} s: {verdict}", all / many, slowest.year, slowest.seconds);
+    println!("\n{many:.0} years in {all:.1} s, {:.2} s a year; the slowest, {}, took {:.2} s", all / many, slowest.year, slowest.seconds);
     println!("remembering them took {:.2} s a year beside that", keeping / many);
 }
 
@@ -385,7 +386,7 @@ fn books(world: &World, setup: &Setup) {
     let [open, places] = [[books.purses().count(), books.stores().count()], [books.rows()[0], books.rows()[1]]];
     println!("  open purses and stores: {} and {}, in lists of {} and {}", open[0], open[1], places[0], places[1]);
     for (longer_than, word) in [(0, "in all"), (world::books::A_YEAR_AND_A_DAY + 21, "gone for more than a year")] {
-        let l = world::over::left(books, world.board(), world.today(), longer_than);
+        let l = world.left(longer_than);
         println!("  still in the books though they are no more, {word}: {}, with {} purses, {} stores, {} promises, {:.2} pounds of coin and {:.2} of debts", l.who, l.purses, l.stores, l.promises, l.coin.to_f64(), l.owes.to_f64());
     }
 
@@ -572,15 +573,7 @@ fn debts(world: &World, setup: &Setup) {
     println!("\n  {} works with more than one step under their roof", several.len());
     for line in several.iter().take(12) { println!("    {line}"); }
 
-    let gone = |who: Party| match who {
-        Party::Nobody => true,
-        Party::Works(id) => board.works.get(id).is_some_and(|w| w.state == board::WorksState::Gone),
-        Party::Firm(id) => board.firms.get(id).is_some_and(|f| f.gone.is_some()),
-        Party::Group(id) => board.groups.get(id).is_some_and(|g| g.gone.is_some()),
-        Party::Bank(id) => board.banks.get(id).is_some_and(|b| b.gone.is_some()),
-        Party::Farms(town) | Party::Council(town) => board.towns.get(town).is_some_and(|t| t.gone.is_some()),
-        _ => false,
-    };
+    let gone = world.gone();
     let kind = |who: Party| format!("{who:?}").split('(').next().unwrap_or("").to_string();
     let mut left: BTreeMap<String, (usize, f64)> = BTreeMap::new();
     let mut add = |what: String, much: f64| {
@@ -588,9 +581,11 @@ fn debts(world: &World, setup: &Setup) {
         l.0 += 1;
         l.1 += much;
     };
-    for (_, p) in books.purses().filter(|(_, p)| gone(p.owner) && p.coin.is_some()) { add(format!("{}: purses, pounds", kind(p.owner)), p.coin.to_f64()); }
-    for (_, s) in books.stores().filter(|(_, s)| gone(s.owner) && !s.goods.is_empty()) {
-        add(format!("{}: stores, tonnes", kind(s.owner)), s.goods.iter().map(|(g, a)| a.to_f64() * setup.facts.goods[*g].weight_t).sum());
+    // Also those with nothing in them, which are what fills the books of an old country.
+    let with = |empty: bool| if empty { " with nothing in them" } else { "" };
+    for (_, p) in books.purses().filter(|(_, p)| gone(p.owner)) { add(format!("{}: purses{}, pounds", kind(p.owner), with(!p.coin.is_some())), p.coin.to_f64()); }
+    for (_, s) in books.stores().filter(|(_, s)| gone(s.owner)) {
+        add(format!("{}: stores{}, tonnes", kind(s.owner), with(s.goods.iter().all(|g| !g.1.is_some()))), s.goods.iter().map(|(g, a)| a.to_f64() * setup.facts.goods[*g].weight_t).sum());
     }
     for (_, d) in books.deals() {
         if let Terms::Loan { owed, .. } | Terms::Savings { owed } = d.terms {
@@ -599,18 +594,10 @@ fn debts(world: &World, setup: &Setup) {
         }
     }
     for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && gone(s.holder)) { add(format!("{}: sites, square metres", kind(s.holder)), s.edge.area_m2()); }
-    let since = |who: Party| match who {
-        Party::Works(id) => Some(board.works[id].since),
-        Party::Firm(id) => board.firms[id].gone,
-        Party::Group(id) => board.groups[id].gone,
-        Party::Bank(id) => board.banks[id].gone,
-        Party::Farms(town) | Party::Council(town) => board.towns[town].gone,
-        _ => None,
-    };
     let mut purses: Vec<(f64, String)> = books
         .purses()
         .filter(|(_, p)| gone(p.owner) && p.coin.is_some())
-        .map(|(_, p)| (p.coin.to_f64(), format!("{:?} of {:?}, gone since {}", p.owner, p.home, since(p.owner).map_or("ever".to_string(), written))))
+        .map(|(_, p)| (p.coin.to_f64(), format!("{:?} of {:?}{}", p.owner, p.home, board.gone_since(p.owner).map_or(String::new(), |d| format!(", gone since {}", written(d))))))
         .collect();
     purses.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     println!("\n  What belongs to somebody who is no more");
