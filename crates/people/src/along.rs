@@ -174,8 +174,7 @@ impl Group {
         let Goes { phase, temper, sums, means, habits, days, known_since } = goes;
         self.coming.unpacks = Some(SOME_DAY);
         if !new {
-            // Not taken along so far: their hours, and what they pay in taxes.
-            self.sums.joins(Sums { able: Default::default(), taken: 0.0, ..sums });
+            self.sums.joins(sums);
             return;
         }
         (self.phase, self.temper) = (phase, temper);

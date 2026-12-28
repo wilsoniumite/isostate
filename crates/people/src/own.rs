@@ -52,9 +52,14 @@ impl Own {
         for w in work { w.1 *= by; }
         (*over, *beyond) = (*over * by, *beyond * by);
     }
-    /// What there is to do on the ground of both, and what an hour of it bears, they see when they next go round it.
+    /// They go on with what each of them does, the best paid first, as it was with each. What is left undone and how full the larder is they see
+    /// together when they next go round.
     pub fn joins(&mut self, theirs: &Own) {
-        let Own { over, beyond, work: _, misses: _, food: _, hour: _ } = self;
+        let Own { work, over, beyond, misses: _, food: _, hour: _ } = self;
+        for ((pays, hours), t) in work.iter_mut().zip(theirs.work) {
+            let all = *hours + t.1;
+            if all > 0.0 { (*pays, *hours) = ((*pays * *hours + t.0 * t.1) / all, all); }
+        }
         (*over, *beyond) = (*over + theirs.over, *beyond + theirs.beyond);
     }
 }

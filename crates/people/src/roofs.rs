@@ -81,13 +81,12 @@ impl Roofs {
         let Roofs { farm, street, wants, raises, put_in, mends, of_masons, lodged, out, pays_off, builds: _, ordered: _, serves: _, since: _ } = self;
         for x in farm.iter_mut().chain(street).chain([wants, of_masons, pays_off, raises, mends, put_in, lodged, out]) { *x *= by; }
     }
-    /// They go on with one house, whichever of them had begun one. How many hours they give to it and to the old ones they say in their next week, and
-    /// how many of them live with a master; and what is to be paid on the houses is read in the books then.
+    /// They go on with one house, whichever of them had begun one. How many of all of them live with a master is asked in their next week.
     pub fn joins(&mut self, theirs: &Roofs) {
-        let Roofs { farm, street, wants, put_in, of_masons, lodged, out, builds, ordered, since, raises: _, mends: _, pays_off: _, serves: _ } = self;
+        let Roofs { farm, street, wants, raises, put_in, mends, of_masons, lodged, out, pays_off, builds, ordered, since, serves: _ } = self;
         let t = theirs;
         for (x, y) in farm.iter_mut().zip(t.farm).chain(street.iter_mut().zip(t.street)) { *x += y; }
-        for (x, y) in [(wants, t.wants), (of_masons, t.of_masons), (put_in, t.put_in), (lodged, t.lodged), (out, t.out)] { *x += y; }
+        for (x, y) in [(wants, t.wants), (of_masons, t.of_masons), (pays_off, t.pays_off), (raises, t.raises), (mends, t.mends), (put_in, t.put_in), (lodged, t.lodged), (out, t.out)] { *x += y; }
         *builds = builds.or(t.builds);
         *ordered = ordered.or(t.ordered);
         *since = match (*since, t.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
