@@ -386,7 +386,9 @@ fn fields_let_again() -> Result<String, String> {
         let (today, luck) = (Day(d), luck.nth(d as i64));
         // In some years the farms have coin and in others none.
         if d / 1000 % 2 == 0 && d % 30 == 0 { b.act(BookAct::Coin { purse: pays, coin: Coin(200 * ONE) }, today); }
-        b.fall_due(today);
+        for deal in b.fall_due(today).into_iter().map(|k| b.deal(k.deal)) {
+            if let Terms::Lease { a_month, .. } = deal.terms && deal.behind.0 > a_month.0 * RENT_STANDS { return Err(format!("on day {d} {:.2} pounds are behind on a rent of {:.2} a month", deal.behind.to_f64(), a_month.to_f64())); }
+        }
         let of = |b: &Books, lord: Party| { let mut his: Vec<_> = all(b).into_iter().filter(|l| l.1 == lord).collect(); his.sort_by_key(|l| (l.3, l.0)); his };
         for lord in lords.iter().filter(|_| d % 7 == 0) {
             let Some((id, _, m2, Some(until))) = of(&b, lord.0).first().copied().filter(|l| l.3.is_some_and(|u| u - today < 120)) else { continue };
@@ -412,8 +414,6 @@ fn fields_let_again() -> Result<String, String> {
         if now.iter().map(|l| l.2).sum::<i64>() != whole { return Err(format!("on day {d} {} square metres are let, and {whole} were at first", now.iter().map(|l| l.2).sum::<i64>())); }
         for l in &lords { most = most.max(now.iter().filter(|x| x.1 == l.0).count()); }
         if most > 2 { return Err(format!("on day {d} a landlord has {most} leases with the farms of one town")); }
-        // A quarter's rent is added on the day itself, and what is older is struck out with it.
-        if let Some((id, ..)) = now.iter().find(|l| { let d = b.deal(l.0); matches!(d.terms, Terms::Lease { a_month, .. } if d.behind.0 > a_month.0 * (RENT_STANDS + 6) * 2) }) { return Err(format!("on day {d} {} pounds of rent are behind on {id:?}", b.deal(*id).behind.to_f64())); }
     }
     if let_again < 50 { return Err(format!("only {let_again} lots were let again in a hundred years")); }
     Ok(format!("{let_again} lots let again in a hundred years, on {most} leases at the most for each landlord"))
