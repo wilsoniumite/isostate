@@ -177,7 +177,8 @@ impl Rows {
             let many = if self.day - start.day <= days { (l.each.len() + was.each.len()) as f64 / 2.0 } else { l.each.len() as f64 };
             let each = days.max(1) as f64 * many.max(1.0);
             let steps: Vec<(&str, Option<f64>)> = l.steps.iter().map(|s| (*s, watched.of(s).map(|t| t * 1.0e6 / each))).collect();
-            let costs = if days == 0 || steps.is_empty() { String::new() } else { format!("{:>8.1}  {}", steps.iter().filter_map(|s| s.1).sum::<f64>(), steps.iter().map(|(name, us)| us.map_or(format!("{name} ?"), |us| format!("{name} {us:.1}"))).collect::<Vec<_>>().join(", ")) };
+            let all = steps.iter().filter_map(|s| s.1).reduce(|a, b| a + b).map_or(String::new(), |us| format!("{us:.1}"));
+            let costs = if days == 0 || steps.is_empty() { String::new() } else { format!("{all:>8}  {}", steps.iter().map(|(name, us)| us.map_or(format!("{name} ?"), |us| format!("{name} {us:.1}"))).collect::<Vec<_>>().join(", ")) };
             println!("  {:<18}{:>9}{:>9}{:>10}{:>10}{:>8}{:>10}{:>10}{:>10}  {:<46}{costs}", l.name, l.long, l.each.len(), short(l.mean()), short(l.middle()), l.below(half), was.each.len(), short(was.mean()), short(was.middle()), l.of);
             if l.each.is_empty() || was.each.is_empty() { continue; }
             for (which, now, then) in [("on the mean", l.mean(), was.mean()), ("in the middle", l.middle(), was.middle())] {

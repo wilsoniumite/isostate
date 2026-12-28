@@ -32,6 +32,26 @@ It prints what the beginning took, and for each year every step of a day: second
 * **`iso-run view --flight`** does the same for the picture: once round a place, down and up again.
 * A figure of speed is taken with the shipped program (`--profile shipped`), old and new alike.
 
+## What a row stands for
+
+`iso-run rows`, Stella's country (0.17.0) on 23 June 1854 beside itself at the end of 1751 (28 December 2026, branch `try/shape-1`). There were 664,000 people then and 2.84 million now. Hollow: less than half of what the middle one stood for in 1751.
+
+| List | Rows then | Rows now | One stands for, on the mean | Hollow now |
+|---|---|---|---|---|
+| groups | 2,721 | 5,718 | 244, now 497 people | 1,430 |
+| markets | 28 | 76 | 2,300, now 2,998 people in its streets; the middle one 2,174, now 824 | 46 |
+| works | 1,886 | 15,071 | 2.9, now 2.1 hands | 7,765 |
+| firms | 1,899 | 19,229 | 2.9, now 1.6 hands | 13,151 |
+| shelves of merchants | 62,281 | 336,543 | 115, now 781 pounds sold a year | 3,194 |
+| holdings on tracts | 262,038 | 355,850 | 42, now 31 hectares; the middle one 17, now 2.6 | 211,787 |
+| pieces of way | 12,040 | 25,712 | 2.6, now 1.0 kilometres | 20,074 |
+| open purses | 40,536 | 1,379,976 | 57, now 30 pounds; more than half are empty | |
+| promises of work | 17,375 | 126,886 | 4.0, now 1.5 hands | 83,380 |
+| leases of land | 3,428 | 988,041 | 8, now 40 pounds a year | |
+| savings | 744 | 525,793 | 511, now 49 pounds | 485,000 |
+
+Purses, stores, leases and savings grew so because whoever was gone never left the books; since `what_is_over` (FORM 55) he does, and nobody has weighed a late country since. The rest is what the next steps are about.
+
 ## Where a day goes
 
 Version 0.17.0 (1aa00446; finer steps from d816cbc90). Stella's country, thousandths of a second of work on one thread for a day, the mean of seven; single figures may be off by a seventh. The last column is the same day with the ten cuts as they were first tried (branch `look/hot-lands-speed`).
