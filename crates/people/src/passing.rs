@@ -350,8 +350,12 @@ impl People {
         };
         (theirs.skill, theirs.learnt, theirs.school, theirs.childhood, theirs.fresh) = (p.skill, p.learnt, p.school, p.childhood, fresh);
         // They take rooms where those of their kind have theirs, and find their work where these have it. What the dead have left is handed on where
-        // they died. Whoever comes along with his land leaves neither his house nor his work nor his dead.
-        if p.why != PassWhy::District { (theirs.inside, theirs.near, theirs.died) = (1.0 - village, g.means.near, g.means.died); }
+        // they died. And how long they have gone hungry is asked by whoever wonders whether to give up a place: they have given up theirs, and wait here as long
+        // as anybody. How thin they are they bring along.
+        // Whoever comes along with his land leaves neither his house nor his work nor his dead, and has been hungry for as long as he was.
+        if p.why != PassWhy::District {
+            (theirs.inside, theirs.near, theirs.died, theirs.hungry_months) = (1.0 - village, g.means.near, g.means.died, g.means.hungry_months);
+        }
         // Only couples put off children.
         if wives <= 0.0 { theirs.put_off = 0.0; }
         if first { g.means = theirs; } else { g.means.joins(&theirs, part, of_wives, look.given(&HUNGRY_UNDER) as f32); }
