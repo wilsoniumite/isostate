@@ -215,7 +215,8 @@ pub fn allows(line: &Line, town: TownId, look: &Look, wish: f64) -> Option<(f64,
     let turned = [false, true].into_iter().filter_map(|lifts| {
         let lacks = must().filter(|h| is_engine(h) && h.lifts == lifts).map(|h| (h.part * (wish - could(h, h.hours / year)).max(0.0), h.good));
         let (all, most) = lacks.fold((0.0, None::<(f64, GoodId)>), |(all, most), one| (all + one.0, if most.is_none_or(|m| one.0 > m.0) { Some(one) } else { most }));
-        Some((wish - all, most?.1))
+        // The parts come to one but for the last figure of the sum, and what two of them lack together can be a hair more than all that he wishes.
+        Some(((wish - all).max(0.0), most?.1))
     });
     things.chain(turned).filter(|a| a.0 < wish).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))
 }
