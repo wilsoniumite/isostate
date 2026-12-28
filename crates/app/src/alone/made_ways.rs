@@ -695,7 +695,7 @@ fn the_best(world: &World, setup: &Setup, kind: &str, top: usize, walk: usize) -
             println!("      walked: {:.1} km, {climb:.0} m up and down, {} pounds ({:.0} hours a metre), leaves {} a year. {end:?}", long / 1000.0, n(cost), cost / long.max(1.0) / s.hour.max(1e-9), n(a_year));
         }
         for g in s.goods.iter().take(8) {
-            println!("        {:<24} goes {:>8}, {:>8} at the toll, {:>8} at none; used there {:>8}, in vain {:>8}; {:.2} a tonne cheaper, {:.2} where it is dear", setup.facts.goods[g.good].name, n(g.goes), n(g.then[0]), n(g.then[1]), n(g.used), n(g.vain), g.gap, g.dear);
+            println!("        {:<24} goes {:>8}, {:>8} at the toll, {:>8} at none; used there {:>8}; {:.2} a tonne cheaper, {:.2} where it is dear", setup.facts.goods[g.good].name, n(g.goes), n(g.then[0]), n(g.then[1]), n(g.used), g.gap, g.dear);
         }
     }
     Ok(())
