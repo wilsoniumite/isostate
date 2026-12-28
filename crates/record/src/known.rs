@@ -1,7 +1,7 @@
 //! What a town is known for beyond its own fields, and what the paper says of a country on its first
 //! evening. Read from the board, like everything that is noticed here.
 
-use crate::{At, MeasureId, Record, Sight, ask, papers};
+use crate::{At, MeasureId, Record, Sight, ask, scale};
 use base::*;
 use board::{Happening, Thing, What};
 use facts::Catalogue;
@@ -79,7 +79,7 @@ pub(crate) fn begins(r: &mut Record, s: &Sight) {
     let (all, in_towns) = s.board.towns_alive().fold((0.0, 0.0), |n, (_, t)| (n.0 + t.everybody() as f64, n.1 + t.people as f64));
     if all < 1.0 { return; }
     // Large enough to slide in, and never one of the great events of its decade.
-    let weight = papers::weight_of(1.8);
+    let weight = scale::weight_of(1.8);
     let tell = |of: Vec<Thing>, at: Option<Spot>, said: Said, because: Option<Said>| Happening { day: s.day, what: What::TownOvertook, of, at, said, because, weight };
     let mut new = Vec::new();
     // Each good once: that a second town sends the same away says nothing new about the country.

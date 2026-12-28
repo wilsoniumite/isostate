@@ -41,6 +41,7 @@ mod codes;
 mod family;
 mod fold;
 mod gather;
+mod heaps;
 mod known;
 mod lately;
 pub mod like;
@@ -53,6 +54,7 @@ mod pack;
 mod pairs;
 mod papers;
 mod place;
+mod scale;
 mod steady;
 mod story;
 mod then;
@@ -62,6 +64,7 @@ mod turns;
 pub mod twins;
 
 pub use chronicle::{Beside, Chronicle};
+pub use heaps::MANY;
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
 pub use then::NOT_PUT_BACK;
@@ -239,6 +242,8 @@ impl Record {
     pub fn known_for(&self, sight: &Sight, town: TownId) -> Option<GoodId> { known::known_for(self, sight, town) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
+    /// How large a piece of news something is that was told, on the one scale of all news (`scale`): from 1 on it is worth a headline.
+    pub fn how_large(&self, h: &Happening) -> f32 { self.told.size_of(h, false) }
     /// What happened after one day and up to another.
     pub fn between(&self, from: Day, to: Day) -> &[Happening] { self.told.between(from, to) }
     /// Everything that names a thing, oldest first.

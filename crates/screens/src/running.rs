@@ -80,6 +80,7 @@ pub(crate) struct Worked {
     /// The record up to the day looked at.
     pub so_far: Once<Record>,
     pub news: Once<Vec<Item>>,
+    pub failed: Once<pages::money::Failed>,
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
     pub saving: pages::card_way::Reckoned,

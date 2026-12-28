@@ -6,7 +6,8 @@
 use crate::gather::{Figures, Heap, gather};
 use crate::pack::{Kind, Packed, Sheet, Tile, bind, columns, is_kept, is_pairs, kind, pack};
 use crate::place::{self, Level};
-use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, known, linked, marks, pairs};
+use crate::scale::{self, Country};
+use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, heaps, known, linked, marks, pairs};
 use base::*;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -32,12 +33,14 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
         marks::of_old(r, s);
         known::begins(r, s);
     }
+    r.told.stands(Country::of(s));
     r.family.take(&s.land);
     let mut figures = gather(s);
     linked::fill(r, s, &mut figures);
     // The first month of a year is written whole, and the others beside it.
     let page = month(day, r.months.iter().find(|p| p.day.year() == day.year() && p.base.is_none()), &figures, s);
     r.months.push(page);
+    marks::price_of_a_town(r, s);
 }
 
 /// A month by itself, on a page that stands on no other.
@@ -53,6 +56,10 @@ pub(crate) fn again(r: &mut Record, s: &Sight) {
 pub(crate) fn take(r: &mut Record, s: &Sight) {
     let day = s.day;
     so_far(r, s);
+    // What was told of the month until now stood by itself. The small ones are added up.
+    let country = Country::of(s);
+    let before = Day::of_month_count(day.month_count()) - 1;
+    r.told.put_after(before, |month| heaps::add_up(month, |h| scale::size(h, false, &country), day));
     if day.is_year_end() {
         let page = year(r, day, |page| Some((MeasureId::of("price_level")?, linked::close(r, page, s.facts.wares.len())? as f32)));
         r.years.push(page);

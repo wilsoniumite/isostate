@@ -557,7 +557,7 @@ impl Bank {
             self.door = Door::Open;
             self.short_since = None;
             tray.book(who, 0, BookAct::Unshut { bank: me });
-            tray.tell(self.said_of(look, me, Said::new("banks.opens_again").with(Arg::Town(self.town)), None, 3.0));
+            tray.tell(self.said_of(look, me, Said::new("banks.opens_again").with(Arg::Town(self.town)).with(Arg::Coin(owes)), None, 3.0));
             return;
         }
 
@@ -581,7 +581,7 @@ impl Bank {
             left -= pays;
             if first {
                 let part = Arg::Number(pays.to_f64() / w.claims.to_f64().max(1.0), Unit::Share);
-                tray.tell(self.said_of(look, me, Said::new("banks.first_dividend").with(Arg::Town(self.town)).with(part), None, 1.5));
+                tray.tell(self.said_of(look, me, Said::new("banks.first_dividend").with(Arg::Town(self.town)).with(part).with(Arg::Coin(pays)), None, 1.5));
             }
         }
         self.winding = Some(w);
@@ -661,7 +661,7 @@ impl Bank {
         self.gone = Some(look.day);
         self.winding = None;
         let paid = Arg::Number((w.paid.to_f64() / w.claims.to_f64().max(1.0)).clamp(0.0, 1.0), Unit::Share);
-        tray.tell(self.said_of(look, me, Said::new("banks.wound_up").with(Arg::Town(self.town)).with(paid), Some(Said::new("banks.wound_up.took").with(Arg::Year(w.since.year()))), 2.0));
+        tray.tell(self.said_of(look, me, Said::new("banks.wound_up").with(Arg::Town(self.town)).with(paid).with(Arg::Coin((w.claims - w.paid).at_least_none())), Some(Said::new("banks.wound_up.took").with(Arg::Year(w.since.year()))), 2.0));
     }
 
     fn said_of(&self, look: &Look, me: BankId, said: Said, because: Option<Said>, weight: f32) -> Happening {
