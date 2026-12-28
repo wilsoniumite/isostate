@@ -423,6 +423,20 @@ fn over_and_gone() -> Result<String, String> {
     for n in 40..45 { if b.purse(b.purses_of(house(n))[0]).home != TownId(1) { return Err(format!("the first purse of house {n} is not the one that it was given first")); } }
     let wrong = b.check(facts).into_iter().find(|f| f.what != "books.fault.coin_out_of_nowhere");
     if let Some(f) = wrong { return Err(format!("with old places given to others: {} {:?} {}", f.what, f.who, f.by)); }
+
+    // One without a penny ends who owes two landlords rent, and a neighbour more than that, and whose two customers have still to pay. The landlords come first, and each has one of the two.
+    let mut b = Books::new(facts);
+    let purse: Vec<PurseId> = (0..6u32).map(|n| b.open_purse(house(n), TownId(0))).collect();
+    let rent = |a_month: Coin| Terms::Lease { what: world::books::Leased::Rooms { street: StreetId(0), rooms: 1 }, a_month };
+    let bill = |owed: Coin| Terms::Trust { owed, good: GoodId(0), backs: Vec::new() };
+    for (n, terms) in [(1, rent(Coin(15 * ONE))), (2, rent(Coin(15 * ONE))), (3, bill(Coin(100 * ONE)))] { b.act(BookAct::Agree(deal(n, house(0), purse[0], house(n as u32), purse[n as usize], terms, None)), Day(0)); }
+    for n in [4, 5] { b.act(BookAct::Agree(deal(n, house(n as u32), purse[n as usize], house(0), purse[0], bill(Coin(20 * ONE)), Some(Day(300)))), Day(0)); }
+    for day in 1..70 { b.fall_due(Day(day)); }
+    for act in b.winds_up(house(0), After::Nobody(None), false, Day(70)) { b.act(act, Day(70)); }
+    for n in [1, 2] {
+        let has: i64 = b.is_owed(house(n)).into_iter().filter(|d| b.deal(*d).from != house(0)).map(|d| if let Terms::Trust { owed, .. } = b.deal(d).terms { owed.0 } else { 0 }).sum();
+        if has != 20 * ONE { return Err(format!("landlord {n} of one who ended has {:.2} pounds of what others owed that one, and not 20", Coin(has).to_f64())); }
+    }
     Ok(format!("eight houses of twelve were out of the books after {} days; those who owned them had {:.0} pounds, and {:.0} were lost to others", last - ended, rest.to_f64(), Coin(lost).to_f64()))
 }
 

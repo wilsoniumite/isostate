@@ -467,8 +467,13 @@ impl Bank {
         let who = Party::Bank(me);
         let years = look.given(&given::WINDS_UP);
         for c in &mut self.called {
-            // Of a lender who is no more nobody can say whose it would be.
-            c.lenders.retain(|l| !look.books.purses_of(l.0).is_empty());
+            // What a lender has lost who has moved in with others is theirs. Where nobody goes on in his place his part is asked of nobody any more, and is no other lender's.
+            let gone = |who: Party| look.books.purses_of(who).is_empty();
+            for l in &mut c.lenders { while gone(l.0) && let Some(next) = look.board.goes_on(l.0) { l.0 = next; } }
+            let sum = |of: &[(Party, f64)]| of.iter().map(|l| l.1).sum::<f64>();
+            let all = sum(&c.lenders);
+            c.lenders.retain(|l| !gone(l.0));
+            c.left = c.left.share(sum(&c.lenders) / all);
             let parts: u32 = c.owners.iter().map(|o| o.1).sum();
             let left = c.left.to_f64();
             for (owner, part, most) in &mut c.owners {

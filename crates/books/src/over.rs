@@ -88,6 +88,9 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
     }
 
     let mut coin: i64 = purses.iter().map(|p| can_pay(b, *p).0).sum();
+    // He hires and rents nothing any more, whether it is paid or not. But a lease that has ended can be paid with nothing, and whoever ends first is paid first out of the
+    // same purse: so these end when all that there is has been shared out, coin and claims.
+    let mut ends: Vec<BookAct> = Vec::new();
     for rank in debts.chunk_by_mut(|x, y| x.rank == y.rank) {
         let due: i64 = rank.iter().map(|d| d.left).sum();
         if due <= coin {
@@ -104,8 +107,7 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
             let share = share.min(d.left);
             if share > 0 { acts.push(BookAct::Settle { deal: d.id, coin: Coin(share) }); }
             d.left -= share;
-            // He hires and rents nothing any more, whether it is paid or not.
-            if d.rank < Rank::Lenders { acts.push(BookAct::End { deal: d.id }); }
+            if d.rank < Rank::Lenders { ends.push(BookAct::End { deal: d.id }); }
         }
     }
 
@@ -119,6 +121,7 @@ pub(crate) fn winds_up(b: &Books, who: Party, after: After, late: bool, day: Day
             }
         }
         // What is left of him goes its way when nobody has a claim on it any more, the next time that this is asked.
+        acts.extend(ends);
         if late { acts.extend(debts.iter().filter(|d| d.left > 0).map(|d| BookAct::WriteOff { deal: d.id, coin: Coin(d.left) })); }
         return acts;
     }
