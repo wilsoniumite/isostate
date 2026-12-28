@@ -995,14 +995,13 @@ fn masters() -> Result<String, String> {
 fn nothing_runs_away() -> Result<String, String> {
     const YEARS: i32 = 2;
     let setup = common()?.starting(Start::HalfSettled);
-    world::echo::listen();
     let mut world = begun(&setup)?;
-    world::echo::sums();
+    let mut year = super::echo::Year::listen(&mut world);
     let facts = setup.facts.clone();
     let first = super::worth::prices_of(&world, &setup)?;
     let (mut mad, mut went_round) = (super::dear::Alarm::default(), String::new());
     for _ in 0..YEARS {
-        let mut year = super::echo::Year::default();
+        year.again();
         loop {
             let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
             if done.month_end { mad.month(&world, &facts, &first); year.month(&world, &facts); }
@@ -2149,7 +2148,7 @@ impl Drop for Folder {
 /// In the made-up country of `iso-run together`: where everybody believes the prices of today nothing is ever begun, and where
 /// each is wrong in a way of his own all three stand in most of the lives it could have.
 fn wrong_founders() -> Result<String, String> {
-    use world::works::together::{Trial, live};
+    use super::made_up::{Trial, live};
     let lives = |spread: f64| {
         let mut givens = Givens::default();
         givens.set(judging::HOPES_DIFFER.key, spread);

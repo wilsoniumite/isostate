@@ -250,7 +250,7 @@ impl Works {
         if let Some(size) = joins && has > 0 {
             let small = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.small).flat_map(|w| &w.lines).filter(|l| l.cold.is_none());
             let (shops, all) = small().fold((0u32, 0.0), |s, l| (s.0 + l.count, s.1 + l.size));
-            if shops > 0 { return (has as f64 * (size * shops as f64 / all.max(1e-9)).round().max(1.0) / shops as f64).clamp(1.0, 1.0e6) as u32; }
+            if shops > 0 { return judging::parts_for(has, shops, size * shops as f64 / all.max(1e-9)); }
         }
         let stands = f.works.iter().map(|w| self.works[*w].standing()).sum::<f64>().max(f.worth);
         if has == 0 || stands <= 0.0 { 1000 } else { (has as f64 * coin / stands).clamp(1.0, 1.0e6) as u32 }

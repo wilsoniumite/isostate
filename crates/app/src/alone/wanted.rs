@@ -3,13 +3,14 @@
 
 use super::Command;
 use super::edits::Edits;
+use super::in_vain::{self, InVain};
 use super::names::written;
 use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use facts::{Catalogue, Ware};
 use std::collections::BTreeMap;
-use world::{World, unmade, unmet};
+use world::{World, unmade};
 
 pub(crate) const WANTED: Command = Command {
     name: "wanted",
@@ -73,10 +74,9 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     })?;
     let edits = Edits::from(args)?;
     args.done()?;
-    unmet::listen();
     unmade::listen();
     let mut world = begin(&setup)?;
-    unmet::sums();
+    let vain = InVain::listen(&mut world);
     let facts = setup.facts.clone();
     let last = Day::of(to, Month(0), 1);
     let mut b = Books { rows: BTreeMap::new(), stories: vec![Story::default(); facts.goods.len()], towns: BTreeMap::new(), thoughts: Vec::new(), month: 0, weeks: Vec::new(), last: Vec::new() };
@@ -90,7 +90,7 @@ And in one week of it: asked for in vain, and what of that others than dealers h
         let today = world.today();
         let date = today.date();
         b.month = ((date.year - first_month.date().year) * 12 + date.month.0 as i32 - first_month.date().month.0 as i32) as usize;
-        if today.of_week() == 6 { week(&world, &facts, &mut b); }
+        if today.of_week() == 6 { week(&world, vain.sums(), &mut b); }
         if (today + 1).date().month != date.month { month(&world, &facts, &mut b); }
         if today.is_year_end() {
             b.thoughts.extend(unmade::thoughts());
@@ -116,23 +116,21 @@ fn cost_of(world: &World, town: TownId, good: GoodId) -> f64 {
     (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten().or(line.slow).map_or(0.0, Price::to_f64)
 }
 
-fn week(world: &World, facts: &Catalogue, b: &mut Books) {
+fn week(world: &World, sums: in_vain::Sums, b: &mut Books) {
     let mut seen: BTreeMap<(TownId, GoodId), f64> = BTreeMap::new();
-    let sums = unmet::sums();
     // The same pound is shown at every stall. So much of what each asked for in vain this week could he have paid at once.
     let mut asked: BTreeMap<Party, f64> = BTreeMap::new();
-    for ((who, town, ware), u) in &sums { if let Ware::Good(good) = facts.wares[*ware] { *asked.entry(*who).or_default() += u.vain.to_f64() * cost_of(world, *town, good); } }
+    for ((who, town, good), u) in &sums { *asked.entry(*who).or_default() += u.vain.to_f64() * cost_of(world, *town, *good); }
     let part: BTreeMap<Party, f64> = asked.into_iter().filter(|a| a.1 > 0.0).map(|(who, all)| (who, (world.books().purses_of(who).iter().map(|p| world.books().coin(*p).to_f64()).sum::<f64>() / all).min(1.0))).collect();
     let (mut told, mut could) = (0.0, 0.0);
-    for ((who, town, ware), u) in sums {
-        let Ware::Good(good) = facts.wares[ware] else { continue };
+    for ((who, town, good), u) in sums {
         let cost = cost_of(world, town, good);
         let row = b.rows.entry((town, good)).or_default();
         if row.months.len() <= b.month { row.months.resize(b.month + 1, 0.0); }
         let vain = u.vain.to_f64() * cost;
         let paid_for = vain * part.get(&who).copied().unwrap_or(0.0);
         row.months[b.month] += vain;
-        row.by[unmet::kind(who)] += vain;
+        row.by[in_vain::kind(who)] += vain;
         row.new += u.new.to_f64() * cost;
         row.had += u.had.to_f64() * cost;
         row.any += u.any.to_f64() * cost;
@@ -140,7 +138,7 @@ fn week(world: &World, facts: &Catalogue, b: &mut Books) {
         (told, could) = (told + vain, could + if matches!(who, Party::Merchant(_)) { 0.0 } else { paid_for });
         let before = seen.insert((town, good), 0.0).unwrap_or(0.0);
         seen.insert((town, good), before + vain);
-        if vain > 0.0 { let line = &world.board().wares[(town, ware)]; if let Some(p) = line.turned_away.filter(|_| cost > 0.0) { row.times = (row.times.0 + p.to_f64() / cost, row.times.1 + 1.0); } row.cost = (row.cost.0 + cost, row.cost.1 + 1.0); }
+        if vain > 0.0 { let line = &world.board().wares[(town, world.facts().ware(Ware::Good(good)))]; if let Some(p) = line.turned_away.filter(|_| cost > 0.0) { row.times = (row.times.0 + p.to_f64() / cost, row.times.1 + 1.0); } row.cost = (row.cost.0 + cost, row.cost.1 + 1.0); }
     }
     b.weeks.push((told, could));
     for (key, row) in b.rows.iter_mut() {
@@ -176,7 +174,7 @@ fn month(world: &World, facts: &Catalogue, b: &mut Books) {
     let weeks = std::mem::take(&mut b.weeks);
     let mean = |f: &dyn Fn(&(f64, f64)) -> f64| weeks.iter().map(f).sum::<f64>() / weeks.len().max(1) as f64;
     print!("{:<11}{:>9.0}{:>9.0}{:>9.0}{:>10.0}{:>9.0}{:>9.0}  ", written(world.today()), now[0], now[1], now[2], now[3], mean(&|w| w.0), mean(&|w| w.1));
-    for (n, k) in unmet::KINDS.iter().enumerate() { print!(" {k} {:.0}%", 100.0 * now[4 + n] / now[1].max(1e-9)); }
+    for (n, k) in in_vain::KINDS.iter().enumerate() { print!(" {k} {:.0}%", 100.0 * now[4 + n] / now[1].max(1e-9)); }
     println!();
 }
 
@@ -204,7 +202,7 @@ fn list(world: &World, b: &Books, top: usize, months: std::ops::Range<usize>, by
     for ((town, good), pounds) in largest(b, top, months) {
         let r = &b.rows[&(town, good)];
         let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
-        let who: Vec<String> = unmet::KINDS.iter().zip(r.by).filter(|x| x.1 > 0.05 * r.all()).map(|(k, x)| format!("{k} {:.0}%", 100.0 * x / r.all().max(1e-9))).collect();
+        let who: Vec<String> = in_vain::KINDS.iter().zip(r.by).filter(|x| x.1 > 0.05 * r.all()).map(|(k, x)| format!("{k} {:.0}%", 100.0 * x / r.all().max(1e-9))).collect();
         println!(
             "  {:<22}{:<16}{:>9.0}{:>8.0}{:>8.0}{:>6}{:>6}{:>7.1}x{:>9}{:>9}{:>9}  {}",
             facts.goods[good].name, board.towns[town].name, pounds, r.new, r.had, r.weeks, r.longest, r.times.0 / r.times.1.max(1.0), short(r.cost.0 / r.cost.1.max(1.0)), l.going.map_or("-".into(), |p| short(p.to_f64())), short(l.made.to_f64()), who.join(", ")

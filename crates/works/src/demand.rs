@@ -81,11 +81,6 @@ impl Outlet {
     }
 }
 
-impl Outlet {
-    /// A town where a thing is sold at a price, so many measures of it in a month, of which so many come from others than makers.
-    pub fn at(price: f64, month: f64, makers: Vec<(f64, f64)>, others: f64) -> Outlet { Outlet { town: TownId(0), price, way: 0.0, wants: month, at: price, all: f64::INFINITY, makers, others, wishes: Vec::new() } }
-}
-
 /// Prices, each lower than the one before, and how many measures a month would be bought at each.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Curve(pub Vec<(f64, f64)>);

@@ -101,19 +101,17 @@ mod old_debts;
 pub mod over;
 pub mod purses;
 mod standing;
-pub mod echo;
-pub mod unmet;
 mod wares;
 pub mod weighed;
 
 /// For whoever reads the promises of a world from outside.
-pub use people::{Lacks, OpenBench, Seat, listen_to_runs};
+pub use people::{AtBench, ForHands, Spare};
 pub use books;
 pub use building::{EndOfIt, Layer, Sketch, Thought};
 pub use drawn::{Seen, sketch};
 pub use counts::{Counts, Rows};
 pub use differ::Apart;
-pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
+pub use ear::{AtStalls, Coins, Ear, Heard, Lent, Ran, Stall, kind};
 pub use given::GIVENS;
 pub use fair::{Carts, Fair};
 pub use hands::Hands;
@@ -278,9 +276,9 @@ impl World {
     /// Does the law of the day let anybody in a town make things this way?
     pub fn lets(&self, town: TownId, recipe: RecipeId) -> bool { cost::may_spare(&look!(self), town, &self.facts.recipes[recipe].spares) }
     /// What somebody in a town would come to who thought of being the first to make a good there.
-    /// Where the hours go that people mean to give to their benches, and what they could take up besides.
-    pub fn seats(&self) -> Vec<people::Seat> { self.parts.people.seats(&look!(self)) }
-    pub fn open_benches(&self) -> Vec<people::OpenBench> { self.parts.people.open_benches(&look!(self)) }
+    /// How every bench stands tonight and what hours each group has for its own, and the work that hands could take up besides.
+    pub fn benches(&self) -> (Vec<AtBench>, Vec<Spare>) { self.parts.people.benches(&look!(self)) }
+    pub fn for_hands(&self) -> Vec<ForHands> { self.parts.people.for_hands(&look!(self)) }
     /// How works stand and what they ended of, for `iso-run run --works`.
     pub fn how_works_stand(&self) -> Vec<String> { self.parts.works.how_they_stand(&look!(self)) }
     /// What would pay in a town if it were made in earnest, for `iso-run ventures --gaps`.
@@ -293,8 +291,7 @@ impl World {
     pub fn first(&self, town: TownId, good: GoodId) -> Vec<String> { self.parts.works.first(&look!(self), town, good) }
     /// Every way by which a good could be made for sale in a town and what stops it, and how it stands with the benches there.
     pub fn ways_to(&self, town: TownId, good: GoodId) -> Vec<works::unmade::Way> { self.parts.works.ways_to(&look!(self), town, good) }
-    /// What waits for what tonight, at the benches, in the works and on the sites.
-    pub fn benches_wait(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.parts.people.waiting(town) }
+    /// What waits for what tonight, in the works and on the sites.
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }
     pub fn yards_wait(&self) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> { self.parts.building.yards_wait(&look!(self)) }
     /// Of all that wanted mending in a town in a year, what was done, and what was not for want of goods, of hands and of coin.

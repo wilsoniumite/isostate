@@ -44,7 +44,7 @@ Who lays a line, who pays for it, where it runs (`ways`, `building`).
 * **A way drawn by hand that nobody can lay yet is priced by its hours, and its goods at today's price** | `world/drawn.rs`, `all_known` | small | read in the code | ways_laid
 * **A bettered track gets no ground for its few metres before a works' gate** | `building/ground.rs`, `stakes_along` | small | read in the code | ways_laid
 * **Few works have a siding: eight in twelve towns of 20,000 in 1900** | `app/alone/a_town.rs`, `sidings` | small | `iso-run view --town`; in a game nobody lays one by a rule of its own | town_look
-* **Roads round a town are few and soon empty, and nobody takes them back; none was watched in a live year** | `building/round.rs` | small | Wulfcote: 247 tonnes a day in 1920, none in 1930 | ways_rest
+* **Motors go through the middle of every town, however full its streets are: no promoter draws a line round the houses** | `building/promote.rs`, `where_it_lies` | wish | nobody lays one since `round.rs` went, 28 December; none was built in 104 years by 76 towns | shape_1
 * **All loads between two towns take the one cheapest way, and all travellers theirs, so a second line has nothing until it is the cheapest** | `ways/routes.rs`, `every` | small | read in the code, 28 Dec; another way is taken only while ice or low water lasts | none
 * **The state stands behind no interest of a line and gives it no land** | `state/roads.rs`; `building/company.rs` | wish | read in the code | great_works
 * **No smoke test asks for either great bridge, and no railway of 1930 meets water wide enough for one** | `facts/ways.toml`, `great_bridge` | wish | planet 7, 48,20; region 30,-60 | water_rest

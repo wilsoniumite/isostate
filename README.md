@@ -99,7 +99,7 @@ the economy fares.
 says at its head what it is for. Every life leaves one line of counts for each year behind, `vitals.csv`: `iso-run run` beside its sheet, a
 game that is played in its folder.
 
-`iso-run run --stopwatch` prints where the time of each year went. What was found with it, and
+`iso-run run --stopwatch` prints where the time of each year went, and what one row of each list stands for. What was found with it, and
 what to change next, stands in `SPEED.md`.
 
 ## Handing it to somebody

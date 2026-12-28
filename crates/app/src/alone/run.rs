@@ -7,6 +7,7 @@ use super::counted::Counts;
 use super::edits::Edits;
 use super::figures::{Column, Marks, Paper, Row, USUAL, short};
 use super::names::{Plain, Telling, written};
+use super::rows::{self, Rows};
 use super::setup::{Setup, setup_help};
 use super::stopwatch::{self, Sheet as Watched};
 use crate::pace::now;
@@ -65,8 +66,9 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --ideas             at the end, for every idea: who knows it, who goes by it and why the rest do not
   --stopwatch         how long each step of the beginning and of a day took, how often it was taken and how often
                       it asked for memory, for every year that is printed and for the mean of
-                      them, how much memory the program held, how long the lists are and what
-                      a kept year weighs. A year is then kept at its end, as the game keeps it.
+                      them, how much memory the program held, what a kept year weighs, how long the
+                      lists are and what one row of each stands for, now and at the end of the first year
+                      (`iso-run rows`). A year is then kept at its end, as the game keeps it.
                       A day's steps are taken one after another; the parts of some are taken
                       side by side, and what several threads need for a part is added up. Set
                       RAYON_NUM_THREADS=1 for the work alone
@@ -185,6 +187,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut world = begin(&setup)?;
     let mut watched = Watched::default();
     if asked.stopwatch { stopwatch::beginning(); }
+    let mut start = asked.stopwatch.then(|| (world.today(), Rows::of(&world)));
     eprintln!("the region stands after {:.1} s: {} towns, {} people", begun.elapsed().as_secs_f64(), world.board().towns_alive().count(), people(world.board()));
 
     let mut paper = Paper { heads: asked.columns.iter().map(|c| c.text.clone()).collect(), rows: Vec::new() };
@@ -230,6 +233,7 @@ fn run(args: &mut Args) -> Result<(), String> {
                 // At the end of a year it was written already.
                 if !day.is_year_end() { drop(world.keep_year()); }
                 watched.year(row.year, print);
+                if let Some((begun, first)) = &mut start && rows::is_first_year(*begun, day) && day + 1 < last { *first = Rows::of(&world); }
             }
             paper.rows.push(row);
             living = 0.0;
@@ -248,9 +252,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     if asked.days.is_none() { speed(&paper, keeping); }
     counts.end();
-    if asked.stopwatch {
+    if let Some((begun, first)) = start {
         watched.end();
-        stopwatch::lists(&world);
+        stopwatch::weighs(&world);
+        Rows::of(&world).print(&first, &watched, world.today() - begun);
     }
     if asked.towns {
         towns(world.board());

@@ -6,7 +6,7 @@ use crate::memory;
 use crate::pace::now;
 use base::keep::to_bytes;
 use base::watch::{self, Clock, Taken};
-use board::{ProjectState, WorksState};
+use board::ProjectState;
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 use std::time::Instant;
@@ -74,30 +74,11 @@ pub(crate) fn beginning() { println!("{}", table("the beginning", &watch::take()
 #[derive(Clone, Copy, Default)]
 struct Sum { nanos: u64, times: u64, asked: u64 }
 
-/// How many of everything there are, what is over among them, and what a kept year weighs.
-/// Whatever is gone through every day costs by its rows, and whatever is copied by its bytes.
-pub(crate) fn lists(world: &World) {
-    let (board, land, ways, books) = (world.board(), world.land(), world.ways(), world.books());
-    let [purses, stores, deals] = books.rows();
-    let rows: [(&str, usize, usize); 13] = [
-        ("towns", board.towns.len(), board.towns_alive().count()),
-        ("groups", board.groups.len(), board.groups.rows().iter().filter(|g| g.gone.is_none()).count()),
-        ("works", board.works.len(), board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Derelict | WorksState::Gone)).count()),
-        ("firms", board.firms.len(), board.firms.rows().iter().filter(|f| f.gone.is_none()).count()),
-        ("projects", board.projects.len(), board.projects.rows().iter().filter(|p| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)).count()),
-        ("purses", purses, books.purses().count()),
-        ("stores", stores, books.stores().count()),
-        ("promises", deals, books.deals().count()),
-        ("tracts", land.tracts.len(), land.tracts.rows().iter().filter(|t| t.into.is_empty()).count()),
-        ("sites", land.sites.len(), land.sites.rows().iter().filter(|s| s.gone.is_none()).count()),
-        ("streets", land.streets.len(), land.streets.rows().iter().filter(|s| s.gone.is_none()).count()),
-        ("links", ways.links.len(), ways.links.rows().iter().filter(|l| l.closed.is_none()).count()),
-        ("nodes", ways.nodes.len(), ways.nodes.rows().iter().filter(|n| n.gone.is_none()).count()),
-    ];
-    println!("\n  what the lists hold\n  {:<10} {:>9} {:>9}", "", "rows", "standing");
-    for (name, all, standing) in rows { println!("  {name:<10} {all:>9} {standing:>9}"); }
+/// How the projects stand, and what a kept year weighs: whatever is copied costs by its bytes.
+pub(crate) fn weighs(world: &World) {
+    let (board, ways, books) = (world.board(), world.ways(), world.books());
     let plans = |state: ProjectState| board.projects_alive().filter(|p| p.1.state == state).count();
-    println!("  of the projects {} wait, {} rise and {} stand still", plans(ProjectState::Waiting), plans(ProjectState::Rising), plans(ProjectState::Stopped));
+    println!("\n  of the projects {} wait, {} rise and {} stand still", plans(ProjectState::Waiting), plans(ProjectState::Rising), plans(ProjectState::Stopped));
 
     let weighs = |bytes: Vec<u8>| bytes.len() as f64 / 1e6;
     let parts: [(&str, f64); 6] = [
@@ -140,6 +121,9 @@ impl Sheet {
         self.years += 1;
         if print { println!("{}", table(&format!("{year}"), &taken, 1)); }
     }
+
+    /// Seconds that a step took in all the years. None where nobody took it.
+    pub fn of(&self, step: &str) -> Option<f64> { self.all.get(step).map(|s| s.nanos as f64 / 1e9) }
 
     /// The mean of all years, when there were several.
     pub fn end(&self) {
