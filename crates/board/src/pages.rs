@@ -510,7 +510,7 @@ pub struct WareLine {
     /// What the last market says to whoever has to guess at the next one: its price, and where less was sold there
     /// than on a usual day, the going price for the rest. None where nobody sold any.
     pub told: Option<Price>,
-    /// The mean of three years, and the price in this week a year ago.
+    /// The mean of three years, and what the market of this week told a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
     /// What it has cost for as long as people remember, told in the money of today (`TREATIES.md`, *A price remembered is told in today's

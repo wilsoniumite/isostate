@@ -26,8 +26,9 @@
 //!   remembered. Where they stand still it is the plain mean of the years.
 //! * **A new town** goes by the prices of the town that most of its land came from, the last
 //!   ones and the remembered ones, until its own markets have met (`TREATIES.md`, 35).
-//! * **A year ago** is what the *coming* market cost fifty-two markets ago, because the line
-//!   is read by those who are on their way there.
+//! * **A year ago** is what the *coming* market told fifty-two markets ago, because the line
+//!   is read by those who are on their way there. What it told and not the bare price: the last crumbs of last year's cabbages went for
+//!   thousands of times what they cost, and the farmers would lay out fields by that.
 //! * **In store** is counted in the stores themselves once a week, for each town on a day of
 //!   its own, and carried along in between by what comes in and goes out.
 
@@ -471,7 +472,7 @@ impl OfTown {
         line.year_ago = (*at > 0).then_some((*at as usize).saturating_sub(1) * YEAR).and_then(|from| {
             let year = &mut self.prices.0[from..from + YEAR];
             let week = day.0.div_euclid(7).rem_euclid(YEAR as i32) as usize;
-            year[week] = m.price.map_or(0, packed);
+            year[week] = line.told.map_or(0, packed);
             unpacked(year[(week + 1) % YEAR])
         });
         slow_was
@@ -528,7 +529,7 @@ mod tests {
         };
         for week in 0..52 { sells(&mut line, week, 1.0, 10.0); }
         for week in 52..156 { sells(&mut line, week, 0.01, 4000.0); }
-        let all = [line.going, line.told, line.slow, line.long].map(|p| p.map_or(0.0, Price::to_f64));
+        let all = [line.going, line.told, line.slow, line.long, line.year_ago].map(|p| p.map_or(0.0, Price::to_f64));
         assert!(all.iter().all(|p| *p > 9.0 && *p < 400.0), "after two years of crumbs people go by {all:?}");
         // And where only crumbs were ever sold, the first of them says no more than the next.
         let mut line = WareLine::default();
