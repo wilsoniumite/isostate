@@ -579,21 +579,6 @@ impl People {
                 }
             }
         }
-        // Purses of groups that are no more: emptied once again, for what came late, and
-        // closed the day after.
-        let closing = std::mem::take(&mut self.closing);
-        for (id, day) in closing {
-            let into = self.now(id);
-            let home = self.places[into].town;
-            if look.day < day {
-                self.closing.push((id, day));
-            } else if look.day == day {
-                tray.book(Party::Group(id), TAG_PASS, BookAct::PassOn { from: Party::Group(id), to: Party::Group(into), home });
-                self.closing.push((id, day));
-            } else {
-                tray.book(Party::Group(id), TAG_PASS, BookAct::Close { owner: Party::Group(id) });
-            }
-        }
     }
 
     /// A group with only a few people left moves in with whoever is nearest to it: its
@@ -691,8 +676,8 @@ impl People {
         tray.book(from, TAG_PASS, BookAct::PassOn { from, to, home });
         tray.ground(from, TAG_PASS, GroundAct::PassOn { from, to });
         tray.way(from, TAG_PASS, WayAct::PassOn { from, to });
+        // What comes later still, and whether anything is left in the books, is seen to in one place for everybody who is no more (`world::over`).
         tray.call(Call::Ground { from: id, to: into, share: 1.0 });
-        self.closing.push((id, look.day + 2));
     }
 
     /// A town is no more. Its people, their purses and their promises go to another.

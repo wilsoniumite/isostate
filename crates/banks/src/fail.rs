@@ -65,8 +65,8 @@ use books::{BookAct, BookDone, Pledge, Terms, Why};
 use cost::OwnersOwe;
 
 /// Tag of a debt that is written off: this, and the number of the promise. The answer says how
-/// much it really was.
-pub(crate) const LETS_GO: u32 = 1 << 31;
+/// much it really was. The world uses it as well, for what a bank was owed by somebody who is no more.
+pub const LETS_GO: u32 = 1 << 31;
 
 impl Banks {
     /// So much of a debt was let go today, and whoever was owed it has lost it. A bank learns
@@ -124,6 +124,34 @@ fn can_spare(look: &Look, who: Party) -> Option<(PurseId, Coin)> {
         _ => has,
     };
     Some((purse, spares.at_least_none()))
+}
+
+/// Has somebody, and what hangs together with him, the coin for all that they are behind with? Then it is paid today, each debt out of the purses of whoever owes it
+/// and, where these are short, out of those of the others: a works that is behind while its firm has a full chest.
+fn pays_now(look: &Look, family: &[Party], court: Party, first: f64, tray: &mut Tray) -> bool {
+    // A few days' interest comes on top of what is behind on a loan.
+    let behind = |id: DealId| {
+        let d = look.books.deal(id);
+        let rate = match d.terms { Terms::Loan { rate, .. } => rate.to_f64(), Terms::Trust { .. } => 0.0, _ => return None };
+        d.behind.is_some().then(|| Coin::from_f64(d.behind.to_f64() * (1.0 + rate * d.every as f64 / 365.0)) + Coin(1))
+    };
+    let due: Vec<(DealId, Party, Coin)> = family.iter().flat_map(|p| look.books.owes(*p).into_iter().filter_map(move |id| Some((id, *p, behind(id)?)))).collect();
+    let mut purses: Vec<(Party, PurseId, Coin)> = family.iter().flat_map(|p| look.books.purses_of(*p).into_iter().map(move |x| (*p, x, look.books.can_pay(x)))).collect();
+    let has: Coin = purses.iter().map(|p| p.2).sum();
+    if due.is_empty() || has.to_f64() < first + due.iter().map(|d| d.2.to_f64()).sum::<f64>() { return false; }
+    for (id, who, much) in due {
+        let mut left = much;
+        // His own the books find by themselves.
+        purses.sort_by_key(|p| p.0 != who);
+        for (whose, purse, has) in purses.iter_mut().filter(|p| p.2.is_some()) {
+            let pays = left.min(*has);
+            if !pays.is_some() { break; }
+            (*has, left) = (*has - pays, left - pays);
+            if *whose != who { tray.book(court, 0, BookAct::Pay { from: *purse, to: look.books.deal(id).from_purse, most: pays, why: Why::Moved }); }
+        }
+        tray.book(court, 0, BookAct::Settle { deal: id, coin: much });
+    }
+    true
 }
 
 /// A borrower, for the news.
@@ -228,9 +256,17 @@ impl Bank {
             tray.call(Call::GroundTaken { by: deal.to, purse: deal.to_purse, from: who, town, coin: *owed });
             return;
         }
-        // Whoever has been given time for his goods already, and has let it go by, is worth what a hurried sale brings.
-        let again = matches!(look.books.deal(id).terms, Terms::Trust { .. }) && look.books.deal(id).missed > on_trust::IN_VAIN;
-        if (if again { has.hurried } else { has.kept }) >= first + owed {
+        // Has he the coin by now, in whatever drawer? Then he pays what is due, and nobody has to give him time for it.
+        if pays_now(look, &family, me_party, first, tray) { return; }
+        // Whoever has been given time already, and has let it go by, is worth what a hurried sale brings, and is given no more of it.
+        let missed = look.books.deal(id).missed;
+        let again = match look.books.deal(id).terms {
+            Terms::Trust { .. } => missed > on_trust::IN_VAIN,
+            _ => self.loans.get(&id).is_some_and(|n| n.waits),
+        };
+        // A payment on a loan is due again within the month. Whoever has just been given time for it has it: he is asked as often as one who had goods on trust.
+        if again && missed < on_trust::IN_VAIN { return; }
+        if !again && has.kept >= first + owed {
             let deal = look.books.deal(id);
             // Whoever sold him goods waits another quarter, all of them alike.
             for (id, _) in &loans {
@@ -240,9 +276,9 @@ impl Bank {
                 }
             }
             let Terms::Loan { days, .. } = deal.terms else { return };
-            // Half as long again as it was to run, from today.
-            let from = deal.until.map_or(look.day, |u| Day(u.0.max(look.day.0)));
-            tray.book(me_party, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(from + (days / 2).max(90)) });
+            // Half as long again as it was to run, from today; or until its own last day, if that is later still.
+            let until = look.day + (days / 2).max(90);
+            tray.book(me_party, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(deal.until.map_or(until, |u| u.max(until))) });
             if let Some(note) = self.loans.get_mut(&id) { note.waits = true; }
             return;
         }
@@ -266,14 +302,14 @@ impl Bank {
 
         let bears = if owed > 0.0 { ((has.hurried - first) / owed).clamp(0.0, 1.0) } else { 0.0 };
         let mut lost_here = 0.0;
-        let mut lost_by: Vec<(PurseId, f64)> = Vec::new();
+        let mut lost_by: Vec<(Party, f64)> = Vec::new();
         let mut takes: Vec<(Party, PurseId, Coin)> = Vec::new();
         for (loan, owed) in &loans {
             let deal = look.books.deal(*loan);
             let lost = *owed - owed.share(bears);
             // A promise that was passed on goes back to whoever is good for it, and he loses by it.
-            let (loser, purse) = on_trust::stands_for(look, *loan);
-            lost_by.push((purse, lost.to_f64()));
+            let (loser, _) = on_trust::stands_for(look, *loan);
+            lost_by.push((loser, lost.to_f64()));
             if matches!(deal.terms, Terms::Trust { .. }) {
                 if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
                 if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost, lent: None }); }
@@ -316,6 +352,8 @@ impl Bank {
             for (by, purse, coin) in takes { tray.call(Call::GroundTaken { by, purse, from: who, town, coin }); }
         }
 
+        // Somebody who has given up already has nothing left that anybody could take over, and it was told when he did.
+        if look.board.gone_since(who).is_some() { return; }
         let against = if let Terms::Loan { against, .. } = look.books.deal(id).terms { Some(against) } else { None };
         // A firm, a merchant or a company has owners, and they change. A town, the state, the
         // farms of a district and a household stay who they are, with less debt.
@@ -323,6 +361,8 @@ impl Bank {
             Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Project(_) => self.new_owner(look, me, who),
             _ => who,
         };
+        // Nobody loses anything by it and nobody takes anything over: a family that has more than it owes and no coin has a new agreement, and has not failed.
+        if to == who && bears >= 1.0 { return; }
         tray.call(Call::Failed { who, to, pledge: against });
         let along = on_trust::taken_along(hurt, who, first + owed - has.kept, first + owed);
         if against.is_none() {
@@ -405,7 +445,7 @@ impl Bank {
     // ------------------------------------------------------------ those who owned it
 
     /// What a firm could not pay is asked of those who owned it, as far as the law lets anybody.
-    fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(PurseId, f64)>) {
+    fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(Party, f64)>) {
         let all: f64 = lost_by.iter().map(|l| l.1).sum();
         let owners = look.books.owners(who);
         let law = cost::owners_owe(look);
@@ -418,7 +458,7 @@ impl Bank {
             since: look.day,
             left: Coin::from_f64(all),
             owners: owners.iter().map(|o| (o.1, o.3, most(o.3))).collect(),
-            lenders: lost_by.into_iter().filter(|l| l.1 > 0.0).map(|(purse, lost)| (purse, lost / all)).collect(),
+            lenders: lost_by.into_iter().filter(|l| l.1 > 0.0).map(|(who, lost)| (who, lost / all)).collect(),
         });
     }
 
@@ -427,6 +467,13 @@ impl Bank {
         let who = Party::Bank(me);
         let years = look.given(&given::WINDS_UP);
         for c in &mut self.called {
+            // What a lender has lost who has moved in with others is theirs. Where nobody goes on in his place his part is asked of nobody any more, and is no other lender's.
+            let gone = |who: Party| look.books.purses_of(who).is_empty();
+            for l in &mut c.lenders { while gone(l.0) && let Some(next) = look.board.goes_on(l.0) { l.0 = next; } }
+            let sum = |of: &[(Party, f64)]| of.iter().map(|l| l.1).sum::<f64>();
+            let all = sum(&c.lenders);
+            c.lenders.retain(|l| !gone(l.0));
+            c.left = c.left.share(sum(&c.lenders) / all);
             let parts: u32 = c.owners.iter().map(|o| o.1).sum();
             let left = c.left.to_f64();
             for (owner, part, most) in &mut c.owners {
@@ -436,13 +483,13 @@ impl Bank {
                 if !pays.is_some() { continue; }
                 let shares = share_out(pays.0, &c.lenders.iter().map(|l| l.1).collect::<Vec<_>>());
                 for ((to, _), share) in c.lenders.iter().zip(shares) {
-                    if share > 0 { tray.book(who, 0, BookAct::Pay { from, to: *to, most: Coin(share), why: Why::Called }); }
+                    if let (true, Some(to)) = (share > 0, look.books.purses_of(*to).first().copied()) { tray.book(who, 0, BookAct::Pay { from, to, most: Coin(share), why: Why::Called }); }
                 }
                 c.left -= pays;
                 if let Some(most) = most { *most -= pays; }
             }
         }
-        self.called.retain(|c| c.left >= Coin(ONE) && look.day.years_since(c.since) < years);
+        self.called.retain(|c| c.left >= Coin(ONE) && !c.lenders.is_empty() && look.day.years_since(c.since) < years);
     }
 
     // ------------------------------------------------------------ the bank itself
@@ -557,7 +604,7 @@ impl Bank {
             self.door = Door::Open;
             self.short_since = None;
             tray.book(who, 0, BookAct::Unshut { bank: me });
-            tray.tell(self.said_of(look, me, Said::new("banks.opens_again").with(Arg::Town(self.town)), None, 3.0));
+            tray.tell(self.said_of(look, me, Said::new("banks.opens_again").with(Arg::Town(self.town)).with(Arg::Coin(owes)), None, 3.0));
             return;
         }
 
@@ -581,7 +628,7 @@ impl Bank {
             left -= pays;
             if first {
                 let part = Arg::Number(pays.to_f64() / w.claims.to_f64().max(1.0), Unit::Share);
-                tray.tell(self.said_of(look, me, Said::new("banks.first_dividend").with(Arg::Town(self.town)).with(part), None, 1.5));
+                tray.tell(self.said_of(look, me, Said::new("banks.first_dividend").with(Arg::Town(self.town)).with(part).with(Arg::Coin(pays)), None, 1.5));
             }
         }
         self.winding = Some(w);
@@ -661,7 +708,7 @@ impl Bank {
         self.gone = Some(look.day);
         self.winding = None;
         let paid = Arg::Number((w.paid.to_f64() / w.claims.to_f64().max(1.0)).clamp(0.0, 1.0), Unit::Share);
-        tray.tell(self.said_of(look, me, Said::new("banks.wound_up").with(Arg::Town(self.town)).with(paid), Some(Said::new("banks.wound_up.took").with(Arg::Year(w.since.year()))), 2.0));
+        tray.tell(self.said_of(look, me, Said::new("banks.wound_up").with(Arg::Town(self.town)).with(paid).with(Arg::Coin((w.claims - w.paid).at_least_none())), Some(Said::new("banks.wound_up.took").with(Arg::Year(w.since.year()))), 2.0));
     }
 
     fn said_of(&self, look: &Look, me: BankId, said: Said, because: Option<Said>, weight: f32) -> Happening {
@@ -687,7 +734,8 @@ impl Bank {
             return;
         }
         self.short_since = Some(look.day);
-        let share = self.counted.claims.to_f64() / self.counted.savers.to_f64().max(1.0);
+        // Of all that lay there: what is asked for stands no longer among what is still saved, and beside that alone a queue had no upper end.
+        let share = self.counted.claims.to_f64() / (self.counted.claims + self.counted.savers).to_f64().max(1.0);
         tray.tell(Happening {
             day: look.day,
             what: What::BankShort,

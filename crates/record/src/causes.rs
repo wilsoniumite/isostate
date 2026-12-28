@@ -127,7 +127,9 @@ pub(crate) fn town(r: &Record, s: &Sight, t: TownId, bend: &Bend) -> Vec<Said> {
     // Works and pits, beside how many people the town has.
     let people = span.pair("all_people", at).map_or(1.0, |p| p.0.max(p.1)).max(1.0);
     let works: &[What] = if span.up { &[What::WorksOpened, What::MineSunk, What::WorksGrew] } else { &[What::WorksClosed, What::MineSpent, What::FirmFailed] };
-    if let Some(h) = largest(span.told(Thing::Town(t), works)) {
+    // Of what failed only works say how many hands they had: a bank tells of its debtors by the coin.
+    let of_works = |h: &&Happening| h.what != What::FirmFailed || h.said.word.0.starts_with("works.");
+    if let Some(h) = largest(span.told(Thing::Town(t), works).into_iter().filter(of_works).collect()) {
         // `works` tells the size as the root of its hands in twenties. Each feeds a family.
         let feeds = h.weight * h.weight * 20.0 * 3.0;
         out.add((feeds / people * 3.0).min(0.9), h.said.clone());

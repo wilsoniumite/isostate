@@ -12,6 +12,7 @@
 //! * **On the slate.** A family that is short of coin has bread of the baker who knows it until pay day, or until the corn is in, and is good
 //!   for as much as it earns by then.
 //! * **By his word.** Whoever could not pay on some day gets nothing from anybody until that is paid, and is a new man for years.
+use std::collections::BTreeMap;
 
 use crate::given::*;
 use base::*;
@@ -192,13 +193,25 @@ pub fn let_have(look: &Look, seller: Party) -> Option<(Risked, f64)> {
 
 /// Would somebody take a promise that others have made, in place of coin? Says what he takes off for a year of waiting. He does when he
 /// believes whoever has to pay it, or one of those who are good for it, and none of them is behind.
-pub fn takes_word(look: &Look, taker: Party, deal: DealId) -> Option<f64> {
+pub fn takes_word(look: &Look, taker: Party, deal: DealId) -> Option<f64> { takes_word_of(look, taker, deal, &mut Names::default()) }
+
+/// What everybody can see of those who are good for some promises, looked up once: whoever pays with what others owe him asks of hundreds of promises in turn, for each of his
+/// own debts, and of the same few men.
+#[derive(Default)]
+struct Names(BTreeMap<Party, Option<Buyer>>);
+
+impl Names {
+    fn of(&mut self, look: &Look, who: Party) -> Option<&Buyer> { self.0.entry(who).or_insert_with(|| buyer(look, who)).as_ref() }
+}
+
+fn takes_word_of(look: &Look, taker: Party, deal: DealId, names: &mut Names) -> Option<f64> {
     let d = look.books.get_deal(deal).filter(|d| d.ended.is_none() && d.behind.is_none())?;
     let Terms::Trust { backs, .. } = &d.terms else { return None };
     if d.to == taker { return None; }
-    let good = |who: Party| buyer(look, who).map(|b| b.believed_by(look, taker));
+    let mut good = |who: Party| names.of(look, who).map(|b| b.believed_by(look, taker));
+    let his = good(d.from)?;
     // Whoever has it now puts his name on it too.
-    let best = backs.iter().copied().chain([d.to]).filter(|w| *w != taker).filter_map(good).fold(good(d.from)?, f64::max);
+    let best = backs.iter().copied().chain([d.to]).filter(|w| *w != taker).filter_map(good).fold(his, f64::max);
     if d.from != taker && best < look.given(&KNOWN_HOUSE) { return None; }
     // Who is in no trade himself, a bank or a neighbour, goes by what is said of such debts where the payer has his house.
     let said = |town: TownId| look.board.first_lost(look.givens, town, board::LivesOn::Business, On::Trust, look.given(&BAD_DEBTS), Risked::default());
@@ -322,7 +335,7 @@ pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct
     if due.is_empty() { return Vec::new(); }
     due.sort_unstable_by_key(|l| (l.0, l.1, l.2));
     let mut acts = Vec::new();
-    let mut has: Option<Vec<(Day, DealId, f64)>> = None;
+    let (mut has, mut names): (Option<Vec<(Day, DealId, f64)>>, Names) = (None, Names::default());
     for (in_time, _, deal, owed) in due {
         // What is not due yet waits in the purse until it is.
         let coin = owed.min(spares.max(0.0));
@@ -344,7 +357,7 @@ pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct
         });
         for p in has.iter_mut().filter(|p| p.2 > 0.0) {
             if lacks < 0.01 { break; }
-            let Some(asks) = takes_word(look, to, p.1) else { continue };
+            let Some(asks) = takes_word_of(look, to, p.1, &mut names) else { continue };
             let worth = (1.0 - asks * (p.0 - look.day).max(0) as f64 / 365.0).clamp(0.0, 1.0);
             acts.push(books::BookAct::PayWith { debt: deal, with: p.1, worth: Price::from_f64(worth) });
             let takes = p.2.min(lacks / worth.max(1e-6));
@@ -363,6 +376,7 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
     let asks = bank.map_or(look.given(&WAITING), |(_, b)| b.asks[0] as f64);
     if bank.is_some() && asks <= 0.0 { return None; }
     let least = crate::least_loan(look, town, facts::LoanKind::Safe);
+    let mut names = Names::default();
     look.books.on_trust(who)[1]
         .iter()
         .filter_map(|&id| {
@@ -370,7 +384,7 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
             let (Terms::Trust { owed, .. }, Some(until)) = (&d.terms, d.until) else { return None };
             // What is paid next week is not worth the walk.
             if d.to_purse != purse || d.behind.is_some() || until - look.day < 14 { return None; }
-            takes_word(look, lender, id)?;
+            takes_word_of(look, lender, id, &mut names)?;
             let brings = owed.to_f64() * (1.0 - asks * (until - look.day) as f64 / 365.0);
             (brings >= least).then_some((id, brings.min(lacks.max(least))))
         })

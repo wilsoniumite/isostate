@@ -40,7 +40,7 @@ pub use hearing::*;
 pub use judging::{Of, On};
 pub use opening::*;
 pub use pages::*;
-pub use today::Today;
+pub use today::{BedLeft, Today};
 
 use base::*;
 use books::{BookAct, BookDone, Books, Kept};

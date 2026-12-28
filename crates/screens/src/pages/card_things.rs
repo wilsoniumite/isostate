@@ -40,6 +40,8 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let Some(f) = b.firms.get(id) else { return };
     out.push(head(c, Thing::Firm(id), vec![thing_link(c, Thing::Town(f.home)), small(c.say(&Said::new("town.since").with(Arg::Year(f.founded.year()))))]));
     if let Some(d) = f.gone { out.push(El::Text { text: c.say(&Said::new("firm.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
+    // Of one that has been gone for years nobody knows any more what it had.
+    if f.now.is_over() { return; }
     let one = |word: &'static str, n: f64, unit: Unit| tile(c.w(word), c.st.words.short(n, unit), if n < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, unit));
     let earned = f.earned.to_f64();
     out.push(row(6.0, vec![
@@ -52,7 +54,8 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
     if !mine.is_empty() {
         // One line for the firm, and each large works faint behind it.
-        let points = if mine.len() == 1 { (*c.line(mine[0])).clone() } else { c.record.sum_line(&mine) };
+        let from = c.run.span.zip(c.record.last()).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR);
+        let points = c.record.drawn(&mine, from);
         let mut g = graph(c, Vec::new(), c.run.span, false);
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
@@ -111,12 +114,10 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::Group(id), vec![thing_link(c, Thing::Town(g.town)), g.trade.map_or(El::Nothing, |t| thing_link(c, Thing::Trade(t)))]));
     if let Some(d) = g.gone {
         out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year())))));
-        // Who took its people in, as far as they are still there: a group can go over into one that went
-        // over into another.
-        let mut heir = g.heir;
-        for _ in 0..40 { match heir.and_then(|h| b.groups.get(h)) { Some(x) if x.gone.is_some() && x.heir.is_some() => heir = x.heir, _ => break } }
-        if let Some(h) = heir { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
+        // Who took its people in, as far as they are still there.
+        if let Some(h) = b.heir_of(id) { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
     }
+    if g.now.is_over() { return; }
     let heads = f64::from(g.women + g.men + g.children);
     if g.hungry_months > 0.5 { out.push(alert(c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), tip("term.hungry"))); }
     let one = |word: &'static str, n: f64, unit: Unit, about: ui::Tip| tile(c.w(word), c.st.words.short(n, unit), TextLook::Heading, about);

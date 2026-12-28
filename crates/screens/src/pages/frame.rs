@@ -430,6 +430,7 @@ fn bed_tip(c: &Ctx, bed: BedId, key: &str) -> ui::Tip {
 pub(crate) fn kind_word(thing: Thing) -> &'static str {
     match thing {
         Thing::Region => "kind.region",
+        Thing::State => "kind.state",
         Thing::Town(_) => "kind.town",
         Thing::Village(_) => "kind.village",
         Thing::Tract(_) => "kind.tract",

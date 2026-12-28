@@ -7,10 +7,12 @@
 //! region a road is four in a hundred longer one way and shorter the other. The further
 //! from the middle, the more, and where that is too much a region ends.
 //!
-//! [`offer`] finds the region that a new game suggests, [`card`] says what one gets.
+//! [`offer`] finds the region that a new game suggests, [`card`] says what one gets, and [`shores`] finds two
+//! lands with a sea between them.
 
 pub(crate) mod card;
 pub(crate) mod offer;
+pub(crate) mod shores;
 
 use crate::place::{V3, dot, east_north, v3, way};
 use crate::{LatLon, Planet, Region, Water, Way};

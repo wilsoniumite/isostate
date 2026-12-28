@@ -74,7 +74,7 @@ pub(super) const LIST: &[Measure] = &[
     // Of a pound lent on something new, or put into it, what those reckon to lose in a year who have coin.
     Measure::new("fears_loss", Unit::ShareAYear, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
-        for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none() && g.coin.is_some()) {
+        for g in s.board.groups_alive().map(|g| g.1).filter(|g| g.coin.is_some()) {
             let Some(sum) = sums.get_mut(g.town.index()) else { continue };
             sum.0 += g.coin.to_f64() * g.loses[board::On::Venture as usize] as f64;
             sum.1 += g.coin.to_f64();
@@ -111,10 +111,10 @@ pub(super) const LIST: &[Measure] = &[
     // Pounds for an hour, over all trades as many work in them.
     Measure::new("wage", Unit::PoundsAnHour, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
-        for g in s.board.groups.rows().iter().filter(|g| g.at_work > 0) {
+        for g in s.board.groups_alive().map(|g| g.1).filter(|g| g.at_work > 0) {
             let (Some(trade), Some(sum)) = (g.trade, sums.get_mut(g.town.index())) else { continue };
             if g.town.index() >= s.board.wares.rows() { continue; }
-            let Some(price) = s.board.price(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
+            let Some(price) = s.board.went_for(g.town, s.facts.ware(Ware::Hours(trade))) else { continue };
             sum.0 += price.to_f64() * g.at_work as f64;
             sum.1 += g.at_work as f64;
         }
@@ -140,7 +140,17 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("income_business", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 1)),
     Measure::new("income_rent", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 2)),
     Measure::new("income_shares", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 3)),
-    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 4)),
+    // Pensions, relief and what kin give, without everybody's part of the rent of the ground where a law shares that out: a lord gets as much of it as a
+    // widow, so it is a line of its own and the same for each head everywhere.
+    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+        let shared = dividend(s);
+        from(s, &mut |at, v| put(at, (v - shared).max(0.0)), 4);
+    }),
+    Measure::new("income_dividend", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+        let shared = dividend(s);
+        if shared > 0.0 { towns(s, put, |_, _| Some(f64::from(shared))); }
+    })
+    .nought(),
     // ------------------------------------------------------------ by what they live on
     Measure::new("living_people", Unit::Count, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (heads(g), 0.0))).grain(Fine).nought(),
     // Of all who live in the town and round it.
@@ -162,7 +172,7 @@ pub(super) const LIST: &[Measure] = &[
         public(s, put, |l| matches!(l.to, Who::State | Who::Councils) && l.why == Why::Tax, |l| l.from);
     }),
     Measure::new("living_gets", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
-        public(s, put, |l| matches!(l.why, Why::Relief | Why::Pension), |l| l.to);
+        public(s, put, |l| matches!(l.why, Why::Relief | Why::Dividend | Why::Pension), |l| l.to);
     }),
 ];
 
@@ -171,7 +181,7 @@ fn some(x: f32) -> Option<f64> { (x > 0.0).then_some(x as f64) }
 fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
 
 fn alive(s: &Sight) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
-    s.board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.women + g.men + g.children > 0)
+    s.board.groups_alive().filter(|(_, g)| g.women + g.men + g.children > 0)
 }
 
 fn groups(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> Option<f64>) {
@@ -195,6 +205,13 @@ fn from(s: &Sight, put: Put, source: usize) {
         }
     }
     mean_by_town(s, put, &sums);
+}
+
+/// Pounds a year that everybody has got as his part of the rent of the ground.
+fn dividend(s: &Sight) -> f32 {
+    let coin: f64 = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
+    let all: f64 = alive(s).map(|(_, g)| heads(g)).sum();
+    if all > 0.0 { (coin * MONTHS_A_YEAR / all) as f32 } else { 0.0 }
 }
 
 fn living(s: &Sight, put: Put, of: impl Fn(TownId, &LivingLine) -> Option<f64>) {

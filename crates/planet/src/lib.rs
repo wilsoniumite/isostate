@@ -29,6 +29,7 @@ use base::*;
 use facts::Catalogue;
 pub use beds::shape::SHOWS_TO_M;
 pub use facts::Here;
+pub use region::shores::{Shore, Shores, ShoresAsk};
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
 
@@ -458,4 +459,6 @@ impl Planet {
     /// A click: a region of the usual size there, grown until it holds enough land.
     pub fn region_at(&self, at: LatLon) -> Region { region::region_at(self, at) }
     pub fn card(&self, region: &Region, all: &Catalogue) -> RegionCard { region::card(self, region, all) }
+    /// Regions that hold two lands and a wide sea between them, the best first. Takes a second or two.
+    pub fn shores(&self, all: &Catalogue, ask: &ShoresAsk) -> Vec<Shores> { region::shores::shores(self, all, ask) }
 }

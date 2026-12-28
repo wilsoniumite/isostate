@@ -26,6 +26,7 @@ use market::Bid;
 
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     s.hall.fade();
+    s.shared_out *= hall::STAYS;
     let me = look.chance.who(s.hall.key);
     if s.hall.town.is_none_or(|t| look.board.towns.get(t).is_none_or(|l| l.gone.is_some())) { take_seat(s, look, tray); }
     if look.day.is_turn_of(me, MONTH, "looks whether it can stand") {
@@ -111,7 +112,7 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         of: vec![Thing::Town(town)],
         at: look.board.towns.get(town).map(|l| l.middle),
         said: Said::new(if stands { "state.begins" } else { "state.ends" }).with(Arg::Town(town)),
-        because: Some(Said::new(if stands { "state.because.can_pay" } else { "state.because.cannot_pay" })),
+        because: Some(Said::new(if stands { "state.because.can_pay" } else if could > least / 2.0 { "state.because.no_clerks" } else { "state.because.cannot_pay" })),
         weight: 3.0,
     });
 }
@@ -330,7 +331,10 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray, sent: f64) {
         tray.book(Party::State, tag, BookAct::Run { store, takes: vec![(silver, lies)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Coined });
     }
     let ware = look.facts.find.good_ware[silver];
-    for (to, much) in std::mem::take(&mut s.owes_for_silver) { pay_for_silver(s, look, tray, [purse, to], much, ware); }
+    for (who, to, much) in std::mem::take(&mut s.owes_for_silver) {
+        let his = Some(to).filter(|p| look.books.get_purse(*p).is_some_and(|p| p.owner == who && !p.closed)).or_else(|| look.books.purses_of(who).first().copied());
+        if let Some(to) = his { pay_for_silver(s, look, tray, [purse, to], much, ware); }
+    }
     if !look.meets(town, ware) { return; }
     let pays = mint_pays(look.givens, look.facts, silver);
     // It pays out of the chest and has it back in two days, so it can buy with all of it
@@ -369,7 +373,7 @@ fn pay_for_silver(s: &mut State, look: &Look, tray: &mut Tray, [from, to]: [Purs
 /// tomorrow. Else its chest is empty on one day and full on the next, and with it go the taxes.
 fn chest(s: &State, look: &Look) -> f64 {
     let lies = s.hall.store.zip(look.facts.good(services::SILVER)).map_or(0.0, |(store, silver)| look.books.has(store, silver).to_f64() * coin_in(look, silver));
-    let owes: f64 = s.owes_for_silver.iter().map(|o| o.1.to_f64()).sum();
+    let owes: f64 = s.owes_for_silver.iter().map(|o| o.2.to_f64()).sum();
     (s.hall.at_hand(look) + s.at_mint + lies - owes).max(0.0)
 }
 

@@ -19,6 +19,8 @@ macro_rules! setup_help {
     () => {
         "
   What it begins from
+    --world NAME        one of the worlds on which things are tried again and again, instead of all that
+                        follows; `iso-run worlds` lists them
     --facts FOLDER      reads the facts there, and not those the program carries
     --shelf FOLDER      where planets are kept and looked for (default: saves/trials)
     --planet FILE       a kept planet
@@ -33,6 +35,8 @@ macro_rules! setup_help {
                         the region the planet offers, but only so much of it round its middle.
                         120,160 has some twenty towns and passes in seconds
     --start KIND        half (half settled, the default), settled or new
+    --old LAT,LON       of a half settled region: the land on which this place lies is the old country, from
+                        sea to sea, and every other land in the region is empty
     --full X            how full the old country is beside England in 1750 (default 1)
     --settlers          people may come by sea
     --luck N            another run of luck on the same ground (default 1)
@@ -74,7 +78,7 @@ impl Setup {
         if let Some(why) = planet.card(&region, &facts).refused {
             eprintln!("on the screen this region is refused: {}", Plain { words: &words, facts: &facts, board: None }.say(&why));
         }
-        let beginning = beginning(args)?;
+        let beginning = beginning(args, &planet, &region)?;
         let givens = givens(args)?;
         let take_up = args.text("take-up")?.map(PathBuf::from);
         Ok(Setup { words, facts, planet, region, beginning, givens, take_up })
@@ -130,21 +134,33 @@ pub(crate) fn shelf(args: &mut Args) -> Result<Shelf, String> { Ok(Shelf { folde
 pub(crate) fn planet(args: &mut Args, shelf: &Shelf, facts: &Catalogue, words: &Words) -> Result<Planet, String> {
     if let Some(file) = args.text("planet")? { return shelf.planet(&PathBuf::from(file)).map_err(|e| e.to_string()); }
     let settings = settings(args)?;
-    // The name says all that it was made from, so the same words find the same planet.
-    let made_from = keep::to_bytes(&settings);
-    let name = format!("Trial {} {:08x}", settings.seed, keep::fingerprint(&made_from) as u32);
-    if let Some(there) = shelf.planets().into_iter().find(|p| p.name == name) {
-        eprintln!("the planet is on the shelf: {}", there.path.display());
-        return shelf.planet(&there.path).map_err(|e| e.to_string());
-    }
-    let mut planet = planet::make(&settings, &matter::Here::default(), facts, &Telling::new(Plain { words, facts, board: None }));
-    planet.name = name;
+    if let Some(there) = on_the_shelf(&settings, shelf)? { return Ok(there); }
+    let planet = planet::make(&settings, &matter::Here::default(), facts, &Telling::new(Plain { words, facts, board: None }));
+    keep_it(planet, shelf)
+}
+
+/// The name says all that it was made from, so the same words find the same planet.
+fn name_of(settings: &Settings) -> String { format!("Trial {} {:08x}", settings.seed, keep::fingerprint(&keep::to_bytes(settings)) as u32) }
+
+/// A planet of these settings that somebody made before.
+pub(crate) fn on_the_shelf(settings: &Settings, shelf: &Shelf) -> Result<Option<Planet>, String> {
+    let name = name_of(settings);
+    let Some(there) = shelf.planets().into_iter().find(|p| p.name == name) else { return Ok(None) };
+    eprintln!("the planet is on the shelf: {}", there.path.display());
+    shelf.planet(&there.path).map(Some).map_err(|e| e.to_string())
+}
+
+/// The same planet, on the shelf from now on if it was not yet.
+pub(crate) fn kept(planet: Planet, shelf: &Shelf) -> Result<Planet, String> { if planet.name == name_of(&planet.settings) { Ok(planet) } else { keep_it(planet, shelf) } }
+
+pub(crate) fn keep_it(mut planet: Planet, shelf: &Shelf) -> Result<Planet, String> {
+    planet.name = name_of(&planet.settings);
     let path = shelf.keep_planet(&planet).map_err(|e| e.to_string())?;
     eprintln!("the planet is made and kept: {}", path.display());
     Ok(planet)
 }
 
-fn settings(args: &mut Args) -> Result<Settings, String> {
+pub(crate) fn settings(args: &mut Args) -> Result<Settings, String> {
     let mut settings = Settings { seed: args.number("number", 1)?, ..Settings::default() };
     let mut turns = args.texts("set")?;
     if args.flag("quick") { turns.insert(0, "spacing_km=2.8".to_string()); }
@@ -174,7 +190,15 @@ pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Res
     Ok(region)
 }
 
-fn beginning(args: &mut Args) -> Result<Beginning, String> {
+/// For a command that looks at the ground alone: what a named world says of how a game begins there is of no use to it, and no fault.
+pub(crate) fn leaves_the_beginning(args: &mut Args) -> Result<(), String> {
+    for name in ["old", "start", "full", "luck", "from", "before"] { args.text(name)?; }
+    args.texts("given")?;
+    args.flag("settlers");
+    Ok(())
+}
+
+fn beginning(args: &mut Args, planet: &Planet, region: &Region) -> Result<Beginning, String> {
     let usual = Beginning::default();
     let start = match args.text("start")?.as_deref() {
         None | Some("half") => Start::HalfSettled,
@@ -182,7 +206,13 @@ fn beginning(args: &mut Args) -> Result<Beginning, String> {
         Some("new") => Start::NewLand,
         Some(other) => return Err(format!("--start {other}: there is half, settled and new")),
     };
-    Ok(Beginning { start, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)?, year: args.number("from", usual.year)?.clamp(calendar::FIRST_YEAR, Beginning::LAST_YEAR) })
+    let old_land = match args.numbers("old")?.as_deref() {
+        None => None,
+        Some(_) if start != Start::HalfSettled => return Err("--old says which land of a half settled region is the old one; it does not go with --start".to_string()),
+        Some([lat, lon]) => Some(region.to_spot(LatLon { lat: *lat, lon: *lon }.way(), planet.settings.radius_km).filter(|s| region.outline.holds(*s)).ok_or(format!("--old {lat},{lon} lies outside the region"))?),
+        Some(_) => return Err("--old wants LAT,LON".to_string()),
+    };
+    Ok(Beginning { start, old_land, full: args.number("full", usual.full)?, settlers: args.flag("settlers"), seed: args.number("luck", usual.seed)?, years_before: args.number("before", usual.years_before)?, year: args.number("from", usual.year)?.clamp(calendar::FIRST_YEAR, Beginning::LAST_YEAR) })
 }
 
 pub(crate) fn givens(args: &mut Args) -> Result<Givens, String> {

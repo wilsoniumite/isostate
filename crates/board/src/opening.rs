@@ -19,6 +19,10 @@ pub enum Start { #[default] HalfSettled, Settled, NewLand }
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Beginning {
     pub start: Start,
+    /// Where a half settled region is told which land is the old one: a spot on it, on the flat sheet of the region. That land is old
+    /// country from sea to sea, with the islands off its coast, and every other is empty, however large either is. Without
+    /// it `towns` looks for a border that leaves about half of the land on each side.
+    pub old_land: Option<Spot>,
     /// How full the old country is beside England in 1750, at 1.
     pub full: f64,
     /// People may come by sea.
@@ -49,7 +53,7 @@ impl Beginning {
 
 impl Default for Beginning {
     fn default() -> Self {
-        Self { start: Start::HalfSettled, full: 1.0, settlers: false, seed: 1, years_before: 0, year: calendar::FIRST_YEAR }
+        Self { start: Start::HalfSettled, old_land: None, full: 1.0, settlers: false, seed: 1, years_before: 0, year: calendar::FIRST_YEAR }
     }
 }
 

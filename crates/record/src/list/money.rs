@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{Power, ProjectState, WorksLine, WorksState};
+use board::{Door, Power, ProjectState, Who, WorksLine, WorksState};
+use books::Why;
 
 pub(super) const LIST: &[Measure] = &[
     // Pounds a year: what is made, at its price, less the materials and the fuel in it.
@@ -10,7 +11,7 @@ pub(super) const LIST: &[Measure] = &[
     // For each head of all who live there, and for each km² of the land that sells there.
     Measure::new("output_head", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, Mean, |s, put| {
         let mut all = vec![0.0f32; s.board.towns.len()];
-        for g in s.board.groups.rows() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
+        for (_, g) in s.board.groups_alive() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
         output(s, &mut |at, v| {
             let At::Town(t) = at else { return };
             if let Some(n) = beside(Some(v), all.get(t.index()).copied()) { put(at, n); }
@@ -38,7 +39,7 @@ pub(super) const LIST: &[Measure] = &[
             for o in &w.makes {
                 let Some(good) = s.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
                 let line = &s.board.wares[(w.town, s.facts.find.good_ware[good])];
-                sum += o.a_month as f64 * line.price.or(line.slow).map_or(0.0, |p| p.to_f64()) * MONTHS_A_YEAR;
+                sum += o.a_month as f64 * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64()) * MONTHS_A_YEAR;
             }
             if sum > 0.0 { put(At::Works(id), sum as f32); }
         });
@@ -89,6 +90,20 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("savings_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("deposits"), |s, put| rates(s, put, |b| b.pays as f64)),
     Measure::new("loan_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[0] as f64)),
     Measure::new("venture_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[1] as f64)),
+    // What stands behind these rates. A bank that lends no more leaves the mean and does not move it: how many have open doors, how many of them lend on
+    // each, and what all of them have lent anew in a year.
+    Measure::new("banks_open", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |_| true))),
+    Measure::new("banks_lend", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[0] > 0.0))),
+    Measure::new("banks_venture", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[1] > 0.0))),
+    // Savings that nobody can fetch: what the houses owe whose doors are shut.
+    Measure::new("savings_shut", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| {
+        let owed: f64 = s.board.banks.rows().iter().filter(|b| b.gone.is_none() && b.door == Door::Shut).map(|b| b.owes_savers.to_f64()).sum();
+        put(At::Region, owed as f32);
+    }),
+    Measure::new("lent_anew", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+        let coin: f64 = s.board.paid.iter().filter(|l| l.from == Who::Banks && l.to != Who::Banks && l.why == Why::Lent).map(|l| l.coin.to_f64()).sum();
+        put(At::Region, (coin * MONTHS_A_YEAR) as f32);
+    }),
 ];
 
 fn beside(much: Option<f32>, many: Option<f32>) -> Option<f32> { both(much, many).filter(|v| v.1 > 0.0).map(|(v, n)| v / n) }
@@ -133,6 +148,8 @@ fn rates(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
     for (id, b) in s.board.banks.iter().filter(|(_, b)| b.serves() && of(b) > 0.0) { put(At::Bank(id), of(b) as f32); }
 }
 
+fn open(s: &Sight, counts: impl Fn(&board::BankLine) -> bool) -> f32 { s.board.banks.rows().iter().filter(|b| b.serves() && counts(b)).count() as f32 }
+
 fn banks(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
     for (id, b) in s.board.banks.iter().filter(|(_, b)| b.gone.is_none()) { put(At::Bank(id), of(b) as f32); }
 }
@@ -143,9 +160,9 @@ fn output(s: &Sight, put: Put) {
     towns(s, put, |t, _| if t.index() < s.board.wares.rows() { sums[t.index()].or(Some(0.0)) } else { None });
 }
 
-/// What making each good adds in each town, in pounds a year. Materials and fuel are taken at what they cost by the cheapest way
-/// known in the town: the board says that, and not which works used what. A by-product nobody would make for itself
-/// has no cost of its own, and all its price counts.
+/// What making each good adds in each town, in pounds a year: at what it went for in the month ([`board::WareLine::went_for`]). Materials and fuel are
+/// taken at what they cost by the cheapest way known in the town: the board says that, and not which works used what. Of what a run takes each of the
+/// things that come of it bears its part.
 pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, f64)) {
     let rows = s.board.wares.rows();
     for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
@@ -155,8 +172,8 @@ pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, f64)) {
             let line = &row[s.facts.find.good_ware[g].index()];
             if !line.made.is_some() { continue; }
             let cost = costs.and_then(|c| c.get(g.index()));
-            let Some(price) = line.price.or(line.slow).or(cost.and_then(|c| c.cost)) else { continue };
-            let within = cost.map_or(0.0, |c| (c.parts.goods + c.parts.fuel) as f64);
+            let Some(price) = line.went_for().or(line.slow).or(cost.and_then(|c| c.shown.cost)) else { continue };
+            let within = cost.map_or(0.0, |c| (c.shown.parts.goods + c.shown.parts.fuel) as f64);
             each(t, g, line.made.to_f64() * MONTHS_A_YEAR * (price.to_f64() - within));
         }
     }

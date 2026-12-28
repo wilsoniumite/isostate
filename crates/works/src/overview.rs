@@ -8,16 +8,16 @@
 //! * **In which beds there is still something,** by good. Four beds in five are heaps of rubbish that somebody has long gone through.
 //! * **Which ore he has heard of who lives among these towns.** Whoever thinks of iron asks it once for each thing that a furnace needs, and so does his neighbour.
 //!
-//! What stays from day to day is on which piece of ground an outcrop lies ([`Outcrops`]): a piece is only ever cut into smaller ones, so whoever knows where a
-//! spot lay looks among the pieces of that.
+//! What stays from day to day is where one would dig in a bed who comes from this town or that, and on which piece of ground that lies ([`Outcrops`]): an outline that is
+//! the same has the same corner nearest to a town, and a piece of ground is only ever cut into smaller ones, so whoever knows where a spot lay looks among the pieces
+//! of that. How deep the ore lies there is asked every day afresh, because people move earth.
 
 use crate::Works;
 use crate::mine;
 use base::*;
 use board::{LivesOn, Look};
-use rayon::prelude::*;
 use std::collections::BTreeMap;
-use std::sync::{Arc, OnceLock, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 /// A bed of ore, the town in which that ore would sell, and the spot at which one would dig.
 pub type Dig = (BedId, TownId, Spot);
@@ -33,17 +33,19 @@ pub(crate) struct Overview {
     said: RwLock<BTreeMap<Asked, Arc<Vec<Dig>>>>,
 }
 
-/// A bed that still holds something, in the order of their numbers.
+/// A bed that still holds something, in the order of their numbers; and where in it one digs who comes from the towns that were asked for.
 #[derive(Debug)]
-struct Bed { id: BedId, middle: Spot, was: Option<Outcrop>, now: OnceLock<Outcrop> }
+struct Bed { id: BedId, middle: Spot, outline: Key, from: Mutex<Vec<Outcrop>> }
 
-/// Where one would dig in a bed who comes from the nearest of the towns that he knows, and on which pieces of ground those spots lie.
+/// Where one would dig in a bed who comes from the nearest of the towns that he knows, and on which pieces of ground that lies: the spot nearest to the town, and
+/// where that lies deep the nearest at which the bed comes to the surface. As it was on some day.
 #[derive(Clone, Copy, Debug)]
-struct Outcrop { from: TownId, spots: [Option<(Spot, Option<TractId>)>; 2] }
+struct Outcrop { from: TownId, town: Spot, day: Day, at: Ground, top: Option<Ground> }
+type Ground = (Spot, Option<TractId>);
 
-/// The outcrops that were asked for on the days before, in the order of the beds.
+/// The outcrops that were asked for on the days before, in the order of the beds, each with the outline that the bed had.
 #[derive(Clone, Debug, Default)]
-pub(crate) struct Outcrops(Vec<(BedId, Outcrop)>);
+pub(crate) struct Outcrops(Vec<(BedId, Key, Vec<Outcrop>)>);
 
 fn holds_something(lode: &land::Lode) -> bool { lode.left.iter().any(|a| a.to_f64() > 1.0) }
 
@@ -58,12 +60,13 @@ impl Overview {
         }
         of_works.sort_unstable();
         of_works.dedup();
-        let live: Vec<(GoodId, BedId, Spot)> = look.land.beds.rows().par_iter().enumerate().with_min_len(4096).filter(|(_, l)| holds_something(l)).map(|(n, l)| (look.facts.ores[l.bed.ore].good, BedId::new(n), l.edge.middle())).collect();
         let mut beds: Vec<Vec<Bed>> = (0..look.facts.goods.len()).map(|_| Vec::new()).collect();
         let mut known = known.0.into_iter().peekable();
-        for (good, id, middle) in live {
+        for (id, middle, lode) in look.board.beds_left(look.land).iter().map(|l| (l.bed, l.middle, &look.land.beds[l.bed])).filter(|l| holds_something(l.2)) {
+            let (good, outline) = (look.facts.ores[lode.bed.ore].good, outline(&lode.edge));
             while known.next_if(|k| k.0 < id).is_some() {}
-            beds[good.index()].push(Bed { id, middle, was: known.next_if(|k| k.0 == id).map(|k| k.1), now: OnceLock::new() });
+            let from = known.next_if(|k| k.0 == id).filter(|k| k.1 == outline).map_or(Vec::new(), |k| k.2);
+            beds[good.index()].push(Bed { id, middle, outline, from: Mutex::new(from) });
         }
         Overview { makes: of_works.iter().map(|m| (m.0, m.1)).collect(), makers: of_works.iter().map(|m| m.2).collect(), beds, said: RwLock::default() }
     }
@@ -76,7 +79,7 @@ impl Overview {
 
     /// What is worth knowing tomorrow.
     pub fn outcrops(self) -> Outcrops {
-        let mut all: Vec<(BedId, Outcrop)> = self.beds.into_iter().flatten().filter_map(|b| Some((b.id, b.now.into_inner().or(b.was)?))).collect();
+        let mut all: Vec<(BedId, Key, Vec<Outcrop>)> = self.beds.into_iter().flatten().map(|b| (b.id, b.outline, b.from.into_inner().unwrap_or_default())).filter(|b| !b.2.is_empty()).collect();
         all.sort_unstable_by_key(|o| o.0);
         Outcrops(all)
     }
@@ -108,21 +111,37 @@ fn digs<'b>(look: &Look, beds: impl Iterator<Item = (BedId, Spot, Option<&'b Bed
         if !look.board.has_heard_of_bed(*here, LivesOn::Business, id) { continue; }
         // A large bed runs under several towns; each digs where it is nearest.
         let Some(from) = there.iter().min_by(|a, b| a.1.far(middle).total_cmp(&b.1.far(middle)).then(a.0.cmp(&b.0))).map(|t| t.0) else { continue };
-        let kept_from = kept.map(|b| b.now.get_or_init(|| Outcrop::of(look, id, middle, from, b.was)));
-        let new;
-        let outcrop = match kept_from.filter(|o| o.from == from) { Some(o) => o, None => { new = Outcrop::of(look, id, middle, from, None); &new } };
-        for (at, tract) in outcrop.spots.iter().flatten() {
+        let outcrop = kept.map_or_else(|| Outcrop::of(look, id, middle, from, None), |b| b.dug_from(look, from));
+        for (at, tract) in std::iter::once(outcrop.at).chain(outcrop.top) {
             let market = tract.and_then(|t| look.board.tracts.get(t)).and_then(|t| t.market).unwrap_or(from);
-            if towns.contains(&market) { out.push((id, market, *at)); }
+            if towns.contains(&market) { out.push((id, market, at)); }
         }
     }
     out
 }
 
+/// Two outlines that have the same of these are the same.
+fn outline(edge: &Ring) -> Key { edge.0.iter().fold(Key::default(), |k, s| k.and((s.x as u32 as u64) << 32 | s.y as u32 as u64)) }
+
+impl Bed {
+    fn dug_from(&self, look: &Look, from: TownId) -> Outcrop {
+        let find = |all: &[Outcrop]| all.iter().position(|o| o.from == from);
+        let was = { let all = self.from.lock().unwrap_or_else(PoisonError::into_inner); find(&all).map(|n| all[n]) };
+        if let Some(o) = was.filter(|o| o.day == look.day) { return o; }
+        let new = Outcrop::of(look, self.id, self.middle, from, was);
+        let mut all = self.from.lock().unwrap_or_else(PoisonError::into_inner);
+        match find(&all) { Some(n) => all[n] = new, None => all.push(new) }
+        new
+    }
+}
+
 impl Outcrop {
+    /// `was` is the same as it was on another day, when the bed had this outline already.
     fn of(look: &Look, bed: BedId, middle: Spot, from: TownId, was: Option<Outcrop>) -> Outcrop {
-        let old = |at: Spot| was.iter().flat_map(|w| w.spots).flatten().find(|s| s.0 == at).and_then(|s| s.1);
-        let on = |at: Spot| old(at).map_or_else(|| look.land.tract_at(at), |t| Some(look.land.tract_within(t, at)));
-        Outcrop { from, spots: mine::spots_from(look, bed, middle, look.board.towns[from].middle).map(|at| at.map(|at| (at, on(at)))) }
+        let old = |at: Spot| was.iter().flat_map(|w| std::iter::once(w.at).chain(w.top)).find(|s| s.0 == at).and_then(|s| s.1);
+        let on = |at: Spot| (at, old(at).map_or_else(|| look.land.tract_at(at), |t| Some(look.land.tract_within(t, at))));
+        let town = look.board.towns[from].middle;
+        let at = was.filter(|w| w.town == town).map_or_else(|| mine::nearest_spot(look, bed, middle, town), |w| w.at.0);
+        Outcrop { from, town, day: look.day, at: on(at), top: mine::at_the_top(look, bed, town, at).map(on) }
     }
 }

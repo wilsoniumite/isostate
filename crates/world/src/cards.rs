@@ -23,7 +23,7 @@ fn owner(w: &World, of: Thing) -> usize {
         Thing::Group(_) | Thing::Trade(_) | Thing::Want(_) => PEOPLE,
         Thing::Good(_) | Thing::WayKind(_) => TRADE,
         Thing::Bank(_) => BANKS,
-        Thing::Law(_) | Thing::Region => STATE,
+        Thing::Law(_) | Thing::Region | Thing::State => STATE,
         // No part keeps it: the world weighs it itself (`weighed`).
         Thing::Heap(_) => KNOWING,
         Thing::Bed(_) | Thing::Idea(_) | Thing::Reach(_) | Thing::Lake(_) => KNOWING,

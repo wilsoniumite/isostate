@@ -187,7 +187,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.price_then", t.price_now, Unit::PoundsEach));
         out.push(number("works.outlay", t.outlay, Unit::Pounds));
         out.push(number("works.back", t.back, Unit::ShareAYear));
-        out.push(number("works.patience", w.mind.patience, Unit::ShareAYear));
+        if w.state != WorksState::Gone { out.push(number("works.patience", w.mind.patience, Unit::ShareAYear)); }
         // What is told of it: what it has kept since the day on which it was to stand, beside what was promised.
         if let Some(p) = w.promised.as_ref().filter(|p| p.in_all.1 > 0.25 && p.takes > 0.0) {
             out.push(number("works.was_to_keep", p.earns, Unit::PoundsAYear));
@@ -297,6 +297,8 @@ fn in_earnest(look: &Look, towns: &[(u32, TownId)], good: GoodId) -> Vec<Block> 
 
 fn firm(all: &Works, look: &Look, id: FirmId) -> Option<Vec<Block>> {
     let f = all.firms.get(id)?;
+    // Of one that has been gone for years there is a stone, and what happened to it.
+    if look.board.firms.get(id).is_some_and(|l| l.now.is_over()) { return Some(vec![Block::Story]); }
     let mut out = Vec::new();
     // The owners as the books have them today, by what each would get of a hundred.
     let owners = look.books.owners(Party::Firm(id));

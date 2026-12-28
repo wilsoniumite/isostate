@@ -74,7 +74,7 @@ Nobody rescues a region. No goods come from outside, and no hidden floor holds u
 
 The starts differ because the world did: "parts of the world were new like this in 1750, whilst others already were known and dotted with towns" (Stella, 26 Nov). The default holds both: "Get a big set of cities that are already set up, and they can bounce some ideas, and they can represent England, and then the colony represents spreading" (Stella, 18 Dec). The next day she wrote: "there should be a 50 percent settled game (and arguably this should be the default)" (19 Dec).
 
-The old and the new part meet where nature divides the land: at a sea, else a range of hills, else a great river, else where the climate turns poorer. A setting makes the old country thin, middling or full.
+The old and the new part meet where nature divides the land: at a sea, else a range of hills, else a great river, else where the climate turns poorer. A setting makes the old country thin, middling or full. Where a region holds two lands with a sea between them, one can also say which of them is the old one: then all of it is old country, from sea to sea, and every other land is empty, however large either is.† How wide that sea is can be set apart from the map, so that the same two shores lie a day's sail or an ocean apart.†
 
 The half-settled start brings things about without any rule for them:
 

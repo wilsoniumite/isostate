@@ -6,14 +6,18 @@
 //! the first [`Rank`] is paid whole before the second gets anything, and within the rank for
 //! which it no longer suffices everybody gets the same share of what they are owed.
 //!
+//! A debt is owed by somebody and not by one of his purses. What the purse is short of that a promise names his others
+//! bring, as far as they have it over when their own are paid: a merchant's bill is made out in the town where he bought.
+//!
 //! What a saver draws in this way is a claim on the bank like any other: it ranks behind
 //! the bank's own wages and rent, and shares the till fairly when the till is short.
 
-use crate::act::{finish, owe, owed, savings_into, shift, wait_for_wages};
+use crate::act::{beside, finish, owe, owed, savings_into, shift, wait_for_wages};
 use crate::notes::{hand, means};
 use crate::{Books, Kept, Rank, Terms, Through, deal};
 use base::*;
 use rayon::prelude::*;
+use std::collections::BTreeMap;
 
 /// One thing that one purse has to pay today.
 struct Owing {
@@ -75,7 +79,16 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
     let mut owing: Vec<Owing> = deals.par_iter().with_min_len(256).filter_map(|id| falls_due(seen, *id, on)).collect();
     owing.par_sort_unstable_by_key(Owing::order);
 
-    let drawn = draws(b, &owing);
+    // Between the purses of one owner first: nobody goes to the bank who has the coin in another drawer.
+    let moves = brings(b, &owing);
+    let mut more: BTreeMap<PurseId, i64> = BTreeMap::new();
+    for (from, to, coin) in &moves {
+        *more.entry(*from).or_default() -= coin;
+        *more.entry(*to).or_default() += coin;
+    }
+    let brought = |purse: PurseId| more.get(&purse).copied().unwrap_or(0);
+
+    let drawn = draws(b, &owing, brought);
     let mut fetched: Vec<(PurseId, i64)> = Vec::new();
     if !drawn.is_empty() {
         owing.extend(drawn);
@@ -96,12 +109,13 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
         }
         let id = purse[0].purse;
         let from = fetched.partition_point(|f| f.0 < id);
-        let more: i64 = fetched[from..].iter().take_while(|f| f.0 == id).map(|f| f.1).sum();
-        serve(means(b, id) + more, purse);
+        let drew: i64 = fetched[from..].iter().take_while(|f| f.0 == id).map(|f| f.1).sum();
+        serve(means(b, id) + brought(id) + drew, purse);
     }
 
-    // All is decided; now it is carried out. Savings first, so that no purse is below
-    // nothing even for a moment.
+    // All is decided; now it is carried out. What comes from elsewhere first, so that no purse
+    // is below nothing even for a moment.
+    for (from, to, coin) in moves { hand(b, from, to, coin); }
     for o in &owing {
         let Some(to) = o.for_purse else { continue };
         hand(b, o.purse, to, o.paid);
@@ -161,23 +175,55 @@ fn supply(b: &Books, id: DealId) -> Option<(StoreId, StoreId, Price)> {
     Some((b.store_at(d.to, town)?, b.store_at(d.from, town)?, price))
 }
 
-/// What the savers among today's payers fetch from their banks, as claims on the banks.
-fn draws(b: &Books, owing: &[Owing]) -> Vec<Owing> {
+/// What purses that are short today are brought out of others of the same owner: from, to and how much. Only what those have over when all is
+/// paid that is due from them today.
+fn brings(b: &Books, owing: &[Owing]) -> Vec<(PurseId, PurseId, i64)> {
+    let due_from = |purse: PurseId| -> i64 {
+        let first = owing.partition_point(|o| o.purse < purse);
+        owing[first..].iter().take_while(|o| o.purse == purse).map(|o| o.due).sum()
+    };
     let mut out = Vec::new();
+    let mut given: BTreeMap<PurseId, i64> = BTreeMap::new();
     for purse in owing.chunk_by(|x, y| x.purse == y.purse) {
+        let to = purse[0].purse;
+        let mut short = purse.iter().map(|o| o.due).sum::<i64>() - means(b, to);
+        for from in beside(b, to) {
+            if short <= 0 { break; }
+            let gave = given.entry(from).or_default();
+            let coin = short.min(means(b, from) - due_from(from) - *gave);
+            if coin <= 0 { continue; }
+            *gave += coin;
+            short -= coin;
+            out.push((from, to, coin));
+        }
+    }
+    out
+}
+
+/// What the savers among today's payers fetch from their banks, as claims on the banks: out of the books that are paid into this purse first,
+/// and then out of those that belong to another of theirs.
+fn draws(b: &Books, owing: &[Owing], brought: impl Fn(PurseId) -> i64) -> Vec<Owing> {
+    let mut out = Vec::new();
+    // Two purses of one owner may be short on one day, and what stands in a book is there once.
+    let mut asked: BTreeMap<DealId, i64> = BTreeMap::new();
+    for purse in owing.chunk_by(|x, y| x.purse == y.purse) {
+        let into = purse[0].purse;
         let due: i64 = purse.iter().map(|o| o.due).sum();
-        let mut short = due - means(b, purse[0].purse);
+        let mut short = due - means(b, into) - brought(into);
         if short <= 0 {
             continue;
         }
-        for id in savings_into(b, purse[0].purse) {
+        for id in savings_into(b, into).chain(beside(b, into).flat_map(|p| savings_into(b, p))) {
+            if short <= 0 { break; }
             let book = &b.deals[id];
+            let had = asked.entry(id).or_default();
             // What they had asked for before is on its way already.
-            let ask = short.min(owed(book) - book.behind.0);
+            let ask = short.min(owed(book) - book.behind.0 - *had);
             if ask <= 0 {
                 continue;
             }
-            out.push(Owing { purse: book.from_purse, rank: Rank::Savers, deal: id, for_purse: Some(purse[0].purse), due: ask, paid: 0, interest: 0 });
+            *had += ask;
+            out.push(Owing { purse: book.from_purse, rank: Rank::Savers, deal: id, for_purse: Some(into), due: ask, paid: 0, interest: 0 });
             short -= ask;
         }
     }

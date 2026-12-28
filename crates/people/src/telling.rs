@@ -9,7 +9,7 @@ use crate::learning::pay_gap;
 use crate::purse::{LaidOut, last_and_next, lays_out, mouths};
 use crate::town::{Ages, Ctx, Town};
 use base::*;
-use board::{Block, Board, Card, Fact, GroupLine, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
+use board::{Block, Board, Card, Fact, GroupLine, GroupNow, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
 use rayon::prelude::*;
 
 pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
@@ -17,48 +17,9 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     board.trust.extend(me.towns.iter().flat_map(|t| &t.groups).filter(|g| g.trust.a_month.is_some()).map(|g| (g.party(), g.trust)));
     board.trust.sort_unstable_by_key(|l| l.0);
     let enough: Vec<f64> = night.facts.wants.rows().iter().map(|w| w.enough.max(1e-9)).collect();
-    if board.groups.len() < me.places.len() {
-        let blank = GroupLine {
-            key: Key::default(),
-            town: TownId(0),
-            lives_on: LivesOn::Land,
-            trade: None,
-            born: 0,
-            gone: None,
-            heir: None,
-            women: 0,
-            men: 0,
-            children: 0,
-            at_work: 0,
-            looking: 0,
-            school_years: 0.0,
-            skill: 0.0,
-            rooms: 0.0,
-            farm_rooms: 0.0,
-            own_rooms: 0.0,
-            hearths: 0.0,
-            roofless: 0,
-            roofless_since: None,
-            serves: 0.0,
-            works_at: [0.0; 2],
-            inside: 0.0,
-            income: [0.0; 5],
-            coin: Coin::NONE,
-            met: Vec::new(),
-            hungry_months: 0.0,
-            at_bench: 0.0,
-            own_hours: 0.0,
-            spare_hours: 0.0,
-            hour: 0.0,
-            rest: 0.0,
-            temper: Default::default(),
-            stakes: 0.0,
-            one_home: 0.0,
-            single: 0.0,
-            loses: [0.0; judging::ON.len()],
-        };
-        board.groups.grow_to(me.places.len(), blank);
-    }
+    // A line that nobody has written yet has no name on it.
+    let blank = GroupLine { key: Key::default(), town: TownId(0), lives_on: LivesOn::Land, trade: None, born: 0, gone: None, heir: None, temper: Default::default(), inside: 0.0, now: Life::default() };
+    board.groups.grow_to(me.places.len(), blank);
     // A group's line changes on the days it sat down over its affairs, and when somebody
     // joined it: a few thousand of thirty on any day.
     let (seen, effects) = (&board.groups, &board.effects);
@@ -79,13 +40,21 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     }
     for &(id, day) in &me.gone {
         let l = &mut board.groups[id];
-        (l.gone, l.women, l.men, l.children, l.at_work, l.looking) = (Some(day), 0, 0, 0, 0, 0);
+        l.gone = Some(day);
+        let l = &mut *l.now;
+        (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.one_home) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
-    // The dead have their heirs, and those have theirs. Told once a month, on the last day.
+    if night.day.of_year() == 0 {
+        // Where fields are still written on somebody who is gone they are ploughed by his hours, until they have passed to others.
+        let Board { groups, holdings, .. } = board;
+        let has_fields = |id: GroupId| holdings.binary_search_by_key(&id, |h| h.group).is_ok();
+        for (_, l) in groups.iter_mut().filter(|(id, l)| l.gone.is_some_and(|d| board::is_long_gone(d, night.day)) && !has_fields(*id)) { l.now.end(); }
+    }
+    // The dead have their heirs, and those have theirs. Told once a month, on the last day, and once for each: whoever comes after the heir is for the heir's line to say.
     if night.day.is_month_end() {
-        for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
+        for (id, p) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = p.into; }
     }
     board.dearer = me.dearer.a_year as f32;
     board.measure.home = me.ordinary.home();
@@ -115,39 +84,41 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
         born: g.kind.born,
         gone: None,
         heir: None,
-        women,
-        men,
-        children,
-        at_work: (hands.round() as u32).saturating_sub(looking),
-        looking,
-        school_years: g.school,
-        skill: g.skill,
-        rooms: g.rooms,
-        farm_rooms: g.roofs.farm[0],
-        own_rooms: g.roofs.rooms(),
-        hearths: g.hearths() as f32 * (1.0 - g.roofs.serves),
-        roofless: (g.roofs.out.round() as u32).min(women + men + children),
-        roofless_since: g.roofs.since,
-        serves: crate::servants::sleeps_there(night.books, serves, g) as f32,
-        works_at: g.near,
-        inside: g.inside,
-        income: g.income.map(|x| x / heads),
-        coin: coin + g.saved,
-        met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
-        hungry_months: g.hungry_months,
-        at_bench: g.store.filter(|_| !g.benches.is_empty()).map_or(0.0, |s| {
-            let worked = g.worked();
-            night.books.store(s).goods.iter().filter(|x| fills[x.0.index()] > 0.0).map(|(good, n)| g.benched_of(&worked, *good, n.to_f64()) * fills[good.index()]).sum::<f64>() as f32
-        }),
-        own_hours: g.on_ground().iter().sum::<f64>() as f32,
-        spare_hours: idle,
-        hour: g.own.hour,
-        rest: crate::working::rest(rest, g) as f32,
         temper: g.temper,
-        stakes: crate::stakes::at_most(night.givens, g, least) as f32,
-        one_home: crate::stakes::one_home(night.givens, g) as f32,
-        single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
-        loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
+        inside: g.inside,
+        now: Life::new(GroupNow {
+            women,
+            men,
+            children,
+            at_work: (hands.round() as u32).saturating_sub(looking),
+            looking,
+            school_years: g.school,
+            skill: g.skill,
+            rooms: g.rooms,
+            farm_rooms: g.roofs.farm[0],
+            own_rooms: g.roofs.rooms(),
+            hearths: g.hearths() as f32 * (1.0 - g.roofs.serves),
+            roofless: (g.roofs.out.round() as u32).min(women + men + children),
+            roofless_since: g.roofs.since,
+            serves: crate::servants::sleeps_there(night.books, serves, g) as f32,
+            works_at: g.near,
+            income: g.income.map(|x| x / heads),
+            coin: coin + g.saved,
+            met: g.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
+            hungry_months: g.hungry_months,
+            at_bench: g.store.filter(|_| !g.benches.is_empty()).map_or(0.0, |s| {
+                let worked = g.worked();
+                night.books.store(s).goods.iter().filter(|x| fills[x.0.index()] > 0.0).map(|(good, n)| g.benched_of(&worked, *good, n.to_f64()) * fills[good.index()]).sum::<f64>() as f32
+            }),
+            own_hours: g.on_ground().iter().sum::<f64>() as f32,
+            spare_hours: idle,
+            hour: g.own.hour,
+            rest: crate::working::rest(rest, g) as f32,
+            stakes: crate::stakes::at_most(night.givens, g, least) as f32,
+            one_home: crate::stakes::one_home(night.givens, g) as f32,
+            single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
+            loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
+        }),
     }
 }
 

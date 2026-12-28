@@ -12,7 +12,7 @@
 //! at work for whom the plan has a place (`standing`, `TREATIES.md`, 112).
 
 use crate::day::Bench;
-use crate::given::REMEMBERED;
+use crate::given::{OPEN_SEA, REMEMBERED};
 use crate::kept::Ground;
 use crate::paid::Passed;
 use crate::parts::take_calls;
@@ -100,7 +100,12 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     told.laying(Said::new("world.begin.cutting"), CUTTING)?;
     let land = { let _step = watch!("land cut"); Land::cut(planet, region, &facts) };
     told.laying(Said::new("world.begin.water"), WATER)?;
-    let ways = { let _step = watch!("water ways"); Ways::from_water(&land, &facts) };
+    let ways = {
+        let _step = watch!("water ways");
+        let mut ways = Ways::from_water(&land, &facts);
+        ways.widen_sea(&land, givens.get(&OPEN_SEA));
+        ways
+    };
     told.laying(Said::new("world.begin.planning"), PLANNING)?;
     let chance = Chance::new(beginning.seed);
     let drawn = watch!("old country drawn");

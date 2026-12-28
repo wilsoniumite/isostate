@@ -541,8 +541,6 @@ base::givens! { pub GIVENS:
     HEARSAY = 0.1, "share", Chosen, "a guess";
     /// Hours on foot that somebody who goes to another town for work weighs beside those of the way itself.
     HEARD_HOURS = 6.0, "hours", Chosen, "a guess: a day on foot";
-    /// Years over which those who pack spread what the move costs.
-    PACKS_YEARS = 8.0, "years", Chosen, "a guess";
     /// How many still come where no room stands empty.
     NO_ROOMS = 0.25, "share", Chosen, "a guess: they lodge with kin";
     /// The part of a town's rooms that stand empty at which nobody is held back.

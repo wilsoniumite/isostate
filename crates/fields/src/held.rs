@@ -837,6 +837,14 @@ pub(crate) fn passes(f: &mut Fields, from: GroupId, to: GroupId, share: f32) {
         // Theirs too that has not been claimed yet on land that went elsewhere.
         if share >= 1.0 { for (_, h) in s.comes.iter_mut().filter(|c| c.1.group == from) { h.group = to; } }
         let Ok(at) = s.held.binary_search_by_key(&from, |h| h.group) else { continue };
+        // They have moved in with others, their part of the beasts and all, and nobody carries milk to an empty house tomorrow.
+        if share >= 1.0 {
+            let old = s.held.remove(at);
+            let beasts = s.held.binary_search_by_key(&to, |h| h.group).map_or(0.0, |at| s.held[at].beasts) + old.beasts;
+            s.enters(to, &old);
+            s.row(to).beasts = beasts;
+            continue;
+        }
         let old = &mut s.held[at];
         let (ha, owned, clears) = (old.ha * share, old.owned * share, old.clears * share);
         (old.ha, old.owned, old.clears) = (old.ha - ha, old.owned - owned, old.clears - clears);
@@ -911,7 +919,8 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let least = look.given(&A_CLAIM_HA) as f32;
     if hours / a_hectare < least { return; }
     // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell, for as many hours as those take.
-    let mut left = hours - crate::range::take_up(f, look, by, town, hours, tray);
+    let over = crate::over_sea::crossings(f, look, by, town);
+    let mut left = hours - crate::range::take_up(f, look, by, town, hours, &over, tray);
     let mut wants = left / a_hectare;
     let Some(tf) = f.towns.get(town.index()) else { return };
     let mut found: Vec<(f32, u32)> = Vec::new();
@@ -922,23 +931,37 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
         // A day's walk to the next house is worth much corn.
         let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
-        let worth = draws(look, f, i, km) * alone;
+        let worth = match crate::over_sea::to(f, &over, i) {
+            None => draws(look, f, i, km) * alone,
+            Some((_, c)) if c.can > 0.0 => draws(look, f, i, (km - c.km).max(0.0)) * alone * c.leaves,
+            Some(_) => 0.0,
+        };
         if worth > 0.0 { found.push((worth, i as u32)); }
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     // Nobody goes to the best place alone: others have heard of it too.
     let luck = look.luck(tf.key.and(by.0 as u64), "which ground");
     found.truncate(12);
+    // Hours of those who could pay the passage, by land.
+    let mut sails: Vec<f32> = over.iter().map(|c| c.can * left).collect();
     let mut n = 0;
     while wants >= least && !found.is_empty() {
-        let weights: Vec<f64> = found.iter().map(|x| (x.0 as f64) * (x.0 as f64)).collect();
+        let weights: Vec<f64> = found.iter().map(|x| (x.0 as f64) * (x.0 as f64) * crate::over_sea::to(f, &over, x.1 as usize).map_or(1.0, |c| c.1.can as f64)).collect();
         let Some(at) = luck.nth(n).pick(&weights) else { break };
         n += 1;
         let (_, i) = found.swap_remove(at);
         let i = i as usize;
         let each = clears(look, thick(f, i))[0];
-        let ha = (f.ground[i][WILD] * OF_A_TRACT).min(wants).min(left / each);
+        let mut ha = (f.ground[i][WILD] * OF_A_TRACT).min(wants).min(left / each);
+        // Of a year's work so much goes there: to keep it or to clear it, whichever is more.
+        let keeps = a_hectare.max(each);
+        let sea = crate::over_sea::to(f, &over, i);
+        if let Some((k, _)) = sea { ha = ha.min(sails[k] / keeps); }
         if ha < least { continue; }
+        if let Some((k, c)) = sea {
+            sails[k] -= ha * keeps;
+            crate::over_sea::sail(look, c, by, town, (ha * keeps) as f64, tray);
+        }
         (wants, left) = (wants - ha, left - ha * each);
         settle(f, look, i, by, town, ha, tray);
     }

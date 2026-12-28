@@ -11,7 +11,12 @@
 //! years either of them would run away. The middle between them does not (Irving Fisher, The Making of Index Numbers, 1922).
 //!
 //! * What families buy is told month by month, against the mean prices of the year before. The old list is that of the same
-//!   month, so that nobody asks in January what cherries cost.
+//!   month, so that nobody asks in January what cherries cost. But no year stands on its months: when it is over, all twelve of them together
+//!   are held against all twelve of the year before, coin over pieces on both sides ([`close`]). Whoever takes the mean of the twelve levels takes that
+//!   of twelve prices, each month counting alike, and holds it against what was paid, which leans to the weeks in which a thing was cheap. That lies
+//!   some hundredths higher every year, and the next year stands on it: in a hundred years the level had grown fivefold by it alone.
+//! * Their rooms are among it as the bread is: those that they have from somebody else on a lease, at what they pay for them. Counted at what
+//!   a room is let for today, all rooms of a country hung on the three that somebody moved into, and in one town of a hundred people that was 677 pounds a month.
 //! * What is made is told for the last twelve months together, since a year has one harvest.
 
 use crate::gather::Figures;
@@ -40,14 +45,13 @@ impl Lists {
         out.resize(self.many + 1, 0.0);
         out
     }
-    /// How much families buy of each ware in a year, and what they pay for one. The rooms they live in are among it at what such rooms are
-    /// let for, whoever owns them.
+    /// How much families buy of each ware in a year, and what they pay for one.
     fn bought(&self, wares: impl Fn(&str) -> Wares, one: impl Fn(&str) -> Option<f64>, price: &str) -> [Wares; 2] {
         let mut many = wares("bought_many");
         let mut each = wares(price);
         if price != "price" { for (p, q) in each.iter_mut().zip(&many) { *p = if *q > 0.0 { *p / *q } else { 0.0 }; } }
-        many[self.many] = (one("rooms").unwrap_or(0.0) - one("rooms_empty").unwrap_or(0.0)).max(0.0) * MONTHS;
-        each[self.many] = one("room_rent").unwrap_or(0.0);
+        many[self.many] = one("rooms_let").unwrap_or(0.0) * MONTHS;
+        each[self.many] = one("rent_paid").unwrap_or(0.0);
         [many, each]
     }
 }
@@ -103,6 +107,18 @@ pub(crate) fn fill(r: &Record, s: &Sight, all: &mut [Figures]) {
     if let (Some(v), Some(place)) = (is, all[making.0 as usize].places.first_mut()) { *place = v as f32; }
 }
 
+/// The level of a year that is over, by all that was bought in it, and how many times the mean of its months that is: they stand as they were told, and
+/// each town as far above the country as in the mean of them. None for the first year, which the months tell by themselves.
+pub(crate) fn close(r: &Record, year: &Page, wares: usize) -> Option<f64> {
+    let living = MeasureId::of("price_level")?;
+    let on = |p: &Page, key: &str| Figure::of(key, At::Region).map(|f| ask::on_page(r, f, p) as f64).filter(|v| v.is_finite() && *v > 0.0);
+    let before = r.years.iter().rev().find(|p| p.day.year() < year.day.year())?;
+    let lists = Lists { many: wares };
+    let [then, now] = [before, year].map(|p| lists.bought(|k| lists.on(r, p, k), |k| on(p, k), "bought_by_people"));
+    let level = on(before, living.measure().key)? * between(&then[1], &now[1], [&then[0], &now[0]])?;
+    Some(level / on(year, living.measure().key)?)
+}
+
 /// A month long gone by that is lived again. The months round it are no longer written down, and it has the levels of its year.
 pub(crate) fn of_its_year(r: &Record, s: &Sight, all: &mut [Figures]) {
     let Some(year) = r.years.iter().find(|p| p.day.year() == s.day.year()) else { return fill(r, s, all) };
@@ -120,7 +136,7 @@ pub(crate) fn of_its_year(r: &Record, s: &Sight, all: &mut [Figures]) {
 fn by_town(s: &Sight, all: &[Figures], buy: &Wares, cost: &Wares) -> Vec<Option<f64>> {
     let towns = s.board.towns.len();
     let of = |key: &str| MeasureId::of(key).map(|id| &all[id.0 as usize].places[..]).unwrap_or_default();
-    let (here, rents) = (of("price"), of("room_rent"));
+    let (here, rents) = (of("price"), of("rent_paid"));
     let rooms = buy.len() - 1;
     let mut sums = vec![0.0; towns];
     let mut whole = 0.0;
@@ -132,4 +148,40 @@ fn by_town(s: &Sight, all: &[Figures], buy: &Wares, cost: &Wares) -> Vec<Option<
         }
     }
     sums.into_iter().enumerate().map(|(t, sum)| (whole > 0.0 && s.board.towns[TownId::new(t)].gone.is_none()).then_some(sum / whole)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A country in which nothing gets dearer for a hundred years: each month every price is up to three times or a third of what it
+    /// usually is, and people buy more of what is cheap. Told year by year the
+    /// level has to come to where the last year stands when it is held against the first.
+    #[test]
+    fn a_century_of_whims_leaves_no_trace() {
+        const GOODS: usize = 40;
+        let whim = |n: usize| ((n * 7919 % 1009) as f64 / 1009.0 - 0.5) * 2.0;
+        let year = |y: usize| -> [Wares; 2] {
+            let (mut coin, mut many) = (vec![0.0; GOODS], vec![0.0; GOODS]);
+            for m in 0..12 {
+                for g in 0..GOODS {
+                    let price = (g + 1) as f64 * maths::exp(maths::ln(3.0) * whim(y * 12 * GOODS + m * GOODS + g + 1));
+                    let bought = 100.0 / price;
+                    (coin[g], many[g]) = (coin[g] + price * bought, many[g] + bought);
+                }
+            }
+            let each = coin.iter().zip(&many).map(|(c, n)| c / n).collect();
+            [many, each]
+        };
+        let first = year(0);
+        let (mut level, mut last) = (FIRST, first.clone());
+        for y in 1..100 {
+            let now = year(y);
+            level *= between(&last[1], &now[1], [&last[0], &now[0]]).unwrap();
+            last = now;
+        }
+        let straight = between(&first[1], &last[1], [&first[0], &last[0]]).unwrap();
+        // By the mean of twelve monthly levels it was a hundred thousand times as high.
+        assert!((level / FIRST / straight - 1.0).abs() < 0.25, "{level} and {straight}");
+    }
 }

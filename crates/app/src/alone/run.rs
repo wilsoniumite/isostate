@@ -53,7 +53,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       month goes into FILE.told. `tools/alike.sh` holds two programs together by them
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
   --news X            tells what happened, from this weight up (1 is ordinary)
-  --books             at the end: coin, the largest payments, goods made and used
+  --books             at the end: coin, the largest payments, goods made and used, and what still stands
+                      in the books of those who are no more
   --limits            at the end: every limit that decided something, and how often
   --first GOOD,GOOD   at the end, for each town that has none: what somebody would come to who
                       thought of being the first to make it there. With --wishes, also what the
@@ -392,6 +393,13 @@ fn books(world: &World, setup: &Setup) {
     println!("\nThe books on {}: they balance, or the run would have stopped", written(world.today()));
     println!("  coin at the start {:>14.2}   added since {:>14.2}", tally.coin_at_start.to_f64(), tally.coin_added.to_f64());
     println!("  promises that stand: {}", books.deals().count());
+    // Whoever is no more is seen out of the books within a year and a day, and some weeks. If the second number grows from year to year something never ends.
+    let [open, places] = [[books.purses().count(), books.stores().count()], [books.rows()[0], books.rows()[1]]];
+    println!("  open purses and stores: {} and {}, in lists of {} and {}", open[0], open[1], places[0], places[1]);
+    for (longer_than, word) in [(0, "in all"), (world::books::A_YEAR_AND_A_DAY + 21, "gone for more than a year")] {
+        let l = world.left(longer_than);
+        println!("  still in the books though they are no more, {word}: {}, with {} purses, {} stores, {} promises, {:.2} pounds of coin and {:.2} of debts", l.who, l.purses, l.stores, l.promises, l.coin.to_f64(), l.owes.to_f64());
+    }
 
     println!("\n  The largest payments of the last thirty days, in pounds");
     let mut paid: BTreeMap<String, f64> = BTreeMap::new();
@@ -597,18 +605,10 @@ fn debts(world: &World, setup: &Setup) {
         }
     }
     for (_, s) in world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && gone(s.holder)) { add(format!("{}: sites, square metres", kind(s.holder)), s.edge.area_m2()); }
-    let since = |who: Party| match who {
-        Party::Works(id) => Some(board.works[id].since),
-        Party::Firm(id) => board.firms[id].gone,
-        Party::Group(id) => board.groups[id].gone,
-        Party::Bank(id) => board.banks[id].gone,
-        Party::Farms(town) | Party::Council(town) => board.towns[town].gone,
-        _ => None,
-    };
     let mut purses: Vec<(f64, String)> = books
         .purses()
         .filter(|(_, p)| gone(p.owner) && p.coin.is_some())
-        .map(|(_, p)| (p.coin.to_f64(), format!("{:?} of {:?}{}", p.owner, p.home, since(p.owner).map_or(String::new(), |d| format!(", gone since {}", written(d))))))
+        .map(|(_, p)| (p.coin.to_f64(), format!("{:?} of {:?}{}", p.owner, p.home, board.gone_since(p.owner).map_or(String::new(), |d| format!(", gone since {}", written(d))))))
         .collect();
     purses.sort_by(|a, b| b.0.total_cmp(&a.0).then_with(|| a.1.cmp(&b.1)));
     println!("\n  What belongs to somebody who is no more");

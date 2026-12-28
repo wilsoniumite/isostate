@@ -24,7 +24,11 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/markets", markets(all, look));
     // Many tracts change their market on one day, and few of them have a works on them.
     if done.calls.iter().any(|c| matches!(c, Call::District { .. })) {
-        let mut on: Vec<(TractId, WorksId)> = all.works.iter().filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone).filter_map(|(id, w)| Some((look.land.tract_at(w.at)?, id))).collect();
+        // Those that lie in the pieces of ground out of which these tracts were ever cut, by the boxes round them. On which tract is only asked of these.
+        let whole = |tract: TractId| std::iter::successors(look.land.tracts.get(tract), |t| look.land.tracts.get(t.from?)).last().map(|t| t.edge.bounds());
+        let near: Vec<geo::Bounds> = done.calls.iter().filter_map(|c| if let Call::District { tract, .. } = c { whole(*tract) } else { None }).collect();
+        let may_lie = |w: &Workplace| w.site.is_some() && w.state != WorksState::Gone && near.iter().any(|b| b.holds(w.at));
+        let mut on: Vec<(TractId, WorksId)> = all.works.rows().par_iter().enumerate().filter(|(_, w)| may_lie(w)).filter_map(|(n, w)| Some((look.land.tract_at(w.at)?, WorksId::new(n)))).collect();
         on.sort_unstable();
         for call in &done.calls {
             let Call::District { tract, to, .. } = call else { continue };
@@ -284,8 +288,8 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
 /// After today's markets: what the sales say, and who came home with nothing.
 fn markets(all: &mut Works, look: &Look) {
     let today = look.day.of_week() as u8;
-    for w in all.works.rows_mut() {
-        if w.state == WorksState::Gone { continue; }
+    // Each for itself.
+    all.works.rows_mut().par_iter_mut().filter(|w| w.state != WorksState::Gone).for_each(|w| {
         for s in 0..w.shelves.len() {
             if w.shelves[s].weekday != today { continue; }
             crate::stores::lived(w, s, look);
@@ -302,7 +306,7 @@ fn markets(all: &mut Works, look: &Look) {
                 p.vain = p.vain.saturating_add(1);
             }
         }
-    }
+    });
 }
 
 // ---------------------------------------------------------------- calls
@@ -487,8 +491,12 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     let Some(at) = at else { return };
     let gone = w.coming.remove(at);
     w.rents = (w.rents - gone.rooms).max(0.0);
-    // Steps that were to share its ground will never have any.
-    if w.site.is_none() && w.has_ground() { w.later.clear(); }
+    // Steps that were to share its ground will never have any, and no builder has been called for them: charcoal for a furnace that nobody puts up. Each stands on the list
+    // of what is coming as well, and a works that waited for one of them was never folded up.
+    if w.site.is_none() && w.has_ground() {
+        w.later.clear();
+        w.coming.retain(|c| c.project.is_some() || all.begun.iter().any(|b| b.works == id && b.since == c.since));
+    }
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);

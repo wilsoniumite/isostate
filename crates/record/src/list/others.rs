@@ -115,14 +115,22 @@ fn known(s: &Sight, mut each: impl FnMut(TownId, IdeaId, &board::Known)) {
 }
 
 fn uses(s: &Sight, mut each: impl FnMut(TownId, IdeaId, f64, f64)) {
+    let engines = board::Engines::of(&s.board, &s.facts);
     for (t, _) in s.board.towns_alive() {
         let Some(lines) = s.board.uses.get(t) else { continue };
         // The lines of one idea lie beside one another.
         for of in lines.chunk_by(|a, b| a.idea == b.idea) {
             let (could, does) = of.iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
-            if could > 0.0 { each(t, of[0].idea, could, does); }
+            if could > 0.0 { each(t, of[0].idea, could, if engines.runs(t, of[0].idea) { does } else { 0.0 }); }
         }
     }
+}
+
+/// In how many of the ideas that somebody knows some work is done. What is only heard of is none of them.
+pub(super) fn ideas_used(s: &Sight) -> usize {
+    let mut any = vec![false; s.facts.ideas.len()];
+    uses(s, |_, i, _, does| if does > 0.0 { any[i.index()] = true; });
+    any.iter().filter(|a| **a).count()
 }
 
 fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {

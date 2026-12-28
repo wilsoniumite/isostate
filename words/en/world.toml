@@ -20,7 +20,8 @@
 # ------------------------------------------------------------------ what happened
 
 "world.price_ran" = "The price of {0} in {1} is {2}. People are used to {3}"
-"world.because.short" = "{0} more would have been bought at the old price"
+"world.because.short" = "People and businesses there would have used {0} more"
+"world.because.dealers" = "Nobody there goes without, but dealers would have bought {0} more to sell elsewhere"
 
 # ------------------------------------------------------------------ changed by the player
 

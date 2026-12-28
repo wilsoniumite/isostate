@@ -210,7 +210,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
         .filter(|f| f.to == id && f.from.index() < b.wares.rows())
         .filter_map(|f| {
             let ware = c.facts().find.good_ware[f.good];
-            let (here, there) = (b.price(id, ware)?.to_f64(), b.price(f.from, ware)?.to_f64());
+            let (here, there) = (b.went_for(id, ware)?.to_f64(), b.went_for(f.from, ware)?.to_f64());
             Some((here - there).max(0.0) * f.a_month.to_f64())
         })
         .sum();

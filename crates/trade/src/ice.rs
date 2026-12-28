@@ -20,13 +20,17 @@ const WORD_DAYS: i32 = 7;
 
 /// The towns for which the water is not what it was when they last looked.
 pub(crate) fn other_ways(look: &Look, common: &mut Common) -> BTreeSet<TownId> {
-    let mut worse: BTreeSet<LinkId> = BTreeSet::new();
+    // By link. In a frost every road of every way between two towns is asked for it.
+    let mut worse: Vec<bool> = Vec::new();
     let mut waters = std::mem::take(&mut common.waters).into_iter().peekable();
     for (id, l) in look.ways.links.iter().filter(|(_, l)| l.water.is_some() && l.closed.is_none()) {
         while waters.peek().is_some_and(|w| w.0 < id) { waters.next(); }
         let was = waters.next_if(|w| w.0 == id).map_or(l.felt, |w| w.1);
         let (up, down) = (l.now > was * FELT, l.now * FELT < was);
-        if up { worse.insert(id); }
+        if up {
+            if worse.is_empty() { worse.resize(look.ways.links.len(), false); }
+            worse[id.index()] = true;
+        }
         if down { common.thaws = Some(look.day); }
         common.waters.push((id, if up || down { l.now } else { was }));
     }
@@ -34,7 +38,7 @@ pub(crate) fn other_ways(look: &Look, common: &mut Common) -> BTreeSet<TownId> {
     if !worse.is_empty() {
         for (town, _) in look.board.towns_alive() {
             let Some(usual) = look.board.routes.get(town) else { continue };
-            let uses = |to: TownId| [look.board.load_goes(town, to), look.board.person_goes(town, to)].into_iter().flatten().any(|r| r.links.iter().any(|(l, _)| worse.contains(l)));
+            let uses = |to: TownId| [look.board.load_goes(town, to), look.board.person_goes(town, to)].into_iter().flatten().any(|r| r.links.iter().any(|(l, _)| worse.get(l.index()) == Some(&true)));
             if usual.loads.ids().any(uses) { out.insert(town); }
         }
     }

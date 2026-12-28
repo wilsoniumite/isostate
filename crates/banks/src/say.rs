@@ -37,6 +37,7 @@ fn line(b: &Bank) -> BankLine {
         refused: b.refused,
         stopped: c.claims.is_some(),
         gone: b.gone,
+        into: b.into,
         lived: BankLine::RISKS.map(|on| b.lived.risked(on)),
         put_in: b.put_in,
     }
@@ -140,6 +141,9 @@ impl Bank {
                 _ => None,
             }
         }).collect();
+        // Whoever has borrowed eight times is one borrower.
+        owing.sort_unstable_by_key(|o| o.1);
+        owing.dedup_by(|b, a| { let same = a.1 == b.1; if same { (a.0, a.2) = (a.0 + b.0, a.2 + b.2); } same });
         owing.sort_unstable_by(|a, b| b.cmp(a));
         links(&mut blocks, "banks.card.borrowers", owing.into_iter().map(|(coin, p, good)| {
             let said = if good < coin { Said::new("banks.card.owes_and").with(Arg::Coin(coin)).with(Arg::Coin(good)) } else { Said::new("banks.card.owes").with(Arg::Coin(coin)) };
@@ -172,7 +176,7 @@ fn thing(who: Party) -> Option<Thing> {
         Party::Bank(id) => Some(Thing::Bank(id)),
         Party::Project(id) => Some(Thing::Project(id)),
         Party::Farms(town) | Party::Council(town) => Some(Thing::Town(town)),
-        Party::State => Some(Thing::Region),
+        Party::State => Some(Thing::State),
         Party::Merchant(_) | Party::Nobody | Party::Hand => None,
     }
 }

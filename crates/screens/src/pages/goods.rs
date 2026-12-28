@@ -117,7 +117,7 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<GoodRow> {
             if t.index() >= b.wares.rows() { continue; }
             let w = &b.wares[(*t, ware)];
             // What is on sale and has not been sold yet has a price as well: the lowest asked.
-            if let Some(p) = w.price.or(w.next) {
+            if let Some(p) = w.went_for().or(w.next) {
                 let n = w.sold.to_f64();
                 sold += n;
                 coin += p.to_f64() * n;

@@ -41,6 +41,9 @@ base::givens! { pub GIVENS:
     LANE_ROUND = 1.15, "ratio", Chosen, "fewer lanes to look through, and none much too long";
     /// Work of loading on a bare beach or bank beside a quay. The files give the quay's.
     BEACH = 2.5, "times", Chosen, "over the side into a small boat, and from that through the surf. It stands for all that a harbour saves, tides waited for and larger ships among it. The handling alone was hardly dearer: in 1830 a ton of coal went by boat to a ship lying off for 24.1 pence, and to one in a harbour for 22.9";
+    /// Farther than this from every coast a lane runs over the open sea, which can be made wider than it is on
+    /// the map ([`crate::Ways::widen_sea`]).
+    OFFSHORE_KM = 10.0, "km", Chosen, "a guess: a boat with that much water on both sides no longer runs for the shore when the wind turns";
     /// How far a quay may lie from the lane or river it opens on to.
     QUAY_NEAR_KM = 12.0, "km", Chosen, "a harbour in a bay, with the lane outside";
     /// Water a boat takes down with it through a lock of the usual size.

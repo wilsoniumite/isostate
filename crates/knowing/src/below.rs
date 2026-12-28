@@ -28,6 +28,11 @@ pub(crate) struct Below {
     boxes: BTreeMap<(i32, i32), Vec<BedId>>,
     #[serde(skip)]
     boxed: usize,
+    /// The holes by the same boxes, each by its place in the list, and how many of them are in there.
+    #[serde(skip)]
+    holes: BTreeMap<(i32, i32), Vec<usize>>,
+    #[serde(skip)]
+    holed: usize,
 }
 
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
@@ -74,6 +79,8 @@ impl Below {
             let vein = Vein { left_t: tonnes(land, bed), heap, ..known };
             if let Some(v) = self.beds.get_mut(bed) { *v = vein } else { self.beds.add(vein); }
         }
+        for n in self.holed..self.sunk.len() { self.holes.entry(box_of(self.sunk[n].at)).or_default().push(n); }
+        self.holed = self.sunk.len();
         if self.boxed == self.beds.len() { return; }
         self.boxes.clear();
         for bed in self.beds.ids().filter(|b| self.beds[*b].found.is_none()) {
@@ -125,7 +132,11 @@ impl Below {
         const PLACES: usize = 64;
         if to_m <= from_m { return 0.0; }
         let half = maths::sqrt(across_m2.max(1.0) / maths::PI);
-        let dry: Vec<&Sunk> = self.sunk.iter().filter(|s| s.deep_m as f64 > from_m && s.at.far(at) < 2.0 * half && !s.into.contains(&ore)).collect();
+        // A country that has bored for a hundred years has twenty thousand holes, and those a day's ride off say nothing here.
+        let around = Bounds::of(&[at]).grown(2.0 * half);
+        let (lo, hi) = (box_of(around.lo), box_of(around.hi));
+        let near = (lo.0..=hi.0).flat_map(|x| (lo.1..=hi.1).filter_map(move |y| self.holes.get(&(x, y)))).flatten().map(|n| &self.sunk[*n]);
+        let dry: Vec<&Sunk> = near.chain(&self.sunk[self.holed..]).filter(|s| s.deep_m as f64 > from_m && s.at.far(at) < 2.0 * half && !s.into.contains(&ore)).collect();
         if dry.is_empty() { return 1.0; }
         let left = |i: usize| {
             // Strewn evenly over a disc, like the seeds of a sunflower.

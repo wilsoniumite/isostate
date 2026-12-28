@@ -9,7 +9,6 @@ How a price comes about, runs away or is told; goods on trust; who knows what a 
 * **Prices of corn lie no closer since there are carts, and do not draw together in a century** | `trade/looking.rs`; `trade/gaps.rs`, `Grows`, `WontLast` | broken | `iso-run gaps`, four lucks | carts_and_horses; look-merchants, markets_do_not_grow_together
 * **Rice costs hundreds to thousands of pounds a tonne and makes dung dear; nobody has followed why** | `fields/choose.rs`, `feeds_worth` | broken | `iso-run gaps`, planet 5, 1750 to 1754; not seen since no_echo | carts_and_horses
 * **Stella's planet goes under from 1758: timber at forty times its price, tens of thousands hungry** | cause not looked for | broken | `iso-run coin`, to 1780, old program and new | nothing_stuck
-* **The price level jumps by a tenth from month to month, since it takes the prices of single market days** | `record/linked.rs` | broken | `iso-run run`, planet 5 | figures; look-money, price-level-drifts
 * **What is fetched from another town is reckoned at today's price there, so whoever builds or adds up a bill knows too much** | `cost/town.rs`, `elsewhere_in` | hard ground | asked for each good and town it would take a tenth of a day | who_hears
 * **No merchant sees that a town will run out before its harvest; he sends once the price has risen** | `trade/seasons.rs`, `sack.rs` | not there yet | `iso-run dearth --number 3 --luck 3`, Mirestaithe, December 1751 | bread_moves
 * **No merchant, mill or town stores corn against a bad year; buying it up brings nothing** | `trade/stores.rs`, `works/stores.rs` | not there yet | read; farmers ask what it is worth to keep | corn_over
@@ -28,7 +27,6 @@ How a price comes about, runs away or is told; goods on trust; who knows what a 
 * **A seller takes half of what a plant cost for something to hold on to; the bank reckons what it would bring, often a few pounds** | `works/trust.rs` (`PLANT_SEEN`), `banks/worth.rs` | small | from the report | on_credit
 * **The hours on the way to another town's stalls are in the sum and are taken off nobody's day** | `people/journeys.rs`, `week` | small | read in the code | few_markets
 * **The price of those who went without still holds bids of merchants who would carry the thing off** | `market/meet.rs`, `in_earnest`; read by `building/traffic.rs`, `offered` | small | read in the code; `use_offer` has users alone | gaps_close
-* **Map and graph of a price show the last market day, also where only a crumb was sold** | `record/list/goods.rs`, `price` | small | read in the code | gaps_close; look-markets, last-market-price-counts-as-value
 * **The real wage is held against the first year of the same run, so two runs cannot be compared by it** | `people/living.rs`, `First` | small | 1900 and 1990, planet 7 | bread_moves
 * **An hour buys perhaps 12 in 100 less on planet 5 since the echo is gone: wages fell with bread, other prices did not** | `people/living.rs` | small | `real_wage`, lucks 2 to 5, t -1.5: may be luck | no_echo
 * **No figure from life says how far prices lay apart between towns** | `comparison/reading/markets.md` | wish | wanted before gaps are fitted | carts_and_horses

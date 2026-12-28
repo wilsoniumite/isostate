@@ -16,22 +16,26 @@ pub struct Shelf { pub key: &'static str, pub lines: &'static [(&'static str, &'
 const fn shelf(key: &'static str, lines: &'static [(&'static str, &'static str)]) -> Shelf { Shelf { key, lines } }
 
 pub const SHELVES: &[Shelf] = &[
+    shelf("century", &[
+        ("land_farmed", "land"), ("land_farmed_share", "land"), ("ideas_used", "works"), ("ideas_anywhere", "works"), ("investment", "payments"), ("investment_share", "payments"),
+        ("land_people_share", "folk"), ("feeds", "folk"), ("town_share", "folk"), ("works_hands", "works"), ("works_share", "works"),
+    ]),
     shelf("output", &[
         ("output", "stalls"), ("output_steady", "stalls"), ("output_head", "stalls"), ("output_head_steady", "stalls"), ("output_hour", "stalls"),
         ("income", "folk"), ("families_get", "payments"), ("wages_share", "folk"), ("saving", "payments"), ("saving_rate", "payments"), ("saving_share", "payments"),
         ("unequal_income", "folk"), ("unequal_wealth", "folk"),
     ]),
     shelf("prices", &[
-        ("price_level", "stalls"), ("deflator", "stalls"), ("dearer", "stalls"), ("real_wage", "folk"), ("room_rent", "stalls"), ("lane_rent", "stalls"), ("town_rent", "land"), ("carriage", "carriers"),
+        ("price_level", "stalls"), ("deflator", "stalls"), ("dearer", "stalls"), ("real_wage", "folk"), ("rent_paid", "folk"), ("room_rent", "stalls"), ("lane_rent", "stalls"), ("town_rent", "land"), ("carriage", "carriers"),
     ]),
     shelf("work", &[
-        ("at_work", "folk"), ("without_work", "folk"), ("without_work_share", "folk"), ("hours_worked", "folk"), ("work_hours", "folk"), ("worked_days", "folk"), ("wage", "folk"),
+        ("at_work", "folk"), ("without_work", "folk"), ("without_work_share", "folk"), ("land_people", "folk"), ("hours_worked", "folk"), ("work_hours", "folk"), ("worked_days", "folk"), ("wage", "folk"),
         ("hours_wanted", "stalls"), ("works_hands", "works"), ("power", "works"), ("schooled", "folk"),
     ]),
     shelf("money", &[
         ("money_base", "purses"), ("money_ready", "purses"), ("money_all", "purses"), ("turns_output", "purses"), ("turns_paid", "payments"), ("paid_all", "payments"), ("still_share", "purses"),
-        ("coin_stuck", "purses"), ("deposits", "banks"), ("lent", "banks"), ("loans_deposits", "banks"), ("bank_notes", "banks"), ("bank_own", "banks"), ("bank_lost", "banks"),
-        ("savings_rate", "banks"), ("loan_rate", "banks"), ("venture_rate", "banks"), ("debt_all", "purses"), ("debt_share", "purses"), ("on_trust", "purses"), ("on_trust_late", "purses"),
+        ("coin_stuck", "purses"), ("deposits", "banks"), ("savings_shut", "banks"), ("lent", "banks"), ("loans_deposits", "banks"), ("bank_notes", "banks"), ("bank_own", "banks"), ("bank_lost", "banks"),
+        ("savings_rate", "banks"), ("loan_rate", "banks"), ("venture_rate", "banks"), ("lent_anew", "payments"), ("banks_open", "banks"), ("banks_lend", "banks"), ("banks_venture", "banks"), ("debt_all", "purses"), ("debt_share", "purses"), ("on_trust", "purses"), ("on_trust_late", "purses"),
     ]),
     shelf("state", &[
         ("taxes", "state"), ("state_spends", "state"), ("treasury", "state"), ("state_owes", "state"), ("state_debt_share", "state"), ("state_hands", "state"), ("council_coin", "state"),
@@ -43,13 +47,13 @@ pub const SHELVES: &[Shelf] = &[
     ]),
     shelf("building", &[
         ("investment", "payments"), ("investment_share", "payments"), ("homes_begun", "builders"), ("building_bill", "builders"), ("building_hands", "builders"), ("rooms", "land"), ("rooms_empty", "land"),
-        ("in_use", "works"), ("works_count", "works"), ("ideas_anywhere", "works"), ("km_roads", "carriers"), ("km_canals", "carriers"), ("km_rails", "carriers"),
+        ("in_use", "works"), ("plants_shut", "works"), ("works_count", "works"), ("km_roads", "carriers"), ("km_canals", "carriers"), ("km_rails", "carriers"),
         ("carried_road", "carriers"), ("carried_river", "carriers"), ("carried_canal", "carriers"), ("carried_sea", "carriers"), ("carried_rail", "carriers"),
     ]),
 ];
 
 /// Of a good that somebody looks for by its name.
-pub const OF_GOODS: &[&str] = &["price", "made", "used", "bought_many", "stored", "short", "adds", "hours_in"];
+pub const OF_GOODS: &[&str] = &["price", "made", "used", "bought_many", "stored", "unmet", "dealers_short", "adds", "hours_in"];
 
 /// One line to look up: a measure of the country and its towns, or of one ware.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
