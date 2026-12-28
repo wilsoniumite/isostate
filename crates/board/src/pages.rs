@@ -940,6 +940,8 @@ pub struct GroupNow {
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
+    /// Pounds a year that it means to lay by. Whoever asks for coin over some years, as a canal does while it is dug, goes by this for the years to come.
+    pub lays_by: f32,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
     pub one_home: f32,
     /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.

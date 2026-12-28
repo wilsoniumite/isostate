@@ -43,6 +43,8 @@ base::givens! { pub GIVENS:
     KEEPS_BACK = 6.0, "months", Chosen, "a guess at what `people` calls their cushion";
     /// How long a company waits for people to put coin in.
     ASKS_FOR = 60.0, "days", Chosen, "a guess: the lists of canals and railways stood open for some weeks";
+    /// How long a line takes from the first spade to the last, as far as a promoter can say before he has walked it.
+    LINE_TAKES = 2.0, "years", Chosen, "a guess: the first part of the Bridgewater Canal took two, thirty miles of railway about three, a mile of made road some weeks; whoever has walked a line goes by its own bill";
     /// Years before the owners of a line under way are asked for more coin again, where nothing was built with the last.
     ASKS_AGAIN = 1.0, "years", Chosen, "a guess";
     /// What the old owners of a company are left with at least when new ones come in, beside

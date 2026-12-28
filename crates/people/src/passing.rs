@@ -229,7 +229,7 @@ impl Like {
         let Sums {
             wants, drawer,
             slots: _, able: _, own: _, roofs: _, benches: _, rooms: _, lasting: _, leased: _, mouths: _, spared: _, helped: _, heals: _, smokes: _, school_need: _, school_had: _, places: _,
-            last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, freight: _, spends: _,
+            last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, freight: _, spends: _, lays_by: _,
         } = sums;
         let home = why == PassWhy::LeftHome;
         let mut like = Like {

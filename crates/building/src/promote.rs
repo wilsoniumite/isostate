@@ -208,7 +208,7 @@ struct Idea<'a> {
 }
 
 /// Weeks before the work itself: lists of owners lie open, lenders are asked, ground is staked.
-const FIRST_WEEKS: f64 = 26.0;
+pub(crate) const FIRST_WEEKS: f64 = 26.0;
 
 /// So many places for stations are tried in vain before a line is given up, both ends together.
 const STOPS_TRIED: usize = 8;
@@ -476,7 +476,7 @@ impl Building {
                 // One piece at a time is built, in the larger of its two towns, and lent on there.
                 let lent = stops.windows(2).map(|p| cost::lent_to_one(look, company::builds_in(look, [p[0], p[1]]))).fold(f64::INFINITY, f64::min);
                 let earns = company::stake_earns(look, town, earns, look.given(&given::OWNERS_PUT));
-                let shares = company::saved_in(&company::savings(look, earns), &company::whoever_hears(look, stops));
+                let shares = company::saved_in(&company::savings(look, earns, look.given(&given::LINE_TAKES)), &company::whoever_hears(look, stops));
                 company::bears_with(look, shares + own, if lent.is_finite() { lent } else { cost::lent_to_one(look, town) })
             }
         }
@@ -657,7 +657,7 @@ impl Building {
                 own: Coin::NONE,
                 why: Said::new("building.line.between"),
             };
-            let (cost, upkeep, weeks) = begin::whole_cost(look, &plan, &also).ok_or(EndOfIt::NotToBeHad)?;
+            let begin::Whole { coin: cost, upkeep, weeks, first } = begin::whole(look, &plan, &also).ok_or(EndOfIt::NotToBeHad)?;
             let ProjectWhat::Way { line, .. } = plan.what else { return Err(EndOfIt::NoLine) };
             // What is left to whoever sends something by it, beside the toll. Only where it leads from
             // market to market: at the gate of a works all of it is the works' own.
@@ -672,6 +672,7 @@ impl Building {
                 lanes: 1,
                 also,
                 cost,
+                first,
                 weeks: weeks + FIRST_WEEKS,
                 a_year: t.tolls - upkeep,
                 toll: t.toll.map(Price::from_f64),

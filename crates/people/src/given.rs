@@ -7,7 +7,7 @@
 //!
 //! Nothing here has been fitted to a run. A number marked `Chosen` is a guess that says so.
 
-pub use cost::given::RECKONS_DAYS;
+pub use cost::given::{INTO_ONE, RECKONS_DAYS};
 
 base::givens! { pub GIVENS:
     /// Of what a family earns until pay day or the harvest, the part for which shops let it have bread, fuel and shoes before.
@@ -29,8 +29,6 @@ base::givens! { pub GIVENS:
     SAVES_YEARS = 3.0, "years", Chosen, "a guess; what it can spare decides how much of it comes about";
     /// How far apart lies what the homes of one group have put by: the logarithm by which two in three of them are off the middle one.
     HOMES_DIFFER = 0.9, "log", Chosen, "a guess: with it the home at the tenth place of a hundred has ten times as much as the one at the ninetieth. All homes of England together lay much further apart, but one group is of one trade and age";
-    /// The part of what it has beyond that which a group puts into one venture that earns without end.
-    INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
     /// How often a family that has something over goes to the attorney with it.
     LENDS_OFTEN = 6.0, "times a year", Chosen, "a guess: when rents and harvests have come in, and now and then in between";
     /// What people ask a year for coin that they put into farmland, beside what they ask of a venture.

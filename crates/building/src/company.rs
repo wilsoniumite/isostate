@@ -11,9 +11,11 @@
 //!
 //! What it raises has to be enough. A lender lends so much of a bill and no more, and less
 //! than that for a line that only just pays; and the last fifth of a line is as dear as the
-//! first. So nothing is begun before the owners' coin and what a lender would give cover the
-//! bill and somewhat more, all of the owners' coin goes into the work, and if it runs short
-//! even so, begun or not, they are asked again, as often as what they gave has gone into the line.
+//! first. So nothing is begun before the owners' coin and what a lender would give are in sight for the
+//! whole bill and somewhat more. But nobody had a canal in his drawer: whoever signed for shares paid them in calls, every few months
+//! while the work went on, out of his income of those years. So before the first spade there has to be what the first half year takes, and the
+//! rest is asked for when what was given has gone into the line ([`Building::ask_again`]). Whoever founds the company reckons with what people have now and with what
+//! they lay by in the years of the work ([`savings`]). Nobody has promised it: a line on which nothing comes any more stands half dug.
 
 use crate::project::{Also, Phase, Project, Reckons, tag};
 use crate::{Building, begin, bill, given, links, prices, promote};
@@ -35,6 +37,8 @@ pub struct Leg {
     pub lanes: u8,
     pub also: Vec<Also>,
     pub cost: f64,
+    /// Of that, what has to be there before the first spade ([`crate::begin::Whole::first`]).
+    pub first: f64,
     /// How long the work takes when nothing is wanting.
     pub weeks: f64,
     /// Tolls less upkeep.
@@ -184,8 +188,9 @@ fn cried_out(look: &Look) -> i32 { 1 + ((look.given(&given::ASKS_FOR) - 7.0) / F
 /// Coin in each town that people would put into a company whose shares earn so much. It is their own sum
 /// (`people::stakes`), and not a guess at it: the board says what each would put into one thing that earned without end
 /// ([`board::GroupLine::stakes`]), and he puts in so much less as it earns less beside what he asks for waiting and for
-/// what he has lost by such things. Each time the list is cried out he does so again, of what he has left.
-pub fn savings(look: &Look, earns: f64) -> BTreeMap<TownId, f64> {
+/// what he has lost by such things. Each time the list is cried out he does so again, of what he has left. And where the work goes on for `years`
+/// he is asked again and again while it does ([`Building::ask_again`]), and gives of what he has laid by meanwhile.
+pub fn savings(look: &Look, earns: f64, years: f64) -> BTreeMap<TownId, f64> {
     let on = judging::ON.iter().position(|o| *o == judging::On::Share).unwrap_or(0);
     let times = cried_out(look);
     let mut out: BTreeMap<TownId, f64> = BTreeMap::new();
@@ -196,7 +201,9 @@ pub fn savings(look: &Look, earns: f64) -> BTreeMap<TownId, f64> {
         let once = g.stakes as f64 * (1.0 - asks / sees);
         let part = (once / g.coin.to_f64().max(1e-9)).clamp(0.0, 1.0);
         let all = if part > 1e-9 { once * (1.0 - maths::pow(1.0 - part, times as f64)) / part } else { 0.0 };
-        *out.entry(g.town).or_default() += all;
+        let one = (look.given(&cost::given::INTO_ONE) * g.temper.bold).min(1.0) * (1.0 - asks / sees);
+        let later = g.lays_by as f64 * years.max(0.0) * (1.0 - maths::pow(1.0 - one, times as f64));
+        *out.entry(g.town).or_default() += all + later;
     }
     out
 }
@@ -213,17 +220,17 @@ pub fn whoever_hears(look: &Look, along: &[TownId]) -> Vec<TownId> {
     all
 }
 
-/// Coin that a group has beyond some months of living.
-fn to_spare(look: &Look, g: &board::GroupLine) -> f64 {
+/// Coin that a group has beyond some months of living, and lays by in so many years to come.
+fn to_spare(look: &Look, g: &board::GroupLine, years: f64) -> f64 {
     let year = g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64;
-    (g.coin.to_f64() - year * look.given(&given::KEEPS_BACK) / 12.0).max(0.0)
+    (g.coin.to_f64() - year * look.given(&given::KEEPS_BACK) / 12.0).max(0.0) + g.lays_by as f64 * years.max(0.0)
 }
 
 /// What those who hold the ground of a town and its merchants would put into a line for what it saves
 /// them, as a promoter guesses it who knows them all by name: each so much that he has for it, with
 /// what a share earns, what people ask for waiting, no more than his part of the ground is of all of it,
 /// and no more than he can have to spare. It is mostly not the landed who have the coin.
-fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64) -> f64 {
+fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64, years: f64) -> f64 {
     let a = cost::along(look, gains, town);
     if a.land + a.trade <= 0.0 { return 0.0; }
     let asks = look.given(&cost::WAITING);
@@ -232,7 +239,7 @@ fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64) -> f6
     let ground = cost::Ground::of(look, town);
     let landed = look.board.groups_in(town).map(|(id, g)| {
         let part = ground.part(look, id);
-        if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(look, g)) }
+        if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(look, g, years)) }
     });
     merchants + landed.sum::<f64>()
 }
@@ -242,11 +249,11 @@ pub fn beside(look: &Look, gains: &Option<Gains>) -> f64 {
     gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| { let a = cost::along(look, g, *t); a.land + a.trade }).sum())
 }
 
-/// Coin that would come in for a line: from anybody who hears of it, as far as a share earns more than
+/// Coin that would come in for a line while its list lies open, and in so many years after that: from anybody who hears of it, as far as a share earns more than
 /// he asks for waiting; or from those along it, for what it saves them, if that is more.
-fn would_come(look: &Look, towns: &[TownId], gains: &Option<Gains>, earns: f64, wants: f64) -> f64 {
-    let for_shares = saved_in(&savings(look, earns), &whoever_hears(look, towns));
-    let for_the_road: f64 = gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| along(look, g, *t, earns, wants)).sum());
+fn would_come(look: &Look, towns: &[TownId], gains: &Option<Gains>, earns: f64, wants: f64, years: f64) -> f64 {
+    let for_shares = saved_in(&savings(look, earns, years), &whoever_hears(look, towns));
+    let for_the_road: f64 = gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| along(look, g, *t, earns, wants, years)).sum());
     for_shares.max(for_the_road)
 }
 
@@ -304,7 +311,7 @@ impl Company {
         // A share costs the same on every day.
         let left = (r.parts as f64 * wanting / r.wants.max(1e-9)).ceil() as i64;
 
-        let has = savings(look, r.earns);
+        let has = savings(look, r.earns, 0.0);
         let along_it: Vec<TownId> = r.towns.iter().copied().filter(|t| prices::stands(look, *t)).collect();
         // Those elsewhere are asked as soon as people there have heard of it.
         let since = until - look.given(&given::ASKS_FOR) as i32;
@@ -314,7 +321,7 @@ impl Company {
         // Those along the line are asked for their part before it is seen who has coin to spare: they
         // gain by it, and strangers do not.
         let gains = r.gains;
-        let theirs: Vec<f64> = towns.iter().map(|t| gains.map_or(0.0, |g| along(look, &g, *t, r.earns, r.wants))).collect();
+        let theirs: Vec<f64> = towns.iter().map(|t| gains.map_or(0.0, |g| along(look, &g, *t, r.earns, r.wants, 0.0))).collect();
         let mut weights: Vec<f64> = towns.iter().zip(&theirs).map(|(t, along)| has.get(t).copied().unwrap_or(0.0).max(*along)).collect();
         // Nobody seems to have any: then the same is asked everywhere.
         if weights.iter().sum::<f64>() <= 0.0 { weights.iter_mut().for_each(|w| *w = 1.0); }
@@ -436,6 +443,11 @@ impl Building {
         let too_dear = lenders_ask(look, v.home).is_some_and(|asks| asks >= earns);
         let (least, own) = if too_dear { (came_to, came_to + look.given(&given::DEARER)) } else { (least, own) };
         let (put, need) = (v.leg.cost * own, v.leg.cost * least);
+        // Nobody has the coin for a canal in his drawer, nor does he need it there. What the first half year takes has to come before the first spade; for the
+        // rest people are asked while the work goes on, and pay out of what they lay by in those years. All of it has to be in sight.
+        let first = v.leg.first.min(need);
+        let years = ((v.leg.weeks - promote::FIRST_WEEKS) / 52.0).max(0.0);
+        let enough = |has: f64, towns: &[TownId]| would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, years) >= need - has && would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, 0.0) >= first - has;
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
         let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
         let there = match v.by {
@@ -449,12 +461,12 @@ impl Building {
         let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
         let earns = stake_earns(look, v.home, earns, own);
         let gains = v.leg.gains;
-        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (need - has).max(0.0), earns, towns, gains);
+        let list = |has: f64, towns: Vec<TownId>| Raising::new(look, (put - has).max(0.0), (first - has).max(0.0), earns, towns, gains);
         if let Some(i) = there {
             let c = &self.companies[i];
             let has = c.free(look, self.upkeep_of(c));
             towns.push(c.town);
-            if would_come(look, &towns, &gains, earns, need - has) < need - has { return false; }
+            if !enough(has, &towns) { return false; }
             // Those who own it hear of it too, wherever its other lines lie.
             towns.extend(c.links.iter().filter_map(|l| self.link_towns.get(l)).flatten());
             let c = &mut self.companies[i];
@@ -470,7 +482,7 @@ impl Building {
             self.fresh.push(id);
             return true;
         }
-        if would_come(look, &towns, &gains, earns, need) < need { return false; }
+        if !enough(0.0, &towns) { return false; }
         let mut key = look.board.towns.get(v.home).map_or(key_of("company"), |t| t.key).and(key_of("company").0).and(look.day.0 as i64 as u64);
         while self.companies.iter().any(|c| c.key == key) { key = key.and(1); }
         let id = self.new_id();
@@ -667,8 +679,7 @@ impl Building {
         let c = &mut self.companies[i];
         let (Some(purse), Some(leg)) = (c.purse, c.next.take()) else { return };
         let leg = *leg;
-        let least = least_own(look, &leg).max(1.0 - cost::lent_to_one(look, builds_in(look, leg.towns)) / leg.cost.max(1.0));
-        if own < leg.cost * least * 0.99 {
+        if own < leg.first * 0.99 {
             // What there was for it has gone elsewhere meanwhile. A work that would stop
             // before its end is not begun.
             c.asked = look.day;
@@ -727,7 +738,7 @@ impl Building {
         let rest = c.later[1..].to_vec();
         // The purse first: its own, and what people along the line could put to it.
         let whole = earns / c.laid_out.max(1.0);
-        let shares = saved_in(&savings(look, stake_earns(look, home, whole, look.given(&given::OWNERS_PUT))), &whoever_hears(look, &[towns[0], towns[1], home]));
+        let shares = saved_in(&savings(look, stake_earns(look, home, whole, look.given(&given::OWNERS_PUT)), look.given(&given::LINE_TAKES)), &whoever_hears(look, &[towns[0], towns[1], home]));
         let bears = bears_with(look, c.free(look, self.upkeep_of(c)) + shares, cost::lent_to_one(look, builds_in(look, towns)));
         match promote::leg_between(self, look, home, kind, towns, bears) {
             Some(leg) => {
