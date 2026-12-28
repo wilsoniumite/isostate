@@ -167,6 +167,13 @@ pub enum Origin {
     LeftByPeople,
 }
 
+impl Origin {
+    /// Sand, gravel, soil and what lies in heaps: it is shovelled from above, and nobody stands in it between two walls.
+    pub fn is_loose(self) -> bool {
+        matches!(self, Origin::RiverGravel | Origin::Beach | Origin::Bog | Origin::TropicalSoil | Origin::DrySaltLake | Origin::LeftByPeople)
+    }
+}
+
 /// One way an ore comes to lie somewhere, with the usual size of what is found.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(default, deny_unknown_fields)]

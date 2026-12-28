@@ -324,6 +324,15 @@ pub fn suits(recipe: &Recipe, depth_m: f64, grade: f64) -> bool {
     lies(recipe).is_none_or(|l| l.holds(depth_m, grade))
 }
 
+/// The share of clean ore in all the rock that is broken for it, where the bed itself is so rich and so thick.
+///
+/// A vein as thin as a hand is not dug by a man as thin as a hand. He makes room for himself and breaks the wall beside it, and what he sends
+/// up or leaves behind him is as lean as that makes it. So a thin rich vein is worked like a thick lean one, by the recipe for that
+/// richness, and no recipe has to know how thick anything is.
+pub fn broken(grade: f64, thick_m: f64, origin: crate::Origin) -> f64 {
+    if origin.is_loose() { grade } else { grade * (thick_m / crate::ROOM.value).clamp(0.0, 1.0) }
+}
+
 /// A number that says it was read, and not where, counts as not yet checked.
 pub fn honest(mark: Mark, source: &str) -> Mark {
     if matches!(mark, Mark::Read | Mark::ReadBefore) && source.trim().is_empty() { Mark::Unchecked } else { mark }

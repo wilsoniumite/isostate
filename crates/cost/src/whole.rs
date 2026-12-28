@@ -530,9 +530,7 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
         };
         let Some(depth) = look.land.lode_top_m(id, at) else { continue };
         // The best of what is left. Whoever digs takes that first.
-        if let Some((_, grade)) = lode.left.iter().zip(lode.bed.grade).find(|(left, _)| left.is_some()) {
-            found.push((lode.bed.ore, depth, grade as f64));
-        }
+        if let Some((_, grade)) = lode.next() { found.push((lode.bed.ore, depth, grade)); }
     }
     found
 }

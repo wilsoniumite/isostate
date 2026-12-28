@@ -413,6 +413,16 @@ pub struct Lode {
     pub heap: Option<HeapId>,
 }
 
+impl Lode {
+    /// What whoever digs takes next, the richest part that is left, and the share of clean ore in all the rock that he breaks for it.
+    pub fn next(&self) -> Option<(usize, f64)> {
+        // The last tonne of a bed is nobody's, and of a heap the last ounce is.
+        let least = if self.heap.is_some() { 0.0 } else { 1.0 };
+        let part = (0..3).find(|c| self.left[*c].to_f64() > least && self.bed.grade[*c] > 0.0)?;
+        Some((part, facts::load::broken(self.bed.grade[part] as f64, self.bed.thick_m as f64, self.bed.origin)))
+    }
+}
+
 /// What was left by people, and lies somewhere: a ruin, a town's rubbish, the tip of a works, the bank of a mine.
 /// Kept by what it is made of and not by what it was; only what still hangs whole in its walls has its name.
 #[derive(Clone, Debug, Serialize, Deserialize)]

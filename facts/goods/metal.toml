@@ -23,6 +23,58 @@
 # chromite 0.42 chromium; bauxite 0.48 alumina; stibnite 0.67 antimony; pyrolusite 0.54
 # manganese; cinnabar 0.73 mercury; monazite 0.50 rare earths; spodumene 0.032 lithium,
 # strong brine 0.059; ilmenite 0.29 titanium.
+#
+# A TONNE OF HARD ROCK TAKES SOME 48 HOURS. Copper, lead, zinc, tin, tungsten, gold, silver, nickel,
+# cobalt, antimony, quicksilver and uranium lie as grains in rock as hard as quartz. Every way of
+# digging them by `shaft` gave such a tonne 13 to 15 hours, all hands counted, and that is what it
+# took about 1905, with air drills, dynamite and stamp mills: 195 tonnes a man and year in three mines
+# of the Rand, 302 in four at Kolar, 670 in six of Australia (H. C. Hoover, Principles of Mining,
+# 1909, chapter XVI, table on p. 164: read). With hammer, steel, fire and powder it was some 55:
+#   Falun, copper    1,063 miners in 1677 for some 1,900 t of raw copper out of ore that gave 3 in 100
+#                    of it: 60 t of ore a man (U. Sundberg, An energy analysis of the production at the
+#                    Great Copper Mountain of Falun, Journal of Forest Engineering, supplement, pp. 5,
+#                    11 and 12, after Lindroth 1955: read). They broke it with fires of wood
+#   Victoria, gold   886,228 tons of quartz crushed in 1868 (Statesman's Year-Book 1871: read) by some
+#                    16,900 quartz miners in June 1869 (Evening Star, 26 August 1869: seen in the
+#                    summary of a search only): 53 t
+#   Dolcoath, tin    1,197 hands and 1,816 tons of black tin in 1881 (Wikipedia, Dolcoath mine, after
+#                    Hunt's Mineral Statistics: read); at the 80 pounds a ton of 1896: 43 t
+# At 2,668 hours a year (facts/given.rs) that is 44, 50 and 62 hours a tonne. Here they are divided so:
+# hewing 10, as before, and half as much again for shafts, galleries and dead rock; 8 for timber, tubs,
+# pumps and air; 17 for picking over, stamping and washing; and 7 for whims, pumps and stamps, which
+# stand under `power_kwh`. How they are divided is a guess, but half of all hands stood at the surface:
+# 180 of 356 at Snailbeach in 1877 and 637 of 1,197 at Dolcoath in 1881. In the first metres there is no
+# gallery and no pump, but no powder either: 11.7 for fire, wedge and hammer, which is what `matter` has
+# for rock like quartz in a quarry (HEW, HARDER, BY_WEDGE in spine/lodes.rs), and the same 17.
+#
+# What came of it, in hours of hands for a tonne from a shaft of 100 m with powder, beside what known mines
+# took. Those are all hands together, and those who drove the whims stand under power here, a sixth more:
+#   silver           in rich ore of a hot spring or a vein 160,000; in an ordinary vein 340,000; in a lean or
+#                    thin one 1,070,000. Known: Valenciana about 1803, the richest of its day, 3,100 people and
+#                    360,000 marcs a year, 100,000. Himmelsfuerst near Freiberg, a good one, 700 miners and
+#                    10,000 marcs, 800,000 (A. von Humboldt, Political Essay on the Kingdom of New Spain, vol.
+#                    3, 1811, pp. 201-204: read in a scan that is garbled in places). Kongsberg from 1623 to
+#                    1958, 450,000 years of a man for 1,300 t, 920,000 (Wikipedia, Kongsberg Silver Mines: read)
+#   copper           in an ordinary vein 1,600, in a lean one or in the ore of an old sea floor 3,900. Known:
+#                    Falun 1677, 1,500. Consolidated Mines, Cornwall, 1836-37, 2,387 people and 18,393 tons of
+#                    ore (Lemon 1838, in Wikipedia, Great Wheal Charlotte: read), 4,200 at the 8.15 in 100 of
+#                    all Cornish ore
+#   tin              a tonne of black tin 1,600 in rich rock and 3,300 in ordinary. Known: Dolcoath 1881, 1,730
+#   lead             a tonne of clean ore 450 in a rich vein and 890 in an ordinary one. Known: Snailbeach,
+#                    Shropshire, 1851, 500 hands and 2,837 tons, 460 (Snailbeach Employment and Lead
+#                    Production, shropshiremines.org.uk: read)
+#   gold             2,300,000 in the richest vein and 7,100,000 in an ordinary one. Known: Victoria 1868,
+#                    some 17 grams a tonne, 2,900,000
+#   quicksilver      2,600 in rich ore and 8,600 in ordinary. Known: Idrija 1797, 560 t and more than a thousand
+#                    miners, 4,800 or more (Scripta Geologica, special issue 4, 2004, pp. 35-44, and rtvslo.si:
+#                    read). Its ore held 9 in 100 in 1820 and 2 in 1846
+# From about 1874 machines do most of the dressing (the helper `ore_tables`), as the drill does
+# the boring, and by 1905 a tonne comes to 15 to 20 hours again. Beds of coal and banks of iron ore were
+# looked at the same way and left as they are: British coal gave 300 t a man and year in 1873 (Our World
+# in Data, Coal output per worker, after the Department for Energy: read), 8.9 h a tonne, here 7.7 to 9.2;
+# Swedish iron mines gave 633 t a man in 1913, with drills (runeberg.org, Sweden, 1914: read in the
+# summary of a search), and by hand perhaps 90 to 120 about 1870 (from memory), 22 to 30 h, here 23.
+# A VEIN THINNER THAN A MAN IS WIDE is worked as leaner rock: `facts::load::broken` says by how much.
 
 # ================================================================ iron
 
@@ -4463,19 +4515,19 @@ source = "1.96 t of rock at 55 in 100 and 1.2 t of waste with each; the hauling 
 [[recipe]]
 key = "chalcopyrite.outcrop"
 makes = { chalcopyrite = 1.0 }
-hours = { hauling = 31.0, tending = 25.6 }
+hours = { hauling = 75.0, tending = 109.0 }
 moves = [{ tonnes = 8.97, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 12.8
 dug = { grade = 0.24 }
 mark = "worked_out"
-source = "6.41 t of rock at 24 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "6.41 t of rock at 24 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "chalcopyrite.shaft"
 makes = { chalcopyrite = 1.0 }
-hours = { hauling = 116.0, tending = 53.2, judging = 1.74 }
+hours = { hauling = 174.0, tending = 290.0, judging = 1.74 }
 moves = [{ tonnes = 12.7, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 208
@@ -4485,7 +4537,7 @@ wears = { explosives = 0.00926, tools = 0.00463, timber = 0.174 }
 water_m3 = 34.7
 dug = { grade = 0.12 }
 mark = "worked_out"
-source = "11.6 t of rock at 12 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "11.6 t of rock at 12 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "chalcopyrite.floated"
@@ -4522,19 +4574,19 @@ source = "59.8 t of rock at 1.9 in 100 and 1.5 t of waste with each; the hauling
 [[recipe]]
 key = "chalcocite.outcrop"
 makes = { chalcocite = 1.0 }
-hours = { hauling = 149.0, tending = 123.0 }
+hours = { hauling = 360.0, tending = 524.0 }
 moves = [{ tonnes = 43.1, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 61.5
 dug = { grade = 0.05 }
 mark = "worked_out"
-source = "30.8 t of rock at 5 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "30.8 t of rock at 5 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "chalcocite.shaft"
 makes = { chalcocite = 1.0 }
-hours = { hauling = 287.0, tending = 153.0, judging = 7.18 }
+hours = { hauling = 431.0, tending = 1020.0, judging = 7.18 }
 moves = [{ tonnes = 52.7, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 862
@@ -4544,7 +4596,7 @@ wears = { explosives = 0.0168, tools = 0.0192, timber = 0.575 }
 water_m3 = 144
 dug = { grade = 0.029 }
 mark = "worked_out"
-source = "47.9 t of rock at 2.9 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6; stamped and washed, 28 in 100 lost with the sand"
+source = "47.9 t of rock at 2.9 in 100, hewn at 6 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 4.3; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "chalcocite.floated"
@@ -4581,19 +4633,19 @@ source = "79.5 t of rock at 1.43 in 100 and 1.5 t of waste with each; the haulin
 [[recipe]]
 key = "galena.outcrop"
 makes = { galena = 1.0 }
-hours = { hauling = 58.2, tending = 48.1 }
+hours = { hauling = 140.0, tending = 204.0 }
 moves = [{ tonnes = 16.8, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 24
 dug = { grade = 0.128 }
 mark = "worked_out"
-source = "12 t of rock at 12.8 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "12 t of rock at 12.8 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "galena.shaft"
 makes = { galena = 1.0 }
-hours = { hauling = 217.0, tending = 99.8, judging = 3.26 }
+hours = { hauling = 326.0, tending = 542.0, judging = 3.26 }
 moves = [{ tonnes = 23.9, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 391
@@ -4603,7 +4655,7 @@ wears = { explosives = 0.0174, tools = 0.00868, timber = 0.326 }
 water_m3 = 65.1
 dug = { grade = 0.064 }
 mark = "worked_out"
-source = "21.7 t of rock at 6.4 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "21.7 t of rock at 6.4 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "galena.floated"
@@ -4624,19 +4676,19 @@ source = "29.5 t of rock at 3.85 in 100, broken in large rooms, ground fine and 
 [[recipe]]
 key = "sphalerite.outcrop"
 makes = { sphalerite = 1.0 }
-hours = { hauling = 57.3, tending = 47.3 }
+hours = { hauling = 138.0, tending = 201.0 }
 moves = [{ tonnes = 16.6, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 23.7
 dug = { grade = 0.13 }
 mark = "worked_out"
-source = "11.8 t of rock at 13 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "11.8 t of rock at 13 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "sphalerite.shaft"
 makes = { sphalerite = 1.0 }
-hours = { hauling = 210.0, tending = 96.8, judging = 3.16 }
+hours = { hauling = 315.0, tending = 525.0, judging = 3.16 }
 moves = [{ tonnes = 23.1, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 379
@@ -4646,7 +4698,7 @@ wears = { explosives = 0.0168, tools = 0.00842, timber = 0.316 }
 water_m3 = 63.1
 dug = { grade = 0.066 }
 mark = "worked_out"
-source = "21 t of rock at 6.6 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "21 t of rock at 6.6 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "sphalerite.floated"
@@ -4683,29 +4735,29 @@ source = "11.4 t of rock at 10 in 100 and 3 t of waste with each; the hauling is
 [[recipe]]
 key = "cassiterite.outcrop"
 makes = { cassiterite = 1.0 }
-hours = { hauling = 451.0, tending = 373.0 }
+hours = { hauling = 1090.0, tending = 1580.0 }
 moves = [{ tonnes = 131, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 186
 dug = { grade = 0.0165 }
 mark = "worked_out"
-source = "93.2 t of rock at 1.65 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "93.2 t of rock at 1.65 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "cassiterite.shaft"
 makes = { cassiterite = 1.0 }
-hours = { hauling = 1670.0, tending = 770.0, judging = 25.1 }
-moves = [{ tonnes = 184, along_m = 60, up_m = 100 }]
+hours = { hauling = 1190.0, tending = 1990.0, judging = 12.0 }
+moves = [{ tonnes = 87.8, along_m = 60, up_m = 100 }]
 craft = "miner"
-power_kwh = 3010
+power_kwh = 1436
 plant = "shaft_mine"
-runs_a_year = 35.9
-wears = { explosives = 0.134, tools = 0.0669, timber = 2.51 }
-water_m3 = 502
-dug = { grade = 0.0083 }
+runs_a_year = 75.3
+wears = { explosives = 0.0639, tools = 0.0319, timber = 1.20 }
+water_m3 = 239
+dug = { grade = 0.0174 }
 mark = "worked_out"
-source = "167 t of rock at 0.83 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "79.8 t of rock at 1.74 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "cassiterite.gravel"
@@ -4751,7 +4803,7 @@ source = "2670 t of gravel at 500 grams in a tonne, lifted by a floating chain o
 [[recipe]]
 key = "wolframite.shaft"
 makes = { wolframite = 1.0 }
-hours = { hauling = 1900.0, tending = 875.0, judging = 28.5 }
+hours = { hauling = 2850.0, tending = 4750.0, judging = 28.5 }
 moves = [{ tonnes = 209, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 3420
@@ -4761,19 +4813,19 @@ wears = { explosives = 0.152, tools = 0.0761, timber = 2.85 }
 water_m3 = 571
 dug = { grade = 0.0073 }
 mark = "worked_out"
-source = "190 t of rock at 0.73 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "190 t of rock at 0.73 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "wolframite.outcrop"
 makes = { wolframite = 1.0 }
-hours = { hauling = 425.0, tending = 352.0 }
+hours = { hauling = 1030.0, tending = 1490.0 }
 moves = [{ tonnes = 123, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 176
 dug = { grade = 0.0175 }
 mark = "worked_out"
-source = "87.9 t of rock at 1.75 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "87.9 t of rock at 1.75 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "native_gold.gravel"
@@ -4819,7 +4871,7 @@ source = "2220000 t of gravel at 0.6 grams in a tonne, lifted by a floating chai
 [[recipe]]
 key = "native_gold.shaft"
 makes = { native_gold = 1.0 }
-hours = { hauling = 1740000.0, tending = 799000.0, judging = 26000.0 }
+hours = { hauling = 2610000.0, tending = 4350000.0, judging = 26000.0 }
 moves = [{ tonnes = 191000, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 3120000
@@ -4829,7 +4881,7 @@ wears = { explosives = 139, tools = 69.4, timber = 2600 }
 water_m3 = 521000
 dug = { grade = 0.000008 }
 mark = "worked_out"
-source = "174000 t of rock at 8 grams in a tonne, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand; the gold is caught on fleeces and with mercury"
+source = "174000 t of rock at 8 grams in a tonne, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand; the gold is caught on fleeces and with mercury. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "native_gold.open_pit"
@@ -4850,19 +4902,19 @@ source = "278000 t of rock at 4 grams in a tonne and 2.5 t of waste with each; t
 [[recipe]]
 key = "argentite.outcrop"
 makes = { argentite = 1.0 }
-hours = { hauling = 4380.0, tending = 3620.0 }
+hours = { hauling = 10600.0, tending = 15400.0 }
 moves = [{ tonnes = 1270, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 1810
 dug = { grade = 0.0017 }
 mark = "worked_out"
-source = "905 t of rock at 0.17 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "905 t of rock at 0.17 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "argentite.shaft"
 makes = { argentite = 1.0 }
-hours = { hauling = 23100.0, tending = 10600.0, judging = 347.0 }
+hours = { hauling = 34600.0, tending = 57800.0, judging = 347.0 }
 moves = [{ tonnes = 2550, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 41700
@@ -4872,7 +4924,7 @@ wears = { explosives = 1.85, tools = 0.926, timber = 34.7 }
 water_m3 = 6940
 dug = { grade = 0.0006 }
 mark = "worked_out"
-source = "2310 t of rock at 600 grams in a tonne, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "2310 t of rock at 600 grams in a tonne, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "argentite.floated"
@@ -4893,19 +4945,19 @@ source = "1890 t of rock at 600 grams in a tonne, broken in large rooms, ground 
 [[recipe]]
 key = "pentlandite.outcrop"
 makes = { pentlandite = 1.0 }
-hours = { hauling = 62.1, tending = 51.3 }
+hours = { hauling = 150.0, tending = 218.0 }
 moves = [{ tonnes = 17.9, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 25.6
 dug = { grade = 0.12 }
 mark = "worked_out"
-source = "12.8 t of rock at 12 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "12.8 t of rock at 12 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "pentlandite.shaft"
 makes = { pentlandite = 1.0 }
-hours = { hauling = 253.0, tending = 116.0, judging = 3.79 }
+hours = { hauling = 380.0, tending = 632.0, judging = 3.79 }
 moves = [{ tonnes = 27.8, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 455
@@ -4915,7 +4967,7 @@ wears = { explosives = 0.0202, tools = 0.0101, timber = 0.379 }
 water_m3 = 75.8
 dug = { grade = 0.055 }
 mark = "worked_out"
-source = "25.3 t of rock at 5.5 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "25.3 t of rock at 5.5 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "pentlandite.floated"
@@ -4964,19 +5016,19 @@ source = "8.74 t of rock at 13 in 100 and 0.8 t of waste with each; the hauling 
 [[recipe]]
 key = "cobaltite.outcrop"
 makes = { cobaltite = 1.0 }
-hours = { hauling = 74.5, tending = 61.5 }
+hours = { hauling = 180.0, tending = 262.0 }
 moves = [{ tonnes = 21.5, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 30.8
 dug = { grade = 0.1 }
 mark = "worked_out"
-source = "15.4 t of rock at 10 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "15.4 t of rock at 10 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "cobaltite.shaft"
 makes = { cobaltite = 1.0 }
-hours = { hauling = 397.0, tending = 183.0, judging = 5.95 }
+hours = { hauling = 596.0, tending = 993.0, judging = 5.95 }
 moves = [{ tonnes = 43.7, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 714
@@ -4986,7 +5038,7 @@ wears = { explosives = 0.0317, tools = 0.0159, timber = 0.595 }
 water_m3 = 119
 dug = { grade = 0.035 }
 mark = "worked_out"
-source = "39.7 t of rock at 3.5 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "39.7 t of rock at 3.5 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "cobaltite.floated"
@@ -5156,19 +5208,19 @@ source = "1.79 t of rock at 60 in 100 and 0.5 t of waste with each; the hauling 
 [[recipe]]
 key = "stibnite.outcrop"
 makes = { stibnite = 1.0 }
-hours = { hauling = 29.8, tending = 24.6 }
+hours = { hauling = 72.0, tending = 105.0 }
 moves = [{ tonnes = 8.62, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 12.3
 dug = { grade = 0.25 }
 mark = "worked_out"
-source = "6.15 t of rock at 25 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "6.15 t of rock at 25 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "stibnite.shaft"
 makes = { stibnite = 1.0 }
-hours = { hauling = 174.0, tending = 79.9, judging = 2.6 }
+hours = { hauling = 261.0, tending = 435.0, judging = 2.60 }
 moves = [{ tonnes = 19.1, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 312
@@ -5178,7 +5230,7 @@ wears = { explosives = 0.0139, tools = 0.00694, timber = 0.26 }
 water_m3 = 52.1
 dug = { grade = 0.08 }
 mark = "worked_out"
-source = "17.4 t of rock at 8 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "17.4 t of rock at 8 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "pyrolusite.outcrop"
@@ -5224,19 +5276,19 @@ source = "2.15 t of rock at 50 in 100 and 2 t of waste with each; the hauling is
 [[recipe]]
 key = "cinnabar.outcrop"
 makes = { cinnabar = 1.0 }
-hours = { hauling = 248.0, tending = 205.0 }
+hours = { hauling = 600.0, tending = 872.0 }
 moves = [{ tonnes = 71.8, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 103
 dug = { grade = 0.03 }
 mark = "worked_out"
-source = "51.3 t of rock at 3 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "51.3 t of rock at 3 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "cinnabar.shaft"
 makes = { cinnabar = 1.0 }
-hours = { hauling = 1540.0, tending = 710.0, judging = 23.1 }
+hours = { hauling = 2310.0, tending = 3850.0, judging = 23.1 }
 moves = [{ tonnes = 170, along_m = 60, up_m = 100 }]
 craft = "miner"
 power_kwh = 2780
@@ -5246,7 +5298,7 @@ wears = { explosives = 0.123, tools = 0.0617, timber = 2.31 }
 water_m3 = 463
 dug = { grade = 0.009 }
 mark = "worked_out"
-source = "154 t of rock at 0.9 in 100, hewn at 10 hours a tonne, timbered, pumped and aired at 3; stamped and washed, 28 in 100 lost with the sand"
+source = "154 t of rock at 0.9 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8; picked over, stamped and washed at 17, 28 in 100 lost with the sand. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "monazite.gravel"
@@ -5308,14 +5360,14 @@ source = "25.3 t of rock at 4.5 in 100 and 1 t of waste with each; the hauling i
 [[recipe]]
 key = "spodumene.outcrop"
 makes = { spodumene = 1.0 }
-hours = { hauling = 29.8, tending = 24.6 }
+hours = { hauling = 72.0, tending = 105.0 }
 moves = [{ tonnes = 8.62, along_m = 30, up_m = 3 }]
 craft = "miner"
 at_home = true
 water_m3 = 12.3
 dug = { grade = 0.25 }
 mark = "worked_out"
-source = "6.15 t of rock at 25 in 100, the rich part that shows, broken with fire, wedge and hammer at 4.84 hours a tonne, then crushed and washed by hand in 4"
+source = "6.15 t of rock at 25 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
 key = "spodumene.open_pit"
@@ -6177,6 +6229,25 @@ mark = "unchecked"
 source = "from memory: several drills on one carriage with carbide points, and low loaders on tyres behind it"
 
 [[helper]]
+key = "ore_tables"
+good = "machinery"
+task = "tending"
+at = [
+  "pitchblende.shaft", "chalcopyrite.shaft", "chalcocite.shaft", "galena.shaft", "sphalerite.shaft",
+  "cassiterite.shaft", "wolframite.shaft", "native_gold.shaft", "argentite.shaft", "pentlandite.shaft",
+  "cobaltite.shaft", "stibnite.shaft", "cinnabar.shaft", "fluorite.shaft",
+]
+share = 0.6
+does_hours = 12
+minding = { tending = 1.3 }
+life_hours = 30000
+power_kwh = 5
+upkeep_share = 0.6
+knows = ["ore_tables"]
+mark = "unchecked"
+source = "from memory: jaw breakers, jigs and shaking tables, a tonne each. They do nearly all of the 17 hours of picking, stamping and washing in 25, and nothing for timber and pumps"
+
+[[helper]]
 key = "coal_cutter"
 good = "coal_cutter"
 task = "hauling"
@@ -6313,6 +6384,17 @@ craft = "dressing"
 wikipedia = "Froth flotation"
 mark = "unchecked"
 source = "From memory: Broken Hill, 1905: ground ore rises on oily bubbles."
+
+[[idea]]
+key = "ore_tables"
+branch = "mines"
+year = 1874
+after = ["machine_shop"]
+in_use = [["tools", "machinery"], ["copper", "lead", "tin", "zinc", "silver", "gold"]]
+craft = "dressing"
+wikipedia = "Gravity separation"
+mark = "unchecked"
+source = "From memory: Blake's jaw breaker 1858, Frue's vanner 1874, Wilfley's shaking table 1896. The one in the middle stands for all three."
 
 [[idea]]
 key = "gold_leaching"
