@@ -49,7 +49,7 @@ pub const SHELVES: &[Shelf] = &[
 ];
 
 /// Of a good that somebody looks for by its name.
-pub const OF_GOODS: &[&str] = &["price", "made", "used", "bought_many", "stored", "short", "adds", "hours_in"];
+pub const OF_GOODS: &[&str] = &["price", "made", "used", "bought_many", "stored", "unmet", "dealers_short", "adds", "hours_in"];
 
 /// One line to look up: a measure of the country and its towns, or of one ware.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

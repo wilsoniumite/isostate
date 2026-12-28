@@ -155,7 +155,7 @@ fn goods_list(c: &Ctx, t: &Tool) -> Vec<(String, Pick, bool)> {
             let (Thing::Town(at), b) = (t.thing, c.board()) else { return 0.0 };
             if at.index() >= b.wares.rows() { return 0.0; }
             let w = &b.wares[(at, c.facts().find.good_ware[g])];
-            (w.used.to_f64() + w.lacking().to_f64()) * w.price.or(w.next).map_or(0.0, Price::to_f64)
+            (w.used.to_f64() + w.users_lack().to_f64()) * w.went_for().or(w.next).map_or(0.0, Price::to_f64)
         };
         let mut rest: Vec<(f64, GoodId)> = tradable(c.facts()).filter(|g| Some(*g) != c.run.choice.good).map(|g| (worth(g), g)).collect();
         rest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

@@ -531,6 +531,8 @@ impl WareLine {
     pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
     /// What those went without who would have used it here.
     pub fn lacking_here(&self) -> Amount { (self.lacking() - self.to_carry).at_least_none() }
+    /// And of those, what somebody lacks who would use it up now, and does not ask for his store alone: he asks for the same again each week.
+    pub fn users_lack(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
 
     /// How much of `lacking` would still be bought if it cost so many pounds: all of it at what it has cost here, or
     /// `costs` to make, the tenth of it at what the keenest offered, and nothing above that. Between the two on a
