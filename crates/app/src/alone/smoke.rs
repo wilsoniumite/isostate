@@ -82,7 +82,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "an old harbour has its quay, and what boats bring goes over it", run: a_quay },
     Smoke { name: "a dam is put across a valley, and a lake fills behind it", run: a_dam },
     Smoke { name: "whoever comes to new land puts up a roof, and nobody lies where there is no room", run: own_roofs },
-    Smoke { name: "houses are begun where doors can be had, and finished", run: houses_to_let },
+    Smoke { name: "houses are begun where doors can be had and a room brings most, and finished", run: houses_to_let },
     Smoke { name: "a menders' yard with coin in it goes on mending", run: a_yard },
     Smoke { name: "who has work in the town lives in its streets, and all are counted once", run: by_their_work },
     Smoke { name: "a picture of the land and one of a page are made", run: pictures },
@@ -1723,16 +1723,19 @@ fn houses_to_let() -> Result<String, String> {
         world.day(&gives).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         live(&mut world, 13, &setup)?;
     }
-    let (mut begun, mut stand) = (0, 0);
+    let (mut begun, mut stand, mut rooms) = (0, 0, [0.0f64; 2]);
     for (_, p) in world.board().projects.iter() {
-        let board::ProjectWhat::Homes { count, .. } = p.what else { continue };
+        let board::ProjectWhat::Homes { count, street, build, storeys, .. } = p.what else { continue };
         begun += count;
         if p.state == board::ProjectState::Finished { stand += count; }
+        rooms[street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane) as usize] += cost::rooms_in(&setup.facts, build, storeys) * count as f64;
     }
     if stand == 0 { return Err(format!("{begun} houses were begun and none was finished")); }
+    // There are ten lanes for each street, and a room in the streets lets for more: whoever has coin builds where it brings most, and not wherever there is a plot.
+    if rooms[0] < rooms[1] { return Err(format!("{:.0} rooms were begun in the streets of the towns and {:.0} in the lanes, where they let for less", rooms[0], rooms[1])); }
     let pays = world.rooms_pay();
     if let Some((town, x)) = pays.iter().find(|(_, x)| x.counted < 0.99 * (x.rising + x.still + x.waiting)) { return Err(format!("in {} {:.0} rooms are going up, and builders count with {:.0}", world.board().towns[*town].name, x.rising + x.still + x.waiting, x.counted)); }
-    Ok(format!("{begun} houses begun in four months, {stand} of them finished"))
+    Ok(format!("{begun} houses begun in four months, {stand} of them finished; {:.0} rooms in the streets and {:.0} in the lanes", rooms[0], rooms[1]))
 }
 
 /// Two months in an old country. Whoever is hired in the town lives there sooner than a farmhand does; the count of the streets on the
