@@ -19,6 +19,7 @@ mod money;
 mod others;
 mod roads;
 
+pub(crate) use country::hands_of_plants;
 pub(crate) use others::silver;
 
 use crate::{At, Measure, Sight};

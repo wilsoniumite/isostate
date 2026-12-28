@@ -82,17 +82,19 @@ fn whole_bar(parts: &[(String, f64)], unit: Unit) -> El<Act> { bar(parts.iter().
 fn income(c: &Ctx) -> El<Act> {
     let s = c.run.worked.money.get(c.number, 0, || work_out(c));
     let folk = people::folk(c);
-    let sources = ["people.income.wages", "people.income.sales", "people.income.rents", "people.income.shares", "people.income.relief"];
-    let made: Vec<(String, f64)> = sources.iter().zip(folk.from).filter(|p| p.1 > 0.0).map(|(w, n)| (w.to_string(), n)).collect();
+    // Each has its ink from the list, so that the chart below has the same.
+    let made: Vec<(String, f64)> = people::SOURCES.iter().zip(folk.from).map(|(w, n)| (w.0.to_string(), n)).filter(|p| p.1 > 0.0 || p.0 != "people.income.dividend").collect();
     let town = c.town();
     let mut out = vec![term(match town { Some(t) => c.say(&Said::new("money.of_town").with(Arg::Town(t))), None => c.w("money.made") }, TextLook::Heading, tip("money.made")), whole_bar(&made, Unit::PoundsAYear)];
     out.extend(legend(c, &made, Unit::PoundsAYear));
     // How the shares have moved, laid on one another.
     let at = town.map_or(At::Region, At::Town);
     let mut g = graph(c, Vec::new(), c.run.span, false);
-    for (i, k) in ["income_wages", "income_business", "income_rent", "income_shares", "income_relief"].iter().enumerate() {
+    for (i, (word, k)) in people::SOURCES.iter().enumerate() {
         let Some(f) = c.figure(&[*k], at) else { continue };
-        g.lines.push(ui::GraphLine { name: c.w(sources[i]), points: (*c.line(f)).clone(), colour: inks::part(i), dashed: false, faint: false, wide: 1.0 });
+        // Where no law ever shared the rent out there is nothing to show of it.
+        if *k == "income_dividend" && c.line(f).iter().all(|p| p.1.is_none_or(|v| v <= 0.0)) { continue; }
+        g.lines.push(ui::GraphLine { name: c.w(word), points: (*c.drawn(f, c.run.span)).clone(), colour: inks::part(i), dashed: false, faint: false, wide: 1.0 });
     }
     if !g.lines.is_empty() {
         g.stacked = true;
@@ -183,6 +185,17 @@ fn banks(c: &Ctx) -> El<Act> {
         if let Some(figure) = c.figure(&[*k], At::Region) { lines.push(Wanted { name: c.w(w), figure, ink: inks::part(i), behind: false }); }
     }
     if !lines.is_empty() { out.push(El::Graph { graph: graph(c, lines, c.run.span, false), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    // A bank that lends no more leaves the mean and does not move it, so beside the rates stands how many still ask one, and how much is lent.
+    let at = |key: &str| c.figure(&[key], At::Region);
+    let now = |key: &str| c.ago(at(key), 0).unwrap_or(0.0);
+    let open = now("banks_open");
+    for (key, many) in [("banks_lend", now("banks_lend")), ("banks_venture", now("banks_venture"))] {
+        let said = if many > 0.0 { Said::new("money.so_many_of").with(Arg::Number(many, Unit::Count)).with(Arg::Number(open, Unit::Count)) } else { Said::new("money.nobody_lends") };
+        out.push(pair(term(c.w(&format!("measure.{key}")), TextLook::Body, tip(format!("measure.{key}")).figure(at(key))), El::Text { text: c.say(&said), look: if many > 0.0 { TextLook::Number } else { TextLook::Bad } }));
+    }
+    let shut = now("savings_shut");
+    if shut >= 1.0 { out.push(pair(term(c.w("measure.savings_shut"), TextLook::Body, tip("measure.savings_shut").figure(at("savings_shut"))), El::Text { text: c.num(shut, Unit::Pounds), look: TextLook::Bad })); }
+    out.push(pair(term(c.w("measure.lent_anew"), TextLook::Body, tip("measure.lent_anew").figure(at("lent_anew"))), El::Text { text: c.num(now("lent_anew"), Unit::PoundsAYear), look: TextLook::Number }));
     out.push(fill(El::Table(Table { id: held::name(table, 0, by), heads, rows, row_high: 24.0 })));
     column(6.0, out)
 }
@@ -240,15 +253,50 @@ fn firms(c: &Ctx) -> El<Act> {
     El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: if town.is_some() { 25.0 } else { 37.0 } })
 }
 
-/// Those that could not pay, newest first, each with its reason.
+/// Who could not pay in the last twelve months: those that are news by themselves, the largest first, and all the others together.
+pub(crate) struct Failed {
+    large: Vec<board::Happening>,
+    /// Debtors whose lenders lost a little, and pounds of it; and dealers who gave up.
+    small: (f64, f64),
+    dealers: f64,
+}
+
+impl Failed {
+    fn of(record: &record::Record, to: Day) -> Failed {
+        const KEPT: usize = 60;
+        let mut out = Failed { large: Vec::new(), small: (0.0, 0.0), dealers: 0.0 };
+        let count = |h: &board::Happening| h.said.args.iter().find_map(|a| if let Arg::Number(n, Unit::Count) = a { Some(*n) } else { None }).unwrap_or(1.0);
+        let coin = |h: &board::Happening| h.said.args.iter().rev().find_map(|a| if let Arg::Coin(c) = a { Some(c.to_f64()) } else { None }).unwrap_or(0.0);
+        let mut large: Vec<(f32, &board::Happening)> = Vec::new();
+        for h in record.between(to - calendar::DAYS_IN_YEAR, to).iter().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)) {
+            let word = &*h.said.word.0;
+            // What a bank tells after its doors were shut has the same kind. That it opens them again is no failure.
+            if h.what == What::BankFailed && !matches!(word, "banks.shut" | "banks.wound_up") { continue; }
+            let many = word.starts_with(record::MANY);
+            let size = record.how_large(h);
+            // A month's small ones stand together, however much they come to. A firm has a name and a card, and is told by itself.
+            if !many && (size >= 1.0 || h.what == What::BankFailed || word.starts_with("works.")) { large.push((size, h)); continue; }
+            if word.contains("merchant") { out.dealers += if many { count(h) } else { 1.0 }; }
+            else if word.starts_with("banks.failed") || many { out.small = (out.small.0 + if many { count(h) } else { 1.0 }, out.small.1 + coin(h)); }
+        }
+        large.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.day.cmp(&a.1.day)));
+        out.large = large.into_iter().take(KEPT).map(|h| h.1.clone()).collect();
+        out
+    }
+}
+
 fn failed(c: &Ctx) -> El<Act> {
-    let so_far = c.so_far();
-    let all: Vec<&board::Happening> = so_far.happenings().iter().rev().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)).take(60).collect();
-    if all.is_empty() { return small(c.w("money.none_failed")); }
-    column(6.0, all.into_iter().map(|h| {
-        let mut kids = vec![row(8.0, vec![El::Link { text: h.day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }, fill(small(c.say(&h.said)))])];
+    let all = c.run.worked.failed.get(c.number, 0, || Failed::of(&c.so_far(), c.day()));
+    if all.large.is_empty() && all.small.0 + all.dealers <= 0.0 { return small(c.w("money.none_failed")); }
+    let mut out = Vec::new();
+    if all.small.0 > 0.0 { out.push(pair(term(c.w("money.failed.small"), TextLook::Body, tip("money.failed.small").number(all.small.0, Unit::Count)), body(c.say(&Said::new("money.failed.small.many").with(Arg::Number(all.small.0, Unit::Count)).with(Arg::Coin(Coin::from_f64(all.small.1))))))); }
+    if all.dealers > 0.0 { out.push(pair(term(c.w("money.failed.dealers"), TextLook::Body, tip("money.failed.dealers")), body(c.num(all.dealers, Unit::Count)))); }
+    if !all.large.is_empty() { out.push(term(c.w("money.failed.large"), TextLook::Heading, tip("money.failed.large"))); }
+    out.extend(all.large.iter().map(|h| {
+        let mut kids = vec![row(8.0, vec![wide(112.0, El::Link { text: c.month(h.day), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(h.day)), tip: Some(tip("card.to_year")) }), fill(small(c.say(&h.said)))])];
         if let Some(t) = h.of.first() { kids.push(row(8.0, vec![wide(34.0, El::Nothing), cards::thing_link(c, *t)])); }
         if let Some(why) = &h.because { kids.push(row(8.0, vec![wide(34.0, El::Nothing), fill(faint(c.say(why)))])); }
         column(1.0, kids)
-    }).collect())
+    }));
+    column(6.0, out)
 }

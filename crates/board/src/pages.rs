@@ -239,6 +239,8 @@ impl Board {
     }
     pub fn seen(&self, town: TownId, ware: WareId) -> Seen { self.wares[(town, ware)].seen() }
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
+    /// The same over the last month: what every page shows ([`WareLine::went_for`]).
+    pub fn went_for(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].went_for() }
     /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
     /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
     pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
@@ -277,11 +279,11 @@ impl Board {
         let to = lines.partition_point(|l| l.idea <= idea);
         &lines[from..to]
     }
-    /// Of the work here that could be done by an idea, the share that is. None where nobody has any
+    /// Of the work here that could be done by an idea, the share that is, for whoever shows it. None where nobody has any
     /// such work.
-    pub fn used(&self, town: TownId, idea: IdeaId) -> Option<f64> {
+    pub fn used(&self, engines: &Engines, town: TownId, idea: IdeaId) -> Option<f64> {
         let (could, does) = self.uses_of(town, idea).iter().fold((0.0, 0.0), |a, l| (a.0 + l.could(), a.1 + l.does()));
-        (could > 0.0).then(|| does / could)
+        (could > 0.0).then(|| if engines.runs(town, idea) { does / could } else { 0.0 })
     }
     /// What is left of so much of some goods when it is worn out: scrap, old cloth, waste paper.
     pub fn leavings(&self, worn: impl IntoIterator<Item = (GoodId, f64)>) -> Vec<(GoodId, f64)> {
@@ -388,6 +390,9 @@ pub struct TownLine {
     /// Of these, the ones in the lanes of its villages.
     pub lane_rooms: u32,
     pub lane_rooms_empty: u32,
+    /// Rooms that families have had on a lease for a month and more, and pounds a month that they pay for all of them together: whoever is behind
+    /// with his rent pays none. What one pays who moves in today is the price of a room on the board; what people pay who live here is this.
+    pub on_lease: [f32; 2],
     /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,
@@ -522,6 +527,9 @@ pub struct WareLine {
 }
 
 impl WareLine {
+    /// What it has cost these weeks: every market of the last month, each weighed by what was sold there; where nothing was sold in it, what is
+    /// asked. For whoever adds up a month, or shows a price beside what was made and sold in one (treaty 104).
+    pub fn went_for(&self) -> Option<Price> { self.going.or(self.price) }
     /// What can be seen of its price here, by whoever has to guess at the next one.
     pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
     /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
@@ -533,6 +541,8 @@ impl WareLine {
     pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
     /// What those went without who would have used it here.
     pub fn lacking_here(&self) -> Amount { (self.lacking() - self.to_carry).at_least_none() }
+    /// And of those, what somebody lacks who would use it up now, and does not ask for his store alone: he asks for the same again each week.
+    pub fn users_lack(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
 
     /// How much of `lacking` would still be bought if it cost so many pounds: all of it at what it has cost here, or
     /// `costs` to make, the tenth of it at what the keenest offered, and nothing above that. Between the two on a
@@ -576,6 +586,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// The same for whoever shows what a thing costs. See [`Shown`].
+    pub shown: Shown,
     /// Could somebody here make it within a season, with what stands here and of what is to be had?
     pub soon: bool,
     /// What it would cost if all that goes into it were made in earnest: whatever is sold here for more than a proper
@@ -585,6 +597,19 @@ pub struct CostLine {
     pub earnest: Option<Price>,
     /// By which way it would come to that: often another one than the cheapest today.
     pub earnest_by: Option<RecipeId>,
+}
+
+/// What a good costs if each of the things that come of one run bears the part of the cost that it has in what all of them fetch.
+///
+/// Whoever thinks of making something takes off his bill what he gets for the rest, and what is left is his `cost`: a hectare of wheat costs
+/// a man who sells the straw next to nothing where straw is dear. That is how he reckons whether he will do it, and no answer for somebody who
+/// asks what wheat costs. Every page and every line of the record tells this one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Shown {
+    pub cost: Option<Price>,
+    pub recipe: Option<RecipeId>,
+    pub parts: CostParts,
+    pub hours: f32,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.
@@ -717,6 +742,40 @@ pub fn add_would_have(list: &mut Vec<(GoodId, f64, f64)>, good: GoodId, many: f6
             l.1 += many;
         }
         None => list.push((good, many, pounds)),
+    }
+}
+
+/// Which ideas are about an engine, and what turns the wheels of the works in each town: for whoever shows who uses an idea.
+///
+/// A threshing set that was thought out for steam runs as well in the wind, and whoever has one goes by the idea of the high-pressure engine as far as
+/// his way of threshing hangs on it. So the board counts it, by which people see what others do. But a page that says that thirteen thousand
+/// hands use that engine, in a country in which none was ever built, says something else.
+pub struct Engines { about: Vec<Vec<Power>>, turns: Vec<Vec<Power>> }
+
+impl Engines {
+    pub fn of(board: &Board, all: &facts::Catalogue) -> Engines {
+        let mut about: Vec<Vec<Power>> = vec![Vec::new(); all.ideas.len()];
+        for (good, turns) in all.goods.iter().filter_map(|(g, x)| Some((g, x.turns.as_ref()?))) {
+            use facts::TurnsBy::*;
+            let by = match turns.by { Beast => Power::Horses, Water => Power::Water, Wind => Power::Wind, Steam => Power::Steam, Engine => Power::Engine, Wire => Power::Wire };
+            for idea in all.find.made_by[good].iter().flat_map(|r| &all.recipes[*r].knows).filter(|i| all.ideas[**i].branch == "power") {
+                if !about[idea.index()].contains(&by) { about[idea.index()].push(by); }
+            }
+        }
+        // A tractor and a saw have their engine in them, and current comes over a wire from somewhere else: whether anybody in a town uses those is not
+        // seen by what turns the wheels of its works.
+        for h in all.helpers.iter().filter(|h| !h.burns.is_empty()) { for i in &h.knows { about[i.index()].clear(); } }
+        about.iter_mut().filter(|a| a.contains(&Power::Wire)).for_each(Vec::clear);
+        let mut turns: Vec<Vec<Power>> = vec![Vec::new(); board.towns.len()];
+        for w in board.works.rows().iter().filter(|w| w.hands > 0.0 && !matches!(w.state, WorksState::Gone | WorksState::Rising)) {
+            if let Some(here) = turns.get_mut(w.town.index()).filter(|t| !t.contains(&w.power)) { here.push(w.power); }
+        }
+        Engines { about, turns }
+    }
+    /// Does one of the engines that an idea is about turn anything in a town? True of every idea that is about none.
+    pub fn runs(&self, town: TownId, idea: IdeaId) -> bool {
+        let about = self.about.get(idea.index()).map_or(&[][..], |a| a);
+        about.is_empty() || self.turns.get(town.index()).is_some_and(|t| about.iter().any(|p| t.contains(p)))
     }
 }
 

@@ -37,6 +37,7 @@ pub(crate) fn next_turn(look: &Look, who: Key, every: i32, why: &str) -> i32 {
 pub(crate) fn turns(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let today = look.day.0;
     let who: Vec<usize> = f.due.iter().enumerate().filter(|(_, d)| **d <= today).map(|(i, _)| i).collect();
+    crate::over_sea::look_up(f, look);
     let verdicts: Vec<Option<Verdict>> = {
         let f = &*f;
         who.par_iter().map(|i| choose::think(f, look, *i)).collect()

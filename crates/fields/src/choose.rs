@@ -345,9 +345,10 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
     out
 }
 
-/// The way to a town for somebody who has only the open country to go by.
+/// The way to a town for somebody who has only the open country to go by. Over the sea there is none, and he keeps to the way that he knows:
+/// reckoned as the crow flies a sea of a million kilometres was two hundred and fifty for the pack horse.
 pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
-    let Some(t) = look.board.towns.get(town) else { return f.farms[i].road };
+    let Some(t) = look.board.towns.get(town).filter(|_| !crate::over_sea::parted(f, look, i, town)) else { return f.farms[i].road };
     let km = f.lay.place[i].at.far(t.middle) / 1000.0 * look.given(&CROW_BENDS);
     let open = look.board.rates.open;
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
@@ -924,6 +925,9 @@ impl Eye<'_> {
         let hands = (gate.tf.hands - gate.tf.need[OTHER] * gate.tf.got[OTHER]).max(0.0) as f64;
         let busy = gate.tf.backlog as f64 > hands * self.look.given(&BACKLOG_DAYS);
 
+        // Over the sea nobody can be hired to clear: whoever goes there clears for himself.
+        let parted = crate::over_sea::parted(self.f, self.look, self.i, gate.town);
+
         // Families keep the fields that they have their bread from, whatever tea would bring.
         let bread = g[PLOUGH] as f64 * (1.0 - held::to_spare(self.f, self.i, self.farm.own, gate.tf.small.eats));
 
@@ -941,7 +945,7 @@ impl Eye<'_> {
                     if matches!(from, WOOD | PLANTED) && self.keeper == Keeper::State { continue; }
                     // The law keeps a common open, and a man with no hands leaves a wood alone.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
-                    if wild && busy { continue; }
+                    if wild && (busy || parted) { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&*g, from) };
                     let hours = self.work_to_turn(from, to, thick);
                     // What the logs bring is reckoned after the felling, and only some of them are

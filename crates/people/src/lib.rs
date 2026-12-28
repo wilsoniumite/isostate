@@ -214,7 +214,7 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
         Why::Sold | Why::Freight | Why::Toll | Why::OwnShop => Some(SALES),
         Why::Rent => Some(RENTS),
         Why::Share | Why::Interest => Some(SHARES),
-        Why::Relief | Why::Pension | Why::PublicPay => Some(RELIEF),
+        Why::Relief | Why::Dividend | Why::Pension | Why::PublicPay => Some(RELIEF),
         Why::Repaid | Why::Lent | Why::Saved | Why::Drawn | Why::Tax | Why::Compensation | Why::Inherited | Why::Moved | Why::Founded | Why::WoundUp | Why::ByHand => None,
         // What happens to goods moves no coin.
         _ => None,

@@ -153,7 +153,6 @@ const ALSO_CALLED: &[(&str, &str)] = &[
     ("looking", "without_work"),
     ("ore_years", "years_left"),
     ("stored_weeks", "stores"),
-    ("unmet", "short"),
     ("works_earns", "earns"),
     ("works_size", "hands"),
     ("works_value", "works_makes"),
@@ -247,5 +246,17 @@ pub fn owner_of(figure: f32) -> Party {
         9 => Party::Project(ProjectId(id)),
         10 => Party::Hand,
         _ => Party::Nobody,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two figures under one name, and a page shows whichever of them the search comes upon.
+    #[test]
+    fn a_name_is_one_figure() {
+        for (n, m) in measures().iter().enumerate() { assert_eq!(MeasureId::of(m.key), Some(MeasureId(n as u16)), "{}", m.key); }
+        for (other, key) in ALSO_CALLED { assert_eq!(MeasureId::of(other), MeasureId::of(key), "{other}"); }
     }
 }

@@ -80,6 +80,7 @@ pub(crate) struct Worked {
     /// The record up to the day looked at.
     pub so_far: Once<Record>,
     pub news: Once<Vec<Item>>,
+    pub failed: Once<pages::money::Failed>,
     pub story: Once<record::Story>,
     pub pointed: Once<Vec<String>>,
     pub saving: pages::card_way::Reckoned,
@@ -661,7 +662,7 @@ impl Running {
     pub fn choose(&mut self, thing: Thing) {
         let was = self.choice.clone();
         match thing {
-            Thing::Region => self.choice.place = None,
+            Thing::Region | Thing::State => self.choice.place = None,
             Thing::Good(g) => self.choice.good = Some(g),
             Thing::Idea(i) => self.choice.idea = Some(i),
             Thing::Recipe(r) => {
@@ -671,7 +672,7 @@ impl Running {
             Thing::Law(_) | Thing::Trade(_) | Thing::Want(_) | Thing::WayKind(_) | Thing::Plant(_) | Thing::Animal(_) => {}
             place => self.choice.place = Some(place),
         }
-        let side = Some(if thing == Thing::Region { Side::Page(Page::Towns) } else { Side::Thing(thing) });
+        let side = Some(match thing { Thing::Region => Side::Page(Page::Towns), Thing::State => Side::Page(Page::Government), thing => Side::Thing(thing) });
         if self.side != side {
             self.before.push((self.side, was));
             if self.before.len() > 60 { self.before.remove(0); }

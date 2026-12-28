@@ -237,7 +237,12 @@ impl World {
             // What has ended this morning can still be looked up.
             let deal = self.books.deal(k.deal);
             let (from, to, why) = (deal.from, deal.to, deal.terms.why());
-            self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), why, k.paid);
+            // Whoever adds up what families spend finds the rent of their rooms beside the bread, and apart from what a farmer pays for a field.
+            let bought = match (from, &deal.terms) {
+                (Party::Group(_), books::Terms::Lease { what: books::Leased::Rooms { street, .. }, .. }) => Why::Bought(self.facts.ware(facts::Ware::Room(self.board.rooms_of(*street)))),
+                _ => why,
+            };
+            self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), bought, k.paid);
             self.bench.received.push(Received { to, purse: deal.to_purse, from, why, coin: k.paid });
         }
     }
