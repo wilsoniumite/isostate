@@ -300,13 +300,7 @@ impl Menders {
         self.orders.change().push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(coin) });
         if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand, rest: books::Rest::Usual }); }
-        let none = (Price::default(), Amount::NONE);
-        for (t, h) in &year.hours {
-            let a_day = Amount::from_f64(h / cost::WORK_DAYS);
-            if !a_day.is_some() { continue; }
-            let steps = [(Price::from_f64(prices::wage(look, self.town, *t)), a_day), none, none, none];
-            tray.bid(self.town, look.facts.ware(Ware::Hours(*t)), market::Bid { who: self.party(), purse, store: None, steps, spend: Coin::from_f64(work), days: look.given(&given::HIRED_DAYS) as i32, pledge: None });
-        }
+        for (t, h) in &year.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *t, h / cost::WORK_DAYS, look.given(&given::HIRED_DAYS)); }
         self.whose(look, tray);
     }
 

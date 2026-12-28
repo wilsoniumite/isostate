@@ -557,13 +557,7 @@ impl Carrier {
         let km = opening.year.get(self.town.index()).map_or(0.0, |y| y.hauls) + opening.towns.get(self.town.index()).map_or(0.0, |t| first_rounds(look, t.country_people as f64));
         let whole = carts.hours.iter().map(|h| h.1 * km / cost::WORK_DAYS).sum::<f64>();
         let hired = (1.0 - look.given(&FAMILY_HOURS) / whole.max(1e-9)).max(0.0);
-        let none = (Price::default(), Amount::NONE);
-        for (trade, each) in &carts.hours {
-            let hours = Amount::from_f64(each * km / cost::WORK_DAYS * hired);
-            if !hours.is_some() { continue; }
-            let steps = [(Price::from_f64(cost::wage(look, self.town, *trade)), hours), none, none, none];
-            tray.bid(self.town, look.facts.ware(Ware::Hours(*trade)), Bid { who: self.party(), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&JOB_DAYS) as i32, pledge: None });
-        }
+        for (trade, each) in &carts.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *trade, each * km / cost::WORK_DAYS * hired, look.given(&JOB_DAYS)); }
     }
 
     /// Hands, each trade on its own market day. The family does the first hours itself.

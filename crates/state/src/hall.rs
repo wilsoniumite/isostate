@@ -297,14 +297,12 @@ impl Hall {
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
         let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
         if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
-        let none = (Price::default(), Amount::NONE);
         let mut wages = 0.0;
         for want in &self.hands {
-            let (wage, hours) = (cost::wage(look, town, want.trade), Amount::from_f64(want.hours - self.hired(want.trade)));
-            if !hours.is_some() { continue; }
-            wages += want.hours * wage * cost::WORK_DAYS;
-            let steps = [(Price::from_f64(wage), hours), none, none, none];
-            tray.bid(town, look.facts.find.trade_ware[want.trade], Bid { who: self.who, purse, store: None, steps, spend: Coin::from_f64(chest), days: look.given(&POST_DAYS) as i32, pledge: None });
+            let hours = want.hours - self.hired(want.trade);
+            if !Amount::from_f64(hours).is_some() { continue; }
+            wages += want.hours * cost::wage(look, town, want.trade) * cost::WORK_DAYS;
+            cost::hiring::as_ever(look, tray, (self.who, purse, town), want.trade, hours, look.given(&POST_DAYS));
         }
         self.spent.add(Why::Wages, wages);
         for g in &self.goods { if let Some(p) = price(look, town, g.good) { self.spent.add(Why::Bought(look.facts.find.good_ware[g.good]), g.month * 12.0 * p); } }

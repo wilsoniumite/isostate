@@ -441,13 +441,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
 /// as the work of its weeks takes.
 pub fn keeps(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let Some(purse) = w.purse else { return };
-    let none = (Price::default(), Amount::NONE);
-    for p in &w.posts {
-        let hours = Amount::from_f64(p.want - p.have);
-        if p.want - p.have < 0.05 || !hours.is_some() { continue; }
-        let steps = [(Price::from_f64(p.usual), hours), none, none, none];
-        tray.bid(w.town, p.ware, Bid { who: Party::Works(id), purse, store: None, steps, spend: look.books.can_pay(purse), days: look.given(&HIRED_FOR) as i32, pledge: None });
-    }
+    for p in w.posts.iter().filter(|p| p.want - p.have >= 0.05) { cost::hiring::as_ever(look, tray, (Party::Works(id), purse, w.town), p.trade, p.want - p.have, look.given(&HIRED_FOR)); }
 }
 
 /// What a works that has long stood buys and sells in a usual month, on the same evening: for whoever writes down what it owes and is

@@ -75,11 +75,8 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
 
 /// On the evening on which an old country is laid out: as many as the plan gives it.
 pub(crate) fn as_ever(ctx: &Ctx, town: TownId, g: &Group, hours: f64, tray: &mut Tray) {
-    let (Some(trade), Some(purse), hours) = (ctx.kit.serves, g.purse, Amount::from_f64(hours)) else { return };
-    if !hours.is_some() { return; }
-    let none = (Price::default(), Amount::NONE);
-    let steps = [(Price::from_f64(cost::wage(&ctx.look, town, trade)), hours), none, none, none];
-    tray.bid(town, ctx.kit.trade(trade).ware, Bid { who: g.party(), purse, store: None, steps, spend: ctx.look.books.coin(purse), days: calendar::DAYS_IN_YEAR, pledge: None });
+    let (Some(trade), Some(purse)) = (ctx.kit.serves, g.purse) else { return };
+    cost::hiring::as_ever(&ctx.look, tray, (g.party(), purse, town), trade, hours, calendar::DAYS_IN_YEAR as f64);
 }
 
 /// The part of those who work for hire in this group who sleep in the house of whom they serve.
