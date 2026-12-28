@@ -51,7 +51,7 @@ pub(crate) fn way(town: &Town, plan: &LinePlan) -> Option<Bill> {
                 if let Some(labourer) = town.facts().trade("labourer") { let hour = town.wage(labourer); if hour > 0.0 { one.hours.push((labourer, wet / hour)); } }
                 one
             }
-            PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford => continue,
+            PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Ford | PieceWhat::OpenSea => continue,
             PieceWhat::Bridge | PieceWhat::Viaduct => over(kind.viaduct.or(kind.bridge))?,
             PieceWhat::Tunnel => {
                 let dug = Dug::of(&town.look, metres, high);

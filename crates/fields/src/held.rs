@@ -958,7 +958,8 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
     let least = look.given(&A_CLAIM_HA) as f32;
     if hours / a_hectare < least { return; }
     // Behind a herd, if grass feeds them better than corn and somebody has beasts to sell, for as many hours as those take.
-    let mut left = hours - crate::range::take_up(f, look, by, town, hours, tray);
+    let over = crate::over_sea::crossings(f, look, by, town);
+    let mut left = hours - crate::range::take_up(f, look, by, town, hours, &over, tray);
     // What he has comes first. In a new country families had five hectares each that lay unhoed and half unsown, staked out three more every year, and starved among
     // them.
     let row = f.towns.get(town.index()).and_then(|t| t.small.held.iter().find(|h| h.group == by)).copied();
@@ -972,23 +973,37 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
         let Some(km) = reach.near.filter(|n| n.0 == town).map(|_| reach.km).or((f.town_of[i] == town.0).then_some(farm.road.km)) else { continue };
         // A day's walk to the next house is worth much corn.
         let alone = if farmed(&f.ground[i]) > 1.0 { 1.0 } else { 0.8 };
-        let worth = draws(look, f, i, km) * alone;
+        let worth = match crate::over_sea::to(f, &over, i) {
+            None => draws(look, f, i, km) * alone,
+            Some((_, c)) if c.can > 0.0 => draws(look, f, i, (km - c.km).max(0.0)) * alone * c.leaves,
+            Some(_) => 0.0,
+        };
         if worth > 0.0 { found.push((worth, i as u32)); }
     }
     found.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     // Nobody goes to the best place alone: others have heard of it too.
     let luck = look.luck(tf.key.and(by.0 as u64), "which ground");
     found.truncate(12);
+    // Hours of those who could pay the passage, by land.
+    let mut sails: Vec<f32> = over.iter().map(|c| c.can * left).collect();
     let mut n = 0;
     while wants >= least && !found.is_empty() {
-        let weights: Vec<f64> = found.iter().map(|x| (x.0 as f64) * (x.0 as f64)).collect();
+        let weights: Vec<f64> = found.iter().map(|x| (x.0 as f64) * (x.0 as f64) * crate::over_sea::to(f, &over, x.1 as usize).map_or(1.0, |c| c.1.can as f64)).collect();
         let Some(at) = luck.nth(n).pick(&weights) else { break };
         n += 1;
         let (_, i) = found.swap_remove(at);
         let i = i as usize;
         let each = clears(look, thick(f, i))[0];
-        let ha = (nobodys(f, i) * OF_A_TRACT).min(wants).min(left / each);
+        let mut ha = (nobodys(f, i) * OF_A_TRACT).min(wants).min(left / each);
+        // Of a year's work so much goes there: to keep it or to clear it, whichever is more.
+        let keeps = a_hectare.max(each);
+        let sea = crate::over_sea::to(f, &over, i);
+        if let Some((k, _)) = sea { ha = ha.min(sails[k] / keeps); }
         if ha < least { continue; }
+        if let Some((k, c)) = sea {
+            sails[k] -= ha * keeps;
+            crate::over_sea::sail(look, c, by, town, (ha * keeps) as f64, tray);
+        }
         (wants, left) = (wants - ha, left - ha * each);
         settle(f, look, i, by, town, ha, tray);
     }

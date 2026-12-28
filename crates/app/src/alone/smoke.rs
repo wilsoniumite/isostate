@@ -37,6 +37,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
     Smoke { name: "a coarse planet is made, and kept", run: a_planet },
     Smoke { name: "a region begins half settled and lives", run: || lives(Start::HalfSettled) },
+    Smoke { name: "of two shores one is old country and the other empty, and the sea between them can be made wider", run: two_shores },
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "a region begins in 1900 and lives", run: later },
@@ -58,8 +59,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a hunger is told next door, whoever saw it himself is told nothing new, and a loan that failed is heard of", run: a_fright_is_told },
     Smoke { name: "an ironworks that did better than its founder's sums makes others think of one, and of anything else a little less", run: a_success_is_told },
     Smoke { name: "a heap of corn in one town goes to the others, and every merchant says why not", run: a_heap },
-    Smoke { name: "nothing stands for a year at a hundred times what it costs to make while hardly any of it is sold", run: no_mad_prices },
-    Smoke { name: "no good goes round among merchants for a year beyond what its users pay and use", run: no_echo },
+    Smoke { name: "nothing stands for a year at a hundred times its cost with hardly any sold, and no good goes round among merchants for nobody", run: nothing_runs_away },
     Smoke { name: "a lamp and its current, a telephone and its line are thought of as one", run: together },
     Smoke { name: "coal, ore and a furnace that pay only together come about where people are wrong, and not where nobody is", run: wrong_founders },
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
@@ -85,6 +85,40 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "every piece is put together, whatever its size and age", run: pieces },
     Smoke { name: "every sound can be made, and all of them together play to nobody", run: super::sounds::all_at_once },
 ];
+
+/// A region with two lands and a wide sea, found on the planet of these tests. Whichever of the two is called the old one is all old country
+/// and the other all empty, and left to itself the border falls on the sea too. No world.
+fn two_shores() -> Result<String, String> {
+    let c = &common()?.setup;
+    let (planet, facts, givens) = (&c.planet, &c.facts, Givens::default());
+    let grain = facts.crops.iter().filter(|(_, x)| x.knows.is_empty() && x.gives.iter().any(|g| Some(g.0) == facts.good("wheat") || Some(g.0) == facts.good("rye"))).map(|x| x.0).collect();
+    let ask = planet::ShoresAsk { land_km2: [6_000.0, 20_000.0], apart_km: 60.0, grain, grounds: Vec::new(), most: 1 };
+    let found = planet.shores(facts, &ask).into_iter().next().ok_or("no two shores on this planet")?;
+    let land = land::Land::cut(planet, &found.region, facts);
+    let radius_km = planet.settings.radius_km;
+    let spots = [0, 1].map(|n| found.region.to_spot(found.lands[n].at.way(), radius_km).unwrap_or_default());
+    let isle = land.lands();
+    let of = spots.map(|s| land.tract_at(s).and_then(|t| isle[t.index()]));
+    if of[0].is_none() || of[1].is_none() || of[0] == of[1] { return Err(format!("its two lands are {of:?}")); }
+    let mut told = Vec::new();
+    for old_land in [Some(spots[0]), Some(spots[1]), None] {
+        let opening = world::almanac::old_country(&land, facts, &givens, &Beginning { old_land, ..Beginning::default() });
+        let m2 = |of: Option<TractId>, tracts: &mut dyn Iterator<Item = TractId>| -> f64 { tracts.filter(|t| isle[t.index()] == of).map(|t| land.tracts[t].area_m2 as f64).sum() };
+        // Of each land the part that is old country.
+        let part = of.map(|l| m2(l, &mut opening.old_country.iter().copied()) / m2(l, &mut land.in_use().map(|t| t.0)).max(1.0));
+        let (most, least) = (part[0].max(part[1]), part[0].min(part[1]));
+        // Where not even a boat goes nobody has settled, and that may be a rock or two.
+        if most < 0.97 || least > 0.0 || old_land.is_some_and(|s| s == spots[0]) && part[0] < part[1] || old_land.is_some_and(|s| s == spots[1]) && part[1] < part[0] { return Err(format!("with {old_land:?} as the old land {:.2} of the one and {:.2} of the other are old country", part[0], part[1])); }
+        told.push(opening.towns.len());
+    }
+    let near = ways::Ways::from_water(&land, facts);
+    let mut far = near.clone();
+    far.widen_sea(&land, 20.0);
+    let longer: Vec<f64> = near.links.iter().zip(far.links.iter()).map(|((_, a), (_, b))| b.to_go_m() / a.to_go_m()).collect();
+    let (most, same) = (longer.iter().copied().fold(0.0, f64::max), longer.iter().filter(|x| **x == 1.0).count());
+    if !(most > 10.0 && most <= 20.001 && same * 2 > longer.len()) { return Err(format!("with a sea twenty times as wide one lane is {most:.1} times as far, and {same} of {} are as before", longer.len())); }
+    Ok(format!("{:.0} km of sea between {:.0} and {:.0} km²; {}, {} or {} towns on the old one; twenty times as wide, {} of {} lanes take longer", found.apart_km, found.lands[0].km2, found.lands[1].km2, told[0], told[1], told[2], longer.len() - same, longer.len()))
+}
 
 /// What corn is worth to whoever has a barn, in cheap years and dear ones, and what he asks for each part of it. No world.
 fn a_barn() -> Result<String, String> {
@@ -476,8 +510,14 @@ fn pieces() -> Result<String, String> {
 const COPIES: usize = 4;
 const THREADS: usize = 8;
 
-/// All of them, side by side: every copy of the program takes every so-manieth. What they write
-/// down carries the number of their process, so none gets in another's way.
+/// Which test comes when, by its place in [`ALL`]; and how long each took, name and seconds, written by whoever ran it. Both lie in the folder that the copies share.
+const TURNS: &str = "turns";
+const TOOK: &str = "took";
+/// What they took the last time, beside the program.
+const TIMES: &str = "smoke-times.txt";
+
+/// All of them, side by side. Every copy of the program takes the next test that nobody has taken yet, those first that took longest the last time: so none waits for
+/// one that had the long ones. What they write down carries the number of their process, so none gets in another's way.
 pub fn side_by_side() -> bool {
     let begun = now();
     let Ok(program) = std::env::current_exe() else { return all("") };
@@ -487,12 +527,43 @@ pub fn side_by_side() -> bool {
     let _ = std::fs::create_dir_all(&shared);
     // All of them begin on the same planet, so it is made before they are called.
     if let Ok(common) = common() { let _ = std::fs::write(shared.join(PLANET), keep::to_bytes(&(&*common.setup.planet, common.took))); }
-    let copies: Vec<_> = (0..COPIES)
-        .map(|n| std::process::Command::new(&program).args(["check", "--part", &format!("{},{COPIES}", n + 1)]).env("RAYON_NUM_THREADS", &threads).env(SHARED, &shared).spawn())
-        .collect();
-    let well = copies.into_iter().map(|c| c.and_then(|mut c| c.wait())).fold(true, |well, c| well & c.is_ok_and(|c| c.success()));
+    let last = times_in(&program.with_file_name(TIMES));
+    let mut turns: Vec<usize> = (0..ALL.len()).collect();
+    // Of one that nobody has timed yet nobody knows whether it is long.
+    turns.sort_by(|a, b| { let took = |i: &usize| last.get(ALL[*i].name).copied().unwrap_or(f64::INFINITY); took(b).total_cmp(&took(a)) });
+    if std::fs::write(shared.join(TURNS), turns.iter().map(|i| format!("{i}\n")).collect::<String>()).is_err() { return all("") }
+    let copies: Vec<_> = (0..COPIES).map(|_| std::process::Command::new(&program).args(["check", "--turns"]).env("RAYON_NUM_THREADS", &threads).env(SHARED, &shared).spawn()).collect();
+    let mut well = copies.into_iter().map(|c| c.and_then(|mut c| c.wait())).fold(true, |well, c| well & c.is_ok_and(|c| c.success()));
+    let took: BTreeMap<String, f64> = std::fs::read_dir(&shared).into_iter().flatten().flatten().filter(|f| f.file_name().to_string_lossy().starts_with(TOOK)).flat_map(|f| times_in(&f.path())).collect();
+    // A copy that broke down says nothing of the test that it was at.
+    for lost in ALL.iter().filter(|s| !took.contains_key(s.name)) {
+        well = false;
+        println!("FAILED           {}\n                 it never came to an end", lost.name);
+    }
+    let _ = std::fs::write(program.with_file_name(TIMES), took.iter().map(|(name, s)| format!("{s:.1}\t{name}\n")).collect::<String>());
     let _ = std::fs::remove_dir_all(&shared);
-    println!("{} of the {} passed, in {:.0} s", if well { "All" } else { "Not all" }, ALL.len(), begun.elapsed().as_secs_f64());
+    println!("{} of the {} passed, in {:.0} s; one after another they are {:.0} s", if well { "All" } else { "Not all" }, ALL.len(), begun.elapsed().as_secs_f64(), took.values().sum::<f64>());
+    well
+}
+
+/// Name and seconds, a line each.
+fn times_in(file: &std::path::Path) -> BTreeMap<String, f64> {
+    std::fs::read_to_string(file).unwrap_or_default().lines().filter_map(|l| l.split_once('\t')).filter_map(|(s, name)| Some((name.to_string(), s.parse().ok()?))).collect()
+}
+
+/// One of the copies: takes one test after another from the common list until there is none left.
+pub fn turns() -> bool {
+    use std::io::Write;
+    let Some(shared) = std::env::var_os(SHARED).map(PathBuf::from) else { return false };
+    let mut well = true;
+    for i in std::fs::read_to_string(shared.join(TURNS)).unwrap_or_default().lines().filter_map(|l| l.parse::<usize>().ok()) {
+        let Some(smoke) = ALL.get(i) else { continue };
+        // Only one can make this file, and whoever does has the test.
+        if std::fs::File::create_new(shared.join(format!("taken-{i}"))).is_err() { continue; }
+        let (passed, took) = one(smoke);
+        well &= passed;
+        let _ = std::fs::OpenOptions::new().create(true).append(true).open(shared.join(format!("{TOOK}-{}", std::process::id()))).and_then(|mut f| writeln!(f, "{took:.1}\t{}", smoke.name));
+    }
     well
 }
 
@@ -505,29 +576,21 @@ pub fn all(word: &str) -> bool {
         println!("No test has \"{word}\" in its name. There are:\n  {}", ALL.iter().map(|s| s.name).collect::<Vec<_>>().join("\n  "));
         return false;
     }
-    let well = each(these.into_iter());
+    let well = these.into_iter().fold(true, |well, s| well & one(s).0);
     println!("{} in {:.0} s", if well { "All passed" } else { "Not all passed" }, begun.elapsed().as_secs_f64());
     well
 }
 
-/// Every `of`th of them, beginning with the `n`th.
-pub fn part(n: usize, of: usize) -> bool { each(ALL.iter().skip(n.saturating_sub(1)).step_by(of.max(1))) }
-
-fn each<'a>(these: impl Iterator<Item = &'a Smoke>) -> bool {
-    let mut well = true;
-    for smoke in these {
-        let at = now();
-        let came = (smoke.run)();
-        let took = at.elapsed().as_secs_f64();
-        match came {
-            Ok(more) => println!("passed  {took:>5.1} s  {}{}", smoke.name, if more.is_empty() { String::new() } else { format!(": {more}") }),
-            Err(why) => {
-                well = false;
-                println!("FAILED  {took:>5.1} s  {}\n{}", smoke.name, why.lines().map(|l| format!("                 {l}")).collect::<Vec<_>>().join("\n"));
-            }
-        }
+/// Runs one and says how it went. True if it passed, and the seconds it took.
+fn one(smoke: &Smoke) -> (bool, f64) {
+    let at = now();
+    let came = (smoke.run)();
+    let took = at.elapsed().as_secs_f64();
+    match &came {
+        Ok(more) => println!("passed  {took:>5.1} s  {}{}", smoke.name, if more.is_empty() { String::new() } else { format!(": {more}") }),
+        Err(why) => println!("FAILED  {took:>5.1} s  {}\n{}", smoke.name, why.lines().map(|l| format!("                 {l}")).collect::<Vec<_>>().join("\n")),
     }
-    well
+    (came.is_ok(), took)
 }
 
 /// Families hold ground, work it with their own hands, and what it bears comes into their own
@@ -728,48 +791,34 @@ fn masters() -> Result<String, String> {
     Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
 }
 
-/// The alarm that was missing when a horse cost 618,791 pounds and forty to rear. It is no test of prices, which may be what they like where somebody buys
-/// and sells: it asks whether anything has run away with nobody there to stop it.
-fn no_mad_prices() -> Result<String, String> {
-    const YEARS: i32 = 2;
-    let setup = common()?.starting(Start::HalfSettled);
-    let mut world = begun(&setup)?;
-    let facts = setup.facts.clone();
-    let first = super::worth::prices_of(&world, &setup)?;
-    let mut alarm = super::dear::Alarm::default();
-    for _ in 0..YEARS * calendar::DAYS_IN_YEAR {
-        let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-        if done.month_end { alarm.month(&world, &facts, &first); }
-    }
-    let mad = alarm.since(&world, &facts, 12);
-    if !mad.is_empty() { return Err(mad.join("\n")); }
-    let dearest = super::dear::stands(&world, &facts, &first).into_iter().next().ok_or("nothing is sold")?;
-    Ok(format!("after {YEARS} years the dearest beside its cost is {} at {:.0} times that", facts.goods[dearest.good].name, dearest.times()))
-}
-
-/// The alarm that was missing when rye went from four pounds a tonne to eight hundred, and every buyer was a merchant who sold it to the next. Merchants may buy
-/// of one another as often as they like, as long as somebody uses it in the end.
-fn no_echo() -> Result<String, String> {
+/// Two alarms on one country of two years. The one was missing when a horse cost 618,791 pounds and forty to rear. It is no test of prices, which may be what they like where
+/// somebody buys and sells: it asks whether anything has run away with nobody there to stop it. The other was missing when rye went from four pounds a tonne to eight
+/// hundred, and every buyer was a merchant who sold it to the next. Merchants may buy of one another as often as they like, as long as somebody uses it in the end.
+fn nothing_runs_away() -> Result<String, String> {
     const YEARS: i32 = 2;
     let setup = common()?.starting(Start::HalfSettled);
     world::echo::listen();
     let mut world = begun(&setup)?;
     world::echo::sums();
     let facts = setup.facts.clone();
-    let mut last = String::new();
+    let first = super::worth::prices_of(&world, &setup)?;
+    let (mut mad, mut went_round) = (super::dear::Alarm::default(), String::new());
     for _ in 0..YEARS {
         let mut year = super::echo::Year::default();
         loop {
             let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-            if done.month_end { year.month(&world, &facts); }
+            if done.month_end { mad.month(&world, &facts, &first); year.month(&world, &facts); }
             if world.today().is_year_end() { break; }
         }
         let rounds = year.rounds();
         let bad: Vec<String> = rounds.iter().filter(|r| r.is_echo()).map(|r| r.told(&facts)).collect();
         if !bad.is_empty() { return Err(bad.join("\n")); }
-        last = rounds.first().map_or("nothing went from one merchant to another".into(), |r| r.told(&facts));
+        went_round = rounds.first().map_or("nothing went from one merchant to another".into(), |r| r.told(&facts));
     }
-    Ok(format!("in the last of {YEARS} years most of all {last}"))
+    let mad = mad.since(&world, &facts, 12);
+    if !mad.is_empty() { return Err(mad.join("\n")); }
+    let dearest = super::dear::stands(&world, &facts, &first).into_iter().next().ok_or("nothing is sold")?;
+    Ok(format!("after {YEARS} years the dearest beside its cost is {} at {:.0} times that; and in the last of them most of all {went_round}", facts.goods[dearest.good].name, dearest.times()))
 }
 
 /// Somebody puts down a heap of rye in one town, where it is cheap from then on. Merchants bring some of it to other

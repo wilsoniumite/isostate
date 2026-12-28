@@ -357,9 +357,10 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
     out
 }
 
-/// The way to a town for somebody who has only the open country to go by.
+/// The way to a town for somebody who has only the open country to go by. Over the sea there is none, and he keeps to the way that he knows:
+/// reckoned as the crow flies a sea of a million kilometres was two hundred and fifty for the pack horse.
 pub(crate) fn crow(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
-    let Some(t) = look.board.towns.get(town) else { return f.farms[i].road };
+    let Some(t) = look.board.towns.get(town).filter(|_| !crate::over_sea::parted(f, look, i, town)) else { return f.farms[i].road };
     let km = f.lay.place[i].at.far(t.middle) / 1000.0 * look.given(&CROW_BENDS);
     let open = look.board.rates.open;
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
@@ -955,6 +956,8 @@ impl Eye<'_> {
         let timber = if could > 0.0 { woods.ages.iter().zip(GROWN).map(|(a, s)| (a * s) as f64).sum::<f64>() * m3 / could } else { 0.0 };
         let common_open = gate.tf.common_open;
         let mut breakers = self.breakers(gate);
+        // Over the sea nobody can be hired to clear: whoever goes there clears for himself.
+        if crate::over_sea::parted(self.f, self.look, self.i, gate.town) { breakers.retain(|b| b.whose != Whose::Farm); }
         // As it will lie when all that is meant is done. What somebody has staked out is his.
         let mut p = *g;
         for u in [PLOUGH, PASTURE] {

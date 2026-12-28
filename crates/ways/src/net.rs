@@ -6,7 +6,7 @@ use crate::boxes::Boxes;
 use crate::given::*;
 use crate::ice::Still;
 use crate::kept::in_cm;
-use crate::{Link, Node, NodeWhat, Piece, SHUT, Water, Ways};
+use crate::{Link, Node, NodeWhat, Piece, PieceWhat, SHUT, Water, Ways};
 use base::*;
 use facts::Medium;
 use std::sync::{Arc, OnceLock};
@@ -162,6 +162,16 @@ pub(crate) fn share_climb(whole: [f32; 2], parts: &[&Strip]) -> Vec<[f32; 2]> {
 impl Link {
     /// Kilometres of it that run between houses.
     pub fn among_km(&self) -> f64 { self.among.iter().map(|p| (p[1] - p[0]) as f64).sum::<f64>() / 1000.0 }
+    /// Metres of it that seem longer to whoever goes along than they are on the map, and how much longer.
+    fn wider(&self) -> impl Iterator<Item = (f64, f64, f64)> + '_ { self.pieces.iter().filter(|p| p.what == PieceWhat::OpenSea).map(|p| (p.from_m as f64, p.to_m as f64, p.high_m as f64 - 1.0)) }
+    /// Metres for whoever goes along it: those on the map, and more where the open sea was made wider ([`Ways::widen_sea`]).
+    /// Whoever pays, sails or waits asks for this, and whoever draws it or looks for a spot on it for `length_m`.
+    pub fn to_go_m(&self) -> f64 { self.wider().fold(self.length_m, |m, (from, to, more)| m + (to - from) * more) }
+    /// Of all that it takes to go along it, the part between two places on it, in metres of the map.
+    pub(crate) fn part_to_go(&self, a: f64, b: f64) -> f64 {
+        let (lo, hi) = (a.min(b), a.max(b));
+        self.wider().fold((a - b).abs(), |m, (from, to, more)| m + (to.min(hi) - from.max(lo)).max(0.0) * more) / self.to_go_m().max(1.0)
+    }
     pub(crate) fn strip(&self) -> Strip {
         Strip { line: self.line.0.clone(), level: self.level_m.clone(), pieces: self.pieces.clone() }
     }

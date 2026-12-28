@@ -37,6 +37,7 @@ pub(crate) fn next_turn(look: &Look, who: Key, every: i32, why: &str) -> i32 {
 pub(crate) fn turns(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let today = look.day.0;
     let who: Vec<usize> = f.due.iter().enumerate().filter(|(_, d)| **d <= today).map(|(i, _)| i).collect();
+    crate::over_sea::look_up(f, look);
     // What stands ready of the ground that is being broken is a field from today on, before they think of the next.
     for i in &who { crate::breaks::turned(f, look, *i, tray); }
     let verdicts: Vec<Option<Verdict>> = {
