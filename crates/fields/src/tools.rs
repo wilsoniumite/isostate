@@ -380,7 +380,7 @@ fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, 
                 Some(skill) => h.does as f64 / maths::pow(look.given(&cost::given::NOVICE).max(1.0), 1.0 - skill),
                 None => does_here(look, town, h),
             };
-            let run = an_hour(look, lay, town, h, wage, price, tf.turns)? + teams::all_bought(look, town, h, patience)?;
+            let run = an_hour(look, lay, town, h, wage, price, tf.turns)? + teams::wears_out(look, town, h)?;
             // Hours of hands that it takes from this farm in a year, and how much of a machine that is.
             let hands = tf.yearly[job] as f64 * of_farm * h.share as f64;
             let machines = (hands / does / season_hours(look, job)).max(shared);

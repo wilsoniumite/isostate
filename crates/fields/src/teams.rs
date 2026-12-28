@@ -226,8 +226,8 @@ fn beast_of(look: &Look, h: &HelperLay) -> Option<Beast> { h.burns.iter().find_m
 /// Pounds for the beasts of a team in one of its hours, if they are bought for so much: he pays for them today, and has it back bit by bit.
 fn a_beast(b: Beast, price: f64, patience: f64) -> f64 { price * b.each * b.years / maths::annuity(patience, b.years).max(1e-6) }
 
-/// What the beasts of a team cost in one of its hours at today's prices, for whoever would have to buy them all. None where nobody can say what one costs.
-pub fn all_bought(look: &Look, town: TownId, h: &HelperLay, patience: f64) -> Option<f64> { beast_of(look, h).map_or(Some(0.0), |b| Some(a_beast(b, cost::to_have(look, town, b.good)?, patience))) }
+/// What wears out of the beasts of a team in one of its hours, at today's prices. None where nobody can say what one costs.
+pub fn wears_out(look: &Look, town: TownId, h: &HelperLay) -> Option<f64> { beast_of(look, h).map_or(Some(0.0), |b| Some(a_beast(b, cost::to_have(look, town, b.good)?, 0.0))) }
 
 /// With what a job is done where nobody has anything yet and all that is known can be had: for the plan of a country. The one way does it by which all of the work comes cheapest, and
 /// hands what that leaves. Of its beasts there counts what wears out, and no waiting for their price: they have stood in the yards for as long as anybody remembers, and nobody has to
