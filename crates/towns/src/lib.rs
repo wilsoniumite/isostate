@@ -155,8 +155,8 @@ pub struct Towns {
     stood: Vec<Stood>,
     /// The largest towns, in order.
     large: Vec<TownId>,
-    /// Those who would build if only they could have doors, straw or glass for it, and since when: they ask the joiner again until he has some.
-    would_build: BTreeMap<Party, Day>,
+    /// Pounds of those who would build with them if only they could have doors, straw or glass for it: they ask again on every market day.
+    would_build: BTreeMap<Party, f32>,
     /// Works that stand cold, and what is asked for them.
     old_works: BTreeMap<WorksId, Coin>,
     /// Where the player has ended a town.

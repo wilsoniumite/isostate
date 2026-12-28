@@ -175,8 +175,6 @@ base::givens! { pub GIVENS:
     COMPANY_ROOMS = 40.0, "rooms", Chosen, "a guess: a block for ten families or more is beyond a master mason and his savings";
     /// Hours to take down a house, for each square metre of its floors.
     DOWN_HOURS_M2 = 3.0, "h/m2", Unchecked, "a quarter of what fitting it out took";
-    /// Months of living that somebody keeps in the house before they build another.
-    KEEPS_MONTHS = 3.0, "months", Chosen, "a guess: a quarter of a year";
     /// Of what lies in an owner's purse, the part they would put into new houses where their
     /// old ones stand.
     PUTS_AGAIN = 0.75, "share", Chosen, "a guess: they have the rents of the others to live on";

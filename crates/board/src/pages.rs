@@ -915,6 +915,9 @@ pub struct GroupNow {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
+    /// Pounds that its homes have beyond what each of them keeps in the drawer, all of them together, and how many homes have any. By this they build houses to let, lend and
+    /// put in for what others begin.
+    pub to_spare: [f32; 2],
     /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.

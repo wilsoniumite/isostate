@@ -98,6 +98,13 @@ pub(crate) fn to_spare(givens: &Givens, g: &Group) -> Spare {
     Spare { coin: spare, homes: (homes * under(far - differ)).max(1.0), most: best.clamp(0.0, spare) }
 }
 
+/// The same for its line on the board: pounds, and how many of its homes have any.
+pub(crate) fn spares(givens: &Givens, g: &Group) -> [f32; 2] {
+    if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return [0.0; 2]; }
+    let spare = to_spare(givens, g);
+    [spare.coin, spare.homes].map(|n| n as f32)
+}
+
 /// The most of that which goes into any one thing: the bold put in more.
 pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
 
