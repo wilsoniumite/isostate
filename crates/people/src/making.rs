@@ -725,7 +725,7 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
     // Hours that a bench would work of so many, and those that a first lot would take of them.
     let would = |b: &Bench, hours: f64, evenings: f64| {
         let lot = b.first_lot(ctx, town, hours, evenings);
-        (b.plan(ctx, town, store, hours * evenings, lot).hours, lot)
+        (b.plan(ctx, store, hours * evenings, lot).hours, lot)
     };
     let mut does = Vec::with_capacity(benches.len());
     for (b, w) in benches.iter_mut().zip(&worth) {
@@ -850,7 +850,7 @@ impl Bench {
     }
     /// What those who sit there would do in a week in which they had so many `hours`, of which a first lot would take `lot`
     /// ([`Bench::first_lot`]), with the stuff that lies there.
-    fn plan(&self, ctx: &Ctx, town: &Town, store: StoreId, hours: f64, lot: f64) -> Plan {
+    fn plan(&self, ctx: &Ctx, store: StoreId, hours: f64, lot: f64) -> Plan {
         let books = ctx.look.books;
         let mut plan = Plan { runs: [0.0; STEPS_OF_ONE as usize], hours: 0.0, held_up: 0.0, lacks: None };
         let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
@@ -897,7 +897,7 @@ fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u
     let books = ctx.look.books;
     // For the same first lot by which it was given its hours: counted anew from those hours, it would be a quarter of a quarter,
     // and what lies there finished would come off it twice.
-    let plan = b.plan(ctx, town, store, b.week, b.lot);
+    let plan = b.plan(ctx, store, b.week, b.lot);
     // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
     // weave again.
     b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, evenings(ctx, town, g, b.pays(ctx, town))));

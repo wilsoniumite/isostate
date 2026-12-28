@@ -18,10 +18,9 @@ use crate::kit::{LEVELS, WantKit};
 use crate::town::{Ctx, Town};
 use crate::working;
 use crate::{TAG_BANK, TAG_KIN};
-use cost::fear_for;
 use base::*;
 use board::{LivesOn, Tray};
-use books::{BookAct, Deal, Leased, Terms, Why};
+use books::{BookAct, Leased, Terms, Why};
 
 const WEEKS: f64 = 365.0 / 7.0;
 
