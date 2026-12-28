@@ -148,14 +148,14 @@ fn leaves_his_house(ctx: &Ctx, town: TownId, g: &Group, homes: f64, tray: &mut T
     let Some(room) = ctx.kit.room else { return };
     let each = (g.sums.wants[room].plan as f64 / homes.max(1e-6)).max(0.2);
     let rent = g.sums.leased.map(|n| n as f64 / each);
-    let over = (g.sums.roofs.houses() + rent[0] + rent[1] - homes).max(0.0);
+    let mut over = (g.sums.roofs.houses() + rent[0] + rent[1] - homes).max(0.0).floor() as u32;
     for (here, theirs) in [IN_TOWN, ON_THE_LAND].into_iter().zip(rent) {
-        let mut over = over.min(theirs).min(homes * g.means.near[here] as f64).floor() as u32;
-        if over == 0 { continue; }
+        let mut moved = over.min(theirs.min(homes * g.means.near[here] as f64) as u32);
+        if moved == 0 { continue; }
         for (street, h) in own_rows(ctx, town, g).into_iter().filter(|x| crate::near::place_of(&ctx.look, x.0) != here) {
-            let less = over.min(h.own);
+            let less = moved.min(h.own);
             if less == 0 { continue; }
-            over -= less;
+            (moved, over) = (moved - less, over - less);
             tray.ground(g.party(), TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - less });
         }
     }
