@@ -38,6 +38,8 @@ pub(crate) fn turns(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let today = look.day.0;
     let who: Vec<usize> = f.due.iter().enumerate().filter(|(_, d)| **d <= today).map(|(i, _)| i).collect();
     crate::over_sea::look_up(f, look);
+    // What stands ready of the ground that is being broken is a field from today on, before they think of the next.
+    for i in &who { crate::breaks::turned(f, look, *i, tray); }
     let verdicts: Vec<Option<Verdict>> = {
         let f = &*f;
         who.par_iter().map(|i| choose::think(f, look, *i)).collect()
@@ -60,6 +62,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     // Until the call is heard the ground is still held for the old town.
     let holds = if f.town_of[i] == NOWHERE { to } else { TownId(f.town_of[i]) };
     for (from, into, ha) in &v.turns { turn(f, look, i, *from, *into, *ha, holds, tray); }
+    crate::breaks::plan(f, i, &v.breaks, holds);
 
     let farm = &mut f.farms[i];
     farm.road = v.road;
@@ -81,25 +84,19 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     }
     (f.woods[i].keeper, f.woods[i].fells) = (v.keeper, v.fells);
     if v.kept > 0.05 { keep_wood(f, look, i, v.kept, tray); }
-    if v.cleared > 0.0 {
-        clear(f, i, v.cleared, holds);
-        crate::afield::cleared(f, i, v.cleared);
-    }
-    f.farms[i].stumps += v.cleared * look.given(&cost::given::CLEAR_STUMPS) as f32;
     crate::held::stumps(f, look, i);
-    let won: f32 = v.turns.iter().filter(|t| t.0 == WILD).map(|t| t.2).sum();
     if let Some(t) = f.towns.get_mut(holds.index()) {
-        // Whoever works a field digs the marl for it.
-        t.small.falls_to(v.marl_hours * v.own);
-        let hours = v.hours + v.marl_hours * (1.0 - v.own);
+        // Whoever works a field digs the marl for it, and lays it down to grass.
+        let hours = v.hours + v.marl_hours;
+        t.small.falls_to(hours * v.own);
+        let hours = hours * (1.0 - v.own);
         let all = t.backlog + hours;
         if all > 0.0 { t.cleared_at = (t.cleared_at * t.backlog + t.wage * hours) / all; }
         t.backlog = all;
-        t.won += won;
     }
     let rears = f.towns.get(holds.index()).map_or(&[][..], |t| &t.rears);
     herds(&mut f.lives[i], &v.herds, &f.lay, rears, v.pays);
-    standing(f, i, &v);
+    standing(f, i, [v.hay, v.trees, v.coppice]);
     // What he said last year is over.
     f.thirst.remove(&(i as u32));
     if let Some(t) = v.thirsts { f.thirst.insert(i as u32, t); }
@@ -172,9 +169,9 @@ fn keep_wood(f: &mut Fields, look: &Look, i: usize, ha: f32, tray: &mut Tray) {
     if let Some(t) = f.towns.get_mut(f.town_of[i] as usize) { (t.kept_ha, t.forest_ha) = (t.kept_ha + ha, t.forest_ha + ha); }
 }
 
-/// Fells hectares of natural wood for fields. The timber goes to the town's barn: it is the
+/// Fells hectares of natural wood for fields. The timber goes to the town's barn, or home with the families who felled it: it is the
 /// one good thing about clearing.
-fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
+pub(crate) fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId, theirs: bool) {
     let w = &mut f.woods[i];
     let stand: f32 = w.ages.iter().sum();
     if stand <= 0.0 { return; }
@@ -186,7 +183,7 @@ fn clear(f: &mut Fields, i: usize, ha: f32, town: TownId) {
     // settlers did.
     let worth = f.farms[i].road.tonne as f64 * 0.7;
     if let (Some(k), Some(t)) = (f.lay.ids.timber, f.towns.get_mut(town.index())) {
-        if t.price(k) > worth { t.gate[k as usize] += m3 * 0.6; }
+        if t.price(k) > worth { if theirs { t.small.barn[0][k as usize] += m3 * 0.6; } else { t.gate[k as usize] += m3 * 0.6; } }
     }
 }
 
@@ -227,11 +224,11 @@ fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &
     }
 }
 
-/// What stands for years: hay, trees that bear, coppice.
-fn standing(f: &mut Fields, i: usize, v: &Verdict) {
+/// What stands for years: hay, trees that bear, coppice, and which of each is wanted where there is none yet.
+pub(crate) fn standing(f: &mut Fields, i: usize, [hay, trees, coppice]: [Option<u16>; 3]) {
     let g = f.ground[i];
     let rows: f32 = f.woods[i].rows.iter().sum();
-    let wants = [(HAY, v.hay, g[MEADOW]), (TREES, v.trees, g[ORCHARD]), (COPPICE, v.coppice, (g[PLANTED] - rows).max(0.0))];
+    let wants = [(HAY, hay, g[MEADOW]), (TREES, trees, g[ORCHARD]), (COPPICE, coppice, (g[PLANTED] - rows).max(0.0))];
     for (slot, crop, ha) in wants {
         let s = &mut f.slots[i][slot];
         if ha <= 0.05 {
@@ -388,6 +385,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
     let i = tract.index();
     if i >= f.farms.len() || f.farms[i].gone { return; }
     let whole: f64 = into.iter().filter_map(|c| look.land.tracts.get(*c)).map(|t| t.area_m2 as f64).sum::<f64>().max(1.0);
+    let mut parts: Vec<(usize, f32)> = Vec::new();
     for c in into {
         let k = c.index();
         let Some(t) = look.land.tracts.get(*c).filter(|_| k < f.farms.len()) else { continue };
@@ -404,6 +402,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         let mut woods = f.woods[i];
         for a in woods.ages.iter_mut().chain(&mut woods.rows) { *a *= part; }
         f.woods[k] = woods;
+        parts.push((k, part));
         let old = f.farms[i].clone();
         f.farms[k] = Farm {
             key: t.key,
@@ -424,6 +423,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         // The halves were unlike, so the book may have each of them otherwise.
         hold_against(f, look, k);
     }
+    crate::breaks::split(f, i, &parts);
     f.farms[i].gone = true;
     f.ground[i] = [0.0; COVERS];
     f.slots[i] = [Slot::default(); SLOTS];

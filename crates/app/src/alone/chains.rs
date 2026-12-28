@@ -331,8 +331,8 @@ fn ground(world: &World, facts: &Catalogue) {
     for (t, _) in world.board().towns_alive() {
         for (k, x) in world.thinks(Party::Farms(t)) {
             for (n, what) in ["fields.meant", "fields.stand", "fields.opened", "fields.left", "fields.wait"].iter().enumerate() { if k == *what { field[n] += x; } }
-            if k == "backlog" { backlog += x; }
-            if k == "small.clears" { clears += x; }
+            if k == "backlog" || k == "breaks" { backlog += x; }
+            if ["small.clears", "small.breaks", "small.claims"].contains(&k.as_str()) { clears += x; }
         }
     }
     let mut most: Vec<(&str, f64)> = most.into_iter().collect();

@@ -50,7 +50,9 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
     let corn_t = if corn_t.is_finite() { corn_t } else { 0.0 };
     for (h, herd) in lay.herds.iter().enumerate() {
         let sum = |list: &[(u16, f32)]| list.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>();
-        let feed = |dry: f64| dry * (herd.grass as f64 * grass_t + (1.0 - herd.grass as f64) * corn_t);
+        // Of corn as much as is worth it ([`crate::feed::without_corn`]), and what it loses without the rest costs no more.
+        let corn = corn_t * if herd.shed { 1.0 } else { tf.feeds[h] as f64 };
+        let feed = |dry: f64| dry * (herd.grass as f64 * grass_t + (1.0 - herd.grass as f64) * corn);
         let years = look.facts.herds[herd.id].grown_years.max(0.1);
         let killed = (sum(&herd.killed) - herd.weight as f64 * look.given(&KILL_HOURS) * wage).max(0.0);
         // Young that are grown in a year for each old one.

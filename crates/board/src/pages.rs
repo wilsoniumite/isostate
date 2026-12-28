@@ -492,8 +492,8 @@ pub struct WareLine {
     /// The mean of three years, and the price in this week a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
-    /// What it has cost for as long as people remember: the mean by ratio of all the years, each of which fades
-    /// (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
+    /// What it has cost for as long as people remember, told in the money of today (`TREATIES.md`, *A price remembered is told in today's
+    /// money*): the mean by ratio of all the years, each of which fades (`judging::REMEMBERS`). Whoever thinks of next year and not of next week goes by this one (`judging::Ahead`).
     pub long: Option<Price>,
     pub sold: Amount,
     /// Wanted at that price or more, and not to be had.
@@ -997,12 +997,15 @@ pub struct HoldLine {
     /// Hectares of fields and grass, and how many of them are its own. For the rest it pays rent.
     pub ha: f32,
     pub owned: f32,
+    /// Hectares of the waste that it has staked out for itself and is breaking. They are no field yet.
+    pub stakes: f32,
     /// Its share of the beasts that the families of the town keep, on the common for the most
     /// part, 0 to 1.
     pub beasts: f32,
     /// What there is to do on it in the weeks to come: pounds that an hour of it bears, and so
-    /// many hours a working day, from the most pressing down. The last is the work with beasts.
-    pub work: [(f32, f32); 5],
+    /// many hours a working day, from the most pressing down. The last but one is the work with beasts, and the last that on ground which
+    /// is being broken.
+    pub work: [(f32, f32); HOLD_WORK],
     /// How much of what its ground asked for it has done lately, 0 to 1.
     pub care: f32,
     /// Pounds a year that have come from it into the larder lately, at the prices of the town.
@@ -1045,7 +1048,12 @@ impl Board {
     pub fn least(&self, town: TownId, good: GoodId) -> f64 { self.off_land(town, good).map_or(0.0, |x| x.least as f64) }
 }
 
+/// Kinds of work on ground that somebody holds ([`HoldLine::work`]).
+pub const HOLD_WORK: usize = 6;
+
 impl HoldLine {
+    /// Hectares that are its own or let to it, those among them that it is still breaking.
+    pub fn all_ha(&self) -> f32 { self.ha + self.stakes }
     /// Hours a working day that all of it asks for.
     pub fn asks(&self) -> f32 { self.work.iter().map(|w| w.1).sum() }
 }
