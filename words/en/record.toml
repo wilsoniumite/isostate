@@ -834,7 +834,7 @@
 "measure.land_people_share" = "Share living off the land"
 "tip.measure.land_people_share" = "Of all people, the share who live in farming families. The fewer they are, the more hands there are for everything else."
 "measure.feeds" = "People per farming person"
-"tip.measure.feeds" = "How many people there are for each person in a farming family, that person included. At 1 everybody grows their own food. In England it was about 2 in 1750 and 5 in 1850."
+"tip.measure.feeds" = "How many people there are for each person in a farming family, that person included. At 1 everybody grows their own food. In England it was about 2.7 in 1759."
 "measure.town_share" = "Share living in towns"
 "tip.measure.town_share" = "Of all people, the share who live in the streets of a town and not on the land around it."
 "measure.works_share" = "Share working in works"
