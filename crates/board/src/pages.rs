@@ -946,8 +946,9 @@ pub struct GroupNow {
     pub stakes: f32,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
     pub one_home: f32,
-    /// Pounds that all of its homes together have beyond what each of them keeps in the drawer: what they could lay out for beasts and seed.
-    pub spare: f32,
+    /// Pounds that its homes have beyond what each of them keeps in the drawer, all of them together, and how many homes have any. By this they buy beasts and seed, build houses to let,
+    /// lend and put in for what others begin.
+    pub to_spare: [f32; 2],
     /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.
     pub single: f32,
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,

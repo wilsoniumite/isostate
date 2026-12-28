@@ -145,7 +145,7 @@ pub(crate) fn could_stock(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s
         .map(|((id, g), room)| {
             if each <= 1e-4 { return f32::INFINITY; }
             let has = s.held.binary_search_by_key(id, |h| h.group).map_or(0.0, |n| s.held[n].beasts) * ours;
-            let coin = if would_buy(tf, lay, s, g) { g.spare } else { 0.0 };
+            let coin = if would_buy(tf, lay, s, g) { g.to_spare[0] } else { 0.0 };
             ((coin + has - room * s.worth[0]) / each).max(0.0)
         })
         .collect()
@@ -183,7 +183,7 @@ pub(crate) fn buys_seed(look: &Look, town: TownId, s: &mut Small, here: &Here, n
     let mut all = 0.0;
     for (n, (id, g)) in here.iter().enumerate().filter(|(n, _)| new[*n] > 0.0) {
         let (wants, purse) = (each * new[n] as f64, look.books.purse_at(Party::Group(*id), town));
-        let can = purse.map_or(0.0, |p| look.books.can_pay(p).to_f64().min(g.spare as f64)).max(0.0);
+        let can = purse.map_or(0.0, |p| look.books.can_pay(p).to_f64().min(g.to_spare[0] as f64)).max(0.0);
         spent[n] = wants.min(can);
         let part = if wants > 0.0 { (spent[n] / wants) as f32 } else { 1.0 };
         let h = s.row(*id);
@@ -212,7 +212,7 @@ pub(crate) fn market(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mu
         // Whoever has eaten too little for a month parts with a beast, though he has grass for it.
         let hungry = if g.hungry_months > 1.0 { has[n] * look.given(&SOLD_IN_NEED) } else { 0.0 };
         if lacks > 0.0 && hungry <= 0.0 && would_buy(tf, lay, s, g) {
-            buys[n] = purse(*id).map_or(0.0, |p| lacks.min(g.spare as f64 - spent[n]).min(look.books.can_pay(p).to_f64() - spent[n])).max(0.0);
+            buys[n] = purse(*id).map_or(0.0, |p| lacks.min(g.to_spare[0] as f64 - spent[n]).min(look.books.can_pay(p).to_f64() - spent[n])).max(0.0);
         } else if purse(*id).is_some() {
             sells[n] = (-lacks).max(hungry).max(0.0);
         }
