@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use ways::{LineAsk, LinePlan, Rate};
 
 /// TRIAL ONLY: a country put away before what was learnt was kept by steepness is read all the same, without what had been learnt.
-fn old_form() -> bool { std::env::var("ISO_OLD_FORM").is_ok_and(|v| v == "1") }
+fn old_form() -> bool { std::env::var_os("ISO_OLD_FORM").is_some() }
 pub fn over_or_old<'de, D: serde::Deserializer<'de>>(from: D) -> Result<std::collections::BTreeMap<(WayKindId, u8), Beside>, D::Error> {
     if !old_form() { return Deserialize::deserialize(from); }
     let _: std::collections::BTreeMap<WayKindId, (f32, f32, bool)> = Deserialize::deserialize(from)?;
