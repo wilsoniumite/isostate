@@ -209,14 +209,6 @@ pub(crate) struct Made {
 }
 
 impl Bench {
-    /// So large a part of the hands sits at it from now on. Answers to what was begun go to those who
-    /// began it.
-    fn goes_by(&mut self, share: f64) {
-        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, steps, trade: _, needs: _, lays: _, outs: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
-        *took = took.share(share);
-        for x in [seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used] { *x *= share; }
-        for s in steps { s.pending = 0.0; }
-    }
     /// More hands that do the same. What a run takes and gives, and what holds it up, is as those say who were there before.
     fn adds(&mut self, theirs: &Bench) {
         let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, steps: _, trade: _, needs: _, lays: _, outs: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
@@ -228,13 +220,17 @@ impl Bench {
     /// So large a part of the hands that sit at it, and of what they have made.
     pub fn keeps_part(&mut self, share: f64) {
         let share = share.clamp(0.0, 1.0);
-        self.goes_by(share);
-        for o in &mut self.outs {
+        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, outs, steps: _, trade: _, needs: _, lays: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
+        for x in [seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used] { *x *= share; }
+        *took = took.share(share);
+        for o in outs {
             let Made { stock, ready, sold, pace, good: _, ask: _, floor: _ } = o;
             for x in [stock, ready, sold] { *x = x.share(share); }
             *pace *= share;
         }
     }
+    /// Answers to what was begun at it go to those who began it, and these have left them.
+    pub fn leaves_what_is_begun(&mut self) { for s in &mut self.steps { s.pending = 0.0; } }
 
     /// Whoever does the same as another sits down beside him. (Others have brought their benches, and too many of them are cleared up when somebody
     /// next looks round.) Not on the day on which they come: what they set to work on that morning is told of the bench by its place

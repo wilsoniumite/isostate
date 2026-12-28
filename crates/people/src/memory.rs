@@ -251,6 +251,7 @@ impl Sums {
         let mut goes = self.clone();
         goes.keeps_part(share);
         self.keeps_part(1.0 - share);
+        for b in &mut goes.benches { b.leaves_what_is_begun(); }
         // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
         goes.last_coin = self.last_coin.at_least_none().share(share);
         self.last_coin -= goes.last_coin;
