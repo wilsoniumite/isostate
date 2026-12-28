@@ -227,11 +227,13 @@ fn a_beast(b: Beast, price: f64, patience: f64) -> f64 { price * b.each * b.year
 /// What the beasts of a team cost in one of its hours at today's prices, for whoever would have to buy them all. None where nobody can say what one costs.
 pub fn all_bought(look: &Look, town: TownId, h: &HelperLay, patience: f64) -> Option<f64> { beast_of(look, h).map_or(Some(0.0), |b| Some(a_beast(b, cost::to_have(look, town, b.good)?, patience))) }
 
-/// With what a job is done where nobody has anything yet and all that is known can be had: for the plan of a country.
+/// With what a job is done where nobody has anything yet and all that is known can be had: for the plan of a country. Of beasts that is what its land rears. Everything has a price in a
+/// plan, and by that the cool country of the trials began with five thousand camels before its ploughs, of which none was ever born there: within three years nearly all of it was dug by
+/// hand.
 #[allow(clippy::too_many_arguments)]
 pub fn with_all_to_buy(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], uses: &dyn Fn(IdeaId) -> bool) -> Tool {
     let asks = Asks { look, lay, town, wage, patience, turns, fleet };
-    let ways = asks.ways(job, uses, &|b, _| ([0.0, 1.0, 1.0], cost::to_have(look, town, b.good)), &|_, _| 1.0);
+    let ways = asks.ways(job, uses, &|b, _| if lay.rears(b.good) { ([0.0, 1.0, 1.0], cost::to_have(look, town, b.good)) } else { ([0.0; 3], None) }, &|_, _| 1.0);
     asks.tool(job, &ways, &line_up(&ways, wage, &|_| ALL, None))
 }
 
