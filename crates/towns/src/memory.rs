@@ -65,7 +65,7 @@ pub(crate) struct Town {
     pub empty: f32,
     /// Of both, those in the lanes.
     pub lanes: [f32; 2],
-    /// Rooms that families have on a lease, and pounds a month for all of them, as of the last market day.
+    /// Rooms that families have on a lease, and pounds a month that they pay for all of them ([`board::TownLine::on_lease`]), as of the last market day.
     pub on_lease: [f32; 2],
     /// Ground built over in the town itself, and metres of its own streets.
     pub built_m2: i64,

@@ -121,7 +121,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("market_area", Unit::SquareKm, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.area_km2 as f64))),
     Measure::new("rooms", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms as f64))).grain(Fine),
     Measure::new("rooms_empty", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms_empty as f64))).grain(Fine),
-    // Rooms that families have on a lease, and what they pay a month for one of them.
+    // Rooms that families have on a lease, and what they really pay a month for one of them, whoever is behind paying none.
     Measure::new("rooms_let", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.on_lease[0] as f64))),
     Measure::new("rent_paid", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms_let"), |s, put| {
         towns(s, put, |_, l| (l.on_lease[0] > 0.0).then(|| l.on_lease[1] as f64 / l.on_lease[0] as f64));

@@ -112,8 +112,12 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     let mut on_lease = [0.0f64; 2];
     for l in &lets {
         *taken.entry(l.street).or_default() += l.rooms as f64;
+        // What is promised is not what is paid. In a hungry year families take rooms at any rent, pay nothing and are put out again, and in one such year they
+        // promised seven times what they paid. So a lease counts when it has fallen due for the first time, and its rent if none of it is owing.
         let deal = look.books.deal(l.deal);
-        if let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) { on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + a_month.to_f64()]; }
+        if let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) && look.day - deal.since > deal.every {
+            on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + if deal.missed == 0 { a_month.to_f64() } else { 0.0 }];
+        }
     }
     out.on_lease = on_lease.map(|x| x as f32);
 

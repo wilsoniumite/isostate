@@ -149,7 +149,7 @@
 "measure.rooms_let" = "Rented rooms"
 "tip.measure.rooms_let" = "Rooms that families rent from somebody else."
 "measure.rent_paid" = "Rent paid"
-"tip.measure.rent_paid" = "What families who rent pay in a month for one room, on average over all leases that are running."
+"tip.measure.rent_paid" = "What families who rent really pay in a month for one room, on average. Those who are behind with their rent pay nothing, and are counted too."
 "measure.room_rent" = "Rent asked for a room"
 "tip.measure.room_rent" = "What a room in the streets of a town lets for in a month to somebody who moves in today."
 "measure.lane_rent" = "Rent asked in a village"
