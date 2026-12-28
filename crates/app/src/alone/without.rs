@@ -47,9 +47,10 @@ bundle that hurts is cut in half, and each half is tried again, until it is know
   --program FILE    another iso-run that lives them (default: this one)
   --shelf FOLDER    where planets are kept (default: beside the lives)
 
-How long it takes: a country of 120 by 160 km has 190,000 to 300,000 people, and one thread lives a year of it in one to two
-minutes while others are at work on the computer. Ten years of a bundle are four lives, side by side in some 20 minutes;
-the four as the game is come once on top, and each half costs as much as the whole.
+How long it takes: with ten others at work on the computer one thread lived ten years of planet 7 in 10 to 13 minutes and of
+planet 5 in 18 to 21; twenty years in 22 to 28 and in 47 to 63. So a bundle of ten years, four lives side by side, is ready
+in some 20 minutes and one of twenty in an hour. The four as the game is come once on top, and each half costs as much as
+the whole. Of --cut 60,80 twenty years took 14 to 23 minutes.
 
 `More than luck` is what comes by chance in one of twenty figures; `hurts` asks for one of a hundred, and for two in a
 hundred of the figure at the least. The column `seen from` says from how much on a difference would have been called more
