@@ -88,6 +88,8 @@ pub static LIST: &[Vital] = &[
     v("rent_to_build", Of::Guard, Per::Itself),
     v("rooms_in_streets", Of::Guard, Per::Head),
     v("rooms_in_lanes", Of::Guard, Per::Head),
+    // Of those in the streets the ones in houses that a mason and a joiner have built: a town of turf huts is none.
+    v("rooms_of_masons", Of::OutOfTheFields, Per::Head),
     v("built_in_streets", Of::Guard, Per::Head),
     v("built_in_lanes", Of::Guard, Per::Head),
     v("left_in_streets", Of::Guard, Per::Head),
@@ -215,6 +217,7 @@ impl Year {
             "rent_to_build" => Some(c.dwelling.has_to_bring),
             "rooms_in_streets" => Some(c.dwelling.rooms[0]),
             "rooms_in_lanes" => Some(c.dwelling.rooms[1]),
+            "rooms_of_masons" => Some(c.dwelling.of_masons),
             "built_in_streets" => Some(c.dwelling.finished[0]),
             "built_in_lanes" => Some(c.dwelling.finished[1]),
             "left_in_streets" => Some(c.dwelling.given_up[0]),

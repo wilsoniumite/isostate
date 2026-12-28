@@ -47,6 +47,7 @@ FIGURES = [
         ('sleep there and work there', key('live_by_work'), ENDS, '{:.1%}', 1),
         ('sleep there and plough', key('town_ploughs'), ENDS, '{:.1%}', -1),
         ('people in the largest town', key('largest_town'), ENDS, '{:,.0f}', 1),
+        ('rooms there in masons\' houses', key('rooms_of_masons'), ENDS, '{:,.0f}', 1),
     ]),
     ('GUARDS', [
         ('people', key('all_people'), ENDS, '{:,.0f}', 0),

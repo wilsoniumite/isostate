@@ -157,10 +157,14 @@ base::givens! { pub GIVENS:
     FIRST_RENT = 20.0, "h a month", Unchecked, "a labourer of 1750 paid about a tenth of what he earned for his room";
     /// The least share of a house that its builder pays with coin of their own.
     OWN_LEAST = 0.33, "share", Unchecked, "a mortgage was two thirds of a house's worth";
-    /// Share of what they can spare that people put into one row of houses.
+    /// Share of what they can spare that people put into houses on one day.
     PUTS_IN = 0.5, "share", Chosen, "nobody lays out all they have at once";
     /// Share of a council's coin that it puts into homes when rooms are short.
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
+    /// Days after which somebody who would build asks again whether there are doors for him.
+    ASKS_AGAIN = 7.0, "days", Chosen, "he is at the market every week for his bread, and what builders buy meets there once a week";
+    /// So many who ask him for rooms near their fields and pits somebody hears out in vain, before he thinks no more of building there that day.
+    HEARS_OUT = 4.0, "people", Chosen, "a guess; whoever is asked for rooms where none pays goes home after a few";
     /// How differently people reckon the same bill, and how differently patient they are.
     DIFFER = 0.15, "spread", Chosen, "a guess: two in three within a seventh";
     /// Of that, what a whole town shares: its masons have their hand in with brick, or its carpenters
@@ -173,8 +177,6 @@ base::givens! { pub GIVENS:
     COMPANY_ROOMS = 40.0, "rooms", Chosen, "a guess: a block for ten families or more is beyond a master mason and his savings";
     /// Hours to take down a house, for each square metre of its floors.
     DOWN_HOURS_M2 = 3.0, "h/m2", Unchecked, "a quarter of what fitting it out took";
-    /// Months of living that somebody keeps in the house before they build another.
-    KEEPS_MONTHS = 3.0, "months", Chosen, "a guess: a quarter of a year";
     /// Of what lies in an owner's purse, the part they would put into new houses where their
     /// old ones stand.
     PUTS_AGAIN = 0.75, "share", Chosen, "a guess: they have the rents of the others to live on";
