@@ -136,7 +136,7 @@
 "planet.ready.straits" = "Narrows"
 "tip.planet.ready.straits" = "Mild lands that a narrow neck joins, with the sea on nearly every side. A ship is the shortest way from most towns to most others, and there is no coal for coke."
 "planet.ready.gulf" = "Fathom"
-"tip.planet.ready.gulf" = "Low, open country beside a wide gulf, half jungle and half grassland, with salt, coal and even phosphate in the ground. Hills are hardly a hindrance here, so distance alone decides."
+"tip.planet.ready.gulf" = "Low, open country beside a wide gulf, from jungle to dry grassland, with salt, coal and even phosphate in the ground. Hills are hardly a hindrance here, so distance alone decides."
 "planet.ready.desert" = "Amber"
 "tip.planet.ready.desert" = "Dry uplands round a great lake, and no black coal. People crowd where the water is, and what they burn when the woods are gone is the question."
 "planet.ready.side" = "Tumble"
@@ -518,10 +518,10 @@
 "speed.quick" = "Quick"
 "speed.fast" = "Fast"
 "speed.as_fast" = "Fastest"
-# {0} seconds
 "time.seconds" = "{0} s"
 "time.minutes" = "{0} min"
 "time.hours" = "{0} h"
+# {0} seconds
 "time.really" = "{0} seconds a year"
 "tip.time.really" = "This computer cannot keep up the pace that was asked for. It is the date that slows down, and never the picture."
 "season.hold" = "Season"

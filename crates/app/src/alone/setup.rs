@@ -198,6 +198,7 @@ pub(crate) fn region(args: &mut Args, planet: &Planet, facts: &Catalogue) -> Res
         },
         Some(_) if cut.is_some() => return Err("--region says how large it is; --cut is for the region the planet offers".to_string()),
         Some([lat, lon]) => planet.region_at(LatLon { lat: *lat, lon: *lon }, size),
+        Some([_, _, _, _]) if asked.is_some() => return Err("--region says how large it is, and so does --sized".to_string()),
         Some([lat, lon, wide, tall]) => Region::rectangle(LatLon { lat: *lat, lon: *lon }, *wide, *tall),
         Some(_) => return Err("--region wants LAT,LON or LAT,LON,WIDE_KM,TALL_KM".to_string()),
     };

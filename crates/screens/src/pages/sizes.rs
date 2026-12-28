@@ -12,7 +12,7 @@ use ui::{El, TextLook, Tip};
 
 const SIZES: [(Size, &str); 3] = [(Size::Small, "region.small"), (Size::Usual, "region.usual"), (Size::Large, "region.large")];
 
-/// So much of an offered region is land, as long as its card is not there: the mean over twenty-four planets.
+/// So much of an offered region is land, as long as its card is not there: some three quarters on thirty-six planets.
 const LAND: f64 = 0.75;
 /// The later year of which something is said, and the last that anybody plays.
 const LATER: i32 = 100;
@@ -25,15 +25,16 @@ pub(super) fn names(st: &State) -> El<Act> { row(4.0, SIZES.iter().map(|(size, w
 pub(super) fn beside_each_other(st: &State) -> El<Act> {
     row(12.0, SIZES.iter().map(|(size, word)| {
         let mut kids = vec![name(st, *size, word), small(st.w(&format!("{word}.short")))];
-        kids.extend(takes(st, land_km2(st, *size)).into_iter().map(|(year, s)| faint(st.say(&Said::new("region.year_takes").with(Arg::Year(year)).with(Arg::Name(lasts(st, s)))))));
+        kids.extend(takes(st, land_km2(st, Some(*size))).into_iter().map(|(year, s)| faint(st.say(&Said::new("region.year_takes").with(Arg::Year(year)).with(Arg::Name(lasts(st, s)))))));
         fill(column(2.0, kids))
     }).collect())
 }
 
 /// What the present one is for, if it has a name, and what a year in it takes.
 pub(super) fn of_the_region(st: &State) -> El<Act> {
-    let word = SIZES.iter().find(|s| st.globe.sized() == Some(s.0)).map(|s| s.1);
-    let land = st.globe.of_region.as_ref().map_or(0.0, |of| of.card.area_km2 * of.card.land_share);
+    let size = st.globe.sized();
+    let word = SIZES.iter().find(|s| size == Some(s.0)).map(|s| s.1);
+    let land = land_km2(st, size);
     let mut kids = vec![small(st.w(&word.map_or("region.drawn.short".to_string(), |w| format!("{w}.short"))))];
     if let [(first, a), rest @ ..] = &takes(st, land)[..] {
         let said = Said::new(if rest.is_empty() { "region.takes.once" } else { "region.takes" }).with(Arg::Year(*first)).with(Arg::Name(lasts(st, *a)));
@@ -46,7 +47,7 @@ pub(super) fn of_the_region(st: &State) -> El<Act> {
 fn name(st: &State, size: Size, word: &str) -> El<Act> {
     let [wide, tall] = size.km();
     let about = tip(word.to_string()).said(Said::new("region.size").with(Arg::Number(wide, Unit::Kilometres)).with(Arg::Number(tall, Unit::Kilometres)));
-    toggle(st.w(word), st.globe.sized() == Some(size), Act::SizeRegion(size), Some(whence(st, about, land_km2(st, size))))
+    toggle(st.w(word), st.globe.sized() == Some(size), Act::SizeRegion(size), Some(whence(st, about, land_km2(st, Some(size)))))
 }
 
 /// How long the first hundred years take, and from what that is known.
@@ -63,11 +64,10 @@ fn whence(st: &State, about: Tip, land_km2: f64) -> Tip {
     })
 }
 
-fn land_km2(st: &State, size: Size) -> f64 {
-    let [wide, tall] = size.km();
-    // The real one is known as soon as the land has been looked at.
-    let real = st.globe.of_region.as_ref().filter(|_| st.globe.sized() == Some(size) && !st.globe.reckoning()).map(|of| of.card.area_km2 * of.card.land_share);
-    real.unwrap_or(wide * tall * LAND)
+/// Square kilometres of land in a region of this size, or in the one that was drawn: what the card found, and until it has looked what is to be expected.
+fn land_km2(st: &State, size: Option<Size>) -> f64 {
+    let [wide, tall] = size.map(Size::km).or_else(|| st.globe.region_km()).unwrap_or([0.0, 0.0]);
+    st.globe.land_km2().filter(|_| st.globe.sized() == size).unwrap_or(wide * tall * LAND)
 }
 
 /// The year in which it begins and one a century later, with the seconds that a year takes then.

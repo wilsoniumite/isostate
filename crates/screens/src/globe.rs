@@ -423,6 +423,10 @@ impl Globe {
             _ => self.offer(facts),
         }
     }
+    /// Square kilometres of dry land in the region, once the land has been looked at where it lies now.
+    pub fn land_km2(&self) -> Option<f64> {
+        self.of_region.as_ref().filter(|_| !self.reckoning() && self.asked_region == self.region).map(|of| of.card.area_km2 * of.card.land_share)
+    }
     /// The size that the region has by name, if it has one.
     pub fn sized(&self) -> Option<Size> { (self.region.is_none() || self.came != Came::Drawn).then_some(self.size) }
     /// The region of a game that is on its way: nothing else is offered in its place.

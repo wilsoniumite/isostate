@@ -30,9 +30,10 @@ const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 32.0), (1800.0, 38.0), (1850.0, 51.0
 const HALF: f64 = 0.55;
 /// Who has landed on new land, before anybody else comes.
 const LANDED: f64 = 4_000.0;
-/// So many times as many live there a hundred years on. Hers had four times as many, a small one 1.8 times as many after
-/// fifty years. On new land they were twice to three times as many after thirty.
-const IN_A_CENTURY: [f64; 2] = [3.0, 14.0];
+/// So many times as many live there a hundred years on. Hers, the only one that has lived a century, had four times as many. Small
+/// ones go the same way or a little faster (1.8 times as many after 35 years on planet 7, 2.1 after 45 on planet 5), and all
+/// four of the usual size had a sixth more after nine years. On new land they were twice to three times as many after thirty.
+const IN_A_CENTURY: [f64; 2] = [4.0, 14.0];
 
 /// A country as it begins.
 #[derive(Clone, Copy, Debug)]
