@@ -4,9 +4,9 @@
 //! | | Cut in two | Two become one | One begins with people of another |
 //! |---|---|---|---|
 //! | [`Sums`]: what all of them have, use and do together | each side has its part by heads | added up | as large a part as they were of the other |
-//! | [`Means`]: what is true of one of them, taken all in all | both go on with the same | blended by heads | the same |
+//! | [`Means`]: what is true of one of them, taken all in all | both go on with the same | blended by heads, and what couples think by wives | the same |
 //! | [`Habits`]: what they go by | both go on with the same | whoever comes falls in with those who are there | the same |
-//! | [`Holds`]: what stands in the books in their name | goes whole, with the promise | one list | nothing yet: the promises come after them |
+//! | [`Holds`]: what stands in the books in their name | goes whole, with the promise, within days; until then the hours that are promised are parted | one list | those hours, and else nothing yet |
 //! | [`Days`]: when they last did something | both go on with the same | of those who are there | the same |
 //! | [`Coming`]: what is on its way to a group without a purse | stays | | nothing |
 //!
