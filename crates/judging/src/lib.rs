@@ -22,7 +22,7 @@
 //! | How much of a thing do I keep, and how much coin? [`keeps`], [`keeps_at`], [`divides`] | families (`people::stores`), benches (`making`), works (`works::market_day`), what a farm holds back (`fields`), merchants (`trade::sack`) |
 //! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
 //! | What will it fetch next year, and in ten? [`Ahead`] | farmers who choose a crop, plant a wood or rear a colt (`fields::choose`), and all of the next line |
-//! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), families with corn of their own (`people::own`), merchants (`trade::sack`) |
+//! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), and by way of `cost::if_kept` everybody else who sells |
 //! | How far can a founder's sum be believed? [`Heard::hopes`], [`Temper::hopes_of`] | whoever founds something or adds to it (`works::prospect`), and by what was told the made-up country of `iso-run together` |
 //! | Do I go into this again, or does what I found last time still hold? [`Answered`] | promoters of lines, today and in the years before the first day (`building::promote`, `since`) |
 //! | What part has he who joins a row of alike shops, and how many of them fail? [`parts_for`], [`how_many_fail`] | firms of small shops (`works::begin`, `ending`) |

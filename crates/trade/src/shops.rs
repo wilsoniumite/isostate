@@ -31,6 +31,9 @@ pub struct Shop {
     pub least: f64,
     /// Pounds that lie in its purses and on its shelves, and all it has less what it owes.
     pub coin: f64,
+    /// Of that coin what it keeps for the purchases of the weeks that come and what it owes soon; and what it means to have of its own for the stock of the year.
+    pub keeps: f64,
+    pub own: f64,
     pub stock: f64,
     pub worth: f64,
     /// Desks, shelves, and those among them on which it sells.
@@ -64,6 +67,8 @@ impl Trade {
                 living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()),
                 least: h.has_to_gain(look, &self.common),
                 coin: h.coin(look).to_f64(),
+                keeps: h.desks.iter().map(|d| (d.outlay * h.purse_weeks + d.bound) as f64).sum(),
+                own: h.most_stock(look, &self.common) * look.given(&crate::given::OWN_PART),
                 stock: h.stock(look),
                 worth: h.worth as f64,
                 desks: h.desks.len() as u32,

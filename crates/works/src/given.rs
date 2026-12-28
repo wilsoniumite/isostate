@@ -205,8 +205,6 @@ base::givens! { pub GIVENS:
     FILLS = 5.0, "years", Unchecked, "from memory: the first telephone exchanges and lighting stations had most of the subscribers they were built for within three to seven years";
     /// Of what is over in a firm so much is shared out every quarter.
     SHARED_OUT = 0.5, "share", Chosen, "a guess: owners like an even income better than a large one";
-    /// What a firm that is wound up asks for what is left on its shelves.
-    SOLD_OFF = 0.5, "times what it costs", Chosen, "a guess: somebody takes it at half the price";
     /// Of a good year's surplus, so much stays in the firm for its plans.
     SAVES = 0.5, "share", Unchecked, "British firms of the nineteenth century, from memory: half and more was ploughed back";
     /// What a tip weighs, and how steeply loose rock lies on it. No hole is reckoned shallower
