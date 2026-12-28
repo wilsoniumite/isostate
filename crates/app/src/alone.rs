@@ -7,6 +7,7 @@
 
 mod a_town;
 mod args;
+mod benches;
 mod chains;
 mod coin;
 mod compare;
@@ -25,6 +26,7 @@ mod founding;
 mod gaps;
 mod roofs;
 mod housing;
+mod in_vain;
 mod json;
 mod opened;
 mod harvests;
@@ -33,6 +35,7 @@ mod lands;
 mod landscapes;
 mod ledger;
 mod loans;
+mod made_up;
 mod made_ways;
 mod market;
 mod matter;
@@ -42,6 +45,7 @@ mod purse;
 pub(crate) mod names;
 mod planet;
 mod real;
+mod rows;
 mod run;
 mod same;
 mod schooling;
@@ -94,6 +98,7 @@ static COMMANDS: &[Command] = &[
     worlds::LIST,
     planet::READY,
     run::RUN,
+    rows::ROWS,
     run::CHECK,
     morning::MORNING,
     purse::PURSE,

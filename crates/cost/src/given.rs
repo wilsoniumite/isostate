@@ -153,6 +153,8 @@ base::givens! { pub GIVENS:
     /// Hours to pick up a tonne and lay it down. Nothing costs less than that.
     PICK_UP = 0.1, "hours a tonne", WorkedOut, "a tonne lifted by a little over a metre, by the winch and ladder of matter";
 
+    /// How far round its shaft or cut a mine works.
+    MINE_REACH = 1500.0, "metres", Unchecked, "from memory: a mile was far to walk below ground";
     /// What the holder of the ground gets of the price at the pit, for an ore that has no custom
     /// of its own (`royalty` in facts/nature/ores.toml). Ask [`crate::royalty`].
     ROYALTY = 0.06, "share", ReadBefore, "ironstone of Cleveland in the 1920s, 0.059 of the sale (Hansard, 30 June 1925 and 31 May 1938): the middle of what was read, from 0.02 for coal, copper and limestone to 0.17 for American iron ore";

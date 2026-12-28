@@ -20,9 +20,10 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 iso-run run --quick --number 7 --before 0 --to 1752 --marks --stopwatch --work
 ```
 
-It prints what the beginning took, and for each year every step of a day: seconds, how often, how often it asked for memory, each part under its whole. At the end it tells the memory held, how many rows each list has and how many still stand, and what a kept year weighs.
+It prints what the beginning took, and for each year every step of a day: seconds, how often, how often it asked for memory, each part under its whole. At the end it tells the memory held, what a kept year weighs, and for each list how many of its rows live, what one of them stands for beside the same at the start, and what it costs a day.
 
 * **A new step** is one line: `let _step = watch!("act/people/buying");`. It ends where the name goes out of sight. While nobody measures it costs one look at a flag.
+* **What does a row stand for?** `iso-run rows` prints that last table by itself, for a young country or one taken up (`--take-up`). A list that grows while what it holds does not is the next thing that makes a year dear: 47 of 76 markets of Stella's country had hardly anybody in their streets for fifty years, and nobody looked. It warns where a row has come to stand for less than half of what it did.
 * **`--marks` is the test for a cut.** If a mark differs, the cut changed history. `tools/alike.sh OLD NEW` does it for eight countries, two of them grown old.
 * **On a busy computer the clock lies,** by three times and more on eight threads. Go by the work of one thread: `RAYON_NUM_THREADS=1` with `--work`. Only a minute with a high priority, old and new one after the other, says how well eight threads share.
 * **`--apart`** lets the nine parts act one after another. What a part takes by the clock with 8 and with 40 threads says how much of it one thread has to do by itself.
@@ -30,6 +31,26 @@ It prints what the beginning took, and for each year every step of a day: second
   so put a cut on a second branch from there as well. A run of seven days overstates the fields by some 0.6 seconds a day, because they wake once after a world is taken up.
 * **`iso-run view --flight`** does the same for the picture: once round a place, down and up again.
 * A figure of speed is taken with the shipped program (`--profile shipped`), old and new alike.
+
+## What a row stands for
+
+`iso-run rows`, Stella's country (0.17.0) on 23 June 1854 beside itself at the end of 1751 (28 December 2026, branch `try/shape-1`). There were 664,000 people then and 2.84 million now. Hollow: less than half of what the middle one stood for in 1751.
+
+| List | Rows then | Rows now | One stands for, on the mean | Hollow now |
+|---|---|---|---|---|
+| groups | 2,721 | 5,718 | 244, now 497 people | 1,430 |
+| markets | 28 | 76 | 2,300, now 2,998 people in its streets; the middle one 2,174, now 824 | 46 |
+| works | 1,886 | 15,071 | 2.9, now 2.1 hands | 7,765 |
+| firms | 1,899 | 19,229 | 2.9, now 1.6 hands | 13,151 |
+| shelves of merchants | 62,281 | 336,543 | 115, now 781 pounds sold a year | 3,194 |
+| holdings on tracts | 262,038 | 355,850 | 42, now 31 hectares; the middle one 17, now 2.6 | 211,787 |
+| pieces of way | 12,040 | 25,712 | 2.6, now 1.0 kilometres | 20,074 |
+| open purses | 40,536 | 1,379,976 | 57, now 30 pounds; more than half are empty | |
+| promises of work | 17,375 | 126,886 | 4.0, now 1.5 hands | 83,380 |
+| leases of land | 3,428 | 988,041 | 8, now 40 pounds a year | |
+| savings | 744 | 525,793 | 511, now 49 pounds | 485,000 |
+
+Purses, stores, leases and savings grew so because whoever was gone never left the books; since `what_is_over` (FORM 55) he does, and nobody has weighed a late country since. The rest is what the next steps are about.
 
 ## Where a day goes
 

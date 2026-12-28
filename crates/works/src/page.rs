@@ -14,7 +14,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
     board.trust.extend(all.works.iter().filter(|(_, w)| w.stands() && w.tab.line.days > 0).map(|(id, w)| (Party::Works(id), w.tab.line)));
     board.trust.sort_unstable_by_key(|l| l.0);
     board.at_table.clear();
-    board.at_table.extend(all.works.rows().iter().filter(|w| w.small).flat_map(|w| &w.jobs).filter(|j| j.lives_in > 0.0).map(|j| (j.deal, j.keep as f32, j.lives_in as f32)));
+    board.at_table.extend(all.works.rows().iter().filter(|w| w.small).flat_map(|w| w.jobs.iter()).filter(|j| j.lives_in > 0.0).map(|j| (j.deal, j.in_kind as f32, j.lives_in as f32)));
     board.at_table.sort_unstable_by_key(|j| j.0);
     let mut crafts: Vec<board::CraftLine> = all.works.rows().iter().filter(|w| w.told_own.shops > 0.0 && w.has_masters()).filter_map(|w| Some(board::CraftLine { town: w.town, trade: crate::masters::craft_in(facts, w.lines.first()?.recipe)?, shops: w.told_own.shops, boys: w.told_own.boys })).collect();
     crafts.sort_by_key(|c| (c.town, c.trade));

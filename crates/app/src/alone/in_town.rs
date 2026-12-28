@@ -296,7 +296,7 @@ fn streets(world: &World, of: Option<TownId>) -> (f64, f64) {
 fn made(world: &World, n: usize) {
     let (board, facts) = (world.board(), world.facts());
     let mut hours: BTreeMap<(TownId, GoodId), f64> = BTreeMap::new();
-    for s in world.seats() { if let Some(g) = s.makes { *hours.entry((s.town, g)).or_default() += s.worked / 7.0; } }
+    for s in super::benches::seats(world) { if let Some(g) = s.makes { *hours.entry((s.town, g)).or_default() += s.worked / 7.0; } }
     for (_, w) in board.works.iter().filter(|(_, w)| w.hands > 0.0) {
         if let Some(o) = w.makes.first() { *hours.entry((w.town, facts.recipes[o.recipe].main())).or_default() += w.hands as f64 * w.busy as f64 * 9.0; }
     }

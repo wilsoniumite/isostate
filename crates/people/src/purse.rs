@@ -19,6 +19,7 @@ use crate::town::{Ctx, Town};
 use crate::working;
 use crate::{TAG_BANK, TAG_KIN};
 use cost::fear_for;
+use cost::roll::Roll;
 use base::*;
 use board::{LivesOn, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
@@ -35,7 +36,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let who = g.party();
     g.jobs.clear();
     g.leases.clear();
-    g.servants.clear();
+    g.servants = Roll::of(books, who).at_work();
+    g.servants.iter_mut().for_each(crate::servants::rounds);
     g.savings.clear();
     g.lets.clear();
     (g.saved, g.lends, g.lent, g.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
@@ -99,9 +101,6 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         if deal.ended.is_none() && matches!(deal.terms, Terms::Loan { .. }) { g.roofs.pays_off += (deal.a_year() + deal.behind.to_f64()) as f32; }
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {
             g.leases.push(id);
-        }
-        if let (None, Terms::Job { trade, hours_a_day, wage }) = (deal.ended, &deal.terms) && hours_a_day.is_some() {
-            g.servants.push(Held { deal: id, trade: *trade, hours: hours_a_day.to_f64() as f32, wage: wage.to_f64() as f32 });
         }
     }
     // The carrier comes round once a week, and is paid for what he brought and took.

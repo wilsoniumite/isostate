@@ -62,7 +62,7 @@ mod would;
 pub use given::GIVENS;
 pub use later::keeps;
 pub use laws::{laws_of, set_by};
-pub use usual::usual;
+pub use usual::{mints, usual};
 
 /// Does this belong into a building that a council or the government keeps? By the list of
 /// what they keep (`services`).
@@ -348,9 +348,7 @@ impl State {
                 let theirs = t.amount.to_f64().min(self.to_lend);
                 (self.to_lend, self.for_towns, self.hall.held) = (self.to_lend - theirs, self.for_towns + theirs, self.hall.held + theirs);
             }
-            let (Ware::Hours(trade), Some(deal)) = (look.facts.wares[t.ware], t.deal) else { continue };
-            let Some(Terms::Job { wage, .. }) = look.books.get_deal(deal).map(|d| &d.terms) else { continue };
-            if let Some(h) = self.hall_of(t.buyer) { h.took_on(trade, deal, t.amount.to_f64(), wage.to_f64()); }
+            if let Some(h) = self.hall_of(t.buyer) { h.took_on(look, t); }
         }
     }
 
@@ -383,9 +381,9 @@ impl State {
     /// Everything a town's council had goes to the town that takes it in.
     fn town_ends(&mut self, tray: &mut Tray, town: TownId, into: Option<TownId>) {
         let Some(c) = self.councils.get_mut(town) else { return };
-        let c = std::mem::take(c);
+        let mut c = std::mem::take(c);
         let from = Party::Council(town);
-        for p in &c.hall.posts { tray.book(from, NO_ANSWER, BookAct::End { deal: p.deal }); }
+        c.hall.posts.all_go(|act| tray.book(from, NO_ANSWER, act));
         // Where no town takes it in, the government does.
         let (to, home) = match (into.filter(|i| self.councils.get(*i).is_some()), self.hall.town) {
             (Some(into), _) => (Party::Council(into), into),
@@ -478,9 +476,9 @@ impl Part for State {
             spent: self.spent_a_month(),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
-            mint: night.facts.good(services::SILVER).filter(|_| self.stands).map(|g| (g, treasury::mint_pays(night.givens, night.facts, g))),
+            mint: mints(night.givens, night.facts).filter(|_| self.stands),
             clerks: if self.stands { self.clerks_there() as f32 } else { 0.0 },
-            hands: (self.hall.posts.iter().map(|p| p.hours).sum::<f64>() / cost::usual_day(night.givens, board)) as f32,
+            hands: (self.hall.posts.hours() / cost::usual_day(night.givens, board)) as f32,
         };
         board.councils.grow_to(self.councils.len(), Default::default());
         board.have_ended(|who| matches!(who, Party::Council(_)), self.councils.iter().filter_map(|(t, c)| Some((Party::Council(t), c.ended?))));

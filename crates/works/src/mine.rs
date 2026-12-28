@@ -37,6 +37,17 @@ impl Workings {
         Workings { all }
     }
 
+    /// What was dug before the first day.
+    pub fn of_old(opening: &board::Opening) -> Workings {
+        let mut all: Vec<(BedId, Spot, f64)> = opening.dug.iter().map(|d| (d.bed, d.at, d.tonnes.iter().map(|t| t.to_f64()).sum())).collect();
+        all.sort_by_key(|x| x.0);
+        Workings { all }
+    }
+    pub fn add(&mut self, bed: BedId, at: Spot, tonnes: f64) {
+        let n = self.all.partition_point(|x| x.0 <= bed);
+        self.all.insert(n, (bed, at, tonnes));
+    }
+
     /// Tonnes that are gone from round a spot: all that was dug there, and of what was dug
     /// farther off the less the farther it is, as two circles overlap less and less.
     pub fn near(&self, look: &Look, bed: BedId, at: Spot) -> f64 {
@@ -99,9 +110,9 @@ pub fn tonnes(look: &Look, good: GoodId) -> f64 {
 pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Working> {
     let lode = look.land.beds.get(bed)?;
     let b = &lode.bed;
-    let class = (0..3).find(|c| lode.left[*c].to_f64() > if lode.heap.is_some() { 0.0 } else { 1.0 } && b.grade[*c] > 0.0)?;
+    let (class, grade) = lode.next().map(|n| (n.0 as u8, n.1 as f32))?;
     // A heap is dug from its edge, and is no deeper for having been dug.
-    if lode.heap.is_some() { return Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: 0.0, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false }); }
+    if lode.heap.is_some() { return Some(Working { bed, class, grade, depth_m: 0.0, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false }); }
     let area = lode.edge.area_m2().max(1.0);
     let reach = look.given(&MINE_REACH);
     let near = (maths::PI * reach * reach / area).min(1.0);
@@ -109,19 +120,18 @@ pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Workin
     let gone = gone_t / (all * near);
     if gone >= 1.0 { return None; }
     let top = look.land.lode_top_m(bed, at).unwrap_or(b.top_m as f64).max(0.0);
-    // Down the bed as far as the workings reach, and through its thickness.
-    let across = (maths::sqrt(area / maths::PI)).min(reach) / 1000.0;
-    let span = b.thick_m.max(0.0) as f64 + b.dips_m_km.abs() as f64 * across;
-    Some(Working { bed, class: class as u8, grade: b.grade[class], depth_m: (top + span * gone) as f32, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false })
+    Some(Working { bed, class, grade, depth_m: (top + lode.span_m(reach) * gone) as f32, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false })
 }
 
 /// Where a pit of the first day digs that brings up so many tonnes a year: as deep as the years have led it in which it did that already.
 /// The plan had reckoned with the ore at the top. A third of the coal of 1950 was to come from less than ten metres, out of one
 /// bed near one town, and by March none of its pits was less deep than that: it cost three times as much there, and the power stations stood still.
-pub fn after_years(look: &Look, bed: BedId, at: Spot, tonnes_a_year: f64) -> Option<Working> {
-    let top = next_ore(look, bed, at, 0.0)?;
+/// `old` is what had been dug before anybody dug there who still does.
+pub fn after_years(look: &Look, old: &Workings, bed: BedId, at: Spot, tonnes_a_year: f64) -> Option<Working> {
+    let before = old.near(look, bed, at);
+    let top = next_ore(look, bed, at, before)?;
     let gone = (tonnes_a_year * look.given(&OLD_PACE)).min(crate::prospect::ore_near(look, &top) * look.given(&OLD_TAKEN));
-    next_ore(look, bed, at, gone).or(Some(top))
+    next_ore(look, bed, at, before + gone).or(Some(top))
 }
 
 /// The recipes that would win this ore from there, of those a works here could use.

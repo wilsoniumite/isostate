@@ -3,14 +3,16 @@
 //! the hours of all three wait for flax, and it is flax that somebody has to see to.
 
 use super::Command;
+use super::benches::waiting;
 use super::edits::Edits;
+use super::in_vain::{InVain, Unmet};
 use super::names::written;
 use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use facts::Ware;
 use std::collections::BTreeMap;
-use world::{World, unmet};
+use world::World;
 
 pub(crate) const STUCK: Command = Command {
     name: "stuck",
@@ -41,12 +43,10 @@ struct Makers { meant: f64, worked: f64, waits: BTreeMap<GoodId, f64>, no_coin: 
 
 fn makers(world: &World) -> BTreeMap<(TownId, GoodId), Makers> {
     let mut all: BTreeMap<(TownId, GoodId), Makers> = BTreeMap::new();
-    for (town, _) in world.board().towns_alive() {
-        for (_, good, [meant, worked, held], lacks) in world.benches_wait(town) {
-            let m = all.entry((town, good)).or_default();
-            (m.meant, m.worked) = (m.meant + meant, m.worked + worked);
-            if let Some(l) = lacks.filter(|_| held > 0.0) { *m.waits.entry(l).or_default() += held; }
-        }
+    for (town, _, good, [meant, worked, held], lacks) in waiting(world) {
+        let m = all.entry((town, good)).or_default();
+        (m.meant, m.worked) = (m.meant + meant, m.worked + worked);
+        if let Some(l) = lacks.filter(|_| held > 0.0) { *m.waits.entry(l).or_default() += held; }
     }
     for p in world.plants() {
         let m = all.entry((p.town, p.good)).or_default();
@@ -93,8 +93,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let top: usize = args.number("top", 14)?;
     let edits = Edits::from(args)?;
     args.done()?;
-    unmet::listen();
     let mut world = begin(&setup)?;
+    let vain = InVain::listen(&mut world);
     // What each asked for and had at the last market of each good, and in the week in which that was.
     let mut asked: Asked = BTreeMap::new();
     let facts = setup.facts.clone();
@@ -108,7 +108,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let due = edits.on(world.today() + 1, &world);
         world.day(&due).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         n += 1;
-        for (k, u) in unmet::sums() { asked.insert(k, (world.today(), u)); }
+        for (k, u) in vain.sums() { asked.insert(k, (world.today(), u)); }
         if n % every == 0 || world.today() + 1 >= last { look(&world, top, &asked); worked.push((world.today(), hours_by_good(&world))); }
         if (world.today() + 1).date().month != world.today().date().month { months.push(made(&world)); }
     }
@@ -135,7 +135,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     Ok(())
 }
 
-type Asked = BTreeMap<(Party, TownId, WareId), (Day, unmet::Unmet)>;
+type Asked = BTreeMap<(Party, TownId, GoodId), (Day, Unmet)>;
 
 /// Why somebody has not got the stuff he waits for.
 fn why_not(world: &World, asked: &Asked, who: Party, town: TownId, good: GoodId) -> &'static str {
@@ -143,7 +143,7 @@ fn why_not(world: &World, asked: &Asked, who: Party, town: TownId, good: GoodId)
     let l = &world.board().wares[(town, ware)];
     let left = l.offered.to_f64() > 1.1 * l.sold.to_f64();
     let coin: f64 = world.books().purses_of(who).iter().map(|p| world.books().coin(*p).to_f64()).sum();
-    match asked.get(&(who, town, ware)).filter(|a| world.today() - a.0 <= 8) {
+    match asked.get(&(who, town, good)).filter(|a| world.today() - a.0 <= 8) {
         Some((_, u)) if u.any.is_none() => "had all he asked for",
         Some(_) if left => "some is on sale, dearer than he gives",
         Some(_) if l.offered.is_none() => "none is on sale",
@@ -183,13 +183,11 @@ fn look(world: &World, top: usize, asked: &Asked) {
     println!("  since         {}", list(whys.iter().map(|(w, h)| (w.to_string(), *h)).collect(), held));
     let mut whys: BTreeMap<&str, f64> = BTreeMap::new();
     let mut of_good: BTreeMap<(GoodId, &str), f64> = BTreeMap::new();
-    for (town, _) in board.towns_alive() {
-        for (group, _, [_, _, held], lacks) in world.benches_wait(town) {
-            let Some(l) = lacks.filter(|_| held > 0.0) else { continue };
-            let why = why_not(world, asked, Party::Group(group), town, l);
-            *whys.entry(why).or_default() += held;
-            *of_good.entry((l, why)).or_default() += held;
-        }
+    for (town, group, _, [_, _, held], lacks) in waiting(world) {
+        let Some(l) = lacks.filter(|_| held > 0.0) else { continue };
+        let why = why_not(world, asked, Party::Group(group), town, l);
+        *whys.entry(why).or_default() += held;
+        *of_good.entry((l, why)).or_default() += held;
     }
     println!("  benches lack it because {}", list(whys.iter().map(|(w, h)| (w.to_string(), *h)).collect(), whys.values().sum()));
     println!("  by good       {}", list(of_good.iter().map(|((g, w), h)| (format!("{} ({w})", name(*g)), *h)).collect(), whys.values().sum()));

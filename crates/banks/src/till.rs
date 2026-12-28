@@ -32,6 +32,7 @@ use crate::worth::line;
 use base::*;
 use board::{Door, Look, Tray};
 use books::{BookAct, Deal, Terms, WORKING_DAYS, Why};
+use cost::roll::Roll;
 use facts::Ware;
 use judging::On;
 use market::Bid;
@@ -146,10 +147,7 @@ impl Bank {
                         _ => 1.0,
                     };
                 }
-                Terms::Job { hours_a_day, .. } => {
-                    now.hired += hours_a_day;
-                    now.wages += deal.a_year();
-                }
+                Terms::Job { .. } => now.wages += deal.a_year(),
                 _ => {}
             }
         }
@@ -163,6 +161,7 @@ impl Bank {
             self.unrest += (2.0 * went * went / week - self.unrest) * (week / 26.0).min(1.0);
         }
         self.counted = now;
+        self.clerks = Roll::of(look.books, who);
         shut_since
     }
 
@@ -564,7 +563,7 @@ impl Bank {
         let ware = look.facts.ware(Ware::Good(good));
         if !look.meets(self.town, ware) { return; }
         let c = &self.counted;
-        let week = self.ledgers(look) / 52.0 - c.hired.to_f64() * DAYS_OF_WORK / 52.0;
+        let week = self.ledgers(look) / 52.0 - self.clerks_give() * DAYS_OF_WORK / 52.0;
         if week < 0.5 { return; }
         // An hour of somebody who has the desk and the ledgers is worth no less than a clerk's.
         let worth = line(look, self.town, ware).and_then(|l| l.price.or(l.slow)).unwrap_or_else(|| Price::from_f64(cost::wage(look, self.town, clerk)));
@@ -580,6 +579,9 @@ impl Bank {
         });
     }
 
+    /// Hours a working day that its clerks give it, in whole millionths as the books have them.
+    fn clerks_give(&self) -> f64 { Amount::from_f64(self.clerks.hours()).to_f64() }
+
     /// Hires a clerk where the ledgers have grown, on the day clerks are hired in this town.
     pub fn hire(&self, look: &Look, me: BankId, tray: &mut Tray) {
         let (Some(purse), Some(clerk)) = (self.purse, look.facts.trade("clerk")) else { return };
@@ -588,7 +590,7 @@ impl Bank {
             return;
         }
         let c = &self.counted;
-        let gap = (self.ledgers(look) - self.bought * 52.0) / DAYS_OF_WORK - c.hired.to_f64();
+        let gap = (self.ledgers(look) - self.bought * 52.0) / DAYS_OF_WORK - self.clerks_give();
         // Less than a morning a week the banker does alone.
         if gap < 0.5 {
             return;

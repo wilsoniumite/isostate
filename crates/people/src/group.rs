@@ -8,7 +8,8 @@ use crate::making::Bench;
 use crate::own::Own;
 use crate::placed::{AtBank, Placed, PutIn};
 use base::*;
-use board::LivesOn;
+use board::{BORN_WITHIN, LivesOn};
+use cost::roll::Roll;
 use judging::{Lived, Temper};
 use serde::{Deserialize, Serialize};
 
@@ -34,9 +35,9 @@ impl Kind {
     }
 }
 
-/// The ten years a year of birth falls in.
+/// The first of those years that a group is born within ([`BORN_WITHIN`]) into which a year of birth falls.
 pub(crate) fn decade(year: i16) -> i16 {
-    year.div_euclid(10) * 10
+    year.div_euclid(BORN_WITHIN) * BORN_WITHIN
 }
 
 /// Grown people born in one year: women, men. Of the women, how many live with a man, and how many
@@ -149,7 +150,7 @@ pub(crate) struct Slot {
     pub bears: f32,
 }
 
-/// Hours hired out under one promise.
+/// Hours that it has hired out under one promise. Whom it has hired itself stands on a [`Roll`].
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Held {
     pub deal: DealId,
@@ -304,15 +305,13 @@ pub(crate) struct Group {
     pub slots: Vec<Slot>,
     /// What it has had of everything that heals, by place in `Kit::heals`.
     pub healed: Vec<Healed>,
-    /// And of everything that is used up, year by year. Only for its card.
-    pub table: crate::table::Table,
     /// Share of its homes in which each gate is open, by place in `Kit::gates`.
     pub gates: Vec<f32>,
 
     pub able: Able,
     pub jobs: Vec<Held>,
     /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
-    pub servants: Vec<Held>,
+    pub servants: Roll,
     pub leases: Vec<DealId>,
     /// The part of its homes from which somebody goes to another town for what is bought seldom.
     pub goes: f32,
@@ -455,11 +454,10 @@ impl Group {
             wants: vec![WantNow::default(); kit.wants.len()],
             slots: vec![Slot::default(); kit.slots.len()],
             healed: vec![Healed::default(); kit.heals.len()],
-            table: crate::table::Table::new(since),
             gates: vec![0.0; kit.gates.len()],
             able: Able::default(),
             jobs: Vec::new(),
-            servants: Vec::new(),
+            servants: Roll::default(),
             leases: Vec::new(),
             goes: 0.0,
             rooms: 0.0,
@@ -628,7 +626,7 @@ impl Group {
     }
     /// The mean age of its grown people.
     pub fn mean_age(&self, now: f64) -> f64 {
-        now - (self.kind.born as f64 + 5.0)
+        now - (self.kind.born as f64 + BORN_WITHIN as f64 / 2.0)
     }
     /// Drops lines with nobody in them and joins children who are alike.
     pub fn tidy(&mut self) {

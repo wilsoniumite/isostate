@@ -25,7 +25,8 @@ use crate::winter;
 use crate::yards;
 use base::*;
 use board::{Happening, Look, Thing, Tray, What};
-use books::{BookAct, Terms, Why};
+use books::{BookAct, Why};
+use cost::roll::Roll;
 use facts::Strays;
 use rayon::prelude::*;
 
@@ -932,16 +933,7 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
 /// Hours a day of a trade that are promised to the farms of a town for longer than until
 /// `after`.
 pub fn held(look: &Look, town: TownId, trade: TradeId, after: Day) -> f32 {
-    look.books
-        .owes(Party::Farms(town))
-        .into_iter()
-        .map(|d| look.books.deal(d))
-        .filter(|d| d.until.is_none_or(|u| u > after))
-        .filter_map(|d| match &d.terms {
-            Terms::Job { trade: t, hours_a_day, .. } if *t == trade => Some(hours_a_day.to_f64() as f32),
-            _ => None,
-        })
-        .sum()
+    Roll::of(look.books, Party::Farms(town)).iter().filter(|p| p.trade == trade && p.stays(after)).map(|p| p.hours as f32).sum()
 }
 
 /// After the harvest a town knows what kind of year it was, and so does the news.

@@ -6,14 +6,15 @@
 
 use super::Command;
 use super::figures::short;
+use super::in_vain::{KINDS, kind};
 use super::names::written;
 use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use facts::{Catalogue, Ware};
 use std::collections::BTreeMap;
-use world::echo::{Bought, DEALERS};
-use world::{World, echo, unmet};
+use std::sync::{Arc, Mutex, PoisonError};
+use world::{Stall, World};
 
 pub(crate) const ECHO: Command = Command {
     name: "echo",
@@ -38,6 +39,32 @@ most from one another beside what was used: measures, pounds for one, and how ma
 const MANY: f64 = 5.0;
 /// Pounds in a year: what some twenty families live on.
 const LIVING: f64 = 500.0;
+
+/// Of one good in one town: measures and pounds, by who bought ([`KINDS`]: carters count among the halls, since they use what they
+/// buy), and of what merchants bought to sell again, what they had from other merchants; and what farmers bought to sow it, which stands by itself: they
+/// give for it what they hope that the corn of next year will bring.
+#[derive(Clone, Copy, Debug, Default)]
+pub(crate) struct Bought { by: [[f64; 2]; 6], passed: [f64; 2], sown: [f64; 2] }
+const DEALERS: usize = 4;
+
+type Bills = BTreeMap<(GoodId, TownId), Bought>;
+
+impl Bought {
+    fn add(&mut self, o: &Bought) {
+        for (a, b) in self.by.iter_mut().zip(o.by).chain([(&mut self.passed, o.passed), (&mut self.sown, o.sown)]) { *a = [a[0] + b[0], a[1] + b[1]]; }
+    }
+    /// What went to those who use it.
+    fn to_use(&self) -> [f64; 2] { (0..6).filter(|n| *n != DEALERS).fold([0.0; 2], |s, n| [s[0] + self.by[n][0], s[1] + self.by[n][1]]) }
+    fn note(&mut self, s: &Stall) {
+        for t in s.trades {
+            let (bid, each) = (&s.bids[t.bid], [t.amount.to_f64(), t.price.of(t.amount).to_f64()]);
+            let to = |row: &mut [f64; 2]| *row = [row[0] + each[0], row[1] + each[1]];
+            if !bid.is_to_use() && !bid.is_to_sell() { to(&mut self.sown); continue; }
+            to(&mut self.by[match kind(bid.who) { DEALERS if !bid.is_to_sell() => 5, k => k }]);
+            if bid.is_to_sell() && matches!(s.asks[t.ask].who, Party::Merchant(_)) { to(&mut self.passed); }
+        }
+    }
+}
 
 /// One good in a year, all towns together.
 #[derive(Clone, Copy, Debug)]
@@ -73,14 +100,21 @@ impl Round {
     }
 }
 
-/// What was heard since the beginning of the year.
-#[derive(Default)]
-pub(crate) struct Year { by: BTreeMap<GoodId, Bought>, used: BTreeMap<GoodId, f64> }
+/// What was heard since the beginning of the year, and what is being heard this month at every stall.
+pub(crate) struct Year { by: BTreeMap<GoodId, Bought>, used: BTreeMap<GoodId, f64>, month: Arc<Mutex<Bills>> }
 
 impl Year {
+    pub fn listen(world: &mut World) -> Year {
+        let month: Arc<Mutex<Bills>> = Arc::default();
+        let ears = month.clone();
+        world.at_stalls(Arc::new(move |s| if !s.trades.is_empty() { ears.lock().unwrap_or_else(PoisonError::into_inner).entry((s.good, s.town)).or_default().note(s) }));
+        Year { by: BTreeMap::new(), used: BTreeMap::new(), month }
+    }
+    /// The next year begins.
+    pub fn again(&mut self) { (self.by, self.used) = Default::default(); }
     /// On the last evening of a month: gives back what was heard in it, town by town.
-    pub fn month(&mut self, world: &World, facts: &Catalogue) -> BTreeMap<(GoodId, TownId), Bought> {
-        let month = echo::sums();
+    pub fn month(&mut self, world: &World, facts: &Catalogue) -> Bills {
+        let month = std::mem::take(&mut *self.month.lock().unwrap_or_else(PoisonError::into_inner));
         for ((good, _), b) in &month { self.by.entry(*good).or_default().add(b); }
         let board = world.board();
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -108,12 +142,10 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         t.split(',').map(|n| match setup.facts.wares[super::names::ware(&setup.facts, n.trim())?] { Ware::Good(g) => Ok(g), _ => Err(format!("{n} is no good that is carried")) }).collect::<Result<_, String>>()
     })?;
     args.done()?;
-    echo::listen();
     let mut world = begin(&setup)?;
-    echo::sums();
     let facts = setup.facts.clone();
     let last = Day::of(to, Month(0), 1);
-    let mut year = Year::default();
+    let mut year = Year::listen(&mut world);
     while world.today() + 1 < last {
         let done = world.day(&[]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         if !done.month_end { continue; }
@@ -123,7 +155,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         if today.is_year_end() {
             println!("\n{}: what went from merchant to merchant, beside what was used", written(today));
             table(&year.rounds(), &facts, top);
-            year = Year::default();
+            year.again();
         }
     }
     Ok(())
@@ -139,13 +171,13 @@ fn table(all: &[Round], facts: &Catalogue, top: usize) {
     println!("  all goods: dealers gave {:.0} pounds, {:.0} of it to one another, {:.0} for nobody; those who use it gave {:.0}", sum(&|r| r.dealers * r.gives), sum(&|r| r.passed * r.gives), sum(&|r| r.idle()), sum(&|r| r.bought * r.pays));
 }
 
-fn of_the_month(world: &World, facts: &Catalogue, good: GoodId, month: &BTreeMap<(GoodId, TownId), Bought>) {
+fn of_the_month(world: &World, facts: &Catalogue, good: GoodId, month: &Bills) {
     let board = world.board();
     let price = |p: Option<Price>| p.map_or("-".into(), |p| short(some(p.to_f64())));
     for (town, t) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
         let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
         let b = month.get(&(good, town)).copied().unwrap_or_default();
-        let who: Vec<String> = unmet::KINDS.iter().zip(b.by).filter(|x| x.1[0] > 0.0).map(|(k, x)| format!("{k} {} at {}", short(some(x[0])), short(some(x[1] / x[0])))).collect();
+        let who: Vec<String> = KINDS.iter().zip(b.by).filter(|x| x.1[0] > 0.0).map(|(k, x)| format!("{k} {} at {}", short(some(x[0])), short(some(x[1] / x[0])))).collect();
         let sown = if b.sown[0] > 0.0 { format!(", to sow {} at {}", short(some(b.sown[0])), short(some(b.sown[1] / b.sown[0]))) } else { String::new() };
         println!("{}  {:<12} {:<14} price {:>8} users paid {:>8} offer {:>8} worth {:>8} fetches {:>8} | used {:>7} lies {:>7} | {}{}{sown}", written(world.today()), facts.goods[good].name, t.name, price(l.price), price(l.use_paid), price(l.use_offer), price(l.worth), price(l.fetches), short(some(l.used.to_f64())), short(some(l.stored.to_f64())), who.join(", "),
             if b.passed[0] > 0.0 { format!(" (of dealers {})", short(some(b.passed[0]))) } else { String::new() });

@@ -129,7 +129,7 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         put(&format!("has.{trade}"), hall.hired(h.trade));
         // Pounds for a thousand hours: what it pays those it has, and what it reckons with.
         let has = hall.hired(h.trade);
-        if has > 0.0 { put(&format!("pays.{trade}"), hall.posts.iter().filter(|p| p.trade == h.trade).map(|p| p.hours * p.wage).sum::<f64>() / has * 1000.0); }
+        if has > 0.0 { put(&format!("pays.{trade}"), hall.posts.a_day_of(h.trade) / has * 1000.0); }
         if let Some(town) = hall.town { put(&format!("usual.{trade}"), crate::hall::usual_wage(look, town, h.trade) * 1000.0); }
     }
     // What it reckons with for the goods it uses, in pounds a year, the dearest first.

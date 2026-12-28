@@ -23,7 +23,9 @@
 //! | How often will it run short? [`Lacks`], [`Lived::reckons`] | the same |
 //! | What will it fetch next year, and in ten? [`Ahead`] | farmers who choose a crop, plant a wood or rear a colt (`fields::choose`), and all of the next line |
 //! | What is a sack worth that is kept? [`Ahead::to_keep`] | farms (`fields::sell`), families with corn of their own (`people::own`), merchants (`trade::sack`) |
-//! | How far can a founder's sum be believed? [`Heard::hopes`], [`Temper::hopes_of`] | whoever founds something or adds to it (`works::prospect`), and by what was told the made-up country of `works::together` |
+//! | How far can a founder's sum be believed? [`Heard::hopes`], [`Temper::hopes_of`] | whoever founds something or adds to it (`works::prospect`), and by what was told the made-up country of `iso-run together` |
+//! | Do I go into this again, or does what I found last time still hold? [`Answered`] | promoters of lines, today and in the years before the first day (`building::promote`, `since`) |
+//! | What part has he who joins a row of alike shops, and how many of them fail? [`parts_for`], [`how_many_fail`] | firms of small shops (`works::begin`, `ending`) |
 //! | What do I believe of a thing that I have not lived through? [`Heard`] | all of these, by way of the board (`Board::first_short`, `Board::first_lost`, `Board::hopes`) |
 //!
 //! # When something belongs here
@@ -37,6 +39,8 @@
 //! * A trade that somebody has learnt belongs to what a person carries too, beside the temper.
 
 mod ahead;
+mod alike;
+mod answered;
 mod hope;
 mod keeps;
 mod lost;
@@ -44,6 +48,8 @@ mod temper;
 mod told;
 
 pub use ahead::{Ahead, Lies, Store};
+pub use alike::{how_many_fail, parts_for};
+pub use answered::Answered;
 pub use keeps::{Costs, Kept, Lacks, Need, Of, Short, divides, keeps, keeps_at};
 pub use hope::Outcome;
 pub use lost::{Lived, ON, On, Risked, asks, expects_to_lose};
