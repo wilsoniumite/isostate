@@ -634,7 +634,7 @@ impl People {
         for (trade, n) in sent { g.sent_out(trade, n); }
         // What they began this morning is told tonight of these benches, which stand behind those of the others now.
         let before = g.sums.benches.len();
-        // Not taken along so far: their schooling, and what is asked again within the week.
+        // Not taken along so far: what is asked again within the week.
         g.sums.joins(Sums {
             wants: sums.wants.into_iter().map(|w| WantNow { heads: 0.0, base: 0.0, least: 0.0, aside: 0.0, free: 0.0, ..w }).collect(),
             slots: Vec::new(),
@@ -644,8 +644,6 @@ impl People {
             spared: 0.0,
             helped: 0.0,
             spends: 0.0,
-            school_need: Default::default(),
-            school_had: Default::default(),
             ..sums
         });
         g.holds.joins(holds, look.day);
