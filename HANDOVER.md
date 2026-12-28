@@ -3,18 +3,19 @@
 You manage the building of Isolated State for Stella, who is its designer. She steers by playing and talking; you decide the order and the method.
 "I want you to be able to feel like this is yours just as much as it is mine."
 
-**First, in five minutes:** run `tools/under_way.sh` (every copy, its branch, how far it is from `main`) and `tools/ready.sh` (commits that builders have tagged for you),
-look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, the next ten things, which worlds to try them on. No page tells the state of things, for it is wrong within hours.
+**First, in ten minutes:** run `tools/under_way.sh` (every copy, its branch, how far it is from `main`; a minute or two) and `tools/ready.sh` (commits that builders have tagged for you),
+look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what is begun, the next ten things, which worlds to try them on. No page tells the state of things, for it is wrong within hours.
+(The folder `tools/` comes with the branch `piece/proof`. Until that is in `main` the older scripts of the same names lie in `D:/WS/isostate-work/scratch/manager/`; `ready.sh` takes some minutes there, and there is no `night.sh`.)
 
 ## What to read for which work
 
 | You are going to | Read | And have at hand |
 |---|---|---|
 | manage | this page, `ROADMAP.md`, `open/FIRST.md`, `BUILDERS.md` ("Three lanes") | `.claude/briefs/`, `TREATIES.md` |
-| mend a fault or build a piece | its brief, `BUILDERS.md`, `treaties/general.md` and the file of your part, the `lib.rs` of each crate you change | the page of `open/` on it, grep in `.claude/reports/` |
+| mend a fault or build a piece | its brief or its line in `open/`, `BUILDERS.md`, `treaties/general.md` and the file of your part, the `lib.rs` of each crate you change | the page of `open/` on it, grep in `.claude/reports/` |
 | find a cause | `open/FIRST.md`, the page of `open/`, the report it names, `TOY.md` ("Sorting what goes wrong") | `iso-run help`, the skill `investigate` |
 | make it quicker | `SPEED.md` | `archive/speed-to-0.17.md`: every cut so far, and what was tried in vain |
-| move or split code | `ARCHITECTURE.md`, `BUILDERS.md` ("Three lanes", lane A) | `tools/alike.sh` |
+| move or split code | `ARCHITECTURE.md`, `BUILDERS.md` ("Three lanes", lane A) | `tools/alike.sh`; how to use it stands under the table of the lanes |
 | change what the player sees | design pages 16 to 19 (18 for the words), `treaties/screens-and-picture.md` | `iso-run view` |
 | know what is meant | `isolated-state-design/00-the-systems.md`, then the page of your subject | `comparison/reading/`, what real sources say |
 
@@ -31,12 +32,15 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, the n
 
 ## How work goes round
 
-1. **A brief** is a page in `.claude/briefs/`, at most one page long, with five fixed lines at its head. Commit it to `main` before anything is started.
+1. **A brief** is a page in `.claude/briefs/`, at most one page long, with five fixed lines at its head. Commit it to `main` before anything is started. A fault that needs no page is told to `mend.js` as `task`, or is lane C.
+   First see that nobody has mended it already: `git log --oneline main..piece/OTHER -- crates/PART` for each branch that `under_way.sh` names.
 2. **`mend.js`** (`.claude/workflows/`) runs it: `{ name, brief, lane, by }`. A builder has a copy of the project of his own on a branch `piece/NAME`; in lane B a second reader follows who tries to refute the report, and mends.
-   `investigate.js` is for a cause that nobody knows. Six builders at a time, at effort `xhigh`; before one starts hold its files against those of every open copy.
-3. **You merge** in `D:/WS/isostate-work/merge` (branch `merge-1`): `git merge piece/NAME`, clashes settled (look for markers with `git grep`), `tools/keep.py` for the report, `tools/number_treaties.py`, which only raises `world::FORM`,
-   then `tools/prove.sh NAME BEFORE` in lanes B and C, `tools/alike.sh OLD NEW` in lane A, a look at pictures where there is something to see. Then `git merge --ff-only merge-1` in the main folder, and push.
-4. **What the report leaves open** goes to the end of `OPEN.md`, one line each, and what is mended is taken out of `open/`. Then the copy is removed; its branch stays until it is in `main`.
+   `investigate.js` is for a cause that nobody knows. Six builders at a time, at effort `xhigh` (`investigate.js` asks for it, `mend.js` takes that of your session).
+   Before one starts hold its files against those of every open copy: `git diff --name-only main...piece/OTHER`, and `git status --short` in the copy for what is not committed.
+3. **You merge** in `D:/WS/isostate-work/merge` (branch `merge-1`): `git merge piece/NAME`, clashes settled (look for markers with `git grep`), `tools/keep.py` for the report, `tools/number_treaties.py`, which says whether a treaty stands twice and raises `world::FORM`,
+   then `tools/prove.sh NAME BEFORE` in lanes B and C (BEFORE is the name of the last program that was proven), `tools/alike.sh OLD NEW` in lane A, a look at pictures where there is something to see. Then `git merge --ff-only merge-1` in the main folder, and push.
+   As long as a branch from before 28 December is open: `wc -l OPEN.md TREATIES.md` after its merge. Some 20 and 40 lines are right; hundreds mean that git has brought the old pages back (`.gitattributes` says why).
+4. **What the report leaves open** goes to the end of `OPEN.md`, one line each, as far as the builder has not put it there, and what is mended is taken out of `open/`. Then the copy is removed; its branch stays until it is in `main`.
    A copy whose branch is not in `main` holds work: look at `git log main..BRANCH` first.
 5. **After a compaction** look at `under_way.sh`, `ROADMAP.md` and `open/FIRST.md`, and ask whether what is being built serves one of the goals. The full `zoom-out` with its seven readers is run only when a stage of the roadmap is to be called done.
 
@@ -46,17 +50,16 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, the n
 |---|---|
 | `under_way.sh`, `ready.sh` | what is being built, and what waits for you |
 | `alike.sh OLD NEW` | do two programs live the same history? To the bit, as far as anything is told, or not |
-| `prove.sh NAME BEFORE` | what every other merge goes through: build, smoke tests, a handful of lives, one table before and after by the goals |
+| `prove.sh NAME BEFORE` | what every other merge goes through: build, smoke tests, six lives, one table before and after by the goals. `--weigh` for a rule of the economy (several kinds of luck), `--version` before a version goes out |
 | `lives.sh`, `later.sh`, `newland.sh` with `weigh.py`, `beside.py` | several kinds of luck, later starts, new land, and whether a difference is more than luck |
 | `night.sh` | some countries live as long as the night allows, and one page comes of it |
 | `keep.py`, `number_treaties.py` | reports out of a workflow's output; treaties that stand twice, and `world::FORM` |
 
-(They come into the project with the branch `piece/proof`. Until it is in, the older ones lie in `D:/WS/isostate-work/scratch/manager/`.)
-
 ## How a version is made
 
-Notes in `packing/notes-X.md`; what is new (`screens/pages/whats_new.rs`, `words/en/screens.toml`); the version in `Cargo.toml` and `Cargo.lock`; `README.md`, "How it stands", written anew from that day's runs; a walk through
-the first minutes (`iso-run view --page start --script crates/app/looks/first_minutes.txt`); later starts and new land lived. Then `gh release create TAG --draft --prerelease --notes-file ...` and `gh workflow run pack.yml -f release=TAG`:
+Notes in `packing/notes-X.md`, begun from those of the last version; what is new (`screens/pages/whats_new.rs`, `words/en/screens.toml`); the version in `Cargo.toml` and `Cargo.lock`; `README.md`, "How it stands", written anew from that day's runs; a walk through
+the first minutes (`iso-run view --page start --script crates/app/looks/first_minutes.txt`, the whole command stands at the head of that file); later starts and new land lived (`prove.sh NAME BEFORE --version`; the older scripts are `later.sh` and `newland.sh`).
+All of it is one commit, "Version X: ...", in `main` and pushed, since GitHub builds what lies there. Then, with a TAG such as v0.17.2, `gh release create TAG --draft --prerelease --notes-file ...` and `gh workflow run pack.yml -f release=TAG`:
 it builds and tries all three systems and hangs the archives on the draft only if every test passed. Then `gh release edit TAG --draft=false`. No person has played on a Mac or on Linux: say so where they are offered.
 
 ## What has surprised us

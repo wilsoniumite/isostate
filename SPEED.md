@@ -59,7 +59,7 @@ what everything costs in a town (470, then 190); half-built houses that look for
 
 1. **The ten cuts,** and one sheet of the day: what follows from last night's board and is asked thousands of times is worked out once a night (`piece/late-day`). A late year goes to about a half.
 2. **Whoever is gone leaves the books and the board** (`piece/what-is-over`, then the second part of `late-day`): purses, promises, lines. A third of the books in every kept year. The first is a fault first and speed second, and changes histories.
-3. **One lease for each landlord in a town.** 975,000 leases stand for 25,600 pairs, and each year adds more (`fields/owners.rs`, `books/act.rs`, `join`).
+3. **One lease for each landlord in a town.** 975,000 leases stand for 25,600 pairs, and each year adds more (`fields/owners.rs`, `books/act.rs`, `join`). `piece/own-country` has it (12f5aa775): measure again when that is in.
 4. **More hands for the long chains:** the villages' pits, the search for ore, the yearly rounds of the promoters; farms that hear town by town.
 5. **Fewer, larger pieces, as families already are.** 3,200 merchant houses have 336,000 shelves for 409 goods in 76 towns, and 15,000 works are mostly small. Alike houses and shops of one town as one row with a count, shelves and works that sleep until something they go by has moved. This changes histories and is a design of its own.
 6. **A good that hardly moves meets once a month** and not once a week. Changes histories.

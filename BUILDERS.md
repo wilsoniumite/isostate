@@ -49,10 +49,13 @@ Your brief says which one you are in. A change that turns out to belong into ano
 | For | a refactor, speed, tidying | whatever changes what anybody decides | a unit, a slip, an order of steps |
 | Who | one agent, one crate or one door | a builder, then a second reader who tries to refute him | whoever merges, or an agent, straight in the merge copy |
 | How long | two hours at the most | cut so that a first useful part is tagged within two hours | |
-| Proof | `tools/alike.sh OLD NEW`, and the smoke tests of that crate. No lives | several kinds of luck against the program it goes into (`tools/lives.sh`, `weigh.py`), by the goals first | one test that fails without it |
+| Proof | `tools/alike.sh OLD NEW`, and the smoke tests of that crate. No lives | several kinds of luck against the program it goes into (`tools/lives.sh`, `weigh.py`), by the goals first | one test that fails without it, and `tools/prove.sh` at the merge as in lane B |
 | Smoke tests, all of them | once, at the merge | once before you hand in, once at the merge | once, at the merge |
 | What you say at the end | the three places where you are least sure: whoever merges reads those | the report, with `refuted`, `left` and `missing` | the commit message |
 | How it lands | as a tag `ready/PIECE-N`, several of them together | as a branch, the parts that stand alone as tags before it | at once |
+
+**How a refactor is proven.** OLD and NEW are two programs. Build once before you change anything, copy `target/release/iso-run.exe` into your scratch folder as OLD, and hold every later build against that one; after a merge of `main` build a new OLD from `main` itself.
+As long as `piece/proof` is not in, a raised `world::FORM` alone makes `alike.sh` say *other*, so neither program may have another number than the other. The smoke tests go by what they try and not by crate: read the list at the head of `crates/app/src/alone/smoke.rs`, and `iso-run check --only WORD` runs those with that word in their name.
 
 `alike.sh` lives a few small countries for some years, so a slip that shows only after decades gets through: the long lives of the night find it. Whoever moves or splits files goes first and alone in that crate, because moved files clash with every open branch.
 

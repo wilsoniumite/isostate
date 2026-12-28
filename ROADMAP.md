@@ -30,10 +30,14 @@ railways, canals and the learned trades. And it showed that founders fill a coun
 
 **Begun on 27 December,** each on a branch `piece/NAME` (`tools/under_way.sh` says how far it is): `new-ground` (who may break land, old prices, horses), `engines` (what a rare hour costs, wind, coal), `what-is-over` (whoever ends pays and is closed),
 `own-country` (people marry by what their own country gives), `late-day` (a late day costs what its people cost), `true-figures` (figures and news tell what happened), `proof` (how a change is proven; `tools/`), `two-shores` (a world with two lands). Take them in first; `own-country` and `what-is-over` before whatever touches `fields`, `people` or `trade`.
+`own-country` stands on `piece/as-many-as-eat` and brings all of it along, so that branch is not merged by itself. Two searches run beside them: `look/basket-*` (what can be cut, joined or made one rule; a plan in steps comes of it) and the reckoning (whether people can work out from the matter system what a thing should cost; a first try of it is to come on `piece/reckoning`).
+What was planned around all this, hour by hour, is in the manager's note of that night, `D:/WS/isostate-work/scratch/night/STATE.md`.
+
+**Then a quiet window, before any of the ten below is begun** (the manager's plan of 28 December): when all of these are in, nobody has a file open, and everything that moves code is done at once, alone, with the same history: `board/pages.rs` cut by who writes there, a crate of its own for the first day, the lines apart from the building yard, `works/together.rs` to `app`, and what the two searches ask of the shape (`read-design.md`, `read-same.md`). The ten begin from the new shape; only silver may come before, together with `engines`.
 
 ## The next ten things
 
-In this order, unless what is begun turns something over. Why each stands where it does is in `open/FIRST.md`; a brief is a page in `.claude/briefs/`. Pages that begin with look- or read- are the findings of the night of 27 December (`OPEN.md` says where they lie).
+In this order, unless what is begun turns something over. `open/FIRST.md` has the same things by how much each stands in the way; here they stand by what has to come before what, so silver, tenth there, is first here. A brief is a page in `.claude/briefs/`. Pages that begin with look- or read- are the findings of the night of 27 December (`OPEN.md` says where they lie).
 
 | | What | Goal | Brief, or where it is described |
 |---|---|---|---|
@@ -50,7 +54,7 @@ In this order, unless what is begun turns something over. Why each stands where 
 
 **Then:** what the state does with the rent it holds for everybody (`look-state.md`, rent_pot_makes_the_debt); the clothier who brings yarn to a cottage and fetches the cloth; works of a later first day (`late_works`); facts that two parts hold (`one_holder`); what sixty reports leave open (`pages_sorted`).
 
-**Order in the code, on days when no builder has those files open:** `board/pages.rs` cut by who writes there, a house with owners, a crate of its own for the first day, the lines apart from the building yard (`read-design.md`, `read-same.md`). Whoever moves files goes first and alone in that crate.
+**Order in the code that is left after the quiet window** (a house with owners, `read-design.md`) waits for days when no builder has those files open. Whoever moves files goes first and alone in that crate.
 
 **What closes the list of features.** Stella, 25 December: "you kind of have to be the one to answer that question". It is closed when each of the four goals has been seen to happen on sensible ground in a country left alone for a hundred years, and when an old land and an empty one on two shores can be played.
 Large ideas of hers are cheapest before that day, and she should be told so. Then comes **the great looking-around**: views drawn by lot over planets, years, seasons and heights, every map, films of what a camera does; whoever looks is told nothing of what others found, two look at the same views apart from each other, and odd maps, which may point at a fault in the
