@@ -81,7 +81,7 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | Her own game | `D:/WS/isostate-work/scratch/hot-lands` | 2.8 million people after 104 years: the only country in which what piles up can be seen. It has no coal, so it is no judge of steam |
 | Plenty | still to be made | whatever goes wrong there cannot be the ground's fault |
 
-`--cut` cuts the coarse planets 1 to 12 round the middles that they offered until 28 December 2026, so these grounds stay the same to the last bit however much the offer learns.
+`--cut` cuts the coarse planets 1 to 12 round the middles that they offered until 28 December 2026, so these grounds stay the same to the last bit however much the offer learns, and `--cut 240,336` is the usual region as it was before that day.
 
 `iso-run worlds` prints the words behind each name. `iso-run lands --world two_shores --to 1775 --out FILE` tells of each land by itself, year by year. Another pair of shores is found with `iso-run shores`; which land is the old one is said with `--old LAT,LON`, how wide the sea is with `--given OPEN_SEA=TIMES`.
 

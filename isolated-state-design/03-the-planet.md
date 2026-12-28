@@ -126,8 +126,8 @@ A region is a rectangle with north at the top, longer from north to south becaus
 | | Kilometres | Towns in 1750 | What it is for |
 |---|---|---|---|
 | **Small** | 120 by 160 | Five or so | A first look, or trying something out. Less trade, and more goods that can never be made |
-| **Usual** | 170 by 238 | About ten, some twenty a century later | Most games. As many towns as a person can know by name |
-| **Large** | 240 by 336, the area of Scotland | Some twenty-five, and far more later | A whole country, for whoever does not mind waiting for its late years |
+| **Usual** | 170 by 238 | About ten, some fifteen after ten years, some twenty after a century | Most games. As many towns as a person can know by name |
+| **Large** | 240 by 336, the area of Scotland | Thirteen to twenty-one were counted, and there are far more later | A whole country, for whoever does not mind waiting for its late years |
 
 Until 28 December 2026 the large one was the usual one. It was chosen before anybody knew what a town costs a day, and half of it serves nearly as well.
 

@@ -36,7 +36,7 @@ macro_rules! setup_help {
     --cut WIDE_KM,TALL_KM
                         so much round the middle of the region that the planet offers. 120,160 has some five
                         towns and is quick. For the coarse planets 1 to 12 it is the ground on which things have
-                        been tried since December 2026, wherever their offer lies now
+                        been tried since December 2026, wherever their offer lies now; 240,336 is their old usual region
     --start KIND        half (half settled, the default), settled or new
     --old LAT,LON       of a half settled region: the land on which this place lies is the old country, from
                         sea to sea, and every other land in the region is empty

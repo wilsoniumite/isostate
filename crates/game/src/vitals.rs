@@ -267,7 +267,8 @@ impl Grew { pub fn times(&self) -> f64 { self.each[1] / self.each[0] } }
 pub fn grew(years: &[Year]) -> Vec<Grew> {
     let Some(last) = years.last() else { return Vec::new() };
     let from = if years.len() > SETTLED { SETTLED - 1 } else { 0 };
-    let mut all: Vec<Grew> = LIST.iter().enumerate().filter(|(_, v)| v.of == Of::Health || v.key == "price_level").filter_map(|(i, what)| {
+    // The clock tells of the computer as much as of the program: whoever begins four builds beside a game would find that its days have grown.
+    let mut all: Vec<Grew> = LIST.iter().enumerate().filter(|(_, v)| (v.of == Of::Health && v.key != "day_seconds") || v.key == "price_level").filter_map(|(i, what)| {
         let each = |y: &Year| {
             let by = match what.per { Per::Itself => Some(1.0), Per::Head => y.get("all_people"), Per::Living => y.get("living") };
             y.values[i].zip(by).filter(|x| x.1 > 0.0).map(|(v, by)| v / by)
