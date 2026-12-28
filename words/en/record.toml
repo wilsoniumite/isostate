@@ -349,7 +349,15 @@
 "measure.loan_rate" = "Interest on secured loans"
 "tip.measure.loan_rate" = "What a year of a loan costs against land or goods that could be sold."
 "measure.venture_rate" = "Interest on venture loans"
-"tip.measure.venture_rate" = "What a year of a loan costs against a plan or a plant. Waiting is in it, and the risk that it fails."
+"tip.measure.venture_rate" = "What a year of a loan costs against a plan or a plant. Waiting is in it, and the risk that it fails. It is the average of the banks that make such loans, and there is no line where none does."
+"measure.banks_open" = "Open banks"
+"tip.measure.banks_open" = "Banks where people can take their savings today, or ask for a loan."
+"measure.banks_lend" = "Banks that lend"
+"tip.measure.banks_lend" = "Open banks that offer secured loans. The interest rate on loans is the average of these alone."
+"measure.banks_venture" = "Banks that make venture loans"
+"tip.measure.banks_venture" = "Open banks that lend on a plan or a plant. The interest rate on venture loans is the average of these alone."
+"measure.lent_anew" = "New bank loans"
+"tip.measure.lent_anew" = "What all banks together lend out in a year, secured or not, to people, businesses and the state."
 
 # ------------------------------------------------------------------ ways
 

@@ -185,6 +185,15 @@ fn banks(c: &Ctx) -> El<Act> {
         if let Some(figure) = c.figure(&[*k], At::Region) { lines.push(Wanted { name: c.w(w), figure, ink: inks::part(i), behind: false }); }
     }
     if !lines.is_empty() { out.push(El::Graph { graph: graph(c, lines, c.run.span, false), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) }); }
+    // A bank that lends no more leaves the mean and does not move it, so beside the rates stands how many still ask one, and how much is lent.
+    let at = |key: &str| c.figure(&[key], At::Region);
+    let now = |key: &str| c.ago(at(key), 0).unwrap_or(0.0);
+    let open = now("banks_open");
+    for (key, many) in [("banks_lend", now("banks_lend")), ("banks_venture", now("banks_venture"))] {
+        let said = if many > 0.0 { Said::new("money.so_many_of").with(Arg::Number(many, Unit::Count)).with(Arg::Number(open, Unit::Count)) } else { Said::new("money.nobody_lends") };
+        out.push(pair(term(c.w(&format!("measure.{key}")), TextLook::Body, tip(format!("measure.{key}")).figure(at(key))), El::Text { text: c.say(&said), look: if many > 0.0 { TextLook::Number } else { TextLook::Bad } }));
+    }
+    out.push(pair(term(c.w("measure.lent_anew"), TextLook::Body, tip("measure.lent_anew").figure(at("lent_anew"))), El::Text { text: c.num(now("lent_anew"), Unit::PoundsAYear), look: TextLook::Number }));
     out.push(fill(El::Table(Table { id: held::name(table, 0, by), heads, rows, row_high: 24.0 })));
     column(6.0, out)
 }

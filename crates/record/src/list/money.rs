@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{Power, ProjectState, WorksLine, WorksState};
+use board::{Power, ProjectState, Who, WorksLine, WorksState};
+use books::Why;
 
 pub(super) const LIST: &[Measure] = &[
     // Pounds a year: what is made, at its price, less the materials and the fuel in it.
@@ -89,6 +90,15 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("savings_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("deposits"), |s, put| rates(s, put, |b| b.pays as f64)),
     Measure::new("loan_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[0] as f64)),
     Measure::new("venture_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[1] as f64)),
+    // What stands behind these rates. A bank that lends no more leaves the mean and does not move it: how many have open doors, how many of them lend on
+    // each, and what all of them have lent anew in a year.
+    Measure::new("banks_open", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |_| true))),
+    Measure::new("banks_lend", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[0] > 0.0))),
+    Measure::new("banks_venture", Unit::Count, Region, Scale::Even, Last, Last, |s, put| put(At::Region, open(s, |b| b.asks[1] > 0.0))),
+    Measure::new("lent_anew", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+        let coin: f64 = s.board.paid.iter().filter(|l| l.from == Who::Banks && l.to != Who::Banks && l.why == Why::Lent).map(|l| l.coin.to_f64()).sum();
+        put(At::Region, (coin * MONTHS_A_YEAR) as f32);
+    }),
 ];
 
 fn beside(much: Option<f32>, many: Option<f32>) -> Option<f32> { both(much, many).filter(|v| v.1 > 0.0).map(|(v, n)| v / n) }
@@ -132,6 +142,8 @@ fn rising(s: &Sight, put: Put, of: impl Fn(&board::ProjectLine) -> f64) {
 fn rates(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
     for (id, b) in s.board.banks.iter().filter(|(_, b)| b.serves() && of(b) > 0.0) { put(At::Bank(id), of(b) as f32); }
 }
+
+fn open(s: &Sight, counts: impl Fn(&board::BankLine) -> bool) -> f32 { s.board.banks.rows().iter().filter(|b| b.serves() && counts(b)).count() as f32 }
 
 fn banks(s: &Sight, put: Put, of: impl Fn(&board::BankLine) -> f64) {
     for (id, b) in s.board.banks.iter().filter(|(_, b)| b.gone.is_none()) { put(At::Bank(id), of(b) as f32); }
