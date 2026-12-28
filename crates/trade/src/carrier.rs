@@ -22,6 +22,7 @@ use board::{Look, Opening, Takes, Tray};
 use cost::roll::{Goes, Roll};
 use books::{BookAct, Why};
 use facts::{Carrier as Kind, Medium, Travels, Ware};
+use judging::{Ahead, Lies};
 use market::{Ask, Bid, Habit};
 use serde::{Deserialize, Serialize};
 
@@ -689,10 +690,14 @@ impl Carrier {
             }
             if !over.is_some() { continue; }
             let l = line(look, self.town, ware);
-            if let Some(p) = l.price.or(l.turned_away.filter(|_| need.is_some())) {
-                // Half worn, at half the price.
-                out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: over, least: p.times(0.5), each: None, what: None });
-            }
+            let Some(ahead) = Ahead::of(&self.habit, &l.seen(), None) else { continue };
+            // He has no work for these, so the last of them goes when as many have worn out with all others. Those that they have in their yards are for sale to nobody, though
+            // each names a price for his own.
+            let goes = l.used.max(l.use_usual).to_f64() / WEEKS_IN_MONTH;
+            let lies = Lies { weeks: if goes > 0.0 { over.to_f64() / goes } else { f64::INFINITY }, grows: 1.0, ..Lies::default() };
+            let waits = self.habit.patience.max(0.0) + self.eats(look, common, *good, 365.0) / ahead.usual.max(1e-9);
+            let least = Price::from_f64(cost::if_kept(look, self.town, *good, ahead, waits, lies)).max(Price(1));
+            out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: over, least, each: None, what: None });
         }
     }
 
@@ -738,6 +743,12 @@ impl Carrier {
         self.buys_steers(look, common, lacks, needed, earns, purse, store, out);
     }
 
+    /// Pounds for the hay that a beast eats in so many days in which it does no work. Nought for a cart.
+    fn eats(&self, look: &Look, common: &Common, good: GoodId, days: f64) -> f64 {
+        let (Some(b), Some((hay, each))) = (common.manger.beast(good), common.manger.hay()) else { return 0.0 };
+        common.manger.costs(hay, |g| price_of(look, self.town, g)).unwrap_or(0.0) * each * b.eats * days
+    }
+
     /// Where an ox costs more than a steer and a winter's work he breaks some in himself, as the farms do (`fields::breed::yokes`). For a steer he gives what an
     /// ox is worth to him less that work, its hay and the wait.
     #[allow(clippy::too_many_arguments)]
@@ -749,8 +760,7 @@ impl Carrier {
             let l = line(look, self.town, ware);
             let Some(costs) = l.slow.or(l.price).or(l.next).map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
             let days = look.given(&YOKE_DAYS);
-            let hay = common.manger.hay().and_then(|(hay, each)| Some(common.manger.costs(hay, |g| price_of(look, self.town, g))? * each * b.eats * days)).unwrap_or(0.0);
-            let work = hay + look.given(&YOKE_HOURS) * wage(look, common, self.town, common.labourer);
+            let work = self.eats(look, common, b.good, days) + look.given(&YOKE_HOURS) * wage(look, common, self.town, common.labourer);
             let (as_good, many) = self.as_good_as_others(look, common, b.good);
             let ox = self.saves(look, common, b.good).min(if many >= lacks { as_good } else { f64::INFINITY });
             let most = ox * maths::exp(-self.habit.patience.max(0.0) * days / 365.0) - work;

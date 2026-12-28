@@ -15,7 +15,7 @@ use base::*;
 use board::{Board, Look, Tray};
 use books::{BookAct, Books, Why};
 use facts::{Catalogue, Task};
-use market::Ask;
+use market::{Ask, Habit};
 use std::collections::BTreeSet;
 
 /// Where something lies that was left of something else.
@@ -107,7 +107,7 @@ pub(crate) fn offer(world: &mut World) -> Tray {
         let least = match last {
             Some((t, g, least)) if (t, g) == (town, good) => least,
             _ => {
-                let least = brought_in(&look, town, good);
+                let least = asks(&look, town, good);
                 last = Some((town, good, least));
                 least
             }
@@ -132,14 +132,17 @@ pub(crate) fn offer(world: &mut World) -> Tray {
     tray
 }
 
-/// What bringing in a measure of it costs in a town that trades it today. None on other days,
-/// and where the town is no more.
-fn brought_in(look: &Look, town: TownId, good: GoodId) -> Option<Price> {
+/// What a household asks for a measure of it in a town that trades it today: what it is worth to keep it ([`cost::if_kept`]), and no less than bringing it in costs. None on
+/// other days, and where the town is no more.
+fn asks(look: &Look, town: TownId, good: GoodId) -> Option<Price> {
     look.board.towns.get(town).filter(|t| t.gone.is_none())?;
     if !look.meets(town, look.facts.find.good_ware[good]) { return None; }
     let hauler = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0)?;
     let hours = matter::PICKS_UP * look.facts.goods[good].weight_t;
-    Some(Price::from_f64(hours * cost::wage(look, town, hauler)).max(Price(1)))
+    let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
+    let ahead = judging::Ahead::of(&usual, &look.board.wares[(town, look.facts.find.good_ware[good])].seen(), None);
+    let kept = ahead.map_or(0.0, |a| cost::if_kept(look, town, good, a, usual.patience.max(0.0), cost::lies(look, town, good)));
+    Some(Price::from_f64((hours * cost::wage(look, town, hauler)).max(kept)).max(Price(1)))
 }
 
 /// Whoever takes over what somebody had takes over the heap in the yard as well.
