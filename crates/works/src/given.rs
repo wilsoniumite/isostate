@@ -236,9 +236,6 @@ base::givens! { pub GIVENS:
     FIRST_BUDGET = 1000.0, "hours a year", Unchecked, "facts/people/wants.toml: 1,100 for a grown person's share";
     /// Hours of a carter and his horse for a tonne and a kilometre, before there is a rate.
     FIRST_CART = 1.0, "hours a tonne and kilometre", WorkedOut, "TOY.md: a tonne costs a carter some 22 hours over 22 kilometres";
-    /// A good goes to the next town of the old country where the cart costs no more than so much of
-    /// its price.
-    SENT_FOR = 0.5, "share", Chosen, "a guess: for a gap of half the price somebody loads a cart, and nobody has twice the price of his neighbour for long";
     /// How much longer the road from town to town is than the flight of a crow.
     WINDS = 1.25, "ratio", Unchecked, "usual for country roads; `towns` goes by the same";
     /// How sharply the makers of an old country choose between two ways: at 7 of one that costs a tenth
@@ -247,8 +244,6 @@ base::givens! { pub GIVENS:
     SHARPLY = 7.0, "power", Chosen, "a guess";
     /// Under this part beside the cheapest a way is no way of the country.
     HARDLY = 0.05, "share", Chosen, "a guess";
-    /// How a master's household lives beside a landlord's.
-    MASTERS_LIVE = 0.5, "share", Unchecked, "from memory of Massie's table of 1759: gentlemen some 300 pounds a year, master manufacturers and merchants 100 to 200";
     /// The holes that are seen on the first day are those of so many years.
     OLD_HOLES = 8.0, "years", Chosen, "a guess: small pits are filled again from the next one";
     /// Years for which people had dug on the first day what somebody always pays for.

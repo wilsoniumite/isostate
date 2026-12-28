@@ -15,7 +15,7 @@
 
 use crate::World;
 use crate::ear::{Ear, Heard};
-use crate::paid::{Crowd, Passed, key_of};
+use crate::paid::{Crowd, Passed};
 use crate::wares::{Figures, Flow};
 use crate::weighed::{Digs, Lots, Scales, Weighed};
 use base::*;
@@ -40,7 +40,7 @@ fn in_turn<A: Sync>(trays: &[Tray], list: impl Fn(&Tray) -> &[(Party, u32, A)], 
             let one = |(i, (who, ..)): (usize, &(Party, u32, A))| {
                 let luck = match last {
                     Some((before, luck)) if before == *who => luck,
-                    _ => chance.who(key_of(board, *who)).draw(),
+                    _ => chance.who(board.key_of(*who)).draw(),
                 };
                 last = Some((*who, luck));
                 Turn { luck, tray: n as u32, at: (k * AT_ONCE + i) as u32 }

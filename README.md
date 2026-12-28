@@ -190,6 +190,7 @@ Whoever is going to write something also reads `BUILDERS.md`, and for the facts
 | How prices come about | `crates/market` |
 | What one kind of actor does | that one of the nine parts, and no other |
 | The order of a day | `crates/world` |
+| How a country stands when it opens | `crates/first_day` |
 | A map view or a graph | `crates/views` |
 | A page on the screen | `crates/screens/src/pages/` |
 | How a thing looks | `crates/drawn` for its shape and colour, `crates/draw` for light, snow and the season. A new kind of thing begins in the list of `crates/kit` |
