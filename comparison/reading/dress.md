@@ -1,7 +1,8 @@
 # What people wore, and what it took: for `facts/goods/cloth.toml`
 
 Read on 28 December 2026 by whoever built `cloth`. "The source" means that its text was open; "abstract" and "search" that no more was seen than a summary of it
-or what a search showed of the page. Not checked by a second reader. Nearly all of it is England's.
+or what a search showed of the page. A second reader opened the Hungarian pages and Harvey's article
+and found in them what is said here; the rest is not checked. Nearly all of it is England's.
 
 | What | Value | When, where | Source | Opened |
 |---|---|---|---|---|
@@ -20,6 +21,7 @@ or what a search showed of the page. Not checked by a second reader. Nearly all 
 | The same | 5 to 12; 16; some 20 | tanners of today | search | search |
 | Woollen cloth for skins | two yards of strouds for three buckskins or six doeskins | Cherokee trade, 1 November 1751 | price list, in teachtnhistory.org | search |
 | Hours for a milking goat | 34.7 a year, seven tenths of them milking, 25 heads an hour, 305 days | United States, 1989 | R. Appleman, in ATTRA, *Dairy Goats: Sustainable Production* | search |
+| The same, for herds of a hundred | 22 and 13.6 a year | United States, budgets of Pennsylvania State and of Rutgers | in the same guide of ATTRA, which sets them beside Appleman's | search |
 | Milk of an unimproved goat | 150 kg in 211 days | domestic Balkan goats | *Production characteristics of domestic Balkan goats* | search |
 | Why there were few goats | they ate young trees; landlords forbade them; of the county reports of 1794 to 1796 on Wales two name goats, and both say they were fewer | Wales; the woods of the Highlands | [Sublime Wales](https://sublimewales.wordpress.com/what-they-wrote-about/perceptions-of-wales/goats/); J. M. Lindsay, Agricultural History Review 25 (1977) | the source; search |
 | Sheep | 16.6 million | Great Britain, 1741 | a chronology, [Anglo-Celtic Connections](https://anglo-celtic-connections.blogspot.com/2012/07/agricultural-records-in-britain18th.html) | search |
