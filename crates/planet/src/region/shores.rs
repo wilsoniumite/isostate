@@ -9,7 +9,7 @@
 //!
 //! No rule of a game asks for it. `iso-run shores` does, for whoever looks for ground to try things on.
 
-use super::card::{PITS_REACH_M, bears, refusal, slope, under};
+use super::card::{PITS_REACH_M, bears, ploughs, refusal, under};
 use super::{Sheet, off_the_poles, reaches_km, rectangle};
 use crate::place::{V3, climate, dot, lat_lon, rain_of, v3, warmth_of};
 use crate::{Climate, LatLon, Planet, Region, Water, Way};
@@ -152,7 +152,7 @@ fn look(planet: &Planet, all: &Catalogue, ask: &ShoresAsk, p: usize) -> Seen {
 /// How good a point is for grain, 0 to 1.
 fn farm(planet: &Planet, all: &Catalogue, ask: &ShoresAsk, p: usize) -> f64 {
     if planet.skin.water[p] != Water::Dry || !ask.grain.iter().any(|c| bears(planet, p, &all.crops[*c].limits)) { return 0.0; }
-    planet.skin.soil[p] as f64 * (1.0 - maths::ease(0.06, 0.28, slope(planet, p)))
+    ploughs(planet, p)
 }
 
 /// Writes each bed at the points nearest to its middle.

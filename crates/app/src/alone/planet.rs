@@ -129,6 +129,7 @@ fn look(args: &mut Args) -> Result<(), String> {
         None => {
             about(&planet, &facts, &words);
             offer(&planet, &region, &facts, &words);
+            years_there(&planet, &region, &facts, &shelf);
         }
         Some([lat, lon]) => place(&planet, LatLon { lat: *lat, lon: *lon }, &facts),
         Some(_) => return Err("--at wants LAT,LON".to_string()),
@@ -215,6 +216,15 @@ fn offer(planet: &Planet, region: &Region, facts: &Catalogue, words: &Words) {
     println!("  goods that can never be made here: {}", never.len());
     for (good, why) in &never { println!("    {:<24} {}", facts.goods[*good].name, names.say(why)); }
     for warning in card.warnings.iter().chain(&card.refused) { println!("  ! {}", names.say(warning)); }
+}
+
+/// What the page of beginnings says of a half settled region of 1750, by the games on this shelf.
+fn years_there(planet: &Planet, region: &Region, facts: &Catalogue, shelf: &game::Shelf) {
+    let card = planet.card(region, facts);
+    let people = game::pace::people(card.area_km2 * card.land_share, &board::Beginning::default());
+    let pace = game::Pace::of(&shelf.games());
+    println!("  about {:.0},000 people in 1750; a year takes {:.0} s then and {:.0} s in 1850 on this computer, the first hundred years {:.1} h", people / 1000.0, pace.after(people, 0), pace.after(people, 100), pace.years(people, 100) / 3600.0);
+    println!("  reckoned from {}", match pace.lived() { 0 => "how quick this computer is".to_string(), n => format!("{n} years of the games on this shelf") });
 }
 
 fn place(planet: &Planet, at: LatLon, facts: &Catalogue) {

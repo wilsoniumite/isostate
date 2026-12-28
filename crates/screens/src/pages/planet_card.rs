@@ -84,12 +84,13 @@ pub(crate) fn region(st: &State) -> El<Act> {
         row(6.0, all)
     };
     let Some(r) = &g.region else {
-        return column(6.0, vec![term(st.w("region"), TextLook::Heading, tip("region")), small(st.w(if g.reckoning() { "region.looking" } else { "region.pick" })), tools(Vec::new())]);
+        return column(6.0, vec![term(st.w("region"), TextLook::Heading, tip("region")), super::sizes::names(st), small(st.w(if g.reckoning() { "region.looking" } else { "region.pick" })), tools(Vec::new())]);
     };
     let [wide, tall] = g.region_km().unwrap_or([0.0, 0.0]);
     let sized = |w: f64, t: f64| Act::StretchRegion([r.middle.lat, r.middle.lon, w.max(20.0), t.max(20.0)]);
     let top = vec![
         row(8.0, vec![fill(term(st.w("region"), TextLook::Heading, tip("region"))), small(st.say(&Said::new("region.size").with(Arg::Number(wide, Unit::Kilometres)).with(Arg::Number(tall, Unit::Kilometres))))]),
+        super::sizes::names(st),
         row(4.0, vec![
             tipped(st.w("region.narrower"), sized(wide / 1.15, tall), tip("region.shape")),
             tipped(st.w("region.wider"), sized(wide * 1.15, tall), tip("region.shape")),
@@ -120,6 +121,7 @@ pub(crate) fn region(st: &State) -> El<Act> {
     for w in large { out.push(El::Panel { pad: 8.0, kid: Box::new(El::Text { text: st.say(w), look: TextLook::Bad }) }); }
 
     let n = |v: f64, u: Unit| st.words.number(v, u);
+    out.push(super::sizes::of_the_region(st));
     out.push(pair(term(st.w("region.land"), TextLook::Body, tip("region.land").number(c.land_share, Unit::Share)), body(n(c.area_km2 * c.land_share, Unit::SquareKm))));
     out.push(gauge(c.land_share, inks::part(2), 6.0));
     out.push(pair(term(st.w("region.highest"), TextLook::Body, tip("region.highest").part("region.mean_high", c.mean_m, Unit::Metres)), body(n(c.highest_m, Unit::Metres))));

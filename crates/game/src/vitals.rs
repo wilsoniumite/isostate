@@ -75,6 +75,8 @@ pub static LIST: &[Vital] = &[
     v("coin_lies", Of::Guard, Per::Itself),
     // Seconds of one processor for a day of this country. Others at work on the computer make them up to twice as many, though far less than those by the clock.
     v("thread_seconds", Of::Health, Per::Head),
+    // Seconds by the clock for a day, while it is worked out and shown. From these the page on which a game begins says what a year will take (`pace`).
+    v("day_seconds", Of::Health, Per::Head),
     // Megabytes of the state that is kept at the end of the year, before they are pressed.
     v("year_mb", Of::Health, Per::Head),
     // Families, works, firms, merchants, sites, banks and towns that are there today, and what the books have for them: rows, those that stand, and those that belong
@@ -103,15 +105,20 @@ pub struct Counted {
     pub bytes: Option<usize>,
     /// Seconds of all threads for a day, on the mean of those lived since this was last counted.
     pub seconds: Option<f64>,
+    /// And seconds by the clock.
+    pub by_the_clock: Option<f64>,
 }
 
 /// Counts from one year's end to the next.
 #[derive(Clone, Copy, Debug)]
-pub struct Counting { since: Day, worked: Option<f64> }
+pub struct Counting { since: Day, worked: Option<f64>, clock: f64 }
 
 impl Counting {
     /// From the evening on which a world is there to be lived on. Like [`Counting::year`] it is called on the threads that the world works on.
-    pub fn begin(world: &World) -> Counting { Counting { since: world.today(), worked: worked() } }
+    pub fn begin(world: &World) -> Counting { Counting { since: world.today(), worked: worked(), clock: 0.0 } }
+
+    /// A day has taken so many seconds by the clock. What a slow speed makes it wait before the next one is none of them.
+    pub fn day(&mut self, seconds: f64) { self.clock += seconds; }
 
     /// `aside` are seconds that the same threads worked meanwhile for somebody else than the world.
     pub fn year(&mut self, world: &World, bytes: Option<usize>, aside: f64) -> Counted {
@@ -119,8 +126,9 @@ impl Counting {
         let now = worked();
         let days = world.today() - self.since;
         let seconds = now.zip(self.worked).filter(|_| days > 0).map(|(b, a)| (b - a - aside).max(0.0) / f64::from(days));
+        let by_the_clock = Some(self.clock / f64::from(days.max(1))).filter(|s| *s > 0.0);
         let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);
-        let counted = Counted { day: world.today(), counts: world.counts(), works_run, bytes, seconds };
+        let counted = Counted { day: world.today(), counts: world.counts(), works_run, bytes, seconds, by_the_clock };
         // Counting itself is no part of the next year.
         *self = Counting::begin(world);
         counted
@@ -162,6 +170,7 @@ impl Year {
             "dearest" => dearest.map(|d| d.0),
             "coin_lies" => figure("coin_stuck", At::Region).zip(figure("money_base", At::Region)).filter(|c| c.1 > 0.0).map(|(stuck, all)| stuck / all),
             "thread_seconds" => c.seconds,
+            "day_seconds" => c.by_the_clock,
             "year_mb" => c.bytes.map(|b| b as f64 / 1e6),
             "living" => Some(c.counts.living as f64),
             key => books(key, &c.counts.purses, "purse").or(books(key, &c.counts.stores, "store")).or(books(key, &c.counts.promises, "promise")).map_or_else(|| figure(key, At::Region), |n| Some(n as f64)),
@@ -219,6 +228,19 @@ pub fn put(path: &Path, year: &Year) -> io::Result<()> {
         for l in rows.lines().filter(|l| l.split(',').next().and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| y < year.year)) { text.extend([l, "\n"]); }
     }
     std::fs::write(path, text + &year.line())
+}
+
+/// The years that a file tells of: which, how many people there were, and the seconds by the clock that a day took them.
+pub fn days(path: &Path) -> Vec<(i32, f64, f64)> {
+    let there = std::fs::read_to_string(path).unwrap_or_default();
+    let mut lines = there.lines();
+    let columns: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
+    let [Some(year), Some(people), Some(day)] = ["year", "all_people", "day_seconds"].map(|k| columns.iter().position(|c| *c == k)) else { return Vec::new() };
+    lines.filter_map(|l| {
+        let cells: Vec<&str> = l.split(',').collect();
+        let number = |i: usize| cells.get(i).and_then(|c| c.parse::<f64>().ok());
+        Some((number(year)? as i32, number(people)?, number(day)?))
+    }).collect()
 }
 
 // ---------------------------------------------------------------- what grew

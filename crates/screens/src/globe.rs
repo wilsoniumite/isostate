@@ -8,7 +8,7 @@ use crate::later::{Come, Later, take};
 use base::*;
 use facts::Catalogue;
 use game::{KeptPlanet, Shelf};
-use planet::{Glimpse, LatLon, Planet, Region, RegionCard, Settings, Watch};
+use planet::{Glimpse, LatLon, Planet, Region, RegionCard, Settings, Size, Watch};
 use scene::ball::{self, Ball, BallEye, BallLayer};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -105,6 +105,17 @@ struct Drawn { planet: usize, age: Option<usize>, layer: BallLayer, heights: f32
 /// What one gets with a region, and what will never be made there.
 pub(crate) struct OfRegion { pub card: RegionCard, pub never: Vec<(GoodId, Said)> }
 
+/// How the region came to lie where it lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Came {
+    /// The game looked for it.
+    Offered,
+    /// The player put it down, or moved it, as large as one that is offered.
+    Put,
+    /// Drawn or stretched: as large as the player wanted it.
+    Drawn,
+}
+
 /// What the pointer has taken hold of.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) enum Hold {
@@ -151,6 +162,9 @@ pub(crate) struct Globe {
     coming: Option<(Drawn, Later<Ball>)>,
 
     pub region: Option<Region>,
+    pub came: Came,
+    /// Of this size a region is offered or put down.
+    pub size: Size,
     pub of_region: Option<OfRegion>,
     asked_region: Option<Region>,
     region_coming: Option<Later<OfRegion>>,
@@ -194,6 +208,8 @@ impl Globe {
             drawn: None,
             coming: None,
             region: None,
+            came: Came::Offered,
+            size: Size::Usual,
             of_region: None,
             asked_region: None,
             region_coming: None,
@@ -394,31 +410,45 @@ impl Globe {
         self.region_coming = None;
         self.offer_coming = None;
     }
-    pub fn set_region(&mut self, region: Region, clock: f64) {
+    pub fn set_region(&mut self, region: Region, came: Came, clock: f64) {
         if self.region.as_ref() != Some(&region) { self.region_moved = clock; }
         self.region = Some(region);
+        self.came = came;
     }
+    /// Another size: the best place for it, or round the place that the player has chosen.
+    pub fn resize(&mut self, size: Size, facts: &Arc<Catalogue>) {
+        self.size = size;
+        match &self.region {
+            Some(r) if self.came != Came::Offered => self.pick_region(r.middle),
+            _ => self.offer(facts),
+        }
+    }
+    /// The size that the region has by name, if it has one.
+    pub fn sized(&self) -> Option<Size> { (self.region.is_none() || self.came != Came::Drawn).then_some(self.size) }
     /// The region of a game that is on its way: nothing else is offered in its place.
     pub fn hold_region(&mut self, region: Option<Region>) {
         self.offered = true;
         self.offer_coming = None;
         // Its card is not asked for: the computer has a region to make ready.
         self.asked_region = region.clone();
+        // As it stands already, or that of a kept game, whose size nobody knows by name.
+        if self.region != region { self.came = Came::Drawn; }
         self.region = region;
     }
     /// Back on the page of planets, the card is written after all.
     pub fn look_again(&mut self) { if self.of_region.is_none() { self.asked_region = None; } }
     pub fn offer(&mut self, facts: &Arc<Catalogue>) {
         let Some(planet) = self.planet.clone() else { return };
-        let facts = facts.clone();
+        let (facts, size) = (facts.clone(), self.size);
         self.turns = true;
-        self.offer_coming = Some(Later::start(move || planet.offer(&facts)));
+        self.offer_coming = Some(Later::start(move || planet.offer(&facts, size)));
     }
-    /// A region of the usual size round a click, grown until it holds enough land.
+    /// A region of the size that was chosen round a click, grown until it holds enough land.
     pub fn pick_region(&mut self, at: LatLon) {
         let Some(planet) = self.planet.clone() else { return };
+        let size = self.size;
         self.turns = false;
-        self.offer_coming = Some(Later::start(move || planet.region_at(at)));
+        self.offer_coming = Some(Later::start(move || planet.region_at(at, size)));
     }
 
     /// The card is written while the region is held still, and not at every step of a drag.
@@ -434,7 +464,7 @@ impl Globe {
             && self.hold.is_none()
         {
             if self.turns { self.to.at = region.middle; }
-            self.set_region(region, clock);
+            self.set_region(region, if self.turns { Came::Offered } else { Came::Put }, clock);
             new = true;
         }
         if let Some(of) = take(&mut self.region_coming) {
@@ -577,7 +607,7 @@ impl Globe {
                 Some(Region::rectangle(middle, wide, tall))
             }
         };
-        if let Some(new) = new { self.set_region(new, clock); }
+        if let Some(new) = new { self.set_region(new, match hold { Hold::Region { .. } if self.came != Came::Drawn => Came::Put, _ => Came::Drawn }, clock); }
     }
 }
 

@@ -40,6 +40,7 @@ pub(crate) mod planet_card;
 pub(crate) mod questions;
 pub(crate) mod rules;
 pub(crate) mod settings;
+mod sizes;
 pub(crate) mod start;
 pub(crate) mod story;
 pub(crate) mod surprise;
@@ -65,7 +66,7 @@ use base::*;
 use board::{Board, Thing};
 use draw::{Frame, Painter, Rect, Shown, Sun};
 use facts::Catalogue;
-use game::{KeptGame, Player, Shelf};
+use game::{KeptGame, Pace, Player, Shelf};
 use record::{At, Figure, Record, Sight};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -138,6 +139,9 @@ pub(crate) struct State {
     /// The small pictures of planets, settings and games.
     pub gallery: crate::gallery::Gallery,
     pub begin: beginning::Choices,
+    /// What a year takes on this computer.
+    pub pace: Option<Pace>,
+    pub pace_coming: Option<Later<Pace>>,
     pub behind: start::Behind,
     pub run: Option<Running>,
     pub games: Vec<KeptGame>,
@@ -177,6 +181,7 @@ impl Inside {
         let games = shelf.games();
         let behind = start::Behind::begin(&games);
         let globe = Globe::new(shelf.planets());
+        let pace_coming = Some(pace_of(&games));
         let st = State {
             words: Arc::new(words),
             tongues,
@@ -211,6 +216,8 @@ impl Inside {
             globe,
             gallery: Default::default(),
             begin: beginning::Choices::default(),
+            pace: None,
+            pace_coming,
             behind,
             run: None,
             games,
@@ -319,6 +326,12 @@ fn choose_inks(settings: &Settings) {
     views::colour::choose(dark, settings.apart);
 }
 
+/// Read out of the games that were kept, away from the thread that draws.
+pub(crate) fn pace_of(games: &[KeptGame]) -> Later<Pace> {
+    let games = games.to_vec();
+    Later::start(move || Pace::of(&games))
+}
+
 /// Earth's own physics, with everything that can be made by it.
 fn work_out_physics() -> Result<Arc<Catalogue>, String> { facts_for(&facts::Here::default()) }
 
@@ -357,6 +370,7 @@ impl State {
     /// Is something being worked out on another thread that will have to be taken in?
     fn waits(&self) -> bool {
         matches!(self.physics, Physics::Coming(_))
+            || self.pace_coming.is_some()
             || self.globe.waits()
             || self.gallery.waits()
             || self.behind.waits()
@@ -386,6 +400,7 @@ impl State {
                 crate::later::Come::Never => { self.physics = Physics::Broken(String::new()); new = true; }
             }
         }
+        if let Some(pace) = crate::later::take(&mut self.pace_coming) { self.pace = Some(pace); new = true; }
         let facts = self.facts().cloned();
         if facts.is_some() && let Some(n) = self.globe.wanted.take() { self.act(Act::Ready(n)); new = true; }
         new |= self.globe.take_in(facts.as_ref(), self.clock);
