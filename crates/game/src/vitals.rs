@@ -86,6 +86,9 @@ pub static LIST: &[Vital] = &[
     v("built_in_lanes", Of::Guard, Per::Head),
     v("left_in_streets", Of::Guard, Per::Head),
     v("left_in_lanes", Of::Guard, Per::Head),
+    // Of a thousand people who sleep in the streets of a town, how many died in the year, and of a thousand on the land.
+    v("dead_in_streets", Of::Guard, Per::Itself),
+    v("dead_on_land", Of::Guard, Per::Itself),
     // Of the good that is dearest beside what it costs and once went for, how many times that. Its name stands in the last column.
     v("dearest", Of::Guard, Per::Itself),
     // Of all coin, the share that has not moved for a year where it should.
@@ -197,6 +200,8 @@ impl Year {
             "built_in_lanes" => Some(c.dwelling.finished[1]),
             "left_in_streets" => Some(c.dwelling.given_up[0]),
             "left_in_lanes" => Some(c.dwelling.given_up[1]),
+            "dead_in_streets" => Some(c.dwelling.died[0]),
+            "dead_on_land" => Some(c.dwelling.died[1]),
             "dearest" => dearest.map(|d| d.0),
             "coin_lies" => figure("coin_stuck", At::Region).zip(figure("money_base", At::Region)).filter(|c| c.1 > 0.0).map(|(stuck, all)| stuck / all),
             "thread_seconds" => c.seconds,

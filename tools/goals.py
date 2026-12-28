@@ -59,6 +59,8 @@ FIGURES = [
         ('rooms finished in the lanes', key('built_in_lanes'), ENDS, '{:,.0f}', 0),
         ('rooms given up in the streets', key('left_in_streets'), ENDS, '{:,.0f}', 0),
         ('rooms given up in the lanes', key('left_in_lanes'), ENDS, '{:,.0f}', 0),
+        ('deaths a thousand, in the streets', key('dead_in_streets'), MEAN, '{:.1f}', -1),
+        ('deaths a thousand, on the land', key('dead_on_land'), MEAN, '{:.1f}', -1),
         ('dearest good, times its cost', key('dearest'), ENDS, '{:.0f}', -1),
         ('coin that lies still', key('coin_lies'), ENDS, '{:.1%}', -1),
     ]),
