@@ -20,6 +20,7 @@
 //! | `seed` | the corn that is kept back for the next sowing, bought, lent or eaten |
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
+//! | `breaks` | new ground: who breaks it, with which hours, and when it is a field |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
 //! | `hands` | wages in corn, where there is more of it than of coin |
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
@@ -27,6 +28,7 @@
 //! | `week` | the town's week: prices, work to come, what to send for |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `breed` | whether a grown young beast stays in the herd or is sold |
+//! | `feed` | what a beast is worth its corn for, and how much of it is kept back |
 //! | `winter` | what the herds live on while no grass grows, and where they go for it |
 //! | `forest` | who holds a wood, and for how long he can wait |
 //! | `dairy` | what is made up at the farm because it would not keep |
