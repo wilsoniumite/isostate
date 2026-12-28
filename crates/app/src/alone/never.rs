@@ -150,13 +150,18 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let to: Option<i32> = args.text("to")?.map(|y| y.parse::<i32>().map_err(|e| format!("--to {y}: {e}"))).transpose()?;
     let how = How { years: args.number("years", 20)?, all: args.flag("all"), only: args.text("only")?, out: args.text("out")?.map(PathBuf::from) };
     let asks = args.number("asks", 5)?;
+    let put_away = args.text("take-up")?;
+    // Elsewhere a game is named so. Together with one of the other two it says where that country lies.
+    let folder = if folder.is_none() && to.is_none() && put_away.is_none() { args.text("game")?.map(PathBuf::from) } else { folder };
     if let Some(folder) = folder {
         args.done()?;
         return of_a_game(&folder, state, asks, &how);
     }
+    // Asked before a planet is made for nothing.
+    if to.is_none() && put_away.is_none() { return Err("which country? The folder of a game, --take-up FILE, or --to YEAR to live one".to_string()); }
+    if let Some(file) = put_away { args.put_back("take-up", &file); }
     let setup = Setup::from(args)?;
     args.done()?;
-    if to.is_none() && setup.take_up.is_none() { return Err("which country? The folder of a game, --take-up FILE, or --to YEAR to live one".to_string()); }
     let mut world = begin(&setup)?;
     let mut counts = Counts::begin(&world, None);
     if let Some(told) = setup.take_up.as_deref().map(beside).filter(|f| f.exists()) {
@@ -268,12 +273,20 @@ impl<'a> Seen<'a> {
         rank(a) > rank(b)
     }
 
+    /// Since when somebody could sow or keep what gives a good. Whether it would thrive is for the farmer to say.
+    fn from_the_land(&self, good: GoodId) -> Result<i32, Gate> {
+        let crops = self.facts.crops.iter().filter(|(_, c)| c.gives.iter().any(|g| g.0 == good)).map(|c| &c.1.knows);
+        let herds = self.facts.herds.iter().filter(|(_, h)| h.leaves().any(|g| g == good)).map(|h| &h.1.knows);
+        let all: Vec<BTreeSet<IdeaId>> = crops.chain(herds).map(|k| k.iter().copied().collect()).collect();
+        all.iter().filter_map(|k| self.known(k)).min().ok_or_else(|| all.iter().filter_map(|k| self.lacks_idea(k)).min_by_key(|i| self.facts.ideas[*i].year).map_or(Gate::None, Gate::Idea))
+    }
+
     /// Of every good the year since which it could be had. What was ever made could be since then at the latest; the rest follows from what goes into it, until nothing changes any more.
     fn could_be_had(&self) -> Vec<Result<i32, Gate>> {
         let ores = self.ores_here();
         let mut good: Vec<Result<i32, Gate>> = self.facts.goods.ids().map(|g| match self.made(g).keys().next() {
             Some(y) => Ok(*y),
-            None => match self.facts.ores.iter().find(|(_, o)| o.good == g && !o.is_old()) { Some((o, _)) if !ores.contains(&o) => Err(Gate::Ground(o)), _ => Err(Gate::None) },
+            None => match self.facts.ores.iter().find(|(_, o)| o.good == g && !o.is_old()) { Some((o, _)) if !ores.contains(&o) => Err(Gate::Ground(o)), _ => self.from_the_land(g) },
         }).collect();
         loop {
             let mut better = false;
@@ -453,7 +466,8 @@ impl<'a> Seen<'a> {
         let of = self.sort_of(good);
         let mut line = Line { of, name: g.name.clone(), could: self.good[good.index()].as_ref().ok().copied(), was, much: made.values().next_back().map_or(String::new(), |x| format!("{} in the last year", few(*x))), gate: Gate::None, says: String::new(), size: 0.0 };
         if was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
-        if let Err(why) = &self.good[good.index()] { line.gate = why.clone(); return line; }
+        if let Err(why) = &self.good[good.index()] { line.gate = if *why == Gate::None { Gate::Says("nobody knows how it could be had".into()) } else { why.clone() }; return line; }
+        if self.facts.find.raw[good] && !self.facts.ores.iter().any(|(_, o)| o.good == good) { line.gate = Gate::Says("nobody grows or keeps it here".into()); return line; }
         let who = self.would_give(good);
         let (most, many) = who.values().fold((0.0f64, 0.0), |a, x| (a.0.max(x.0), a.1 + x.1));
         let vain = self.asked_in_vain(good, never);
@@ -493,7 +507,6 @@ impl<'a> Seen<'a> {
             else if many + vain <= 0.0 { self.for_a_way(good).map_or(Gate::Says("nobody asks for it".into()), Gate::Way) }
             else if most > 0.0 && least > most { Gate::Dear(main) }
             else if let Some((stops, says)) = founders() { line.says = format!("{}; {says}", line.says); if stops.starts_with("costs more") { Gate::Dear(main) } else { Gate::Says(stops) } }
-            else if g_of_the_land(self.facts, good) { Gate::Says("no farm, wood or pit gives it".into()) }
             else { Gate::Says("only hands at home could make it, and nobody does".into()) };
         line
     }
@@ -705,7 +718,8 @@ impl<'a> Seen<'a> {
                 gives = gives.max(l.keenest().unwrap_or(0.0));
             }
             line.says = format!("hours a day in the last month: {} offered, {} taken, {} asked for in vain; the cheapest not taken {}, the keenest would give {gives:.3}; {} years of school and {} beside a master", few(offered), few(taken), few(lacking), if asks.is_finite() { format!("{asks:.3}") } else { "none".into() }, t.school_years, t.work_years);
-            if line.was.is_some_and(|w| w[1] >= self.years[1] - never) || line.could.is_none() { return line; }
+            if line.was.is_some_and(|w| w[1] >= self.years[1] - never) { return line; }
+            if line.could.is_none() { line.gate = Gate::Says("there is no work for one yet".into()); return line; }
             line.gate = Gate::Says(if lacking > 0.0 && offered <= 0.0 { "it is asked for, and nobody has learnt it" } else if offered > 0.0 && lacking > 0.0 { "those who offer and those who ask do not come together" } else if offered > 0.0 { "offered, and nobody asks for it" } else { "nobody asks for it, and nobody has learnt it" }.to_string());
             line
         }).collect();
@@ -800,7 +814,6 @@ fn because(w: WhyNot) -> &'static str {
     match w { WhyNot::NotThought => "nobody has given it a thought", WhyNot::TooDear => "it would not pay", WhyNot::Unskilled => "nobody is good enough at it", WhyNot::OldStands => "the old plant is still good", WhyNot::Waits => "they want it and wait", WhyNot::Law => "a law keeps the work for people" }
 }
 fn ends(years: &BTreeMap<i32, f64>) -> Option<[i32; 2]> { Some([*years.keys().next()?, *years.keys().next_back()?]) }
-fn g_of_the_land(facts: &Catalogue, good: GoodId) -> bool { facts.find.raw[good] }
 
 fn few(x: f64) -> String {
     if x == 0.0 { "0".into() } else if x.abs() >= 1000.0 { let n = format!("{x:.0}"); let mut out = String::new(); for (i, c) in n.chars().enumerate() { if i > 0 && (n.len() - i) % 3 == 0 && c != '-' && !out.ends_with('-') { out.push(','); } out.push(c); } out } else if x.abs() >= 10.0 { format!("{x:.0}") } else if x.abs() >= 0.1 { format!("{x:.2}") } else { format!("{x:.1e}") }
@@ -823,6 +836,17 @@ impl Seen<'_> {
             Gate::Says(s) => s.clone(),
         }
     }
+    /// Everything, the goods first and in their order.
+    fn lines(&self, years: i32) -> Vec<Line> {
+        let mut all: Vec<Line> = self.facts.goods.ids().map(|g| self.of_good(g, years)).collect();
+        for more in [self.makings(years), self.ways(years), self.ideas(years), self.trades(years), self.builds(years), self.laws()] { all.extend(more); }
+        all
+    }
+    /// On the list is what could be for so many years, and either never was or has not been for as long. Of companies it is told as soon as one has come to nothing.
+    fn is_long(&self, l: &Line, years: i32) -> bool {
+        let ago = |year: i32| self.years[1] - year >= years;
+        l.gate != Gate::None && (l.of == Of::Company || l.could.is_some_and(ago) && l.was.is_none_or(|w| ago(w[1])))
+    }
     /// Where a chain of things that wait for one another ends. The goods stand first among the lines, in their order.
     fn root(&self, g: &Gate, all: &[Line]) -> Gate {
         let mut at = g.clone();
@@ -843,19 +867,11 @@ fn tell(s: &Seen, how: &How) -> Result<(), String> {
     let facts = s.facts;
     let end = s.last.today();
     println!("{} people in {} towns on {}, seen since {}{}", s.last.board().towns_alive().map(|t| u64::from(t.1.everybody())).sum::<u64>(), s.last.board().towns_alive().count(), written(end), s.years[0], if s.record.is_none() { ". There is no record beside it: what was and is no more cannot be told" } else { "" });
-    let mut all: Vec<Line> = facts.goods.ids().map(|g| s.of_good(g, how.years)).collect();
-    all.extend(s.makings(how.years));
-    all.extend(s.ways(how.years));
-    all.extend(s.ideas(how.years));
-    all.extend(s.trades(how.years));
-    all.extend(s.builds(how.years));
-    all.extend(s.laws());
+    let all = s.lines(how.years);
     let roots: Vec<Gate> = all.iter().map(|l| s.root(&l.gate, &all)).collect();
     if let Some(word) = &how.only && !all.iter().any(|l| l.name.contains(word.as_str())) { return Err(unknown("line", word, all.iter().map(|l| l.name.clone()))); }
 
-    // On the list is what could be for so many years, and either never was or has not been for as long.
-    // Of companies it is told as soon as one has come to nothing.
-    let long = |l: &Line| l.gate != Gate::None && (l.of == Of::Company || l.could.is_some_and(|c| s.years[1] - c >= how.years) && l.was.is_none_or(|w| s.years[1] - w[1] >= how.years));
+    let long = |l: &Line| s.is_long(l, how.years);
     let shown = |l: &Line| (how.all || long(l)) && how.only.as_ref().is_none_or(|w| l.name.contains(w.as_str()));
     let sorts: BTreeSet<Of> = all.iter().map(|l| l.of).collect();
     for of in sorts {
@@ -892,6 +908,17 @@ fn tell(s: &Seen, how: &How) -> Result<(), String> {
         super::planet::save(out, text.as_bytes())?;
     }
     Ok(())
+}
+
+/// For the smoke tests: whatever this evening does not have is told with something that stands in its way.
+pub(crate) fn tried(world: &World) -> Result<String, String> {
+    let s = Seen::of(None, world, None, 2);
+    let all = s.lines(0);
+    let (there, list): (Vec<&Line>, Vec<&Line>) = all.iter().partition(|l| l.gate == Gate::None);
+    if let Some(l) = there.iter().find(|l| l.was.is_none()) { return Err(format!("nothing is said of {}, which is not there", l.name)); }
+    if let Some(l) = list.iter().find(|l| s.gate(&s.root(&l.gate, &all)).is_empty()) { return Err(format!("{} stops at a gate without a name", l.name)); }
+    if there.is_empty() || !list.iter().any(|l| s.is_long(l, 0)) { return Err(format!("{} things are there and {} are not", there.len(), list.len())); }
+    Ok(format!("{} things are there, and {} are not", there.len(), list.len()))
 }
 
 // ---------------------------------------------------------------- without a country
@@ -932,14 +959,19 @@ fn used_goods(facts: &Catalogue, text: Option<&str>) -> BTreeSet<GoodId> {
     used
 }
 
+/// Goods that nothing can use, by their names.
+pub(crate) fn unused(facts: &Catalogue) -> Vec<&str> {
+    let used = used_goods(facts, program_text().as_deref());
+    facts.goods.iter().filter(|(id, _)| !used.contains(id)).map(|(_, g)| g.name.as_str()).collect()
+}
+
 /// What stands in the facts and nothing can come of.
 fn nothing_uses(facts: &Catalogue) {
     let text = program_text();
     if text.is_none() { println!("The program text is not here, so what a line of code alone asks for by its name is listed too.\n"); }
     let named = |key: &str| named(text.as_deref(), key);
-    let used = used_goods(facts, text.as_deref());
     let list = |title: &str, names: Vec<String>| println!("{title}: {}\n  {}", names.len(), if names.is_empty() { "none".to_string() } else { names.join(", ") });
-    list("Goods that no way of making, build, helper, want, carrier, field, stable, wheel or line of code uses", facts.goods.iter().filter(|(id, _)| !used.contains(id)).map(|(id, g)| format!("{} ({} ways to make it)", g.name, facts.find.made_by[id].len())).collect());
+    list("Goods that no way of making, build, helper, want, carrier, field, stable, wheel or line of code uses", unused(facts).into_iter().map(|g| format!("{g} ({} ways to make it)", facts.find.made_by[facts.find.good[g]].len())).collect());
     let opens = |id: IdeaId| {
         let i = &facts.ideas[id];
         !i.opens_recipes.is_empty() || !i.opens_builds.is_empty() || !i.effects.is_empty() || facts.helpers.iter().any(|h| h.knows.contains(&id)) || facts.way_kinds.iter().any(|(_, k)| k.knows.contains(&id) || k.carriers.iter().any(|c| c.knows.contains(&id)))
