@@ -180,9 +180,9 @@ pub(crate) fn beyond(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> O
 /// The same as whoever goes there finds it.
 pub(crate) fn at_its_end(look: &Look, town: TownId, sid: StreetId, afar: Ground) -> Option<Ground> { afar.on(look, town, look.land.streets.get(sid)?.line.0.last().copied()?) }
 
-/// Ground in the lanes on the land of a town, as whoever has not been there reckons with it: a plot costs what a field is worth.
-pub(crate) fn out_there(look: &Look, today: &Today, town: TownId, t: &Town) -> Ground {
-    Ground { slope: 0.0, digs: 0.0, saves: 0.0, shops: 0.0, free_m: 2.0 * look.given(&STREET_MOST_M), deep_m: 75.0, price_m2: t.curve.ground(0.0) / today.rate(look, town), clears: 0.0, lane: true }
+/// Ground at the edge of a town, or in the lanes on its land, as whoever has not been there reckons with it: a plot costs what a field is worth.
+pub(crate) fn out_there(look: &Look, today: &Today, town: TownId, t: &Town, lane: bool) -> Ground {
+    Ground { slope: 0.0, digs: 0.0, saves: 0.0, shops: 0.0, free_m: 2.0 * look.given(&STREET_MOST_M), deep_m: 75.0, price_m2: t.curve.ground(0.0) / today.rate(look, town), clears: 0.0, lane }
 }
 
 /// He has so many houses built along a street, and buys the plots from whoever has them.
@@ -462,12 +462,61 @@ pub(crate) fn onward(me: &Towns, look: &Look, sid: StreetId, he: &Reckons, groun
     let why = Said::new("towns.build.new_street").with(Arg::Town(a.town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
     let price_m2 = ground.price_m2;
     let ground = layout::ground_under(look.land, &line, half_m as f64, deep_m, plan.sides());
-    let bought = line.length_m() * (deep_m + half_m as f64) * plan.sides() as f64 * price_m2;
-    let mut w = wish(who, &part, part.count as f64 * p.home.plot_m2 as f64 * price_m2, false, why);
-    w.own = (w.cost * who.own_share).max(w.cost.min(who.spare - bought)).max(0.0);
+    let w = wish(who, &part, part.count as f64 * p.home.plot_m2 as f64 * price_m2, true, why);
     let new = NewStreet { town: a.town, plan, half_m, deep_m: deep_m as f32, belongs: a.village.map_or(Belongs::Town, Belongs::Village), saves: saves as f32, first: Vec::new(), ground, price_m2, wish: Some(w) };
     deed.lay.push((who.who, line, new));
     Some(part)
+}
+
+/// A street through open ground beside the town, as near to its market place as one can lie, with so many houses as pay there: along a road that leads out of the town, or
+/// across a field. Whoever holds the ground is paid what plots there are worth, or what it is worth as a field if that is more. As far as
+/// anybody lives who goes to the town every day: beyond that it is a village. `p` is what he would build at the edge of the town.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn through_a_field(me: &Towns, look: &Look, today: &Today, town: TownId, he: &Reckons, rent: f64, p: &Pick, elsewhere: f64, luck: Chance, o: &mut Ordered, deed: &mut Deed) -> Option<Pick> {
+    /// From one ring round the market place to the next, and directions in which each is walked.
+    const RING_M: f64 = 70.0;
+    const WAYS: i64 = 16;
+    let (t, land, winds, most) = (&me.towns[town], look.land, look.given(&WINDS), look.given(&STREET_MOST_M));
+    let deep_m = p.home.deep_m();
+    let long_m = (p.count as f64 * p.home.front_m() / 2.0 * 1.15 + deep_m).clamp(2.0 * look.given(&STREET_LEAST_M), most);
+    // Half of the way out to the usual edge there is nothing but houses and gardens.
+    let built_m = maths::sqrt(t.built_m2.max(0) as f64 / maths::PI);
+    let rings = |ring: i64| ring as f64 * RING_M;
+    let first = (built_m / 2.0 / RING_M) as i64 + 1;
+    let last = (first..).find(|r| t.is_out(t.at.step(0.0, rings(*r)))).unwrap_or(first);
+    let around = base::geo::Bounds::of(&[t.at]).grown(rings(last) + most + 150.0);
+    let laid: Vec<Laid> = land.streets_in(&around, look.day).into_iter().map(|s| Laid::of(&land.streets[s])).chain(o.laid.iter().cloned()).collect();
+    let barriers = layout::barriers(look, &around);
+    let room = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &barriers, near: None };
+    // The roads out of the town, by how far each of their stones is from the market place.
+    let roads: Vec<(i64, Spot, LinkId)> = look.ways.links_in(&around, look.day).into_iter().filter(|l| { let l = &look.ways.links[*l]; l.closed.is_none() && look.facts.way_kinds[l.kind].medium == facts::Medium::Road }).flat_map(|l| {
+        let line = &look.ways.links[l].line;
+        (0..(line.length_m() / RING_M) as i64).filter_map(move |n| line.at(n as f64 * RING_M)).map(move |(s, _)| ((s.far(t.at) / RING_M) as i64, s, l))
+    }).collect();
+    let wanted = |plan: StreetPlan| Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
+    // Of any use only if it has houses on both sides for most of its length.
+    let fits = |f: &layout::Fitted| f.front_m >= 0.8 * f.line.length_m() && f.front_m >= p.home.front_m();
+    let turn = luck.why("which side of the town").between(0.0, maths::TAU);
+    let (fitted, plan) = (first..last).find_map(|ring| {
+        let along = roads.iter().filter(|r| r.0 == ring).find_map(|(_, s, l)| room.may_lie(None, layout::onward(&look.ways.links[*l].line, *s, t.at, long_m)?, &wanted(StreetPlan::OldRoad)).filter(fits));
+        if let Some(f) = along { return Some((f, StreetPlan::OldRoad)); }
+        (0..WAYS).find_map(|k| {
+            let way = turn + k as f64 * maths::TAU / WAYS as f64;
+            room.may_lie(None, layout::road(land, t.at.step(way, rings(ring)), way, long_m, long_m * 0.8, luck.nth(ring * WAYS + k))?, &wanted(StreetPlan::Lane)).filter(fits)
+        }).map(|f| (f, StreetPlan::Lane))
+    }).or_else(|| { o.no_field = true; None })?;
+    let line = fitted.line;
+    let (middle, _) = line.at(line.length_m() / 2.0)?;
+    let (saves, typical) = (t.saves(middle, winds), today.rate(look, town));
+    let field = land.tract_at(middle).and_then(|x| look.board.tracts.get(x)).map_or(0.0, |x| x.rent.max(0.0) as f64 / 10_000.0);
+    let price_m2 = t.curve.ground(saves).max(field) / typical;
+    let there = Ground { slope: 0.0, digs: 0.0, saves, shops: shops_at(t, saves), free_m: fitted.front_m, deep_m, price_m2, clears: 0.0, lane: false }.on(look, town, middle)?;
+    let p = he.best(o, &there, rent, &[], elsewhere)?;
+    let why = Said::new("towns.build.new_street").with(Arg::Town(town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
+    let ground = layout::ground_under(land, &line, plan.half_m() as f64, deep_m, plan.sides());
+    let w = wish(&he.who, &p, p.count as f64 * p.home.plot_m2 as f64 * price_m2, true, why);
+    deed.lay.push((he.who.who, line, NewStreet { town, plan, half_m: plan.half_m(), deep_m: deep_m as f32, belongs: Belongs::Town, saves: saves as f32, first: Vec::new(), ground, price_m2, wish: Some(w) }));
+    Some(p)
 }
 
 /// Where somebody asks him for rooms who has work for hands out on the land: along the lane that is nearest to it, or where the next rooms are too far for a walk

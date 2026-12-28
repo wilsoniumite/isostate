@@ -371,7 +371,8 @@ impl Towns {
         if !new.first.is_empty() {
             self.waiting.push(Waiting { street: id, town, first: new.first, ground: new.ground, since: look.day });
         } else if let Some(w) = &new.wish {
-            ground::take(look, tray, &new.ground, w.who, Some((w.purse, new.price_m2)));
+            let plot = look.facts.builds.get(w.build).map_or(0.0, |b| (b.floor_m2 + b.yard_m2).max(1.0));
+            ground::lay_out(look, tray, &new.ground, town, w.who, w.purse, new.price_m2, (plot * w.count as f64) as i64);
             let (call, called) = streets::call(look, town, id, new.plan, w);
             tray.call(call);
             self.called.push(called);

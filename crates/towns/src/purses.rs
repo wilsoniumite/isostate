@@ -6,7 +6,8 @@
 //! cost with the plot. They order where a pound brings most, as many as still pay after those that they have ordered, and go on to the
 //! next best place, until the next house would not pay, or their coin ends, or nobody could say when there would be doors for it.
 //! Whoever would build and has only to wait for doors asks again on every market day. Where all plots of a street are taken another
-//! may be laid out from it, and old walls may be made into flats: those are places like the others, by the same sum.
+//! may be laid out from it, and old walls may be made into flats: those are places like the others, by the same sum. Where no street has a plot or a way for
+//! another left a field beside the town becomes one; whoever holds it sells it plot by plot.
 //!
 //! So how many houses go up, and whether they stand by the market place or in a village, follows from what a room brings and from who
 //! has coin. As long as each street and each lane had a day of its own, on which somebody with coin was drawn for that one row and
@@ -71,6 +72,8 @@ pub(crate) struct Ordered {
     /// Streets from which nobody finds a way for another, and half-built rows that somebody goes on with: they stand on the board until tonight.
     no_way: BTreeSet<StreetId>,
     walls: BTreeSet<ProjectId>,
+    /// And nobody finds a field beside the town for one.
+    pub no_field: bool,
 }
 
 /// He pays whoever has the walls of an old works, and has flats made in them. The doors open into the nearest street.
@@ -244,6 +247,8 @@ enum At {
     Street(StreetId),
     /// Another street, from one in which hardly a plot is left.
     From(StreetId),
+    /// Through a field beside the town, once no street has a plot for him or a way for another.
+    Field,
     /// In the villages, wherever somebody asks him.
     OutThere,
     /// In the walls of an old works, by its place on the list of those of the town.
@@ -263,18 +268,19 @@ impl Towns {
         self.would_build.retain(|who, _| look.board.gone_since(*who).is_none());
         let me: &Towns = self;
         let ids: Vec<TownId> = me.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id) && !t.homes.is_empty()).map(|t| t.0).collect();
-        let deeds: Vec<(Deed, Vec<(Party, f64)>, BTreeSet<StreetId>)> = ids
+        let deeds: Vec<(TownId, Deed, Vec<(Party, f64)>, Ordered)> = ids
             .par_iter()
             .map(|id| {
                 let (mut deed, mut o) = (Deed::default(), Ordered::default());
                 // One after the other, so that two of one day know of each other.
                 let waits = me.think_of_it(look, today, *id).into_iter().map(|b| (b.who, me.lays_out(look, today, *id, b, &mut o, &mut deed))).collect();
-                (deed, waits, o.no_way)
+                (*id, deed, waits, o)
             })
             .collect();
-        for (d, waits, no_way) in deeds {
+        for (town, d, waits, o) in deeds {
             self.enter_deed(None, d, tray);
-            for s in no_way { if let Some(a) = self.streets.get_mut(s).and_then(|a| a.as_mut()) { a.no_way = Some(look.day); } }
+            if o.no_field { self.towns[town].no_field = Some(look.day); }
+            for s in o.no_way { if let Some(a) = self.streets.get_mut(s).and_then(|a| a.as_mut()) { a.no_way = Some(look.day); } }
             for (who, coin) in waits { if coin > 0.0 { self.would_build.insert(who, coin as f32); } else { self.would_build.remove(&who); } }
         }
     }
@@ -322,7 +328,7 @@ impl Towns {
             // Only a street that is built up sends out another.
             if ground.free_m < least * 2.0 { out.extend(self.another(look, today, s, o)); }
         }
-        if lanes { out.push(Place { at: At::OutThere, ground: streets::out_there(look, today, town, t), seen: true, brings: 0.0 }); }
+        if lanes { out.push(Place { at: At::OutThere, ground: streets::out_there(look, today, town, t, true), seen: true, brings: 0.0 }); }
         out
     }
 
@@ -372,6 +378,8 @@ impl Towns {
         // How many he has heard out, and how many of them since he last built where one of them asked him to.
         let (mut heard, mut in_vain) = (0, 0);
         let mut waits = false;
+        // Whether he has thought of the fields beside the town, or knows that somebody looked there in vain this year.
+        let mut field = o.no_field || t.no_field.is_some_and(|d| look.day - d < 365);
         let mut anew = true;
         while he.who.lays > 0.0 {
             if std::mem::take(&mut anew) {
@@ -382,6 +390,12 @@ impl Towns {
                         at => he.brings(o, &rooms[p.ground.lane as usize], &p.ground, &walls(at, o)),
                     };
                 }
+            }
+            // Only when no street has a plot that pays, or a way for another, does he think of the fields.
+            if !field && places.iter().all(|p| p.ground.lane || p.brings <= 1.0) {
+                field = true;
+                let ground = streets::out_there(look, today, town, t, false);
+                places.push(Place { at: At::Field, brings: he.brings(o, &rooms[0], &ground, &[]), ground, seen: true });
             }
             let better = |a: &usize, b: &usize| places[*a].brings.total_cmp(&places[*b].brings).then(b.cmp(a));
             let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else {
@@ -396,7 +410,7 @@ impl Towns {
                 let there = match at {
                     At::Street(s) => streets::plots(self, look, today, s, o),
                     At::From(s) => streets::at_its_end(look, town, s, ground),
-                    At::OutThere | At::Walls(_) => None,
+                    At::Field | At::OutThere | At::Walls(_) => None,
                 };
                 let Some(there) = there else { places.swap_remove(n); continue };
                 places[n] = Place { at, brings: he.brings(o, &rooms[0], &there, &walls(at, o)), ground: there, seen: true };
@@ -411,6 +425,7 @@ impl Towns {
             let done = match at {
                 At::Street(s) => he.best(o, &ground, rent, &walls(at, o), elsewhere).inspect(|p| streets::orders(look, town, s, &he.who, &ground, rent, p, deed)),
                 At::From(s) => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| self.lays_another(look, s, &he, &ground, rent, p, luck.why("a new street").nth(s.0 as i64), o, deed)),
+                At::Field => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| streets::through_a_field(self, look, today, town, &he, rent, &p, elsewhere, luck.why("a street through a field"), o, deed)),
                 At::Walls(n) => he.flats(o, &old[n], rent).inspect(|p| { buys_walls(look, town, &he.who, &old[n], rent, p, deed); (he.who.spare, he.who.lays) = (he.who.spare - old[n].asked, he.who.lays - old[n].asked); }),
                 At::OutThere if in_vain >= HEARS_OUT => None,
                 At::OutThere => {
@@ -436,7 +451,7 @@ impl Towns {
                     if ground.free_m >= full_m && free_m < full_m { places.extend(self.another(look, today, s, o)); }
                 }
                 // One new street from each is enough for a day.
-                At::From(_) | At::Walls(_) => { places.swap_remove(n); }
+                At::From(_) | At::Field | At::Walls(_) => { places.swap_remove(n); }
                 At::OutThere => in_vain = 0,
             }
             anew = true;
