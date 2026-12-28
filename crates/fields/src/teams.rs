@@ -8,7 +8,7 @@
 //!
 //! What he sends for stands in that line, and what he gives for it is read off the same one: he takes a few of the beasts out of it and sees what
 //! their work costs by those behind them ([`instead`]). All that would take their place costs more than what he has bought, or it would have been bought first. So a beast that he means to have
-//! is always worth its price to him, and what he sells his own for is what others in their place would cost him.
+//! is always worth its price to him, and what he sells his own for is what others in their place would cost him, be they of the same kind or of another.
 //!
 //! There were two sums once. One chose the team, over the part of the work that it could do and without the waiting. The other said what a beast was worth, beside
 //! the cheapest other team over all of the work, though that might be one that nobody had for sale. So for years the farms of a town meant to plough with oxen, dug nearly all of
@@ -35,7 +35,7 @@ pub struct Team {
     /// How many of those that they have are at work, and how many more they would buy.
     pub works: f32,
     pub lacks: f32,
-    /// Pounds that one costs, and at the most one is worth to them of those that work and of those that they lack.
+    /// Pounds that one costs; for how much they would part with one of those that work; and at the most one is worth to them of those that they lack.
     pub costs: f32,
     pub worth: f32,
     pub lacks_worth: f32,
@@ -100,9 +100,12 @@ impl Line {
     fn first(&self) -> Option<usize> { (0..self.parts.len()).filter(|n| self.part(*n) > 0.0).max_by(|a, b| self.part(*a).total_cmp(&self.part(*b)).then(b.cmp(a))) }
 }
 
+/// As much as it can.
+const ALL: [f64; 2] = [f64::INFINITY; 2];
+
 /// Puts the ways in a line by what an hour's worth of the work costs, and lets each do what it can of what those before it have left. They have taken the easiest
-/// of it. No way does more than `most` says. What is left over then one of them may be asked to do, up to so much of all the work.
-fn line_up(ways: &[Way], wage: f64, most: &dyn Fn(usize) -> f64, asked: Option<(usize, f64)>) -> Line {
+/// of it. No way does more than `most` says, by what stands in the yards and in all. What is left over then one of them may be asked to do, up to so much of all the work.
+fn line_up(ways: &[Way], wage: f64, most: &dyn Fn(usize) -> [f64; 2], asked: Option<(usize, f64)>) -> Line {
     let mut order: Vec<(f64, usize, usize)> = (0..ways.len()).flat_map(|n| [0, 1].map(|new| (ways[n].costs[new], new, n))).filter(|o| o.0 < wage).collect();
     order.sort_by(|a, b| a.0.total_cmp(&b.0).then((a.1, a.2).cmp(&(b.1, b.2))));
     if let Some((n, _)) = asked { order.push((ways[n].costs[1], 2, n)); }
@@ -111,7 +114,8 @@ fn line_up(ways: &[Way], wage: f64, most: &dyn Fn(usize) -> f64, asked: Option<(
     for (costs, new, n) in order {
         let w = &ways[n];
         let can = match new { 0 => w.there * w.share(), 1 => (w.reach - w.there).max(0.0) * w.share(), _ => asked.map_or(0.0, |a| a.1) };
-        let part = can.min(w.share() - done).min(most(n) - line.part(n)).max(0.0);
+        let [standing, all] = most(n);
+        let part = can.min(w.share() - done).min(if new == 0 { standing } else { f64::INFINITY }).min(all - line.part(n)).max(0.0);
         line.parts[n][new] = part;
         line.whole += part * costs;
         done += part;
@@ -123,23 +127,26 @@ fn line_up(ways: &[Way], wage: f64, most: &dyn Fn(usize) -> f64, asked: Option<(
 /// The line of whoever does the work today and buys for it: and what is left when he has bought all that there is he asks for all the same, or nobody would hear that more are
 /// wanted, of the kind by which he would save most with as many as there are.
 fn with_all_he_asks(ways: &[Way], wage: f64) -> Line {
-    let line = line_up(ways, wage, &|_| f64::INFINITY, None);
+    let line = line_up(ways, wage, &|_| ALL, None);
     let saves = |w: &Way| w.heard * (wage - w.costs[1]);
     let done: f64 = (0..ways.len()).map(|n| line.part(n)).sum();
     let rest = |n: usize| (ways[n].can * ways[n].share()).min(ways[n].share() - done);
     let asked = (0..ways.len()).filter(|n| ways[*n].heard > 0.0 && ways[*n].costs[1] < wage && rest(*n) > 1e-6).max_by(|a, b| saves(&ways[*a]).total_cmp(&saves(&ways[*b])).then(b.cmp(a))).map(|n| (n, rest(n)));
-    if asked.is_some() { line_up(ways, wage, &|_| f64::INFINITY, asked) } else { line }
+    if asked.is_some() { line_up(ways, wage, &|_| ALL, asked) } else { line }
 }
 
 /// Part of its beasts or machines that a farm parts with, or sends for, in one week: what one more or less of them is worth is asked of so many.
 const A_FEW: f64 = TEAMS_A_WEEK as f64;
 
-/// Pounds for a hand's hour of the work that some of the ways do, if a few of theirs were not there: by those that come behind them in the line. None where they do nothing.
-fn instead(ways: &[Way], wage: f64, line: &Line, theirs: &dyn Fn(&Way) -> bool) -> Option<f64> {
-    let mine = |l: &Line| (0..ways.len()).filter(|n| theirs(&ways[*n])).fold((0.0, 0.0), |a, n| (a.0 + l.part(n), a.1 + l.pounds(ways, n)));
+/// Pounds for a hand's hour of the work that some of the ways do, if a few of their beasts or machines were not there: by those that come behind them in the line. None where they do nothing.
+/// Whoever thinks of buying one asks what does the work without it. Whoever `parts` with one that he has can buy another like it, as long as there are any for sale.
+fn instead(ways: &[Way], wage: f64, line: &Line, theirs: &dyn Fn(&Way) -> bool, parts: bool) -> Option<f64> {
+    let own = |l: &Line, n: usize| if parts { (l.parts[n][0], l.parts[n][0] * ways[n].costs[0]) } else { (l.part(n), l.pounds(ways, n)) };
+    let mine = |l: &Line| (0..ways.len()).filter(|n| theirs(&ways[*n])).map(|n| own(l, n)).fold((0.0, 0.0), |a, b| (a.0 + b.0, a.1 + b.1));
     // Nobody has more of what is asked for beyond all that there is, whoever else is missing.
     let asked = (0..ways.len()).find(|n| line.parts[*n][2] > 0.0).map(|n| (n, line.parts[n][2]));
-    let less = line_up(ways, wage, &|n| if theirs(&ways[n]) { line.part(n) * (1.0 - A_FEW) } else { f64::INFINITY }, asked);
+    let fewer = |n: usize| if !theirs(&ways[n]) { ALL } else if parts { [line.parts[n][0] * (1.0 - A_FEW), f64::INFINITY] } else { [f64::INFINITY, line.part(n) * (1.0 - A_FEW)] };
+    let less = line_up(ways, wage, &fewer, asked);
     let (was, now) = (mine(line), mine(&less));
     let gone = was.0 - now.0;
     (gone > 1e-9).then(|| ((less.whole - now.1) - (line.whole - was.1)) / gone)
@@ -147,7 +154,7 @@ fn instead(ways: &[Way], wage: f64, line: &Line, theirs: &dyn Fn(&Way) -> bool) 
 
 /// Pounds for one more machine that does a kind of work for so many hours in a year: what it saves in all the years until it is worn out.
 fn machine_worth(w: &Way, line: &Line, ways: &[Way], n: usize, wage: f64, season: f64, patience: f64) -> f64 {
-    let Some(other) = instead(ways, wage, line, &|o| o.h.good == w.h.good) else { return 0.0 };
+    let Some(other) = instead(ways, wage, line, &|o| o.h.good == w.h.good, false) else { return 0.0 };
     let bare = line.pounds(ways, n) / line.part(n).max(1e-9) - w.own;
     let years = (w.h.life as f64 / season).max(0.5);
     ((other - bare) * w.does).max(0.0) * season * maths::annuity(patience, years)
@@ -225,7 +232,7 @@ pub fn all_bought(look: &Look, town: TownId, h: &HelperLay, patience: f64) -> Op
 pub fn with_all_to_buy(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], uses: &dyn Fn(IdeaId) -> bool) -> Tool {
     let asks = Asks { look, lay, town, wage, patience, turns, fleet };
     let ways = asks.ways(job, uses, &|b, _| ([0.0, 1.0, 1.0], cost::to_have(look, town, b.good)), &|_, _| 1.0);
-    asks.tool(job, &ways, &line_up(&ways, wage, &|_| f64::INFINITY, None))
+    asks.tool(job, &ways, &line_up(&ways, wage, &|_| ALL, None))
 }
 
 /// Of one way to do a job, for whoever wants to see how the farms choose.
@@ -284,7 +291,7 @@ impl TownFarm {
                 if of_land <= 0.0 { continue; }
                 // What works today, before anything is bought.
                 let now: Vec<f64> = ways.iter().map(|w| w.there * w.share()).collect();
-                let today = line_up(ways, wage, &|n| now[n], None);
+                let today = line_up(ways, wage, &|n| [now[n]; 2], None);
                 for (n, w) in ways.iter().enumerate() {
                     let Some(b) = w.beast else { continue };
                     let (Some(y), Some(team)) = (yards.iter_mut().find(|y| y.good == b.good), teams.iter_mut().find(|t| t.good == b.good)) else { continue };
@@ -294,10 +301,9 @@ impl TownFarm {
                     team.lacks += (buys + asks) as f32;
                     y.left = (y.left - has.max(works)).max(0.0);
                     y.comes = (y.comes - buys).max(0.0);
-                    let Some(other) = instead(ways, wage, line, &|o| o.drawn_by(b.good)) else { continue };
-                    let worth = beast_worth(w, b, other, patience) as f32;
-                    team.worth = team.worth.max(worth);
-                    if buys + asks > 0.0 { team.lacks_worth = team.lacks_worth.max(worth); }
+                    let worth = |parts: bool| instead(ways, wage, line, &|o| o.drawn_by(b.good), parts).map_or(0.0, |other| beast_worth(w, b, other, patience) as f32);
+                    team.worth = team.worth.max(worth(true));
+                    if buys + asks > 0.0 { team.lacks_worth = team.lacks_worth.max(worth(false)); }
                 }
             }
         }
@@ -307,7 +313,7 @@ impl TownFarm {
     fn tells(&self, ways: &[Way], line: &Line, wage: f64, patience: f64) -> Vec<Told> {
         ways.iter().enumerate().map(|(n, w)| {
             let price = w.beast.map_or(f64::NAN, |b| (w.costs[1] - w.costs[0]) * w.does / a_beast(b, 1.0, patience));
-            let saves = w.beast.and_then(|b| Some(beast_worth(w, b, instead(ways, wage, line, &|o| o.drawn_by(b.good))?, patience))).unwrap_or(0.0);
+            let saves = w.beast.and_then(|b| Some(beast_worth(w, b, instead(ways, wage, line, &|o| o.drawn_by(b.good), false)?, patience))).unwrap_or(0.0);
             let figures = [("does", w.does), ("an_hour", w.costs[0]), ("an_hour_all_bought", w.costs[1]), ("there", w.there), ("reach", w.reach), ("part", line.part(n)), ("beast_costs", price), ("beast_saves", saves)];
             Told { at: w.at, drawn_by: w.beast.map(|b| b.good), figures }
         }).collect()
