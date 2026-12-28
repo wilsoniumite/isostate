@@ -57,7 +57,7 @@ fn anew(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
 
 /// Pounds that a measure of a thing is worth today to whoever has too much of it and can keep it: what it will fetch when its turn comes, less the waiting, the rot and the room until then
 /// ([`Ahead::to_keep`]). One sum for whoever sells, be it a farm, a family, a bench, a works, a merchant or a carrier (`TREATIES.md`, *What a sack is worth that is kept*), and nobody who
-/// has a heap asks less. `ahead` is what he makes of its price, and `waits` what he asks for a year without his coin.
+/// has a heap asks less, but for the two that are named there. `ahead` is what he makes of its price, and `waits` what he asks for a year without his coin.
 ///
 /// While each had a rule of his own, and each of those took a part off last week's price, the next week took a part of that: salt that cost a third of a pound to make fell to a
 /// ten-thousandth of it within eight weeks and stood at a few hundredths for years, beside a heap that nobody could have made again for it.
