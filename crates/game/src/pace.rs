@@ -19,7 +19,7 @@ use std::time::Duration;
 /// Short sums to a year for each head, by the years that a country has been lived in. Measured on 28 December
 /// 2026: planets 1, 2, 3, 5 and 7, 170 by 238 km, to 1760. After four years a head costs no more from year to year (a
 /// small country to 1781), and in Stella's large one of 1854 it cost some third more.
-const A_HEAD: [(f64, f64); 4] = [(0.0, 0.0030), (1.0, 0.0038), (4.0, 0.0055), (100.0, 0.0070)];
+const A_HEAD: [(f64, f64); 4] = [(0.0, 0.0030), (1.0, 0.0038), (4.0, 0.0050), (100.0, 0.0065)];
 /// And for the land of a usual region with hardly anybody on it: woods, rivers and weather want their day too.
 const THE_LAND: f64 = 150.0;
 const ITS_KM2: f64 = 27_000.0;
