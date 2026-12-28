@@ -746,7 +746,7 @@ pub struct GroupLine {
     /// The first of the ten years in which its people were born.
     pub born: i16,
     pub gone: Option<Day>,
-    /// Of one that is no more: the group that it went over into, wherever that is by now.
+    /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
     pub heir: Option<GroupId>,
     /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
     pub temper: judging::Temper,

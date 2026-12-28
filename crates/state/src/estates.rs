@@ -62,7 +62,7 @@ fn is_gone(look: &Look, who: Party) -> bool {
 /// Whoever of their own kind takes over everything, debts and all.
 fn heir(look: &Look, who: Party) -> Option<Party> {
     let to = match who {
-        Party::Group(id) => Party::Group(look.board.groups[id].heir?),
+        Party::Group(id) => Party::Group(look.board.heir_of(id)?),
         Party::Works(id) => Party::Firm(look.board.works[id].firm),
         Party::Farms(town) => Party::Farms(nearest(look, town, |_| true)?),
         Party::Council(town) => Party::Council(nearest(look, town, |t| has_council(look, t))?),

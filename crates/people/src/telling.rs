@@ -50,9 +50,9 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         let has_fields = |id: GroupId| holdings.binary_search_by_key(&id, |h| h.group).is_ok();
         for (_, l) in groups.iter_mut().filter(|(id, l)| l.gone.is_some_and(|d| board::is_long_gone(d, night.day)) && !has_fields(*id)) { l.now.end(); }
     }
-    // The dead have their heirs, and those have theirs. Told once a month, on the last day.
+    // The dead have their heirs, and those have theirs. Told once a month, on the last day, and once for each: whoever comes after the heir is for the heir's line to say.
     if night.day.is_month_end() {
-        for (id, _) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = Some(me.now(id)); }
+        for (id, p) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = p.into; }
     }
     board.dearer = me.dearer.a_year as f32;
     board.living.grow_to(me.towns.len(), LivingLine::default());

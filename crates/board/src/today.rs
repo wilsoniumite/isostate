@@ -85,6 +85,14 @@ impl Board {
     /// Does the sheet say what the pages say? Not while they are being written.
     fn is_looked_over(&self) -> bool { self.today.of == Some(self.day) && self.today.news.towns == self.towns.len() }
 
+    /// Who has a household now that is no more, as far as anybody has written down: a group moves in with another, and that one with a third.
+    pub fn heir_of(&self, group: GroupId) -> Option<GroupId> {
+        let next = |id: GroupId| self.groups.get(id).and_then(|g| g.heir);
+        let mut heir = next(group)?;
+        while let Some(then) = next(heir) { heir = then; }
+        Some(heir)
+    }
+
     /// How many days old news from a town is when somebody of this living hears it here. None where no news comes at all.
     pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
         if here == there { return Some(0.0); }

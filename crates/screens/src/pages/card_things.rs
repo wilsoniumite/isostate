@@ -111,11 +111,8 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::Group(id), vec![thing_link(c, Thing::Town(g.town)), g.trade.map_or(El::Nothing, |t| thing_link(c, Thing::Trade(t)))]));
     if let Some(d) = g.gone {
         out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year())))));
-        // Who took its people in, as far as they are still there: a group can go over into one that went
-        // over into another.
-        let mut heir = g.heir;
-        for _ in 0..40 { match heir.and_then(|h| b.groups.get(h)) { Some(x) if x.gone.is_some() && x.heir.is_some() => heir = x.heir, _ => break } }
-        if let Some(h) = heir { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
+        // Who took its people in, as far as they are still there.
+        if let Some(h) = b.heir_of(id) { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
     }
     let heads = f64::from(g.women + g.men + g.children);
     if g.hungry_months > 0.5 { out.push(alert(c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), tip("term.hungry"))); }
