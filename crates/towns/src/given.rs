@@ -163,6 +163,8 @@ base::givens! { pub GIVENS:
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
     /// Days after which somebody who would build asks again whether there are doors for him.
     ASKS_AGAIN = 7.0, "days", Chosen, "he is at the market every week for his bread, and what builders buy meets there once a week";
+    /// So many who ask him for rooms near their fields and pits somebody hears out in vain, before he thinks no more of building there that day.
+    HEARS_OUT = 4.0, "people", Chosen, "a guess; whoever is asked for rooms where none pays goes home after a few";
     /// How differently people reckon the same bill, and how differently patient they are.
     DIFFER = 0.15, "spread", Chosen, "a guess: two in three within a seventh";
     /// Of that, what a whole town shares: its masons have their hand in with brick, or its carpenters

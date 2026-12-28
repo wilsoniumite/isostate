@@ -259,9 +259,6 @@ enum At {
 /// that he would put there.
 struct Place { at: At, ground: Ground, seen: bool, brings: f64 }
 
-/// So many who ask him for rooms on the land he hears out, before he thinks no more of building there that day.
-const HEARS_OUT: i64 = 4;
-
 impl Towns {
     /// Those whose day it is think where they would build.
     pub(crate) fn purses_day(&mut self, look: &Look, today: &Today, tray: &mut board::Tray) {
@@ -376,7 +373,7 @@ impl Towns {
         let old: Vec<OldWalls> = self.old_walls(look, town).into_iter().filter(|w| !deed.walls.contains(&w.works)).collect();
         places.extend(old.iter().enumerate().map(|(n, w)| Place { at: At::Walls(n), ground: w.ground, seen: true, brings: 0.0 }));
         // How many he has heard out, and how many of them since he last built where one of them asked him to.
-        let (mut heard, mut in_vain) = (0, 0);
+        let (mut heard, mut in_vain, hears) = (0, 0, look.given(&HEARS_OUT) as i64);
         let mut waits = false;
         // Whether he has thought of the fields beside the town, or knows that somebody looked there in vain this year.
         let mut field = o.no_field || t.no_field.is_some_and(|d| look.day - d < 365);
@@ -427,7 +424,7 @@ impl Towns {
                 At::From(s) => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| self.lays_another(look, s, &he, &ground, rent, p, luck.why("a new street").nth(s.0 as i64), o, deed)),
                 At::Field => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| streets::through_a_field(self, look, today, town, &he, rent, &p, elsewhere, luck.why("a street through a field"), o, deed)),
                 At::Walls(n) => he.flats(o, &old[n], rent).inspect(|p| { buys_walls(look, town, &he.who, &old[n], rent, p, deed); (he.who.spare, he.who.lays) = (he.who.spare - old[n].asked, he.who.lays - old[n].asked); }),
-                At::OutThere if in_vain >= HEARS_OUT => None,
+                At::OutThere if in_vain >= hears => None,
                 At::OutThere => {
                     heard += 1;
                     self.out_there(look, today, town, &he, elsewhere, luck.why("who asks him for rooms").nth(heard), o, deed)
@@ -435,7 +432,7 @@ impl Towns {
             };
             let Some(p) = done else {
                 // Nothing pays there after all, or no line can be found for a street. Out on the land somebody else may ask him.
-                if at == At::OutThere && in_vain < HEARS_OUT { in_vain += 1; } else { places.swap_remove(n); }
+                if at == At::OutThere && in_vain < hears { in_vain += 1; } else { places.swap_remove(n); }
                 continue;
             };
             let his = p.outlay * he.who.own_share;
