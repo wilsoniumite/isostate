@@ -239,10 +239,10 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let has = line.engines(facts);
     // Something turns its wheels already, be it hands at a crank.
     let goes = !has.is_empty() || line.runs > 0.0;
-    // All that turns a wheel and does not stand there, but for what is for sale here today where nothing goes yet; and these in any case.
-    let without = |these: &[GoodId]| -> Vec<GoodId> {
+    // All that turns a wheel and does not stand there, but for what is for sale here today if he `may_buy` some; and these in any case.
+    let without = |these: &[GoodId], may_buy: bool| -> Vec<GoodId> {
         let sold = |g: GoodId| { let l = good_line(look, w.town, g); l.price.is_some() || l.next.is_some() };
-        facts.goods.iter().filter(|(id, g)| g.turns.is_some() && (these.contains(id) || !has.contains(id) && (goes || !sold(*id)))).map(|g| g.0).collect()
+        facts.goods.iter().filter(|(id, g)| g.turns.is_some() && (these.contains(id) || !has.contains(id) && !(may_buy && sold(*id)))).map(|g| g.0).collect()
     };
     let mixed = |parts: Vec<(Vec<IdeaId>, f64)>| -> Option<(RunCost, Vec<Help>)> {
         let mut all: Option<(RunCost, Vec<Help>)> = None;
@@ -255,7 +255,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
             let instead = turns.iter().find(|e| !has.contains(&e.good)).and_then(|e| {
                 let vain = w.shelf(e.good).is_some_and(|s| w.shelves[s].vain as f64 >= look.given(&ENGINE_IN_VAIN));
                 if !goes && !vain { return None; }
-                Some((with(&without(&[e.good]))?, e))
+                Some((with(&without(&[e.good], !goes))?, e))
             });
             let (sum, sought) = match instead {
                 Some((sum, e)) => {
@@ -267,7 +267,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
             };
             let mut helps = machine::in_a_run(look, w.town, line.recipe, &sum, &but);
             helps.extend(machine::outfit(look, w.town, line.recipe, &sum));
-            helps.extend(machine::worth_beside(machine::engines(look, w.town, &sum), &sum, &|these| with(&without(these))));
+            helps.extend(machine::worth_beside(machine::engines(look, w.town, &sum), &sum, &|these| with(&without(these, true))));
             helps.extend(sought);
             if part >= 1.0 - 1e-9 { return Some((sum, helps)); }
             all = Some(joined(all, (sum, helps), part));
