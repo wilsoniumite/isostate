@@ -961,7 +961,7 @@ impl Eye<'_> {
         // As it will lie when all that is meant is done. What somebody has staked out is his.
         let mut p = *g;
         for u in [PLOUGH, PASTURE] {
-            let ha = self.f.breaks.get(&(self.i as u32)).map_or(0.0, |l| l.iter().filter(|b| b.whose == Whose::Claim && b.to as usize == u).map(|b| b.ha).sum::<f32>()).min(p[WILD]);
+            let ha = crate::breaks::staked(self.f, self.i, Some(u)).min(p[WILD]);
             (p[WILD], p[u]) = (p[WILD] - ha, p[u] + ha);
         }
 

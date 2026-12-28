@@ -1010,7 +1010,7 @@ pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hour
 }
 
 /// Hectares of the waste on a tract that nobody has spoken for.
-pub(crate) fn nobodys(f: &Fields, i: usize) -> f32 { (f.ground[i][WILD] - crate::breaks::spoken_for(f, i, WILD, Some(crate::breaks::Whose::Claim))).max(0.0) }
+pub(crate) fn nobodys(f: &Fields, i: usize) -> f32 { (f.ground[i][WILD] - crate::breaks::staked(f, i, None)).max(0.0) }
 
 /// The most of the wild ground of a tract that is claimed at one time.
 pub(crate) const OF_A_TRACT: f32 = 0.4;

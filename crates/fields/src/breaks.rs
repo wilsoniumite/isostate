@@ -63,14 +63,18 @@ pub(crate) const SEASON: f32 = 40.0;
 /// Days from one time on which what is ready is turned over to the next.
 const TURNED_EVERY: i32 = 30;
 
-/// Hectares of one kind of ground on a tract that somebody has spoken for.
-pub(crate) fn spoken_for(f: &Fields, i: usize, from: usize, whose: Option<Whose>) -> f32 {
-    f.breaks.get(&(i as u32)).map_or(0.0, |list| list.iter().filter(|b| b.from as usize == from && whose.is_none_or(|w| w == b.whose)).map(|b| b.ha).sum())
+/// Hectares of the waste of a tract that somebody has staked out for himself, for one use or, without one, for any.
+pub(crate) fn staked(f: &Fields, i: usize, to: Option<usize>) -> f32 {
+    f.breaks.get(&(i as u32)).map_or(0.0, |list| list.iter().filter(|b| b.whose == Whose::Claim && to.is_none_or(|t| t == b.to as usize)).map(|b| b.ha).sum())
 }
 
 /// The hours that were given to it today, and what is ready. After the hands have been put to work.
 pub(crate) fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
-    let share: Vec<[f32; 2]> = f.towns.iter().map(|t| [t.breaks[0], t.breaks[1] + t.breaks[2]]).zip(f.towns.iter().map(|t| t.broke)).map(|(all, done)| [0, 1].map(|n| if all[n] > 0.0 { (done[n] / all[n]).min(1.0) } else { 0.0 })).collect();
+    // Of all that waits this morning, what was staked out yesterday and what came over with its tract from another town among it: else the hours of the few that
+    // were counted last night would be given to the others as well.
+    sums(f);
+    let part = |done: f32, all: f32| if all > 0.0 { (done / all).min(1.0) } else { 0.0 };
+    let share: Vec<[f32; 2]> = f.towns.iter().map(|t| [part(t.broke[0], t.breaks[0]), part(t.broke[1], t.breaks[1] + t.breaks[2])]).collect();
     let Fields { breaks, town_of, .. } = f;
     let mut ready: Vec<u32> = Vec::new();
     for (i, list) in breaks.iter_mut() {
@@ -226,8 +230,8 @@ pub(crate) fn split(f: &mut Fields, i: usize, into: &[(usize, f32)]) {
 /// week that comes. `heads` are the groups that live from the land here.
 pub(crate) fn week(look: &Look, town: TownId, tf: &TownFarm, s: &mut held::Small) -> f32 {
     let year = DAYS as f32;
-    let on_land = |g: &board::GroupLine| g.town == town && g.gone.is_none() && g.lives_on == board::LivesOn::Land;
-    let (over, worth) = look.board.groups_alive().filter(|(_, g)| on_land(g)).map(|(_, g)| (g.spare_hours.max(0.0), g.hour.max(0.0))).fold((0.0f32, 0.0f32), |a, (n, hour)| (a.0 + n, a.1 + n * hour));
+    let on_land: Vec<(GroupId, &board::GroupLine)> = look.board.groups_in(town).filter(|(_, g)| g.lives_on == board::LivesOn::Land).collect();
+    let (over, worth) = on_land.iter().map(|(_, g)| (g.spare_hours.max(0.0), g.hour.max(0.0))).fold((0.0f32, 0.0f32), |a, (n, hour)| (a.0 + n, a.1 + n * hour));
     let idle = over * WORKING + tf.broke[1];
     s.idle = if s.idle <= 0.0 { idle } else { s.idle + (idle - s.idle) * 7.0 / year };
     if over > 0.0 { let now = worth / over; s.over_at = if s.over_at <= 0.0 { now } else { s.over_at + (now - s.over_at) * 7.0 / year }; }
@@ -246,10 +250,10 @@ pub(crate) fn week(look: &Look, town: TownId, tf: &TownFarm, s: &mut held::Small
     let free = |g: &board::GroupLine, h: f32| g.spare_hours.max(0.0) + h.min(g.own_hours.max(0.0));
     let mut hands: Vec<(GroupId, f32)> = Vec::new();
     if tf.breaks[1] > 0.0 || staked <= 0.0 && tf.breaks[2] > 0.0 {
-        for (id, g) in look.board.groups_alive().filter(|(_, g)| on_land(g)) {
-            let had = s.held.binary_search_by_key(&id, |h| h.group).map_or(0.0, |n| s.held[n].breaks);
+        for (id, g) in &on_land {
+            let had = s.held.binary_search_by_key(id, |h| h.group).map_or(0.0, |n| s.held[n].breaks);
             let n = free(g, had);
-            if n > 0.0 { hands.push((id, n)); }
+            if n > 0.0 { hands.push((*id, n)); }
         }
     }
     for h in &mut s.held { h.breaks = if staked > 0.0 { a_day(tf.breaks[2]) * h.claims / staked } else { 0.0 }; }
