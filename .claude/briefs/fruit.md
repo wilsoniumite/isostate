@@ -1,0 +1,8 @@
+# Fruit that is eaten, dried, boiled down, drunk or fed to the pigs (fruit) — a small piece, NOT STARTED
+
+Stella asked on 28 December 2026: "for the fruit: Do we have recipes for jam?" We do not. Fruit goes into dried fruit (5 t to 1), wine and cider, and canned food in glass with sugar. In the cool country, luck 3, 79,000 t were grown in 1753 and 53,000 used: a third rots, and picking it takes 54 to 81 hours a head and year (land-hour-judge.md), as much as all ploughing.
+What the time did with it (from memory, look it up): dried it, pressed it, distilled it (cider brandy, kirsch, slivovitz), boiled it down for hours without sugar (plum butter, apple butter, fruit syrup), and let the pigs have what fell. Jam with sugar was for the rich until sugar grew cheap in the 1870s; then jam factories and bread with jam for working people. Here sugar cost 75 to 128 pounds a tonne in 1750 to 1753 and dried fruit 8, so jam with sugar would not save the harvest of 1750 and boiled fruit without sugar might.
+1. FIRST why it rots: orchards are laid out by what the best tree would bring and nobody asks who eats the fruit (open/land.md; fields/choose.rs, lies). Last year's price of the last crumb was mended on 28 December and may have done a part of it: count again.
+2. Why so little is dried although dried fruit sells at 8 pounds for 5 t of autumn fruit at a fifth of a pound to a pound and 260 hours.
+3. Then the facts, one good "jam" with two or three ways (boiled down without sugar, with firewood and hours; with sugar at home; with sugar in a works), fruit into spirits, and windfalls as feed. Each with a source.
+Measure: fruit grown, used and rotten, hours of picking, pigs, sugar, what homes use.
