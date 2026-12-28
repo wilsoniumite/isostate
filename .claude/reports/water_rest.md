@@ -177,3 +177,29 @@ All of the 31 passed, in 190 s
 - D:/WS/isostate-work/scratch/water-rest/pics/bridge_great.png
 - D:/WS/isostate-work/scratch/water-rest/pics/bridge_rail.png
 - D:/WS/isostate-work/scratch/water-rest/pics/ice_near_feb.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* Merchants mean to lay in 5 to 13 weeks before a winter, and what really lies on their shelves hardly follows it: more
+  than that lies there unsold in most towns all the year. Families and farms lay nothing in.
+* Whoever looks for a line reckons with the depth of the water under a bridge and not with how wide it is, since he does
+  not know that before he is across. Over a deep bay he may still lay a bridge of miles: on planet 7, region 48,20, the
+  state has a road of 8.5 kilometres in 1930 of which 5.8 hang over the sea beside the coast (it would have paid, by the
+  loads of the first day).
+* `rail_bridge_metre` can be chosen, and one was raised in that region for a while. With the first day as it is now no
+  railway of 1930 crosses water wide enough for it, there or in region 30,-60. No smoke test asks for either great bridge.
+* A village has a well or has none. It does not run dry, and how many houses draw from it is asked once. On new land one
+  takes three years or more to be finished, for want of stone, rope and hands like everything that is built there; and
+  where the farms have little coin hardly one is begun (planet 7, region 14,-65: two for sixteen villages in four years).
+* A lake of a town lets down the same all through the dry months and is never found empty. No town has been seen to build
+  one by itself. From 1950 on three of thirteen towns wanted one that would have paid (up to five times over), and each
+  saved for the school first that the law asks for; since 25 December a town may save for a lake beside that, and nobody has watched one fill yet. The rules have run by hand (smoke test).
+* **Nobody has a car, in any year.** Homes of 1970 and of 2000 (small region of planet 7) open with more than one bicycle a
+  head and not one car among 129,000 people. Only the car that is built one by one has a price on the first day, 53 pounds;
+  the one from the line and the modern one have none, though both are known. So councils, who lay a car park by the cars that their
+  people own, lay none. In a trial where one in eight had a car, four of eight councils
+  wished for one before anything else, found the ground, and had no coin for it.
+  (The picture counts what people own since 25 December, `About::owns`, and no longer last month's sales. `state/council.rs` still counts in the stores
+  itself, when it thinks of building.)

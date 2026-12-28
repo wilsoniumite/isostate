@@ -1,6 +1,9 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
-# New rows of both sides are kept: two builders who each add a treaty or an open point do not clash.
-TREATIES.md merge=union
-OPEN.md merge=union
+# Both pages were sorted into folders on 28 December 2026 (treaties/, open/). A branch from before that day still has them whole, and
+# `merge=union` would quietly bring every old row back. So a clash in them is wanted until the last such branch is in or given up: take the
+# side that is sorted, and carry the branch's own rows over by hand. A branch that still has the two lines without their sign and merges `main` into itself gets the old rows
+# back without a word all the same (TREATIES.md then has some 360 lines and not 30). When the last of them is in take the two signs away again, for with them two builders who each add a row do not clash.
+# TREATIES.md merge=union
+# OPEN.md merge=union

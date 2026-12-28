@@ -1,7 +1,7 @@
 # Why nobody is better off after fifty years: the judge's verdict
 
-25 December 2026. Four investigators (goods, ideas, coin, land) from seven in the morning, and a judge who lived their trials again with other kinds of luck. Everything they handed in is in `fifty_investigation.json`; the trials lie in
-`D:/WS/isostate-work/scratch/fifty-judge/patches`. What is left is the piece `own_measure` in `.claude/workflows/missing-pieces.js`.
+25 December 2026. Four investigators (goods, ideas, coin, land) from seven in the morning, and a judge who lived their trials again with other kinds of luck. Everything they handed in is in `archive/reports/fifty_investigation.json`; the trials lie in
+`D:/WS/isostate-work/scratch/fifty-judge/patches`. What is left is the piece `own_measure` in `archive/briefs-to-0.17.md`.
 
 ## In short
 

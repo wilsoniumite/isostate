@@ -183,3 +183,39 @@ All of the 49 passed, in 455 s
 - D:/WS/isostate-work/scratch/late-works/pics/motorway-1990-1990.png
 - D:/WS/isostate-work/scratch/late-works/pics/rail-1950-1950.png
 - D:/WS/isostate-work/scratch/late-works/pics/town-1900-1900.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **The works of a later year still stop in the ninth week**, and why is not found (`late_works`, 25 December). On planet 7, 1950, one works in sixteen does less than a tenth of what it could on the first day, one in seven after six weeks, and six in ten in the
+  middle of March (`iso-run morning --number 7 --from 1950 --streams --days 0,14,42,70`). In a whole year it is better than it was: at the end of 1950 74 to 93 in 100 of the works with ground of their own stood still and now 64 to 73, and 32 in 100 of all of them for want of stuff where it was 61
+  (three kinds of luck on two planets; `iso-run run --works`). The works lose their orders evenly from the first week on: on planet 5 they make 0.81 of what they could on the first day, 0.57 after two weeks, 0.38, 0.26, 0.19 and 0.14 after ten, and what a thing costs them climbs meanwhile to two and a half times, for
+  their crews stand about. **What was tried and is not it,** each by itself, planet 7: ventures (`INTO_ONE` at nought: 1,161 of 1,863 still in March, and 1,152 with them); four weeks of stuff in every works, which nobody had to buy again for a month (a reserve and a part of a lot now: 1,214); the
+  weeks of sugar and shirts that lie in every house on the first morning (none of them: 1,131, though families then buy 60 to 70 in 100 of what the plan sells them and not 28 to 52); the corn that nobody planned (`held::sows_the_rest` left out: 1,210, and 177,600 hungry in December, so it stays); that a works whose run brings in just what it costs makes half of what it is asked for (`week::run_line`, `EITHER_WAY`: on the first day everything
+  costs what it costs, so all of them ask one another for half; with all that is wanted made at that price 1,096 stand still in March, and after a year hunger and output are what they were, so it was left as it is, though it looks wrong).
+  **What is seen beside it:** families take in a third more than the plan has it and still buy less than it says, in 1950 and not in 1750 (0.9 of it from the third week on); the hands of farms have a tenth of a year's work in January, where the plan spreads their pay over the whole of it; and from March on most of what people ask
+  for they ask in vain, so by then it is the works that cannot, first for want of current and coal. In 1750 the same happens, and less of it: 82 in 100 of the plan are used in the first two weeks and 65 in March.
+
+* **Four years on a later country is better off on one ground and not on the other** (second reader, 25 December: `iso-run run --from 1900 --to 1904` and 1950 to 1954, main before this piece against it, two kinds of luck on each planet). On planet 7 the hungry of four
+  Decembers together are 55,200 and 70,600 before and 14,600 and 16,300 after from 1900, 9,400 and 48,700 before and 17,900 and 21,600 after from 1950. On planet 5 it is 7,900 and 6,500 against 10,500 and 3,800 from 1900, and from 1950 400 and 3,400 against 2,400 and 7,200,
+  with 16,000 and some 20,000 fewer people at the end. Works sell one and a half times to four times as much in the fourth year from 1950, and still two in three small ones and nearly nine in ten large ones stand idle on the last day.
+  **Silver floods planet 5 in every later year:** a tonne costs 500 to 4,000 pounds to make and the mint gives 8,800, so in four years 2.3 to 2.8 million pounds of new coin come to 1.9 million from 1900, with this piece or without, and from 1950 1 to 2.2 million before it and 4.8 after, for silver works run better too.
+  Wages follow slowly, and what they buy falls to a tenth to four tenths of the first year's. Here a pound is so many grams of silver for ever (`treasury::mint`); in 1950 nobody coined silver for whoever brought it any more, and whether a later country should is not decided. What falls on planet 7, where little silver is, from 1.1 to 0.5 in 1900, is not explained by that. All of this was lived before the parts of `first_people` on later years were in (treaties 256 to 258 and 262).
+
+* The plan of a later year closes as well as that of 1750 since 25 December: 96 to 99 in 100 of all that is used, 36 to 68 kg of meat a head, half a tonne to a tonne of sugar beet, in 1850, 1900, 1950 and 1990 on both small planets.
+  What was wrong in it is told in TREATIES.md (*A price of the plan can fall*, *Not every furnace burns the same*, *As deep as its years*). What it still has too much of is not known; nobody has held it against the tables of a real 1900 or 1950, but for coal:
+  1.2 tonnes a head in 1950 where Britain burned four.
+
+* Sixteen of the largest works of planet 5 in 1950 lack current at the end of the year for each that did not, and power stations lack coal while pits lack the coin to hire: a pit that has sold little for three months has nothing to pay a thousand hands with
+  when it is asked for ten times as much. A works offers for the smallest thing what stands still without it (`market_day::holds_up`), so that is no longer what stops them.
+
+* **No debts stand on the first day.** Companies that laid a railway in 1870 have shares and no debts, no farm has borrowed on its fields, no council on its waterworks, and all savings lie in drawers: in the first two weeks people carry
+  them to the bank. Banks there are as many as there were since 25 December, one in every town from 1812 on (`banks::LATER_BANKS`), but each begins with 10,000 pounds, which is meant for 1800. The treasury of 1950 holds since the year of work is that of 1950: 134,000 pounds on
+  the first day, never below 66,000 and 115,000 at the end of the year (planet 7, one kind of luck).
+
+* **Late things, followed from their maker to what they change** (25 December, planet 7, 2010 for two years and 1950 for two; `iso-run coin --out`, `follow --good`, `ways --net`). *They work:* antibiotics are made (0.02 tonnes in 1950, 0.2 in 1951, some 4 in 2010), merchants bring them, families and councils buy
+  them and half of all goes into cures. Industrial robots are made, 130 in 2010 and 28 in 2011, and stand on farms and in works. Motorways lie there, 193 km in 2010, and in 1990 they carry two tonnes in three (that some of it goes in containers follows from what the lorries cost and is shown nowhere); canals and railways have been given up by 1970.
+  Buses run in the streets, trams between towns in 1950 (40 km). A school law holds, for half of the children after its first quarter of a year (96 places for a hundred children on the first day of 1990 and 50 from April on). *They hardly do:* rented computing has a hall, which sells 46 hours in January 2010, asks for two and closes in the winter,
+  for nobody needs it whose clerk can write by hand; work by wire is not to be seen; solar panels, wind turbines, telephones and laptops are sold from stock, and in the second year a thirtieth to a sixth is made of what the first year made. *Nobody:* one student in a country of 844,000 people of 1990, and no study sold before November; no container ship and no port for containers, for no
+  region of this size sends anything overseas; no artificial minds, which come after 2020.

@@ -179,3 +179,53 @@ All of the 22 passed, in 118 s
 - D:/WS/isostate-work/scratch/harvests/pics/soil_map.png
 - D:/WS/isostate-work/scratch/harvests-eyes/pics/tract.png
 - D:/WS/isostate-work/scratch/harvests-eyes/pics/news.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Harvests** (fields): (a) The likeness of two districts is one number for a whole region, however far
+  apart they lie: nobody has measured how it falls with distance inside a country. Rain and warmth
+  know nothing of each other, where a wet summer is a cool one in the west of Europe. (b) What a crop
+  fears is sourced for hay, wheat, barley, oats and rye; for the other thirty it is from memory. Blight is
+  not in: potatoes only fear a wet August like anything else. (c) New ground begins without mould. The
+  black earth of a prairie holds more than a dunged field, and bore for decades without any; no figure
+  was looked for. (d) The plan of the first day no longer stands on a
+  knife's edge between corn and fruit: it knows what an apple costs in January, and how the ground lies follows from what each
+  use leaves on it (`choose::lies`). (e) What pigs and hens are worth in the plan is reckoned by their meat, tallow and hides together, and
+  yards differ in what a pig costs them (`SHEDS_DIFFER`, a guess), so nobody plans sties that lose money. In a dear year their number grows tenfold all
+  the same. (f) The plan ploughs what it sows and a tenth more for fallow.
+  (g) Corn and milk in many towns sell at
+  what the flail, the pail and the cart cost and for no more: the farms bring far more than the towns
+  buy, and most of the country eats its own.
+  (h) Goats crowd out cows, also in a cool country: 180,000 to 320,000 of them in one region after five
+  to twelve years. A goat gives as much milk for an hour's work as a cow and wants no corn; what kept them
+  out of England is in no rule. (i) The young of a herd that could have been grown up by now are not
+  counted by age, so a herd answers a good price in the same year.
+  (j) Towns say often that seed is lacking, each about once in three years: mostly flax, hemp, rice, oats and
+  potatoes, sometimes rye. Where it lacks a tonne of it is worth ten to twenty times its corn, for that is what
+  a field bears from it, and so the price of all corn of that kind goes there for some weeks: barley 132 pounds,
+  rye 418, rice 368 in the first two years, where 8 is usual. Barley lies in the houses meanwhile, and nobody
+  there thinks of selling it (`people/own.rs`). (k) A tract's `Harvest` counts only what still stands on
+  it. When all but a patch of millet at the edge of its range is in, a warm summer reads as 236 in 100.
+  (l) What people themselves bid for the feed of their horses has no ceiling, with the harvests and without: where oats
+  or hay run out the bid grows nearly threefold each week, on five kilograms sold. Oats stood at 26,470 pounds a tonne in
+  Greyclearing on main and at 2.6 million with the harvests, hay at 286,000 (`iso-run follow --good oats`, planet 7, `--cut 120,160`,
+  spring of 1750). It is not the seed: the farms bid 14 to 45 pounds on those days. (m) The two lines `fields` of the stopwatch come
+  to 1.6 seconds a year on one thread where main has 1.4 (region 48,20,120,160): the season is worked out for each field once a week.
+
+* Most of what is meant to be sown is not (`fields/grow.rs`: whatever is not in the ground in its weeks is
+  left). On planet 7, region 48,76,70,80, some 20,000 of 68,000 hectares of spring crops came into the ground in
+  1750, and about half in 1751 to 1753; rice was meant for 7,400 hectares and stood on 740. The picture shows it
+  since 24 December: wide ground at rest, and corn on a part of it. It is not the seed, of which they had
+  all, and not the farms that hire, whose ploughing was all done. It is the families: in March 1750 round the
+  town of middle size there, their part asked 181,000 hours of ploughing and 27,000 of sowing a day, and all
+  their hands had 35,000. Ground was only ploughed in the very weeks in which it was sown. Now it is opened up
+  to 120 days ahead (`OPENS_AHEAD`), with the same hours in all. Of a hundred hectares whose weeks of sowing were
+  over, 7, 6, 6 and 11 were left unsown round that town at midsummer of 1750 to 1753, where without it 24, 8, 11
+  and 15 were (`iso-run follow --thinks fields`: `left` beside `stand`). Most of the rest that is meant and does not
+  stand is no lack: rye, wheat and oats that came into a plan after their season and wait for the autumn (`wait`),
+  12 to 20 in 100 of all. What is still missing: an hour of the families counts a quarter of a farmhand's wage in
+  what they mean to grow (`small.hour`), and that the weeks of sowing are dearer than the rest of the year is
+  in no sum of theirs, so they still mean to sow more than they can. The picture does not show who ploughs
+  ahead: `afield.rs` tells of teams on ground that is being sown only.

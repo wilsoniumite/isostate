@@ -15,7 +15,7 @@ anybody rests on them.
 when that rule is worked on, with its source, or at tuning. Nobody goes through the pages to turn knobs.
 
 **Rules that ask the wrong question are mended now.** They are missing pieces and not figures. The
-table says which, and who takes them up (names of briefs in `.claude/workflows/missing-pieces.js`).
+table says which, and who takes them up (names of briefs; those that are done are in `archive/briefs-to-0.17.md`).
 
 | Rule today | What the sources say | Brief |
 |---|---|---|

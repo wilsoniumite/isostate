@@ -87,3 +87,20 @@ D:/WS/isostate-work/copies/no-echo
 **eyes**
 
 None
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Prices still rise tenfold in twenty-five years on planet 5** (26 December; small region, lucks 2 to 5, 1750 to 1775, 0.17.0 beside 0.17.1, mean of the last ten years). Without the echo of `no_echo` and the pinches of cabbage the price level is 35 in 100 lower (t -5), bread and wheat a fifth (t -2.6 and -2.1), and it still goes from some 170 to
+  between 880 and 1,470 where it went to between 1,300 and 2,700. So the echo was a part of it and not the most. Silver that floods the country is what is suspected for the rest, and nobody has weighed it. People, hunger and works are the same. **Not settled:** what an hour buys (`real_wage`) is lower with the mend in four lives of five on planet 5 (12 in 100 lower over lucks 2 to 5, t -1.5) and on planet 7
+  with its one luck: wages fell as much as bread did, and other things did not. That may be luck. The runs lie in `scratch/manager/long` and `long2`.
+
+* **Merchants who sold to one another** (26 December, `no_echo`; mended). Rye on planet 7 (small, luck 1) went from 4 to 1,000 pounds a tonne in 1750. Two echoes fed one another. Merchants went by what the last market in the next town had paid, and
+  that was paid by merchants; and the farms, who bought most of it, took it as seed at up to 1,100 pounds a tonne, because they reckoned next year's rye at the mean of those same prices. The market knows now who buys to use a thing, who to sell it again and who to sow it, the
+  board tells what users pay and what a load can bring to users here or in any other town less the way (`trade::mouths`, treaty *Who uses it in the end*), and merchants and seed go by that. Merchants laid out some 76,000 pounds a year for nobody on rye alone, and hundreds now.
+  Farmers had sown six times the rye for it (1,730 tonnes reaped in 1752, and 200 to 300 without the echo). `iso-run echo` lists what goes round, and a smoke test is the alarm. **What is left:** things of which a handful is used in a year (printing presses, pumps, cotton, antimony) still go through five to twenty hands' purchases for each one used, below what users pay and for some hundred pounds a
+  year in all: each merchant takes the last user's price for that of the next. And in January and February seed for spring sowing still costs up to ten times what bread corn does, for a few tonnes, in towns where nobody has kept any.
+
+* **Forty grams of cabbage** (26 December): a price as a power law of what is wanted has a buyer at any price, so the last vegetables of a season went for 80,000 pounds a tonne in grams. Whoever buys something to eat now buys a whole pound of it, out of what he has for that want until his next trip (`Shelf::takes_whole`). They end
+  near 1,200 (planet 7, small, luck 1); what homes use is the same with and without, on planets 5 and 7 for three years.

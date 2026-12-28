@@ -164,3 +164,67 @@ All of the 32 passed, in 170 s
 - D:/WS/isostate-work/scratch/gaps-close-eyes/pics/page-milk.png
 - D:/WS/isostate-work/scratch/gaps-close-eyes/pics/page-maize.png
 - D:/WS/isostate-work/scratch/gaps-close/pics/page-cattle.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Gaps in prices between towns, what is left of `gaps_close`** (24 December 2026; `iso-run gaps` finds them and says what each merchant answers).
+  Two causes held most of it back. The carriers were ruined: of the five yards of the small region four had no coin left between April 1750 and April 1751
+  and never carried again, and the fifth lay still for half a year, for they paid 60 to 200 pounds a tonne for oats at a fare reckoned with 8 to 20. And a merchant who sold a little of a thing somewhere
+  never asked again whether more of it would sell there, or whether it lay cheaper in another town. Four kinds of
+  luck over five years, with and without the mends, are in the table under this entry.
+  **What holds back most is still the carters' room** (second look, same evening). The tool said "is sending some" of every load that a carter had cut to a part, so
+  the want of carts looked cured. Named by itself (`Says::FewCarts`) it keeps 2 to 69 in 100 of the worth from moving, by luck and year (small region, four lucks, 1750 to
+  1754), and 2 to 49 when dung is left out (two lucks). On the roads the yards take 3,100 tonne-kilometres a day in 1750 and 1,700 in 1754. **And dung was half to nine tenths of these pounds in 1750
+  and 1751** in three lucks of four: the farms bid a quarter more than last week's price for what they lacked, every week, so it climbed from a penny to 60 to 500 pounds a tonne, and families laid out
+  70,000 pounds a year on it in Torhaven alone. Mended when this was merged: each tract knows what a tonne of lime, fertiliser or dung adds to its harvests (`Farm::feeds_worth`), and goes without where it costs more.
+  In one luck its dearest price at the end of 1750 fell from 154 to 16 pounds a tonne, and some thousand tonnes are on offer where it was a dozen. Sixteen is still a hundred times
+  what it costs: for a few tonnes a week it is worth that to fields of something that is itself far too dear (see h); nobody has followed which.
+  **And second the merchants' own price** (`Says::ShelfFull`, 28 to 87 gaps at a time and up to 36 in 100 of the worth): the goods lie in the dear town, and whoever has them asks the going price and no less.
+  In 1751 a house of Longworth had 100 to 165 cattle standing in Stenwood that had cost it 1.2 pounds, asked 2 to 3 and sold 7 to 30 a week. That gap stood over 43 weeks on end in the program first
+  handed in and over 130 after the second look, 92 in main. He is alone with them there, and nobody undercuts him (e). In 1900 the towns lie much closer (0.09 to 0.19 after a quarter of a year). What is weak:
+  (a) **Carts and horses, mended the same night** (piece `carts-and-horses`; figures under the second table). Nobody made carts because a bench that had sold none for want of iron
+  believed that nobody wants one, because founders read the price of three years, because timber stood unfelled for want of coin to hire an axe, and because a carrier bid half
+  as much again as the last price and no more. Nobody sold a horse because the farms led every one that they bought onto the grass to breed from, counted what they
+  would like to have and not what grew up, and in the end killed the foals for their hides. A yard whose hay had run out bid for none, since it had carried nothing. What is still
+  weak there: a horse costs 100 to 370 pounds in the middle town where it takes 3 to 16 to rear one. There are some 150 to 500 with the farms of a town, a third more come in a year at the most, and rich families bid
+  hundreds for one to ride (`people`). Each kind of beast is asked for with all that a yard lacks, so the same want stands on the
+  board for horses, oxen, buffaloes and camels at once. A steer drew a cart on the day on which a carrier bought him; he has to be broken first now, by the farms or in the carrier's
+  own yard (`YOKE_DAYS`, `YOKE_HOURS`). The hundreds of oxen that seem to stand for sale in a town are the teams of its farms, offered at the three hundred pounds that one saves them (`iso-run gaps --watch`), and so
+  carriers get few. (b) **Places on the cart** are bought, and a cart that goes
+  home light takes a load for less, but that is little: 3 to 14 tonnes a day in a whole country. Why it is no more nobody has followed.
+  (c) Oxen go at two thirds of the pace and eat hay (`draught`, `fodder`). (d) What merchants asked for to carry off is counted apart (`WareLine::to_carry`), but
+  the price that stands for those who went without (`turned_away`) still has their bids in it. (e) **Second houses** open and end. Since 25 December a house is judged by what
+  it earned and not by what its shelves mean to sell (`House::stock_taking`; `iso-run shops` counts them and says what each lives on and what came of those who set up). On planet 7 their number goes up and down between 135 and 205 from the third year to the sixteenth (down by 36 in 1764 alone, a bad year) and
+  on planet 5 it stands at 390 to 430 from the sixth on; before, there were 377 and 917 after fifteen, more every year, and three in five of them had gained less than half a common living. Of those who set up half still stand after three years, four in ten after four and one in three (planet 5) to ten (planet 7)
+  after ten. In life (`comparison/reading/markets.md`, owners who still have the firm) it is a third after four years and a fifth after ten as well, but there a third are gone after the first, and here nobody gives up before he has stood for two. One house stands for many alike: there are 780 to 1,700 people to each, where England had 43 to a shop and 220 to a merchant's family in 1759.
+  Prices lie no further apart with fewer houses (`iso-run gaps`, planet 7 under two lucks to 1756 and planet 5 under one). Weak still:
+  whoever sets up hopes for one to four livings a year beside his own keep, and the middle one has gained nothing when a year is over (`trade/rivals.rs`, `thinks_of`): every gap that he sees he counts as open for a year, whatever others see in it.
+  After ten years the oldest house of a town deals in nearly everything. That is no slip of whoever takes over a house: of 172 that ended in six years 27 left him a kind of goods that was new to him, and in all 27 nobody else in the town dealt in
+  it any more. Ore, chemicals, machines, fuel and metal do not feed a house of their own in a town of 1750, and end up with a general merchant; but it is always the richest who gets them.
+  How many new things a house begins in a month still goes by what its shelves mean to sell (`House::starts`), and not by what it earned: in the first year there is nothing earned to go by.
+  A house is judged by a year's gain that glides, stock at today's price included, so 15 of those 172 gave up though their last 52 weeks had brought half a living.
+  `RIVALS_DAYS`, `LIVES_ON` and how much a newcomer thinks he will take (`ENTRY`) are guesses.
+  (f) `ENTRY`, `BEND`, `ONE_SENDER`, `DROVERS` and the step by which fares and `House::pinch` move are guesses, and how fast a gap closes follows
+  from them: some weeks to a quarter of a year. (g) Merchants lose a third to two thirds of what they have in 1750, before they find their trade.
+  (h) Potatoes were seen at 30 to 40 pounds a tonne beside maize at one to three: whoever wants them in the ground wants them at any price
+  (`fields`, `people`). (i) Farmers cart at what their own team costs them since that night. (j) The map of prices shows what a crumb went for.
+  Small region of planet 7, mean of four kinds of luck, before the mends and after them, by the program of that afternoon (`iso-run gaps`). What goes from town
+  to town is worth 3,100 to 4,000 pounds a week in every year; before, it fell from 2,800 in 1750 to 700 from 1752 on. The spread is that of the
+  logarithm of the price in five towns, so 0.5 is a dearest town at some three to five times the cheapest:
+
+  | | 1750 | 1751 | 1752 | 1753 | 1754 |
+  |---|---|---|---|---|---|
+  | maize | 0.19, 0.15 | 0.40, 0.39 | 0.50, 0.43 | 0.57, 0.53 | 0.58, 0.51 |
+  | wheat | 0.22, 0.17 | 0.49, 0.29 | 0.50, 0.37 | 0.47, 0.42 | 0.52, 0.35 |
+  | rye | 0.53, 0.33 | 0.57, 0.55 | 0.72, 0.67 | 0.80, 0.60 | 0.85, 0.66 |
+  | oats | 0.41, 0.32 | 0.64, 0.47 | 0.71, 0.37 | 0.72, 0.39 | 0.93, 0.55 |
+  | cattle | 0.74, 0.40 | 1.03, 0.51 | 0.59, 0.42 | 0.38, 0.29 | 0.41, 0.39 |
+  | meat | 0.26, 0.22 | 0.59, 0.52 | 0.52, 0.38 | 0.32, 0.29 | 0.37, 0.30 |
+  | milk | 0.32, 0.31 | 0.27, 0.27 | 0.20, 0.22 | 0.25, 0.27 | 0.26, 0.29 |
+  | butter and cheese | 0.10, 0.12 | 0.14, 0.26 | 0.36, 0.26 | 0.30, 0.23 | 0.34, 0.28 |
+  | firewood | 0.80, 0.70 | 1.05, 0.81 | 0.75, 0.56 | 0.64, 0.46 | 0.67, 0.57 |
+
+  Wool, the tenth, is left out: from 1753 on too few towns sell any. After the second look (ports that had stopped taking loads, and shelves that counted the same buyers every week) the
+  same four lucks sent 3,400, 3,900, 4,200, 5,100 and 5,500 pounds a week, by sea a quarter to three quarters more tonne-kilometres, and the spreads are no different beyond the noise.

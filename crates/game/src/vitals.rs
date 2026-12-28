@@ -1,0 +1,291 @@
+//! One line of counts for each year that anybody lives, with somebody at the screen or without: how a country does by the goals of a first century, whether
+//! anything is out of joint, and whether the program stays well.
+//!
+//! A game lasts a hundred years and more, and what goes wrong in it takes decades: a price that runs away, a year that takes six times as long
+//! as the first, books full of the purses of the dead. All of these figures were there and none stood where somebody looked. So they stand together in one short
+//! file, `vitals.csv`, beside whatever was lived: in the folder of a game, and beside the sheet of `iso-run run`.
+//!
+//! The goals come first and hunger is one figure among others: people take in the land, new ways are used as they come, works are built and run, people
+//! are drawn out of the fields. Nothing in the game goes by any of it, and no figure is a target.
+
+use base::*;
+use facts::{Catalogue, Ware};
+use record::{At, Figure, MeasureId, Record, WHOLE};
+use std::collections::BTreeMap;
+use std::io;
+use std::path::Path;
+use world::{Counts, Rows, World};
+
+pub const FILE: &str = "vitals.csv";
+
+/// What a figure is measured by when somebody asks whether it has grown.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Per {
+    /// A share, a number of times, a level: it is what it is.
+    Itself,
+    /// An amount: twice the people have twice as much of it.
+    Head,
+    /// Rows of the books: twice the families, works and firms want twice as many.
+    Living,
+}
+
+/// What it tells of. The first four are the goals.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Of { Land, NewWays, Works, OutOfTheFields, Guard, Health }
+
+#[derive(Debug)]
+pub struct Vital { pub key: &'static str, pub of: Of, pub per: Per }
+const fn v(key: &'static str, of: Of, per: Per) -> Vital { Vital { key, of, per } }
+
+/// In the order of the columns. What bears the name of a measure of the record is that measure for the whole region.
+pub static LIST: &[Vital] = &[
+    // Hectares under the plough, and the share of all land that nobody uses.
+    v("field_land", Of::Land, Per::Head),
+    v("wild_land", Of::Land, Per::Itself),
+    v("towns", Of::Land, Per::Head),
+    // Ideas that some town knows; those by which somebody does his work; and of all the work that ideas known on the spot could change, the share that is done by them.
+    v("ideas_anywhere", Of::NewWays, Per::Itself),
+    v("ideas_used", Of::NewWays, Per::Itself),
+    v("ideas_do", Of::NewWays, Per::Itself),
+    // Hands beside wheels that something turns.
+    v("power_water", Of::NewWays, Per::Head),
+    v("power_wind", Of::NewWays, Per::Head),
+    v("power_steam", Of::NewWays, Per::Head),
+    v("power_engine", Of::NewWays, Per::Head),
+    v("power_wire", Of::NewWays, Per::Head),
+    // Works that stand, small shops among them; those at which somebody is at work tonight; hands; and what they do of what they could.
+    v("works_count", Of::Works, Per::Head),
+    v("works_run", Of::Works, Per::Head),
+    v("works_hands", Of::Works, Per::Head),
+    v("in_use", Of::Works, Per::Itself),
+    // Pounds a year that go into what is built, and the share that is of all that is made.
+    v("investment", Of::Works, Per::Head),
+    v("investment_share", Of::Works, Per::Itself),
+    // The share of all people who live off the land, how many each of them feeds, himself among them, and the share who live in the streets of a town.
+    v("off_the_land", Of::OutOfTheFields, Per::Itself),
+    v("each_feeds", Of::OutOfTheFields, Per::Itself),
+    v("in_towns", Of::OutOfTheFields, Per::Itself),
+    v("all_people", Of::Guard, Per::Itself),
+    v("hungry", Of::Guard, Per::Head),
+    v("deaths", Of::Guard, Per::Head),
+    v("price_level", Of::Guard, Per::Itself),
+    // Of the good that is dearest beside what it costs and once went for, how many times that. Its name stands in the last column.
+    v("dearest", Of::Guard, Per::Itself),
+    // Of all coin, the share that has not moved for a year where it should.
+    v("coin_lies", Of::Guard, Per::Itself),
+    // Seconds of one processor for a day of this country. Others at work on the computer make them up to twice as many, though far less than those by the clock.
+    v("thread_seconds", Of::Health, Per::Head),
+    // Megabytes of the state that is kept at the end of the year, before they are pressed.
+    v("year_mb", Of::Health, Per::Head),
+    // Families, works, firms, merchants, sites, banks and towns that are there today, and what the books have for them: rows, those that stand, and those that belong
+    // to somebody who is gone.
+    v("living", Of::Health, Per::Head),
+    v("purse_rows", Of::Health, Per::Living),
+    v("purses", Of::Health, Per::Living),
+    v("purses_gone", Of::Health, Per::Living),
+    v("purses_gone_empty", Of::Health, Per::Living),
+    v("store_rows", Of::Health, Per::Living),
+    v("stores", Of::Health, Per::Living),
+    v("stores_gone", Of::Health, Per::Living),
+    v("stores_gone_empty", Of::Health, Per::Living),
+    v("promise_rows", Of::Health, Per::Living),
+    v("promises", Of::Health, Per::Living),
+    v("promises_gone", Of::Health, Per::Living),
+];
+
+/// What only the world can say, counted on the last evening of a year. The rest is asked of the record as soon as that has the month.
+#[derive(Clone, Copy, Debug)]
+pub struct Counted {
+    pub day: Day,
+    pub counts: Counts,
+    pub works_run: f64,
+    /// What a kept state weighs, where one was written.
+    pub bytes: Option<usize>,
+    /// Seconds of all threads for a day, on the mean of those lived since this was last counted.
+    pub seconds: Option<f64>,
+}
+
+/// Counts from one year's end to the next.
+#[derive(Clone, Copy, Debug)]
+pub struct Counting { since: Day, worked: Option<f64> }
+
+impl Counting {
+    /// From the evening on which a world is there to be lived on. Like [`Counting::year`] it is called on the threads that the world works on.
+    pub fn begin(world: &World) -> Counting { Counting { since: world.today(), worked: worked() } }
+
+    /// `aside` are seconds that the same threads worked meanwhile for somebody else than the world.
+    pub fn year(&mut self, world: &World, bytes: Option<usize>, aside: f64) -> Counted {
+        use board::WorksState::{Running, Slack};
+        let now = worked();
+        let days = world.today() - self.since;
+        let seconds = now.zip(self.worked).filter(|_| days > 0).map(|(b, a)| (b - a - aside).max(0.0) / f64::from(days));
+        let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);
+        let counted = Counted { day: world.today(), counts: world.counts(), works_run, bytes, seconds };
+        // Counting itself is no part of the next year.
+        *self = Counting::begin(world);
+        counted
+    }
+}
+
+/// One year of one life.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Year { pub year: i32, pub values: Vec<Option<f64>>, pub dearest: String }
+
+impl Year {
+    /// The record has to have the last month of the year already.
+    pub fn of(record: &Record, facts: &Catalogue, c: &Counted) -> Year {
+        // Asked for the last day of a year, a record that still has the months speaks of December.
+        let (record, day) = (&record.by_years(), c.day);
+        let figure = |key: &str, at: At| Figure::of(key, at).and_then(|f| record.value(f, day)).map(f64::from);
+        let all = |key: &str| MeasureId::of(key).map_or(Vec::new(), |m| record.everywhere(m, At::Region, day));
+        let sum = |list: &[(At, f32)]| list.iter().fold(0.0, |a, x| a + f64::from(x.1));
+        let people = figure("all_people", At::Region);
+        let of_people = |x: Option<f64>| x.zip(people).filter(|p| p.1 > 0.0).map(|(x, p)| x / p);
+        let (could, does) = (sum(&all("idea_could")), all("idea_does"));
+        let off_the_land = of_people(figure("living_people", At::Living(WHOLE, board::LivesOn::Land as u8)));
+        let dearest = dearest(record, facts, day);
+        let books = |key: &str, r: &Rows, of: &str| match key.strip_prefix(of) {
+            Some("_rows") => Some(r.all),
+            Some("s") => Some(r.stand),
+            Some("s_gone") => Some(r.gone),
+            Some("s_gone_empty") => Some(r.empty),
+            _ => None,
+        };
+        let values = LIST.iter().map(|v| match v.key {
+            "towns" => Some(c.counts.towns as f64),
+            "ideas_used" => Some(does.iter().filter(|d| d.1 > 0.0).count() as f64),
+            "ideas_do" => (could > 0.0).then(|| sum(&does) / could),
+            "works_run" => Some(c.works_run),
+            "off_the_land" => off_the_land,
+            "each_feeds" => off_the_land.filter(|s| *s > 0.0).map(|s| 1.0 / s),
+            "in_towns" => of_people(figure("people", At::Region)),
+            "dearest" => dearest.map(|d| d.0),
+            "coin_lies" => figure("coin_stuck", At::Region).zip(figure("money_base", At::Region)).filter(|c| c.1 > 0.0).map(|(stuck, all)| stuck / all),
+            "thread_seconds" => c.seconds,
+            "year_mb" => c.bytes.map(|b| b as f64 / 1e6),
+            "living" => Some(c.counts.living as f64),
+            key => books(key, &c.counts.purses, "purse").or(books(key, &c.counts.stores, "store")).or(books(key, &c.counts.promises, "promise")).map_or_else(|| figure(key, At::Region), |n| Some(n as f64)),
+        }).collect();
+        Year { year: day.year(), values, dearest: dearest.map_or(String::new(), |d| facts.goods[d.1].name.replace(',', " ")) }
+    }
+
+    pub fn get(&self, key: &str) -> Option<f64> { LIST.iter().position(|v| v.key == key).and_then(|i| self.values[i]) }
+
+    fn line(&self) -> String {
+        let cells: Vec<String> = self.values.iter().map(|v| v.map_or(String::new(), short)).collect();
+        format!("{},{},{}\n", self.year, cells.join(","), self.dearest)
+    }
+}
+
+/// Five figures that count, and no more: somebody may read this.
+fn short(v: f64) -> String {
+    // How many places it has before the point, or noughts behind it.
+    let power: i32 = format!("{v:e}").split('e').nth(1).and_then(|p| p.parse().ok()).unwrap_or(0);
+    let places = if v == 0.0 { 0 } else { (4 - power).clamp(0, 9) as usize };
+    let text = format!("{v:.places$}");
+    if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text }
+}
+
+/// The good whose price of the year lies furthest above what it costs to make, and how many times that is; or above what it went for in the first year, with the rise of all
+/// prices taken out, if that is more. For the cost says little by itself: what falls off beside something else, or grows wild, costs next to nothing and goes for many
+/// hundred times that in any year. So the first year has none. What runs away within it, the alarm of `iso-run check` sees, which knows the prices of the first morning.
+fn dearest(record: &Record, facts: &Catalogue, day: Day) -> Option<(f64, GoodId)> {
+    let [price, cost, level] = ["price", "cost", "price_level"].map(MeasureId::of);
+    let (price, cost, level, first) = (price?, cost?, level?, record.first().filter(|f| f.year() < day.year())?);
+    let by_ware = |m: MeasureId, day: Day| -> BTreeMap<WareId, f64> {
+        record.everywhere(m, At::Region, day).into_iter().filter_map(|(at, v)| if let At::Ware(w) = at { Some((w, f64::from(v))) } else { None }).collect()
+    };
+    let prices = |day: Day| record.value(Figure { measure: level, at: At::Region }, day).map(f64::from).filter(|l| *l > 0.0);
+    let rise = prices(day).zip(prices(first)).map_or(1.0, |(now, then)| now / then);
+    let (costs, was) = (by_ware(cost, day), by_ware(price, first));
+    by_ware(price, day).into_iter().filter_map(|(w, p)| {
+        let Ware::Good(good) = facts.wares[w] else { return None };
+        let costs = costs.get(&w).copied()?.max(was.get(&w).map_or(0.0, |p| p * rise));
+        (costs > 0.0).then(|| (p / costs, good))
+    }).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)))
+}
+
+fn head() -> String { format!("year,{},dearest_good\n", LIST.iter().map(|v| v.key).collect::<Vec<_>>().join(",")) }
+
+/// A whole life as it stands in the file.
+pub fn sheet(years: &[Year]) -> String { head() + &years.iter().map(Year::line).collect::<String>() }
+
+/// One year more behind those that are there. Whoever goes back and lives on otherwise writes over what is no more.
+pub fn put(path: &Path, year: &Year) -> io::Result<()> {
+    let there = std::fs::read_to_string(path).unwrap_or_default();
+    let mut text = head();
+    // Another version may have had other columns, and those of today are not theirs.
+    if let Some(rows) = there.strip_prefix(&text) {
+        for l in rows.lines().filter(|l| l.split(',').next().and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| y < year.year)) { text.extend([l, "\n"]); }
+    }
+    std::fs::write(path, text + &year.line())
+}
+
+// ---------------------------------------------------------------- what grew
+
+/// The books of a new country settle in its first years, so growth is counted from the last evening of the tenth.
+const SETTLED: usize = 10;
+/// Half as much again for each head within ten years is more than anything here should grow.
+const FAST: f64 = 1.5;
+const DECADE: i32 = 10;
+
+/// How much more there is of something for each head, or for each who lives, than there was.
+#[derive(Clone, Copy, Debug)]
+pub struct Grew {
+    pub what: &'static Vital,
+    /// The years held against one another, and what there was for each head or each who lives.
+    pub years: [i32; 2],
+    pub each: [f64; 2],
+    /// By more than half within some ten years.
+    pub fast: bool,
+}
+impl Grew { pub fn times(&self) -> f64 { self.each[1] / self.each[0] } }
+
+/// Of all that should stay as it is for each head, or for each who lives, what grew most. That steam and fields and works grow is what a country is for,
+/// so the goals are not among them.
+pub fn grew(years: &[Year]) -> Vec<Grew> {
+    let Some(last) = years.last() else { return Vec::new() };
+    let from = if years.len() > SETTLED { SETTLED - 1 } else { 0 };
+    let mut all: Vec<Grew> = LIST.iter().enumerate().filter(|(_, v)| v.of == Of::Health || v.key == "price_level").filter_map(|(i, what)| {
+        let each = |y: &Year| {
+            let by = match what.per { Per::Itself => Some(1.0), Per::Head => y.get("all_people"), Per::Living => y.get("living") };
+            y.values[i].zip(by).filter(|x| x.1 > 0.0).map(|(v, by)| v / by)
+        };
+        let lived: Vec<(i32, f64)> = years[from..].iter().filter_map(|y| each(y).map(|v| (y.year, v))).filter(|x| x.1 > 0.0).collect();
+        let (first, end) = (lived.first()?, lived.last()?);
+        let fast = lived.iter().any(|a| lived.iter().any(|b| b.0 > a.0 && b.0 - a.0 <= DECADE && b.1 > FAST * a.1));
+        (end.0 == last.year && end.0 > first.0).then_some(Grew { what, years: [first.0, end.0], each: [first.1, end.1], fast })
+    }).collect();
+    all.sort_by(|a, b| b.times().total_cmp(&a.times()));
+    all
+}
+
+// ---------------------------------------------------------------- the work of threads
+
+/// Seconds that the threads of this pool have been at work since they began, all of them together. None where the system does not say.
+pub fn worked() -> Option<f64> { rayon::broadcast(|_| of_this_thread()).into_iter().sum() }
+
+#[cfg(target_os = "windows")]
+fn of_this_thread() -> Option<f64> {
+    use core::ffi::c_void;
+    #[link(name = "kernel32")]
+    unsafe extern "system" {
+        fn GetCurrentThread() -> *mut c_void;
+        fn GetThreadTimes(thread: *mut c_void, begun: *mut u64, ended: *mut u64, kernel: *mut u64, user: *mut u64) -> i32;
+    }
+    let mut t = [0u64; 4];
+    let [begun, ended, kernel, user] = &mut t;
+    // SAFETY: the handle stands for the thread that asks. A time of the system is two halves of four bytes, the lower first, as a u64 is on every computer that Windows runs on.
+    let told = unsafe { GetThreadTimes(GetCurrentThread(), begun, ended, kernel, user) };
+    // In ten millionths of a second.
+    (told != 0).then(|| (t[2] + t[3]) as f64 / 1e7)
+}
+
+#[cfg(target_os = "linux")]
+fn of_this_thread() -> Option<f64> {
+    // Its first figure is the time on a processor, in billionths of a second.
+    std::fs::read_to_string("/proc/thread-self/schedstat").ok()?.split(' ').next()?.parse::<u64>().ok().map(|n| n as f64 / 1e9)
+}
+
+#[cfg(not(any(target_os = "windows", target_os = "linux")))]
+fn of_this_thread() -> Option<f64> { None }

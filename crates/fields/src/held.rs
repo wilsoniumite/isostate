@@ -1,4 +1,4 @@
-//! Ground that families hold and work for themselves (OWNGROUND.md; design pages 8, 10, 14).
+//! Ground that families hold and work for themselves (design page 14, "Ground of one's own"; pages 8 and 10).
 //!
 //! Every tract has a part that its families hold ([`crate::plot::Farm::own`]) and a part that
 //! belongs to the farm that hires. The same crops stand on both and the same weather passes

@@ -25,7 +25,7 @@ iso-run opened FOLDER: opens the folder of a kept game and only reads in it. It 
                       of the board, of the books and of what every part remembers, and plants, ventures, shops and yards
   --live YEAR,..      lives it again from its first evening, with all that its player did, up to the last of these years, and
                       puts the evening before each away as YEAR.world. Says each year how many people there are and how many
-                      there were
+                      there were, and writes a line of counts for it into vitals.csv
   --put-away YEAR,..  the same states as YEAR.world, for `--take-up` with `--game FOLDER`
 
 A figure file holds rows of 24 bytes: kind of place, three numbers of it (all u32), year (i32; the month, 1 to 12, in the
@@ -104,15 +104,18 @@ fn again(g: &Opened, keep: &[i32], out: &Path) -> Result<(), String> {
     let record = g.record().ok_or("no record is kept")?;
     let people = Figure::of("all_people", At::Region).ok_or("no such figure")?;
     let last = Day::of(keep.iter().copied().max().unwrap_or(0), Month(0), 1) - 1;
+    let mut counts = super::counted::Counts::begin(&world, Some(out.join(game::vitals::FILE)));
     while world.today() < last {
         let day = world.today() + 1;
         let due: Vec<board::Edit> = edits.iter().filter(|e| !e.off && e.day == day).cloned().collect();
-        world.day(&due).map_err(|why| format!("it stopped on {}: {:?}", super::names::written(why.day), why.others))?;
+        let done = world.day(&due).map_err(|why| format!("it stopped on {}: {:?}", super::names::written(why.day), why.others))?;
+        counts.evening(&world, done.happenings);
         if !day.is_year_end() { continue; }
         let now: f64 = world.board().towns_alive().map(|t| f64::from(t.1.everybody())).sum();
         println!("{} {now} people, and then {:?}; {:.0} s", day.year(), record.yearly(people).iter().find(|y| y.0 == day.year()).and_then(|y| y.1), begun.elapsed().as_secs_f64());
         if keep.contains(&(day.year() + 1)) { put_away(&world, &first, &out.join(format!("{}.world", day.year() + 1)))?; }
     }
+    counts.end();
     Ok(())
 }
 
