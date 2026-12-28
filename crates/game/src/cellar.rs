@@ -18,9 +18,12 @@
 //!
 //! **Room.** A grown region takes much: 0.6 to 0.8 GB a year from 1843 to 1853 in a game of
 //! Stella's, though every piece of it is written only once. When a game takes more than [`MOST_ROOM`], single years
-//! older than the last ten go, first those that no history of the game leads through, then
-//! those whose neighbours stand closest, so that what is left stays evenly spread. Such a
+//! go, first those that no history of the game leads through, then
+//! those whose neighbours stand closest, so that what is left stays evenly spread from the first year to the last. Such a
 //! year can still be looked at, as of its day, in the next one that was kept.
+//!
+//! The last ten years were never thinned out once. In that game they took all the room by themselves, and whoever looked back to 1751 or to
+//! 1842 saw the land and the cards of December 1843, ninety years away. Now ten kept years stand some eleven years apart.
 
 use crate::paper::{self, Kind};
 use crate::pieces::{Heap, Label, What};
@@ -45,11 +48,8 @@ use world::{Ground, World};
 use crate::inside::lock;
 
 /// Bytes on the disc that one game may take before it lets go of single years. A guess at
-/// what a player does not mind. A grown region fills it with eleven years, so of the time
-/// before the late years hardly any but the first state is left.
+/// what a player does not mind. A grown region fills it with some ten or eleven years.
 const MOST_ROOM: u64 = 8 << 30;
-/// Years that are never thinned out, because one looks back at them most.
-const LATE_YEARS: i32 = 10;
 /// Jobs that may lie waiting. Whoever brings one more waits, so that a slow disc slows the
 /// date and does not fill the memory. A game that begins puts down its planet and its facts
 /// at once, so it cannot be fewer than two.
@@ -361,7 +361,7 @@ fn clear_away(heap: &Heap, root: u64, histories: &[History]) -> io::Result<()> {
 }
 
 /// The years that are missed least: those whose neighbours before and after stand closest
-/// together, the oldest first. The first state of all and the late years stay.
+/// together, the oldest first. The first state of all stays, and the last.
 fn closest(years: &[Label], how_many: usize) -> BTreeSet<Label> {
     let mut lines: BTreeMap<HistoryId, Vec<Label>> = BTreeMap::new();
     for l in years { lines.entry(l.history).or_default().push(*l); }
@@ -370,9 +370,7 @@ fn closest(years: &[Label], how_many: usize) -> BTreeSet<Label> {
     for _ in 0..how_many {
         let mut best: Option<(i32, Day, HistoryId, usize)> = None;
         for (id, line) in &lines {
-            let Some(end) = line.last() else { continue };
             for (i, w) in line.windows(3).enumerate() {
-                if end.lived - w[1].lived <= LATE_YEARS * calendar::DAYS_IN_YEAR { break; }
                 let gap = (w[2].lived - w[0].lived, w[1].lived, *id, i + 1);
                 if best.is_none_or(|b| gap < b) { best = Some(gap); }
             }
@@ -383,3 +381,23 @@ fn closest(years: &[Label], how_many: usize) -> BTreeSet<Label> {
     gone
 }
 
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A century is lived, each year is kept, and only ten of them have room. Then no day of it is much further from a kept one than it has to be.
+    #[test]
+    fn a_century_stays_in_sight() {
+        const ROOM: usize = 10;
+        const YEARS: i32 = 104;
+        let mut kept: Vec<Label> = Vec::new();
+        for year in 0..=YEARS {
+            kept.push(Label { what: What::Year, history: HistoryId(0), course: 0, lived: Day(year * calendar::DAYS_IN_YEAR) });
+            let gone = closest(&kept, kept.len().saturating_sub(ROOM));
+            kept.retain(|l| !gone.contains(l));
+        }
+        let years: Vec<i32> = kept.iter().map(|l| l.lived.0 / calendar::DAYS_IN_YEAR).collect();
+        assert_eq!((years.len(), years[0], years[ROOM - 1]), (ROOM, 0, YEARS));
+        assert!(years.windows(2).all(|w| w[1] - w[0] <= 2 * YEARS / (ROOM as i32 - 1)), "{years:?}");
+    }
+}
