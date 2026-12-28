@@ -687,7 +687,8 @@ impl Bank {
             return;
         }
         self.short_since = Some(look.day);
-        let share = self.counted.claims.to_f64() / self.counted.savers.to_f64().max(1.0);
+        // Of all that lay there: what is asked for stands no longer among what is still saved, and beside that alone a queue had no upper end.
+        let share = self.counted.claims.to_f64() / (self.counted.claims + self.counted.savers).to_f64().max(1.0);
         tray.tell(Happening {
             day: look.day,
             what: What::BankShort,
