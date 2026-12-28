@@ -39,6 +39,8 @@ pub struct Leg {
     pub cost: f64,
     /// Of that, what has to be there before the first spade ([`crate::begin::Whole::first`]).
     pub first: f64,
+    /// What it takes to keep in a year.
+    pub upkeep: f64,
     /// How long the work takes when nothing is wanting.
     pub weeks: f64,
     /// Tolls less upkeep.

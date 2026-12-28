@@ -233,6 +233,7 @@ impl Building {
             cost: s.cost + s.ground,
             // By as many weeks of it as anybody has to have in hand.
             first: (s.ground + s.cost * (look.given(&given::COVERED) / s.weeks.max(1.0)).min(1.0)).min(s.cost + s.ground),
+            upkeep: s.upkeep,
             weeks: s.weeks,
             a_year: brings - s.upkeep,
             toll,

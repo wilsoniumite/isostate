@@ -38,6 +38,18 @@ pub struct Looked {
     /// that could have been moved for it; nought where no line was found.
     pub steep: u8,
     pub cubes: f32,
+    /// Metres of that line, and which part of what it would cost its upkeep takes in a year.
+    pub long_m: f32,
+    pub keeps: f32,
+}
+
+impl Looked {
+    /// What the same line would come to today, without what stands at its ends.
+    fn costs(&self, seen: &cost::Prices, kind: WayKindId) -> Option<f64> {
+        (self.cubes > 0.0 && self.long_m > 0.0).then(|| self.long_m as f64 * (ways::LinePrices::metre(seen, kind) + self.cubes as f64 * ways::LinePrices::fill(seen)))
+    }
+    /// For how many years nobody goes out again. Next year a yard may be for sale, or timber to be had.
+    fn holds_for(&self, look: &Look) -> f64 { if matches!(self.end, EndOfIt::NoStop | EndOfIt::NotToBeHad) { 1.0 } else { look.given(&given::LOOKS_AGAIN) } }
 }
 
 /// What promoters go by with the pencil for all that a line takes beside its bare surface: earth, bridges, locks and ground. It is what the last ones came
@@ -281,8 +293,10 @@ impl Building {
                     t.tolls + company::beside(look, &Some(Gains { towns: [town, to.town], tonne: left(0), person: left(1), was: case.now[0] }))
                 };
                 let bare = ways::LinePrices::metre(&seen, *id);
-                let metre = bare + self.beside_it(look, &seen, *id, here.spot, to.spot) * ways::LinePrices::fill(&seen);
-                let metres = km * 1000.0 * metre;
+                // Whoever has a line of this very course in his desk goes by that.
+                let known = self.looked.get(&looking(here, to, *id)).filter(|l| look.day.years_since(l.asked.day) < look.given(&given::LOOKS_AGAIN)).and_then(|l| l.costs(&seen, *id));
+                let metres = known.unwrap_or_else(|| km * 1000.0 * (bare + self.beside_it(look, &seen, *id, here.spot, to.spot) * ways::LinePrices::fill(&seen)));
+                let metre = metres / (km * 1000.0);
                 let ends = self.rough_ends(look, town, k, &t);
                 let cost = metres + ends;
                 let score = if cost > 0.0 { brings * years / cost } else { 0.0 };
@@ -315,7 +329,7 @@ impl Building {
         let pencil_off = look.given(&given::PENCIL).max(0.01);
         ideas.retain(|i| {
             if i.score <= pencil_off { return false; }
-            let known = self.was_looked_at(look, here, i);
+            let known = self.was_looked_at(look, town, here, i, years);
             end(i, known.map_or(EndOfIt::OthersFirst, |l| l.end), None, known.map(|l| l.asked.day));
             known.is_none()
         });
@@ -368,7 +382,8 @@ impl Building {
             let (cost, metres) = legs.iter().fold((0.0, 0.0), |(c, m), l| (c + l.cost, m + l.line.length_m));
             let (all, long) = learnt.iter().fold((cost, metres), |(c, m), l| (c + l.0, m + l.1));
             let cubes = if long > 0.0 { ((all / long - metre) / ways::LinePrices::fill(&seen).max(1e-9)).max(0.0) } else { 0.0 };
-            found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), steep: steepness(look, here.spot, idea.to.spot), cubes: cubes as f32 }));
+            let keeps = legs.iter().map(|l| l.upkeep).sum::<f64>() / cost.max(1.0);
+            found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), steep: steepness(look, here.spot, idea.to.spot), cubes: cubes as f32, long_m: long as f32, keeps: keeps as f32 }));
             if let Some(why) = stuck {
                 end(idea, why, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
                 continue;
@@ -519,13 +534,15 @@ impl Building {
             || self.live.iter().any(|p| self.leg_towns.get(&p.id).is_some_and(both) && matches!(&p.plan.what, ProjectWhat::Way { line, .. } if !line.in_place && look.facts.way_kinds.get(line.kind).is_some_and(|k| k.medium == medium)))
     }
 
-    /// Was it walked in the last years, and has it not become much better by the pencil since,
-    /// because more goes there or a shovel makes it cheaper?
-    fn was_looked_at(&self, look: &Look, here: End, idea: &Idea) -> Option<Looked> {
-        self.looked.get(&looking(here, idea.to, idea.kind))
-            // Where only a place for the station was wanting somebody looks again next year: a yard is sold, a field is let go.
-            .filter(|l| l.asked.holds(look.day, idea.score, if l.end == EndOfIt::NoStop { 1.0 } else { look.given(&given::LOOKS_AGAIN) }, look.given(&given::MORE_GOES)))
-            .copied()
+    /// Was it walked in the last years, and is there nothing new to be said of it? Somebody goes out again where much more goes there by the pencil than was hoped then, or
+    /// where a line was found whose price this year's founder would give: they differ, and the last one may have been hard to please.
+    fn was_looked_at(&self, look: &Look, town: TownId, here: End, idea: &Idea, years: f64) -> Option<Looked> {
+        let l = self.looked.get(&looking(here, idea.to, idea.kind)).filter(|l| l.asked.holds(look.day, idea.score, l.holds_for(look), look.given(&given::MORE_GOES)))?;
+        let pays = l.cubes > 0.0 && matches!(l.end, EndOfIt::NotWorthIt | EndOfIt::NotBelieved | EndOfIt::TooDear) && {
+            let a_year = idea.score * idea.cost / years - l.keeps as f64 * idea.cost;
+            self.hope(look, town, a_year, 52.0 * look.given(&given::LINE_TAKES)).worth() >= idea.cost * look.board.came_to(WorkSort::Way(idea.kind))
+        };
+        (!pays).then_some(*l)
     }
 
     /// The two pits or works of a town, away from its middle, that send and take most.
@@ -673,6 +690,7 @@ impl Building {
                 also,
                 cost,
                 first,
+                upkeep,
                 weeks: weeks + FIRST_WEEKS,
                 a_year: t.tolls - upkeep,
                 toll: t.toll.map(Price::from_f64),
