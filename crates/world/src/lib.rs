@@ -32,7 +32,7 @@
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `ear` | listening to a few, for `iso-run follow` |
 //! | `over`, `purses` | what becomes of all that somebody leaves who is no more; whose the coin is |
-//! | `counts` | how many rows the books have for each who is there, for whoever watches a long game |
+//! | `counts` | how many rows the books have for each who is there, and who lives in the streets of the towns, for whoever watches a long game |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
 //! | `weighed` | matter stays: what everything is made of, where it goes, and the heaps |
@@ -109,7 +109,7 @@ pub use people::{AtBench, ForHands, Spare};
 pub use books;
 pub use building::{EndOfIt, Layer, Sketch, Thought};
 pub use drawn::{Seen, sketch};
-pub use counts::{Counts, Rows};
+pub use counts::{Counts, Dwelling, Rows};
 pub use differ::Apart;
 pub use ear::{AtStalls, Coins, Ear, Heard, Lent, Ran, Stall, kind};
 pub use given::GIVENS;
