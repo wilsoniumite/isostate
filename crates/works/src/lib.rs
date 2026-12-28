@@ -27,7 +27,7 @@
 //!   `folly`: what others owe to somebody who was wrong. `ventures`, `together`: for whoever wants to know how it goes, in the game and in
 //!   a country made up for it.
 //! * `hear`: answers and calls. `open`: the first day, and `roofs`: which steps stand together
-//!   on it. `page`, `card`, `edit`: for others.
+//!   on it, and `dug_of_old`: the ore that was gone by then. `page`, `card`, `edit`: for others.
 //!
 //! # What could make this part swing or seize up, and what prevents it
 //!
@@ -59,8 +59,8 @@ mod begin;
 mod came;
 mod card;
 mod commons;
-mod dug_of_old;
 mod demand;
+mod dug_of_old;
 mod edit;
 mod ending;
 mod firm;
@@ -102,9 +102,8 @@ mod year;
 pub use given::{GIVENS, SEES_FAR};
 pub use open::{Usual, among_the_houses, of_an_age};
 pub use came::Promised;
-pub use memory::{Daring, Origin};
 pub use dug_of_old::{Bonanza, dug_of_old};
-pub use memory::Working;
+pub use memory::{Daring, Origin, Working};
 pub use usual::OldYear;
 pub use ventures::Venture;
 pub use water::{Valley, valleys};
