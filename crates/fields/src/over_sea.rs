@@ -46,8 +46,14 @@ pub(crate) fn look_up(f: &mut Fields, look: &Look) {
     if f.lay.lands.len() != look.land.tracts.len() { f.lay.lands = look.land.large_lands(); }
 }
 
+/// The land of a market. One that stands on an island is of the coast nearest to it.
 fn land_of_town(f: &Fields, look: &Look, town: TownId) -> Option<TractId> {
-    look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle)).and_then(|t| f.lay.lands.get(t.index()).copied().flatten())
+    let at = look.board.towns.get(town)?.middle;
+    let here = look.land.tract_at(at).and_then(|t| f.lay.lands.get(t.index()).copied().flatten());
+    here.or_else(|| {
+        let far = |i: usize| look.land.tracts[TractId(i as u32)].middle.far(at);
+        f.lay.lands.iter().enumerate().filter_map(|(i, l)| Some((far(i), (*l)?))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|x| x.1)
+    })
 }
 
 /// Does a sea lie between a tract and the market whose farm holds it, or would?

@@ -98,7 +98,8 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         let (km, sails) = match crate::over_sea::to(f, over, i) { Some((_, c)) => ((km - c.km).max(0.0), (c.leaves * c.can) as f64), None => (km, 1.0) };
         if sails <= 0.0 { continue; }
         let worth = an_hour * sails * maths::exp(-(km as f64) / (3.0 * near)) * look.chance.who(farm.key.and(by.0 as u64)).why("likes the look of it").between(0.7, 1.3);
-        if found.is_none_or(|b| worth > b.0) { found = Some((worth, i, r)); }
+        // However few places there are, one that is worth nothing is none.
+        if worth > 0.0 && found.is_none_or(|b| worth > b.0) { found = Some((worth, i, r)); }
     }
     let Some((_, i, r)) = found else { return 0.0 };
     let h = r.kind as usize;
