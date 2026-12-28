@@ -640,6 +640,7 @@
 # ------------------------------------------------------------------ kinds of thing
 
 "kind.region" = "Region"
+"kind.state" = "Government"
 "tip.kind.region" = "All of it: land, water, towns and people."
 "kind.town" = "Town"
 "kind.village" = "Village"
@@ -701,6 +702,7 @@
 # ------------------------------------------------------------------ names
 
 "name.region" = "Region"
+"name.state" = "The government"
 "name.works.planned" = "A works planned in {0}"
 "name.unknown" = "Unknown"
 "tip.name.unknown" = "It was never in this history, or is not any more."

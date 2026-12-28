@@ -308,7 +308,7 @@ pub(crate) fn arg_of(thing: Thing) -> Option<Arg> {
         Thing::Trade(x) => Arg::Trade(x),
         Thing::Want(x) => Arg::Want(x),
         Thing::WayKind(x) => Arg::WayKind(x),
-        Thing::Region | Thing::Street(_) | Thing::Reach(_) | Thing::Lake(_) | Thing::Plant(_) | Thing::Animal(_) => return None,
+        Thing::Region | Thing::State | Thing::Street(_) | Thing::Reach(_) | Thing::Lake(_) | Thing::Plant(_) | Thing::Animal(_) => return None,
     })
 }
 
