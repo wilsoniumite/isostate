@@ -3,3 +3,4 @@ target/
 /saves/
 /pictures-out/
 .claude/worktrees/
+__pycache__/
