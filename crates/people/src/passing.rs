@@ -278,6 +278,12 @@ impl People {
         id
     }
 
+    /// Whose bench a tag on the tray is about, and which of his, if they moved in with somebody this morning.
+    pub(crate) fn at_bench_now(&self, mut id: GroupId, mut tag: u32) -> (GroupId, u32) {
+        while let Some((_, into, before)) = self.brought.iter().find(|b| b.0 == id) { (id, tag) = (*into, crate::making::behind(tag, *before)); }
+        (id, tag)
+    }
+
     /// The group of this kind, or a new one with a purse on the way.
     pub(crate) fn find_or_open(&mut self, look: &Look, kit: &Kit, kind: Kind, tray: &mut Tray) -> GroupId {
         let town = &mut self.towns[kind.town.index()];
@@ -626,13 +632,14 @@ impl People {
         for c in &grown { g.add_grown(c); }
         g.kids.extend(kids);
         for (trade, n) in sent { g.sent_out(trade, n); }
-        // Not taken along so far: their benches, their schooling, and what is asked again within the week.
+        // What they began this morning is told tonight of these benches, which stand behind those of the others now.
+        let before = g.sums.benches.len();
+        // Not taken along so far: their schooling, and what is asked again within the week.
         g.sums.joins(Sums {
             wants: sums.wants.into_iter().map(|w| WantNow { heads: 0.0, base: 0.0, least: 0.0, aside: 0.0, free: 0.0, ..w }).collect(),
             slots: Vec::new(),
             able: Default::default(),
             own: Default::default(),
-            benches: Vec::new(),
             mouths: 0.0,
             spared: 0.0,
             helped: 0.0,
@@ -642,6 +649,8 @@ impl People {
             ..sums
         });
         g.holds.joins(holds, look.day);
+        self.brought.push((id, into, before));
+        let Some(g) = self.group_mut(into) else { return };
         g.recount = true;
         g.days.touched = look.day;
         g.tidy();

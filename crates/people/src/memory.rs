@@ -288,7 +288,7 @@ impl Sums {
         able.joins(&t.able);
         own.joins(&t.own);
         roofs.joins(&t.roofs);
-        Bench::joins(benches, t.benches);
+        benches.extend(t.benches);
         for (x, y) in [
             (rooms, t.rooms), (lasting, t.lasting), (mouths, t.mouths), (spared, t.spared), (helped, t.helped), (smokes, t.smokes), (freight, t.freight), (spends, t.spends), (drawer, t.drawer),
             (rent, t.rent), (taken, t.taken), (carried_t, t.carried_t), (places, t.places),

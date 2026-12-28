@@ -234,13 +234,16 @@ impl Bench {
         }
     }
 
-    /// Others bring their bench. They sit down beside whoever does the same, and there is one more where nobody does. (Too many of them are cleared
-    /// up when somebody next looks round.)
-    pub fn joins(mine: &mut Vec<Bench>, theirs: Vec<Bench>) {
+    /// Whoever does the same as another sits down beside him. (Others have brought their benches, and too many of them are cleared up when somebody
+    /// next looks round.) Not on the day on which they come: what they set to work on that morning is told of the bench by its place
+    /// ([`crate::People::at_bench_now`]).
+    fn as_one(benches: Vec<Bench>) -> Vec<Bench> {
         let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
-        for b in theirs {
-            match mine.iter_mut().find(|m| what(m) == what(&b)) { Some(m) => m.takes_in(b), None => mine.push(b) }
+        let mut out: Vec<Bench> = Vec::with_capacity(benches.len());
+        for b in benches {
+            match out.iter_mut().find(|m| what(m) == what(&b)) { Some(m) => m.takes_in(b), None => out.push(b) }
         }
+        out
     }
 
     /// What they had made of something else is sold here too.
@@ -674,6 +677,9 @@ pub(crate) fn hours_of(ctx: &Ctx, g: &Group, recipe: RecipeId) -> Option<f64> {
     r.hours.iter().map(|h| slowness(ctx, g, h.trade).or_else(|| (Some(h.trade) != main).then(|| 1.0 + ctx.kit.trade(h.trade).work)).map(|s| s * h.hours)).sum()
 }
 
+/// The tag of the same step of the same bench, when so many others stand before it.
+pub(crate) fn behind(tag: u32, benches: usize) -> u32 { tag + benches as u32 * STEPS_OF_ONE }
+
 /// Which bench a tag on the tray is about, and which step of it.
 pub(crate) fn step_of(benches: &mut [Bench], tag: u32) -> Option<(&mut Bench, usize)> {
     let at = tag.checked_sub(TAG_MAKE)?;
@@ -690,7 +696,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         b.lays_in(ctx, town, g, store);
     }
     benches.retain(|b| !b.steps.is_empty() || !b.outs.is_empty());
-    g.sums.benches = benches;
+    g.sums.benches = Bench::as_one(benches);
 
     look_round(ctx, town, g);
 

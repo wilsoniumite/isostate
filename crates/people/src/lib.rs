@@ -171,6 +171,9 @@ pub struct People {
     free: Survey,
     /// Groups that ended today, for the board.
     gone: Vec<(GroupId, Day)>,
+    /// Those of them who have brought their benches to others today: who, to whom, and behind how many of theirs. Nobody asks for it after the evening.
+    #[serde(skip)]
+    brought: Vec<(GroupId, GroupId, usize)>,
     /// People a player wants in a town that does not stand yet.
     awaited: Vec<(Spot, u32)>,
     /// Land that came under a town which a player founded this morning, and which nobody has
@@ -515,6 +518,7 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
         self.gone.clear();
+        self.brought.clear();
         self.laid_out = false;
         self.meet_new_towns(look, &kit, &ages);
         self.hand_over(look, tray);
@@ -605,9 +609,10 @@ impl Part for People {
         for (who, tag, answer) in &done.book {
             if let (Party::Group(g), BookDone::Ran(share)) = (who, answer)
                 && *tag >= TAG_MAKE
-                && let Some(p) = self.places.get(*g)
+                && let (g, tag) = self.at_bench_now(*g, *tag)
+                && let Some(p) = self.places.get(g)
             {
-                ran[p.town.index()].push((*g, *tag, *share));
+                ran[p.town.index()].push((g, tag, *share));
             }
         }
 
@@ -615,10 +620,11 @@ impl Part for People {
         for (who, tag, answer) in &done.ground {
             if let Party::Group(g) = who
                 && *tag >= TAG_MAKE
-                && let Some(p) = self.places.get(*g)
+                && let (g, tag) = self.at_bench_now(*g, *tag)
+                && let Some(p) = self.places.get(g)
             {
                 let tonnes = if let Ok(land::GroundDone::Tonnes(t)) = answer { t.iter().map(|a| a.to_f64()).sum() } else { 0.0 };
-                found[p.town.index()].push((*g, *tag, tonnes));
+                found[p.town.index()].push((g, tag, tonnes));
             }
         }
 
