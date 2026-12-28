@@ -576,6 +576,8 @@ pub struct CostLine {
     pub parts: CostParts,
     /// Hours of common work in it when everything is followed to the ground.
     pub hours: f32,
+    /// The same for whoever shows what a thing costs. See [`Shown`].
+    pub shown: Shown,
     /// Could somebody here make it within a season, with what stands here and of what is to be had?
     pub soon: bool,
     /// What it would cost if all that goes into it were made in earnest: whatever is sold here for more than a proper
@@ -585,6 +587,19 @@ pub struct CostLine {
     pub earnest: Option<Price>,
     /// By which way it would come to that: often another one than the cheapest today.
     pub earnest_by: Option<RecipeId>,
+}
+
+/// What a good costs if each of the things that come of one run bears the part of the cost that it has in what all of them fetch.
+///
+/// Whoever thinks of making something takes off his bill what he gets for the rest, and what is left is his `cost`: a hectare of wheat costs
+/// a man who sells the straw next to nothing where straw is dear. That is how he reckons whether he will do it, and no answer for somebody who
+/// asks what wheat costs. Every page and every line of the record tells this one.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct Shown {
+    pub cost: Option<Price>,
+    pub recipe: Option<RecipeId>,
+    pub parts: CostParts,
+    pub hours: f32,
 }
 
 /// Pounds for one measure, taken apart. They add up to the cost.

@@ -10,7 +10,7 @@
 "measure.use_price" = "Price paid by users"
 "tip.measure.use_price" = "What people and businesses paid who bought it to use it, on average over recent markets. Merchants who buy it to sell it again are not counted, nor farmers who buy it as seed. If the market price is far above this, it is they who are paying it."
 "measure.cost" = "Cost to make"
-"tip.measure.cost" = "What it would cost to make one here, by the cheapest way known in the town, at the prices of the day."
+"tip.measure.cost" = "What it would cost to make one here, by the cheapest way known in the town, at the prices of the day. Where one job yields several goods, such as wheat and straw, each bears the part of the cost that it has in the sales."
 "measure.made" = "Made"
 "tip.measure.made" = "Everything made, grown or dug in a year. For the last ten years it is told month by month, so harvests show."
 "measure.used" = "Used"

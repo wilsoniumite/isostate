@@ -155,8 +155,8 @@ pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, f64)) {
             let line = &row[s.facts.find.good_ware[g].index()];
             if !line.made.is_some() { continue; }
             let cost = costs.and_then(|c| c.get(g.index()));
-            let Some(price) = line.price.or(line.slow).or(cost.and_then(|c| c.cost)) else { continue };
-            let within = cost.map_or(0.0, |c| (c.parts.goods + c.parts.fuel) as f64);
+            let Some(price) = line.went_for().or(line.slow).or(cost.and_then(|c| c.shown.cost)) else { continue };
+            let within = cost.map_or(0.0, |c| (c.shown.parts.goods + c.shown.parts.fuel) as f64);
             each(t, g, line.made.to_f64() * MONTHS_A_YEAR * (price.to_f64() - within));
         }
     }

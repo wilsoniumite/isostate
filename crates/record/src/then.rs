@@ -201,12 +201,13 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         ware("went", &|l, v| l.went = month(v));
         ware("stored", &|l, v| l.stored = Amount::from_f64(v));
         if t.index() < b.costs.rows() {
-            for l in b.costs.row_mut(t) { if l.cost.is_some() { l.cost = None; } }
+            for l in b.costs.row_mut(t) { (l.cost, l.shown.cost) = (None, None); }
             of.each("cost", At::Town(t), |at, v| if let At::TownWare(_, w) = at && let Some(Ware::Good(good)) = later.facts.wares.get(w) {
                 let l = &mut b.costs[(t, *good)];
-                l.cost = Some(Price::from_f64(v));
+                // What the page of costs is for, in whose place only what was shown is written down.
+                (l.cost, l.shown.cost) = (Some(Price::from_f64(v)), Some(Price::from_f64(v)));
                 // What is in it, as the parts were to one another at the end of the year.
-                let p = &mut l.parts;
+                let p = &mut l.shown.parts;
                 let parts = [&mut p.goods, &mut p.fuel, &mut p.wages, &mut p.ground, &mut p.wear, &mut p.waiting, &mut p.carriage];
                 let was: f64 = parts.iter().map(|x| f64::from(**x)).sum();
                 if was > 0.0 { for x in parts { *x = (f64::from(*x) * v / was) as f32; } }

@@ -268,8 +268,8 @@ pub(crate) fn price(sight: &Sight, town: TownId, good: GoodId) -> Option<f64> {
     let b = &sight.board;
     if town.index() >= b.wares.rows() { return None; }
     let ware = *sight.facts.find.good_ware.get(good)?;
-    let on_sale = b.price(town, ware).or(b.wares[(town, ware)].next);
-    on_sale.map(Price::to_f64).or_else(|| (town.index() < b.costs.rows()).then(|| b.costs[(town, good)].cost.map(Price::to_f64)).flatten())
+    let on_sale = b.wares[(town, ware)].went_for().or(b.wares[(town, ware)].next);
+    on_sale.map(Price::to_f64).or_else(|| (town.index() < b.costs.rows()).then(|| b.costs[(town, good)].shown.cost.map(Price::to_f64)).flatten())
 }
 
 /// An hour of a trade in a town.

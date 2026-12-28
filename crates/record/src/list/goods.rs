@@ -16,7 +16,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("use_price", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("used"), |s, put| {
         wares(s, |t, w, l| if let Some(p) = l.use_paid { put(At::TownWare(t, w), p.to_f64() as f32); });
     }),
-    // What it would cost to make here by the cheapest way known here.
+    // What it would cost to make here by the cheapest way known here, whatever comes along with it bearing its part ([`board::Shown`]).
     Measure::new("cost", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("made"), |s, put| {
         costs(s, |t, w, l| if let Some(c) = l.cost { put(At::TownWare(t, w), c.to_f64() as f32); });
     }),
@@ -150,12 +150,12 @@ fn wares(s: &Sight, mut each: impl FnMut(TownId, WareId, &WareLine)) {
 }
 
 /// Every good that somebody could make, in every town that stands.
-fn costs(s: &Sight, mut each: impl FnMut(TownId, WareId, &board::CostLine)) {
+fn costs(s: &Sight, mut each: impl FnMut(TownId, WareId, &board::Shown)) {
     let rows = s.board.costs.rows().min(s.board.wares.rows());
     for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < rows) {
         for (g, line) in s.board.costs.row(t).iter().enumerate() {
-            if line.cost.is_none() { continue; }
-            if let Some(w) = s.facts.find.good_ware.get(GoodId::new(g)) { each(t, *w, line); }
+            if line.shown.cost.is_none() { continue; }
+            if let Some(w) = s.facts.find.good_ware.get(GoodId::new(g)) { each(t, *w, &line.shown); }
         }
     }
 }
@@ -182,7 +182,7 @@ fn workers(s: &Sight, put: Put) {
 
 /// The mean over the towns that make a good, by how much each makes. Where nobody makes it
 /// yet, the mean of what it would cost in all towns that could.
-fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::CostLine) -> Option<f64>) {
+fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::Shown) -> Option<f64>) {
     // Sum and weight over the makers, then over all.
     let mut sums = vec![[0.0f64; 4]; s.facts.wares.len()];
     costs(s, |t, w, l| {
