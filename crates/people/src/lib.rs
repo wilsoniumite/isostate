@@ -113,7 +113,7 @@ use serde::{Deserialize, Serialize};
 use stakes::Asker;
 use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
-pub use stands::{Lacks, OpenBench, Seat, listen_to_runs};
+pub use stands::{AtBench, ForHands, Spare};
 pub use usual::Folk;
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
@@ -224,25 +224,12 @@ fn income_of(look: &Look, why: Why) -> Option<usize> {
 }
 
 impl People {
-    /// Where the hours go that people mean to give to their benches, group by group ([`stands`]).
-    pub fn seats(&self, look: &Look) -> Vec<Seat> { self.told(look, |ctx, t, out| for g in &t.groups { stands::seats(ctx, t, g, out) }) }
-    /// What hands could make in each town that is asked for there, and who could do it.
-    pub fn open_benches(&self, look: &Look) -> Vec<OpenBench> { self.told(look, stands::open) }
-    fn told<T>(&self, look: &Look, of: impl Fn(&Ctx, &Town, &mut Vec<T>)) -> Vec<T> {
-        let (kit, ages) = (Kit::new(look.facts, look.givens), Ages::new(look.givens));
-        let ctx = Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages);
-        let mut out = Vec::new();
-        for t in self.towns.iter().filter(|t| !t.gone) { of(&ctx, t, &mut out); }
-        out
-    }
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self {
         opening::open(look, opening, tray)
     }
 
-    /// Hours a week at the benches of a town by what they make: meant, worked, held up, and for want of what.
-    pub fn waiting(&self, town: TownId) -> Vec<(GroupId, GoodId, [f64; 3], Option<GoodId>)> { self.towns.get(town.index()).map_or(Vec::new(), making::waiting) }
     /// How a good stands with the benches of a town, for `iso-run wanted`.
     pub fn at_home(&self, look: &Look, town: TownId, good: GoodId) -> Option<(String, String)> {
         let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
