@@ -242,6 +242,7 @@ impl Like {
             // What they ran short of goes along with everybody, and children have a part of it from home.
             lived: lived.told(if home { look.given(&TOLD_AT_HOME) } else { 1.0 }),
         };
+        for w in &mut like.wants { w.fresh = 0.0; }
         if home {
             // Whoever has only just left home has not smoked for long, has put off nothing, and knows how it was there. The rest know as much of their
             // childhood as before.
