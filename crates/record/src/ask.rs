@@ -265,7 +265,8 @@ pub(crate) fn sum_line(r: &Record, list: &[Figure]) -> Vec<(Day, Option<f32>)> {
 /// a month after a hundred yearly means swings as no year does, and whoever saw both in one line took the last ten years for a storm.
 pub(crate) fn by_years(r: &Record, from: Option<Day>) -> bool {
     let (Some(first), Some(known), false) = (r.months.first(), first(r), r.years.is_empty()) else { return false };
-    begins(first) > from.map_or(known, |f| f.max(known))
+    // Ten years that end with a December begin on the evening before the first of their months, and nothing is gone.
+    begins(first) > from.map_or(known, |f| f.max(known)) + 1
 }
 
 /// The figures added up, by the months from first to last or by the years from first to last, and then the last twelve months where a year is not over yet.
@@ -491,4 +492,24 @@ fn is_wide(page: &Page, id: MeasureId, of: At) -> bool {
     let Some((level, row, col)) = meant(id.measure().over, of) else { return false };
     let (rows, cols, _) = Sheet(&page.packed).head(place::column(id, level));
     row.map_or(rows, |_| 1) * col.map_or(cols, |_| 1) > LOOKED_AT
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whoever asks for ten years has their months, on every evening of a year and on its last too; and whoever asks for more has one point a year.
+    #[test]
+    fn ten_years_have_their_months() {
+        let page = |day: Day, year: bool| Page { day, year, base: None, id: 0, packed: Arc::default() };
+        let month = |year: i32, month: i32| Day::of_month_count(Day::of(year, Month(0), 1).month_count() + month + 1) - 1;
+        // As it stands in January, when the last December is the last that is known, and in the June after that.
+        for late in [0, 6] {
+            let years = (1750..1780).map(|y| page(month(y, 11), true)).collect();
+            let months: Vec<Page> = (0..120 + late).map(|n| page(month(1770, n), false)).collect();
+            let r = Record { years, months, ..Record::default() };
+            let ago = |years: i32| last(&r).map(|to| to - years * calendar::DAYS_IN_YEAR);
+            assert!(!by_years(&r, ago(10)) && by_years(&r, ago(11)) && by_years(&r, None));
+        }
+    }
 }
