@@ -7,6 +7,7 @@ use crate::trust::Tab;
 use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{CostParts, Look, Power, SentBy, WorksState};
+use cost::roll::Roll;
 use facts::{Catalogue, Good};
 use judging::{Lived, On, Short, Temper};
 use market::Habit;
@@ -49,7 +50,7 @@ pub struct Workplace {
     pub shelves: Vec<Shelf>,
     /// Every trade it has work for, in the order of the trades.
     pub posts: Vec<Post>,
-    pub jobs: Vec<Job>,
+    pub jobs: Roll,
     pub loans: Vec<DealId>,
     /// What it owes and is owed for goods had on trust, and how it stands in trade.
     pub tab: Tab,
@@ -341,17 +342,6 @@ pub struct Post {
     pub vain: u16,
 }
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub struct Job {
-    pub deal: DealId,
-    pub trade: TradeId,
-    pub hours: f64,
-    /// Pounds for one, with what he has in bed and board at his master's; that alone; and which part of those who hold it live there.
-    pub wage: f64,
-    pub keep: f64,
-    pub lives_in: f64,
-}
-
 /// A plant that is being built for it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Coming {
@@ -628,9 +618,9 @@ impl Workplace {
     pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
     /// No fire is lit anywhere in it.
     pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
-    pub fn hours(&self) -> f64 { self.jobs.iter().map(|j| j.hours).sum() }
+    pub fn hours(&self) -> f64 { self.jobs.hours() }
     /// Pounds of wages in a week, in coin.
-    pub fn wages(&self) -> f64 { self.jobs.iter().map(|j| j.hours * (j.wage - j.keep)).sum::<f64>() * DAYS }
+    pub fn wages(&self) -> f64 { self.jobs.a_day() * DAYS }
 
     /// How much of what it could make it makes, each plant weighed by the work in it.
     pub fn busy(&self, facts: &Catalogue) -> f64 {

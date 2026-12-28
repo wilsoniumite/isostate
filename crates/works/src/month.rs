@@ -128,7 +128,7 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
     let who = Party::Works(id);
     let follows = look.given(&WAGE_FOLLOWS);
     let year = look.given(&HIRED_FOR) as i32;
-    for job in &mut w.jobs {
+    for job in w.jobs.iter_mut() {
         let line = ware_line(look.board, w.town, look.facts.find.trade_ware[job.trade]);
         let Some(price) = line.price.map(Price::to_f64) else { continue };
         let until = look.books.deal(job.deal).until;
@@ -136,30 +136,13 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
         let wage = if (price - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (price - job.wage) * follows } else { job.wage };
         if !ends_soon && wage == job.wage { continue; }
         job.wage = wage;
-        let terms = Terms::Job { trade: job.trade, hours_a_day: Amount::from_f64(job.hours), wage: Price::from_f64(wage - job.keep) };
-        tray.book(who, 0, BookAct::Alter { deal: job.deal, terms, until: Some(look.day + year) });
+        tray.book(who, 0, BookAct::Alter { deal: job.deal, terms: job.terms(), until: Some(look.day + year) });
     }
 }
 
-/// Strikes out whoever has left. A place in the books is given to somebody else after a
-/// while, so each is asked whose it is.
+/// Strikes out whoever has left.
 pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
-    let who = Party::Works(id);
-    w.jobs.retain_mut(|j| {
-        let deal = look.books.deal(j.deal);
-        if deal.ended.is_some() || deal.from != who { return false; }
-        match deal.terms {
-            // A job that is over can still stand there for wages that were never paid.
-            Terms::Job { hours_a_day, .. } if !hours_a_day.is_some() => false,
-            Terms::Job { trade, hours_a_day, wage } => {
-                j.trade = trade;
-                j.hours = hours_a_day.to_f64();
-                j.wage = wage.to_f64() + j.keep;
-                true
-            }
-            _ => false,
-        }
-    });
+    w.jobs.still_here(look.books, Party::Works(id), |_| true);
     week::count(w, look);
 }
 

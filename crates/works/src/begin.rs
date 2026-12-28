@@ -571,7 +571,7 @@ impl Works {
             homes: false,
             shelves: Vec::new(),
             posts: Vec::new(),
-            jobs: Vec::new(),
+            jobs: Default::default(),
             loans: Vec::new(),
             tab: crate::trust::Tab { line: board::TrustLine { since: look.day, ..Default::default() }, ..Default::default() },
             mind,

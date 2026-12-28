@@ -55,6 +55,7 @@ pub mod masters;
 mod packed;
 mod page;
 mod power;
+pub mod roll;
 mod run;
 pub mod saving;
 mod sum;
