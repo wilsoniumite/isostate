@@ -269,9 +269,11 @@ impl Failed {
         let coin = |h: &board::Happening| h.said.args.iter().rev().find_map(|a| if let Arg::Coin(c) = a { Some(c.to_f64()) } else { None }).unwrap_or(0.0);
         let mut large: Vec<(f32, &board::Happening)> = Vec::new();
         for h in record.between(to - calendar::DAYS_IN_YEAR, to).iter().filter(|h| matches!(h.what, What::FirmFailed | What::BankFailed | What::BankShort | What::BankLost)) {
-            let many = h.said.word.0.starts_with(record::MANY);
-            let size = record.how_large(h);
             let word = &*h.said.word.0;
+            // What a bank tells after its doors were shut has the same kind. That it opens them again is no failure.
+            if h.what == What::BankFailed && !matches!(word, "banks.shut" | "banks.wound_up") { continue; }
+            let many = word.starts_with(record::MANY);
+            let size = record.how_large(h);
             // A month's small ones stand together, however much they come to. A firm has a name and a card, and is told by itself.
             if !many && (size >= 1.0 || h.what == What::BankFailed || word.starts_with("works.")) { large.push((size, h)); continue; }
             if word.contains("merchant") { out.dealers += if many { count(h) } else { 1.0 }; }
