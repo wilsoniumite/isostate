@@ -62,7 +62,7 @@ FIGURES = [
         ('promises of the dead', per('promises_gone', 'living'), ENDS, '{:.2f}', -1),
     ]),
 ]
-# Counts of the books depend on nothing but the country. Seconds do, a little, also those of the threads alone.
+# So much more is a mark. Not for seconds: also those of the threads alone are twice as many while others are at work on the computer, and two programs are seldom lived at one time.
 WORSE = 1.1
 
 
@@ -95,7 +95,7 @@ def table(lives, before='before', after='now'):
         for group, figures in FIGURES:
             for what, read, fold, form, good in figures:
                 y = figure(b[:n], read, fold); x = figure(a[:n], read, fold) if a else None
-                worse = group.startswith('HEALTH') and x and y and y > WORSE * x
+                worse = group.startswith('HEALTH') and 'seconds' not in what and x and y and y > WORSE * x
                 cells[what, name] = (f'{written(form, x)} > ' if a is not None else '') + written(form, y) + (' !' if worse else '')
     wide = {name: max(len(name), *(len(cells[w, name]) for _, f in FIGURES for w, *_ in f)) for name, *_ in lives}
     print(f'\n{f"{before} > {after}":<34}' + ''.join(f'{name:>{wide[name] + 3}}' for name, *_ in lives))

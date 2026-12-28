@@ -75,8 +75,8 @@ class Queue:
     """So many threads for all that is begun. Whoever comes first is served first."""
     def __init__(self, threads=THREADS): self.free, self.all, self.turn, self.jobs = threads, threads, threading.Condition(), []
 
-    def run(self, args, printed, threads=1, then=None):
-        """Begins a program as soon as so many threads are free. What it prints goes into a file."""
+    def run(self, args, printed, threads=1, each=None):
+        """Begins a program as soon as so many threads are free. What it prints goes into a file. `each` is for one that calls several copies of itself: the threads of one copy."""
         want = min(threads, self.all)
         job = {'code': None, 'seconds': 0.0}
         def work():
@@ -85,11 +85,10 @@ class Queue:
             begun = time.time()
             try:
                 os.makedirs(os.path.dirname(printed), exist_ok=True)
-                with open(printed, 'wb') as out: job['code'] = subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, 'RAYON_NUM_THREADS': str(want), 'ISO_THREADS': str(want)}).returncode
+                with open(printed, 'wb') as out: job['code'] = subprocess.run(args, stdout=out, stderr=subprocess.STDOUT, env={**os.environ, 'RAYON_NUM_THREADS': str(each or want), 'ISO_THREADS': str(want)}).returncode
             except OSError as why: job['code'] = str(why)
             job['seconds'] = time.time() - begun
             with self.turn: self.free += want; self.turn.notify_all()
-            if then: then(job)
         t = threading.Thread(target=work, daemon=True); t.start(); self.jobs.append(t)
         return job
 

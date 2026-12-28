@@ -11,6 +11,7 @@
 use base::*;
 use facts::{Catalogue, Ware};
 use record::{At, Figure, MeasureId, Record, WHOLE};
+use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
 use world::{Counts, Rows, World};
@@ -68,11 +69,11 @@ pub static LIST: &[Vital] = &[
     v("hungry", Of::Guard, Per::Head),
     v("deaths", Of::Guard, Per::Head),
     v("price_level", Of::Guard, Per::Itself),
-    // Of the good that is dearest beside its cost, how many times that. Its name stands in the last column.
+    // Of the good that is dearest beside what it costs and once went for, how many times that. Its name stands in the last column.
     v("dearest", Of::Guard, Per::Itself),
     // Of all coin, the share that has not moved for a year where it should.
     v("coin_lies", Of::Guard, Per::Itself),
-    // Seconds of one processor for a day of this country.
+    // Seconds of one processor for a day of this country. Others at work on the computer make them up to twice as many, though far less than those by the clock.
     v("thread_seconds", Of::Health, Per::Head),
     // Megabytes of the state that is kept at the end of the year, before they are pressed.
     v("year_mb", Of::Health, Per::Head),
@@ -184,16 +185,17 @@ fn short(v: f64) -> String {
     if text.contains('.') { text.trim_end_matches('0').trim_end_matches('.').to_string() } else { text }
 }
 
-/// The good whose price of the year lies furthest above what it costs to make, and how many times that is. Where a good has grown cheap to make
-/// it is held against its price in the first year as well, with the rise of all prices taken out, or whatever nobody makes any more would stand first.
+/// The good whose price of the year lies furthest above what it costs to make, and how many times that is; or above what it went for in the first year, with the rise of all
+/// prices taken out, if that is more. For the cost says little by itself: what falls off beside something else, or grows wild, costs next to nothing and goes for many
+/// hundred times that in any year. So the first year has none. What runs away within it, the alarm of `iso-run check` sees, which knows the prices of the first morning.
 fn dearest(record: &Record, facts: &Catalogue, day: Day) -> Option<(f64, GoodId)> {
     let [price, cost, level] = ["price", "cost", "price_level"].map(MeasureId::of);
-    let (price, cost, level) = (price?, cost?, level?);
-    let by_ware = |m: MeasureId, day: Day| -> std::collections::BTreeMap<WareId, f64> {
+    let (price, cost, level, first) = (price?, cost?, level?, record.first().filter(|f| f.year() < day.year())?);
+    let by_ware = |m: MeasureId, day: Day| -> BTreeMap<WareId, f64> {
         record.everywhere(m, At::Region, day).into_iter().filter_map(|(at, v)| if let At::Ware(w) = at { Some((w, f64::from(v))) } else { None }).collect()
     };
-    let first = record.first()?;
-    let rise = record.value(Figure { measure: level, at: At::Region }, day).zip(record.value(Figure { measure: level, at: At::Region }, first)).filter(|l| l.1 > 0.0).map_or(1.0, |(b, a)| f64::from(b / a));
+    let prices = |day: Day| record.value(Figure { measure: level, at: At::Region }, day).map(f64::from).filter(|l| *l > 0.0);
+    let rise = prices(day).zip(prices(first)).map_or(1.0, |(now, then)| now / then);
     let (costs, was) = (by_ware(cost, day), by_ware(price, first));
     by_ware(price, day).into_iter().filter_map(|(w, p)| {
         let Ware::Good(good) = facts.wares[w] else { return None };

@@ -1,6 +1,6 @@
 //! What a record says, as a few numbers: for finding out whether two programs lived the same history.
 //!
-//! [`World::fingerprint`](../world/struct.World.html) is taken over the bytes that are kept, so it says "another history" as
+//! `World::fingerprint` is taken over the bytes that are kept, so it says "another history" as
 //! soon as somebody keeps the same things in another form. These numbers are taken over what the record
 //! *tells*: every figure of a month with its place, by the name of its measure, and every happening. Whoever moves a
 //! field, drops one or raises `world::FORM` leaves them as they are.
