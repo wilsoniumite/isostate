@@ -43,7 +43,7 @@ pub const SHELVES: &[Shelf] = &[
     ]),
     shelf("building", &[
         ("investment", "payments"), ("investment_share", "payments"), ("homes_begun", "builders"), ("building_bill", "builders"), ("building_hands", "builders"), ("rooms", "land"), ("rooms_empty", "land"),
-        ("in_use", "works"), ("works_count", "works"), ("ideas_anywhere", "works"), ("km_roads", "carriers"), ("km_canals", "carriers"), ("km_rails", "carriers"),
+        ("in_use", "works"), ("plants_shut", "works"), ("works_count", "works"), ("km_roads", "carriers"), ("km_canals", "carriers"), ("km_rails", "carriers"),
         ("carried_road", "carriers"), ("carried_river", "carriers"), ("carried_canal", "carriers"), ("carried_sea", "carriers"), ("carried_rail", "carriers"),
     ]),
 ];
