@@ -222,6 +222,9 @@ impl Holds {
             Some(o) if own && o != trade => f64::max(floor, town.trades[o.index()].hour * town.trades[o.index()].place.min(1.0) * ctx.given(&OTHER_WORK)),
             _ => floor,
         };
+        // Nobody hires himself out for less than bed and board, which is what a master gave a pauper's child and nobody ever less. Hungry people do not weigh rest, and
+        // where hardly any of them was hired they came down to a hundredth of a penny. But where bread is dear beyond all reason they take what the trade pays.
+        let floor = floor.max((town.shelf.bare / year(town).max(1.0)).min(going));
         // Of the hours that stood here, those that found somebody at one market.
         let line = &ctx.look.board.wares[(town.id, ware)];
         let taken = if line.offered.is_some() { (line.sold.to_f64() / line.offered.to_f64()).min(1.0) } else { 1.0 };

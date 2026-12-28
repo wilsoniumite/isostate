@@ -10,7 +10,7 @@
 "works.changed" = "{0} in {2} went over to a better way of making {1}"
 "works.slack" = "{0} is running at {1} of capacity"
 "works.another_fire" = "{0} now burns {1}"
-"works.engine" = "{0} now has a {1} of its own to drive its machines"
+"works.engine" = "{0} set up a drive of its own for its machines: {1}"
 "works.why.no_fuel" = "For {1} there was no {0} to be had"
 "works.machine" = "{0} put in {1}. {3} fewer workers are wanted for the work of a {2}"
 "works.closed" = "{0} in {1} closed. {2} people lost their work"
