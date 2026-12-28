@@ -345,9 +345,9 @@ fn in_earnest(bids: &[Bid], below: i64) -> Option<Price> {
     offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
 }
 
-pub(crate) fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> Option<Price> {
+pub(crate) fn in_vain(bids: &[Bid], had: &[(Amount, Coin)], of: impl Fn(&Bid) -> bool) -> Option<Price> {
     let mut offers: Vec<(i64, i64)> = Vec::new();
-    for (bid, (got, paid)) in bids.iter().zip(had).filter(|b| !b.0.is_to_sell()) {
+    for (bid, (got, paid)) in bids.iter().zip(had).filter(|b| of(b.0)) {
         let (mut had, mut coin) = (got.0, (bid.spend.0 - paid.0).max(0));
         for (most, more) in bid.steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
             let rest = more.0 - had.min(more.0);
@@ -817,5 +817,16 @@ mod tests {
                 assert!(m.sold.0 >= open - 1_000_000.min(open / 1000 + 10), "round {round}: the price rose above {open} that nobody took: {m:?}");
             }
         }
+    }
+
+    /// A merchant, a herdsman who wants one to breed from, and a butcher all went home without a beast. What the butcher would have given is what it is worth
+    /// to anybody who uses it; the herdsman's offer counts for whoever would bring him one, and the merchant's for nobody.
+    #[test]
+    fn who_would_breed_from_it_does_not_say_what_it_is_worth() {
+        let bids = [bid(1, [(900.0, 1.0), (0.0, 0.0)], 5000.0, crate::TO_SELL), bid(2, [(400.0, 1.0), (0.0, 0.0)], 5000.0, crate::TO_SOW), bid(3, [(5.0, 1.0), (0.0, 0.0)], 50.0, crate::NO_TRUST)];
+        let had = [(Amount::NONE, Coin::NONE); 3];
+        let offers = crate::use_in_vain(&bids, &had).map(|p| p.map_or(0.0, Price::to_f64));
+        assert_eq!(offers, [400.0, 5.0]);
+        assert_eq!(crate::use_in_vain(&bids[..2], &had[..2])[1], None);
     }
 }
