@@ -160,6 +160,13 @@ pub(crate) fn laying(w: &World) -> Vec<Laying<'_>> {
 }
 
 pub(crate) fn keep_year(w: &World) -> Vec<u8> {
+    let mut out = FORM.to_le_bytes().to_vec();
+    out.append(&mut year(w));
+    out
+}
+
+/// All of a year without the number of its form, which is no part of any history.
+pub(crate) fn year(w: &World) -> Vec<u8> {
     let _step = watch!("a year kept");
     let land = || {
         let _step = watch!("a year kept/land");
@@ -205,9 +212,7 @@ pub(crate) fn keep_year(w: &World) -> Vec<u8> {
         ledger: &w.ledger,
         before: &w.before,
     };
-    let mut out = FORM.to_le_bytes().to_vec();
-    out.append(&mut to_bytes(&writing));
-    out
+    to_bytes(&writing)
 }
 
 pub(crate) fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, Unreadable> {

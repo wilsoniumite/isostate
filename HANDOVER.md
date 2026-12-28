@@ -5,7 +5,7 @@ You manage the building of Isolated State for Stella, who is its designer. She s
 
 **First, in ten minutes:** run `tools/under_way.sh` (every copy, its branch, how far it is from `main`; a minute or two) and `tools/ready.sh` (commits that builders have tagged for you),
 look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what is begun, the next ten things, which worlds to try them on. No page tells the state of things, for it is wrong within hours.
-(The folder `tools/` comes with the branch `piece/proof`. Until that is in `main` the older scripts of the same names lie in `D:/WS/isostate-work/scratch/manager/`; `ready.sh` takes some minutes there, and there is no `night.sh`.)
+(Older scripts of the same names and their printouts lie in `D:/WS/isostate-work/scratch/manager/`.)
 
 ## What to read for which work
 
@@ -48,12 +48,14 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what 
 
 | Script in `tools/` | What for |
 |---|---|
-| `under_way.sh`, `ready.sh` | what is being built, and what waits for you |
-| `alike.sh OLD NEW` | do two programs live the same history? To the bit, as far as anything is told, or not |
-| `prove.sh NAME BEFORE` | what every other merge goes through: build, smoke tests, six lives, one table before and after by the goals. `--weigh` for a rule of the economy (several kinds of luck), `--version` before a version goes out |
-| `lives.sh`, `later.sh`, `newland.sh` with `weigh.py`, `beside.py` | several kinds of luck, later starts, new land, and whether a difference is more than luck |
-| `night.sh` | some countries live as long as the night allows, and one page comes of it |
-| `keep.py`, `number_treaties.py` | reports out of a workflow's output; treaties that stand twice, and `world::FORM` |
+| `under_way.sh` | every copy, its branch, how far it is from `main`, when it was last touched: ask it and no page |
+| `ready.sh` | commits builders have proven alone and tagged `ready/PIECE-N`; look at every merge and take them within hours |
+| `prove.sh NAME BEFORE` | what every merge that changes the country goes through: builds the copy it lies in, all smoke tests, six lives, one table before and after by the goals, then guards, then the health of the program. Ten minutes. `--weigh` for a rule of the economy, `--version` before one goes out, `--alike` for what should change nothing |
+| `alike.sh OLD NEW` | for what should change no history: the same to the bit, the same as far as anything is told, or another from which month on. Eight countries, two of them grown old; some five minutes |
+| `lives.sh PROGRAM YEARS COUNTRY ...` | lives whatever you like side by side (`5`, `7:2`, `c`, `5s`, `7n`, `7@1900`, `h`); `later.sh` and `newland.sh` are lists of such |
+| `beside.py NAME BEFORE`, `weigh.py COUNTRY LUCKS BEFORE NAME` | the same table for any two programs; and several kinds of luck, with whether a difference is more than luck. Hold a change against the program it goes into |
+| `keep.py`, `number_treaties.py` | what a workflow handed in, printed or kept in `.claude/reports/`; numbers for new treaties and `world::FORM` |
+| `night.sh` | some countries live as long as the night allows, and one page comes of it (being built, `piece/proof`) |
 
 ## How a version is made
 
