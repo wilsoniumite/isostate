@@ -308,23 +308,27 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
     // Whoever has only just come ashore has no field yet, and sleeps where there is a roof.
     let near: Vec<[f32; 2]> = town.groups.iter().map(|g| if year.new_land { [0.0; 2] } else { crate::near::works_at(ctx, town, g).map(|n| n as f32) }).collect();
     for (g, near) in town.groups.iter_mut().zip(near) { g.means.near = near; }
-    let (mut rooms, mut by_foot) = ([0.0f64; 2], 0.0);
+    let (mut rooms, mut by_foot, mut far) = ([0.0f64; 2], 0.0, 0.0);
     for (id, s) in look.land.streets.iter().filter(|(_, s)| s.town == town.id && s.gone.is_none()) {
         let n = s.houses.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).sum::<f64>();
         let lane = look.board.lane_of.get(id).copied().flatten();
         rooms[lane.is_some() as usize] += n;
-        let near = lane.and_then(|v| look.board.villages.get(v)).zip(look.board.towns.get(town.id)).is_some_and(|(v, t)| !t.is_out(v.at));
-        if near { by_foot += n; }
+        let Some((v, t)) = lane.and_then(|v| look.board.villages.get(v)).zip(look.board.towns.get(town.id)) else { continue };
+        if !t.is_out(v.at) { by_foot += n; }
+        far += n * v.at.far(t.middle) / 1000.0;
     }
-    let choice = crate::near::Choice { rooms, walk: 0.0, near: by_foot / rooms[ON_THE_LAND].max(1.0) };
+    // Nobody has counted the way to market yet, nor the dead.
+    let usual = crate::usual::first_rent(ctx, town.id) * 12.0;
+    let way = crate::near::Way::of(ctx, town, far / rooms[ON_THE_LAND].max(1.0) * ctx.given(&STREETS_WIND), usual / ctx.given(&TAKES_IN));
+    let near = by_foot / rooms[ON_THE_LAND].max(1.0);
+    let choice = |g: &Group, rooms: f64| crate::near::Choice { near, way: way.pounds * g.sums.able.hands as f64 / rooms.max(1.0), ..Default::default() };
     // What each would have in all, less what is his own. Servants sleep where they serve.
     let line: Vec<(&Group, f64)> = town.groups.iter().filter_map(|g| {
         let folk = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade)?;
         Some((g, folk.rooms * g.heads() as f64 * (1.0 - crate::servants::live_in(ctx, g)) * crate::roofs::tenants(g)))
     }).collect();
-    let wanted = |rents: [f64; 2]| line.iter().fold([0.0f64; 2], |s, (g, n)| { let part = choice.in_town(look.givens, g.means.near, rents); [s[0] + n * part, s[1] + n * (1.0 - part)] });
+    let wanted = |rents: [f64; 2]| line.iter().fold([0.0f64; 2], |s, (g, n)| { let part = choice(g, *n).in_town(look.givens, g.means.near, rents); [s[0] + n * part, s[1] + n * (1.0 - part)] });
     // Pounds a year. Found by halving, between a tenth of the one and ten times.
-    let usual = crate::usual::first_rent(ctx, town.id) * 12.0;
     let (mut low, mut high) = (maths::ln(0.1), maths::ln(10.0));
     for _ in 0..30 {
         let middle = (low + high) / 2.0;
@@ -340,7 +344,7 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
     let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
     for (g, n) in line {
         let Some(purse) = g.purse else { continue };
-        let part = choice.in_town(look.givens, g.means.near, beside);
+        let part = choice(g, n).in_town(look.givens, g.means.near, beside);
         for (ware, rent, rooms) in [(ctx.kit.rooms, rents[IN_TOWN], n * part), (ctx.kit.lanes, rents[ON_THE_LAND], n * (1.0 - part))] {
             let rooms = Amount::from_f64(rooms);
             if !rooms.is_some() { continue; }

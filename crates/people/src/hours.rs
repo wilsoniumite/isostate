@@ -31,6 +31,7 @@
 //! more to buy later, or dearer bread, works longer for it, and whoever has plenty less.
 
 use crate::given::*;
+use crate::near;
 use crate::group::{Able, Group, MEN, WOMEN};
 use crate::town::{Ages, Ctx, Town};
 use crate::using;
@@ -261,6 +262,12 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
     let her_any = any_by[WOMEN] * day * out[WOMEN] * (1.0 - if own.is_some() { g.means.learnt[WOMEN] as f64 } else { 0.0 });
     (able.own, able.other, able.her_part) = (mine as f32, any as f32, if any > 0.0 { (her_any / any) as f32 } else { 0.0 });
     able.her_part_own = if mine > 0.0 { (her_mine / mine) as f32 } else { 0.0 };
+    // Whoever has his work where he could not walk to every morning is on the road for a part of the week.
+    let far = near::far_from_work(&ctx.look, town.id, g);
+    if far > 0.0 {
+        let left = 1.0 - far * (near::Way::out_there(ctx, town).hours / day.max(1.0)).min(1.0);
+        for x in [&mut able.own, &mut able.other] { *x *= left as f32; }
+    }
     g.sums.able = able;
     // A hot dinner out of what is in the house is worth something beside it, and nobody buys it.
     if let Some(t) = ctx.kit.table {

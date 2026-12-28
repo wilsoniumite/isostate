@@ -42,7 +42,7 @@ impl Ruin {
 impl Building {
     /// A half-built thing of the kind that a plan asks for, in its town.
     pub(crate) fn ruin_for(&self, look: &Look, plan: &Plan) -> Option<usize> {
-        if let ProjectWhat::Homes { build, street: Some(street), storeys, .. } = &plan.what { return self.row_for(look, plan.town, *build, *storeys, *street); }
+        if let ProjectWhat::Homes { build, street: Some(street), storeys, count, .. } = &plan.what { return self.row_for(look, plan.town, *build, *storeys, *count, *street); }
         self.ruins.iter().position(|r| {
             r.town == plan.town
                 && r.site.is_some()
@@ -55,12 +55,13 @@ impl Building {
     }
 
     /// The nearest row of such houses that somebody left half built, no further from the street that was
-    /// meant than one would look over to: rooms there are worth about the same.
-    fn row_for(&self, look: &Look, town: TownId, build: BuildId, storeys: u8, street: StreetId) -> Option<usize> {
+    /// meant than one would look over to: rooms there are worth about the same. It has to be as many houses as he means to build: for more of them there are no plots
+    /// beside the walls.
+    fn row_for(&self, look: &Look, town: TownId, build: BuildId, storeys: u8, wants: u32, street: StreetId) -> Option<usize> {
         let middle = |s: StreetId| look.land.streets.get(s).filter(|s| s.gone.is_none()).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|m| m.0);
         let meant = middle(street)?;
         let rows = self.ruins.iter().enumerate().filter_map(|(n, r)| match r.what {
-            ProjectWhat::Homes { build: b, street: Some(s), storeys: h, .. } if r.town == town && b == build && h == storeys => Some((middle(s)?.far(meant), n)),
+            ProjectWhat::Homes { build: b, street: Some(s), storeys: h, count, .. } if r.town == town && b == build && h == storeys && count >= wants => Some((middle(s)?.far(meant), n)),
             _ => None,
         });
         rows.filter(|x| x.0 <= NEXT_STREET_M).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|x| x.1)

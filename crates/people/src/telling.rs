@@ -43,7 +43,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         l.gone = Some(day);
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     if night.day.of_year() == 0 {
@@ -114,6 +114,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             spare_hours: idle,
             hour: g.sums.own.hour,
             rest: crate::working::rest(rest, g) as f32,
+            to_spare: crate::stakes::spares(night.givens, g),
             stakes: crate::stakes::at_most(night.givens, g, least) as f32,
             lays_by: if g.kind.lives == LivesOn::Study { 0.0 } else { g.sums.lays_by },
             one_home: crate::stakes::one_home(night.givens, g) as f32,

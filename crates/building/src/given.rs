@@ -38,9 +38,6 @@ base::givens! { pub GIVENS:
     /// Of the coin in an owner's purse, what goes into work of theirs that has run short, once
     /// a month at most. They have a mill to run or children to feed besides.
     OWNER_SPARES = 0.33, "share", Chosen, "a guess";
-    /// Months of living that a promoter supposes people keep back before they would put
-    /// coin into a company. What they really keep is theirs to say.
-    KEEPS_BACK = 6.0, "months", Chosen, "a guess at what `people` calls their cushion";
     /// How long a company waits for people to put coin in.
     ASKS_FOR = 60.0, "days", Chosen, "a guess: the lists of canals and railways stood open for some weeks";
     /// How long a line takes from the first spade to the last, as far as a promoter can say before he has walked it.

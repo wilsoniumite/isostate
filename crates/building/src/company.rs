@@ -222,11 +222,8 @@ pub fn whoever_hears(look: &Look, along: &[TownId]) -> Vec<TownId> {
     all
 }
 
-/// Coin that a group has beyond some months of living, and lays by in so many years to come.
-fn to_spare(look: &Look, g: &board::GroupLine, years: f64) -> f64 {
-    let year = g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64;
-    (g.coin.to_f64() - year * look.given(&given::KEEPS_BACK) / 12.0).max(0.0) + g.lays_by as f64 * years.max(0.0)
-}
+/// What a group can spare, and lays by in so many years to come.
+fn to_spare(g: &board::GroupLine, years: f64) -> f64 { g.to_spare[0] as f64 + g.lays_by as f64 * years.max(0.0) }
 
 /// What those who hold the ground of a town and its merchants would put into a line for what it saves
 /// them, as a promoter guesses it who knows them all by name: each so much that he has for it, with
@@ -241,7 +238,7 @@ fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64, years
     let ground = cost::Ground::of(look, town);
     let landed = look.board.groups_in(town).map(|(id, g)| {
         let part = ground.part(look, id);
-        if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(look, g, years)) }
+        if part <= 0.0 { 0.0 } else { cost::would_put_in(part * a.land, earns, asks).min(part * wants).min(to_spare(g, years)) }
     });
     merchants + landed.sum::<f64>()
 }

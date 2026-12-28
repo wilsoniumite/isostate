@@ -7,7 +7,6 @@ use crate::given::*;
 use crate::carting::{self, Work};
 use crate::markets;
 use crate::memory::*;
-use crate::streets::{self, Deed};
 use crate::today::{self, Today};
 use base::*;
 use board::{LivesOn, Look, Tray};
@@ -54,6 +53,35 @@ pub(crate) fn take(look: &Look, tray: &mut Tray, ground: &[(TractId, i64)], to: 
             left -= n;
             tray.ground(to, NO_ANSWER, GroundAct::Turn { tract: *tract, from: (what, holder), to: (Use::Town, to), m2: n });
             if let Some((purse, price_m2)) = pays { pay(look, tray, to, purse, holder, n as f64 * price_m2); }
+        }
+    }
+}
+
+/// A field becomes a street. Whoever holds it lays it out in plots, sells so many square metres of them to whoever builds first, and keeps the others until somebody asks for
+/// one: they are his and a field no more, so that others can build there who could never buy a whole field. What nobody held is the town's.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn lay_out(look: &Look, tray: &mut Tray, ground: &[(TractId, i64)], town: TownId, who: Party, purse: PurseId, price_m2: f64, plots_m2: i64) {
+    let sold = share_out(plots_m2.min(ground.iter().map(|g| g.1).sum()), &ground.iter().map(|g| g.1 as f64).collect::<Vec<_>>());
+    for ((tract, m2), sold) in ground.iter().zip(sold) {
+        let t = &look.land.tracts[*tract];
+        if !t.into.is_empty() {
+            // Cut since somebody walked over it: each child gives its part.
+            let parts = share_out(*m2, &t.into.iter().map(|c| look.land.tracts[*c].area_m2 as f64).collect::<Vec<_>>());
+            let parts: Vec<(TractId, i64)> = t.into.iter().copied().zip(parts).collect();
+            lay_out(look, tray, &parts, town, who, purse, price_m2, sold);
+            continue;
+        }
+        let mut held: Vec<_> = t.held.iter().filter_map(|h| rank(h.what, h.holder).map(|r| (r, h.what, h.holder, h.m2))).collect();
+        held.sort_unstable();
+        let (mut left, mut sells) = (*m2, sold);
+        for (_, what, holder, there) in held {
+            if left <= 0 { break; }
+            let n = left.min(there);
+            let his = n.min(sells);
+            (left, sells) = (left - n, sells - his);
+            let keeps = if holder == Party::Nobody { Party::Council(town) } else { holder };
+            for (to, m2) in [(who, his), (keeps, n - his)] { if m2 > 0 { tray.ground(to, NO_ANSWER, GroundAct::Turn { tract: *tract, from: (what, holder), to: (Use::Town, to), m2 }); } }
+            pay(look, tray, who, purse, holder, his as f64 * price_m2);
         }
     }
 }
@@ -181,7 +209,6 @@ pub(crate) enum TractWish {
     Moves { tract: TractId, from: Option<TownId>, to: TownId },
     /// Its farmer has gone to another market already.
     Follows { tract: TractId, to: TownId },
-    Lane(Box<Deed>),
 }
 
 /// The two nearest markets of a tract. One cut since the last sweep goes by its parent.
@@ -202,8 +229,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Op
         Some(_) => {}
         None => if let Some((from, to)) = better_market(me, look, today, tract) { return Some(TractWish::Moves { tract, from, to }); },
     }
-    let town = me.sells.get(tract).copied().flatten()?;
-    streets::farm_lane(me, look, today, tract, town).map(|d| TractWish::Lane(Box::new(d)))
+    None
 }
 
 /// Where does this land sell? Whoever farms it decides that for himself, by everything he
