@@ -838,7 +838,7 @@
 "measure.land_people_share" = "Share living off the land"
 "tip.measure.land_people_share" = "Of all people, the share who live in families of farmers and farm hands. It counts people and not hours: see farm work as a share of all work."
 "measure.feeds" = "People per farm worker"
-"tip.measure.feeds" = "How many people there are for each one whose work is on the land, that person included. It goes by hours worked, so a farmer who weaves half the year counts as half. At 1 all work is farm work. In England it was about 2.7 in 1759."
+"tip.measure.feeds" = "How many people there are for each one whose work is on the land, that person included. It goes by hours worked, so a farmer who weaves half the year counts as half. At 1 all work is farm work. In England it was about 2.7 in 1759, counting families by their main work."
 "measure.town_share" = "Share living in towns"
 "tip.measure.town_share" = "Of all people, the share who live in the streets of a town and not on the land around it."
 "measure.works_share" = "Share working in works"
