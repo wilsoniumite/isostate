@@ -63,6 +63,7 @@ use base::*;
 use board::{Call, Door, Happening, LivesOn, Look, Thing, Tray, What};
 use books::{BookAct, BookDone, Pledge, Terms, Why};
 use cost::OwnersOwe;
+use cost::roll::Roll;
 
 /// Tag of a debt that is written off: this, and the number of the promise. The answer says how
 /// much it really was. The world uses it as well, for what a bank was owed by somebody who is no more.
@@ -554,10 +555,8 @@ impl Bank {
         self.owners_wait = Coin::NONE;
         self.asks = [0.0; 2];
         tray.book(who, 0, BookAct::Shut { bank: me });
-        for id in look.books.owes(who) {
-            // The clerks go. What is still to be written the partners write themselves.
-            if matches!(look.books.deal(id).terms, Terms::Job { .. }) { tray.book(who, 0, BookAct::End { deal: id }); }
-        }
+        // The clerks go. What is still to be written the partners write themselves.
+        Roll::of(look.books, who).all_go(|act| tray.book(who, 0, act));
         let missing = -c.own();
         let lose = (missing.to_f64() / claims.to_f64().max(1.0)).clamp(0.0, 1.0);
         tray.call(Call::BankStopped { bank: me, savers_lose: lose as f32 });
