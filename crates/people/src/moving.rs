@@ -87,7 +87,7 @@ fn where_they_work(of: [f64; 2], at: [f64; 2], better: fn(f64, f64) -> f64) -> f
 /// towns is left out: nobody knows what it would cost.
 fn dearer(g: &Group, here: &Face, there: &Face) -> f64 {
     let (mut now, mut then) = (0.0, 0.0);
-    for (want, (a, b)) in g.wants.iter().zip(here.more.iter().zip(&there.more)) {
+    for (want, (a, b)) in g.sums.wants.iter().zip(here.more.iter().zip(&there.more)) {
         if *a > 0.0 && *b > 0.0 {
             now += want.plan as f64 * a;
             then += want.plan as f64 * b;
@@ -111,7 +111,7 @@ fn well(ctx: &Ctx, face: &Face) -> f64 { 1.0 / (1.0 + ctx.given(&SHUNS_FEVER) * 
 fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, now: f64, luck: Chance) -> Option<(TownId, f64)> {
     let here = ctx.faces.get(town.id.index()).filter(|f| f.bare > 0.0)?;
     // Somebody who does there what he does here has his work in the same place, a farmhand out on the land and a clerk in the town.
-    let at = if trade == g.kind.trade { g.near.map(|n| n as f64) } else if ctx.kit.lives(trade) == LivesOn::Land { [0.0, 1.0] } else { [0.0; 2] };
+    let at = if trade == g.kind.trade { g.means.near.map(|n| n as f64) } else if ctx.kit.lives(trade) == LivesOn::Land { [0.0, 1.0] } else { [0.0; 2] };
     let now = now.max(0.05 * bare_home(ctx, here, at));
     let routes = ctx.look.board.routes.get(town.id)?;
     // Whom they know, and whom they have heard of.
@@ -162,7 +162,7 @@ fn best(ctx: &Ctx, town: &Town, g: &Group, trade: Option<TradeId>, owned: f64, n
         let empty = maths::ease(0.0, ctx.given(&ROOMS_ENOUGH), where_they_work(face.empties, at, f64::max));
         let rooms = lodged + (1.0 - lodged) * empty.max(builds);
         // Whoever has no roof here thinks of a place where rooms are to be had, and most of all when it freezes.
-        let gain = gain + g.roofs.out as f64 / g.heads().max(1) as f64 * empty * ctx.given(&A_ROOF_DRAWS);
+        let gain = gain + g.sums.roofs.out as f64 / g.heads().max(1) as f64 * empty * ctx.given(&A_ROOF_DRAWS);
         let pull = gain * known * rooms * well(ctx, face);
         if gain > 0.0 && best.is_none_or(|b| pull > b.1) {
             best = Some((id, pull));
@@ -179,8 +179,8 @@ pub(crate) fn for_the_young(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId) -
 }
 
 pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.looked_round).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
-    g.looked_round = ctx.day;
+    let years = (ctx.day - g.days.looked_round).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    g.days.looked_round = ctx.day;
     if g.kind.lives == LivesOn::Study { return; }
     let Some(here) = ctx.faces.get(town.id.index()).filter(|f| f.bare > 0.0) else { return };
     let homes = g.homes().max(1e-6);
@@ -211,7 +211,7 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
     let came: f64 = town.roots.iter().map(|r| r.1).sum();
     if came < 1.0 { return; }
     let from_there = (came / town.face.people.max(1.0)).min(1.0);
-    let able = (g.able.own + g.able.other) as f64;
+    let able = (g.sums.able.own + g.sums.able.other) as f64;
     let idle = if able > 0.0 { g.idle() / able } else { 0.0 };
     let luck = ctx.luck(g.key, "home again");
     let reached = |t: TownId| ctx.look.board.routes.get(town.id).is_some_and(|r| matches!(r.people.get(t), Some(Some(_))));
@@ -231,8 +231,8 @@ fn home_again(ctx: &Ctx, town: &Town, g: &mut Group, rooted: f64, years: f64, ou
 /// another town if they have not, and have less than a body needs.
 fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let hopeless = ctx.given(&HOPELESS) * abroad(&ctx.look, ctx.now);
-    let lives = (g.life as f64).min(g.body as f64).max(0.05);
-    if lives >= hopeless && g.hungry_months <= 1.0 { return; }
+    let lives = (g.means.life as f64).min(g.means.body as f64).max(0.05);
+    if lives >= hopeless && g.means.hungry_months <= 1.0 { return; }
     let Some(routes) = ctx.look.board.routes.get(town.id) else { return };
     let luck = ctx.luck(g.key, "in need");
     // How much less they have than somebody who still hopes. Beyond the sea people live better from
@@ -244,7 +244,7 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
     let late = ctx.given(&LATE_LEAVE);
     // Whoever has no coin for a seat walks to the port. What the board says of a way counts the hours
     // on it, and nobody pays for those: only for a boat has he to have the fare.
-    let each = g.last_coin.to_f64() / g.heads().max(1) as f64;
+    let each = g.sums.last_coin.to_f64() / g.heads().max(1) as f64;
     let port = ctx.faces.iter().enumerate().any(|(t, f)| {
         f.alive && f.harbour && (t == town.id.index() || matches!(routes.people.get(TownId::new(t)), Some(Some(r)) if r.tonne < each || on_foot(ctx, r)))
     });
@@ -262,9 +262,9 @@ fn in_need(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
         out.sailed += sail;
         // The passage is paid for in coin that leaves the country with the ship, and so does what
         // they have beside it.
-        let coin = Coin::from_f64(sail as f64 * each.max(fare)).min(g.last_coin.at_least_none().share((2.0 * sail as f64 / heads as f64).min(1.0)));
+        let coin = Coin::from_f64(sail as f64 * each.max(fare)).min(g.sums.last_coin.at_least_none().share((2.0 * sail as f64 / heads as f64).min(1.0)));
         if let (Some(purse), true) = (g.purse, coin.is_some()) {
-            g.last_coin -= coin;
+            g.sums.last_coin -= coin;
             // No bank's paper passes over the sea: what is lacking in silver is fetched for it first.
             let has = ctx.look.books.purse(purse);
             let lacks = (coin - has.metal()).min(has.coin - has.metal());
@@ -323,10 +323,10 @@ fn go_as(ctx: &Ctx, g: &mut Group, to: Kind, share: impl Fn(f64) -> f64, why: Pa
     }
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / before.max(1) as f64;
     // They take their savings along, and what they are used to live on.
-    let coin = g.last_coin.at_least_none().share(share);
-    g.last_coin -= coin;
+    let coin = g.sums.last_coin.at_least_none().share(share);
+    g.sums.last_coin -= coin;
     let same = to.trade == g.kind.trade;
-    let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
+    let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     let mut p = Pass { grown, kids, coin, income, rent, ..Pass::from(g, to, why) };
     // Whoever comes with nothing but his hands does what anybody can.
     if !same { (p.skill, p.learnt) = (1.0, [1.0; 2]); }

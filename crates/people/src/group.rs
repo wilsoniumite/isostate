@@ -2,14 +2,10 @@
 //! the same time, with one purse between them. People are counted inside it by sex and by
 //! the year they were born in, so nobody has to be made a year older on any day.
 
-use crate::cures::Healed;
-use crate::kit::{Kit, LEVELS};
-use crate::making::Bench;
-use crate::own::Own;
-use crate::placed::{AtBank, Placed, PutIn};
+use crate::kit::Kit;
+use crate::memory::{Coming, Days, Habits, Holds, Means, Sums};
 use base::*;
 use board::{BORN_WITHIN, LivesOn};
-use cost::roll::Roll;
 use judging::{Lived, Temper};
 use serde::{Deserialize, Serialize};
 
@@ -130,6 +126,21 @@ impl WantNow {
     }
 }
 
+impl WantNow {
+    /// So large a part of its people is left, or goes. Of one unit it stays true what it was: what is closed to them, what it costs them, and how they
+    /// reckon to run short of it.
+    pub fn keeps_part(&mut self, by: f32) {
+        let WantNow { heads, plan, base, least, had, fresh, coin, aside, free, miss: _, miss_least: _, dear: _, hard: _, hurt: _, lacks: _ } = self;
+        for x in [heads, plan, base, least, had, fresh, coin, aside, free] { *x *= by; }
+    }
+    /// Others want it with them from now on. What one unit is to all of them together is asked in their next week.
+    pub fn joins(&mut self, theirs: &WantNow) {
+        let WantNow { heads, plan, base, least, had, fresh, coin, aside, free, miss: _, miss_least: _, dear: _, hard: _, hurt: _, lacks: _ } = self;
+        let t = theirs;
+        for (x, y) in [(heads, t.heads), (plan, t.plan), (base, t.base), (least, t.least), (had, t.had), (fresh, t.fresh), (coin, t.coin), (aside, t.aside), (free, t.free)] { *x += y; }
+    }
+}
+
 impl Default for WantNow {
     fn default() -> WantNow {
         WantNow { heads: 0.0, plan: 0.0, base: 0.0, least: 0.0, had: 0.0, fresh: 0.0, miss: 0.0, miss_least: 0.0, dear: 1.0, coin: 0.0, hard: 1.0, aside: 0.0, free: 0.0, hurt: 1.0, lacks: None }
@@ -150,7 +161,18 @@ pub(crate) struct Slot {
     pub bears: f32,
 }
 
-/// Hours that it has hired out under one promise. Whom it has hired itself stands on a [`Roll`].
+impl Slot {
+    pub fn keeps_part(&mut self, by: f32) {
+        let Slot { need, got, fed: _, bears: _ } = self;
+        (*need, *got) = (*need * by, *got * by);
+    }
+    pub fn joins(&mut self, theirs: &Slot) {
+        let Slot { need, got, fed: _, bears: _ } = self;
+        (*need, *got) = (*need + theirs.need, *got + theirs.got);
+    }
+}
+
+/// Hours that it has hired out under one promise. Whom it has hired itself stands on a roll ([`cost::roll::Roll`]).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Held {
     pub deal: DealId,
@@ -176,13 +198,10 @@ pub(crate) struct Week {
 }
 
 impl Week {
-    pub fn add(&mut self, other: &Week) {
-        for (mine, theirs) in self.came.iter_mut().zip(other.came) {
-            *mine += theirs;
-        }
-        self.stuff += other.stuff;
-        self.rent += other.rent;
-        self.gave += other.gave;
+    pub fn joins(&mut self, theirs: &Week) {
+        let Week { came, stuff, rent, gave } = self;
+        for (mine, theirs) in came.iter_mut().zip(theirs.came) { *mine += theirs; }
+        for (x, y) in [(stuff, theirs.stuff), (rent, theirs.rent), (gave, theirs.gave)] { *x += y; }
     }
 }
 
@@ -215,6 +234,20 @@ pub(crate) struct Able {
     pub her_part_own: f32,
 }
 
+impl Able {
+    /// Of one house and one hour it stays true what it was: how well it is kept, and which part of them is the women's.
+    pub fn keeps_part(&mut self, by: f32) {
+        let Able { own, other, kitchen, house, hands, kept: _, hers: _, her_part: _, her_part_own: _ } = self;
+        for x in [own, other, kitchen, house, hands] { *x *= by; }
+    }
+    pub fn joins(&mut self, theirs: &Able) {
+        let Able { own, other, kitchen, house, hands, kept: _, hers: _, her_part: _, her_part_own: _ } = self;
+        for (x, y) in [(own, theirs.own), (other, theirs.other), (kitchen, theirs.kitchen), (house, theirs.house), (hands, theirs.hands)] { *x += y; }
+    }
+}
+
+/// The households themselves. Everything they remember is sorted by what becomes of it when they are cut in two, become one with others, or
+/// begin anew ([`crate::memory`]). Whoever adds something puts it where it belongs, and has said by that what becomes of it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Group {
     pub id: GroupId,
@@ -229,174 +262,24 @@ pub(crate) struct Group {
     /// Of a pound that is out for a year, what it believes to be lost before it has lost any itself, by [`judging::On`]; None until it
     /// first asks ([`crate::placed`]).
     pub believes: Option<[f32; judging::ON.len()]>,
-    pub placed: Vec<Placed>,
-    /// What lies with banks for them, as it was at the last look.
-    pub at_bank: Vec<AtBank>,
-    pub put_in: Vec<PutIn>,
-    /// What a pound more would save it in a year, beside what it asks for waiting, if it has not enough for all that
-    /// it would keep; and pounds that it would have in the drawer ([`crate::stores`]).
-    pub tight: f32,
-    pub drawer: f32,
 
     pub grown: Vec<Cell>,
     pub kids: Vec<Kid>,
     /// How many children have left home so far, by the work they took up; None for those who live on
     /// something else. Only for its card: it is what became of them.
     pub sent: Vec<(Option<TradeId>, u32)>,
-
-    /// How much of the trade its people have, 0 to 1, and which share of the women and of
-    /// the men have learnt it at all.
-    pub skill: f32,
-    pub learnt: [f32; 2],
-    pub school: f32,
-    /// The age to which it means to keep its children at school.
-    pub school_to: f32,
-    /// By level of school: months of it to be bought in a year, and the share that was had lately.
-    pub school_need: [f32; LEVELS],
-    pub school_got: [f32; LEVELS],
-    /// Months bought since its people were last counted.
-    pub school_had: [f32; LEVELS],
-    /// Of students: months at a university that are paid for and not yet shared out among them
-    /// ([`crate::studies`]).
-    pub places: f32,
+    /// People came or went, so its hours and wants have to be counted again.
+    pub recount: bool,
 
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
-    /// What banks owe it.
-    pub savings: Vec<DealId>,
-    pub saved: Coin,
-    /// Pounds of interest a year on what others owe it: stock of the state, above all.
-    pub lends: f32,
-    /// What others owe it in all, if they pay.
-    pub lent: Coin,
-    /// Coin and goods it is to be given when its purse opens. Only on the first day.
-    pub first: Option<Coin>,
-    pub fed_first: bool,
-    /// What stands in its house on the first day, and lies beside its bench.
-    pub given: Vec<(GoodId, Amount)>,
-    /// The day on which its first coin arrives. It does not reckon before that.
-    pub coin_comes: Option<Day>,
-    /// The day on which its things come over from the group that its people were part of, when their
-    /// land has gone to another market ([`crate::along`]). Until then it goes on as before.
-    pub unpacks: Option<Day>,
-    pub last_coin: Coin,
-    /// Tonnes that the carrier brought out to its people in the villages or took to town for
-    /// them, and has not been paid for yet.
-    pub carried_t: f32,
-    /// Pounds a year that it pays him, slowly.
-    pub freight: f32,
-    pub week: Week,
-    /// Pounds a year for the whole group, slowly, by where they came from.
-    pub income: [f32; 5],
-    pub rent: f32,
-    /// Pounds a year that go without anything bought: taxes, help for kin.
-    pub taken: f32,
 
-    /// The logarithm of what a coin more is worth to it (units of worth a pound).
-    pub ln_worth: f64,
-    pub poor: bool,
-    /// What an hour of rest is worth to it beside what it is to whoever is at work all the year, 0 to 1.
-    pub rests: f32,
-    /// Pounds a year that it means to spend, as it last reckoned.
-    pub spends: f32,
-    /// Grown people it takes to eat as much as it does.
-    pub mouths: f32,
-    pub wants: Vec<WantNow>,
-    pub slots: Vec<Slot>,
-    /// What it has had of everything that heals, by place in `Kit::heals`.
-    pub healed: Vec<Healed>,
-    /// Share of its homes in which each gate is open, by place in `Kit::gates`.
-    pub gates: Vec<f32>,
-
-    pub able: Able,
-    pub jobs: Vec<Held>,
-    /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
-    pub servants: Roll,
-    pub leases: Vec<DealId>,
-    /// The part of its homes from which somebody goes to another town for what is bought seldom.
-    pub goes: f32,
-    /// All rooms it lives in, and those of them that it will still have in a month.
-    pub rooms: f32,
-    pub lasting: f32,
-    /// Of the lasting ones those that it rents, in the streets of the town and in the lanes of its villages; and the part of its people whose work is
-    /// in the town, and the part whose work is out there ([`crate::near`]).
-    pub leased: [f32; 2],
-    pub near: [f32; 2],
-    /// The part of its people who sleep in the streets of the town.
-    pub inside: f32,
-    /// Houses of its own among them, and those of its people who have no roof ([`crate::roofs`]).
-    pub roofs: crate::roofs::Roofs,
-    /// Streets in which it lets rooms to others.
-    pub lets: Vec<StreetId>,
-    /// The trade it takes up when its own has no place, and for whoever has none.
-    pub other: Option<TradeId>,
-    /// And the one that its women take up: not always the same, for a wheel asks for no strength and
-    /// nobody keeps them from it.
-    pub hers: Option<TradeId>,
-    /// Weeks that hands have been looking for work.
-    pub idle_weeks: f32,
-    /// The town to which some of them mean to go for work ([`crate::season`]).
-    pub away: Option<crate::season::Away>,
-    pub benches: Vec<Bench>,
-    /// Small shops of their own in the town ([`crate::shop`]).
-    pub shops: Vec<crate::shop::Shop>,
-    /// How the benches stand with those who sell it stuff, and how much coin is due to them within the month.
-    pub trust: board::TrustLine,
-    pub bound: f32,
-    /// Coin in the purse that belongs to the benches and not to the family ([`crate::making::turns_over`]).
-    pub turns: f32,
-    /// Pounds that an hour at the bench has brought lately.
-    pub bench_hour: f32,
-    /// What it does on ground of its own, and has from there.
-    pub own: Own,
-    /// Hours of housework a day that things and services give back.
-    pub spared: f32,
-
-    /// Food eaten beside the least a body can live on, over some weeks. 1 is the least.
-    pub body: f32,
-    pub hungry_months: f32,
-    /// Units of help in the house bought on the spot since the last week was added up.
-    pub helped: f32,
-    /// How well it lives, and how well its people lived as children: what each of them really
-    /// buys, in bare livings of the first year, by prices linked from year to year
-    /// ([`crate::living`]).
-    pub life: f32,
-    pub childhood: f32,
-    /// Its childhood is known. The first people of a region are given theirs when they have
-    /// lived for a year and it can be told how they really live.
-    pub grew: bool,
-    pub since: Day,
-
-    /// Has shares, ground or houses that bring something in.
-    pub owns: bool,
-    /// The share of its grown people who died since things were last handed down.
-    pub died: f32,
-    /// How well it has lived over the last years. A year worse than that puts children off.
-    pub usual: f32,
-    /// Children that each couple would have had by now and has not, for want of food or in a bad
-    /// year. They come when it is over.
-    pub put_off: f32,
-    /// The part of its couples that has as many children as it wants and no more.
-    pub plans: f32,
-    /// Children a couple here would like to see grow up, and what each of them costs beside what a
-    /// couple has. Thought over once a year.
-    pub wish: f32,
-    pub child_costs: f32,
-    /// The part of it that came from the country or over the sea and has not met what goes about in
-    /// a town.
-    pub fresh: f32,
-    /// Kilograms of tobacco smoked since its people were last counted; and what each grown person
-    /// smoked in a year, some years ago and a generation ago.
-    pub smokes: f32,
-    pub smoked: [f32; 2],
-    /// People came or went, so its hours and wants have to be counted again.
-    pub recount: bool,
-    pub counted: Day,
-    pub reckoned: Day,
-    pub looked_round: Day,
-    pub thought: Day,
-    /// The last day on which its line on the board changed.
-    pub touched: Day,
+    pub sums: Sums,
+    pub means: Means,
+    pub habits: Habits,
+    pub holds: Holds,
+    pub days: Days,
+    pub coming: Coming,
 }
 
 impl Group {
@@ -412,96 +295,18 @@ impl Group {
             temper: Temper::draw(givens, who, givens.get(&cost::WAITING)),
             lived: Lived::default(),
             believes: None,
-            placed: Vec::new(),
-            at_bank: Vec::new(),
-            put_in: Vec::new(),
-            tight: 0.0,
-            drawer: 0.0,
             grown: Vec::new(),
             kids: Vec::new(),
             sent: Vec::new(),
-            skill: 1.0,
-            learnt: [1.0; 2],
-            school: 0.0,
-            school_to: 0.0,
-            school_need: [0.0; LEVELS],
-            school_got: [0.0; LEVELS],
-            school_had: [0.0; LEVELS],
-            places: 0.0,
+            recount: true,
             purse: None,
             store: None,
-            savings: Vec::new(),
-            saved: Coin::NONE,
-            lends: 0.0,
-            lent: Coin::NONE,
-            first: None,
-            fed_first: false,
-            given: Vec::new(),
-            coin_comes: None,
-            unpacks: None,
-            last_coin: Coin::NONE,
-            carried_t: 0.0,
-            freight: 0.0,
-            week: Week::default(),
-            income: [0.0; 5],
-            rent: 0.0,
-            taken: 0.0,
-            ln_worth: 0.0,
-            poor: false,
-            spends: 0.0,
-            rests: 0.5,
-            mouths: 0.0,
-            wants: vec![WantNow::default(); kit.wants.len()],
-            slots: vec![Slot::default(); kit.slots.len()],
-            healed: vec![Healed::default(); kit.heals.len()],
-            gates: vec![0.0; kit.gates.len()],
-            able: Able::default(),
-            jobs: Vec::new(),
-            servants: Roll::default(),
-            leases: Vec::new(),
-            goes: 0.0,
-            rooms: 0.0,
-            lasting: 0.0,
-            leased: [0.0; 2],
-            near: [0.0; 2],
-            inside: 0.0,
-            roofs: Default::default(),
-            lets: Vec::new(),
-            other: kit.common,
-            hers: None,
-            idle_weeks: 0.0,
-            away: None,
-            benches: Vec::new(),
-            shops: Vec::new(),
-            trust: Default::default(),
-            bound: 0.0,
-            turns: 0.0,
-            bench_hour: 0.0,
-            own: Own::default(),
-            spared: 0.0,
-            body: 1.4,
-            hungry_months: 0.0,
-            helped: 0.0,
-            life: 1.5,
-            childhood: 1.5,
-            grew: true,
-            since,
-            owns: false,
-            died: 0.0,
-            usual: 1.5,
-            put_off: 0.0,
-            plans: 0.0,
-            wish: 0.0,
-            child_costs: 0.0,
-            fresh: 0.0,
-            smokes: 0.0,
-            smoked: [0.0; 2],
-            recount: true,
-            counted: since,
-            reckoned: since,
-            looked_round: since,
-            thought: since,
-            touched: since,
+            sums: Sums::new(kit),
+            means: Means::new(kit),
+            habits: Habits::new(kit),
+            holds: Holds::default(),
+            days: Days::new(since),
+            coming: Coming::default(),
         }
     }
 
@@ -549,38 +354,38 @@ impl Group {
     pub fn hearths(&self) -> f64 { (self.wed() as f64).max(self.heads() as f64 / ROUND_ONE_HEARTH) }
     /// How much more there is to clean, heat and carry in its houses than in a usual one.
     pub fn large_house(&self, usual_rooms: f64) -> f64 {
-        (self.rooms as f64 / (self.hearths() * usual_rooms).max(1e-6)).max(1.0)
+        (self.sums.rooms as f64 / (self.hearths() * usual_rooms).max(1e-6)).max(1.0)
     }
     /// Everything that came in, pounds a year.
     pub fn yearly(&self) -> f64 {
-        self.income.iter().map(|x| *x as f64).sum()
+        self.sums.income.iter().map(|x| *x as f64).sum()
     }
     /// What is left of it to live on.
     pub fn net(&self) -> f64 {
-        (self.yearly() - self.taken as f64).max(0.0)
+        (self.yearly() - self.sums.taken as f64).max(0.0)
     }
     /// What it has without working: rents, shares, a pension.
     pub fn unearned(&self) -> f64 {
-        (self.income[RENTS] + self.income[SHARES] + self.income[RELIEF]) as f64
+        (self.sums.income[RENTS] + self.sums.income[SHARES] + self.sums.income[RELIEF]) as f64
     }
     /// Hours a week that went into its benches lately.
-    pub fn at_benches(&self) -> f64 { self.benches.iter().map(|b| b.hours).sum() }
+    pub fn at_benches(&self) -> f64 { self.sums.benches.iter().map(|b| b.hours).sum() }
     /// How much of a good in the store belongs to the benches and not to the kitchen.
-    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.benches.iter().filter(|b| b.goods.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
+    pub fn benched(&self, good: GoodId, there: f64) -> f64 { self.sums.benches.iter().filter(|b| b.goods.has(good)).map(|b| b.holds(good, there)).sum::<f64>().min(there) }
     /// The same for whoever goes through a whole larder, and has asked once which goods any bench has to do with ([`Group::worked`]).
     pub fn benched_of(&self, worked: &Worked, good: GoodId, there: f64) -> f64 { if worked.has(good) { self.benched(good, there) } else { 0.0 } }
     /// Which goods its benches make or work up.
-    pub fn worked(&self) -> Worked { self.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.goods)) }
+    pub fn worked(&self) -> Worked { self.sums.benches.iter().fold(Worked::NONE, |all, b| all.or(&b.goods)) }
     /// Those with which more than one of its benches has to do: all stuff that two of them take is among them.
     pub fn shared(&self) -> Worked {
         let (mut once, mut twice) = (Worked::NONE, Worked::NONE);
-        for b in &self.benches { (once, twice) = (once.or(&b.goods), twice.or(&once.and(&b.goods))); }
+        for b in &self.sums.benches { (once, twice) = (once.or(&b.goods), twice.or(&once.and(&b.goods))); }
         twice
     }
     /// Hours a day under promises, in its own trade and in others.
     pub fn at_work(&self) -> [f32; 2] {
         let mut sums = [0.0; 2];
-        for j in &self.jobs {
+        for j in &self.holds.jobs {
             sums[(Some(j.trade) != self.kind.trade) as usize] += j.hours;
         }
         sums
@@ -590,39 +395,28 @@ impl Group {
         let ([own, other], shop) = (self.at_work(), self.in_shops());
         let (own, other) = (own + shop[0], other + shop[1]);
         // Whoever took other work than they were taught cannot do both.
-        let over = (other - self.able.other).max(0.0);
-        [(self.able.own - own - over).max(0.0), (self.able.other - other).max(0.0)]
+        let over = (other - self.sums.able.other).max(0.0);
+        [(self.sums.able.own - own - over).max(0.0), (self.sums.able.other - other).max(0.0)]
     }
     /// Of the hours still to be hired out in work that anybody can do, those that the women have for the
     /// trade they take up. The rest are the men's and the children's.
     pub fn free_hers(&self) -> f32 {
         let free = self.free()[1];
-        if self.hers.is_none() || self.hers == self.other { return free * self.able.her_part; }
-        let taken: f32 = self.jobs.iter().filter(|j| Some(j.trade) == self.hers && Some(j.trade) != self.kind.trade).map(|j| j.hours).sum();
-        (self.able.other * self.able.her_part - taken).clamp(0.0, free)
+        if self.habits.hers.is_none() || self.habits.hers == self.habits.other { return free * self.sums.able.her_part; }
+        let taken: f32 = self.holds.jobs.iter().filter(|j| Some(j.trade) == self.habits.hers && Some(j.trade) != self.kind.trade).map(|j| j.hours).sum();
+        (self.sums.able.other * self.sums.able.her_part - taken).clamp(0.0, free)
     }
     /// Units of food a year that it has less than keeps its people alive, once they feel it.
     pub fn starves_for(&self, kit: &Kit) -> f64 {
-        kit.food.filter(|_| self.body < 1.0).map_or(0.0, |f| (self.wants[f].least - self.wants[f].had).max(0.0) as f64)
+        kit.food.filter(|_| self.means.body < 1.0).map_or(0.0, |f| (self.sums.wants[f].least - self.sums.wants[f].had).max(0.0) as f64)
     }
     /// How much better its people live than they did as children. 1 is as well.
     pub fn better(&self) -> f64 {
-        (self.life as f64 / (self.childhood as f64).max(0.1)).max(0.05)
-    }
-    /// So large a part of what it is used to live on goes with those who leave, of these kinds
-    /// of income. They go on reckoning with it until they have seen what they get where they
-    /// are now.
-    pub fn part_income(&mut self, of: &[usize], share: f64) -> [f32; 5] {
-        let mut out = [0.0; 5];
-        for &kind in of {
-            out[kind] = self.income[kind] * share.clamp(0.0, 1.0) as f32;
-            self.income[kind] -= out[kind];
-        }
-        out
+        (self.means.life as f64 / (self.means.childhood as f64).max(0.1)).max(0.05)
     }
     /// Which share of its homes can use a good that needs these gates open.
     pub fn open_for(&self, gates: &[u16]) -> f64 {
-        gates.iter().fold(1.0, |open, g| f64::min(open, self.gates[*g as usize] as f64))
+        gates.iter().fold(1.0, |open, g| f64::min(open, self.habits.gates[*g as usize] as f64))
     }
     /// The mean age of its grown people.
     pub fn mean_age(&self, now: f64) -> f64 {
@@ -737,6 +531,6 @@ impl Group {
     /// The share of its homes that can afford to have pipes and wires led in: most of those who
     /// live well above a bare living, and few of those who barely live.
     pub fn wealthy(&self) -> f64 {
-        maths::ease(1.0, 6.0, self.life as f64)
+        maths::ease(1.0, 6.0, self.means.life as f64)
     }
 }

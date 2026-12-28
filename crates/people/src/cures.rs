@@ -59,7 +59,7 @@ fn reached(had: f64, enough: f64) -> f64 { if enough > 0.0 { 1.0 - maths::exp(-3
 /// How far one good reaches the people of a group, 0 to 1.
 pub(crate) fn reach(ctx: &Ctx, g: &Group, heal: usize) -> f64 {
     let k = &ctx.kit.goods[ctx.kit.heals[heal] as usize];
-    let alone = |n: usize| g.healed.get(n).map_or(0.0, |h| h.had as f64);
+    let alone = |n: usize| g.means.healed.get(n).map_or(0.0, |h| h.had as f64);
     // An hour of a doctor at home is also one of somebody who comes to the sick, and by as much as he does more of it.
     let had = |n: usize| {
         let this = ctx.kit.goods[ctx.kit.heals[n] as usize].good;
@@ -95,7 +95,7 @@ pub(crate) fn leaves(ctx: &Ctx, town: &Town, g: &Group) -> Leaves {
 /// Hours of a nurse, a doctor or a helper a year for each person, as hours of a nurse.
 pub(crate) fn hours_of_care(ctx: &Ctx, g: &Group) -> f64 {
     let kit = ctx.kit;
-    kit.heals.iter().zip(&g.healed).filter(|(h, _)| kit.goods[**h as usize].cure.is_none()).map(|(h, had)| had.had as f64 * kit.goods[*h as usize].heals_by).sum()
+    kit.heals.iter().zip(&g.means.healed).filter(|(h, _)| kit.goods[**h as usize].cure.is_none()).map(|(h, had)| had.had as f64 * kit.goods[*h as usize].heals_by).sum()
 }
 
 /// How much of a cure a group would like, or like to have in the house, where a measure costs so
@@ -107,7 +107,7 @@ pub(crate) fn hours_of_care(ctx: &Ctx, g: &Group) -> f64 {
 fn likes(kit: &Kit, g: &Group, k: &HomeGood, pounds: f64) -> f64 {
     let (Some(c), Some(w)) = (&k.cure, kit.care) else { return 0.0 };
     let want = &kit.wants[w];
-    c.a_head * g.wants[w].heads as f64 * want.share(g.ln_worth + maths::ln((pounds / k.heals_by.max(1e-12)).max(1e-12)) + want.scale)
+    c.a_head * g.sums.wants[w].heads as f64 * want.share(g.habits.ln_worth + maths::ln((pounds / k.heals_by.max(1e-12)).max(1e-12)) + want.scale)
 }
 
 /// What the homes of a town would give for a cure that they cannot have ([`crate::shelf::Shelf::wish`]
@@ -115,11 +115,11 @@ fn likes(kit: &Kit, g: &Group, k: &HomeGood, pounds: f64) -> f64 {
 pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
     let (kit, k) = (ctx.kit, &ctx.kit.goods[h]);
     let (c, w) = (k.cure.as_ref()?, kit.care?);
-    let there = || groups.iter().filter(|g| g.ln_worth != 0.0);
+    let there = || groups.iter().filter(|g| g.habits.ln_worth != 0.0);
     let homes: f64 = there().map(|g| g.hearths()).sum();
     if homes <= 0.0 { return None; }
     // From a price at which only the well off would have it, down to one that keeps nobody away.
-    let coin = there().map(|g| g.ln_worth * g.hearths()).sum::<f64>() / homes;
+    let coin = there().map(|g| g.habits.ln_worth * g.hearths()).sum::<f64>() / homes;
     let mut pounds = 8.0 * k.heals_by * maths::exp(-coin - kit.wants[w].scale);
     let mut line = WishLine { good: k.good, want: WantId::new(w), steps: [WishStep::default(); WISH_STEPS] };
     for step in &mut line.steps {
@@ -127,7 +127,7 @@ pub(crate) fn wish(ctx: &Ctx, groups: &[Group], h: usize) -> Option<WishLine> {
         for g in there() {
             let much = likes(kit, g, k, pounds);
             many += much;
-            in_homes += g.hearths() * much / (c.a_head * g.wants[w].heads as f64).max(1e-12);
+            in_homes += g.hearths() * much / (c.a_head * g.sums.wants[w].heads as f64).max(1e-12);
         }
         *step = WishStep { pounds: pounds as f32, many: many as f32, homes: in_homes as f32 };
         pounds /= 2.0;
@@ -172,9 +172,9 @@ pub(crate) fn wanted(ctx: &Ctx, g: &Group, h: usize, steps: &Steps, every_years:
 pub(crate) fn week(ctx: &Ctx, g: &mut Group, stock: &[f64], taken: &mut [f64]) {
     let kit = ctx.kit;
     let people = (g.heads() as f64).max(1.0);
-    let heads = kit.care.map_or(people, |w| g.wants[w].heads as f64);
-    g.healed.resize(kit.heals.len(), Healed::default());
-    for (h, healed) in kit.heals.iter().zip(&mut g.healed) {
+    let heads = kit.care.map_or(people, |w| g.sums.wants[w].heads as f64);
+    g.means.healed.resize(kit.heals.len(), Healed::default());
+    for (h, healed) in kit.heals.iter().zip(&mut g.means.healed) {
         let h = *h as usize;
         let k = &kit.goods[h];
         let mut keeps = ctx.given(&CARE_LASTS);
@@ -193,7 +193,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, stock: &[f64], taken: &mut [f64]) {
     }
 }
 
-/// Whoever joins a group brings along what they have had.
+/// Whoever joins a group brings along what they have had. What they have bought since the last week was added up, in days, is not told of them.
 pub(crate) fn blend(mine: &mut Vec<Healed>, theirs: &[Healed], part: f32) {
     if mine.len() < theirs.len() { mine.resize(theirs.len(), Healed::default()); }
     for (n, m) in mine.iter_mut().enumerate() {
