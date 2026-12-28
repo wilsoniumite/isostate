@@ -96,10 +96,11 @@ fn tell(s: &Sight, what: What, of: Vec<Thing>, at: Option<Spot>, said: Said, bec
 /// of how far it ran: whoever finds plums twenty times as dear eats apples. Bread at twice its price takes a
 /// quarter, vegetables at a twelfth give seven in a hundred, and a telescope is nobody's loss. Gives how many people it touches, each as hard as hunger.
 fn price_matters(times: f32, share: f32, people: f64) -> f64 {
-    /// Where so much of a living is gone it is as hard as hunger; and the less, the less it is.
+    /// Where so much of a living is gone it is as hard as hunger. A tenth of that is no tenth as hard but a hundredth: whoever pays a fiftieth of what
+    /// he has for hides at twice their price grumbles, and nobody of fifty goes hungry for it.
     const AS_HUNGER: f64 = 0.5;
-    let part = share.max(0.0) as f64 * maths::ln((times as f64).max(1e-9)).abs();
-    people * (part / AS_HUNGER).min(1.0)
+    let part = (share.max(0.0) as f64 * maths::ln((times as f64).max(1e-9)).abs() / AS_HUNGER).min(1.0);
+    people * part * part
 }
 
 /// The world tells of a price that has run away in one town by how far it ran, and somebody who asked
