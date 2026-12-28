@@ -39,10 +39,33 @@ use land::{GroundAct, GroundWork, StreetPlan};
 #[derive(Default)]
 pub(crate) struct Deed {
     pub tray: Tray,
+    /// Houses along streets that are there: what somebody means to have built, and where. He says how much coin he brings when he knows all that he orders
+    /// ([`Deed::calls`]).
+    pub along: Vec<(TownId, StreetId, StreetPlan, Wish)>,
     /// Streets to be laid out: by whom, and along which line.
     pub lay: Vec<(Party, Line, NewStreet)>,
     pub called: Vec<Called>,
     pub clearing: Option<Clearing>,
+}
+
+impl Deed {
+    /// He has ordered all that he would, from the `along` and the `lay` of these numbers on, and shares out what coin he has left beyond his part of each: the more of one's own, the less is asked for by the bank.
+    /// When the first took all that he had the others stood without a pound.
+    pub fn shares_out(&mut self, from: [usize; 2], left: f64) {
+        let mut all: Vec<&mut Wish> = self.along[from[0]..].iter_mut().map(|a| &mut a.3).chain(self.lay[from[1]..].iter_mut().filter_map(|l| l.2.wish.as_mut())).collect();
+        let still: f64 = all.iter().map(|w| w.cost - w.own).sum();
+        if still <= 0.0 || left <= 0.0 { return; }
+        for w in &mut all { w.own += (w.cost - w.own) * (left / still).min(1.0); }
+    }
+
+    /// The builders are told of the houses.
+    pub fn calls(&mut self, look: &Look) {
+        for (town, street, plan, w) in std::mem::take(&mut self.along) {
+            let (c, called) = call(look, town, street, plan, &w);
+            self.tray.call(c);
+            self.called.push(called);
+        }
+    }
 }
 
 /// Ground to build on, as whoever walks over it sees it.
@@ -189,9 +212,8 @@ pub(crate) fn orders(look: &Look, town: TownId, sid: StreetId, who: &Builder, gr
     let s = &look.land.streets[sid];
     let why = Said::new("towns.build.rooms_wanted").with(Arg::Town(town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
     let m2 = p.count as f64 * p.home.plot_m2 as f64;
-    let (c, called) = call(look, town, sid, s.plan, &wish(who, p, m2 * ground.price_m2, true, why));
-    deed.tray.call(c);
-    deed.called.push(called);
+    let w = wish(who, p, m2 * ground.price_m2, true, why);
+    deed.along.push((town, sid, s.plan, Wish { own: w.cost * who.own_share, ..w }));
     buy_plots(look, s, who, m2, ground.price_m2, &mut deed.tray);
 }
 
@@ -448,15 +470,13 @@ pub(crate) fn onward(me: &Towns, look: &Look, sid: StreetId, he: &Reckons, groun
     let (middle, _) = line.at(line.length_m() / 2.0)?;
     let saves = if a.village.is_some() { 0.0 } else { t.saves(middle, winds) };
     let half_m = plan.half_m();
-    let room = line.length_m() * (deep_m + half_m as f64) * plan.sides() as f64;
     let part = p.at_most((fitted.front_m / p.home.front_m()) as u32);
     if part.count == 0 { return None; }
     let why = Said::new("towns.build.new_street").with(Arg::Town(a.town)).with(Arg::Price(Price::from_f64(rent / 12.0)));
-    let bought = room * ground.price_m2;
     let price_m2 = ground.price_m2;
     let ground = layout::ground_under(look.land, &line, half_m as f64, deep_m, plan.sides());
-    let mut w = wish(who, &part, part.count as f64 * p.home.plot_m2 as f64 * price_m2, false, why);
-    w.own = (w.cost * who.own_share).max(w.cost.min(who.spare - bought)).max(0.0);
+    let w = wish(who, &part, part.count as f64 * p.home.plot_m2 as f64 * price_m2, false, why);
+    let w = Wish { own: w.cost * who.own_share, ..w };
     let new = NewStreet { town: a.town, plan, half_m, deep_m: deep_m as f32, belongs: a.village.map_or(Belongs::Town, Belongs::Village), saves: saves as f32, first: Vec::new(), ground, price_m2, wish: Some(w) };
     deed.lay.push((who.who, line, new));
     Some(part)

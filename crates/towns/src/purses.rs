@@ -234,6 +234,7 @@ impl Towns {
                     let ends = as_builder(look, today, *id, who, spare).map_or(Ends::Coin, |b| me.lays_out(look, today, *id, b, &mut o, &mut deed));
                     (who, ends == Ends::Goods)
                 }).collect();
+                deed.calls(look);
                 (deed, waits)
             })
             .collect();
@@ -297,6 +298,8 @@ impl Towns {
         let (mut heard, mut in_vain) = (0, 0);
         // What a room lets for once he has let one more house, by kind, in the streets and in the lanes. It changes with whatever he orders.
         let mut first: Option<[Vec<(f64, bool)>; 2]> = None;
+        let from = [deed.along.len(), deed.lay.len()];
+        let mut ends = Ends::Coin;
         while he.who.spare > 1.0 {
             let rooms = first.get_or_insert_with(|| {
                 let now = [false, true].map(|lane| rents[lane as usize].map_or(Vec::new(), |r| he.first_rooms(o, lane, r)));
@@ -307,7 +310,8 @@ impl Towns {
             let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else {
                 // Would he have built, if he could have everything?
                 let any = rooms.each_ref().map(|r| r.iter().map(|x| (x.0, true)).collect::<Vec<_>>());
-                return if places.iter().any(|p| he.brings(o, &any[p.ground.lane as usize], &p.ground, &[]) > 1.0) { Ends::Goods } else { Ends::Pays };
+                ends = if places.iter().any(|p| he.brings(o, &any[p.ground.lane as usize], &p.ground, &[]) > 1.0) { Ends::Goods } else { Ends::Pays };
+                break;
             };
             let (at, ground) = (places[n].at, places[n].ground);
             // He goes there before he orders anything: a yard may have taken the corner, and the ground may lean.
@@ -356,7 +360,8 @@ impl Towns {
             }
             first = None;
         }
-        Ends::Coin
+        deed.shares_out(from, he.who.spare);
+        ends
     }
 
     /// Another street from one that is built up.
