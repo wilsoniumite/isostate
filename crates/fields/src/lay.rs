@@ -47,9 +47,8 @@ pub struct Lay {
     /// Those who have a luck of their own in a year: some kinds of crops together, and each crop.
     pub lucks: Vec<Key>,
     pub herds: Vec<HerdLay>,
-    /// By herd: is it bred for the plough and the cart? And does it thrive anywhere in the region ([`crate::choose::suits`])?
+    /// By herd: is it bred for the plough and the cart?
     pub draws: Vec<bool>,
-    pub at_home: Vec<bool>,
     /// Timber on a hectare grown up, and years to get there, by plant.
     pub kinds: Vec<Option<(f32, f32)>>,
     pub helpers: Vec<HelperLay>,
@@ -334,11 +333,6 @@ impl Lay {
         (self.fits[k], self.days[k])
     }
     pub fn means_at(&self, tract: usize, crop: usize) -> [f32; 2] { self.means[tract * self.crops.len() + crop] }
-    /// Are there beasts of this kind in a country that has always lived by itself: does some of its land rear them, or those of which they are broken in?
-    pub fn rears(&self, good: GoodId) -> bool {
-        let at_home = |k: u16| self.herds.iter().zip(&self.at_home).any(|(h, home)| *home && h.good == k);
-        self.good(good).is_some_and(|k| at_home(k) || self.herds.iter().any(|h| h.good == k && h.broken != NONE && at_home(h.broken)))
-    }
     pub fn good(&self, id: GoodId) -> Option<u16> { self.at.get(id.index()).copied().filter(|k| *k != NONE) }
 
     // ------------------------------------------------------------ facts
@@ -648,10 +642,7 @@ impl Lay {
         }
         let lay = &*self;
         let hours: Vec<f32> = (from..lay.place.len()).into_par_iter().map(|i| crate::held::food_hour(lay, i)).collect();
-        let at_home = |(h, herd): (usize, &HerdLay)| lay.at_home.get(h).copied().unwrap_or(false) || lay.place[from..].iter().any(|p| !p.water && crate::choose::suits(p, herd));
-        let at_home = lay.herds.iter().enumerate().map(at_home).collect();
         self.food_hours.extend(hours);
-        self.at_home = at_home;
     }
 
     fn row_of(&self, look: &Look, t: &Tract, water: bool) -> Row {
