@@ -17,9 +17,10 @@ use crate::memory::Working;
 use crate::mine::{self, Workings};
 use crate::tag;
 use base::*;
-use board::{CommonLine, Look, Tray};
+use board::{Call, CommonLine, Done, Look, Tray};
 use facts::load::suits;
 use land::{GroundAct, GroundDone, Refused, SiteUse};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -82,6 +83,17 @@ pub fn owner(look: &Look, at: Spot) -> Party {
     tract.held.iter().filter(|h| h.holder != Party::Nobody).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map_or(Party::Nobody, |h| h.holder)
 }
 
+/// Which of the pits are whose, by their places in the list. A town has some eighty that it digs in and thousands that it has left, and asks for its own only.
+struct Pits(Vec<Vec<usize>>);
+
+impl Pits {
+    fn of(all: &[Common], towns: usize) -> Pits {
+        let mut by_town = vec![Vec::new(); towns];
+        for (n, c) in all.iter().enumerate() { if let Some(list) = by_town.get_mut(c.town.index()) { list.push(n); } }
+        Pits(by_town)
+    }
+}
+
 impl Works {
     /// The best place for a good in the country of a town: by what the cart costs, by the hours for a tonne
     /// and by how far down it has got, among all outcrops that a spade is enough for. `market_of` says
@@ -106,7 +118,7 @@ impl Works {
 
     /// Goes over the places of one town: what has been dug too deep is left, and what is
     /// lacking is looked for.
-    fn places_of(&mut self, town: TownId, beds: &[(BedId, Vec<Spot>)], only_heaps: bool, look: &Look) {
+    fn places_of(&mut self, town: TownId, pits: &mut Pits, beds: &[(BedId, Vec<Spot>)], only_heaps: bool, look: &Look) {
         let dug = std::mem::take(&mut self.dug);
         let cart = |at: Spot| {
             let tract = look.land.tract_at(at)?;
@@ -122,7 +134,8 @@ impl Works {
         for (good, in_heaps) in goods.into_iter().flat_map(|g| [(g, false), (g, true)]) {
             if only_heaps && !in_heaps { continue; }
             let beds = if in_heaps { &heaps } else { &natural };
-            let now = self.commons.iter().position(|c| c.town == town && c.good == good && !c.left && old(c.bed) == in_heaps);
+            let find = |all: &[Common], pits: &Pits, is_it: &dyn Fn(&Common) -> bool| pits.0[town.index()].iter().copied().find(|n| is_it(&all[*n]));
+            let now = find(&self.commons, pits, &|c| c.good == good && !c.left && old(c.bed) == in_heaps);
             if let Some(n) = now {
                 let c = &mut self.commons[n];
                 let next = mine::next_ore(look, c.bed, c.at, dug.near(look, c.bed, c.at)).filter(|l| by_hand(look, l).is_some());
@@ -136,39 +149,45 @@ impl Works {
             }
             if let Some(new) = Works::best_common(look, &dug, good, town, beds, &cart) {
                 // They come back to a hole they had left, if that is where the ore is.
-                match self.commons.iter_mut().find(|c| c.town == town && c.bed == new.bed && c.at == new.at) {
-                    Some(c) => {
+                match find(&self.commons, pits, &|c| c.bed == new.bed && c.at == new.at) {
+                    Some(n) => {
+                        let c = &mut self.commons[n];
                         c.left = false;
                         c.lode = Working { dug_t: c.lode.dug_t, hole_m3: c.lode.hole_m3, tip_m3: c.lode.tip_m3, ..new.lode };
                     }
-                    None => self.commons.push(new),
+                    None => {
+                        pits.0[town.index()].push(self.commons.len());
+                        self.commons.push(new);
+                    }
                 }
             }
         }
         // Where nobody ever dug there is nothing to remember.
-        self.commons.retain(|c| !c.left || c.lode.dug_t > 0.0);
+        let idle = |c: &Common| c.left && c.lode.dug_t <= 0.0;
+        if pits.0[town.index()].iter().any(|n| idle(&self.commons[*n])) {
+            self.commons.retain(|c| !idle(c));
+            *pits = Pits::of(&self.commons, pits.0.len());
+        }
         self.dug = dug;
     }
 
     /// Four times a year each town, on a day of its own, sees where its people dig; and once a
     /// year a hole that has become large is fenced, or its fence moved.
     pub(crate) fn fence_commons(&mut self, look: &Look, tray: &mut Tray) {
-        let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 91, "where the villages dig")).map(|t| t.0).collect();
-        for town in due {
-            let beds = found_beds(look, town);
-            self.places_of(town, &beds, false, look);
-        }
+        let due = |every: i32, why: &str| -> Vec<TownId> { look.board.towns_alive().filter(|(_, t)| look.turn(t.key, every, why)).map(|t| t.0).collect() };
         // What lies in heaps is weighed once a month, and is sooner gone than a bed.
-        let due: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 30, "what lies in the heaps")).map(|t| t.0).collect();
-        for town in due {
-            let beds: Vec<_> = found_beds(look, town).into_iter().filter(|b| look.land.beds[b.0].heap.is_some()).collect();
-            self.places_of(town, &beds, true, look);
+        let (all, only_heaps) = (due(91, "where the villages dig"), due(30, "what lies in the heaps"));
+        if !(all.is_empty() && only_heaps.is_empty()) {
+            let (open, mut pits) = (Open::of(look), Pits::of(&self.commons, look.board.towns.len()));
+            for town in all { self.places_of(town, &mut pits, &found_beds(look, town, &open, false), false, look); }
+            for town in only_heaps { self.places_of(town, &mut pits, &found_beds(look, town, &open, true), true, look); }
         }
+        let fenced_from = look.given(&FENCED_FROM);
         for (n, c) in self.commons.iter().enumerate() {
+            // Hardly a hole is so large, and nobody fences a heap.
+            if c.lode.hole_m3 < fenced_from || look.land.beds[c.bed].heap.is_some() { continue; }
             let key = look.land.beds[c.bed].bed.key.and(c.at.x as i64 as u64).and(c.at.y as i64 as u64);
-            // Nobody fences a heap.
-            if look.land.beds[c.bed].heap.is_some() { continue; }
-            if c.lode.hole_m3 < look.given(&FENCED_FROM) || !look.turn(key, 365, "a fence round the pits") { continue; }
+            if !look.turn(key, 365, "a fence round the pits") { continue; }
             let wants = mine::takes_m2(&c.lode, look);
             let who = (Party::Nobody, tag::of(tag::COMMON, n));
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {
@@ -193,24 +212,35 @@ impl Works {
         if let (Some(c), Ok(GroundDone::Site(site))) = (self.commons.get_mut(n), what) { c.site = Some(*site); }
     }
 
-    /// A family has dug there today.
-    pub(crate) fn dug_by_hand(&mut self, town: TownId, bed: BedId, tonnes: f64, barren_t: f64, look: &Look) {
-        let Some(c) = self.commons.iter_mut().find(|c| c.town == town && c.bed == bed && !c.left) else { return };
-        mine::brought_up(&mut c.lode, tonnes, barren_t, look);
+    /// Where families have dug today, each with its own hands.
+    pub(crate) fn dug_by_hand(&mut self, look: &Look, done: &Done) {
+        let mut digs = done.calls.iter().filter_map(|c| if let Call::Dug { town, bed, tonnes, barren_t } = c { Some(((*town, *bed), *tonnes, *barren_t)) } else { None }).peekable();
+        if digs.peek().is_none() { return; }
+        let mut open: Vec<((TownId, BedId), usize)> = self.commons.iter().enumerate().filter(|(_, c)| !c.left).map(|(n, c)| ((c.town, c.bed), n)).collect();
+        open.sort_unstable();
+        for (pit, tonnes, barren_t) in digs {
+            let Some((_, n)) = open.get(open.partition_point(|o| o.0 < pit)).filter(|o| o.0 == pit) else { continue };
+            mine::brought_up(&mut self.commons[*n].lode, tonnes, barren_t, look);
+        }
     }
 }
 
-/// Every bed near a town that somebody has found and that still holds something, with the spots
-/// at which it might be got at.
-fn found_beds(look: &Look, town: TownId) -> Vec<(BedId, Vec<Spot>)> {
+/// Every bed that shows and still holds something, with its middle and how far it reaches from there.
+struct Open(Vec<(BedId, Spot, f64)>);
+
+impl Open {
+    fn of(look: &Look) -> Open {
+        let has = |l: &land::Lode| l.bed.shows && l.left.iter().any(|a| a.to_f64() > if l.heap.is_some() { 0.0 } else { 1.0 });
+        let round = |l: &land::Lode| { let middle = l.edge.middle(); (middle, l.edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max)) };
+        Open(look.land.beds.rows().par_iter().enumerate().with_min_len(4096).filter(|(_, l)| has(l)).map(|(n, l)| { let (middle, round_m) = round(l); (BedId::new(n), middle, round_m) }).collect())
+    }
+}
+
+/// Those of them near a town that somebody there has heard of, with the spots at which they might be got at.
+fn found_beds(look: &Look, town: TownId, open: &Open, only_heaps: bool) -> Vec<(BedId, Vec<Spot>)> {
     let Some(here) = look.board.towns.get(town) else { return Vec::new() };
     // As if its land were round, and twice as wide: nothing beyond that sells here.
     let far_m = 2.0 * maths::sqrt(here.area_km2.max(1.0) as f64 / maths::PI) * 1000.0;
-    let known = |id: BedId| look.board.has_heard_of_bed(town, board::LivesOn::Land, id);
-    let near = |l: &land::Lode| {
-        let middle = l.edge.middle();
-        let round = l.edge.0.iter().map(|c| c.far(middle)).fold(0.0, f64::max);
-        middle.far(here.middle) - round <= far_m
-    };
-    look.land.beds.iter().filter(|(id, l)| known(*id) && l.bed.shows && l.left.iter().any(|a| a.to_f64() > if l.heap.is_some() { 0.0 } else { 1.0 }) && near(l)).map(|(id, _)| (id, spots(look, id))).collect()
+    let is_it = |(id, middle, round_m): &&(BedId, Spot, f64)| middle.far(here.middle) - round_m <= far_m && (!only_heaps || look.land.beds[*id].heap.is_some()) && look.board.has_heard_of_bed(town, board::LivesOn::Land, *id);
+    open.0.iter().filter(is_it).map(|b| (b.0, spots(look, b.0))).collect()
 }

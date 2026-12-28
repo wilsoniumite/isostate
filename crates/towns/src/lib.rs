@@ -421,31 +421,31 @@ impl Part for Towns {
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
-        self.catch_up(look.land);
+        base::timed!("act/towns/catch up", self.catch_up(look.land));
         if self.walks.is_empty() { self.walk_about(look.land); }
-        self.adopt(look, tray);
+        base::timed!("act/towns/adopt", self.adopt(look, tray));
         // By then the builders have put them on their own page.
         self.called.retain(|c| look.day - c.since < 2);
         let talked_of = look.given(&given::TALKED_OF);
         self.stood.retain(|s| look.day.years_since(s.day) < talked_of);
         if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
         let today = Today::of(self, look);
-        self.count(look, &today);
-        self.note_fares(look);
-        first::hand_out(self, look, &today, tray);
-        rooms::enter(self, look);
-        self.after_floods(look, tray);
-        self.towns_day(look, &today, tray);
-        self.streets_day(look, &today, tray);
-        self.lofts_day(look, &today, tray);
-        self.cottages_day(look, &today, tray);
-        self.farms_day(look, &today);
-        self.sales_day(look, &today);
-        self.villages_day(look, &today, tray);
-        self.open_markets(look, &today, tray);
-        self.halls_to_councils(look, tray);
-        self.tracts_day(look, &today, tray);
-        self.onto_the_ways(tray);
+        base::timed!("act/towns/count", self.count(look, &today));
+        base::timed!("act/towns/note fares", self.note_fares(look));
+        base::timed!("act/towns/first hand out", first::hand_out(self, look, &today, tray));
+        base::timed!("act/towns/rooms enter", rooms::enter(self, look));
+        base::timed!("act/towns/after floods", self.after_floods(look, tray));
+        base::timed!("act/towns/towns day", self.towns_day(look, &today, tray));
+        base::timed!("act/towns/streets day", self.streets_day(look, &today, tray));
+        base::timed!("act/towns/lofts day", self.lofts_day(look, &today, tray));
+        base::timed!("act/towns/cottages day", self.cottages_day(look, &today, tray));
+        base::timed!("act/towns/farms day", self.farms_day(look, &today));
+        base::timed!("act/towns/sales day", self.sales_day(look, &today));
+        base::timed!("act/towns/villages day", self.villages_day(look, &today, tray));
+        base::timed!("act/towns/open markets", self.open_markets(look, &today, tray));
+        base::timed!("act/towns/halls to councils", self.halls_to_councils(look, tray));
+        base::timed!("act/towns/tracts day", self.tracts_day(look, &today, tray));
+        base::timed!("act/towns/onto the ways", self.onto_the_ways(tray));
         self.live = today.live;
     }
 

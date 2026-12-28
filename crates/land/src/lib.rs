@@ -561,6 +561,8 @@ impl Land {
     pub fn height(&self, at: Spot) -> f32 { ask::height(self, at) as f32 }
     /// The tract in use at a spot.
     pub fn tract_at(&self, at: Spot) -> Option<TractId> { ask::tract_at(self, at) }
+    /// The same for whoever knows in which tract the spot once lay. A tract is only ever cut into smaller ones, so it lies in one of those that came of it.
+    pub fn tract_within(&self, tract: TractId, at: Spot) -> TractId { ask::youngest(self, tract, at) }
     /// The tracts in use that touch a box or an outline.
     pub fn tracts_in(&self, edge: &Ring) -> Vec<TractId> { ask::tracts_in(self, edge) }
     /// All tracts in use, in the order of their ids.

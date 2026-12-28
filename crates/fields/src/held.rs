@@ -1,4 +1,4 @@
-//! Ground that families hold and work for themselves (OWNGROUND.md; design pages 8, 10, 14).
+//! Ground that families hold and work for themselves (design page 14, "Ground of one's own"; pages 8 and 10).
 //!
 //! Every tract has a part that its families hold ([`crate::plot::Farm::own`]) and a part that
 //! belongs to the farm that hires. The same crops stand on both and the same weather passes
@@ -563,7 +563,7 @@ const CLAIMED_WITHIN: i32 = 10;
 /// Who holds what: brings the list in line with the ground there is, gives what is free to those
 /// with idle hands, and takes what somebody cannot keep.
 fn share_out(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small) {
-    let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).collect();
+    let here: Vec<(GroupId, &board::GroupLine)> = look.board.groups_in(town).collect();
     if here.is_empty() { return; }
     let out = look.board.towns.get(town).map_or([1.0; board::LIVINGS.len()], |t| t.out);
     let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f32;
@@ -802,9 +802,8 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     let ware = look.facts.ware(facts::Ware::Ground(facts::GroundKind::Farm));
     let mut rich: Vec<(f64, GroupId, PurseId)> = look
         .board
-        .groups
-        .iter()
-        .filter(|(_, g)| g.town == town && g.gone.is_none() && matches!(g.lives_on, LivesOn::Property | LivesOn::Business) && g.hungry_months <= 0.0)
+        .groups_in(town)
+        .filter(|(_, g)| matches!(g.lives_on, LivesOn::Property | LivesOn::Business) && g.hungry_months <= 0.0)
         .filter_map(|(id, _)| look.books.purse_at(Party::Group(id), town).map(|p| (look.books.can_pay(p).to_f64() * look.given(&INTO_GROUND), id, p)))
         .collect();
     rich.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));

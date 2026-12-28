@@ -4,7 +4,8 @@ use crate::cellar::{Job, Start};
 use crate::inside::Inside;
 use crate::pieces::{Label, What};
 use crate::scribe::{Gone, Scribe};
-use crate::{Game, History};
+use crate::vitals::Counting;
+use crate::{Game, History, HistoryWhat};
 use base::*;
 use record::{Record, Sight};
 use std::any::Any;
@@ -21,6 +22,8 @@ pub(crate) struct Line {
     /// on nor kept.
     pub broken: bool,
     scribe: Scribe,
+    /// Of the played history alone, from its first day here on.
+    counting: Option<Counting>,
 }
 
 /// What came of a day.
@@ -33,14 +36,14 @@ impl Line {
         let world = begin(&inside.game(), waiting)?;
         inside.cellar.begin_with(world.ground());
         let lived = world.today();
-        let line = Line { history, world, lived, broken: false, scribe: Scribe::new(inside.clone(), Record::default()) };
+        let line = Line { history, world, lived, broken: false, scribe: Scribe::new(inside.clone(), Record::default()), counting: None };
         line.keep(inside, What::Year);
         Ok(line)
     }
 
     /// Goes on from a kept state.
     pub fn go_on(inside: &Arc<Inside>, history: History, from: Start) -> Line {
-        Line { history, world: from.world, lived: from.lived, broken: false, scribe: Scribe::new(inside.clone(), from.record) }
+        Line { history, counting: None, world: from.world, lived: from.lived, broken: false, scribe: Scribe::new(inside.clone(), from.record) }
     }
 
     /// Lives the next day with the edits set for it, and hands the month to the scribe when
@@ -48,6 +51,7 @@ impl Line {
     pub fn live_a_day(&mut self, inside: &Inside, keeps_years: bool) -> Result<Lived, Stopped> {
         let day = self.lived + 1;
         if self.broken { return Err(Stopped { day, faults: Vec::new(), others: Vec::new() }); }
+        if self.counting.is_none() && self.history.what == HistoryWhat::Played { self.counting = Some(Counting::begin(&self.world)); }
         let edits = self.history.on(day);
         let world = &mut self.world;
         let paper = guard(day, || world.day(&edits)).inspect_err(|_| self.broken = true)?;
@@ -56,8 +60,16 @@ impl Line {
         self.scribe.tell(paper.happenings);
         if !edits.is_empty() { self.scribe.edited(day); }
         if day.is_month_end() { self.hand(true)?; }
-        if keeps_years && day.is_year_end() { self.keep(inside, What::Year); }
+        if keeps_years && day.is_year_end() { self.end_of_year(inside)?; }
         Ok(Lived { edited: !edits.is_empty(), shown: day.is_month_end() })
+    }
+
+    /// Keeps the year, and writes a line of counts for it. A state that lies there already was lived by this very history, and so was the line.
+    fn end_of_year(&mut self, inside: &Inside) -> Result<(), Stopped> {
+        let kept = self.keep(inside, What::Year);
+        let (Some(bytes), Some(counting)) = (kept, &mut self.counting) else { return Ok(()) };
+        let counted = counting.year(&self.world, Some(bytes), 0.0);
+        self.scribe.count(&self.history, counted).map_err(|Gone| self.without_record())
     }
 
     /// Shows the region as it stands, in the middle of a month.
@@ -76,11 +88,14 @@ impl Line {
     /// Waits until the record has everything up to the last day.
     pub fn settle(&mut self) -> Option<Arc<Record>> { self.scribe.settle(&self.history, self.lived).ok() }
 
-    /// Keeps the state of today, unless this very state is kept already.
-    fn keep(&self, inside: &Inside, what: What) {
+    /// Keeps the state of today, unless this very state is kept already. Says how many bytes it has.
+    fn keep(&self, inside: &Inside, what: What) -> Option<usize> {
         let label = self.label(inside, what);
-        if self.broken || inside.cellar.has(label.course, label.lived) { return; }
-        inside.cellar.give(Job::State(label, self.world.keep_year()));
+        if self.broken || inside.cellar.has(label.course, label.lived) { return None; }
+        let state = self.world.keep_year();
+        let bytes = state.len();
+        inside.cellar.give(Job::State(label, state));
+        Some(bytes)
     }
 
     /// Keeps today and all that has happened, to go on from here another time.

@@ -7,6 +7,7 @@ use crate::found::{lacks, town_puts_in};
 use crate::given::*;
 use crate::memory::*;
 use crate::mine;
+use crate::overview::lodes_of;
 use crate::prospect::*;
 use crate::sums::*;
 use base::*;
@@ -67,7 +68,7 @@ pub struct Way {
 }
 
 /// A plant that stands in a town, and hours of its hands in a week: with all it could do, as it wishes, and as it goes.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, serde::Serialize)]
 pub struct Plant { pub id: WorksId, pub town: TownId, pub good: GoodId, pub recipe: RecipeId, pub count: u32, pub runs: [f64; 3], pub river: Option<ReachId>, pub hired: f64, pub hours: [f64; 3], pub lacks: Option<GoodId>, pub cold: bool, pub no_coin: bool, pub no_hands: bool, pub poor: bool }
 
 impl Works {
@@ -138,7 +139,7 @@ impl Works {
                 continue;
             }
             let places: Vec<Place> = if r.digs.is_some() {
-                mine::lodes_of(look, good, &home.towns).into_iter().take(3).filter_map(|(bed, t, at)| Place::over(self, look, t, bed, at)).filter(|p| p.lode.as_ref().is_some_and(|l| mine::ways_to_dig(look, p.town, l).iter().any(|w| w.0 == recipe))).collect()
+                lodes_of(self, look, good, &home.towns).iter().take(3).filter_map(|(bed, t, at)| Place::over(self, look, *t, *bed, *at)).filter(|p| p.lode.as_ref().is_some_and(|l| mine::ways_to_dig(look, p.town, l).iter().any(|w| w.0 == recipe))).collect()
             } else { vec![home.clone()] };
             if places.is_empty() { out.push(Way { kind, recipe, stops: "no ore in reach".into(), says: String::new() }); continue; }
             if of_new.iter().all(|b| b.best() <= 0.0) { out.push(Way { kind, recipe, stops: "nobody seems to want it".into(), says: String::new() }); continue; }

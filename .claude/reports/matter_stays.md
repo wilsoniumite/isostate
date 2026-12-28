@@ -97,3 +97,14 @@ D:/WS/isostate-work/copies/matter-stays
 **eyes**
 
 None
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+  - Sorting takes its by-ore out of too little: `galena.fluorite_sorting_*` and its like take one tonne of fluorite for one of galena, though twenty go over the table
+    (`matter/nature/kilns.rs`, "the rest is still what it was"). The ledger lays that at *nowhere*: 195 tonnes in eight years on planet 5. `iso-run matter --made-of` lists 300 such ways, nearly all of
+    them small.
+
+  - Whoever takes down a house for others is nobody's trade by name. Families dig in ruins as they dig clay, and a small firm may do it with hired hands, like any row of small pits. No shipbreaker, no dealer in old
+    doors, and no price for old ones beside new ones: an old door is a door or it is firewood.

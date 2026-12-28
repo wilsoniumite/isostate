@@ -157,3 +157,12 @@ All of the 35 passed, in 150 s
 - D:/WS/isostate-work/scratch/quick-again-eyes/pics/handed-and-mended-5-hills.png
 - D:/WS/isostate-work/scratch/quick-again-eyes/pics/handed-and-mended-5-town.png
 - D:/WS/isostate-work/scratch/quick-again-eyes/pics/handed-and-mended-5-wide.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **What still keeps a village without a lane** (24 December, first morning of the small regions: 3 of 634 villages of planet 7 and 10 of 1,033 with a settled start, 49 of 944 of planet 5, `ways/line/level.rs`). Some ten lanes, and all villages beyond
+  them. (a) In half of these cases a public house of the parish stands so near to the village's own spot that the lane, once its corners are rounded, comes nearer to its wall than half its width and two metres. Nobody sells such a yard, so there is no lane at
+  all, though a cart would pass along the wall. (b) The others are coasts of planet 5 where the land falls by forty to eighty in a hundred down to the water, and the search from afar still lands a boat there. It looks at the ground every 75 m, and
+  where a boat could land better a kilometre on it does not see that it should.

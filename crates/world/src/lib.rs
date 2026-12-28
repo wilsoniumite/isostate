@@ -31,6 +31,7 @@
 //! | `market_day`, `joined` | the markets of all towns; towns that hang on one wire or pipe |
 //! | `wares`, `paid` | the two pages of the board that the world writes itself |
 //! | `ear` | listening to a few, for `iso-run follow` |
+//! | `counts` | how many rows the books have for each who is there, for whoever watches a long game |
 //! | `check`, `cards`, `kept` | the month's check; cards joined; keeping and fetching |
 //! | `leavings` | scrap and rags: what is left of whatever wears out |
 //! | `weighed` | matter stays: what everything is made of, where it goes, and the heaps |
@@ -78,6 +79,7 @@ mod begin;
 mod between;
 mod cards;
 mod check;
+mod counts;
 mod day;
 mod differ;
 mod drawn;
@@ -89,6 +91,7 @@ mod hands;
 mod joined;
 mod kept;
 mod laid;
+mod laid_out;
 mod leavings;
 mod market_day;
 mod paid;
@@ -106,12 +109,14 @@ pub use people::{Lacks, OpenBench, Seat, listen_to_runs};
 pub use books;
 pub use building::{EndOfIt, Layer, Sketch, Thought};
 pub use drawn::{Seen, sketch};
+pub use counts::{Counts, Rows};
 pub use differ::Apart;
 pub use ear::{Coins, Ear, Heard, Lent, Ran, kind};
 pub use given::GIVENS;
 pub use fair::{Carts, Fair};
 pub use hands::Hands;
 pub use kept::{FORM, Ground};
+pub use laid_out::Takes;
 pub use towns::{Laidout, Premises, RoomsPay, Sample, SampleYard, Stands, Tally, TownTally, people_in, sample};
 pub use trade::{Between, Houses, Kind as PriceKind, Says, Shop, Yard};
 pub use works::unmade;
@@ -357,8 +362,9 @@ impl World {
     /// A world again, from its ground and what [`World::keep_year`] gave.
     pub fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch_year(ground, bytes) }
 
-    /// Two worlds of one beginning that agree on it are the same.
-    pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&self.keep_year()) }
+    /// Two worlds of one beginning that agree on it are the same to the last bit, and kept alike. The number [`FORM`] is not in
+    /// it: that somebody raised it changes nobody's life. Whether two that are kept otherwise tell the same, `Record::says` knows.
+    pub fn fingerprint(&self) -> u64 { base::keep::fingerprint(&kept::year(self)) }
     /// Which parts of two worlds are not the same, and the first so many figures in each that
     /// are not. Slow: for finding out why two fingerprints differ.
     pub fn differs(&self, other: &World, most: usize) -> Vec<Apart> { differ::differ(self, other, most) }

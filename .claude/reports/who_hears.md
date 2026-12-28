@@ -171,3 +171,29 @@ All of the 35 passed, in 225 s
 - D:/WS/isostate-work/scratch/who-hears/pics/map-wire.png
 - D:/WS/isostate-work/scratch/who-hears/pics/card-wire.png
 - D:/WS/isostate-work/scratch/who-hears/pics/card-1750.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Who hears whom** (24 December; `iso-run hears`, treaties **What is told from town to town** and **What brings word of others**).
+  (a) What a thing costs that is not sold in a town but fetched from another is still reckoned by today's price there (`cost::town`, `elsewhere`):
+  asked for every good and town it would take a tenth of a day. Whoever builds or adds up a bill knows too much by that. (b) Founders elsewhere do not know of a mill that was begun since
+  the news left, and count one that has gone cold since; one that was pulled down or came to another town's market since is gone for them at once.
+  (c) That somebody could not pay is heard elsewhere as late as other news, but only the last time counts for that (`cost::trust`, `believed_by`), and that he
+  is behind today everybody sees at once. So are a university's fees seen, and the shortage of an ore in the whole country (`knowing/search.rs`, `wanted`).
+  (d) A telephone or a telegram needs a set or an office at both ends and no line between the towns: nobody pays for one but by the wear of the wire. No office was
+  founded in six years from 1838 (wire works stopped for want of nails and boards); a country that opens in 1845 has some, and the others follow within weeks.
+  (e) Homes of 1900 hardly buy telegrams (0.01 a head in a year, where Britain sent two), so news is older there (3 days between two towns) than in the
+  region of 1850 (under a day), where they buy 0.16. (f) How much each way weighs is guessed: `TALK_HOME`, `TOLD_WITHIN`, `MASTERS_HEAR`, `OWN_KIND`, and `afar` in
+  the facts. (g) Works, offices and merchants buy letters or none, and no telegrams: what a merchant hears by wire he has from his family's own. (h) New ideas take a tenth
+  to two fifths longer from town to town than by the factors that are gone: half of the towns 4.9 years after the first where it was 4.6 (1800 to 1849), 2.4 where it was 1.8 (1900 to 1949).
+  Watt's engine took 3 and Newcomen's 8. (i) The moods of two towns do not rise and fall together in 2000 any more than in 1750 when a made-up fright asks the page
+  (`iso-run hears --moods`): what comes from elsewhere is 37 in 100 of what a farmer hears then and 5 in 1750, and a fright in the largest town is felt thirteen times as strongly in the
+  middle one, but each town's own frights still weigh most. (Nor is it, by now, for the fear of losing coin: *What others have been through*, h.) (j) A harvest that failed in the largest town of a region of 1850
+  moved no price anywhere, since there was corn enough: that days do there what weeks do in 1750 is shown by the news and not by a price.
+  A second pair of eyes added: (k) still known everywhere on the same day: what each market
+  in reach would pay a farmer who thinks of selling there (`fields/choose.rs`, `gate`), and whether a part is for sale in the town for which somebody reckons (`works/demand.rs`, `part_costs`).
+  (l) A spoiled harvest beside the same year unspoiled, planet 5, three kinds of luck: wheat goes up there by two to twenty times from September. In two of the three it goes on to
+  other towns, two to five times as dear, after three to nine weeks, and to the last after ten or more; in the third nowhere to speak of. Much corn is dear in November without any
+  spoiled harvest, so a run alone shows nothing. (m) No edit cuts a road, so what lies behind one is seen only when ice does it.

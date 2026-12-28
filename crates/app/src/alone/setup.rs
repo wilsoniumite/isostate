@@ -44,6 +44,7 @@ macro_rules! setup_help {
                         that year stands, since nobody has lived the years before
     --before YEARS      lived unseen before the first day (default 0)
     --given KEY=VALUE   changes a given number. Can be given several times
+    --game FOLDER       planet, region, facts and beginning of a game that was played (`iso-run opened`)
     --take-up FILE      goes on from a world that a run put away (`iso-run worth --keep-at`), with the
                         facts and the givens it had. Say the rest as it was said then. With --luck N above 1
                         one coin is moved on its first day, and from there on it is another history; --given
@@ -67,6 +68,7 @@ pub(crate) struct Setup {
 impl Setup {
     pub fn from(args: &mut Args) -> Result<Setup, String> {
         let words = carried::words("en")?;
+        if let Some(folder) = args.text("game")? { return of_a_game(args, words, &PathBuf::from(folder)); }
         let facts = Arc::new(work_out(args)?.catalogue);
         let shelf = shelf(args)?;
         let planet = Arc::new(planet(args, &shelf, &facts, &words)?);
@@ -89,6 +91,26 @@ impl Setup {
         game.givens = self.givens.clone();
         game
     }
+}
+
+/// The planet, the region and the facts of a game that was played.
+fn of_a_game(args: &mut Args, words: Words, folder: &std::path::Path) -> Result<Setup, String> {
+    let game = game::Opened::open(folder).map_err(|e| e.to_string())?.game;
+    let take_up = args.text("take-up")?.map(PathBuf::from);
+    let mut beginning = game.beginning.clone();
+    let mut givens = givens(args)?;
+    // From a state of it another luck is one coin in another purse; from its first day it is another number.
+    match args.text("luck")? {
+        Some(n) => beginning.seed = n.parse().map_err(|e| format!("--luck {n}: {e}"))?,
+        None if take_up.is_some() => beginning.seed = 1,
+        None => {}
+    }
+    if take_up.is_none() {
+        let mut all = game.givens.clone();
+        for (key, value) in givens.changed() { all.set(key, value); }
+        givens = all;
+    }
+    Ok(Setup { words, facts: game.facts, planet: game.planet, region: game.region, beginning, givens, take_up })
 }
 
 pub(crate) fn physics(args: &mut Args) -> Result<Physics, String> {

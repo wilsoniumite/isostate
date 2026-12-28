@@ -143,7 +143,7 @@ pub(crate) fn tract_at(land: &Land, at: Spot) -> Option<TractId> {
 }
 
 /// The child of a child of a tract that a spot lies in.
-fn youngest(land: &Land, tract: TractId, at: Spot) -> TractId {
+pub(crate) fn youngest(land: &Land, tract: TractId, at: Spot) -> TractId {
     let mut id = tract;
     loop {
         let into = &land.tracts[id].into;

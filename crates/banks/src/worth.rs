@@ -327,7 +327,7 @@ fn family_fields(look: &Look, id: GroupId, lets: &mut Lets) -> f64 {
 /// to plough it pays no debt where nobody is left, however dear bread has become.
 fn tilled(look: &Look, town: TownId) -> f64 {
     let asked: f64 = look.board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| t.hands as f64).sum();
-    let there: f64 = look.board.groups_alive().filter(|(_, g)| g.town == town && g.gone.is_none()).map(|(_, g)| (g.women + g.men) as f64).sum();
+    let there: f64 = look.board.groups_in(town).map(|(_, g)| (g.women + g.men) as f64).sum();
     if asked > 0.0 { (there / asked).min(1.0) } else { 1.0 }
 }
 

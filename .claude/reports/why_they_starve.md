@@ -88,7 +88,7 @@ On main of 18:25 with the dinner merged in, which has the carriers' mend from ga
 - D:/WS/isostate-work/scratch/feeds-judge/all_lives.txt (the table of nearly every run) and D:/WS/isostate-work/scratch/feeds-judge/runs.py (makes such a table)
 - Branch look/judge, 9155ac5d, in D:/WS/isostate-work/copies/feeds-judge: the measuring tools of all three sides merged (iso-run food, hungry, chains). Programs, planets, fact folders and the build folder are deleted.
 
-The brief that came of it is `feeds_itself` in `.claude/workflows/missing-pieces.js`.
+The brief that came of it is `feeds_itself` in `archive/briefs-to-0.17.md`.
 
 ## The side of balance
 

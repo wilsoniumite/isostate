@@ -270,7 +270,7 @@ impl Hearing {
     /// While the first day is still being laid out nothing is news.
     pub fn began(&self) -> Day { self.began.unwrap_or(Day(i32::MAX)) }
 
-    /// The oldest news that still comes to anybody, in days.
+    /// The oldest news that still comes to anybody, in days. Whoever asks while no board is being written asks [`Board::oldest_news`].
     pub fn oldest(&self) -> f64 { self.towns.rows().iter().flat_map(|l| &l.from).flat_map(|e| e.days).filter(|d| d.is_finite()).fold(0.0f32, f32::max) as f64 }
 
     /// Writes down what was asked and paid today, for whoever is told of it later.
@@ -315,19 +315,6 @@ impl Hearing {
 }
 
 impl Board {
-    /// How many days old news from a town is when somebody of this living hears it here. Of a town he does not
-    /// hear of himself he is told by those between. None where no news comes at all.
-    pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
-        if here == there { return Some(0.0); }
-        let line = self.hearing.towns.get(here)?;
-        if let Some(e) = line.ear(there) { return Some(e.days[lives as usize] as f64).filter(|d| d.is_finite()); }
-        let on = |e: &Ear| {
-            let next = self.hearing.towns.get(e.town)?.ear(there)?;
-            Some((e.days[lives as usize] + next.days.iter().copied().fold(f32::INFINITY, f32::min)) as f64)
-        };
-        line.from.iter().filter_map(on).filter(|d| d.is_finite()).min_by(f64::total_cmp)
-    }
-
     /// The last day of which somebody of this living knows here how things stood there. Of his own town he
     /// knows last night. None where nobody has ever heard of it.
     pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> {
@@ -352,7 +339,7 @@ impl Board {
     /// Of a town from which no letters come people hear with the carts that go by way of others, `days` after it was so.
     pub fn ware_told(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId, days: f64) -> WareLine {
         if here == there || self.heard_until(here, lives, there).is_some() { return self.ware_heard(here, lives, there, ware); }
-        let meets = self.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
         self.hearing.quote(there, ware, self.day - days.max(0.0).ceil() as i32, meets)
     }
     /// The same of those from which letters come.
@@ -360,7 +347,7 @@ impl Board {
         if here == there {
             return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };
         }
-        let meets = self.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
         self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hearing.quote(there, ware, day, meets))
     }
 

@@ -10,7 +10,7 @@ use base::*;
 use board::LivesOn;
 
 /// Why stuff that a bench waits for has not come to it.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, serde::Serialize)]
 pub enum Lacks {
     /// Nobody has offered any here for a month; there is some, and the bench has not the coin for a week of it nor
     /// anybody's trust; it is dearer than the finished thing can bear; or others were quicker.
@@ -23,6 +23,7 @@ pub enum Lacks {
 
 /// Hours a week of one group at one bench: those that are meant for it, and what becomes of them.
 #[derive(Clone, Copy, Debug)]
+#[derive(serde::Serialize)]
 pub struct Seat {
     pub town: TownId,
     pub group: GroupId,

@@ -162,3 +162,52 @@ All of the 49 passed, in 166 s
 - D:/WS/isostate-work/scratch/great-works/pics/station-1753.png (the builder's, looked at: station, rails and a level crossing, good)
 - D:/WS/isostate-work/scratch/great-works/pics/rails-1753.png (the builder's, looked at: the line along the shore, good; no train in view)
 - D:/WS/isostate-work/scratch/great-works/pics/quay-dunerwood.png (the builder's, looked at: a lighthouse on a small paved patch; no boat, crane or loading, though two small boats are claimed)
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+- **The great works in the cool country, a suspicion.** Six kinds of luck, 1750 to the end of 1754, against the same program without them (25 December, evening): as many alive (-800 of 410,700, t -0.5), and more hungry on the mean of the year ends (3,500 where it was
+  2,000, t 2.2) and in the worst year (12,000 where it was 7,300, t 2.1). Both are far below the 24,600 of that afternoon. If it is real, look first at what councils lay by for quays and at ground that is staked before a line begins.
+
+* **Great works, on 25 December 2026** (whoever built them; `iso-run ways` tells all of it, `--trial` in a country that is given what it lacks).
+  (a) *Why no railway opened.* Since the night before farmers had taken for sold what was asked for in vain, a field was let for a thousand times what
+  it bears, and the ground of a line went from 559 pounds to 317,000 in a quarter of a year. Then the promoter counted on coin that no bank may lend, on people by a
+  guess of his own, and on bankers who would not ride there; its ground was built over while it waited for a court; and its owners were asked for more
+  once in twelve months. Held side by side over four years (planet 5 with two kinds of luck, planet 7 with three), twenty lines opened where the program before it, with the farmers' prices mended
+  already, opened eight. But on the last evening eight of the twenty carried more than thirty tonnes a day, and seven of the eight had before. A branch of 800 metres into the yard of a works carried 395 tonnes a day
+  two years after it opened, of which the works itself sends and takes 22: the rest are strangers' loads that change from the rails to the road in its yard, as if that were a station, and nobody asks its owner. A
+  pipeline carried 88, a power line 911 megawatt hours.
+  *Why most of them stand empty.* They take in from nothing to a tenth of what they were drawn up on (P3715 of planet 7: hoped 136,254 pounds a year, had none). In the trial everybody has coin, and droves of
+  buffaloes and cattle go to and fro between the towns, up to a hundred times the usual trade; the promoters took one month of that for a year of it. They go by a year now (`Board::goes_between`), and hope for
+  23,000 pounds a line where it was 40,000 (four of these five trials); still five of the fifteen lines that opened then carry less than a tonne a day. What is left: a promoter counts for a line between two towns whatever passes on the quietest stretch of the way that joins them today,
+  and most of that gets off before the end; and `cost::along`, by which those along a line put coin in, still takes a month for a year.
+  (b) *The best canal of 1790.* On planet 7 it is Swallowcote to Greyclearing, 67 km: 355,000 pounds for 9,900 a year, so nobody builds it, and rightly. On
+  planet 5 it is Broadholt to Camaneholt, 41 km: in the opening 8,200 a year for 41,000, which would pay, and nobody had the coin; five years on 5,700 for
+  103,000, which would not.
+  (c) *What a country of 1790 has to put into a line* is next to nothing: of 50,000 pounds in the purses of Greyclearing people would put 1,100 into one
+  thing that earned without end. Shares are sold in every town that has heard of it, and more is called for as the work goes on. Nobody signs today for coin that he will only have next year,
+  the state stands behind no interest and gives no land.
+  (d) *Quays.* Old harbours open with one, at the beach before the town. A dock had been laid every ten years on the river beside Eelbridge, for ships that lie before its beach; now one is laid
+  on the water by which the loads come. But the carriers know only a bare bank and a quay: what a dock or a port should save beyond a quay (`DOCK_SAVES`, `PORT_SAVES`) stands in the council's sum and in no fare. On planet 7 Dunerwood's carries all that lands there, on planet 5 the dock of
+  Eelbridge 39 to 49 tonnes a day. One costs 130 to 150 pounds a metre, for the facts know only a wall nine metres high, and a boat of 1750 wants two metres of water. By 1900 the
+  railways have the trade, and hardly anything is landed on either ground.
+  (e) *Trams* pay nowhere on these two grounds, in 1900 or 1950: nine homes in ten lie within 1.4 km of the market, and there a bicycle or a bus is as quick.
+  (f) A council saves for a quay, for rails or for a road round the town beside what the law orders (`Board::town_works`). It was seen once, with the givens set so that no other way
+  was open (planet 5 from 1800, quays worth nothing before the first day, three months to save): Eelbridge began its quay in 1802 and was still paying for it in 1804. No town came to it by itself.
+  (g) *How a quay looks.* The plot lies some metres behind the beach, and so a built quay is drawn as a paved yard with a lighthouse and a store: no wall stands in the water, no crane and no ship at it.
+* **Power dams.** No company has been seen to build one, and none stood on the first day of 1950 on the three grounds that were looked at. `iso-run water
+  --current` says why, valley by valley. On planet 5 the best give 1,200 to 4,200 kilowatts and a megawatt hour for 0.12 to 0.23 pounds, on planet 7 90 to
+  900 kilowatts for 0.16 to 0.86, in the mountains of planet 1 (30,-60) 250 to 1,100 for 0.38 to 0.47; the plan of the first day counts on gas and oil at a tenth of
+  that, which nobody raises, and the stations stand empty after a year. Where a dam would pay the town has a third to a half of the coin. The plan asks for a valley
+  now and builds a dam where that is the cheapest (`works::water::fall_for`); nobody has seen it choose one by itself. Made to choose (the price of all other current taken thirty times),
+  it put up eight on planet 5, and until the evening of 25 December none of them gave anything: beside the heaped wall the water was thought to fall 1.3 metres, and the turbines asked for diesel. Mended:
+  they gave 55 to 802 megawatt hours a week. The figures above are from before that: a megawatt hour of falling water comes to a tenth less now in 1950 on planet 5 and to a third less on planet 7, and in 1900, when
+  wheels and those who mind them were dear, to a fifth of what it did (0.07 to 0.17 pounds where it was 0.41 to 0.89). So **the first day of 1900 on planet 5 has two power dams** by its own choice, 350 and 265 megawatt
+  hours a week at the end of the year. Weighed over five kinds of luck, two years from 1900: 1,500 fewer of 690,000 alive (t -1.5; -3,900, -4,000, +1,000, -400, -400), a suspicion and no proof. The bill of
+  14,000 tonnes of cement for ten megawatts at thirty metres is 40,000 cubic metres of concrete, from memory within what real dams of that size took, and was left.
+* Trams are laid by hand in the smoke test, and carry people. No council has laid one yet (see **Great works**). A tram whose town has
+  no current goes on running.
+* **Water from the tap (25 December 2026).** Of seventeen water works of 1900 on planets 5 and 7 none lifted anything for a year: for want of
+  bleach, of diesel, of a pipe that only wears out. Nearly all of them pump now. What is left: where the pumps want current they get the little
+  there is; a hall has no wheel in the river (`river_kw` is nought in its sums); and people still buy half of their water by the pail.

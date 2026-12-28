@@ -197,3 +197,22 @@ All of the 23 passed, in 115 s
 - D:/WS/isostate-work/scratch/start-later-eyes/last/1990/usual.png
 - D:/WS/isostate-work/scratch/start-later-eyes/pics/gov1990.png
 - D:/WS/isostate-work/scratch/start-later-eyes/pics/games.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **A country that opened in 1900 starved in 0.12.0** (mended the same day: `people/shelf.rs`, `bought_for`, and `fields/open.rs`, `as_wanted`). Its first day had no ploughed land at all, and of 479,900 people 113,800
+  were left after the year. Where rooms were dear an inn was visited for its bed, so that every rented room was thought to come with a dinner and people meant to eat a fifth of what a body needs; and a country without a
+  field was counted as having enough of them. `morning --plan` says now what a head means to eat; sixteen countries of four planets, 1750 to 1990, mean to eat 0.8 to 1.1 million kilocalories and have fields for it. What is
+  not looked into: the purses of a planned year are settled in six rounds, rent and the rest in turns (`people/usual.rs`, `buys`), and a few in a hundred still cost more than they have.
+
+* The years between are gone through for the country as one place. No town of it has shrunk, no pit has closed, no
+  works has a story, and no street is older than its houses. And not all of it follows from what is known here: how many people
+  study and read, how many rooms a head has, how far from the middle people live and how many houses one builder puts up
+  goes by the year (`knowing/past.rs`, `towns/sample.rs`), as it was in the countries that went first.
+* What lies there on the first day differs from one year of opening to the next, because each has its own plan:
+  on this ground 46 km of railway in 1850, 170 in 1900, 248 in 1931, 178 in 1950 and none in 1990, but 295 km of motorway.
+  It is also another with each change to the plan of the first day: 1950 had 42, 178 and 192 km of railway in three builds of one afternoon.
+  Prices and loads of the first day are used for all years before, so what was dear in 1840 and is
+  cheap now looks as if it had been worth building then. What it goes with is of its year.

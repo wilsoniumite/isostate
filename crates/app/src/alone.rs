@@ -10,6 +10,7 @@ mod args;
 mod chains;
 mod coin;
 mod compare;
+mod counted;
 mod counts;
 mod dear;
 mod dearth;
@@ -24,6 +25,8 @@ mod founding;
 mod gaps;
 mod roofs;
 mod housing;
+mod json;
+mod opened;
 mod harvests;
 mod hears;
 mod lands;
@@ -127,6 +130,7 @@ static COMMANDS: &[Command] = &[
     compare::COMPARE,
     view::VIEW,
     figures::FIGURES,
+    opened::OPENED,
     edits::EDITS,
     market::MARKET,
     taking::TAKING,

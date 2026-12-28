@@ -176,3 +176,46 @@ All of the 47 passed, in 283 s (real 4m43.5s, RAYON_NUM_THREADS=1). Run at ad210
 - D:/WS/isostate-work/scratch/first-people/pics/new1780/far.png: seen. The country has filled round the bay, with three villages
 - D:/WS/isostate-work/scratch/first-people/pics/new1780/wide.png: seen. After thirty years the settled land is hardly wider than at the start
 - All eight were taken with earlier states of the piece, as the builder says; I took none of my own
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+*Tried again on 25 December (`first_people`), when the plan had horses and machines, people at rest and
+  barns that hold what a country eats of one harvest:* **it still cannot go.** Without it 1900 on planet 7 has 469,500 and 468,200 people after two years, and 476,200 and 479,700 with it (lucks 1 and 2; 13,800 and 14,800 dead in the second year for 9,000 and 9,400). The cool country has 391,200, 392,200 and 392,800, and 395,000, 394,500 and 395,300 with it
+  (lucks 1, 2 and 3; 2,200, 2,000 and 1,200 more dead in the second year). What it does: the plan ploughs more than it sows, and the rule sows the rest with bread. In the cool country (luck 1, with an earlier state of that day) the first harvest is 235 thousand million kilocalories of corn without it and 458 with it. People eat 161 and 218 of them in that year, and the second harvest is 323 and 261. So the plan sows
+  enough for a year in which all goes well, and nothing over. What a farmer sows for a bad year is no line of the plan yet; that is what has to come before the rule can go.
+
+  **The barns of the cool country are still too full on the first day.** Since that evening they hold only what a country eats, sows and feeds of one harvest (`fields/open.rs`, `eaten_of_a_harvest`; where the fields bear no more than that it cuts nothing, as with luck 2). Even so 411, 432 and 428 thousand million kilocalories of corn lie
+  there in January (lucks 1, 2 and 3), and people eat 223 to 253 of it in the year. One cause is seen and not mended: the farms hold all that is left of the harvest, and homes, works and merchants have their own stores on top of it, 85, 23 and 7 of the 411. What is laid in there on the first day (`people/opening.rs`, `laid_in`; the works, trade) should come out of the barns.
+
+* **What the first day has now** (25 December, `first_people`; treaties *Who lands on new land* to *What people have had before the first day*). The same main without the parts on later years (new land is in both) and with them, planet 7, 120 by 160 km, two years each; in 1750 only who is at rest, the students, the nurses, the fevers lived through and what lies in the barns could change anything:
+
+  | year, planet 7 | lucks | thousand alive after two years (by luck) | hungry then | deaths in both years | births in both | idle, in 100 | works then |
+  |---|---|---|---|---|---|---|---|
+  | 1750 | 3 | 193.0 -> 193.3 (+0 +0 +0) | 1,851 -> 214 | 9,523 -> 9,213 | 14,827 -> 14,839 | 11 -> 12 | 1,084 -> 1,081 |
+  | 1800 | 3 | 234.8 -> 235.4 (+1 +1 +0) | 1,338 -> 1,407 | 11,926 -> 11,474 | 17,292 -> 17,395 | 6 -> 7 | 942 -> 959 |
+  | 1850 | 3 | 295.5 -> 318.8 (+4 +1 +65) | 29,937 -> 2,711 | 37,291 -> 15,260 | 20,613 -> 22,501 | 10 -> 9 | 1,140 -> 1,219 |
+  | 1900 | 3 | 473.0 -> 475.3 (+2 +5 -1) | 15,133 -> 9,673 | 21,200 -> 18,231 | 26,369 -> 27,010 | 16 -> 18 | 1,441 -> 1,516 |
+  | 1950 | 3 | 694.6 -> 690.3 (-4 -4 -6) | 5,841 -> 351 | 20,041 -> 19,313 | 29,673 -> 26,113 | 12 -> 13 | 1,599 -> 1,682 |
+  | 1990 | 3 | 851.1 -> 849.9 (+3 -4 -2) | 1,587 -> 32 | 28,196 -> 27,452 | 33,735 -> 23,096 | 9 -> 15 | 1,343 -> 1,542 |
+  | 1750, the cool country | 3 | 393.6 -> 395.4 (+2 +4 +0) | 1,278 -> 632 | 21,358 -> 19,569 | 29,760 -> 29,819 | 14 -> 13 | 2,718 -> 2,635 |
+
+  The mean of 1850 hangs on one pair: main had a famine there with luck 3 (167,500 hungry in December 1850), and mine had not (13,600). With the other two lucks 1,500 and 3,800 more live. 1950 ends with 3,500 to 5,800 fewer people each time, by its births: 19 in a thousand and year where it was 21, and 1990 has 14 where it was 20
+  (from memory England had 16 and 14). Why couples have fewer children there nobody has looked at; more people without work and the old at rest are two guesses.
+  *Another kind of luck, by a second pair of eyes* (luck 4, two years, main -> this): 1750 193.3 -> 193.6 thousand, 1900 460.5 -> 468.8 (17,000 dead in the second year of main and 9,500 here) and planet 5 666.3 -> 669.8, 1950 678.3 -> 668.4, 1990 833.3 -> 832.3. In the plans of 1950 and 1990 (planet 7, luck 4) those who no longer plough are day labourers in the towns:
+  34 and 36 in 100 of all people live by that, and 3 to 4 in 100 of the hours that they have for hire are wanted.
+  **The page of beginnings keeps its line for a country from 1890 on**: these runs say that people live, and not whether works stand still for want of fuel or current, which is what the line says. Whoever has mended that (`late_works`) takes it away.
+
+* **New land after thirty years** (end of 1780, the last program of that evening): 7,200 and 12,700 of 4,000 on planet 5 (lucks 1 and 3), 9,200 and 13,600 on planet 7 (lucks 1 and 3). In two to seven of the thirty years more than one in twenty died, most of them between 1757 and 1767, and once one in five (planet 5, luck 1, 1767). It is those with a trade and no field who starve then, and
+  the poorest of the small farmers. A run some hours earlier (planet 5, luck 2) was looked at more closely: a town and two more markets stand there at the end. What is not right yet: (a) those who live from a business there, some 27 people, open with 230 to 390 pounds a head and year, since whatever is over in the plan falls to them; (b) few works stand after thirty years, 1 to 27; (c) the picture has hedges round every field, fruit trees of full height in their first spring and brick houses at the quay on the first morning.
+  *A second pair of eyes, that night:* with two of twelve kinds of luck on planet 7 (5 and 12) all 4,000 went ashore on an islet of one or two hectares and had no field at all; in 0.14.1 5 of them were left after three years with luck 12. Mended (`towns/plan.rs`, `isles`): twelve landings on planet 7 and twelve on planet 5 have 4,680 to 5,060 people after three years.
+  Still so: (d) in the first month the settlers of Averil lay out 650 and 830 hectares of orchard, much of it for coffee, and 480 and 290 of madder (lucks 1 and 3), beside 1,300 to 1,400 of corn: they sow by the prices of home, and nobody seems to ask how much of it 4,000 people could use (`iso-run morning --number 21 --start new --settlers --land --days 0,30`);
+  (e) those 27 who live from a business have 165 to 230 servants, one settler in twenty; (f) a second market is still rare: of eight landings lived for thirty years with the last program six have the one town of the first day and nothing else, for 6,100 to 13,100 people, and two have a post with 396 and 22 people (before the purse of kin was mended four of the eight had one, so it is luck as much as rule); (g) of those eight all live, 6,100 to 13,100 strong, but one in five died in a single year on planet 5 with luck 1 (1767), and one in six with luck 2 (1761).
+
+* Owners live for 48 of 100 pounds of their income in rooms of their own houses in 1750, and for 17 to 31 in later years
+  (`people/usual.rs`, the rent of owners). That calls for no work, and what they put by is spent on nothing in the plan, so the plan of a rich country leaves
+  many hands idle: of 1990 (planet 7, luck 1) 423 hours a head were left over and two in five who work were labourers. *Tried on 25 December (`first_people`) and left out:* the plan builds each year with what people put by, of what houses and halls are mended with. Then 145 hours are
+  left over and 18 in 100 are labourers, and after two years 2,456 works stand where it was 1,574 (one kind of luck; as many alive). But in 1750 rents fall to a third and a third more land is ploughed, and nothing has been looked at that would say which is right. The first evening does not begin those houses either.
+
+* Fevers of the first years (mended on 25 December): nobody had been vaccinated on the first day of 1950, nobody made a vaccine, and nobody had ever had a fever, in a country that has stood for centuries. As soon as the plan had machines and the people of 1950 lived in towns (508,000 of 700,000, where it was 110,000; planet 7, luck 1), fevers took 5 in a thousand of them in the first year. The fevers lived through counted for nothing until that night: they were reckoned on an evening on which no town had a street on the board. Now up to 45 in 100 of a town of 1900 are safe from throat fever and hardly anybody in a small town of 1750 from anything, since next to none begins there by itself. What is left out of the sum (`people/sickness.rs`, `lived_through`): what one town sent to another, and that the towns were smaller and their water worse in the years before.

@@ -32,7 +32,8 @@
 //! the happenings. `marks` notices what no single part of the economy could: that a price
 //! has run away, or that a town has passed ten thousand. `known` says what a town is known for. `then` puts the figures of an earlier
 //! month back into a board. `twins` finds a figure of one
-//! history in another, where the same town may have another number.
+//! history in another, where the same town may have another number. `says` turns a month into a few numbers, by which two programs are held
+//! against one another.
 
 mod ask;
 mod causes;
@@ -53,6 +54,7 @@ mod pack;
 mod pairs;
 mod papers;
 mod place;
+mod says;
 mod steady;
 mod story;
 mod then;
@@ -64,6 +66,7 @@ pub mod twins;
 pub use chronicle::{Beside, Chronicle};
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
+pub use says::{HAPPENED, Says};
 pub use then::NOT_PUT_BACK;
 pub use turned::GaveUp;
 
@@ -181,6 +184,9 @@ impl Record {
     pub fn has_month(&self, day: Day) -> bool { ask::page_of(self, day).is_some_and(|p| !p.year && p.day.month_count() == day.month_count()) }
     /// The last of the months in it that were lived again, if there are any.
     pub fn last_again(&self) -> Option<Day> { self.again.last().map(|p| p.day) }
+    /// The same record told by whole years alone: whoever asks it for the last day of a year hears of the
+    /// year and not of its December. This year so far is not in it.
+    pub fn by_years(&self) -> Record { Record { months: Vec::new(), again: Vec::new(), ..self.clone() } }
     /// The same record with the months that another one had lived again.
     pub fn with_months_of(&self, other: &Record) -> Record { Record { again: other.again.clone(), ..self.clone() } }
     /// A figure in the month a day lies in, or in its year where the months are gone. In a
@@ -229,6 +235,12 @@ impl Record {
 
     /// What a town is known for in the country: the good of which it has sent most away in the last five years.
     pub fn known_for(&self, sight: &Sight, town: TownId) -> Option<GoodId> { known::known_for(self, sight, town) }
+
+    /// All that is said of a month, as a number for each measure and one for what happened: two histories whose numbers are the
+    /// same tell the same, however either of them is kept (`says`). Empty where only the year of it is written down.
+    pub fn says(&self, month: Day) -> Vec<Says> { says::says(self, month) }
+    /// The last days of the months of a year that are written down by themselves.
+    pub fn months_of(&self, year: i32) -> Vec<Day> { says::months(self, year) }
 
     pub fn happenings(&self) -> &[Happening] { self.told.all() }
     /// What happened after one day and up to another.

@@ -170,3 +170,56 @@ passed 46.3 s one thread and eight live the same history: 1bea31aec3793ef1 on 17
 - D:/WS/isostate-work/scratch/first-morning-eyes/pics/people-end.png (the people page on 20 January 1750, after the merge of main and before the towns were mended)
 - D:/WS/isostate-work/scratch/first-morning-eyes/pics/town-end.png (Greyclearing on the same day and state: 4,732 people in streets laid for 6,841, which is the fault mended afterwards)
 - D:/WS/isostate-work/scratch/first-morning/pics/people.png, people-before.png, town.png and government.png (the builder's; I looked at all four)
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **The first day** (world, works, people, fields): BEAST_WORKS (6 years for an ox) and GROUND_HOURS
+  (200) are from memory.
+  **Why hands are idle, as a sum** (`iso-run morning --plan`; coarse planet 7, 1.2 million people, hours a head
+  and year, of 1,586 in all): the house takes 456, the land 412, hire 207, benches 328, and 183 are left
+  over. Where the land is good (120 by 160 km) the land takes 333, benches 410 and 209 are left. On the land it is about
+  what is known: 412 hours a head on fields and with beasts, and Allen's days for 1750 come to some 440 by our
+  own reckoning. So the rest is missing beside it, or people of 1750 were idle for as long: no source for
+  their idle hours was found. Three causes are seen in the plan:
+  (1) goods weigh too little against wages, so what is bought asks for few hours (`comparison/reading/ways.md`);
+  (2) those who own have 0.7 to 2.0 pounds for each head of all and buy goods for two thirds of it: the table of wants is
+  soon full for them. Servants who live in take a part of the rest (26 to 70 hours a head of all), rooms and houses another;
+  (3) those for whom there is no work are planned as if they were paid. That closes as long as all of it is spent, and since 24
+  December those who own do spend it (a landlord need not save for his old age). Paid by the hour they work the plan
+  sinks round by round to nothing, so it was tried and taken back.
+  By month the land asks for between 59 and 121 in 100 of the hours of those who live from it on the whole of planet 7, and for 54 to 103
+  in the small region, April most in both. In a month over 100 the towns have to help, or something stays undone: families
+  leave their weeds.
+  Rent as the plan finds it is 166 hours a hectare in the small region and 306 on the whole of planet 7 (planet 4 was not looked at again); England
+  paid some 280 in 1750 (Clark 2002, reckoned here from pounds an acre).
+  **How far a true opening reaches.** Looking for work, in 100 of all hands, on the first morning, after a week, after a
+  month and at the end of March, main of 24 December five in the morning (money in, no first evening) and then with it:
+
+  | Ground | without | with the first evening |
+  |---|---|---|
+  | small region, two lucks | 80 59 40 28; 76 66 35 33 | 57 53 20 23; 57 50 18 16 |
+  | all of planet 7 | 85 56 36 29 | 60 53 29 35 |
+
+  At the end of 1750, 1751 and 1752 it is 39, 26 and 30 in the small region, and 51, 49 and 45 without; at the end of 1750 on
+  all of planet 7 40 and 50. After twenty unseen years (`--before 20`, small region, two lucks) nothing of it is left: 121,900 and
+  134,600 of 192,700 people live with it and 115,200 and 132,000 without, and 59 and 60 in 100 look for work, 43 and 50 without. What is asked for in vain by the end of March is nine tenths of all with it and without.
+
+  **What a hall bids for a post** (`state`, `Hall::to_market`) is the wage of the day and a little more for each week in vain, and
+  the wage of the day is what it paid last. The taxes follow the bill (`treasury::needs`). So where one post too many is wanted, the wage of
+  clerks has no end: a hundred times the usual and more within some weeks at the seat of planet 7, whenever they run short. The plan had half of the clerks that
+  the laws want, and by December an eighth of all coin lay in the treasury. The plan is mended, and so is the loop (`schooling`): a hall
+  offered for the first of its clerks four times what the last one had cost, was mostly the only one who asked, and paid that. It says one
+  wage now, by the mean of years, and puts it up by a twenty-fifth in a week in which nobody comes and there was coin for him. What it pays for
+  goods is still the last price and up to four times that, with the same end where only a hall buys (linen for a hospital at 33,000 pounds a tonne, 1871).
+  Tried and taken back: asking the plan what chance of a place farm people have (`FIRST_PLACE`). With so many
+  idle an hour of one's own is worth so little that families hold every field, and nobody is hired.
+  A landlord's or a merchant's debts do not stand on the first day: banks open with coin of their own and
+  lend from then on. Soldiers are named by no page of the design and have no trade in the facts; surveyors
+  have the engineer's, and nobody hires one in 1750; the plan has a parson for each church of a
+  town (`PARSON_A_SEAT`) and does not count those of the villages (`state::usual`). The first weeks of the menders' yards go into an order
+  that mends nothing (`Menders::as_ever`): what those weeks should have mended is not known.
+  Weak besides: of what those who earn have, 56 in 100 go to food and the table in the plan, as the sources have it. Trees are what the whole country lacks most, and not each town. Swine eat
+  half as much corn as people. Idle hands make what is asked for in vain (people, making.rs) only where nothing at all
+  that is made in the town would pay them, and that is hardly ever so.
