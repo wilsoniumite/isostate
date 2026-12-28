@@ -36,7 +36,8 @@ pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(
     let rooms = rooms_for(look, build, size)?;
     let line = ware_line(look.board, town, look.facts.ware(Ware::Room(RoomKind::Shop)));
     let rent = cost::a_room(look, town)?;
-    (line.offered.to_f64() >= rooms).then_some((rooms, rooms * rent * 12.0))
+    // The board counts what was offered in a month of markets, and a room that stands empty is offered at each of them.
+    (line.offered.to_f64() / WEEKS_IN_MONTH >= rooms).then_some((rooms, rooms * rent * 12.0))
 }
 
 /// Rooms under an agreement. Of those that run out within a month new ones are looked for.
