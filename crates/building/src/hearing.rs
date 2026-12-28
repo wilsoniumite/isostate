@@ -25,6 +25,9 @@ impl Building {
                 if let Some(coin) = also.first().and_then(|a| Some(cost::build(look, plan.town, a.build, a.size)?.coin + cost::ground(look, plan.town, &a.plot.work).coin)) { plan.cost += Coin::from_f64(coin); }
                 self.begin(look, plan, begin::Extra { also, ..begin::Extra::default() }, tray);
             }
+            // A lender who pays no more has shut his own purse, and not that of others. What a company lays is its owners' business, who will be asked for the
+            // next call as before: with a third of the canal dug its bank stopped the work of a line whose shareholders had not been asked once.
+            Call::Halt { project, how: board::Halt::Stop | board::Halt::GoOn, .. } if self.project(*project).is_some_and(|p| matches!(p.plan.for_whom, Party::Project(_))) => {}
             Call::Halt { project, how, why } => {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
