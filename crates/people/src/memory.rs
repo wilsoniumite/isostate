@@ -435,6 +435,10 @@ impl Holds {
         for j in &mut self.jobs { j.hours *= 1.0 - by; }
         goes
     }
+    /// They have come, with so many hours that are promised: of a place of which some hours are here already so many more.
+    pub fn takes_places(&mut self, theirs: Vec<Held>) {
+        for t in theirs { match self.jobs.iter_mut().find(|j| j.deal == t.deal) { Some(j) => j.hours += t.hours, None => self.jobs.push(t) } }
+    }
 
     /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
     pub fn joins(&mut self, theirs: Holds, day: Day) {

@@ -238,9 +238,10 @@ impl Bench {
     pub fn leaves_what_is_begun(&mut self) { for s in &mut self.steps { s.pending = 0.0; } }
 
     /// Whoever does the same as another sits down beside him. (Others have brought their benches, and too many of them are cleared up when somebody
-    /// next looks round.) Not on the day on which they come: what they set to work on that morning is told of the bench by its place
-    /// ([`crate::People::at_bench_now`]).
-    fn as_one(benches: Vec<Bench>) -> Vec<Bench> {
+    /// next looks round.) Not on the day on which a small group moves in: what it set to work on that morning is told of the bench by its place
+    /// ([`crate::People::at_bench_now`]). But at once where people come along with their land: fields go back and forth between two towns, and each time
+    /// both sides have the whole list.
+    pub fn as_one(benches: Vec<Bench>) -> Vec<Bench> {
         let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
         let mut out: Vec<Bench> = Vec::with_capacity(benches.len());
         for b in benches {

@@ -15,6 +15,7 @@
 
 use crate::group::{Group, Held, Kind};
 use crate::kit::Kit;
+use crate::making::Bench;
 use crate::memory::{Days, Habits, Means, Sums};
 use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
@@ -174,9 +175,10 @@ impl Group {
     fn goes_on_as(&mut self, goes: Goes, new: bool) {
         let Goes { phase, temper, sums, means, habits, days, jobs, known_since } = goes;
         self.coming.unpacks = Some(SOME_DAY);
-        self.holds.jobs.extend(jobs);
+        self.holds.takes_places(jobs);
         if !new {
             self.sums.joins(sums);
+            self.sums.benches = Bench::as_one(std::mem::take(&mut self.sums.benches));
             return;
         }
         (self.phase, self.temper) = (phase, temper);
@@ -208,6 +210,7 @@ impl People {
         let counts = |g: &Group| { let mut all = g.sums.counts(); all.push(("hours promised", g.at_work().iter().map(|h| *h as f64).sum())); all };
         for g in me.towns.iter_mut().flat_map(|t| &mut t.groups) {
             let (which, was, like) = (format!("group {}", g.id.0), counts(g), g.means.clone());
+            let lists = (g.sums.benches.len(), g.holds.jobs.len());
             let goes = g.gives(0.3);
             let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
             new.goes_on_as(goes.clone(), true);
@@ -215,6 +218,8 @@ impl People {
             apart(&format!("{which} and those who left it"), &was, &both, &mut faults);
             g.goes_on_as(goes, false);
             apart(&format!("{which}, cut in two and joined"), &was, &counts(g), &mut faults);
+            // It can happen every few days, and then a list that grows a little each time grows without end.
+            if g.sums.benches.len() > lists.0 || g.holds.jobs.len() > lists.1 { faults.push(format!("{which} has more benches or places at work since it was cut in two and joined")); }
             g.means.joins(&like, 0.3, 0.2, look.given(&crate::given::HUNGRY_UNDER) as f32);
             if g.means != like { faults.push(format!("{which} is no longer what it was when people like its own have joined it")); }
             cut += 1;
