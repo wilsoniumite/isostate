@@ -221,7 +221,8 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
     let b = c.board();
     // In a town its own cost; for the region that of the town that makes most.
     let Some(at) = town.or_else(|| o.makers.first().map(|m| m.0)).filter(|t| t.index() < b.costs.rows()) else { return El::Nothing };
-    let line = &b.costs[(at, good)];
+    // With whatever comes along beside it bearing its part. How somebody reckons who means to make it stands on the cards of works.
+    let line = &b.costs[(at, good)].shown;
     let Some(cost) = line.cost.map(Price::to_f64) else { return El::Nothing };
     let p = &line.parts;
     let parts = [("goods", p.goods), ("fuel", p.fuel), ("wages", p.wages), ("ground", p.ground), ("wear", p.wear), ("waiting", p.waiting), ("carriage", p.carriage)];
@@ -238,7 +239,7 @@ fn taken_apart(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Ac
         out.push(pair(label, row(8.0, vec![small(c.num(f64::from(*n), Unit::PoundsEach)), since(c, now, was)])));
     }
     // What is left between the price and the cost is the owners'.
-    if let Some(price) = b.price(at, c.facts().find.good_ware[good]).map(Price::to_f64) {
+    if let Some(price) = b.went_for(at, c.facts().find.good_ware[good]).map(Price::to_f64) {
         out.push(pair(term(c.w("good.over"), TextLook::Small, tip("good.over")), El::Text { text: c.st.words.change(price - cost, Unit::PoundsEach), look: if price >= cost { TextLook::Good } else { TextLook::Bad } }));
     }
     if line.hours > 0.0 { out.push(pair(term(c.w("good.hours"), TextLook::Small, tip("good.hours")), small(c.num(f64::from(line.hours), Unit::HoursOfWork)))); }

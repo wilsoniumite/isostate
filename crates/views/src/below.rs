@@ -234,7 +234,7 @@ pub(crate) fn ground_cost(asked: &Asked, _: Day) -> Numbers {
     let (loan, town_ground) = (all.ware(Ware::Loan(LoanKind::Safe)), all.ware(Ware::Ground(GroundKind::Town)));
     // A town asks its own market; where nobody was hired or lent to yet, the region's mean.
     let price = |ware: WareId| {
-        let of = |t: TownId| (t.index() < board.wares.rows()).then(|| &board.wares[(t, ware)]).and_then(|l| l.price.or(l.slow)).map(|p| p.to_f64()).filter(|p| *p > 0.0);
+        let of = |t: TownId| (t.index() < board.wares.rows()).then(|| &board.wares[(t, ware)]).and_then(|l| l.went_for().or(l.slow)).map(|p| p.to_f64()).filter(|p| *p > 0.0);
         let each: Vec<Option<f64>> = board.towns.ids().map(of).collect();
         let known: Vec<f64> = each.iter().flatten().copied().collect();
         let mean = (!known.is_empty()).then(|| known.iter().sum::<f64>() / known.len() as f64);

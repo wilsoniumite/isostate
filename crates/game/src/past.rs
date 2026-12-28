@@ -11,7 +11,8 @@
 //!    with the edits that were made then. The same game gives the same history, so this is not like
 //!    that month, it is that month: every card, list and road tells of its last evening. Should it
 //!    come out unlike what the record says (another version of the game lived it), it is let go
-//!    and the first step stands.
+//!    and the first step stands. So it does where the year before was thrown away for want of room
+//!    (`cellar`): the kept one may lie ten years back, and to live those again takes hours.
 //!
 //! [`Earlier`] says which of the two is on show. Whoever plays the past forward slowly has it
 //! lived along with them; pulled fast, the first step is all there is.
@@ -272,6 +273,11 @@ impl Past<'_> {
         let root = self.inside.root;
         let before = self.inside.cellar.before(root, history, end);
         let on_the_way = self.is_on_the_way(history, end) && before.is_none_or(|b| self.again.as_ref().is_some_and(|a| a.lived >= b.lived));
+        let from = if on_the_way { self.again.as_ref().map(|a| a.lived) } else { before.map(|b| b.lived) };
+        if from.is_some_and(|from| end - from > calendar::DAYS_IN_YEAR) {
+            self.again = None;
+            return self.give_up();
+        }
         if !on_the_way {
             self.again = None;
             self.again = before.and_then(|l| Some(Again { history: history.id, course: l.course, world: self.inside.cellar.world(&l).ok()?, lived: l.lived, from: l.lived, sight: None }));

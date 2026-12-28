@@ -153,8 +153,8 @@ fn worth(ask: &Asking, town: TownId, good: GoodId) -> f64 {
     let board = &ask.sight.board;
     if town.index() >= board.wares.rows() { return 0.0; }
     let line = &board.wares[(town, ask.sight.facts.ware(Ware::Good(good)))];
-    let cost = || (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten();
-    line.price.or(line.slow).or_else(cost).map_or(0.0, |p| p.to_f64())
+    let cost = || (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].shown.cost).flatten();
+    line.went_for().or(line.slow).or_else(cost).map_or(0.0, |p| p.to_f64())
 }
 
 fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) -> Vec<Sums> {

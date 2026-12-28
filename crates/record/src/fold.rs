@@ -6,7 +6,8 @@
 use crate::gather::{Figures, Heap, gather};
 use crate::pack::{Kind, Packed, Sheet, Tile, bind, columns, is_kept, is_pairs, kind, pack};
 use crate::place::{self, Level};
-use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, known, linked, marks, pairs};
+use crate::scale::{self, Country};
+use crate::{Measure, MeasureId, Over, Page, Record, Sight, Sum, heaps, known, linked, marks, pairs};
 use base::*;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
@@ -32,12 +33,14 @@ pub(crate) fn so_far(r: &mut Record, s: &Sight) {
         marks::of_old(r, s);
         known::begins(r, s);
     }
+    r.told.stands(Country::of(s));
     r.family.take(&s.land);
     let mut figures = gather(s);
     linked::fill(r, s, &mut figures);
     // The first month of a year is written whole, and the others beside it.
     let page = month(day, r.months.iter().find(|p| p.day.year() == day.year() && p.base.is_none()), &figures, s);
     r.months.push(page);
+    marks::price_of_a_town(r, s);
 }
 
 /// A month by itself, on a page that stands on no other.
@@ -53,8 +56,12 @@ pub(crate) fn again(r: &mut Record, s: &Sight) {
 pub(crate) fn take(r: &mut Record, s: &Sight) {
     let day = s.day;
     so_far(r, s);
+    // What was told of the month until now stood by itself. The small ones are added up.
+    let country = Country::of(s);
+    let before = Day::of_month_count(day.month_count()) - 1;
+    r.told.put_after(before, |month| heaps::add_up(month, |h| scale::size(h, false, &country), day));
     if day.is_year_end() {
-        let page = year(r, day);
+        let page = year(r, day, |page| Some((MeasureId::of("price_level")?, linked::close(r, page, s.facts.wares.len())? as f32)));
         r.years.push(page);
         r.months.retain(|p| p.day.year() > day.year() - YEARS_OF_MONTHS);
     }
@@ -93,7 +100,8 @@ fn month(day: Day, base: Option<&Page>, all: &[Figures], s: &Sight) -> Page {
 /// The months of one year, each with the page it stands on.
 type Months<'a> = [(Sheet<'a>, Option<Sheet<'a>>)];
 
-fn year(r: &Record, day: Day) -> Page {
+/// `close` looks at the year once it is folded and says of one measure how many times the mean of its months it is.
+fn year(r: &Record, day: Day, close: impl Fn(&Page) -> Option<(MeasureId, f32)>) -> Page {
     let of_year: Vec<&Page> = r.months.iter().filter(|p| p.day.year() == day.year()).collect();
     let months: Vec<(Sheet, Option<Sheet>)> = of_year
         .iter()
@@ -102,20 +110,22 @@ fn year(r: &Record, day: Day) -> Page {
     let base = r.years.iter().rposition(|p| p.base.is_none()).filter(|i| r.years.len() - i < ON_ONE_YEAR).map(|i| &r.years[i]);
     let below = base.map(|b| Sheet(&b.packed));
     let list: Vec<_> = columns().collect();
-    let packed: Vec<Packed> = list
-        .par_iter()
-        .map(|&(column, _, m, level)| {
-            if !is_kept(m) { return Packed::default(); }
-            if is_pairs(m, level) { return pairs::pack(&flows(&months, column)); }
-            let Some((last, _)) = months.last() else { return Packed::default() };
-            let (rows, cols, _) = last.head(column);
-            let (kind, weights) = (kind(m, level), weights(m, level));
-            pack(rows, cols, kind, below.map(|b| (b, column)), |t, out| {
-                fold(m, column, kind, weights, &months, t, out);
-                if m.over == Over::Tracts && level == Level::Place { only_in_use(&months, t, out); }
-            })
+    let folded = |column: usize, m: &Measure, level: Level, times: f32| {
+        if !is_kept(m) { return Packed::default(); }
+        if is_pairs(m, level) { return pairs::pack(&flows(&months, column)); }
+        let Some((last, _)) = months.last() else { return Packed::default() };
+        let (rows, cols, _) = last.head(column);
+        let (kind, weights) = (kind(m, level), weights(m, level));
+        pack(rows, cols, kind, below.map(|b| (b, column)), |t, out| {
+            fold(m, column, kind, weights, &months, t, out);
+            if m.over == Over::Tracts && level == Level::Place { only_in_use(&months, t, out); }
+            if times != 1.0 { out.iter_mut().for_each(|v| *v *= times); }
         })
-        .collect();
+    };
+    let mut packed: Vec<Packed> = list.par_iter().map(|&(column, _, m, level)| folded(column, m, level, 1.0)).collect();
+    let page = bound(day, true, base, &packed);
+    let Some((id, times)) = close(&page) else { return page };
+    for (to, &(column, of, m, level)) in packed.iter_mut().zip(&list) { if of == id { *to = folded(column, m, level, times); } }
     bound(day, true, base, &packed)
 }
 

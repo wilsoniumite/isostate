@@ -1,6 +1,7 @@
 //! Everything that has happened, in the order of its days, and quick to find by what it
 //! concerns.
 
+use crate::scale::{self, Country, NEWS};
 use base::*;
 use board::{Happening, Thing, What};
 use serde::{Deserialize, Serialize};
@@ -15,6 +16,8 @@ pub(crate) struct Told {
     /// What there was for the first time, and which happening tells of it: [`OF_OLD`] where it was
     /// there before anything was told.
     firsts: Arc<BTreeMap<First, u32>>,
+    /// How large the country was at the end of each month, which is what its news is held against.
+    countries: Vec<Arc<Country>>,
     #[serde(skip)]
     spare: Spare,
 }
@@ -118,6 +121,56 @@ impl Told {
         self.spare = Spare::default();
     }
 
+    /// How large the country is at the end of this month, or in the middle of it.
+    pub fn stands(&mut self, now: Country) {
+        self.countries.retain(|c| c.day < now.day && c.day.is_month_end());
+        self.countries.push(Arc::new(now));
+    }
+    /// The country at the end of the month a day lies in, or as it was last known.
+    fn country(&self, day: Day) -> Option<&Country> { self.countries.get(self.countries.partition_point(|c| c.day < day)).or(self.countries.last()).map(|c| &**c) }
+
+    /// How large a piece of news one of them is.
+    pub fn size(&self, i: usize) -> f32 { self.size_of(&self.all[i], self.is_first(i)) }
+    pub fn size_of(&self, h: &Happening, first: bool) -> f32 { self.country(h.day).map_or(0.0, |c| scale::size(h, first, c)) }
+    /// What it touches, and how much that is of the whole country.
+    pub fn touches(&self, h: &Happening) -> Option<(scale::Touches, f64)> { let c = self.country(h.day)?; scale::touches(h, c).map(|t| (t, scale::share_of(t, c))) }
+
+    /// Those in a part of the list that are worth a headline, with their size. What goes on is one piece of news and not eighty: a hunger that is told of
+    /// again each month, or a bank with a queue at its door every week, stands there once for as long as it lasts, and again when it has grown to more than twice as much.
+    pub fn headlines(&self, from: usize, to: usize) -> Vec<(u32, f32)> {
+        /// So long after it was last told of a thing is over, and begins anew.
+        const OVER: i32 = calendar::DAYS_IN_YEAR + 35;
+        /// Two and a half times as much of the country.
+        const GROWN: f32 = 0.3;
+        if from >= to { return Vec::new(); }
+        let mut before: BTreeMap<(&str, Thing, Option<&str>), Vec<(Day, f32)>> = BTreeMap::new();
+        let mut out = Vec::new();
+        for i in self.place_after(self.all[from].day - OVER - 1).min(from)..to {
+            let (h, size) = (&self.all[i], self.size(i));
+            if size < NEWS { continue; }
+            let goes_on = scale::thread(h).is_some_and(|t| {
+                let told = before.entry(t).or_default();
+                let goes_on = told.iter().any(|(day, was)| h.day - *day <= OVER && *was > size - GROWN);
+                told.push((h.day, size));
+                goes_on
+            });
+            if i >= from && !goes_on { out.push((i as u32, size)); }
+        }
+        out
+    }
+
+    /// Puts something else in the place of all that was told after a day: what is said of a month once it is over.
+    pub fn put_after(&mut self, day: Day, how: impl FnOnce(Vec<Happening>) -> Vec<Happening>) {
+        let from = self.place_after(day).max(self.open());
+        if from >= self.all.len() { return; }
+        self.make_own();
+        let tail = Arc::make_mut(&mut self.all).split_off(from);
+        // One of the lists read until now may go further than what stays.
+        self.spare.0.retain(|s| s.len() <= from);
+        if self.firsts.values().any(|i| *i != OF_OLD && *i as usize >= from) { Arc::make_mut(&mut self.firsts).retain(|_, i| *i == OF_OLD || (*i as usize) < from); }
+        self.add(how(tail));
+    }
+
     /// Makes sure that nobody else reads the list that is written on.
     fn make_own(&mut self) {
         if Arc::get_mut(&mut self.all).is_some() { return; }
@@ -145,6 +198,7 @@ impl Told {
         let n = self.all.partition_point(|h| h.day <= day);
         let mut out = self.clone();
         if n < self.all.len() { out.cut(n); }
+        out.countries.retain(|c| c.day <= day);
         out
     }
 
@@ -168,7 +222,7 @@ impl Told {
 
     /// The largest pieces of news in a part of the list.
     fn top(&self, from: usize, to: usize) -> Vec<(f32, u32)> {
-        let mut top: Vec<(f32, u32)> = (from..to).map(|i| (crate::papers::size(&self.all[i], self.is_first(i)), i as u32)).filter(|t| t.0 >= crate::papers::NEWS).collect();
+        let mut top: Vec<(f32, u32)> = self.headlines(from, to).into_iter().map(|(i, size)| (size, i)).collect();
         top.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
         top.truncate(TOP);
         top

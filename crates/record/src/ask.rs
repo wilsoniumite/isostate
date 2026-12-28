@@ -261,6 +261,36 @@ pub(crate) fn sum_line(r: &Record, list: &[Figure]) -> Vec<(Day, Option<f32>)> {
     out
 }
 
+/// Has a line that begins on a day (or as early as anything is known) to be told by its years? It has where the months of its first years are gone:
+/// a month after a hundred yearly means swings as no year does, and whoever saw both in one line took the last ten years for a storm.
+pub(crate) fn by_years(r: &Record, from: Option<Day>) -> bool {
+    let (Some(first), Some(known), false) = (r.months.first(), first(r), r.years.is_empty()) else { return false };
+    // Ten years that end with a December begin on the evening before the first of their months, and nothing is gone.
+    begins(first) > from.map_or(known, |f| f.max(known)) + 1
+}
+
+/// The figures added up, by the months from first to last or by the years from first to last, and then the last twelve months where a year is not over yet.
+pub(crate) fn drawn(r: &Record, list: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> {
+    let kept = |line: Vec<(Day, Option<f32>)>| line.into_iter().filter(|p| from.is_none_or(|f| p.0 >= f)).collect();
+    if !by_years(r, from) { return kept(sum_line(r, list)); }
+    let mut pages: Vec<&Page> = r.years.iter().collect();
+    let over = pages.last().map_or(Day(i32::MIN), |p| p.day);
+    let late: Vec<&Page> = if r.months.last().is_some_and(|p| p.day > over) { r.months.iter().rev().take(12).rev().collect() } else { Vec::new() };
+    let years = pages.len();
+    pages.extend(&late);
+    let mut out: Vec<(Day, Option<f32>)> = pages[..years].iter().map(|p| (p.day, None)).chain(late.last().map(|p| (p.day, None))).collect();
+    for f in list {
+        let all = figures(r, *f, &pages);
+        let of_late: Vec<f32> = all[years..].iter().copied().filter(|v| !v.is_nan()).collect();
+        let now = match f.measure.measure().months {
+            Sum::Last => all[years..].last().copied().and_then(some),
+            _ => (!of_late.is_empty()).then(|| of_late.iter().sum::<f32>() / of_late.len() as f32),
+        };
+        for (to, v) in out.iter_mut().zip(all[..years].iter().copied().map(some).chain(late.last().map(|_| now))) { if let Some(v) = v { *to.1.get_or_insert(0.0) += v; } }
+    }
+    kept(out)
+}
+
 pub(crate) fn on_page(r: &Record, f: Figure, page: &Page) -> f32 { resolve(r, f, page, &mut |page, id, cell| by_tile(r, page, id, cell)) }
 
 pub(crate) fn value(r: &Record, f: Figure, day: Day) -> Option<f32> {
@@ -462,4 +492,24 @@ fn is_wide(page: &Page, id: MeasureId, of: At) -> bool {
     let Some((level, row, col)) = meant(id.measure().over, of) else { return false };
     let (rows, cols, _) = Sheet(&page.packed).head(place::column(id, level));
     row.map_or(rows, |_| 1) * col.map_or(cols, |_| 1) > LOOKED_AT
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whoever asks for ten years has their months, on every evening of a year and on its last too; and whoever asks for more has one point a year.
+    #[test]
+    fn ten_years_have_their_months() {
+        let page = |day: Day, year: bool| Page { day, year, base: None, id: 0, packed: Arc::default() };
+        let month = |year: i32, month: i32| Day::of_month_count(Day::of(year, Month(0), 1).month_count() + month + 1) - 1;
+        // As it stands in January, when the last December is the last that is known, and in the June after that.
+        for late in [0, 6] {
+            let years = (1750..1780).map(|y| page(month(y, 11), true)).collect();
+            let months: Vec<Page> = (0..120 + late).map(|n| page(month(1770, n), false)).collect();
+            let r = Record { years, months, ..Record::default() };
+            let ago = |years: i32| last(&r).map(|to| to - years * calendar::DAYS_IN_YEAR);
+            assert!(!by_years(&r, ago(10)) && by_years(&r, ago(11)) && by_years(&r, None));
+        }
+    }
 }

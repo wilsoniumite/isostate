@@ -141,6 +141,8 @@ pub(crate) fn unpack(t: TipFigure) -> Option<Figure> {
 pub(crate) struct Lines {
     /// By history and figure: the last month it went to, when it was read, and the line.
     read: RefCell<BTreeMap<(u32, Figure), (Option<Day>, f64, Arc<Points>)>>,
+    /// The same as they are drawn, by how many years of them.
+    drawn: RefCell<BTreeMap<(u32, Figure, Option<i32>), (Option<Day>, f64, Arc<Points>)>>,
     values: RefCell<BTreeMap<(u32, Figure, Day), Option<f32>>>,
 }
 
@@ -161,6 +163,21 @@ impl Lines {
         read.insert((history, figure), (last, clock, line.clone()));
         line
     }
+    /// A line of so many years up to the last month, or of all of them, with one kind of point from end to end ([`Record::drawn`]).
+    pub fn drawn(&self, history: u32, record: &Record, figure: Figure, years: Option<i32>, clock: f64) -> Arc<Points> {
+        let last = record.last();
+        if let Some((to, at, line)) = self.drawn.borrow().get(&(history, figure, years))
+            && (*to == last || clock - at < READ_AGAIN_S)
+        {
+            return line.clone();
+        }
+        let from = years.zip(last).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR);
+        let line = Arc::new(record.drawn(&[figure], from));
+        let mut drawn = self.drawn.borrow_mut();
+        if drawn.len() > 600 { drawn.clear(); }
+        drawn.insert((history, figure, years), (last, clock, line.clone()));
+        line
+    }
     /// What a figure was in the month a day lies in: the month whose figures cards and maps show on
     /// that day as well.
     pub fn value(&self, history: u32, record: &Record, figure: Figure, day: Day) -> Option<f32> {
@@ -177,6 +194,7 @@ impl Lines {
     /// earlier year.
     pub fn forget(&self) {
         self.read.borrow_mut().clear();
+        self.drawn.borrow_mut().clear();
         self.values.borrow_mut().clear();
     }
 }

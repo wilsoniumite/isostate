@@ -35,6 +35,13 @@ pub(crate) struct Kind {
     pub groups: Vec<(GroupId, f64)>,
 }
 
+/// Where people have their living from, each with the figure of the record that tells it for a head. The rent of the ground that a law shares out is none
+/// of what is given to the poor: it goes to everybody alike.
+pub(crate) const SOURCES: [(&str, &str); 6] = [
+    ("people.income.wages", "income_wages"), ("people.income.sales", "income_business"), ("people.income.rents", "income_rent"), ("people.income.shares", "income_shares"),
+    ("people.income.relief", "income_relief"), ("people.income.dividend", "income_dividend"),
+];
+
 pub(crate) struct Folk {
     pub kinds: Vec<Kind>,
     /// By age, in steps of five years: women and men.
@@ -42,8 +49,8 @@ pub(crate) struct Folk {
     /// How well each want is met for each way of living, weighed by heads.
     pub met: Vec<[f64; board::LIVINGS.len()]>,
     pub heads: f64,
-    /// Pounds a year of the whole, by where they come from.
-    pub from: [f64; 5],
+    /// Pounds a year of the whole, by where they come from ([`SOURCES`]).
+    pub from: [f64; SOURCES.len()],
 }
 
 pub(crate) fn folk(c: &Ctx) -> Arc<Folk> {
@@ -57,7 +64,7 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Folk {
     let mut kinds: BTreeMap<(LivesOn, Option<TradeId>), Kind> = BTreeMap::new();
     let mut met = vec![[0.0f64; board::LIVINGS.len()]; wants];
     let mut lives = [0.0f64; board::LIVINGS.len()];
-    let mut from = [0.0f64; 5];
+    let mut from = [0.0f64; SOURCES.len()];
     for (id, g) in b.groups.iter().filter(|(_, g)| g.gone.is_none() && town.is_none_or(|t| g.town == t)) {
         let heads = f64::from(g.women + g.men + g.children);
         if heads <= 0.0 { continue; }
@@ -74,6 +81,10 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Folk {
         lives[l] += heads;
         for (m, w) in met.iter_mut().zip(&g.met) { m[l] += f64::from(*w).min(1.5) * heads; }
     }
+    // The board has it in one sum with what the poor are given.
+    let shared = c.ago(c.figure(&["income_dividend"], At::Region), 0).unwrap_or(0.0) * lives.iter().sum::<f64>();
+    let (relief, dividend) = (from[4], shared.min(from[4]).max(0.0));
+    (from[4], from[5]) = (relief - dividend, dividend);
     for m in &mut met { for (l, n) in m.iter_mut().enumerate() { if lives[l] > 0.0 { *n /= lives[l]; } } }
     let mut kinds: Vec<Kind> = kinds.into_values().collect();
     for k in &mut kinds {
@@ -198,10 +209,9 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             }
         })
         .collect();
-    let sources = ["people.income.wages", "people.income.sales", "people.income.rents", "people.income.shares", "people.income.relief"];
     column(6.0, vec![
         term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
-        bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(sources[i]).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
+        bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(SOURCES[i].0).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
         fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 })),
     ])
 }

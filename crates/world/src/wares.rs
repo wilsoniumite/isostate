@@ -484,7 +484,9 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
     let (now, usual) = (line.price.unwrap_or_default(), usual.unwrap_or_default());
     let said = Said::new("world.price_ran").with(Arg::Good(good)).with(Arg::Town(town)).with(Arg::Price(now)).with(Arg::Price(usual));
     // How much was lacking is known here. Why it was lacking is for others to tell.
-    let because = line.short.is_some().then(|| Said::new("world.because.short").with(Arg::Amount(good, line.short)));
+    // Dealers who would carry it off ask for much more of it than anybody there goes without.
+    let (users, all) = (line.users_lack(), line.lacking());
+    let because = if users.is_some() { Some(Said::new("world.because.short").with(Arg::Amount(good, users))) } else { all.is_some().then(|| Said::new("world.because.dealers").with(Arg::Amount(good, all))) };
     Happening {
         day,
         what: What::PriceRan,
