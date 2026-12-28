@@ -716,12 +716,12 @@ impl Project {
         if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
             let mut wants: Vec<(TradeId, f64, f64)> = Vec::new();
+            let hired = |t: TradeId| self.jobs.iter().filter(|j| j.trade == t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * hours;
             for (t, h) in self.stages.hours_soon(at_each) {
-                let hired: f64 = self.jobs.iter().filter(|j| j.trade == t && j.until - look.day > 6).map(|j| j.a_day).sum::<f64>() * hours;
                 let week = h / weeks.max(1.0);
-                wants.push((t, (week - hired).max(0.0), week));
+                wants.push((t, (week - hired(t)).max(0.0), week));
             }
-            self.make_shift(look, &mut wants);
+            self.make_shift(look, &mut wants, &hired);
             if let Some(by) = self.buyer() { buying::hands(look, tray, &by, &wants, free, lost, look.luck(self.key, "how long hired")); }
         }
 
@@ -818,14 +818,24 @@ impl Project {
         self.low_since = Some(look.day + FORTNIGHT);
     }
 
-    /// Where a trade is not to be had, the hands that are most at hand do its work too, and
-    /// need longer for it.
-    fn make_shift(&self, look: &Look, wants: &mut [(TradeId, f64, f64)]) {
-        let there = |t: TradeId| prices::line(look, self.town, look.facts.ware(Ware::Hours(t))).is_some_and(|w| w.offered.is_some());
-        let missing: f64 = wants.iter().filter(|w| !there(w.0)).map(|w| w.1).sum();
+    /// Where a trade is not to be had, or not for what others would cost, the hands that are most at hand do its work too, and
+    /// need longer for it: common hands, where nobody else is at work there.
+    fn make_shift(&self, look: &Look, wants: &mut Vec<(TradeId, f64, f64)>, hired: &dyn Fn(TradeId) -> f64) {
+        let comes = |t: TradeId| {
+            let stands = prices::line(look, self.town, look.facts.ware(Ware::Hours(t))).is_some_and(|w| w.offered.is_some());
+            stands && cost::hiring::comes_for(look, self.town, t) <= buying::badly(look, self.town, t, wants)
+        };
+        let there: Vec<TradeId> = wants.iter().map(|w| w.0).chain(prices::common(look, self.town).map(|c| c.0)).filter(|t| comes(*t)).collect();
+        let missing: f64 = wants.iter().filter(|w| !there.contains(&w.0)).map(|w| w.1).sum();
         if missing <= 0.0 { return; }
+        let Some(most) = wants.iter().filter(|w| there.contains(&w.0)).max_by(|a, b| a.2.total_cmp(&b.2)).map(|w| w.0).or(there.first().copied()) else { return };
+        if !wants.iter().any(|w| w.0 == most) { wants.push((most, 0.0, 0.0)); }
         let shift = look.given(&given::MAKESHIFT).max(0.05);
-        if let Some(w) = wants.iter_mut().filter(|w| there(w.0)).max_by(|a, b| a.1.total_cmp(&b.1)) { (w.1, w.2) = (w.1 + missing / shift, w.2 + missing / shift); }
+        // Of those who were taken on for it last week nobody is taken on twice.
+        for w in wants.iter_mut().filter(|w| w.0 == most) {
+            w.2 += missing / shift;
+            w.1 = (w.2 - hired(most)).max(0.0);
+        }
     }
 
     /// The week's work: as much of the stage at hand as goods and hours allow, and the

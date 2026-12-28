@@ -111,6 +111,12 @@ fn most_for(look: &Look, usual: f64, delay: f64, weeks_each: f64, wanting: f64) 
     if wanting > 0.0 { easy + delay * weeks_each.min(1.0 / wanting.max(UNIT)) } else { easy }
 }
 
+/// What an hour of a trade costs here if those do it who are at work beside it, or common hands: they need longer.
+pub fn badly(look: &Look, town: TownId, trade: TradeId, wants: &[(TradeId, f64, f64)]) -> f64 {
+    let who = wants.iter().map(|w| w.0).chain(prices::common(look, town).map(|c| c.0));
+    cost::hiring::others(look, town, trade, who, look.given(&given::MAKESHIFT))
+}
+
 /// Bids for hands. `wants` holds hours a week still to be hired of each trade, and how many the
 /// work takes in all; `free` is what can be paid in a week. When hands are cheap more are taken on and the work goes
 /// faster, and when they are dear it goes on with fewer: so builders take up slack hands
@@ -127,8 +133,8 @@ pub fn hands(look: &Look, tray: &mut Tray, by: &Buyer, wants: &[(TradeId, f64, f
         let a_day = week / days;
         // An hour is worth to him what it is paid and what it costs to stand still for want of it.
         let worth = most_for(look, cost::hiring::comes_for(look, by.town, trade), delay / n, 1.0 / takes.max(week), week);
-        // But no more than what those cost who would do it badly (`project::make_shift`).
-        let worth = worth.min(cost::hiring::others(look, by.town, trade, wants.iter().map(|w| w.0).chain(prices::common(look, by.town).map(|c| c.0)), look.given(&given::MAKESHIFT)));
+        // But no more than what those cost who would do it badly, and who are set to it where his trade comes for more than that (`project::make_shift`).
+        let worth = worth.min(badly(look, by.town, trade, wants));
         let (most, usual) = cost::hiring::names(look, by.town, &cost::hiring::Lacks { trade, hours: a_day, worth }, cost::hiring::Names::List);
         if usual <= 0.0 { continue; }
         let steps = [
