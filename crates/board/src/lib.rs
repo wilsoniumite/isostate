@@ -71,6 +71,9 @@ impl Look<'_> {
     pub fn turn(&self, who: Key, every: i32, why: &str) -> bool {
         self.day.is_turn_of(self.chance.who(who), every, why)
     }
+    /// The same for whoever looks up only once in each round of so many `days`: one in `every` of those rounds is his. A day drawn out of a month falls between two weekly
+    /// reckonings six times out of seven, and whoever asked for it there had his turn once in seven months.
+    pub fn turn_among(&self, who: Key, days: i32, every: i32, why: &str) -> bool { Day(self.day.0.div_euclid(days)).is_turn_of(self.chance.who(who), every, why) }
     /// The same for whoever asks it of thousands.
     pub fn turns(&self, every: i32, why: &str) -> Turns { Turns::of(self.chance, self.day, every, why) }
     /// Does this ware meet its buyers in this town today? Goods that spoil or are eaten

@@ -175,7 +175,8 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
 - **Chance is asked for by name:** `look.luck(key, "what for")`. Never keep a generator.
 - **Look at last night's board, act on the tray.** A part never reaches into another part.
 - **Few decide on any day.** Large decisions once a year or so, each actor on a day of its
-  own: `look.turn(key, 365, "found")`. Buying: a group comes to market for food every week
+  own: `look.turn(key, 365, "found")`. Whoever looks up only once a week or a month asks there for `look.turn_among`: a day drawn
+  out of a month falls on his weekday one time in seven, and merchants paid their owners once in seven months. Buying: a group comes to market for food every week
   and for other wants in some weeks only. Nobody acts because it is the first of January.
 - **No caps, no dates, no favourites.** If something runs away, find the missing cause.
   Where a limit cannot be avoided, `base::limit::hold`, which counts it. No rule names a

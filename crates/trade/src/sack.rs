@@ -65,10 +65,8 @@ pub(crate) struct Wish {
 
 /// The part of its worth that a sack loses in a week on a shelf: by waiting, by spoiling,
 /// to whoever lets the room, and to thieves.
-pub(crate) fn keeping(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
-    let g = &look.facts.goods[good];
-    let room = common.shop_room.map_or(0.0, |w| line(look, town, w).price.map_or(0.0, Price::to_f64) / WEEKS_IN_MONTH * g.under_a_roof_m3() / look.given(&ROOM_M3));
-    habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day + room / worth.max(1e-9) + crate::thieves::take(look, town) / WEEKS_IN_YEAR
+pub(crate) fn keeping(look: &Look, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
+    (habit.patience.max(0.0) + cost::wastes(look, town, good, worth) + crate::thieves::take(look, town)) / WEEKS_IN_YEAR
 }
 
 /// Pounds for selling one measure over a counter.
@@ -116,7 +114,7 @@ impl House {
         let good = shelf.good;
         let way = common.way(look, from, town, good, s.worth as f64)?;
         let worth = s.worth as f64;
-        let keeps = keeping(look, common, &self.habit, town, good, worth);
+        let keeps = keeping(look, &self.habit, town, good, worth);
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
         // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
         let usual = (s.want - s.laid - s.season).max(0.0) as f64;
@@ -223,7 +221,7 @@ impl House {
         .filter(|w| *w > 0.0)?;
 
         // How many weeks the shelf should last.
-        let keeps = keeping(look, common, &self.habit, town, s.good, worth);
+        let keeps = keeping(look, &self.habit, town, s.good, worth);
         let hour = wage(look, common, town, common.labourer);
         let a_week = s.sells as f64 * worth;
         // Fetching often costs a waybill each time, and seldom costs waiting: the two are
