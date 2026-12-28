@@ -4,7 +4,7 @@
 **Yours:** `books`, `trade`, `fields`, `towns`, `land`, and small places everywhere. So nobody else may be at work on those files.
 **Must not change:** nothing gets worse over four kinds of luck. Histories may change.
 **It worked if** the second list is gone, and with it the look that kept both alike.
-**Leave out:** the plan of the first day, and what becomes of a group of households when it is split or joined (`read-parts.md` in `D:/WS/isostate-work/scratch/night/findings`, a piece of its own).
+**Leave out:** the plan of the first day, and what becomes of a group of households when it is split or joined (`read-parts.md` in `.claude/reports/night-27-dec/`, a piece of its own).
 
 Lane B, one commit each. After `own-country`, `new-ground` and `what-is-over`, which have these files open. Each part can be a run by itself.
 

@@ -12,7 +12,7 @@ Lane B. Reports: `learned_losses.md`, `nothing_stuck.md`, `houses_finished.md`, 
 Everybody, not only families, takes to a bank what has not gone out for some months (`cost/src/saving.rs`), and `iso-run coin` and the page of money say where
 coin lies and whose it is. So it now lies in the tills. In Stella's long game banks told of 40 to 57 million pounds of deposits until 1800 and had lent
 0.3 to 2.6, and in 1843 three quarters of all bank loans were owed by the state
-(`D:/WS/isostate-work/scratch/night/findings/look-banks.md`: read it first, and look whether another piece has taken something of it meanwhile).
+(`.claude/reports/night-27-dec/look-banks.md`: read it first, and look whether another piece has taken something of it meanwhile).
 
 **What to build,** a commit each.
 

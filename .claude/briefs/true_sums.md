@@ -9,7 +9,7 @@
 Lane B. Begin when `engines` is in, which has `cost` open.
 
 **What is known.** `heard_hope` saw it on 25 December: 12 to 13 pounds of takings promised a year for each pound laid out, 0.80 to 0.95 taken.
-Stella's long game says where the error sits (`D:/WS/isostate-work/scratch/night/findings/look-works.md`, and
+Stella's long game says where the error sits (`.claude/reports/night-27-dec/look-works.md`, and
 `refute-works-ideas.md` beside it once it is there). Of 3,590 large
 works founded or refitted since 1844 the price came true (1.01 times) and so did the cost (1.12), but they promised 106.2 million pounds of sales
 a year and made 2.67. The works in the middle sells 1.4 in 100 of its promise. When a large one opened, the town in the middle already had 16 of

@@ -8,7 +8,7 @@
 
 Lane B, one part a run and a commit, each weighed by itself over four kinds of luck. Where today's code can first be moved without a change of history,
 that is a commit of its own in lane A. All families with file, line and what differs: `.claude/reports/same_decision.md` (24 December), read again on 27
-December in `D:/WS/isostate-work/scratch/night/findings/read-same.md` and `read-parts.md`. Done since the first brief: what a thing is worth that is not to be had
+December in `.claude/reports/night-27-dec/read-same.md` and `read-parts.md`. Done since the first brief: what a thing is worth that is not to be had
 (`judging::would_pay`), what is learnt from losses, and one temper for families, works and banks.
 
 1. **How fast homes join a pipe or a wire.** The founder sets coin aside for 5 years (`FILLS`, works), homes join over 8 (`JOINS_YEARS`, people), and the owner
