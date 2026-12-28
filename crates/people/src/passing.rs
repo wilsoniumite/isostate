@@ -228,7 +228,7 @@ impl Like {
         // is told in the pass. What was used up and paid since it was last counted is counted there.
         let Sums {
             wants, drawer,
-            slots: _, able: _, own: _, roofs: _, benches: _, rooms: _, lasting: _, leased: _, mouths: _, spared: _, helped: _, smokes: _, school_need: _, school_had: _, places: _,
+            slots: _, able: _, own: _, roofs: _, benches: _, rooms: _, lasting: _, leased: _, mouths: _, spared: _, helped: _, heals: _, smokes: _, school_need: _, school_had: _, places: _,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, freight: _, spends: _,
         } = sums;
         let home = why == PassWhy::LeftHome;
@@ -242,7 +242,6 @@ impl Like {
             // What they ran short of goes along with everybody, and children have a part of it from home.
             lived: lived.told(if home { look.given(&TOLD_AT_HOME) } else { 1.0 }),
         };
-        for h in &mut like.means.healed { h.since = 0.0; }
         if home {
             // Whoever has only just left home has not smoked for long, has put off nothing, and knows how it was there. The rest know as much of their
             // childhood as before.

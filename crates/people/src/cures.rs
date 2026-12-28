@@ -26,14 +26,6 @@ use serde::{Deserialize, Serialize};
 
 const WEEK: f64 = 7.0 / 365.0;
 
-/// How much of one good that heals a group has had: measures a year for each of its people,
-/// slowly, and measures since the last week was added up.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Healed {
-    pub had: f32,
-    pub since: f32,
-}
-
 /// The young, the grown, the old, births, and mothers in childbed: what is left of each when all of a
 /// cure is had.
 pub(crate) type Leaves = [f64; 5];
@@ -59,7 +51,7 @@ fn reached(had: f64, enough: f64) -> f64 { if enough > 0.0 { 1.0 - maths::exp(-3
 /// How far one good reaches the people of a group, 0 to 1.
 pub(crate) fn reach(ctx: &Ctx, g: &Group, heal: usize) -> f64 {
     let k = &ctx.kit.goods[ctx.kit.heals[heal] as usize];
-    let alone = |n: usize| g.means.healed.get(n).map_or(0.0, |h| h.had as f64);
+    let alone = |n: usize| g.means.healed.get(n).map_or(0.0, |had| *had as f64);
     // An hour of a doctor at home is also one of somebody who comes to the sick, and by as much as he does more of it.
     let had = |n: usize| {
         let this = ctx.kit.goods[ctx.kit.heals[n] as usize].good;
@@ -95,7 +87,7 @@ pub(crate) fn leaves(ctx: &Ctx, town: &Town, g: &Group) -> Leaves {
 /// Hours of a nurse, a doctor or a helper a year for each person, as hours of a nurse.
 pub(crate) fn hours_of_care(ctx: &Ctx, g: &Group) -> f64 {
     let kit = ctx.kit;
-    kit.heals.iter().zip(&g.means.healed).filter(|(h, _)| kit.goods[**h as usize].cure.is_none()).map(|(h, had)| had.had as f64 * kit.goods[*h as usize].heals_by).sum()
+    kit.heals.iter().zip(&g.means.healed).filter(|(h, _)| kit.goods[**h as usize].cure.is_none()).map(|(h, had)| *had as f64 * kit.goods[*h as usize].heals_by).sum()
 }
 
 /// How much of a cure a group would like, or like to have in the house, where a measure costs so
@@ -142,9 +134,9 @@ pub(crate) fn in_a_year(waits: f64, kit: &Kit, g: &Group, h: usize, price: f64) 
 }
 
 /// What people have had who have lived so for years, by what each of them uses in one and what stands in their houses.
-pub(crate) fn as_ever(kit: &Kit, uses: &[(GoodId, f64)], stands: &[(GoodId, f64)]) -> Vec<Healed> {
+pub(crate) fn as_ever(kit: &Kit, uses: &[(GoodId, f64)], stands: &[(GoodId, f64)]) -> Vec<f32> {
     let of = |list: &[(GoodId, f64)], good: GoodId| list.iter().filter(|u| u.0 == good).map(|u| u.1).sum::<f64>();
-    kit.heals.iter().map(|h| &kit.goods[*h as usize]).map(|k| Healed { had: of(if k.lasts > 0.0 { stands } else { uses }, k.good) as f32, since: 0.0 }).collect()
+    kit.heals.iter().map(|h| &kit.goods[*h as usize]).map(|k| of(if k.lasts > 0.0 { stands } else { uses }, k.good) as f32).collect()
 }
 
 /// How much of a cure a group takes home at each of four prices.
@@ -173,32 +165,24 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, stock: &[f64], taken: &mut [f64]) {
     let kit = ctx.kit;
     let people = (g.heads() as f64).max(1.0);
     let heads = kit.care.map_or(people, |w| g.sums.wants[w].heads as f64);
-    g.means.healed.resize(kit.heals.len(), Healed::default());
-    for (h, healed) in kit.heals.iter().zip(&mut g.means.healed) {
+    g.means.healed.resize(kit.heals.len(), 0.0);
+    g.sums.heals.resize(kit.heals.len(), 0.0);
+    for (h, (had, bought)) in kit.heals.iter().zip(g.means.healed.iter_mut().zip(&mut g.sums.heals)) {
         let h = *h as usize;
         let k = &kit.goods[h];
         let mut keeps = ctx.given(&CARE_LASTS);
         if let Some(c) = &k.cure {
             keeps = c.keeps;
             if k.lasts > 0.0 {
-                healed.had = (stock[h] / people) as f32;
+                *had = (stock[h] / people) as f32;
                 continue;
             }
             let used = stock[h].min(c.a_head * heads * WEEK);
             taken[h] += used;
-            healed.since += used as f32;
+            *bought += used as f32;
         }
-        let now = std::mem::take(&mut healed.since) as f64 / people / WEEK;
-        Group::glide(&mut healed.had, now, keeps / WEEK);
-    }
-}
-
-/// Whoever joins a group brings along what they have had. What they have bought since the last week was added up, in days, is not told of them.
-pub(crate) fn blend(mine: &mut Vec<Healed>, theirs: &[Healed], part: f32) {
-    if mine.len() < theirs.len() { mine.resize(theirs.len(), Healed::default()); }
-    for (n, m) in mine.iter_mut().enumerate() {
-        let had = theirs.get(n).map_or(0.0, |t| t.had);
-        m.had += (had - m.had) * part;
+        let now = std::mem::take(bought) as f64 / people / WEEK;
+        Group::glide(had, now, keeps / WEEK);
     }
 }
 

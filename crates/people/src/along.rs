@@ -178,7 +178,7 @@ impl Group {
             return;
         }
         (self.phase, self.temper) = (phase, temper);
-        self.sums = Sums { drawer: self.sums.drawer, ..sums };
+        self.sums = sums;
         let m = &self.means;
         self.means = Means { skill: m.skill, learnt: m.learnt, childhood: m.childhood, put_off: m.put_off, died: m.died, ..means };
         // In another market they look round anew for a fair and for a harvest to go to.

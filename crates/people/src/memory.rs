@@ -13,7 +13,6 @@
 //! Beside these stands in [`crate::group::Group`] itself what tells one group from another, its people, and what they have lived through, which
 //! has a rule of its own ([`judging::Lived`]).
 
-use crate::cures::Healed;
 use crate::group::{Able, Held, Slot, WantNow, Week};
 use crate::kit::{Kit, LEVELS};
 use crate::making::Bench;
@@ -44,6 +43,8 @@ pub(crate) struct Sums {
     pub spared: f32,
     /// Units of help in the house bought on the spot since the last week was added up.
     pub helped: f32,
+    /// Measures of everything that heals bought or given since the last week was added up, by place in `Kit::heals`.
+    pub heals: Vec<f32>,
     /// Kilograms of tobacco smoked since its people were last counted.
     pub smokes: f32,
     /// By level of school: months of it to be bought in a year, and those bought since its people were last counted.
@@ -90,8 +91,8 @@ pub(crate) struct Means {
     /// Food eaten beside the least a body can live on, over some weeks. 1 is the least.
     pub body: f32,
     pub hungry_months: f32,
-    /// What it has had of everything that heals, by place in `Kit::heals`.
-    pub healed: Vec<Healed>,
+    /// What each of them has had of everything that heals, by place in `Kit::heals`: measures a year, slowly.
+    pub healed: Vec<f32>,
     /// And of everything that is used up, year by year. Only for its card.
     pub table: crate::table::Table,
     /// What each grown person smoked in a year, some years ago and a generation ago: kilograms.
@@ -228,6 +229,7 @@ impl Sums {
             mouths: 0.0,
             spared: 0.0,
             helped: 0.0,
+            heals: vec![0.0; kit.heals.len()],
             smokes: 0.0,
             school_need: [0.0; LEVELS],
             school_had: [0.0; LEVELS],
@@ -254,6 +256,7 @@ impl Sums {
         self.last_coin -= goes.last_coin;
         goes.income = self.part_income(&crate::passing::EARNED, share);
         (goes.rent, goes.taken) = (self.rent * share as f32, self.taken * share as f32);
+        (self.rent, self.taken) = (self.rent - goes.rent, self.taken - goes.taken);
         // What it earned since the last week was added up was paid to those who stay, and so is the carrier paid by them. Nobody goes along who studies.
         (goes.week, goes.carried_t, goes.places) = (Week::default(), 0.0, 0.0);
         goes
@@ -263,7 +266,7 @@ impl Sums {
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, places: _,
         } = self;
         for x in wants { x.keeps_part(by); }
@@ -273,13 +276,13 @@ impl Sums {
         roofs.keeps_part(by);
         for x in benches { x.keeps_part(share); }
         for x in [rooms, lasting, mouths, spared, helped, smokes, freight, spends, drawer] { *x *= by; }
-        for x in leased.iter_mut().chain(school_need).chain(school_had) { *x *= by; }
+        for x in leased.iter_mut().chain(school_need).chain(school_had).chain(heals) { *x *= by; }
     }
 
     /// Two are one from now on, and all that they have, use and do is one heap.
     pub fn joins(&mut self, theirs: Sums) {
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
             last_coin, week, income, rent, taken, carried_t, places,
         } = self;
         let t = theirs;
@@ -294,6 +297,8 @@ impl Sums {
             (rent, t.rent), (taken, t.taken), (carried_t, t.carried_t), (places, t.places),
         ] { *x += y; }
         for (x, y) in leased.iter_mut().zip(t.leased).chain(school_need.iter_mut().zip(t.school_need)).chain(school_had.iter_mut().zip(t.school_had)).chain(income.iter_mut().zip(t.income)) { *x += y; }
+        if heals.len() < t.heals.len() { heals.resize(t.heals.len(), 0.0); }
+        for (x, y) in heals.iter_mut().zip(&t.heals) { *x += y; }
         *last_coin += t.last_coin;
         week.joins(&t.week);
     }
@@ -322,7 +327,7 @@ impl Means {
             usual: 1.5,
             body: 1.4,
             hungry_months: 0.0,
-            healed: vec![Healed::default(); kit.heals.len()],
+            healed: vec![0.0; kit.heals.len()],
             table: crate::table::Table::new(since),
             smoked: [0.0; 2],
             froze: 0.0,
@@ -354,7 +359,8 @@ impl Means {
         for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
         for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
         if *body >= enough { *hungry_months = 0.0; }
-        crate::cures::blend(healed, &t.healed, by_heads);
+        if healed.len() < t.healed.len() { healed.resize(t.healed.len(), 0.0); }
+        for (n, x) in healed.iter_mut().enumerate() { blend(x, t.healed.get(n).copied().unwrap_or(0.0), by_heads); }
         table.joins(&t.table, by_heads);
     }
 }

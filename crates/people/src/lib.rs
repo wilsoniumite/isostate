@@ -505,8 +505,8 @@ fn enjoy(kit: &Kit, g: &mut Group, h: usize, much: f64, gives: f64) {
         if level == kit::STUDY { g.sums.places += much as f32; }
     }
     if let Some(n) = k.heal {
-        if g.means.healed.len() <= n as usize { g.means.healed.resize(kit.heals.len(), cures::Healed::default()); }
-        g.means.healed[n as usize].since += much as f32;
+        if g.sums.heals.len() <= n as usize { g.sums.heals.resize(kit.heals.len(), 0.0); }
+        g.sums.heals[n as usize] += much as f32;
     }
 }
 
