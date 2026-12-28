@@ -56,15 +56,15 @@ pub(crate) fn reckon(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &T
         if s.ricks[c] > 0.0 { ricks += s.ricks[c] * (crop.gives.iter().map(|(k, n)| n * price(*k)).sum::<f32>() - crop.hours[THRESHING] / crop.yields.max(1e-6) * hour).max(0.0); }
         if s.seed[c] > 0.0 { loft += s.seed[c] * price(crop.seed.0); }
     }
-    // Nobody knows in May what a field will bear. It is worth the seed that is in it and the work that has gone into it.
+    // Nobody knows in May what a field will bear. It is worth the seed that is in it and the work that has gone into it. Looked up once for each crop: there are thousands of fields.
+    let sown: Vec<[f32; 2]> = lay.crops.iter().map(|c| { let seed = c.seed.1 * price(c.seed.0); [seed, seed + (c.hours[PLOUGHING] + c.hours[SOWING]) * hour] }).collect();
     let (mut fields, mut seeds) = (0.0f32, 0.0f32);
     for i in list.iter().map(|i| *i as usize) {
         let own = rows.farms[i].own;
         for slot in rows.slots[i][..FIELDS_KEPT].iter().filter(|x| !x.is_free()) {
-            let crop = &lay.crops[slot.crop as usize];
-            let seed = crop.seed.1 * price(crop.seed.0);
+            let [seed, work] = sown[slot.crop as usize];
             seeds += slot.ha * own * seed;
-            if slot.stage != Stage::Bare { fields += slot.stands * slot.theirs * (seed + (crop.hours[PLOUGHING] + crop.hours[SOWING]) * hour); }
+            if slot.stage != Stage::Bare { fields += slot.stands * slot.theirs * work; }
         }
     }
     s.worth = [beasts, ricks, fields, loft];
