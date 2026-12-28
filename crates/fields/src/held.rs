@@ -85,12 +85,12 @@ pub struct Small {
     /// How much it was when the town last talked of it.
     pub eaten_told: f32,
     /// Dry tonnes of hay and straw in their stacks, and of corn that they keep for the beasts.
-    /// None of it ever leaves the farmyard, so the books do not know of it. And tonnes of corn a day that they have to buy for them, if what
+    /// None of it ever leaves the farmyard, so the books do not know of it. And tonnes of corn a day that they have to buy for horses and cows, if what
     /// lies there is to last until there is new.
     pub rough: f32,
     pub bin: f32,
     pub lacks: f32,
-    pub fed: [f32; 2],
+    pub fed: [f32; 3],
     /// Million kilocalories of corn in their houses and ricks beyond the bread and the seed that they need until there is new
     /// corn: what a pig may have. Reckoned once a week.
     pub over: f32,
@@ -155,7 +155,7 @@ impl Small {
     pub fn new(lay: &Lay) -> Small {
         Small {
             got: [1.0; JOBS],
-            fed: [1.0; 2],
+            fed: [1.0; 3],
             ripe: vec![0.0; lay.crops.len()],
             ricks: vec![0.0; lay.crops.len()],
             seed: vec![0.0; lay.crops.len()],
@@ -329,12 +329,16 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         takes / wanted
     };
     let hay = serve(&mut s.rough, d.hay);
-    let corn = serve(&mut s.bin, d.corn);
-    s.fed = [hay, corn];
-    // What they have to buy each day if it is to last with what will still go into it from the ricks, and tomorrow's in any case.
+    // Horses and cows first. Whoever has less corn than they need until there is new, with what will still go into the bin from the ricks, buys for them. But nobody
+    // buys corn for a pig that he could have eaten himself: pigs and hens live on what is over then, and one that this does not feed goes to the butcher.
     let theirs = in_ricks(lay, &s);
     let comes = if theirs > 0.0 { ricks * (s.over / theirs).clamp(0.0, 1.0) } else { 0.0 };
-    s.lacks = ((d.corn * until - s.bin - comes) / until.max(1.0)).max(d.corn - s.bin).max(0.0);
+    let (graze, days) = ((d.corn - d.door).max(0.0), until.max(1.0));
+    let beyond = ((s.bin + comes) / days - graze).max(0.0);
+    let corn = serve(&mut s.bin, graze);
+    let door = if d.door > 1e-6 { serve(&mut s.bin, d.door.min(beyond)) * d.door.min(beyond) / d.door } else { 1.0 };
+    s.fed = [hay, corn, door];
+    s.lacks = (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0);
     // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
     s.rough *= 1.0 - 1.0 / (4.0 * year);
     let winter: f32 = lay.herds.iter().zip(&d.heads).map(|(k, n)| n * k.eats * k.grass).sum::<f32>() * 0.8;
@@ -349,7 +353,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         s.heads[h] = heads;
         if heads > 0.0 {
             work(&mut s, BEASTS, heads * herd.hours / year, if herd.milked { 1.0 } else { 0.0 });
-            let fed = hay * herd.grass + corn * tf.feeds[h] * (1.0 - herd.grass);
+            let fed = hay * herd.grass + if herd.shed { door } else { corn * tf.feeds[h] } * (1.0 - herd.grass);
             let gives = heads * tf.gives[h] / year * maths::lerp(crate::feed::GIVES_THIN, 1.0, fed as f64) as f32 * (0.3 + 0.7 * s.got[BEASTS]);
             for (k, n) in &herd.gives { from[1][*k as usize] += gives * n; }
             // The calf that is not kept is Sunday's dinner, or goes to the butcher.

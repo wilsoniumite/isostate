@@ -40,9 +40,10 @@ pub struct Side {
     /// Hand hours wanted for each job, and those of them on ground level enough for machines.
     pub need: [f32; JOBS],
     pub level: [f32; JOBS],
-    /// Dry tonnes wanted from the barn, in place of grass and as corn.
+    /// Dry tonnes wanted from the barn, in place of grass and as corn; and of that corn what pigs and hens want beyond what they find at the door.
     pub hay: f32,
     pub corn: f32,
+    pub door: f32,
     /// Dung from tracts that have no field to put it on.
     pub dung: f32,
     /// Tonnes reaped, by crop, and tonnes that stand ripe tonight.
@@ -124,6 +125,7 @@ impl Side {
         self.spare += o.spare;
         self.hay += o.hay;
         self.corn += o.corn;
+        self.door += o.door;
         self.dung += o.dung;
     }
     fn work(&mut self, job: usize, hours: f32, level: f32) {
@@ -292,7 +294,7 @@ struct Both<'a> {
     own: f32,
     cows: f32,
     got: [f32; JOBS],
-    fed: [f32; 2],
+    fed: [f32; 3],
 }
 
 impl<'a> Both<'a> {
@@ -608,6 +610,7 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
     let eaten = eaten + walked;
     sum.part(cows, grass - eaten, |x| &mut x.hay);
     sum.part(cows, corn, |x| &mut x.corn);
+    sum.part(cows, at_the_door - scraps, |x| &mut x.door);
     // Bitten to the ground the turf goes, and it is slow to come back.
     if ha > 0.0 && live.sward < r.worn {
         live.turf = (live.turf - r.heals * 2.0 * (1.0 - live.sward / r.worn)).max(0.05);
@@ -616,7 +619,7 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
     }
     // How well each kind is fed. A mare gets nothing of what the hens find at the door.
     let part = |of: f32, all: f32| if all > 0.0 { (of / all).min(1.0) } else { 1.0 };
-    let (on_grass, at_door) = (part(eaten + (grass - eaten) * both.fed[0], grass), part(scraps + (at_the_door - scraps) * both.fed[1], at_the_door));
+    let (on_grass, at_door) = (part(eaten + (grass - eaten) * both.fed[0], grass), part(scraps + (at_the_door - scraps) * both.fed[2], at_the_door));
 
     let mut dung = 0.0;
     for h in live.herds.iter_mut().filter(|h| h.kind != NONE) {

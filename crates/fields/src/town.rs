@@ -194,8 +194,8 @@ pub struct TownFarm {
     /// Dry tonnes of what would have spoiled that lie in the troughs.
     pub slops: f32,
     /// Share of the hay and of the corn that the beasts wanted and got, and dry tonnes of
-    /// corn that they want in a day.
-    pub fed: [f32; 2],
+    /// corn that they want in a day. Of the corn first those that live on grass, and then pigs and hens.
+    pub fed: [f32; 3],
     pub corn_a_day: f32,
     /// Dry tonnes of each kind of it that are to be had, in the order of [`Lay::corn`] ([`crate::feed::to_be_had`]).
     pub fodder: Vec<f32>,
@@ -350,7 +350,7 @@ impl TownFarm {
             parts: [1.0; JOBS],
             drawn: [1.0; JOBS],
             kept: 1.0,
-            fed: [1.0; 2],
+            fed: [1.0; 3],
             small: Small::new(lay),
             trust: Default::default(),
             lived: Default::default(),
@@ -660,7 +660,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let fed = if d.corn > 0.0 { of_it / d.corn } else { 0.0 };
     let hay = serve(tf, &lay.rough, d.hay, &mut eaten);
     let corn = fed + (1.0 - fed) * serve(tf, &lay.corn, d.corn * (1.0 - fed), &mut eaten);
-    // What the beasts of the families lack that are worth it comes out of the same barn, or from the market through it, into their bins. They owe for it, as for
+    // What the horses and cows of the families lack that are worth it comes out of the same barn, or from the market through it, into their bins. They owe for it, as for
     // the days of the teams, and pay at the threshing.
     let had = eaten.clone();
     let bought = tf.small.lacks * serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
@@ -668,7 +668,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     (tf.small.bin, tf.small.owes) = (tf.small.bin + bought, tf.small.owes + costs as f32);
     tf.account.took(lay, Way::Fed, &before, &eaten);
     // What the barn gave today is what they have in them tomorrow.
-    tf.fed = [hay, corn];
+    tf.fed = [hay, corn, corn];
 
     // The herds
     let mut all = 0.0;
@@ -745,7 +745,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
         for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }
     }
-    if all <= 0.0 { tf.fed = [1.0; 2]; }
+    if all <= 0.0 { tf.fed = [1.0; 3]; }
     if let Some(k) = lay.ids.manure.filter(|k| tf.price(*k) > tf.road as f64) { comes[k as usize] += d.dung; }
 
     // Out of the woods

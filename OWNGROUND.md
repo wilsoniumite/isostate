@@ -30,8 +30,8 @@ in is divided by `own`.
   there first, buy what is lacking, and sell a part each week of what will be left over at the next
   harvest. Whoever lives from a field sows his bread first.
 - **Hay, straw, the beasts' corn** never leave the yard. The beasts get corn of what is over when the house has its bread and
-  seed until there is new corn, as much as they need until then and are worth. What is lacking they have from the great farm's barn and
-  owe for it.
+  seed until there is new corn, as much as they need until then and are worth, horses and cows first. What those lack they have from the great
+  farm's barn and owe for it; the pig lives on what is over, or goes to the butcher.
 
 ## Who gets the ground
 
