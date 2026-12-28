@@ -1738,8 +1738,10 @@ fn houses_to_let() -> Result<String, String> {
     for (_, p) in world.board().projects_alive() { if let board::ProjectWhat::Homes { build, street: Some(s), count, .. } = p.what && !p.is_over() { takes(s, build, count); } }
     let full = |id: StreetId| { let s = &world.land().streets[id]; s.line.length_m() * s.plan.sides() as f64 * 1.8 };
     if let Some((id, m)) = fronts.iter().find(|(id, m)| **m > full(**id) + 20.0) { return Err(format!("the houses along street {} want {m:.0} m of front, where {:.0} m are the most that it has", id.0, full(*id))); }
-    // There are ten lanes for each street, and a room in the streets lets for more: whoever has coin builds where it brings most, and not wherever there is a plot.
-    if rooms[0] < rooms[1] { return Err(format!("{:.0} rooms were begun in the streets of the towns and {:.0} in the lanes, where they let for less", rooms[0], rooms[1])); }
+    // There are ten lanes for each street, and a room in the streets lets for more. Whoever has coin builds where it brings most, and not wherever there is a plot: so for each room that
+    // stands more are begun in the streets than in the lanes.
+    let there = world.board().towns_alive().fold([0.0f64; 2], |s, (_, t)| [s[0] + t.rooms.saturating_sub(t.lane_rooms) as f64, s[1] + t.lane_rooms as f64]);
+    if rooms[0] * there[1] < rooms[1] * there[0] { return Err(format!("{:.0} rooms were begun in the streets of the towns beside {:.0} that stand there, and {:.0} in the lanes beside {:.0}, where they let for less", rooms[0], there[0], rooms[1], there[1])); }
     let pays = world.rooms_pay();
     if let Some((town, x)) = pays.iter().find(|(_, x)| x.counted < 0.99 * (x.rising + x.still + x.waiting)) { return Err(format!("in {} {:.0} rooms are going up, and builders count with {:.0}", world.board().towns[*town].name, x.rising + x.still + x.waiting, x.counted)); }
     Ok(format!("{begun} houses begun in four months, {stand} of them finished; {:.0} rooms in the streets and {:.0} in the lanes", rooms[0], rooms[1]))
