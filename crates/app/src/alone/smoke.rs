@@ -1792,7 +1792,8 @@ fn by_their_work() -> Result<String, String> {
     if there <= out { return Err(format!("of those with work in the town {:.0} in 100 live there, and of those with work on the land {:.0}", there * 100.0, out * 100.0)); }
     let mut said = Vec::new();
     for (id, t) in board.towns_alive().filter(|(_, t)| t.people > 1000) {
-        let rents = [facts::RoomKind::Home, facts::RoomKind::Lane].map(|k| board.wares[(id, facts.ware(facts::Ware::Room(k)))].price);
+        // What rooms were let for in the month: on one market day of a full town it happens that none finds a new tenant.
+        let rents = [facts::RoomKind::Home, facts::RoomKind::Lane].map(|k| board.wares[(id, facts.ware(facts::Ware::Room(k)))].going);
         let [Some(street), Some(lane)] = rents else { return Err(format!("in {} a room in the streets lets for {:?} and one in a village for {:?}", t.name, rents[0], rents[1])) };
         said.push(street.to_f64() / lane.to_f64());
     }
