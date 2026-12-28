@@ -74,20 +74,26 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
     for (id, ore) in ores.iter().filter(|(_, o)| !o.is_old()) {
         let good = &look.facts.goods[ore.good];
         let weight = good.weight_t.max(1e-9);
-        let ware = look.facts.find.good_ware[ore.good];
         // Several ores can be sold as the same good: whoever has one does without the other.
         let same = |table: &Table<OreId, f64>| ores.iter().filter(|(_, o)| o.good == ore.good).map(|(o, _)| table[o]).sum::<f64>();
-        let (mut lacking, mut given) = (0.0, None::<Price>);
+        // Whoever asks for coal asks for what is dug as black coal, and has never heard of the difference.
+        let sold_as: Vec<(GoodId, f64)> = std::iter::once((ore.good, 1.0)).chain(as_it_is(look, ore.good)).collect();
+        // Tonnes a year for which somebody would give something, and pounds for all of them. What is dug fetches what is paid, and what is lacking in a town as much as those would give
+        // who go without it there ([`judging::would_pay`]): one who lacks a sack says nothing of what a thousand tonnes would fetch.
+        let (mut lacking, mut worth) = (0.0, [0.0; 2]);
+        if let Some(p) = crate::seen::price(look, ore.good) { worth = [same(&dug), same(&dug) * p / weight]; }
         for (t, _) in look.board.towns_alive() {
             let row = crate::row(&look.board.wares, t);
-            let Some(w) = row.get(ware.index()) else { continue };
-            lacking += w.lacking_here().to_f64();
-            given = given.max(w.turned_away);
-            // Whoever asks for coal asks for what is dug as black coal, and has never heard of the difference.
-            for (becomes, part) in as_it_is(look, ore.good) { lacking += row.get(look.facts.find.good_ware[becomes].index()).map_or(0.0, |w| w.lacking_here().to_f64() * part); }
+            for (good, part) in &sold_as {
+                let Some(w) = row.get(look.facts.find.good_ware[*good].index()).filter(|w| w.lacking_here().is_some()) else { continue };
+                let tonnes = w.lacking_here().to_f64() * part * 12.0 * weight;
+                lacking += tonnes;
+                let Some((pounds, _)) = judging::would_pay(w.users_offer.map(Price::to_f64), w.was(cost::to_have(look, t, *good))) else { continue };
+                worth = [worth[0] + tonnes, worth[1] + tonnes * pounds / (part * weight).max(1e-9)];
+            }
         }
-        let need = same(&dug) + lacking * 12.0 * weight;
-        let priced = given.map(Price::to_f64).or_else(|| crate::seen::price(look, ore.good)).map(|p| p / weight);
+        let need = same(&dug) + lacking;
+        let priced = (worth[0] > 0.0).then(|| worth[1] / worth[0]);
         let (price, need_t) = if need > 0.0 {
             let years = same(&sight) / need;
             let enough = look.given(&ENOUGH_YEARS);
