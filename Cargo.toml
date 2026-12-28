@@ -29,6 +29,7 @@ towns = { path = "crates/towns" }
 banks = { path = "crates/banks" }
 state = { path = "crates/state" }
 knowing = { path = "crates/knowing" }
+first_day = { path = "crates/first_day" }
 world = { path = "crates/world" }
 record = { path = "crates/record" }
 game = { path = "crates/game" }

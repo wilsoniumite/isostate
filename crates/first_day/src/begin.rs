@@ -11,17 +11,13 @@
 //! its evening goes on until purses are full, houses have owners and tenants, and everybody is
 //! at work for whom the plan has a place (`standing`, `TREATIES.md`, 112).
 
-use crate::day::Bench;
-use crate::given::{OPEN_SEA, REMEMBERED};
-use crate::kept::Ground;
-use crate::paid::Passed;
-use crate::parts::take_calls;
-use crate::wares::Figures;
-use crate::{Parts, Stopped, Waiting, World};
-use base::calendar::DAYS_IN_YEAR;
+use crate::given::OPEN_SEA;
+use crate::laid::{lay_quays_of_old, lay_ways_since};
+use crate::standing::standing_jobs;
+use crate::usual::OldYear;
+use crate::{Drawn, Eve, Evening, LetGo, Waiting};
 use base::*;
-use board::{Beginning, Board, Done, Opening};
-use books::Books;
+use board::{Beginning, Board, Opening};
 use facts::{Catalogue, Ware};
 use land::Land;
 use planet::{Planet, Region};
@@ -35,8 +31,6 @@ const WATER: f32 = 0.29;
 const PLANNING: f32 = 0.30;
 const PRICES: f32 = 0.46;
 const OPENING: f32 = 0.93;
-/// And where years are lived beforehand they take most of the time, so all of that is no more than this.
-const LIVING: f32 = 0.22;
 
 /// How often households, makers and farmers are asked at the most what they would use and grow. It ends
 /// when three times running there was as much of all that the land gives as is wanted, but for so small a part of it. And
@@ -74,27 +68,22 @@ const CLOSES: usize = 10;
 const CLOSED: usize = 3;
 
 /// Whoever waits, and what they are told.
-struct Told<'a> { waiting: &'a dyn Waiting, day: Day, laid_out: f32 }
+struct Told<'a> { waiting: &'a dyn Waiting }
 
 impl Told<'_> {
-    /// The same, by how far along the laying out is.
-    fn laying(&self, said: Said, share: f32) -> Result<(), Stopped> { self.next(said, share * self.laid_out) }
-
-    /// Says what comes next. An error if nobody waits any more.
-    fn next(&self, said: Said, share: f32) -> Result<(), Stopped> {
-        if self.waiting.stop() {
-            return Err(Stopped { day: self.day, faults: Vec::new(), others: vec![Stopped::LET_GO.to_string()] });
-        }
+    /// Says what comes next, and how far along the laying out is. An error if nobody waits any more.
+    fn laying(&self, said: Said, share: f32) -> Result<(), LetGo> {
+        if self.waiting.stop() { return Err(LetGo); }
         self.waiting.stage(said, share);
         Ok(())
     }
 }
 
-pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<World, Stopped> {
-    let days = beginning.years_before.max(0) * DAYS_IN_YEAR;
+/// Cuts the land, draws the old country, thinks its first day out and lays it out. `W` lives on from there.
+pub fn begin<W: Evening>(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beginning: &Beginning, givens: Givens, waiting: &dyn Waiting) -> Result<W, LetGo> {
     // The day before the first that is lived.
     let day = beginning.eve();
-    let mut told = Told { waiting, day, laid_out: if days > 0 { LIVING } else { 1.0 } };
+    let told = Told { waiting };
 
     told.laying(Said::new("world.begin.cutting"), CUTTING)?;
     let land = { let _step = watch!("land cut"); Land::cut(planet, region, &facts) };
@@ -120,11 +109,9 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
     drop(drawn);
 
     let towns = opening.towns.len();
-    let mut world = World {
+    let mut world = W::of(Drawn {
         seed: beginning.seed,
         day,
-        ground: Arc::new(Ground { land: land.clone(), facts: Arc::clone(&facts) }),
-        books: Books::new(&facts),
         board: Board {
             // As if it had been written last night, though there is little on it yet.
             day: day - 1i32,
@@ -132,82 +119,53 @@ pub(crate) fn begin(planet: &Planet, region: &Region, facts: Arc<Catalogue>, beg
             costs: Cross::new(towns, facts.goods.len()),
             ..Board::default()
         },
-        coin: Passed::new(facts.wares.len()),
-        figures: Figures::default(),
         facts,
         givens,
         land,
         ways,
-        parts: Parts::default(),
-        calls: Vec::new(),
-        carried: Vec::new(),
-        changed: Vec::new(),
-        heaps: Default::default(),
-        ledger: Default::default(),
-        before: Vec::new(),
-        bench: Bench::default(),
-    };
-    world.figures.make_room(towns, &world.facts);
+    });
+    let mut eve = world.eve();
     // While the first day is being thought out its towns stand on the board already, with what is
     // known in them, so that everybody's sums are those of later days.
-    world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
-    world.what_is_known(&opening);
+    eve.board.towns = Table::from_vec(towns::lines(&eve.land, &opening));
+    eve.what_is_known(&opening);
     // The mint stood long before the first day, and its price is known to everybody who has silver or thinks of digging some.
-    if beginning.start != board::Start::NewLand { world.board.treasury.mint = state::mints(&world.givens, &world.facts); }
-    world.dig_of_old(&mut opening);
+    if beginning.start != board::Start::NewLand { eve.board.treasury.mint = state::mints(&eve.givens, &eve.facts); }
+    eve.dig_of_old(&mut opening);
     if later {
         // How many hands the land needs is known only when the year has been thought through once, and
         // so is how many live in towns. Through to its end: while the fields do not feed the country yet they
         // need hardly a hand, and everybody would be sent to town. Then the towns are drawn, and the plan goes on
         // for those from where it stood.
         let half = maths::lerp(PRICES as f64, OPENING as f64, 0.4) as f32;
-        let found = world.think_out(&mut opening, &peopled, None, [PRICES, half], &told)?;
+        let found = eve.think_out(&mut opening, &peopled, None, [PRICES, half], &told)?;
         told.laying(Said::new("world.begin.moving"), half)?;
         // How dangerous life is there is known only now, and with it how many people the years between have left.
-        opening.past.people = peopled.with(&world.givens, found.danger).1;
-        let (in_towns, pits) = world.who_goes_to_town(&opening);
-        towns::settle_later(&world.land, &world.facts, &world.givens, &harvest, chance, in_towns, &pits, &mut opening);
-        world.board.towns = Table::from_vec(towns::lines(&world.land, &opening));
-        world.draw_towns(&mut opening);
+        opening.past.people = peopled.with(&eve.givens, found.danger).1;
+        let (in_towns, pits) = eve.who_goes_to_town(&opening);
+        towns::settle_later(&eve.land, &eve.facts, &eve.givens, &harvest, chance, in_towns, &pits, &mut opening);
+        eve.board.towns = Table::from_vec(towns::lines(&eve.land, &opening));
+        eve.draw_towns(&mut opening);
         // By now it is known what a house costs, and so what a room lets for. The rest of the plan is made for those rents.
-        world.rooms_let_for(&opening);
-        world.think_out(&mut opening, &peopled, Some(found), [half, OPENING], &told)?;
+        eve.rooms_let_for(&opening);
+        eve.think_out(&mut opening, &peopled, Some(found), [half, OPENING], &told)?;
     } else {
-        world.draw_towns(&mut opening);
-        world.think_out(&mut opening, &peopled, None, [PRICES, OPENING], &told)?;
+        eve.draw_towns(&mut opening);
+        eve.think_out(&mut opening, &peopled, None, [PRICES, OPENING], &told)?;
     }
 
     told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
-    world.lay_out(&opening);
-    world.lay_ways_of_old();
+    lay_out(&mut world, &opening);
+    world.eve().lay_ways_of_old();
     if beginning.is_later() {
-        world.date_the_fields(&opening);
+        world.eve().date_the_fields(&opening);
         told.laying(Said::new("world.begin.ways"), OPENING + (1.0 - OPENING) * 0.4)?;
-        world.lay_ways_since(&opening);
+        lay_ways_since(&mut world, &opening);
     } else {
-        world.lay_quays_of_old(&opening);
+        lay_quays_of_old(&mut world, &opening);
     }
-    world.bench.planned = std::mem::take(&mut opening.year);
-    world.bench.past = std::mem::take(&mut opening.past);
-
-    let least = world.givens.get(&REMEMBERED) as f32;
-    let mut before: Vec<_> = std::mem::take(&mut world.before);
-    for n in 0..days {
-        // A word every month: often enough to see it move, and to be let go of soon.
-        if n % 30 == 0 {
-            let share = LIVING + (1.0 - LIVING) * n as f32 / days as f32;
-            told.day = world.day;
-            told.next(Said::new("world.begin.living").with(Arg::Year((world.day + 1).year())), share)?;
-        }
-        before.append(&mut world.live(&[])?.happenings);
-        // Kept short as it grows, since most of it is small.
-        if n % DAYS_IN_YEAR == 0 {
-            before.retain(|h| h.weight >= least);
-        }
-    }
-    before.retain(|h| h.weight >= least);
-    world.before = before;
-    waiting.stage(Said::new("world.begin.ready"), 1.0);
+    let eve = world.eve();
+    (*eve.planned, *eve.past) = (std::mem::take(&mut opening.year), std::mem::take(&mut opening.past));
     Ok(world)
 }
 
@@ -219,7 +177,7 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 /// How far the plan has got: by how many hours a tonne off the land is dearer in each town than in the middle of them; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
 /// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
-/// country it costs there, if it cannot be sent ([`World::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
+/// country it costs there, if it cannot be sent ([`Eve::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
 struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
@@ -246,7 +204,7 @@ fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64, tried: usize) 
     maths::exp((off * *pace).clamp(-AT_ONCE, AT_ONCE))
 }
 
-impl World {
+impl Eve<'_> {
     /// Of what somebody always pays for, at one price however much is brought, an old country has long dug all that lies where it pays
     /// ([`works::dug_of_old`]): at the prices of the first day, before the plan of the year goes into every town and season. What is gone is gone from
     /// the land before anybody plans anything.
@@ -283,7 +241,7 @@ impl World {
     ///
     /// `from` is where the plan stood when it was thought out before the people were parted between the
     /// towns and the land.
-    fn think_out(&mut self, opening: &mut Opening, peopled: &crate::between::Peopled, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<Found, Stopped> {
+    fn think_out(&mut self, opening: &mut Opening, peopled: &crate::between::Peopled, from: Option<Found>, bar: [f32; 2], told: &Told) -> Result<Found, LetGo> {
         told.laying(Said::new("world.begin.prices"), bar[0])?;
         let _step = watch!("first day thought out");
         let goods = self.facts.goods.len();
@@ -310,7 +268,7 @@ impl World {
         if opening.past.ages.is_empty() { opening.past.ages = peopled.with(&self.givens, people::USUAL).0.ages(); }
         let (mut country, mut year) = {
             let look = look!(self);
-            (fields::Country::draw(&look, opening), works::OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
+            (fields::Country::draw(&look, opening), OldYear::begin(&look, opening, &people::Folk::of(&look, opening)))
         };
         // Nobody digs an ore that lies nowhere here. If it comes out of another ore it costs the sorting of
         // that one, however little of it there is, and not what a pit would cost that nobody has: at
@@ -339,7 +297,7 @@ impl World {
         // How far each price goes at once, and which way it went last.
         let (mut pace, mut went) = (vec![SCARCE; goods], vec![0.0f64; goods]);
         let mut lately: Vec<Option<f64>> = fetch.iter().map(|f| f.filter(|h| *h > 0.0).map(maths::ln)).collect();
-        let sums = |year: &works::OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
+        let sums = |year: &OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
         let was = people::an_hour_was_worth(opening.beginning.as_of() as f64);
@@ -445,7 +403,7 @@ impl World {
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
     /// from that, for it is not to be had either.
     #[allow(clippy::too_many_arguments)]
-    fn leave_out(&mut self, country: &mut fields::Country, year: &works::OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, apart: &[f64], never: &mut [bool], fetch: &[Option<f64>], ground: &[GoodId]) {
+    fn leave_out(&mut self, country: &mut fields::Country, year: &OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, apart: &[f64], never: &mut [bool], fetch: &[Option<f64>], ground: &[GoodId]) {
         loop {
             let bears: Vec<bool> = country.bears(&look!(self)).into_iter().zip(vain).map(|(bears, vain)| bears && *vain < IN_VAIN).collect();
             let lost = {
@@ -490,7 +448,7 @@ impl World {
     /// What is dug costs in each town what it costs to bring it there.
     /// Where there is too little of it for everybody it costs what they will give. Tells what the
     /// digging and the cart alone come to, in hours, on the mean of the towns; nought for the rest.
-    fn put_dug(&mut self, year: &works::OldYear, opening: &Opening, fetch: &[Option<f64>]) -> Vec<f64> {
+    fn put_dug(&mut self, year: &OldYear, opening: &Opening, fetch: &[Option<f64>]) -> Vec<f64> {
         let _step = watch!("first day thought out/what is dug");
         let dug = {
             let look = look!(self);
@@ -512,9 +470,9 @@ impl World {
         least
     }
 
-    /// Current and gas fetch in each town what they cost there, by the ways in which works make them there ([`works::OldYear::made_at`]).
+    /// Current and gas fetch in each town what they cost there, by the ways in which works make them there ([`OldYear::made_at`]).
     ///
-    /// The first prices are those of the cheapest way in the whole country ([`World::put_worth`]), with coal at the mouth of the pit. In 1900 current stood in every town at what it
+    /// The first prices are those of the cheapest way in the whole country ([`Eve::put_worth`]), with coal at the mouth of the pit. In 1900 current stood in every town at what it
     /// cost beside the coal mine. Where wood and peat were burnt for it, it cost twice that, so on the first morning two power stations in three stood still, and with them within
     /// weeks whoever lacked current.
     fn put_made(&mut self, dearer: &[Vec<f64>], fetch: &[Option<f64>]) {
@@ -532,7 +490,7 @@ impl World {
 
     /// Goes a part of the way to what the plan says that each thing costs where it is made, since that was reckoned with the last prices of all that goes into it. Tells how
     /// far off they still are: by worth, on the mean of all that is wanted.
-    fn made_dearer(&self, year: &works::OldYear, dearer: &mut [Vec<f64>], fetch: &[Option<f64>], wanted: &[f64]) -> f64 {
+    fn made_dearer(&self, year: &OldYear, dearer: &mut [Vec<f64>], fetch: &[Option<f64>], wanted: &[f64]) -> f64 {
         let (mut off, mut all) = (0.0, 0.0);
         for (t, (row, costs)) in dearer.iter_mut().zip(year.made_at()).enumerate() {
             for (g, times) in row.iter_mut().enumerate() {
@@ -720,35 +678,29 @@ impl World {
             self.figures.guess(town, *ware, price);
         }
     }
+}
 
-    /// Opens every part, carries out what they ask for and lets them hear of it.
-    fn lay_out(&mut self, opening: &Opening) {
-        let _all = watch!("laying out");
-        let (parts, mut trays) = {
-            let _step = watch!("laying out/parts opened");
-            let look = look!(self);
-            Parts::open(&look, opening)
-        };
-        let _step = watch!("laying out/first evening");
-        self.parts = parts;
-        self.usual_months(opening);
-        // From tonight on `towns` writes them itself.
-        self.board.towns = Table::default();
-        let mut news = Vec::new();
-        let mut tomorrow = Vec::new();
-        take_calls(&mut trays, &mut tomorrow);
-        trays.iter_mut().for_each(|t| news.append(&mut t.tells));
-        let mut done = Done::default();
-        self.carry_out(&mut trays, &mut done);
-        self.evening(done, tomorrow, &mut news, true);
-        // The purses are open now. What everybody puts into them, and the houses and yards that
-        // were asked for when the streets lay there, is carried out on the same evening.
-        self.once_more(&mut news);
-        // Then it is known who lives from property, and the houses that belong to them go up. The small shops have their masters now, and on
-        // the round after that these are in them, so that hands are hired only for what they do not do themselves.
-        self.once_more(&mut news);
-        self.once_more(&mut news);
-        self.standing_jobs(opening, &mut news);
-        self.before = news;
-    }
+/// Opens every part, carries out what they ask for and lets them hear of it.
+fn lay_out<W: Evening>(world: &mut W, opening: &Opening) {
+    let _all = watch!("laying out");
+    let trays = {
+        let _step = watch!("laying out/parts opened");
+        world.open(opening)
+    };
+    let _step = watch!("laying out/first evening");
+    let mut eve = world.eve();
+    eve.usual_months(opening);
+    // From tonight on `towns` writes them itself.
+    eve.board.towns = Table::default();
+    let mut news = Vec::new();
+    world.round(trays, Vec::new(), &mut news);
+    // The purses are open now. What everybody puts into them, and the houses and yards that
+    // were asked for when the streets lay there, is carried out on the same evening.
+    world.round(Vec::new(), Vec::new(), &mut news);
+    // Then it is known who lives from property, and the houses that belong to them go up. The small shops have their masters now, and on
+    // the round after that these are in them, so that hands are hired only for what they do not do themselves.
+    world.round(Vec::new(), Vec::new(), &mut news);
+    world.round(Vec::new(), Vec::new(), &mut news);
+    standing_jobs(world, opening, &mut news);
+    *world.eve().before = news;
 }

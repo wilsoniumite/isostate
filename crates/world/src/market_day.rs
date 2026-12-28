@@ -22,7 +22,7 @@
 
 use crate::World;
 use crate::joined;
-use crate::paid::{Crowd, key_of};
+use crate::paid::Crowd;
 use crate::wares::Met;
 use base::*;
 use board::{Board, Done, Look, Received, TradeDone, Tray, Who};
@@ -505,7 +505,7 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
         // Paid for in one sum on the last day.
         Ware::Good(good) => (MONTH, Terms::Trust { owed: Coin(p.amount.0), good, backs: Vec::new() }),
     };
-    let key = key_of(board, p.bid.who).and(key_of(board, p.ask.who).0).and(ware.0 as u64).and(day.0 as i64 as u64).and(p.amount.0 as u64);
+    let key = board.key_of(p.bid.who).and(board.key_of(p.ask.who).0).and(ware.0 as u64).and(day.0 as i64 as u64).and(p.amount.0 as u64);
     Some(Deal {
         key,
         from: p.bid.who,

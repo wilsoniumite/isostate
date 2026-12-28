@@ -25,5 +25,6 @@ towns = { workspace = true }
 banks = { workspace = true }
 state = { workspace = true }
 knowing = { workspace = true }
+first_day = { workspace = true }
 serde = { workspace = true }
 rayon = { workspace = true }

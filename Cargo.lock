@@ -762,6 +762,32 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4bdf85a5bc8b49a7a104626cda0d7687a65acf630529b5486b88f92a0d1160c1"
 
 [[package]]
+name = "first_day"
+version = "0.17.1"
+dependencies = [
+ "base",
+ "board",
+ "books",
+ "building",
+ "cost",
+ "facts",
+ "fields",
+ "judging",
+ "knowing",
+ "land",
+ "market",
+ "matter",
+ "people",
+ "planet",
+ "rayon",
+ "state",
+ "towns",
+ "trade",
+ "ways",
+ "works",
+]
+
+[[package]]
 name = "flate2"
 version = "1.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3763,6 +3789,7 @@ dependencies = [
  "cost",
  "facts",
  "fields",
+ "first_day",
  "judging",
  "knowing",
  "land",
