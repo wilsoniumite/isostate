@@ -1288,7 +1288,7 @@
 "tip.folk.income" = "Pounds a year for each head, children counted."
 "folk.idle" = "Jobless"
 "tip.folk.idle" = "The share of those who look for work and find none."
-"folk.land_counts" = "Farming families also spin, weave and work for others, so there are more of them than there is farm work."
+"folk.land_counts" = "The first counts families, the second counts hours. Farmers also spin and weave, and many weavers dig a garden or keep a cow."
 "folk.from" = "Where income comes from"
 "tip.folk.from" = "Wages, business, rent, shares and relief, as parts of all that people get in a year."
 "folk.wants" = "Needs met"

@@ -830,7 +830,7 @@
 "measure.land_farmed_share" = "Share of land under farming"
 "tip.measure.land_farmed_share" = "Of all dry land in the region, the share that is field, meadow, enclosed pasture or orchard."
 "measure.land_people" = "People living off the land"
-"tip.measure.land_people" = "Families of farmers and farm hands, with their children. Many of them also spin, weave or work elsewhere, so this is more than the work on the land."
+"tip.measure.land_people" = "Families of farmers and farm hands, with their children. Many of them also spin, weave or work elsewhere: how much farm work is done says the share of hours."
 "measure.land_hours" = "Hours worked on the land"
 "tip.measure.land_hours" = "Hours a year that go to fields, animals and woods, on people's own land and for hire, whoever works them."
 "measure.land_hours_share" = "Farm work as a share of all work"
