@@ -17,15 +17,15 @@ use rayon::prelude::*;
 use std::time::Duration;
 
 /// Short sums to a year for each head, by the years that a country has been lived in. Measured on 28 December
-/// 2026 with the program of that day: planets 1, 2, 3, 5 and 7, 170 by 238 km, to 1760, and from there on by Stella's
-/// country, whose heads cost no more in 1854 than those of such a one after four years, once the cuts of `piece/late-day` are in.
+/// 2026: planets 1, 2, 3, 5 and 7, 170 by 238 km, to 1760. After four years a head costs no more from year to year (a
+/// small country to 1781), and in Stella's large one of 1854 it cost some third more.
 const A_HEAD: [(f64, f64); 4] = [(0.0, 0.0030), (1.0, 0.0038), (4.0, 0.0055), (100.0, 0.0070)];
 /// And for the land of a usual region with hardly anybody on it: woods, rivers and weather want their day too.
 const THE_LAND: f64 = 150.0;
 const ITS_KM2: f64 = 27_000.0;
 
 /// People to a square kilometre of an old country as full as England was in 1750, by its first year.
-const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 32.0), (1800.0, 38.0), (1850.0, 51.0), (1950.0, 109.0)];
+const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 32.0), (1800.0, 38.0), (1850.0, 51.0), (1950.0, 117.0)];
 /// So much of them a half settled one has. Its empty half is the poorer one.
 const HALF: f64 = 0.55;
 /// Who has landed on new land, before anybody else comes.

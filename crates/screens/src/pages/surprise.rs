@@ -170,6 +170,8 @@ impl State {
     pub(crate) fn surprise(&mut self, number: u64) {
         if self.facts().is_none() { return; }
         self.globe.settings = settings(number);
+        // Whatever size was chosen before: the same number is the same game for everybody.
+        self.globe.size = planet::Size::Usual;
         self.globe.name.clear();
         self.globe.planet = None;
         self.puts.insert("surprise.number".to_string(), number.to_string());
