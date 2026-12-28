@@ -27,16 +27,16 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
     let Some(tract) = ctx.look.board.towns.get(town.id).and_then(|l| ctx.look.land.tract_at(l.middle)) else { return };
     for g in groups.iter().filter(|g| g.kind.lives != LivesOn::Study) {
         let (Some(purse), Some(h)) = (g.purse, ctx.look.board.holds(g.id)) else { continue };
-        if h.owned <= 0.0 || g.roofs.street[1] >= 1.0 { continue; }
+        if h.owned <= 0.0 || g.sums.roofs.street[1] >= 1.0 { continue; }
         // Until there is new corn, or for half a year where nobody can say when that is.
         let left = if h.reaps == u16::MAX { 0.5 } else { (h.reaps as i32 - ctx.day.of_year() as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 / calendar::DAYS_IN_YEAR as f64 };
         let needs = town.shelf.bare * crate::purse::mouths(g) * left;
         // What lies in the loft and in the purse, and the wages of those of them who go out to work. What the field brings comes
         // when it is reaped.
-        let has = needs * (g.own.food as f64).min(1.0) + g.last_coin.to_f64().max(0.0) + (g.income[WAGES].max(0.0) as f64 * left);
+        let has = needs * (g.sums.own.food as f64).min(1.0) + g.sums.last_coin.to_f64().max(0.0) + (g.sums.income[WAGES].max(0.0) as f64 * left);
         let lacks = needs - has;
         // As long as there is something in the purse nobody goes to a lender.
-        let thin = g.hungry_months > 0.0 || g.poor || g.last_coin.to_f64() < g.drawer as f64;
+        let thin = g.means.hungry_months > 0.0 || g.habits.poor || g.sums.last_coin.to_f64() < g.sums.drawer as f64;
         if !thin || lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }

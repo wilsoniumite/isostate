@@ -71,23 +71,26 @@ pub(crate) struct Roofs {
     pub since: Option<Day>,
     /// Pounds a year that have to be paid on what stands on their houses, and what they are behind with.
     pub pays_off: f32,
-    /// The frost that they have slept out since the dead were last counted: a rate of dying in a year
-    /// ([`freezes`]) times the part of a year for which it held.
-    pub froze: f32,
 }
 
 impl Roofs {
     pub fn rooms(&self) -> f32 { self.farm[0] + self.street[0] }
-    /// So large a part of the houses on the farms goes along with its people, or stays.
+    /// So large a part of the houses goes along with its people, or stays. Both go on with the house that they were putting up, with what they
+    /// have ordered, and with where they sleep.
     pub fn keeps_part(&mut self, by: f32) {
-        for x in self.farm.iter_mut().chain(&mut self.street).chain([&mut self.wants, &mut self.of_masons, &mut self.pays_off, &mut self.raises, &mut self.mends, &mut self.put_in, &mut self.lodged, &mut self.out]) { *x *= by; }
+        let Roofs { farm, street, wants, raises, put_in, mends, of_masons, lodged, out, pays_off, builds: _, ordered: _, serves: _, since: _ } = self;
+        for x in farm.iter_mut().chain(street).chain([wants, of_masons, pays_off, raises, mends, put_in, lodged, out]) { *x *= by; }
     }
-    pub fn adds(&mut self, o: &Roofs) {
-        for (x, y) in self.farm.iter_mut().zip(o.farm).chain(self.street.iter_mut().zip(o.street)) { *x += y; }
-        for (x, y) in [(&mut self.wants, o.wants), (&mut self.of_masons, o.of_masons), (&mut self.put_in, o.put_in), (&mut self.lodged, o.lodged), (&mut self.out, o.out)] { *x += y; }
-        self.builds = self.builds.or(o.builds);
-        self.ordered = self.ordered.or(o.ordered);
-        self.since = match (self.since, o.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
+    /// They go on with one house, whichever of them had begun one. How many hours they give to it and to the old ones they say in their next week, and
+    /// how many of them live with a master; and what is to be paid on the houses is read in the books then.
+    pub fn joins(&mut self, theirs: &Roofs) {
+        let Roofs { farm, street, wants, put_in, of_masons, lodged, out, builds, ordered, since, raises: _, mends: _, pays_off: _, serves: _ } = self;
+        let t = theirs;
+        for (x, y) in farm.iter_mut().zip(t.farm).chain(street.iter_mut().zip(t.street)) { *x += y; }
+        for (x, y) in [(wants, t.wants), (of_masons, t.of_masons), (put_in, t.put_in), (lodged, t.lodged), (out, t.out)] { *x += y; }
+        *builds = builds.or(t.builds);
+        *ordered = ordered.or(t.ordered);
+        *since = match (*since, t.since) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) };
     }
     /// The farm goes to those who come after, and as large a part of the houses on it.
     pub fn farm_goes(&mut self, share: f32) -> [f32; 2] {
@@ -116,11 +119,11 @@ pub(crate) struct Farms {
 
 impl Group {
     /// The part of its people who sleep under a roof.
-    pub fn roofed(&self) -> f64 { 1.0 - (self.roofs.out as f64 / (self.heads() as f64).max(1.0)).clamp(0.0, 1.0) }
+    pub fn roofed(&self) -> f64 { 1.0 - (self.sums.roofs.out as f64 / (self.heads() as f64).max(1.0)).clamp(0.0, 1.0) }
 }
 
 /// Of the hearths of a group, the part that has no house of its own.
-pub(crate) fn tenants(g: &Group) -> f64 { (1.0 - (g.roofs.farm[1] + g.roofs.street[1]) as f64 / g.hearths().max(1e-6)).max(0.0) }
+pub(crate) fn tenants(g: &Group) -> f64 { (1.0 - (g.sums.roofs.farm[1] + g.sums.roofs.street[1]) as f64 / g.hearths().max(1e-6)).max(0.0) }
 
 /// Hearths that need a roof of their own: servants sleep where they serve.
 fn homes(ctx: &Ctx, g: &Group) -> f64 { g.hearths() * (1.0 - crate::servants::live_in(ctx, g)) }
@@ -137,7 +140,7 @@ pub(crate) fn day(ctx: &Ctx, town: &mut Town, groups: &mut [Group], out: &mut Ou
     f.recent.retain(|r| ctx.day - r.0 < IN_THE_BOOK);
     f.bought.retain(|r| ctx.day - r.0 < IN_THE_BOOK);
     let all = there.rooms + f.recent.iter().map(|r| r.1).sum::<f32>();
-    let lived: f32 = groups.iter().map(|g| g.roofs.farm[0]).sum();
+    let lived: f32 = groups.iter().map(|g| g.sums.roofs.farm[0]).sum();
     f.open = (all - lived).max(0.0);
     // Some have fallen, or the land they stand on sells elsewhere. When land has only just changed its
     // market its people are still on their way.
@@ -146,30 +149,30 @@ pub(crate) fn day(ctx: &Ctx, town: &mut Town, groups: &mut [Group], out: &mut Ou
     if f.over > SOME_DAYS {
         f.over = 0;
         let by = all / lived;
-        for g in groups.iter_mut().filter(|g| g.roofs.farm[0] > 0.0) {
-            let less = g.roofs.farm[0] * (1.0 - by);
-            g.roofs.farm_goes(1.0 - by);
-            (g.rooms, g.lasting) = ((g.rooms - less).max(0.0), (g.lasting - less).max(0.0));
-            g.touched = ctx.day;
+        for g in groups.iter_mut().filter(|g| g.sums.roofs.farm[0] > 0.0) {
+            let less = g.sums.roofs.farm[0] * (1.0 - by);
+            g.sums.roofs.farm_goes(1.0 - by);
+            (g.sums.rooms, g.sums.lasting) = ((g.sums.rooms - less).max(0.0), (g.sums.lasting - less).max(0.0));
+            g.days.touched = ctx.day;
         }
     }
     let (lie, takes_in) = (ctx.given(&LIE_IN_A_ROOM), ctx.given(&TAKES_IN));
     let (mut need, mut places, mut roofless) = (0.0, 0.0, 0.0);
     for g in groups.iter() {
         let n = sleeps(ctx, g);
-        need += (n - g.rooms as f64 * lie).max(0.0);
-        places += (g.rooms as f64 * takes_in - n).max(0.0);
-        roofless += g.roofs.out as f64;
+        need += (n - g.sums.rooms as f64 * lie).max(0.0);
+        places += (g.sums.rooms as f64 * takes_in - n).max(0.0);
+        roofless += g.sums.roofs.out as f64;
     }
     f.lodging = if need > 0.0 { (places / need).min(1.0) as f32 } else { 1.0 };
     if (ctx.day.0 + town.id.0 as i32).rem_euclid(7) == 3 && (lived > 0.0 || there.houses > 0.0) {
-        out.tray.call(Call::FarmsLivedIn { town: town.id, rooms: groups.iter().map(|g| g.roofs.farm[0]).sum() });
+        out.tray.call(Call::FarmsLivedIn { town: town.id, rooms: groups.iter().map(|g| g.sums.roofs.farm[0]).sum() });
     }
     // Said once in the autumn, when it begins to matter.
     let month = ctx.month.0;
     let cold = town.warmth[month].min(town.warmth[(month + 1) % 12]);
     const SOME: f64 = 20.0;
-    if roofless >= SOME && (cold as f64) < ctx.given(&NO_ROOF_FROM) / 2.0 && f.told.is_none_or(|d| ctx.day - d > 200) && !groups.iter().all(|g| ctx.day - g.since < 60) {
+    if roofless >= SOME && (cold as f64) < ctx.given(&NO_ROOF_FROM) / 2.0 && f.told.is_none_or(|d| ctx.day - d > 200) && !groups.iter().all(|g| ctx.day - g.days.since < 60) {
         f.told = Some(ctx.day);
         out.tray.tell(board::Happening {
             day: ctx.day,
@@ -187,7 +190,7 @@ pub(crate) fn day(ctx: &Ctx, town: &mut Town, groups: &mut [Group], out: &mut Ou
 /// and will have to leave within the weeks that a house takes to build.
 fn left_behind(ctx: &Ctx, town: TownId, g: &Group) -> f64 {
     let soon = ctx.day + (ctx.given(&LOOKS_AHEAD_DAYS) + 7.0 * ctx.given(&RAISES_WEEKS)) as i32;
-    g.leases.iter().map(|id| ctx.look.books.deal(*id)).filter(|d| d.until.is_some_and(|u| u <= soon)).map(|d| match d.terms {
+    g.holds.leases.iter().map(|id| ctx.look.books.deal(*id)).filter(|d| d.until.is_some_and(|u| u <= soon)).map(|d| match d.terms {
         Terms::Lease { what: Leased::Rooms { street, rooms }, .. } if ctx.look.land.streets.get(street).is_some_and(|s| s.town != town) => rooms as f64,
         _ => 0.0,
     }).sum()
@@ -203,7 +206,7 @@ fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 /// years, and the coin that each house takes, as far as what it needs from a shop is to be had.
 fn a_room(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64) -> (f64, f64) {
     let coin: f64 = c.buys.iter().map(|(good, n)| *n as f64 * asked(ctx, town.id, *good).unwrap_or(0.0)).sum();
-    let hour = (g.own.hour as f64).max(0.0);
+    let hour = (g.sums.own.hour as f64).max(0.0);
     let coin = coin + c.coin as f64;
     let whole = c.hours as f64 * hour + coin;
     ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
@@ -225,80 +228,80 @@ fn asked(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
 /// is putting up, and whether it would have another.
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let farmer = g.kind.lives == LivesOn::Land;
-    g.roofs.serves = crate::servants::live_in(ctx, g) as f32;
+    g.sums.roofs.serves = crate::servants::live_in(ctx, g) as f32;
     let homes = homes(ctx, g);
     let takes = |g: &mut Group, rooms: f32, houses: f32| {
         // One hearth has one house. A second cabin beside the first is a room more.
-        let all = (g.roofs.farm[1] + houses).min(g.roofs.farm[1].max(homes as f32));
-        g.roofs.farm = [g.roofs.farm[0] + rooms, all];
-        (g.rooms, g.lasting) = (g.rooms + rooms, g.lasting + rooms);
+        let all = (g.sums.roofs.farm[1] + houses).min(g.sums.roofs.farm[1].max(homes as f32));
+        g.sums.roofs.farm = [g.sums.roofs.farm[0] + rooms, all];
+        (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + rooms, g.sums.lasting + rooms);
     };
     // Children have gone and the old have died: whoever sets up a home finds the house.
-    if g.roofs.farm[1] as f64 > homes * 1.1 + 0.5 || (!farmer && g.roofs.farm[1] > 0.0) {
-        let stays = if farmer { (homes / g.roofs.farm[1] as f64) as f32 } else { 0.0 };
-        let goes = g.roofs.farm_goes(1.0 - stays);
-        (g.rooms, g.lasting) = ((g.rooms - goes[0]).max(0.0), (g.lasting - goes[0]).max(0.0));
+    if g.sums.roofs.farm[1] as f64 > homes * 1.1 + 0.5 || (!farmer && g.sums.roofs.farm[1] > 0.0) {
+        let stays = if farmer { (homes / g.sums.roofs.farm[1] as f64) as f32 } else { 0.0 };
+        let goes = g.sums.roofs.farm_goes(1.0 - stays);
+        (g.sums.rooms, g.sums.lasting) = ((g.sums.rooms - goes[0]).max(0.0), (g.sums.lasting - goes[0]).max(0.0));
         town.farms.open += goes[0];
     }
     // Families that have not a room each. First of all they take what stands empty on the land they farm.
-    let mut lack = (homes - g.rooms as f64).max(0.0);
+    let mut lack = (homes - g.sums.rooms as f64).max(0.0);
     let holds = farmer && ctx.look.board.holds(g.id).is_some_and(|h| h.all_ha() as f64 > 0.1 * homes);
-    let room = lack as f32 + g.roofs.wants;
+    let room = lack as f32 + g.sums.roofs.wants;
     if room > 0.0 && holds && town.farms.open >= 1.0 {
         let there = ctx.look.board.farm_homes.get(town.id).copied().unwrap_or_default();
         let each = if there.houses > 0.0 { (there.rooms / there.houses).max(1.0) } else { 1.0 };
         let houses = (room / each).min(town.farms.open / each);
         takes(g, houses * each, houses);
-        g.roofs.wants = (g.roofs.wants - (houses * each - lack as f32).max(0.0)).max(0.0);
+        g.sums.roofs.wants = (g.sums.roofs.wants - (houses * each - lack as f32).max(0.0)).max(0.0);
         town.farms.open -= houses * each;
-        lack = (homes - g.rooms as f64).max(0.0);
+        lack = (homes - g.sums.rooms as f64).max(0.0);
     }
 
     // Whoever is short of a roof has no time to compare: he looks for a room every week, and meanwhile builds.
     // Whoever has no ground builds only where nobody has a room to let: fewer stand empty than all who sleep
     // in the open here would fill, or he has looked for some weeks in vain.
     let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
-    let in_vain = g.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
+    let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
     let none_to_let = in_vain || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack));
     // Who still lives in the lane of a neighbouring district looks for his next room here, and where there is none
     // he does not wait until the lease is over.
-    if none_to_let { lack = lack.max(homes - g.rooms as f64 + left_behind(ctx, town.id, g)); }
+    if none_to_let { lack = lack.max(homes - g.sums.rooms as f64 + left_behind(ctx, town.id, g)); }
     let builds = holds || none_to_let;
     let month = ctx.month.0;
     let cabins = ctx.look.board.cabins.get(town.id).map_or(&[][..], |c| c);
     let can = |c: &&CabinLine| !(c.of_earth && frozen(town, month));
-    let coin = g.last_coin.to_f64().max(0.0);
+    let coin = g.sums.last_coin.to_f64().max(0.0);
     let pick = |g: &Group, c: &CabinLine| { let (a, coin) = a_room(ctx, town, g, c, c.years as f64); (a, coin / c.rooms.max(0.1) as f64) };
     // The best to live in that they can pay for; in need the one that stands soonest.
     let chosen = if !builds { None } else if lack > 0.05 {
         cabins.iter().filter(can).filter(|c| c.coin <= 0.0).min_by(|a, b| a.hours.total_cmp(&b.hours).then(a.build.cmp(&b.build)))
     } else {
-        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * g.roofs.wants.max(c.rooms) as f64 <= coin * 0.5).min_by(|a, b| (pick(g, a).0 + worse(ctx, town, a)).total_cmp(&(pick(g, b).0 + worse(ctx, town, b))).then(a.build.cmp(&b.build)))
+        cabins.iter().filter(can).filter(|c| c.coin <= 0.0 && pick(g, c).1 * g.sums.roofs.wants.max(c.rooms) as f64 <= coin * 0.5).min_by(|a, b| (pick(g, a).0 + worse(ctx, town, a)).total_cmp(&(pick(g, b).0 + worse(ctx, town, b))).then(a.build.cmp(&b.build)))
     };
     // Whoever has a roof looks once a year at all there is, what a mason would build among it.
     const GIVEN_UP: i32 = 3 * 365;
-    if g.roofs.ordered.is_some_and(|d| ctx.day - d > GIVEN_UP) { g.roofs.ordered = None; }
+    if g.sums.roofs.ordered.is_some_and(|d| ctx.day - d > GIVEN_UP) { g.sums.roofs.ordered = None; }
     if holds && lack <= 0.05 && ctx.luck(g.key, "a house of one's own").happens(7.0 / 365.0) {
-        g.roofs.wants = chosen.map_or(0.0, |c| wishes(ctx, town, g, c, homes)) as f32;
-        g.roofs.of_masons = masons(ctx, town, g, cabins, chosen, homes);
+        g.sums.roofs.wants = chosen.map_or(0.0, |c| wishes(ctx, town, g, c, homes)) as f32;
+        g.sums.roofs.of_masons = masons(ctx, town, g, cabins, chosen, homes);
     }
-    if g.roofs.of_masons >= 1.0 && g.roofs.ordered.is_none() && g.hungry_months <= 0.0 && !g.poor { orders(ctx, town, g, cabins, chosen, tray); }
+    if g.sums.roofs.of_masons >= 1.0 && g.sums.roofs.ordered.is_none() && g.means.hungry_months <= 0.0 && !g.habits.poor { orders(ctx, town, g, cabins, chosen, tray); }
 
     // The last week's work lies in the walls.
-    g.roofs.put_in += (g.roofs.raises - g.roofs.mends).max(0.0) * books::WORKING_DAYS as f32;
-    (g.roofs.raises, g.roofs.mends) = (0.0, 0.0);
-    let mut wants = (lack + g.roofs.wants as f64) / chosen.map_or(1.0, |c| c.rooms.max(1.0) as f64);
+    g.sums.roofs.put_in += (g.sums.roofs.raises - g.sums.roofs.mends).max(0.0) * books::WORKING_DAYS as f32;
+    (g.sums.roofs.raises, g.sums.roofs.mends) = (0.0, 0.0);
+    let mut wants = (lack + g.sums.roofs.wants as f64) / chosen.map_or(1.0, |c| c.rooms.max(1.0) as f64);
     if let Some(c) = chosen.filter(|_| wants > 0.02) {
         let each = c.hours.max(1.0);
-        let mut n = (g.roofs.put_in / each).floor();
+        let mut n = (g.sums.roofs.put_in / each).floor();
         n = n.min(wants.ceil() as f32);
         if n >= 1.0 {
-            g.roofs.put_in -= n * each;
-            g.roofs.wants = (g.roofs.wants - (n * c.rooms - lack as f32).max(0.0)).max(0.0);
+            g.sums.roofs.put_in -= n * each;
+            g.sums.roofs.wants = (g.sums.roofs.wants - (n * c.rooms - lack as f32).max(0.0)).max(0.0);
             wants = (wants - n as f64).max(0.0);
             if farmer { takes(g, n * c.rooms, n); } else {
-                g.roofs.street = [g.roofs.street[0] + n * c.rooms, g.roofs.street[1] + n];
-                (g.rooms, g.lasting) = (g.rooms + n * c.rooms, g.lasting + n * c.rooms);
+                g.sums.roofs.street = [g.sums.roofs.street[0] + n * c.rooms, g.sums.roofs.street[1] + n];
+                (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + n * c.rooms, g.sums.lasting + n * c.rooms);
             }
             if farmer { town.farms.recent.push((ctx.day, n * c.rooms)); }
             tray.call(Call::Cabins { by: g.id, town: town.id, build: c.build, material: c.material, count: n as u32 });
@@ -308,30 +311,30 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
                 if !used.is_empty() { tray.book(g.party(), TAG_ROOMS, BookAct::Run { store, takes: used, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Stands }); }
             }
         }
-        g.roofs.builds = Some(c.build);
+        g.sums.roofs.builds = Some(c.build);
         // Hours a day until all of them stand in some weeks; whoever sleeps in the open leaves the field for it.
-        let left = (wants * each as f64 - g.roofs.put_in as f64).max(0.0);
+        let left = (wants * each as f64 - g.sums.roofs.put_in as f64).max(0.0);
         let days = ctx.given(&RAISES_WEEKS) * books::WORKING_DAYS as f64;
         let [own, other] = g.free();
         let free = (own + other) as f64;
         let most = if lack > 0.05 { free * ctx.given(&ROOF_FIRST) } else { g.idle() * 0.5 };
-        g.roofs.raises = (left / days).min(most) as f32;
+        g.sums.roofs.raises = (left / days).min(most) as f32;
     } else {
-        g.roofs.builds = None;
-        if lack <= 0.0 && g.roofs.wants <= 0.0 { g.roofs.put_in = 0.0; }
+        g.sums.roofs.builds = None;
+        if lack <= 0.0 && g.sums.roofs.wants <= 0.0 { g.sums.roofs.put_in = 0.0; }
     }
     // What is their own they keep up by themselves, in the weeks that nobody needs.
     let keep = cabins.first().map_or(ctx.given(&KEEPS_UP), |c| c.keep as f64);
-    g.roofs.mends = ((g.roofs.farm[1] as f64 * keep / cost::WORK_DAYS).min(g.idle() * 0.5)) as f32;
-    g.roofs.raises += g.roofs.mends;
+    g.sums.roofs.mends = ((g.sums.roofs.farm[1] as f64 * keep / cost::WORK_DAYS).min(g.idle() * 0.5)) as f32;
+    g.sums.roofs.raises += g.sums.roofs.mends;
 
     // Who sleeps where.
-    let over = (sleeps(ctx, g) - g.rooms as f64 * ctx.given(&LIE_IN_A_ROOM)).max(0.0);
-    g.roofs.lodged = (over * town.farms.lodging as f64) as f32;
-    g.roofs.out = (over as f32 - g.roofs.lodged).max(0.0);
+    let over = (sleeps(ctx, g) - g.sums.rooms as f64 * ctx.given(&LIE_IN_A_ROOM)).max(0.0);
+    g.sums.roofs.lodged = (over * town.farms.lodging as f64) as f32;
+    g.sums.roofs.out = (over as f32 - g.sums.roofs.lodged).max(0.0);
     // The dead are counted once in two months, and by then most have a roof again. What the nights did stays.
-    g.roofs.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
-    if g.roofs.out < 1.0 { (g.roofs.out, g.roofs.since) = (0.0, None); } else if g.roofs.since.is_none() { g.roofs.since = Some(ctx.day); }
+    g.means.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
+    if g.sums.roofs.out < 1.0 { (g.sums.roofs.out, g.sums.roofs.since) = (0.0, None); } else if g.sums.roofs.since.is_none() { g.sums.roofs.since = Some(ctx.day); }
 
     is_put_out(ctx, town, g, tray);
     house_in_the_street(ctx, town, g, homes, tray);
@@ -344,14 +347,14 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
 fn masons(ctx: &Ctx, town: &Town, g: &Group, cabins: &[CabinLine], by_hand: Option<&CabinLine>, homes: f64) -> f32 {
     let Some((c, _)) = of_a_mason(ctx, town, g, cabins, by_hand) else { return 0.0 };
     let theirs = ctx.look.board.holds(g.id).map_or(0.0, |h| ((h.owned + h.stakes) / h.all_ha().max(1e-6)).clamp(0.0, 1.0) as f64);
-    let small = (homes * ctx.given(&HOUSE_ROOMS) - g.roofs.rooms() as f64).max(0.0) / c.rooms.max(0.1) as f64;
+    let small = (homes * ctx.given(&HOUSE_ROOMS) - g.sums.roofs.rooms() as f64).max(0.0) / c.rooms.max(0.1) as f64;
     (small * theirs).min(homes * ctx.given(&BUILDS_A_YEAR)) as f32
 }
 
 /// The best house of a mason that they can pay for, if it is better for them than another cabin or a rented
 /// room, and pounds that they can lay out.
 fn of_a_mason<'a>(ctx: &Ctx, town: &Town, g: &Group, cabins: &'a [CabinLine], by_hand: Option<&CabinLine>) -> Option<(&'a CabinLine, f64)> {
-    let spare = (g.last_coin.to_f64() - g.drawer as f64).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
+    let spare = (g.sums.last_coin.to_f64() - g.sums.drawer as f64).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
     let rent = town.shelf.rents[ON_THE_LAND] * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
     let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
     let of = |c: &CabinLine| a_room(ctx, town, g, c, c.years as f64).0;
@@ -366,7 +369,7 @@ fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: 
     let (Some(purse), Some((c, spare))) = (g.purse, of_a_mason(ctx, town, g, cabins, by_hand)) else { return };
     const AT_ONCE: f64 = 4.0;
     let each = c.coin as f64 * MASONS_ASK;
-    let n = (g.roofs.of_masons as f64).min(AT_ONCE).min(spare / each).floor();
+    let n = (g.sums.roofs.of_masons as f64).min(AT_ONCE).min(spare / each).floor();
     if n < 1.0 { return; }
     // What it brings in a year is the rent of as many rooms, less what keeps it up: so anybody would reckon who
     // is asked for a loan on it.
@@ -382,25 +385,25 @@ fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: 
         own: Coin::from_f64(n * each),
         why: Said::new("people.builds.farmhouse"),
     })));
-    g.roofs.of_masons -= n as f32;
-    g.roofs.ordered = Some(ctx.day);
+    g.sums.roofs.of_masons -= n as f32;
+    g.sums.roofs.ordered = Some(ctx.day);
 }
 
 /// The masons have gone, and the family moves in; or they never came.
 pub(crate) fn built(look: &board::Look, g: &mut Group, what: &board::ProjectWhat, stands: bool) {
     let board::ProjectWhat::Farmhouse { build, count, storeys, .. } = what else { return };
-    g.roofs.ordered = None;
+    g.sums.roofs.ordered = None;
     // Whoever has seen it fail thinks it over again before he sends for them a second time.
     if !stands {
-        g.roofs.of_masons = 0.0;
+        g.sums.roofs.of_masons = 0.0;
         return;
     }
     let rooms = cost::rooms_in(look.facts, *build, *storeys) as f32 * *count as f32;
     // As many cabins are left as there are families who move.
-    let leaves = (*count as f32).min(g.roofs.farm[1]);
-    let each = if g.roofs.farm[1] > 0.0 { (g.roofs.farm[0] / g.roofs.farm[1]).min(1.0) } else { 0.0 };
-    g.roofs.farm = [g.roofs.farm[0] + rooms - leaves * each, g.roofs.farm[1] + *count as f32 - leaves];
-    (g.rooms, g.lasting) = (g.rooms + rooms - leaves * each, g.lasting + rooms - leaves * each);
+    let leaves = (*count as f32).min(g.sums.roofs.farm[1]);
+    let each = if g.sums.roofs.farm[1] > 0.0 { (g.sums.roofs.farm[0] / g.sums.roofs.farm[1]).min(1.0) } else { 0.0 };
+    g.sums.roofs.farm = [g.sums.roofs.farm[0] + rooms - leaves * each, g.sums.roofs.farm[1] + *count as f32 - leaves];
+    (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + rooms - leaves * each, g.sums.lasting + rooms - leaves * each);
 }
 
 /// How many more rooms in houses of this kind a group would have on its ground: as many as it would like at
@@ -416,20 +419,20 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     let theirs = ((hold.owned + hold.stakes) / hold.all_ha()).clamp(0.0, 1.0) as f64;
     let rent = town.shelf.rents[ON_THE_LAND] * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
     let usual = homes * ctx.given(&HOUSE_ROOMS);
-    let sweeping = g.able.house as f64 * calendar::DAYS_IN_YEAR as f64 / (g.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.own.hour as f64).max(0.0);
+    let sweeping = g.sums.able.house as f64 * calendar::DAYS_IN_YEAR as f64 / (g.sums.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.sums.own.hour as f64).max(0.0);
     let would = |a_year: f64| {
         let a_year = a_year.max(1.0e-6);
-        let (least, more) = units(&ctx.kit.wants[room], &g.wants[room], g.ln_worth, false, town.shelf.needs(ctx.kit, room, a_year), a_year, maths::ln(a_year));
+        let (least, more) = units(&ctx.kit.wants[room], &g.sums.wants[room], g.habits.ln_worth, false, town.shelf.needs(ctx.kit, room, a_year), a_year, maths::ln(a_year));
         least + more
     };
-    let let_to_them = (g.rooms - g.roofs.rooms()).max(0.0) as f64;
+    let let_to_them = (g.sums.rooms - g.sums.roofs.rooms()).max(0.0) as f64;
     let mut out = 0.0;
     for (part, years) in [(theirs, c.years as f64), (1.0 - theirs, ctx.given(&LEASE_LEFT))] {
         if part <= 0.0 { continue; }
         let own = a_room(ctx, town, g, c, years).0 + worse(ctx, town, c);
         let all = would(own + c.warm as f64);
         let all = if all > usual { would(own + c.warm as f64 + sweeping).max(usual) } else { all };
-        let has = g.roofs.rooms() as f64 + if rent <= own { let_to_them } else { 0.0 };
+        let has = g.sums.roofs.rooms() as f64 + if rent <= own { let_to_them } else { 0.0 };
         out += part * (all - has).max(0.0);
     }
     out.min(homes * ctx.given(&BUILDS_A_YEAR) * c.rooms as f64)
@@ -450,8 +453,8 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     // More than they have homes for, and more rooms than they would live in: some are let from now on, or sold by
     // whoever sells houses. A landlord's own house is as large as some of those that he lets, and stands in the row as
     // so many; by the same wish he moves into one that is empty ([`into_his_own`]).
-    let wish = ctx.kit.room.map_or(0.0, |r| g.wants[r].plan as f64);
-    let [rooms, houses] = g.roofs.street.map(|x| x as f64);
+    let wish = ctx.kit.room.map_or(0.0, |r| g.sums.wants[r].plan as f64);
+    let [rooms, houses] = g.sums.roofs.street.map(|x| x as f64);
     if houses > homes * 1.2 + 1.0 && rooms > wish * 1.2 && ctx.luck(g.key, "a house too many").happens(1.0 / 13.0) {
         let mut over = (houses - homes).min((rooms - wish) * houses / rooms.max(1e-6)) as u32;
         for (street, h) in own_rows(ctx, town.id, g) {
@@ -462,14 +465,14 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
         }
         return;
     }
-    if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.hungry_months > 0.5 || g.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
-    let let_to_them = (g.rooms - g.roofs.rooms()).max(0.0) as f64;
+    if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.means.hungry_months > 0.5 || g.habits.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
+    let let_to_them = (g.sums.rooms - g.sums.roofs.rooms()).max(0.0) as f64;
     if let_to_them < 1.0 { return; }
     let rent = town.shelf.rents.map(|r| r * 12.0 * (1.0 + ctx.given(&OWN_MASTER)));
     // Nobody buys a house where he cannot live for his work.
     let place = |h: &HouseLine| crate::near::place_of(&ctx.look, h.street);
-    let could_live = |h: &HouseLine| g.near[1 - place(h)] < 0.5;
-    let streets: Vec<(DealId, StreetId, u32)> = g.leases.iter().filter_map(|id| if let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = ctx.look.books.deal(*id).terms { Some((*id, street, rooms)) } else { None }).collect();
+    let could_live = |h: &HouseLine| g.means.near[1 - place(h)] < 0.5;
+    let streets: Vec<(DealId, StreetId, u32)> = g.holds.leases.iter().filter_map(|id| if let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = ctx.look.books.deal(*id).terms { Some((*id, street, rooms)) } else { None }).collect();
     // A part is paid on the day. The rest stands on the house, owed to whoever sold it.
     let on = Mortgage::of(ctx, town);
     let own = on.down * g.temper.patience().max(0.01) + (1.0 - on.down) * on.rate;
@@ -477,8 +480,8 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let a_year = |h: &HouseLine| (h.price as f64 / maths::annuity(own, 60.0) + h.keep as f64) / h.rooms.max(0.1) as f64 - h.better as f64;
     // What is kept for bad weeks is not put into walls, and nobody takes on more than he can pay out of a
     // usual year.
-    let spare = (g.last_coin.to_f64() - g.drawer as f64).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
-    let bears = (g.net() * ctx.given(&RENT_AT_MOST) - g.rent as f64 * 0.5).max(0.0);
+    let spare = (g.sums.last_coin.to_f64() - g.sums.drawer as f64).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
+    let bears = (g.net() * ctx.given(&RENT_AT_MOST) - g.sums.rent as f64 * 0.5).max(0.0);
     let instalment = |h: &HouseLine| h.price as f64 * (1.0 - on.down) / maths::annuity(on.rate, on.years) + h.keep as f64;
     let lines = ctx.look.board.houses_for_sale.get(town.id).map_or(&[][..], |l| l);
     let mine = |h: &HouseLine| streets.iter().any(|s| s.1 == h.street);
@@ -502,10 +505,10 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     }
     tray.call(Call::HouseBought { by: g.id, street: h.street, row: h.row, count: n });
     town.farms.bought.push((ctx.day, h.street, h.row, n));
-    g.last_coin -= Coin::from_f64(pays);
+    g.sums.last_coin -= Coin::from_f64(pays);
     let rooms = n as f32 * h.rooms;
-    g.roofs.street = [g.roofs.street[0] + rooms, g.roofs.street[1] + n as f32];
-    (g.rooms, g.lasting) = (g.rooms + rooms, g.lasting + rooms);
+    g.sums.roofs.street = [g.sums.roofs.street[0] + rooms, g.sums.roofs.street[1] + n as f32];
+    (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + rooms, g.sums.lasting + rooms);
     // The rooms they rented are given up as far as these take their place, those in this street first.
     let mut left = rooms as f64;
     let mut order = streets;
@@ -514,8 +517,8 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
         if let_ as f64 > left + 0.5 { continue; }
         left -= let_ as f64;
         tray.book(g.party(), TAG_ROOMS, BookAct::End { deal: id });
-        g.leases.retain(|l| *l != id);
-        (g.rooms, g.lasting) = ((g.rooms - let_ as f32).max(0.0), (g.lasting - let_ as f32).max(0.0));
+        g.holds.leases.retain(|l| *l != id);
+        (g.sums.rooms, g.sums.lasting) = ((g.sums.rooms - let_ as f32).max(0.0), (g.sums.lasting - let_ as f32).max(0.0));
     }
 }
 
@@ -550,11 +553,11 @@ impl Mortgage {
 pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let ware = ctx.look.facts.ware(facts::Ware::Loan(facts::LoanKind::Safe));
     if !ctx.look.meets(town.id, ware) { return; }
-    for g in groups.iter().filter(|g| g.roofs.street[1] >= 1.0 && (g.hungry_months > 0.0 || g.poor)) {
+    for g in groups.iter().filter(|g| g.sums.roofs.street[1] >= 1.0 && (g.means.hungry_months > 0.0 || g.habits.poor)) {
         let Some(purse) = g.purse else { continue };
         let year = town.shelf.bare * crate::purse::mouths(g);
-        let lacks = year * ctx.given(&BORROWS_YEARS) - g.last_coin.to_f64();
-        if g.hungry_months <= 0.0 && g.last_coin.to_f64() > g.drawer as f64 { continue; }
+        let lacks = year * ctx.given(&BORROWS_YEARS) - g.sums.last_coin.to_f64();
+        if g.means.hungry_months <= 0.0 && g.sums.last_coin.to_f64() > g.sums.drawer as f64 { continue; }
         let on = Mortgage::of(ctx, town);
         let most = g.net() * ctx.given(&RENT_AT_MOST) * maths::annuity(on.rate, on.years);
         let lacks = lacks.min(most);
@@ -584,7 +587,7 @@ pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mu
 /// The seller lent, and no bank knows of it: so he comes for it himself (`banks` looks after its own loans).
 fn is_put_out(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let me = g.party();
-    if g.roofs.street[1] <= 0.0 { return; }
+    if g.sums.roofs.street[1] <= 0.0 { return; }
     for id in ctx.look.books.owes(me) {
         let deal = ctx.look.books.deal(id);
         let Terms::Loan { owed, against: Pledge::Houses(street), .. } = deal.terms else { continue };
@@ -604,8 +607,8 @@ fn is_put_out(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             tray.ground(me, TAG_ROOMS, GroundAct::HandHouses { street, build: h.build, built: h.built, count: n, from: me, to: deal.to });
             if h.own > n { tray.ground(me, TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - n }); }
             let gone = (n as f64 * rooms) as f32;
-            g.roofs.street = [(g.roofs.street[0] - gone).max(0.0), (g.roofs.street[1] - n as f32).max(0.0)];
-            (g.rooms, g.lasting) = ((g.rooms - gone).max(0.0), (g.lasting - gone).max(0.0));
+            g.sums.roofs.street = [(g.sums.roofs.street[0] - gone).max(0.0), (g.sums.roofs.street[1] - n as f32).max(0.0)];
+            (g.sums.rooms, g.sums.lasting) = ((g.sums.rooms - gone).max(0.0), (g.sums.lasting - gone).max(0.0));
         }
         if any { tray.book(me, TAG_ROOMS, BookAct::WriteOff { deal: id, coin: owed }); }
     }
@@ -625,7 +628,7 @@ fn own_rows<'a>(ctx: &Ctx<'a>, town: TownId, g: &Group) -> Vec<(StreetId, land::
 /// Before anybody looks for a room to rent he moves into a house of his own that stands empty there. Says how
 /// many rooms that gave him.
 pub(crate) fn into_his_own(ctx: &Ctx, town: TownId, g: &Group, place: usize, wants: f64, tray: &mut Tray) -> f64 {
-    if g.lets.is_empty() && g.roofs.street[1] <= 0.0 { return 0.0; }
+    if g.holds.lets.is_empty() && g.sums.roofs.street[1] <= 0.0 { return 0.0; }
     let mut left = wants;
     for (street, h) in own_rows(ctx, town, g).into_iter().filter(|x| crate::near::place_of(&ctx.look, x.0) == place) {
         let each = cost::rooms_in(ctx.look.facts, h.build, h.storeys).max(0.1);
@@ -643,16 +646,16 @@ pub(crate) fn into_his_own(ctx: &Ctx, town: TownId, g: &Group, place: usize, wan
 pub(crate) fn buys_for_it(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
     let cabins = ctx.look.board.cabins.get(town.id).map_or(&[][..], |c| c);
     if cabins.is_empty() { return; }
-    for g in groups.iter().filter(|g| g.roofs.builds.is_some() && g.roofs.raises > g.roofs.mends) {
-        let (Some(purse), Some(store), Some(c)) = (g.purse, g.store, cabins.iter().find(|c| Some(c.build) == g.roofs.builds)) else { continue };
-        let houses = ((g.roofs.put_in + (g.roofs.raises - g.roofs.mends) * 24.0) / c.hours.max(1.0)).ceil().max(1.0) as f64;
+    for g in groups.iter().filter(|g| g.sums.roofs.builds.is_some() && g.sums.roofs.raises > g.sums.roofs.mends) {
+        let (Some(purse), Some(store), Some(c)) = (g.purse, g.store, cabins.iter().find(|c| Some(c.build) == g.sums.roofs.builds)) else { continue };
+        let houses = ((g.sums.roofs.put_in + (g.sums.roofs.raises - g.sums.roofs.mends) * 24.0) / c.hours.max(1.0)).ceil().max(1.0) as f64;
         for (good, n) in &c.buys {
             let ware = ctx.look.facts.find.good_ware[*good];
             if !town.shelf.meets_today(ctx, ware) { continue; }
             let lacks = houses * *n as f64 - ctx.look.books.has(store, *good).to_f64();
             let (Some(price), true) = (asked(ctx, town.id, *good), lacks > 0.0) else { continue };
             // A twentieth of what is in the purse at the most.
-            let spend = Coin::from_f64((g.last_coin.to_f64().max(0.0) / 20.0).min(lacks * price * 1.3));
+            let spend = Coin::from_f64((g.sums.last_coin.to_f64().max(0.0) / 20.0).min(lacks * price * 1.3));
             let (amount, none) = (Amount::from_f64(lacks), (Price::default(), Amount::NONE));
             if spend.is_some() && amount.is_some() { tray.bid(town.id, ware, Bid { who: g.party(), purse, store: Some(store), steps: [(Price::from_f64(price * 1.3), amount), none, none, none], spend, days: market::NO_TRUST, pledge: None }); }
         }
@@ -662,7 +665,7 @@ pub(crate) fn buys_for_it(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut T
 /// Could somebody who goes out to clear ground today have a roof before the frost? He has one already, or
 /// there are some weeks left in which to build.
 pub(crate) fn in_time(ctx: &Ctx, town: &Town, g: &Group) -> bool {
-    if g.rooms as f64 >= homes(ctx, g) { return true; }
+    if g.sums.rooms as f64 >= homes(ctx, g) { return true; }
     by_hand(ctx, town)
 }
 
@@ -709,11 +712,11 @@ pub(crate) fn as_ever(ctx: &Ctx, first: &board::FirstTown, town: &mut Town) {
     let is_farmer = |g: &Group| g.kind.lives == LivesOn::Land && g.kind.trade.is_none();
     let homes: f64 = town.groups.iter().filter(|g| is_farmer(g)).map(Group::hearths).sum();
     for g in &mut town.groups {
-        if is_farmer(g) && homes > 0.0 { g.roofs.farm = farms.map(|x| (x * g.hearths() / homes) as f32); }
+        if is_farmer(g) && homes > 0.0 { g.sums.roofs.farm = farms.map(|x| (x * g.hearths() / homes) as f32); }
         let own = own_rows(ctx, town.id, g);
-        g.roofs.street = own.iter().fold([0.0; 2], |s, (_, h)| [s[0] + cost::rooms_in(ctx.look.facts, h.build, h.storeys) as f32 * h.own as f32, s[1] + h.own as f32]);
-        (g.rooms, g.lasting) = (g.rooms + g.roofs.rooms(), g.lasting + g.roofs.rooms());
+        g.sums.roofs.street = own.iter().fold([0.0; 2], |s, (_, h)| [s[0] + cost::rooms_in(ctx.look.facts, h.build, h.storeys) as f32 * h.own as f32, s[1] + h.own as f32]);
+        (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + g.sums.roofs.rooms(), g.sums.lasting + g.sums.roofs.rooms());
         let in_town: f64 = own.iter().filter(|(street, _)| crate::near::place_of(&ctx.look, *street) == crate::near::IN_TOWN).map(|(_, h)| cost::rooms_in(ctx.look.facts, h.build, h.storeys) * h.own as f64).sum();
-        g.inside = (in_town / (g.rooms as f64).max(1e-6)) as f32;
+        g.means.inside = (in_town / (g.sums.rooms as f64).max(1e-6)) as f32;
     }
 }

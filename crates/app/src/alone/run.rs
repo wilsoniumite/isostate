@@ -42,6 +42,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       Without any, the usual fourteen
   --also NAME         a column beside the usual ones
   --every N           prints only every Nth year; the file has them all
+  --lines FILE        writes what stood on every stall in every week
+  --told FILE         writes how often each thing was told in a year, and what corn lay in the stores at the end of each month
   --out FILE          writes a sheet, for `iso-run compare` and for spreadsheets; and beside it
                       FILE.vitals.csv, one line of counts for each year: how the country does by the
                       goals of its first century, what is out of joint, and whether the program stays
@@ -142,6 +144,7 @@ struct Asked {
     stopwatch: bool,
     work: bool,
     apart: bool,
+    lines: super::lines::Lines,
 }
 
 impl Asked {
@@ -172,13 +175,14 @@ impl Asked {
             stopwatch: args.flag("stopwatch"),
             work: args.flag("work"),
             apart: args.flag("apart"),
+            lines: super::lines::Lines::begin(args.text("lines")?.map(PathBuf::from), args.text("told")?.map(PathBuf::from))?,
         })
     }
 }
 
 fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
-    let asked = Asked::from(args, &setup.facts)?;
+    let mut asked = Asked::from(args, &setup.facts)?;
     args.done()?;
     if !asked.keep_at.is_empty() && asked.out.is_none() { return Err("--keep-at puts them beside the sheet: say --out FILE".to_string()); }
 
@@ -218,6 +222,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if let Some(least) = asked.news { tell(&done.happenings, least, &setup, world.board()); }
 
         let at = now();
+        asked.lines.evening(&world, &done.happenings);
         counts.evening(&world, done.happenings);
         keeping += at.elapsed().as_secs_f64();
 
@@ -253,6 +258,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         paper.write(out)?;
         if asked.marks { Paper::write_told(out, &said)?; }
     }
+    asked.lines.end()?;
     if asked.days.is_none() { speed(&paper, keeping); }
     counts.end();
     if let Some((begun, first)) = start {

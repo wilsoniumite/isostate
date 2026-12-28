@@ -63,6 +63,7 @@ mod stopwatch;
 mod stores;
 mod streams;
 mod stuck;
+mod lines;
 mod lives;
 mod hungry;
 mod in_town;

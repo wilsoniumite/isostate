@@ -11,17 +11,17 @@
 //!
 //! It takes three evenings: they hear of their market and are a group of it; their purse and store
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
-//! ([`Group::unpacks`]).
+//! ([`crate::memory::Coming`]).
 
-use crate::given::*;
 use crate::group::{Group, Kind};
 use crate::kit::Kit;
-use crate::making::Bench;
-use crate::passing::{EARNED, Moved, Pass, PassWhy, SomeHouses, Will};
+use crate::memory::{Days, Habits, Means, Sums};
+use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
 use base::*;
 use board::{Call, LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
+use judging::Temper;
 
 /// Not before their things are there, and nobody knows yet when that will be.
 const SOME_DAY: Day = Day(i32::MAX);
@@ -30,8 +30,11 @@ const SOME_DAY: Day = Day(i32::MAX);
 /// villages. Landlords and masters stay with what is theirs.
 const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
 
-/// What one group gives to those of it who go.
-struct Part { pass: Pass, was: Group, share: f64 }
+/// What one group gives to those of it who go: what stands in a book, and what does not.
+struct Part { pass: Pass, goes: Goes, share: f64 }
+
+/// What those who go have been so far and have at home, for a group that begins with them or takes them in.
+struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, known_since: Day }
 
 impl People {
     /// Land sells in another town now, and whoever lives on it goes along: those who work it,
@@ -88,11 +91,11 @@ impl People {
                 let step = crate::town::step_of(look.day, born);
                 for (all, n) in old.line.ages[step].iter_mut().zip(n) { *all = all.saturating_sub(n); }
             }
-            for Part { pass, was, share } in parts {
+            for Part { pass, goes, share } in parts {
                 let new = !self.towns[to.index()].groups.iter().any(|g| g.kind == pass.to);
-                let (id, coin) = (pass.from, pass.coin);
+                let id = pass.from;
                 let Some(into) = self.pass(look, kit, pass, tray) else { continue };
-                if let Some(g) = self.group_mut(into) { g.goes_on_as(was, share, coin, new); }
+                if let Some(g) = self.group_mut(into) { g.goes_on_as(goes, new); }
                 tray.call(Call::Along { from: id, to: into, town: to, share: share as f32 });
             }
         }
@@ -104,24 +107,17 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     let all = g.grown_ups().max(1);
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
-    // What it was like, for those who go on as they did. Its people are gone from it by now, and nobody asks it for them. Whenever a
-    // field changes its market every group of the town is asked, and hardly one has anybody who goes.
-    let was = g.clone();
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
-    g.keeps_part(1.0 - share);
-    // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
-    let coin = g.last_coin.at_least_none().share(share);
-    g.last_coin -= coin;
+    let goes = g.gives(share);
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
-    g.touched = look.day;
+    g.days.touched = look.day;
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
-    let (income, rent) = (g.part_income(&EARNED, share), g.rent * share as f32);
-    let own = own_homes(look, &was, to);
-    let homes = homes_of(look, &was, &own, to, share);
+    let own = own_homes(look, g, to);
+    let homes = homes_of(look, g, &own, to, share);
     let houses = own.into_iter().filter(|h| h.0 == to).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
-    let pass = Pass { grown, kids, coin, goods, homes, houses, income, rent, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
-    Some(Part { pass, was, share })
+    let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
+    Some(Part { pass, goes, share })
 }
 
 /// Houses in which a group lives as its own landlord, in the streets and lanes of its town and of another.
@@ -135,7 +131,7 @@ fn own_homes(look: &Look, g: &Group, to: TownId) -> Vec<(TownId, StreetId, land:
 /// all its tenants, and those who live there in a house of their own; of the leases in the other lanes so many go with
 /// them as they still need. Who owns the house he lives in is among those who stay, if it does.
 fn homes_of(look: &Look, g: &Group, own: &[(TownId, StreetId, land::Houses)], to: TownId, share: f64) -> Vec<DealId> {
-    let mut all: Vec<(DealId, f64, bool)> = g.leases.iter().filter_map(|id| {
+    let mut all: Vec<(DealId, f64, bool)> = g.holds.leases.iter().filter_map(|id| {
         let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
         Some((*id, rooms as f64, look.land.streets.get(street).is_some_and(|s| s.town == to)))
     }).collect();
@@ -157,84 +153,41 @@ fn homes_of(look: &Look, g: &Group, own: &[(TownId, StreetId, land::Houses)], to
 }
 
 impl Group {
-    /// So large a part of everything it has that goes by the head and stands in no book: what it
-    /// wants and is used to have, its hours, and what its benches do.
-    fn keeps_part(&mut self, share: f64) {
-        let by = share.clamp(0.0, 1.0) as f32;
-        for w in &mut self.wants { for x in [&mut w.heads, &mut w.plan, &mut w.base, &mut w.least, &mut w.aside, &mut w.free, &mut w.had, &mut w.fresh, &mut w.coin] { *x *= by; } }
-        for s in &mut self.slots { (s.need, s.got) = (s.need * by, s.got * by); }
-        for w in &mut self.own.work { w.1 *= by; }
-        let a = &mut self.able;
-        for x in [&mut a.own, &mut a.other, &mut a.kitchen, &mut a.house, &mut a.hands] { *x *= by; }
-        for x in [&mut self.own.over, &mut self.spared, &mut self.mouths, &mut self.rooms, &mut self.lasting, &mut self.helped, &mut self.smokes, &mut self.spends, &mut self.drawer, &mut self.own.beyond] { *x *= by; }
-        for x in self.school_need.iter_mut().chain(&mut self.school_had).chain(&mut self.leased).chain([&mut self.freight]) { *x *= by; }
-        self.roofs.keeps_part(by);
-        for b in &mut self.benches { b.keeps_part(share); }
+    /// So large a part of its people goes. Gives what they are like and what they have, but for what stands in a book: that is carried after them.
+    fn gives(&mut self, share: f64) -> Goes {
+        let Group {
+            phase, temper, sums, means, habits, days, holds,
+            // Told in the pass itself: who goes, and what they have lived through with their coin.
+            id: _, key: _, kind: _, grown: _, kids: _, lived: _,
+            // What became of children who have left home is told of those who stay. What the others believe of coin that is out they ask in their new town.
+            sent: _, believes: _,
+            // Open under the new name tomorrow, or there already.
+            purse: _, store: _, coming: _,
+            recount: _,
+        } = self;
+        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, known_since: holds.trust.since }
     }
 
-    /// Those who have come along were so large a part of `was`. A group that begins with them (`new`)
-    /// goes on as they did; one that was there already has them beside its own.
-    fn goes_on_as(&mut self, mut was: Group, share: f64, coin: Coin, new: bool) {
-        was.keeps_part(share);
-        self.unpacks = Some(SOME_DAY);
-        self.last_coin += coin;
+    /// These have come along with their land. A group that begins with them (`new`) goes on as they did; one that was there already has them beside
+    /// its own. What they are like it knows already ([`People::join`]).
+    fn goes_on_as(&mut self, goes: Goes, new: bool) {
+        let Goes { phase, temper, sums, means, habits, days, known_since } = goes;
+        self.coming.unpacks = Some(SOME_DAY);
         if !new {
-            for (mine, theirs) in self.wants.iter_mut().zip(&was.wants) {
-                for (x, y) in [(&mut mine.heads, theirs.heads), (&mut mine.plan, theirs.plan), (&mut mine.base, theirs.base), (&mut mine.least, theirs.least), (&mut mine.aside, theirs.aside), (&mut mine.free, theirs.free), (&mut mine.had, theirs.had), (&mut mine.fresh, theirs.fresh), (&mut mine.coin, theirs.coin)] { *x += y; }
-            }
-            for (mine, theirs) in self.slots.iter_mut().zip(&was.slots) { (mine.need, mine.got) = (mine.need + theirs.need, mine.got + theirs.got); }
-            for (x, y) in [(&mut self.own.over, was.own.over), (&mut self.spared, was.spared), (&mut self.mouths, was.mouths), (&mut self.rooms, was.rooms), (&mut self.lasting, was.lasting), (&mut self.helped, was.helped), (&mut self.smokes, was.smokes), (&mut self.spends, was.spends), (&mut self.drawer, was.drawer), (&mut self.own.beyond, was.own.beyond)] { *x += y; }
-            for (x, y) in self.leased.iter_mut().zip(was.leased) { *x += y; }
-            self.freight += was.freight;
-            self.roofs.adds(&was.roofs);
-            // They sit down beside whoever does the same, or bring their own bench ([`crate::making::BENCHES`] are cleared
-            // up when somebody next looks round).
-            for theirs in was.benches {
-                let what = |b: &Bench| b.steps.first().map(|s| s.recipe);
-                match self.benches.iter_mut().find(|b| what(b) == what(&theirs)) {
-                    Some(mine) => mine.takes_in(theirs),
-                    None => self.benches.push(theirs),
-                }
-            }
+            // Not taken along so far: their hours, their schooling, and what they pay in taxes.
+            self.sums.joins(Sums { able: Default::default(), school_need: Default::default(), school_had: Default::default(), taken: 0.0, ..sums });
             return;
         }
-        // What it earned since the last week was added up was paid to those who stayed.
-        (self.phase, self.temper) = (was.phase, was.temper);
-        (self.wants, self.slots, self.healed, self.gates) = (was.wants, was.slots, was.healed, was.gates);
-        (self.school_to, self.school_need, self.school_got, self.school_had) = (was.school_to, was.school_need, was.school_got, was.school_had);
-        (self.ln_worth, self.poor, self.mouths, self.taken) = (was.ln_worth, was.poor, was.mouths, was.taken * share as f32);
-        (self.able, self.other, self.hers, self.idle_weeks) = (was.able, was.other, was.hers, was.idle_weeks);
-        (self.rests, self.spends) = (was.rests, was.spends);
+        (self.phase, self.temper) = (phase, temper);
+        self.sums = Sums { drawer: self.sums.drawer, ..sums };
+        let m = &self.means;
+        self.means = Means { skill: m.skill, learnt: m.learnt, childhood: m.childhood, put_off: m.put_off, died: m.died, ..means };
+        // In another market they look round anew for a fair and for a harvest to go to.
+        self.habits = Habits { goes: 0.0, away: None, ..habits };
+        self.days = Days { touched: self.days.touched, ..days };
         // What was bought on trust is owed by those who stay, and so much coin was left with them. But
         // everybody knows how long these have been in trade.
-        self.trust.since = was.trust.since;
-        (self.benches, self.bench_hour, self.own, self.spared) = (was.benches, was.bench_hour, was.own, was.spared);
-        (self.body, self.hungry_months, self.helped, self.smokes) = (was.body, was.hungry_months, was.helped, was.smokes);
-        (self.rooms, self.lasting, self.roofs, self.leased, self.near, self.inside, self.freight) = (was.rooms, was.lasting, was.roofs, was.leased, was.near, was.inside, was.freight);
-        (self.counted, self.reckoned, self.looked_round, self.thought) = (was.counted, was.reckoned, was.looked_round, was.thought);
-    }
-}
-
-impl Bench {
-    /// So large a part of the hands that sit at it, and of what they have made.
-    fn keeps_part(&mut self, share: f64) {
-        let share = share.clamp(0.0, 1.0);
-        self.goes_by(share);
-        for o in &mut self.outs { (o.stock, o.ready, o.sold, o.pace) = (o.stock.share(share), o.ready.share(share), o.sold.share(share), o.pace * share); }
-    }
-
-    /// Others who do the same come to sit beside them. What they had made of something else is
-    /// sold here too.
-    fn takes_in(&mut self, theirs: Bench) {
-        let same = matches!((self.steps.first(), theirs.steps.first()), (Some(a), Some(b)) if a.recipe == b.recipe);
-        if same { self.adds(&theirs); }
-        self.goods = self.goods.or(&theirs.goods);
-        for o in theirs.outs {
-            match self.outs.iter_mut().find(|x| x.good == o.good) {
-                Some(x) => (x.stock, x.pace) = (x.stock + o.stock, x.pace + if same { o.pace } else { 0.0 }),
-                None => self.outs.push(o),
-            }
-        }
+        self.holds.trust.since = known_since;
     }
 }
 

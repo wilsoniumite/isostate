@@ -15,7 +15,7 @@ const QUARTER: i32 = 91;
 /// Once a quarter.
 pub fn asks(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let runs = matches!(w.state, WorksState::Running | WorksState::Slack) && look.day - w.founded > QUARTER;
-    if w.site.is_none() || !runs || !look.turn(w.key, QUARTER, "rooms for its hands") { return; }
+    if w.site.is_none() || !runs || !look.turn_among(w.key, 30, 3, "rooms for its hands") { return; }
     let day = cost::day_hours(look, w.town).max(1.0);
     let lacks = w.posts.iter().map(|p| (p.want - p.have).max(0.0)).sum::<f64>() / day;
     let all = w.hours() / day + lacks;

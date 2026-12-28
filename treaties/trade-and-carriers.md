@@ -43,3 +43,4 @@ For whoever works on `trade`: who carries what and what he asks for it, who trav
 * *The mint's price* (207), `state-and-schools.md`: whoever has silver asks no less than the mint gives.
 * *What is bought to lie somewhere* (220), `prices-and-trust.md`: what a merchant buys for his shelf.
 * *What a sack is worth that is kept* (222), `land-and-farms.md`: what a sack is worth that is kept.
+* *What is bid for a room* (`TREATIES.md`): what a merchant gives for a shop, and for how many he asks.

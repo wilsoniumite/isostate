@@ -124,7 +124,7 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
 /// to stay another year.
 fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     still_here(id, w, look);
-    if !look.turn(w.key, 91, "wages") { return; }
+    if !look.turn_among(w.key, 30, 3, "wages") { return; }
     let who = Party::Works(id);
     let follows = look.given(&WAGE_FOLLOWS);
     let year = look.given(&HIRED_FOR) as i32;

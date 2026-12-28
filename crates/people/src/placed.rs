@@ -74,7 +74,7 @@ fn hears(givens: &Givens, on: On) -> f64 {
 
 impl Group {
     /// All the coin it owns: at hand, with a bank, and out with others.
-    pub fn owns_in_all(&self) -> f64 { (self.last_coin.at_least_none() + self.placed.iter().map(|p| p.coin).sum::<Coin>()).to_f64() }
+    pub fn owns_in_all(&self) -> f64 { (self.sums.last_coin.at_least_none() + self.holds.placed.iter().map(|p| p.coin).sum::<Coin>()).to_f64() }
 
     /// Of every pound that is out for a year, what it reckons to lose. A loss is measured by all it owned before, or, by whoever
     /// has put by nothing, by what comes in in a year: twenty pounds are no fright to people who earn five thousand.
@@ -88,8 +88,8 @@ impl Group {
     /// Somebody has given back coin that was put into something of his: he had too little together, or somebody else
     /// bought the share.
     pub fn has_back(&mut self, with: Party, mut coin: Coin) {
-        let placed = self.placed.iter_mut().filter(|p| p.on == On::Share && p.with == with).map(|p| &mut p.coin);
-        for stands in placed.chain(self.put_in.iter_mut().filter(|p| p.with == with).map(|p| &mut p.coin)) {
+        let placed = self.holds.placed.iter_mut().filter(|p| p.on == On::Share && p.with == with).map(|p| &mut p.coin);
+        for stands in placed.chain(self.holds.put_in.iter_mut().filter(|p| p.with == with).map(|p| &mut p.coin)) {
             let back = coin.min(*stands);
             *stands -= back;
             coin -= back;
@@ -117,7 +117,7 @@ impl Group {
     /// So large a part of a share goes to somebody else, and as much of the coin that stands in it.
     pub fn gives_share(&mut self, deal: DealId, part: f64) -> Coin {
         if part >= 1.0 { return self.hands_share(deal); }
-        let Some(p) = self.placed.iter_mut().find(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };
+        let Some(p) = self.holds.placed.iter_mut().find(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };
         let gone = p.coin.share(part);
         p.coin -= gone;
         gone
@@ -125,8 +125,8 @@ impl Group {
 
     /// A share goes to somebody else, and the coin that stands in it with it.
     pub fn hands_share(&mut self, deal: DealId) -> Coin {
-        let Some(n) = self.placed.iter().position(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };
-        self.placed.remove(n).coin
+        let Some(n) = self.holds.placed.iter().position(|p| p.deal == deal && p.on == On::Share) else { return Coin::NONE };
+        self.holds.placed.remove(n).coin
     }
 }
 
@@ -146,7 +146,7 @@ fn by_its_books(look: &Look, of: Party, parts: u32) -> Option<Coin> {
 /// patience and what it has learnt to fear. Nothing where none is out and none was lost.
 pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
     let fears = |on: On| g.fears(ctx.look.givens, ctx.day, on);
-    let out = |on: On| g.placed.iter().filter(|p| p.on == on).map(|p| p.coin.to_f64()).sum::<f64>();
+    let out = |on: On| g.holds.placed.iter().filter(|p| p.on == on).map(|p| p.coin.to_f64()).sum::<f64>();
     let all: f64 = judging::ON.iter().map(|on| out(*on)).sum();
     // A shilling in a hundred pounds is not worth a line.
     if all < 1.0 && fears(On::Share).max(fears(On::Bank)) < 0.0005 { return Vec::new(); }
@@ -176,7 +176,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
     // What it believes of such things without having been through them: what the attorney says, and by now what others have lost
     // of whom it hears.
     g.believes = Some(judging::ON.map(|on| look.board.first_lost(look.givens, g.kind.town, g.kind.lives, on, hears(look.givens, on), g.lived.risked(on)) as f32));
-    let was = std::mem::take(&mut g.placed);
+    let was = std::mem::take(&mut g.holds.placed);
     let mut now: Vec<Placed> = Vec::with_capacity(was.len());
     for id in look.books.is_owed(who) {
         let deal = look.books.deal(id);
@@ -185,8 +185,8 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         let (on, coin) = match deal.terms {
             Terms::Loan { kind, owed, .. } => (sort_of(kind), owed),
             Terms::Owned { of, parts } => {
-                let new: Coin = g.put_in.iter().filter(|p| p.with == of).map(|p| p.coin).sum();
-                g.put_in.retain(|p| p.with != of);
+                let new: Coin = g.holds.put_in.iter().filter(|p| p.with == of).map(|p| p.coin).sum();
+                g.holds.put_in.retain(|p| p.with != of);
                 let there = before(of).map(|p| p.coin);
                 if there.is_none() && !new.is_some() {
                     let Some(coin) = by_its_books(look, of, parts) else { continue };
@@ -199,7 +199,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         };
         now.push(Placed { on, deal: id, key: deal.key, with: deal.from, coin });
     }
-    g.put_in.retain(|p| ctx.day - p.day < COMES);
+    g.holds.put_in.retain(|p| ctx.day - p.day < COMES);
 
     let (mut risked, mut lost) = ([0.0; judging::ON.len()], [0.0; judging::ON.len()]);
     (risked[On::Bank as usize], lost[On::Bank as usize]) = at_bank(ctx, g);
@@ -217,13 +217,13 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
         let n = on as usize;
         if risked[n] > 0.0 || lost[n] != 0.0 { g.lived.risks(look.givens, ctx.day, on, risked[n], lost[n]); }
     }
-    g.placed = now;
+    g.holds.placed = now;
 }
 
 /// What lay at a bank for one more week, savings and notes, and what of it is lost since the last look or has come back.
 fn at_bank(ctx: &Ctx, g: &mut Group) -> (f64, f64) {
     let (look, who) = (&ctx.look, g.party());
-    let was = std::mem::take(&mut g.at_bank);
+    let was = std::mem::take(&mut g.holds.at_bank);
     let (mut risked, mut lost) = (Coin::NONE, Coin::NONE);
     let mut now: Vec<AtBank> = Vec::with_capacity(was.len());
     for id in look.books.is_owed(who) {
@@ -256,7 +256,7 @@ fn at_bank(ctx: &Ctx, g: &mut Group) -> (f64, f64) {
     }
     for (_, given_up, owed) in behind { lost -= (given_up - owed).at_least_none(); }
     if let Some(p) = g.purse.and_then(|p| look.books.get_purse(p)) { risked += p.paper.iter().map(|n| n.1).sum::<Coin>(); }
-    g.at_bank = now;
+    g.holds.at_bank = now;
     (risked.to_f64() * WEEK, lost.to_f64())
 }
 

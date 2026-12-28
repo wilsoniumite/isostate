@@ -65,7 +65,7 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
     let routes = board.routes.get(town.id)?;
     let homes: f64 = groups.iter().map(|g| g.hearths()).sum();
     if homes < 1.0 { return None; }
-    let usual = groups.iter().map(|g| g.spends as f64).sum::<f64>() / homes;
+    let usual = groups.iter().map(|g| g.sums.spends as f64).sum::<f64>() / homes;
     let rare = ctx.given(&BOUGHT_SELDOM);
     let lasting: Vec<usize> = (0..ctx.kit.goods.len()).filter(|h| { let k = &ctx.kit.goods[*h]; k.lasts >= rare && k.cure.is_none() && !k.seat && !k.fresh }).collect();
     let of = |there: TownId| -> Option<(f64, Fair)> {
@@ -146,7 +146,7 @@ pub(crate) fn stalls(ctx: &Ctx, town: &Town) -> Vec<Stall> {
 
 /// The part of a group's homes from which somebody goes, by what they would save.
 fn goes(fair: &Fair, g: &Group) -> f64 {
-    let spends = g.spends as f64 / g.hearths().max(1e-9) / fair.usual.max(1e-9);
+    let spends = g.sums.spends as f64 / g.hearths().max(1e-9) / fair.usual.max(1e-9);
     let times = cube(fair.saves * spends / fair.journey.max(1e-9));
     times / (1.0 + times)
 }
@@ -154,10 +154,10 @@ fn goes(fair: &Fair, g: &Group) -> f64 {
 /// Once a week for each group: who goes, with how much in the purse, and what those bring home who have
 /// been there.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
-    let share = town.fair.as_ref().filter(|_| g.ln_worth != 0.0).map_or(0.0, |f| goes(f, g)) as f32;
+    let share = town.fair.as_ref().filter(|_| g.habits.ln_worth != 0.0).map_or(0.0, |f| goes(f, g)) as f32;
     // Not all of them hear of it in the same week.
-    g.goes += (share - g.goes) * 0.25;
-    let Some(fair) = town.fair.as_ref().filter(|_| g.goes > SOME) else { return };
+    g.habits.goes += (share - g.habits.goes) * 0.25;
+    let Some(fair) = town.fair.as_ref().filter(|_| g.habits.goes > SOME) else { return };
     let (who, books) = (g.party(), ctx.look.books);
     let (Some(home), Some(store)) = (g.purse, g.store) else { return };
     let (Some(purse), Some(there)) = (books.purse_at(who, fair.town), books.store_at(who, fair.town)) else {
@@ -187,11 +187,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         }
     }
     // Some weeks of bread and rent stay at home.
-    let keep = (town.shelf.bare * crate::purse::mouths(g) + g.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS);
+    let keep = (town.shelf.bare * crate::purse::mouths(g) + g.sums.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS);
     let coin = Coin::from_f64(takes.min(books.coin(home).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
-    let people = (g.hearths() * g.goes as f64 * WEEK) as f32;
+    let people = (g.hearths() * g.habits.goes as f64 * WEEK) as f32;
     if let Some(Some(r)) = ctx.look.board.routes.get(town.id).and_then(|r| r.people.get(fair.town)) {
         for (link, forth) in &r.links {
             tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: *forth, tonnes: 0.0, people, near: false });
@@ -206,7 +206,7 @@ fn asks(ctx: &Ctx, town: &Town, g: &Group, f: &Far, stall: &Stall, lies: f64) ->
     // Only what lasts is worth the journey, and nobody goes that far to fill his larder.
     let every = town.shelf.offers[f.h as usize].every;
     let some = every > 1 && g.hearths() >= 2.0 * every as f64;
-    let take = wanted(ctx, town, (g, g.hearths()), f.h as usize, &stall.steps, lies, stall.round, false, some).0.map(|t| t * g.goes as f64);
+    let take = wanted(ctx, town, (g, g.hearths()), f.h as usize, &stall.steps, lies, stall.round, false, some).0.map(|t| t * g.habits.goes as f64);
     (take[3] > 0.0).then_some((stall.steps.price, take))
 }
 
@@ -222,7 +222,7 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         if stall.day != ctx.day.of_week() { continue; }
         let every = town.shelf.offers[f.h as usize].every;
         for (g, left) in groups.iter().zip(&mut purses) {
-            if g.goes <= SOME || g.ln_worth == 0.0 || !comes(g.phase, k.phase, week, every) { continue; }
+            if g.habits.goes <= SOME || g.habits.ln_worth == 0.0 || !comes(g.phase, k.phase, week, every) { continue; }
             let who = g.party();
             let (Some(purse), Some(store), Some(home)) = (books.purse_at(who, fair.town), books.store_at(who, fair.town), g.store) else { continue };
             let left = left.get_or_insert_with(|| books.coin(purse).to_f64());
@@ -250,6 +250,6 @@ pub(crate) fn buy(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
 pub(crate) fn told(town: &Town, groups: &[Group]) -> Option<(TownId, f32)> {
     let fair = town.fair.as_ref()?;
     let homes: f64 = groups.iter().map(|g| g.hearths()).sum();
-    let go: f64 = groups.iter().filter(|g| g.goes > SOME).map(|g| g.hearths() * g.goes as f64).sum();
+    let go: f64 = groups.iter().filter(|g| g.habits.goes > SOME).map(|g| g.hearths() * g.habits.goes as f64).sum();
     (go > 0.0 && homes > 0.0).then(|| (fair.town, (go / homes) as f32))
 }
