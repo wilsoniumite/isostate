@@ -732,6 +732,11 @@ pub enum LivesOn {
 /// All of them, in the order of every list that is kept by them.
 pub const LIVINGS: [LivesOn; 7] = [LivesOn::Land, LivesOn::Shopwork, LivesOn::Office, LivesOn::Business, LivesOn::Property, LivesOn::Savings, LivesOn::Study];
 
+/// Is there only a stone from this New Year on of somebody who went on that day? He went before the year that has just ended: an earlier day of a year is told from
+/// how that year ended (`record::then`), and for some months others still ask what he was.
+pub fn is_long_gone(went: Day, new_year: Day) -> bool { went.year() < new_year.year() - 1 }
+
+/// A household, for as long as anybody asks for it: its stone, and what it has while it lives ([`Life`]).
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct GroupLine {
     pub key: Key,
@@ -743,6 +748,17 @@ pub struct GroupLine {
     pub gone: Option<Day>,
     /// Of one that is no more: the group that it went over into, wherever that is by now.
     pub heir: Option<GroupId>,
+    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
+    pub temper: judging::Temper,
+    /// The part of its people who sleep in the streets of the town, and not in a village or on a farm. Whatever still falls due from somebody who is gone comes from there.
+    pub inside: f32,
+    /// Read as if it stood here: `line.women`.
+    pub now: Life<GroupNow>,
+}
+
+/// What a household has that lives. One that is no more has none of it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+pub struct GroupNow {
     pub women: u32,
     pub men: u32,
     pub children: u32,
@@ -766,8 +782,6 @@ pub struct GroupLine {
     /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
     /// do theirs in one as well as in the other.
     pub works_at: [f32; 2],
-    /// The part of them who sleep in the streets of the town, and not in a village or on a farm.
-    pub inside: f32,
     /// Pounds a head a year, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
     pub income: [f32; 5],
@@ -783,8 +797,6 @@ pub struct GroupLine {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
-    /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
-    pub temper: judging::Temper,
     /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
@@ -796,6 +808,12 @@ pub struct GroupLine {
     /// Of every pound that it has out for a year, what it reckons to lose, by what it has lived through and heard: lent safely,
     /// lent on a venture, put into shares, let others have on trust, and kept with a bank ([`judging::On`]).
     pub loses: [f32; judging::ON.len()],
+}
+base::nobody!(GroupNow);
+
+impl std::ops::Deref for GroupLine {
+    type Target = GroupNow;
+    fn deref(&self) -> &GroupNow { &self.now }
 }
 
 /// A house that a family can have on its ground: put up by itself, out of what lies there, or by a mason and a

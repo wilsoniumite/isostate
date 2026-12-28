@@ -107,10 +107,11 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         let Some(v) = heads[g.index()] else {
             // Not there yet, or no more.
             l.gone = l.gone.filter(|d| *d <= day).or(Some(day));
-            (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
+            if !l.now.is_over() { let l = &mut *l.now; (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0); }
             continue;
         };
         l.gone = None;
+        let l = &mut *l.now;
         let was = f64::from(l.women + l.men + l.children);
         let all = whole(v);
         if was > 0.0 {
@@ -121,16 +122,16 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
             (l.women, l.men, l.children) = (all - all / 2, all / 2, 0);
         }
     }
-    of.groups("group_coin", |g, v| if let Some(l) = b.groups.get_mut(g) { l.coin = Coin::from_f64(v); });
-    of.groups("group_rooms", |g, v| if let Some(l) = b.groups.get_mut(g) { l.rooms = v as f32; });
-    of.groups("group_school", |g, v| if let Some(l) = b.groups.get_mut(g) { l.school_years = v as f32; });
-    of.groups("income", |g, v| if let Some(l) = b.groups.get_mut(g) {
+    of.groups("group_coin", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.coin = Coin::from_f64(v); });
+    of.groups("group_rooms", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.rooms = v as f32; });
+    of.groups("group_school", |g, v| if let Some(l) = b.groups.get_mut(g) { l.now.school_years = v as f32; });
+    of.groups("income", |g, v| if let Some(l) = b.groups.get_mut(g).map(|l| &mut *l.now) {
         let was: f32 = l.income.iter().sum();
         if was > 0.0 { for x in &mut l.income { *x *= v as f32 / was; } } else { l.income = [v as f32, 0.0, 0.0, 0.0, 0.0]; }
     });
 
     for w in later.facts.wants.ids() {
-        of.each("want_met", At::GroupWant(GroupId(0), w), |at, v| if let At::GroupWant(g, _) = at && let Some(x) = b.groups.get_mut(g).and_then(|l| l.met.get_mut(w.index())) { *x = v as f32; });
+        of.each("want_met", At::GroupWant(GroupId(0), w), |at, v| if let At::GroupWant(g, _) = at && let Some(x) = b.groups.get_mut(g).and_then(|l| l.now.met.get_mut(w.index())) { *x = v as f32; });
     }
 
     // Who had work, trade by trade, and how many had none, town by town.
@@ -141,8 +142,8 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let mut looking = beside(&b.groups, |l| Some(l.town), |l| l.looking);
     of.towns("without_work", |t, v| if let Some(x) = looking.get_mut(&t) { x.1 = v; });
     let times = |n: &mut u32, of: Option<&(f64, f64)>| if let Some((was, is)) = of && *was > 0.0 { *n = (f64::from(*n) * is / was).round() as u32; };
-    for l in b.groups.rows_mut() {
-        if let Some(k) = l.trade { times(&mut l.at_work, at_work.get(&(l.town, k))); }
+    for l in b.groups.rows_mut().iter_mut().filter(|l| !l.now.is_over()) {
+        if let Some(k) = l.trade { times(&mut l.now.at_work, at_work.get(&(l.town, k))); }
     }
     // Shared out among them, so that they come to what is written down. Where each of a hundred groups is
     // rounded by itself a town is a dozen people out.
@@ -150,7 +151,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         if was <= 0.0 { continue; }
         let mut these: Vec<&mut board::GroupLine> = b.groups.rows_mut().iter_mut().filter(|l| l.town == t && l.looking > 0).collect();
         let weights: Vec<f64> = these.iter().map(|l| f64::from(l.looking)).collect();
-        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.looking = n as u32; }
+        for (l, n) in these.iter_mut().zip(share_out(is.round() as i64, &weights)) { l.now.looking = n as u32; }
     }
 
     // ------------------------------------------------------------ works, firms and banks
@@ -290,6 +291,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     }
     if let Some(v) = of.region("dearer") { b.dearer = v as f32; }
     if let Some(v) = of.region("court") { b.treasury.court = v as f32; }
+    b.look_over_again();
     b
 }
 

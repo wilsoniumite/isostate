@@ -130,7 +130,7 @@ fn heads(g: &GroupLine) -> f64 { (g.women + g.men + g.children) as f64 }
 
 fn by_place(s: &Sight, of: impl Fn(&GroupLine) -> f64) -> Vec<f64> {
     let mut sums = vec![0.0; s.board.towns.len()];
-    for g in s.board.groups.rows().iter().filter(|g| g.gone.is_none()) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
+    for g in s.board.groups_alive().map(|g| g.1) { if let Some(sum) = sums.get_mut(g.town.index()) { *sum += of(g); } }
     sums
 }
 

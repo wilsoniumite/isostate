@@ -72,7 +72,7 @@ pub(super) const LIST: &[Measure] = &[
     // For each head of all who live in the town and round it.
     Measure::new("use_a_head", Unit::OfGoodAYear, TownWares, Ratio, Mean, Mean, |s, put| {
         let mut all = vec![0.0f32; s.board.towns.len()];
-        for g in s.board.groups.rows() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
+        for (_, g) in s.board.groups_alive() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
         wares(s, |t, w, l| if let Some(v) = a_head(a_year(l.used), Some(all[t.index()])) { put(At::TownWare(t, w), v); });
     })
     .two("used", "all_people", a_head),
@@ -163,7 +163,7 @@ fn worth(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
 fn workers(s: &Sight, put: Put) {
     let trades = s.facts.trades.len();
     let mut many = vec![0u32; s.board.towns.len() * trades];
-    for g in s.board.groups.rows() {
+    for (_, g) in s.board.groups_alive() {
         let Some(trade) = g.trade else { continue };
         if let Some(n) = many.get_mut(g.town.index() * trades + trade.index()) { *n += g.at_work; }
     }

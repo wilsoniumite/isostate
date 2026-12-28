@@ -76,6 +76,12 @@ impl Board {
         self.today = Arc::new(today);
     }
 
+    /// The same for a board on which some of the gone have come back: that of an earlier day, put together from a later one.
+    pub fn look_over_again(&mut self) {
+        self.today = Arc::new(Today { weekdays: self.today.weekdays.clone(), ..Today::default() });
+        self.look_over();
+    }
+
     /// Does the sheet say what the pages say? Not while they are being written.
     fn is_looked_over(&self) -> bool { self.today.of == Some(self.day) && self.today.news.towns == self.towns.len() }
 
