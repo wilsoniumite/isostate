@@ -90,8 +90,11 @@ fn buys_walls(look: &Look, town: TownId, who: &Builder, w: &OldWalls, rent: f64,
     deed.tray.call(Call::TakeWalls { works: w.works, by: who.who });
     deed.walls.push(w.works);
     let why = Said::new("towns.build.old_walls").with(Arg::Works(w.works)).with(Arg::Price(Price::from_f64(rent / 12.0)));
-    let wish = Wish { who: who.who, purse: who.purse, build: p.home.build, storeys: p.home.storeys, count: p.count, cost: p.outlay, a_year: p.a_year, own: p.outlay * who.own_share, why };
-    deed.along.push((town, w.street, look.land.streets[w.street].plan, wish));
+    let own = (p.outlay * who.own_share).max(p.outlay.min(who.spare - w.asked)).max(0.0);
+    let wish = Wish { who: who.who, purse: who.purse, build: p.home.build, storeys: p.home.storeys, count: p.count, cost: p.outlay, a_year: p.a_year, own, why };
+    let (c, called) = streets::call(look, town, w.street, look.land.streets[w.street].plan, &wish);
+    deed.tray.call(c);
+    deed.called.push(called);
 }
 
 impl Ordered {
@@ -267,7 +270,6 @@ impl Towns {
                     let ends = as_builder(look, today, *id, who, spare).map_or(Ends::Coin, |b| me.lays_out(look, today, *id, b, &mut o, &mut deed));
                     (who, ends == Ends::Goods)
                 }).collect();
-                deed.calls(look);
                 (deed, waits)
             })
             .collect();
@@ -333,7 +335,6 @@ impl Towns {
         let (mut heard, mut in_vain) = (0, 0);
         // What a room lets for once he has let one more house, by kind, in the streets and in the lanes. It changes with whatever he orders.
         let mut first: Option<[Vec<(f64, bool)>; 2]> = None;
-        let from = [deed.along.len(), deed.lay.len()];
         let mut ends = Ends::Coin;
         while he.who.spare > 1.0 {
             let rooms = first.get_or_insert_with(|| {
@@ -401,7 +402,6 @@ impl Towns {
             }
             first = None;
         }
-        deed.shares_out(from, he.who.spare);
         ends
     }
 
