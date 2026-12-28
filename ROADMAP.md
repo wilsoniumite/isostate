@@ -72,10 +72,15 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | Full land | the same with `--start settled` | without this word a country begins half settled. A full country has to know that it is full |
 | Poor soil | `--quick --number 5 --region 48,-20,120,160` | the cool country, which shows every small change in what people eat first |
 | New land | `--start new --settlers` | a landing, with no market but its own |
-| Two shores | `--world two_shores` (comes with `piece/two-shores`; `iso-run worlds` lists all that have a name) | Stella's wish: two rich lands with much water between them, one full "until the land can support its population", the other empty |
+| Two shores | `--world two_shores` | Stella's wish: two lands with much water between them (142 km), one full "until the land can support its population" (316,000 people), the other empty (it would feed 249,000). Coal, iron and limestone on both, as the planet's past left them |
+| The same, an ocean apart | `--world two_shores_far` | the open sea is forty times as wide, for goods, people and news; nothing else differs |
+| The old shore alone | `--world old_shore_alone` | nobody ever gets across. Its first day is that of the other two, so whatever comes otherwise later comes of the empty land |
+| That land by itself | `--world old_land`, `old_land_no_coal`, `old_land_half`, `new_land` | full; full without coal; half empty; and the empty shore with some thousands just landed. Quicker, each with a first day of its own |
 | Later starts | `--from 1900`, `--from 1990` | before every merge that touches the first day or a purse |
 | Her own game | `D:/WS/isostate-work/scratch/hot-lands` | 2.8 million people after 104 years: the only country in which what piles up can be seen. It has no coal, so it is no judge of steam |
 | Plenty | still to be made | whatever goes wrong there cannot be the ground's fault |
+
+`iso-run worlds` prints the words behind each name. `iso-run lands --world two_shores --to 1775 --out FILE` tells of each land by itself, year by year. Another pair of shores is found with `iso-run shores`; which land is the old one is said with `--old LAT,LON`, how wide the sea is with `--given OPEN_SEA=TIMES`.
 
 **Five years to see whether something broke, decades to see whether something grew.** The large faults so far took decades to show. Long lives run at night and are read in the morning; they hold up no merge, and no figure of them is ever kept as the right one.
 

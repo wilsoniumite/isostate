@@ -569,6 +569,11 @@ impl Land {
     pub fn in_use(&self) -> impl Iterator<Item = (TractId, &Tract)> + '_ {
         self.tracts.iter().filter(|(_, t)| t.into.is_empty())
     }
+    /// Each land of the region by the first of its tracts: all to which one can walk from there, over rivers too. None for water.
+    pub fn lands(&self) -> Vec<Option<TractId>> { ask::lands(self) }
+    /// The same for the large ones. None for the islands as well, each of them no more than a twentieth of all the land: they
+    /// belong to whatever coast they lie off.
+    pub fn large_lands(&self) -> Vec<Option<TractId>> { ask::large_lands(self) }
     /// The tract or the forebear of it that was in use on a day.
     pub fn as_of(&self, tract: TractId, day: Day) -> TractId { ask::as_of(self, tract, day) }
     /// The rock under a spot from the surface down. Between two known columns the layers

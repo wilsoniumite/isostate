@@ -316,7 +316,7 @@ fn by_month(look: &Look, common: &Common, usual: &Route, always: Option<f64>) ->
         for (id, _) in &usual.links {
             let Some(l) = look.ways.links.get(*id).filter(|l| l.water.is_some()) else { continue };
             let (felt, goes) = l.in_month(m);
-            more += (felt - l.felt as f64) * l.length_m / 1000.0 * common.rates.by_kind.get(l.kind).map_or(0.0, |r| r.tonne_km);
+            more += (felt - l.felt as f64) * l.to_go_m() / 1000.0 * common.rates.by_kind.get(l.kind).map_or(0.0, |r| r.tonne_km);
             open = open.min(goes);
         }
         let by_water = (usual.tonne + more).max(0.0).min(always.max(usual.tonne));
@@ -333,10 +333,10 @@ pub(crate) fn rests(look: &Look, legs: &[Leg], routes: &RoutesFrom) -> (Vec<f32>
     let mut whole = 0.0;
     for route in legs.iter().filter(|l| !l.pipe).filter_map(|l| routes.loads.get(TownId(l.to))?.as_ref()) {
         for l in route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) {
-            whole += l.length_m;
+            whole += l.to_go_m();
             let Some(w) = l.water else { continue };
-            km[l.kind.index()][0] += l.length_m;
-            if w.today == 0 { km[l.kind.index()][1] += l.length_m; }
+            km[l.kind.index()][0] += l.to_go_m();
+            if w.today == 0 { km[l.kind.index()][1] += l.to_go_m(); }
         }
     }
     let shut: f64 = km.iter().map(|k| k[1]).sum();
@@ -412,7 +412,7 @@ fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, r
             last = Some((kind, medium));
             let f = here(look, common, fares, kind);
             let rate = common.rates.by_kind.get(kind).copied().unwrap_or(f.rate);
-            let length = link.length_m / 1000.0;
+            let length = link.to_go_m() / 1000.0;
             let up = link.climb_m[usize::from(*forth == home)].max(0.0) as f64;
             let km = length + up * f.climb as f64 / 1000.0;
             s.usual += length * rate.tonne_km + up * rate.tonne_m_up;
@@ -523,7 +523,7 @@ pub(crate) fn rides(look: &Look, common: &Common, town: TownId, fares: &[Fare]) 
         if links.is_empty() || !links.iter().all(|l| seat(l).is_some()) { continue; }
         for l in &links {
             let Some(f) = seat(l) else { continue };
-            let far = l.length_m / 1000.0 * people;
+            let far = l.to_go_m() / 1000.0 * people;
             km += far;
             pays += far * f.seat_km as f64;
             hours += far * f.seat_hours as f64;

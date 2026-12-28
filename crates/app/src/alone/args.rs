@@ -62,6 +62,19 @@ impl Args {
     /// For an option that two readers want to see.
     pub fn put_back(&mut self, name: &str, value: &str) { self.left.extend([format!("--{name}"), value.to_string()]); }
 
+    /// Puts the words of something that has a name before those of the line. What the line says itself holds, but for what
+    /// can be said several times: that is taken in the order in which it stands, so the last word is the line's.
+    pub fn stands_for(&mut self, words: &str) {
+        let mut before = Args::new(words.split_whitespace().map(str::to_string).collect()).left;
+        let mut all: Vec<Vec<String>> = Vec::new();
+        for word in before.drain(..) {
+            if word.starts_with("--") { all.push(vec![word]); } else if let Some(last) = all.last_mut() { last.push(word); }
+        }
+        let mut words: Vec<String> = all.into_iter().filter(|w| ["--set", "--given"].contains(&w[0].as_str()) || !self.left.contains(&w[0])).flatten().collect();
+        words.append(&mut self.left);
+        self.left = words;
+    }
+
     /// Call when everything known has been taken.
     pub fn done(&mut self) -> Result<(), String> {
         match self.left.first() {
