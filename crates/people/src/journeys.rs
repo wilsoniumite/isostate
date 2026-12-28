@@ -186,8 +186,8 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             if let Some(take) = asks(ctx, town, g, f, stall, lies) { takes += (0..3).map(|n| take.1[n] * take.0[n]).fold(0.0, f64::max) * UP_TO; }
         }
     }
-    // Some weeks of bread and rent stay at home.
-    let keep = (town.shelf.bare * crate::purse::mouths(g) + g.sums.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS);
+    // Some weeks of bread and rent stay at home, and what the bench has to pay for its stuff.
+    let keep = crate::buying::keeps_back(ctx, town, g);
     let coin = Coin::from_f64(takes.min(books.coin(home).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
