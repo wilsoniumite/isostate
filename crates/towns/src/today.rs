@@ -30,7 +30,7 @@ pub(crate) struct Today {
     /// Groups by town, and where each town's begin.
     groups: Vec<(TownId, GroupId)>,
     starts: Vec<usize>,
-    /// Rooms in all houses that somebody has begun or ordered, by town; ground taken by them, by street.
+    /// Rooms in all houses that somebody has begun or ordered, by town; metres of front that they take, by street.
     /// In the streets of the town and in the lanes on its land.
     pub rising: Vec<[f64; 2]>,
     pub on_street: BTreeMap<StreetId, f64>,
@@ -129,9 +129,9 @@ impl Today {
             let mut on_street: BTreeMap<StreetId, f64> = BTreeMap::new();
             let mut begun: Vec<Vec<Begun>> = vec![Vec::new(); n];
             let mut late: BTreeMap<(TownId, BuildId), [f64; 2]> = BTreeMap::new();
-            let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, m2: f64| {
+            let mut add = |town: TownId, street: Option<StreetId>, rooms: f64, front_m: f64| {
                 if let Some(r) = rising.get_mut(town.index()) { r[lane(street) as usize] += rooms; }
-                if let Some(s) = street { *on_street.entry(s).or_default() += m2; }
+                if let Some(s) = street { *on_street.entry(s).or_default() += front_m; }
             };
             let mut took = |town: TownId, build: BuildId, count: u32, months: f64, done: bool| {
                 let x = late.entry((town, build)).or_default();
@@ -144,13 +144,13 @@ impl Today {
                 if matches!(p.state, ProjectState::Finished | ProjectState::GivenUp) { continue; }
                 let ProjectWhat::Homes { build, street, count, storeys, .. } = &p.what else { continue };
                 let Some(b) = look.facts.builds.get(*build) else { continue };
-                add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64, (b.floor_m2 + b.yard_m2) * *count as f64);
+                add(p.town, *street, homes::rooms_in(look.facts, *build, *storeys) * *count as f64, homes::front_of(b) * *count as f64);
                 if p.state != ProjectState::Waiting { took(p.town, *build, *count, months(look.day - p.since), false); }
                 let (left, costs) = (1.0 - (p.share_done as f64).clamp(0.0, 1.0), (p.bill.to_f64() - p.spent.to_f64()).max(0.0));
                 if let Some(b) = begun.get_mut(p.town.index()) { b.push(Begun { project: id, build: *build, storeys: *storeys, count: *count, left, who: p.for_whom, costs, lane: lane(*street) }); }
             }
             // Told to the builders and not on their page yet.
-            for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.m2 as f64); }
+            for c in &me.called { add(c.town, Some(c.street), c.rooms as f64, c.front_m as f64); }
             for s in &me.stood { took(s.town, s.build, s.count, s.months as f64, s.done); }
             (rising, on_street, begun, late)
         };

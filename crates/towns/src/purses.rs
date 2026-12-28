@@ -59,11 +59,11 @@ pub(crate) fn as_builder(look: &Look, today: &Today, town: TownId, who: Party, s
 }
 
 /// What those of a town have ordered since the morning who lay out their coin today. It stands on no page yet, and whoever comes
-/// after them counts with it: rooms in the streets and in the lanes, ground by street, goods, and streets that are to be laid.
+/// after them counts with it: rooms in the streets and in the lanes, metres of front by street, goods, and streets that are to be laid.
 #[derive(Default)]
 pub(crate) struct Ordered {
     pub rooms: [f64; 2],
-    pub m2: BTreeMap<StreetId, f64>,
+    pub fronts: BTreeMap<StreetId, f64>,
     pub goods: BTreeMap<GoodId, f64>,
     pub laid: Vec<Laid>,
     /// What the joiner has told them, until somebody orders again: whether all could be had for one more house of a kind in the streets, and in the lanes; and in how many months the next bit of a good.
@@ -342,7 +342,7 @@ impl Towns {
                 let ground = streets::plots(self, look, today, s, o)?;
                 if let Some(p) = he.best(o, &ground, rent, &o.walls_in(look, s), elsewhere) {
                     streets::orders(look, town, s, &he.who, &ground, rent, &p, deed);
-                    if p.walls.is_none() { *o.m2.entry(s).or_default() += p.count as f64 * p.home.plot_m2 as f64; }
+                    if p.walls.is_none() { *o.fronts.entry(s).or_default() += p.count as f64 * p.home.front_m(); }
                     return Some(p);
                 }
                 if ground.free_m >= streets::least_front(t) * 2.0 { return None; }
@@ -445,7 +445,7 @@ impl Towns {
                 // The walls stand on plots of their own.
                 At::Street(_) if p.walls.is_some() => {}
                 At::Street(s) => {
-                    *o.m2.entry(s).or_default() += p.count as f64 * p.home.plot_m2 as f64;
+                    *o.fronts.entry(s).or_default() += p.count as f64 * p.home.front_m();
                     let free_m = ground.free_m - p.count as f64 * p.home.front_m();
                     places[n].ground.free_m = free_m;
                     if ground.free_m >= full_m && free_m < full_m { places.extend(self.another(look, today, s, o)); }

@@ -99,7 +99,7 @@ pub(crate) fn call(look: &Look, town: TownId, street: StreetId, plan: StreetPlan
         town,
         street,
         rooms: (homes::rooms_in(look.facts, w.build, w.storeys) * w.count as f64) as f32,
-        m2: (b.map_or(0.0, |b| b.floor_m2 + b.yard_m2) * w.count as f64) as f32,
+        front_m: (b.map_or(0.0, homes::front_of) * w.count as f64) as f32,
     };
     let plan = Plan {
         for_whom: w.who,
@@ -155,7 +155,7 @@ pub(crate) fn from_afar(me: &Towns, look: &Look, today: &Today, sid: StreetId, o
     let a = me.streets.get(sid)?.as_ref().filter(|a| a.clearing.is_none())?;
     let s = look.land.streets.get(sid).filter(|s| s.gone.is_none())?;
     let (t, saves) = (&me.towns[a.town], a.saves as f64);
-    let free_m = front_left(look, today, t, sid, s, saves) - o.m2.get(&sid).copied().unwrap_or(0.0) / (s.deep_m as f64).max(1.0);
+    let free_m = front_left(look, today, t, sid, s, saves) - o.fronts.get(&sid).copied().unwrap_or(0.0);
     Some(Ground { slope: 0.0, digs: 0.0, saves, shops: shops_at(t, saves), free_m, deep_m: s.deep_m as f64, price_m2: t.curve.ground(saves) / today.rate(look, a.town), clears: 0.0, lane: a.village.is_some() })
 }
 
@@ -234,9 +234,8 @@ pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town,
 fn front_left(look: &Look, today: &Today, t: &Town, sid: StreetId, s: &land::Street, saves: f64) -> f64 {
     const CORNERS: f64 = 0.92;
     let rows = s.houses.iter().map(|h| (h.build, h.count)).chain(walls(look, sid).iter().map(|w| (w.build, w.count)));
-    let used: f64 = rows.filter_map(|(build, n)| look.facts.builds.get(build).filter(|b| !b.within).map(|b| land::plot_of(b).front_m * n as f64)).sum();
-    // Those that are rising are known by the ground they take.
-    let rising = today.on_street.get(&sid).copied().unwrap_or(0.0) / (s.deep_m as f64).max(1.0);
+    let used: f64 = rows.filter_map(|(build, n)| Some(homes::front_of(look.facts.builds.get(build)?) * n as f64)).sum();
+    let rising = today.on_street.get(&sid).copied().unwrap_or(0.0);
     let whole = s.line.length_m() * s.plan.sides() as f64 * CORNERS;
     whole * courts(t, s, saves) - used - rising
 }
