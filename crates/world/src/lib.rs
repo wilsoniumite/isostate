@@ -266,6 +266,8 @@ impl World {
     /// Every way by which a good could be made for sale in a town and what stops it, and how it stands with the benches there.
     pub fn ways_to(&self, town: TownId, good: GoodId) -> Vec<works::unmade::Way> { self.parts.works.ways_to(&look!(self), town, good) }
     /// What waits for what tonight, in the works and on the sites.
+    /// Whether groups of households that are cut in two and joined again have what they had ([`people::People::cut_and_joined`]).
+    pub fn groups_cut_and_joined(&self) -> Result<[usize; 2], Vec<String>> { self.parts.people.cut_and_joined(&look!(self)) }
     pub fn plants(&self) -> Vec<works::unmade::Plant> { self.parts.works.plants(&look!(self)) }
     pub fn yards_wait(&self) -> Vec<(TownId, Option<PurseId>, f64, f64, Option<GoodId>)> { self.parts.building.yards_wait(&look!(self)) }
     /// Of all that wanted mending in a town in a year, what was done, and what was not for want of goods, of hands and of coin.
