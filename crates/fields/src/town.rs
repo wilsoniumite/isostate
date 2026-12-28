@@ -358,6 +358,76 @@ impl TownFarm {
             ..Self::default()
         }
     }
+    /// The farms of a town that begins with some of the farmers of this one. They know and believe what they did, and the same people do the same work with
+    /// the same teams, as well as they did it yesterday.
+    ///
+    /// Every field stands here with what becomes of it, so that nobody can add one and forget it.
+    pub fn begins_with_its_own(&self, key: Key, lay: &Lay) -> TownFarm {
+        let TownFarm {
+            // What they have heard and believe of prices, and what they have made up their minds about by it.
+            wage, harvest_wage, prices, keeps, lies, crowd, fetches, comes, pays, feeds, on_foot, rears, churned, breed, land_rent, land_years,
+            // What they know how to do, and how well their crops and beasts bear.
+            crops, herds, made_too, yields, gives, meat, rest, back, grows, tools, olds, parts, newer,
+            // How well the work was done, and how much of what they bring in stays in the villages.
+            drawn, got, fed, kept, went, villagers,
+
+            // Which farms they are, and since when.
+            key: _, alive: _, began: _,
+            // The barn, the coin and what lies about: it comes along with the land, by hectares, when purse and barn are open (`follows`, and
+            // `ground::hand_over` for each tract).
+            purse: _, store: _, follows: _, first: _, ricks: _, gate: _, pens: _, slops: _, backlog: _, cleared_at: _, harvest: _, barns: _, let_share: _, farmed_ha: _, small: _, board: _,
+            // Counted anew on the land and in the barn that they have there: every day,
+            need: _, level: _, bread: _, teams: _, hands: _, idle: _, ripe: _, heads: _, short: _, restock: _, corn_a_day: _, broke: _, breaks: _, carted: _, drew: _, account: _,
+            // or every week, and the first time within a week.
+            goes: _, carts: _, in_vain: _, meets: _, hold: _, held_at: _, sows: _, seeded: _, seed_at: _, stands: _, least: _, made_worth: _, yearly: _, fleet: _, needs: _, turns: _, road: _, road_h: _, road_km: _, rent: _,
+            fodder: _, winters: _, felling: _, fell_pays: _, cords: _, cord_hours: _, game: _, stumpage: _, could: _, hire: _, wants: _, outlay: _, borrow: _, barn_worth: _, best_ground: _,
+            // What has happened to these farms since it was last told of, asked or shared out.
+            took: _, left: _, lent: _, won: _, shared_out: _, common_open: _, sale: _, kept_ha: _, forest_ha: _, told: _, told_seed: _, barns_rising: _,
+            // They owe nothing yet, and nobody has trusted them so far.
+            trust: _, bound: _,
+            // Forgotten so far: what has run short of the fodder in their barns, the steers that are being broken to the yoke, and their yards.
+            lived: _, yokes: _, yards: _,
+        } = self;
+        TownFarm {
+            wage: *wage,
+            harvest_wage: *harvest_wage,
+            prices: prices.clone(),
+            keeps: keeps.clone(),
+            lies: lies.clone(),
+            crowd: crowd.clone(),
+            fetches: fetches.clone(),
+            comes: comes.clone(),
+            pays: pays.clone(),
+            feeds: feeds.clone(),
+            on_foot: on_foot.clone(),
+            rears: rears.clone(),
+            churned: churned.clone(),
+            breed: breed.clone(),
+            land_rent: *land_rent,
+            land_years: *land_years,
+            crops: crops.clone(),
+            herds: herds.clone(),
+            made_too: made_too.clone(),
+            yields: yields.clone(),
+            gives: gives.clone(),
+            meat: meat.clone(),
+            rest: *rest,
+            back: *back,
+            grows: *grows,
+            tools: *tools,
+            olds: *olds,
+            parts: *parts,
+            newer: newer.clone(),
+            drawn: *drawn,
+            got: *got,
+            fed: *fed,
+            kept: *kept,
+            // As large a part of its corn as there will stay in the villages here.
+            went: went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(),
+            villagers: *villagers,
+            ..TownFarm::new(key, lay)
+        }
+    }
     /// Of what the farms bring in of a good, the share that is eaten, burnt or worked up in the
     /// country itself and not carted to town and back.
     pub fn stays(&self, good: usize) -> f64 {

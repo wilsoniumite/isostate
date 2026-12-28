@@ -226,9 +226,6 @@ impl Fields {
         }
         if self.towns[town.index()].alive { return; }
         let key = prices::town_key(look, town).unwrap_or_else(|| key_of("town").and(town.0 as u64));
-        let mut tf = TownFarm::new(key, &self.lay);
-        tf.common_open = owners::common_open(look, town);
-        tf.told = look.day;
         // Its farmers bring along what they knew and believed in the town where they sold
         // until yesterday. On land that never sold anywhere it is the nearest town's.
         let stands = |id: TownId| id != town && self.towns.get(id.index()).is_some_and(|t| t.alive);
@@ -242,26 +239,10 @@ impl Fields {
                     .map(|(id, _)| id)
             })
         });
-        if let Some(old) = old.map(|id| &self.towns[id.index()]) {
-            (tf.wage, tf.harvest_wage) = (old.wage, old.harvest_wage);
-            tf.prices = old.prices.clone();
-            (tf.keeps, tf.lies, tf.crowd, tf.fetches, tf.made_too) = (old.keeps.clone(), old.lies.clone(), old.crowd.clone(), old.fetches.clone(), old.made_too.clone());
-            tf.comes = old.comes.clone();
-            (tf.pays, tf.feeds) = (old.pays.clone(), old.feeds.clone());
-            tf.on_foot = old.on_foot.clone();
-            (tf.crops, tf.herds) = (old.crops.clone(), old.herds.clone());
-            (tf.yields, tf.gives, tf.meat) = (old.yields.clone(), old.gives.clone(), old.meat.clone());
-            (tf.rears, tf.churned, tf.land_rent, tf.land_years) = (old.rears.clone(), old.churned.clone(), old.land_rent, old.land_years);
-            tf.breed = old.breed.clone();
-            (tf.rest, tf.back, tf.grows) = (old.rest, old.back, old.grows);
-            // As large a part of its corn as there will stay in the villages here.
-            (tf.went, tf.villagers) = (old.went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(), old.villagers);
-            (tf.tools, tf.olds, tf.parts, tf.newer) = (old.tools, old.olds, old.parts, old.newer.clone());
-            // The same farms do the same work with the same teams, as well as they did it yesterday.
-            (tf.drawn, tf.got, tf.fed, tf.kept) = (old.drawn, old.got, old.fed, old.kept);
-        } else {
-            prices::look_round(look, &self.lay, town, &mut tf, true);
-        }
+        let mut tf = old.map_or_else(|| TownFarm::new(key, &self.lay), |old| self.towns[old.index()].begins_with_its_own(key, &self.lay));
+        tf.common_open = owners::common_open(look, town);
+        tf.told = look.day;
+        if old.is_none() { prices::look_round(look, &self.lay, town, &mut tf, true); }
         self.towns[town.index()] = tf;
         tray.book(Party::Farms(town), TAG_OPEN, BookAct::Open { owner: Party::Farms(town), town });
     }
