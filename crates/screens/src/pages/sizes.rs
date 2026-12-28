@@ -6,6 +6,7 @@ use super::State;
 use crate::act::Act;
 use crate::parts::*;
 use base::*;
+use game::pace::Country;
 use planet::Size;
 use ui::{El, TextLook, Tip};
 
@@ -37,7 +38,7 @@ pub(super) fn of_the_region(st: &State) -> El<Act> {
     if let [(first, a), rest @ ..] = &takes(st, land)[..] {
         let said = Said::new(if rest.is_empty() { "region.takes.once" } else { "region.takes" }).with(Arg::Year(*first)).with(Arg::Name(lasts(st, *a)));
         let said = rest.iter().fold(said, |said, (year, s)| said.with(Arg::Year(*year)).with(Arg::Name(lasts(st, *s))));
-        kids.push(term(st.say(&said), TextLook::Small, whence(st, tip("region.takes"), land)));
+        kids.push(term(st.say(&said), TextLook::Small, whence(st, tip("region.year"), land)));
     }
     column(2.0, kids)
 }
@@ -54,7 +55,7 @@ fn whence(st: &State, about: Tip, land_km2: f64) -> Tip {
     let begin = st.begin.beginning();
     let many = (LAST - begin.year).min(LATER);
     let about = if many > 1 && land_km2 > 0.0 {
-        about.says(Said::new("region.takes.all").with(Arg::Number(f64::from(many), Unit::Count)).with(Arg::Name(lasts(st, pace.years(game::pace::people(land_km2, &begin), many)))))
+        about.says(Said::new("region.takes.all").with(Arg::Number(f64::from(many), Unit::Count)).with(Arg::Name(lasts(st, pace.years(&Country::begins(land_km2, &begin), many)))))
     } else { about };
     about.says(match pace.lived() {
         0 => Said::new("region.takes.guess"),
@@ -74,8 +75,8 @@ fn takes(st: &State, land_km2: f64) -> Vec<(i32, f64)> {
     let begin = st.begin.beginning();
     let Some(pace) = st.pace.as_ref().filter(|_| land_km2 > 0.0) else { return Vec::new() };
     let later = (begin.year + LATER).min(LAST);
-    let people = game::pace::people(land_km2, &begin);
-    [begin.year, later].into_iter().take(if later > begin.year { 2 } else { 1 }).map(|year| (year, pace.after(people, year - begin.year))).collect()
+    let country = Country::begins(land_km2, &begin);
+    [begin.year, later].into_iter().take(if later > begin.year { 2 } else { 1 }).map(|year| (year, pace.after(&country, year - begin.year))).collect()
 }
 
 /// Seconds as somebody says them who does not know them to the last one.

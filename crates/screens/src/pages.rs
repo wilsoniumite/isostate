@@ -181,7 +181,6 @@ impl Inside {
         let games = shelf.games();
         let behind = start::Behind::begin(&games);
         let globe = Globe::new(shelf.planets());
-        let pace_coming = Some(pace_of(&games));
         let st = State {
             words: Arc::new(words),
             tongues,
@@ -217,7 +216,7 @@ impl Inside {
             gallery: Default::default(),
             begin: beginning::Choices::default(),
             pace: None,
-            pace_coming,
+            pace_coming: None,
             behind,
             run: None,
             games,

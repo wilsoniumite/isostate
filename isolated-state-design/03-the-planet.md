@@ -121,13 +121,23 @@ A planet takes about a minute to make.
 
 ## Picking a region
 
-A region is a rectangle with north at the top. The usual one is 240 kilometres from west to east and 336 from north to south, longer that way because climates change that way. It has about the area of Scotland. The game offers one on each planet, chosen because it crosses many climates and holds the main ores. That choice needs care: of eight planets made on 20 December, every region offered was warm, and snow had nearly vanished.
+A region is a rectangle with north at the top, longer from north to south because climates change that way. It comes in three sizes by name, and beside each stands what a year of it takes on this computer:
+
+| | Kilometres | Towns in 1750 | What it is for |
+|---|---|---|---|
+| **Small** | 120 by 160 | Five or so | A first look, or trying something out. Less trade, and more goods that can never be made |
+| **Usual** | 170 by 238 | About ten, some twenty a century later | Most games. As many towns as a person can know by name |
+| **Large** | 240 by 336, the area of Scotland | Some twenty-five, and far more later | A whole country, for whoever does not mind waiting for its late years |
+
+Until 28 December 2026 the large one was the usual one. It was chosen before anybody knew what a town costs a day, and half of it serves nearly as well.
+
+The game offers a region on each planet. No good ever comes in from outside, so what counts most is what can be made there: how many goods would have to be done without, and whether there is coal. Then come soil that feeds many, several climates, and a coast and a river. Snow and palms are asked for as well, and weigh less. That choice needs care: of eight planets made on 20 December, every region offered was warm, and snow had nearly vanished. When snow and palms weighed most, half a region chosen for them could make fewer goods than one cut blindly out of the middle of the large one.
 
 The world does not end at the edge of a region. Wild land goes on beyond it, and rivers run in and out.
 
-**The player can take any other.** A click puts down a region of the usual size. If it falls mostly on sea, it grows until it holds enough land. Or the player draws one on the globe or the flat map: "they can draw any rectangle they want, but will get fat warnings if there is too much or too little land (absolute)." (Stella, 21 Dec). With too little land there are few towns, and many goods nobody can make. With too much, the late years run slowly. The player may go ahead in both cases.
+**The player can take any other.** A click puts down a region of the size that is chosen. If it falls mostly on sea, it grows until it holds enough land. Or the player draws one on the globe or the flat map: "they can draw any rectangle they want, but will get fat warnings if there is too much or too little land (absolute)." (Stella, 21 Dec). With too little land there are few towns, and many goods nobody can make. With too much, the late years run slowly, and the card says how slowly. The player may go ahead in both cases.
 
-**A region may hold two coasts with a sea between them.** One coast can then be old country and the other empty land ([page 15](15-three-hundred-years.md)). The planet is a small ball, and the usual region already spans a seventh of the way round it. It is laid out flat, true in the middle and a little stretched at its ends. A region is refused only when it is too long for that, or when it covers a pole.
+**A region may hold two coasts with a sea between them.** One coast can then be old country and the other empty land ([page 15](15-three-hundred-years.md)). The planet is a small ball, and the large region already spans a seventh of the way round it. It is laid out flat, true in the middle and a little stretched at its ends. A region is refused only when it is too long for that, or when it covers a pole.
 
 **The card of a region says what one gets:** its size, its share of land, its climates, its highest ground, and which grounds it holds and lacks. Iron, coal, copper, salt, fireclay and limestone come first, because most goods need them. For each that is missing, the card names the goods that cannot be made without it.
 
@@ -140,7 +150,7 @@ Later: "we maybe will want to put some stuff being crudely simmed outside the pi
 - Point at a coalfield, go back to its age, and a swamp lies there.
 - Two planets made with the same settings and different numbers look different from across a room.
 - Follow any river upstream and it only climbs. Follow it down and it reaches the sea, a lake or a dry basin.
-- In one usual region there are towns with snow and towns with palms, and dry country between them.
+- In most usual regions there are towns with snow and towns with palms, and dry country between them.
 - Any setting, turned to either end, makes a planet that opens and can be played.
 - A player starts in a region that has no tin, and later sees what its people did about it.
 

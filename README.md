@@ -43,8 +43,8 @@ not right yet:
 - **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
   what they could. Within a quarter of a year half and more of them stand idle. Nobody has played from 1750 through to them yet.
 - **Mac and Linux** pass every test, and nobody has played on either.
-- **It is slow, and gets slower.** A year of a whole region takes about half a minute at full speed at the beginning and several minutes after a
-  hundred years; one of a smaller region takes several times less.
+- **It is slow, and gets slower.** A year of the usual region, half a million people in some ten towns, takes 10 to 30 seconds at full speed at the beginning and some minutes after a
+  hundred years. A small region takes a third of that and a large one twice as much. The page on which a game begins says what it will be on your computer.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it

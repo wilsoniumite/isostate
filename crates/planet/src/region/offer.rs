@@ -29,9 +29,11 @@ base::givens! { pub(crate) GIVENS:
     GOOD_SOIL = 2.0, "points", Chosen, "by hand";
     /// For every climate beyond the first, up to five of them, if all had an equal share.
     EACH_CLIMATE = 0.5, "points", Chosen, "design page 3: many climates";
-    /// For snow at one end and palms at the other. At this much half of the usual regions have both, and for that they
-    /// lack one good more than if nobody asked for it.
+    /// For snow at one end and palms at the other. At this much seven in ten of the usual regions have both, and for that
+    /// they lack one good more than if hardly anything were given for it.
     SNOW_AND_PALMS = 2.0, "points", Chosen, "design page 3: snow and palms both where it can. Twice this until 28 December 2026";
+    /// Either is there when so much of the land has it.
+    ROOM_FOR_A_TOWN = 0.1, "share of the land", Chosen, "one or two of ten to twenty towns";
     /// For dry country between them, as long as it is not most of the land.
     DRY_COUNTRY = 0.5, "points", Chosen, "by hand";
     /// For a river to carry things.
@@ -201,7 +203,7 @@ impl Judge<'_> {
         // As the ecologists count: how many climates there would be if all had an equal share.
         let mixed: f64 = climates.iter().filter(|c| **c > 0).map(|c| share(*c)).map(|s| -s * maths::ln(s)).sum();
         let many = maths::exp(mixed);
-        let both = maths::sqrt(enough(share(snow), 0.15) * enough(share(palms), 0.15));
+        let both = maths::sqrt(enough(share(snow), ROOM_FOR_A_TOWN.value) * enough(share(palms), ROOM_FOR_A_TOWN.value));
         let dry = [Climate::Steppe, Climate::ColdDesert, Climate::HotDesert, Climate::DrySummer].iter().map(|c| share(climates[*c as usize])).sum::<f64>();
         let good = 10.0 - EACH_LACK.value * lacks as f64
             + COAL.value * maths::sqrt(enough(coal_t, COAL_LASTS_T.value))

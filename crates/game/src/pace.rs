@@ -1,43 +1,62 @@
 //! What a year will take on this computer, said before anybody waits for one.
 //!
 //! What a year costs goes by the people in it, and by how long the country has been lived in: books, works and
-//! plans pile up. How it goes with both was measured once ([`A_HEAD`]). How quick this computer is, it says
-//! itself: every game that was played has a line for each year with the seconds that a day took (`vitals`). As long
-//! as there is none, a short sum that wanders about in the memory as the game does is done here and there, and the two
-//! are held against each other ([`quickness`]).
+//! plans pile up. How it goes with both was measured once ([`A_HEAD`]), in the time that a short sum takes which is
+//! parted among threads as a day of the game is ([`the_sum`]). How quick this computer is, it says itself: every
+//! game that was played has a line for each year with the seconds that a day took (`vitals`). As long as there is none,
+//! the short sum is done here. It feels who else is at work on the computer as well.
 //!
 //! No rule of a game knows of this. It is for the page on which one begins, where somebody chooses between a
 //! country that is quick and one that is large.
 
-use crate::inside::now;
+use crate::inside::{Hands, now};
 use crate::{KeptGame, vitals};
 use base::*;
 use board::{Beginning, Start};
+use rayon::prelude::*;
+use std::time::Duration;
 
-/// Seconds of one thread that a year asked for each head, by the years that a country had been lived in. Measured on
-/// 28 December 2026 with the program of that day: planets 2, 3, 5 and 7, 170 by 238 km, and Stella's country of 1854.
-const A_HEAD: [(f64, f64); 5] = [(0.0, 0.00023), (2.0, 0.00031), (5.0, 0.00036), (10.0, 0.00041), (100.0, 0.00072)];
-/// So many times as many people live in a country after a hundred years. Her country had four times as many, a small one twice as many after fifty.
-const IN_A_CENTURY: f64 = 3.0;
-/// Of a day's work, the part that waits for one thread. Eight threads that nobody disturbs are four and a half times as quick as one.
-const ALONE: f64 = 0.11;
-/// What the short sum took on the computer on which all this was measured, in seconds.
-const SUM_THERE: f64 = 0.0125;
+/// Short sums to a year for each head, by the years that a country has been lived in. Measured on 28 December
+/// 2026 with the program of that day: planets 1, 2, 3, 5 and 7, 170 by 238 km, to 1760, and from there on by Stella's
+/// country, whose heads cost no more in 1854 than those of such a one after four years, once the cuts of `piece/late-day` are in.
+const A_HEAD: [(f64, f64); 4] = [(0.0, 0.0030), (1.0, 0.0038), (4.0, 0.0055), (100.0, 0.0070)];
+/// And for the land of a usual region with hardly anybody on it: woods, rivers and weather want their day too.
+const THE_LAND: f64 = 150.0;
+const ITS_KM2: f64 = 27_000.0;
 
-/// People to a square kilometre in an old country as full as England in 1750, and by later first years.
-const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 34.0), (1850.0, 45.0), (1950.0, 100.0), (2020.0, 110.0)];
-/// Of a half settled region they have so much. The empty half is the poorer one.
-const HALF: f64 = 0.53;
-/// Who has landed on new land, and how many there are after some years.
-const LANDED: f64 = 8_000.0;
+/// People to a square kilometre of an old country as full as England was in 1750, by its first year.
+const TO_A_KM2: [(f64, f64); 4] = [(1750.0, 32.0), (1800.0, 38.0), (1850.0, 51.0), (1950.0, 109.0)];
+/// So much of them a half settled one has. Its empty half is the poorer one.
+const HALF: f64 = 0.55;
+/// Who has landed on new land, before anybody else comes.
+const LANDED: f64 = 4_000.0;
+/// So many times as many live there a hundred years on. Hers had four times as many, a small one 1.8 times as many after
+/// fifty years. On new land they were twice to three times as many after thirty.
+const IN_A_CENTURY: [f64; 2] = [3.0, 14.0];
+
+/// A country as it begins.
+#[derive(Clone, Copy, Debug)]
+pub struct Country { pub land_km2: f64, pub people: f64, in_a_century: f64 }
+
+impl Country {
+    pub fn begins(land_km2: f64, beginning: &Beginning) -> Country {
+        let full = land_km2 * between(&TO_A_KM2, f64::from(beginning.year)) * beginning.full;
+        let people = match beginning.start {
+            Start::Settled => full,
+            Start::HalfSettled => full * HALF,
+            Start::NewLand => LANDED.min(full),
+        };
+        Country { land_km2, people, in_a_century: IN_A_CENTURY[usize::from(beginning.start == Start::NewLand)] }
+    }
+}
 
 /// A year that was lived on this computer.
 #[derive(Clone, Copy, Debug)]
 struct Lived { people: f64, years: f64, seconds: f64 }
 
-/// How quick this computer is.
+/// How quick this computer is: what years took on it, or else the seconds of the short sum.
 #[derive(Clone, Debug)]
-pub struct Pace { own: Vec<Lived>, quick: f64, threads: f64 }
+pub struct Pace { own: Vec<Lived>, sum_s: f64 }
 
 /// Between points that were measured, by their logarithms: what grows here grows by shares.
 fn between(points: &[(f64, f64)], x: f64) -> f64 {
@@ -47,20 +66,14 @@ fn between(points: &[(f64, f64)], x: f64) -> f64 {
     maths::exp(maths::lerp(maths::ln(a.1), maths::ln(b.1), t))
 }
 
-/// About how many people a country begins with.
-pub fn people(land_km2: f64, beginning: &Beginning) -> f64 {
-    let full = land_km2 * between(&TO_A_KM2, f64::from(beginning.year)) * beginning.full;
-    match beginning.start {
-        Start::Settled => full,
-        Start::HalfSettled => full * HALF,
-        Start::NewLand => LANDED.min(full),
-    }
-}
+/// Short sums to a year of a country.
+fn sums(land_km2: f64, people: f64, years: f64) -> f64 { THE_LAND * land_km2 / ITS_KM2 + people * between(&A_HEAD, years) }
 
 impl Pace {
-    /// Reads what the games that were kept took, and does the sum. Takes a twentieth of a second: for a thread of its own.
+    /// Reads what the games that were kept took. Where there is none it does the sum, which takes a second or two: for a
+    /// thread of its own.
     pub fn of(games: &[KeptGame]) -> Pace {
-        let own = games
+        let own: Vec<Lived> = games
             .iter()
             .flat_map(|g| {
                 let years = vitals::days(&g.path.join(vitals::FILE));
@@ -69,52 +82,67 @@ impl Pace {
             })
             .filter(|l| l.people > 0.0 && l.seconds > 0.0)
             .collect();
-        Pace { own, quick: quickness(), threads: crate::inside::Hands::many() as f64 }
+        // Where years were lived they alone say how quick it is, and the sum would only be in the way.
+        let sum_s = if own.is_empty() { a_sum_here() } else { 1.0 };
+        Pace { own, sum_s }
     }
 
-    /// Seconds by the clock for a year of so many people, so many years after the first, at the fastest speed.
-    pub fn year(&self, people: f64, years: f64) -> f64 {
-        let there = |people: f64, years: f64| people * between(&A_HEAD, years) * (ALONE + (1.0 - ALONE) / self.threads) / self.quick;
-        // What was lived here says by how much that is wrong. Years of the same age and of as many people say most.
+    /// Seconds by the clock for a year of a country that began so many years before, at the fastest speed. The very
+    /// first is over before the books are full, and nobody should go by it.
+    pub fn after(&self, country: &Country, years: i32) -> f64 {
+        let years = f64::from(years.max(1));
+        let people = country.people * maths::pow(country.in_a_century, years / 100.0);
+        // Of the years that were lived here those of the same age and of as many people say most.
         let (mut sum, mut weight) = (0.0, 0.0);
         for l in &self.own {
             let near = maths::exp(-(l.years - years).abs() / 20.0 - maths::ln(l.people / people.max(1.0)).abs());
-            sum += near * maths::ln(l.seconds / there(l.people, l.years));
+            sum += near * maths::ln(l.seconds / sums(ITS_KM2, l.people, l.years));
             weight += near;
         }
-        // A handful of years counts for more than the sum.
-        there(people, years) * maths::exp(sum / (weight + 0.02))
-    }
-
-    /// Seconds for a year of a country that began with so many people so many years before. The first of all is over
-    /// before the books are full, so that nobody should go by it.
-    pub fn after(&self, began_with: f64, years: i32) -> f64 {
-        let years = f64::from(years.max(1));
-        self.year(began_with * maths::pow(IN_A_CENTURY, years / 100.0), years)
+        sums(country.land_km2, people, years) * if weight > 0.0 { maths::exp(sum / weight) } else { self.sum_s }
     }
 
     /// And for so many years from the first on.
-    pub fn years(&self, began_with: f64, many: i32) -> f64 { (0..many).map(|n| self.after(began_with, n)).sum() }
+    pub fn years(&self, country: &Country, many: i32) -> f64 { (0..many).map(|n| self.after(country, n)).sum() }
 
-    /// So many years of games were lived here. Without any it goes by the sum alone.
+    /// So many years of games were lived here. Without any it goes by the sum.
     pub fn lived(&self) -> usize { self.own.len() }
 }
 
-/// How quick one thread of this computer is beside one of those on which a year was measured.
-fn quickness() -> f64 { (SUM_THERE / (0..5).map(|_| the_sum()).fold(f64::MAX, f64::min)).clamp(0.05, 20.0) }
+/// The seconds of the sum on this computer, with as many threads as a game gets.
+fn a_sum_here() -> f64 {
+    let hands = rayon::ThreadPoolBuilder::new().num_threads(Hands::many()).build();
+    let lists: Vec<Vec<u64>> = (0..40_000u64).map(|i| (0..40).map(|k| (i * 2_654_435_761 + k * 40_503).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 20).collect()).collect();
+    // While it is done a page opens and a planet is looked at, so it is spread over a second or two, and the times when others
+    // were at work count for little.
+    let mut took = [0; 7].map(|_| {
+        std::thread::sleep(Duration::from_millis(150));
+        match &hands { Ok(h) => h.install(|| the_sum(&lists)), Err(_) => the_sum(&lists) }
+    });
+    took.sort_unstable_by(f64::total_cmp);
+    took[1]
+}
 
-/// The seconds of a sum that is like a day of the game: many short lists, each looked up in another place of the
-/// memory, put in order, and gone through with a root and a logarithm.
-fn the_sum() -> f64 {
+/// The seconds of a sum that goes like a day: many steps one after another, of which each has a little that one thread
+/// does by itself and much that is parted among all, and the next one waits until the last of them is done. What they do is
+/// to look up short lists all over the memory, put them in order and go through them. Held against a year of 1750 on
+/// one, four, eight and sixteen threads it told the clock of that year within a quarter.
+fn the_sum(lists: &[Vec<u64>]) -> f64 {
+    const STEPS: usize = 40;
+    const PIECES: usize = 32;
+    const LISTS: usize = 150;
     let begun = now();
-    let lists: Vec<Vec<u64>> = (0..6_000u64).map(|i| (0..40).map(|k| (i * 2_654_435_761 + k * 40_503).wrapping_mul(0x9e37_79b9_7f4a_7c15) >> 20).collect()).collect();
-    let (mut at, mut sum) = (0usize, 0.0f64);
-    for _ in 0..lists.len() {
-        let mut list = lists[at].clone();
-        list.sort_unstable();
-        sum += list.iter().step_by(4).map(|x| maths::ln(maths::sqrt(*x as f64 + 1.0))).sum::<f64>();
-        at = (list[7] % lists.len() as u64) as usize;
-    }
+    let piece = |from: usize, many: usize| -> f64 {
+        let (mut at, mut sum) = (from * 7_919 % lists.len(), 0.0);
+        for _ in 0..many {
+            let mut list = lists[at].clone();
+            list.sort_unstable();
+            sum += list.iter().step_by(4).map(|x| maths::ln(maths::sqrt(*x as f64 + 1.0))).sum::<f64>();
+            at = (list[7] % lists.len() as u64) as usize;
+        }
+        sum
+    };
+    let sum: f64 = (0..STEPS).map(|s| piece(s, LISTS * PIECES / 9) + (0..PIECES).into_par_iter().map(|p| piece(s * PIECES + p, LISTS)).collect::<Vec<_>>().iter().sum::<f64>()).sum();
     std::hint::black_box(sum);
     begun.elapsed().as_secs_f64()
 }

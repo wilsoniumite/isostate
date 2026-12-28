@@ -9,10 +9,10 @@ Sizes to plan for. They come from games already played, and from what the later 
 | Thing | How much |
 |---|---|
 | Planet | About 350 km from the middle to the surface, and 2,200 km round. Other sizes are a setting |
-| Region | 240 by 336 km by default. Larger and oddly shaped ones follow, up to two coasts with an ocean between |
-| Ground | About 80,000 square kilometres. One house, one pit and one street each have their own place in it |
+| Region | 170 by 238 km by default, 120 by 160 and 240 by 336 by name. Larger and oddly shaped ones follow, up to two coasts with an ocean between |
+| Ground | About 40,000 square kilometres, 80,000 in a large region. One house, one pit and one street each have their own place in it |
 | Time | 300 years, 3,600 months, 15,600 weeks |
-| People | About 900,000 in 1750 where half the land is settled at England's density of the time. Four to six million by 1950 |
+| People | About half a million in 1750 where half the land is settled at England's density of the time, twice that in a large region. Some two million by 1950, four to six in a large one |
 | Towns | About ten at the start and 40 to 80 by 2050, as the earlier version had: "The game should still be a game, and 110 towns is too many for a person to feel like they can understand" (Stella, 22 Dec). England had some 700 market towns in 1750, so one town here stands for several there. Places smaller than a town, a village with a church, an inn and a smith, are many and have no market page of their own ([14](14-towns-and-land.md)) |
 | Goods | About 300 |
 | Ways of making them | The earlier version had about 300 found in works and 100 done by hand at home. Most goods should have several, so plan for a thousand or two† |
@@ -27,7 +27,7 @@ The memory is not an afterthought. Every graph, map view, leaderboard and card d
 
 ## What the player is promised
 
-- **It is quick.** The bar is another game about a century of economics: "consider how long victoria 3 takes to run its 100 year game. Lets say we want 10 times faster per year at least, that's our worst case bar" (Stella, 15 Dec). The slowest year of the whole run passes in under six seconds at the fastest speed, and three is the aim.
+- **It is quick.** The bar is another game about a century of economics: "consider how long victoria 3 takes to run its 100 year game. Lets say we want 10 times faster per year at least, that's our worst case bar" (Stella, 15 Dec). That bar stands, and how far off it is stands in `SPEED.md`, with an aim for each size of region that something leads to. The three and six seconds that this page once promised for every year of every region were not to be had. What years really take is said on the page on which one begins, for the computer at hand.
 - **It never stutters.** The view moves, turns and answers while the world works. If something has to give, the date slows.
 - **One can go back.** Any earlier year can be looked at again, at once, with its map, its prices and its people. From there the player may let time run on again as it did, or change something.
 - **Two histories can be compared.** After a change, the region as it would have gone without the change can be played beside the other, and both lines drawn on every graph.

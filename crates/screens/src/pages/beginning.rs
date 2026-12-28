@@ -135,5 +135,5 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         // Another size is looked for, and nobody begins on the one before.
         row(8.0, vec![spring(), if st.globe.reckoning() { off(st.w("begin.go"), tip("begin.go").says(Said::new("region.looking"))) } else { toggle(st.w("begin.go"), true, Act::Start, Some(tip("begin.go"))) }]),
     ]);
-    vec![place(st.middle(560.0 * k, 560.0 * k), panel(el))]
+    vec![place(st.middle(560.0 * k, 740.0 * k), panel(el))]
 }
