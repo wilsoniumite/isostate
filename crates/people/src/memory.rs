@@ -344,8 +344,13 @@ impl Means {
         let t = theirs;
         for (x, y) in [
             (skill, t.skill), (school, t.school), (life, t.life), (childhood, t.childhood), (usual, t.usual), (body, t.body), (hungry_months, t.hungry_months), (froze, t.froze), (fresh, t.fresh),
-            (inside, t.inside), (wish, t.wish), (child_costs, t.child_costs), (died, t.died),
+            (inside, t.inside), (died, t.died),
         ] { blend(x, y, by_heads); }
+        // Whoever has not thought yet of how many children he would like has nothing to say to it.
+        if t.wish > 0.0 {
+            let part = if *wish > 0.0 { by_heads } else { 1.0 };
+            for (x, y) in [(wish, t.wish), (child_costs, t.child_costs)] { blend(x, y, part); }
+        }
         for (x, y) in learnt.iter_mut().zip(t.learnt).chain(smoked.iter_mut().zip(t.smoked)).chain(near.iter_mut().zip(t.near)) { blend(x, y, by_heads); }
         for (x, y) in [(put_off, t.put_off), (plans, t.plans)] { blend(x, y, by_wives); }
         if *body >= enough { *hungry_months = 0.0; }
