@@ -207,8 +207,8 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   flat, one line each: `"works.closed.no_buyers" = "Closed: nobody bought its {0}"`. A term
   that stands on the screen also gets `"tip.<term>"`, one to three plain sentences.
 - **Tell what happens, with its reason,** when it happens: `tray.tell(Happening { .. })`.
-- **Fast, and also after a hundred years.** On eight cores a year of a small region (five towns or so, 200,000 to 400,000 people) should pass in three seconds, about 8
-  milliseconds a day for everything, and one of a grown country (75 towns, 3 million people in some 6,000 groups, 15,000 works, 90,000 tracts) in half a minute (`SPEED.md`).
+- **Fast, and also after a hundred years.** On eight cores a year of a small region (120 by 160 km, five towns or so, 200,000 to 400,000 people) should pass in 5 to 7 seconds, some 15
+  milliseconds a day for everything, one of the usual region (170 by 238 km, half a million people) in about 10 at first, and one of a grown country (75 towns, 3 million people in some 6,000 groups, 15,000 works, 90,000 tracts) in a few minutes (`SPEED.md`).
   Touch only who has their turn. Keep dense tables; allocate little. Never go through a list for one row if the list grows with the years: what follows from last night's board is worked out once a night.
 
 ## What the wares are counted in
