@@ -69,7 +69,7 @@
 #                    miners, 4,800 or more (Scripta Geologica, special issue 4, 2004, pp. 35-44, and rtvslo.si:
 #                    read). Its ore held 9 in 100 in 1820 and 2 in 1846
 # From about 1874 machines do most of the dressing (the helper `ore_tables`), as the drill does
-# the boring, and by 1905 a tonne comes to 15 to 20 hours again. Beds of coal and banks of iron ore were
+# the boring, and by 1905 a tonne comes to some 15 hours again. Beds of coal and banks of iron ore were
 # looked at the same way and left as they are: British coal gave 300 t a man and year in 1873 (Our World
 # in Data, Coal output per worker, after the Department for Energy: read), 8.9 h a tonne, here 7.7 to 9.2;
 # Swedish iron mines gave 633 t a man in 1913, with drills (runeberg.org, Sweden, 1914: read in the
@@ -6237,7 +6237,7 @@ at = [
   "cassiterite.shaft", "wolframite.shaft", "native_gold.shaft", "argentite.shaft", "pentlandite.shaft",
   "cobaltite.shaft", "stibnite.shaft", "cinnabar.shaft", "fluorite.shaft",
 ]
-share = 0.6
+share = 0.8
 does_hours = 12
 minding = { tending = 1.3 }
 life_hours = 30000
@@ -6245,7 +6245,7 @@ power_kwh = 5
 upkeep_share = 0.6
 knows = ["ore_tables"]
 mark = "unchecked"
-source = "from memory: jaw breakers, jigs and shaking tables, a tonne each. They do nearly all of the 17 hours of picking, stamping and washing in 25, and nothing for timber and pumps"
+source = "jaw breakers, jigs and shaking tables, a tonne each, and the rails and fans that came with them. The share is worked out: with drills, rails and mills mines of about 1905 gave 195 to 713 t a man and year (Hoover 1909, p. 164), 4 to 14 hours of all hands for a tonne, so of the 25 hours of tending here machines have to do some 20. Speed, life and power from memory"
 
 [[helper]]
 key = "coal_cutter"
