@@ -114,6 +114,9 @@ pub struct TownFarm {
     pub tools: [Tool; JOBS],
     pub olds: [Tool; JOBS],
     pub parts: [f32; JOBS],
+    /// The beasts before all of these, as they reckoned when they chose them; used up when the week's wants are written down.
+    #[serde(skip)]
+    pub beasts: Vec<crate::teams::Team>,
     /// How far they are with each new kind of machine.
     pub newer: Vec<Took>,
     /// Hours of hands' work in a year, by job, on ground level enough for teams.
@@ -387,7 +390,7 @@ impl TownFarm {
             // They owe nothing yet, and nobody has trusted them so far.
             trust: _, bound: _,
             // Forgotten so far: what has run short of the fodder in their barns, the steers that are being broken to the yoke, and their yards.
-            lived: _, yokes: _, yards: _,
+            lived: _, yokes: _, beasts: _, yards: _,
         } = self;
         TownFarm {
             wage: *wage,

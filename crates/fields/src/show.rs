@@ -520,14 +520,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     .map(|(n, x)| (n.to_string(), x as f64))
     .collect();
     // Beasts of work that ought to stand in the yards and do not.
-    let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
-    let lacks: f64 = (0..JOBS)
-        .flat_map(|job| tf.using(job).map(move |(tool, part)| (tool, tf.yearly[job] * part)))
-        .filter_map(|(tool, yearly)| lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does, yearly)))
-        .flat_map(|(h, does, yearly)| crate::tools::stands(look, h, does, yearly).collect::<Vec<_>>())
-        .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
-        .sum();
-    out.push(("lacks_beasts".to_string(), lacks));
+    out.push(("lacks_beasts".to_string(), tf.lacks_beasts(look, lay, town)));
     // How far small, middling and large farms are with each new machine, and what it would bring them.
     for t in &tf.newer {
         let name = &look.facts.ideas[t.idea].name;
@@ -673,11 +666,10 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     for (a, [all, goes]) in stands.iter().enumerate() { out.extend([(format!("woods.tonnes.{a}"), *all), (format!("woods.tonnes.{a}.goes"), *goes)]); }
     out.extend(hectare(f, look, town, tf, lay));
     // How they come to plough as they do: each team that they know, what an hour by it costs beside one by hand, and what a beast of it costs and saves.
-    for (k, w) in ways(look, lay, town, tf, PLOUGHING, crate::prices::patience(look, tf.key)) {
+    for w in tf.ways(look, lay, town, PLOUGHING) {
         // The same team with other beasts before it has the name of the first in the facts.
-        let h = &lay.helpers[k as usize];
-        let drawn_by = h.burns.iter().map(|b| b.0).find(|g| cost::works_years(look, *g).is_some()).map_or("nothing", |g| look.facts.goods[g].name.as_str());
-        for (what, x) in ["does", "an_hour", "an_hour_all_bought", "there", "beast_costs", "beast_saves"].iter().zip(w) { out.push((format!("teams.plough.{}.{drawn_by}.{what}", look.facts.helpers[h.helper].name), x)); }
+        let (h, drawn_by) = (&lay.helpers[w.at as usize], w.drawn_by.map_or("nothing", |g| look.facts.goods[g].name.as_str()));
+        for (what, x) in w.figures { out.push((format!("teams.plough.{}.{drawn_by}.{what}", look.facts.helpers[h.helper].name), x)); }
     }
     let w = &tf.winters;
     out.extend([("winter.lent", w.lent), ("winter.carries", w.carries), ("winter.bare", w.bare), ("winter.finds", w.finds), ("winter.moves", w.moves() as f32)].map(|(n, x)| (n.to_string(), x as f64)));

@@ -16,6 +16,7 @@
 use crate::given::*;
 use crate::lay::Lay;
 use crate::plot::NONE;
+use crate::teams::{self, ALL_OF_THEM};
 use crate::town::TownFarm;
 use base::*;
 use board::{Look, SIZES, WhyNot};
@@ -218,112 +219,21 @@ pub fn turning(look: &Look, lay: &Lay, town: TownId) -> Option<(GoodId, f32, f32
 /// only just heard of a reaper gets less out of it for the same coal, the same minder and the
 /// same wear. `cost` reckons the farmhands' hours in the same way, so what corn is said to
 /// cost and what farmers do stay together.
-fn does_here(look: &Look, town: TownId, h: &HelperLay) -> f64 {
+pub(crate) fn does_here(look: &Look, town: TownId, h: &HelperLay) -> f64 {
     let ideas = &look.facts.helpers[h.helper].knows;
     let skill = ideas.iter().map(|i| look.board.known[(town, *i)].skill as f64).fold(1.0, f64::min);
     h.does as f64 / maths::pow(look.given(&cost::given::NOVICE).max(1.0), 1.0 - skill)
 }
 
-/// The helper that makes a kind of work cheapest for the farms of a town, at the prices
-/// they see. What they already have costs them only its running and wear, which is why a
-/// town keeps its horses for some years after the first tractor. `stands` says which part of the
-/// beasts for a team is in the yards. Those are paid for, and until they grow old they cost feed
-/// and a driver; so nobody changes from oxen to horses and back because one or the other has
-/// got a little cheaper this week.
-///
-/// `reaches` says how much of its part of the work a helper could do at all this season, with what is there and what somebody sells
-/// ([`TownFarm::reaches`]). The rest is left to hands, and that is in the sum. A tractor once cost what it would cost if
-/// somebody made one. So farms that could buy neither tractors nor petrol went on meaning to plough with
-/// them, a fifth of it was done, and no ox was sent for.
-#[allow(clippy::too_many_arguments)]
-pub fn choose(look: &Look, lay: &Lay, town: TownId, job: usize, wage: f64, patience: f64, turns: Option<(GoodId, f32, f32)>, fleet: &[f32], stands: &dyn Fn(&HelperLay, f64) -> f64, uses: &dyn Fn(IdeaId) -> bool, reaches: &dyn Fn(&HelperLay, f64) -> f64) -> Tool {
-    let mut best = Tool::default();
-    let mut least = wage;
-    let season = season_hours(look, job);
-    for k in &lay.tools_for[job] {
-        let h = &lay.helpers[*k as usize];
-        let facts = &look.facts.helpers[h.helper];
-        if !crate::prices::knows(look, town, &facts.knows) || !cost::newest(look.facts, &facts.knows).is_none_or(uses) { continue; }
-        // A law may keep the work for people.
-        if lay.ids.farmhand.is_some_and(|t| cost::kept(look, town, t, facts.task)) { continue; }
-        let Some(price) = cost::to_have(look, town, facts.good).filter(|p| p.is_finite()) else { continue };
-        let does = does_here(look, town, h);
-        let new = 1.0 - stands(h, does).clamp(0.0, 1.0);
-        let Some(run) = an_hour(look, lay, town, h, wage, price, turns, new) else { continue };
-        // Part of the waiting is spared where the machine stands in the yard already.
-        let there = fleet.get(h.good as usize).copied().unwrap_or(0.0);
-        let waiting = price * patience / season * if there > 0.5 { 0.5 } else { 1.0 };
-        let hour = (run + waiting) / does;
-        let part = h.share as f64 * reaches(h, does).clamp(0.0, 1.0);
-        let whole = wage * (1.0 - part) + hour * part;
-        if whole < least {
-            least = whole;
-            let saves = (wage * does - (run - price / h.life as f64)).max(0.0);
-            let years = (h.life as f64 / season).max(0.5);
-            best = Tool { helper: *k, does: does as f32, cost: hour as f32, worth: (saves * season * maths::annuity(patience, years)) as f32 };
-        }
-    }
-    best
-}
-
-/// Pounds for an hour of a team or a machine: whoever minds it, what it eats or burns, and its wear.
-/// None where something for it cannot be had. `new` is the part of its beasts that would have to be
-/// bought.
-#[allow(clippy::too_many_arguments)]
-fn an_hour(look: &Look, lay: &Lay, town: TownId, h: &HelperLay, wage: f64, price: f64, turns: Option<(GoodId, f32, f32)>, new: f64) -> Option<f64> {
+/// Pounds for an hour of a team or a machine: whoever minds it, what it eats or burns, and its wear. The beasts of a team are not in it: those that stand in the yard are paid
+/// for, and what others cost says [`crate::teams`]. None where something for it cannot be had.
+pub(crate) fn an_hour(look: &Look, lay: &Lay, town: TownId, h: &HelperLay, wage: f64, price: f64, turns: Option<(GoodId, f32, f32)>) -> Option<f64> {
     let mut run = h.mind as f64 * wage;
-    for (g, n) in &h.burns {
-        let bought = if cost::works_years(look, *g).is_some() { new } else { 1.0 };
-        let cheapest = feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).map(|p| p * times as f64)).min_by(f64::total_cmp);
-        match cheapest {
-            Some(p) => run += p * *n as f64 * bought,
-            None if bought > 0.0 => return None,
-            None => {}
-        }
+    for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) {
+        run += feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).map(|p| p * times as f64)).min_by(f64::total_cmp)? * *n as f64;
     }
     if h.kwh > 0.0 { run += h.kwh as f64 * turns?.2 as f64; }
     Some(run + price * (h.upkeep as f64 + 1.0) / h.life as f64)
-}
-
-/// Pounds that one beast of a team is worth to the farms of a town for a kind of work, over the years for which it works: what the same work costs by the
-/// next best way, hands or another team, less what this team takes beside its beasts. He pays today, and has it bit by bit.
-///
-/// It was once held against the spade alone. By that a horse is worth two hundred pounds wherever an hour costs a penny, though a
-/// yoke of oxen for ten does the same field.
-pub fn beast_saves(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, good: GoodId) -> f64 {
-    tf.using(job).filter_map(|(tool, _)| Some((lay.helpers.get(tool.helper as usize)?, tool.does as f64))).map(|(h, does)| helper_saves(look, lay, town, tf, job, h, does, good)).fold(0.0, f64::max)
-}
-
-/// The same for one kind of team, whether the farms mean to go on with it or not.
-#[allow(clippy::too_many_arguments)]
-pub fn helper_saves(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, h: &HelperLay, does: f64, good: GoodId) -> f64 {
-    let (wage, own) = (tf.wage as f64, crate::prices::patience(look, tf.key));
-    let years = cost::works_years(look, good).unwrap_or(1.0).max(0.1);
-    let takes = |h: &HelperLay| h.burns.iter().find(|b| b.0 == good).map(|b| b.1 as f64);
-    let Some(n) = takes(h) else { return 0.0 };
-    let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
-    let season = season_hours(look, job);
-    // An hour of a team or a machine and the waiting for its price, for each hand's hour that it does. `new` is the part of its beasts that
-    // would have to be bought.
-    let hour = |h: &HelperLay, new: f64| {
-        let price = cost::to_have(look, town, look.facts.helpers[h.helper].good).filter(|p| p.is_finite())?;
-        Some(an_hour(look, lay, town, h, wage, price, tf.turns, new)? + price * own / season)
-    };
-    let others = lay.tools_for[job].iter().map(|k| &lay.helpers[*k as usize]).filter(|o| takes(o).is_none()).filter(|o| {
-        let ideas = &look.facts.helpers[o.helper].knows;
-        crate::prices::knows(look, town, ideas) && cost::newest(look.facts, ideas).is_none_or(|i| tf.part_with(look, i) > 0.0)
-    });
-    let others = others.filter_map(|o| {
-        let does = does_here(look, town, o);
-        let there = stands(look, o, does as f32, tf.yearly[job]).map(|(g, stands)| if stands > 0.0 { (has(g) / stands as f64).min(1.0) } else { 1.0 }).fold(1.0, f64::min);
-        // Beasts that nobody sells and nobody has are no way to do anything.
-        let to_be_had = o.burns.iter().filter(|b| cost::works_years(look, b.0).is_some()).all(|b| there >= 1.0 || crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(b.0))).is_some_and(|l| l.price.or(l.next).is_some()));
-        if !to_be_had { return None; }
-        Some(hour(o, 1.0 - there)? / does)
-    });
-    let other = others.fold(wage, f64::min);
-    let Some(bare) = hour(h, 0.0) else { return 0.0 };
-    ((other * does - bare) / n.max(1e-9) * maths::annuity(own, years) / years).max(0.0)
 }
 
 // ---------------------------------------------------------------- taking to a new one
@@ -343,49 +253,10 @@ impl TownFarm {
     pub fn land_by_size(&self, look: &Look) -> [f64; SIZES] { crate::taking::land_by_size(look, (self.small.ha / self.farmed_ha.max(1e-6)) as f64) }
 
     /// The share of all farmland on which a new kind of machine is used.
-    fn part_with(&self, look: &Look, idea: IdeaId) -> f32 {
+    pub(crate) fn part_with(&self, look: &Look, idea: IdeaId) -> f32 {
         let sizes = self.land_by_size(look);
         self.newer.iter().find(|t| t.idea == idea).map_or(0.0, |t| t.share.iter().zip(sizes).map(|(s, land)| s * land as f32).sum())
     }
-
-    /// Chooses the tools for a job once a week: the best of those that every farm uses, and the best
-    /// of all that any has taken to.
-    pub fn choose_for(&mut self, look: &Look, lay: &Lay, town: TownId, job: usize, patience: f64) {
-        let there = |h: &HelperLay, does: f64| {
-            let Some(store) = self.store else { return 0.0 };
-            stands(look, h, does as f32, self.yearly[job]).map(|(g, stands)| if stands > 0.0 { look.books.has(store, g).to_f64() / stands as f64 } else { 0.0 }).fold(1.0, f64::min)
-        };
-        let reaches = |h: &HelperLay, does: f64| self.reaches(look, lay, town, job, h, does);
-        let best = |uses: &dyn Fn(IdeaId) -> bool| choose(look, lay, town, job, self.wage as f64, patience, self.turns, &self.fleet, &there, uses, &reaches);
-        let new = best(&|i| self.part_with(look, i) > 0.0);
-        let old = best(&|i| self.part_with(look, i) >= ALL_OF_THEM);
-        let part = match lay.helpers.get(new.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
-            Some(idea) if new.helper != old.helper => self.part_with(look, idea),
-            _ => 1.0,
-        };
-        (self.tools[job], self.olds[job], self.parts[job]) = (new, old, part);
-    }
-}
-
-/// Every team and machine that the farms of a town know for a job, for whoever wants to see how they choose: hands' hours that it does in one of its own, pounds for
-/// one hand's hour by it as things stand and if all of its beasts had to be bought, the part of its beasts that stands in the yards, and of its beasts the
-/// price and what one saves before it is worn out, for less than which nobody sends for one ([`beast_saves`]).
-pub fn ways(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, job: usize, patience: f64) -> Vec<(u16, [f64; 6])> {
-    let Some(store) = tf.store else { return Vec::new() };
-    let season = season_hours(look, job);
-    lay.tools_for[job].iter().filter_map(|k| {
-        let h = &lay.helpers[*k as usize];
-        let facts = &look.facts.helpers[h.helper];
-        if !crate::prices::knows(look, town, &facts.knows) { return None; }
-        let does = does_here(look, town, h);
-        let price = cost::to_have(look, town, facts.good).filter(|p| p.is_finite()).unwrap_or(f64::NAN);
-        let there = stands(look, h, does as f32, tf.yearly[job]).map(|(g, n)| if n > 0.0 { look.books.has(store, g).to_f64() / n as f64 } else { 0.0 }).fold(1.0, f64::min);
-        let hour = |new: f64| an_hour(look, lay, town, h, tf.wage as f64, price, tf.turns, new).map_or(f64::NAN, |run| (run + price * patience / season) / does);
-        let beast = h.burns.iter().map(|b| b.0).find(|g| cost::works_years(look, *g).is_some());
-        let costs = beast.map_or(f64::NAN, |g| cost::to_have(look, town, g).unwrap_or(f64::NAN));
-        let saves = beast.map_or(f64::NAN, |g| helper_saves(look, lay, town, tf, job, h, does, g));
-        Some((*k, [does, hour(1.0 - there), hour(1.0), there, costs, saves]))
-    }).collect()
 }
 
 impl TownFarm {
@@ -404,7 +275,7 @@ impl TownFarm {
         for round in 0..2 {
             // First what everybody had before, against which the new is weighed.
             for job in 0..JOBS {
-                let best = |me: &TownFarm, uses: &dyn Fn(IdeaId) -> bool| choose(look, lay, town, job, wage, look.given(&cost::WAITING), me.turns, &fleet, &|_, _| 0.0, uses, &|_, _| 1.0);
+                let best = |me: &TownFarm, uses: &dyn Fn(IdeaId) -> bool| teams::with_all_to_buy(look, lay, town, job, wage, look.given(&cost::WAITING), me.turns, &fleet, uses);
                 let (new, old) = (best(self, &|i| self.part_with(look, i) > 0.0), best(self, &|i| self.part_with(look, i) >= ALL_OF_THEM));
                 let part = match lay.helpers.get(new.helper as usize).and_then(|h| cost::newest(look.facts, &look.facts.helpers[h.helper].knows)) {
                     Some(idea) if new.helper != old.helper => self.part_with(look, idea),
@@ -415,37 +286,7 @@ impl TownFarm {
             if round == 0 { take_up(look, lay, town, self); }
         }
     }
-
-    /// How much of its part of a job a helper could do in the season to come, from nought to one: with the machines, the beasts and the
-    /// fuel that lie there, and all of it where what lacks is to be had. By the scarcest of them.
-    fn reaches(&self, look: &Look, lay: &Lay, town: TownId, job: usize, h: &HelperLay, does: f64) -> f64 {
-        let (hours, Some(store)) = (self.yearly[job] as f64 * h.share as f64 / does.max(1e-6), self.store) else { return 1.0 };
-        // Nobody has counted a year's work yet.
-        if hours <= 0.0 { return 1.0; }
-        let has = |g: GoodId| look.books.has(store, g).to_f64();
-        let mut part = 1.0f64;
-        let machines = self.fleet.get(h.good as usize).copied().unwrap_or(0.0) as f64;
-        let wants = hours / season_hours(look, job);
-        if machines < wants && !cost::is_to_be_had(look, town, look.facts.helpers[h.helper].good) { part = machines / wants; }
-        for (g, n) in &h.burns {
-            if part <= 0.0 { break; }
-            if let Some(years) = cost::works_years(look, *g) {
-                let sold = crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(*g))).is_some_and(|l| l.price.or(l.next).is_some());
-                if !sold { part = part.min(has(*g) / (hours * *n as f64 * years).max(1e-9)); }
-                continue;
-            }
-            // Oats, or whatever does in their place; and petrol.
-            let feeds = feed(lay, *g);
-            if feeds.iter().any(|f| cost::is_to_be_had(look, town, f.0)) { continue; }
-            let there: f64 = feeds.iter().map(|(g, times)| has(*g) / *times as f64).sum();
-            part = part.min(there / (hours * *n as f64).max(1e-9));
-        }
-        part
-    }
 }
-
-/// From here on nobody asks any more how it was done before.
-const ALL_OF_THEM: f32 = 0.98;
 
 /// Weeks in a year.
 const WEEKS: i32 = 52;
@@ -535,7 +376,7 @@ fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, 
                 Some(skill) => h.does as f64 / maths::pow(look.given(&cost::given::NOVICE).max(1.0), 1.0 - skill),
                 None => does_here(look, town, h),
             };
-            let run = an_hour(look, lay, town, h, wage, price, tf.turns, 1.0)?;
+            let run = an_hour(look, lay, town, h, wage, price, tf.turns)? + teams::all_bought(look, town, h, patience)?;
             // Hours of hands that it takes from this farm in a year, and how much of a machine that is.
             let hands = tf.yearly[job] as f64 * of_farm * h.share as f64;
             let machines = (hands / does / season_hours(look, job)).max(shared);

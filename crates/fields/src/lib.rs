@@ -26,6 +26,7 @@
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `places` | promises of work, parted when land goes to another market |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `teams` | with what each kind of work is done, and which beasts and machines are bought for it: one sum |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `breed` | whether a grown young beast stays in the herd or is sold |
 //! | `feed` | what a beast is worth its corn for, and how much of it is kept back |
@@ -96,6 +97,7 @@ mod show;
 mod sky;
 mod soil;
 mod taking;
+mod teams;
 mod tools;
 mod town;
 mod week;
