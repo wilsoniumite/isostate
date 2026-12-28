@@ -1,8 +1,8 @@
 //! Homes in old walls (design page 15: mills turned into flats).
 //!
 //! A works that has died leaves floors, stairs and large windows, often close to the middle of a
-//! town where rooms are dear. Once a year whoever has coin to spare walks round each that stands
-//! empty in a town and asks what he asks along a street: what would the rooms in it let for, and
+//! town where rooms are dear. Whoever has coin for a house (`purses`) knows those that stand
+//! empty in his town and reckons with them as with any plot: what would the rooms in it let for, and
 //! what would it take? The walls are there already, so partitions, windows, stoves and pipes are
 //! all there is to pay for, and what the owner wants for them. Founders ask the same for shops and
 //! offices (`works::refit`), and whoever comes first has it.
@@ -11,15 +11,15 @@
 //! walls stay where they stand, with the works that they were.
 
 use crate::given::*;
-use crate::memory::*;
-use crate::streets::{Builder, builder, call, content_to_wait, rooms_after, rent_of_a_room};
-use crate::today::{self, Today};
-use crate::{Towns, homes};
+use crate::homes::{self, Home};
+use crate::streets::Ground;
+use crate::Towns;
 use base::*;
-use board::{Call, Look, Tray, WorksState, indoors_m2};
-use books::{BookAct, Why};
-use cost::Hope;
+use board::{Look, WorksState, indoors_m2};
 use facts::BuildKind;
+
+/// Walls that somebody could live in: what their owner asks for them, the street into which the doors open, and the flats that fit in as if they were houses on ground that costs nothing.
+pub(crate) struct OldWalls { pub works: WorksId, pub firm: FirmId, pub asked: f64, pub street: StreetId, pub flat: Home, pub ground: Ground }
 
 /// The one way of living in walls that were made for something else, if the facts have it and it
 /// can be had here.
@@ -29,60 +29,41 @@ fn flats(look: &Look, town: TownId) -> Option<(BuildId, cost::Bill)> {
 }
 
 impl Towns {
-    /// Old works that stand empty in the towns, each on a day of its own.
-    pub(crate) fn lofts_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
+    /// Works that have been lit again since somebody wanted to sell their walls, or are gone, are for sale no more.
+    pub(crate) fn walls_for_sale(&mut self, look: &Look) {
         self.old_works.retain(|id, _| look.board.works.get(*id).is_some_and(|w| matches!(w.state, WorksState::Cold | WorksState::Derelict)));
-        let all: Vec<(WorksId, Coin)> = self.old_works.iter().map(|(w, c)| (*w, *c)).collect();
-        for (id, asked) in all {
-            let w = &look.board.works[id];
-            if !look.turn(w.key, 365, "could somebody live in it") || look.day.years_since(w.since) < look.given(&LEFT_COLD) { continue; }
-            if let Some(called) = self.loft(look, today, id, asked.to_f64(), tray) {
-                self.old_works.remove(&id);
-                self.called.push(called);
-            }
-        }
     }
 
-    fn loft(&self, look: &Look, today: &Today, id: WorksId, asked: f64, tray: &mut Tray) -> Option<Called> {
+    /// Old works that stand empty in a town and are for sale.
+    pub(crate) fn old_walls(&self, look: &Look, town: TownId) -> Vec<OldWalls> {
+        let left = |id: WorksId| { let w = &look.board.works[id]; w.town == town && look.day.years_since(w.since) >= look.given(&LEFT_COLD) };
+        let mut all = self.old_works.iter().filter(|w| left(*w.0)).peekable();
+        if all.peek().is_none() { return Vec::new(); }
+        let Some((build, bill)) = flats(look, town) else { return Vec::new() };
+        all.filter_map(|(id, asked)| self.lofts(look, *id, asked.to_f64(), build, &bill)).collect()
+    }
+
+    fn lofts(&self, look: &Look, id: WorksId, asked: f64, build: BuildId, bill: &cost::Bill) -> Option<OldWalls> {
         let w = &look.board.works[id];
-        let t = self.towns.get(w.town).filter(|t| t.stands() && today::posted(look, w.town))?;
+        let t = self.towns.get(w.town)?;
         let site = w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none())?;
         // Far out in the fields it stands for itself.
         if t.is_out(site.gate) || w.lode.is_some() { return None; }
         let has_walls = |b: &facts::Build| b.parts.iter().any(|p| p.shell);
         let walls = if w.walls.is_empty() { &w.parts } else { &w.walls };
         let m2: f64 = walls.iter().map(|p| (&look.facts.builds[p.0], p.2 as f64)).filter(|p| has_walls(p.0)).map(|p| indoors_m2(p.0, p.1)).sum();
-        let (build, bill) = flats(look, w.town)?;
         let b = &look.facts.builds[build];
         let fits = (m2 / (b.floor_m2 * (1.0 + look.given(&STAIRS)))).floor();
         if fits < 1.0 { return None; }
         let near = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none()).and_then(|s| s.line.nearest(site.gate)).map(|n| n.2);
         let of_the_town = |s: &&StreetId| self.streets.get(**s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
         let (street, _) = t.streets.iter().filter(of_the_town).filter_map(|s| Some((*s, near(s)?))).filter(|s| s.1 < look.given(&NEXT_DOOR_M)).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
-        let rent = rent_of_a_room(look, today, w.town, t, false)?;
-        let who: Builder = builder(look, today, w.town, t, look.luck(w.key, "who walks round it"))?;
-        let let_out = 1.0 - look.given(&EMPTY_USUAL);
-        let can = ((who.spare * look.given(&PUTS_IN) - asked) / (bill.coin * who.own_share).max(1e-9)).floor();
-        let mut n = fits.min(can);
-        while n >= 1.0 {
-            let a_year = rooms_after(look, today, w.town, t, false, rent, n * b.rooms) * b.rooms * let_out - bill.upkeep;
-            let worth = Hope { a_year, grows: 0.0, years: look.given(&OLD_WALLS), wait: b.months / 12.0, scrap: 0.0, patience: who.rate }.worth() * n;
-            let cost = bill.coin * n;
-            let there = || bill.goods.iter().all(|(g, each)| cost::months_to_have(look, w.town, *g, each * n, today.still_take(look, w.town, *g, false)) <= content_to_wait(look, b.months));
-            if worth > cost + asked && there() {
-                if let Some(to) = look.books.purses_of(Party::Firm(w.firm)).into_iter().find(|p| !look.books.purse(*p).closed) {
-                    tray.book(who.who, NO_ANSWER, BookAct::Pay { from: who.purse, to, most: Coin::from_f64(asked), why: Why::Sold });
-                }
-                tray.call(Call::TakeWalls { works: id, by: who.who });
-                let why = Said::new("towns.build.old_walls").with(Arg::Works(id)).with(Arg::Price(Price::from_f64(rent / 12.0)));
-                let own = (cost * who.own_share).max(cost.min(who.spare - asked)).max(0.0);
-                let wish = Wish { who: who.who, purse: who.purse, build, storeys: b.storeys[0].max(1) as u8, count: n as u32, cost, a_year: a_year * n, own, why };
-                let (c, called) = call(look, w.town, street, look.land.streets[street].plan, &wish);
-                tray.call(c);
-                return Some(called);
-            }
-            n = (n / 2.0).floor();
-        }
-        None
+        // A room there is let as the usual one, and each flat takes a metre of a front that is as long as there are flats.
+        let flat = Home {
+            build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep as f32, warm: t.usual_warm,
+            years: look.given(&OLD_WALLS) as f32, months: b.months as f32, steepest: 0.0, wall: None, front_m: 1.0,
+        };
+        let ground = Ground { slope: 0.0, digs: 0.0, saves: t.usual_saves as f64, shops: 0.0, free_m: fits, deep_m: f64::INFINITY, price_m2: 0.0, clears: 0.0, lane: false };
+        Some(OldWalls { works: id, firm: w.firm, asked, street, flat, ground })
     }
 }

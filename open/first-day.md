@@ -3,7 +3,6 @@
 Where the plan of the first day and the days after it part, and how a landing fares.
 
 * **The first day has far too many carters: two in three are let go by April, for 0.2 to 0.9 pounds a head are sent where 1.1 were planned** | `first_day/usual.rs`; `trade/carrier.rs`; `first_day/begin.rs` | broken | `iso-run streets`, planet 5: 59,900 hours a day, then 22,600 | towns_hold, leaves_its_plan; look-towns, carters_of_first_day
-* **Half of the clothes in the plan are of skins sewn at home** | `facts/goods/cloth.toml`, `clothes.home_skins`; `first_day/usual.rs` | broken | 54 in 100 on 24 December; not looked at since | households
 * **Rows begun in the first ten days of 1750 stand open longest: the plan has joiners, who a month later have no glass** | `first_day/usual.rs`; `towns/streets.rs` | broken | `iso-run housing --rows` | houses_finished
 * **The board tells the plan as made in the first months, so the mean of 1750 is nearly twice too high wherever output is in it** | `world/wares.rs`, `stands_good` | broken | planet 5: 11.5 million in January, 2.4 in June | figures
 * **In the first quarter of 1750 the country uses only 63 in 100, by worth, of what the plan of its first day uses: oil mills a third, feed mills an eighth, most sugar houses stand still, and corn goes for half of what it was sown for** | `works/week.rs`; `first_day/usual.rs` | broken | `iso-run morning --quick --number 3 --cut 120,160 --before 0 --plan --streams --days 90`, 28 December | leaves_its_plan

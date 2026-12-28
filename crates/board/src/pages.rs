@@ -430,7 +430,7 @@ pub struct TownLine {
     /// Rooms that families have had on a lease for a month and more, and pounds a month that they pay for all of them together: whoever is behind
     /// with his rent pays none. What one pays who moves in today is the price of a room on the board; what people pay who live here is this.
     pub on_lease: [f32; 2],
-    /// Pounds a year that a room out there costs its people more than one in the streets in ways to market; and the part of
+    /// Pounds a year that a room out there costs its people more than one in the streets beside its rent, in ways to market and to keep warm, less what its garden gives; and the part of
     /// them from which one gets to work in the town and home again in a day.
     pub walk: f32,
     pub near: f32,
@@ -938,6 +938,9 @@ pub struct GroupNow {
     pub hour: f32,
     /// Pounds that an hour of rest is worth to it: for less it does not lift a hand.
     pub rest: f32,
+    /// Pounds that its homes have beyond what each of them keeps in the drawer, all of them together, and how many homes have any. By this they build houses to let, lend and
+    /// put in for what others begin.
+    pub to_spare: [f32; 2],
     /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.

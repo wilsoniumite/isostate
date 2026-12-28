@@ -51,7 +51,7 @@ Things built where they stand, such as floors, viaducts and power lines, are on 
 | Canvas | flax, hemp | sails, tents, sacks |
 | Plant dyes, coal-tar dyes† (1875) | madder, indigo; coal tar | colour |
 | Leather | hides, bark | shoes, harness, machine belts |
-| Clothes, shoes† | cloth; leather, rubber | dress |
+| Clothes; leather clothes, for a part of what anybody wears; shoes† | cloth; hides; leather, rubber | dress |
 | Rope and twine† | hemp, wire | ships, mines, sheaves |
 
 ### Wood and paper
