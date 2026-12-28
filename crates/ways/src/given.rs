@@ -137,6 +137,8 @@ base::givens! { pub GIVENS:
     LOCK_RISE_M = 3.2, "m", Unchecked, "usual rises were 2 to 3 m";
     /// Canal that a lock takes up with its approaches.
     LOCK_LONG_M = 50.0, "m", Unchecked, "a chamber of 25 m and as much for the gates and the boat that waits";
+    /// The same of one in a flight, where the upper gates of each are the lower gates of the next.
+    FLIGHT_LONG_M = 28.0, "m", Unchecked, "from memory: a chamber of 25 m and a wall. The Five Rise at Bingley (1774) lifts boats 18 m within 98 m, five locks of 20 m each";
     /// A way under this one, or over it, has so much room.
     PASSES_M = 5.0, "m", Unchecked, "a loaded wagon under a bridge";
     /// Two ways of one sort that meet at about the same height are joined there.

@@ -164,7 +164,7 @@ impl<'a> Bill<'a> {
             wide: kind.wide_m.max(0.5),
             buys: kind.wide_m.max(0.5) * if matches!(kind.medium, Medium::Pipe | Medium::Wire) { WAYLEAVE.value } else { 1.0 },
             // One lock after the other is the steepest a canal can climb.
-            steepest: if locks { LOCK_RISE_M.value / LOCK_LONG_M.value } else { kind.steepest.max(0.001) },
+            steepest: if locks { LOCK_RISE_M.value / FLIGHT_LONG_M.value } else { kind.steepest.max(0.001) },
             tightest: kind.tightest_m.max(0.5),
             leans: land::BATTER.value,
             channel: locks.then(|| [CHANNEL_DEEP_M.value, (kind.wide_m - CHANNEL_EDGE_M.value - 2.0 * land::BATTER.value * CHANNEL_DEEP_M.value).max(1.0)]),

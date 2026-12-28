@@ -606,7 +606,7 @@ fn hold(c: &Case, b: &Between, from: f64, to: f64, worth: f64) -> Option<Pounds>
     let each = b.long / b.looks.len().max(1) as f64;
     let mut build = b.long * bill.metre + bill.locked(to - from);
     let mut used = b.long * bill.run + bill.hauled(to - from);
-    if bill.locks && locks_for((to - from).abs()) * LOCK_LONG_M.value > b.long && (to - from).abs() > 0.05 { return None; }
+    if bill.locks && locks_for((to - from).abs()) * FLIGHT_LONG_M.value > b.long && (to - from).abs() > 0.05 { return None; }
     for (k, (look, side, land)) in b.looks.iter().enumerate() {
         let high = maths::lerp(from, to, (k as f64 + 0.5) / b.looks.len() as f64);
         let off = high - look.high;
