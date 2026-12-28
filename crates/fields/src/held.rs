@@ -691,10 +691,10 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
 
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
     // The beasts on it are still his, and so is what he has sown there.
-    let gives = look.given(&LETS_GO) as f32;
+    let (gives, strip) = (look.given(&LETS_GO) as f32, look.given(&A_STRIP_HA) as f32);
     for h in s.held.iter_mut().filter(|h| h.care < WELL_KEPT && h.ha > 0.0) {
         let share = (WELL_KEPT - h.care) * gives;
-        let own = if h.owned * share >= A_STRIP_HA { h.owned * share } else { 0.0 };
+        let own = if h.owned * share >= strip { h.owned * share } else { 0.0 };
         let goes = (h.ha - h.owned).max(0.0) * share + own;
         s.open[0] += goes;
         (h.ha, h.owned) = (h.ha - goes, h.owned - own);
@@ -791,9 +791,6 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
     s.hour = if s.hour <= 0.0 { now } else { s.hour + (now - s.hour) * 0.1 };
     lets
 }
-
-/// Half an acre. For less nobody writes a lease.
-const A_STRIP_HA: f32 = 0.2;
 
 /// Which part of a tract would be in the hands of families, if every lease on it ran out today:
 /// by what they could pay for it beside what the great farm can. `work` is all that is paid for

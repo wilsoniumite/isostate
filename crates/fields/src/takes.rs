@@ -210,7 +210,7 @@ pub(crate) fn market(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mu
     for (n, (id, g)) in here.iter().enumerate() {
         let lacks = room[n] as f64 * worth - has[n];
         // Whoever has eaten too little for a month parts with a beast, though he has grass for it.
-        let hungry = if g.hungry_months > 1.0 { has[n] * SOLD_IN_NEED } else { 0.0 };
+        let hungry = if g.hungry_months > 1.0 { has[n] * look.given(&SOLD_IN_NEED) } else { 0.0 };
         if lacks > 0.0 && hungry <= 0.0 && would_buy(tf, lay, s, g) {
             buys[n] = purse(*id).map_or(0.0, |p| lacks.min(g.spare as f64 - spent[n]).min(look.books.can_pay(p).to_f64() - spent[n])).max(0.0);
         } else if purse(*id).is_some() {
@@ -247,8 +247,6 @@ pub(crate) fn market(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mu
         if part > 1e-6 || s.held.binary_search_by_key(id, |h| h.group).is_ok() { s.row(*id).beasts = part; }
     }
 }
-/// The part of its beasts that a hungry family leads to market in a week.
-const SOLD_IN_NEED: f64 = 0.25;
 
 /// What all that somebody has on the land would go for.
 pub(crate) fn worth(s: &Small, h: &Held, ground_ha: f64) -> f32 {
