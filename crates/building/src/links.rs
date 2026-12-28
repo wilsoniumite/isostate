@@ -301,11 +301,10 @@ impl Building {
         let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, case.hour, [Some(1.0); 2]);
         let (among_km, held) = (all.iter().map(|l| l.among_km()).sum::<f64>(), rate.among(case.hour));
         for i in 0..2 { own.pays[i] += tolls[i] + held[i] * among_km; }
-        let comes = |r: Option<&Option<ways::Route>>| r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
-        let routes = look.board.routes.get(a);
         // Whoever would go by it has to have heard of it.
         let new = look.day - l.opened < HEARD_OF;
-        let comes = |r| new && comes(r);
+        let comes = |r: Option<&Option<ways::Route>>| new && r.and_then(Option::as_ref).is_some_and(|r| r.links.iter().any(|(x, _)| self.link_towns.get(x) == Some(&[a, b]) && self.of_link.get(x) == self.of_link.get(&id)));
+        let routes = look.board.routes.get(a);
         // Those from further off count as well, for whom it is only a part of the way.
         let passes = [l.tonnes[0] + l.tonnes[1], l.people[0] + l.people[1]].map(|n| n > COMES);
         let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [passes[0] || comes(routes.and_then(|r| r.loads.get(b))), passes[1] || comes(routes.and_then(|r| r.people.get(b)))] };
