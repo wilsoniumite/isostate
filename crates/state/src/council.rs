@@ -161,7 +161,7 @@ fn cars(look: &Look, t: TownId) -> f64 {
     let stands: Vec<GoodId> = look.facts.goods.iter().filter(|(_, g)| g.km_an_hour > 20.0 && g.bulk_m3 > 3.0 && !g.serves.is_empty()).map(|g| g.0).collect();
     let known = |g: &GoodId| crate::ware(look, t, look.facts.find.good_ware[*g]).is_some_and(|w| w.price.is_some() || w.slow.is_some());
     if !stands.iter().any(known) { return 0.0; }
-    look.board.groups_alive().filter(|(_, g)| g.town == t).flat_map(|(id, _)| look.books.stores_of(Party::Group(id)).to_vec()).map(|store| stands.iter().map(|g| look.books.has(store, *g).to_f64()).sum::<f64>()).sum::<f64>() * look.board.towns[t].people as f64 / (look.board.towns[t].everybody() as f64).max(1.0)
+    look.board.groups_in(t).flat_map(|(id, _)| look.books.stores_of(Party::Group(id)).to_vec()).map(|store| stands.iter().map(|g| look.books.has(store, *g).to_f64()).sum::<f64>()).sum::<f64>() * look.board.towns[t].people as f64 / (look.board.towns[t].everybody() as f64).max(1.0)
 }
 
 /// Every town on the board has a council in the books, standing or not.

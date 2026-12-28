@@ -1,4 +1,4 @@
-//! Ground of one's own (OWNGROUND.md; design pages 9, 10 and 14).
+//! Ground of one's own (design page 14, "Ground of one's own"; pages 9 and 10).
 //!
 //! A family that holds fields has one more use for its hours, beside hire, the bench and the
 //! house, and food that it never bought. `fields` says what there is to do on its ground and

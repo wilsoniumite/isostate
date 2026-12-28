@@ -93,3 +93,13 @@ D:/WS/isostate-work/copies/figures
 **eyes**
 
 None
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **The country in figures (26 December 2026).** (1) What the board says was made in the first months is the plan of the first day and not what anybody made (`world/wares.rs`, `stands_good`): on planet 5
+  (`--quick --cut 120,160 --before 0`) output stands at 11.5 million pounds a year at the end of January 1750 and at 2.4 in June, for the plan has thirty times as many horses, clocks, lamps, stoves and jewels made as are
+  made afterwards (horses 1.8 million a year in January, 55,000 in July). So the mean of 1750 is nearly twice too high, on every line that has output in it, and hard times are reckoned from the second year on.
+  (2) `output` leaves out rents, trade, carriage and the state's own work; an economist would have them in. (3) How unequal wealth is goes by coin, savings and shares: nobody names a price for the ground and the houses of a
+  family. (4) Prices of a single market day make the price level jump by a tenth from month to month in so small a country; "Over twelve months" on the page smooths it.

@@ -1,4 +1,4 @@
-//! Breaking new ground (OWNGROUND.md; design page 14, "From the town to the wild").
+//! Breaking new ground (design page 14, "Who breaks new ground").
 //!
 //! A hectare of forest takes 420 hours before anything grows on it and one of grass 130. So ground stays what it was until somebody
 //! has given it those hours, and what is broken then is his who broke it: a field of their own for families, more ground for the farm

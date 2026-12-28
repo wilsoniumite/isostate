@@ -11,6 +11,7 @@
 //!     picture.png  put there by whoever draws
 //!     ground       the land as it was cut, written once
 //!     years/       a state for each year, and what has happened
+//!     vitals.csv   a line of counts for each year that was lived: for people who look after the game
 //! ```
 //!
 //! The first three are the game. The rest only makes it quick: without it the years are
@@ -107,6 +108,8 @@ pub(crate) enum Job {
     Ground(Arc<Ground>),
     Planet(Arc<Planet>),
     Facts(Arc<Catalogue>),
+    /// A line for `vitals.csv`.
+    Counts(crate::vitals::Year),
     /// The game as it is now. What it has no more use for is cleared away after it.
     Sheet { front: Front, sheet: Box<Sheet>, root: u64 },
     /// Says when everything given before has been written.
@@ -252,9 +255,11 @@ impl Cellar {
             let from = self.folder.join(name);
             if from.exists() { crate::pieces::share(&from, &folder.join(name))?; }
         }
-        // A picture is drawn anew in its place, so it must not be the same file.
-        let picture = self.folder.join(shelf::PICTURE);
-        if picture.exists() { std::fs::copy(&picture, folder.join(shelf::PICTURE))?; }
+        // These two are written anew in their place, so they must not be the same file.
+        for name in [shelf::PICTURE, crate::vitals::FILE] {
+            let from = self.folder.join(name);
+            if from.exists() { std::fs::copy(&from, folder.join(name))?; }
+        }
         Ok(())
     }
 }
@@ -268,6 +273,7 @@ pub(crate) fn mind(cellar: Arc<Cellar>, jobs: Receiver<Job>) {
             Job::Ground(ground) => paper::write(&cellar.folder.join("ground"), Kind::Ground, &(), &ground.keep()).map(|_| ()),
             Job::Planet(planet) => keep_planet(&cellar.folder, &planet).map(|mark| cellar.planet_mark.store(mark, Ordering::Relaxed)),
             Job::Facts(all) => paper::write(&cellar.folder.join("facts"), Kind::Facts, &(), &to_bytes(&*all)).map(|_| ()),
+            Job::Counts(year) => crate::vitals::put(&cellar.folder.join(crate::vitals::FILE), &year),
             Job::Sheet { mut front, sheet, root } => {
                 // The planet is written before the first sheet, and only then is its mark known.
                 front.planet_mark = cellar.planet_mark();

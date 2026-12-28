@@ -560,7 +560,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
     let mut out = Vec::new();
     let use_ = look.given(&USE);
     let until = if here == town { look.day } else { heard_until(look, here, town) };
-    for id in all.works_in(town) {
+    for id in all.makers_in(town, good) {
         if Some(*id) == but { continue; }
         let w = &all.works[*id];
         if w.founded > until { continue; }
@@ -634,7 +634,7 @@ fn in_a_year(days: f64) -> f64 { (DAYS_IN_YEAR as f64 / days.max(1.0)).min(1.0) 
 /// Measures a month that the works of a town really make of a good, as far as anybody has heard of them `here`.
 fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId) -> f64 {
     let until = if here == town { look.day } else { heard_until(look, here, town) };
-    all.works_in(town)
+    all.makers_in(town, good)
         .iter()
         .map(|id| &all.works[*id])
         .filter(|w| w.founded <= until)

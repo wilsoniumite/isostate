@@ -179,3 +179,48 @@ All of the 21 passed, in 73 s
 - D:/WS/isostate-work/scratch/money/pics/law-owners.png
 - D:/WS/isostate-work/scratch/money/pics/law-interest.png
 - D:/WS/isostate-work/scratch/money/pics/card-attorney.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **Banks, notes and prices** (24 December, by whoever built them, and by whoever checked them). (a) That every bank shut within two to
+  six years was the pay of its clerks, and is mended: with the usual givens the two banks of the small region of planet 7 stand from 1750
+  to the end of 1763. Now they mostly have no clerk at all: they want some 300 hours a day, one for each of a thousand small loans, at up to 0.15
+  pounds, and an hour of a clerk cost more (seen before `schooling`; in June 1751 the one bank of the small region that lends hired its clerk at 0.0086 since). Nothing is worse done for want of
+  them, though a bank whose ledgers nobody keeps should lose by it. And they lend less every year (£100,600 in 1754, £22,000 in 1763, with £325,000 in
+  one till), since thirty hours of a clerk at that wage are more than five in a hundred of a small loan. (b) An attorney opened a bank by himself in January 1755, in a run with
+  a law of ten in a hundred; under the law of five none was seen to. (c) Savings can be put only into the bank of one's own town, though its
+  notes pass in towns round about. (d) Only families, merchants and works bring notes back when a bank is talked about; farms,
+  councils, builders and the government keep them until the doors are shut. (e) Whoever is called on for the debts of what
+  he owned pays out of his purse, month by month for six years. His houses and his land are not sold for it. (f) Where the
+  law lets lenders ask owners for as much again as they put in, what was put into a firm is guessed (`Called`, half of what was
+  lost), since nobody writes it down; for banks it is known. (g) A maker looks at the mean price of his town, not at each of his rivals'
+  doors, so in a town with two very unlike sellers the dear one learns slowly. (h) A house that opens its doors again
+  has little of its own and may shut them within weeks (seen once, 35 days). With one bank in a region it has nobody to keep
+  a balance with, and most of the region's coin comes to lie in its till: £64,000 of £150,000 that it had in one run. (i) One price that
+  farmers cannot get rid of: oats at some £1,700 a tonne were seen in one town for months before raw goods answered the heap
+  (`Habit::of_the_day`); prices of raw goods that only crumbs are sold of can still run far off. (j) An attorney has next to nothing to do
+  where he is the only one: in June 1753 four of the five that were looked at in the small region minded no loan at all, and Figcote's minded five of 54 pounds together, while 41,000 a month
+  were asked for there and nothing offered. A family lends only what it has beyond half a year of its income. Landlords there take in 3,700 pounds a year and have
+  540 to 750 in the purse, so none of them ever has any to lend. What neighbours lend one another (17,000 pounds in the region) they lend in the two towns with a bank.
+  Who saves, and how much, is for `households`. (k) Where no other bank has the coin for its ledger a dead bank is wound up for as long as its borrowers pay:
+  one that shut in May 1755 was still not done at the end of 1763.
+
+* **What a family asks for the corn it sells (24 December, for whoever merges `harvests`).** Watched with `iso-run ways --quick
+  --number 7 --cut 120,160 --before 0 --to 1751 --quiet --stall maize,Stenwood` after `money`: 5.93 pounds a tonne on 4 January, 1.53 on the
+  25th, 0.25 in May, with 5,760 t offered and 160 sold in the month. `people/own.rs` `sell` asks parts of the last price. `harvests`
+  puts the work of threshing and carting under it, and since 25 December it asks no less than the sack is worth if it is kept (treaty
+  **What a sack is worth that is kept**), like the great farm. What is still lacking: what it is worth in a beast of its own. And
+  whether anybody would rather eat maize at a pound than oats at twenty is for `households`.
+
+* **Coin stands still (24 December, for `money`, `true_bills` and `first_morning`).** Seen in twelve years of the small
+  region of planet 7 (`run --quick --number 7 --cut 120,160 --before 0 --to 1762 --books`): there are 602,000 pounds in
+  the country, and of twelve banks nine let their savers wait. The largest has lent 248,000, 113,000 of it given up for
+  lost, and half a pound in its till. Nearly all of what is lost lies in buildings that stopped: a foundry stands in the
+  books with a bill of 2.3 million pounds and nothing done, a printing works with 449,000 at 82 in 100. So people have
+  savings they cannot spend, and in one of two runs through twenty unseen years hardly any coin changes hands at the end.
+  36,800 of 85,900 houses stand empty.
+
+* least_own guesses at the bank from outside: the usual patience, the pencil's weeks, the life of the first metre-build. A bank much less patient than usual still lends less than the owners count on. The margins (DEARER, and OWNERS_PUT above the least) cover a line that such a bank finds worth about 0.15 of its bill less.
+* Lines that only just pay now need 0.55 to 0.65 of their cost from owners, so in poor regions fewer of them will be founded. That follows from what banks lend and is not a fault of the sum, but it will show in the histories.
