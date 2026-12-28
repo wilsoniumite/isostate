@@ -33,7 +33,8 @@ cost beside the first day; coin and notes a head; works that stand and what they
 
   --to YEAR           lives until the end of the year before it (default 1760)
   --every N           a column for every so many years, the mean of them (default 5; the first year has its own)
-  --out FILE          the table is written there after each column, and is not only printed at the end
+  --out FILE          the table is written there after each column, and is not only printed at the end; and
+                      beside it FILE.vitals.csv, a line of counts for each year (`run --out` says what that is)
   --sheet FILE        everything that was added up, year by year, for a sheet: each good with what each gave and took of it, its
                       price, each way of making, each trade, hours
   --goods N           at each column: the N goods of which homes use most, each by itself (default 40)
@@ -666,9 +667,13 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let last = Day::of(to, Month(0), 1);
     let mut n = 0;
     let mut stopped = None;
+    let mut counts = super::counted::Counts::begin(&world, out.as_ref().map(|o| o.with_extension("vitals.csv")));
     while world.today() + 1 < last {
         let due = edits.on(world.today() + 1, &world);
-        if let Err(why) = world.day(&due) { stopped = Some(why); break; }
+        match world.day(&due) {
+            Ok(done) => counts.evening(&world, done.happenings),
+            Err(why) => { stopped = Some(why); break; }
+        }
         n += 1;
         this.day(&world);
         if n % 30 == 15 { this.month(&world, &first); }
@@ -694,5 +699,6 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         if keep_at.contains(&(year + 1)) && let Some(name) = &keep { put_away(&world, &first, Path::new(&format!("{name}-{}.world", year + 1)))?; }
     }
     println!("{}", table.text());
+    counts.end();
     stopped.map_or(Ok(()), |why| Err(why_stopped(&why, &setup, world.board())))
 }

@@ -46,9 +46,9 @@ impl Stalls {
     }
 
     /// The same by ware, for whoever asks on which day it is.
-    pub fn write(&self, days: &mut Arc<Vec<Vec<u8>>>) {
-        if days.len() >= self.towns.len() { return; }
-        let days = Arc::make_mut(days);
+    pub fn write(&self, today: &mut Arc<board::Today>) {
+        if today.weekdays.len() >= self.towns.len() { return; }
+        let days = &mut Arc::make_mut(today).weekdays;
         for week in &self.towns[days.len()..] {
             let mut row = vec![0; week.iter().map(Vec::len).sum()];
             for (day, wares) in week.iter().enumerate() { for w in wares { row[w.index()] = day as u8; } }

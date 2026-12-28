@@ -167,3 +167,16 @@ All of the 37 passed, in 193 s
 - D:/WS/isostate-work/scratch/feeds-the-country-eyes/pics-parish/town.png
 - D:/WS/isostate-work/scratch/feeds-the-country-eyes/pics-parish/law.png
 - D:/WS/isostate-work/scratch/feeds-the-country-eyes/pics-parish/news.png
+
+## Moved here from OPEN.md
+
+Word for word what stood there on 28 December 2026 (`git show b5ba88199:OPEN.md`). What of it is still open has a line of its own in `open/`.
+
+* **A country that feeds itself** (24 December, `feeds_itself`; the search before it is `.claude/reports/why_they_starve.md`). People live from 1750
+  on now on sensible ground (planet 5: 294,600 at first, 305,500 after five years), on hard ground (planet 7: 187,700 and 195,900), on planet 3 (365,000 and 360,600) and for two years in a cool country where
+  hardly any groundnuts grow (planet 5, `--region 48,-20,120,160`: 385,100 and 384,100, where 335,300 were left before; 369,300 after the third). What is open:
+  A second look the same night found the old without children dying beside full stalls with coin in their purse, and mended two causes: they paid on for houses that they
+  had ordered in better days, and whoever starved did not buy when the corn of the week was dearer than that of the week before. With that, and with who hears whom from main: planet 5
+  313,900 and 311,100 at the end of 1754 (lucks 1 and 2; 300,600 and 307,100 before), planet 7 195,300 and 195,600 (196,300 and 196,000), planet 3 364,600 and 367,100 (lucks 1 and 6; 372,100 and 354,000),
+  the cool country 368,400 and 367,000 at the end of 1752 (lucks 2 and 6; 361,900 and 347,600), and from 1900 on 433,200 and 417,100 at the end of 1901 (435,800 and 444,900).
+  Alive is not well fed: at the end of 1754 between 28,000 and 78,000 of the 360,000 of planet 3 were hungry, and 100,000 to 190,000 of 430,000 at the end of 1901.

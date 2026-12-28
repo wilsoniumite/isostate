@@ -185,7 +185,7 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
             Some(line) => line.0,
             // Where the land rises faster than a team gets up with its load, it takes half of it, goes up twice as
             // steep a slope and comes back for the rest. What is steeper than that is no way for a cart. (Nobody
-            // charges him for the second turn yet: `OPEN.md`.)
+            // charges him for the second turn yet: `open/ways.md`.)
             None if bill.kind.worn => {
                 let reach = 2 * reach;
                 let climbs: Vec<f64> = (0..=reach).map(|d| bill.climb(d as f64 * step)).collect();

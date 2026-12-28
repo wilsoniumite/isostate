@@ -40,6 +40,12 @@ pub struct Shop {
 }
 
 impl Trade {
+    /// The houses and carriers that have not ended, by their numbers.
+    pub fn there(&self) -> Vec<MerchantId> {
+        let mut all: Vec<MerchantId> = self.houses.iter().filter(|h| h.gone.is_none()).map(|h| h.id).chain(self.carriers.iter().filter(|c| c.gone.is_none()).map(|c| c.id)).collect();
+        all.sort_unstable();
+        all
+    }
     /// Every house that stands, in the order in which they began.
     pub fn shops(&self, look: &Look) -> Vec<Shop> {
         self.houses.iter().filter(|h| h.gone.is_none()).map(|h| {

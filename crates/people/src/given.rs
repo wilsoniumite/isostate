@@ -274,7 +274,7 @@ base::givens! { pub GIVENS:
     /// Years for which somebody has to have food who goes out to clear ground.
     FED_UNTIL = 0.5, "years", Read, "first returns came after 6 to 18 months (comparison/reading/holdings.md); the shorter, since they go while they can still get back";
     /// Free ground for each home without which nobody leaves his work for a farm.
-    FARM_HA = 5.0, "ha", Read, "what a home of farmers has here on the first day (OWNGROUND.md); 6 in England and 16 in New England were enough to live from (comparison/reading/holdings.md)";
+    FARM_HA = 5.0, "ha", Read, "what a home of farmers has here on the first day (design page 14); 6 in England and 16 in New England were enough to live from (comparison/reading/holdings.md)";
     /// Days from the first ripe field until there is new flour in the house.
     NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";
     /// What a family eats that has enough of its own in the barn, beside the least.

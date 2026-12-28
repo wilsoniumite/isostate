@@ -6,8 +6,9 @@
 //! several months behind.
 
 use crate::History;
-use crate::cellar::Told;
+use crate::cellar::{Job, Told};
 use crate::inside::Inside;
+use crate::vitals::{Counted, Year};
 use base::*;
 use board::Happening;
 use record::{Record, Sight};
@@ -28,6 +29,8 @@ struct Leaf {
     /// record.
     sight: Option<Arc<Sight>>,
     month_end: bool,
+    /// What was counted in the world at the end of a year, for the line that tells of it.
+    counted: Option<Counted>,
     /// Whoever wants the record as it is once this has been written.
     answer: Option<SyncSender<Arc<Record>>>,
 }
@@ -51,19 +54,22 @@ impl Scribe {
     pub fn edited(&mut self, day: Day) { self.edited.push(day); }
 
     /// The region as it stands on a day, for all to see.
-    pub fn hand(&mut self, history: &History, day: Day, sight: Sight, month_end: bool) -> Result<(), Gone> { self.leaf(history, day, Some(Arc::new(sight)), month_end, None) }
+    pub fn hand(&mut self, history: &History, day: Day, sight: Sight, month_end: bool) -> Result<(), Gone> { self.leaf(history, day, Some(Arc::new(sight)), month_end, None, None) }
+
+    /// The year is over and its last month was handed in: a line of counts for it goes into the folder of the game.
+    pub fn count(&mut self, history: &History, counted: Counted) -> Result<(), Gone> { self.leaf(history, counted.day, None, false, Some(counted), None) }
 
     /// Waits until everything has been written, and gives the record.
     pub fn settle(&mut self, history: &History, day: Day) -> Result<Arc<Record>, Gone> {
         let (answer, wait) = sync_channel(1);
-        self.leaf(history, day, None, false, Some(answer))?;
+        self.leaf(history, day, None, false, None, Some(answer))?;
         wait.recv().map_err(|_| Gone)
     }
 
-    fn leaf(&mut self, history: &History, day: Day, sight: Option<Arc<Sight>>, month_end: bool, answer: Option<SyncSender<Arc<Record>>>) -> Result<(), Gone> {
+    fn leaf(&mut self, history: &History, day: Day, sight: Option<Arc<Sight>>, month_end: bool, counted: Option<Counted>, answer: Option<SyncSender<Arc<Record>>>) -> Result<(), Gone> {
         let happenings = std::mem::take(&mut self.happenings);
         let edited = std::mem::take(&mut self.edited);
-        self.to.send(Leaf { history: history.clone(), day, happenings, edited, sight, month_end, answer }).map_err(|_| Gone)
+        self.to.send(Leaf { history: history.clone(), day, happenings, edited, sight, month_end, counted, answer }).map_err(|_| Gone)
     }
 }
 
@@ -82,6 +88,7 @@ fn write(inside: &Inside, mut record: Record, from: Receiver<Leaf>) {
                 if leaf.month_end { record.take(&s); } else { record.take_so_far(&s); }
                 sight = Some(s);
             }
+            if let Some(c) = leaf.counted { inside.cellar.give(Job::Counts(Year::of(&record, &inside.game().facts, &c))); }
             answers.extend(leaf.answer);
             last = Some((leaf.history, leaf.day));
             next = from.try_recv().ok();

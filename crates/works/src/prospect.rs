@@ -24,6 +24,7 @@ use crate::demand::*;
 use crate::found::joins;
 use crate::given::*;
 use crate::memory::*;
+use crate::overview::lodes_of;
 use crate::sums::*;
 use crate::water::river;
 use crate::{machine, mine, taking};
@@ -751,9 +752,9 @@ fn ways_to(eye: &Eye, place: &Place, good: GoodId) -> Vec<Way> {
     let mut ways: Vec<Way> = ways.into_iter().take(6).map(|(recipe, build)| Way { recipe, build, lode: None, town: place.town, at: place.at, way: 0.0 }).collect();
     // The ore under this town first, and then that to which the way is shortest. A bed that runs
     // under both is looked for here as well as there.
-    let own = mine::lodes_of(look, good, &place.towns[..1]).into_iter().take(3);
-    let others = mine::lodes_of(look, good, &place.towns).into_iter().filter(|l| l.1 != place.town);
-    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = own.chain(others).filter_map(|(bed, town, at)| Some((cost::carriage(look, town, place.town, good)?, bed, town, at))).collect();
+    let (own, others) = (lodes_of(eye.all, look, good, &place.towns[..1]), lodes_of(eye.all, look, good, &place.towns));
+    let own_first = own.iter().take(3).chain(others.iter().filter(|l| l.1 != place.town));
+    let mut lodes: Vec<(f64, BedId, TownId, Spot)> = own_first.filter_map(|(bed, town, at)| Some((cost::carriage(look, *town, place.town, good)?, *bed, *town, *at))).collect();
     lodes.sort_by(|a, b| a.0.total_cmp(&b.0));
     for (way, bed, town, at) in lodes.into_iter().take(5) {
         if let Some(lode) = mine::next_ore(look, bed, at, eye.all.dug.near(look, bed, at)) {

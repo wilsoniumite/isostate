@@ -31,9 +31,9 @@ pub struct Ruin {
 }
 
 impl Ruin {
-    /// The part of it that nobody has carried off yet.
-    fn there(&self, land: &land::Land, facts: &facts::Catalogue) -> f64 {
-        let Some(h) = land.heaps.rows().iter().find(|h| h.place == HeapPlace::Ruin(self.project)) else { return 1.0 };
+    /// The part of it that nobody has carried off yet, by the heap in which its stones lie.
+    fn there(&self, heap: Option<&land::Heap>, facts: &facts::Catalogue) -> f64 {
+        let Some(h) = heap else { return 1.0 };
         if self.laid_t <= 0.0 { return 1.0; }
         (h.tonnes(&|g| facts.goods[g].weight_t) / self.laid_t).clamp(0.0, 1.0)
     }
@@ -75,7 +75,8 @@ impl Building {
     /// every year, and its holder is paid a part of that.
     pub(crate) fn take_on(&mut self, look: &Look, p: &mut Project, at: usize, tray: &mut Tray) {
         let mut ruin = self.ruins.remove(at);
-        let stands = (1.0 - look.day.years_since(ruin.since) / look.given(&given::RUIN_YEARS)).max(0.0) * ruin.there(look.land, look.facts);
+        let heap = look.land.heaps.rows().iter().find(|h| h.place == HeapPlace::Ruin(ruin.project));
+        let stands = (1.0 - look.day.years_since(ruin.since) / look.given(&given::RUIN_YEARS)).max(0.0) * ruin.there(heap, look.facts);
         let mut takes = 1.0;
         let Some((_, size)) = begin::main_part(look, &p.plan.what) else { return };
         // Of a row of houses those that he does not want stand there for somebody else.
@@ -164,12 +165,16 @@ impl Building {
     /// Rows of houses that wait for somebody to finish them.
     pub(crate) fn half_built(&self, night: &Night) -> Vec<board::HalfLine> {
         let (day, givens) = (night.day, night.givens);
+        // Every plan that was ever given up has left a heap, and none of them goes. So the heaps are gone through once for all rows.
+        let mut heaps: Vec<(ProjectId, &land::Heap)> = night.land.heaps.rows().iter().filter_map(|h| if let HeapPlace::Ruin(p) = h.place { Some((p, h)) } else { None }).collect();
+        heaps.sort_unstable_by_key(|h| h.0);
+        let heap_of = |r: &Ruin| heaps.binary_search_by_key(&r.project, |h| h.0).ok().map(|n| heaps[n].1);
         let mut all: Vec<board::HalfLine> = self
             .ruins
             .iter()
             .filter_map(|r| {
                 let ProjectWhat::Homes { build, street: Some(street), count, storeys, .. } = r.what else { return None };
-                let stands = (1.0 - day.years_since(r.since) / givens.get(&given::RUIN_YEARS)).max(0.0) * r.there(night.land, night.facts);
+                let stands = (1.0 - day.years_since(r.since) / givens.get(&given::RUIN_YEARS)).max(0.0) * r.there(heap_of(r), night.facts);
                 let weeks: f64 = r.stages.iter().map(|s| s.weeks).sum();
                 let done = r.stages.iter().map(|s| s.weeks * s.done.clamp(0.0, 1.0)).sum::<f64>() / weeks.max(1e-9) * stands;
                 (count > 0 && done > 0.0).then(|| board::HalfLine { project: r.project, street, build, storeys, count, done: done as f32, price: (r.spent * stands * givens.get(&given::RUIN_PRICE) / count as f64) as f32 })

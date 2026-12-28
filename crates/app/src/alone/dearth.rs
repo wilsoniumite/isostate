@@ -241,7 +241,7 @@ fn one_day(world: &World, food: &[f64], town: TownId) {
     rows.sort_by(|a, b| a.0.total_cmp(&b.0));
     println!("  {} hungry {:.0}: {}", written(world.today()), folk.hungry, rows.iter().take(3).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
     let Some((good, from, _, lands, _)) = bread(world, food, folk.needs, town).brought else { return };
-    if !(0..7).any(|n| n == 0 && board.weekdays.get(town.index()).and_then(|w| w.get(facts.ware(Ware::Good(good)).index())).is_some_and(|d| *d as i32 == world.today().of_week())) { return; }
+    if !(0..7).any(|n| n == 0 && board.today.weekdays.get(town.index()).and_then(|w| w.get(facts.ware(Ware::Good(good)).index())).is_some_and(|d| *d as i32 == world.today().of_week())) { return; }
     let Some(b) = world.gap_between(good, from, town) else { return };
     let t = food[good.index()] / folk.needs.max(1e-9);
     // How many houses have a shelf for it here, how many of them sell any, and how much in a week.
