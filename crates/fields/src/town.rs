@@ -293,7 +293,7 @@ pub struct Want {
     pub amount: f32,
     pub worth: f32,
     pub day: u8,
-    /// To put it into the ground.
+    /// To put it into the ground, or to breed from it.
     pub sows: bool,
 }
 

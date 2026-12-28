@@ -789,13 +789,11 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
     if b.steps.iter().any(|s| ctx.look.facts.recipes[s.recipe].forbidden) { b.steps.clear(); }
     // What the stuff for one run costs this week.
     let stuff = b.stuff(ctx, town);
-    let mut least = 0.0;
+    let mut stuff_each = 0.0;
     if let Some(first) = b.steps.first() {
         let floor = (stuff + b.run_hours * rest_hour) / first.gives[0].1;
         let main = first.gives[0].0;
-        // What is woven has cost its evenings already. Rather than let it lie he sells it for whatever buys the next yarn;
-        // whether he weaves another at that price is a question of its own ([`work`]).
-        least = stuff / first.gives[0].1;
+        stuff_each = stuff / first.gives[0].1;
         if let Some(o) = b.outs.iter_mut().find(|o| o.good == main) {
             o.floor = floor;
         }
@@ -824,7 +822,13 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
         let seen = ctx.look.board.seen(town.id, ctx.look.facts.ware(facts::Ware::Good(o.good)));
         let floor = Price::from_f64(o.floor);
         let worth = if seen.last.is_none() && seen.slow.is_none() { o.ask } else { g.temper.habit.expects(&seen, Some(floor)).unwrap_or(o.ask) };
-        let least = Price::from_f64(if Some(o.good) == main { least } else { 0.0 });
+        // What is woven has cost its evenings already. With too much of it in the town he sells it for less than those, for what it is worth to keep it until another has to be woven
+        // ([`cost::if_kept`]); whether he weaves another at that price is a question of its own ([`work`]). What falls off beside it goes by what it fetches. And an hour that is
+        // served or lost is worth no more than what goes into it.
+        let own = Some(o.floor).filter(|c| Some(o.good) == main && *c > 0.0);
+        let ahead = own.map(|c| judging::Ahead { now: c, usual: c }).or_else(|| judging::Ahead::of(&g.temper.habit, &seen, None));
+        let kept = || ahead.map_or(0.0, |a| cost::if_kept(&ctx.look, town.id, o.good, a, g.temper.patience().max(0.0) + g.habits.tight as f64, cost::lies(&ctx.look, town.id, o.good)));
+        let least = Price::from_f64(if served(ctx, o.good) { stuff_each } else { own.map_or_else(kept, |c| kept().min(c)) });
         let stood = o.ask;
         o.ask = if seen.raw { g.temper.habit.of_the_day(worth, least, weeks, WEEKS_WANTED) } else { g.temper.habit.next_ask(worth, least, weeks, WEEKS_WANTED) };
         // While his shelf is all but empty he does not begin again from what a coat was worth in other years, but goes on

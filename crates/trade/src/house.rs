@@ -119,12 +119,14 @@ pub(crate) struct Shelf {
     pub weekday: u8,
     /// The house buys this good here, for this shelf or for another.
     pub buys: bool,
-    /// Sold in a week here, gliding; and since the last market day.
+    /// Sold in a week here, gliding, with what he believes that he would have sold while the shelf was empty; and since the last market day.
     pub sells: f32,
     pub sold: f32,
     /// Of what was sold since then, what went to a merchant who has it for sale in the same town. That is no custom: with three shelves of pumps in a street
     /// each sold them to the next, each took what he had sold for what the town uses, and laid in more.
     pub passed: f32,
+    /// What it has really sold in a week, on the mean of a year.
+    pub goes: f32,
     /// How much he put out at his price on the last market day.
     pub put: f32,
     /// What a sack is thought to fetch here, by the last market day.
@@ -316,6 +318,7 @@ impl Shelf {
             weekday: weekday(look, town, look.facts.ware(Ware::Good(good))),
             buys: false,
             sells: 0.0,
+            goes: 0.0,
             sold: 0.0,
             passed: 0.0,
             put: 0.0,

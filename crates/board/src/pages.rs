@@ -510,7 +510,7 @@ pub struct WareLine {
     /// What the last market says to whoever has to guess at the next one: its price, and where less was sold there
     /// than on a usual day, the going price for the rest. None where nobody sold any.
     pub told: Option<Price>,
-    /// The mean of three years, and the price in this week a year ago.
+    /// The mean of three years, and what the market of this week told a year ago.
     pub slow: Option<Price>,
     pub year_ago: Option<Price>,
     /// What it has cost for as long as people remember, told in the money of today (`TREATIES.md`, *A price remembered is told in today's
@@ -543,12 +543,14 @@ pub struct WareLine {
     /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
     /// means to sell it again nor a farmer who sows it (`market::Bid::is_to_use`). What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
     /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those offered in
-    /// earnest who went without, seed among it.
+    /// earnest who went without, seed among it and beasts to breed from; and the same without these. Whoever raises a thing goes by the last one, or he
+    /// takes his own bid of last week for a price, and bids more.
     pub to_use: Amount,
     /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
     pub use_usual: Amount,
     pub use_paid: Option<Price>,
     pub use_offer: Option<Price>,
+    pub users_offer: Option<Price>,
     /// What another load of it is worth to those who use it here: what they pay, less the waiting and the rot until all that lies here already and is on its
     /// way is used up. And what it can bring here at the most, to them or to those who use it in another town, less the way there, as far as
     /// news has come from it (`trade::mouths`). A merchant who asks what a sack fetches goes by no more than that: the last price may have been

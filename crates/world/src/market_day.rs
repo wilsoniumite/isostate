@@ -309,7 +309,7 @@ impl Hall {
             self.had.clear();
             self.had.resize(self.bids.len(), (Amount::NONE, Coin::NONE));
             for t in &meeting.trades { let h = &mut self.had[t.bid]; h.0 += t.amount; if !t.later { h.1 += t.price.of(t.amount); } }
-            met.use_offer = market::use_in_vain(&self.bids, &self.had);
+            [met.use_offer, met.users_offer] = market::use_in_vain(&self.bids, &self.had);
         }
         if meeting.price.is_none() { return met; }
         let mut coin = Coins::default();

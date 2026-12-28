@@ -228,8 +228,8 @@ pub const TO_KEEP: i32 = 4;
 /// And beside that: he has no use for it himself and means to sell it again, here or elsewhere. What he gives says what he believes that
 /// others will give him, and nothing of what it is worth to anybody.
 pub const TO_SELL: i32 = 8;
-/// Or he puts it into the ground, and it comes back as more of the same. What seed is worth goes by what the corn of next year will bring, so
-/// it says no more than a merchant's bid about what corn is worth to anybody who eats it.
+/// Or he puts it into the ground or breeds from it, and it comes back as more of the same. What seed is worth goes by what the corn of next year will
+/// bring, and a ewe by her lambs, so it says no more than a merchant's bid about what corn or mutton is worth to anybody who eats it.
 pub const TO_SOW: i32 = 16;
 
 impl Bid {
@@ -306,9 +306,10 @@ pub struct Meeting {
     pub short: Amount,
 }
 
-/// What those offered in earnest who went without and would have used it themselves, each as far as the coin goes that he has left: as
-/// [`Meeting::turned_away`], but without whoever only means to sell it again. `had` says what each bid got, and what of that was paid today.
-pub fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> Option<Price> { meet::use_in_vain(bids, had) }
+/// What those offered in earnest who went without and did not mean to sell it again, each as far as the coin goes that he has left: as
+/// [`Meeting::turned_away`], but without merchants. And the same of those alone who would have used it up ([`Bid::is_to_use`]), without whoever
+/// raises more of it. `had` says what each bid got, and what of that was paid today.
+pub fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> [Option<Price>; 2] { [meet::in_vain(bids, had, |b| !b.is_to_sell()), meet::in_vain(bids, had, Bid::is_to_use)] }
 
 /// Sources from the cheapest up, buyers from the keenest down, until they meet.
 ///
