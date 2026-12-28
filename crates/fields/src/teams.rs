@@ -92,7 +92,10 @@ struct Line {
 
 impl Line {
     fn part(&self, n: usize) -> f64 { self.parts[n].iter().sum() }
-    fn pounds(&self, ways: &[Way], n: usize) -> f64 { self.parts[n][0] * ways[n].costs[0] + (self.parts[n][1] + self.parts[n][2]) * ways[n].costs[1] }
+    fn pounds(&self, ways: &[Way], n: usize) -> f64 {
+        // What nobody can buy costs without end, and nought times that is no number.
+        self.parts[n].iter().zip([0, 1, 1]).filter(|p| *p.0 > 0.0).map(|(part, new)| part * ways[n].costs[new]).sum()
+    }
     /// The way that does most.
     fn first(&self) -> Option<usize> { (0..self.parts.len()).filter(|n| self.part(*n) > 0.0).max_by(|a, b| self.part(*a).total_cmp(&self.part(*b)).then(b.cmp(a))) }
 }
