@@ -91,12 +91,6 @@ pub(crate) fn region(st: &State) -> El<Act> {
     let top = vec![
         row(8.0, vec![fill(term(st.w("region"), TextLook::Heading, tip("region"))), small(st.say(&Said::new("region.size").with(Arg::Number(wide, Unit::Kilometres)).with(Arg::Number(tall, Unit::Kilometres))))]),
         super::sizes::names(st),
-        row(4.0, vec![
-            tipped(st.w("region.narrower"), sized(wide / 1.15, tall), tip("region.shape")),
-            tipped(st.w("region.wider"), sized(wide * 1.15, tall), tip("region.shape")),
-            tipped(st.w("region.shorter"), sized(wide, tall / 1.15), tip("region.shape")),
-            tipped(st.w("region.taller"), sized(wide, tall * 1.15), tip("region.shape")),
-        ]),
     ];
     // What one does with it stays in sight while the card is scrolled.
     let foot = |start: El<Act>| {
@@ -122,6 +116,13 @@ pub(crate) fn region(st: &State) -> El<Act> {
 
     let n = |v: f64, u: Unit| st.words.number(v, u);
     out.push(super::sizes::of_the_region(st));
+    // Among what is scrolled: with large letters in a small window there would be no room left for the card.
+    out.push(row(4.0, vec![
+        tipped(st.w("region.narrower"), sized(wide / 1.15, tall), tip("region.shape")),
+        tipped(st.w("region.wider"), sized(wide * 1.15, tall), tip("region.shape")),
+        tipped(st.w("region.shorter"), sized(wide, tall / 1.15), tip("region.shape")),
+        tipped(st.w("region.taller"), sized(wide, tall * 1.15), tip("region.shape")),
+    ]));
     out.push(pair(term(st.w("region.land"), TextLook::Body, tip("region.land").number(c.land_share, Unit::Share)), body(n(c.area_km2 * c.land_share, Unit::SquareKm))));
     out.push(gauge(c.land_share, inks::part(2), 6.0));
     out.push(pair(term(st.w("region.highest"), TextLook::Body, tip("region.highest").part("region.mean_high", c.mean_m, Unit::Metres)), body(n(c.highest_m, Unit::Metres))));
