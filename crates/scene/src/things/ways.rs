@@ -251,7 +251,8 @@ fn raised(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, from: &Secti
     if laid.medium == Medium::Canal {
         // Water between two banks, and a path on each for the horse and for the hedge.
         let water = half * 0.7;
-        band(b, water, -water, 0.0, GroundInk::River);
+        // While it is dug it is a trench of bare earth.
+        band(b, water, -water, 0.0, if laid.ink == GroundInk::Dirt { GroundInk::Mud } else { GroundInk::River });
         for side in [1.0, -1.0] {
             band(b, side * water, side * half, 0.55, GroundInk::Dirt);
             let rim = [at_level(b, edge(from, side * water), from.level - 0.1), at_level(b, edge(to, side * water), to.level - 0.1), at_level(b, edge(to, side * water), to.level + 0.55), at_level(b, edge(from, side * water), from.level + 0.55)];
@@ -342,7 +343,7 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
         // Wires and what goes through the air have no bed.
         let half = half_of(kind, *lanes);
         if half > 0.0 && come > 0.0 {
-            let laid = Laid { ink: GroundInk::Dirt, half, medium: Medium::Road, rails: 0, line: false, parted: false, paved: Vec::new() };
+            let laid = Laid { ink: GroundInk::Dirt, half, medium: if kind.medium == Medium::Canal { Medium::Canal } else { Medium::Road }, rails: 0, line: false, parted: false, paved: Vec::new() };
             lay(b, here, &course, &laid, &reach, [0.0, come]);
             for s in course.spans.iter().filter(|s| s.what == PieceWhat::Tunnel) {
                 for m in [s.from, s.to] { if come >= m { bridges::mouth(b, here, None, &course, m, half.min(25.0), of); } }
