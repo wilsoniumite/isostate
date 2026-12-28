@@ -76,6 +76,8 @@ Tuning comes after, and nobody begins it by himself (`ROADMAP.md`).
    else's afternoon. Commit on your branch what you want to put aside, or keep it as a patch in your scratch folder.
    **One run is no proof.** Hunger swings twofold with the luck. Weigh with several kinds of it, against the program your change goes into and not against
    an older one (`tools/weigh.py`, which lives what is missing; `tools/lives.sh` for a first look): on 25 December 2026 a mend was called harmful beyond doubt because it had been held against the wrong program.
+   Every life writes a line of counts for each year, `vitals.csv` beside its sheet, and ends with what the years came to: the goals first, then what grew most for each head.
+   Whoever adds a list that grows, a purse or a promise looks there whether it goes when its owner does.
    While you work the manager may leave a file `FROM_THE_MANAGER.txt` in your scratch folder: what has been seen of your work since, for you to check.
    It changes neither your task nor these rules.
 9. **A program that vanishes or ends without a word** may have been stopped by Windows Defender and not by a
