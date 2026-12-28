@@ -44,6 +44,14 @@ pub fn expects_in_a_year(look: &Look, mind: &Habit, town: TownId, good: GoodId) 
     judging::Ahead::of(mind, &good_line(look, town, good).seen(), None).map(|a| a.in_years(look.givens, 1.0)).filter(|p| *p > 0.0)
 }
 
+/// Pounds that a measure of what lies there is worth to him if he keeps it ([`cost::if_kept`]). Whoever makes it goes by what the next one costs him, and never asks more than that by this;
+/// of all else he sees only what it goes for. Nought where nobody can say.
+pub fn if_kept(look: &Look, mind: &Habit, town: TownId, good: GoodId, own_cost: Option<f64>) -> f64 {
+    let ahead = own_cost.map(|c| judging::Ahead { now: c, usual: c }).or_else(|| judging::Ahead::of(mind, &good_line(look, town, good).seen(), None));
+    let kept = ahead.map_or(0.0, |a| cost::if_kept(look, town, good, a, mind.patience.max(0.0), cost::lies(look, town, good)));
+    own_cost.map_or(kept, |c| kept.min(c))
+}
+
 /// What a good fetched here at the last market; where nobody sold any, the most that somebody
 /// offered who went home without. For what is decided for one week.
 fn fetched(look: &Look, town: TownId, good: GoodId) -> Option<f64> {

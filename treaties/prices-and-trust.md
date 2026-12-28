@@ -61,6 +61,6 @@ For whoever works on `market`, `cost` or `judging`: what a price says, which tow
 * *What a kitchen can use* (195), `people-and-homes.md`: two figures of food in `cost`, each with its question.
 * *How coin loses* (209), `money-and-banks.md`: only a loan is written in coin.
 * *What one believes before one has lived through it* (219), `state-and-schools.md`: `judging::Heard`: what one believes before one has lived through it.
-* *What a sack is worth that is kept* (222), `land-and-farms.md`: `judging::Ahead::to_keep`.
+* *What a sack is worth that is kept* (222), `land-and-farms.md`: whoever has too much of a thing that keeps asks by `cost::if_kept`.
 * *The line before the joiner* (233), `towns-and-houses.md`: `cost::is_to_be_had` and `months_to_have`.
 * *Who uses it in the end* (289), `trade-and-carriers.md`: a bid says whether the thing is to be sold again.

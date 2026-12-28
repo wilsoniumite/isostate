@@ -62,14 +62,16 @@ impl Trade {
                     let s = &mut h.shelves[n];
                     // Fetched from where it is had now; from the old market if nobody says where that is.
                     s.buys |= !bought;
-                    let (goes, worth, paid, short) = (s.sells * share as f32, s.worth, s.paid, s.short);
+                    let (sells, goes, worth, paid, short) = (s.sells * share as f32, s.goes * share as f32, s.worth, s.paid, s.short);
                     // As much of what there ought to be goes along as of the customers.
                     let want = s.want * share as f32;
-                    s.sells -= goes;
+                    s.sells -= sells;
+                    s.goes -= goes;
                     s.want -= want;
                     let n = h.shelf_for(look, good, there as u8, &mut events);
                     let s = &mut h.shelves[n];
-                    s.sells += goes;
+                    s.sells += sells;
+                    s.goes += goes;
                     (s.worth, s.paid, s.short) = (worth, paid, short);
                     s.want = want.max(s.sells);
                     s.lead = (far / look.given(&A_DAY_KM) + 1.0) as f32 / 7.0;
