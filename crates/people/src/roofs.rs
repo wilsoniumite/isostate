@@ -550,7 +550,9 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let price = n as f64 * h.price as f64;
     // Whoever has it all pays it all.
     let pays = if spare >= price { price } else { price * on.down };
-    tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(ctx.kit.rooms) });
+    // The price of a house is no rent, and nobody who has sold one lives from it (`income_of`): it goes by the plot on which it stands, as that of half-built walls does.
+    let plot = ctx.look.facts.ware(facts::Ware::Ground(facts::GroundKind::Town));
+    tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(plot) });
     let left_on_it = Coin::from_f64(price - pays);
     if left_on_it.to_f64() >= ctx.given(&cost::LEAST_LOAN) {
         let days = (on.years * calendar::DAYS_IN_YEAR as f64) as i32;
