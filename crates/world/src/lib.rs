@@ -357,6 +357,9 @@ impl World {
         Some((building::by_the_gate(&look, w)?[0], self.ways.route(&self.land, gate, middle, &self.board.rates, facts::Travels::Loose, &self.facts)?))
     }
     pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
+    /// Lines that were walked, and companies that were founded for ways, since the first day ([`building::Building::walked`], [`building::Building::ventures`]).
+    pub fn lines_walked(&self) -> Vec<(WayKindId, Day, EndOfIt)> { self.parts.building.walked().collect() }
+    pub fn way_companies(&self) -> Vec<(WayKindId, Day, bool, usize, Day)> { self.parts.building.ventures().collect() }
 
     /// Everything, to be read back exactly as it was. The planet is kept by the game.
     ///
@@ -399,6 +402,9 @@ pub fn who_could_build(facts: &facts::Catalogue, build: BuildId) -> bool {
         || building::of_ways(facts, build)
         || building::of_places(facts, build)
 }
+
+/// What a law has to set before a town keeps a building of this kind, and from and to how much ([`state::asked_by_law`]).
+pub fn asked_by_law(facts: &facts::Catalogue, build: BuildId) -> Option<(&'static str, [f64; 2])> { state::asked_by_law(facts, build) }
 
 /// Every given that a region is lived by, for the page of rules.
 ///

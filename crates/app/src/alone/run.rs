@@ -36,7 +36,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --hours X           lives no longer than so many hours by the clock, and ends with the year that is
                       going on then. Whoever is slower lives fewer years and not other ones
   --keep-at Y,Y       puts the whole country away as it stands when these years begin, as FILE-YEAR.world
-                      beside the sheet, for --take-up
+                      beside the sheet, for --take-up; and beside it all that was told until then, as
+                      FILE-YEAR.record, for `iso-run never`
   --figure NAME       a column; `iso-run figures` lists them. Can be given several times.
                       Without any, the usual fourteen
   --also NAME         a column beside the usual ones
@@ -239,7 +240,9 @@ fn run(args: &mut Args) -> Result<(), String> {
             living = 0.0;
             if asked.keep_at.contains(&(day.year() + 1)) && day.is_year_end() && let Some(out) = &asked.out {
                 let name = out.file_stem().unwrap_or_default().to_string_lossy();
-                super::worth::put_away(&world, &prices, &out.with_file_name(format!("{name}-{}.world", day.year() + 1)))?;
+                let file = out.with_file_name(format!("{name}-{}.world", day.year() + 1));
+                super::worth::put_away(&world, &prices, &file)?;
+                super::planet::save(&super::never::beside(&file), &keep::to_bytes(&counts.record))?;
             }
             if asked.hours.is_some_and(|h| begun.elapsed().as_secs_f64() > h * 3600.0) { break; }
         }

@@ -67,6 +67,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "work that the law keeps for people is done by nobody else", run: kept_work },
     Smoke { name: "works own what turns their wheels, and no pit waits for the wind with its water", run: wheels },
     Smoke { name: "a world put away in the middle of a year goes on the same", run: put_away },
+    Smoke { name: "whatever a country does not have is told with the gate at which it stops", run: what_never_was },
     Smoke { name: "a bank whose till is robbed week after week shuts, and whoever had coin there remembers it and tells it", run: a_bank_shuts },
     Smoke { name: "a game saved, closed and opened goes on the same", run: saved },
     Smoke { name: "one thread and eight live the same history", run: threads },
@@ -1243,7 +1244,8 @@ fn hands_for_all() -> Result<String, String> {
     if !undrawn.is_empty() { return Err(format!("{} small pictures are missing or broken:\n{}", undrawn.len(), undrawn[..undrawn.len().min(12)].join("\n"))); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
-    Ok(format!("{} recipes", facts.recipes.len()))
+    let unused = super::never::unused(&facts);
+    Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
 }
 
 /// The same planet for all, made once. Its number means nothing: it is one on which the ground of the
@@ -1585,6 +1587,14 @@ fn put_away() -> Result<String, String> {
     live(&mut world, 50, setup)?;
     live(&mut again, 50, setup)?;
     alike(&world, &again)
+}
+
+/// The list of `iso-run never`, of a country three weeks old.
+fn what_never_was() -> Result<String, String> {
+    let setup = &common()?.setup;
+    let mut world = begun_anew(setup)?;
+    live(&mut world, 21, setup)?;
+    super::never::tried(&world)
 }
 
 /// The same with a whole game and its files on the disc, beside a world that was never kept.

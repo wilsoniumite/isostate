@@ -14,6 +14,8 @@ look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what 
 | manage | this page, `ROADMAP.md`, `open/FIRST.md`, `BUILDERS.md` ("Three lanes") | `.claude/briefs/`, `TREATIES.md` |
 | mend a fault or build a piece | its brief or its line in `open/`, `BUILDERS.md`, `treaties/general.md` and the file of your part, the `lib.rs` of each crate you change | the page of `open/` on it, grep in `.claude/reports/` |
 | find a cause | `open/FIRST.md`, the page of `open/`, the report it names, `TOY.md` ("Sorting what goes wrong") | `iso-run help`, the skill `investigate` |
+| say whether a system lives | `iso-run never` on a game or a life of some decades, before its code: what could have been for twenty years and never was, and at which gate it stopped | `tools/night.sh`, which asks it of two countries |
+| throw a rule out | `iso-run without KEY,KEY` at night: the same countries with and without some given numbers, and whether anybody missed them | `iso-run without --help` |
 | make it quicker | `SPEED.md` | `archive/speed-to-0.17.md`: every cut so far, and what was tried in vain |
 | move or split code | `ARCHITECTURE.md`, `BUILDERS.md` ("Three lanes", lane A) | `tools/alike.sh`; how to use it stands under the table of the lanes |
 | change what the player sees | design pages 16 to 19 (18 for the words), `treaties/screens-and-picture.md` | `iso-run view` |
