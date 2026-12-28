@@ -14,7 +14,7 @@ use record::{At, Figure, MeasureId, Record, WHOLE};
 use std::collections::BTreeMap;
 use std::io;
 use std::path::Path;
-use world::{Counts, Rows, World};
+use world::{Counts, Dwelling, Rows, World};
 
 pub const FILE: &str = "vitals.csv";
 
@@ -67,12 +67,32 @@ pub static LIST: &[Vital] = &[
     v("in_towns", Of::OutOfTheFields, Per::Itself),
     // What an hour of work makes, on the land and off it, in pounds of the first year: whether hands can be spared.
     v("output_hour", Of::OutOfTheFields, Per::Itself),
+    // The share who have their work in the streets of a town, wherever they sleep. And of all people the share who sleep there and work there, and of those who sleep there and
+    // walk out to the land: a town of sleepers is none. People in the largest town.
+    v("work_in_towns", Of::OutOfTheFields, Per::Itself),
+    v("live_by_work", Of::OutOfTheFields, Per::Itself),
+    v("town_ploughs", Of::OutOfTheFields, Per::Itself),
+    v("largest_town", Of::OutOfTheFields, Per::Itself),
     v("all_people", Of::Guard, Per::Itself),
     // Pounds a head and year at the prices of the first year: all that families ate, burnt, wore out and had done for them, their own bread too.
     v("homes_use", Of::Guard, Per::Itself),
     v("hungry", Of::Guard, Per::Head),
     v("deaths", Of::Guard, Per::Head),
     v("price_level", Of::Guard, Per::Itself),
+    // Pounds a year for a room in the streets of the towns and for one in the lanes on their land, and what a room has to let for if a new one is to pay. Rooms in both, and
+    // those that were finished since the first day and that were given up half built.
+    v("rent_in_streets", Of::Guard, Per::Itself),
+    v("rent_in_lanes", Of::Guard, Per::Itself),
+    v("rent_to_build", Of::Guard, Per::Itself),
+    v("rooms_in_streets", Of::Guard, Per::Head),
+    v("rooms_in_lanes", Of::Guard, Per::Head),
+    v("built_in_streets", Of::Guard, Per::Head),
+    v("built_in_lanes", Of::Guard, Per::Head),
+    v("left_in_streets", Of::Guard, Per::Head),
+    v("left_in_lanes", Of::Guard, Per::Head),
+    // Of a thousand people who sleep in the streets of a town, how many died in the year, and of a thousand on the land.
+    v("dead_in_streets", Of::Guard, Per::Itself),
+    v("dead_on_land", Of::Guard, Per::Itself),
     // Of the good that is dearest beside what it costs and once went for, how many times that. Its name stands in the last column.
     v("dearest", Of::Guard, Per::Itself),
     // Of all coin, the share that has not moved for a year where it should.
@@ -106,6 +126,7 @@ pub struct Counted {
     pub counts: Counts,
     /// Measures of each good that families used at home, by the year.
     pub homes: Vec<f64>,
+    pub dwelling: Dwelling,
     pub works_run: f64,
     /// What a kept state weighs, where one was written.
     pub bytes: Option<usize>,
@@ -135,7 +156,7 @@ impl Counting {
         let by_the_clock = Some(self.clock / f64::from(days.max(1))).filter(|s| *s > 0.0);
         let homes = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * 365.0 / f64::from(days.max(1))).collect();
         let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);
-        let counted = Counted { day: world.today(), counts: world.counts(), homes, works_run, bytes, seconds, by_the_clock };
+        let counted = Counted { day: world.today(), counts: world.counts(), homes, dwelling: world.dwelling(), works_run, bytes, seconds, by_the_clock };
         // Counting itself is no part of the next year.
         *self = Counting::begin(world);
         counted
@@ -183,6 +204,21 @@ impl Year {
             "each_feeds" => off_the_land.filter(|s| *s > 0.0).map(|s| 1.0 / s),
             "homes_use" => of_people(homes),
             "in_towns" => of_people(figure("people", At::Region)),
+            "work_in_towns" => of_people(Some(c.dwelling.work_there)),
+            "live_by_work" => of_people(Some(c.dwelling.sleep_there[0])),
+            "town_ploughs" => of_people(Some(c.dwelling.sleep_there[1])),
+            "largest_town" => Some(c.dwelling.largest),
+            "rent_in_streets" => Some(c.dwelling.rents[0]),
+            "rent_in_lanes" => Some(c.dwelling.rents[1]),
+            "rent_to_build" => Some(c.dwelling.has_to_bring),
+            "rooms_in_streets" => Some(c.dwelling.rooms[0]),
+            "rooms_in_lanes" => Some(c.dwelling.rooms[1]),
+            "built_in_streets" => Some(c.dwelling.finished[0]),
+            "built_in_lanes" => Some(c.dwelling.finished[1]),
+            "left_in_streets" => Some(c.dwelling.given_up[0]),
+            "left_in_lanes" => Some(c.dwelling.given_up[1]),
+            "dead_in_streets" => Some(c.dwelling.died[0]),
+            "dead_on_land" => Some(c.dwelling.died[1]),
             "dearest" => dearest.map(|d| d.0),
             "coin_lies" => figure("coin_stuck", At::Region).zip(figure("money_base", At::Region)).filter(|c| c.1 > 0.0).map(|(stuck, all)| stuck / all),
             "thread_seconds" => c.seconds,

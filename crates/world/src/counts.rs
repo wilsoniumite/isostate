@@ -6,7 +6,8 @@
 
 use crate::World;
 use base::*;
-use board::{Board, WorksState};
+use board::{Board, ProjectState, ProjectWhat, WorksState};
+use facts::RoomKind;
 
 /// The rows of one of the three books.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -76,6 +77,74 @@ impl World {
         c.promises.all = promises;
         for (_, d) in books.deals() { add(&mut c.promises, gone(d.from) || gone(d.to), false); }
         c
+    }
+}
+
+/// Who sleeps in the streets of the towns, what a room lets for there and in the lanes on their land, and what became of the rows of houses that somebody had built to let.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Dwelling {
+    /// People whose work is in the streets of a town, wherever they sleep.
+    pub work_there: f64,
+    /// People who sleep in the streets: those of them who have their work there, those who have it out on the land, and those who are bound to neither.
+    pub sleep_there: [f64; 3],
+    /// Those in the streets of the largest town.
+    pub largest: f64,
+    /// Rooms in the streets and in the lanes, and pounds a year for one of them, on the mean of the rooms.
+    pub rooms: [f64; 2],
+    pub rents: [f64; 2],
+    /// Pounds a year that a room at the edge of a town has to let for if building one is to pay.
+    pub has_to_bring: f64,
+    /// Rooms that were finished since the first day in the streets and in the lanes, and rooms in rows that were given up after their first walls stood.
+    pub finished: [f64; 2],
+    pub given_up: [f64; 2],
+    /// Of a thousand people who sleep in the streets, how many died in the last year, and of a thousand on the land.
+    pub died: [f64; 2],
+}
+
+impl World {
+    pub fn dwelling(&self) -> Dwelling {
+        let (board, facts) = (&self.board, self.facts());
+        let mut d = Dwelling::default();
+        for (_, g) in board.groups_alive() {
+            let heads = f64::from(g.women + g.men + g.children);
+            let [town, land] = g.works_at.map(f64::from);
+            // Which of the families of a group sleep in the streets nobody has written down. Those who work there have most reason to.
+            let inside = f64::from(g.inside).clamp(0.0, 1.0);
+            let first = inside.min(town);
+            let farmers = (inside - first) * land / (1.0 - town).max(1e-9);
+            d.work_there += heads * town;
+            for (x, n) in d.sleep_there.iter_mut().zip([first, farmers, (inside - first - farmers).max(0.0)]) { *x += heads * n; }
+        }
+        let kinds = [RoomKind::Home, RoomKind::Lane];
+        let mut heads = [0.0f64; 2];
+        for (id, t) in board.towns_alive() {
+            if let Some(l) = board.living.get(id) {
+                let [streets, all] = [l.in_streets[1], l.in_a_year[1]].map(f64::from);
+                (d.died, heads) = ([d.died[0] + streets, d.died[1] + (all - streets).max(0.0)], [heads[0] + f64::from(t.people), heads[1] + f64::from(t.country)]);
+            }
+            d.largest = d.largest.max(f64::from(t.people));
+            let rooms = [t.rooms.saturating_sub(t.lane_rooms), t.lane_rooms].map(f64::from);
+            for (n, kind) in kinds.into_iter().enumerate() {
+                let line = &board.wares[(id, facts.ware(facts::Ware::Room(kind)))];
+                let rent = line.slow.or(line.price).map_or(0.0, |p| p.to_f64() * 12.0);
+                (d.rooms[n], d.rents[n]) = (d.rooms[n] + rooms[n], d.rents[n] + rent * rooms[n]);
+            }
+        }
+        for (died, heads) in d.died.iter_mut().zip(heads) { *died *= 1000.0 / heads.max(1.0); }
+        for (rent, rooms) in d.rents.iter_mut().zip(d.rooms) { *rent /= rooms.max(1.0); }
+        let pays = self.rooms_pay();
+        d.has_to_bring = pays.iter().map(|x| x.1.pays_from * x.1.rooms).sum::<f64>() / pays.iter().map(|x| x.1.rooms).sum::<f64>().max(1.0);
+        for (_, p) in board.projects.iter() {
+            let ProjectWhat::Homes { build, count, storeys, street, .. } = p.what else { continue };
+            let lane = usize::from(street.is_some_and(|s| board.rooms_of(s) == RoomKind::Lane));
+            let rooms = cost::rooms_in(facts, build, storeys) * f64::from(count);
+            match p.state {
+                ProjectState::Finished => d.finished[lane] += rooms,
+                ProjectState::GivenUp if p.has_walls() => d.given_up[lane] += rooms,
+                _ => {}
+            }
+        }
+        d
     }
 }
 
