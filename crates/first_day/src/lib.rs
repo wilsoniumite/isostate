@@ -153,11 +153,11 @@ pub trait Evening: Sized {
     fn engage(&mut self, opening: &Opening) -> Vec<Tray>;
     /// Whose rooms are whose, when it is known who works for whom ([`board::Part::house`]).
     fn house(&mut self, opening: &Opening) -> Vec<Tray>;
-    /// One round of the evening: what lies on these trays and what was asked for while hearing in the last one is carried out, everybody hears of it, and the board is
-    /// written. `trades` are bargains that stand in the books already.
+    /// One round of the evening: what lies on these trays is carried out, with what was asked for while hearing in the last one; everybody hears of it,
+    /// and the board is written. `trades` are bargains that stand in the books already.
     fn round(&mut self, trays: Vec<Tray>, trades: Vec<TradeDone>, news: &mut Vec<Happening>);
-    /// The same with nobody listening but the parts, for what came about in years before: only these trays, and `dates` is asked between carrying out and
-    /// hearing, to write on everything the day on which it was. Tells what happened.
+    /// A round for what came about in years before. Only these trays are carried out, every part hears of it and writes its pages, and no cost is reckoned
+    /// anew. Between carrying out and hearing `dates` writes on everything the day on which it was. Tells what happened.
     fn quiet_round(&mut self, trays: Vec<Tray>, dates: &mut dyn FnMut(&mut Eve)) -> Vec<Happening>;
 }
 
