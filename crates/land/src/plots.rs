@@ -247,14 +247,14 @@ impl Search<'_> {
         let mut high = [0.0f64; 9];
         let (mut hours_m3, mut damp) = (0.0f64, 0.0f64);
         for (i, at) in looks.iter().enumerate() {
-            let u = ask::under(self.land, *at)?;
+            let (u, water) = ask::under_and_damp(self.land, *at)?;
             if u.wet != Wet::Dry { return None; }
             if i == 0 && self.want.steepest > 0.0 && u.slope as f64 > self.want.steepest { return None; }
             high[i] = u.height_m as f64;
             let rock = self.all.rocks.get(u.rock).map_or(self.soft_hours, |r| r.dig_hours_m3);
             // Under a metre of cover one is soon in the rock.
             hours_m3 += if u.cover_m > 1.0 { self.soft_hours } else { rock } / 9.0;
-            damp += ask::damp_and_soil(self.land, *at).map_or(0.0, |d| d.0) / 9.0;
+            damp += water / 9.0;
         }
         if let Some(bed) = self.want.over {
             if !self.land.beds.get(bed)?.edge.holds(stake.middle) { return None; }

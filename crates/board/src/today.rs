@@ -57,6 +57,8 @@ impl BedLeft {
 /// markets, and two in three pairs of towns hear of each other only by way of others.
 #[derive(Clone, Debug, Default)]
 struct News {
+    /// The evening on which it was made. Who hears whom is written early in it (`knowing`), and whoever writes his pages after that asks here already.
+    of: Option<Day>,
     /// One row for each town that hears, a place in it for each that is heard of. Infinite: no news comes.
     days: Vec<[f32; LIVINGS.len()]>,
     towns: usize,
@@ -66,10 +68,15 @@ struct News {
 const NO_NEWS: [f32; LIVINGS.len()] = [f32::INFINITY; LIVINGS.len()];
 
 impl News {
-    fn of(hearing: &Hearing, towns: usize) -> News {
+    fn of(day: Day, hearing: &Hearing, towns: usize) -> News {
         let mut days = vec![NO_NEWS; towns * towns];
         for (here, row) in days.chunks_exact_mut(towns.max(1)).enumerate() { hearing.news_in(TownId::new(here), row); }
-        News { days, towns, oldest: hearing.oldest() }
+        News { of: Some(day), days, towns, oldest: hearing.oldest() }
+    }
+
+    fn takes(&self, today: Day, here: TownId, there: TownId) -> Option<[f32; LIVINGS.len()]> {
+        let known = self.of == Some(today) && here.index() < self.towns && there.index() < self.towns;
+        known.then(|| self.days[here.index() * self.towns + there.index()])
     }
 }
 
@@ -96,10 +103,16 @@ impl Board {
     pub fn look_over(&mut self, land: &Land) {
         let mut today = Arc::unwrap_or_clone(std::mem::take(&mut self.today));
         today.strike_out(self);
-        today.news = News::of(&self.hearing, self.towns.len());
+        if today.news.of != Some(self.day) || today.news.towns != self.towns.len() { today.news = News::of(self.day, &self.hearing, self.towns.len()); }
         today.beds = BedLeft::all(self, land);
         today.of = Some(self.day);
         self.today = Arc::new(today);
+    }
+
+    /// How old news is, as soon as tonight's page on who hears whom is written: whoever writes his own after that asks it for every good and every two towns.
+    pub fn look_who_hears(&mut self) {
+        let news = News::of(self.day, &self.hearing, self.towns.len());
+        Arc::make_mut(&mut self.today).news = news;
     }
 
     /// Once a month what lies in the heaps is laid out anew when the board is written already.
@@ -133,16 +146,16 @@ impl Board {
         if here == there { return Some(0.0); }
         let towns = self.towns.len();
         if here.index() >= towns || there.index() >= towns { return None; }
-        let days = if self.is_looked_over() { self.today.news.days[here.index() * towns + there.index()] } else {
+        let days = self.today.news.takes(self.day, here, there).unwrap_or_else(|| {
             let mut row = vec![NO_NEWS; towns];
             self.hearing.news_in(here, &mut row);
             row[there.index()]
-        };
+        });
         Some(days[lives as usize] as f64).filter(|d| d.is_finite())
     }
 
     /// The oldest news that still comes to anybody, in days.
-    pub fn oldest_news(&self) -> f64 { if self.is_looked_over() { self.today.news.oldest } else { self.hearing.oldest() } }
+    pub fn oldest_news(&self) -> f64 { if self.today.news.of == Some(self.day) { self.today.news.oldest } else { self.hearing.oldest() } }
 
     /// In the order of their numbers, like the whole list. What came since last night is looked for in
     /// the list itself.

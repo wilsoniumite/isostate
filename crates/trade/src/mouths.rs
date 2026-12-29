@@ -111,14 +111,17 @@ pub(crate) fn post(common: &Common, night: &Night, board: &mut Board) {
         for (t, pays) in row { board.wares[(*t, *w)].worth = price(*pays); }
     }
     let all: &Board = board;
+    // Every other town that can be reached from each, and the last day of which anybody in trade knows here how things stood there.
+    let far: Vec<(TownId, Vec<(Far, Day)>)> = towns.iter().map(|t| {
+        let others = common.far.get(*t).into_iter().flatten().filter(|f| f.to != *t && f.to.index() < all.wares.rows());
+        (*t, others.map(|f| (*f, all.told_until(*t, LivesOn::Business, f.to, f.days as f64))).collect())
+    }).collect();
     let brings: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| {
-        let today: Vec<TownId> = towns.iter().copied().filter(|t| met(all, *t, *w)).collect();
-        if today.is_empty() { return Vec::new(); }
         let (pays_t, spoils) = (common.pays_t[*g] as f64, night.facts.goods[*g].spoils_a_day);
-        today.into_iter().map(|t| {
-            let far = common.far.get(t).map_or(&[][..], |f| f.as_slice());
-            let there = far.iter().filter(|f| f.to != t && f.to.index() < all.wares.rows() && !common.is_forbidden(f.to, *g)).filter_map(|f| {
-                let heard = all.ware_told(t, LivesOn::Business, f.to, *w, f.days as f64);
+        far.iter().filter(|(t, _)| met(all, *t, *w)).map(|(t, far)| {
+            let t = *t;
+            let there = far.iter().filter(|(f, _)| !common.is_forbidden(f.to, *g)).filter_map(|(f, until)| {
+                let heard = all.ware_as_of(f.to, *w, *until);
                 // In the first weeks no letter has come yet, and everybody goes by what has been so for years.
                 let worth = heard.worth.or(all.wares[(f.to, *w)].worth.filter(|_| heard == WareLine::default()))?.to_f64();
                 Some(worth * maths::exp(-spoils * f.days as f64) - f.tonne as f64 * pays_t)

@@ -92,7 +92,6 @@
 use crate::given::*;
 use crate::shapes::{self, turn};
 use crate::{Beside, Holding, Land, Refused, SiteUse, Tract, Use, act, ask};
-use base::geo::Bounds;
 use base::*;
 use serde::{Deserialize, Serialize};
 
@@ -153,12 +152,7 @@ pub(crate) fn wanted(land: &Land, tract: TractId) -> Option<SplitWish> {
     let (spots, each) = shapes::strew(&t.edge, LOOKS);
     let kinds: Vec<usize> = spots.iter().map(|s| {
         if sites.iter().any(|id| land.sites[*id].edge.holds(*s)) { return WALLED; }
-        let near = Bounds::of(&[*s]).grown(STREET_DEEP_M.value);
-        let by_street = streets.iter().any(|id| {
-            let line = &land.streets[*id].line;
-            line.bounds().meets(&near) && shapes::off_line_m(line, *s) <= STREET_DEEP_M.value
-        });
-        if by_street { STREET } else { OPEN }
+        if streets.iter().any(|id| shapes::is_within_m(&land.streets[*id].line, *s, STREET_DEEP_M.value)) { STREET } else { OPEN }
     }).collect();
     let n = spots.len();
     let mut whole = [0.0f64; 3];

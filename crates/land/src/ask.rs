@@ -21,16 +21,26 @@ fn blend(land: &Land, triangle: usize, w: [f64; 3], of: impl Fn(usize) -> f64) -
     w[0] * of(t[0] as usize) + w[1] * of(t[1] as usize) + w[2] * of(t[2] as usize)
 }
 
-pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> {
-    let tract = tract_at(land, at)?;
-    let triangle = land.terrain.triangle_at(at)?;
+pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> { seen(land, at).map(|s| s.0) }
+
+/// The same, and how much water there is in the ground, 0 to 1.
+pub(crate) fn under_and_damp(land: &Land, at: Spot) -> Option<(Under, f64)> {
+    let (under, triangle, w) = seen(land, at)?;
+    Some((under, blend(land, triangle, w, |v| land.terrain.damp[v] as f64 / 255.0)))
+}
+
+/// What a spot is like, with the triangle on which it lies and how much each of its corners counts.
+fn seen(land: &Land, at: Spot) -> Option<(Under, usize, [f64; 3])> {
+    let triangle = land.terrain.triangle_at(at);
+    let tract = tract_in(land, triangle, at)?;
+    let triangle = triangle?;
     let (corner, w) = corner_at(land, triangle, at);
     let natural = blend(land, triangle, w, |v| land.terrain.height_m[v] as f64);
     let (height, level) = shaped(land, at, natural);
     let [x, y] = if level { [0.0, 0.0] } else { land.terrain.leans(triangle) };
     // What was cut away is gone from the cover first; what was filled lies on top of it.
     let cover = (blend(land, triangle, w, |v| land.terrain.cover_m[v] as f64) + height - natural).max(0.0);
-    Some(Under {
+    let under = Under {
         tract,
         height_m: height as f32,
         slope: maths::hypot(x, y) as f32,
@@ -38,14 +48,14 @@ pub(crate) fn under(land: &Land, at: Spot) -> Option<Under> {
         rock: land.terrain.rock[corner],
         cover_m: cover as f32,
         wet: wet_at(land, at, triangle, height),
-    })
+    };
+    Some((under, triangle, w))
 }
 
 pub(crate) fn wet(land: &Land, at: Spot) -> Option<Wet> {
     let triangle = land.terrain.triangle_at(at)?;
     if land.terrain.tract[triangle] == crate::Terrain::NOWHERE { return None; }
-    let natural = land.terrain.height_at(at)?;
-    Some(wet_at(land, at, triangle, shaped(land, at, natural).0))
+    Some(wet_at(land, at, triangle, shaped(land, at, land.terrain.height_on(triangle, at)).0))
 }
 
 /// Water in the ground and goodness of the soil at a spot, 0 to 1.
@@ -70,7 +80,7 @@ fn wet_at(land: &Land, at: Spot, triangle: usize, height: f64) -> Wet {
     }
     for id in land.near.reaches.at(at) {
         let r = &land.reaches[*id];
-        if shapes::off_line_m(&r.line, at) <= r.bed_m() as f64 / 2.0 { return Wet::River(*id); }
+        if shapes::is_within_m(&r.line, at, r.bed_m() as f64 / 2.0) { return Wet::River(*id); }
     }
     Wet::Dry
 }
@@ -134,8 +144,10 @@ pub(crate) fn lies_under_water(land: &Land, t: &Tract) -> bool {
     })
 }
 
-pub(crate) fn tract_at(land: &Land, at: Spot) -> Option<TractId> {
-    let triangle = land.terrain.triangle_at(at);
+pub(crate) fn tract_at(land: &Land, at: Spot) -> Option<TractId> { tract_in(land, land.terrain.triangle_at(at), at) }
+
+/// The same for whoever knows already on which triangle a spot lies, if there is one.
+fn tract_in(land: &Land, triangle: Option<usize>, at: Spot) -> Option<TractId> {
     let first = triangle.map(|t| land.terrain.tract[t]).filter(|id| land.tracts.get(*id).is_some_and(|t| t.edge.holds(at)));
     // Smoothing took a little off some triangles and gave it to the neighbour.
     let first = first.or_else(|| land.near.tracts.at(at).iter().copied().find(|id| land.tracts[*id].edge.holds(at)))?;

@@ -109,7 +109,7 @@ const CRUMB: f64 = 1e-6;
 pub struct Doing { tag: u32, goods: Vec<(GoodId, f64)>, hours: f64 }
 
 /// The orders that a yard has taken on. In a country of two million a yard has some fifteen hundred of them, most of which wait for a pane or a pound of lead, and whoever orders is told what lies there
-/// that is spoken for already. So what all of them still want is added up once, and forgotten when any of them changes: that is only possible through [`Orders::change`].
+/// that is spoken for already. So what all of them still want is added up once, one more order comes on top of that, and it is forgotten when any of them changes: that is only possible through [`Orders::change`].
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct Orders {
@@ -128,15 +128,29 @@ impl Orders {
         self.left = OnceLock::new();
         &mut self.all
     }
+    /// One more, behind all the others: what it wants comes on top of what they do.
+    pub fn push(&mut self, o: Order) {
+        if let Some(left) = self.left.get_mut() { still_wants(&o, left); }
+        self.all.push(o);
+    }
+    /// Its owner has paid something. That changes nothing of what has still to go into it.
+    pub fn paid(&mut self, which: u32, coin: f64) {
+        let Some(o) = self.all.iter_mut().find(|o| o.tag == which) else { return };
+        o.paid += coin;
+        // A penny short is no debt.
+        o.owes = if o.owes - coin > (o.owes * 0.01).max(0.01) { o.owes - coin } else { 0.0 };
+    }
     /// All the goods that have still to go into them.
     pub fn goods_left(&self) -> &[(GoodId, f64)] {
         self.left.get_or_init(|| {
             let mut all = Vec::new();
-            for o in &self.all { for g in o.goods.iter().filter(|g| g.left > CRUMB) { put(&mut all, g.of, g.left); } }
+            for o in &self.all { still_wants(o, &mut all); }
             all
         })
     }
 }
+
+fn still_wants(o: &Order, all: &mut Vec<(GoodId, f64)>) { for g in o.goods.iter().filter(|g| g.left > CRUMB) { put(all, g.of, g.left); } }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Menders {
@@ -240,7 +254,7 @@ impl Menders {
     fn takes_on(&mut self, o: Order) {
         self.a_year += o.costs;
         for h in &o.hours { put(&mut self.crafts, h.of, h.left); }
-        self.orders.change().push(o);
+        self.orders.push(o);
     }
 
     fn unpaid(&mut self, much: f64) { (self.closed[0], self.closed[3]) = (self.closed[0] + much, self.closed[3] + much); }
@@ -269,11 +283,8 @@ impl Menders {
             // For next to nothing nobody comes; but he has paid that, and it goes back when the order is closed.
             if share < LEAST_PART { o.goods.clear(); o.hours.clear(); (o.whole, o.costs) = (0.0, 0.0); if coin <= 0.0 { return; } }
             self.takes_on(o);
-        } else if let Some(i) = self.orders.iter().position(|o| o.tag == which) {
-            let o = &mut self.orders.change()[i];
-            o.paid += coin;
-            // A penny short is no debt.
-            o.owes = if o.owes - coin > (o.owes * 0.01).max(0.01) { o.owes - coin } else { 0.0 };
+        } else {
+            self.orders.paid(which, coin);
         }
     }
 

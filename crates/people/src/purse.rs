@@ -22,6 +22,7 @@ use cost::roll::Roll;
 use base::*;
 use board::{LivesOn, Tray};
 use books::{BookAct, Leased, Terms, Why};
+use std::collections::BTreeSet;
 
 const WEEKS: f64 = 365.0 / 7.0;
 
@@ -41,6 +42,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.holds.lets.clear();
     (g.holds.saved, g.holds.lends, g.holds.lent, g.holds.owns) = (Coin::NONE, 0.0, Coin::NONE, false);
     let mut firms: Vec<(DealId, FirmId, u32)> = Vec::new();
+    let mut lets_in: BTreeSet<StreetId> = BTreeSet::new();
     for id in books.is_owed(who) {
         let deal = books.deal(id);
         if deal.ended.is_some() {
@@ -70,11 +72,8 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             }
             Terms::Lease { what, .. } => {
                 g.holds.owns = true;
-                if let Leased::Rooms { street, .. } = what
-                    && !g.holds.lets.contains(&street)
-                {
-                    g.holds.lets.push(street);
-                }
+                // A landlord has hundreds of leases in a few dozen streets.
+                if let Leased::Rooms { street, .. } = what && lets_in.insert(street) { g.holds.lets.push(street); }
             }
             Terms::Owned { of, parts } => {
                 g.holds.owns = true;

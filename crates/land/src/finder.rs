@@ -162,10 +162,12 @@ impl Terrain {
     }
     /// Height as the planet left it.
     pub fn height_at(&self, at: Spot) -> Option<f64> {
-        let t = self.triangle_at(at)?;
-        let w = weights(&self.points, &self.triangles[t], at);
-        let h = self.heights(t);
-        Some(w[0] * h[0] + w[1] * h[1] + w[2] * h[2])
+        Some(self.height_on(self.triangle_at(at)?, at))
+    }
+    /// The same on a triangle that has been found already.
+    pub(crate) fn height_on(&self, triangle: usize, at: Spot) -> f64 {
+        let (w, h) = (self.weights(triangle, at), self.heights(triangle));
+        w[0] * h[0] + w[1] * h[1] + w[2] * h[2]
     }
     /// Metres up for each metre east and north, on one triangle.
     pub fn leans(&self, triangle: usize) -> [f64; 2] {

@@ -41,15 +41,17 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let links = look.ways.links.rows();
     let reaches = look.land.reaches.rows();
     // The tract over a water may have been split. Its halves are what a game finds that is opened again, so it is
-    // looked for anew.
+    // looked for anew. All others lie where they lay.
+    let over = |lay: &Lay, r: &land::Reach| tract_over(look, lay, &r.line.0).unwrap_or(u32::MAX);
     if f.lay.skies_among != f.farms.len() {
         (f.lay.skies_among, f.lay.waters_to) = (f.farms.len(), 0);
-        f.lay.river_sky.clear();
         f.lay.boats_on.clear();
+        if f.lay.place.len() < look.land.tracts.len() { f.lay.river_sky.clear(); }
+        let split = |t: u32| look.land.tracts.get(TractId(t)).is_some_and(|t| !t.into.is_empty());
+        let anew: Vec<(usize, u32)> = f.lay.river_sky.par_iter().zip(reaches).enumerate().filter(|(_, (t, _))| split(**t)).map(|(i, (_, r))| (i, over(&f.lay, r))).collect();
+        for (i, t) in anew { f.lay.river_sky[i] = t; }
     }
-    if f.lay.river_sky.len() != reaches.len() {
-        f.lay.river_sky = reaches.par_iter().map(|r| tract_over(look, &f.lay, &r.line.0).unwrap_or(u32::MAX)).collect();
-    }
+    if f.lay.river_sky.len() != reaches.len() { f.lay.river_sky = reaches.par_iter().map(|r| over(&f.lay, r)).collect(); }
     for (i, l) in links.iter().enumerate().skip(f.lay.waters_to) {
         if l.water.is_some() { let at = under(look, &f.lay, l); f.lay.boats_on.push((i as u32, at)); }
     }
