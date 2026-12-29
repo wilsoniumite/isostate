@@ -77,17 +77,17 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
         let ware = look.facts.find.good_ware[ore.good];
         // Several ores can be sold as the same good: whoever has one does without the other.
         let same = |table: &Table<OreId, f64>| ores.iter().filter(|(_, o)| o.good == ore.good).map(|(o, _)| table[o]).sum::<f64>();
-        let (mut lacking, mut given) = (0.0, None::<Price>);
+        let (mut lacking, mut given) = (0.0, None::<f64>);
         for (t, _) in look.board.towns_alive() {
             let row = crate::row(&look.board.wares, t);
             let Some(w) = row.get(ware.index()) else { continue };
             lacking += w.lacking_here().to_f64();
-            given = given.max(w.turned_away);
+            given = w.would_pay().into_iter().chain(given).reduce(f64::max);
             // Whoever asks for coal asks for what is dug as black coal, and has never heard of the difference.
             for (becomes, part) in as_it_is(look, ore.good) { lacking += row.get(look.facts.find.good_ware[becomes].index()).map_or(0.0, |w| w.lacking_here().to_f64() * part); }
         }
         let need = same(&dug) + lacking * 12.0 * weight;
-        let priced = given.map(Price::to_f64).or_else(|| k.seen.price(ore.good)).map(|p| p / weight);
+        let priced = given.or_else(|| k.seen.price(ore.good)).map(|p| p / weight);
         let (price, need_t) = if need > 0.0 {
             let years = same(&sight) / need;
             let enough = look.given(&ENOUGH_YEARS);

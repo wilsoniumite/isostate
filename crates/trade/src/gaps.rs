@@ -217,7 +217,7 @@ pub(crate) fn neighbours(common: &Common, look: &Look, home: TownId) -> Vec<Town
 
 /// What the last month paid; what was paid of late, or is asked or offered in vain, where it paid nothing.
 fn goes_by(l: &WareLine, there: bool) -> Option<f64> {
-    let quoted = if there { l.price.or(l.turned_away).or(l.slow) } else { l.price.or(l.next).or(l.slow) };
+    let quoted = if there { l.price.or_else(|| l.would_pay().map(Price::from_f64)).or(l.slow) } else { l.price.or(l.next).or(l.slow) };
     l.going.or(quoted).map(Price::to_f64).filter(|p| *p > 0.0)
 }
 

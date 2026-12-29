@@ -190,7 +190,6 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.road = (c.road + by).max(0.0);
                 }
-                Event::Bids { town, good, much } => self.common.crowd_mut(town, good).new[1] += much as f32,
                 Event::Shelf { town, good, by } => {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
@@ -492,7 +491,6 @@ impl Trade {
             if let Party::Merchant(id) = t.buyer {
                 match (self.seats.get(id).copied(), ware, t.deal) {
                     (Some(Seat::House(at)), Ware::Good(good), _) => {
-                        self.common.crowd_mut(t.town, good).new[0] += t.amount.to_f64() as f32;
                         let service = self.common.services.iter().position(|s| *s == Some(good));
                         match service {
                             Some(i) => self.houses[at as usize].served(t.town, i, good, t.amount, tray),
@@ -699,7 +697,6 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         base::timed!("hear/trade/trades", self.hear_trades(look, done, &mut passing, tray));
-        base::timed!("hear/trade/stalls close", self.common.stalls_close(look));
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
@@ -747,14 +744,6 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
-        // How much of what is sold and asked for is only on its way to another town.
-        for town in (0..board.wares.rows().min(self.common.crowd.rows())).map(TownId::new) {
-            for (good, ware) in night.facts.find.good_ware.iter() {
-                let c = self.common.crowd(town, good);
-                let l = &mut board.wares[(town, *ware)];
-                (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
-            }
-        }
         mouths::post(&self.common, night, board);
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));

@@ -883,7 +883,7 @@ impl Carrier {
             self.journeys = (heads(look, self.town) * look.given(&FIRST_JOURNEYS)) as f32;
         } else {
             let all_gone = self.sold >= 0.95 * self.journeys;
-            let seen = if all_gone { self.sold.max(self.journeys) + l.lacking().to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
+            let seen = if all_gone { self.sold.max(self.journeys) + l.unmet.to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
             self.journeys += (seen - self.journeys) * look.given(&FOLLOWS) as f32;
         }
         self.sold = 0.0;

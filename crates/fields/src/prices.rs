@@ -120,7 +120,7 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         // And only what somebody would give who uses it up. In a cool country nobody had ever sold a reindeer, and the farms wished for some to breed from:
         // they took what they had offered themselves last week for the price, thought the more of a calf, and offered more. Within a year one stood
         // at half a million pounds, and a hectare of moor was let for what a town is worth.
-        let in_vain = here.filter(|l| l.lacking().is_some()).and_then(|l| judging::would_pay(Some(l.users_offer?.to_f64()), l.was(cost::to_have(look, town, good).or((work > 0.0).then_some(work))))).map(|w| w.0);
+        let in_vain = here.filter(|l| l.lacking().is_some()).and_then(|l| judging::would_pay(Some(l.turned_away?.to_f64()), l.short_at.map(Price::to_f64).or_else(|| cost::to_have(look, town, good)).or((work > 0.0).then_some(work))));
         let none_there = in_vain.filter(|_| here.is_some_and(|l| l.price.is_none()));
         let price = price.map(|p| none_there.map_or(p, |v| p.max(v)));
         let price = price.or(in_vain).or_else(|| like(look, town, good)).unwrap_or(work);

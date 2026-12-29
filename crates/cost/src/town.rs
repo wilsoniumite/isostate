@@ -235,7 +235,7 @@ pub(crate) const HECTARE_M2: f64 = 10_000.0;
 /// them again.
 const ONE_MARKET: f64 = 7.0 / 30.0;
 /// What those want who would have paid the price of the day at the last market and went home without.
-fn in_line(l: &WareLine) -> f64 { l.unmet.to_f64() * ONE_MARKET }
+fn in_line(l: &WareLine) -> f64 { l.bare.to_f64() * ONE_MARKET }
 /// What was brought to it and found no buyer.
 pub(crate) fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
 
@@ -480,7 +480,7 @@ impl<'t> Town<'t> {
         if short <= 0.0 { return 0.0; }
         let pace = line.sold.to_f64();
         // Nobody has sold or wanted any for a month, and nobody can say how quickly it would be made.
-        if pace <= 0.0 && !line.unmet.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
+        if pace <= 0.0 && !line.bare.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
         short / pace.max(1.0e-9)
     }
 
@@ -499,7 +499,7 @@ impl<'t> Town<'t> {
     /// Somebody could make it, and for a month people have asked for it and gone home without: then
     /// nobody does.
     fn in_vain(&self, good: GoodId) -> bool {
-        self.wares.get(self.facts().find.good_ware[good].index()).is_some_and(|w| w.unmet.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none())
+        self.wares.get(self.facts().find.good_ware[good].index()).is_some_and(|w| w.bare.is_some() && !w.sold.is_some() && w.price.is_none() && w.next.is_none())
     }
 
     /// What could be made here within a season, for the page of costs (`CostLine::soon`). `own` is

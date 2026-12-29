@@ -149,7 +149,8 @@
 
 mod habit;
 mod meet;
-pub use meet::IN_EARNEST;
+mod vain;
+pub use vain::{For, IN_EARNEST, Stall, Told, had, told};
 
 use base::*;
 use serde::{Deserialize, Serialize};
@@ -223,7 +224,7 @@ pub const COIN_FIRST: i32 = 1;
 /// He has as much on trust as anybody lets him, and keeps his coin for what cannot wait: hands, rent, and those who trust nobody.
 pub const TRUST_FIRST: i32 = 2;
 /// Beside one of the three: what he comes for is to lie somewhere, against a week in which there is none or until somebody asks
-/// for it, and nothing stands still and nobody goes hungry this week if he does not get it ([`Meeting::to_keep`]).
+/// for it, and nothing stands still and nobody goes hungry this week if he does not get it ([`Told::to_keep`]).
 pub const TO_KEEP: i32 = 4;
 /// And beside that: he has no use for it himself and means to sell it again, here or elsewhere. What he gives says what he believes that
 /// others will give him, and nothing of what it is worth to anybody.
@@ -233,11 +234,15 @@ pub const TO_SELL: i32 = 8;
 pub const TO_SOW: i32 = 16;
 
 impl Bid {
-    /// Of goods alone, and so is the next: for all else `days` are days.
+    /// Of goods alone, and so are the next: for all else `days` are days.
     pub fn is_to_keep(&self) -> bool { self.days & TO_KEEP != 0 }
     pub fn is_to_sell(&self) -> bool { self.days & TO_SELL != 0 }
     /// He eats it, burns it, wears it out or makes something else of it.
     pub fn is_to_use(&self) -> bool { self.days & (TO_SELL | TO_SOW) == 0 }
+    /// What he has come for.
+    pub fn comes_for(&self) -> For {
+        if self.is_to_sell() { For::Sale } else if self.days & TO_SOW != 0 { For::Seed } else if self.is_to_keep() { For::HisStore } else { For::TheWeek }
+    }
     /// Which of the three it is.
     pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW) }
 }
@@ -287,29 +292,16 @@ pub struct Meeting {
     pub price: Option<Price>,
     pub trades: Vec<Trade>,
     pub sold: Amount,
-    /// Wanted at the price or above it, and not to be had.
-    pub unmet: Amount,
-    /// Of `unmet`, what was only to lie somewhere ([`TO_KEEP`]). Whoever asks whether a thing has run short takes it off: a town that
-    /// fills its stores until the shelves are empty has not run short of anything.
-    pub to_keep: Amount,
     /// Offered and not wanted.
     pub left: Amount,
     /// The cheapest source not needed: how far the price is from its next step.
     pub next: Option<Price>,
-    /// What those would have given who went without: a tenth of all they wanted was wanted at
-    /// this price or more.
-    pub turned_away: Option<Price>,
-    /// How much another maker could have sold. When everything was sold, that is what more
-    /// would have been bought at the ask of the last source, before the price climbed:
-    /// `unmet` is small in a shortage, because the climb sends people home. Where nobody sold
-    /// anything, it is all that was wanted.
-    pub short: Amount,
+    /// What those who went home without are heard by ([`told`]): what the thing went for, if all of it is gone at that; what the last source that was needed asks; and the cheapest that is
+    /// still to be had. Where each has written his price on the door it has gone for the dearest at which anybody bought, and only when every shelf is bare.
+    pub paid: Option<Price>,
+    pub asked: Option<Price>,
+    pub still: Option<Price>,
 }
-
-/// What those offered in earnest who went without and did not mean to sell it again, each as far as the coin goes that he has left: as
-/// [`Meeting::turned_away`], but without merchants. And the same of those alone who would have used it up ([`Bid::is_to_use`]), without whoever
-/// raises more of it. `had` says what each bid got, and what of that was paid today.
-pub fn use_in_vain(bids: &[Bid], had: &[(Amount, Coin)]) -> [Option<Price>; 2] { [meet::in_vain(bids, had, |b| !b.is_to_sell()), meet::in_vain(bids, had, Bid::is_to_use)] }
 
 /// Sources from the cheapest up, buyers from the keenest down, until they meet.
 ///
@@ -332,8 +324,8 @@ pub fn meet(asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Chance) -> Meeting
 /// go where it is cheapest and still to be had, and then to the next door, for as long as the price there is one they
 /// would give. Those come first to whom it matters most, and among equals `luck` decides: whoever has no bread in the house
 /// stands there at dawn, a maker whose works stands still for want of leather sends his boy before breakfast, and
-/// whoever fills his larder comes in the afternoon. Whoever comes when the shelves are empty goes home with nothing; how much
-/// that was is told as `short`, and the seller thinks about his price before the next market.
+/// whoever fills his larder comes in the afternoon. Whoever comes when the shelves are empty goes home with nothing; what that
+/// comes to says [`told`], and the seller thinks about his price before the next market.
 ///
 /// (Design page 10 recommends "whoever comes first, in an order that changes every market day". It was built so at first.
 /// But then leather goes to whoever happens to be there, and a shoemaker stands idle beside people who have some to

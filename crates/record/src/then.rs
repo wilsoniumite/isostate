@@ -188,9 +188,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let towns: Vec<TownId> = b.towns_alive().map(|t| t.0).filter(|t| t.index() < b.wares.rows()).collect();
     for t in towns {
         for l in b.wares.row_mut(t) {
-            (l.price, l.going, l.told, l.slow, l.next, l.turned_away) = (None, None, None, None, None, None);
-            (l.use_paid, l.use_offer, l.users_offer, l.worth, l.fetches) = (None, None, None, None, None);
-            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.to_use, &mut l.use_usual, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
+            (l.price, l.going, l.told, l.slow, l.next, l.turned_away, l.or_sown, l.short_at) = (None, None, None, None, None, None, None, None);
+            (l.use_paid, l.worth, l.fetches) = (None, None, None);
+            for x in [&mut l.made, &mut l.used, &mut l.sold, &mut l.short, &mut l.unmet, &mut l.bare, &mut l.kept, &mut l.to_keep, &mut l.to_carry, &mut l.to_use, &mut l.use_usual, &mut l.offered, &mut l.came, &mut l.went, &mut l.stored] { *x = Amount::default(); }
         }
         let mut ware = |key: &str, put: &dyn Fn(&mut board::WareLine, f64)| of.each(key, At::Town(t), |at, v| if let At::TownWare(_, w) = at { put(&mut b.wares[(t, w)], v); });
         ware("price", &|l, v| (l.price, l.going) = (Some(Price::from_f64(v)), Some(Price::from_f64(v))));
@@ -201,7 +201,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         // Of what was lacking the record knows how much was wanted for use here. All the rest is given to merchants, who would
         // have carried it off: how much of it others wanted for their stores is not written down.
         ware("short", &|l, v| (l.short, l.to_carry) = (month(v), month(v)));
-        ware("unmet", &|l, v| { l.unmet = month(v); l.to_carry = l.short.max(l.unmet) - l.unmet; });
+        ware("unmet", &|l, v| { l.unmet = month(v); l.to_carry = (l.short - l.unmet).at_least_none(); });
         ware("came", &|l, v| l.came = month(v));
         ware("went", &|l, v| l.went = month(v));
         ware("stored", &|l, v| l.stored = Amount::from_f64(v));

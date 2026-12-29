@@ -135,11 +135,13 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let line = ware_line(look.board, w.town, shelf.ware);
     let left = (shelf.offered - shelf.sold).max(0.0);
     let gone = left <= shelf.offered * look.given(&SOLD_OUT);
-    // Sold out: more would have gone. How much more, the board says for the whole town, and
+    // What it costs in the plant that makes it now, plant and all, and a margin.
+    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + w.mind.margin.max(0.0) * adds_alone(w, s, look));
+    // Sold out: more would have gone. How much more at what it costs him, the board says for the whole town, and
     // a maker takes the part of it that belongs to somebody of their size.
     let orders = if gone {
         let share = shelf.offered * WEEKS_IN_MONTH / line.offered.to_f64().max(shelf.offered * WEEKS_IN_MONTH);
-        let missed = line.lacking().to_f64() / WEEKS_IN_MONTH * share;
+        let missed = line.lacking_at(line.lacking(), fair) / WEEKS_IN_MONTH * share;
         shelf.sold + missed.max(shelf.sold * look.given(&HOPE_MORE))
     } else {
         shelf.sold
@@ -161,11 +163,9 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let lies = w.store.map_or(0.0, |store| look.books.has(store, shelf.good).to_f64());
     let need = shelf.need;
     let mind = w.mind;
-    // What it costs in the plant that makes it now, plant and all, and a margin.
     let raw = look.facts.find.raw[shelf.good];
     // Of all who came to this town for it, the part that went home without.
-    let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
-    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + mind.margin.max(0.0) * adds_alone(w, s, look));
+    let vain = line.in_vain();
     // Measures that its plants could make in a week.
     let could: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let shelf = &mut w.shelves[s];
@@ -213,8 +213,8 @@ fn had_none(w: &mut Workplace, s: usize, look: &Look) {
     // What comes out of the ground has the price of the day, whoever asks it.
     if !shelf.made || shelf.ask.0 <= 0 || look.facts.find.raw[shelf.good] { return; }
     let line = ware_line(look.board, w.town, shelf.ware);
-    let (Some(would_give), true) = (line.turned_away, line.lacking().is_some()) else { return };
-    let vain = line.lacking().to_f64() / (line.sold + line.lacking()).to_f64().max(1e-9);
+    let (Some(would_give), vain) = (line.keenest().map(Price::from_f64), line.in_vain()) else { return };
+    if vain <= 0.0 { return; }
     let weeks = w.cover_of(shelf.good, look);
     let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price, vain);
     let ask = would.min(would_give).max(shelf.ask);

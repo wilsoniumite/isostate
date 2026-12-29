@@ -241,7 +241,7 @@ pub struct Waiting {
 
 /// What people would pay for a thing that nobody has there: what those offered who went without, or
 /// half as much again as it costs elsewhere.
-fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.turned_away.map_or(0.0, |p| p.to_f64()).max(elsewhere * 1.5) }
+fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.would_pay().unwrap_or(0.0).max(elsewhere * 1.5) }
 
 impl Waiting {
     pub fn between(look: &Look, a: TownId, b: TownId, medium: Medium, now: f64) -> Waiting {

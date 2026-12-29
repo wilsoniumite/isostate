@@ -73,7 +73,7 @@ fn all_from(next: &[Vec<Far>], from: TownId) -> Vec<Far> {
 /// What another load is worth to those who use it in this town: pounds for a measure. None where nobody has bought any to use and nobody asks for it.
 fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
     let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-    let offers = pounds(l.use_offer);
+    let offers = pounds(l.or_sown);
     let pays = match pounds(l.use_paid) {
         Some(paid) if offers.is_none_or(|o| o <= paid) => paid,
         // Some went without who had offered more than the others paid. That says as much as they would have bought, beside what the others bought: one man who
@@ -81,12 +81,9 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
         Some(paid) => {
             let (lacks, had) = (l.lacking_here().to_f64(), l.to_use.max(l.use_usual).to_f64());
             let share = if lacks > 0.0 { lacks / (lacks + had) } else { 0.0 };
-            paid * maths::pow(judging::would_pay(offers, Some(paid))?.0 / paid, share)
+            paid * maths::pow(judging::would_pay(offers, Some(paid))? / paid, share)
         }
-        None => {
-            let costs = (town.index() < board.costs.rows()).then(|| board.costs[(town, good)].cost).flatten().map(Price::to_f64);
-            judging::would_pay(Some(offers?), l.was(costs))?.0
-        }
+        None => judging::would_pay(Some(offers?), pounds(l.short_at))?,
     };
     // Where some was left on the stalls everybody who uses it could have had more of it for that, and did not want it. What was paid in the spring, when every new
     // printer fitted out his shop, says nothing any more in autumn.

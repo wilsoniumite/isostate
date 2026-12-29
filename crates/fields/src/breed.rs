@@ -106,7 +106,7 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         // For themselves the farms buy a part of what they lack each week, but it is all of it that is wanted by the end of the winter.
         let has = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
         let own = tf.wants.iter().find(|w| w.good == good && w.worth as f64 > takes).map_or(0.0, |w| (w.amount as f64 - has) / crate::week::TEAMS_A_WEEK as f64);
-        let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short.max(Amount(l.unmet.0 / 2)), price, None)].map(|n| n * 7.0 / 30.0);
+        let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short, price)].map(|n| n * 7.0 / 30.0);
         let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([0.0; 2], |l| a_week(&l));
         let unsold = (has - tf.hold[herd.good as usize] as f64).max(0.0);
         let sold = (sells * look.given(&YOKE_DAYS) / 7.0 + lacks - unsold).max(0.0);

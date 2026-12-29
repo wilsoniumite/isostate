@@ -520,11 +520,16 @@ pub struct WareLine {
     /// or was brought along from the town whose ground this one stands on. What a trade is paid is known only where it comes to a hand for a month (`cost::wage`).
     pub lately: Amount,
     pub sold: Amount,
-    /// Wanted at that price or more, and not to be had.
+    /// What was needed in the week of each market, would have been bought at what the thing went for on that day, and was not to be had: by those who use it, and not by
+    /// whoever would only have laid it in or sold it again. For whoever asks whether a thing has run short.
     pub unmet: Amount,
-    /// What was lacking at the old cost, before the price climbed and sent people home:
-    /// how much another maker could sell. Founders and merchants go by this one.
+    /// The same with those who would have laid it in or sold it again: all who stood before bare shelves that day. For whoever asks whether he would get any ([`WareLine::to_be_had`]).
+    pub bare: Amount,
+    /// How much more would have been bought at the price `short_at`, beyond what was, by everybody who has the coin: of what is made at what it costs to make here, whether or not
+    /// somebody still has a dear one on his shelf, and of what has a price of the day at what was asked before that climbed and sent people home. How much another
+    /// maker could sell: he, founders and merchants go by this one, each at his own price ([`WareLine::lacking_at`]).
     pub short: Amount,
+    pub short_at: Option<Price>,
     pub offered: Amount,
     /// In the town's stores, all together.
     pub stored: Amount,
@@ -532,36 +537,34 @@ pub struct WareLine {
     pub used: Amount,
     pub came: Amount,
     pub went: Amount,
-    /// Of what was sold and of what was lacking, the part that merchants bought or asked for to carry it to another
-    /// town (`trade`).
+    /// Of what was sold and of `short`, the part that merchants bought or asked for to sell it again, mostly in another town.
     pub carried: Amount,
     pub to_carry: Amount,
-    /// Of what was sold and of `unmet`, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
-    /// merchant's shelf (`market::TO_KEEP`).
+    /// Of what was sold, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
+    /// merchant's shelf (`market::TO_KEEP`). And of `short`, what those would have laid in who use it themselves.
     pub kept: Amount,
     pub to_keep: Amount,
     /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
     /// means to sell it again nor a farmer who sows it (`market::Bid::is_to_use`). What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
-    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing. And what those offered in
-    /// earnest who went without, seed among it and beasts to breed from; and the same without these. Whoever raises a thing goes by the last one, or he
-    /// takes his own bid of last week for a price, and bids more.
+    /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing.
     pub to_use: Amount,
     /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
     pub use_usual: Amount,
     pub use_paid: Option<Price>,
-    pub use_offer: Option<Price>,
-    pub users_offer: Option<Price>,
     /// What another load of it is worth to those who use it here: what they pay, less the waiting and the rot until all that lies here already and is on its
     /// way is used up. And what it can bring here at the most, to them or to those who use it in another town, less the way there, as far as
     /// news has come from it (`trade::mouths`). A merchant who asks what a sack fetches goes by no more than that: the last price may have been
     /// paid by one who hoped to sell it to the next. None where nobody can say yet who uses it.
     pub worth: Option<Price>,
     pub fetches: Option<Price>,
-    /// The cheapest source not needed, and what those offered in earnest who went without. The first
+    /// The cheapest source not needed. It
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
     pub next: Option<Price>,
+    /// What those would give who went home without: a tenth of all that they wanted would still have been bought at this. Only of those who use the thing: what a merchant would give, or
+    /// whoever breeds from it, says what they believe of others. And the same with those who would sow it or breed from it, for whoever brings it to them.
     pub turned_away: Option<Price>,
+    pub or_sown: Option<Price>,
     pub met: Day,
     /// From fields, herds, woods, waters and pits (`facts::Find::raw`): it has a new price at every
     /// market. All other goods stand on shelves with their price on them.
@@ -574,49 +577,47 @@ impl WareLine {
     pub fn went_for(&self) -> Option<Price> { self.going.or(self.price) }
     /// What can be seen of its price here, by whoever has to guess at the next one.
     pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
-    /// How much was wanted in vain: what was lacking at the old cost where somebody sold, and
-    /// all that was asked for where nobody did. Whoever asks whether more is wanted here
+    /// How much was wanted in vain, at the price at which that was counted. Whoever asks whether more is wanted here
     /// asks this.
     ///
     /// Merchants who would carry it away are among them: for whoever makes it here they are customers like others. Whoever
     /// looks at several towns together asks [`WareLine::lacking_here`], for he sees in the other town what they want it for.
-    pub fn lacking(&self) -> Amount { self.short.max(self.unmet) }
+    pub fn lacking(&self) -> Amount { self.short }
     /// What those went without who would have used it here.
-    pub fn lacking_here(&self) -> Amount { (self.lacking() - self.to_carry).at_least_none() }
-    /// And of those, what somebody lacks who would use it up now, and does not ask for his store alone: he asks for the same again each week.
-    pub fn users_lack(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
+    pub fn lacking_here(&self) -> Amount { (self.short - self.to_carry).at_least_none() }
+    /// And of those, what was needed in the week, and will be again in the next: whoever would only lay it in wants that once.
+    pub fn needed(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
+    /// What users went without at what the thing went for, or for what has a price of the day before that climbed. So it is shown to people.
+    pub fn users_lack(&self) -> Amount { if self.raw { self.needed() } else { self.unmet } }
 
-    /// How much of `lacking` would still be bought if it cost so many pounds: all of it at what it has cost here, or
-    /// `costs` to make, the tenth of it at what the keenest offered, and nothing above that. Between the two on a
-    /// straight line by ratio. What was lacking at a penny is not lacking at a pound.
-    pub fn lacking_at(&self, lacking: Amount, pounds: f64, costs: Option<f64>) -> f64 {
-        let all = lacking.to_f64();
-        let [was, most] = [self.has_cost(costs), self.turned_away.map(Price::to_f64)].map(|p| p.filter(|p| *p > 0.0));
-        let Some(was) = was.or(most) else { return all };
-        if pounds <= was { return all; }
-        let Some(most) = most.filter(|m| *m >= pounds) else { return 0.0 };
-        all * maths::lerp(1.0, market::IN_EARNEST, maths::ln(pounds / was) / maths::ln(most / was).max(1e-9))
+    /// The part of those who go without that would still buy if it cost so many pounds: all of them at the price at which they were counted, a
+    /// tenth at what the keenest offered, and nobody above that. Between the two on a straight line by ratio. What was lacking at a penny is not lacking at a pound.
+    /// Where nobody knows at what price all of them would, no more than the tenth is sure to.
+    pub fn would_buy(&self, pounds: f64) -> f64 {
+        let at = self.short_at.map(Price::to_f64).filter(|p| *p > 0.0);
+        if at.is_some_and(|at| pounds <= at) { return 1.0; }
+        let Some(most) = self.keenest().filter(|m| *m >= pounds) else { return 0.0 };
+        at.map_or(market::IN_EARNEST, |at| maths::lerp(1.0, market::IN_EARNEST, maths::ln(pounds / at) / maths::ln(most / at).max(1e-9)))
     }
-    /// What it has cost here for years, or costs to make by now if that is more: nobody will sell it for less than that again,
-    /// whatever people remember.
-    fn has_cost(&self, costs: Option<f64>) -> Option<f64> {
-        let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-        let costs = costs.filter(|c| *c > 0.0);
-        pounds(self.slow).map(|s| costs.map_or(s, |c| c.max(s))).or(costs).or(pounds(self.price.or(self.next)))
+    /// How much of `lacking` would still be bought at so many pounds.
+    pub fn lacking_at(&self, lacking: Amount, pounds: f64) -> f64 { lacking.to_f64() * self.would_buy(pounds) }
+    /// Of all who need it and come for it at what it goes for, the part that goes home without: whether whoever has it may ask more. That more
+    /// would be bought if it were cheaper is another question ([`WareLine::lacking`]).
+    pub fn in_vain(&self) -> f64 { let lacks = self.users_lack().to_f64(); lacks / (self.sold.to_f64() + lacks).max(1e-9) }
+    /// Of all who come for it, for the week or for their stores, the part that gets it. Whoever sits down to sew stands at the door for cloth among all of them.
+    pub fn to_be_had(&self) -> f64 {
+        let lacks = if self.raw { self.short } else { self.bare };
+        if self.sold.is_some() { self.sold.to_f64() / (self.sold + lacks).to_f64() } else if self.offered.is_none() || lacks.is_some() { 0.0 } else { 1.0 }
     }
+    /// What a tenth of those who go without would give, the keenest of them. Where only merchants lack any it is what it can fetch where they would bring it.
+    pub fn keenest(&self) -> Option<f64> { self.turned_away.or(self.fetches.filter(|_| self.to_carry.is_some())).map(Price::to_f64).filter(|p| *p > 0.0) }
+    /// What they would give, for whoever thinks of making it ([`judging::would_pay`]). None where nobody goes without.
+    pub fn would_pay(&self) -> Option<f64> { if self.short.is_some() { judging::would_pay(self.keenest(), self.short_at.map(Price::to_f64)) } else { None } }
 
     /// So many pounds, and no more than what those pay who use it here; or, where nobody does, than what it can fetch elsewhere. For whoever thinks
     /// of a price and would go by a merchant's hopes if he took the last one, or the mean of some years with such hopes in it. What it can fetch is no
     /// measure where people eat it: that has in it what farmers offer for seed, and a farmer who went by it would go by himself.
     pub fn as_used(&self, pounds: f64) -> f64 { self.use_paid.or(self.fetches).map_or(pounds, |p| pounds.min(p.to_f64())) }
-
-    /// What it has cost here, or `costs` to make where that is more: at that all who go without would buy.
-    pub fn was(&self, costs: Option<f64>) -> Option<f64> {
-        let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
-        pounds(self.price.or(self.next)).or(self.has_cost(costs))
-    }
-    /// What a tenth of those who go without would give, the keenest of them.
-    pub fn keenest(&self) -> Option<f64> { self.turned_away.map(Price::to_f64).filter(|p| *p > 0.0) }
 }
 
 /// What a good costs to make in a town by the cheapest way known there. None where it

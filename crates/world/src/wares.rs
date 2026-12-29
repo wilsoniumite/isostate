@@ -55,33 +55,34 @@ const PLANNED: u8 = 13;
 /// more than thirty days from the last one that counted.
 const QUIET: u8 = 5;
 /// Figures by the month on one line.
-const MONTHLY: usize = 10;
+const MONTHLY: usize = 13;
 
 /// What came of one market in one ware, for its line.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Met {
     pub price: Option<Price>,
     pub sold: Amount,
-    pub unmet: Amount,
-    /// Of what was sold and of `unmet`, what was only to lie somewhere.
+    /// Of what was sold, what was only to lie somewhere, and what merchants took.
     pub kept: Amount,
-    pub to_keep: Amount,
-    pub short: Amount,
+    pub carried: Amount,
     pub offered: Amount,
     pub next: Option<Price>,
-    pub turned_away: Option<Price>,
-    /// Of what was sold, what went to those who use it themselves; the sum of what each paid for a measure, as a logarithm, times the measures; and what
-    /// those of them offered who went without.
+    /// What those are told of who went without.
+    pub vain: market::Told,
+    /// Of what was sold, what went to those who use it themselves; and the sum of what each paid for a measure, as a logarithm, times the measures.
     pub to_use: Amount,
     pub use_ln: f64,
-    pub use_offer: Option<Price>,
-    pub users_offer: Option<Price>,
 }
 
 impl Met {
-    pub fn uses(&mut self, much: Amount, price: Price) { self.to_use += much; self.use_ln += much.to_f64() * maths::ln(price.to_f64().max(1e-9)); }
+    /// So much goes to one who bought it at a price.
+    pub fn goes(&mut self, much: Amount, price: Price, to: &market::Bid) {
+        if to.is_to_keep() { self.kept += much; }
+        if to.is_to_sell() { self.carried += much; }
+        if to.is_to_use() { self.to_use += much; self.use_ln += much.to_f64() * maths::ln(price.to_f64().max(1e-9)); }
+    }
     /// The whole market went to people who use it at one price, as on the first day and for all that nobody can sell again.
-    pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), use_offer: self.turned_away, users_offer: self.turned_away, ..self } }
+    pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), ..self } }
 }
 
 /// What happened to goods outside the market.
@@ -161,7 +162,7 @@ impl Cell {
         if self.markets > 0 && self.usual <= 0.0 {
             // What is remembered here was never sold here. It counts as if each of its
             // markets had been as large as what came to this first one, wanted or offered.
-            self.usual = m.offered.max(m.sold + m.short).to_f64() as f32;
+            self.usual = m.offered.max(m.sold + m.vain.short).to_f64() as f32;
         }
         self.markets = self.markets.saturating_add(1).min(THREE_YEARS);
         let markets = self.markets as f32;
@@ -248,7 +249,7 @@ impl Remembers for Figures {
     fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Week, day: Day, remember: f64) {
         let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
         (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
-        (line.price, line.slow, line.met) = (m.price, m.price, day);
+        (line.price, line.slow, line.short_at, line.met) = (m.price, m.price, m.price, day);
         let Some(price) = m.price else { return };
         self.guess(town, ware, price);
         let cell = &mut self.towns[town.index()].cells[ware.index()];
@@ -417,12 +418,12 @@ impl OfTown {
         line.met = day;
         line.price = m.price;
         line.next = m.next;
-        line.turned_away = m.turned_away;
+        (line.turned_away, line.or_sown, line.short_at) = (m.vain.offered, m.vain.or_sown, m.vain.at);
         line.stored = Amount(line.stored.0 + since[4]).at_least_none();
 
-        let new = [m.sold.0, m.unmet.0, m.short.0, m.offered.0, since[0], since[1], since[2], since[3], m.kept.0, m.to_keep.0];
-        let WareLine { sold, unmet, short, offered, made, used, came, went, kept, to_keep, .. } = line;
-        for (n, stood) in [sold, unmet, short, offered, made, used, came, went, kept, to_keep].into_iter().enumerate() {
+        let new = [m.sold.0, m.vain.unmet.0, m.vain.short.0, m.offered.0, since[0], since[1], since[2], since[3], m.kept.0, m.vain.to_keep.0, m.carried.0, m.vain.to_carry.0, m.vain.bare.0];
+        let WareLine { sold, unmet, short, offered, made, used, came, went, kept, to_keep, carried, to_carry, bare, .. } = line;
+        for (n, stood) in [sold, unmet, short, offered, made, used, came, went, kept, to_keep, carried, to_carry, bare].into_iter().enumerate() {
             glide(stood, new[n], &mut cell.quiet[n]);
         }
 
@@ -452,7 +453,6 @@ impl OfTown {
         line.long = cell.long(self.level);
         line.to_use = if good.is_some() { Amount::from_f64(cell.uses[0][0] as f64) } else { Amount::NONE };
         line.use_usual = if good.is_some() { cell.usually_used() } else { Amount::NONE };
-        (line.use_offer, line.users_offer) = (m.use_offer, m.users_offer);
         line.going = line.sold.is_some().then(|| {
             let slow = line.slow.map_or(0.0, Price::to_f64);
             // Of this market's own size there was nothing to compare with the first time.
@@ -501,7 +501,7 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
     let said = Said::new("world.price_ran").with(Arg::Good(good)).with(Arg::Town(town)).with(Arg::Price(now)).with(Arg::Price(usual));
     // How much was lacking is known here. Why it was lacking is for others to tell.
     // Dealers who would carry it off ask for much more of it than anybody there goes without.
-    let (users, all) = (line.users_lack(), line.lacking());
+    let (users, all) = (line.users_lack(), line.to_keep + line.to_carry);
     let because = if users.is_some() { Some(Said::new("world.because.short").with(Arg::Amount(good, users))) } else { all.is_some().then(|| Said::new("world.because.dealers").with(Arg::Amount(good, all))) };
     Happening {
         day,
