@@ -53,7 +53,7 @@ impl People {
         let (mut all, mut spare) = (Vec::new(), Vec::new());
         self.seen_by(look, |ctx, town| for g in &town.groups {
             spare.push(Spare { town: town.id, group: g.id, hours: spare_hours(g), rest: rest(town.times.rest, g), brings: g.sums.benches.iter().map(|b| b.brings()).sum() });
-            let free = (g.purse.map_or(0.0, |p| ctx.look.books.coin(p).to_f64()) - g.holds.bound as f64).max(0.0);
+            let free = (g.purse.map_or(0.0, |p| ctx.look.books.can_pay(p).to_f64()) - g.holds.bound as f64).max(0.0);
             let spends = free.min(g.holds.turns as f64) + (free - free.min(g.holds.turns as f64)) * 0.5;
             for b in &g.sums.benches {
                 let Some(first) = b.steps.first() else { continue };

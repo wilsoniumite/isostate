@@ -325,6 +325,8 @@ fn go_as(ctx: &Ctx, g: &mut Group, to: Kind, share: impl Fn(f64) -> f64, why: Pa
     // They take their savings along, and what they are used to live on.
     let coin = g.sums.last_coin.at_least_none().share(share);
     g.sums.last_coin -= coin;
+    // Nobody takes a field to another town. His neighbours give him what they have for it.
+    let coin = coin + crate::farms::leaves(ctx, g, share, false).0;
     let same = to.trade == g.kind.trade;
     let (income, rent) = (g.sums.part_income(&EARNED, share), g.sums.rent * share as f32);
     let mut p = Pass { grown, kids, coin, income, rent, ..Pass::from(g, to, why) };

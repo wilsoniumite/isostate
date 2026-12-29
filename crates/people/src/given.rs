@@ -273,7 +273,8 @@ base::givens! { pub GIVENS:
     LOOKS_FOR_GROUND = 6.0, "weeks", Chosen, "a guess: it is no light thing to go";
     /// Years for which somebody has to have food who goes out to clear ground.
     FED_UNTIL = 0.5, "years", Read, "first returns came after 6 to 18 months (comparison/reading/holdings.md); the shorter, since they go while they can still get back";
-    /// Free ground for each home without which nobody leaves his work for a farm.
+    /// Hectares of a holding that a home can live from. For the beasts and the seed of so many somebody has to have the coin who begins on one, and with less than half of it a family
+    /// that lives from the land looks for more as soon as it can.
     FARM_HA = 5.0, "ha", Read, "what a home of farmers has here on the first day (design page 14); 6 in England and 16 in New England were enough to live from (comparison/reading/holdings.md)";
     /// Days from the first ripe field until there is new flour in the house.
     NEW_CORN_DAYS = 30.0, "days", Unchecked, "three weeks of reaping, and the first sheaves threshed for the mill";

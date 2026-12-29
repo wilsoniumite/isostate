@@ -396,7 +396,7 @@ impl Figures {
                     let line = &mut row[all.find.good_ware[GoodId::new(good)].index()];
                     line.stored = Amount(amount);
                     memory.since[good][4] = 0;
-                    memory.trade += line.sold.to_f64() * line.price.or(line.slow).map_or(0.0, Price::to_f64);
+                    memory.trade += line.sold.to_f64() * line.went_for().map_or(0.0, Price::to_f64);
                     memory.used += memory.cells[all.find.good_ware[GoodId::new(good)].index()].of_the_year().map_or(0.0, |y| y.1);
                 }
             });

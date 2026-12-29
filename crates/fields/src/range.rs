@@ -21,7 +21,7 @@
 
 use crate::Fields;
 use crate::given::*;
-use crate::held::fields_of;
+use crate::held::{Held, fields_of};
 use crate::lay::*;
 use crate::over_sea::Crossing;
 use crate::plot::*;
@@ -118,6 +118,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     if let Some(c) = sea { crate::over_sea::sail(look, c, by, town, hours as f64, tray); }
     crate::held::sells_here(f, look, i, town, tray);
     let (before, own) = (fields_of(&f.ground[i]), f.farms[i].own);
+    let grazed = crate::takes::beasts_on(look, f, i, town, own);
     crate::ground::turn(f, look, i, WILD, PASTURE, ha, town, tray);
     let turned = fields_of(&f.ground[i]) - before;
     if turned <= 0.0 { return 0.0; }
@@ -129,11 +130,16 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         b.heads += n as f32;
         b.want = b.want.max(r.heads_ha as f32 * turned * 0.5).max(b.heads);
     }
+    // What he has paid for is his own. Of the herd that grazed there before he has nothing by coming to its grass.
+    let his = n as f32 * crate::takes::goes_for(look, &f.lay, town, &f.towns[town.index()], f.lay.herds[h].good);
+    let shifts = crate::takes::beasts_on(look, f, i, town, f.farms[i].own) - grazed - his;
     let s = &mut f.towns[town.index()].small;
     s.ha += turned;
-    let row = s.row(by);
-    row.care = (row.care * row.ha + turned) / (row.ha + turned);
-    (row.ha, row.owned) = (row.ha + turned, row.owned + turned);
+    s.turned += shifts;
+    s.worth[0] += his + shifts;
+    let row = Held { group: by, ha: turned, owned: turned, beasts: his, ricks: 0.0, stands: 0.0, care: 1.0, seed: 0.0, clears: 0.0, claims: 0.0, breaks: 0.0, brings: 0.0, gives: 0.0 };
+    let waits = s.waits();
+    s.comes_in(by, &row, waits);
     (n as f32 * f.lay.herds[h].hours).min(hours)
 }
 /// So large a part of his herd a farmer parts with at once.

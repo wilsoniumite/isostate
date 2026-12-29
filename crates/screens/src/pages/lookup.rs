@@ -151,8 +151,8 @@ fn shelves(c: &Ctx, all: &Chosen) -> El<Act> {
 
 /// What a century is asked for, before anything else: the land taken in, what is known put to use, what is built, and people drawn from the fields. Each as it
 /// is, and in the first year; a click shows its line.
-const FRONT: [(&str, Option<&str>); 6] = [
-    ("land_farmed_share", None), ("ideas_used", Some("ideas_anywhere")), ("investment_share", None), ("land_people_share", None), ("feeds", None), ("works_share", None),
+const FRONT: [(&str, Option<&str>); 7] = [
+    ("land_farmed_share", None), ("ideas_used", Some("ideas_anywhere")), ("investment_share", None), ("land_people_share", None), ("land_hours_share", None), ("feeds", None), ("works_share", None),
 ];
 
 fn front(c: &Ctx) -> El<Act> {

@@ -210,10 +210,23 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
         })
         .collect();
     column(6.0, vec![
+        on_the_land(c),
         term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
         bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(SOURCES[i].0).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
         fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 })),
     ])
+}
+
+/// How many are out of the fields: by what people are called, and by what they do all day, which is not the same.
+fn on_the_land(c: &Ctx) -> El<Act> {
+    let at = c.town().map_or(At::Region, At::Town);
+    let mut out: Vec<El<Act>> = [("measure.land_people_share", "land_people_share", Unit::Share), ("measure.land_hours_share", "land_hours_share", Unit::Share), ("measure.feeds", "feeds", Unit::Ratio)]
+        .into_iter()
+        .filter_map(|(word, key, unit)| Some(pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(c.ago(c.figure(&[key], at), 0)?, unit), look: TextLook::Number })))
+        .collect();
+    if out.is_empty() { return El::Nothing; }
+    out.push(small(c.w("folk.land_counts")));
+    column(2.0, out)
 }
 
 // ---------------------------------------------------------------- wants

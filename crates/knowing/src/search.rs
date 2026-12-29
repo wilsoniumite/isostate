@@ -87,7 +87,7 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
             for (becomes, part) in as_it_is(look, ore.good) { lacking += row.get(look.facts.find.good_ware[becomes].index()).map_or(0.0, |w| w.lacking_here().to_f64() * part); }
         }
         let need = same(&dug) + lacking * 12.0 * weight;
-        let priced = given.map(Price::to_f64).or_else(|| k.seen.price(ore.good)).map(|p| p / weight);
+        let priced = given.map(Price::to_f64).or_else(|| crate::seen::price(look, ore.good)).map(|p| p / weight);
         let (price, need_t) = if need > 0.0 {
             let years = same(&sight) / need;
             let enough = look.given(&ENOUGH_YEARS);
@@ -157,7 +157,7 @@ fn made_of_it(k: &Knowing, look: &Look, good: GoodId) -> Option<(f64, f64)> {
             let r = &look.facts.recipes[*r];
             if r.forbidden || !r.knows.iter().all(|i| k.ideas[*i].towns > 0) { return None; }
             let t = r.takes.iter().find(|x| x.0 == good)?.1 * weight;
-            let made: f64 = r.makes.iter().filter_map(|(g, n)| Some(k.seen.price(*g)? * n)).sum();
+            let made: f64 = r.makes.iter().filter_map(|(g, n)| Some(crate::seen::price(look, *g)? * n)).sum();
             (t > 0.0 && made > 0.0).then(|| (made * look.given(&ORE_IN_PRICE) / t, t * r.runs_a_year.max(1.0)))
         })
         .max_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)))

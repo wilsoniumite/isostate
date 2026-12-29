@@ -18,7 +18,7 @@ const fn shelf(key: &'static str, lines: &'static [(&'static str, &'static str)]
 pub const SHELVES: &[Shelf] = &[
     shelf("century", &[
         ("land_farmed", "land"), ("land_farmed_share", "land"), ("ideas_used", "works"), ("ideas_anywhere", "works"), ("investment", "payments"), ("investment_share", "payments"),
-        ("land_people_share", "folk"), ("feeds", "folk"), ("town_share", "folk"), ("works_hands", "works"), ("works_share", "works"),
+        ("land_hours_share", "folk"), ("land_people_share", "folk"), ("feeds", "folk"), ("town_share", "folk"), ("works_hands", "works"), ("works_share", "works"),
     ]),
     shelf("output", &[
         ("output", "stalls"), ("output_steady", "stalls"), ("output_head", "stalls"), ("output_head_steady", "stalls"), ("output_hour", "stalls"),
@@ -29,7 +29,7 @@ pub const SHELVES: &[Shelf] = &[
         ("price_level", "stalls"), ("deflator", "stalls"), ("dearer", "stalls"), ("real_wage", "folk"), ("rent_paid", "folk"), ("room_rent", "stalls"), ("lane_rent", "stalls"), ("town_rent", "land"), ("carriage", "carriers"),
     ]),
     shelf("work", &[
-        ("at_work", "folk"), ("without_work", "folk"), ("without_work_share", "folk"), ("land_people", "folk"), ("hours_worked", "folk"), ("work_hours", "folk"), ("worked_days", "folk"), ("wage", "folk"),
+        ("at_work", "folk"), ("without_work", "folk"), ("without_work_share", "folk"), ("land_people", "folk"), ("hours_worked", "folk"), ("land_hours", "folk"), ("work_hours", "folk"), ("worked_days", "folk"), ("wage", "folk"),
         ("hours_wanted", "stalls"), ("works_hands", "works"), ("power", "works"), ("schooled", "folk"),
     ]),
     shelf("money", &[
