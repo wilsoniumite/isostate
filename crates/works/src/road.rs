@@ -65,6 +65,8 @@ fn hands(look: &Look, links: &[(LinkId, bool)], km: f64, changes: u8) -> f64 {
 /// the town and have no gate.
 pub fn see_to(w: &mut Workplace, look: &Look) {
     if !w.has_ground() || w.lines.is_empty() { return; }
+    // No cart leaves the gate of a works that is cold. When it is lit again it asks.
+    if w.is_cold() && w.road.on.is_some() { return; }
     let old = w.road.on.is_none_or(|on| (look.day - on) as f64 >= look.given(&ROAD_DAYS));
     if old { w.road = look_up(look, w.at, w.town, w.good); }
 }

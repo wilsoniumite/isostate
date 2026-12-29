@@ -237,7 +237,7 @@ base::givens! { pub GIVENS:
     PLOT_WITHIN = 3000.0, "metres", Chosen, "a guess: as far as hands walk to work";
 
     /// How often a works looks up its way to the market again.
-    ROAD_DAYS = 60.0, "days", Chosen, "a guess: carters hear of a new road within two months";
+    ROAD_DAYS = 180.0, "days", Chosen, "a guess: carters know of a new road by the next season; one that is gone they miss on the same day";
 
     /// Hours of work whose fruits one person lives on in a year, for the first guess of what
     /// is made.
