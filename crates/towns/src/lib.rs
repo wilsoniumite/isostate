@@ -442,7 +442,12 @@ impl Part for Towns {
         let talked_of = look.given(&given::TALKED_OF);
         self.stood.retain(|s| look.day.years_since(s.day) < talked_of);
         if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
-        let today = Today::of(self, look);
+        let mut today = Today::of(self, look);
+        // On the evening before, when they were counted for the first time, nobody had said yet who lives in which house on the farms.
+        if look.day <= self.began + 1 {
+            self.count_again(look, &today);
+            today = Today::of(self, look);
+        }
         base::timed!("act/towns/count", self.count(look, &today));
         base::timed!("act/towns/note fares", self.note_fares(look));
         base::timed!("act/towns/first hand out", first::hand_out(self, look, &today, tray));

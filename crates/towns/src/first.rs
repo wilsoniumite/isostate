@@ -19,7 +19,7 @@ use board::{FirstStreet, FirstTown, LivesOn, Look, Opening, Start, Tray};
 use land::{GroundAct, Houses, Land};
 use crate::farmsteads::Farmhouses;
 use rayon::prelude::*;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use ways::{NodeWhat, WayAct};
 
 pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
@@ -171,6 +171,7 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
     if !me.first_farms.is_empty() { crate::farmsteads::first_farms(me, look, today, tray); }
     if me.waiting.is_empty() { return; }
     let waiting = std::mem::take(&mut me.waiting);
+    let fits = as_large_as_its_work(me, look);
     let mut dwellers = crate::sale::Dwellers::default();
     for w in waiting {
         let owners: Vec<(Party, f64)> = {
@@ -194,13 +195,47 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
         let luck = look.chance.who(look.land.streets[w.street].key).why("whose houses these are");
         let weights: Vec<f64> = owners.iter().map(|o| o.1).collect();
         let owner = |i: usize| luck.nth(i as i64).pick(&weights).map_or(Party::Council(w.town), |k| owners[k].0);
+        let fits = me.streets.get(w.street).and_then(|a| a.as_ref()).and_then(|a| a.village).and_then(|v| fits.get(&v)).copied().unwrap_or(1.0);
         for (i, f) in w.first.iter().enumerate() {
+            let f = &Houses { count: (f.count as f64 * fits + luck.why("one house more").nth(i as i64).unit()).floor() as u32, ..*f };
+            if f.count == 0 { continue; }
             // Some have belonged to whoever lives in them for as long as anybody can say.
             let houses = dwellers.has_his_own(look, today, w.town, f, luck.nth(i as i64)).unwrap_or(Houses { owner: owner(i), ..*f });
             tray.ground(houses.owner, NO_ANSWER, GroundAct::House { street: w.street, houses });
         }
         crate::ground::take(look, tray, &w.ground, owner(0), None);
     }
+}
+
+/// How many times as many houses each village has as were drawn for it, so that in its lanes and on the farms round it as many people have a bed as its fields give work.
+///
+/// The lanes were drawn when nobody knew yet what is ploughed and what is grazed: a village was as large as its soil is good. But thirty households of labourers live next to so much wheat, and
+/// two shepherds next to as much grass. By their soil every fifth of those who live out there on planet 5 would have had to live in another village on the first morning (luck 4).
+fn as_large_as_its_work(me: &mut Towns, look: &Look) -> BTreeMap<VillageId, f64> {
+    // By village: hands that its fields ask for, and hectares on which its farmhouses stand.
+    let mut land: BTreeMap<VillageId, [f64; 2]> = BTreeMap::new();
+    for (tract, v) in me.belongs.iter() {
+        let (Some(v), Some(line)) = (*v, look.board.tracts.get(tract)) else { continue };
+        let x = land.entry(v).or_default();
+        *x = [x[0] + line.hands.max(0.0) as f64, x[1] + line.own as f64 * look.land.tracts[tract].farmed_m2() as f64];
+    }
+    let mut out = BTreeMap::new();
+    for town in me.towns.ids() {
+        let villages: Vec<VillageId> = me.villages_of(town).collect();
+        let sum = |of: &dyn Fn(&VillageId) -> f64| villages.iter().map(of).sum::<f64>();
+        let has = |v: &VillageId| land.get(v).copied().unwrap_or_default();
+        let (lanes, farms) = (sum(&|v| me.villages[*v].people as f64), sum(&|v| me.villages[*v].on_farms as f64));
+        let (hands, own) = (sum(&|v| has(v)[0]), sum(&|v| has(v)[1]));
+        if hands <= 0.0 || lanes <= 0.0 { continue; }
+        let wants = |v: &VillageId| ((lanes + farms) * has(v)[0] / hands - farms * has(v)[1] / own.max(1e-9)).max(0.0);
+        let by = lanes / sum(&wants).max(1e-9);
+        let new: Vec<(VillageId, f64)> = villages.iter().map(|v| (*v, wants(v) * by)).collect();
+        for (v, n) in new {
+            out.insert(v, n / (me.villages[v].people as f64).max(1.0));
+            me.villages[v].people = n.round() as u32;
+        }
+    }
+    out
 }
 
 /// The rooms of an old country, on the evening on which it is laid out: those by the market place first, so that whoever works in the town finds a roof there. The lanes of its

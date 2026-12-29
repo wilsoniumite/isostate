@@ -315,9 +315,20 @@ impl Towns {
         let Some(t) = self.towns.get_mut(id) else { return };
         if let Some(lets) = l.lets { t.lets = lets; }
         if let Some((rooms, empty)) = l.town { (t.rooms, t.empty, t.lanes, t.walk, t.near, t.on_lease) = (rooms, empty, l.lanes.0, l.lanes.1, l.lanes.2, l.on_lease); }
-        if let Some(h) = l.housed {
-            (t.out, t.counted) = (h.out, true);
-            for (v, people) in h.villages { (self.villages[v].people, self.villages[v].on_farms, self.villages[v].roofless) = people.into(); }
-        }
+        if let Some(h) = l.housed { self.enter_housed(id, h); }
+    }
+
+    fn enter_housed(&mut self, id: TownId, h: Housed) {
+        let t = &mut self.towns[id];
+        (t.out, t.counted) = (h.out, true);
+        for (v, people) in h.villages { (self.villages[v].people, self.villages[v].on_farms, self.villages[v].roofless) = people.into(); }
+    }
+
+    /// Who lives where in each town, on a day on which no rooms are let.
+    pub(crate) fn count_again(&mut self, look: &Look, today: &Today) {
+        let ids: Vec<TownId> = self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id)).map(|t| t.0).collect();
+        let me: &Towns = self;
+        let housed: Vec<Housed> = ids.par_iter().map(|id| villages::housed(me, look, today, *id, &me.towns[*id].lets)).collect();
+        for (id, h) in ids.into_iter().zip(housed) { self.enter_housed(id, h); }
     }
 }
