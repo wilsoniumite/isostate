@@ -313,16 +313,16 @@ impl Ready {
         }
     }
 
-    /// What was reckoned, for the page of the recipe.
+    /// What was reckoned, for the page of the recipe, and so in the player's words.
     fn says(&self, vessel: &raw::Vessel) -> String {
-        let was = self.batch.water + self.goes;
+        let part = |x: f64| format!("{:.0}%", 100.0 * x);
         let mut said = Vec::new();
-        if self.goes > 0.0 { said.push(format!("{:.0} in 100 of the water is taken out", 100.0 * self.goes / was.max(1e-9))); }
-        if self.lost > 0.01 { said.push(format!("{:.0} in 100 goes bad before it is dry", 100.0 * self.lost)); }
-        if self.salt > 0.0 { said.push(format!("{:.0} kg of salt to 100 kg of water in it", 100.0 * self.batch.salt / self.batch.water.max(1e-9))); }
         if self.sugar > 0.0 { said.push("a pound of sugar to a pound of fruit".to_string()); }
-        said.push(format!("then what lives on it finds it as dry as air of {:.0} in 100 damp and as sour as pH {:.1}", 100.0 * self.batch.damp(), self.batch.sour));
-        format!("Worked out by how food keeps (facts/goods/keeping.toml): {}. In a {} half of it is still good after {:.0} days", said.join("; "), vessel.key.replace('_', " "), self.days)
+        if self.salt > 0.0 { said.push(format!("{:.0} kg of salt to 100 kg of the water in it", 100.0 * self.batch.salt / self.batch.water.max(1e-9))); }
+        if self.goes > 0.0 { said.push(format!("{} of the water is removed", part(self.goes / (self.batch.water + self.goes)))); }
+        if self.lost > 0.01 { said.push(format!("{} spoils before it is dry", part(self.lost))); }
+        said.push(format!("water activity {:.2}, pH {:.1}", self.batch.damp(), self.batch.sour));
+        format!("From how food keeps: {}. In a {} half of it is still good after {:.0} days", said.join("; "), vessel.key.replace('_', " "), self.days)
     }
 }
 

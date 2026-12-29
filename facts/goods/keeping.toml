@@ -171,12 +171,12 @@ source = "from memory"
 # ================================================================ what it lies in
 
 [[vessel]]
-key = "sack"
+key = "loft"
 hours = 4
 open = true
 mice = 0.1
 mark = "unchecked"
-source = "or a chest in a dry loft. Mice, mites and moths: a tenth a year, as was given for wheat in a barn, from memory"
+source = "in a sack, in a chest or on a hook, dry and with the wind through it. Mice, mites and moths: a tenth a year, as was given for wheat in a barn, from memory"
 
 [[vessel]]
 key = "crock"
@@ -250,7 +250,7 @@ hands = 1.0
 boils_mj = 16500
 stirs_hours = 150
 bath_mj = 5000
-fills = ["sack", "crock", "sealed_crock", "tub", "cask", "bottle"]
+fills = ["loft", "crock", "sealed_crock", "tub", "cask", "bottle"]
 mark = "unchecked"
 source = "Boiling: as in earthen pots on a hearth (salt.pot, 38,000 MJ to a tonne of salt and 2.3 of water). Stirring: a kettle over a fire loses six or seven kilograms an hour and wants somebody beside it, from memory"
 
@@ -309,7 +309,7 @@ source = "several hundred tins a minute, peeled by steam, about 1970: 7 hours a 
 [[keeping]]
 key = "dried_fruit"
 of = [{ fruit = 1.0 }]
-ways = [{ by = ["dry"], vessels = ["sack"] }]
+ways = [{ by = ["dry"], vessels = ["loft"] }]
 benches = ["home"]
 liked = 0.6
 mark = "unchecked"
@@ -346,7 +346,7 @@ source = "cabbage shredded and trodden down with salt, turnips, cucumbers: 2.25 
 [[keeping]]
 key = "preserved_meat"
 of = [{ meat = 1.0 }, { fish = 1.0 }]
-ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["sack"] }, { by = ["smoke"], vessels = ["sack"] }]
+ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["loft"] }, { by = ["smoke"], vessels = ["loft"] }]
 benches = ["home"]
 liked = 1.0
 mark = "unchecked"
