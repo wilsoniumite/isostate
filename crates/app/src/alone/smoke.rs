@@ -335,12 +335,16 @@ fn bought_from_the_bank() -> Result<String, String> {
     use world::{Ear, books::Terms};
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
-    // Until some of them have been to the bank. They go once a month, each on a day of their own.
-    live(&mut world, 12, &setup)?;
-    let books = world.books();
-    let mut saved: BTreeMap<Party, Coin> = BTreeMap::new();
-    for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
-    let savers: Vec<Party> = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
+    // Until some of them have been to the bank and left most there. They go once a month, each on a day of their own, so on one evening there may be nobody.
+    let mut savers: Vec<Party> = Vec::new();
+    for _ in 0..5 {
+        live(&mut world, 12, &setup)?;
+        let books = world.books();
+        let mut saved: BTreeMap<Party, Coin> = BTreeMap::new();
+        for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
+        savers = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
+        if !savers.is_empty() { break; }
+    }
     if savers.is_empty() { return Err("no family has more at a bank than in its drawer".to_string()); }
     let bought = |empty: bool| -> Result<(BTreeSet<WareId>, f64), String> {
         let mut world = World::fetch(&world.keep()).map_err(|e| e.to_string())?;

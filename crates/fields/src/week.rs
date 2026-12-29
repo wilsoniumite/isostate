@@ -136,7 +136,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     crate::feed::lived(look, rows.lay, town, tf);
     whole(look, rows, tf, list);
     crowds(look, rows, town, tf, list);
-    let mut work = count_work(look, rows, tf, list);
+    let mut work = count_work(look, rows, town, tf, list);
     for job in 0..JOBS {
         let steady = if matches!(job, BEASTS | CARTING | FELLING | OTHER) { (tf.need[job] + tf.small.need[job]) * DAYS as f32 } else { 0.0 };
         tf.yearly[job] = work.year[job].iter().sum::<f32>() + steady;
@@ -228,8 +228,9 @@ fn leaves(look: &Look, lay: &Lay, tf: &TownFarm, k: u16, road: f32) -> f64 {
     }
 }
 
-fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
+fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32]) -> Work {
     let lay = rows.lay;
+    let one_more = crate::feed::one_more(look, lay, town, tf);
     let mut w = Work::default();
     let rules = SoilRules::of(look.givens);
     let today = look.day.of_year();
@@ -289,7 +290,9 @@ fn count_work(look: &Look, rows: &Rows, tf: &TownFarm, list: &[u32]) -> Work {
             let works = rows.farms[i].works(tilled(g));
             let share = if yearly { s.ha / g[PLOUGH].max(0.1) } else { 0.0 };
             let tonnes = if s.stage == Stage::Ripe { s.gives as f64 } else { grow::stands_for(&rules, lay, look.day, i, works, &rows.soils[i], s, tf, share).0 };
-            let worth: f64 = tonnes * crop.gives.iter().map(|(k, n)| net(look, lay, tf, *k, road) * *n as f64).sum::<f64>();
+            // Nobody knows in spring how much will lie there when it is ripe. When it is, he sees it.
+            let price = |k: u16| if s.stage == Stage::Ripe { one_more[k as usize] } else { tf.price(k) };
+            let worth: f64 = tonnes * crop.gives.iter().map(|(k, n)| net_of(look, lay, tf, *k, road, price(*k)) * *n as f64).sum::<f64>();
             if yearly {
                 sown += s.ha;
                 if !crop.rests { corn_worth += worth * s.ha as f64; }

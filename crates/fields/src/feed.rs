@@ -91,6 +91,28 @@ pub(crate) fn gone_bad(look: &Look, lay: &Lay, tf: &TownFarm, store: StoreId, mo
     }
     dry
 }
+/// Pounds that one more measure of each good is worth to whoever could still pick or lift it. Of what keeps that is its price. What goes bad waits its turn behind all that lies there already, and is sound when
+/// that comes only in part; the rest is for the trough.
+///
+/// Whoever thought of picking reckoned with the price once, whatever lay rotting in the loft below, and picked all that he had hours for: fruit took 25 hours a head and year in the cool country,
+/// two in five of it for nothing.
+pub(crate) fn one_more(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> Vec<f64> {
+    let mut worth: Vec<f64> = (0..lay.goods.len() as u16).map(|k| tf.price(k)).collect();
+    let (corn, known_for) = (last_of_it(lay, tf, |c| tf.worth(c)), prices::known_for(look, tf));
+    for (k, dry) in &lay.slops {
+        let (k, good) = (*k as usize, lay.goods[*k as usize]);
+        let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { continue };
+        // By this month, where more of it goes than in others: plums are eaten in the weeks in which they fall.
+        let a_day = (line.used.to_f64() / 30.0 / known_for).max(tf.goes.get(k).map_or(0.0, |x| x.max(0.0) as f64) / DAYS as f64);
+        let waits = if a_day > 0.0 { line.stored.to_f64() / a_day } else { 0.0 };
+        // So long as the heap before it is eaten, less what of it rots meanwhile: then this part of it is sound.
+        let sound = 1.0 / (1.0 + look.facts.goods[good].spoils_a_day * waits);
+        let trough = if corn.is_finite() { corn * *dry as f64 * look.given(&TO_THE_TROUGH) } else { 0.0 };
+        worth[k] = worth[k] * sound + trough.min(worth[k]) * (1.0 - sound);
+    }
+    worth
+}
+
 /// Pounds that a dry tonne of corn costs whoever has beasts to feed: the last tonne of what they eat in a month, when the cheapest
 /// is fed first and each kind only as far as there is any. The cheapest kind of all stood for all of it once. So with a few sacks of bran in the town
 /// at two pounds a tonne seventy thousand pigs were worth their feed, and ate wheat at thirty while people starved beside them.
