@@ -37,6 +37,9 @@ pub struct Board {
     pub villages: Table<VillageId, VillageLine>,
     /// Of which village each street is a lane. None: it is one of a town's own.
     pub lane_of: Table<StreetId, Option<VillageId>>,
+    /// The village or the town whose fields each piece of land are: the nearest, if it lies no further than one village from the next. They sell where it
+    /// sells, for those who work them live there. None: a farm that lies by itself, or no farm at all.
+    pub belongs: Arc<Table<TractId, Option<VillageId>>>,
     /// By the world, from the market meetings: every ware in every town.
     pub wares: Cross<TownId, WareId, WareLine>,
     /// By `cost`, each town once a week.
@@ -140,10 +143,11 @@ pub struct Board {
     /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
     /// it on its own day.
     pub reach: Arc<Table<TractId, ways::Reaching>>,
-    /// Who lives out in the country, tract by tract: those who live from its fields, with the
-    /// smiths and weavers of the villages among them, and those who live from a pit or a works
-    /// that stands there. All tracts of a town together are its [`TownLine::country`]. Whoever
-    /// asks who would come along with a piece of land asks this. By `towns`.
+    /// Who lives out in the country, tract by tract, as they were counted by their beds: those in the lanes of a village and those
+    /// out there without a roof where the village lies, and those on the farms where their houses stand; first those who live from the fields, with the
+    /// smiths and weavers of the villages among them, and then those who live from a pit or a works
+    /// that stands there. All tracts of a town together are its [`TownLine::country`]. How many hands its fields ask for is another question
+    /// ([`TractLine::hands`]). By `towns`.
     pub live: Table<TractId, [f32; 2]>,
     /// What a family could put up with its own hands on the land of each town, where its people hold
     /// ground and houses are lacking, the best first; and the houses that stand on its farms. By `towns`.
@@ -282,6 +286,13 @@ impl Board {
     pub fn price(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].price }
     /// The same over the last month: what every page shows ([`WareLine::went_for`]).
     pub fn went_for(&self, town: TownId, ware: WareId) -> Option<Price> { self.wares[(town, ware)].went_for() }
+    /// The market of the village to which a piece of land belongs ([`Board::belongs`]): the one that is held there, or the one where it sells.
+    pub fn sells_with(&self, tract: TractId) -> Option<TownId> {
+        let v = self.villages.get((*self.belongs.get(tract)?)?)?;
+        v.market.or(v.town).filter(|t| self.towns.get(*t).is_some_and(|t| t.gone.is_none()))
+    }
+    /// The piece of land that is asked where this one sells: that on which its village lies, or itself.
+    pub fn asked_for(&self, tract: TractId) -> TractId { self.belongs.get(tract).copied().flatten().and_then(|v| self.villages.get(v)).map_or(tract, |v| v.tract) }
     /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
     /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
     pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
@@ -1010,6 +1021,9 @@ pub struct CabinLine {
     pub coin: f32,
     pub keep_coin: f32,
     pub storeys: u8,
+    /// How many households have their work out there where there is no bed for them, and how many kilometres they have to go every morning.
+    pub far_homes: f32,
+    pub far_km: f32,
 }
 
 /// Houses that stand on the farms of a town.

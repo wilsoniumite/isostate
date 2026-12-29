@@ -26,7 +26,7 @@ Who builds where, who lives where, what a room lets for, what holds a building u
 * **What a dearer or cheaper room does to poor families nobody has looked at** | `people/rooms.rs` | small | rents follow the silver that is found, not the houses | houses_finished
 * **One room is like another: nobody rents a house, and a group can have half a room a head in ten streets** | `people/rooms.rs` | small | read in the code | own_roof
 * **Nobody was ever seen to go home for the winter** | `people/moving.rs`; `WINTERS_AT_HOME` | small | `iso-run roofs --people 60000 --on 1750-11-10 --into Darkholt` | own_roof
-* **Whoever weighs a house by his field leaves out the walk from the lane every day** | `people/roofs.rs`, `wishes` | small | read in the code | own_roof
+* **Whoever weighs a house by his field leaves out the walk from a village that has beds enough: he counts it only where there is more work than beds** | `people/roofs.rs`, `wishes`, `by_the_field` | small | read in the code | own_roof
 * **Whoever puts up a cabin in a street asks nobody and pays the owner of the ground nothing** | `towns/farmsteads.rs`, `cabins_stand` | small | read in the code | own_roof
 * **Bare guesses that are no givens: 1.25, 4.0, 0.25, `SOME`; 800 and 1,500 m; `HALL_WITHIN_M`, `NEXT_STREET_M`, `STONES`** | `people/journeys.rs`; `towns/cottages.rs`, `founders.rs`, `sale.rs`; `building/ruins.rs` | small | read in the code | few_markets
 * **A works made into flats stands for ever, even where the flats are given up or fall** | `works/refit.rs`, `walls_taken` | small | read in the code | later_life

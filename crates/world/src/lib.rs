@@ -225,6 +225,8 @@ impl World {
     pub fn givens(&self) -> &Givens { &self.givens }
     /// The number that all its luck comes from.
     pub fn seed(&self) -> u64 { self.seed }
+    /// The market in which a piece of land sells from today.
+    pub fn sells_in(&self, tract: TractId) -> Option<TownId> { self.parts.towns.sells_in(tract) }
     /// How its markets lie, for whoever tries the world without a picture.
     pub fn tally(&self) -> Tally { self.parts.towns.tally(&look!(self)) }
     /// Where a good is dearer in one town than bringing it from the next would make it, and what the merchants say.

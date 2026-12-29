@@ -255,6 +255,8 @@ pub struct TownFarm {
     pub told: Day,
     /// When it was last told of that there was no seed.
     pub told_seed: Day,
+    /// When its villages last thought about where to sell.
+    pub asked_where: Option<Day>,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
     /// Those of its hands who have a part of their wage in corn. Who else is in its pay it asks the books each time ([`crate::week::held`]).
@@ -386,11 +388,14 @@ impl TownFarm {
             goes: _, carts: _, in_vain: _, meets: _, hold: _, held_at: _, sows: _, seeded: _, seed_at: _, stands: _, least: _, made_worth: _, yearly: _, fleet: _, needs: _, turns: _, road: _, road_h: _, road_km: _, rent: _,
             fodder: _, winters: _, felling: _, fell_pays: _, cords: _, cord_hours: _, game: _, stumpage: _, could: _, hire: _, wants: _, outlay: _, borrow: _, barn_worth: _, best_ground: _,
             // What has happened to these farms since it was last told of, asked or shared out.
-            took: _, left: _, lent: _, won: _, shared_out: _, common_open: _, sale: _, kept_ha: _, forest_ha: _, told: _, told_seed: _, barns_rising: _,
+            took: _, left: _, lent: _, won: _, shared_out: _, common_open: _, sale: _, kept_ha: _, forest_ha: _, told: _, told_seed: _, asked_where: _, barns_rising: _,
             // They owe nothing yet, and nobody has trusted them so far.
             trust: _, bound: _,
-            // Forgotten so far: what has run short of the fodder in their barns, the steers that are being broken to the yoke, and their yards.
-            lived: _, yokes: _, beasts: _, yards: _,
+            // What has run short of the fodder in their barns they remember like those who stay.
+            lived,
+            // The steers that are being broken to the yoke come with the ground (`ground::hand_over`). Landings, ponds and ice houses stand where they stand, and are the old town's.
+            // And which beasts they mean to buy they think about anew within the week.
+            yokes: _, beasts: _, yards: _,
         } = self;
         TownFarm {
             wage: *wage,
@@ -429,6 +434,7 @@ impl TownFarm {
             // As large a part of its corn as there will stay in the villages here.
             went: went.iter().map(|l| if l[0] > 0.0 { l.map(|x| x / l[0] * 1.0e-3) } else { [0.0; 2] }).collect(),
             villagers: *villagers,
+            lived: lived.told(1.0),
             ..TownFarm::new(key, lay)
         }
     }

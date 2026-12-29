@@ -16,7 +16,7 @@
 //! the people for a hundred years.
 //!
 //! All rooms in the lanes let at one price, so by that sum one lane is as good as another. Whoever builds out there is
-//! asked by somebody who needs hands: he builds in the lane nearest to some field or pit, drawn by how many live from it, or lays
+//! asked by somebody who needs hands: he builds in the lane nearest to some field or pit, drawn by how many have their work there and no bed, or lays
 //! out a new one where the nearest rooms are too far to walk from every morning.
 
 use crate::Towns;

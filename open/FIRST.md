@@ -9,6 +9,5 @@ By Stella's goals for the first hundred years (`ROADMAP.md`), the worst first; w
 5. **Works.** Nothing ends a large works because nobody buys from it: 1,387 of 8,901 had used under 2 in 100 of what they could for ten years | look-works, no-end-for-idleness (brief `said_once`, part 4)
 6. **Investment.** Banks stopped lending on works: a clerk's hours are always shared out over 100 pounds, and a full till makes nobody ask less | look-banks, venture-loans and rates-are-a-ceiling (brief `coin_at_work`)
 7. **Technologies.** No country left alone lays a railway or a canal: one dear line in the hills condemns all others, a station is looked for once, and lists fold after 63 days | read-features, A4 and A5
-8. **People out of the fields.** A new market gets people who do not live there: 18,298 on land where 2,106 had been counted. Since 28 December whoever has none and finds none to let bids no more for one than a cabin of his own would cost him; before that rents took all their coin | day-28-dec/root-new-towns (the count: brief `lives-there`)
-9. **Technologies.** Doctors die out and there was never an engineer: a child is let in by the mean of its whole year | read-features, A6
-10. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again in the first long lives with engines and new ground in them | `open/works.md`; look-land, full_land_no_better_hectare
+8. **Technologies.** Doctors die out and there was never an engineer: a child is let in by the mean of its whole year | read-features, A6
+9. **All.** An hour makes no more in 1799 than in 1750, on the land less. Ask again in the first long lives with engines and new ground in them | `open/works.md`; look-land, full_land_no_better_hectare

@@ -38,7 +38,7 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
             // Out of reach of any other it begins as a post, like anybody's.
             let draws = ground::draws(me, look, &today, tract);
             let what = markets::least(draws.next_km, look.givens);
-            let mut comes = draws.comes;
+            let mut comes = me.with_their_fields(look, draws.comes);
             if comes.is_empty() { comes.push(tract); }
             let id = me.raise(look, &today, Site { village, what, cause: Cause::ByHand, comes }, tray);
             tray.tell(by_hand(look, vec![Thing::Town(id)], Some(*at), Said::new("towns.by_hand.founded").with(Arg::Town(id))));

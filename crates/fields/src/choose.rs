@@ -123,7 +123,6 @@ pub struct Verdict {
     pub hours: f32,
     pub rent: f32,
     pub parts: [f32; 4],
-    pub beside: Option<(TownId, f32)>,
     pub keeper: Keeper,
     pub fells: [u8; 2],
     /// Hectares of nobody's woods that the state takes into keeping.
@@ -142,7 +141,7 @@ pub struct Verdict {
 }
 
 /// One farmer, looking.
-struct Eye<'a> {
+pub(crate) struct Eye<'a> {
     look: &'a Look<'a>,
     f: &'a Fields,
     rules: SoilRules,
@@ -211,57 +210,30 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
     let (p, farm) = (&f.lay.place[i], &f.farms[i]);
     if p.water || farm.gone { return None; }
     let now = f.town_of[i];
-    let patience = prices::patience(look, farm.key);
-    let mut eye = Eye {
-        look,
-        f,
-        rules: SoilRules::of(look.givens),
-        i,
-        p,
-        farm,
-        soil: &f.soils[i],
-        ground: &f.ground[i],
-        patience,
-        habit: prices::habit(look, farm.key, patience),
-        woods: Vec::new(),
-        took: Cell::new(farm.took), years: Cell::new(false),
-        keeper: keeper(f, look, i),
-    };
-    eye.woods = eye.good_trees();
+    let eye = Eye::of(f, look, i);
 
-    let mut seen: Vec<Reckon> = Vec::new();
-    for (town, road) in markets(f, look, i) { seen.push(eye.reckon(town, road, farm.works(tilled(&f.ground[i])))); }
-    // What the way costs those who live here comes off it: where the land sells they buy.
-    let worth: Vec<f64> = seen.iter().map(|r| r.worth - errands(f, look, i, r.road.km as f64)).collect();
-    // The best market, unless the one he goes to now is nearly as good.
-    let best = (0..seen.len()).max_by(|a, b| worth[*a].total_cmp(&worth[*b]).then(b.cmp(a)))?;
-    let kept = seen.iter().position(|r| r.town as u32 == now);
-    let settled = look.day - farm.sells_since > look.given(&MARKET_KEPT_DAYS) as i32;
-    // How much better is a share of all that he sells there. What is left to him of it is a small rest of two large sums and
-    // often next to nothing, and a share of nothing would send his whole village thirty kilometres further for a few shillings.
-    let sells = |r: &Reckon| r.uses.iter().zip(f.ground[i].iter()).map(|(u, ha)| u.gross.max(0.0) * *ha as f64).sum::<f64>();
-    let pick = match kept {
-        Some(k) if !settled || worth[best] < worth[k] + look.given(&MARKET_WORTH) * sells(&seen[k]).max(1.0) => k,
-        _ => best,
-    };
-    let area = farm.area_ha.max(0.1) as f64;
-    let beside = (0..seen.len()).filter(|k| *k != pick).max_by(|a, b| seen[*a].worth.total_cmp(&seen[*b].worth).then(b.cmp(a)));
-    let beside = beside.map(|k| (TownId(seen[k].town as u32), (seen[k].worth / area) as f32));
-    let mut r = seen.swap_remove(pick);
+    // Where he sells is thought about on one evening in the year, by all of a village together (`sells.rs`). Whoever has only just begun here goes where the village next to him goes, or, by
+    // himself, where the land would leave him most.
+    let stands = |t: &TownId| f.towns.get(t.index()).is_some_and(|t| t.alive);
+    let here = Some(TownId(now)).filter(stands).or_else(|| look.board.sells_with(TractId(i as u32)).filter(stands));
+    let near = here.map_or_else(|| markets(f, look, i, None), |t| vec![(t.index(), road_to(f, look, i, t))]);
+    let seen = near.into_iter().map(|(town, road)| eye.reckon(town, road, farm.works(tilled(&f.ground[i]))));
+    let mut r = seen.enumerate().max_by(|a, b| a.1.worth.total_cmp(&b.1.worth).then(b.0.cmp(&a.0)))?.1;
     let (took, dear) = eye.new_things(&r);
     if took != farm.took {
         // From this year on he farms otherwise.
         eye.took.set(took);
         r = eye.reckon(r.town, r.road, farm.works(tilled(&f.ground[i])));
     }
-    Some(Verdict { took, dear, ..eye.settle(&r, beside) })
+    Some(Verdict { took, dear, ..eye.settle(&r) })
 }
 
-/// Pounds a year that those who live on a tract spend on the way to a market so far off, with their
-/// hours: for salt and cloth, and to see who is there. A farm that carts its corn past the next town to one
-/// where it fetches a little more takes its whole village there.
-fn errands(f: &Fields, look: &Look, i: usize, km: f64) -> f64 {
-    let town = TownId(f.town_of[i]);
+/// Pounds a year for all that is sold off a tract in a market, before what it costs.
+pub(crate) fn sells(r: &Reckon, ground: &Ground) -> f64 { r.uses.iter().zip(ground.iter()).map(|(u, ha)| u.gross.max(0.0) * *ha as f64).sum() }
+
+/// Pounds a year that those who live on a tract, people of this `town` until now, spend on the way to a market so far off, with their
+/// hours: for salt and cloth, and to see who is there.
+pub(crate) fn errands(f: &Fields, look: &Look, i: usize, town: TownId, km: f64) -> f64 {
     let heads = look.board.live.get(TractId(i as u32)).map_or(0.0, |l| (l[0] + l[1]) as f64);
     let (Some(line), Some(tf)) = (look.board.towns.get(town), f.towns.get(town.index())) else { return 0.0 };
     if heads <= 0.0 || tf.wage <= 0.0 || line.country == 0 { return 0.0; }
@@ -347,8 +319,8 @@ pub(crate) fn reach(look: &Look, tract: TractId) -> ways::Reaching {
     }
 }
 
-/// The markets within reach: the one it goes to, the nearest and the next.
-fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
+/// The markets within reach: the one it goes to (or `with`, if somebody else goes there for it), the nearest and the next.
+pub(crate) fn markets(f: &Fields, look: &Look, i: usize, with: Option<TownId>) -> Vec<(usize, Road)> {
     let mut out: Vec<(usize, Road)> = Vec::new();
     let alive = |t: usize| f.towns.get(t).is_some_and(|t| t.alive);
     let r = reach(look, TractId(i as u32));
@@ -356,7 +328,7 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
         let Some((t, tonne)) = market else { continue };
         if alive(t.index()) && !out.iter().any(|o| o.0 == t.index()) { out.push((t.index(), Road { tonne, km })); }
     }
-    let now = f.town_of[i] as usize;
+    let now = with.map_or(f.town_of[i] as usize, |t| t.index());
     if alive(now) && !out.iter().any(|o| o.0 == now) {
         // Nobody has looked at the ways here lately: as the crow flies, with a pack horse.
         out.push((now, crow(f, look, i, TownId(now as u32))));
@@ -366,6 +338,12 @@ fn markets(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Road)> {
     let far = look.given(&cost::given::FAR_KM) as f32;
     if out.iter().any(|m| m.1.km <= far) { out.retain(|m| m.1.km <= far); }
     out
+}
+
+/// The way to one town, by what is known of the ways there, and else as the crow flies.
+pub(crate) fn road_to(f: &Fields, look: &Look, i: usize, town: TownId) -> Road {
+    let r = reach(look, TractId(i as u32));
+    [(r.near, r.km), (r.next, r.next_km)].into_iter().find_map(|(m, km)| m.filter(|m| m.0 == town).map(|m| Road { tonne: m.1, km })).unwrap_or_else(|| crow(f, look, i, town))
 }
 
 /// The way to a town for somebody who has only the open country to go by. Over the sea there is none, and he keeps to the way that he knows:
@@ -390,6 +368,28 @@ const HAY_PRESSES: f64 = 0.3;
 /// the way the worth goes each time.
 const ROUNDS: usize = 12;
 const TOWARDS: f64 = 0.3;
+
+impl<'a> Eye<'a> {
+    /// He goes by what he has done so far, and by who holds the wood today.
+    pub fn of(f: &'a Fields, look: &'a Look<'a>, i: usize) -> Eye<'a> {
+        let (p, farm) = (&f.lay.place[i], &f.farms[i]);
+        let patience = prices::patience(look, farm.key);
+        let mut eye = Eye {
+            look, f, rules: SoilRules::of(look.givens), i, p, farm, soil: &f.soils[i], ground: &f.ground[i], patience, habit: prices::habit(look, farm.key, patience), woods: Vec::new(),
+            took: Cell::new(farm.took), years: Cell::new(false), keeper: keeper(f, look, i),
+        };
+        eye.woods = eye.good_trees();
+        eye
+    }
+
+    /// What a market would make of the tract as it is used now, at the prices of ordinary years.
+    pub fn in_ordinary_years(&self, town: usize, road: Road) -> Reckon {
+        self.years.set(true);
+        let r = self.reckon(town, road, self.farm.works(tilled(self.ground)));
+        self.years.set(false);
+        r
+    }
+}
 
 impl Eye<'_> {
     fn good_trees(&self) -> Vec<(u16, f64, f64)> {
@@ -805,9 +805,9 @@ impl Eye<'_> {
 
     // ------------------------------------------------------------ making up his mind
 
-    fn settle(&self, r: &Reckon, beside: Option<(TownId, f32)>) -> Verdict {
+    fn settle(&self, r: &Reckon) -> Verdict {
         let gate = self.gate(r.town, r.road);
-        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, beside, trees: r.trees, coppice: r.coppice, hay: r.hay, pays: r.pays, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
+        let mut v = Verdict { tract: self.i, town: r.town, road: r.road, trees: r.trees, coppice: r.coppice, hay: r.hay, pays: r.pays, plan: [(NONE, 0.0); FIELDS_KEPT], herds: [(NONE, 0.0); BEASTS_KEPT], ..Verdict::default() };
         for (n, (c, s)) in r.plan.iter().take(FIELDS_KEPT).enumerate() { v.plan[n] = (*c, *s as f32); }
         let mut g = *self.ground;
         held::bread_first(self.f, self.i, self.farm.own, gate.tf.small.eats, &mut v.plan);

@@ -47,9 +47,11 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let ([own, other], shop) = (g.at_work(), g.in_shops());
     let all = g.sums.able.own + g.sums.able.other;
     let mut over = own + other + shop[0] + shop[1] - all * 1.03;
+    // A place that still stands in the name of those with whom they lived until this week is no longer theirs to give up, or not yet.
+    let theirs = |j: &Held| books.get_deal(j.deal).is_some_and(|d| d.to == who);
     if over > 0.0 {
         g.holds.jobs.sort_by(|a, b| a.wage.total_cmp(&b.wage).then(a.deal.cmp(&b.deal)));
-        for j in &mut g.holds.jobs {
+        for j in g.holds.jobs.iter_mut().filter(|j| theirs(j)) {
             if over <= 0.0 {
                 break;
             }
@@ -65,7 +67,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             tray.book(who, TAG_WORK, act);
         }
         g.holds.jobs.retain(|j| j.hours > 0.0);
-    } else if let Some(n) = (0..g.holds.jobs.len()).min_by(|a, b| g.holds.jobs[*a].wage.total_cmp(&g.holds.jobs[*b].wage)) {
+    } else if let Some(n) = (0..g.holds.jobs.len()).filter(|n| theirs(&g.holds.jobs[*n])).min_by(|a, b| g.holds.jobs[*a].wage.total_cmp(&g.holds.jobs[*b].wage)) {
         // Whoever is paid clearly less than others now get, and sees that hands are wanted,
         // goes. So a wage that has risen reaches those hired long ago, a few at a time.
         let (j, now) = (g.holds.jobs[n], &town.trades[g.holds.jobs[n].trade.index()]);

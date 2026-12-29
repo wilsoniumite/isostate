@@ -40,6 +40,7 @@
 mod acres;
 mod ahead;
 mod along;
+mod beds;
 mod bill;
 mod dams;
 mod drinks;
@@ -70,6 +71,7 @@ mod year;
 
 pub use ahead::{holds_until, lays_in, part_had, runs_short};
 pub use along::{Along, Ground, along, would_put_in};
+pub use beds::{Bed, Sleeps, beds};
 pub use dams::{DamFor, DamSite, Lake, Plant, best_dam, dam_at, dam_kw, fall_behind, lake};
 pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, feed, pullers};

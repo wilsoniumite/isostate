@@ -121,6 +121,8 @@ pub struct Towns {
     sells: Table<TractId, Option<TownId>>,
     streets: Table<StreetId, Option<Along>>,
     villages: Table<VillageId, Village>,
+    /// To which village or town each piece of land belongs ([`Board::belongs`]).
+    belongs: Arc<Table<TractId, Option<VillageId>>>,
     /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
     /// and off: the mean of some years ([`carting`]).
     fares: Option<[f64; 2]>,
@@ -141,6 +143,8 @@ pub struct Towns {
     cabins: Table<TownId, Vec<board::CabinLine>>,
     #[serde(skip)]
     first_farms: Vec<farmsteads::Farmhouses>,
+    /// Households that have their work where there is no bed for them, by town.
+    no_bed: Table<TownId, farmsteads::Unhoused>,
     /// Houses that landlords would sell, by town.
     for_sale: Table<TownId, Vec<board::HouseLine>>,
     /// Works that cannot fill their posts and ask for rooms by the gate.
@@ -166,6 +170,8 @@ pub struct Towns {
     began: Day,
     #[serde(skip)]
     laid: Option<u8>,
+    #[serde(skip)]
+    lanes_of_old: Option<first::LanesOfOld>,
 }
 
 /// What one town does on one day, reckoned beside all the others.
@@ -176,6 +182,9 @@ impl Towns {
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { first::open(look, opening, tray) }
+
+    /// The market in which a piece of land sells from today, whoever says so.
+    pub fn sells_in(&self, tract: TractId) -> Option<TownId> { self.sells.get(tract).copied().flatten() }
 
     /// Keeps a question until its answer comes, and gives it a number.
     fn ask(&mut self, what: Asked) -> u32 {
@@ -276,7 +285,10 @@ impl Towns {
             .collect();
         for (id, wish) in wishes {
             match wish {
-                villages::VillageWish::Gone => self.villages[id].gone = Some(look.day),
+                villages::VillageWish::Gone => {
+                    self.villages[id].gone = Some(look.day);
+                    self.find_places(look, Some(id));
+                }
                 // One after the other, so that two founders of one day know of each other.
                 villages::VillageWish::Asked { saves, keep, raised } => {
                     (self.villages[id].saves, self.villages[id].keep) = (saves as f32, keep as f32);
@@ -426,7 +438,7 @@ impl Part for Towns {
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
-        base::timed!("act/towns/catch up", self.catch_up(look.land));
+        base::timed!("act/towns/catch up", self.catch_up(look));
         if self.walks.is_empty() { self.walk_about(look.land); }
         base::timed!("act/towns/adopt", self.adopt(look, tray));
         // By then the builders have put them on their own page.
@@ -434,7 +446,12 @@ impl Part for Towns {
         let talked_of = look.given(&given::TALKED_OF);
         self.stood.retain(|s| look.day.years_since(s.day) < talked_of);
         if !self.offers.is_for(look.land) { self.offers = Arc::new(place::Offers::of(look.land, look.facts)); }
-        let today = Today::of(self, look);
+        let mut today = Today::of(self, look);
+        // On the evening before, when they were counted for the first time, nobody had said yet who lives in which house on the farms.
+        if look.day <= self.began + 1 {
+            self.count_again(look, &today);
+            today = Today::of(self, look);
+        }
         base::timed!("act/towns/count", self.count(look, &today));
         base::timed!("act/towns/note fares", self.note_fares(look));
         base::timed!("act/towns/first hand out", first::hand_out(self, look, &today, tray));
@@ -456,7 +473,7 @@ impl Part for Towns {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
-        self.catch_up(look.land);
+        self.catch_up(look);
         for (_, tag, answer) in &done.ground {
             if *tag < TAGS { continue; }
             let Some(Asked::Street(new)) = self.asked.remove(tag) else { continue };
@@ -475,11 +492,15 @@ impl Part for Towns {
         }
         let mut lived: Vec<(TownId, f32)> = Vec::new();
         let mut put: Vec<farmsteads::Cabins> = Vec::new();
+        let mut gone_over: Vec<(VillageId, TownId)> = Vec::new();
         for c in &done.calls {
             match c {
                 // A farmer has chosen another market.
                 Call::District { tract, to, .. } => {
-                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
+                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) {
+                        self.move_tract(look.land, *tract, *to, tray);
+                        gone_over.extend(self.villages.iter().filter(|(_, v)| v.tract == *tract && v.stands()).map(|v| (v.0, *to)));
+                    }
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
@@ -498,12 +519,24 @@ impl Part for Towns {
                 _ => {}
             }
         }
+        // What nobody farms among the fields of a village, a wood or a pit, goes where they go, and everybody hears of it tomorrow.
+        if !gone_over.is_empty() {
+            let belongs = Arc::clone(&self.belongs);
+            for (tract, v) in belongs.iter() {
+                let Some(to) = v.and_then(|v| gone_over.iter().find(|g| g.0 == v)).map(|g| g.1) else { continue };
+                let from = self.sells.get(tract).copied().flatten();
+                if from == Some(to) || look.board.tracts.get(tract).is_some_and(|t| t.market.is_some()) { continue; }
+                self.move_tract(look.land, tract, to, tray);
+                tray.call(Call::District { tract, from, to });
+            }
+        }
         self.cabins_stand(look, &put, tray);
         for (town, rooms) in lived { self.farms_lived_in(look, town, rooms as f64, tray); }
         self.laid = match self.laid.take() {
-            // The streets lie. By the second evening it stands on the board who lives from property,
-            // and the houses along them are theirs; on the third they stand.
-            Some(1) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(2) }
+            // The streets lie. By the second evening the board says what the fields ask for, and the lanes of the villages are drawn for as many people. It says
+            // too who lives from property, and on the third the houses along all of them are theirs; on the fourth they stand.
+            Some(1) => { first::lay_lanes(self, look, &Today::of(self, look), tray); Some(2) }
+            Some(2) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(3) }
             // And as soon as the bargains of the country stand in the books it is known who lives in them. That is no round with a number: when one more
             // came before it the towns counted a round too early, by leases that nobody had yet, and Taronmeet had 23,122 people for one evening.
             // Where nobody hired or let anything that evening, on new land, it is the day after.
@@ -517,6 +550,7 @@ impl Part for Towns {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
+        if !Arc::ptr_eq(&board.belongs, &self.belongs) { board.belongs = Arc::clone(&self.belongs); }
         board.cabins.clone_from(&self.cabins);
         board.houses_for_sale.clone_from(&self.for_sale);
         board.farm_homes = farmsteads::farm_homes(self, night.land, night.facts);

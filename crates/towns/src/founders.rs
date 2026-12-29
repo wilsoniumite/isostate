@@ -209,7 +209,7 @@ impl Towns {
             }
             if r.dealers == 0 || (r.by.is_some() && (r.built as f64) < look.given(&OPENS_AT)) { continue; }
             let Some(d) = villages::still_pays(self, look, today, id) else { continue };
-            let town = self.raise(look, today, Site { village: id, what: Market::Post, cause: r.cause, comes: d.draws.comes }, tray);
+            let town = self.raise(look, today, Site { village: id, what: Market::Post, cause: r.cause, comes: self.with_their_fields(look, d.draws.comes) }, tray);
             self.towns[town].hall = r.hall;
             self.villages[id].ready = None;
         }

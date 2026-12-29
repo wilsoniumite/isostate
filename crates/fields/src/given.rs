@@ -358,6 +358,8 @@ base::givens! { pub GIVENS:
     STEAM_USES = 0.05, "share", Unchecked, "a portable engine of 1870";
     /// Days that a tract's farmer stays with a market at the least.
     MARKET_KEPT_DAYS = 700.0, "days", Chosen, "he knows the people there";
+    /// Days after most of the bread has come in before anybody thinks about where to sell: the first evening on which a town may, and as many more until the last.
+    AFTER_HARVEST_DAYS = 30.0, "days", Chosen, "a guess: threshing has begun, and at Michaelmas or Martinmas rents are due and leases end";
     /// How much better another market has to be.
     MARKET_WORTH = 0.08, "share", Chosen, "design page 14: a farmer does not change market for a penny";
 

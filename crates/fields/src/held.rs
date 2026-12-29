@@ -990,17 +990,62 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
     }
 }
 
-/// Those of a group who have come along with their land are this group here: what they worked is
-/// theirs.
-pub(crate) fn along(f: &mut Fields, from: GroupId, to: GroupId, town: TownId) {
-    let Some(s) = f.towns.get_mut(town.index()).filter(|t| t.alive).map(|t| &mut t.small) else { return };
-    let (theirs, others) = std::mem::take(&mut s.comes).into_iter().partition(|c: &(Day, Held)| c.1.group == from);
-    s.comes = others;
-    let theirs: Vec<(Day, Held)> = theirs;
-    for (n, (_, row)) in theirs.iter().enumerate() {
-        let waits = theirs[n + 1..].iter().fold(s.waits(), |w, c| [w[0] + c.1.beasts, w[1] + c.1.ricks]);
-        s.comes_in(to, row, waits);
+/// So large a part of a group has come along with the land on which it lives, and is the group `to` of another town now.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Goes { pub from: GroupId, pub to: GroupId, pub town: TownId, pub share: f32 }
+
+/// Those who have come along with their land have what is on it, and those who live elsewhere what is elsewhere.
+///
+/// All that the families of a town have on its land is kept in one sum, and each knows how large a part of it is his, but not on which field that lies. When some of
+/// the land went, every one of them gave of his by the same measure ([`hand_over`]). Tonight it is known who lived there: it is his ground and his beasts that went, and nobody's who
+/// lives at the other end of the country. So what came is parted among those who came with it, by what they had, and what stayed among those who stayed.
+pub(crate) fn along(f: &mut Fields, look: &Look, goes: &[Goes]) {
+    let home = |g: GroupId| look.board.groups.get(g).map(|g| g.town);
+    let mut ways: Vec<(TownId, TownId)> = goes.iter().filter_map(|g| Some((home(g.from)?, g.town))).collect();
+    ways.sort_unstable();
+    ways.dedup();
+    for (from, to) in ways {
+        let these: Vec<&Goes> = goes.iter().filter(|g| g.town == to && home(g.from) == Some(from)).collect();
+        let part = |g: GroupId| these.iter().find(|x| x.from == g).map_or(0.0, |x| x.share.clamp(0.0, 1.0));
+        let Some(s) = f.towns.get_mut(to.index()).filter(|t| t.alive).map(|t| &mut t.small) else { continue };
+        let (came, others): (Vec<_>, Vec<_>) = std::mem::take(&mut s.comes).into_iter().partition(|c| home(c.1.group) == Some(from));
+        s.comes = others;
+        if came.is_empty() { continue; }
+        let mut rows: Vec<Held> = came.iter().map(|c| c.1).collect();
+        // Where nobody has come who had a field it waits as it did, and whoever wants it may have it.
+        if rows.iter().map(|r| r.ha * part(r.group)).sum::<f32>() <= 0.0 { s.comes.extend(came); continue; }
+        parts_anew(&mut rows, |r| part(r.group));
+        rows.retain(|r| part(r.group) > 0.0);
+        let mut waits = s.waits();
+        for r in &rows { waits = [waits[0] + r.beasts, waits[1] + r.ricks]; }
+        for r in &rows {
+            waits = [waits[0] - r.beasts, waits[1] - r.ricks];
+            if let Some(g) = these.iter().find(|x| x.from == r.group) { s.comes_in(g.to, r, waits); }
+        }
+        let Some(s) = f.towns.get_mut(from.index()).filter(|t| t.alive).map(|t| &mut t.small) else { continue };
+        parts_anew(&mut s.held, |r| 1.0 - part(r.group));
     }
+}
+
+/// Parts what some of them have together anew: to each so large a part of what he has, and what is left over then to all in the same measure. The whole is as large as it was.
+fn parts_anew(rows: &mut [Held], keeps: impl Fn(&Held) -> f32) {
+    let of: [fn(&mut Held) -> &mut f32; 8] = [|h| &mut h.ha, |h| &mut h.owned, |h| &mut h.beasts, |h| &mut h.ricks, |h| &mut h.stands, |h| &mut h.clears, |h| &mut h.claims, |h| &mut h.brings];
+    let parts: Vec<f32> = rows.iter().map(&keeps).collect();
+    if rows.iter().zip(&parts).map(|(r, p)| r.ha * p).sum::<f32>() <= 0.0 { return; }
+    for of in of {
+        let whole: f32 = rows.iter_mut().map(|r| *of(r)).sum();
+        let theirs: f32 = rows.iter_mut().zip(&parts).map(|(r, p)| *of(r) * p).sum();
+        if whole <= 0.0 { continue; }
+        if theirs > 0.0 {
+            for (r, p) in rows.iter_mut().zip(&parts) { *of(r) *= p * whole / theirs; }
+        } else {
+            // None of them had any of it: they have it by the ground that each has now.
+            let ha: f32 = rows.iter().map(|r| r.ha).sum();
+            for r in rows.iter_mut() { let n = whole * r.ha / ha; *of(r) = n; }
+        }
+    }
+    // Nobody owns more ground than he holds.
+    for r in rows.iter_mut() { r.owned = r.owned.min(r.ha); }
 }
 
 // ---------------------------------------------------------------- free ground

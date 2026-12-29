@@ -18,6 +18,7 @@ use books::{BookAct, Deal, Leased, Terms, Why};
 use judging::Temper;
 use land::GroundAct;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ways::WayAct;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -67,14 +68,9 @@ pub(crate) struct Pass {
     pub why: PassWhy,
 }
 
-/// Land that comes under another town: hands at work on its fields, and people who live there.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Moved {
-    pub from: TownId,
-    pub to: TownId,
-    pub hands: f64,
-    pub people: f64,
-}
+/// Land that comes under another town.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Moved { pub from: TownId, pub to: TownId, pub tracts: Vec<TractId> }
 
 /// So many houses of one row of a street.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -87,7 +83,8 @@ pub(crate) struct SomeHouses {
     pub home: Option<land::Row>,
 }
 
-/// Income that goes where its people go. Rents and shares stay with whoever owns something.
+/// Income that goes with those who move or take up another trade. Rents and shares stay with whoever owns something; only those who come along with their land have a part of these too
+/// ([`crate::along`]).
 pub(crate) const EARNED: [usize; 3] = [WAGES, SALES, RELIEF];
 
 impl Pass {
@@ -510,6 +507,10 @@ impl People {
     /// Hands over coin and promises between groups whose purses are both open.
     pub(crate) fn hand_over(&mut self, look: &Look, tray: &mut Tray) {
         let wills = std::mem::take(&mut self.wills);
+        // Hours that are left of each place of which some go to another town this evening.
+        let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
+        // Who has come along with his land as whom: a house keeps those who serve in it.
+        let came: Vec<(GroupId, GroupId)> = wills.iter().filter(|w| w.with_their_land).map(|w| (self.now(w.from), self.now(w.to))).collect();
         for mut w in wills {
             (w.from, w.to) = (self.now(w.from), self.now(w.to));
             if w.from == w.to {
@@ -525,7 +526,10 @@ impl People {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
-            crate::along::follow_their_work(look, &w, to, tray);
+            if w.with_their_land && let Some(g) = self.group(w.to) {
+                let house = |h: GroupId| came.iter().filter(|c| c.0 == self.now(h)).filter_map(|c| self.group(c.1)).find(|x| x.kind.town == g.kind.town).and_then(|x| Some((x.id, x.purse?)));
+                crate::along::follow_their_work(look, &w, g, to, house, &mut left, tray);
+            }
             if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
             for h in w.houses {
                 let [from, to] = [w.from, w.to].map(Party::Group);

@@ -147,8 +147,8 @@ impl Eve<'_> {
     }
 }
 
-/// Who lives where in one town: landlords and tenants each stand in the order in which they were named,
-/// from the market place out to the last village. Where there are fewer rooms than all of them together
+/// Who lives where in one town: landlords and tenants each stand in the order in which they were named (`towns`:
+/// the streets from the market place outward, and the lanes of all villages mixed). Where there are fewer rooms than all of them together
 /// would have, everybody has so many less; where there are more the last ones stand empty. Rooms are let
 /// whole.
 fn house(s: &Stall, luck: Chance) -> (Vec<Struck>, Week) {

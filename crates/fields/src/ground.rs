@@ -73,7 +73,6 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.plan = v.plan;
     farm.rent = v.rent;
     farm.parts = v.parts;
-    farm.beside = v.beside;
     farm.own = v.own;
     (farm.feeds, farm.feeds_worth) = (v.feeds, v.feeds_worth);
     (farm.took, farm.dear) = (v.took, v.dear);
@@ -451,6 +450,7 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     if was == to.0 { return; }
     f.town_of[i] = to.0;
     f.farms[i].sells_since = look.day;
+    f.farms[i].road = choose::road_to(f, look, i, to);
     if let Some(t) = look.land.tracts.get(tract) {
         for h in &t.held {
             let Party::Farms(from) = h.holder else { continue };
@@ -493,6 +493,11 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, [share, small]: 
             *a -= n;
             *b += n;
         }
+    }
+    for y in &mut old.yokes {
+        let goes = crate::breed::Yoke { learns: y.learns * share, wants: 0.0, ..*y };
+        y.learns -= goes.learns;
+        match new.yokes.iter_mut().find(|x| (x.from, x.into) == (y.from, y.into)) { Some(x) => x.learns += goes.learns, None => new.yokes.push(goes) }
     }
     crate::held::hand_over(&mut old.small, &mut new.small, small, today);
     // Hedges that wait for hands, and what the year has brought so far beside what it brings usually.
