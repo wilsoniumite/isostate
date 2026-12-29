@@ -1,0 +1,122 @@
+# Isolated State 0.18.8
+
+A little quicker, and builders who do not all run to one corner.
+
+A game that was saved by an earlier version does not open in this one, and a planet that was kept has to be made anew, which takes a minute or two.
+
+## What is new since 0.18.7
+
+- **Whoever would build a house knows some forty streets** of his town, and others know others. Each used to weigh all of them, every time.
+- **Where everybody has his bed** is counted side by side for all who live in a town, and for strangers in its lanes too. It took a tenth of the time in which everybody acts, and one hand did it.
+
+## What 0.18.7 brought
+
+- **A small trade has one purse.** People live in the game as groups: one for each trade in each town and each ten years of birth. So a trade of forty people was six households' worth of shopping lists, larders and plans, and half of all groups were like that, with three in a hundred of the people. Now those of one trade share a purse as long as they are fewer than some four hundred, and are told by their real ages. A third fewer groups, and a day takes a quarter less time, in young countries and in old ones.
+- **A son who sits at the same table inherits the shop.** Heirs were looked for in the next group only.
+- **Who founds a works** goes by people and by what each of them has, and no longer by how many purses that is spread over.
+- A works that is closed asks for no road, and a parish reckons its quay once and not twice.
+
+## What 0.18.6 brought
+
+- **A parish that wonders about a lane to its neighbour** walks it roughly first, and round every garden only when there is something to lay. In a country lived to 1800 that takes a tenth off the work of a day, and it was work for which everybody else waited.
+
+## What 0.18.5 brought
+
+- **A works that has stood half built for three years** and is still not worth finishing, or has nobody who would pay for it, is given up. Its stones are sold and the coin that is left goes home. In a country lived to 1800 a third of all works under construction had been standing still, for three to four years on average.
+- **What homes use** is told honestly over decades now in the figures that a game keeps of itself (`vitals.csv`): by the prices of the first year and by those of today, and the middle of the two.
+- **Orders for repairs** are taken in each town side by side.
+
+## What 0.18.4 brought
+
+- **The stretches of a long line are walked side by side** by whoever wonders about it, and half as closely. A hundred days of that country of 1755 take 9.7 seconds now; in 0.18.0 the same took over 15.
+
+## What 0.18.3 brought
+
+- **Who thinks of a road or a canal walks its course roughly first,** and goes along it with a chain only when he means to lay it. Once a year the promoters of each town used to go round every single yard on the way, for seconds, while everybody else waited. In a country of 390,000 people in 1755 that was done, a hundred days took 15.8 seconds and take 10.2 now.
+- **A plant that hardly turns and makes a loss** is given up after two years. As many people work in works as before, and the plants that are left are used more.
+- **Shops are let on the day on which cottages are,** so all that is to let in a town is gone through twice a week and not three times. And nobody thinks about building a house every single week any more: every other week will do.
+
+## What 0.18.2 brought
+
+- **A works that never runs closes.** Until now a week was a bad one only if a run would have lost money. So whoever had no wool, or no buyers, for five years went on for ever as long as wool cloth fetched a good price. In a country lived to 1800, 1,700 of 2,800 works stood empty. Now a plant that has not run once in all of a year and a harvest more is given up, its machines are sold, and its coin goes home to its owners.
+  In that country lived on to 1812, works stand idle a little less, and coin that lies still falls from 18 to 13 in 100.
+- **The bench of a small shop that has closed is cleared after two years** and not after eight.
+- **Old works in which people live** are left in peace. They used to be asked every morning what they mean to make today.
+
+## What 0.18.1 brought
+
+- **A year goes by a third faster,** measured on a country of 390,000 people in 1755: a hundred days took 12.6 seconds and take about 8.5. The menders of each town added up all their thousands of orders again whenever one more came in, and everybody else had to wait for them. Those with money for a house weighed every plot in town twice. And the program itself is built more thoroughly.
+- Nothing else has changed. The same country has the same history, but for the last digit of a sum here and there.
+
+## What 0.18.0 brought
+
+This is the largest change of the economy so far. Hunger was never what the first hundred years are about. They are about taking in land, using new ideas, building works, and people leaving the fields. So that is what was looked at.
+
+**People leave the fields for works**
+- **Makers hear what is wanted.** As long as one overpriced coat stood in one shop window, the board told every tailor that nothing was missing. Now it tells them how much would be bought at what a coat costs to make.
+- **Clothes are spun and woven.** Outfits of skins had been far too cheap, so hardly anybody wove.
+- **A works that lacks something sends for it** to the next town, instead of waiting for a merchant to have the idea.
+- **People judge a living by their own country** and not by a table of England.
+
+**The land**
+- **Oxen plough.** Farms planned with oxen by one sum and bought them by another, so they planned to plough and then dug by hand. Now four fifths of the ploughing is done by teams.
+- **A farm costs something.** What a household has on the land is its own. Newcomers pay for it and leavers are paid.
+- **Families clear their own land,** and build by their fields where the walk is too long.
+- **An old country opens as its own farmers would have it.** The plan of the first day used to count on soil two and a half times too good, and the second harvest showed it.
+
+**Towns**
+- **Houses go where they pay.** Whoever has money looks at all the places they know. Three to four times as many rooms get finished in the streets.
+- **New towns have beds.** Whoever has a bed on a piece of land lives there and comes along when that land gets its own market.
+
+**Things that come by themselves**
+- **Steam.** In a country with coal the first engine came in 1783, 1785 and 1789, in three games out of three.
+- **Canals.** In a large country with coal four long games out of four dug one before 1800. One lay beside a river that did the same work, and closed.
+
+**And**
+- **Jam.** How long food keeps now follows from what it is, what it lies in and how warm that is. Jam, pickles and bottled fruit come out of that. What people cannot eat before it goes bad feeds the beasts.
+- **You can force your laws.** A switch on the government page makes every law hold at once.
+- **Silver** takes as many hours to dig as it did in 1750, so prices no longer drown in it. No price can run away from its own last bid any more in the places where that was found.
+- **A new game offers a region half as large.** The larger one is one click away.
+- **A game no longer stops** with "the books do not balance" on payday.
+
+## What it does to a country
+
+Two small countries of some 400,000 people, three games each, 1750 to 1754, in 0.17.0 and in this version.
+
+| | Planet 3, 0.17 | Planet 3, now | A cool country, 0.17 | The cool country, now |
+|---|---|---|---|---|
+| People at work in works, end of 1754 | 2,200 | **9,500** | 4,400 | **12,400** |
+| Works | 2,300 | **3,800** | 2,500 | **3,800** |
+| Land under the plough, hectares | 190,000 | **212,000** | 260,000 | **298,000** |
+| Prices, 1750 = 100 | 690 | **110** | 360 | **109** |
+| Deaths a year | 10,300 | **8,600** | 11,600 | **9,400** |
+
+**And speed.** A new game stands after as long as before. A year at the beginning takes about a fifth longer than in 0.17 on the same ground, since so many more people do so much more. The late years, which were the slow ones, cost a little more than half of what they did.
+
+## What to look at with suspicion
+
+- **A start in 1990 has a famine in its second year,** worse than in 0.17. One in 1900 often has one too. The page on which a game begins says that starts from 1890 on do not hold, and it means it.
+- **Prices fall for decades** in a country without silver, because more is made every year and the coin stays the same. Works lose hands by it. The cause is known and the mend is not in yet.
+- **Where corn is scarce** more people go hungry in some years than one would like, since they leave the fields faster than corn gets dear.
+- **Horses** still cost many times what it takes to rear one.
+- **A saved game** may go on a hair differently from one that was never saved.
+
+## What is not finished
+
+- **A country left to itself builds no railway.** Whoever would build one cannot find enough people with coin to put into it.
+- **It is slow.** A year of the usual region takes some twenty seconds at full speed on a large computer in 1750, and more later.
+- **The later centuries stand still within a quarter of a year:** more than half of the works of 1900 do.
+- **The long tooltips and the encyclopedia still talk the old way.**
+- **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
+
+What earlier versions brought stands in the notes of [0.17.1](https://github.com/wilsoniumite/isostate/releases/tag/v0.17.1).
+
+## Which file
+
+- **Windows** 10 or 11, 64-bit: `isolated-state-0.18.8-windows-x64.zip`. Unpack it anywhere and start `isolated-state.exe`. It wants a graphics card that can do Direct3D 12 or Vulkan.
+- **macOS** 11 or later, Apple and Intel: `isolated-state-0.18.8-macos.zip`. Right-click the app, **Open**, and **Open** once more.
+- **Linux**, 64-bit: `isolated-state-0.18.8-linux-x64.tar.gz`. It wants Vulkan.
+
+Nothing has to be installed, and the game needs no connection. Begin in 1750 if you want what has been looked at most.
+
+**Your computer will warn you.** The program is not signed, so Windows does not know who made it and says "Windows protected your PC". **More info**, then **Run anyway**. A virus scanner may also be suspicious of a program that nobody has seen before. If yours is and you would rather not trust it, leave the game alone, or build it yourself: everything it is made of is here.
