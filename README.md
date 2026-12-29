@@ -35,16 +35,15 @@ Early, and open about it. A planet forms before your eyes, a region opens within
 towns, land, houses, markets, works, banks, laws and ways are all there to be looked into. What is
 not right yet:
 
-- **Nobody is better off after fifty years.** People eat what they have grown or paid for since 0.13, and a country of 1750 lives and grows
-  to 1800. But a head makes no more by then than at the beginning. Most of the reason was found on 25 December 2026 and is being mended.
+- **Growth is new and uneven.** Since 0.18 people leave the fields for works from the first year on, and steam and canals come by themselves where there is coal. In a country without silver prices then fall for decades, and works lose hands by it.
 - **There are dearths,** though far fewer since 0.15.
-- **Hardly anything large is built** in a country left to itself: no railway or canal. A house in town takes a year and a half, for want of doors and window glass.
+- **No railway is built** in a country left to itself: nobody finds enough people with coin to put into one.
 - **No number has been fitted.** First every piece has to be there and has to be seen at work ([`ROADMAP.md`](ROADMAP.md) says what comes next, [`open/`](open/FIRST.md) all that is known to be wrong). Prices halve in one country and rise fivefold in another, by how much silver lies in the ground.
 - **The later centuries are for looking at.** A game can begin in any year up to 2020, and its people live, but most works run far below
-  what they could. Within a quarter of a year half and more of them stand idle. Nobody has played from 1750 through to them yet.
+  what they could. Within a quarter of a year half and more of them stand idle, and a country of 1990 starves in its second year. Nobody has played from 1750 through to them yet.
 - **Mac and Linux** pass every test, and nobody has played on either.
-- **It is slow, and gets slower.** A year of the usual region, half a million people in some ten towns, takes half a minute or so at full speed at the beginning and some minutes after a
-  hundred years. A small region takes a third of that and a large one twice as much. The page on which a game begins says what it will be on your computer.
+- **It is slow, and gets slower.** A year of the usual region, half a million people in some seven towns, takes about twenty seconds at full speed at the beginning on a large computer, and more after a
+  hundred years. A large region takes twice as long and more. The page on which a game begins says what it will be on your computer.
 - **Every sound is put together by rules,** and nobody has listened to all of them.
 
 ## Running it

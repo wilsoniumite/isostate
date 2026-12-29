@@ -6,6 +6,7 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 ## In short
 
 * **A year of a small region** takes 35 to 55 seconds of work in 1750 and 65 to 100 in 1754 (version 0.17.1, planets 7 and 5, one thread, on a busy computer). On planet 5 it went from 46 to 279 in fifty years, while people grew by a half.
+* **Version 0.18.0, 29 December, on a quiet computer:** planet 7, 240 by 336 km at 40,10, 470,000 people, all threads: a new game stands after 14.1 s (0.17.0: 13.9), a hundred days of 1750 take 5.8 s (4.8). One thread, 120 by 160 km: 116 s a year on planet 3 (99), 104 in the cool country (90), means of 1750 to 1754.
 * **A year of the usual region** (170 by 238 km; 470,000 to 610,000 people in 7 to 14 towns as these four begin, 430,000 to 850,000 on planets 1 to 12) takes 80 to 145 seconds of work in 1750, 105 to 175 in 1751 and 180 to 290 in 1759 (28 December, with what_is_over; planets 2, 3, 5 and 7, one thread, on a full computer).
   By the clock, on sixteen threads of the same full computer, 1751 took 28 seconds on planet 7 and 44 on planet 3. The large region is about twice as dear.
 * **A late year of a large country is ten times as dear as an early one, for four times the people.** Stella's game (0.17.0, 2.8 million people) took some 40 seconds for 1750, 220 for 1800 and 560 for 1854, by the clock.
