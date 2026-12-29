@@ -115,16 +115,19 @@ fn on_the_land(world: &World) -> Vec<[f64; 6]> {
 fn by_distance(world: &World) {
     const KM: [f64; 6] = [3.0, 6.0, 12.0, 20.0, 35.0, f64::INFINITY];
     let (board, land) = (world.board(), world.land());
-    let mut rings = [[0.0f64; 7]; KM.len()];
+    let mut rings = [[0.0f64; 9]; KM.len()];
     for (n, c) in on_the_land(world).iter().enumerate() {
         let id = TractId::new(n);
         let Some(town) = world.sells_in(id).and_then(|t| board.towns.get(t)) else { continue };
         let km = town.middle.far(land.tracts[id].middle) / 1000.0;
         let ring = &mut rings[KM.iter().position(|k| km < *k).unwrap_or(KM.len() - 1)];
-        for (a, b) in ring.iter_mut().zip([land.tracts[id].farmed_m2() as f64 / 1.0e4, c[0], c[1], c[2], c[3], c[4], c[5]]) { *a += b; }
+        let ha = land.tracts[id].farmed_m2() as f64 / 1.0e4;
+        let alone = board.villages.iter().filter(|(_, v)| v.gone.is_none()).map(|(_, v)| v.at.far(land.tracts[id].middle)).fold(f64::INFINITY, f64::min) > 2400.0;
+        for (a, b) in ring.iter_mut().zip([ha, c[0], c[1], c[2], c[3], c[4], c[5], ha * board.tracts.get(id).map_or(0.0, |t| t.own as f64), if alone { c[0] } else { 0.0 }]) { *a += b; }
     }
-    println!("{}: by kilometres to the market as the crow flies: hectares farmed, hands asked for, heads by the board | counted in the lanes, on the farms, without a roof | rooms in the lanes and streets", super::names::written(world.today()));
-    for (km, r) in KM.iter().zip(&rings) { println!("    under {km:>4} km {:>9.0} {:>8.0} {:>8.0} | {:>8.0} {:>8.0} {:>6.0} | {:>8.0}   counted to board {:.2}", r[0], r[1], r[2], r[3], r[4], r[5], r[6], (r[3] + r[4] + r[5]) / r[2].max(1.0)); }
+    println!("{}: by kilometres to the market as the crow flies: hectares farmed, hands asked for, heads by the board | counted in the lanes, on the farms, without a roof | rooms in the lanes and streets; in the hands of families, and of the hands asked for those with no village next to them", super::names::written(world.today()));
+    for (km, r) in KM.iter().zip(&rings) { println!("    under {km:>4} km {:>9.0} {:>8.0} {:>8.0} | {:>8.0} {:>8.0} {:>6.0} | {:>8.0}   counted to board {:.2}; families {:.2}, no village {:.2}", r[0], r[1], r[2], r[3], r[4], r[5], r[6], (r[3] + r[4] + r[5]) / r[2].max(1.0), r[7] / r[0].max(1.0), r[8] / r[1].max(1.0)); }
+    for (id, t) in board.towns_alive() { if let Some(c) = board.cabins.get(id).and_then(|c| c.first()) { println!("      {:<14} {:.0} households work fields {:.0} km from the next village; the first cabin takes {:.0} hours and has {:.1} rooms", t.name, c.far_homes, c.far_km, c.hours, c.rooms); } }
 }
 
 /// A market has begun: what came to it, and what stayed in the towns it was taken from.

@@ -952,32 +952,65 @@ fn a_new_market() -> Result<String, String> {
     let far = |v: &board::VillageLine| v.town.and_then(|t| board.towns.get(t)).map_or(0.0, |t| t.middle.far(v.at));
     let (at, mother) = board.villages_alive().filter(|(_, v)| v.people > 100 && v.market.is_none()).max_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(b.0.cmp(&a.0))).and_then(|(_, v)| Some((v.at, v.town?))).ok_or("there is no village")?;
     let on_table = world.food_in();
-    // People who live from the land in a town; million kilocalories in the house, hectares and places at work for each.
-    let of = |w: &World, town: Option<TownId>| -> [f64; 4] {
+    // People who live from the land in a town, farmers and those who work for hire each by themselves; million kilocalories in the house, hectares and places at work of all of them.
+    let by_trade = |w: &World, town: Option<TownId>| -> BTreeMap<Option<TradeId>, [f64; 4]> {
         let (board, books) = (w.board(), w.books());
-        let mut sums = [0.0f64; 4];
+        let mut all: BTreeMap<Option<TradeId>, [f64; 4]> = BTreeMap::new();
         for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.lives_on == board::LivesOn::Land && town.is_none_or(|t| g.town == t)) {
+            let sums = all.entry(g.trade).or_default();
             sums[0] += f64::from(g.women + g.men + g.children);
             sums[1] += books.stores_of(Party::Group(id)).into_iter().flat_map(|s| &books.store(s).goods).map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>();
             sums[2] += board.holds(id).map_or(0.0, |h| h.ha as f64);
             sums[3] += f64::from(g.at_work);
         }
-        [sums[0], sums[1] / sums[0].max(1.0), sums[2] / sums[0].max(1.0), sums[3] / sums[0].max(1.0)]
+        all
     };
-    let before = of(&world, Some(mother));
+    // For each head, where there are so many of each trade.
+    let each = |has: &BTreeMap<Option<TradeId>, [f64; 4]>, heads: &BTreeMap<Option<TradeId>, [f64; 4]>| -> [f64; 4] {
+        let n: f64 = heads.values().map(|x| x[0]).sum();
+        let of = |k: usize| heads.iter().filter_map(|(t, x)| has.get(t).map(|h| x[0] * h[k] / h[0].max(1.0))).sum::<f64>() / n.max(1.0);
+        [n, of(1), of(2), of(3)]
+    };
+    let of = |w: &World, town: Option<TownId>| -> [f64; 4] { let all = by_trade(w, town); each(&all, &all) };
+    let before = by_trade(&world, Some(mother));
+    // Who slept on each piece of land when nobody knew of the market yet.
+    let slept = world.board().live.clone();
+    // Everybody of the country, and what would come of it in a day if somebody stood on two lines or on none.
+    let heads = |w: &World| -> f64 { w.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(_, g)| f64::from(g.women + g.men + g.children)).sum() };
     let by_hand = |world: &mut World, what: EditWhat| -> Result<(), String> {
         let edit = Edit { day: world.today() + 1, what, off: false };
-        world.day(&[edit]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-        live(world, 9, &setup)
+        let mut was = heads(world);
+        for n in 0..10 {
+            if n == 0 { world.day(std::slice::from_ref(&edit)).map_err(|why| why_stopped(&why, &setup, world.board()))?; } else { live(world, 1, &setup)?; }
+            let is = heads(world);
+            if (is - was).abs() > 0.002 * was { return Err(format!("on the evening of day {} {is:.0} people stand on the board, and {was:.0} the evening before", n + 1)); }
+            was = is;
+        }
+        Ok(())
+    };
+    // Rooms in the streets, in the lanes and on the farms of a town for each of its people.
+    let rooms = |w: &World, town: TownId| -> f64 {
+        let (t, farms) = (&w.board().towns[town], w.board().farm_homes.get(town).map_or(0.0, |h| h.rooms as f64));
+        (t.rooms as f64 + farms) / f64::from(t.everybody()).max(1.0)
     };
     by_hand(&mut world, EditWhat::FoundTown { at, people: 0 })?;
     let new = TownId::new(world.board().towns.len() - 1);
     let name = world.board().towns[new].name.clone();
     if world.board().towns[new].founded + 12 < world.today() { return Err("no market was begun".to_string()); }
-    let after = of(&world, Some(new));
+    let come = by_trade(&world, Some(new));
+    // What so many farmers and so many labourers had among them where they come from.
+    let (after, before) = (each(&come, &come), each(&before, &come));
     let said = |x: [f64; 4]| format!("{:.0} people from the land, {:.2} Mkcal, {:.2} ha and {:.2} places each", x[0], x[1], x[2], x[3]);
     let kept = |was: [f64; 4], is: [f64; 4]| (1..4).all(|n| is[n] >= 0.4 * was[n]);
-    if after[0] < 100.0 || !kept(before, after) { return Err(format!("{name} has {}; where they came from it was {}", said(after), said(before))); }
+    if after[0] < 100.0 || !kept(before, after) { return Err(format!("{name} has {}; as many like them had {} where they came from", said(after), said(before))); }
+    // Whoever has slept there comes along, from the lanes of its villages too: they once stayed behind when their rooms had gone, because the board had
+    // their villages under the new market already on that evening.
+    let there: f64 = slept.iter().filter(|(id, _)| world.sells_in(*id) == Some(new)).map(|(_, l)| (l[0] + l[1]) as f64).sum();
+    let came: f64 = world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == new).map(|(_, g)| f64::from(g.women + g.men + g.children)).sum();
+    if came < 0.85 * there { return Err(format!("{there:.0} people slept on the land of {name}, and {came:.0} of them live there now")); }
+    // Whoever is counted there has his bed there, so there is about as much room as where they come from. Once ten times as many people came as had one.
+    let [has, had] = [rooms(&world, new), rooms(&world, mother)];
+    if has < 0.5 * had { return Err(format!("{name} has {has:.2} rooms a head, and {} has {had:.2}", world.board().towns[mother].name)); }
     let stalls = world.books().stores().filter(|(_, s)| s.town == new && matches!(s.owner, Party::Merchant(_))).count();
     if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {name}")); }
     let all = of(&world, None);
@@ -986,7 +1019,7 @@ fn a_new_market() -> Result<String, String> {
     if lost > 0 { return Err(format!("{lost} people live in {name}, which is no more")); }
     let last = of(&world, None);
     if (1..4).any(|n| last[n] < 0.8 * all[n]) { return Err(format!("with {name} the whole country had {}, and without it {}", said(all), said(last))); }
-    Ok(format!("{name} began with {}, and {stalls} merchants", said(after)))
+    Ok(format!("{name} began with {}, {has:.2} rooms a head where the old town has {had:.2}, and {stalls} merchants", said(after)))
 }
 
 /// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits.
