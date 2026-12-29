@@ -161,6 +161,8 @@ base::givens! { pub GIVENS:
     PUTS_IN = 0.5, "share", Chosen, "nobody lays out all they have at once";
     /// Share of a council's coin that it puts into homes when rooms are short.
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
+    /// Streets of a town that somebody has in mind who would build a house.
+    STREETS_KNOWN = 40.0, "streets", Chosen, "a guess: his own quarter and what he passes on his way";
     /// Days after which somebody who would build asks again whether there are doors for him.
     ASKS_AGAIN = 14.0, "days", Chosen, "a guess: he is at the market every week, and nobody thinks of building a house each time";
     /// So many who ask him for rooms near their fields and pits somebody hears out in vain, before he thinks no more of building there that day.

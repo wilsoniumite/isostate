@@ -323,13 +323,16 @@ impl Towns {
     }
 
     /// The streets of a town as he knows them, and the land round it. A council builds in its own streets alone.
-    fn places(&self, look: &Look, today: &Today, town: TownId, o: &Ordered, lanes: bool) -> Vec<Place> {
+    fn places(&self, look: &Look, today: &Today, town: TownId, o: &Ordered, lanes: bool, luck: Chance) -> Vec<Place> {
         let t = &self.towns[town];
         let least = streets::least_front(t);
         let mut out = Vec::new();
         let own = |s: &StreetId| self.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
         let this_morning = |s: StreetId| Some((s, streets::from_afar(self, look, today, s, &Ordered::default())?, !streets::walls(look, s).is_empty()));
-        for (s, ground, walls) in o.morning.get_or_init(|| t.streets.iter().copied().filter(own).filter_map(this_morning).collect()) {
+        let morning = o.morning.get_or_init(|| t.streets.iter().copied().filter(own).filter_map(this_morning).collect());
+        // Nobody knows every street of a large town. Each has some in mind where he would live or let, and others have others.
+        let step = morning.len().div_ceil(look.given(&STREETS_KNOWN).max(1.0) as usize).max(1);
+        for (s, ground, walls) in morning.iter().skip(luck.why("which streets he knows").below(step as u64) as usize).step_by(step) {
             let ground = Ground { free_m: ground.free_m - o.fronts.get(s).copied().unwrap_or(0.0), ..*ground };
             if ground.free_m >= least || *walls && !o.walls_in(look, *s).is_empty() { out.push(Place { at: At::Street(*s), ground, seen: false, walls: *walls, brings: 0.0 }); }
             // Only a street that is built up sends out another.
@@ -377,7 +380,7 @@ impl Towns {
         // What a room lets for once he has let one more house, by kind, in the streets and in the lanes, and whether he could have all that goes into it. It changes with whatever he orders.
         let first = |he: &Reckons, o: &Ordered| [false, true].map(|lane| rents[lane as usize].map_or(Vec::new(), |r| he.first_rooms(o, lane, r)));
         let mut rooms = first(&he, o);
-        let mut places = self.places(look, today, town, o, !matches!(who.who, Party::Council(_) | Party::State));
+        let mut places = self.places(look, today, town, o, !matches!(who.who, Party::Council(_) | Party::State), luck);
         let full_m = streets::least_front(t) * 2.0;
         let walls = |p: &Place, o: &Ordered| match p.at { At::Street(s) if p.walls => o.walls_in(look, s), _ => Vec::new() };
         let old: Vec<OldWalls> = o.old_walls.get_or_init(|| self.old_walls(look, town)).iter().filter(|w| !deed.walls.contains(&w.works)).cloned().collect();
