@@ -320,7 +320,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Who still lives in the lane of a neighbouring district looks for his next room here, and where there is none
     // he does not wait until the lease is over.
     if none_to_let { lack = lack.max(homes - g.sums.rooms as f64 + left_behind(ctx, town.id, g)); }
-    let builds = holds || none_to_let;
+    let far = if farmer { ctx.look.board.cabins.get(town.id).and_then(|c| c.iter().find(|c| c.coin <= 0.0)).map_or(0.0, |c| by_the_field(ctx, town, g, c, homes)) } else { 0.0 };
+    let builds = holds || none_to_let || far > 0.0;
     let month = ctx.month.0;
     let cabins = ctx.look.board.cabins.get(town.id).map_or(&[][..], |c| c);
     let can = |c: &&CabinLine| !(c.of_earth && frozen(town, month));
@@ -339,6 +340,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         g.sums.roofs.wants = chosen.map_or(0.0, |c| wishes(ctx, town, g, c, homes)) as f32;
         g.sums.roofs.of_masons = masons(ctx, town, g, cabins, chosen, homes);
     }
+    if lack <= 0.05 { g.sums.roofs.wants = g.sums.roofs.wants.max(far as f32); }
     if g.sums.roofs.of_masons >= 1.0 && g.sums.roofs.ordered.is_none() && g.means.hungry_months <= 0.0 && !g.habits.poor { orders(ctx, town, g, cabins, chosen, tray); }
 
     // The last week's work lies in the walls.
@@ -490,6 +492,18 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
         out += part * (all - has).max(0.0);
     }
     out.min(homes * ctx.given(&BUILDS_A_YEAR) * c.rooms as f64)
+}
+
+/// Rooms that those of a group would put up by the fields on which they work, their own or for hire, where more hands are wanted than have a bed near by, if the way there every morning from
+/// the next village with more people than work costs them more than such a house. They do not think about that once a year: whoever has an hour to go to his work looks for a bed by it now.
+fn by_the_field(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
+    if c.far_homes < 0.1 || homes <= 0.0 { return 0.0; }
+    // As many of them as of all who live from the land.
+    let all: f64 = ctx.look.board.groups_in(town.id).filter(|(_, g)| g.lives_on == LivesOn::Land).map(|(_, g)| (g.women + g.men) as f64).sum();
+    let far = (c.far_homes as f64 * g.grown_ups() as f64 / all.max(1.0)).min(homes);
+    let walk = 2.0 * cost::WORK_DAYS * c.far_km as f64 * cost::about_km(&ctx.look, town.id, crate::working::common_hour(ctx, town)) * g.sums.able.hands as f64 / homes;
+    let house = (a_room(ctx, town, g, c, ctx.given(&LEASE_LEFT)).0 + worse(ctx, town, c)) * c.rooms as f64;
+    if walk > house { far * c.rooms as f64 } else { 0.0 }
 }
 
 /// In a street: once a year, whether to buy the house they live in, or another that stands empty; and whether

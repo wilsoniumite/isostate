@@ -1008,6 +1008,9 @@ pub struct CabinLine {
     pub coin: f32,
     pub keep_coin: f32,
     pub storeys: u8,
+    /// How many households have their work out there where there is no bed for them, and how many kilometres they have to go every morning.
+    pub far_homes: f32,
+    pub far_km: f32,
 }
 
 /// Houses that stand on the farms of a town.

@@ -143,6 +143,8 @@ pub struct Towns {
     cabins: Table<TownId, Vec<board::CabinLine>>,
     #[serde(skip)]
     first_farms: Vec<farmsteads::Farmhouses>,
+    /// Households that have their work where there is no bed for them, by town.
+    no_bed: Table<TownId, farmsteads::Unhoused>,
     /// Houses that landlords would sell, by town.
     for_sale: Table<TownId, Vec<board::HouseLine>>,
     /// Works that cannot fill their posts and ask for rooms by the gate.

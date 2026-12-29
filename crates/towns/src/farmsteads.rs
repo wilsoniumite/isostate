@@ -136,6 +136,8 @@ fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, c
         coin: 0.0,
         keep_coin: 0.0,
         storeys: b.storeys[0].clamp(1, 255) as u8,
+        far_homes: 0.0,
+        far_km: 0.0,
     })
 }
 
@@ -166,18 +168,38 @@ pub(crate) fn farm_homes(me: &Towns, land: &Land, all: &facts::Catalogue) -> Tab
 }
 
 /// How many houses each tract of a town lacks: as many families live from its fields as fall to it of
-/// all who hold ground there, and so many houses stand on it. Below nought: more than it needs.
+/// all who hold ground there, and where there is more work than beds as many as have theirs there ([`Unhoused`]); and so many houses stand on it. Below nought: more than it needs.
 fn lacks(me: &Towns, look: &Look, id: TownId) -> Vec<(f64, TractId)> {
     let farms = |h: &&board::HoldLine| h.town == id && h.all_ha() > 0.0;
     let homes: f64 = look.board.holdings.iter().filter(farms).filter_map(|h| look.board.groups.get(h.group)).filter(|g| g.lives_on == board::LivesOn::Land && g.gone.is_none()).map(|g| g.hearths as f64).sum();
     let ha = |t: TractId| look.board.tracts.get(t).map_or(0.0, |l| l.own as f64) * look.land.tracts[t].farmed_m2() as f64 / 10_000.0;
     let tracts: Vec<(f64, TractId)> = me.towns[id].tracts.iter().filter(|t| look.land.tracts[**t].into.is_empty()).map(|t| (ha(*t), *t)).collect();
     let all: f64 = tracts.iter().map(|t| t.0).sum();
+    let no_bed: BTreeMap<TractId, f64> = me.no_bed.get(id).map_or(&[][..], |u| &u.homes).iter().map(|(t, n)| (*t, *n as f64)).collect();
     tracts
         .into_iter()
-        .filter(|(ha, t)| *ha > 0.1 || !look.land.tracts[*t].homes.is_empty())
-        .map(|(ha, t)| (homes * ha / all.max(1e-9) - stand(look.facts, &look.land.tracts[t]).houses as f64, t))
+        .filter(|(ha, t)| *ha > 0.1 || !look.land.tracts[*t].homes.is_empty() || no_bed.contains_key(t))
+        .map(|(ha, t)| ((homes * ha / all.max(1e-9) - stand(look.facts, &look.land.tracts[t]).houses as f64).max(no_bed.get(&t).copied().unwrap_or(f64::NEG_INFINITY)), t))
         .collect()
+}
+
+/// Households of a town that have their work where nobody has a bed for them, by tract, and how many kilometres they have there every morning by the road. As it was when the town
+/// last looked round its farms.
+#[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
+pub(crate) struct Unhoused { homes: Vec<(TractId, f32)>, km: f32 }
+
+impl Unhoused {
+    fn of(me: &Towns, look: &Look, today: &Today, id: TownId) -> Unhoused {
+        let beds = today.beds(me, id);
+        let (heads, hearths) = look.board.groups_in(id).filter(|(_, g)| g.lives_on == board::LivesOn::Land).fold((0.0, 0.0), |s, (_, g)| (s.0 + (g.women + g.men + g.children) as f64, s.1 + g.hearths as f64));
+        // They come from the nearest village where more live than its own fields ask for. Whoever can walk from there every morning does.
+        let from: Vec<Spot> = me.villages_of(id).filter(|v| beds.over.get(v).is_some_and(|n| *n > 0.0)).map(|v| me.villages[v].at).chain([me.towns[id].at]).collect();
+        let far = |t: TractId| from.iter().map(|v| v.far(look.land.tracts[t].middle)).fold(f64::INFINITY, f64::min) / 1000.0 * look.given(&WINDS);
+        let walks_km = board::goes_to_work_m(me.towns[id].reach as f64) / 1000.0 * look.given(&WINDS);
+        let homes: Vec<(TractId, f32)> = beds.none.iter().map(|(t, n)| (*t, (n * hearths / f64::max(heads, 1.0)) as f32)).filter(|x| x.1 >= 0.5 && far(x.0) > walks_km).collect();
+        let (all, km) = homes.iter().fold((0.0, 0.0), |s, (t, n)| (s.0 + *n as f64, s.1 + *n as f64 * far(*t)));
+        Unhoused { homes, km: (km / f64::max(all, 1e-9)) as f32 }
+    }
 }
 
 /// Where one more house is lacking most in a town, and what those who hold the ground could put up there by
@@ -202,9 +224,10 @@ fn could_build(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<CabinL
         out.push(CabinLine {
             build: h.build, material: h.wall, tract, rooms: h.rooms, hours: 0.0, keep: 0.0, buys: Vec::new(),
             warm: warm(b.leaks_warmth, b.weighs_t_m2) as f32, colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
-            years: h.years, of_earth: false, coin: h.cost, keep_coin: h.keep, storeys: h.storeys,
+            years: h.years, of_earth: false, coin: h.cost, keep_coin: h.keep, storeys: h.storeys, far_homes: 0.0, far_km: 0.0,
         });
     }
+    if let Some(u) = me.no_bed.get(id) { for c in &mut out { (c.far_homes, c.far_km) = (u.homes.iter().map(|h| h.1).sum(), u.km); } }
     out
 }
 
@@ -217,12 +240,16 @@ impl Towns {
     pub(crate) fn farms_day(&mut self, look: &Look, today: &Today) {
         self.cabins.grow_to(self.towns.len(), Vec::new());
         let ids: Vec<TownId> = self.towns.iter().filter(|(id, t)| t.stands() && today::posted(look, *id) && (self.cabins[*id].is_empty() || look.turn(t.key, 7, "what could be built out there"))).map(|t| t.0).collect();
-        for id in ids { self.cabins[id] = could_build(self, look, today, id); }
+        self.no_bed.grow_to(self.towns.len(), Unhoused::default());
+        for id in ids {
+            self.no_bed[id] = Unhoused::of(self, look, today, id);
+            self.cabins[id] = could_build(self, look, today, id);
+        }
     }
 
     /// Families have put up houses, all those of one day together. Each stands where one was lacking: on the
     /// farms, or for those who live from something else along the streets of their town or in a lane.
-    pub(crate) fn cabins_stand(&self, look: &Look, put: &[Cabins], tray: &mut Tray) {
+    pub(crate) fn cabins_stand(&mut self, look: &Look, put: &[Cabins], tray: &mut Tray) {
         if put.is_empty() { return; }
         let mut lack: BTreeMap<TownId, Vec<(f64, TractId)>> = BTreeMap::new();
         for c in put {
@@ -240,6 +267,8 @@ impl Towns {
                 most.0 -= 1.0;
                 *there.entry(most.1).or_default() += 1;
             }
+            // Until the town looks round again there are so many more beds.
+            if let Some(u) = self.no_bed.get_mut(c.town) { for (t, n) in &mut u.homes { *n = (*n - there.get(t).copied().unwrap_or(0) as f32).max(0.0); } }
             for (tract, count) in there { tray.ground(Party::Farms(c.town), NO_ANSWER, GroundAct::OnFarm { tract, what: OnFarm::Put(Houses { count, ..houses }) }); }
         }
     }
