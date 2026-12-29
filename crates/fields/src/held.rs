@@ -478,7 +478,7 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     tf.small = s;
 }
 
-/// What went bad in the larders of those who keep beasts goes into the bucket ([`crate::feed::gone_bad`]): apples that rot, cabbages that wilt, sour milk. Theirs until then had only corn.
+/// What went bad in the larders of those who keep beasts goes into the bucket ([`crate::feed::gone_bad`]): apples that rot, cabbages that wilt. Theirs had only corn before.
 fn scraps(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, d: &Side) {
     let room = d.corn * 7.0 - s.slops;
     if room <= 0.0 { return; }

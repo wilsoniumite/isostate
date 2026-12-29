@@ -65,7 +65,8 @@ pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> 
 }
 
 /// What went bad in a store since yesterday of all that people eat is still good enough for a pig: how much corn that spares, in dry tonnes, up to so many. `then` is told of each thing, as a place in
-/// `Lay::goods`, how much of it that was, and whether it still lies there and has to be taken out: with `unsold` what is left of a milk that nobody bought goes too.
+/// `Lay::goods`, how much of it that was, and whether it still lies there and has to be taken out: what is left of a milk that nobody bought goes too. Not so in a larder (`unsold` is no): there the milk of the week that was
+/// fetched yesterday still lies this morning, and is drunk.
 ///
 /// Nobody has to say when an apple is for the pig. It lies there to be eaten or sold for as long as it is sound, and on the morning on which it is not it goes into the bucket. Until 29 December 2026
 /// farms went by a list of what rots within five weeks and fed that on the day after the market, whatever was left of it, so a cabbage that would have kept for a month was gone in a week; and fruit,
@@ -76,11 +77,12 @@ pub(crate) fn gone_bad(look: &Look, lay: &Lay, tf: &TownFarm, store: StoreId, mo
     for (k, each) in &lay.slops {
         let good = lay.goods[*k as usize];
         let there = look.books.has(store, good).to_f64() as f32;
-        if there <= 0.0 || dry >= most { continue; }
+        let sours = books::sours(look.facts.goods[good].spoils_a_day);
+        if there <= 0.0 || dry >= most || sours && !unsold { continue; }
         let met = tf.meets.get(*k as usize).is_some_and(|m| i64::from(*m) == i64::from(yesterday));
         let a_day = look.facts.goods[good].spoils_a_day;
         let gone = there * books::gone_bad(a_day, met) as f32;
-        let left = if unsold && met && books::sours(a_day) { there } else { 0.0 };
+        let left = if met && sours { there } else { 0.0 };
         let room = (most - dry) / each / TO_THE_TROUGH;
         let (gone, left) = (gone.min(room), left.min((room - gone).max(0.0)));
         dry += (gone + left) * TO_THE_TROUGH * each;

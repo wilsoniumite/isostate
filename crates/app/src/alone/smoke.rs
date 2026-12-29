@@ -32,6 +32,7 @@ pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, Strin
 
 pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
+    Smoke { name: "food keeps longer the cooler it lies and without air, and what is to keep longer is boiled down further", run: food_keeps },
     Smoke { name: "thirteen small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
@@ -1341,6 +1342,37 @@ fn hands_for_all() -> Result<String, String> {
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
     let unused = super::never::unused(&facts);
     Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
+}
+
+/// How long food keeps is worked out, and so is how it is made to (`matter::keeping`): a slip there shows as food that keeps for ever or not at all, or as a good that nobody can make.
+fn food_keeps() -> Result<String, String> {
+    let made = |physics: &matter::Physics| matter::work_out(physics, &matter::Here::default()).map(|w| w.catalogue).map_err(|t| format!("{t:?}"));
+    let earth = matter::earth().map_err(|t| format!("{t:?}"))?;
+    let (fresh, dead) = matter::keeps(&earth, &[2.0, 10.0, 20.0]);
+    if let Some(k) = fresh.iter().find(|k| !(k.days > 0.5 && k.days < 3_650.0)) { return Err(format!("{} keeps {} days", k.what, k.days)); }
+    for (what, row) in &dead {
+        if row.windows(2).any(|w| w[1][0] > w[0][0]) { return Err(format!("{what} keeps longer when it is warmer")); }
+        if row.iter().any(|[open, shut]| shut < open) { return Err(format!("{what} keeps longer in the open than without air")); }
+    }
+    let facts = made(&earth)?;
+    // Every good that is made to keep once more, and for half as long again. Nothing of it may get cheaper, and what is boiled down in an open pot takes more fire.
+    let mut longer = earth.clone();
+    let keys: Vec<String> = earth.facts.keeping.iter().map(|k| k.key.clone()).collect();
+    for g in longer.facts.good.iter_mut().filter(|g| keys.contains(&g.key)) { g.half_spoiled_days *= 1.5; }
+    let harder = made(&longer)?;
+    let (mut ways, mut hotter) = (0, 0);
+    for key in &keys {
+        let id = facts.good(key).ok_or_else(|| format!("there is no {key}"))?;
+        if facts.find.made_by[id].is_empty() { return Err(format!("nothing makes {key}")); }
+        for r in facts.find.made_by[id].iter().map(|r| &facts.recipes[*r]) {
+            ways += 1;
+            let Some((_, more)) = harder.recipes.iter().find(|(_, x)| x.name == r.name) else { continue };
+            if more.heat_mj < r.heat_mj * 0.999 { return Err(format!("{} takes less fire to keep longer", r.name)); }
+            if more.heat_mj > r.heat_mj * 1.001 { hotter += 1; }
+        }
+    }
+    if hotter == 0 { return Err("nothing takes more fire to keep longer".to_string()); }
+    Ok(format!("{}; {ways} ways to {} goods that keep", fresh.iter().map(|k| format!("{} {:.0} days", k.what, k.days)).collect::<Vec<_>>().join(", "), keys.len()))
 }
 
 /// The same planet for all, made once. Its number means nothing: it is one on which the ground of the
