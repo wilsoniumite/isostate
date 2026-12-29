@@ -107,17 +107,22 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     };
     // Some of those who have a room more than they need give it up, and keep the others.
     let now = |mut l: Let| { if let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = look.books.deal(l.deal).terms { l.rooms = l.rooms.min(rooms as f32); } l };
-    let lets: Vec<Let> = t.lets.iter().copied().filter(|l| stands(l)).map(now).collect();
-    let mut taken: BTreeMap<StreetId, f64> = BTreeMap::new();
-    let mut on_lease = [0.0f64; 2];
-    for l in &lets {
-        *taken.entry(l.street).or_default() += l.rooms as f64;
-        // What is promised is not what is paid. In a hungry year families take rooms at any rent, pay nothing and are put out again, and in one such year they
-        // promised seven times what they paid. So a lease counts when it has fallen due for the first time, and its rent if none of it is owing.
+    // What is promised is not what is paid. In a hungry year families take rooms at any rent, pay nothing and are put out again, and in one such year they
+    // promised seven times what they paid. So a lease counts when it has fallen due for the first time, and its rent if none of it is owing.
+    let pays = |l: Let| {
         let deal = look.books.deal(l.deal);
-        if let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) && look.day - deal.since > deal.every {
-            on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + if deal.missed == 0 { a_month.to_f64() } else { 0.0 }];
-        }
+        let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) else { return None };
+        (look.day - deal.since > deal.every).then(|| if deal.missed == 0 { a_month.to_f64() } else { 0.0 })
+    };
+    // A town has ten thousand of them, and each lies somewhere else in the books. So they are read side by side and added up in their own order.
+    let read: Vec<(Let, Option<f64>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
+    let mut taken = vec![0.0f64; me.streets.len()];
+    let mut on_lease = [0.0f64; 2];
+    let mut lets: Vec<Let> = Vec::with_capacity(read.len());
+    for (l, pays) in read {
+        if let Some(all) = taken.get_mut(l.street.index()) { *all += l.rooms as f64; }
+        if let Some(coin) = pays { on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + coin]; }
+        lets.push(l);
     }
     out.on_lease = on_lease.map(|x| x as f32);
 
@@ -178,7 +183,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             // Where the owner lives himself nobody looks for a room.
             let his_own: f64 = rows.iter().map(|r| r.rooms_each * r.houses.own as f64).sum();
             let rooms: f64 = rows.iter().map(|r| r.rooms_each * r.houses.for_others() as f64).sum();
-            let let_out = taken.get(sid).copied().unwrap_or(0.0).min(rooms);
+            let let_out = taken.get(sid.index()).copied().unwrap_or(0.0).min(rooms);
             let free = rooms - let_out;
             // The pace is that of the whole market; but whose street is emptier than the others has
             // waited longer than they have, and comes down further until somebody takes it. If all
