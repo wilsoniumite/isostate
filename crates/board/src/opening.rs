@@ -67,14 +67,26 @@ pub struct Opening {
     /// What a usual year of the old country takes and gives, in the order of the towns. Worked
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
-    /// What the old fields hold for that year to come back every year: of each tract kilograms a hectare
-    /// of the three foods of plants and of slow dung, how sweet it is, and which part of it families work.
-    pub holds: Vec<(TractId, [f32; 6])>,
+    /// How each tract lies in it and what its fields hold for that year to come back every year.
+    pub holds: Vec<(TractId, OldField)>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
     /// Where people had dug in the centuries before the first day what somebody always pays for, and what is gone there.
     /// The land no longer has it.
     pub dug: Vec<OldDigging>,
+}
+
+/// A tract as centuries of the same farming have left it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OldField {
+    /// Which parts of it are ploughed, mown, grazed, planted with trees that bear and kept as coppice.
+    pub lies: [f64; 5],
+    /// Kilograms a hectare of the three foods of plants and of slow dung in its fields, and how sweet they are.
+    pub food: [f32; 3],
+    pub mould: f32,
+    pub sweet: f32,
+    /// The part of them that families work.
+    pub own: f32,
 }
 
 /// An old working: ore that was dug at one place before anybody kept a book, of each of the three parts of its bed.

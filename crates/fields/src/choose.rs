@@ -293,6 +293,9 @@ pub(crate) fn beasts(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Beast)> {
     (0..f.lay.herds.len()).filter_map(|h| Some((h, eye.beast(&gate, h, 0.0)?))).collect()
 }
 
+/// The uses between which the ground of an old country was parted, in the order of [`board::OldField::lies`].
+pub(crate) const USES: [usize; 5] = [PLOUGH, MEADOW, PASTURE, ORCHARD, PLANTED];
+
 /// How a tract has come to lie in the course of centuries: which parts of it are ploughed, mown, grazed,
 /// planted with trees that bear and kept as coppice. Each use goes as far into it as a further hectare of it leaves more than any other
 /// use would, and more than the breaking of the waste costs a year, each being worse than the last
@@ -301,7 +304,6 @@ pub(crate) fn beasts(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Beast)> {
 /// with less under the plough than pays at its own prices, all would run to clear the waste in the first
 /// week.
 pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 5] {
-    const USES: [usize; 5] = [PLOUGH, MEADOW, PASTURE, ORCHARD, PLANTED];
     let (p, farm) = (&f.lay.place[i], &f.farms[i]);
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return USES.map(|u| (u, 0.0)); }

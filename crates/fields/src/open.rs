@@ -25,7 +25,7 @@ use crate::tools::{self, CARTING, JOBS, PLOUGHING, THRESHING};
 use crate::town::*;
 use crate::winter;
 use base::*;
-use board::{LandYear, LiesYear, Look, Opening, Takes, TownYear, Tray, WorkPlace};
+use board::{LandYear, LiesYear, Look, OldField, Opening, Takes, TownYear, Tray, WorkPlace};
 use books::BookAct;
 use rayon::prelude::*;
 
@@ -40,8 +40,8 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     // Without a plan nobody has found out yet what the old fields hold.
     if opening.holds.is_empty() && !c.new_land { for _ in 0..SOILS_ASKED { c.asked(look, 1, &wanted, |_, _| ()); } }
     c.look_round(look);
-    let lies = c.lies(look, 1, 0);
     let new_land = c.new_land;
+    let lies = if new_land { c.lies(look, 1, 0) } else { c.tracts.iter().map(|i| (*i, c.laid[*i].lies())).collect() };
     let mouths = std::mem::take(&mut c.mouths);
     let mut f = c.f;
     for (i, shares) in &lies { if new_land { breaks(&mut f, look, *i, *shares, tray); } else { settle(&mut f, look, *i, *shares, tray); } }
@@ -94,6 +94,32 @@ pub struct Country {
     work: Vec<LiesYear>,
     /// How often some of them have been asked: the next time it is the turn of others.
     asked: usize,
+    /// By tract: how it lay when it was last asked.
+    laid: Vec<Laid>,
+}
+
+/// How a tract lay when it was last asked: which parts of it had which use ([`choose::USES`]), and how far and which way it had gone then ([`Laid::goes`]).
+#[derive(Clone, Copy, Debug)]
+struct Laid { parts: [f64; 5], step: f64, went: [f64; 5] }
+
+/// A tract goes half as far each time that it went too far, and a little farther again when it did not go far enough.
+const TOO_FAR: f64 = 0.5;
+const NOT_YET: f64 = 1.2;
+
+impl Laid {
+    fn of(parts: [f64; 5]) -> Laid { Laid { parts, step: 1.0, went: [0.0; 5] } }
+    fn lies(&self) -> Lies { std::array::from_fn(|u| (choose::USES[u], self.parts[u])) }
+    /// Goes towards how its farmer would have it by what its fields hold now. The more of it is ploughed the thinner the dung lies on it, so ground that rests looks rich, and
+    /// what is ploughed for that is poor a few harvests later. By whole steps three tracts in four were ploughed up whenever they had rested and let go again when they
+    /// were asked next, so in every round the country was sown on rested ground, most of it with four times the nitrogen that such fields hold: the plan reaped more
+    /// than twice what they bear year after year, and corn stood at a third to a seventh of what it has to fetch for that.
+    fn goes(&mut self, would: Lies) -> Lies {
+        let by: [f64; 5] = std::array::from_fn(|u| would[u].1 - self.parts[u]);
+        let back = by.iter().zip(&self.went).map(|(a, b)| a * b).sum::<f64>() < 0.0;
+        (self.step, self.went) = ((self.step * if back { TOO_FAR } else { NOT_YET }).min(1.0), by);
+        for (part, by) in self.parts.iter_mut().zip(by) { *part += by * self.step; }
+        self.lies()
+    }
 }
 
 /// One tract in so many is asked in a round, the others in the rounds after it, and every one where a few thousand have only just landed.
@@ -135,24 +161,26 @@ impl Country {
         // find the same ditches.
         if !new_land { crate::digs::of_old(&mut f, look, &tracts); }
         // Where the search for what old fields hold sets out: from what the plan has found, if there is one. Nobody has taken anything out of new ground yet.
+        let mut laid = vec![Laid::of([0.0; 5]); f.farms.len()];
         if !new_land {
             let worn = look.given(&OLD_FIELDS) as f32;
             for i in &tracts { f.soils[*i].food.iter_mut().for_each(|x| *x *= worn); }
-            for (t, [a, b, c, mould, sweet, own]) in &opening.holds {
+            for (t, old) in &opening.holds {
                 let i = t.index();
                 if i >= f.farms.len() { continue; }
-                (f.soils[i].food, f.soils[i].mould, f.soils[i].sweet, f.farms[i].own) = ([*a, *b, *c], *mould, *sweet, *own);
+                laid[i] = Laid::of(old.lies);
+                (f.soils[i].food, f.soils[i].mould, f.soils[i].sweet, f.farms[i].own) = (old.food, old.mould, old.sweet, old.own);
             }
         }
-        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, lacks: 1.0, work: opening.year.iter().map(|y| y.lies).collect(), asked: 0 }
+        Country { stand: opening.towns.iter().map(|t| t.at).collect(), f, tracts, cart, new_land, mouths: opening.towns.iter().map(|t| t.country_people as f64).collect(), people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).sum(), broken: 0.0, lacks: 1.0, work: opening.year.iter().map(|y| y.lies).collect(), asked: 0, laid }
     }
 
     /// One farmer in so many is asked.
     fn every(&self) -> usize { if self.new_land { 1 } else { ASKED } }
 
-    /// What the ground of each tract has come to hold, and how much of it families work ([`Opening::holds`]).
-    pub fn holds(&self) -> Vec<(TractId, [f32; 6])> {
-        let mut out: Vec<(TractId, [f32; 6])> = self.tracts.iter().map(|i| { let s = &self.f.soils[*i]; (TractId(*i as u32), [s.food[0], s.food[1], s.food[2], s.mould, s.sweet, self.f.farms[*i].own]) }).collect();
+    /// How each tract has come to lie and what its ground holds ([`Opening::holds`]).
+    pub fn holds(&self) -> Vec<(TractId, OldField)> {
+        let mut out: Vec<(TractId, OldField)> = self.tracts.iter().map(|i| { let s = &self.f.soils[*i]; (TractId(*i as u32), OldField { lies: self.laid[*i].parts, food: s.food, mould: s.mould, sweet: s.sweet, own: self.f.farms[*i].own }) }).collect();
         out.sort_unstable_by_key(|h| h.0);
         out
     }
@@ -536,14 +564,14 @@ impl Country {
         out
     }
 
-    /// Lets every so-manieth farmer think at the prices on the board, with his land laid out as
-    /// it would then be, and tells what one would know of each. What his ground holds goes half
-    /// of the way to what it would hold after centuries of that ([`old_ground`]).
+    /// Lets every so-manieth farmer think at the prices on the board, with his land laid out nearer to how he would then have it ([`Laid::goes`]), and
+    /// tells what one would know of each when his ground holds what it does after centuries of that ([`old_ground`]).
     fn asked<T: Send>(&mut self, look: &Look, every: usize, wanted: &[f64], tells: impl Fn(&Fields, &choose::Verdict) -> T + Sync) -> Vec<T> {
         self.look_round(look);
         let lies = self.lies(look, every, self.asked % every);
         self.asked += 1;
         let new_land = self.new_land;
+        let lies: Vec<(usize, Lies)> = if new_land { lies } else { lies.into_iter().map(|(i, would)| (i, self.laid[i].goes(would))).collect() };
         let f = &mut self.f;
         let before: Vec<Ground> = lies.iter().map(|(i, _)| f.ground[*i]).collect();
         for (i, shares) in &lies {
@@ -553,19 +581,18 @@ impl Country {
             }
         }
         let rules = SoilRules::of(look.givens);
-        let (told, minds, lent) = {
-            let f = &*f;
-            let mut minds: Vec<choose::Verdict> = lies.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).collect();
-            sheds(f, look, &mut minds, wanted, every as f64);
-            // Whoever has just broken his ground sows what feeds him, as on every claim, and thinks of tobacco when he has bread.
-            if new_land { for v in &mut minds { (v.would, v.own, v.plan) = (1.0, 1.0, crate::held::eats_first(f, v.tract)); } }
-            // New ground holds what it has always held.
-            let holds = |v: &choose::Verdict| if new_land { f.soils[v.tract].clone() } else { old_ground(f, look, &rules, v) };
-            let told: Vec<(usize, Soil, T)> = minds.par_iter().map(|v| (v.tract, holds(v), tells(f, v))).collect();
-            if new_land { self.lacks = lacks_food(f, look, &rules, &minds, wanted, every as f64); }
-            let lent = winter::lent(f, look, &rules, &minds);
-            (told, minds, lent)
-        };
+        let mut minds: Vec<choose::Verdict> = lies.par_iter().filter_map(|(i, _)| choose::think(f, look, *i)).collect();
+        sheds(f, look, &mut minds, wanted, every as f64);
+        if new_land {
+            // Whoever has just broken his ground sows what feeds him, as on every claim, and thinks of tobacco when he has bread. New ground holds what it has always held.
+            for v in &mut minds { (v.would, v.own, v.plan) = (1.0, 1.0, crate::held::eats_first(f, v.tract)); }
+            self.lacks = lacks_food(f, look, &rules, &minds, wanted, every as f64);
+        } else {
+            let holds: Vec<Soil> = minds.par_iter().map(|v| old_ground(f, look, &rules, v)).collect();
+            for (v, soil) in minds.iter().zip(holds) { f.soils[v.tract] = soil; }
+        }
+        let told: Vec<T> = minds.par_iter().map(|v| tells(f, v)).collect();
+        let lent = winter::lent(f, look, &rules, &minds);
         // What the next round knows of this one: what the families hold and have to eat of it, and how much hay a neighbour has over.
         for v in &minds { f.farms[v.tract].own = v.would; }
         for (tf, lent) in f.towns.iter_mut().zip(lent) { tf.winters.lent += (lent - tf.winters.lent) * LENDS; }
@@ -573,16 +600,7 @@ impl Country {
         bread_to_find(f, look, &list, every as f64, &self.mouths);
         for ((i, _), ground) in lies.iter().zip(before) { f.ground[*i] = ground; }
         if new_land { self.broken = self.wants_broken(look) * maths::sqrt(self.lacks.clamp(0.25, 4.0)); }
-        let f = &mut self.f;
-        told.into_iter()
-            .map(|(i, holds, told)| {
-                let soil = &mut f.soils[i];
-                for (x, old) in soil.food.iter_mut().zip(holds.food) { *x += (old - *x) * RESTS; }
-                soil.mould += (holds.mould - soil.mould) * RESTS;
-                soil.sweet = holds.sweet;
-                told
-            })
-            .collect()
+        told
     }
 }
 
@@ -692,11 +710,7 @@ fn pays_in_sheds(f: &Fields, look: &Look, minds: &[choose::Verdict], herd: usize
     some.iter().map(|x| maths::ease(1.0 - differ, 1.0 + differ, *x)).sum::<f64>() / some.len().max(1) as f64
 }
 
-/// So much of the way to what a field would hold after centuries goes it each time that its farmer is asked. All of it at once would swing: rich ground
-/// is ploughed up and poor ground let go.
-const RESTS: f32 = 0.7;
-
-/// And how much hay his neighbours will have over he learns by degrees: where they have plenty nobody makes any himself, and in the next year all are short of it.
+/// How much hay his neighbours will have over a farmer learns by degrees: where they have plenty nobody makes any himself, and in the next year all are short of it.
 const LENDS: f32 = 0.3;
 
 /// How sound the turf of a country is that has been grazed for centuries.
