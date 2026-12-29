@@ -79,6 +79,7 @@ impl World {
                 let paid = match self.books.act(BookAct::Pay { from: order.purse, to: ask.purse, most: costs, why: Why::Bought(what) }, self.day) { BookDone::Paid(p) => p, _ => Coin::NONE };
                 hall.trades.push(TradeDone { town: order.from, ware: what, buyer: order.who, seller: ask.who, amount: moved, coin: paid, later: Coin::NONE, deal: None });
                 hall.paid(ask.who, ask.purse, order.who, Why::Bought(what), paid, &self.bench.crowd, &mut coins);
+                if let Some((_, met)) = hall.met.iter_mut().find(|m| m.0 == what) { met.sent(moved, ask.least); }
                 self.figures.flow(order.from, order.good, crate::wares::Flow::Went, moved.0);
                 self.figures.flow(order.home, order.good, crate::wares::Flow::Came, moved.0);
                 (ask.amount, lacks, much) = (ask.amount - moved, lacks - moved, much + moved);

@@ -62,7 +62,7 @@ const MONTHLY: usize = 13;
 pub(crate) struct Met {
     pub price: Option<Price>,
     pub sold: Amount,
-    /// Of what was sold, what was only to lie somewhere, and what merchants took.
+    /// Of what was sold, what was only to lie somewhere, and what went to merchants or was sent for from another town.
     pub kept: Amount,
     pub carried: Amount,
     pub offered: Amount,
@@ -81,6 +81,8 @@ impl Met {
         if to.is_to_sell() { self.carried += much; }
         if to.is_to_use() { self.to_use += much; self.use_ln += much.to_f64() * maths::ln(price.to_f64().max(1e-9)); }
     }
+    /// So much went to somebody in another town who had sent for it (`orders`). It leaves this one as what a merchant carries off does.
+    pub fn sent(&mut self, much: Amount, price: Price) { (self.sold, self.carried, self.price) = (self.sold + much, self.carried + much, self.price.or(Some(price))); }
     /// The whole market went to people who use it at one price, as on the first day and for all that nobody can sell again.
     pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), ..self } }
 }
