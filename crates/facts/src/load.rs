@@ -137,6 +137,7 @@ kinds! {
     element Element, mineral Mineral, ore Ore, rock Rock, stuff Stuff, material Material, process Process,
     good Good, recipe Recipe, ask PropertyRecipe, build Build, helper Helper, trade Trade,
     want Want, sickness Sickness, idea Idea, law Law, way WayKind, crop Crop, herd Herd, plant Plant, animal Animal,
+    rot Rot, food Food, vessel Vessel, bench Bench, keeping Keeping,
 }
 
 impl Reading {

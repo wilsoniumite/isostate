@@ -13,6 +13,7 @@ mod burning;
 mod carried;
 mod closing;
 mod inner;
+mod keeping;
 mod lacking;
 mod leavings;
 mod makeup;
@@ -91,7 +92,8 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     if !troubles.is_empty() {
         return Err(troubles);
     }
-    let (nature, property) = rayon::join(|| nature::grow(file, here), || property::grow(file, here));
+    let (nature, mut property) = rayon::join(|| nature::grow(file, here), || property::grow(file, here));
+    property.recipes.extend(keeping::grow(file));
     let mut joined = spine::join(file, here, &hands, nature, property);
     joined.notes.extend(set_aside);
     let stuffs = makeup::work_out(file, &joined.catalogue);
@@ -104,6 +106,13 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     let report = report(&physics.facts, &joined);
     Ok(Worked { catalogue: joined.catalogue, report })
 }
+
+/// How long each fresh food keeps by the rule, beside what stands in the facts; and how long it would if it were dead and lay open or shut, at each of so many degrees.
+pub fn keeps(physics: &Physics, degrees: &[f64]) -> (Vec<Kept>, Vec<(String, Vec<[f64; 2]>)>) {
+    let file = facts::standing(&physics.facts).file;
+    (keeping::fresh(&file), keeping::by_warmth(&file, degrees))
+}
+pub use keeping::Kept;
 
 /// The same physics as if every good that is named and that nobody has written lay about for
 /// the taking, and which those are. For whoever looks for faults in the facts: with this, a
@@ -238,6 +247,7 @@ pub fn givens() -> Vec<&'static Given> {
     all.extend(spine::number::givens());
     all.extend(burning::GIVENS);
     all.extend(closing::GIVENS);
+    all.extend(keeping::GIVENS);
     all.extend(makeup::GIVENS);
     all
 }
