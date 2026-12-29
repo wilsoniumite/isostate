@@ -67,6 +67,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         if against.is_none() && !ends && is_first_year(begun, world.today()) { start = Some(Rows::of(&world)); }
     }
     if let Some(start) = start { Rows::of(&world).print(&start, &watched, world.today() - begun); }
+    idle(&world);
     Ok(())
 }
 
@@ -84,6 +85,26 @@ impl List {
 
 /// Hands who work there, masters among them.
 fn hands(w: &WorksLine, day: f64) -> f64 { f64::from(w.hands) + f64::from(w.own.sits) / day }
+
+/// Works by what they make: how many stand, in how many of them hardly anybody works, how those are said to stand, and for how many years they have.
+pub(crate) fn idle(world: &World) {
+    let (board, facts) = (world.board(), world.facts());
+    let day = world.usual_day();
+    let mut by: std::collections::BTreeMap<String, (usize, f64, usize, [usize; 6], f64, usize)> = Default::default();
+    for (_, w) in board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone) {
+        let what = w.now.makes.first().map_or("nothing".to_string(), |m| facts.goods[facts.recipes[m.recipe].main()].name.clone());
+        let n = hands(w, day);
+        for key in [what, "ALL".to_string()] {
+            let e = by.entry(key).or_default();
+            (e.0, e.1) = (e.0 + 1, e.1 + n);
+            if n < 0.2 { e.2 += 1; e.3[w.state as usize] += 1; e.4 += f64::from(board.day - w.since) / 365.0; e.5 += (w.own.shops > 0.0) as usize; }
+        }
+    }
+    let mut all: Vec<_> = by.into_iter().collect();
+    all.sort_by_key(|x| std::cmp::Reverse(x.1.2));
+    println!("\n  works by what they make{:>16}{:>10}{:>12}   rising running slack cold derelict   years so   small shops", "all", "hands", "idle ones");
+    for (what, (n, h, idle, s, years, small)) in all.into_iter().take(30) { println!("  {what:<24}{n:>15}{h:>10.0}{idle:>12}   {:>6}{:>8}{:>6}{:>5}{:>9}   {:>8.1}   {small:>8}", s[0], s[1], s[2], s[3], s[4], years / idle.max(1) as f64); }
+}
 
 /// All lists on one evening.
 pub(crate) struct Rows { day: Day, lists: Vec<List> }

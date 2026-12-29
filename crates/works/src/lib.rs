@@ -444,6 +444,8 @@ impl Works {
     /// whether it makes its large decisions.
     fn pass(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) -> (bool, bool) {
         if w.state == WorksState::Gone { return (false, false); }
+        // Old walls in which people live are nobody's day's work.
+        if w.homes && !look.turn(w.key, 30, "sits down with the books") { return (false, false); }
         let today = look.day.of_week() as u8;
         if w.purse.is_some() && w.store.is_some() {
             if look.day == w.founded + 1 {

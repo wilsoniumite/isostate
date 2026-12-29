@@ -369,6 +369,9 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         line.fed += (fed - line.fed) * if small && fed < line.fed { 1.0 } else { notice };
         line.able += ((runs / wish).min(1.0) - line.able) * notice;
     }
+    // And a price that would pay is no use to a plant that never runs: for want of stuff, or because nobody comes for what lies on its shelf.
+    let hardly = runs < line.most(facts) * look.given(&NO_RUN);
+    line.still = if hardly && !waits { line.still.saturating_add(1) } else { 0 };
     line.poor = if (brings < gross || dry) && !waits { line.poor.saturating_add(1) } else { line.poor.saturating_sub(4) };
 
     if recipe.digs.is_some() {

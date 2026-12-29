@@ -192,6 +192,8 @@ pub struct Line {
     pub hired: f32,
     /// Weeks in a row in which a run would not have paid.
     pub poor: u16,
+    /// Weeks in a row in which it made hardly anything, whatever the reason.
+    pub still: u16,
     /// Machines that take work from hands here, bought one by one since the plant stood; and
     /// one that is being put in today.
     pub machines: Vec<Machines>,
@@ -577,6 +579,7 @@ impl Line {
             ripening: Vec::new(),
             hired: 0.0,
             poor: 0,
+            still: 0,
             machines: Vec::new(),
             fitting: None,
         }

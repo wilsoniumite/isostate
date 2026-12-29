@@ -151,6 +151,11 @@ base::givens! { pub GIVENS:
     PROMISED = 0.8, "share", Chosen, "a guess: the rest is borrowed";
     /// Weeks of runs that did not pay after which a plant is left to stand cold.
     POOR_WEEKS = 40.0, "weeks", Chosen, "design page 10 says a long time";
+    /// Weeks without a run after which a plant is given up though its price would pay, and the part of a full week under which nobody would call it a run.
+    STANDS_STILL = 60.0, "weeks", Chosen, "a year and what a harvest may come late: whoever works up fruit has eight weeks in fifty-two";
+    NO_RUN = 0.01, "share", Chosen, "a guess: half an hour a week";
+    /// Years after which the bench of a small shop that stands cold is cleared.
+    SMALL_CLEARED = 2.0, "years", Chosen, "a guess: it stands in a hired room, and the rent falls due";
     /// How far the price has to be over the cost of a run before a cold plant is lit again.
     LIGHT_AGAIN = 1.08, "times", Chosen, "a guess: the fire, the hands and the first bad weeks have to come back";
     /// A cold plant with less than this left in it is not lit before it is mended.

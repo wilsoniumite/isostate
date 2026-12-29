@@ -89,6 +89,11 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         match l.cold {
             // Whether a shop is worth going on with, and who has it when its master is dead, is a matter for his family (`people/shop.rs`). Here
             // it is only seen that a kiln has fallen in.
+            // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
+            None if !w.has_masters() && l.still as f64 >= look.given(&STANDS_STILL) => {
+                let why = match w.lacks { Some(g) => Said::new("works.closed.lacks").with(Arg::Good(l.main(facts))).with(Arg::Good(g)), None => Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
+                steps.push(Step::Cold { line: n, why });
+            }
             None if w.has_masters() => {
                 if l.fit() <= 0.05 && !w.mends.iter().any(|m| m.line == n) && worth_mending(w, n, look).is_none() {
                     steps.push(Step::Cold { line: n, why: Said::new("works.closed.worn_out") });
@@ -141,7 +146,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 if brings > gross * light && begins && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
-                } else if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) {
+                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && (w.lines.len() > 1 || w.small) {
                     steps.push(Step::Scrap { line: n });
                 }
             }
