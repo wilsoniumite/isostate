@@ -90,7 +90,7 @@ pub struct Small {
     pub rough: f32,
     pub bin: f32,
     pub lacks: f32,
-    /// Dry tonnes in the pig's bucket: what was more in their larders than they will eat before it goes bad ([`scraps`]).
+    /// Dry tonnes of corn that are spared by what is in the pigs' bucket: what went bad in their larders ([`scraps`]).
     pub slops: f32,
     pub fed: [f32; 3],
     /// Million kilocalories of corn in their houses and ricks beyond the bread and the seed that they need until there is new
@@ -474,33 +474,20 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     for (barn, from) in s.barn.iter_mut().zip(&from) { barn.iter_mut().zip(from).for_each(|(a, b)| *a += b); }
     for h in &mut s.held { h.brings *= 1.0 - 1.0 / year; }
     home(look, lay, town, tf, &mut s, out);
-    scraps(look, lay, town, tf, &mut s, d, out);
+    scraps(look, lay, town, tf, &mut s, d);
     tf.small = s;
 }
 
-/// What lies in the larders of those who keep beasts and is more than anybody will eat before it goes bad ([`crate::feed::too_much`]) goes into the bucket: apples of which there are too many, cabbages that
-/// wilt. Not milk, which is drunk on the day. Each looks round his larder once a week, on a day of his own, and takes no more of it than his beasts eat until he looks again. What he could dry or press he has dried by then as far as he
-/// had the evenings for it.
-fn scraps(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, d: &Side, out: &mut Tray) {
-    let today = look.day.of_week() as u32;
+/// What went bad in the larders of those who keep beasts goes into the bucket ([`crate::feed::gone_bad`]): apples that rot, cabbages that wilt, sour milk. Theirs until then had only corn.
+fn scraps(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, d: &Side) {
     let room = d.corn * 7.0 - s.slops;
-    if room <= 0.0 || !s.held.iter().any(|h| h.group.0 % 7 == today) { return; }
-    let more: Vec<(usize, GoodId, f32, f32)> = lay.slops.iter().filter(|x| tf.lies.get(x.0 as usize).is_some_and(|l| l.every > 0.0)).map(|(k, dry)| (*k as usize, lay.goods[*k as usize], *dry, crate::feed::too_much(look, lay, town, tf, *k, *dry) as f32)).filter(|x| x.3 > 0.0).collect();
-    if more.is_empty() { return; }
-    let mut fed = 0.0;
-    for h in s.held.iter().filter(|h| h.group.0 % 7 == today && h.beasts > 0.0) {
+    if room <= 0.0 { return; }
+    let mut bucket: Vec<(usize, f32)> = Vec::new();
+    for h in s.held.iter().filter(|h| h.beasts > 0.0) {
         let Some(store) = look.books.store_at(Party::Group(h.group), town) else { continue };
-        let mut lacks = room * h.beasts;
-        for (k, good, dry, part) in &more {
-            let takes = Amount::from_f64((look.books.has(store, *good).to_f64() as f32 * part).min(lacks / dry).max(0.0) as f64);
-            if takes.is_none() { continue; }
-            let dry = takes.to_f64() as f32 * dry;
-            (lacks, fed) = (lacks - dry, fed + dry);
-            tf.account.add(Way::Bucket, *k, takes.to_f64() as f32);
-            out.book(Party::Group(h.group), TAG_DAILY, BookAct::Run { store, takes: vec![(*good, takes)], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual });
-        }
+        s.slops += crate::feed::gone_bad(look, lay, tf, store, room * h.beasts, false, |k, _, n, _| bucket.push((k, n)));
     }
-    s.slops += fed;
+    for (k, n) in bucket { tf.account.add(Way::Bucket, k, n); }
 }
 
 /// Carries what the ground has borne into the stores of those who hold it: milk on the day, the

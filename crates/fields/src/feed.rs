@@ -64,23 +64,33 @@ pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> 
     }).collect()
 }
 
-/// Of what lies in a town of something that goes bad, and hangs ripe on its fields, the part that is more than people will eat of it in time ([`cost::days_to_keep`]), beside what it is worth in the trough.
-/// Everybody with a heap of it sees what the others have, and goes by the same figure: the farms, and the families for what lies in their larders ([`crate::held`]). None where nobody has
-/// corn that it would save.
-pub(crate) fn too_much(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u16, dry: f32) -> f64 {
-    let good = lay.goods[k as usize];
-    let (Some(line), Some(lies)) = (prices::line(look, town, look.facts.ware(Ware::Good(good))), tf.lies.get(k as usize)) else { return 0.0 };
-    let corn = last_of_it(lay, tf, |c| tf.worth(c));
-    if !corn.is_finite() || corn <= 0.0 { return 0.0; }
-    // Of milk there is more tomorrow.
-    let until = if lies.every > 0.0 { lies.until * 7.0 } else { 0.0 };
-    let days = cost::days_to_keep(look.facts.goods[good].spoils_a_day, tf.price(k), corn * dry as f64, until);
-    let goes = tf.goes.get(k as usize).map_or(0.0, |x| x.max(0.0) as f64);
-    // Plums are eaten in the month in which they fall, so it is this month that counts, where more goes in it than in others.
-    let a_day = (line.used.to_f64() / 30.0 / prices::known_for(look, tf)).max(goes / DAYS as f64);
-    let there = if lies.weeks.is_finite() { lies.weeks * 7.0 * goes / DAYS as f64 } else { line.stored.to_f64() };
-    if there <= 0.0 { 0.0 } else { (1.0 - a_day * days / there).clamp(0.0, 1.0) }
+/// What went bad in a store since yesterday of all that people eat is still good enough for a pig: how much corn that spares, in dry tonnes, up to so many. `then` is told of each thing, as a place in
+/// `Lay::goods`, how much of it that was, and whether it still lies there and has to be taken out: with `unsold` what is left of a milk that nobody bought goes too.
+///
+/// Nobody has to say when an apple is for the pig. It lies there to be eaten or sold for as long as it is sound, and on the morning on which it is not it goes into the bucket. Until 29 December 2026
+/// farms went by a list of what rots within five weeks and fed that on the day after the market, whatever was left of it, so a cabbage that would have kept for a month was gone in a week; and fruit,
+/// which keeps a little longer, stood neither there nor among the feed that keeps over the winter. Two apples in five rotted, and no beast had one.
+pub(crate) fn gone_bad(look: &Look, lay: &Lay, tf: &TownFarm, store: StoreId, most: f32, unsold: bool, mut then: impl FnMut(usize, GoodId, f32, bool)) -> f32 {
+    let yesterday = (look.day.of_week() + 6) % 7;
+    let mut dry = 0.0;
+    for (k, each) in &lay.slops {
+        let good = lay.goods[*k as usize];
+        let there = look.books.has(store, good).to_f64() as f32;
+        if there <= 0.0 || dry >= most { continue; }
+        let met = tf.meets.get(*k as usize).is_some_and(|m| i64::from(*m) == i64::from(yesterday));
+        let a_day = look.facts.goods[good].spoils_a_day;
+        let gone = there * books::gone_bad(a_day, met) as f32;
+        let left = if unsold && met && books::sours(a_day) { there } else { 0.0 };
+        let room = (most - dry) / each / TO_THE_TROUGH;
+        let (gone, left) = (gone.min(room), left.min((room - gone).max(0.0)));
+        dry += (gone + left) * TO_THE_TROUGH * each;
+        if gone > 0.0 { then(*k as usize, good, gone * TO_THE_TROUGH, false); }
+        if left > 0.0 { then(*k as usize, good, left * TO_THE_TROUGH, true); }
+    }
+    dry
 }
+/// Of what has gone bad the part that a pig can still eat.
+const TO_THE_TROUGH: f32 = 0.9;
 
 /// Pounds that a dry tonne of corn costs whoever has beasts to feed: the last tonne of what they eat in a month, when the cheapest
 /// is fed first and each kind only as far as there is any. The cheapest kind of all stood for all of it once. So with a few sacks of bran in the town

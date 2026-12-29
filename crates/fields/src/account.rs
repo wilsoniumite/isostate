@@ -35,7 +35,7 @@ pub(crate) enum Way {
     MadeUp,
     /// The same on the families' side: what they churned, less what came of it.
     ChurnedOwn,
-    /// Out of the families' larders into the bucket of their pigs.
+    /// What went bad in the farms' barns and in the families' larders and was still good for a pig: the books have it as spoiled.
     Bucket,
 }
 

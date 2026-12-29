@@ -87,6 +87,11 @@ pub const WORKING_DAYS: i64 = 6;
 pub const FRESH: [f64; 2] = [0.09, 0.5];
 /// Does something of which so much is lost in a day go bad within days ([`Books::sour`])?
 pub fn sours(a_day: f64) -> bool { a_day > FRESH[0] && a_day <= FRESH[1] }
+/// How much of a good went bad in a store since yesterday, for each measure that lies there this morning. What goes bad within days does so on the evening of its market.
+pub fn gone_bad(a_day: f64, met_yesterday: bool) -> f64 {
+    let part = if !sours(a_day) { a_day } else if met_yesterday { 1.0 - maths::pow(1.0 - a_day, 7.0) } else { 0.0 };
+    if part < 1.0 { part / (1.0 - part) } else { 0.0 }
+}
 
 /// Days for which a promise that has ended can still be looked up. Longer than the longest
 /// time between two payments, a quarter, so whoever waits for one has noticed by then.

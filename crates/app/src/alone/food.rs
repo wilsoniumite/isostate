@@ -432,7 +432,7 @@ fn table(facts: &facts::Catalogue, food: &[f64], which: &[bool], title: &str, be
         let others = books - known - (farms_used + explained) * 0.0;
         let row = [
             way("reaped"), way("reaped.own"), way("herds") + way("herds.own"), farms_made,
-            -(way("sown.stacks") + way("sown.store")), -way("fed"), -(way("bin") + way("bucket")), -way("teams"), -way("slops"),
+            -(way("sown.stacks") + way("sown.store")), -way("fed"), -way("bin"), -way("teams"), -way("slops"),
             way("made_up") - way("churned") + way("churned.own"), works, benches, others + farms_used + explained,
             rots[0], rots[1], rots[2], rest, eaten, offland, offbook,
         ];
