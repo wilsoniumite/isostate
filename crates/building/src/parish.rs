@@ -97,10 +97,11 @@ impl Building {
         if most < here.middle.far(at) * ways::LinePrices::metre(&seen, kind) { return false; }
         let already = self.live.iter().any(|p| matches!(&p.plan.what, ProjectWhat::Way { ends, line, .. } if line.kind == kind && ends.contains(&here.middle) && ends.contains(&at)));
         if already { return false; }
-        let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
-        // It lies there already, all but a corner.
-        if !line.on.is_empty() && line.guess < 1.0 { return false; }
-        if most < line.guess || self.is_shut(look, &line) { return false; }
+        // It lies there already, all but a corner; or it costs more than it saves.
+        let is_worth_it = |line: &ways::LinePlan| (line.on.is_empty() || line.guess >= 1.0) && most >= line.guess && !self.is_shut(look, line);
+        // He walks it roughly first, for most parishes have their lanes, and round every garden only when there is something to lay.
+        let walk = |rough: bool| look.ways.find_line(look.land, look.facts, &LineAsk { rough, ..ask.clone() }, &seen).filter(is_worth_it);
+        let Some(line) = walk(true).and_then(|_| walk(false)) else { return false };
         let why = Said::new("building.line.lane").with(Arg::Town(town)).with(Arg::Town(other)).with(Arg::Coin(Coin::from_f64(saves)));
         self.pay_for_road(look, tray, town, line, 1, [here.middle, at], saves, None, Party::Nobody, [Price(0); 2], why)
     }

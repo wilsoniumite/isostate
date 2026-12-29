@@ -485,8 +485,8 @@ impl Part for Building {
             self.go_on_joining(look, tray);
         }
 
-        let _step = watch!("act/building/lines worth laying");
-        self.look_for_lines(look, tray);
+        base::timed!("act/building/lines worth laying", self.look_for_lines(look, tray));
+        let _step = watch!("act/building/parishes look round");
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "the parish looks round")).map(|t| t.0).collect();
         for town in today { self.parish_round(look, tray, town); }
     }
