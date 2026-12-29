@@ -5,6 +5,9 @@
 # has been read. Drying, boiling down, sugar, salt and souring leave less water for what lives there, or make it too sour; a vessel keeps air, damp and new life out; and what
 # was boiled after it was shut holds nothing alive.
 #
+# `keeping` says of what a good that keeps can be made, in which ways, in which vessels and by whom. How far something has to be dried, boiled down or salted
+# there is worked out, so that it keeps for as long as its good says (`half_spoiled_days`). One more vessel is one more entry.
+#
 # READ ON 29 DECEMBER 2026
 #   Manitoba   Manitoba Agriculture, "Water content and water activity", the least damp at which each kind of life grows:
 #              https://www.gov.mb.ca/agriculture/food-safety/education-resources/print%2Cwater-content-water-activity.html
@@ -298,3 +301,61 @@ knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_p
 fills = ["sealed_crock", "light_tin"]
 mark = "unchecked"
 source = "several hundred tins a minute, peeled by steam, about 1970: 7 hours a tonne"
+
+# ================================================================ what is made of it
+
+[[keeping]]
+key = "dried_fruit"
+of = [{ fruit = 1.0 }]
+ways = [{ by = ["dry"], vessels = ["sack"] }]
+benches = ["home"]
+liked = 0.6
+mark = "unchecked"
+source = "grapes, plums and dates spread on straw in the sun and turned, apples and pears sliced and strung up over the hearth or put into the bread oven when the bread is out. Of what people like in fresh fruit three fifths, a guess. Read: 3 lb of prunes, 4 of raspberries, 5 of loganberries make one dried (Caldwell), 8 of apples (Canada)"
+
+[[keeping]]
+key = "jam"
+of = [{ fruit = 1.0 }]
+ways = [{ by = ["boil"], vessels = ["crock", "sealed_crock"] }, { by = ["sugar", "boil"], vessels = ["crock", "sealed_crock"] }]
+benches = ["home", "by_hand", "by_machine", "quick_line"]
+liked = 0.6
+mark = "unchecked"
+source = "plum and apple butter, which is nothing but fruit boiled down in a copper for a day: five kilograms of plums to one (read of Polish and Austrian powidl), kept in stone pots for more than a year; and jam, a pound of sugar to a pound of fruit"
+
+[[keeping]]
+key = "bottled_fruit"
+of = [{ fruit = 1.0 }, { vegetables = 1.0 }]
+ways = [{ by = ["shut"], vessels = ["bottle", "tin", "light_tin"] }]
+knows = ["canning"]
+benches = ["home", "by_hand", "by_machine", "quick_line"]
+liked = 0.8
+mark = "unchecked"
+source = "Appert's way, without sugar: fruit has one boil in the closed bottle, peas an hour and a half to two hours and a half. Liked: a guess"
+
+[[keeping]]
+key = "pickled_vegetables"
+of = [{ vegetables = 1.0 }]
+ways = [{ by = ["sour"], vessels = ["tub", "cask"] }]
+benches = ["home"]
+liked = 0.8
+mark = "unchecked"
+source = "cabbage shredded and trodden down with salt, turnips, cucumbers: 2.25 to 2.5 kilograms of salt to a hundred, and three to six weeks until it is sour (Clemson University, https://hgic.clemson.edu/making-sauerkraut/). Liked: a guess"
+
+[[keeping]]
+key = "preserved_meat"
+of = [{ meat = 1.0 }, { fish = 1.0 }]
+ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["sack"] }, { by = ["smoke"], vessels = ["sack"] }]
+benches = ["home"]
+liked = 1.0
+mark = "unchecked"
+source = "bacon and ham, salt beef, salt herring, and for whoever has no salt strips dried in the smoke, as jerky and biltong are. Read: ten to fifteen pounds of salt to a hundred of pork, and a hundred of green pork are seventy-five of bacon (Jefferson's farm book, https://masshist.org/thomasjeffersonpapers/doc?id=farm_78, both read in a summary)"
+
+[[keeping]]
+key = "canned_food"
+of = [{ meat = 0.4, vegetables = 0.35 }, { fish = 1.0, vegetable_oil = 0.09 }]
+ways = [{ by = ["shut"], vessels = ["bottle", "tin", "light_tin"] }]
+knows = ["canning"]
+benches = ["by_hand", "by_machine", "quick_line"]
+liked = 1.0
+mark = "unchecked"
+source = "stews, and sardines and salmon in oil; for ships and armies first. Broth makes up the weight"
