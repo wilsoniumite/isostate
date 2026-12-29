@@ -541,6 +541,14 @@ pub fn unpaid(look: &Look, who: Party) -> f64 {
     look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| !matches!(d.terms, books::Terms::Loan { .. } | books::Terms::Trust { .. })).map(|d| d.behind.to_f64()).sum()
 }
 
+/// Pounds that stand on a works, beyond the coin that lies there for them: its loans, what it had on trust, and what its hands and landlords wait for. All of it goes along with the
+/// works, whoever has it.
+pub fn stands_on(look: &Look, id: WorksId, w: &Workplace) -> f64 {
+    let who = Party::Works(id);
+    let owes = unpaid(look, who) + look.books.owes(who).into_iter().map(|d| owed(look, d)).sum::<f64>();
+    (owes - w.free(look)).max(0.0)
+}
+
 /// Pounds still owed on a loan.
 pub fn owed(look: &Look, deal: DealId) -> f64 {
     match &look.books.deal(deal).terms {

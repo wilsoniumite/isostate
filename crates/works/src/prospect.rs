@@ -774,7 +774,8 @@ fn ways_to(eye: &Eye, place: &Place, good: GoodId) -> Vec<Way> {
 pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Option<Prospect> {
     let look = eye.look;
     let w = &eye.all.works[id];
-    let asked = w.for_sale?.to_f64();
+    // Its debts come along, and are part of the price. Where they are more than is asked they are the price.
+    let costs = w.for_sale?.to_f64().max(crate::market_day::stands_on(look, id, w));
     let n = (0..w.lines.len()).filter(|n| w.lines[*n].main(look.facts) == w.good).min_by(|a, b| w.lines[*a].sum.each.total_cmp(&w.lines[*b].sum.each))?;
     let line = &w.lines[n];
     plant_for(look, w.town, line.recipe)?;
@@ -822,7 +823,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         parts: sum.parts,
         cartage: 0.0,
         // With the engine, the servers or the coach that it lacks.
-        bill: asked + mending + machine::still_to_buy(look, w.town, line, &sum.helps)?,
+        bill: costs + mending + machine::still_to_buy(look, w.town, line, &sum.helps)?,
         ground: 0.0,
         rooms: 0.0,
         stock: sum.each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK),

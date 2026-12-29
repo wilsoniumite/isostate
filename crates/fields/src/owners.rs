@@ -384,8 +384,8 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
     let lacks = (needs - tf.barns).min(tf.barns * 0.1 + 2.0);
     if tf.barns_rising || lacks < 0.5 || lacks < needs * 0.02 { return; }
     let Some(bill) = cost::build(look, town, build, lacks as f64) else { return };
-    // Without a roof over it a harvest is worth a good part less.
-    let a_year = tf.rent.max(0.0) as f64 * look.given(&BARN_HA) * lacks as f64 * 0.5 + bill.upkeep;
+    // Without a roof over it a harvest is worth a good part less, and the roof has to be kept.
+    let a_year = tf.rent.max(0.0) as f64 * look.given(&BARN_HA) * lacks as f64 * 0.5 - bill.upkeep;
     if a_year < bill.coin * prices::patience(look, tf.key) * 0.5 || coin * 0.3 < bill.coin * 0.2 { return; }
     tf.barns_rising = true;
     out.call(Call::Build(Box::new(Plan {
