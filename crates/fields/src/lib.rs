@@ -422,6 +422,9 @@ impl Part for Fields {
         }
         drop(step);
         let step = base::watch!("hear/fields/calls");
+        // Those of yesterday's land first: what comes today belongs to those who will be named tomorrow.
+        let along: Vec<held::Goes> = done.calls.iter().filter_map(|c| if let Call::Along { from, to, town, share } = c { Some(held::Goes { from: *from, to: *to, town: *town, share: *share }) } else { None }).collect();
+        held::along(self, look, &along);
         for call in &done.calls {
             match call {
                 Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, &mut leases, tray),
@@ -436,10 +439,7 @@ impl Part for Fields {
                 }
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
-                Call::Along { from, to, town, share } => {
-                    held::along(self, *from, *to, *town);
-                    places::come(self, look, *from, *to, *town, *share);
-                }
+                Call::Along { from, to, town, share } => places::come(self, look, *from, *to, *town, *share),
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),

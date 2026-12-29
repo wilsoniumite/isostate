@@ -23,10 +23,13 @@ pub(crate) struct Today {
     /// Of those who live in the villages of each town, the share who live from a trade, a desk or a
     /// business: its smiths, weavers and innkeepers.
     pub crafts: Vec<f64>,
-    /// People who live out on each tract, by `[farm, works]`, as it stands on the board
-    /// (`Board::live`). There are as many of them as there are people in the villages, and
-    /// never as many as the fields could do with.
+    /// People who live out on each tract, by `[farm, works]`, as they were counted there and as it stands on the board
+    /// (`Board::live`).
     pub live: Table<TractId, [f32; 2]>,
+    /// The same people where they would live if everybody lived by his work ([`who_works_where`]). Whoever wants to know where beds are lacking asks for these.
+    pub work_for: Table<TractId, [f32; 2]>,
+    /// By town, as far as somebody has asked today.
+    beds: Vec<OnceLock<Beds>>,
     /// Groups by town, and where each town's begin.
     groups: Vec<(TownId, GroupId)>,
     starts: Vec<usize>,
@@ -170,8 +173,9 @@ impl Today {
         let country: Vec<f64> = out.iter().zip(&kinds).map(|(o, k)| o.iter().zip(k).map(|(o, n)| *o as f64 * n).sum()).collect();
         let of_trade = |o: &[f32; board::LIVINGS.len()], k: &[f64; board::LIVINGS.len()]| crate::founders::KEEPERS.iter().map(|l| o[*l as usize] as f64 * k[*l as usize]).sum::<f64>();
         let crafts: Vec<f64> = out.iter().zip(&kinds).zip(&country).map(|((o, k), all)| of_trade(o, k) / all.max(1.0)).collect();
-        let live = who_lives_where(me, look, &sited, &country, hands);
-        let mut today = Today { heads, out, country, crafts, live, groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| Default::default()).collect(), stuff: (0..n).map(|_| Default::default()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
+        let farms = on_farms(me, look);
+        let (live, work_for) = (who_lives_where(me, look, &sited, &farms), who_works_where(me, look, &sited, &country, hands));
+        let mut today = Today { heads, out, country, crafts, live, work_for, beds: (0..n).map(|_| Default::default()).collect(), groups, starts, rising, on_street, begun, still_take: (0..n).map(|_| Default::default()).collect(), stuff: (0..n).map(|_| Default::default()).collect(), late, wares, sited, common: common_trade(look), usual_hour: None, offers: Arc::clone(&me.offers) };
         let (mut paid, mut people) = (0.0, 0.0);
         for (id, _) in me.towns.iter().filter(|(id, t)| t.stands() && posted(look, *id)) {
             let Some(hour) = today.hour(look, id) else { continue };
@@ -183,6 +187,9 @@ impl Today {
         today.usual_hour = (people > 0.0).then(|| paid / people);
         today
     }
+
+    /// Where in a town there are more beds than work, and where more work than beds. Asked for by all who build there on one day.
+    pub fn beds(&self, me: &Towns, town: TownId) -> &Beds { self.beds[town.index()].get_or_init(|| Beds::of(self, me, &me.towns[town].tracts)) }
 
     pub fn offers(&self, look: &Look, tract: TractId) -> Place { self.offers.to(look.land, tract) }
 
@@ -279,6 +286,37 @@ impl Today {
     }
 }
 
+/// Of the land of a town, who has his work where there is no bed for him.
+pub(crate) struct Beds {
+    /// People who live in each village and on the farms round it beyond those for whom its fields have work; below nought those who are lacking.
+    pub over: BTreeMap<VillageId, f64>,
+    /// People for whom there is work on each tract and no bed near it: neither in the village whose fields they are, nor on the farm. Whoever works next to a town may sleep there.
+    pub none: Vec<(TractId, f64)>,
+}
+
+impl Beds {
+    fn of(today: &Today, me: &Towns, tracts: &[TractId]) -> Beds {
+        let place = |t: TractId| me.belongs.get(t).copied().flatten();
+        let (mut over, mut work): (BTreeMap<VillageId, f64>, BTreeMap<VillageId, f64>) = Default::default();
+        for t in tracts {
+            let Some(v) = place(*t) else { continue };
+            let there = on(&today.work_for, *t);
+            *work.entry(v).or_default() += there;
+            *over.entry(v).or_default() += on(&today.live, *t) - there;
+        }
+        let none = |t: TractId| match place(t) {
+            Some(v) if me.villages[v].market.is_some() => 0.0,
+            Some(v) => on(&today.work_for, t) * (-over[&v]).max(0.0) / work[&v].max(1e-9),
+            None => (on(&today.work_for, t) - on(&today.live, t)).max(0.0),
+        };
+        let none = tracts.iter().map(|t| (*t, none(*t))).collect();
+        Beds { over, none }
+    }
+}
+
+/// Everybody on a tract, whatever he lives from.
+fn on(all: &Table<TractId, [f32; 2]>, t: TractId) -> f64 { all.get(t).map_or(0.0, |l| (l[0] + l[1]) as f64) }
+
 /// Hands that the fields ask for, by the town they sell in.
 fn hands_in_fields(me: &Towns, look: &Look) -> Vec<f64> {
     let mut hands = vec![0.0f64; me.towns.len()];
@@ -288,44 +326,48 @@ fn hands_in_fields(me: &Towns, look: &Look) -> Vec<f64> {
     hands
 }
 
-/// One pass over all tracts, so that nobody who adds up the people of a country has to go
-/// through all works for each of them.
+/// Everybody where he was counted ([`crate::villages::housed`]): in the lanes of a village and round it without a roof where the village lies, and in
+/// the houses on the farms where those stand.
 ///
-/// Whoever lives in the villages lives from something: from a pit or a works out there, if one
-/// stands on the tract, and otherwise from the fields, at the plough or at the anvil. The work
-/// that the fields ask for only says where they are. How many they are says the count: after a
-/// bad year there are fewer people than the fields could do with.
-fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64], hands: Vec<f64>) -> Table<TractId, [f32; 2]> {
+/// Whoever lives in a village lives from something: from a pit or a works out there, if one stands next to it, and otherwise from the fields, at the plough or at
+/// the anvil.
+fn who_lives_where(me: &Towns, look: &Look, sited: &[Sited], farms: &[(TractId, f64)]) -> Table<TractId, [f32; 2]> {
     let feeds = look.given(&HEADS_A_HAND);
-    // Those who live in houses on the farms are where these stand; the rest of a town's country people are
-    // shared out by the work in the fields.
-    let farms = on_farms(me, look);
-    let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
-    // By town: hands its fields ask for, and heads that live from works out in the country.
-    let mut there: Vec<[f64; 2]> = hands.into_iter().map(|h| [h, 0.0]).collect();
-    let mut settled = vec![0.0f64; me.towns.len()];
-    for (id, n) in &farms { if let Some(t) = me.sells.get(*id).copied().flatten() { settled[t.index()] += n; } }
-    let out = |s: &&Sited| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate));
-    for s in sited.iter().filter(out) { there[s.town.index()][1] += s.hands as f64 * feeds; }
-    let of = |t: TownId| {
-        let ([hands, works], all) = (there[t.index()], country[t.index()]);
-        (((all - works - settled[t.index()]).max(0.0) / hands.max(1.0e-9)) as f32, (all / works.max(1.0)).min(1.0))
-    };
-    for s in sited.iter().filter(out) {
-        if let Some(l) = live.get_mut(s.tract) { l[1] += (s.hands as f64 * feeds * of(s.town).1) as f32; }
+    let mut of_works: BTreeMap<VillageId, f64> = BTreeMap::new();
+    for s in sited.iter().filter(|s| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate))) {
+        if let Some(v) = me.belongs.get(s.tract).copied().flatten() { *of_works.entry(v).or_default() += s.hands as f64 * feeds; }
     }
-    let each: Vec<f32> = (0..me.towns.len()).map(|t| of(TownId::new(t)).0).collect();
-    live.rows_mut().par_iter_mut().zip(look.board.tracts.rows()).enumerate().with_min_len(1024).for_each(|(i, (l, line))| {
+    let mut live: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
+    // Until the houses of the first day stand on the farms the plan is all that is known of them.
+    let laid = !farms.is_empty();
+    for (id, v) in me.villages.iter().filter(|(_, v)| v.stands()) {
+        let n = if laid { v.people + v.roofless } else { v.everybody() } as f64;
+        let works = of_works.get(&id).copied().unwrap_or(0.0).min(n);
+        if let Some(l) = live.get_mut(v.tract) { *l = [l[0] + (n - works) as f32, l[1] + works as f32]; }
+    }
+    for (id, n) in farms { if let Some(l) = live.get_mut(*id) { l[0] += *n as f32; } }
+    live
+}
+
+/// The same people where they would live if everybody lived by his work: those of a pit or a works out there where that stands, and all others by the hands that the fields of
+/// each tract ask for in a year, the smith and the weaver among the ploughmen for whom they work. How many people there are says the count: after a bad year there are fewer than
+/// the fields could do with.
+fn who_works_where(me: &Towns, look: &Look, sited: &[Sited], country: &[f64], hands: Vec<f64>) -> Table<TractId, [f32; 2]> {
+    let feeds = look.given(&HEADS_A_HAND);
+    let mut work: Table<TractId, [f32; 2]> = Table::filled(look.land.tracts.len(), [0.0; 2]);
+    let out = |s: &&Sited| me.towns.get(s.town).is_some_and(|t| t.is_out(s.gate));
+    let mut of_works = vec![0.0f64; me.towns.len()];
+    for s in sited.iter().filter(out) { of_works[s.town.index()] += s.hands as f64 * feeds; }
+    for s in sited.iter().filter(out) {
+        let there = (country[s.town.index()] / of_works[s.town.index()].max(1.0)).min(1.0);
+        if let Some(l) = work.get_mut(s.tract) { l[1] += (s.hands as f64 * feeds * there) as f32; }
+    }
+    let each: Vec<f32> = (0..me.towns.len()).map(|t| ((country[t] - of_works[t]).max(0.0) / hands[t].max(1.0e-9)) as f32).collect();
+    work.rows_mut().par_iter_mut().zip(look.board.tracts.rows()).enumerate().with_min_len(1024).for_each(|(i, (l, line))| {
         if line.hands <= 0.0 { return; }
         if let Some(t) = me.sells.get(TractId::new(i)).copied().flatten() { l[0] = line.hands * each[t.index()]; }
     });
-    for (id, n) in &farms { if let Some(l) = live.get_mut(*id) { l[0] += *n as f32; } }
-    // Where no field is worked they are still at home.
-    for (_, v) in me.villages.iter().filter(|(_, v)| v.stands() && v.people > 0) {
-        let Some(t) = me.sells.get(v.tract).copied().flatten().filter(|t| there[t.index()] == [0.0; 2]) else { continue };
-        if let Some(l) = live.get_mut(v.tract) { l[0] += (v.people as f64).min((country[t.index()] - settled[t.index()]).max(0.0)) as f32; }
-    }
-    live
+    work
 }
 
 /// Heads that live in the houses on the farms, by tract: as many to a room as those who hold them have on the

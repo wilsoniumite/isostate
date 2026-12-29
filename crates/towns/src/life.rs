@@ -328,7 +328,9 @@ impl Towns {
         tray.call(Call::TownGone { town: id, into });
         if let Some(into) = into {
             for tract in self.towns[id].tracts.clone() {
-                let to = next(self, tract).unwrap_or(into);
+                // A village goes as one, with its fields.
+                let asked = self.belongs.get(tract).copied().flatten().map_or(tract, |v| self.villages[v].tract);
+                let to = next(self, asked).unwrap_or(into);
                 // For all the land of a town that ends it is said here where it sells now
                 // (treaty 2). Whoever farms it may choose another market on a day of his own.
                 self.move_tract(look.land, tract, to, tray);

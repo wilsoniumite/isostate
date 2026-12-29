@@ -535,8 +535,9 @@ pub(crate) fn asked_for<'a>(me: &Towns, look: &Look<'a>, today: &Today, town: To
     let (g, land) = (look.givens, look.land);
     let tracts = &me.towns[town].tracts;
     // Those of a pit or a mill out here as well as those of the fields.
-    let live = |t: &TractId| today.live.get(*t).map_or(0.0, |l| l.iter().map(|h| *h as f64).sum::<f64>());
-    let id = tracts[luck.pick(&tracts.iter().map(live).collect::<Vec<f64>>())?];
+    let live = |t: &TractId| today.work_for.get(*t).map_or(0.0, |l| l.iter().map(|h| *h as f64).sum::<f64>());
+    let none = &today.beds(me, town).none;
+    let id = luck.pick(&none.iter().map(|n| n.1).collect::<Vec<f64>>()).map(|n| none[n].0).or_else(|| Some(tracts[luck.pick(&tracts.iter().map(live).collect::<Vec<f64>>())?]))?;
     let (tract, hands) = (&land.tracts[id], live(&id) / g.get(&HEADS_A_HAND));
     let at = tract.middle;
     const LOOKS_M: f64 = 3000.0;

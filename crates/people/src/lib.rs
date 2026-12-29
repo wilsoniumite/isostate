@@ -656,11 +656,9 @@ impl Part for People {
                     if let Some(g) = self.group_mut(id) { roofs::built(look, g, what, matches!(call, Call::Built { .. })); }
                 }
                 Call::District { tract, from: Some(from), to } => {
-                    let hands = look.board.tracts.get(*tract).map_or(0.0, |t| t.hands as f64);
-                    let people = look.board.live.get(*tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
                     match moved.iter_mut().find(|m| m.from == *from && m.to == *to) {
-                        Some(m) => (m.hands, m.people) = (m.hands + hands, m.people + people),
-                        None => moved.push(passing::Moved { from: *from, to: *to, hands, people }),
+                        Some(m) => m.tracts.push(*tract),
+                        None => moved.push(passing::Moved { from: *from, to: *to, tracts: vec![*tract] }),
                     }
                 }
                 // Whoever it was lent by has it in his own ledger from today.
@@ -702,7 +700,7 @@ impl Part for People {
             }
         }
         // Where the town itself goes all that is left of it goes at once.
-        moved.retain(|m| (m.hands > 0.0 || m.people > 0.0) && !ended.contains(&(m.from, Some(m.to))));
+        moved.retain(|m| !ended.contains(&(m.from, Some(m.to))));
         let known = self.towns.len();
         self.later = moved.extract_if(.., |m| m.to.index() >= known).collect();
         if !moved.is_empty() {

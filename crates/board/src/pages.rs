@@ -143,10 +143,11 @@ pub struct Board {
     /// The two nearest markets of every tract. Swept afresh now and then; each farm reads
     /// it on its own day.
     pub reach: Arc<Table<TractId, ways::Reaching>>,
-    /// Who lives out in the country, tract by tract: those who live from its fields, with the
-    /// smiths and weavers of the villages among them, and those who live from a pit or a works
-    /// that stands there. All tracts of a town together are its [`TownLine::country`]. Whoever
-    /// asks who would come along with a piece of land asks this. By `towns`.
+    /// Who lives out in the country, tract by tract, as they were counted by their beds: those in the lanes of a village and those
+    /// out there without a roof where the village lies, and those on the farms where their houses stand; first those who live from the fields, with the
+    /// smiths and weavers of the villages among them, and then those who live from a pit or a works
+    /// that stands there. All tracts of a town together are its [`TownLine::country`]. How many hands its fields ask for is another question
+    /// ([`TractLine::hands`]). By `towns`.
     pub live: Table<TractId, [f32; 2]>,
     /// What a family could put up with its own hands on the land of each town, where its people hold
     /// ground and houses are lacking, the best first; and the houses that stand on its farms. By `towns`.

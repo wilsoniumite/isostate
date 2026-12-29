@@ -13,23 +13,24 @@
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
 //! ([`crate::memory::Coming`]).
 
-use crate::group::{Group, Kind};
+use crate::group::{Group, Kind, whole};
 use crate::kit::Kit;
 use crate::making::Bench;
 use crate::memory::{Days, Habits, Means, Parted, Sums};
-use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
+use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will, can_pass};
 use crate::{People, TAG_PASS};
 use base::*;
 use board::{Call, LivesOn, Look, Tray};
 use books::{BookAct, Deal, Leased, Terms, Why};
+use cost::Bed;
 use judging::Temper;
+use std::collections::BTreeMap;
 
 /// Not before their things are there, and nobody knows yet when that will be.
 pub(crate) const SOME_DAY: Day = Day(i32::MAX);
 
-/// Those who live on a piece of land when they do not live from it: the smiths and weavers of its
-/// villages. Landlords and masters stay with what is theirs.
-const COME_ALONG: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
+/// Those who go after their customers when these have a market of their own. A master stays with his shop, and nobody counts on him (`towns`, founders.rs).
+const AFTER_CUSTOM: [LivesOn; 2] = [LivesOn::Shopwork, LivesOn::Office];
 
 /// What one group gives to those of it who go: what stands in a book, and what does not.
 struct Part { pass: Pass, goes: Goes, share: f64 }
@@ -39,43 +40,31 @@ struct Part { pass: Pass, goes: Goes, share: f64 }
 struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, jobs: Vec<Parted>, known_since: Day }
 
 impl People {
-    /// Land sells in another town now, and whoever lives on it goes along: those who work it,
-    /// and the smiths and weavers of its villages, each kind in the measure in which it lives
-    /// out there. As many go as the board says live on it ([`board::Board::live`]), so a new
-    /// market has the people it was founded for.
+    /// Land sells in another town now, and whoever lives on it goes along, whatever he lives from: each group by the beds that it has there ([`cost::beds`]), in
+    /// the lanes of the villages that lie on it, in the houses on its farms, and out there without a roof.
     pub(crate) fn districts(&mut self, look: &Look, kit: &Kit, moved: &[Moved], tray: &mut Tray) {
-        let mut hands = vec![0.0f64; self.towns.len()];
-        for (_, t) in look.board.tracts.iter() {
-            if let Some(m) = t.market
-                && let Some(h) = hands.get_mut(m.index())
-            {
-                *h += t.hands as f64;
-            }
-        }
         let begun: Vec<TownId> = moved.iter().map(|m| m.to).filter(|t| self.towns.get(t.index()).is_some_and(|t| t.groups.is_empty())).collect();
+        // Of each group so large a part has gone this evening already: whoever goes to a second town goes out of those who are left.
+        let mut gone: BTreeMap<GroupId, f64> = BTreeMap::new();
         for m in moved {
             let (from, to) = (m.from, m.to);
             if from == to || self.towns.get(from.index()).is_none_or(|t| t.gone) || self.towns.get(to.index()).is_none_or(|t| t.gone) {
                 continue;
             }
-            let out = look.board.towns.get(from).map_or([0.0; board::LIVINGS.len()], |t| t.out);
-            // The board may count the tract with either town already.
-            let farms = m.hands / hands[from.index()].max(m.hands).max(1e-9);
-            // Whoever goes to a second town goes out of those who are left.
-            hands[from.index()] = (hands[from.index()] - m.hands).max(0.0);
-            let live_out = |of: &[LivesOn]| -> f64 { self.towns[from.index()].groups.iter().filter(|g| of.contains(&g.kind.lives)).map(|g| g.heads() as f64 * out[g.kind.lives as usize] as f64).sum() };
-            let others = ((m.people - live_out(&[LivesOn::Land]) * farms) / live_out(&COME_ALONG).max(1.0)).clamp(0.0, 1.0);
-            // Where a market has begun some of the old town's smiths and bakers go after those who bought of them (`towns`, `hands_for`, has
-            // counted on it).
-            let custom = if begun.contains(&to) { (m.people / self.towns[from.index()].groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0)).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM) } else { 0.0 };
+            let land = Ground::of(look, m);
+            // Where a market has begun some of the smiths and bakers in the old town's streets go after those who bought of them (`towns`, `hands_for`, has
+            // counted on it). Whoever has his shop in some other village has his customers there.
+            let custom = if begun.contains(&to) { (land.people / self.towns[from.index()].groups.iter().map(|g| g.heads() as f64).sum::<f64>().max(1.0)).min(1.0) * look.given(&cost::given::FOLLOWS_CUSTOM) } else { 0.0 };
             let mut parts = Vec::new();
             for g in self.towns[from.index()].groups.iter_mut() {
-                let part = match g.kind.lives {
-                    LivesOn::Land => farms,
-                    kind if COME_ALONG.contains(&kind) => { let there = others * out[kind as usize] as f64; there + (1.0 - there) * custom }
-                    _ => continue,
-                };
-                if part > 0.0 { parts.extend(cut(look, g, to, part)); }
+                // A master stays with his shop, which has its customers in the old market; and students are where their university is.
+                if matches!(g.kind.lives, LivesOn::Study | LivesOn::Business) { continue; }
+                let there = land.has(look, g);
+                let all = if custom > 0.0 && AFTER_CUSTOM.contains(&g.kind.lives) { there + in_the_streets(look, g) * custom } else { there };
+                let before = gone.entry(g.id).or_default();
+                let part = (all / (1.0 - *before).max(1e-9)).min(1.0);
+                *before = (*before + all).min(1.0);
+                if part > 0.0 { parts.extend(cut(look, g, to, part, &land)); }
             }
             // The town they leave adds up its people once a week, and the new one tomorrow. Until then
             // they would stand on both lines.
@@ -104,44 +93,129 @@ impl People {
     }
 }
 
+/// A piece of land that comes under another market, and who lives on it.
+struct Ground {
+    /// Its villages: lanes that belong to one of them go along.
+    villages: Vec<VillageId>,
+    /// People who were counted there.
+    people: f64,
+    /// Of all rooms on the farms of the town in which somebody lives, the part that stands there; of all its people without a roof the part that is there; and of all who live
+    /// on its land.
+    farms: f64,
+    open: f64,
+    country: f64,
+}
+
+impl Ground {
+    fn of(look: &Look, m: &Moved) -> Ground {
+        let board = look.board;
+        let mut comes = vec![false; look.land.tracts.len()];
+        for t in &m.tracts { if let Some(c) = comes.get_mut(t.index()) { *c = true; } }
+        let live = |t: &TractId| board.live.get(*t).map_or(0.0, |l| (l[0] + l[1]) as f64);
+        // As it stood last night, when all of it was the old town's.
+        let lived = |t: TractId| look.land.tracts[t].homes.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * (h.count - h.empty.min(h.count)) as f64).sum::<f64>();
+        let all_farm = board.farm_homes.get(m.from).map_or(0.0, |h| (h.rooms - h.empty_rooms) as f64);
+        let farm: f64 = m.tracts.iter().map(|t| lived(*t)).sum();
+        let (mut villages, mut open, mut all_open) = (Vec::new(), 0.0, 0.0);
+        // The board has some of these villages under the new market already, and the one in which that is held under none.
+        for (id, v) in board.villages.iter().filter(|(_, v)| v.gone.is_none()) {
+            let goes = comes.get(v.tract.index()) == Some(&true);
+            if goes || v.town == Some(m.from) { all_open += v.roofless as f64; }
+            if goes { villages.push(id); open += v.roofless as f64; }
+        }
+        let people: f64 = m.tracts.iter().map(live).sum();
+        let country = board.towns.get(m.from).map_or(0.0, |t| t.country as f64);
+        let part = |of: f64, all: f64| if all > 0.0 { (of / all).min(1.0) } else { 0.0 };
+        Ground { villages, people, farms: part(farm, all_farm.max(farm)), open: part(open, all_open), country: part(people, country) }
+    }
+
+    fn lane(&self, look: &Look, street: StreetId) -> bool { look.board.lane_of.get(street).copied().flatten().is_some_and(|v| self.villages.contains(&v)) }
+
+    /// The part of a group that has its bed there.
+    fn has(&self, look: &Look, g: &Group) -> f64 {
+        let out = look.board.towns.get(g.kind.town).map_or(0.0, |t| t.out[g.kind.lives as usize].clamp(0.0, 1.0) as f64);
+        cost::beds(look, g.id).into_iter().map(|(bed, part)| part * match bed {
+            Bed::Street(s) => self.lane(look, s) as u8 as f64,
+            Bed::Farm => self.farms,
+            Bed::Open => self.open,
+            // With others who live as they do.
+            Bed::Lodged => if g.kind.lives == LivesOn::Land { self.farms } else { out * self.country },
+        }).sum::<f64>().min(1.0)
+    }
+}
+
+/// The part of a group that has its bed in the streets of its town, and not in the lanes on its land.
+fn in_the_streets(look: &Look, g: &Group) -> f64 {
+    let street = |s: StreetId| look.land.streets.get(s).is_some_and(|x| x.town == g.kind.town) && look.board.lane_of.get(s).copied().flatten().is_none();
+    cost::beds(look, g.id).into_iter().filter(|(bed, _)| matches!(bed, Bed::Street(s) if street(*s))).map(|b| b.1).sum()
+}
+
 /// Cuts a group in two. None if nobody goes.
-fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
+fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Option<Part> {
     let all = g.grown_ups().max(1);
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
-    let goes = g.gives(share, look);
+    let mut goes = g.gives(share, look);
+    // The houses on the farms go with the ground they stand on, and with whoever lives in them.
+    let farm: [f32; 2] = std::array::from_fn(|n| g.sums.roofs.farm[n] + goes.sums.roofs.farm[n]);
+    (goes.sums.roofs.farm, g.sums.roofs.farm) = (farm.map(|n| n * land.farms as f32), farm.map(|n| n * (1.0 - land.farms) as f32));
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
     g.days.touched = look.day;
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
-    let own = own_homes(look, g, to);
-    let homes = homes_of(look, g, &own, to, share);
-    let houses = own.into_iter().filter(|h| h.0 == to).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
-    let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
+    let own = own_homes(look, g, land);
+    let homes = homes_of(look, g, &own, land, share);
+    let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
+    let (deals, lets) = owned(look, g, share);
+    houses.extend(lets);
+    let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, deals, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, goes, share })
 }
 
-/// Houses in which a group lives as its own landlord, in the streets and lanes of its town and of another.
-fn own_homes(look: &Look, g: &Group, to: TownId) -> Vec<(TownId, StreetId, land::Houses)> {
-    let here = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none() && (s.town == to || s.town == g.kind.town));
-    look.land.houses_of(g.party()).into_iter().filter_map(|id| Some((id, here(&id)?))).flat_map(|(id, s)| s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0).map(move |h| (s.town, id, *h))).collect()
+/// What a group has out in the rent of fields, in shares, in loans and in houses in which others live: whoever goes has as large a part of that as of its coin, and is paid from afar
+/// where it lies elsewhere, like whoever stays. Nobody has written down which of its families it is whose field or whose loan that is. But not the shops in which some of them work.
+fn owned(look: &Look, g: &Group, share: f64) -> (Vec<(DealId, f32)>, Vec<SomeHouses>) {
+    let luck = look.luck(g.key, "what goes along");
+    let deals = look.books.is_owed(g.party()).into_iter().enumerate().filter_map(|(n, id)| {
+        let d = look.books.deal(id);
+        if d.ended.is_some() || !can_pass(&d.terms) || g.holds.shops.iter().any(|s| s.deal == id) { return None; }
+        match d.terms {
+            Terms::Lease { .. } => Some((id, share as f32)),
+            _ => luck.nth(n as i64).happens(share).then_some((id, 1.0)),
+        }
+    }).collect();
+    let mut houses = Vec::new();
+    for street in look.land.houses_of(g.party()) {
+        let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
+        for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
+            let count = whole(h.for_others() as f64 * share, luck.why("houses").nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.for_others());
+            if count > 0 { houses.push(SomeHouses { street, build: h.build, built: h.built, count, home: None }); }
+        }
+    }
+    (deals, houses)
+}
+
+/// Houses in which a group lives as its own landlord, and whether they stand on the land that goes.
+fn own_homes(look: &Look, g: &Group, land: &Ground) -> Vec<(bool, StreetId, land::Houses)> {
+    let here = |s: StreetId| look.land.streets.get(s).filter(|s| s.gone.is_none());
+    look.land.houses_of(g.party()).into_iter().filter_map(|id| Some((id, land.lane(look, id), here(id)?))).flat_map(|(id, goes, s)| s.houses.iter().filter(|h| h.owner == g.party() && h.own > 0).map(move |h| (goes, id, *h))).collect()
 }
 
 /// The rooms of those who go. Nobody leaves his bed because his field sells its corn elsewhere from today:
 /// they rent on in the lane where they have lived, until the lease is over. A lane that comes along brings
 /// all its tenants, and those who live there in a house of their own; of the leases in the other lanes so many go with
 /// them as they still need. Who owns the house he lives in is among those who stay, if it does.
-fn homes_of(look: &Look, g: &Group, own: &[(TownId, StreetId, land::Houses)], to: TownId, share: f64) -> Vec<DealId> {
+fn homes_of(look: &Look, g: &Group, own: &[(bool, StreetId, land::Houses)], land: &Ground, share: f64) -> Vec<DealId> {
     let mut all: Vec<(DealId, f64, bool)> = g.holds.leases.iter().filter_map(|id| {
         let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = look.books.deal(*id).terms else { return None };
-        Some((*id, rooms as f64, look.land.streets.get(street).is_some_and(|s| s.town == to)))
+        Some((*id, rooms as f64, land.lane(look, street)))
     }).collect();
     all.sort_by_key(|l| l.0);
     let sum = |comes: bool| all.iter().filter(|l| l.2 == comes).map(|l| l.1).sum::<f64>();
     let (comes, stays) = (sum(true), sum(false));
-    let own = |town: TownId| own.iter().filter(|h| h.0 == town).map(|(.., h)| cost::rooms_in(look.facts, h.build, h.storeys) * h.own as f64).sum::<f64>();
-    let (own_comes, own_stays) = (own(to), own(g.kind.town));
+    let own = |goes: bool| own.iter().filter(|h| h.0 == goes).map(|(.., h)| cost::rooms_in(look.facts, h.build, h.storeys) * h.own as f64).sum::<f64>();
+    let (own_comes, own_stays) = (own(true), own(false));
     let part = ((share * (comes + stays + own_comes + own_stays) - comes - own_comes) / stays.max(1e-9)).clamp(0.0, 1.0);
     // Leases are not cut in two: one goes when so much is due.
     let mut due = 0.0;

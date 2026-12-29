@@ -67,14 +67,9 @@ pub(crate) struct Pass {
     pub why: PassWhy,
 }
 
-/// Land that comes under another town: hands at work on its fields, and people who live there.
-#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
-pub(crate) struct Moved {
-    pub from: TownId,
-    pub to: TownId,
-    pub hands: f64,
-    pub people: f64,
-}
+/// Land that comes under another town.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub(crate) struct Moved { pub from: TownId, pub to: TownId, pub tracts: Vec<TractId> }
 
 /// So many houses of one row of a street.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
