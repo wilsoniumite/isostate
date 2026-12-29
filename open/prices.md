@@ -25,7 +25,6 @@ How a price comes about, runs away or is told; goods on trust; who knows what a 
 * **A bill runs 60 to 180 days in 1990 as in 1750** | `cost/given.rs`, `TRUST_DAYS` | small | read in the code, 28 Dec | on_credit
 * **A seller takes half of what a plant cost for something to hold on to; the bank reckons what it would bring, often a few pounds** | `works/trust.rs` (`PLANT_SEEN`), `banks/worth.rs` | small | from the report | on_credit
 * **The hours on the way to another town's stalls are in the sum and are taken off nobody's day** | `people/journeys.rs`, `week` | small | read in the code | few_markets
-* **The price of those who went without still holds bids of merchants who would carry the thing off** | `market/meet.rs`, `in_earnest`; read by `building/traffic.rs`, `offered` | small | read in the code; `use_offer` has users alone | gaps_close
 * **The real wage is held against the first year of the same run, so two runs cannot be compared by it** | `people/living.rs`, `First` | small | 1900 and 1990, planet 7 | bread_moves
 * **An hour buys perhaps 12 in 100 less on planet 5 since the echo is gone: wages fell with bread, other prices did not** | `people/living.rs` | small | `real_wage`, lucks 2 to 5, t -1.5: may be luck | no_echo
 * **No figure from life says how far prices lay apart between towns** | `comparison/reading/markets.md` | wish | wanted before gaps are fitted | carts_and_horses

@@ -37,11 +37,16 @@
 //! * the prices go on the board (`put_worth`, `put_dug`, `put_made`) and everybody is asked (`asks`);
 //! * the year goes some times round its ring (`usual`): what is bought has to be made, that takes hours, those who have the hours are
 //!   paid for them, and buy;
-//! * what there is too little of grows dearer and what lies over cheaper. With that go the rents, what an hour of rest is worth, the year of work, and
-//!   how old the people are, who marry and die by how they live.
+//! * what is made costs the work, the waiting and what goes into it. What comes off the land fetches as much as makes its farmers grow what is wanted of it: one farmer in
+//!   five is asked in each turn, by the rule by which he thinks on every other evening, and what there is too little of grows dearer and what there is too much of cheaper, never by more than a
+//!   fifth at once. What the ground is let for is what it then leaves. What falls off beside something else, is dug, caught or felled is as dear as makes enough of it;
+//! * between the towns a tonne off the land is dearer where the country round about does not feed them, and by no more than the way costs;
+//! * with that go what an hour of rest is worth, the year of work, and how old the people are, who marry and die by how they live.
 //!
-//! **It stands still** when for three turns running all of that has moved by less than a twentieth (`CLOSE`). Where it does not within `TRIED` turns the last one
-//! is taken, and nobody says so. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
+//! **It stands still** when, while every farmer was asked once, everything off the land was grown to a seventh as it was wanted, by worth, too much counting like too
+//! little, and all else had moved by less than a twentieth (`STILL`, `CLOSE`). So a country in which people would have to go without bread that they could pay for is not through. That
+//! takes some thirty turns. Where it does not come within `TRIED` the last one
+//! is taken, and [`board::Past::off`] says how far off it was. Then the prices are held, the ring goes round until who does what agrees with them, and it is written down: a
 //! [`board::TownYear`] for each town.
 //!
 //! # The evening, in five rounds ([`Evening::round`])

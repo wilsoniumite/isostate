@@ -8,8 +8,7 @@
 use crate::{Eve, Evening};
 use base::*;
 use board::{Happening, Opening, Tray};
-use building::{Pair, Since};
-use facts::Travels;
+use building::{Since, Traffic, Went};
 use land::SiteUse;
 use ways::{WayAct, WayDone};
 
@@ -80,24 +79,21 @@ impl Eve<'_> {
     /// What goes between the towns by the plan of the first day, and how much of it there was in each year
     /// before.
     fn years_of_traffic(&self, opening: &Opening) -> Since {
-        let mut pairs: std::collections::BTreeMap<(TownId, TownId), [f64; 4]> = Default::default();
+        let mut went: Vec<Went> = Vec::new();
         for (t, year) in opening.year.iter().enumerate() {
             let to = TownId::new(t);
             for (good, from, much) in &year.comes {
                 let g = &self.facts.goods[*good];
                 let (tonnes, coin) = (much * g.weight_t, much * self.board.wares[(to, self.facts.find.good_ware[*good])].price.map_or(0.0, Price::to_f64));
-                let row = pairs.entry((to.min(*from), to.max(*from))).or_default();
-                (row[0], row[1]) = (row[0] + tonnes, row[1] + coin);
-                if matches!(g.travels, Travels::Pipe | Travels::Tank) { (row[2], row[3]) = (row[2] + tonnes, row[3] + coin); }
+                went.push(Went { a: to.min(*from), b: to.max(*from), good: *good, tonnes: tonnes as f32, coin: coin as f32 });
             }
         }
-        let list = |n: usize| pairs.iter().filter(|(_, x)| x[n] > 0.0).map(|((a, b), x)| Pair { a: *a, b: *b, tonnes: x[n] as f32, coin: x[n + 1] as f32 }).collect();
         let last = opening.past.people.last().copied().unwrap_or(1.0).max(1.0);
         // Trade grew by the root and a half of the people: twice as many send nearly three times as much.
         let scale = opening.past.people.iter().map(|p| maths::pow((p / last).min(1.0), 1.5)).collect();
         let until = opening.beginning.as_of();
         let roads = (calendar::FIRST_YEAR..=until).map(|y| state::set_by(&self.facts, &self.givens, "law.roads", y).unwrap_or(0.0) as u8).collect();
-        Since::new(opening.past.ideas.clone(), scale, roads, list(0), list(2), until)
+        Since::new(opening.past.ideas.clone(), scale, roads, Traffic::by_good(went), until)
     }
 }
 

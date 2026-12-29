@@ -3,7 +3,6 @@
 What opens in 1800 to 2020 and what becomes of it. Whoever mends one of these lives 1900 and 1990 beside 1750.
 
 * **A country of 1990 lives to 62 in its first year and to 49 in its fifth, and more than half of the works are gone** | `works/week.rs`; `first_day/usual.rs` | broken | small region of planet 7, luck 1 | bold_founders, late_works
-* **The search for the rent does not see bare fields while one crop lacks ground, so too much lies under the plough** | `fields/open.rs`, `as_wanted`, `lacking` | broken | planet 7, 1900: 0.49 hectares a head, 0.28 sown | first_bread
 * **The whole region of planet 1 starves from 1900: a third of its corn is left in June, and it reaps in October** | `first_day/usual.rs`, `fields/open.rs` | broken | `iso-run food --number 1 --from 1900`, luck 1: 1.60 of 1.69 million left | first_bread
 * **The plan of 1900 feeds people on sugar, oil and tins, and they live on corn** | `facts/people/wants.toml`, `stirs_in`; `people/usual.rs` | broken | 0.42 of what a head eats is oil and sugar, in 1750 0.35 | first_bread
 * **The first prices leave out the way to town, market and shop, so tins, fruit and greens cost a fifth of what they did** | `first_day/usual.rs`, `cost/` | broken | plan of 1900 beside Britain about 1904, from memory | first_bread

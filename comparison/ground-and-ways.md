@@ -40,7 +40,7 @@ Do not pick factors to close the gap. Print both columns side by side, and look 
 
 **A yard between two steps.** The finder asks what ground costs only at the two ends of each step, and a step can be 280 m for a railway. So it can hop over a yard unseen. The next stage usually does see it, and gives up: "no line", though a few metres to the side would do.
 
-**Canals.** Nobody digs the canal's own bed. Its bill says the digging "belongs to the ground", and the ground sees a level line and digs nothing: some 16 to 22 cubic metres a metre, most of what a canal is. A lock costs about a quarter of what Jessop paid in the 1790s. The two faults hide each other. Mend only the bed, and locks become cheap beside it and the endless flights return.
+**Canals.** Nobody digs the canal's own bed. Its bill says the digging "belongs to the ground", and the ground sees a level line and digs nothing: some 16 to 22 cubic metres a metre, most of what a canal is. A lock costs about a quarter of what Jessop paid in the 1790s. The two faults hide each other. Mend only the bed, and locks become cheap beside it and the endless flights return. Since 28 December 2026 the bed is dug, and the first canal that a company laid by itself had 29 locks on 49 km, 0.6 to the kilometre; the lock costs what it did.
 
 ## 3. How long a line takes
 

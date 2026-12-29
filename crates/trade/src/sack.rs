@@ -205,7 +205,7 @@ impl House {
         let thinks = self.habit.expects(&seen, paid).map(Price::to_f64);
         let worth = match (line.price, line.turned_away) {
             // Nobody sold it here, and somebody would have given so much for it.
-            (None, Some(_)) => goes_for(look, town, s.good, &line),
+            (None, Some(_)) => goes_for(&line),
             (Some(price), _) => thinks.or(Some(price.to_f64())),
             // Or it is new here, and somebody asks so much for the first of it.
             (None, None) => thinks.or(line.next.map(Price::to_f64)),
@@ -392,14 +392,6 @@ impl House {
             let how = if !trusted { market::NO_TRUST } else if full { market::COIN_FIRST } else { market::TRUST_FIRST };
             if most.is_some() || trusted {
                 let town = self.desks[w.desk as usize].town;
-                if let Ware::Good(good) = look.facts.wares[w.ware] {
-                    // As far as the coin goes, and at what it cost last week: that is how the board counts what was lacking.
-                    let l = line(look, town, w.ware);
-                    let at = l.price.or(l.going).or(l.slow).unwrap_or(w.steps[0].0);
-                    let would: f64 = w.steps.iter().filter(|s| s.0 >= at).map(|s| s.1.to_f64()).sum();
-                    let much = if trusted { would } else { would.min(most.to_f64() / at.to_f64().max(1e-9)) };
-                    out.events.push(crate::house::Event::Bids { town, good, much });
-                }
                 out.tray.bid(town, w.ware, Bid { who: self.party(), purse, store: Some(store), steps: w.steps, spend: most, days: how | market::TO_KEEP | market::TO_SELL, pledge: None });
             }
         }

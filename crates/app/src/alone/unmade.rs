@@ -103,14 +103,7 @@ fn vain(world: &World, town: TownId, good: GoodId, first: &[f64]) -> (f64, f64, 
     let lacks = l.lacking().to_f64();
     if lacks <= 0.0 { return (bought, 0.0, 0.0); }
     let cost = board.costs[(town, good)].cost.map_or(first[good.index()], Price::to_f64);
-    let part = match judging::would_pay(l.keenest(), l.was(Some(cost))) {
-        _ if cost <= 0.0 => 0.0,
-        // Somebody sells it here for less than it costs, and it is gone: whoever goes without would give at least the last price.
-        Some((pays, part)) if pays >= cost => part,
-        // A tenth of them would give so much, or more.
-        _ if l.turned_away.is_some_and(|p| p.to_f64() >= cost) => market::IN_EARNEST,
-        _ => 0.0,
-    };
+    let part = if cost > 0.0 { l.would_buy(cost) } else { 0.0 };
     (bought, lacks * cost * part, lacks * cost)
 }
 

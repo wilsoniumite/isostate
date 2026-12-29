@@ -4,7 +4,7 @@
 //! The books of the ground hold an outline and a year, and no more. What stands inside
 //! follows from what comes there: rails or water, people or tonnes, and how much of each.
 
-use super::around::{Around, Runs, all_of};
+use super::around::{Around, Runs, all_of, half_of};
 use super::course::Course;
 use super::given::DROPS_T;
 use super::index::Here;
@@ -332,6 +332,103 @@ fn water_side(here: &Here, site: &Site) -> Option<(Spot, Spot, f64)> {
     best.map(|(_, _, a, c)| (a, c, toward(a, c) - QUARTER))
 }
 
+/// How far the basin of a canal reaches out from its wharf, and how wide the walk round it is.
+const BASIN_M: f64 = 34.0;
+const WALK_M: f64 = 3.0;
+
+/// The basin in which a canal ends. No river runs there, so it lies before the side of the wharf that looks to the canal.
+pub(super) struct Basin {
+    pub ring: Ring,
+    /// The side at which boats lie, and which way is out from it over the water.
+    quay: [Spot; 2],
+    out: f64,
+    /// How high its water stands.
+    level: f32,
+    /// How far from the end of the canal its line leaves the basin, and where.
+    pub from_end_m: f64,
+    mouth: Spot,
+    /// Half the width of the canal's water.
+    half: f64,
+}
+
+/// None where no canal ends at a site, or something stands where the basin would lie.
+pub(super) fn basin(sight: &record::Sight, site: &Site) -> Option<Basin> {
+    let near = site.edge.bounds().grown(60.0);
+    let ends_here = |id: LinkId| {
+        let l = &sight.ways.links[id];
+        let canal = sight.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Canal);
+        let (first, last) = (*l.line.0.first()?, *l.line.0.last()?);
+        let far = [first.far(site.gate), last.far(site.gate)];
+        (canal && far[0].min(far[1]) < 60.0).then_some((id, far[1] < far[0], far[0].min(far[1])))
+    };
+    let (id, from_the_last, _) = sight.ways.links_in(&near, sight.day).into_iter().filter_map(ends_here).min_by(|a, b| a.2.total_cmp(&b.2).then(a.0.cmp(&b.0)))?;
+    let line = &sight.ways.links[id].line;
+    let long = line.length_m();
+    // As it is drawn, with its bends.
+    let course = Course::plain(sight, id)?;
+    let along = |m: f64| -> Option<Spot> { Some(course.at(if from_the_last { long - m } else { m }).0) };
+    if long < 6.0 * BASIN_M { return None; }
+    // The side that looks to where the canal comes from.
+    let comes_from = toward(site.edge.middle(), along(2.0 * BASIN_M)?);
+    let r = &site.edge.0;
+    let sides = (0..r.len()).map(|i| (r[i], r[(i + 1) % r.len()])).filter(|(a, c)| a.far(*c) >= 6.0);
+    let (a, c) = sides.min_by(|x, y| off(toward(x.0, x.1) - QUARTER, comes_from).abs().total_cmp(&off(toward(y.0, y.1) - QUARTER, comes_from).abs()))?;
+    let (angle, wide) = (toward(a, c), a.far(c).clamp(68.0, 120.0));
+    let out = angle - QUARTER;
+    let frame = Frame::new(a.toward(c, 0.5).step(out, BASIN_M / 2.0), angle);
+    let lies = |by: f64| frame.ring(Oblong::about(0.0, 0.0, wide + 2.0 * by, BASIN_M + 2.0 * by));
+    let ring = lies(0.0);
+    // Nobody digs one under his neighbour's house.
+    let all = lies(WALK_M + 2.0);
+    let taken = sight.land.sites_in(&all.bounds(), sight.day).into_iter().map(|s| &sight.land.sites[s]).any(|s| s.key != site.key && !matches!(s.what, land::SiteUse::Way(_)) && s.edge.overlaps(&all))
+        || sight.land.streets_in(&all.bounds(), sight.day).into_iter().any(|s| { let s = &sight.land.streets[s]; s.houses.iter().any(|h| h.count > 0) && s.line.nearest(all.middle()).is_some_and(|n| n.2 < BASIN_M) });
+    if taken { return None; }
+    // It ends at the gate of the wharf. From there back it comes into the basin first, and then out of it.
+    let mut inside = (0..(4.0 * BASIN_M) as i32).map(f64::from).skip_while(|m| along(*m).is_some_and(|s| !ring.holds(s)));
+    let from_end_m = inside.find(|m| along(*m).is_some_and(|s| !ring.holds(s)))?;
+    let ground = ring.0.iter().chain([&frame.spot(0.0, 0.0)]).map(|s| sight.land.height(*s)).fold(f32::MIN, f32::max);
+    let v = BASIN_M / 2.0;
+    Some(Basin { quay: [frame.spot(-wide / 2.0, v), frame.spot(wide / 2.0, v)], out, level: ground + 0.2, from_end_m, mouth: along(from_end_m)?, ring, half: sight.facts.way_kinds.get(sight.ways.links[id].kind).map_or(7.0, |k| half_of(k, 1) * 0.7) })
+}
+
+/// Its water, and the walk round it, which the canal comes through.
+fn draw_basin(b: &mut Bench, k: &Basin) {
+    let half = k.half;
+    let r = &k.ring.0;
+    let middle = k.ring.middle();
+    let n = r.len();
+    let grown = |by: f64| -> Vec<Spot> { r.iter().map(|s| s.step(toward(middle, *s), by * maths::sqrt(2.0))).collect() };
+    b.taken.push((Ring(grown(WALK_M)), GroundInk::Dirt));
+    if !touches(b, r) { return; }
+    let tract = tract_of(b, middle);
+    floor(b, &k.ring, k.level, GroundInk::River, tract);
+    for i in 0..n {
+        let (p, q) = (r[i], r[(i + 1) % n]);
+        let (long, angle) = (p.far(q), toward(p, q));
+        let out = angle - QUARTER;
+        let f = Frame::new(p, angle);
+        let [at, aside] = f.uv(k.mouth);
+        // Where the canal comes in there is no walk.
+        let open = if aside.abs() < 3.0 && at > 0.0 && at < long { Some([(at - half).max(0.0), (at + half).min(long)]) } else { None };
+        let parts = match open { Some([a, c]) => vec![[0.0, a], [c, long]], None => vec![[0.0, long]] };
+        for [a, c] in parts {
+            if c - a < 0.5 { continue; }
+            let (pa, pc) = (p.step(angle, a), p.step(angle, c));
+            let (oa, oc) = (pa.step(out, WALK_M), pc.step(out, WALK_M));
+            let (fa, fc) = (oa.step(out, 2.0), oc.step(out, 2.0));
+            let top = k.level + 0.55;
+            let walk = [at_level(b, pa, top), at_level(b, pc, top), at_level(b, oc, top), at_level(b, oa, top)];
+            face(&mut b.shaped, &walk, GroundInk::Paving, tract, glam::Vec3::Y);
+            let wall = [at_level(b, pa, k.level - 0.1), at_level(b, pc, k.level - 0.1), at_level(b, pc, top), at_level(b, pa, top)];
+            let inward = glam::Vec3::new(-maths::cos(out) as f32, 0.0, maths::sin(out) as f32);
+            face(&mut b.shaped, &wall, GroundInk::Masonry, tract, inward);
+            let (ga, gc) = (b.ground(fa) - 0.2, b.ground(fc) - 0.2);
+            let bank = [at_level(b, oa, top), at_level(b, oc, top), at_level(b, fc, gc), at_level(b, fa, ga)];
+            face(&mut b.shaped, &bank, GroundInk::Grass, tract, glam::Vec3::Y);
+        }
+    }
+}
+
 fn water_level(b: &Bench, at: Spot, out: f64) -> f32 {
     (1..8).find_map(|k| afloat(b, at.step(out, 10.0 * k as f64))).unwrap_or_else(|| b.ground(at) - 1.0)
 }
@@ -354,9 +451,12 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let tonnes = sea.as_ref().map_or(0.0, |c| c.tonnes) + inland.as_ref().map_or(0.0, |c| c.tonnes);
     let load = sea.as_ref().or(inland.as_ref()).map_or(Load::Crates, |c| c.load);
 
-    if let Some((a, c, out)) = water_side(here, site) {
+    // Where no water is by nature it is the basin of a canal.
+    let dug = if water_side(here, site).is_none() && rising.is_none() { basin(here.sight, site) } else { None };
+    if let Some(k) = &dug { draw_basin(b, k); }
+    if let Some((a, c, out)) = water_side(here, site).or(dug.as_ref().map(|k| (k.quay[0], k.quay[1], k.out))) {
         let long = a.far(c);
-        let water = water_level(b, a.toward(c, 0.5), out);
+        let water = dug.as_ref().map_or_else(|| water_level(b, a.toward(c, 0.5), out), |k| k.level);
         // The wall of the quay, down into the water.
         let along = toward(a, c);
         let tract = tract_of(b, site.gate);
@@ -378,7 +478,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             yard.close(Oblong::about(u, v, cw * fit + 2.0, cw * fit + 2.0));
             Item::new(crane.clone(), at, out, of).turn(turn_of(own.nth(i as i64))).scaled(fit).level(level).risen(rising.unwrap_or(1.0)).put(b);
         }
-        if rising.is_none() && b.detail != Detail::Far { ships(b, here, site, [a, c], out, water, year, tonnes, load, sea.is_some(), boxes, of); }
+        if rising.is_none() && b.detail != Detail::Far { ships(b, here, site, [a, c], out, water, year, tonnes, load, sea.is_some(), boxes, dug.is_some(), of); }
         // A light where the open sea begins.
         if sea.is_some() && built < 1980 {
             let end = a.toward(c, if own.why("which end the light stands at").happens(0.5) { 0.02 } else { 0.98 }).step(out + maths::PI, 12.0);
@@ -428,7 +528,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
 /// Ships alongside, as many as a harbour with so much trade has in it, and no longer than
 /// its quay.
 #[allow(clippy::too_many_arguments)]
-fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, water: f32, year: i32, tonnes: f64, load: Load, at_sea: bool, boxes: bool, of: Thing) {
+fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, water: f32, year: i32, tonnes: f64, load: Load, at_sea: bool, boxes: bool, dug: bool, of: Thing) {
     let land = &here.sight.land;
     let long = quay[0].far(quay[1]);
     let narrow = here.sight.ways.links_in(&site.edge.bounds().grown(60.0), here.sight.day).into_iter().any(|l| here.sight.facts.way_kinds.get(here.sight.ways.links[l].kind).is_some_and(|k| k.medium == Medium::Canal && k.wide_m < 16.0));
@@ -438,7 +538,8 @@ fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, wat
         if load == Load::Liquid && year >= 1890 && i % 2 == 0 { return VehicleWhat::Tanker; }
         match (year, i % 3) { (..1900, 2) => VehicleWhat::Smack, (1900.., 2) if tonnes < 900.0 => VehicleWhat::Trawler, (..1870, _) => VehicleWhat::Sailer, (..1935, _) => VehicleWhat::Steamer, _ => VehicleWhat::MotorShip }
     };
-    let many = (tonnes / 250.0).ceil().clamp(if tonnes > 0.0 { 1.0 } else { 0.0 }, 5.0) as usize;
+    // A boat of sixteen tonnes lies there for as long as it takes to empty it.
+    let many = (tonnes / if dug { 20.0 } else { 250.0 }).ceil().clamp(if tonnes > 0.0 { 1.0 } else { 0.0 }, 5.0) as usize;
     let mut from = 6.0;
     for i in 0..many {
         let ship = PieceWhat::Vehicle(Vehicle { what: kind(i), decade: decade(year - 10), load });
@@ -449,7 +550,7 @@ fn ships(b: &mut Bench, here: &Here, site: &Site, quay: [Spot; 2], out: f64, wat
         let along = toward(quay[0], quay[1]);
         // Water under it from end to end, or it stays away.
         let floats = [-0.45, 0.0, 0.45].iter().all(|t| { let s = at.step(along, whole * t); land.under(s).is_some_and(|u| u.wet != Wet::Dry) });
-        if !floats { continue; }
+        if !floats && !dug { continue; }
         let turned = luck(site.key, "which way she lies").nth(i as i64).happens(0.5);
         Item::new(ship, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(water).put(b);
     }

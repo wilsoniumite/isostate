@@ -780,7 +780,7 @@ impl Shelf {
         if memory < 0.05 && !ctx.kit.goods[h].needed {
             return None;
         }
-        let in_vain = ctx.kit.goods[h].needed && ctx.look.board.wares.row(town).get(ctx.kit.goods[h].ware.index()).is_some_and(|l| l.lacking() > l.sold);
+        let in_vain = ctx.kit.goods[h].needed && ctx.look.board.wares.row(town).get(ctx.kit.goods[h].ware.index()).is_some_and(|l| l.in_vain() > 0.5);
         Some(Steps { memory, ..self.steps_at(ctx, h, o.price + o.haul, if in_vain { IN_VAIN } else { RUNGS }) })
     }
 

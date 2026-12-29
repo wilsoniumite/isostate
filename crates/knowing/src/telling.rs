@@ -80,7 +80,7 @@ fn market(k: &mut Knowing, look: &Look, t: TownId) {
     for (n, line) in look.board.wares.row(t).iter().enumerate() {
         let (Ware::Good(good), Some(usual)) = (look.facts.wares[WareId::new(n)], line.long.or(line.slow)) else { continue };
         // Of what nobody came for and nobody had to sell there is nothing to tell.
-        if !line.sold.is_some() && line.unmet <= line.to_keep { continue; }
+        if !line.sold.is_some() && !line.unmet.is_some() { continue; }
         let (had, dear) = cost::runs_short(line, usual.to_f64());
         let of = Of::Good(good);
         let n = match list.binary_search_by_key(&of, |s| s.0) { Ok(n) => n, Err(n) => { list.insert(n, (of, Short::default())); n } };

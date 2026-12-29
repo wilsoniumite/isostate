@@ -136,7 +136,7 @@ impl House {
         // It has to be for sale here, not only quoted. Where nobody has bought any yet it can
         // be had for what the first who sells it asks.
         let costs = here.told.or(here.price).or(here.next).filter(|_| here.offered.is_some() || here.sold.is_some()).ok_or(Says::NoneOffered)?.to_f64();
-        let fetches = goes_for(look, self.home(), good, there).ok_or(Says::NoPrice)?;
+        let fetches = goes_for(there).ok_or(Says::NoPrice)?;
         if fetches <= costs || costs <= 0.0 {
             return Err(Says::WontLast);
         }

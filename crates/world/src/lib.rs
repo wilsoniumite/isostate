@@ -76,6 +76,7 @@ mod kept;
 mod laid_out;
 mod leavings;
 mod market_day;
+mod orders;
 mod paid;
 mod parts;
 pub mod over;
@@ -338,6 +339,12 @@ impl World {
         Some((building::by_the_gate(&look, w)?[0], self.ways.route(&self.land, gate, middle, &self.board.rates, facts::Travels::Loose, &self.facts)?))
     }
     pub fn thoughts_of_ways(&self, town: TownId) -> Vec<Thought> { self.parts.building.thoughts(&look!(self), town) }
+    /// What somebody would find who walked a line between two towns today ([`building::Building::walks_out`]).
+    pub fn walks_out(&self, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { self.parts.building.walks_out(&look!(self), kind, towns) }
+    /// How each company for ways stands ([`building::Building::how_companies_stand`]).
+    pub fn way_companies_stand(&self) -> Vec<building::CompanyTold> { self.parts.building.how_companies_stand(&look!(self)) }
+    /// In a trial: what goes between the towns has gone there for a year ([`building::Building::take_loads_as_known`]).
+    pub fn take_loads_as_known(&mut self) { self.parts.building.take_loads_as_known(); }
     /// Lines that were walked, and companies that were founded for ways, since the first day ([`building::Building::walked`], [`building::Building::ventures`]).
     pub fn lines_walked(&self) -> Vec<(WayKindId, Day, EndOfIt)> { self.parts.building.walked().collect() }
     pub fn way_companies(&self) -> Vec<(WayKindId, Day, bool, usize, Day)> { self.parts.building.ventures().collect() }
@@ -356,6 +363,22 @@ impl World {
     pub fn keep_year(&self) -> Vec<u8> { kept::keep_year(self) }
     /// A world again, from its ground and what [`World::keep_year`] gave.
     pub fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, base::keep::Unreadable> { kept::fetch_year(ground, bytes) }
+    /// Goes on by other facts than those it was lived with: a trial of a number, from a day on that took hours to come to. Whatever was
+    /// there has to stand in the same place in both. What only came in at the end does no harm.
+    pub fn go_by(&mut self, facts: Arc<Catalogue>) -> Result<(), String> {
+        fn same<I: Copy + PartialEq>(what: &str, old: &std::collections::BTreeMap<String, I>, new: &std::collections::BTreeMap<String, I>) -> Result<(), String> {
+            old.iter().find(|(key, id)| new.get(*key) != Some(id)).map_or(Ok(()), |(key, _)| Err(format!("{what} {key} stands at another place in these facts, or is gone")))
+        }
+        let (old, new) = (&self.facts.find, &facts.find);
+        same("the good", &old.good, &new.good)?;
+        same("the build", &old.build, &new.build)?;
+        same("the trade", &old.trade, &new.trade)?;
+        if self.facts.recipes.len() > facts.recipes.len() || self.facts.wares.len() != facts.wares.len() || self.facts.ideas.len() > facts.ideas.len() { return Err("these facts have other recipes, wares or ideas".to_string()); }
+        self.ground = Arc::new(Ground { land: self.ground.land.clone(), facts: Arc::clone(&facts) });
+        self.facts = facts;
+        self.wake();
+        Ok(())
+    }
 
     /// Two worlds of one beginning that agree on it are the same to the last bit, and kept alike. The number [`FORM`] is not in
     /// it: that somebody raised it changes nobody's life. Whether two that are kept otherwise tell the same, `Record::says` knows.

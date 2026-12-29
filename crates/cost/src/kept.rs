@@ -33,7 +33,7 @@ pub fn a_room(look: &Look, town: TownId) -> Option<f64> {
 pub fn lies(look: &Look, town: TownId, good: GoodId) -> Lies {
     if let Some(x) = look.board.off_land(town, good) {
         // Of what comes in all the year round there is always more tomorrow, and nobody waits for a harvest of milk or wood.
-        return Lies { weeks: x.weeks as f64, until: if x.every > 0.0 { x.until as f64 } else { 0.0 }, every: x.every as f64, grows: x.grows as f64 };
+        return Lies { weeks: x.weeks as f64, until: if x.every > 0.0 { x.until as f64 } else { 0.0 }, every: x.every as f64, grows: x.grows as f64, lacks: x.lacks as f64 };
     }
     let on_the_stalls = |l: &WareLine| {
         // Of a month each, and offered once a week: what goes at its first market has not waited, and what stands there for the tenth time has waited nine weeks.
@@ -41,7 +41,7 @@ pub fn lies(look: &Look, town: TownId, good: GoodId) -> Lies {
         let left = l.offered.to_f64() - goes;
         if left <= 0.0 { 0.0 } else if goes > 0.0 { left / goes } else { f64::INFINITY }
     };
-    Lies { weeks: line(look, town, look.facts.ware(Ware::Good(good))).map_or(0.0, on_the_stalls), until: 0.0, every: 0.0, grows: 1.0 }
+    Lies { weeks: line(look, town, look.facts.ware(Ware::Good(good))).map_or(0.0, on_the_stalls), until: 0.0, every: 0.0, grows: 1.0, lacks: 0.0 }
 }
 
 /// What the next of it will cost in a town when all is gone that stands there: what it takes to make it or to have it sent, whichever is less, whatever it went for while there was too

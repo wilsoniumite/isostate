@@ -43,7 +43,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         l.gone = Some(day);
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, [0.0; 2]);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     if night.day.of_year() == 0 {
@@ -116,6 +116,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             rest: crate::working::rest(rest, g) as f32,
             to_spare: crate::stakes::spares(night.givens, g),
             stakes: crate::stakes::at_most(night.givens, g, least) as f32,
+            lays_by: if g.kind.lives == LivesOn::Study { 0.0 } else { g.sums.lays_by },
             one_home: crate::stakes::one_home(night.givens, g) as f32,
             single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
             loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
@@ -234,11 +235,11 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     let (from, high) = (ctx.given(&SCHOOL_FROM), ctx.given(&HIGH_FROM));
     let price = town.shelf.school(ctx.kit, FIRST);
     let [mut free, mut bought, mut vain, mut dear, mut no_use] = [0.0f64; 5];
-    // Of those who would send theirs and get no lessons, the part that has asked. Who goes hungry, or has only the
+    // Of those who would send theirs and get no lessons, the part that has asked at what a lesson costs here. Who goes hungry, or has only the
     // bread of the next weeks in his purse, does not ask, and it is not for want of a dame that his children stay
     // at home.
     let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
-    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.lacking().to_f64()));
+    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
     let should = town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0;
     let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {

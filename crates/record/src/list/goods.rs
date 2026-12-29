@@ -23,9 +23,9 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("made", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.made)).nought(),
     Measure::new("used", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.used)).nought(),
     Measure::new("sold", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
-    // Wanted at the old cost and not to be had, by whomever: users, dealers who would carry it off or lay it by, and people who only fill a
+    // Wanted and not to be had, by whomever: users, dealers who would carry it off or lay it by, and people who only fill a
     // store. For whoever makes it they are customers alike. What people went without is `unmet`.
-    Measure::new("short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.short)).nought(),
+    Measure::new("short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.all_lack())).nought(),
     // What those went without who would have used it here: neither merchants who would carry it off, whose customers are counted
     // in the other town, nor whoever only wants to fill a store and asks for the same again each week.
     Measure::new("unmet", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.users_lack())).nought(),
