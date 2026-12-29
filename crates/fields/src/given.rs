@@ -273,6 +273,8 @@ base::givens! { pub GIVENS:
     SHED_PACE = 0.25, "a year", Chosen, "sheds have to be built and sows kept back";
     /// How many times as many beasts are bought when they cost half: at 1 people spend the same on them.
     BEASTS_BEND = 1.0, "ratio", Chosen, "a guess between bread and cloth: whoever has no horse ploughs with oxen or goes on foot";
+    /// Months within which a farmer has to have the beasts that he lacks: those that he can have by then he counts on ([`crate::teams`]).
+    UNTIL_HE_PLOUGHS = 6.0, "months", Chosen, "half a year: from the ploughing of autumn to that of spring";
     /// When so large a part of the beasts at a market finds a buyer, as many are driven there next week.
     MOST_GO = 0.8, "share", Chosen, "a guess: some always go home again";
     /// The part of the beasts that are parted with which goes to market on its feet, however few are bought there.
@@ -471,9 +473,6 @@ base::givens! { pub GIVENS:
     HARDLY_BEARS = 0.33, "share", Chosen, "a guess: twice the seed and a little over";
     /// Of what beasts eat in winter that is no corn, the part that is straw.
     STRAW_FED = 0.5, "share", Unchecked, "from memory: before roots were fed a beast wintered on straw and got hay when it worked or gave milk";
-    /// How sharply farmers choose between two kinds of corn for their beasts: at 7 of one that costs a
-    /// tenth more they feed half as much.
-    FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Hectares of ploughland for each plough and team.
     HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
     /// How far boats, and ponds, of one harbour differ in what they bring for the same work.

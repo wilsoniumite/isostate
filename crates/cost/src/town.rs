@@ -238,6 +238,9 @@ const ONE_MARKET: f64 = 7.0 / 30.0;
 fn in_line(l: &WareLine) -> f64 { l.bare.to_f64() * ONE_MARKET }
 /// What was brought to it and found no buyer.
 pub(crate) fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
+/// Would the cheapest of that go for so many pounds? All that can be had at any price counts as offered (`TREATIES.md`, *What a price says, and who sells*), the horse among
+/// it that a carter parts with for ten times what one costs.
+fn goes_for(l: &WareLine, pounds: f64) -> bool { l.next.is_none_or(|p| p.to_f64() <= pounds) }
 
 /// Does a sum in a town.
 pub(crate) fn with<R>(look: &Look, town: TownId, sum: impl FnOnce(&Town) -> R) -> R {
@@ -485,11 +488,23 @@ impl<'t> Town<'t> {
     }
 
     /// The most that lies unsold in another town from which it can be fetched.
-    fn left_elsewhere(&self, good: GoodId) -> f64 {
+    fn left_elsewhere(&self, good: GoodId) -> f64 { self.left_elsewhere_for(good, f64::INFINITY) }
+
+    /// The same of what can be had there for so many pounds, the way here among them.
+    fn left_elsewhere_for(&self, good: GoodId, pounds: f64) -> f64 {
         let ware = self.facts().find.good_ware[good];
         let mut most = 0.0f64;
-        self.elsewhere_in(good, |town, _, _, _| if let Some(l) = line(&self.look, town, ware) { most = most.max(left_over(l) - in_line(l)); });
+        self.elsewhere_in(good, |town, _, way, _| if let Some(l) = line(&self.look, town, ware) && goes_for(l, pounds - way) { most = most.max(left_over(l) - in_line(l)); });
         most
+    }
+
+    /// How much of a good somebody could have within so many months who gives no more than so many pounds for a measure. First here: what stood unsold at the last market,
+    /// but for his `own`, and what is sold in that time. Then in the town that has most of it left over, for whoever asks whether merchants could bring any. The other
+    /// way round of [`Town::months_for`], for whoever takes what there is and does the rest otherwise.
+    pub fn for_sale(&self, good: GoodId, months: f64, pounds: f64, own: f64) -> [f64; 2] {
+        let Some(line) = self.wares.get(self.facts().find.good_ware[good].index()) else { return [0.0; 2] };
+        let left = if line.next.is_some() && goes_for(line, pounds) { (left_over(line) - own).max(0.0) } else { 0.0 };
+        [left + months * line.sold.to_f64(), self.left_elsewhere_for(good, pounds)]
     }
 
     fn is_there(&self, good: GoodId) -> bool {

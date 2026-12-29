@@ -14,54 +14,54 @@ use facts::{Medium, Travels, Ware};
 use serde::{Deserialize, Serialize};
 use ways::Rate;
 
-/// Tonnes and pounds a year between two towns, both ways together.
+/// Tonnes and pounds a year of one good between two towns, both ways together.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Pair { pub a: TownId, pub b: TownId, pub tonnes: f32, pub coin: f32 }
+pub struct Went { pub a: TownId, pub b: TownId, pub good: GoodId, pub tonnes: f32, pub coin: f32 }
 
-/// Every pair of towns that trades, sorted: what went between them in the last year, moved on once a month. On the first day it is what the plan of an old
-/// country has going between them in a year.
+/// What went between every two towns that trade, good by good, in the last year, sorted, and moved on once a month. On the first day it is what the plan of an old
+/// country has going between them in a year. Nobody has seen that go: it says what the roads of old were laid for, and no company is founded on it ([`Traffic::is_known`]).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Traffic {
-    pub pairs: Vec<Pair>,
-    /// Of these, what could as well go through a pipe.
-    pub liquids: Vec<Pair>,
+    went: Vec<Went>,
+    /// How many months of it somebody has seen go, up to a year.
+    seen: u8,
 }
+
+/// Months that make a year of loads.
+const YEAR: u8 = 12;
 
 impl Traffic {
     /// What went in the last month, as if it did so all the year round.
-    fn last_month(look: &Look) -> Traffic {
-        Traffic { pairs: Traffic::sum(look, |_| true), liquids: Traffic::sum(look, |t| roads::takes(Medium::Pipe, t)) }
+    fn last_month(look: &Look) -> Vec<Went> {
+        let flows = look.board.flows.iter().filter(|f| f.from != f.to);
+        Traffic::by_good(flows.map(|f| Went { a: f.from.min(f.to), b: f.from.max(f.to), good: f.good, tonnes: (f.a_month.to_f64() * look.facts.goods[f.good].weight_t * 12.0) as f32, coin: (f.coin.to_f64() * 12.0) as f32 }).collect())
     }
 
     /// Another month has gone by, and what went in it takes the place of a twelfth of the year. The merchants tell only of the last month, and
     /// twelve of these are no year: droves of buffaloes and cattle that went by in one month, 48,000 tonnes a year if they had gone on, were what a railway was
-    /// drawn up on for forty.
+    /// drawn up on for forty. Until a year has been seen each month counts as much as every other, and what was supposed before the first of them as much as one.
     pub fn a_month_on(&mut self, look: &Look) {
-        const MONTH: f32 = 1.0 / 12.0;
-        let now = Traffic::last_month(look);
-        for (year, month) in [(&mut self.pairs, now.pairs), (&mut self.liquids, now.liquids)] {
-            let part = |p: &Pair, of: f32| Pair { tonnes: p.tonnes * of, coin: p.coin * of, ..*p };
-            *year = Traffic::by_pair(year.iter().map(|p| part(p, 1.0 - MONTH)).chain(month.iter().map(|p| part(p, MONTH))).collect());
-            // What has shrunk to a sack is no trade any more.
-            year.retain(|p| p.tonnes > 0.05);
-        }
+        self.seen = (self.seen + 1).min(YEAR);
+        let month = 1.0 / (self.seen + 1).min(YEAR) as f32;
+        let part = |w: &Went, of: f32| Went { tonnes: w.tonnes * of, coin: w.coin * of, ..*w };
+        self.went = Traffic::by_good(self.went.iter().map(|w| part(w, 1.0 - month)).chain(Traffic::last_month(look).iter().map(|w| part(w, month))).collect());
+        // What has shrunk to a sack is no trade any more. What weighs nothing went by a wire.
+        self.went.retain(|w| w.tonnes > 0.05 || w.tonnes < -0.05);
     }
 
-    /// The same as whoever has only the board sees it.
-    pub fn on_the_board(look: &Look) -> Traffic {
-        let of = |n: usize| look.board.goes_between.iter().filter(|g| g.tonnes[n] > 0.0).map(|g| Pair { a: g.towns[0], b: g.towns[1], tonnes: g.tonnes[n], coin: g.coin[n] }).collect();
-        Traffic { pairs: of(0), liquids: of(1) }
-    }
+    /// Has a whole year of it been seen? Whoever lays a line for forty years waits for that. By the plan of the first day 31,000 tonnes of fruit a year went seventy
+    /// kilometres to a town where it was no dearer; a canal was begun in the sixth week on loads like these, and a year later hardly any of them went.
+    pub fn is_known(&self) -> bool { self.seen >= YEAR }
+    /// What a trial has going there every day has gone there for a year as far as anybody is concerned.
+    pub fn take_as_known(&mut self) { self.seen = YEAR; }
+    /// For the years before the first day: what is supposed to have gone.
+    pub fn supposed(went: Vec<Went>) -> Traffic { Traffic { went, seen: 0 } }
 
-    pub fn lines(&self) -> impl Iterator<Item = board::GoesBetween> {
-        self.pairs.iter().map(|p| { let l = between(&self.liquids, p.a, p.b); board::GoesBetween { towns: [p.a, p.b], tonnes: [p.tonnes, l.tonnes], coin: [p.coin, l.coin] } })
-    }
-
-    /// One row for each two towns, sorted.
-    fn by_pair(mut all: Vec<Pair>) -> Vec<Pair> {
-        all.sort_by_key(|p| (p.a, p.b));
+    /// One row for each good between each two towns, sorted.
+    pub fn by_good(mut all: Vec<Went>) -> Vec<Went> {
+        all.sort_by_key(|w| (w.a, w.b, w.good));
         all.dedup_by(|new, old| {
-            let same = (new.a, new.b) == (old.a, old.b);
+            let same = (new.a, new.b, new.good) == (old.a, old.b, old.good);
             if same {
                 old.tonnes += new.tonnes;
                 old.coin += new.coin;
@@ -71,26 +71,24 @@ impl Traffic {
         all
     }
 
-    fn sum(look: &Look, which: impl Fn(Travels) -> bool) -> Vec<Pair> {
-        let all: Vec<Pair> = look
-            .board
-            .flows
-            .iter()
-            .filter(|f| f.from != f.to && which(look.facts.goods[f.good].travels))
-            .map(|f| Pair {
-                a: f.from.min(f.to),
-                b: f.from.max(f.to),
-                tonnes: (f.a_month.to_f64() * look.facts.goods[f.good].weight_t * 12.0) as f32,
-                coin: (f.coin.to_f64() * 12.0) as f32,
-            })
-            .collect();
-        Traffic::by_pair(all)
+    /// Everything between two towns.
+    pub fn between(&self, a: TownId, b: TownId) -> &[Went] {
+        let (a, b) = (a.min(b), a.max(b));
+        let from = self.went.partition_point(|w| (w.a, w.b) < (a, b));
+        &self.went[from..from + self.went[from..].partition_point(|w| (w.a, w.b) == (a, b))]
     }
+
+    /// Any two towns that trade, with all the tonnes between them.
+    pub fn pairs(&self) -> impl Iterator<Item = (TownId, TownId, f64)> + '_ { self.went.chunk_by(|x, y| (x.a, x.b) == (y.a, y.b)).map(|c| (c[0].a, c[0].b, c.iter().map(|w| w.tonnes as f64).sum())) }
+
+    /// The same as whoever has only the board sees it.
+    pub fn on_the_board(look: &Look) -> Traffic { Traffic { went: look.board.goes_between.iter().map(|g| Went { a: g.towns[0], b: g.towns[1], good: g.good, tonnes: g.tonnes, coin: g.coin }).collect(), seen: YEAR } }
+    pub fn lines(&self) -> impl Iterator<Item = board::GoesBetween> { self.went.iter().map(|w| board::GoesBetween { towns: [w.a, w.b], good: w.good, tonnes: w.tonnes, coin: w.coin }) }
 }
 
-pub fn between(pairs: &[Pair], a: TownId, b: TownId) -> Pair {
-    let (a, b) = (a.min(b), a.max(b));
-    pairs.binary_search_by_key(&(a, b), |p| (p.a, p.b)).map_or(Pair { a, b, tonnes: 0.0, coin: 0.0 }, |i| pairs[i])
+/// Tonnes and pounds of all that is told of, as far as a medium takes it.
+fn sum_of(look: &Look, went: &[Went], medium: Medium) -> [f64; 2] {
+    went.iter().filter(|w| roads::takes(medium, look.facts.goods[w.good].travels)).fold([0.0; 2], |[t, c], w| [t + w.tonnes as f64, c + w.coin as f64])
 }
 
 /// A journey that somebody thinks of shortening.
@@ -127,7 +125,7 @@ pub struct Takings {
 /// What goes between two towns now, and what it costs.
 pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case> {
     let (ta, tb) = (look.board.towns.get(a)?, look.board.towns.get(b)?);
-    let pair = between(&traffic.pairs, a, b);
+    let [pair_t, pair_coin] = sum_of(look, traffic.between(a, b), Medium::Road);
     let hour = roads::travellers_hour(look, a);
     let routes = look.board.routes.get(a);
     let loads = routes.and_then(|r| r.loads.get(b)).and_then(Option::as_ref);
@@ -149,9 +147,9 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
         Some(r) if !r.links.is_empty() => least(&r.links, of) as f64 * turns,
         _ => 0.0,
     };
-    let tonnes = passes(loads, |l| l.through_a_day()[0] as f32).max(pair.tonnes as f64);
+    let tonnes = passes(loads, |l| l.through_a_day()[0] as f32).max(pair_t);
     let people = passes(people, |l| l.through_a_day()[1] as f32);
-    let worth_t = if pair.tonnes > 0.0 { (pair.coin / pair.tonnes) as f64 } else { now_t };
+    let worth_t = if pair_t > 0.0 { pair_coin / pair_t } else { now_t };
     // What is used while ice has shut the way was brought before, and has lain for half of that time.
     let shut = loads.map_or(0.0, |r| shut_a_year(look, r));
     let now_t = now_t + shut * shut / 2.0 * worth_t * look.given(&cost::WAITING);
@@ -165,7 +163,7 @@ pub fn case_by_air(look: &Look, traffic: &Traffic, a: TownId, b: TownId, by_road
     let all = &look.board.travels;
     let goes = |from: TownId, to: TownId| all.binary_search_by_key(&(from, to), |t| (t.from, t.to)).map_or(0.0, |i| all[i].a_month as f64);
     // Whoever goes there comes home again.
-    Case { tonnes: between(&traffic.pairs, a, b).tonnes as f64, people: (goes(a, b) + goes(b, a)) * 2.0 * 12.0, ..by_road }
+    Case { tonnes: sum_of(look, traffic.between(a, b), Medium::Air)[0], people: (goes(a, b) + goes(b, a)) * 2.0 * 12.0, ..by_road }
 }
 
 /// Which part of a usual year boats cannot go on this way.
@@ -188,22 +186,18 @@ impl Takings {
     }
 }
 
-/// The best toll and what comes of it, if a tonne and a traveller could go so beside the toll. `more`
-/// says how many tonnes would begin to move at a price.
+/// The best toll and what comes of it, if a tonne and a traveller could go so beside the toll. `loads`
+/// say how many tonnes would go at a price.
 ///
 /// Travellers have the hours of the day and no more. A journey that takes a third of the time is
 /// made three times as often at the most: whoever is there sooner goes again, or further, and is
 /// not away from home for longer than before (`cost::hours_out`). That is what the first railways saw,
 /// two and a half to four times as many as had gone by coach.
-pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, more: &dyn Fn(f64) -> f64) -> Takings {
+pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, loads: &Loads) -> Takings {
     let (new, hours) = (new.pays, new.hours);
     let mut out = Takings::default();
-    let bends = look.given(&given::TRADE_BENDS);
     let trips = look.given(&given::TRIPS_BEND);
-    let tonnes_at = |pays: f64| {
-        if pays >= case.now[0] { return 0.0; }
-        case.tonnes * maths::pow((case.worth_t + case.now[0]) / (case.worth_t + pays), bends) + more(pays)
-    };
+    let tonnes_at = |pays: f64| if pays >= case.now[0] { 0.0 } else { loads.at(pays) };
     let as_often = if hours > 0.0 && case.hours > 0.0 { case.hours / hours } else { f64::INFINITY };
     let people_at = |pays: f64| if pays >= case.now[1] { 0.0 } else { case.people * maths::pow(case.now[1] / pays.max(1e-9), trips).min(as_often) };
     let mut free = [0.0; 2];
@@ -228,26 +222,79 @@ pub fn takings(look: &Look, case: &Case, new: Goes, km: f64, more: &dyn Fn(f64) 
     out
 }
 
-/// Tonnes a year that do not move yet and would, once a tonne goes between two towns for
-/// so much: goods that are cheap in one and dear in the other. And what can go by pipe or
-/// wire alone, by what people use of it where they have it.
-pub struct Waiting {
-    /// Pounds a tonne between the two prices, the price where it is dear, tonnes a year used there,
-    /// and those that are asked for there in vain today.
-    goods: Vec<(f64, f64, f64, f64)>,
+/// One good between two towns.
+#[derive(Clone, Copy, Debug)]
+struct Load {
+    good: GoodId,
+    /// Tonnes a year that go now.
+    goes: f64,
+    /// What a tonne costs where it is cheap.
+    cheap: f64,
+    /// Pounds a tonne between the two prices, as far as a fare keeps them apart, and the price where it is dear.
+    gap: f64,
+    dear: f64,
+    /// Tonnes a year used there, and those that are asked for there in vain because it comes by a line alone.
+    uses: f64,
+    vain: f64,
+    /// Megajoules in a tonne of it, if it is a fuel; and whether it is the second of the two towns where it is dear.
+    holds: f64,
+    to_b: bool,
+}
+
+/// Everything that goes between two towns, and everything that would if a tonne went for less: goods that are cheap in one and dear in the other. Each good is
+/// reckoned by its own price. Coal that costs a pound where it is burnt, eighty hundredths of it for the cart, becomes three times as cheap by a boat, and a beast at
+/// eight pounds hardly cheaper; as long as both stood in one sum, by the mean of what all loads are worth, no promoter ever saw what a boat is for.
+#[derive(Clone)]
+pub struct Loads {
+    goods: Vec<Load>,
+    /// What is burnt at either end ([`fires`]).
+    burnt: [Vec<(GoodId, f64, f64)>; 2],
+    /// Tonnes that pass here from elsewhere, and pounds that one of them is worth.
+    passing: [f64; 2],
+    /// What a tonne pays now.
     now: f64,
+    /// Of what a place uses, the part that would come from a cheaper one; and how strongly trade grows by the price at the door.
     share: f64,
+    bends: f64,
+    /// Tonnes a year that the way itself lets pass, however little they pay: a canal takes no more boats than the water at its top will lock through.
+    most: f64,
 }
 
 /// What people would pay for a thing that nobody has there: what those offered who went without, or
 /// half as much again as it costs elsewhere.
 fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.would_pay().unwrap_or(0.0).max(elsewhere * 1.5) }
 
-impl Waiting {
-    pub fn between(look: &Look, a: TownId, b: TownId, medium: Medium, now: f64) -> Waiting {
+/// What has usually been paid, each market by what was sold there, as in a bill: at the last mark somebody who gave a fortune for the last nail would call for a
+/// railway.
+fn usual(l: &board::WareLine) -> Option<Price> { l.going.or(l.slow).filter(|_| l.price.is_some()) }
+
+/// What is sold for its heat alone, with the megajoules in a tonne of it: what warms a room and does nothing else for anybody, and what is dug and burns. Timber burns
+/// too, and is bought for beams; and oil for a lamp costs forty times what its heat would.
+fn is_burnt(look: &Look, id: GoodId, g: &facts::Good) -> Option<f64> {
+    let b = g.burns.as_ref().filter(|_| g.weight_t > 0.0 && g.serves.len() <= 1)?;
+    (!g.serves.is_empty() || look.facts.ores.iter().any(|(_, o)| o.old.is_none() && o.good == id)).then(|| b.mj / g.weight_t)
+}
+
+/// All that is burnt in a town in a year, by fuel: megajoules, and pounds that one of them costs there.
+fn fires(look: &Look, town: TownId) -> Vec<(GoodId, f64, f64)> {
+    let of = |(id, g): (GoodId, &facts::Good)| {
+        let holds = is_burnt(look, id, g)?;
+        let line = prices::line(look, town, look.facts.ware(Ware::Good(id)))?;
+        let mj = line.use_usual.to_f64() * 12.0 * g.weight_t * holds;
+        (mj > 0.0).then_some((id, mj, usual(line)?.to_f64() / (g.weight_t * holds)))
+    };
+    look.facts.goods.iter().filter_map(of).collect()
+}
+
+impl Loads {
+    /// Between two towns by a medium. `case` says what a tonne pays now, and how much passes in all.
+    pub fn between(look: &Look, traffic: &Traffic, a: TownId, b: TownId, medium: Medium, case: &Case) -> Loads {
         let mut goods = Vec::new();
+        let now = case.now[0];
+        let went = traffic.between(a, b);
         // Everybody who buys there, from the town and from the land round it.
         let heads = |t: TownId| look.board.towns.get(t).map_or(1.0, |t| (t.people + t.country).max(1) as f64);
+        let burnt = if matches!(medium, Medium::Pipe | Medium::Wire) { Default::default() } else { [fires(look, a), fires(look, b)] };
         for (id, g) in look.facts.goods.iter() {
             if g.weight_t < 0.0 || !roads::takes(medium, g.travels) { continue; }
             let ware = look.facts.ware(Ware::Good(id));
@@ -255,58 +302,96 @@ impl Waiting {
             let by_line = matches!(g.travels, Travels::Pipe | Travels::Wire | Travels::Signal);
             // A megawatt hour weighs nothing and is counted as a tonne on its wire.
             let weighs = if g.weight_t > 0.0 { g.weight_t } else { 1.0 };
+            let goes = went.binary_search_by_key(&id, |w| w.good).map_or(0.0, |i| went[i].tonnes as f64);
             // What nobody has bought yet may be on sale all the same: a power station that stands
             // idle for want of a wire.
-            // What has usually been paid, each market by what was sold there, as in a bill: at the last mark
-            // somebody who gave a fortune for the last nail would call for a railway.
-            let usual = |l: &board::WareLine| l.going.or(l.slow).filter(|_| l.price.is_some());
             let (pa, pb) = if by_line { (la.price.or(la.next), lb.price.or(lb.next)) } else { (usual(la), usual(lb)) };
-            let (cheap, dear, uses) = match (pa, pb) {
-                (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), lb.used.to_f64()),
-                (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), la.used.to_f64()),
-                // Nobody has it there. Half of what they use here, head for head, at half
-                // as much again, is what one may hope for; or what they offer for it in vain.
-                (Some(x), None) if by_line => (x.to_f64(), offered(lb, x.to_f64()), la.used.to_f64() / heads(a) * heads(b) * 0.5),
-                (None, Some(y)) if by_line => (y.to_f64(), offered(la, y.to_f64()), lb.used.to_f64() / heads(b) * heads(a) * 0.5),
-                _ => continue,
+            // What is bought there to be used, in a usual month of the last year: a stall is empty in one month and full in another, and twelve Januaries are no year.
+            let bought = |l: &board::WareLine| if by_line { l.used } else { l.use_usual }.to_f64();
+            // Where nobody has it: of a thing that comes by a line alone, half of what is used here, head for head, at half as much again, is what one may hope for, or
+            // what they offer for it in vain. Of anything that a cart could bring nobody knows what they would take, but that a fuel would do the work of others.
+            let none_there = |here: &board::WareLine, there: &board::WareLine, x: Price, heads: f64| if by_line { (offered(there, x.to_f64()), here.used.to_f64() * heads * 0.5) } else { (0.0, 0.0) };
+            let (cheap, dear, uses, to_b) = match (pa, pb) {
+                (Some(x), Some(y)) if x <= y => (x.to_f64(), y.to_f64(), bought(lb), true),
+                (Some(x), Some(y)) => (y.to_f64(), x.to_f64(), bought(la), false),
+                (Some(x), None) => { let (dear, uses) = none_there(la, lb, x, heads(b) / heads(a)); (x.to_f64(), dear, uses, true) }
+                (None, Some(y)) => { let (dear, uses) = none_there(lb, la, y, heads(a) / heads(b)); (y.to_f64(), dear, uses, false) }
+                (None, None) => continue,
             };
+            // Whoever stands at the stall and gets none is no guess, where it could not come before, as far as he would give so much for it.
+            let vain = if by_line && (pa.is_none() || pb.is_none()) { let l = if to_b { lb } else { la }; l.lacking_at(l.lacking_here(), dear) } else { 0.0 };
+            // A gap wider than the fare is one that merchants are about to close.
             let gap = (dear - cheap) / weighs;
-            // Whoever stands at the stall and gets none is no guess, as far as he would give so much for it.
-            let vain = match (pa, pb) { (Some(_), None) => Some(lb), (None, Some(_)) => Some(la), _ => None }.map_or(0.0, |l| l.lacking_at(l.lacking_here(), dear));
-            // What would already pay to carry is in last year's loads.
-            if gap <= 0.0 || (gap > now && !by_line) || uses + vain <= 0.0 { continue; }
-            goods.push((gap, dear / weighs, uses * weighs * 12.0, vain * weighs * 12.0));
+            let gap = if by_line { gap } else { gap.min(now) };
+            let holds = is_burnt(look, id, g).filter(|_| !by_line && cheap > 0.0).unwrap_or(0.0);
+            if goes <= 0.0 && (gap <= 0.0 || uses + vain <= 0.0) && holds <= 0.0 { continue; }
+            goods.push(Load { good: id, goes, cheap: cheap / weighs, gap: gap.max(0.0), dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, vain: vain * weighs * 12.0, holds, to_b });
         }
-        Waiting { goods, now, share: look.given(&given::WOULD_COME) }
+        let known: f64 = goods.iter().map(|l| l.goes).sum();
+        Loads { goods, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY }
     }
 
+    /// The same on a way that lets no more tonnes pass in a year than so many.
+    pub fn no_more_than(&self, most: f64) -> Loads { Loads { most, ..self.clone() } }
+
+    /// Of what goes now nobody knows more than how much it is and what a tonne of it is worth.
+    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY } }
+
+    /// Tonnes a year that go for so much.
     pub fn at(&self, pays: f64) -> f64 {
         if pays >= self.now { return 0.0; }
-        self.goods
-            .iter()
-            .filter(|g| g.0 > pays)
-            .map(|(gap, dear, uses, vain)| vain + uses * self.share * (2.0 * (gap - pays) / dear.max(1e-9)).min(1.0))
-            .sum()
+        let [passes, worth] = self.passing;
+        (passes * maths::pow((worth + self.now) / (worth + pays).max(1e-9), self.bends) + self.goods.iter().map(|l| self.of(l, pays)).sum::<f64>()).min(self.most)
     }
-    /// Nothing waits: only what goes already would go.
-    pub fn nothing(now: f64) -> Waiting { Waiting { goods: Vec::new(), now, share: 0.0 } }
+
+    /// The same of one good.
+    fn of(&self, l: &Load, pays: f64) -> f64 {
+        // What goes already will cost at the dear end what it costs at the other and the new fare, and more of it is bought: but no more than is used there in all, and
+        // that grows as people buy for the same coin what has become cheaper.
+        let cheaper = if l.gap > pays { l.dear / (l.dear - l.gap + pays).max(1e-9) } else { 1.0 };
+        let grown = (l.goes * maths::pow(cheaper, self.bends)).min((l.uses + l.vain).max(l.goes) * cheaper);
+        // And what does not go yet begins to where the gap is wider than the fare.
+        let part = |gap: f64, dear: f64| (2.0 * (gap - pays) / dear.max(1e-9)).clamp(0.0, 1.0) * self.share;
+        let begins = if l.gap > pays { l.vain + l.uses * part(l.gap, l.dear) } else { 0.0 };
+        // A fuel takes the place of whatever else is burnt there, as far as as much heat costs less. Of all that could come one does: that which gives most for its
+        // price and its way.
+        let each = |x: &Load| (x.cheap + pays) / x.holds;
+        let first = l.holds > 0.0 && self.goods.iter().filter(|x| x.holds > 0.0 && x.to_b == l.to_b && x.good != l.good).all(|x| (each(l), l.good) < (each(x), x.good));
+        let burnt = if first { self.burnt[usize::from(l.to_b)].iter().filter(|f| f.0 != l.good).map(|(_, mj, costs)| mj / l.holds * part(costs * l.holds - l.cheap, costs * l.holds)).sum() } else { 0.0 };
+        grown.max(l.goes + begins) + burnt
+    }
 
     /// The most that anybody would pay for a tonne to go: the widest gap there is.
-    pub fn most(&self) -> f64 { self.goods.iter().map(|g| g.0).fold(0.0, f64::max) }
+    pub fn most(&self) -> f64 { self.goods.iter().map(|l| l.gap).fold(0.0, f64::max) }
 
     /// What a pipe or a wire between two towns would have to carry. Nothing goes there now
     /// by any other means, so whoever wants it pays up to the gap between the prices.
-    pub fn for_line(look: &Look, traffic: &Traffic, a: TownId, b: TownId, medium: Medium, case: &Case) -> (Case, Waiting) {
-        let mut waits = Waiting::between(look, a, b, medium, case.now[0]);
-        let mut own = Case { tonnes: 0.0, people: 0.0, now: [waits.most(), 0.0], hours: 0.0, ..*case };
+    pub fn for_line(look: &Look, traffic: &Traffic, a: TownId, b: TownId, medium: Medium, case: &Case) -> (Case, Loads) {
+        let mut own = Case { tonnes: 0.0, people: 0.0, hours: 0.0, ..*case };
+        let mut waits = Loads::between(look, traffic, a, b, medium, &own);
+        own.now = [waits.most(), 0.0];
         if medium == Medium::Pipe {
-            let liquid = between(&traffic.liquids, a, b);
-            own.tonnes = liquid.tonnes as f64;
-            own.worth_t = if liquid.tonnes > 0.0 { (liquid.coin / liquid.tonnes) as f64 } else { case.worth_t };
+            let [tonnes, coin] = sum_of(look, traffic.between(a, b), medium);
+            own.tonnes = tonnes;
+            own.worth_t = if tonnes > 0.0 { coin / tonnes } else { case.worth_t };
             own.now[0] = own.now[0].max(case.now[0]);
         }
         waits.now = own.now[0];
         (own, waits)
+    }
+}
+
+/// One good between two towns, for whoever asks how a promoter reckoned: tonnes a year that go now and that are used where it is dear,
+/// pounds a tonne between the two prices and at the dear end, and the tonnes that a promoter supposes would go at each of two fares.
+#[derive(Clone, Copy, Debug)]
+pub struct WouldGo { pub good: GoodId, pub goes: f64, pub used: f64, pub gap: f64, pub dear: f64, pub then: [f64; 2] }
+
+impl Loads {
+    /// Good by good, the most tonnes first.
+    pub fn told(&self, pays: [f64; 2]) -> Vec<WouldGo> {
+        let mut all: Vec<WouldGo> = self.goods.iter().map(|l| WouldGo { good: l.good, goes: l.goes, used: l.uses, gap: l.gap, dear: l.dear, then: pays.map(|p| if p >= self.now { 0.0 } else { self.of(l, p) }) }).collect();
+        all.sort_by(|x, y| y.then[1].total_cmp(&x.then[1]).then(x.good.cmp(&y.good)));
+        all
     }
 }
 

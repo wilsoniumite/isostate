@@ -260,6 +260,13 @@ without = [{ what = "law.force_sale", to = 0.0 }]
   source = "A no."
 
   [[law.answers]]
+  key = "by_an_act_of_its_own"
+  year = 1759
+  effects = [{ what = "law.force_sale", to = 0.0 }, { what = "law.force_sale_line", to = 1.0 }]
+  mark = "read_before"
+  source = "The Duke of Bridgewater's act of March 1759 let him buy the land in the way of his canal, and every canal and railway after it went to Parliament for one of its own (Wikipedia, Bridgewater Canal; from memory for the others). Whoever built a mill or a hall had no such right"
+
+  [[law.answers]]
   key = "by_a_court"
   year = 1845
   effects = [{ what = "law.force_sale", to = 1.0 }]

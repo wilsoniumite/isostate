@@ -17,9 +17,9 @@ use ways::{LineAsk, LinePlan, LinePrices, NodeWhat, PieceWhat, WayAct, WayDone, 
 
 pub(crate) const LINES: Command = Command {
     name: "lines",
-    short: "looks for a line on twelve small made-up landscapes",
+    short: "looks for a line on thirteen small made-up landscapes",
     help: "
-iso-run lines: lays a road, a railway or a canal over twelve small landscapes made up by hand: a
+iso-run lines: lays a road, a railway or a canal over thirteen small landscapes made up by hand: a
 flat field, a hill, a lake, a yard in the way and so on. Prints how long each line is, what is
 on it and how long the looking took, and whether it is a sensible one.
 
@@ -52,7 +52,7 @@ pub(crate) struct Seen { pub told: Vec<String>, pub faults: Vec<String> }
 
 type Trial = fn(&mut Ground) -> Result<(), String>;
 
-pub(crate) static LANDSCAPES: [(&str, Trial); 12] = [
+pub(crate) static LANDSCAPES: [(&str, Trial); 13] = [
     ("a flat field", flat),
     ("a hill, for a quiet road and a busy one", hill),
     ("a slope of one in four, for carts", steep),
@@ -61,6 +61,7 @@ pub(crate) static LANDSCAPES: [(&str, Trial); 12] = [
     ("a river that winds three times across the line", river),
     ("an old road that is to be made better", old_road),
     ("a canal over a small rise", canal),
+    ("a canal up a steep bank", canal_up),
     ("a yard in the way", yard),
     ("a town on a hill", town_on_hill),
     ("a pit on a hill, up which wagons go on a rope", pit_on_hill),
@@ -77,7 +78,7 @@ pub(crate) fn look_at(name: &str, facts: &Arc<Catalogue>, draw: bool) -> Seen {
     Seen { told: ground.told, faults: ground.faults }
 }
 
-// ---------------------------------------------------------------- the twelve
+// ---------------------------------------------------------------- the thirteen
 
 fn flat(g: &mut Ground) -> Result<(), String> {
     g.lie(&|_, _| 20.0);
@@ -156,7 +157,19 @@ fn old_road(g: &mut Ground) -> Result<(), String> {
 
 fn canal(g: &mut Ground) -> Result<(), String> {
     g.lie(&|x, _| 20.0 + 6.0 * (1.0 - (x / 1000.0) * (x / 1000.0)).max(0.0));
-    g.line("a canal", "canal", (-3000.0, 0.0), (3000.0, 0.0), BUSY, 1.5)?;
+    let p = g.line("a canal", "canal", (-3000.0, 0.0), (3000.0, 0.0), BUSY, 1.5)?;
+    // Its bed is a metre and a half deep and wider than a road. Half of it is dug on the level, and the rest stands between its banks.
+    let dug = p.work.cut_m3.iter().map(|c| c.1).sum::<f64>() / p.length_m;
+    g.told.push(format!("{dug:.0} cubic metres are dug for each metre of it"));
+    g.want((5.0..60.0).contains(&dug), "nobody digs its bed, or digs far too much");
+    Ok(())
+}
+
+/// Up a bank of one in twelve, sixty metres high, one lock follows the other, as at Bingley.
+fn canal_up(g: &mut Ground) -> Result<(), String> {
+    g.lie(&|x, _| 20.0 + (x + 360.0).clamp(0.0, 720.0) / 12.0);
+    let up = g.line("a canal up a steep bank", "canal", (-3000.0, 0.0), (3000.0, 0.0), BUSY, 1.5)?;
+    g.want(up.pieces.iter().any(|p| p.what == PieceWhat::Lock), "it climbs without a lock");
     Ok(())
 }
 

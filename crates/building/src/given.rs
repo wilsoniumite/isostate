@@ -38,11 +38,10 @@ base::givens! { pub GIVENS:
     /// Of the coin in an owner's purse, what goes into work of theirs that has run short, once
     /// a month at most. They have a mill to run or children to feed besides.
     OWNER_SPARES = 0.33, "share", Chosen, "a guess";
-    /// Months of living that a promoter supposes people keep back before they would put
-    /// coin into a company. What they really keep is theirs to say.
-    KEEPS_BACK = 6.0, "months", Chosen, "a guess at what `people` calls their cushion";
     /// How long a company waits for people to put coin in.
     ASKS_FOR = 60.0, "days", Chosen, "a guess: the lists of canals and railways stood open for some weeks";
+    /// How long a line takes from the first spade to the last, as far as a promoter can say before he has walked it.
+    LINE_TAKES = 2.0, "years", Chosen, "a guess: the first part of the Bridgewater Canal took two, thirty miles of railway about three, a mile of made road some weeks; whoever has walked a line goes by its own bill";
     /// Years before the owners of a line under way are asked for more coin again, where nothing was built with the last.
     ASKS_AGAIN = 1.0, "years", Chosen, "a guess";
     /// What the old owners of a company are left with at least when new ones come in, beside
@@ -136,6 +135,8 @@ base::givens! { pub GIVENS:
     WOULD_TURN = 0.7, "share", Chosen, "a guess: some of it is only going to the next village";
     /// What a line costs beside its bare surface, before anybody has built one here.
     EARTH_TOO = 3.0, "ratio", Chosen, "a guess, replaced by the first line that is walked";
+    /// How far somebody who has heard what a line came to moves from what he thought before to that.
+    LEARNS_BY = 0.3, "share", Chosen, "a guess: the next hill is not the last one";
     /// How far promoters look for a town to join, as the crow flies.
     LOOKS_KM = 140.0, "km", Chosen, "about London to Birmingham and a little more";
     /// Years before the same line is looked for again, unless much more passes.

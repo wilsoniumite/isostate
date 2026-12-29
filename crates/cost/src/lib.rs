@@ -77,7 +77,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, rive
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use kept::{a_room, if_kept, lies, room_comes_for, wastes};
-pub use line::{Prices, bridge_for, slopes};
+pub use line::{Prices, bridge_for, may_force, slopes};
 pub use power::{Engine, Turner};
 pub use sending::{Sends, sends_for};
 pub use run::{fleeting, helps, is_dam, needed};
@@ -322,6 +322,11 @@ pub fn is_sold_or_made(look: &Look, town: TownId, good: GoodId) -> bool { with(l
 pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead: f64) -> f64 {
     with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
 }
+
+/// How much of a good somebody could have in a town within so many months who gives no more than so many pounds for a measure: what stood unsold at the last market but for
+/// what is his `own`, and what is sold in that time; and how much lies unsold in the town from which most of it could be brought. For whoever takes what there is and does the
+/// rest otherwise: a farmer who has to plough, a carrier who chooses his beasts. That somebody once named a price is none of it.
+pub fn for_sale(look: &Look, town: TownId, good: GoodId, months: f64, pounds: f64, own: f64) -> [f64; 2] { with(look, town, |t| t.for_sale(good, months, pounds, own)) }
 
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that
 /// is burnt or eaten by the hour, and gone.

@@ -52,6 +52,7 @@ macro_rules! setup_help {
                         facts and the givens it had. Say the rest as it was said then. With --luck N above 1
                         one coin is moved on its first day, and from there on it is another history; --given
                         changes a number from that day on
+    --facts-of-today    with --take-up: goes on by the facts of this program (or --facts), and not by those it was lived with
 "
     };
 }
@@ -66,6 +67,8 @@ pub(crate) struct Setup {
     pub givens: Givens,
     /// A world that was put away, to go on from.
     pub take_up: Option<PathBuf>,
+    /// It goes on by the facts of today.
+    pub anew: bool,
 }
 
 impl Setup {
@@ -84,7 +87,8 @@ impl Setup {
         let beginning = beginning(args, &planet, &region)?;
         let givens = givens(args)?;
         let take_up = args.text("take-up")?.map(PathBuf::from);
-        Ok(Setup { words, facts, planet, region, beginning, givens, take_up })
+        let anew = args.flag("facts-of-today");
+        Ok(Setup { words, facts, planet, region, beginning, givens, take_up, anew })
     }
 
     pub fn names(&self) -> Plain<'_> { Plain { words: &self.words, facts: &self.facts, board: None } }
@@ -113,7 +117,7 @@ fn of_a_game(args: &mut Args, words: Words, folder: &std::path::Path) -> Result<
         for (key, value) in givens.changed() { all.set(key, value); }
         givens = all;
     }
-    Ok(Setup { words, facts: game.facts, planet: game.planet, region: game.region, beginning, givens, take_up })
+    Ok(Setup { words, facts: game.facts, planet: game.planet, region: game.region, beginning, givens, take_up, anew: false })
 }
 
 pub(crate) fn physics(args: &mut Args) -> Result<Physics, String> {

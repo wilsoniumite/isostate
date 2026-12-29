@@ -102,10 +102,10 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
     for herd in lay.herds.iter().filter(|h| h.broken != NONE) {
         let good = lay.goods[herd.good as usize];
         let price = prices::now(look, lay, town, tf, herd.good);
-        let takes = prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64;
+        let takes = breaking(look, lay, town, tf, herd);
         // For themselves the farms buy a part of what they lack each week, but it is all of it that is wanted by the end of the winter.
         let has = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-        let own = tf.wants.iter().find(|w| w.good == good && w.worth as f64 > takes).map_or(0.0, |w| (w.amount as f64 - has) / crate::week::TEAMS_A_WEEK as f64);
+        let own = tf.wants.iter().find(|w| w.good == good && w.worth as f64 > takes).map_or(0.0, |w| (w.amount as f64 - has) / crate::teams::TEAMS_A_WEEK as f64);
         let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short, price)].map(|n| n * 7.0 / 30.0);
         let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([0.0; 2], |l| a_week(&l));
         let unsold = (has - tf.hold[herd.good as usize] as f64).max(0.0);
@@ -114,6 +114,21 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         let y = &mut tf.yokes[at];
         y.wants = ((own + sold) as f32 - y.learns).max(0.0);
     }
+}
+
+/// Pounds for an ox that a farmer makes himself: a steer, the winter in which he learns it, and the hours beside him.
+pub fn breaking(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, herd: &crate::lay::HerdLay) -> f64 {
+    prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64
+}
+
+/// Grown beasts of a kind that the farms of a town part with in a year: all that grow up where the grass is full, and else as many as are sold though there is grass for more. Of these they put
+/// under the yoke what they want.
+pub fn steers(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
+    lay.herds.iter().enumerate().filter(|(_, h)| h.good == k).map(|(h, herd)| {
+        let grown = tf.heads[h] as f64 * (herd.born * tf.rears[h]) as f64 * look.given(&YOUNG_LIVE);
+        let parts_with = if tf.short[h] > tf.pens[h] { tf.breed[h].sells as f64 } else { 1.0 };
+        (grown - (tf.heads[h] / herd.life.max(1.0)) as f64).max(0.0) * parts_with
+    }).sum()
 }
 
 /// What is made of a live beast at home: the farmer's own knife. For less than that nobody sells one.

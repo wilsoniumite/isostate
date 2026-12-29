@@ -48,7 +48,7 @@ impl Area {
         if tracts.is_empty() { return None; }
         // Street by street, each by its houses. The lanes of villages are part of the country.
         let mut homes: BTreeMap<TownId, [f64; 2]> = BTreeMap::new();
-        for (id, s) in present.land.streets.iter().filter(|(id, s)| s.gone.is_none() && !s.houses.is_empty() && present.board.lane_of.get(*id).copied().flatten().is_none()) {
+        for (_, s) in present.land.streets.iter().filter(|(id, s)| s.gone.is_none() && !s.houses.is_empty() && present.board.lane_of.get(*id).copied().flatten().is_none()) {
             let Some((middle, _)) = s.line.at(s.line.length_m() / 2.0) else { continue };
             let houses: f64 = s.houses.iter().map(|h| f64::from(h.count)).sum();
             let of = homes.entry(s.town).or_default();

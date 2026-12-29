@@ -766,7 +766,10 @@ impl Project {
         // Once a month: some of it may be on its way.
         if (look.day - self.since) / 7 % (MONTH / 7) != MONTH / 7 - 1 { return; }
         let mut over = Coin::from_f64(look.books.can_pay(purse).to_f64() - keeps);
-        if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) { over = over.min(look.books.lay_still(purse, books::A_YEAR)); }
+        // What a clerk has taken to a bank he took there because nobody had a use for it, and it lies as still as if it were in the chest. And where the work stands because
+        // it is not worth its rest there is nothing to wait for: 74,000 pounds, a fifth of all the coin of a country, lay for five years with the bank of a canal of which a sixth was dug.
+        let at_bank = look.books.can_pay(purse) - look.books.coin(purse);
+        if matches!(self.plan.for_whom, Party::Works(_) | Party::Firm(_) | Party::Project(_)) && !self.halted { over = over.min(look.books.lay_still(purse, books::A_YEAR) + at_bank); }
         // Nobody walks across the town for less than a tenth of it.
         if over.to_f64() < 1.0f64.max(0.1 * keeps) { return; }
         let mut left = over;

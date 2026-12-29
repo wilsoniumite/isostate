@@ -958,6 +958,8 @@ pub struct GroupNow {
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
+    /// Pounds a year that it means to lay by. Whoever asks for coin over some years, as a canal does while it is dug, goes by this for the years to come.
+    pub lays_by: f32,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
     pub one_home: f32,
     /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.
@@ -1103,6 +1105,8 @@ pub struct OffLand {
     /// What the fields of the town are to bear in a year, as they are sown or meant to be sown, with what will be left over of the last, beside what goes in a
     /// year: 1 is as much as is used. Everybody sees what stands in his neighbours' fields.
     pub grows: f32,
+    /// How many times what lies there would be used until there is more, of all bread corn together ([`judging::Lies::lacks`]). Nought for what nobody lives on.
+    pub lacks: f32,
 }
 
 impl Board {
@@ -1708,10 +1712,10 @@ pub struct Flow {
     pub coin: Coin,
 }
 
-/// What went between two towns in the last year, both ways together, the lower number first: tonnes and pounds of everything, and of what could as well go through a pipe.
+/// What went of one good between two towns in the last year, both ways together, the lower number first: tonnes and pounds. Sorted by the towns and the good.
 /// Whoever lays something that stands for forty years goes by this, and not by [`Flow`], which is the last month alone.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GoesBetween { pub towns: [TownId; 2], pub tonnes: [f32; 2], pub coin: [f32; 2] }
+pub struct GoesBetween { pub towns: [TownId; 2], pub good: GoodId, pub tonnes: f32, pub coin: f32 }
 
 /// Journeys from one town to another in a month. Whoever goes comes home again, by the same way.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]

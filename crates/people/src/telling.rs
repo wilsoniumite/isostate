@@ -43,7 +43,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         l.gone = Some(day);
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, [0.0; 2]);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     if night.day.of_year() == 0 {
@@ -116,6 +116,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             rest: crate::working::rest(rest, g) as f32,
             to_spare: crate::stakes::spares(night.givens, g),
             stakes: crate::stakes::at_most(night.givens, g, least) as f32,
+            lays_by: if g.kind.lives == LivesOn::Study { 0.0 } else { g.sums.lays_by },
             one_home: crate::stakes::one_home(night.givens, g) as f32,
             single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
             loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
@@ -777,6 +778,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.habits.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.habits.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    for k in &g.kids { out.push((format!("born.{}", k.born), (k.n[0] + k.n[1]) as f64)); }
     // Million kilocalories a year: the least that keeps them, and what they mean to eat.
     if let Some(food) = look.facts.want("food") {
         out.push(("food.least".into(), look.facts.wants[food].least * mouths(g)));

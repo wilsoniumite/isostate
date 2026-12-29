@@ -677,11 +677,13 @@ impl Carrier {
             if !look.meets(self.town, ware) { continue; }
             // What he has work for goes out of the yard as well, for more than it saves him there: whoever is offered ten times as much for his horse as the
             // porters cost him who would do its work sells it, and closes, or hires porters. He gives no more himself for another ([`Carrier::fill_yard`]).
+            // But not while he looks for more himself, or he would sell to himself: by the price of the half boat that he had, a town in which its bargeman offered ten
+            // times what a boat costs heard that one was to be had, and none was built there for years.
             let works = *amount - over;
-            if let Some((n, times)) = need.filter(|_| works.is_some()) {
+            if let Some((_, times)) = need.filter(|(n, _)| works.is_some() && common.manger.lies(n.0, lies) >= n.2 + n.1 * 7.0) {
                 let saves = self.saves(look, common, *good);
-                // As many as he could have others for go for what makes up for those; but not while he looks for more himself, or he would sell to himself.
-                let (as_good, many) = if common.manger.lies(n.0, lies) < n.2 + n.1 * 7.0 { (f64::INFINITY, 0.0) } else { self.as_good_as_others(look, common, *good) };
+                // As many as he could have others for go for what makes up for those.
+                let (as_good, many) = self.as_good_as_others(look, common, *good);
                 let first = Amount::from_f64((many * times).min(works.to_f64())).min(works);
                 for (much, pounds) in [(first, as_good.min(saves)), (works - first, saves)] {
                     let least = Price::from_f64(pounds * MORE_THAN_BID);
@@ -781,11 +783,7 @@ impl Carrier {
         let Some((k, _)) = most else { return NONE };
         let teams = common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
         if own >= teams.len() { return (0.0, f64::INFINITY); }
-        let for_sale = |b: &cost::Puller| {
-            let l = line(look, self.town, look.facts.ware(Ware::Good(b.good)));
-            let left = if l.next.is_some() { (l.offered - l.sold).at_least_none().to_f64() / WEEKS_IN_MONTH } else { 0.0 };
-            (left + 3.0 * l.sold.to_f64()) * b.does()
-        };
+        let for_sale = |b: &cost::Puller| cost::for_sale(look, self.town, b.good, 3.0, f64::INFINITY, 0.0)[0] * b.does();
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &[], |sees| {
             let others = teams.iter().zip(&common.manger.beasts).enumerate().filter(|(n, _)| *n != own).map(|(_, (t, b))| (kilometre(sees, t), for_sale(b)));
             let Some((other, many)) = others.filter(|x| x.0.sure && x.1 > 0.0).map(|(k, many)| (k.whole(), many)).min_by(|a, b| a.0.total_cmp(&b.0)) else { return NONE };

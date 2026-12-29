@@ -26,6 +26,12 @@
 //! today. That is why corn grows dearer from the harvest to the spring by what it costs to keep it, why a cheap year fills
 //! the barns, and why a barn that is too full sells after all: more lies there, the last of it waits longer, and each
 //! sack is worth less. And in a dear year `usual` is below `now`: whoever waits gets less for it, and the barns open.
+//!
+//! **Of what people live on everybody can see how much there is** ([`Lies::lacks`]): the ricks and barns of the town beside what it eats until there is more. If that is just
+//! enough the last sack will cost what it usually does, however cheaply those have sold who needed coin for the rent. If there is less somebody will have to do without,
+//! and it will be as dear as makes people and beasts eat so much less ([`crate::DO_WITHOUT`]): so the price rises in the autumn, when the harvest is seen to be
+//! poor, and not when the barns are empty; pigs are killed while there is still bread, and what there is lasts. And if there is more it will be cheap by the same measure, or lies
+//! until the next year.
 
 use crate::{Costs, SPELL};
 use base::*;
@@ -83,7 +89,9 @@ impl Ahead {
         if in_season < 1e-3 { return self.now * kept_for(years); }
         // What it costs on the day before there is more.
         let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / WEEKS);
-        let season = Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) * kept_for(years);
+        // Of what people live on everybody sees how much there is.
+        let then = if lies.lacks > 0.0 { last * maths::pow(lies.lacks, 1.0 / givens.get(&crate::DO_WITHOUT).max(0.05)) } else { Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) };
+        let season = then * kept_for(years);
         // Or he keeps it for the next year, in the middle of which it fetches the usual price, and more where he sees that his neighbours have sown less
         // than is used.
         let next = until + 0.5 * lies.every.max(0.0) / WEEKS;
@@ -94,9 +102,10 @@ impl Ahead {
 
 /// How much of a thing lies in a town, all barns together: so many weeks' use; weeks until more comes; and weeks from one time that
 /// more comes to the next, nought for what comes in all the year round. And what the fields round it are to bear until then with what
-/// will be left over, beside what goes in a year: 1 is as much as is used.
+/// will be left over, beside what goes in a year: 1 is as much as is used. And how many times what lies there, with what the carts will bring, would be used until
+/// there is more, of all together that does as well: over 1 there is too little.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub struct Lies { pub weeks: f64, pub until: f64, pub every: f64, pub grows: f64 }
+pub struct Lies { pub weeks: f64, pub until: f64, pub every: f64, pub grows: f64, pub lacks: f64 }
 
 impl Lies {
     /// Weeks until the last of it is sold.
