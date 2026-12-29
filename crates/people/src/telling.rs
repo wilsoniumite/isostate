@@ -337,6 +337,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             parts: vec![(Word::new("people.ground.own"), h.owned as f64 / homes), (Word::new("people.ground.let"), (h.ha - h.owned).max(0.0) as f64 / homes)],
             measure: None,
         }));
+        blocks.push(number("people.card.ground_worth", h.worth as f64 / homes, Unit::Pounds));
         blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
         blocks.push(number("people.card.ground_feeds", g.sums.own.food as f64, Unit::Share));
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));

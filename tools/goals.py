@@ -38,7 +38,9 @@ FIGURES = [
     ]),
     ('OUT OF THE FIELDS', [
         ('people who live off the land', key('off_the_land'), ENDS, '{:.1%}', -1),
-        ('each of them feeds', key('each_feeds'), ENDS, '{:.2f}', 1),
+        ('work on the land, of all hours', key('land_hours_share'), ENDS, '{:.1%}', -1),
+        # Programs from before 28 December 2026 counted heads here, so theirs is not told beside it.
+        ('each at work there feeds', lambda r: None if of(r, 'land_hours_share') is None else of(r, 'each_feeds'), ENDS, '{:.2f}', 1),
         ('people in towns', key('in_towns'), ENDS, '{:.1%}', 1),
         ('1000 hours of work make, pounds', lambda r: (lambda v: None if v is None else 1000 * v)(of(r, 'output_hour')), ENDS, '{:.2f}', 1),
         ('have their work in a town', key('work_in_towns'), ENDS, '{:.1%}', 1),

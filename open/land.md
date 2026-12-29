@@ -27,14 +27,14 @@ What is wrong or missing in `fields` and in the ground itself: fields, crops, he
 * **Two districts are equally alike however far apart they lie, and rain and warmth know nothing of each other** | `fields/sky.rs`, `SKY_SHARED` | not there yet | no figure for the distance was found | harvests
 * **Potato blight is missing, and what some thirty crops fear is from memory** | `facts/living/crops.toml` | not there yet | read in the facts | harvests
 * **New ground begins without mould, though black prairie earth bore for decades without dung** | `fields/ground.rs`, `Soil` | not there yet | read in the code; no figure was looked for | harvests
-* **No family borrows to buy a field: only whoever has coin over can** | `people/stakes.rs` | not there yet | read in the code | land_and_herds
+* **No family borrows to buy a field, or the beasts of a farm to begin on: only whoever has coin over can, and no lender takes a beast on the grass as security. It would not open the land to all: lent every pound of it, 1 to 260 a year would begin from the shop trades** | `people/stakes.rs`; `people/farms.rs` | not there yet | read in the code; a trial, planet 5, 80 by 100 km, luck 1, 1750 to 1754 | land_and_herds; farm-door
 * **There are no furs, so hunters bring meat and hides alone** | `facts/goods` | not there yet | read in the facts | land_and_herds
 * **Foul ground and its cleaning do not exist** | nowhere in the code | not there yet | read in the code | later_life
 * **A family that sells corn does not ask what it is worth in a beast of its own** | `people/own.rs`, `sell` | not there yet | read in the code, 28 Dec | money
 * **No source says how dear firewood was beside wheat in England** | `facts/` | guess | only G. Clark (2004) has it, as faggots; it rose tenfold from 1540 to 1620 | corn_over
 * **Some 20 of 165 that beasts give goes bad: larders buy for a week, and barns churn and salt too little** | `people/putting_by.rs`, `fields/dairy.rs` | small | `iso-run food --goods` | corn_over
 * **Farmers who might sell in another town know its price of today, not what has been told of it** | `fields/choose.rs`, `gate` (`tf.price`) | small | read in the code, 28 Dec | who_hears
-* **All of a group hold land alike, and farm hands who have come to enough ground are still called farm hands** | `fields/held.rs` | small | read in the code | own_ground; read-design, whose-field
+* **All of a group hold land alike, and nobody who farms for himself hires a hand, where the farms of England had 243,170 servants living in (1759)** | `fields/held.rs` | not there yet | `iso-run livings`; comparison/reading/holdings.md | own_ground; read-design, whose-field; farm-door
 * **Nobody knows which tract a family farms, so its house goes where most are lacking and not to its own field** | `fields/held.rs`; `towns/farmsteads.rs` | small | read in the code | own_roof; read-design, whose-field
 * **A family that sells its field stays on it as a tenant, and nobody notes whose the walls are** | `fields/estates.rs`; `people/roofs.rs` | small | read in the code | own_roof
 * **The rent of a family's ground is one figure for the whole town, however good or poor its tracts are** | `fields/owners.rs`, `leaves_m2` | small | read in the code | own_ground

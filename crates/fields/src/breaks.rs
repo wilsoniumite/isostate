@@ -159,6 +159,7 @@ fn one(f: &mut Fields, look: &Look, i: usize, b: Break, ha: f32, town: TownId, t
     let (from, to) = (b.from as usize, b.to as usize);
     let thick = held::thick(f, i);
     let (was, before, grass) = (f.ground[i][from], fields_of(&f.ground[i]), f.ground[i][PASTURE] + f.ground[i][COMMON]);
+    let grazed = crate::takes::beasts_on(look, f, i, town, f.farms[i].own);
     crate::ground::turn(f, look, i, from, to, ha, town, tray);
     let broken = was - f.ground[i][from];
     if broken <= 0.0 { return; }
@@ -182,6 +183,9 @@ fn one(f: &mut Fields, look: &Look, i: usize, b: Break, ha: f32, town: TownId, t
         let own = &mut f.farms[i].own;
         *own = (*own * before + if b.whose == Whose::Farm { 0.0 } else { fields }) / (before + fields);
     }
+    // One herd grazes on all the grass of a tract. Whoever has more of that now has not bought a cow by it.
+    let shifts = crate::takes::beasts_on(look, f, i, town, f.farms[i].own) - grazed;
+    if let Some(tf) = f.towns.get_mut(town.index()) { tf.small.turned += shifts; }
     if let Some(tf) = f.towns.get_mut(town.index()) {
         match b.whose {
             Whose::Farm => if from == WILD { tf.won += broken; },
@@ -212,7 +216,8 @@ fn theirs(tf: &mut TownFarm, ha: f32, claimed: bool) {
     if goes > 0.0 {
         for h in s.held.iter_mut().filter(|h| h.claims > 0.0) {
             let n = goes * h.claims / all;
-            h.care = (h.care * h.ha + n) / (h.ha + n);
+            // He has no seed for it yet, and it bears when he has sown it.
+            (h.care, h.seed) = ((h.care * h.ha + n) / (h.ha + n), h.seed * h.ha / (h.ha + n));
             (h.ha, h.owned, h.claims) = (h.ha + n, h.owned + n, (h.claims - n).max(0.0));
         }
     }

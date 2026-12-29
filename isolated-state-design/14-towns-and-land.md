@@ -102,7 +102,7 @@ How families live from land they hold, beside the farm that hires (pages 8, 9, 1
   rest belongs to the great farm, which hires. A common has rights: four fifths by holdings, one fifth is
   waste, open to all who live beside it.
 - **Each town** has a list (`Held`): for each group its hectares, how many are its own, its part of the
-  beasts, how well it keeps its ground, what it still has to clear.
+  beasts and of the ricks, how many hectares it has sown of what stands in the fields, how well it keeps its ground, what it still has to clear.
 - **The books** have one lease for each group, to the farms' purse. That purse pays landlords and those
   who own the great farm: households of business and property. Its hands have their wage and no part of it.
 
@@ -114,7 +114,7 @@ in is divided by `own`.
 - **Hours.** `fields` tells each group how many hours its ground wants this week and what an hour bears
   (`Board::holdings`). `people` gives as many as bear more than rest, the hours between meals first, and
   offers the others for hire at what they bear at home. On a morning when more is ripe idle hands go too.
-- **Neighbours** help each other. Who gave less than his ground asked gets as much less of what it bears.
+- **Neighbours** help each other. Who gave less than his ground asked gets as much less of what it bears. Corn is his who sowed it, and milk his who has the cow.
 - **Teams** are the great farm's. What they cost, wear and all, is owed and paid in corn at the threshing.
   So is bought dung and lime. Marl they dig themselves.
 - **The harvest** goes into the family's own store. Wheat and rye are ground at home. They eat from
@@ -137,6 +137,27 @@ and when machines do the work. A sixth† of the leases end each year, and only 
 stays its own until it sells it. And no family lets the field go that it has its bread from. Whoever
 cannot keep his ground, family or great farm, lets some go; a family with idle hands asks for some.
 
+### What is on it has an owner
+
+(From 28 December 2026.) What a household has on the land is its own. It goes to the children, and whoever else takes it over pays for it, as for a shop or a house.
+The beasts, ricks and corn of all families are still fed and threshed in one sum, but each knows what of it is his (`fields/takes.rs`).
+
+- **Beasts** are bought. Once a week whoever has grass for more than he has buys, with coin beyond his drawer and as long as they pay him for waiting. Whoever has more
+  than he can feed sells, and so does whoever goes hungry. The great farm is one of them: a tract that goes over to families comes with the farm's herd on it.
+- **Corn** is his who sowed it. Who takes over a field sows for the next harvest, and who gave it up comes back once to reap. He pays for seed.
+- **Ground** that stands full goes to those who can pay for what is on it. What a family owns and cannot work any longer it lets.
+- **Who leaves** the land, to another trade, another town or his rest, is paid by those of his who stay, as far as they have coin beyond their drawers. What they cannot pay
+  for he keeps, if he stays in the town.
+- **Children** have their portion when they leave: a field and a cow if they farm there too, coin if they do not. So the one who stays pays out the others. A child who stays on the land has a farm there
+  as long as each couple of those who stay would have what a home can live from; the others hire out. So land that is handed down can run out.
+- **Who comes** (`people/farms.rs`) needs the price of the beasts and seed of five hectares. He weighs it once a year like any other trade, by what he would have there,
+  with a learner's part for the half year in which he learns the work. Whoever has nothing works for a farmer, or goes out to land where nobody is.
+
+Nobody is paid for wild ground, for there is nothing on it. So on new land the door stands open without a rule of its own.
+
+It was a pot before: whoever had idle hours became a farmer within weeks and had from that week an equal part of the others' herd and harvest, and whoever left had nothing. From 1760 to 1790
+everybody who was added to a full country called himself a farmer. A farm hand of about 1770 would have needed some three years' pay to begin (Young: about 6 pounds an acre).
+
 ### Who breaks new ground
 
 Beside their fields families and the great farm both do, each for himself. On the day of the tract each asks what a further hectare would
@@ -151,15 +172,15 @@ within the year is forgotten and thought of anew. Nobody waits for anybody else'
 ### What happens at
 
 - **A death:** that part goes to the generation thirty years younger (`Call::Ground`), and the house on it.
-- **A move:** those who go leave it to those of the group who stay. When a tract changes market its
+- **A move:** those who go leave it to those of the group who stay, who pay them for it. When a tract changes market its
   families' part goes with it, and stays with the same families.
 - **A bad year:** they hire out more; the rent is let down; the hungry sell ground of their own to households
   with coin and rent it back; who is two quarters behind sells a field (`fields/estates.rs`), to a neighbour
   who then works it or to somebody in town whose tenant he becomes; who owes for three quarters and has nothing to sell loses a part.
 - **An enclosure:** landlords have seven tenths of the common, the families the rest for their cows.
 - **Free land:** a group with idle hands, or with hours at a bench that bring less than a field would, and food for half a
-  year asks for wild ground (`Call::Claim`); whoever has not half a farm goes at once. A craftsman without work, or hungry, becomes a farmer
-  within weeks. Young people who set up a farm take their part of the bread in the house along. A few heifers are no living:
+  year asks for wild ground (`Call::Claim`); whoever has not half a farm goes at once. A craftsman comes to it by way of hire on the land, which he weighs once a year and
+  sooner if he is hungry. Young people who set up a farm take their part of the bread in the house along. A few heifers are no living:
   the hours that they do not need go to the plough.
   `fields` picks where an hour feeds them best, near rather than far. A hectare of forest takes 420 hours
   now and 450 for the stumps nine years on, one of grass 130. It is theirs from the day on which they stake it out, a field when they

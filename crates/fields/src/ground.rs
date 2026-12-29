@@ -61,9 +61,13 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     }
     // Until the call is heard the ground is still held for the old town.
     let holds = if f.town_of[i] == NOWHERE { to } else { TownId(f.town_of[i]) };
+    let grazed = crate::takes::beasts_on(look, f, i, holds, f.farms[i].own);
     for (from, into, ha) in &v.turns { turn(f, look, i, *from, *into, *ha, holds, tray); }
     crate::breaks::plan(f, i, &v.breaks, holds);
 
+    // With ground that goes from the one side to the other go the beasts on it, and whoever has them is owed for them.
+    let shifts = crate::takes::beasts_on(look, f, i, holds, v.own) - grazed;
+    if let Some(t) = f.towns.get_mut(holds.index()) { t.small.turned += shifts; }
     let farm = &mut f.farms[i];
     farm.road = v.road;
     farm.plan = v.plan;
