@@ -570,7 +570,9 @@ fn teams_now(world: &World) {
         let has: BTreeMap<String, f64> = world.thinks(Party::Farms(t)).into_iter().collect();
         let of = |name: &str| has.get(name).copied().unwrap_or(0.0);
         let mean: Vec<String> = has.iter().filter(|k| k.0.starts_with("tool.plough.")).map(|(k, x)| format!("{} {x:.2}", &k[12..])).collect();
-        println!("    {:<16} by hand {:.5}; they mean to use {}, for {:.2} of it, and {:.2} of that is done; {:.0} beasts lacking", line.name, of("wage"), mean.join(", "), of("meant.plough"), of("drawn.plough"), of("lacks_beasts"));
+        // What they mean to plough with is told only while there is something to plough.
+        let mean = if mean.is_empty() { "nothing is ploughed these days".to_string() } else { format!("they mean to use {}, for {:.2} of it, and {:.2} of that is done", mean.join(", "), of("meant.plough"), of("drawn.plough")) };
+        println!("    {:<16} by hand {:.5}; {mean}; {:.0} beasts lacking", line.name, of("wage"), of("lacks_beasts"));
         let mut names: Vec<&str> = has.keys().filter_map(|k| k.strip_prefix("teams.plough.")?.strip_suffix(".does")).collect();
         names.sort_unstable();
         for n in names {
