@@ -561,8 +561,9 @@ pub struct WareLine {
     /// stands here also where nobody bought anything, so a good that is new can be seen to
     /// be on sale.
     pub next: Option<Price>,
-    /// What those would give who went home without: a tenth of all that they wanted would still have been bought at this. Only of those who use the thing: what a merchant would give, or
-    /// whoever breeds from it, says what they believe of others. And the same with those who would sow it or breed from it, for whoever brings it to them.
+    /// What those would give who went home without: a tenth of what they lack at `short_at` would still have been bought at this. Only of those who use the thing up, need
+    /// it this week and can pay; whoever would lay it in is heard where nobody else went without, and a merchant or whoever breeds from it never: what these would
+    /// give says what they believe of others. And the same with those who would sow it or breed from it, for whoever brings it to them.
     pub turned_away: Option<Price>,
     pub or_sown: Option<Price>,
     pub met: Day,

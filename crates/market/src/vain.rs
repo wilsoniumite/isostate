@@ -7,8 +7,9 @@
 //!   That goes for everybody who has the coin, also for whoever fills his larder, and for a merchant who sells it again: whoever makes
 //!   it has a customer in each of them. And it goes for him whether or not somebody still has a dear one. As long as only bare shelves counted, one copied book at two
 //!   thousand pounds told a printer who could make one for eighty that nobody wanted any.
-//! * **What would they give?** The price at which a tenth of all that was wanted in vain would still have been bought. Whoever would sell it again is not asked: he
-//!   says what he believes of others.
+//! * **What would they give?** That is asked of those alone who need it this week and can pay. A weaver who is short of a week's yarn would
+//!   give six times its price, and asks in the same breath for ten weeks' yarn if it were cheap. When both were counted together
+//!   the ten weeks hid the one, no spinner ever heard of it, and the loom stood still beside people who had nothing to do.
 
 use crate::{Bid, Trade};
 use crate::meet::{costs, up_to, within};
@@ -45,7 +46,8 @@ pub struct Told {
     pub to_keep: Amount,
     pub to_carry: Amount,
     pub at: Option<Price>,
-    /// The price at which a tenth of all that they wanted would still have been bought, by those who use it. The very highest offer says nothing. A builder whose house waits for
+    /// The price at which a tenth of that would still have been bought: by those who use it and need it this week, or where none of them went without, by those who
+    /// would have laid it in. The very highest offer says nothing. A builder whose house waits for
     /// one nail would give a thousand pounds for it, and whoever took that for the price of nails
     /// would found a works on it, reckon its walls by it, and offer more for the next nail.
     pub offered: Option<Price>,
@@ -84,7 +86,7 @@ pub fn told(bids: &[Bid], had: &[(Amount, Coin)], stall: Stall, comes: impl Fn(&
     let (day, lacks) = (paid.filter(gone), at.is_none_or(|at| gone(&at)));
     let mut out = Told { at, ..Told::default() };
     // What each still wanted, step by step, as far as his coin goes at what he would give for it.
-    let mut offers: [Vec<(i64, i64)>; 2] = Default::default();
+    let mut offers: [Vec<(i64, i64)>; 3] = Default::default();
     for (n, bid) in bids.iter().enumerate() {
         let ((got, spent), purse, why) = (had[n], purse(n).0, comes(bid));
         let beyond = |price: Price| (within(up_to(bid, price.0), purse, price.0.max(1)) - got.0).max(0);
@@ -96,7 +98,7 @@ pub fn told(bids: &[Bid], had: &[(Amount, Coin)], stall: Stall, comes: impl Fn(&
             coin = (coin - costs(some, most.0)).max(0);
             if some <= 0 { continue; }
             his = his.saturating_add(some);
-            match why { For::TheWeek | For::HisStore => offers[0].push((most.0, some)), For::Seed => offers[1].push((most.0, some)), For::Sale => {} }
+            match why { For::TheWeek => offers[0].push((most.0, some)), For::HisStore => offers[1].push((most.0, some)), For::Seed => offers[2].push((most.0, some)), For::Sale => {} }
         }
         let short = if lacks { at.map_or(his, beyond) } else { 0 };
         let bare = if still.or(paid).is_none() { short } else { day.map_or(0, beyond) };
@@ -105,16 +107,20 @@ pub fn told(bids: &[Bid], had: &[(Amount, Coin)], stall: Stall, comes: impl Fn(&
         out.short.0 = out.short.0.saturating_add(short);
         match why { For::HisStore => out.to_keep.0 = out.to_keep.0.saturating_add(short), For::Sale => out.to_carry.0 = out.to_carry.0.saturating_add(short), _ => {} }
     }
-    let [mut users, seed] = offers;
-    out.offered = in_earnest(&mut users);
-    users.extend(seed);
-    out.or_sown = in_earnest(&mut users);
+    let [mut week, mut store, seed] = offers;
+    // Whoever only lays it in says what it is worth where nobody else has gone without.
+    let users = if week.is_empty() { &mut store } else { &mut week };
+    out.offered = in_earnest(users, at);
+    if !seed.is_empty() { users.extend(seed); }
+    out.or_sown = in_earnest(users, at);
     out
 }
 
-/// The price at which a tenth of these offers would still buy.
-fn in_earnest(offers: &mut [(i64, i64)]) -> Option<Price> {
+/// The price at which a tenth of these offers would still buy: of those that go as far as `at`, if any does.
+fn in_earnest(offers: &mut [(i64, i64)], at: Option<Price>) -> Option<Price> {
     offers.sort_unstable_by(|a, b| b.cmp(a));
+    let dear = at.map_or(0, |at| offers.partition_point(|o| o.0 >= at.0));
+    let offers = if dear > 0 { &offers[..dear] } else { &offers[..] };
     let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
     let mut so_far = 0.0;
     offers.iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
@@ -124,7 +130,7 @@ fn in_earnest(offers: &mut [(i64, i64)]) -> Option<Price> {
 mod tests {
     use super::*;
     use crate::meet::tests::{ask, bid};
-    use crate::{Ask, NO_TRUST, OnTrust, TO_SELL, TO_SOW};
+    use crate::{Ask, NO_TRUST, OnTrust, TO_KEEP, TO_SELL, TO_SOW};
 
     fn hears(asks: &[Ask], bids: &[Bid], costs: f64) -> Told {
         let m = crate::posted(asks, bids, OnTrust::default(), Chance::new(7));
@@ -143,6 +149,18 @@ mod tests {
         assert_eq!(t.at, Some(Price::from_f64(80.0)));
         // And where there is some left at what it costs nobody lacks any.
         assert!(hears(&[ask(1, 200.0, 80.0)], &bids, 80.0).short.is_none());
+    }
+
+    /// A clothier needs a tonne of yarn this week and has the coin to give six hundred for it. That he and a neighbour would lay in forty more at a hundred says how much could be
+    /// sold, and nothing of what the one tonne is worth; nor does a merchant's hope, nor whoever would give a thousand and has not a penny.
+    #[test]
+    fn whoever_lays_it_in_does_not_hide_who_needs_it() {
+        let two = |who, price, much, coin, days| bid(who, [(price, much), (0.0, 0.0)], coin, days);
+        let bids = [two(1, 600.0, 1.0, 700.0, NO_TRUST), two(1, 100.0, 20.0, 9000.0, TO_KEEP), two(2, 100.0, 20.0, 9000.0, TO_KEEP), two(3, 900.0, 5.0, 9000.0, TO_KEEP | TO_SELL), two(4, 1000.0, 1.0, 0.0, NO_TRUST)];
+        let t = hears(&[], &bids, 50.0);
+        assert_eq!(t.offered, Some(Price::from_f64(600.0)));
+        assert_eq!([t.short, t.to_keep, t.to_carry].map(|a| a.to_f64().round()), [46.0, 40.0, 5.0]);
+        assert_eq!(hears(&[], &bids[1..3], 50.0).offered, Some(Price::from_f64(100.0)));
     }
 
     /// A merchant, a herdsman who wants one to breed from, and a butcher all went home without a beast. What the butcher would have given is what it is worth
