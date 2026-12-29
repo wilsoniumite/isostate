@@ -174,8 +174,9 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 /// How far the plan has got: by how many hours a tonne off the land is dearer in each town than in the middle of them; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
 /// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
-/// country it costs there, if it cannot be sent ([`Eve::put_made`]); and how much likelier than in the best conditions the small, the grown and the old die.
-struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, danger: [f64; 3] }
+/// country it costs there, if it cannot be sent ([`Eve::put_made`]); what fell off beside something else in the last round, and has its price by that; and how much likelier than
+/// in the best conditions the small, the grown and the old die.
+struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, fell: Vec<GoodId>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
 fn differ(a: &[f64], b: &[f64]) -> f64 {
@@ -250,12 +251,13 @@ impl Eve<'_> {
         let on_table = cost::food_in(&self.facts);
         let found = from.filter(|f| f.apart.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut apart, mut fetch, mut alone, mut wanted, mut dearer, .. } = found.unwrap_or_else(|| Found {
+        let Found { mut apart, mut fetch, mut alone, mut wanted, mut dearer, mut fell, .. } = found.unwrap_or_else(|| Found {
             apart: vec![0.0; opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
             dearer: vec![vec![1.0; goods]; opening.towns.len()],
+            fell: Vec::new(),
             danger: people::USUAL,
         });
         let mut never = vec![false; goods];
@@ -294,8 +296,6 @@ impl Eve<'_> {
         self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground);
         // How far each price goes at once, and which way it went last.
         let (mut pace, mut went) = (vec![SCARCE; goods], vec![0.0f64; goods]);
-        // What fell off beside something else in the last round.
-        let mut fell: Vec<GoodId> = Vec::new();
         let sums = |year: &OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
@@ -409,7 +409,7 @@ impl Eve<'_> {
         opening.past.off = if all > 0.0 { off / all } else { 0.0 };
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
-        Ok(Found { apart, fetch, alone, wanted, dearer, danger: year.dangers(opening) })
+        Ok(Found { apart, fetch, alone, wanted, dearer, fell, danger: year.dangers(opening) })
     }
 
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
