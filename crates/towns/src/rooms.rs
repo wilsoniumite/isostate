@@ -136,6 +136,8 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     // Pounds a year for each room and each kilometre that its people have to market.
     let trips = markets::goes(look.givens)[0].trips;
     let a_km = 2.0 * trips * cost::about_km(look, id, hour) / look.given(&ROOMS_A_HEAD);
+    // And what those of each village have to the work in the fields, beside the mean of all lanes.
+    let (to_work, usual_work) = if meets.lanes { to_work(me, look, today, id, hour) } else { Default::default() };
     // A town has thousands of rows of houses and a handful of kinds: rooms in one, and for each
     // room what it takes to keep, to warm and to pay for.
     let kind_of = |h: &Houses, lane: bool| {
@@ -184,6 +186,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let beside = if *t_empty > 0.0 && *t_rooms > 0.0 && rooms > 0.0 { (free / rooms) / (*t_empty as f64 / *t_rooms as f64) } else { 1.0 };
             let home_weeks = (home_weeks * beside).min(52.0);
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
+            let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
             let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
             if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
                 if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
@@ -250,7 +253,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
                 // What a tenant would have to be let off for a colder room, or one further out. Where the
                 // rain comes in as much warmth goes out again.
                 let leaks = r.warm.max(0.0) * r.houses.worn[1] as f64 / 1000.0;
-                let worse = leaks - t.better(lane.is_some(), r.warm, a.saves as f64) + walks - if lane.is_some() { t.walk as f64 } else { 0.0 };
+                let worse = leaks - t.better(lane.is_some(), r.warm, a.saves as f64) + walks - if lane.is_some() { t.walk as f64 } else { 0.0 } + work;
                 let least = |p: Price| Price::from_f64(p.to_f64() + worse / 12.0).max(floor);
                 if homes_meet { told.ask = Some(ask); }
 
@@ -289,6 +292,30 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     out.lets = Some(lets);
     out.town = Some((all as f32, empty as f32));
     out
+}
+
+/// Pounds a year, for each room, that it would cost whoever takes one in a village now to walk to the fields every morning, and the mean of that over all lanes of the town.
+///
+/// A ploughman wants his bed where there is work for him. Where more live already than the fields of the village ask for, the next one has to go to the nearest village where hands
+/// are lacking, there and back on every working day; and that is six times as many ways as he has to market. Let by the way to market alone, in one life of planet 7 nearly a
+/// quarter more households had no bed near their work by the end of 1756.
+fn to_work(me: &Towns, look: &Look, today: &Today, id: TownId, hour: f64) -> (BTreeMap<VillageId, f64>, f64) {
+    let over = &today.beds(me, id).over;
+    let g = look.givens;
+    let farms = 1.0 - today.crafts.get(id.index()).copied().unwrap_or(0.0);
+    let a_km = 2.0 * cost::WORK_DAYS * g.get(&WINDS) * cost::about_km(look, id, hour) / (g.get(&HEADS_A_HAND) * g.get(&ROOMS_A_HEAD)) * farms;
+    let lacking: Vec<Spot> = over.iter().filter(|o| *o.1 < 0.0).map(|o| me.villages[*o.0].at).collect();
+    let mut out: BTreeMap<VillageId, f64> = BTreeMap::new();
+    let (mut sum, mut rooms) = (0.0, 0.0);
+    for (v, over) in over.iter().filter(|(v, _)| me.villages[**v].stands()) {
+        let at = me.villages[*v].at;
+        let km = if *over <= 0.0 { 0.0 } else { lacking.iter().map(|s| s.far(at)).fold(f64::INFINITY, f64::min) / 1000.0 };
+        let pounds = if km.is_finite() { km * a_km } else { 0.0 };
+        let n: f64 = me.villages[*v].streets.iter().filter_map(|s| me.streets.get(*s)?.as_ref()).map(|a| a.rooms as f64).sum();
+        (sum, rooms) = (sum + pounds * n, rooms + n);
+        out.insert(*v, pounds);
+    }
+    (out, sum / rooms.max(1.0))
 }
 
 #[allow(clippy::too_many_arguments)]
