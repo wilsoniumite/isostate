@@ -6,7 +6,8 @@
 //! bakers.
 //! Promises: everybody who trades pays one price, the cost of the last source needed.
 //! When there is not enough, the price climbs until those who would give least go
-//! without, and the meeting says how much was wanted in vain.
+//! without; and [`told`] says of those who went home without how much more they would have
+//! bought at what the thing costs to make, and what those would have given who needed it this week.
 //!
 //! # Why it should hold still
 //!
@@ -110,8 +111,9 @@
 //! * **What it did to loans.** With one lender in a town and coin for half the plans, builders bid one
 //!   another up to 165 in a hundred. A bank does not hold an auction. It says what it asks, and when
 //!   its till runs low it asks more of the next. So loans have a posted price too.
-//! * **What is lost.** A shortage is told by `short` and by queues before it is told by the price, and the price
-//!   follows as fast as the maker walks. Founders read `short`, so they hear of it as soon as before.
+//! * **What is lost.** A shortage is told by empty shelves ([`Told::unmet`]) before it is told by the price, and the price
+//!   follows as fast as the maker walks. And a dear one that still stands there says nothing of those who would buy at what it
+//!   costs to make: that has to be asked of them ([`Told::short`]). Founders and makers read it, so they hear of it as soon as before.
 //!   In a famine that matters little: the corn itself is still sold in the first way.
 //! * **What stays the same.** The cheapest source still sells first, and a dear one is still paid
 //!   only when the cheap ones are used up. So prices still tend to the cost of the last source that is

@@ -17,6 +17,9 @@
 //! for something new ([`looking`]). Goods on the road have left the first store and are in
 //! the second, but under seal until the day on which they come.
 //!
+//! A works or a building site that stands still for want of something sends for it itself. The carriers bring that
+//! too ([`Trade::fetches`]), from what is left on the stalls of the other town (`world/orders.rs`).
+//!
 //! Where a house earns well somebody opens a second one ([`rivals`]).
 //!
 //! The **carriers** of a town ([`carrier`]) are paid by the merchants and pay hands, feed,

@@ -43,6 +43,8 @@
 //!   more weeks than they last, and small things are bought seldom (`week`, `market_day`).
 //! * **One gain bid twice.** What a run leaves over is shared among all that goes into it, so
 //!   two short inputs are not both bought too dear (`market_day`).
+//! * **A loom that waits for eleven kilograms of glue.** What will not last until the next market and is not to be had at
+//!   home is sent for to the next town (`market_day::sends`), for as much as a run bears.
 //! * **A chain that waits for its first link.** Whoever asks in vain is seen on the board;
 //!   what nobody sells a founder makes too, down to the ore (`prospect::steps_beside`), and of what is sold he thinks of making the one or
 //!   two things that cost him most (`prospect::otherwise`); some are wrong and begin with what ought not to pay; and
