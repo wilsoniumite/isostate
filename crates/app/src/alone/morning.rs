@@ -456,7 +456,7 @@ fn balance(world: &World, setup: &Setup, years: &[board::TownYear], heads: &[f64
     );
     // Hours of those who live from the land, on a day like any other, beside what it asks for.
     let theirs: f64 = years.iter().zip(heads).map(|(y, n)| y.folk.iter().filter(|f| f.lives == board::LivesOn::Land).map(|f| f.share * (f.hours.land + f.hours.hire + f.hours.bench + f.hours.left)).sum::<f64>() * n).sum();
-    println!("  of the hoeing {:.0} in 100 is done; by month what there would be to hoe, in 100 of the same hours: {}", 100.0 * lies.jobs[2] / lies.hoes.iter().sum::<f64>().max(1.0), lies.hoes.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
+    println!("  of the hoeing {:.0} in 100 is done; by month what there would be to hoe, in 100 of the same hours: {}", 100.0 * lies.hoed.iter().sum::<f64>() / lies.hoes.iter().sum::<f64>().max(1.0), lies.hoes.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
     println!("  by month, in 100 of the hours of those who live from it: {}", lies.months.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
     // Pounds.
     let home = world::all_givens().into_iter().find(|g| g.key == "people.HOME_HOUR").map_or(1.0, |g| setup.givens.get(g));
