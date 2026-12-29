@@ -323,6 +323,11 @@ pub struct Shelf {
     pub hurt: f64,
 }
 
+impl Shelf {
+    /// For how many measures `usual` counts beside so many that were bought just now: a crumb says little about what a thing costs, a week's need of it much.
+    pub fn known_by(&self, bought: f64) -> f64 { (self.need + self.owed).max(bought * 1e-3) }
+}
+
 /// Work of one trade.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Post {

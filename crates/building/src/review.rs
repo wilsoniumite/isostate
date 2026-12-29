@@ -36,7 +36,7 @@ impl Project {
         self.fresh = true;
         // What he gains by going on he has only when the doors have come, for until then he lays out nothing more. The
         // walls he could sell today.
-        let gains = (self.worth_to_owners(look) - rest) * maths::pow(1.0 + self.patience(), -self.late_years(look));
+        let gains = (self.worth_to_owners() - rest) * maths::pow(1.0 + self.patience(), -self.late_years(look));
         let sells = if begun && self.can_be_sold() { self.spent.to_f64() * look.given(&given::RUIN_PRICE) } else { 0.0 };
         let pays = gains >= sells || self.is_ordered(look) && self.costs_more(look);
         match (self.phase, pays) {
@@ -105,7 +105,7 @@ impl Project {
     /// enough. Lenders read there what stands behind their loan.
     fn costs_more(&mut self, look: &Look) -> bool {
         self.draw_again(look);
-        self.sets_aside(self.still_to_pay(look) / self.worth_to_owners(look).max(1e-9));
+        self.sets_aside(self.still_to_pay(look) / self.worth_to_owners().max(1e-9));
         self.bill = self.spent.to_f64() + self.still_to_pay(look);
         true
     }

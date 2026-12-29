@@ -36,11 +36,6 @@ pub(crate) struct Crowd {
     pub shelves: u16,
     /// What is on the road to this town.
     pub road: f64,
-    /// What merchants bought here in the last thirty days, and what they would have bought and did not get,
-    /// counted as the board counts its months; and both since the last market.
-    pub takes: f32,
-    pub vain: f32,
-    pub new: [f32; 2],
 }
 
 /// A load that some merchant has sent to a town. Where it left everybody saw it go; elsewhere they hear of it with the news from there.
@@ -261,21 +256,6 @@ impl Common {
         }
     }
 
-    /// In the evening: what merchants themselves bought and asked for at the stalls that stood today goes into the month, as
-    /// all that was sold there does on the board.
-    pub fn stalls_close(&mut self, look: &Look) {
-        for (town, _) in look.board.towns_alive().filter(|t| t.0.index() < self.crowd.rows()).collect::<Vec<_>>() {
-            for good in look.facts.goods.ids() {
-                let c = &mut self.crowd[(town, good)];
-                if (c.takes > 0.0 || c.vain > 0.0 || c.new != [0.0; 2]) && look.meets(town, look.facts.ware(Ware::Good(good))) {
-                    let stays = 1.0 - 7.0 / 30.0;
-                    (c.takes, c.vain) = (c.takes * stays + c.new[0], c.vain * stays + (c.new[1] - c.new[0]).max(0.0));
-                    c.new = [0.0; 2];
-                }
-            }
-        }
-    }
-
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {
         if town.index() < self.crowd.rows() { self.crowd[(town, good)] } else { Crowd::default() }
     }
@@ -339,7 +319,7 @@ impl Common {
     /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for. And who wanted a sack of
     /// something at a penny is no customer for it at a pound: everybody reads that on the board alike ([`WareLine::lacking_at`]).
     pub fn wanted(&self, l: &WareLine, at: f64) -> [f64; 2] {
-        [l.used.to_f64().max((l.sold - l.carried).to_f64()).max(0.0), l.lacking_at(l.lacking_here(), at, None)]
+        [l.used.to_f64().max((l.sold - l.carried).to_f64()).max(0.0), l.lacking_at(l.lacking_here(), at)]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
         self.crowd.grow_to(town.index() + 1);
@@ -445,12 +425,12 @@ pub(crate) fn letters_until(look: &Look, from: TownId, to: TownId) -> Day {
 
 /// What a merchant takes a thing to be worth in a town: what was paid there in the last month. Where the last
 /// market had none he hears what those offered who went home without, and reckons with the middle between that and what it
-/// costs to have by now in his own town, like everybody ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
+/// costs to make there, like everybody ([`WareLine::would_pay`]). A town in which nobody has bought any for a month and nobody asks for it has no price at
 /// all, whatever people remember of one. And never more than it can bring to somebody who uses it, there or further on: what was paid
 /// beyond that was paid by merchants who looked at one another ([`crate::mouths`]).
-pub(crate) fn goes_for(look: &Look, own: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
+pub(crate) fn goes_for(l: &WareLine) -> Option<f64> {
     let goes = if l.price.is_some() { l.going.or(l.price).map(Price::to_f64) }
-        else if l.turned_away.is_some() { judging::would_pay(l.keenest(), l.was(cost::to_have(look, own, good))).map(|w| w.0) }
+        else if l.turned_away.is_some() { l.would_pay() }
         else { l.going.map(Price::to_f64) };
     goes.map(|g| as_far_as_used(l, g))
 }

@@ -232,29 +232,6 @@ impl Net {
     }
 }
 
-/// How much of a list stands at a price or above it, as far as the coin goes; all of it where
-/// there was no price.
-fn wanted(bid: &Bid, price: Option<Price>) -> f64 {
-    let much: Amount = bid.steps.iter().filter(|s| price.is_none_or(|p| s.0 >= p)).map(|s| s.1.at_least_none()).sum();
-    price.map_or(much, |p| much.min(p.buys(bid.spend))).to_f64()
-}
-
-/// What each town wanted at a price beyond what it got, as shares of what all of them did.
-fn without(bids: &[Bid], bids_in: &[usize], price: Option<Price>, bought: &[Amount]) -> Vec<f64> {
-    let mut out = vec![0.0f64; bought.len()];
-    for (bid, n) in bids.iter().zip(bids_in) {
-        out[*n] += wanted(bid, price);
-    }
-    for (w, b) in out.iter_mut().zip(bought) {
-        *w = (*w - b.to_f64()).max(0.0);
-    }
-    let all: f64 = out.iter().sum();
-    if all > 0.0 {
-        out.iter_mut().for_each(|w| *w /= all);
-    }
-    out
-}
-
 /// One stall for all towns of a net. The books are written to directly, because a desk
 /// serves one town only.
 pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books: &mut Books, ways: &mut Ways, figures: &mut Figures) {
@@ -364,11 +341,9 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
     halls[j.towns[0].index()].coin.append(&mut coins.0);
 
     // Each town's own line: what was sold or bought there, whichever is more, as if a
-    // merchant had brought or fetched the difference. What was lacking is shared out by who
-    // went without it, and at the old cost those are more than at the price it came to: the
-    // old cost is what the dearest of the sellers asks who sold.
-    let cost = meeting.trades.iter().map(|t| asks[t.ask].least).max();
-    let (at_price, at_cost) = (without(&bids, &bids_in, meeting.price, &bought), without(&bids, &bids_in, cost, &bought));
+    // merchant had brought or fetched the difference. Those who went without are heard town by town, since it costs more to make in one than in the other.
+    let mut had = Vec::new();
+    market::had(bids.len(), &meeting.trades, &mut had);
     for (n, town) in j.towns.iter().enumerate() {
         let more = sold[n] - bought[n];
         figures.flow(*town, good, if more.0 > 0 { Flow::Went } else { Flow::Came }, more.0.abs());
@@ -377,14 +352,15 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
             Met {
                 price: meeting.price,
                 sold: sold[n].max(bought[n]),
-                unmet: meeting.unmet.share(at_price[n]),
-                // What travels by a wire or a pipe lies nowhere.
-                kept: Amount::NONE,
-                to_keep: Amount::NONE,
-                short: meeting.short.share(at_cost[n]),
                 offered: asks.iter().zip(&asks_in).filter(|(_, at)| **at == n).map(|(a, _)| a.amount).sum(),
                 next: meeting.next,
-                turned_away: meeting.turned_away,
+                // What travels by a wire or a pipe lies nowhere, and nobody carries it off.
+                vain: {
+                    let here: Vec<usize> = (0..bids.len()).filter(|b| bids_in[*b] == n).collect();
+                    let stall = market::Stall { paid: meeting.paid, asked: meeting.asked, still: meeting.still, costs: sq.costs(*town, good, ware) };
+                    let (theirs, had): (Vec<Bid>, Vec<_>) = here.iter().map(|b| (bids[*b], had[*b])).unzip();
+                    market::told(&theirs, &had, stall, |_| market::For::TheWeek, |b| theirs[b].spend)
+                },
                 ..Met::default()
             }
             .all_used(),

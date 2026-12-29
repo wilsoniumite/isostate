@@ -224,7 +224,7 @@ fn shops_at(t: &Town, saves: f64) -> f64 { if t.curve.shops_add > 0.0 && saves >
 pub(crate) fn rent_of_a_room(look: &Look, today: &Today, town: TownId, t: &Town, lane: bool) -> Option<f64> {
     let ware = today.wares.rooms(lane);
     let usual = today.room_year(look, town, ware);
-    let offered = || look.board.wares[(town, ware)].turned_away.map(|p| p.to_f64() * 12.0);
+    let offered = || look.board.wares[(town, ware)].would_pay().map(|p| p * 12.0);
     let cost = || (t.curve.edge_room > 0.0 && t.people > 0 && t.stock(lane)[0] < 1.0).then_some((t.curve.edge_room - if lane { t.lane_warm } else { t.usual_warm }) as f64 * 1.1);
     usual.or_else(offered).or_else(cost).filter(|r| *r > 0.0)
 }
@@ -263,7 +263,7 @@ fn yards(look: &Look, s: &land::Street) -> f64 {
 /// counts them four times.
 pub(crate) fn lacking(look: &Look, town: TownId, today: &Today, lane: bool) -> f64 {
     let line = &look.board.wares[(town, today.wares.rooms(lane))];
-    line.short.max(line.unmet).to_f64() * 7.0 / 30.0
+    line.lacking().to_f64() * 7.0 / 30.0
 }
 
 // ---------------------------------------------------------------- what to build

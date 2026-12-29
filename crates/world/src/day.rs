@@ -64,6 +64,7 @@ impl Bench {
             t.ways.clear();
             t.asks.clear();
             t.bids.clear();
+            t.orders.clear();
             t.calls.clear();
             t.tells.clear();
             self.spare.push(t);
@@ -203,6 +204,7 @@ impl World {
         done.ways.clear();
         done.calls.clear();
         done.kept.clear();
+        done.errands.clear();
         self.bench.done = done;
         drop(clearing);
 

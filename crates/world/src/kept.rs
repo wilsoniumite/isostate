@@ -28,7 +28,7 @@ use ways::{WayAct, Ways};
 
 /// Goes up by one when what is written below changes its form. A game of another form is
 /// not opened, instead of being misread.
-pub const FORM: u32 = 70;
+pub const FORM: u32 = 71;
 
 // ---------------------------------------------------------------- short ways to write
 
@@ -98,6 +98,7 @@ pub(crate) struct Laying<'a> {
     ways: &'a Asked<WayAct>,
     asks: &'a Vec<(TownId, WareId, Ask)>,
     bids: &'a Vec<(TownId, WareId, Bid)>,
+    orders: &'a Vec<board::Order>,
     calls: &'a Vec<Call>,
     tells: &'a Vec<Happening>,
 }
@@ -109,6 +110,7 @@ struct Laid {
     ways: Asked<WayAct>,
     asks: Vec<(TownId, WareId, Ask)>,
     bids: Vec<(TownId, WareId, Bid)>,
+    orders: Vec<board::Order>,
     calls: Vec<Call>,
     tells: Vec<Happening>,
 }
@@ -156,7 +158,7 @@ struct Written {
 
 /// What waits on the trays for tomorrow.
 pub(crate) fn laying(w: &World) -> Vec<Laying<'_>> {
-    w.carried.iter().map(|t| Laying { book: &t.book, ground: &t.ground, ways: &t.ways, asks: &t.asks, bids: &t.bids, calls: &t.calls, tells: &t.tells }).collect()
+    w.carried.iter().map(|t| Laying { book: &t.book, ground: &t.ground, ways: &t.ways, asks: &t.asks, bids: &t.bids, orders: &t.orders, calls: &t.calls, tells: &t.tells }).collect()
 }
 
 pub(crate) fn keep_year(w: &World) -> Vec<u8> {
@@ -256,7 +258,7 @@ pub(crate) fn fetch_year(ground: &Arc<Ground>, bytes: &[u8]) -> Result<World, Un
         carried: year
             .carried
             .into_iter()
-            .map(|t| Tray { book: t.book, ground: t.ground, ways: t.ways, asks: t.asks, bids: t.bids, calls: t.calls, tells: t.tells })
+            .map(|t| Tray { book: t.book, ground: t.ground, ways: t.ways, asks: t.asks, bids: t.bids, orders: t.orders, calls: t.calls, tells: t.tells })
             .collect(),
         ground: Arc::clone(ground),
         changed: year.changed,

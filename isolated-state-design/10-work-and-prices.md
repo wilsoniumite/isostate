@@ -105,6 +105,8 @@ What a buyer wants is always such a list. An order made at last month's price an
 When corn or coal runs short, buyers reach a source further down the list, and the price of the day says so at once. Where there is no further source, it rises until enough of them go without. A pot or a pump keeps the price on its door until its maker writes a new one, and what tells first is the empty shelf and those who went home without.
 
 - **A shortage looks dear, and reaches whoever could build.** If ten want a pump and three are made, the three go to whoever needs one most, seven go without, and the next pumps are dearer. Founders within reach see the unfilled orders at once.†
+- **Whoever asks the price and walks on is heard as well.** If one dear pump is left in the shop, whoever makes pumps still hears how many more would be bought at what a pump costs to make. It is no reason to ask more for the one: that is only for a shop with nothing left on the shelf.
+- **A workshop that stands still sends to the next town.** So does a building site. It goes on the carriers' carts like any other load, and they are paid for the way.
 - **Supply is what can really be made.** A new office that has no electricity sells nothing, however large it is, so no old shop closes because of it.
 - **Nobody asks for what is made nowhere in reach.** It has no price. When it does come it takes a little of each purse at first, and the old shops keep their trade.
 - **Nobody plans on a price at which nothing is to be had.** A price for fish where there is no fish keeps nobody from buying bread.

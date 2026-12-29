@@ -19,6 +19,7 @@ use rayon::prelude::*;
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/answers", answers(all, look, done, tray));
     base::timed!("hear/works/trades", trades(all, look, done, tray));
+    errands(all, done);
     base::timed!("hear/works/paid", paid(all, look, done, tray));
     base::timed!("hear/works/received", received(all, look, done, tray));
     base::timed!("hear/works/markets", markets(all, look));
@@ -192,9 +193,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 shelf.bidding = crumb;
                 if !crumb { shelf.vain = 0; }
                 if amount > 0.0 {
-                    // A crumb says little about what a thing costs, a week's need of it much.
-                    let known = (shelf.need + shelf.owed).max(amount * 1e-3);
-                    shelf.usual += (t.coin.to_f64() / amount - shelf.usual) * amount / (amount + known);
+                    shelf.usual += (t.coin.to_f64() / amount - shelf.usual) * amount / (amount + shelf.known_by(amount));
                 }
                 let g = &look.facts.goods[good];
                 if fleeting(g) {
@@ -225,6 +224,16 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             Ware::Room(_) => w.leases.extend(t.deal),
             Ware::Ground(_) => {}
         }
+    }
+}
+
+/// What the way cost of all that was fetched for it from other towns. That belongs to what the stuff costs, as much as what the seller had for it ([`trades`]).
+fn errands(all: &mut Works, done: &Done) {
+    for e in &done.errands {
+        let Party::Works(id) = e.who else { continue };
+        let Some(w) = all.works.get_mut(id) else { continue };
+        w.accounts.month.goods += e.freight.to_f64();
+        if let Some(s) = w.shelf(e.good) { let (shelf, much) = (&mut w.shelves[s], e.much.to_f64()); shelf.usual += e.freight.to_f64() / (much + shelf.known_by(much)); }
     }
 }
 

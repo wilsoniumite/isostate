@@ -52,11 +52,11 @@ pub fn if_kept(look: &Look, mind: &Habit, town: TownId, good: GoodId, own_cost: 
     own_cost.map_or(kept, |c| kept.min(c))
 }
 
-/// What a good fetched here at the last market; where nobody sold any, the most that somebody
-/// offered who went home without. For what is decided for one week.
+/// What a good fetched here at the last market; where nobody sold any, what those would give who
+/// went home without. For what is decided for one week.
 fn fetched(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     let w = good_line(look, town, good);
-    w.price.or(w.turned_away).map(Price::to_f64).filter(|p| *p > 0.0)
+    w.price.map(Price::to_f64).or_else(|| w.would_pay()).filter(|p| *p > 0.0)
 }
 
 /// The trade that carries when nobody else is named.

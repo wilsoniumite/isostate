@@ -53,7 +53,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "somebody has a hall built in a village, merchants come, and a market opens there", run: a_market_hall },
     Smoke { name: "news goes from town to town, and nobody is told what has not happened yet", run: hearsay },
     Smoke { name: "couples set up homes, children are born to them, and every death has a cause", run: homes },
-    Smoke { name: "a country opens with debts between its trades, and goods go on trust", run: on_trust },
+    Smoke { name: "a country opens with debts between its trades, goods go on trust, and a works without stuff has it fetched from another town", run: on_trust },
     Smoke { name: "every purse is somebody's who is alive, and nobody but families and banks holds more and more coin that never moves", run: coin_goes_round },
     Smoke { name: "small shops have masters who sit in them, take home what is over and hand them on", run: masters },
     Smoke { name: "whoever loses what he lent asks more, and it wears off", run: a_loss_is_learnt },
@@ -998,7 +998,8 @@ fn a_new_market() -> Result<String, String> {
     Ok(format!("{name} began with {}, and {stalls} merchants", said(after)))
 }
 
-/// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits.
+/// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits. And what a works lacks
+/// is fetched for it from other towns (`world/orders.rs`).
 fn on_trust() -> Result<String, String> {
     use world::books::Terms;
     let setup = common()?.starting(Start::Settled);
@@ -1007,7 +1008,18 @@ fn on_trust() -> Result<String, String> {
     let (many, first) = owed(&world);
     if many == 0 { return Err("nobody owes anybody anything for goods on the first morning".to_string()); }
     let day = world.today();
-    live(&mut world, DAYS, &setup)?;
+    // Whoever sends for something has it from the town he sent to, and pays a carrier for the way.
+    let works = |w: &World| world::Ear::new(w.board().works.ids().map(Party::Works).collect(), Vec::new());
+    let (mut fetched, mut freight) = (0, 0.0);
+    for _ in 0..DAYS {
+        let ear = works(&world);
+        world.listen(Some(ear));
+        live(&mut world, 1, &setup)?;
+        fetched += world.heard().trades.iter().filter(|t| if let Party::Works(id) = t.buyer { world.board().works[id].town != t.town } else { false }).count();
+        freight += world.heard().paid.iter().filter(|p| p.why == "freight" && matches!((p.from, p.to), (Party::Works(_), Party::Merchant(_)))).map(|p| p.coin.to_f64()).sum::<f64>();
+    }
+    world.listen(None);
+    if fetched == 0 || freight <= 0.0 { return Err(format!("{} orders are under way, {fetched} times something was bought for a works in another town, and {freight:.2} pounds were paid for the way", world.board().orders.len())); }
     let books = world.books();
     let new = books.deals().filter(|(_, d)| matches!(d.terms, Terms::Trust { .. }) && d.since > day).count();
     let paid = world.board().paid.iter().filter(|p| p.why == world::books::Why::OnTrust).map(|p| p.coin.to_f64()).sum::<f64>();
@@ -1016,7 +1028,7 @@ fn on_trust() -> Result<String, String> {
     if paid <= 0.0 { return Err("nobody paid what he had on trust".to_string()); }
     if lets == 0 { return Err("nobody lets anybody have goods on trust".to_string()); }
     let (still, now) = owed(&world);
-    Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait"))
+    Ok(format!("{first:.0} pounds in {many} bills on the first day and {now:.0} in {still} after {DAYS}, {new} of them new; {paid:.0} paid in a month; {lets} houses let people wait; {fetched} loads were fetched for works from other towns for {freight:.0} pounds"))
 }
 
 /// Two years are lived. Coin that has not gone out for a year may lie in a family's drawer and in the till of a bank. If any others hold more than a trifle

@@ -88,17 +88,15 @@ base::givens! { pub GIVENS:
     ENOUGH = 0.75, "share", Chosen, "a guess: with a quarter less one makes do";
 }
 
-/// What those would give who go without a thing: pounds for a measure, and the part of them that would
-/// take it at that. Everybody who thinks of making it asks here, at a bench or for a works.
+/// What those would give who go without a thing, in pounds for a measure. Everybody who thinks of making it asks for this, at a bench or for a works.
 ///
 /// Their offers run from `most`, what a tenth of them would give (`WareLine::turned_away`), down to
-/// `was`, what it has cost or would cost to make, at which all of them would buy (`WareLine::was`).
-/// Whoever thinks of making it reckons with the middle of that. Where one of the two is not known only
-/// a tenth is sure to buy.
-pub fn would_pay(most: Option<f64>, was: Option<f64>) -> Option<(f64, f64)> {
-    const SURE: f64 = market::IN_EARNEST;
+/// `was`, the price at which all of them would buy (`WareLine::short_at`).
+/// Whoever thinks of making it reckons with the middle of that, by ratio; how many buy at that says `WareLine::would_buy`.
+pub fn would_pay(most: Option<f64>, was: Option<f64>) -> Option<f64> {
+    let [most, was] = [most, was].map(|p| p.filter(|p| *p > 0.0));
     match (most, was) {
-        (Some(most), Some(was)) if was < most => Some((maths::sqrt(was * most), (SURE + 1.0) / 2.0)),
-        (most, was) => most.or(was).map(|p| (p, SURE)),
+        (Some(most), Some(was)) if was < most => Some(maths::sqrt(was * most)),
+        (most, was) => most.or(was),
     }
 }
