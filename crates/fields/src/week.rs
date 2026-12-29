@@ -164,8 +164,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     tell(look, rows, town, tf, list, &mut out);
     winter::tell(look, town, tf, &mut out);
     if monthly {
-        let commons = list.iter().map(|i| rows.ground[*i as usize][COMMON]).sum();
-        owners::law_of_commons(look, town, tf, commons);
+        owners::law_of_commons(look, rows, town, tf, list);
         owners::month(look, rows.lay, town, tf, &mut notary, &mut out);
         notary.write(look, tf, &mut out);
     }

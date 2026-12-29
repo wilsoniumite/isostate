@@ -242,7 +242,8 @@ impl Works {
     }
 
     /// How many parts of a firm are to be had for so much coin. What the older owners have is
-    /// worth what the firm was worth before, so they lose nothing by it.
+    /// worth what the firm was worth before, less what it owes, so they lose nothing by it and whoever comes in pays for none
+    /// of what its lenders have in it.
     fn parts_for(&self, firm: FirmId, coin: f64, joins: Option<f64>, look: &Look) -> u32 {
         let f = &self.firms[firm];
         let has: u32 = look.books.owners(Party::Firm(firm)).iter().map(|o| o.3).sum();
@@ -253,7 +254,7 @@ impl Works {
             if shops > 0 { return judging::parts_for(has, shops, size * shops as f64 / all.max(1e-9)); }
         }
         let stands = f.works.iter().map(|w| self.works[*w].standing()).sum::<f64>().max(f.worth);
-        if has == 0 || stands <= 0.0 { 1000 } else { (has as f64 * coin / stands).clamp(1.0, 1.0e6) as u32 }
+        if has == 0 || stands <= 0.0 { 1000 } else { (has as f64 * coin / (stands - f.owes).max(1e-9)).clamp(1.0, 1.0e6) as u32 }
     }
 
     /// Somebody has paid into a firm that has a list out.

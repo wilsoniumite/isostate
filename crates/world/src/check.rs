@@ -8,13 +8,47 @@
 
 use crate::{Stopped, World};
 use base::*;
-use board::WareLine;
+use board::{WareLine, WorksState};
+use books::{Pledge, Terms};
 use rayon::prelude::*;
 
 /// No more than so many faults of one kind are told. After that they say nothing new.
 const TOLD: usize = 20;
 
+/// Loans on one kind of thing: how many there are and pounds that are owed on them, and of those the ones whose debtor does not have the thing any more.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Pledged { pub loans: usize, pub owed: f64, pub bare: usize, pub bare_owed: f64 }
+
 impl World {
+    /// Does whoever owes a loan still have what it was lent on? Of a family with a loan on a field any field of its own will do, for the lender may take each of them. None for what
+    /// nobody can lose: taxes, a promise, a line and what is still being built.
+    fn has_still(&self, who: Party, on: Pledge) -> Option<(&'static str, bool)> {
+        let (land, board) = (&self.land, &self.board);
+        let holds = |t: TractId| land.tracts.get(t).is_some_and(|t| t.held.iter().any(|h| h.holder == who && h.m2 > 0));
+        Some(match on {
+            Pledge::Houses(street) => ("houses", land.streets.get(street).is_some_and(|s| s.gone.is_none() && s.houses.iter().any(|h| h.owner == who && h.count > 0))),
+            Pledge::Ground(tract) => ("ground", holds(tract) || matches!(who, Party::Group(g) if board.holds(g).is_some_and(|h| h.owned > 0.0))),
+            Pledge::Works(id) => ("works", board.works.get(id).is_some_and(|w| w.state != WorksState::Gone && (who == Party::Works(id) || who == Party::Firm(w.firm)))),
+            Pledge::Goods(store) => ("goods", self.books.get_store(store).is_some_and(|s| s.owner == who && !s.closed)),
+            Pledge::Taxes | Pledge::Promise(_) | Pledge::Link(_) | Pledge::Project(_) => return None,
+        })
+    }
+
+    /// All loans of those who are there, by what they were lent on. A count and no fault: the game goes on, and the lender finds out when he comes for it.
+    pub fn pledged(&self) -> [(&'static str, Pledged); 4] {
+        let mut out = ["houses", "ground", "works", "goods"].map(|k| (k, Pledged::default()));
+        let gone = self.gone();
+        for (_, d) in self.books.deals() {
+            let Terms::Loan { owed, against, .. } = d.terms else { continue };
+            if !owed.is_some() || gone(d.from) { continue; }
+            let Some((what, has)) = self.has_still(d.from, against) else { continue };
+            let Some((_, p)) = out.iter_mut().find(|x| x.0 == what) else { continue };
+            (p.loans, p.owed) = (p.loans + 1, p.owed + owed.to_f64());
+            if !has { (p.bare, p.bare_owed) = (p.bare + 1, p.bare_owed + owed.to_f64()); }
+        }
+        out
+    }
+
     pub(crate) fn month(&self) -> Result<(), Stopped> {
         let look = look!(self);
         let books = || {

@@ -86,9 +86,12 @@ pub mod weighed;
 
 /// For whoever reads the promises of a world from outside.
 pub use people::{AtBench, ForHands, Spare};
+/// Who passes from one way of living to another, for `iso-run livings`.
+pub mod livings { pub use people::{TradeSeen, living, watch, watched, whys}; }
 pub use books;
 pub use building::{EndOfIt, Layer, Sketch, Thought};
 pub use drawn::{Seen, sketch};
+pub use check::Pledged;
 pub use counts::{Counts, Dwelling, Rows};
 pub use differ::Apart;
 pub use ear::{AtStalls, Coins, Ear, Heard, Lent, Ran, Stall, kind};
@@ -278,6 +281,8 @@ impl World {
     pub fn rooms_pay(&self) -> Vec<(TownId, towns::RoomsPay)> { self.parts.towns.rooms_pay(&look!(self)) }
     pub fn on_the_way(&self, town: TownId, good: GoodId) -> Vec<(Day, Option<ProjectId>)> { self.parts.works.on_the_way(&look!(self), town, good) }
     pub fn at_home(&self, town: TownId, good: GoodId) -> Option<(String, String)> { self.parts.people.at_home(&look!(self), town, good) }
+    /// How every trade looks to whoever chooses one in a town.
+    pub fn trades_seen(&self, town: TownId) -> Vec<people::TradeSeen> { self.parts.people.trades_seen(&look!(self), town) }
     /// How people who live from a trade in a town would lay out purses of so many pounds a head and year
     /// at today's prices ([`people::Folk::purse`]).
     pub fn purses(&self, town: TownId, lives: board::LivesOn, trade: Option<TradeId>, pounds: &[f64]) -> Vec<(Vec<[f64; 4]>, f64)> {

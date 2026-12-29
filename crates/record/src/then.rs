@@ -396,7 +396,7 @@ pub const NOT_PUT_BACK: &[&str] = &[
     "km_paths", "km_roads", "km_canals", "km_rails", "km_pipes", "km_wires", "carried_road", "carried_canal", "carried_river", "carried_sea", "carried_rail",
     "ridden_road", "ridden_rail", "ridden_water", "ridden_air", "rate_road", "rate_boat", "rate_rail", "carriage", "parks", "public_buildings",
     // What an economist looks for is added up over all that was paid, owed, begun and had.
-    "hours_worked", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
+    "hours_worked", "land_hours", "in_use", "money_base", "money_ready", "money_all", "paid_all", "still_share", "debt_all", "families_get", "saving", "investment", "homes_begun",
     "unequal_income", "unequal_wealth", "bought_many", "adds", "plants_shut", "income_dividend", "land_farmed", "land_farmed_share", "ideas_used",
     // Which doors were open is not written down, only what each house asked.
     "banks_open", "banks_lend", "banks_venture", "lent_anew", "savings_shut",

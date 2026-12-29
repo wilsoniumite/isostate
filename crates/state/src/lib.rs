@@ -308,8 +308,6 @@ impl State {
             if why == Why::Dividend { self.shared_out += pounds; }
             if let Some(h) = self.hall_of(r.from) {
                 h.spent.add(if why == Why::Dividend { Why::Relief } else { why }, pounds);
-                // What it puts into its own building comes out of what was laid by for that.
-                if why == Why::Founded && r.from != Party::State { h.laid_by = (h.laid_by - pounds).max(0.0); }
             }
         }
     }
