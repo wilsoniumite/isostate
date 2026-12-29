@@ -134,6 +134,7 @@ So a way of keeping and a vessel are two choices, and matter tries them with eac
 from one autumn to the next, tins for years. Then it finds how far the food has to be dried, boiled down or salted for that in each vessel. Plums under a cloth are boiled to a
 paste that is cut with a knife. Under wax they stay soft. With their own weight of sugar they need an hour over the fire and not a day. And in a bottle that was boiled shut they need neither.
 All of this happens once, before a game begins; the market meets one good, jam, with some recipes, and prices choose. No good is made for each pair of a food and a vessel.
+A measure of what is kept is as much as people like as well, and never holds more to live on than what went into it.
 
 **What it says of history.** Fruit boiled down without sugar takes five kilograms to one, four tonnes of firewood and nearly three times the hours of dried fruit, so it was made where wood and
 autumn evenings cost next to nothing, and it could not save the harvest of 1750 as Claude had hoped. With sugar it takes a tenth of the fruit and of the work, and waits for cheap sugar. Bacon wants a tenth of its weight in salt, because without it a third of
