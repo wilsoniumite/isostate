@@ -128,6 +128,10 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
             out.push(pair(term(c.w("measure.use_price"), TextLook::Body, tip("measure.use_price").figure(c.good_figure(&["use_price"], good, town))), El::Text { text: words.short(users, c.unit_of(figures::PRICE, good)), look: TextLook::Number }));
         }
     }
+    if g.spoils_a_day > 0.0 {
+        let days = 0.5f64.ln() / (1.0 - g.spoils_a_day.min(0.999_999)).ln();
+        out.push(pair(term(c.w("good.keeps"), TextLook::Body, tip("good.keeps")), El::Text { text: c.num(days, Unit::Days), look: TextLook::Number }));
+    }
     // Why it is no cheaper here. What the other towns say of it stands further down.
     let mut said = c.run.player.card(Thing::Good(good)).map(|card| (*card).clone());
     if let (Some(t), Some(card)) = (town, &mut said) {

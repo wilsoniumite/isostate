@@ -863,6 +863,8 @@
 
 "good.in_region" = "in the region"
 "good.in_town" = "in {0}"
+"good.keeps" = "Half of it spoils in"
+"tip.good.keeps" = "In an ordinary cellar or loft. It follows from how much water, sugar, salt and acid is in it, and from what it is stored in. Spoiled food still feeds animals."
 "good.nobody_sells" = "Nobody sells it"
 "tip.good.nobody_sells" = "A price is one at which somebody can buy. Where there is no seller there is none."
 "good.chain" = "Path"
