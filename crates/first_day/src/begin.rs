@@ -193,12 +193,12 @@ impl Asks {
 /// Is it carted to town, so that a tonne of it is dearer where corn is?
 fn goes_by_cart(good: &facts::Good) -> bool { !matches!(good.travels, facts::Travels::OnFoot | facts::Travels::Never) }
 
-/// How many times as dear something is to be next, of which so many times what there is were wanted.
-fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64) -> f64 {
+/// How many times as dear something is to be next, of which so many times what there is were wanted: by no more than so much `at_once`, as a power of e.
+fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64, at_once: f64) -> f64 {
     let (off, pace, went) = (maths::ln(over.clamp(0.1, 10.0)), &mut pace[g.index()], &mut went[g.index()]);
     *pace = (*pace * if off * *went < 0.0 { TOO_FAR } else { NOT_YET }).clamp(A_LITTLE, SCARCE);
     *went = off;
-    maths::exp((off * *pace).clamp(-AT_ONCE, AT_ONCE))
+    maths::exp((off * *pace).clamp(-at_once, at_once))
 }
 
 impl Eve<'_> {
@@ -344,7 +344,7 @@ impl Eve<'_> {
                 // What is dug, caught or felled in plenty is dug, caught or felled no faster. Of what is sown and kept too much is as wrong as too little.
                 let off = maths::ln(if ground.contains(&g) { over } else { over.max(1.0) }.clamp(0.1, 10.0));
                 (lacks, worth) = (lacks + now * wanted[g.index()] * off.abs().min(1.0), worth + now * wanted[g.index()]);
-                if now > 0.0 { fetch[g.index()] = Some(now * goes(&mut pace, &mut went, g, over)).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
+                if now > 0.0 { fetch[g.index()] = Some(now * goes(&mut pace, &mut went, g, over, AT_ONCE)).map(|x| x.max(axe)).filter(|x| axe > 0.0 || *x > least); }
             }
             // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
             // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
@@ -353,9 +353,11 @@ impl Eve<'_> {
                 let now = self.in_the_middle(g, &ground, &fetch);
                 // What it costs today to make some, and not what that cost when somebody first had some over: millers' bran once stood at a price of the first
                 // rounds while the barley that was ground into feed beside it went up a hundredfold, and went up because of it.
-                // Where not enough falls off for everybody the rest is made, and it is worth what that takes.
-                let (made, times) = (year.to_make()[g.index()] / hour, goes(&mut pace, &mut went, g, over));
-                if now > 0.0 { fetch[g.index()] = Some(if over > 1.0 { now * maths::pow(made / now, LAST) } else { (now * times).min(made) }).filter(|x| *x > 0.0); }
+                // It is never dearer than that. As far as it goes up at once it can come down: when it went most of the way to what making it takes as soon as too little fell off, and came
+                // down by a fifth a round, petrol went to and fro without end in the plan of 1900. For next to nothing every engine burned it, so spirit had to be made into it out
+                // of four times the maize that there was; and at that price nobody wanted any.
+                let (made, times) = (year.to_make()[g.index()] / hour, goes(&mut pace, &mut went, g, over, f64::INFINITY));
+                if now > 0.0 { fetch[g.index()] = Some((now * times).min(made)).filter(|x| *x > 0.0); }
             }
             // A beast is worth no less than its meat and its hide.
             for (g, hours) in country.killed_for(&look!(self), &|g| fetch[g.index()].unwrap_or_else(|| self.in_the_middle(g, &[], &[])), 1.0) {
