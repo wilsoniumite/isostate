@@ -72,7 +72,7 @@ pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> 
 /// farms went by a list of what rots within five weeks and fed that on the day after the market, whatever was left of it, so a cabbage that would have kept for a month was gone in a week; and fruit,
 /// which keeps a little longer, stood neither there nor among the feed that keeps over the winter. Two apples in five rotted, and no beast had one.
 pub(crate) fn gone_bad(look: &Look, lay: &Lay, tf: &TownFarm, store: StoreId, most: f32, unsold: bool, mut then: impl FnMut(usize, GoodId, f32, bool)) -> f32 {
-    let yesterday = (look.day.of_week() + 6) % 7;
+    let (yesterday, eats) = ((look.day.of_week() + 6) % 7, look.given(&TO_THE_TROUGH) as f32);
     let mut dry = 0.0;
     for (k, each) in &lay.slops {
         let good = lay.goods[*k as usize];
@@ -83,17 +83,14 @@ pub(crate) fn gone_bad(look: &Look, lay: &Lay, tf: &TownFarm, store: StoreId, mo
         let a_day = look.facts.goods[good].spoils_a_day;
         let gone = there * books::gone_bad(a_day, met) as f32;
         let left = if met && sours { there } else { 0.0 };
-        let room = (most - dry) / each / TO_THE_TROUGH;
+        let room = (most - dry) / each / eats;
         let (gone, left) = (gone.min(room), left.min((room - gone).max(0.0)));
-        dry += (gone + left) * TO_THE_TROUGH * each;
-        if gone > 0.0 { then(*k as usize, good, gone * TO_THE_TROUGH, false); }
-        if left > 0.0 { then(*k as usize, good, left * TO_THE_TROUGH, true); }
+        dry += (gone + left) * eats * each;
+        if gone > 0.0 { then(*k as usize, good, gone * eats, false); }
+        if left > 0.0 { then(*k as usize, good, left * eats, true); }
     }
     dry
 }
-/// Of what has gone bad the part that a pig can still eat.
-const TO_THE_TROUGH: f32 = 0.9;
-
 /// Pounds that a dry tonne of corn costs whoever has beasts to feed: the last tonne of what they eat in a month, when the cheapest
 /// is fed first and each kind only as far as there is any. The cheapest kind of all stood for all of it once. So with a few sacks of bran in the town
 /// at two pounds a tonne seventy thousand pigs were worth their feed, and ate wheat at thirty while people starved beside them.
