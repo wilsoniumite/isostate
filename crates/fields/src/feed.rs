@@ -103,8 +103,11 @@ pub(crate) fn one_more(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> V
         let (k, good) = (*k as usize, lay.goods[*k as usize]);
         let Some(line) = prices::line(look, town, look.facts.ware(Ware::Good(good))) else { continue };
         // By this month, where more of it goes than in others: plums are eaten in the weeks in which they fall.
-        let a_day = (line.used.to_f64() / 30.0 / known_for).max(tf.goes.get(k).map_or(0.0, |x| x.max(0.0) as f64) / DAYS as f64);
-        let waits = if a_day > 0.0 { line.stored.to_f64() / a_day } else { 0.0 };
+        let a_year = tf.goes.get(k).map_or(-1.0, |x| *x as f64);
+        let a_day = (line.used.to_f64() / 30.0 / known_for).max(a_year / DAYS as f64);
+        // Of a good that has only just come here nobody knows yet how fast it goes.
+        if line.stored.0 <= 0 || (a_day <= 0.0 && a_year < 0.0) { continue; }
+        let waits = if a_day > 0.0 { line.stored.to_f64() / a_day } else { f64::INFINITY };
         // So long as the heap before it is eaten, less what of it rots meanwhile: then this part of it is sound.
         let sound = 1.0 / (1.0 + look.facts.goods[good].spoils_a_day * waits);
         let trough = if corn.is_finite() { corn * *dry as f64 * look.given(&TO_THE_TROUGH) } else { 0.0 };
