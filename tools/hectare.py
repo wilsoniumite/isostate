@@ -28,7 +28,9 @@ CR={c['key']:c for c in facts['crop']}
 CORN=['wheat','barley','oats','rye','maize','rice','millet']
 cols=[]
 for a in sys.argv[1:]:
-    f,ys=a.rsplit(':',1); d,g=load(f)
+    f,ys=a.rsplit(':',1)
+    if not ys.replace(',','').isdigit(): sys.exit(__doc__)
+    d,g=load(f)
     for y in ys.split(','): cols.append((os.path.basename(f).split('.')[0][-4:]+' '+y,d,g,int(y)))
 def row(n,f,fm='%9.1f'):
     v=[]
@@ -95,7 +97,7 @@ row('foul',lambda a,c,g,y:G(a,'hectare.soil.foul')/a['hectare.ground.plough'],'%
 row('resting, of the ploughland',lambda a,c,g,y:1-sum(G(a,'hectare.bears.%s.ha'%k) for k in CR if CR[k]['hours'].get('plough',0)>99 or k=='clover')/a['hectare.ground.plough'],'%9.3f')
 row('beasts: grass eaten of what grows',lambda a,c,g,y:G(a,'grass.eaten')/a['grass.grows'],'%9.2f')
 for k in ['goats','dairy_cows','beef_cattle','sheep','pigs','oxen','water_buffalo','horses']: row('  %s for 100 people'%k,lambda a,c,g,y:100*G(a,'heads.'+k)/H(a),'%9.2f')
-for k in ['stores.horses','stores.oxen','stores.buffaloes']: row(k,lambda a,c,g,y:G(a,k),'%9.0f')
+for k in ['stores.horses','stores.oxen','stores.buffaloes','stores.camels']: row(k,lambda a,c,g,y:G(a,k),'%9.0f')
 row('wage, pounds in 1000 h',lambda a,c,g,y:1000*a['f.wage'],'%9.2f')
 row('family hour beside the farm wage',lambda a,c,g,y:G(a,'hectare.small.hour')/a['hectare.wage'],'%9.2f')
 row('clover and turnips: farms, by land',lambda a,c,g,y:G(a,'hectare.took.clover_turnips')/a['hectare.tilled'],'%9.2f')

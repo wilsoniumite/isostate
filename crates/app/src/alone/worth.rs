@@ -575,7 +575,7 @@ fn teams_now(world: &World) {
         names.sort_unstable();
         for n in names {
             let x = |w: &str| of(&format!("teams.plough.{n}.{w}"));
-            let word = if x("beast_costs").is_nan() { "nobody has one" } else if x("beast_saves") < x("beast_costs") { "nobody sends for one" } else { "" };
+            let word = if x("beast_costs").is_nan() { "goes without beasts" } else if x("beast_costs").is_infinite() { "nobody sells one" } else if x("beast_saves") < x("beast_costs") { "nobody sends for one" } else { "" };
             println!("        {n:<28}{:>10.5}{:>10.5}{:>8.2}{:>10.2}{:>10.2}   {word}", x("an_hour"), x("an_hour_all_bought"), x("there"), x("beast_costs"), x("beast_saves"));
         }
     }
@@ -662,11 +662,10 @@ fn on_the_land(world: &World, year: i32) -> String {
         *lives.entry(format!("lives.{on}.heads")).or_default() += (g.women + g.men + g.children) as f64;
         *lives.entry(format!("lives.{on}.grown")).or_default() += (g.women + g.men) as f64;
     }
+    // Whatever draws, and what it is put to on a farm.
+    let teams: Vec<GoodId> = cost::pullers(world.facts()).into_iter().map(|b| b.good).chain(["plough", "seed_drill"].into_iter().filter_map(|name| world.facts().good(name))).collect();
     for (_, s) in world.books().stores() {
-        for name in ["horses", "oxen", "buffaloes", "plough", "seed_drill"] {
-            let Some(g) = world.facts().good(name) else { continue };
-            for (_, n) in s.goods.iter().filter(|x| x.0 == g) { *lives.entry(format!("stores.{name}")).or_default() += n.to_f64(); }
-        }
+        for (g, n) in s.goods.iter().filter(|x| teams.contains(&x.0)) { *lives.entry(format!("stores.{}", world.facts().goods[*g].name)).or_default() += n.to_f64(); }
     }
     sum.iter().chain(&lives).map(|(k, x)| format!("{year}\tland\t{k}\t{x:e}\n")).collect()
 }
