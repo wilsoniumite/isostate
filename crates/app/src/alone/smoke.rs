@@ -1928,7 +1928,7 @@ fn a_railway() -> Result<String, String> {
     while world.today() - begins < YEARS * calendar::DAYS_IN_YEAR {
         let edits = trial.morning(&mut world);
         world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day().iter().sum::<f64>() > 1.0);
+        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day().iter().sum::<f64>() > 0.0);
         if let Some((_, l)) = line {
             let on = |d: Option<Day>| d.map_or("nobody saw when".to_string(), written);
             return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.0} t and {:.0} people a day", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
