@@ -58,18 +58,17 @@ pub struct Outlet {
     /// What it fetches there, and what it costs to bring a measure there.
     pub price: f64,
     pub way: f64,
-    /// Measures a month that would be bought there, and the price at which: what is used now
-    /// and what was lacking, at the old cost before a shortage drove the price up.
+    /// Measures a month that are used there now, and the price at which.
     pub wants: f64,
     pub at: f64,
-    /// Where nobody sells it there are no more buyers at any price than have asked.
+    /// Where nobody sells it there are no more of those at any price.
     pub all: f64,
     /// Works there, and those on the way: pounds a run costs them for a measure, and
     /// measures a month they could make.
     pub makers: Vec<(f64, f64)>,
     /// Measures a month from kitchens, fields and far away.
     pub others: f64,
-    /// What would be bought beside that, by whoever cannot have it yet.
+    /// What would be bought beside that: by those who go without today, from what it costs to make up to what the keenest of them would give, and by whoever cannot have it yet.
     pub wishes: Vec<Curve>,
 }
 
@@ -257,12 +256,12 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         // What is paid these weeks, and not at the last stall of the last market: a mill stands for
         // thirty years.
         let going = market::Seen { last: line.going.or(line.price), ..line.seen() };
-        let (asked, part) = match mind.expects(&going, None).map(Price::to_f64).filter(|p| *p > 0.0) {
-            Some(p) if line.price.is_some() => (p, 1.0),
+        let asked = match mind.expects(&going, None).map(Price::to_f64).filter(|p| *p > 0.0) {
+            Some(p) if line.price.is_some() => p,
             // Nobody sells it, but somebody stood there and asked for it. Not all of them would give what the
             // keenest offered.
-            _ if lacking > 0.0 => line.would_pay().map_or((0.0, 1.0), |p| (p, line.would_buy(p))),
-            _ => (0.0, 1.0),
+            _ if lacking > 0.0 => line.would_pay().unwrap_or(0.0),
+            _ => 0.0,
         };
         let mut wishes: Vec<Curve> = Vec::new();
         // Where it is on the shelf nobody has to guess.
@@ -280,18 +279,21 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
             }
         }
         let price = wishes.iter().filter_map(|c| c.0.first()).map(|s| s.0).fold(asked, f64::max);
-        // How much was lacking is known for the price before it climbed. Set beside the high
-        // price it would count the same want twice.
-        let at = if line.price.is_some() && lacking > 0.0 { line.slow.map_or(asked, |s| s.to_f64().min(asked)) } else { asked };
+        // Those who go without would buy at the price at which they were counted, and as many fewer above that as say so themselves
+        // ([`WareLine::would_buy`]). Set beside the high price of a shortage it would count the same want twice.
+        let (at, most) = (line.short_at.map(Price::to_f64), line.keenest());
+        if lacking > 0.0 && let (Some(least), Some(most)) = (at.or(most), most.or(at)) {
+            wishes.push(Curve(falls(least, most).map(|p| (p, lacking * line.would_buy(p))).to_vec()));
+        }
         let way = if n == 0 { 0.0 } else { cost::carriage(look, home, *town, good).unwrap_or(f64::INFINITY) };
         let makers = makers(all, look, home, *town, good, but);
         if n > 0 && (price <= 0.0 || !way.is_finite() || way >= price) { continue; }
         let made: f64 = made_there(all, look, home, *town, good);
         let from_home = if n == 0 { 0.0 } else { sent(look, good, home, *town) };
         let used = (line.sold - line.went).to_f64().max(0.0);
-        coin += at * (used + lacking * part);
-        let all = if line.price.is_some() { f64::INFINITY } else { used + lacking };
-        out.outlets.push(Outlet { town: *town, price, way, wants: used + lacking * part, at, all, makers, others: (used - made - from_home).max(0.0), wishes });
+        coin += asked * (used + lacking * line.would_buy(asked));
+        let all = if line.price.is_some() { f64::INFINITY } else { used };
+        out.outlets.push(Outlet { town: *town, price, way, wants: used, at: asked, all, makers, others: (used - made - from_home).max(0.0), wishes });
     }
     if new_coin > 0.0 { out.waits = look.given(&FILLS) * 12.0 / 2.0 * new_coin / (new_coin + coin); }
     out.for_the_sake = sakes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|s| (s.0, s.2));
@@ -526,18 +528,23 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
     })
 }
 
-/// Measures a month that another maker could sell because they were lacking.
+/// Measures a month that another maker could sell, for years, because they were lacking, at the price at which the board counts them.
 ///
 /// What is eaten or used up is wanted again every week. What lasts is wanted once: somebody
 /// who waits for fifteen looms asks for the same fifteen every week, and an order that was
 /// not filled is not added to the next (design page 10). So such a want is taken for one
-/// order that is filled in the course of a year, and for the few that will wear out.
+/// order that is filled in the course of a year, and for the few that will wear out. And so is whatever is only to lie in a larder or a yard.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
+    let once = |much: Amount| much.to_f64() / WEEKS_IN_MONTH / 12.0;
     // What merchants would carry off is wanted in another town, and is counted there.
-    let much = line.lacking_here().to_f64();
-    let Some(years) = lasts(look, good) else { return much };
-    much / WEEKS_IN_MONTH / 12.0 * (1.0 + 1.0 / years)
+    match lasts(look, good) {
+        None => line.needed().to_f64() + once(line.lacking_here() - line.needed()),
+        Some(years) => once(line.lacking_here()) * (1.0 + 1.0 / years),
+    }
 }
+
+/// Four prices from the highest down to the least, each by the same ratio below the last.
+fn falls(least: f64, most: f64) -> [f64; 4] { std::array::from_fn(|n| most.max(least) * maths::pow((least / most.max(least)).max(1e-9), n as f64 / 3.0)) }
 
 /// How many years a good serves, if it is something that is bought once and kept: what a
 /// home keeps, and what goes into walls, machines and carriages and into nothing else.
@@ -749,7 +756,7 @@ fn takes_work(look: &Look, towns: &[TownId], good: GoodId) -> Option<Buyers> {
         if many <= 0.0 { continue; }
         let price = lines().map(|m| m.many as f64 * m.pounds as f64).sum::<f64>() / many;
         let way = if n == 0 { 0.0 } else { let Some(way) = cost::carriage(look, towns[0], *t, good) else { continue }; way };
-        let month = lines().map(|m| a_year_of(look, *t, m)).sum::<f64>() / 12.0 + lacking(look, &heard_line(look, towns[0], *t, good), good);
+        let month = lines().map(|m| a_year_of(look, *t, m)).sum::<f64>() / 12.0 + { let l = heard_line(look, towns[0], *t, good); lacking(look, &l, good) * l.would_buy(price) };
         if price > way && month > 0.0 { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, all: f64::INFINITY, makers: Vec::new(), others: 0.0, wishes: Vec::new() }); }
     }
     (!out.outlets.is_empty()).then_some(out)
