@@ -165,10 +165,10 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
     let mut there = 0.0;
     let worked = g.worked();
     for &(good, amount) in &ctx.look.books.store(store).goods {
-        let Some(k) = ctx.kit.place(good).map(|k| &ctx.kit.goods[k]).filter(|k| k.lasts <= 0.0 && !k.fresh) else { continue };
+        let Some((h, k)) = ctx.kit.place(good).map(|h| (h, &ctx.kit.goods[h])).filter(|(_, k)| k.lasts <= 0.0 && !k.fresh) else { continue };
         let Some((_, much)) = k.serves.iter().find(|s| s.0 == food) else { continue };
         let benched = g.benched_of(&worked, good, amount.to_f64());
-        there += (amount.to_f64() - benched).max(0.0) * much;
+        there += in_time(ctx, town, g, h, (amount.to_f64() - benched).max(0.0)) * much;
     }
     let a_day = (g.sums.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
     let wait = ctx.given(&NEW_CORN_DAYS);
@@ -183,6 +183,37 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
     let beyond = (there + due - a_day * days).max(0.0);
     let over = (beyond - a_day * 7.0 * crate::stores::beyond_the_harvest(ctx, town, g)).min(there - a_day * 28.0);
     (lasts.clamp(0.0, 1.0) as f32, beyond as f32, over.max(0.0) as f32)
+}
+
+/// What does not keep until the next harvest: fruit, greens, eggs.
+fn goes_bad(k: &crate::kit::HomeGood) -> bool { maths::exp(-k.spoils * calendar::DAYS_IN_YEAR as f64) < 0.5 }
+
+/// Measures of a thing that those of a group eat in a day while it lies in the larder: all that they mean to have of what it is bought for, and no more than fills a part of them, for nobody
+/// lives on apples alone ([`OF_ONE_THING`]).
+pub(crate) fn eats_a_day(ctx: &Ctx, town: &Town, g: &Group, h: usize) -> f64 {
+    let k = &ctx.kit.goods[h];
+    let of = |want: usize, gives: f64, share: f64| g.sums.wants[want].plan as f64 / 365.0 * share / gives.max(1e-12);
+    let fills = k.serves.iter().find(|s| Some(s.0) == ctx.kit.food).map_or(f64::INFINITY, |s| of(s.0, s.1, ctx.given(&OF_ONE_THING)));
+    let likes = town.shelf.main(ctx.kit, h).filter(|m| Some(m.0) != ctx.kit.food).map_or(f64::INFINITY, |(w, gives)| of(w, gives, 1.0));
+    let eats = fills.min(likes);
+    if eats.is_finite() { eats } else { 0.0 }
+}
+
+/// Of so much in the larder what will be eaten before it goes bad. Corn is all eaten.
+///
+/// A tonne of apples in October was counted as bread for the spring once. So whoever had one sold none of them and dried few, and in January most of them were gone.
+fn in_time(ctx: &Ctx, town: &Town, g: &Group, h: usize, much: f64) -> f64 {
+    let k = &ctx.kit.goods[h];
+    if much <= 0.0 || !goes_bad(k) { return much; }
+    let eats = eats_a_day(ctx, town, g, h);
+    if eats <= 0.0 { 0.0 } else { eats / k.spoils * maths::ln(1.0 + much * k.spoils / eats) }
+}
+
+/// Days' use of a thing that they keep to eat, and not for what it would be worth otherwise ([`cost::days_to_keep`]). Of eggs there are more next week, of apples next autumn, and a tub of
+/// sour cabbage fills by itself never.
+pub(crate) fn days_to_eat(ctx: &Ctx, town: &Town, good: GoodId, worth: f64, instead: f64) -> f64 {
+    let until = ctx.look.board.off_land(town.id, good).map_or(f64::INFINITY, |x| if x.every > 0.0 { x.until as f64 * 7.0 } else { 7.0 });
+    cost::days_to_keep(ctx.look.facts.goods[good].spoils_a_day, worth, instead, until)
 }
 
 /// Million kilocalories a year with which a family is well fed. Whoever has it in the barn eats so
@@ -239,7 +270,8 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray
             let there = lying.has(n, good);
             if there <= 0.0 { continue; }
             let there = lying.at_home(n, g, good, there);
-            let k = ctx.kit.place(good).map(|h| &ctx.kit.goods[h]);
+            let h = ctx.kit.place(good);
+            let k = h.map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
                 there
@@ -250,10 +282,16 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray
                 let keeps = k.map_or(0.0, |k| k.slot.map_or(0.0, |s| g.sums.slots[s as usize].need as f64 / 12.0) + if k.serves.is_empty() { 0.0 } else { there });
                 (there - keeps).max(0.0) / 3.0
             };
-            let sells = Amount::from_f64(sells);
-            let Some(price) = crate::shelf::price_of(ctx, town.id, good).filter(|_| sells.is_some()) else { continue };
             // Nobody threshes and carts it for less than the work.
             let floor = ctx.look.board.least(town.id, good);
+            let price = crate::shelf::price_of(ctx, town.id, good);
+            // What will not keep until he comes to eat it is for sale however long his corn lasts.
+            let sells = match h.filter(|h| of_food > 0.0 && !ctx.kit.goods[*h].fresh && goes_bad(&ctx.kit.goods[*h])) {
+                Some(h) => sells.max(there - eats_a_day(ctx, town, g, h) * days_to_eat(ctx, town, good, price.unwrap_or(0.0), floor)),
+                None => sells,
+            };
+            let sells = Amount::from_f64(sells);
+            let Some(price) = price.filter(|_| sells.is_some()) else { continue };
             // What keeps he sells for no less than it is worth to keep it, corn, wool and dyes alike, and all of it is there for whoever gives that.
             if k.is_none_or(|k| !k.fresh) {
                 let (kept, lies) = crate::stores::if_kept(ctx, town, g, good, price);

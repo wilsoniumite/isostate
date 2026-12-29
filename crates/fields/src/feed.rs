@@ -64,6 +64,24 @@ pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> 
     }).collect()
 }
 
+/// Of what lies in a town of something that goes bad, and hangs ripe on its fields, the part that is more than people will eat of it in time ([`cost::days_to_keep`]), beside what it is worth in the trough.
+/// Everybody with a heap of it sees what the others have, and goes by the same figure: the farms, and the families for what lies in their larders ([`crate::held`]). None where nobody has
+/// corn that it would save.
+pub(crate) fn too_much(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u16, dry: f32) -> f64 {
+    let good = lay.goods[k as usize];
+    let (Some(line), Some(lies)) = (prices::line(look, town, look.facts.ware(Ware::Good(good))), tf.lies.get(k as usize)) else { return 0.0 };
+    let corn = last_of_it(lay, tf, |c| tf.worth(c));
+    if !corn.is_finite() || corn <= 0.0 { return 0.0; }
+    // Of milk there is more tomorrow.
+    let until = if lies.every > 0.0 { lies.until * 7.0 } else { 0.0 };
+    let days = cost::days_to_keep(look.facts.goods[good].spoils_a_day, tf.price(k), corn * dry as f64, until);
+    let goes = tf.goes.get(k as usize).map_or(0.0, |x| x.max(0.0) as f64);
+    // Plums are eaten in the month in which they fall, so it is this month that counts, where more goes in it than in others.
+    let a_day = (line.used.to_f64() / 30.0 / prices::known_for(look, tf)).max(goes / DAYS as f64);
+    let there = if lies.weeks.is_finite() { lies.weeks * 7.0 * goes / DAYS as f64 } else { line.stored.to_f64() };
+    if there <= 0.0 { 0.0 } else { (1.0 - a_day * days / there).clamp(0.0, 1.0) }
+}
+
 /// Pounds that a dry tonne of corn costs whoever has beasts to feed: the last tonne of what they eat in a month, when the cheapest
 /// is fed first and each kind only as far as there is any. The cheapest kind of all stood for all of it once. So with a few sacks of bran in the town
 /// at two pounds a tonne seventy thousand pigs were worth their feed, and ate wheat at thirty while people starved beside them.

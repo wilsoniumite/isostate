@@ -85,7 +85,7 @@ fn ways(world: &World, facts: &facts::Catalogue) -> BTreeMap<String, Vec<f64>> {
         for (name, x) in world.thinks(Party::Farms(t)) {
             let Some(rest) = name.strip_prefix("account.") else { continue };
             // The longest name of a way first: `reaped.own.wheat` is not `reaped` of an `own.wheat`.
-            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "churned", "made_up"] {
+            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "bucket", "churned", "made_up"] {
                 if let Some(g) = rest.strip_prefix(way).and_then(|r| r.strip_prefix('.')).and_then(|n| by_name.get(n)) {
                     out.entry(way.to_string()).or_insert_with(|| vec![0.0; facts.goods.len()])[g.index()] += x;
                     break;
@@ -432,7 +432,7 @@ fn table(facts: &facts::Catalogue, food: &[f64], which: &[bool], title: &str, be
         let others = books - known - (farms_used + explained) * 0.0;
         let row = [
             way("reaped"), way("reaped.own"), way("herds") + way("herds.own"), farms_made,
-            -(way("sown.stacks") + way("sown.store")), -way("fed"), -way("bin"), -way("teams"), -way("slops"),
+            -(way("sown.stacks") + way("sown.store")), -way("fed"), -(way("bin") + way("bucket")), -way("teams"), -way("slops"),
             way("made_up") - way("churned") + way("churned.own"), works, benches, others + farms_used + explained,
             rots[0], rots[1], rots[2], rest, eaten, offland, offbook,
         ];

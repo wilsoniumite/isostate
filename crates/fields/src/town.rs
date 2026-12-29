@@ -734,12 +734,15 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         1.0 - (lacks / wanted).clamp(0.0, 1.0)
     };
     crate::winter::walk(tf, &d);
-    // On the day after the market what nobody bought and would not keep until the next goes to the pigs.
+    // On the day after the market what nobody bought, and nobody will before it goes bad, is for the pigs.
     let mut slops = 0.0;
     for (k, dry) in &lay.slops {
         if tf.meets.get(*k as usize).is_none_or(|m| (*m + 1) % 7 != look.day.of_week() as u8) { continue; }
         let good = lay.goods[*k as usize];
-        let takes = ((d.corn * 7.0 - tf.slops - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * TO_THE_TROUGH).max(0.0);
+        let there = look.books.has(store, good).to_f64() as f32;
+        let room = d.corn * 7.0 - tf.slops - slops;
+        if there <= 0.0 || room <= 0.0 { continue; }
+        let takes = (room / dry).min(there * TO_THE_TROUGH.min(crate::feed::too_much(look, lay, town, tf, *k, *dry) as f32)).max(0.0);
         eaten.add(good, takes);
         slops += takes * dry;
     }

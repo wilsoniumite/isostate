@@ -35,10 +35,12 @@ pub(crate) enum Way {
     MadeUp,
     /// The same on the families' side: what they churned, less what came of it.
     ChurnedOwn,
+    /// Out of the families' larders into the bucket of their pigs.
+    Bucket,
 }
 
-const MANY: usize = 14;
-const NAMES: [&str; MANY] = ["reaped", "reaped.own", "herds", "herds.own", "sown.stacks", "sown.store", "lent", "bin", "fed", "teams", "slops", "churned", "made_up", "churned.own"];
+const MANY: usize = 15;
+const NAMES: [&str; MANY] = ["reaped", "reaped.own", "herds", "herds.own", "sown.stacks", "sown.store", "lent", "bin", "fed", "teams", "slops", "churned", "made_up", "churned.own", "bucket"];
 
 #[derive(Clone, Debug, Default)]
 pub struct Account {
