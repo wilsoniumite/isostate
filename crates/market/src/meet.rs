@@ -90,7 +90,6 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
         _ if from == 0 => {
             out.next = Some(Price(first.0));
             out.turned_away = in_earnest(bids, i64::MAX);
-            only_his_own(&mut out, asks, bids);
             return out;
         }
         // All that are needed are used up. The price climbs, at most to the next source.
@@ -308,26 +307,6 @@ fn wish(bid: &Bid) -> i64 {
         coin -= costs(some, most.0);
     }
     amount
-}
-
-/// Nobody sells to himself. A bargeman who wants three boats more names a price for the half of one that he has, at which he would do without; where nobody
-/// else has any for sale, nobody sells any to him, and all that he came for was wanted in vain. By that price of his own a town in which he had offered ten times what
-/// a boat costs heard that one was to be had and nobody asked for it, and no boat was built in it for years.
-///
-/// So it is too where another had a splinter of one, which was gone at once ([`by_the_door`]).
-///
-/// Only what he would use up himself, and only as far as it is more than what he has standing there: a farm with four hundred oxen for sale that would have half of another at a lower
-/// price lacks none, nor does a merchant who has the only plaster in town and would buy more of it at half his price.
-fn only_his_own(out: &mut Meeting, asks: &[Ask], bids: &[Bid]) {
-    let mut offered = asks.iter().filter(|a| a.amount.0 > 0);
-    // Goods alone lie in a store.
-    let Some(who) = offered.next().filter(|a| a.store.is_some()).map(|a| a.who) else { return };
-    if offered.any(|a| a.who != who) { return; }
-    let his = bids.iter().filter(|b| b.who == who && b.is_to_use()).map(|b| (wish(b), b.is_to_keep())).filter(|b| b.0 > 0);
-    let (lacks, to_keep) = his.fold((0i64, 0i64), |(all, keeps), (much, keep)| (all.saturating_add(much), keeps.saturating_add(if keep { much } else { 0 })));
-    let lacks = lacks - out.left.0;
-    if lacks <= 0 { return; }
-    (out.unmet, out.short, out.to_keep, out.next) = (Amount(lacks), Amount(lacks), Amount(to_keep.min(lacks)), None);
 }
 
 /// All that was wanted where nobody sells, and what of it was only to lie somewhere.
@@ -732,26 +711,19 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     out.next = slate.sources.get(opened).map(|s| Price(s.0));
     if sold <= 0 {
         out.turned_away = in_earnest(bids, i64::MAX);
-        only_his_own(&mut out, asks, bids);
         return out;
     }
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
-    // What is left stands only with him who would use up more than that himself: to all others the shelves are empty.
-    let his_own = || {
-        let mut left = slate.sources.iter().zip(&slate.left).filter(|(_, l)| **l > 0).map(|(s, _)| &asks[s.2 as usize]);
-        let Some(who) = left.next().filter(|a| a.store.is_some()).map(|a| a.who) else { return false };
-        left.all(|a| a.who == who) && bids.iter().enumerate().filter(|(_, b)| b.who == who && b.is_to_use()).map(|(i, b)| (want(b, last) - slate.got[i].0).max(0)).fold(0i64, i64::saturating_add) > out.left.0
-    };
-    if out.left.0 == 0 || his_own() {
-        // The shelves are empty, but for what he keeps for himself. Whoever came too late would have bought so much more at the last door.
-        let (mut lacks, mut to_keep) = (-out.left.0, 0i64);
+    if slate.left.iter().all(|l| *l == 0) {
+        // The shelves are empty. Whoever came too late would have bought so much more at the last door.
+        let (mut lacks, mut to_keep) = (0i64, 0i64);
         for (i, got) in &slate.gets {
             let bid = &bids[*i as usize];
             let his = (want(bid, last) - got).max(0);
             lacks = lacks.saturating_add(his);
             if bid.is_to_keep() { to_keep = to_keep.saturating_add(his); }
         }
-        (out.unmet, out.short, out.to_keep) = (Amount(lacks), Amount(lacks), Amount(to_keep.min(lacks)));
+        (out.unmet, out.short, out.to_keep) = (Amount(lacks), Amount(lacks), Amount(to_keep));
     }
     out.turned_away = went_without(slate, bids);
     out
@@ -856,26 +828,5 @@ mod tests {
         let offers = crate::use_in_vain(&bids, &had).map(|p| p.map_or(0.0, Price::to_f64));
         assert_eq!(offers, [400.0, 5.0]);
         assert_eq!(crate::use_in_vain(&bids[..2], &had[..2])[1], None);
-    }
-
-    /// Whoever has the only half boat and would use three finds nobody who sells him the rest, whatever he asks for his own. Where somebody else has one it is to
-    /// be had, and too dear for him. And whoever has more for sale than he would use himself lacks none.
-    #[test]
-    fn nobody_sells_to_himself() {
-        let bids = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::NO_TRUST)];
-        let own = Ask { who: bids[0].who, store: Some(StoreId(1)), ..ask(1, 0.5, 7000.0) };
-        let deals = [bid(1, [(400.0, 3.0), (0.0, 0.0)], 5000.0, crate::TO_SELL)];
-        assert_eq!(meet(std::slice::from_ref(&own), &deals, OnTrust::default(), Chance::new(7)).short, Amount::NONE);
-        // A splinter of one that another had is no answer either.
-        assert_eq!(posted(&[own.clone(), Ask { store: Some(StoreId(2)), ..ask(2, 0.001, 10.0) }], &bids, OnTrust::default(), Chance::new(7)).short.to_f64(), 2.499);
-        let plenty = Ask { amount: Amount::from_f64(4.0), ..own.clone() };
-        for (asks, short) in [(vec![own.clone()], 2.5), (vec![plenty.clone()], 0.0), (vec![own, ask(2, 0.5, 7000.0)], 0.0)] {
-            for m in [meet(&asks, &bids, OnTrust::default(), Chance::new(7)), posted(&asks, &bids, OnTrust::default(), Chance::new(7))] {
-                assert_eq!((m.short.to_f64(), m.price, m.next.is_some()), (short, None, short == 0.0));
-            }
-        }
-        // Nor where he has sold some of it to another at a lower price than he asks for the rest.
-        let cheap = Ask { who: plenty.who, store: plenty.store, ..ask(1, 1.0, 100.0) };
-        assert_eq!(posted(&[cheap, plenty], &[bids[0], bid(2, [(400.0, 1.0), (0.0, 0.0)], 5000.0, crate::NO_TRUST)], OnTrust::default(), Chance::new(7)).short, Amount::NONE);
     }
 }
