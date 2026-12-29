@@ -115,13 +115,13 @@ fn grows(rot: &raw::Rot, damp: f64, sour: f64, warm_c: f64) -> f64 {
     rot.doubles_a_day * warm * warm * wet * wet * bears / (bears - (sour - best) * (sour - best))
 }
 
-/// The part that goes bad in a day of a food that lies there dead, with air or without, when half of it is thrown away after so many doublings.
+/// How much of the way to the day on which half of it is thrown away a dead food goes in one day, with air or without: one over the days until then. So causes that work side by side are added.
 fn rots(rot: &[raw::Rot], damp: f64, batch: &Batch, air: bool, warm_c: f64) -> f64 {
     let sweet = batch.sugar + batch.cane > 0.0;
     rot.iter().filter(|r| (air || !r.air) && (sweet || !r.sugar)).map(|r| grows(r, damp, batch.sour, warm_c)).sum::<f64>() / BAD_AFTER.value
 }
 
-/// Days until half of a food is gone as it is reaped, killed or landed. None for one that has no such entry.
+/// Days until half of a food is gone as it is reaped, killed or landed.
 pub(crate) fn as_it_comes(file: &raw::File, food: &raw::Food) -> f64 {
     let warm = if food.lies_c > 0.0 { food.lies_c } else { CELLAR_C.value };
     if food.lives_days > 0.0 { return food.lives_days / pow(LIVES_FASTER.value, (warm - food.lives_c) / 10.0); }
@@ -129,7 +129,7 @@ pub(crate) fn as_it_comes(file: &raw::File, food: &raw::Food) -> f64 {
     1.0 / rots(&file.rot, whole.damp(), &whole, true, warm).max(1e-9)
 }
 
-/// A year's mice as half a heap.
+/// The same of the mice, who have so much of it in a year.
 fn mice(vessel: &raw::Vessel) -> f64 { -log2(1.0 - vessel.mice) / 365.0 }
 
 /// What was done to a food beside what is in it now.
