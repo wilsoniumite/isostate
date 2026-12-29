@@ -361,6 +361,8 @@ fn heading_at_end(found: &[search::Mark], over_m: f64) -> Option<([f64; 2], f64)
 fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> {
     let worn = c.bill.kind.worn;
     let first = if worn { (c.far / 36.0).max((c.far / 20.0).min(CELL_M)) } else { c.far / 36.0 };
+    // And he looks half as closely.
+    let finest = if c.bill.ask.rough { finest * 2.0 } else { finest };
     let mut step = first.clamp(finest, finest.max(3000.0));
     let mut last = step <= finest * 1.2;
     // From afar neither streets nor single yards are seen, and one has to look again.

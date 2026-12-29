@@ -24,6 +24,7 @@ use facts::{Medium, Travels, WayKind};
 use judging::Answered;
 use land::SiteUse;
 use serde::{Deserialize, Serialize};
+use rayon::prelude::*;
 use ways::{LineAsk, LinePlan, Rate};
 
 /// What came of looking for a line.
@@ -369,12 +370,16 @@ impl Building {
             let mut stuck: Option<EndOfIt> = None;
             let mut learnt: Vec<(f64, f64)> = Vec::new();
             let walk = |pair: &[End], learnt: &mut Vec<(f64, f64)>, rough: bool| -> Result<Leg, EndOfIt> {
+                // Each has the list of prices in his own pocket.
+                let seen = cost::Prices::new(*look, town);
                 let own = if stops.len() == 2 { Some(idea.case) } else { traffic::case(look, &self.traffic, pair[0].town, pair[1].town).map(|c| c.less(&idea.case)) };
                 let loads = if stops.len() == 2 { None } else { own.map(|c| Loads::between(look, &self.traffic, pair[0].town, pair[1].town, idea.of.medium, &c)) };
                 own.ok_or(EndOfIt::NoLine).and_then(|own| self.leg(look, town, idea.kind, [pair[0], pair[1]], &own, loads.as_ref().unwrap_or(&idea.loads), &through, &payer, &seen, bears, learnt, rough))
             };
-            for pair in stops.windows(2) {
-                let leg = walk(pair, &mut learnt, true);
+            // One man walks each stretch, all on the same day.
+            let walks: Vec<_> = stops.par_windows(2).with_max_len(1).map(|pair| { let mut learnt = Vec::new(); (walk(pair, &mut learnt, true), learnt) }).collect();
+            for (leg, by_him) in walks {
+                learnt.extend(by_him);
                 match leg {
                     Ok(leg) => legs.push(leg),
                     Err(why) => stuck = stuck.or(Some(why)),
