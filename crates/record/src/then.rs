@@ -200,7 +200,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         ware("sold", &|l, v| l.sold = month(v));
         // Of what was lacking the record knows how much was wanted for use here. All the rest is given to merchants, who would
         // have carried it off: how much of it others wanted for their stores is not written down.
-        ware("short", &|l, v| (l.short, l.to_carry) = (month(v), month(v)));
+        ware("short", &|l, v| (l.short, l.bare, l.to_carry) = (month(v), month(v), month(v)));
         ware("unmet", &|l, v| { l.unmet = month(v); l.to_carry = (l.short - l.unmet).at_least_none(); });
         ware("came", &|l, v| l.came = month(v));
         ware("went", &|l, v| l.went = month(v));

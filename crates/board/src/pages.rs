@@ -614,9 +614,11 @@ impl WareLine {
     /// Of all who need it and come for it at what it goes for, the part that goes home without: whether whoever has it may ask more. That more
     /// would be bought if it were cheaper is another question ([`WareLine::lacking`]).
     pub fn in_vain(&self) -> f64 { let lacks = self.users_lack().to_f64(); lacks / (self.sold.to_f64() + lacks).max(1e-9) }
+    /// What all of them together went home without at what the thing went for, dealers and larders among them. So it is written down.
+    pub fn all_lack(&self) -> Amount { if self.raw { self.short } else { self.bare } }
     /// Of all who come for it, for the week or for their stores, the part that gets it. Whoever sits down to sew stands at the door for cloth among all of them.
     pub fn to_be_had(&self) -> f64 {
-        let lacks = if self.raw { self.short } else { self.bare };
+        let lacks = self.all_lack();
         if self.sold.is_some() { self.sold.to_f64() / (self.sold + lacks).to_f64() } else if self.offered.is_none() || lacks.is_some() { 0.0 } else { 1.0 }
     }
     /// What a tenth of those who go without would give, the keenest of them. Where only merchants lack any it is what it can fetch where they would bring it.
