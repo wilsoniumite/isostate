@@ -43,9 +43,9 @@ base::givens! { pub(crate) GIVENS:
     SOURED_TO = 3.5, "pH", Unchecked, "from memory: 3.4 to 3.6, where the bacteria that sour it stop themselves";
     /// Days for which nothing that wants air grows on what was smoked.
     SMOKED_DAYS = 540.0, "days", Chosen, "a guess: a ham hangs from one autumn to the next and is good for some months after that";
-    /// Megajoules of wood to smoke a tonne.
-    SMOKES_MJ = 4000.0, "MJ a tonne", Unchecked, "as was written for bacon at home, 4,000 to a tonne, from memory";
-    /// Hours of hanging it up, minding the fire and taking it down, a tonne.
+    /// Megajoules of wood to smoke a tonne, as it is hung up.
+    SMOKES_MJ = 3000.0, "MJ a tonne", Unchecked, "as was written for bacon at home, 4,000 for a tonne of it and 1.3 of meat, from memory";
+    /// Hours of hanging it up, minding the fire and taking it down, for as much.
     SMOKES_HOURS = 15.0, "hours a tonne", Chosen, "a guess: a quarter of the hours that a tonne of bacon takes at home";
     /// How sour a food has to be so that one boil in its vessel is enough. In all else something lives through that, and it is boiled for hours or under pressure.
     ONE_BOIL = 4.6, "pH", Unchecked, "from memory: the limit of all rules for canning since the 1920s";
@@ -272,12 +272,13 @@ impl Ready {
         for (key, n) in [("sugar", self.sugar), ("salt", self.salt)] { if n > 0.0 { *takes.entry(key.to_string()).or_default() += n * runs; } }
         let holds = self.batch.weighs() * sound;
         for (key, n) in times(&vessel.takes, holds) { *takes.entry(key).or_default() += n; }
+        let hung = if self.smoked { (self.batch.weighs() + self.goes) * runs } else { 0.0 };
         let mut wears = times(&vessel.wears, holds);
         for (key, n) in &bench.wears { *wears.entry(key.clone()).or_default() += n; }
         let long = if self.batch.sour < ONE_BOIL.value { 1.0 } else { LONG_BOIL.value };
-        let heat_mj = if does(KeptBy::Boil) { self.goes * runs * bench.boils_mj } else { 0.0 } + if does(KeptBy::Shut) { holds * bench.bath_mj * long } else { 0.0 } + if self.smoked { holds * SMOKES_MJ.value } else { 0.0 };
+        let heat_mj = if does(KeptBy::Boil) { self.goes * runs * bench.boils_mj } else { 0.0 } + if does(KeptBy::Shut) { holds * bench.bath_mj * long } else { 0.0 } + hung * SMOKES_MJ.value;
         let heat_c = if does(KeptBy::Shut) && long > 1.0 && bench.hotter { 121.0 } else if self.smoked { 60.0 } else if heat_mj > 0.0 { 105.0 } else { 0.0 };
-        let hands = lot.ready_hours * runs + vessel.hours * holds + if self.smoked { SMOKES_HOURS.value * holds } else { 0.0 };
+        let hands = lot.ready_hours * runs + vessel.hours * holds + hung * SMOKES_HOURS.value;
         let stirs = if does(KeptBy::Boil) { self.goes * runs * bench.stirs_hours } else { 0.0 };
         let hours = raw::Work { tending: hands * bench.hands + stirs, judging: hands * bench.hands * bench.judging, ..Default::default() };
         let all_hours = hours.tending + hours.judging;
