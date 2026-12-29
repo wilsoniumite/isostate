@@ -18,6 +18,7 @@ use books::{BookAct, Deal, Leased, Terms, Why};
 use judging::Temper;
 use land::GroundAct;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use ways::WayAct;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -505,6 +506,8 @@ impl People {
     /// Hands over coin and promises between groups whose purses are both open.
     pub(crate) fn hand_over(&mut self, look: &Look, tray: &mut Tray) {
         let wills = std::mem::take(&mut self.wills);
+        // Hours that are left of each place of which some go to another town this evening.
+        let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
         for mut w in wills {
             (w.from, w.to) = (self.now(w.from), self.now(w.to));
             if w.from == w.to {
@@ -520,7 +523,10 @@ impl People {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
-            if w.with_their_land && let Some(g) = self.group(w.to) { crate::along::follow_their_work(look, &w, g, to, tray); }
+            if w.with_their_land && let Some(g) = self.group(w.to) {
+                let house = |h: GroupId| { let kind = Kind { town: g.kind.town, ..self.group(self.now(h))?.kind }; self.towns.get(kind.town.index())?.groups.iter().find(|x| x.kind == kind).and_then(|x| Some((x.id, x.purse?))) };
+                crate::along::follow_their_work(look, &w, g, to, house, &mut left, tray);
+            }
             if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
             for h in w.houses {
                 let [from, to] = [w.from, w.to].map(Party::Group);

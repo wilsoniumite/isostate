@@ -281,7 +281,10 @@ impl Sums {
         // The purse and what lies at the bank: whoever pays more than he has in it draws the rest.
         goes.last_coin = self.last_coin.at_least_none().share(share);
         self.last_coin -= goes.last_coin;
-        goes.income = self.part_income(&crate::passing::EARNED, share);
+        // Of what they have out in rents, shares and loans as large a part goes along ([`crate::along::owned`]), so the rents and dividends of the year do too. When only what is
+        // earned went, whoever lived from property in a new town took himself for a beggar and sent his servants away within the week.
+        goes.income = self.income.map(|x| x * share.clamp(0.0, 1.0) as f32);
+        for (x, y) in self.income.iter_mut().zip(goes.income) { *x -= y; }
         (goes.rent, goes.taken) = (self.rent * share as f32, self.taken * share as f32);
         (self.rent, self.taken) = (self.rent - goes.rent, self.taken - goes.taken);
         // What it earned since the last week was added up was paid to those who stay, and so is the carrier paid by them. Nobody goes along who studies.

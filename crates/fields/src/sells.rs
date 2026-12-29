@@ -59,8 +59,14 @@ pub(crate) fn evening(f: &mut Fields, look: &Look, tray: &mut Tray) {
     for (i, farm) in f.farms.iter().enumerate().filter(|x| !x.1.gone) {
         if let Some(t) = was.get_mut(f.town_of[i] as usize) { *t += (farm.parts[0] * farmed(&f.ground[i])).max(0.0) as f64; }
         let id = TractId(i as u32);
-        // Next to a town nobody has a choice.
-        let Some(now) = (match look.board.belongs.get(id).copied().flatten().map(|v| &look.board.villages[v]) { Some(v) if v.market.is_some() => None, Some(v) => v.town, None => (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i])) }) else { continue };
+        let own = (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
+        let next = look.board.belongs.get(id).copied().flatten().map(|v| &look.board.villages[v]);
+        // Next to a town nobody has a choice. Whoever took up ground there from elsewhere has sold where he came from, and sells here from now on like his neighbours.
+        if let Some(market) = next.and_then(|v| v.market) {
+            if let Some(from) = own.filter(|t| *t != market && today.get(t.index()) == Some(&true)) && f.towns.get(market.index()).is_some_and(|t| t.alive) { tray.call(choose::moved(i, Some(from), market)); }
+            continue;
+        }
+        let Some(now) = next.map_or(own, |v| v.town) else { continue };
         if today.get(now.index()) == Some(&true) { fields.entry(look.board.asked_for(id).index()).or_insert_with(|| (now, Vec::new())).1.push(i); }
     }
     let fields: Vec<(usize, (TownId, Vec<usize>))> = fields.into_iter().collect();

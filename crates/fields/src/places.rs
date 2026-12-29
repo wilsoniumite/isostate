@@ -12,6 +12,7 @@ use board::{Look, Tray};
 use books::{BookAct, Deal, Terms};
 use cost::roll::Place;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Hands who have come under another town.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -51,6 +52,8 @@ pub(crate) fn come(f: &mut Fields, look: &Look, from: GroupId, to: GroupId, town
 pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
     // Less than one hand gives in a day is no place.
     let whole = cost::usual_day(look.givens, look.board);
+    // Villages of one town may go to two others on one evening. What the first have taken of a place is gone, though the books say so only tomorrow.
+    let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
     for mut p in std::mem::take(&mut f.places) {
         if p.made.is_some_and(|d| d < look.day) {
             let theirs = look.books.owes(Party::Farms(p.town));
@@ -70,6 +73,7 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
         for (n, (id, key)) in std::mem::take(&mut p.from).into_iter().enumerate() {
             let Some(d) = look.books.get_deal(id).filter(|d| d.key == key && d.ended.is_none()) else { continue };
             let (Party::Farms(was), Terms::Job { trade, hours_a_day, wage }) = (d.from, d.terms.clone()) else { continue };
+            let hours_a_day = left.get(&id).copied().unwrap_or(hours_a_day);
             if was == p.town || !hours_a_day.is_some() { continue; }
             // The place of one man goes or stays.
             let all = hours_a_day.to_f64();
@@ -81,6 +85,7 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
             // Paid on the same day of the week, and for the whole of this week.
             let new = Deal { key: key.and(p.town.0 as u64).and(look.day.0 as i64 as u64), from: Party::Farms(p.town), from_purse: pays, to: Party::Group(p.to), to_purse: paid, terms: Terms::Job { trade, hours_a_day: goes, wage }, behind: d.behind.share(part), missed: d.missed, ..d.clone() };
             let stays = hours_a_day - goes;
+            left.insert(id, stays);
             tray.book(d.from, TAG_DEAL, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade, hours_a_day: stays, wage }, until: d.until } } else { BookAct::End { deal: id } });
             let farmhand = f.lay.ids.farmhand == Some(trade);
             let skill = if farmhand { 1.0 } else { f.lay.ids.harvesters.filter(|h| h.0 == trade).map_or(0.0, |h| h.1) };

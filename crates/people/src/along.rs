@@ -352,24 +352,33 @@ pub(crate) fn carry(look: &Look, from: GroupId, to: Option<StoreId>, goods: &[(G
     }
 }
 
-/// A works on land that goes to another market keeps its hands, those who live beside it and those who come from further off. As many hours as those have to give who have come along
-/// with it are promised to them from now on, and the rest to those who stay as before. The promises of the farms are for `fields`
-/// to hand over, since the farm itself is another one then ([`Call::Along`]).
-pub(crate) fn follow_their_work(look: &Look, w: &Will, g: &Group, purse: PurseId, tray: &mut Tray) {
+/// Nobody loses his place because the land on which he lives sells elsewhere from today: whoever has come along with it has as large a part of every place of his group as of its people, and goes
+/// on being paid by whoever paid him. Whoever serves in a house that has come along serves it here (`house`: what that household is now, and its purse). And a works that stands on that land
+/// keeps its hands, those who live beside it and those who come from further off: as many hours as those have to give who have come along with it are promised to them, and the rest to those who
+/// stay as before. The promises of the farms are for `fields` to hand over, since the farm itself is another one then ([`Call::Along`]). `left` is what is left of a place of which others have taken
+/// a part this evening.
+pub(crate) fn follow_their_work(look: &Look, w: &Will, g: &Group, purse: PurseId, house: impl Fn(GroupId) -> Option<(GroupId, PurseId)>, left: &mut BTreeMap<DealId, Amount>, tray: &mut Tray) {
     let (from, to) = (Party::Group(w.from), Party::Group(w.to));
     let Some(town) = look.board.groups.get(w.to).map(|g| g.town) else { return };
     let mut free = ((g.sums.able.own + g.sums.able.other - g.at_work().iter().sum::<f32>()) as f64).max(0.0);
     for id in look.books.is_owed(from) {
         let deal = look.books.deal(id);
-        let (Party::Works(works), Terms::Job { trade, hours_a_day, wage }, None) = (deal.from, &deal.terms, deal.ended) else { continue };
-        if hours_a_day.is_none() || look.board.works.get(works).is_none_or(|l| l.town != town) { continue; }
+        let (Terms::Job { trade, hours_a_day, wage }, None) = (&deal.terms, deal.ended) else { continue };
+        let hours_a_day = left.get(&id).copied().unwrap_or(*hours_a_day);
         let (all, had) = (hours_a_day.to_f64(), g.holds.jobs.iter().find(|j| j.deal == id).map_or(0.0, |j| j.hours as f64));
-        let goes = all.min(had + free);
+        let (pays, from_purse, goes) = match deal.from {
+            Party::Farms(_) => continue,
+            // A house of which nobody has come keeps whoever serves there.
+            Party::Group(h) => { let Some((h, purse)) = house(h) else { continue }; (Party::Group(h), purse, all.min(had)) }
+            Party::Works(works) if look.board.works.get(works).is_some_and(|l| l.town == town) => (deal.from, deal.from_purse, all.min(had + free)),
+            _ => (deal.from, deal.from_purse, all.min(had)),
+        };
         free = (free - (goes - had).max(0.0)).max(0.0);
-        let goes = Amount::from_f64(goes).min(*hours_a_day);
+        let goes = Amount::from_f64(goes).min(hours_a_day);
         if !goes.is_some() { continue; }
-        let stays = *hours_a_day - goes;
-        let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
+        let stays = hours_a_day - goes;
+        left.insert(id, stays);
+        let new = Deal { key: deal.key.and(w.to.0 as u64).and(look.day.0 as i64 as u64), from: pays, from_purse, to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
         tray.book(from, TAG_PASS, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade: *trade, hours_a_day: stays, wage: *wage }, until: deal.until } } else { BookAct::End { deal: id } });
         tray.book(to, TAG_PASS, BookAct::Agree(new));
     }
