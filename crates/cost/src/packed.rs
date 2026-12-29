@@ -102,7 +102,6 @@ pub(crate) struct Flat {
     pub home: bool,
     /// Runs a year in a plant of size 1, or as many as one pair of hands does at home.
     pub runs: f64,
-    pub days: f64,
     /// Tonnes that come in and go out with a run.
     pub moves_t: f64,
     pub digs: Option<OreId>,
@@ -376,7 +375,6 @@ impl Making<'_> {
                 plant: r.plant,
                 home,
                 runs,
-                days: r.days,
                 moves_t: weight(&r.takes) + weight(&r.makes),
                 digs: r.digs,
                 lies: r.lies,

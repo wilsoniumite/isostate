@@ -17,6 +17,9 @@
 //! for something new ([`looking`]). Goods on the road have left the first store and are in
 //! the second, but under seal until the day on which they come.
 //!
+//! A works or a building site that stands still for want of something sends for it itself. The carriers bring that
+//! too ([`Trade::fetches`]), from what is left on the stalls of the other town (`world/orders.rs`).
+//!
 //! Where a house earns well somebody opens a second one ([`rivals`]).
 //!
 //! The **carriers** of a town ([`carrier`]) are paid by the merchants and pay hands, feed,
@@ -112,7 +115,45 @@ pub fn usual_rounds(look: &Look, villagers: f64) -> f64 { fares::first_rounds(lo
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 
+/// What it takes to have something fetched from another town today, by whoever does it best.
+#[derive(Clone, Copy, Debug)]
+pub struct Cart {
+    /// Pounds for a measure, and days until it is here, those among them that it waits for a cart or that one takes to come for it.
+    pub pounds: f64,
+    pub days: f64,
+    /// Measures for which there is room this week, and the tonnes that one of them takes up.
+    pub room: f64,
+    pub load: f64,
+    /// Whose carriers have it, where they are paid, which place on the cart it has, and whether that goes home anyhow.
+    pub by: TownId,
+    pub purse: PurseId,
+    pub place: u8,
+    pub home: bool,
+}
+
 impl Trade {
+    /// What somebody in one town would pay the carriers for bringing him a thing from another that is worth so many pounds to him. None where nobody goes. Where all carts are taken for
+    /// weeks there is no room.
+    pub fn fetches(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> Option<Cart> {
+        if self.common.is_forbidden(from, good) || self.common.is_forbidden(to, good) { return None; }
+        let way = self.common.way(look, from, to, good, worth)?;
+        let purse = self.common.hauler(way.by)?.purse;
+        let room = if way.waits > look.given(&given::CLEARS_DAYS) { 0.0 } else { way.room };
+        Some(Cart { pounds: way.pounds, days: way.weeks * 7.0, room, load: self.common.load_t[good] as f64, by: way.by, purse, place: way.place, home: way.home })
+    }
+
+    /// What was fetched today for those who had sent for it goes on the carts like every other load, over the same roads, and past the same toll bars.
+    fn hear_errands(&mut self, look: &Look, done: &Done, passing: &mut Passing) {
+        for e in &done.errands {
+            let Some(at) = self.common.hauler(e.by).map(|h| h.at as usize) else { continue };
+            let Some(leg) = self.common.as_reckoned(look, e.from, e.to, e.by, e.good) else { continue };
+            let (out, there) = if e.by == e.from { (true, e.to) } else { (false, e.from) };
+            self.carriers[at].take_on(look, leg, out, there, e.good, e.much.to_f64() * self.common.load_t[e.good] as f64, e.place, e.home);
+            self.flows.add(e.good, e.from, e.to, e.much, e.coin + e.freight);
+            self.on_the_way(look, e.from, e.to, e.by, e.good, e.much, passing);
+        }
+    }
+
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Trade::begin(look, opening, tray) }
@@ -190,7 +231,6 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.road = (c.road + by).max(0.0);
                 }
-                Event::Bids { town, good, much } => self.common.crowd_mut(town, good).new[1] += much as f32,
                 Event::Shelf { town, good, by } => {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
@@ -492,7 +532,6 @@ impl Trade {
             if let Party::Merchant(id) = t.buyer {
                 match (self.seats.get(id).copied(), ware, t.deal) {
                     (Some(Seat::House(at)), Ware::Good(good), _) => {
-                        self.common.crowd_mut(t.town, good).new[0] += t.amount.to_f64() as f32;
                         let service = self.common.services.iter().position(|s| *s == Some(good));
                         match service {
                             Some(i) => self.houses[at as usize].served(t.town, i, good, t.amount, tray),
@@ -699,7 +738,7 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         base::timed!("hear/trade/trades", self.hear_trades(look, done, &mut passing, tray));
-        base::timed!("hear/trade/stalls close", self.common.stalls_close(look));
+        self.hear_errands(look, done, &mut passing);
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
@@ -747,14 +786,6 @@ impl Part for Trade {
             board.reach = reach.clone();
         }
         board.flows = self.flows.page();
-        // How much of what is sold and asked for is only on its way to another town.
-        for town in (0..board.wares.rows().min(self.common.crowd.rows())).map(TownId::new) {
-            for (good, ware) in night.facts.find.good_ware.iter() {
-                let c = self.common.crowd(town, good);
-                let l = &mut board.wares[(town, *ware)];
-                (l.carried, l.to_carry) = (Amount::from_f64(c.takes as f64).min(l.sold), Amount::from_f64(c.vain as f64).min(l.short.max(l.unmet)));
-            }
-        }
         mouths::post(&self.common, night, board);
         board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));

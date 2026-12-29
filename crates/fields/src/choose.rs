@@ -265,15 +265,17 @@ pub(crate) fn beasts(f: &Fields, look: &Look, i: usize) -> Vec<(usize, Beast)> {
     (0..f.lay.herds.len()).filter_map(|h| Some((h, eye.beast(&gate, h, 0.0)?))).collect()
 }
 
-/// How a tract has come to lie in the course of centuries: which parts of it are ploughed, mown, grazed and
-/// planted with trees. Each use goes as far into it as a further hectare of it leaves more than any other
+/// The uses between which the ground of an old country was parted, in the order of [`board::OldField::lies`].
+pub(crate) const USES: [usize; 5] = [PLOUGH, MEADOW, PASTURE, ORCHARD, PLANTED];
+
+/// How a tract has come to lie in the course of centuries: which parts of it are ploughed, mown, grazed,
+/// planted with trees that bear and kept as coppice. Each use goes as far into it as a further hectare of it leaves more than any other
 /// use would, and more than the breaking of the waste costs a year, each being worse than the last
 /// ([`GROUND_SPREAD`]). It is the weighing by which a farmer turns a field over to something else
 /// ([`Eye::move_ground`]), so nobody finds much to turn over in the first years: if the country opened
 /// with less under the plough than pays at its own prices, all would run to clear the waste in the first
 /// week.
-pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 4] {
-    const USES: [usize; 4] = [PLOUGH, MEADOW, PASTURE, ORCHARD];
+pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 5] {
     let (p, farm) = (&f.lay.place[i], &f.farms[i]);
     let town = f.town_of[i];
     if p.water || farm.gone || town == NOWHERE { return USES.map(|u| (u, 0.0)); }
@@ -286,18 +288,25 @@ pub(crate) fn lies(f: &Fields, look: &Look, i: usize) -> [(usize, f64); 4] {
     let thick = (f.woods[i].ages.iter().sum::<f32>() / could.max(0.1)).min(1.0) as f64;
     let mut out = USES.map(|u| (u, 0.0));
     let mut uses = r.uses;
-    // Grass is worth what the beasts bring that live through the winter, and hay what it keeps alive of them.
-    for round in 0..3 {
+    // Grass is worth what the beasts bring that live through the winter, and hay what it keeps alive of them. The more hay the less another load of it is worth, so
+    // they come towards each other by halves: by whole steps there was too much of it in one round and none in the next.
+    for round in 0..SEASONS {
         let claims = USES.map(|u| (uses[u].gross, uses[u].cost + eye.breaks(gate.hour[OTHER], u, thick, 0.0)));
         let shares = fill(&claims, look.given(&GROUND_SPREAD), 1.0);
-        for (o, x) in out.iter_mut().zip(shares) { o.1 = if o.0 == PLOUGH { x.min(look.given(&PLOUGH_MOST)) } else { x }; }
-        if round == 2 || r.herds.is_empty() { break; }
+        for (o, x) in out.iter_mut().zip(shares) {
+            let x = if o.0 == PLOUGH { x.min(look.given(&PLOUGH_MOST)) } else { x };
+            o.1 = if round == 0 { x } else { 0.5 * (o.1 + x) };
+        }
+        if round + 1 == SEASONS || r.herds.is_empty() { break; }
         let mut g = [0.0f32; COVERS];
         for (u, x) in out { g[u] = x as f32 * area; }
         uses = eye.wintered(&gate, &r, &g).uses;
     }
     out
 }
+
+/// Rounds in which hay and grass come to an agreement ([`lies`]).
+const SEASONS: usize = 6;
 
 /// The two nearest markets of a tract. One that was cut from another since the ways were last
 /// looked at goes by that one.
@@ -359,11 +368,6 @@ const HAY_PRESSES: f64 = 0.3;
 /// the way the worth goes each time.
 const ROUNDS: usize = 12;
 const TOWARDS: f64 = 0.3;
-
-/// Corn after corn fills with weeds. A third of it has to rest, unless something that is hoed, or
-/// that shades the ground (`rests`, of all that is `sown`), comes in between. Shares of the
-/// ploughland.
-pub(crate) fn lies_fallow(look: &Look, tf: &TownFarm, rests: f64, sown: f64) -> f64 { soil::lies_fallow(&SoilRules::of(look.givens), tf.rest as f64, rests, sown) }
 
 impl<'a> Eye<'a> {
     /// He goes by what he has done so far, and by who holds the wood today.

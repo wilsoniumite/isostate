@@ -46,6 +46,8 @@ base::givens! { pub GIVENS:
     DROPS_T = 8.0, "t a day", Unchecked, "from memory: a bay holds some fifty tonnes, a merchant's stock for a week";
     /// The largest number of locks drawn on one slope of a canal.
     LOCKS = 3.0, "locks", Chosen, "design page 16: about three large locks, which stand for many";
+    /// The most that one of them lifts a boat as it is drawn. A long flight has more than three, and is no tower.
+    LOCK_LIFTS_M = 7.0, "m", Chosen, "by eye: four times as high as a boat with its mast down";
 
     // Works
     /// Share of a yard that buildings may cover as drawn.

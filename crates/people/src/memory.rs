@@ -70,6 +70,8 @@ pub(crate) struct Sums {
     pub freight: f32,
     /// Pounds a year that it means to spend, as it last reckoned.
     pub spends: f32,
+    /// And that it means to lay by.
+    pub lays_by: f32,
     /// Pounds that it would have in the drawer ([`crate::stores`]).
     pub drawer: f32,
 }
@@ -265,6 +267,7 @@ impl Sums {
             carried_t: 0.0,
             freight: 0.0,
             spends: 0.0,
+            lays_by: 0.0,
             drawer: 0.0,
         }
     }
@@ -290,7 +293,7 @@ impl Sums {
     fn keeps_part(&mut self, share: f64) {
         let by = share.clamp(0.0, 1.0) as f32;
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, lays_by, drawer,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, places: _,
         } = self;
         for x in wants { x.keeps_part(by); }
@@ -299,14 +302,14 @@ impl Sums {
         own.keeps_part(by);
         roofs.keeps_part(by);
         for x in benches { x.keeps_part(share); }
-        for x in [rooms, lasting, mouths, spared, helped, smokes, freight, spends, drawer] { *x *= by; }
+        for x in [rooms, lasting, mouths, spared, helped, smokes, freight, spends, lays_by, drawer] { *x *= by; }
         for x in leased.iter_mut().chain(school_need).chain(school_had).chain(heals) { *x *= by; }
     }
 
     /// Two are one from now on, and all that they have, use and do is one heap.
     pub fn joins(&mut self, theirs: Sums) {
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, lays_by, drawer,
             last_coin, week, income, rent, taken, carried_t, places,
         } = self;
         let t = theirs;
@@ -317,7 +320,7 @@ impl Sums {
         roofs.joins(&t.roofs);
         benches.extend(t.benches);
         for (x, y) in [
-            (rooms, t.rooms), (lasting, t.lasting), (mouths, t.mouths), (spared, t.spared), (helped, t.helped), (smokes, t.smokes), (freight, t.freight), (spends, t.spends), (drawer, t.drawer),
+            (rooms, t.rooms), (lasting, t.lasting), (mouths, t.mouths), (spared, t.spared), (helped, t.helped), (smokes, t.smokes), (freight, t.freight), (spends, t.spends), (lays_by, t.lays_by), (drawer, t.drawer),
             (rent, t.rent), (taken, t.taken), (carried_t, t.carried_t), (places, t.places),
         ] { *x += y; }
         for (x, y) in leased.iter_mut().zip(t.leased).chain(school_need.iter_mut().zip(t.school_need)).chain(school_had.iter_mut().zip(t.school_had)).chain(income.iter_mut().zip(t.income)) { *x += y; }
@@ -330,7 +333,7 @@ impl Sums {
     /// Everything in it that can be counted, under its name: for whoever holds two groups against the one that they were.
     pub fn counts(&self) -> Vec<(&'static str, f64)> {
         let Sums {
-            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, drawer,
+            wants, slots, able, own, roofs, benches, rooms, lasting, leased, mouths, spared, helped, heals, smokes, school_need, school_had, freight, spends, lays_by, drawer,
             last_coin, week, income, rent, taken, carried_t, places,
         } = self;
         let all = |of: &[f32]| of.iter().map(|x| *x as f64).sum::<f64>();
@@ -346,7 +349,7 @@ impl Sums {
             ("without a room", all(&[roofs.lodged, roofs.out])), ("paid off on houses", roofs.pays_off as f64),
             ("rooms", *rooms as f64), ("rooms that last", *lasting as f64), ("rooms rented", all(leased)), ("mouths", *mouths as f64), ("hours spared", *spared as f64), ("help bought", *helped as f64),
             ("what heals", all(heals)), ("tobacco", *smokes as f64), ("school needed", all(school_need)), ("school had", all(school_had)), ("months at a university", *places as f64),
-            ("paid to the carrier", *freight as f64), ("tonnes carried", *carried_t as f64), ("means to spend", *spends as f64), ("drawer", *drawer as f64),
+            ("paid to the carrier", *freight as f64), ("tonnes carried", *carried_t as f64), ("means to spend", *spends as f64), ("means to lay by", *lays_by as f64), ("drawer", *drawer as f64),
             ("coin", last_coin.to_f64()), ("the week's coin", (week.came.iter().copied().sum::<Coin>() + week.stuff + week.rent + week.gave).to_f64()), ("income", all(income)), ("rent", *rent as f64), ("taken", *taken as f64),
         ];
         const BENCH: [&str; 17] = ["bench: seats", "bench: hours", "bench: the week", "wished hours", "meant hours", "means", "hopes", "first lot", "brought", "sat", "worked", "stuff used", "takings", "finished goods", "held ready", "sold", "pace"];

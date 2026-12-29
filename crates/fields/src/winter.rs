@@ -107,10 +107,9 @@ pub fn carried(wants: f64, has: f64, lent: f64) -> f64 {
     ((has + (wants - has) * lent) / wants).clamp(0.0, 1.0)
 }
 
-/// The part of the beasts that his summer's grass would feed which each farmer of a country that is
-/// being laid out can keep through the winter, by tract. Everybody lends what he has over, as they
-/// have always done.
-pub(crate) fn first(f: &Fields, look: &Look, rules: &SoilRules, minds: &[Verdict]) -> Vec<f32> {
+/// Of the hay that farmers of each town are short of, the part that their neighbours have over, in a country that is being laid out: as
+/// [`week`] finds it on every later evening.
+pub(crate) fn lent(f: &Fields, look: &Look, rules: &SoilRules, minds: &[Verdict]) -> Vec<f32> {
     let lay = &f.lay;
     let each: Vec<[f64; 2]> = minds
         .par_iter()
@@ -123,12 +122,7 @@ pub(crate) fn first(f: &Fields, look: &Look, rules: &SoilRules, minds: &[Verdict
         .collect();
     let mut sums = vec![[0.0f64; 2]; f.towns.len()];
     for (v, [wants, has]) in minds.iter().zip(&each) { sums[v.town][(has <= wants) as usize] += (has - wants).abs(); }
-    let mut out = vec![1.0f32; f.farms.len()];
-    for (v, [wants, has]) in minds.iter().zip(&each) {
-        let [over, short] = sums[v.town];
-        out[v.tract] = carried(*wants, *has, if short > 0.0 { (over / short).min(1.0) } else { 1.0 }) as f32;
-    }
-    out
+    sums.into_iter().map(|[over, short]| if short > 0.0 { (over / short).min(1.0) as f32 } else { 1.0 }).collect()
 }
 
 /// Dry tonnes of what a farmer has to spare and what he is short of, over all tracts of a town.

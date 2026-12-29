@@ -8,7 +8,9 @@ use facts::Catalogue;
 pub struct Named {
     pub station: Option<BuildId>,
     pub goods_yard: Option<BuildId>,
+    /// For ships, and for the boats of a canal or a river.
     pub quay: Option<BuildId>,
+    pub wharf: Option<BuildId>,
     pub dock: Option<BuildId>,
     pub container_port: Option<BuildId>,
     pub cliff_crane: Option<BuildId>,
@@ -39,6 +41,7 @@ impl Named {
             station: all.build("station"),
             goods_yard: all.build("goods_yard"),
             quay: all.build("quay_metre"),
+            wharf: all.build("wharf_metre"),
             dock: all.build("dock"),
             container_port: all.build("container_port"),
             cliff_crane: all.build("cliff_crane"),
@@ -49,13 +52,13 @@ impl Named {
         }
     }
 
-    fn all(&self) -> [Option<BuildId>; 9] {
-        [self.station, self.goods_yard, self.quay, self.dock, self.container_port, self.cliff_crane, self.airfield, self.reservoir, self.borehole]
+    fn all(&self) -> [Option<BuildId>; 10] {
+        [self.station, self.goods_yard, self.quay, self.wharf, self.dock, self.container_port, self.cliff_crane, self.airfield, self.reservoir, self.borehole]
     }
 
     /// Anything where loads go over a quay.
     pub fn is_harbour(&self, build: BuildId) -> bool {
-        [self.quay, self.dock, self.container_port, self.cliff_crane].contains(&Some(build))
+        [self.quay, self.wharf, self.dock, self.container_port, self.cliff_crane].contains(&Some(build))
     }
     pub fn is_station(&self, build: BuildId) -> bool { [self.station, self.goods_yard, self.airfield].contains(&Some(build)) }
 }

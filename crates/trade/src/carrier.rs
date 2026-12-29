@@ -677,11 +677,13 @@ impl Carrier {
             if !look.meets(self.town, ware) { continue; }
             // What he has work for goes out of the yard as well, for more than it saves him there: whoever is offered ten times as much for his horse as the
             // porters cost him who would do its work sells it, and closes, or hires porters. He gives no more himself for another ([`Carrier::fill_yard`]).
+            // But not while he looks for more himself, or he would sell to himself: by the price of the half boat that he had, a town in which its bargeman offered ten
+            // times what a boat costs heard that one was to be had, and none was built there for years.
             let works = *amount - over;
-            if let Some((n, times)) = need.filter(|_| works.is_some()) {
+            if let Some((_, times)) = need.filter(|(n, _)| works.is_some() && common.manger.lies(n.0, lies) >= n.2 + n.1 * 7.0) {
                 let saves = self.saves(look, common, *good);
-                // As many as he could have others for go for what makes up for those; but not while he looks for more himself, or he would sell to himself.
-                let (as_good, many) = if common.manger.lies(n.0, lies) < n.2 + n.1 * 7.0 { (f64::INFINITY, 0.0) } else { self.as_good_as_others(look, common, *good) };
+                // As many as he could have others for go for what makes up for those.
+                let (as_good, many) = self.as_good_as_others(look, common, *good);
                 let first = Amount::from_f64((many * times).min(works.to_f64())).min(works);
                 for (much, pounds) in [(first, as_good.min(saves)), (works - first, saves)] {
                     let least = Price::from_f64(pounds * MORE_THAN_BID);
@@ -879,7 +881,7 @@ impl Carrier {
             self.journeys = (heads(look, self.town) * look.given(&FIRST_JOURNEYS)) as f32;
         } else {
             let all_gone = self.sold >= 0.95 * self.journeys;
-            let seen = if all_gone { self.sold.max(self.journeys) + l.lacking().to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
+            let seen = if all_gone { self.sold.max(self.journeys) + l.unmet.to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
             self.journeys += (seen - self.journeys) * look.given(&FOLLOWS) as f32;
         }
         self.sold = 0.0;

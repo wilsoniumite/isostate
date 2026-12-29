@@ -125,6 +125,9 @@ impl Board {
         Some(heir)
     }
 
+    /// Has somebody sent for a thing to another town, and it has not come yet?
+    pub fn has_sent_for(&self, who: Party, good: GoodId) -> bool { self.orders.binary_search_by_key(&(who, good), |o| (o.who, o.good)).is_ok() }
+
     /// How many days old news from a town is when somebody of this living hears it here. None where no news comes at all.
     pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
         if here == there { return Some(0.0); }

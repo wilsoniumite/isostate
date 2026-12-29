@@ -88,6 +88,23 @@ pub fn goods<'a>(look: &Look, tray: &mut Tray, by: &Buyer, needs: impl IntoItera
     }
 }
 
+/// Once a week whoever builds looks at his yard. What holds up the work and will not last for the week he sends for to another town ([`cost::sends_for`]), for no more than he would give for it
+/// at home: as much as the work takes until it can be here and a week longer.
+pub fn sends(look: &Look, tray: &mut Tray, by: &Buyer, needs: &[Need], free: f64, delay: f64) {
+    let weeks = |n: &Need, weeks: f64| n.soon[0] * weeks / WEEKS_AHEAD[0];
+    let lacks: Vec<(&Need, f64)> = needs.iter().filter(|n| n.holds_up && !look.board.has_sent_for(by.party, n.good)).map(|n| (n, look.books.has(by.yard, n.good).to_f64()))
+        .filter(|(n, has)| weeks(n, 1.0) - has > n.whole * CRUMB).collect();
+    let many = lacks.len() as f64;
+    for (n, has) in lacks {
+        let seen = look.board.seen(by.town, look.facts.ware(Ware::Good(n.good)));
+        let Some(usual) = by.habit.expects(&seen, None).map(Price::to_f64).or_else(|| cost::to_have(look, by.town, n.good)).filter(|p| *p > 0.0) else { continue };
+        let most = most_for(look, usual, delay / many, n.weeks_each, n.soon[0] - has);
+        let Some(there) = cost::sends_for(look, by.town, n.good, most) else { continue };
+        let (much, spend) = (weeks(n, there.weeks + 1.0).min(n.whole) - has, Coin::from_f64(free / (many + 1.0)));
+        if much > 0.0 && spend.is_some() { tray.order(there.order(by.party, by.purse, by.yard, by.town, n.good, most, much, spend)); }
+    }
+}
+
 /// Bids for what somebody would rather build of than of what he has to take. It is a true bid: if
 /// anybody comes with some he buys it.
 pub fn wishes(look: &Look, tray: &mut Tray, by: &Buyer, rather: &[(GoodId, f64, f64)], free: f64) {

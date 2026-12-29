@@ -231,6 +231,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     };
     // The hungry do not save: they eat what they have put by.
     let spend = spend.max(bare.min(coming + 2.0 * kept)).max(0.0);
+    g.sums.lays_by = (coming - spend).max(0.0) as f32;
     let price = |level: usize| ctx.kit.schools[level].map_or(0.0, |h| town.shelf.price(h as usize).unwrap_or(0.0));
     let school: f64 = (0..LEVELS).map(|n| price(n) * (g.sums.school_need[n] * g.habits.school_got[n]) as f64).sum();
     let has = (spend - school - crate::servants::cost(g)).max(0.0);

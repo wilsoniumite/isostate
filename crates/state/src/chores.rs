@@ -150,9 +150,9 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
         return if all > 0.0 { (enough(look, hall, s, force, reach) / all).min(1.0) } else { 0.0 };
     }
     let sold = hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
-    // What people went without at the price it had, before it climbed.
+    // What people go without who would have it at what the hall asks.
     let ware = crate::ware(look, town, look.facts.find.good_ware[good]);
-    let lacking = ware.map_or(0.0, |w| w.lacking().to_f64());
+    let lacking = ware.map_or(0.0, |w| w.lacking_at(w.lacking(), each));
     // And what they buy of others for more than the hall would have for it: whoever pays a carrier for ten pails takes it from the tap. But
     // only so many as have a main before the door. A hall that looked at nothing but its own sales went on for years giving a twentieth of what it could,
     // while a town of 35,000 bought its water by the pail at five times the price.

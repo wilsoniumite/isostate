@@ -39,41 +39,46 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
     let other = if town == a { b } else { a };
     let wares = &look.board.wares;
     if town.index() >= wares.rows() || other.index() >= wares.rows() { return Along::default(); }
-    // Tonnes a year that go between them now, out and in, by good. The list is a long one and is gone
-    // through once.
-    let goes: Vec<(GoodId, bool, f64)> = look
-        .board
-        .flows
+    let paid = |good: GoodId| {
+        let ware = look.facts.ware(Ware::Good(good));
+        let of = |t: TownId| { let l = &wares[(t, ware)]; l.going.or(l.slow).or(l.price).map(Price::to_f64) };
+        of(town).zip(of(other))
+    };
+    // Tonnes that went between them in the last year, by good, and from which of the two: what it is dearer in is where it goes. One month taken twelve times is no year: by a
+    // month of droves the farmers of a town would have put six thousand pounds a year into a canal.
+    let both = [town.min(other), town.max(other)];
+    let from = look.board.goes_between.partition_point(|g| g.towns < both);
+    let goes: Vec<(GoodId, bool, f64)> = look.board.goes_between[from..]
         .iter()
-        .filter(|f| f.from == town && f.to == other || f.from == other && f.to == town)
-        .map(|f| (f.good, f.from == town, f.a_month.to_f64() * look.facts.goods[f.good].weight_t.max(0.0) * 12.0))
+        .take_while(|g| g.towns == both)
+        .map(|g| (g.good, paid(g.good).is_none_or(|(low, high)| low <= high), g.tonnes.max(0.0) as f64))
         .collect();
-    let does = |good: GoodId, out: bool| goes.iter().any(|g| g.0 == good && g.1 == out && g.2 > 0.0);
+    let does = |good: GoodId| goes.binary_search_by_key(&good, |g| g.0).ok().map(|at| goes[at]).filter(|g| g.2 > 0.0);
     let mut land = 0.0;
     for g in grown(look) {
         let each = look.facts.goods[g].weight_t;
         if each <= 0.0 { continue; }
         let ware = look.facts.ware(Ware::Good(g));
         let (here, there) = (&wares[(town, ware)], &wares[(other, ware)]);
-        let paid = |l: &board::WareLine| l.going.or(l.slow).or(l.price);
-        let (Some(low), Some(high)) = (paid(here), paid(there)) else { continue };
-        let gap = (high.to_f64() - low.to_f64()) / each;
+        let Some((low, high)) = paid(g) else { continue };
+        let gap = (high - low) / each;
         // The price moves on the smaller market by most of what is saved, and hardly on the larger.
-        let (own, theirs) = (here.used.to_f64(), there.used.to_f64());
+        let (own, theirs) = (here.use_usual.to_f64(), there.use_usual.to_f64());
         if own + theirs <= 0.0 { continue; }
         let share = theirs / (own + theirs);
         let pays = (gains.was - gains.tonne).max(0.0);
-        let dearer = if does(g, true) {
-            gains.tonne
-        } else if does(g, false) {
-            -gains.tonne
+        let went = does(g);
+        let dearer = if let Some((_, out, _)) = went {
+            if out { gains.tonne } else { -gains.tonne }
         } else if gap.abs() > pays {
             // Nothing goes yet, and would.
             (gap.abs() - pays).min(gains.tonne) * gap.signum()
         } else {
             0.0
         };
-        land += dearer * share * here.sold.to_f64() * each * 12.0;
+        // What is sold here in a year: in twelve usual months, and what is sent there.
+        let sold = own * each * 12.0 + went.filter(|w| w.1).map_or(0.0, |w| w.2);
+        land += dearer * share * sold;
     }
     let all: f64 = goes.iter().map(|g| g.2).sum();
     // Half of a load is the merchant's at one end, and half is the other's.

@@ -18,7 +18,7 @@
 "measure.sold" = "Sold"
 "tip.measure.sold" = "What was sold at the market in a year. What a business uses up itself isn't included."
 "measure.short" = "Unfilled orders"
-"tip.measure.short" = "Wanted at the usual price in a year and not to be had, by consumers, businesses and dealers together. It is what another maker could sell."
+"tip.measure.short" = "Wanted in a year at the price asked and not to be had, by consumers, businesses and dealers together. If it were cheaper, more could be sold."
 "measure.dealers_short" = "Unfilled orders of dealers"
 "tip.measure.dealers_short" = "What dealers would have carried to other towns or put into stock in a year, and what others only wanted for their stores, and couldn't get. Nobody goes without because of it here."
 "measure.came" = "Imports"

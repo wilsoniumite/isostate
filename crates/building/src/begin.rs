@@ -111,12 +111,28 @@ fn spare_walls(look: &Look, town: TownId, works: WorksId, build: BuildId, size: 
 
 /// Pounds for all of it, ground and owners too, and pounds a year to keep it up. None where
 /// it cannot be built, or somebody will not sell.
-pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, f64)> {
+pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, f64)> { whole(look, plan, also).map(|w| (w.coin, w.upkeep, w.weeks)) }
+
+/// What something comes to.
+pub struct Whole {
+    pub coin: f64,
+    pub upkeep: f64,
+    pub weeks: f64,
+    /// Of the coin, what has to be there before the first spade: the ground, and the work of the first half year ([`Project::to_begin`]).
+    pub first: f64,
+}
+
+pub fn whole(look: &Look, plan: &Plan, also: &[Also]) -> Option<Whole> {
     let (_, _, works) = lay_out(look, plan, also)?;
     let drawn = draw(look, plan.town, plan, also)?;
-    let (pays, _) = asks(look, plan, &works)?;
+    let (pays, court) = asks(look, plan, &works)?;
     let weeks = bill::weeks_left(&drawn.stages);
-    Some((drawn.coin + pays, drawn.upkeep, weeks))
+    let coin = drawn.coin + pays;
+    let takes = crate::stages::Stages::from(drawn.stages).takes_in(look.given(&given::COVERED));
+    let goods: f64 = takes.goods.iter().map(|(g, n)| prices::good(look, plan.town, *g).unwrap_or(0.0) * n).sum();
+    let hands: f64 = takes.hours.iter().map(|(t, h)| prices::wage(look, plan.town, *t) * h).sum();
+    let first = pays * if court { 1.0 + look.given(&given::COURT_COSTS) } else { 1.0 } + goods + hands;
+    Some(Whole { coin, upkeep: drawn.upkeep, weeks, first: first.min(coin) })
 }
 
 /// What everybody asks who stands where a plan is to go, and whether it takes a court. None
@@ -125,7 +141,7 @@ pub fn whole_cost(look: &Look, plan: &Plan, also: &[Also]) -> Option<(f64, f64, 
 pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool)> {
     match &plan.what {
         ProjectWhat::Way { line, .. } if line.in_place => Some((ground::right_of_way(look, plan.town, works, plan.for_whom), false)),
-        _ => ground::price(look, plan.town, works, plan.for_whom),
+        what => ground::price(look, plan.town, works, plan.for_whom, matches!(what, ProjectWhat::Way { .. })),
     }
 }
 
@@ -168,7 +184,7 @@ pub fn plots(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within
         .plots(near, &want, look.facts, luck)
         .into_iter()
         .filter_map(|p| {
-            let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine)?;
+            let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine, false)?;
             Some((clear + cost::ground(look, town, &p.work).coin, p))
         })
         .collect()
@@ -465,7 +481,6 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
 /// Another place for a project that was refused its first. False when there is none.
 pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
     let tries = p.ground.tries as i64;
-    let named = Named::of(look.facts);
     match &p.plan.what {
         ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
             let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };

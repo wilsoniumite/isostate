@@ -219,6 +219,7 @@ fn plan(world: &World, setup: &Setup, all: bool) {
     let whole: f64 = heads.iter().sum::<f64>().max(1.0);
     let pounds = |g: GoodId, t: usize| world.board().wares[(TownId::new(t), facts.ware(Ware::Good(g)))].price.map_or(0.0, Price::to_f64);
     println!("\nTHE PLAN  {} people in {} towns", n(whole), years.len());
+    println!("  what its farmers grow is off what is wanted of them by {:.0} in 100, by worth", world.past().off * 100.0);
     let mut by: BTreeMap<String, [f64; 7]> = BTreeMap::new();
     for (t, y) in years.iter().enumerate() {
         for f in &y.folk {
@@ -455,6 +456,7 @@ fn balance(world: &World, setup: &Setup, years: &[board::TownYear], heads: &[f64
     );
     // Hours of those who live from the land, on a day like any other, beside what it asks for.
     let theirs: f64 = years.iter().zip(heads).map(|(y, n)| y.folk.iter().filter(|f| f.lives == board::LivesOn::Land).map(|f| f.share * (f.hours.land + f.hours.hire + f.hours.bench + f.hours.left)).sum::<f64>() * n).sum();
+    println!("  of the hoeing {:.0} in 100 is done; by month what there would be to hoe, in 100 of the same hours: {}", 100.0 * lies.hoed.iter().sum::<f64>() / lies.hoes.iter().sum::<f64>().max(1.0), lies.hoes.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
     println!("  by month, in 100 of the hours of those who live from it: {}", lies.months.iter().map(|m| format!("{:.0}", 100.0 * m / (theirs / 12.0).max(1.0))).collect::<Vec<_>>().join(" "));
     // Pounds.
     let home = world::all_givens().into_iter().find(|g| g.key == "people.HOME_HOUR").map_or(1.0, |g| setup.givens.get(g));

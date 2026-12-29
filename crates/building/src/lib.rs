@@ -87,6 +87,7 @@ mod walls;
 mod water;
 mod wells;
 
+pub use company::Standing;
 pub use given::GIVENS;
 pub use hand::{Layer, Sketch, sketch};
 pub use names::{of_places, of_ways};
@@ -96,7 +97,7 @@ pub use parish::{NoQuay, QuayThought};
 pub use project::BillParts;
 pub use promote::{EndOfIt, Thought, by_the_gate};
 pub use since::Since;
-pub use traffic::Pair;
+pub use traffic::{Traffic, Went};
 pub use trams::{NoTram, TramSum, TramThought};
 pub use usual::usual;
 
@@ -116,7 +117,6 @@ use rayon::prelude::*;
 use ruins::Ruin;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use traffic::Traffic;
 use ways::WayAct;
 
 /// This part itself, among the parties.
@@ -171,8 +171,8 @@ pub struct Building {
 
     traffic: Traffic,
     looked: BTreeMap<Looking, Looked>,
-    /// What a metre of each kind has come to beside its bare surface, in lines looked for.
-    over: BTreeMap<WayKindId, Beside>,
+    /// What a metre of each kind has come to beside its bare surface, in lines looked for, by how steep the ground was.
+    over: BTreeMap<(WayKindId, u8), Beside>,
     /// What towns would have built and have no coin for: the council saves for the best of all it wishes for (`state`).
     town_works: Vec<board::TownWork>,
     tolling: BTreeMap<LinkId, Tolling>,
@@ -198,6 +198,28 @@ pub struct Building {
 
     /// Whose line on the board has to be written again tonight.
     fresh: Vec<ProjectId>,
+}
+
+/// How a company for ways stands ([`Building::how_companies_stand`]).
+#[derive(Clone, Debug)]
+pub struct CompanyTold {
+    pub kind: WayKindId,
+    pub towns: Option<[TownId; 2]>,
+    pub since: Day,
+    /// The work under way.
+    pub project: Option<ProjectId>,
+    pub standing: Standing,
+    /// Pounds asked for, at the least before anything begins, and that have come.
+    pub list: Option<(f64, f64, f64)>,
+    /// Pounds a year that it should bring after its upkeep, and that those along it gain beside; and what both are worth to its owners today.
+    pub brings: [f64; 3],
+    pub bill: f64,
+    pub spent: f64,
+    pub done: f64,
+    pub in_hand: f64,
+    pub phase: String,
+    pub why: Option<Said>,
+    pub links: usize,
 }
 
 impl Building {
@@ -241,10 +263,40 @@ impl Building {
         told
     }
 
+    /// What somebody would find who walked a line between two towns today ([`promote::walk_out`]).
+    pub fn walks_out(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { promote::walk_out(self, look, kind, towns) }
+    /// In a trial: what goes between the towns has gone there for a year ([`Traffic::take_as_known`]).
+    pub fn take_loads_as_known(&mut self) { self.traffic.take_as_known(); }
     /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
     pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.asked.day, l.end)) }
     /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
     pub fn ventures(&self) -> impl Iterator<Item = (WayKindId, Day, bool, usize, Day)> + '_ { self.companies.iter().map(|c| (c.kind, c.since, c.standing == company::Standing::Folded, c.links.len(), c.asked)) }
+
+    /// How each company for ways stands: what it lays, between which towns, since when; what it asks for on its list, what has to come before it begins and what has come;
+    /// and the work under way: its bill, what has been spent on it, how much of it is done and what it waits for. For whoever asks what became of a line.
+    pub fn how_companies_stand(&self, look: &Look) -> Vec<CompanyTold> {
+        let of = |c: &Company| {
+            let p = c.under_way.and_then(|p| self.project(p));
+            let towns = p.and_then(|p| self.leg_towns.get(&p.id)).copied().or(c.next.as_ref().map(|l| l.towns)).or_else(|| c.links.first().and_then(|l| self.link_towns.get(l)).copied());
+            CompanyTold {
+                kind: c.kind,
+                towns,
+                since: c.since,
+                project: c.under_way,
+                standing: c.standing,
+                list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
+                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners()]),
+                bill: p.map_or(c.next.as_ref().map_or(0.0, |l| l.cost), |p| p.bill),
+                spent: p.map_or(0.0, |p| p.spent.to_f64()),
+                done: p.map_or(0.0, |p| p.share_done()),
+                in_hand: p.and_then(|p| p.purse).or(c.purse).map_or(0.0, |x| look.books.can_pay(x).to_f64()),
+                phase: p.map_or(String::new(), |p| format!("{:?}", p.phase)),
+                why: p.and_then(|p| p.why.clone()),
+                links: c.links.len(),
+            }
+        };
+        self.companies.iter().map(of).collect()
+    }
 
     /// What a project waits for, if it does: for whoever looks where a country's coin lies.
     pub fn why_waits(&self, id: ProjectId) -> Option<&Said> { self.live.iter().find(|p| p.id == id)?.why.as_ref() }
@@ -288,15 +340,15 @@ impl Building {
     }
 
     /// Towns whose day it is look for lines, all at the same time, and what they found is
-    /// taken on one after another.
+    /// taken on one after another. Not before somebody has seen a year of loads go.
     fn look_for_lines(&mut self, look: &Look, tray: &mut Tray) {
+        if !self.traffic.is_known() { return; }
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
         let me = &*self;
         let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t, None)).collect();
-        for f in found {
-            for (kind, guess) in f.first { self.over.entry(kind).or_insert(guess); }
+        for (town, f) in today.iter().zip(found) {
             for (key, looked) in f.looked {
-                if looked.over > 0.0 { self.over.entry(key.2).or_insert(Beside { over: looked.over, earth: looked.earth, walked: false }).learn(&looked); }
+                self.learn_from(look, *town, key.2, &looked);
                 self.looked.insert(key, looked);
             }
             let Some((venture, payer, cost)) = f.venture else { continue };
