@@ -76,6 +76,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
             villages.push((town, me.villages.add(Village { key, name, at, tract, began, gone: None, market: None, raised: 0, streets: Vec::new(), people: people.round() as u32, on_farms, roofless: 0, saves: 0.0, keep: 0.0, on_the_ways: false, ready: None }), at, people));
         }
     }
+    me.find_places(look, None);
     me.onto_the_ways(tray);
     let lanes: Vec<Vec<FirstStreet>> = villages.par_iter().map(|(town, id, at, people)| old[town.index()].lanes(me.villages[*id].key, *at, *people)).collect();
     let mut lay = |s: FirstStreet, town: TownId, belongs: Belongs| {

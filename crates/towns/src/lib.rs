@@ -121,6 +121,8 @@ pub struct Towns {
     sells: Table<TractId, Option<TownId>>,
     streets: Table<StreetId, Option<Along>>,
     villages: Table<VillageId, Village>,
+    /// To which village or town each piece of land belongs ([`Board::belongs`]).
+    belongs: Arc<Table<TractId, Option<VillageId>>>,
     /// Hours of common work for a tonne and a kilometre on a worn track, and for putting it on
     /// and off: the mean of some years ([`carting`]).
     fares: Option<[f64; 2]>,
@@ -279,7 +281,10 @@ impl Towns {
             .collect();
         for (id, wish) in wishes {
             match wish {
-                villages::VillageWish::Gone => self.villages[id].gone = Some(look.day),
+                villages::VillageWish::Gone => {
+                    self.villages[id].gone = Some(look.day);
+                    self.find_places(look, Some(id));
+                }
                 // One after the other, so that two founders of one day know of each other.
                 villages::VillageWish::Asked { saves, keep, raised } => {
                     (self.villages[id].saves, self.villages[id].keep) = (saves as f32, keep as f32);
@@ -429,7 +434,7 @@ impl Part for Towns {
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
-        base::timed!("act/towns/catch up", self.catch_up(look.land));
+        base::timed!("act/towns/catch up", self.catch_up(look));
         if self.walks.is_empty() { self.walk_about(look.land); }
         base::timed!("act/towns/adopt", self.adopt(look, tray));
         // By then the builders have put them on their own page.
@@ -459,7 +464,7 @@ impl Part for Towns {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
-        self.catch_up(look.land);
+        self.catch_up(look);
         for (_, tag, answer) in &done.ground {
             if *tag < TAGS { continue; }
             let Some(Asked::Street(new)) = self.asked.remove(tag) else { continue };
@@ -520,6 +525,7 @@ impl Part for Towns {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.live.clone_from(&self.live);
+        if !Arc::ptr_eq(&board.belongs, &self.belongs) { board.belongs = Arc::clone(&self.belongs); }
         board.cabins.clone_from(&self.cabins);
         board.houses_for_sale.clone_from(&self.for_sale);
         board.farm_homes = farmsteads::farm_homes(self, night.land, night.facts);
