@@ -130,6 +130,8 @@ pub struct Counted {
     pub counts: Counts,
     /// Measures of each good that families used at home, by the year.
     pub homes: Vec<f64>,
+    /// The same in the first year that was counted, and how many people there were at its end.
+    pub homes_first: (Vec<f64>, f64),
     pub dwelling: Dwelling,
     pub works_run: f64,
     /// What a kept state weighs, where one was written.
@@ -142,11 +144,11 @@ pub struct Counted {
 
 /// Counts from one year's end to the next.
 #[derive(Clone, Debug)]
-pub struct Counting { since: Day, worked: Option<f64>, clock: f64, homes: Vec<f64> }
+pub struct Counting { since: Day, worked: Option<f64>, clock: f64, homes: Vec<f64>, first: Option<(Vec<f64>, f64)> }
 
 impl Counting {
     /// From the evening on which a world is there to be lived on. Like [`Counting::year`] it is called on the threads that the world works on.
-    pub fn begin(world: &World) -> Counting { Counting { since: world.today(), worked: worked(), clock: 0.0, homes: world.used_at_home() } }
+    pub fn begin(world: &World) -> Counting { Counting { since: world.today(), worked: worked(), clock: 0.0, homes: world.used_at_home(), first: None } }
 
     /// A day has taken so many seconds by the clock. What a slow speed makes it wait before the next one is none of them.
     pub fn day(&mut self, seconds: f64) { self.clock += seconds; }
@@ -158,11 +160,13 @@ impl Counting {
         let days = world.today() - self.since;
         let seconds = now.zip(self.worked).filter(|_| days > 0).map(|(b, a)| (b - a - aside).max(0.0) / f64::from(days));
         let by_the_clock = Some(self.clock / f64::from(days.max(1))).filter(|s| *s > 0.0);
-        let homes = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * 365.0 / f64::from(days.max(1))).collect();
+        let homes: Vec<f64> = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * 365.0 / f64::from(days.max(1))).collect();
+        let people = || world.board().groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| f64::from(g.women + g.men + g.children)).sum();
+        let homes_first = self.first.take().unwrap_or_else(|| (homes.clone(), people()));
         let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);
-        let counted = Counted { day: world.today(), counts: world.counts(), homes, dwelling: world.dwelling(), works_run, bytes, seconds, by_the_clock };
+        let counted = Counted { day: world.today(), counts: world.counts(), homes, homes_first: homes_first.clone(), dwelling: world.dwelling(), works_run, bytes, seconds, by_the_clock };
         // Counting itself is no part of the next year.
-        *self = Counting::begin(world);
+        *self = Counting { first: Some(homes_first), ..Counting::begin(world) };
         counted
     }
 }
@@ -184,14 +188,21 @@ impl Year {
         let (could, does) = (sum(&all("idea_could")), all("idea_does"));
         let off_the_land = of_people(figure("living_people", At::Living(WHOLE, board::LivesOn::Land as u8)));
         let dearest = dearest(record, facts, day);
-        // At what each good went for in the first year, and one that nobody had then at what it goes for now, with the rise of all prices taken out.
-        let homes = record.first().map(|first| {
+        // How much more a head uses than in the first year: once by the prices of that year, once by those of now, and the middle of the two (Fisher's index), in pounds of the first
+        // year. By the old prices alone, with sugar at 400 pounds and books at 1,800, a head of 1775 used 3.7 times as much as in 1750, and by the new ones once and a fifth.
+        let homes = record.first().zip(people).filter(|p| p.1 > 0.0).map(|(first, people)| {
             let rise = prices(record, day).zip(prices(record, first)).map_or(1.0, |(now, then)| now / then);
             let (then, now) = (by_ware(record, "price", first), by_ware(record, "price", day));
-            facts.goods.ids().zip(&c.homes).filter(|x| *x.1 > 0.0).fold(0.0, |a, (g, n)| {
+            let (was, were) = (&c.homes_first.0, c.homes_first.1.max(1.0));
+            let [mut used_then, mut used_now, mut old_then, mut old_now] = [0.0f64; 4];
+            for ((g, n), n_then) in facts.goods.ids().zip(&c.homes).zip(was) {
                 let w = facts.find.good_ware[g];
-                a + n * then.get(&w).copied().or(now.get(&w).map(|p| p / rise)).unwrap_or(0.0)
-            })
+                let (a, b) = (then.get(&w).copied(), now.get(&w).copied());
+                let (Some(p_then), Some(p_now)) = (a.or(b.map(|p| p / rise)), b.or(a.map(|p| p * rise))) else { continue };
+                let (n, n_then) = (n.max(0.0) / people, n_then.max(0.0) / were);
+                (used_then, used_now, old_then, old_now) = (used_then + n * p_then, used_now + n * p_now, old_then + n_then * p_then, old_now + n_then * p_now);
+            }
+            if old_now > 0.0 { maths::sqrt(old_then * used_then * used_now / old_now) } else { used_then }
         });
         let books = |key: &str, r: &Rows, of: &str| match key.strip_prefix(of) {
             Some("_rows") => Some(r.all),
@@ -206,7 +217,7 @@ impl Year {
             "works_run" => Some(c.works_run),
             "off_the_land" => off_the_land,
             "each_feeds" => figure("feeds", At::Region),
-            "homes_use" => of_people(homes),
+            "homes_use" => homes,
             "in_towns" => of_people(figure("people", At::Region)),
             "work_in_towns" => of_people(Some(c.dwelling.work_there)),
             "live_by_work" => of_people(Some(c.dwelling.sleep_there[0])),
