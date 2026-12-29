@@ -456,6 +456,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
         let around = line.line.bounds().grown(1000.0);
         let shuns = if clear { look.ways.links_in(&around, look.day).into_iter().filter(|l| !look.ways.links[*l].among.is_empty()).collect() } else { Vec::new() };
         let ask = LineAsk {
+            rough: false,
             shuns,
             kind: line.kind,
             from: ends[0],

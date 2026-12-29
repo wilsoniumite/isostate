@@ -162,7 +162,7 @@ base::givens! { pub GIVENS:
     /// Share of a council's coin that it puts into homes when rooms are short.
     COUNCIL_PUTS = 0.1, "share", Chosen, "a guess; its streets and its poor come first";
     /// Days after which somebody who would build asks again whether there are doors for him.
-    ASKS_AGAIN = 7.0, "days", Chosen, "he is at the market every week for his bread, and what builders buy meets there once a week";
+    ASKS_AGAIN = 14.0, "days", Chosen, "a guess: he is at the market every week, and nobody thinks of building a house each time";
     /// So many who ask him for rooms near their fields and pits somebody hears out in vain, before he thinks no more of building there that day.
     HEARS_OUT = 4.0, "people", Chosen, "a guess; whoever is asked for rooms where none pays goes home after a few";
     /// How differently people reckon the same bill, and how differently patient they are.

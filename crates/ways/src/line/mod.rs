@@ -364,7 +364,7 @@ fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> 
     let mut step = first.clamp(finest, finest.max(3000.0));
     let mut last = step <= finest * 1.2;
     // From afar neither streets nor single yards are seen, and one has to look again.
-    let careful = |step: f64, last: bool| last || worn && step <= CELL_M;
+    let careful = |step: f64, last: bool| last && !c.bill.ask.rough || worn && step <= CELL_M;
     let lies = |found: &[search::Mark]| found.iter().all(|m| (m.high - m.ground).abs() <= LEVEL_M);
     let mut found = search::over(c, step, &search::Within::Country, careful(step, last));
     while !last && !(careful(step, false) && found.as_ref().is_some_and(|f| lies(f))) {
@@ -376,7 +376,9 @@ fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> 
         found = match &found {
             Some(line) => {
                 let near = |half: f64| search::over(c, step, &search::Within::Near(line, half), careful(step, last));
-                Some(near(before * 2.2).or_else(|| near(before * 5.0))?)
+                // The last look asks after every yard and is most of the work, and a line that was found with steps of three of its own lies no farther off than one of those.
+                let first = if last { 1.2 } else { 2.2 };
+                Some(near(before * first).or_else(|| near(before * 5.0))?)
             }
             None if worn => search::over(c, step, &search::Within::Country, careful(step, last)),
             None => return None,

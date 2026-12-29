@@ -93,6 +93,9 @@ impl Look<'_> {
             let streets = self.draw_market_day(town, self.facts.ware(facts::Ware::Room(facts::RoomKind::Home)));
             return (streets + 1 + self.chance.who(self.board.towns[town].key).who(self.facts.ware_key(ware)).why("market day").below(6) as i32) % 7;
         }
+        // And shops with the lanes. No merchant wants a room in a village and no family one behind a shop window, so neither is in the other's way, and all that is to let in
+        // a town is gone through twice a week and not three times.
+        if let facts::Ware::Room(facts::RoomKind::Shop) = self.facts.wares[ware] { return self.draw_market_day(town, self.facts.ware(facts::Ware::Room(facts::RoomKind::Lane))); }
         let by_wire = matches!(self.facts.wares[ware], facts::Ware::Good(g)
             if matches!(self.facts.goods[g].travels, facts::Travels::Wire | facts::Travels::Pipe | facts::Travels::Signal));
         // Joined towns are one market for what goes by wire or pipe, and all of them for what is

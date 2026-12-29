@@ -497,6 +497,8 @@ impl Ways {
 #[derive(Clone, Debug)]
 pub struct LineAsk {
     pub kind: WayKindId,
+    /// Somebody only wonders whether it would pay: he goes the same way without asking after every yard and garden wall. Whoever means to lay it goes once more.
+    pub rough: bool,
     pub from: Spot,
     /// Spots between the two ends that it has to go by, in their order. It rounds the corner
     /// there as it would any other, so it may pass a little beside them.

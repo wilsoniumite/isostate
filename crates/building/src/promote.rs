@@ -368,10 +368,13 @@ impl Building {
             let mut legs: Vec<Leg> = Vec::new();
             let mut stuck: Option<EndOfIt> = None;
             let mut learnt: Vec<(f64, f64)> = Vec::new();
-            for pair in stops.windows(2) {
+            let walk = |pair: &[End], learnt: &mut Vec<(f64, f64)>, rough: bool| -> Result<Leg, EndOfIt> {
                 let own = if stops.len() == 2 { Some(idea.case) } else { traffic::case(look, &self.traffic, pair[0].town, pair[1].town).map(|c| c.less(&idea.case)) };
                 let loads = if stops.len() == 2 { None } else { own.map(|c| Loads::between(look, &self.traffic, pair[0].town, pair[1].town, idea.of.medium, &c)) };
-                let leg = own.ok_or(EndOfIt::NoLine).and_then(|own| self.leg(look, town, idea.kind, [pair[0], pair[1]], &own, loads.as_ref().unwrap_or(&idea.loads), &through, &payer, &seen, bears, &mut learnt));
+                own.ok_or(EndOfIt::NoLine).and_then(|own| self.leg(look, town, idea.kind, [pair[0], pair[1]], &own, loads.as_ref().unwrap_or(&idea.loads), &through, &payer, &seen, bears, learnt, rough))
+            };
+            for pair in stops.windows(2) {
+                let leg = walk(pair, &mut learnt, true);
                 match leg {
                     Ok(leg) => legs.push(leg),
                     Err(why) => stuck = stuck.or(Some(why)),
@@ -411,7 +414,9 @@ impl Building {
             let last = legs.len() - 1;
             let gain = |l: &Leg| l.a_year / l.cost.max(1.0);
             if last > 0 && gain(&legs[last]) > gain(&legs[0]) { legs.reverse(); }
-            let mut first = legs.remove(0);
+            // So far he has only looked it over. Now he goes along it with a chain, and what that says counts.
+            let at = legs.remove(0).towns;
+            let Some(mut first) = stops.windows(2).find(|p| [p[0].town, p[1].town] == at).and_then(|p| walk(p, &mut Vec::new(), false).ok()) else { continue };
             // It is hoped to carry its part of what goes the whole way, and is judged by that
             // from here on.
             first.a_year += whole_way * first.line.length_m / metres.max(1.0);
@@ -591,7 +596,7 @@ impl Building {
     /// One piece of a line, walked and drawn up: its stops, its course, its bill, its toll.
     /// `bears` is the most that whoever pays could pay for it.
     #[allow(clippy::too_many_arguments)]
-    fn leg(&self, look: &Look, town: TownId, kind: WayKindId, ends: [End; 2], case: &Case, loads: &Loads, through: &Takings, payer: &Payer, seen: &cost::Prices, bears: f64, learnt: &mut Vec<(f64, f64)>) -> Result<Leg, EndOfIt> {
+    fn leg(&self, look: &Look, town: TownId, kind: WayKindId, ends: [End; 2], case: &Case, loads: &Loads, through: &Takings, payer: &Payer, seen: &cost::Prices, bears: f64, learnt: &mut Vec<(f64, f64)>, rough: bool) -> Result<Leg, EndOfIt> {
         let k = look.facts.way_kinds.get(kind).ok_or(EndOfIt::NotKnown)?;
         let rate = roads::rate(look, town, kind).ok_or(EndOfIt::NotKnown)?;
         let years = maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS));
@@ -624,6 +629,7 @@ impl Building {
                 also.extend(own);
             }
             let ask = LineAsk {
+                rough,
                 shuns: Vec::new(),
                 kind,
                 from: spots[0],
@@ -917,7 +923,7 @@ pub fn leg_between(me: &Building, look: &Look, home: TownId, kind: WayKindId, to
     let case = traffic::case(look, &me.traffic, towns[0], towns[1])?;
     let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], case);
     let seen = cost::Prices::new(*look, home);
-    let leg = me.leg(look, home, kind, ends, &case, &loads, &Takings::default(), &Payer::Company, &seen, bears, &mut Vec::new()).ok()?;
+    let leg = me.leg(look, home, kind, ends, &case, &loads, &Takings::default(), &Payer::Company, &seen, bears, &mut Vec::new(), false).ok()?;
     let mut leg = leg;
     leg.reckons.beside = company::beside(look, &leg.gains);
     (leg.a_year >= 0.0 && me.hope(look, home, leg.a_year + leg.reckons.beside, leg.weeks).worth() >= leg.cost).then_some(leg)
@@ -933,7 +939,7 @@ pub fn walk_out(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2])
     let seen = cost::Prices::new(*look, towns[0]);
     let payer = me.payer(look, towns[0], k)?;
     let mut learnt = Vec::new();
-    Some(match me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), &payer, &seen, 1.0e12, &mut learnt) {
+    Some(match me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), &payer, &seen, 1.0e12, &mut learnt, false) {
         Ok(leg) => {
             let worth = me.hope(look, towns[0], leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth();
             (leg.line.length_m, (leg.line.climb_m[0] + leg.line.climb_m[1]) as f64, leg.cost, leg.a_year, if worth < leg.cost { EndOfIt::NotWorthIt } else { EndOfIt::Begun })
@@ -948,7 +954,7 @@ pub fn leg_of_old(me: &Building, look: &Look, kind: WayKindId, towns: [TownId; 2
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
     let (case, loads) = me.case_of_old(look, kind, towns)?;
     let seen = cost::Prices::new(*look, towns[0]).unasked();
-    let leg = me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), payer, &seen, f64::INFINITY, &mut Vec::new()).ok()?;
+    let leg = me.leg(look, towns[0], kind, ends, &case, &loads, &Takings::default(), payer, &seen, f64::INFINITY, &mut Vec::new(), false).ok()?;
     let worth = me.hope(look, towns[0], leg.a_year, leg.weeks).worth() / leg.cost.max(1e-9);
     (worth >= 1.0).then_some((worth, leg))
 }
