@@ -19,6 +19,7 @@ use board::{Look, WorksState, indoors_m2};
 use facts::BuildKind;
 
 /// Walls that somebody could live in: what their owner asks for them, the street into which the doors open, and the flats that fit in as if they were houses on ground that costs nothing.
+#[derive(Clone)]
 pub(crate) struct OldWalls { pub works: WorksId, pub firm: FirmId, pub asked: f64, pub street: StreetId, pub flat: Home, pub ground: Ground }
 
 /// The one way of living in walls that were made for something else, if the facts have it and it

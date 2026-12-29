@@ -72,6 +72,8 @@ pub(crate) struct Ordered {
     /// The streets of the town as they lay this morning: the plots along each, and whether somebody has left a row half built there. And what lies behind those from which
     /// somebody has thought of another. Everybody who builds here today asks for all of them.
     morning: OnceCell<Vec<(StreetId, Ground, bool)>>,
+    /// What walls of old works somebody could live in: the same for everybody who asks on one day.
+    old_walls: OnceCell<Vec<OldWalls>>,
     behind: RefCell<BTreeMap<StreetId, Option<Ground>>>,
     /// Streets from which nobody finds a way for another, and half-built rows that somebody goes on with: they stand on the board until tonight.
     no_way: BTreeSet<StreetId>,
@@ -378,7 +380,7 @@ impl Towns {
         let mut places = self.places(look, today, town, o, !matches!(who.who, Party::Council(_) | Party::State));
         let full_m = streets::least_front(t) * 2.0;
         let walls = |p: &Place, o: &Ordered| match p.at { At::Street(s) if p.walls => o.walls_in(look, s), _ => Vec::new() };
-        let old: Vec<OldWalls> = self.old_walls(look, town).into_iter().filter(|w| !deed.walls.contains(&w.works)).collect();
+        let old: Vec<OldWalls> = o.old_walls.get_or_init(|| self.old_walls(look, town)).iter().filter(|w| !deed.walls.contains(&w.works)).cloned().collect();
         places.extend(old.iter().enumerate().map(|(n, w)| Place { at: At::Walls(n), ground: w.ground, seen: true, walls: false, brings: 0.0 }));
         // How many he has heard out, and how many of them since he last built where one of them asked him to.
         let (mut heard, mut in_vain, hears) = (0, 0, look.given(&HEARS_OUT) as i64);
@@ -405,8 +407,9 @@ impl Towns {
             let better = |a: &usize, b: &usize| places[*a].brings.total_cmp(&places[*b].brings).then(b.cmp(a));
             let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else {
                 // Would he have built, if he could have everything?
-                let any = rooms.each_ref().map(|r| r.iter().map(|x| (x.0, true)).collect::<Vec<_>>());
-                waits = places.iter().filter(|p| !matches!(p.at, At::Walls(_))).any(|p| he.brings(o, &any[p.ground.lane as usize], &p.ground, &[]) > 1.0);
+                // What he could have was weighed a moment ago and does not pay.
+                let any = rooms.each_ref().map(|r| r.iter().map(|x| (x.0, !x.1)).collect::<Vec<_>>());
+                waits = any.iter().flatten().any(|x| x.1) && places.iter().filter(|p| !matches!(p.at, At::Walls(_))).any(|p| he.brings(o, &any[p.ground.lane as usize], &p.ground, &[]) > 1.0);
                 break;
             };
             let (at, ground) = (places[n].at, places[n].ground);
