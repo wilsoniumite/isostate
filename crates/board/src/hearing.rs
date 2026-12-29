@@ -341,21 +341,19 @@ impl Board {
 
     /// A ware in another town as somebody of this living has heard of it here: the last market of which news has
     /// come. In his own town he sees the board itself.
-    ///
-    /// Of a town from which no letters come people hear with the carts that go by way of others, `days` after it was so.
-    pub fn ware_told(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId, days: f64) -> WareLine {
-        if here == there || self.heard_until(here, lives, there).is_some() { return self.ware_heard(here, lives, there, ware); }
-        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
-        self.hearing.quote(there, ware, self.day - days.max(0.0).ceil() as i32, meets)
-    }
-    /// The same of those from which letters come.
     pub fn ware_heard(&self, here: TownId, lives: LivesOn, there: TownId, ware: WareId) -> WareLine {
         if here == there {
             return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };
         }
-        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
-        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hearing.quote(there, ware, day, meets))
+        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.ware_as_of(there, ware, day))
     }
+    /// A ware as it stood in a town at its last market up to a day.
+    pub fn ware_as_of(&self, there: TownId, ware: WareId, until: Day) -> WareLine {
+        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        self.hearing.quote(there, ware, until, meets)
+    }
+    /// The last day of which he knows how things stood there. Of a town from which no letters come people hear with the carts that go by way of others, `days` after it was so.
+    pub fn told_until(&self, here: TownId, lives: LivesOn, there: TownId, days: f64) -> Day { self.heard_until(here, lives, there).unwrap_or_else(|| self.day - days.max(0.0).ceil() as i32) }
 
     /// Is a bed of ore known to somebody of this living here? The rush begins next door.
     pub fn has_heard_of_bed(&self, here: TownId, lives: LivesOn, bed: BedId) -> bool {

@@ -279,6 +279,7 @@ impl Part for Knowing {
         board.hearing.towns.grow_to(rows, board::HearLine::default());
         board.hearing.own_kind = night.givens.get(&given::OWN_KIND) as f32;
         for (t, line) in &self.hears { board.hearing.towns[*t] = line.clone(); }
+        board.look_who_hears();
         telling::post(self, night.day, board);
         for (t, (day, lines)) in self.lines.iter() {
             if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
