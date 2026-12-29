@@ -384,7 +384,7 @@ base::givens! { pub GIVENS:
     /// Days for which hands are hired for a season's work.
     SEASON_JOB_DAYS = 35.0, "days", Unchecked, "a month of harvest and the days about it";
     /// Weeks of outlay that stay in the purse.
-    KEEP_WEEKS = 14.0, "weeks", Chosen, "about from the last corn sold to the first new corn";
+    KEEP_WEEKS = 6.0, "weeks", ReadBefore, "Arthur Young, Farmers Guide (1770), vol. II: 60 pounds of cash in hand beside 477 a year for rent, rates and labour. They sell all year round, and it is no gap from one harvest to the next";
     /// With less than this part of that in their purse the farms look round for coin: they borrow on their corn, and sell some of it for what it brings.
     SHORT_OF_COIN = 0.35, "share", Chosen, "a guess: some five weeks";
     /// Share of what is over that is shared out each month.

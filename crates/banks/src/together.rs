@@ -30,6 +30,9 @@ pub(crate) struct Large {
     pub since: Day,
 }
 
+/// Days for which somebody has asked whom no bank serves: long enough that the banker of the next town has heard of it.
+const ASKED_LONG: i32 = 60;
+
 /// Which plans of which towns are too large for the bank there. Looked up once for all banks that count on a day.
 pub(crate) fn large(look: &Look) -> Vec<Large> {
     let mut one_name = vec![0.0f64; look.board.towns.len()];
@@ -55,6 +58,17 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
         match out.iter_mut().find(|l| l.town == p.town && l.kind == kind) {
             Some(l) => (l.wants, l.since) = (l.wants + wants - may, l.since.min(p.since)),
             None => out.push(Large { town: p.town, kind, wants: wants - may, since: p.since }),
+        }
+    }
+    // Where no bank serves, the attorney of the place writes to the bank of the next town for those who ask him in vain. What a month asks for is told once a week.
+    for (town, _) in look.board.towns_alive().filter(|t| !look.board.banks.iter().any(|(_, b)| b.town == t.0 && b.serves())) {
+        for kind in Ware::LOANS {
+            let wants = crate::worth::line(look, town, look.facts.ware(Ware::Loan(kind))).map_or(0.0, |l| l.lacking().to_f64()) * 7.0 / 30.0;
+            if wants < look.given(&cost::LEAST_LOAN) { continue; }
+            match out.iter_mut().find(|l| l.town == town && l.kind == kind) {
+                Some(l) => l.wants += wants,
+                None => out.push(Large { town, kind, wants, since: look.day - ASKED_LONG }),
+            }
         }
     }
     out
@@ -109,7 +123,9 @@ impl Bank {
     /// What a loan has to bring in another town: what the bank asks at home, and the ride. None where it lends nothing on such things, and
     /// where that is more than the law lets it take or than a partner there would want: then nobody rides.
     fn asks_there(&self, look: &Look, town: TownId, kind: LoanKind) -> Option<f64> {
-        cost::bank_asks(look, self.town, self.asks[at(kind)], town)
+        let asks = cost::bank_asks(look, self.town, self.asks[at(kind)], town)?;
+        // It has to be better than to leave the coin in the till, when the ride is paid.
+        (self.rate(look, kind, 0.0, 0.0, self.lends[at(kind)])?.at_least + cost::ride(look, self.town, town)? <= asks).then_some(asks)
     }
 
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.
@@ -121,8 +137,9 @@ impl Bank {
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
                 let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);
-                // He has not come for the loans of shopkeepers, which the bank of the place writes.
-                let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * 10.0));
+                // Where there is a bank it writes the loans of shopkeepers, and he has not come for those.
+                let serves = look.board.banks.iter().any(|(_, b)| b.town == town && b.serves());
+                let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * if serves { 10.0 } else { 1.0 }));
                 tray.ask(town, ware, Ask { who: Party::Bank(me), purse, store: None, amount: Amount(has.0), least: Price::from_f64(least), each: Some([from, one]), what: None });
             }
         }

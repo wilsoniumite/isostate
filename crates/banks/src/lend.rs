@@ -249,7 +249,9 @@ impl Bank {
     /// The smallest loan of a kind that is worth its papers, where no more than so much can be asked for it. Whoever
     /// wants less goes to a neighbour.
     fn smallest(&self, look: &Look, kind: LoanKind, rate: Rate, most: f64) -> f64 {
-        let whole = if rate.whole() <= most + 1e-9 { rate.whole() } else { rate.at_least };
+        // A small loan only has to be better than the coin in the till, as a large one has. By all that a banker would like to have nobody got less than a hundred pounds as soon as
+        // the law held his rate down, and half of what was asked for in his own town was less.
+        let whole = rate.whole().min(rate.at_least);
         let over = most - (whole - rate.clerks);
         if over > 0.0 && most.is_finite() { self.papers(look, kind) / over } else { look.given(&given::LOAN_USUAL) }
     }

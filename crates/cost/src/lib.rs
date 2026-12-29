@@ -639,14 +639,22 @@ pub fn lent_to_one(look: &Look, town: TownId) -> f64 {
     look.board.banks.iter().filter(|(_, b)| lends(b)).map(|(_, b)| (b.till.to_f64() * if b.town == town { 1.0 } else { 0.5 }).min(to_one_name(look, b.own))).sum()
 }
 
-/// What a bank asks for a loan in some town: what it asks at home, and the ride. None where it lends nothing on such things, and where that is
-/// more than the law lets it take or than a partner there would want: then nobody rides.
+/// What a bank asks for a loan in some town: what it asks at home, and the ride. No more than the law lets it take or
+/// than a partner there would want. None where it lends nothing on such things, and where the ride takes all of it: then nobody rides.
 pub fn bank_asks(look: &Look, home: TownId, asks: f64, town: TownId) -> Option<f64> {
     if asks <= 0.0 { return None; }
     if home == town { return Some(asks); }
-    let km = look.board.routes.get(town)?.loads.get(home)?.as_ref()?.km as f64;
+    let ride = ride(look, home, town)?;
     let most = interest_most(look).unwrap_or(f64::INFINITY).min(in_coin(look, partners_ask(look, town)));
-    Some(asks + look.given(&given::RIDES_THERE) * km.max(0.0) / look.given(&given::NEAR_KM)).filter(|a| *a <= most)
+    // Whoever may not take what he would like for the ride takes what he may, as he does at home. The bank itself looks whether that is better than nothing.
+    Some((asks + ride).min(most)).filter(|a| *a > ride)
+}
+
+/// What it costs a bank in a year to lend in another town, for each pound: somebody rides there and looks. None where no road leads there.
+pub fn ride(look: &Look, home: TownId, town: TownId) -> Option<f64> {
+    if home == town { return Some(0.0); }
+    let km = look.board.routes.get(town)?.loads.get(home)?.as_ref()?.km as f64;
+    Some(look.given(&given::RIDES_THERE) * km.max(0.0) / look.given(&given::NEAR_KM))
 }
 
 /// The most that the law lets a lender take for a year. None where it is left to the two of them.

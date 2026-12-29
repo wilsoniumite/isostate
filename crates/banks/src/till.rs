@@ -322,7 +322,10 @@ impl Bank {
             if self.put_in.is_some() { self.first_owners(look, me, purse, tray); }
             return;
         }
-        let keeps = self.at_stake(look).max(self.put_in.to_f64());
+        // And they hold profits back until a good part of all that the house has is theirs. As long as every pound went home that the loans did not ask for, a bank whose loans had
+        // been paid back had nothing of its own to lend on, and lent less every year.
+        let of_all = look.given(&given::PARTNERS_OWN) * (self.counted.savers + self.counted.own().at_least_none()).to_f64();
+        let keeps = self.at_stake(look).max(self.put_in.to_f64()).max(of_all);
         let over = ((self.counted.own().to_f64() - keeps) / 12.0).max(0.0);
         // It is theirs from this day on. If it is not there today it is put by as borrowers pay, and lent to
         // nobody (`lend`). A bank that lent out every pound it earned would grow for ever and never pay anybody.
