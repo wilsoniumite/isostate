@@ -234,11 +234,11 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     let (from, high) = (ctx.given(&SCHOOL_FROM), ctx.given(&HIGH_FROM));
     let price = town.shelf.school(ctx.kit, FIRST);
     let [mut free, mut bought, mut vain, mut dear, mut no_use] = [0.0f64; 5];
-    // Of those who would send theirs and get no lessons, the part that has asked. Who goes hungry, or has only the
+    // Of those who would send theirs and get no lessons, the part that has asked at what a lesson costs here. Who goes hungry, or has only the
     // bread of the next weeks in his purse, does not ask, and it is not for want of a dame that his children stay
     // at home.
     let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
-    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.lacking().to_f64()));
+    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
     let should = town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0;
     let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {

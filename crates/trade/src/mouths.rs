@@ -79,7 +79,7 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
         // Some went without who had offered more than the others paid. That says as much as they would have bought, beside what the others bought: one man who
         // would give six hundred pounds for the valve of a pump made everybody send pumps there, a hundred and fifty of which lay unsold in the shops.
         Some(paid) => {
-            let (lacks, had) = (l.lacking_here().to_f64(), l.to_use.max(l.use_usual).to_f64());
+            let (lacks, had) = (l.lacking_at(l.lacking_here(), paid), l.to_use.max(l.use_usual).to_f64());
             let share = if lacks > 0.0 { lacks / (lacks + had) } else { 0.0 };
             paid * maths::pow(judging::would_pay(offers, Some(paid))? / paid, share)
         }
