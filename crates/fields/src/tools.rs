@@ -412,6 +412,14 @@ pub fn feed(lay: &Lay, good: GoodId) -> Vec<(GoodId, f32)> {
     out
 }
 
+/// The same, the cheapest first, as with all that beasts are fed: a team eats the straw that nobody wants before the hay that a cow needs.
+pub fn cheapest_feed(lay: &Lay, tf: &TownFarm, good: GoodId) -> Vec<(GoodId, f32)> {
+    let mut out = feed(lay, good);
+    let each = |f: &(GoodId, f32)| lay.good(f.0).map_or(0.0, |k| tf.worth(k)) * f.1 as f64;
+    out.sort_by(|a, b| each(a).total_cmp(&each(b)).then(a.0.cmp(&b.0)));
+    out
+}
+
 /// The beasts that have to stand in the yards of a town's farms, when a team is to do so many
 /// hours of hands' work in a year: as many as wear out in the years for which one works.
 pub fn stands<'a>(look: &'a Look, h: &'a HelperLay, does: f32, by_hand: f32) -> impl Iterator<Item = (GoodId, f32)> + 'a {

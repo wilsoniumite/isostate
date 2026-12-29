@@ -620,7 +620,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         let mut wants = n * hours;
-                        for (g, times) in feed(lay, g) {
+                        for (g, times) in cheapest_feed(lay, tf, g) {
                             let takes = (wants * times).min((look.books.has(store, g).to_f64() as f32 - used.of(g) - seed(g)).max(0.0));
                             if takes > 0.0 { used.add(g, takes); }
                             wants -= takes / times;

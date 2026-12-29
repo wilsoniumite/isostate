@@ -650,17 +650,28 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         if let Some((g, n, _)) = tf.turns.filter(|_| h.kwh > 0.0) { burns.add(g, hours * n * h.kwh * weeks(g)); }
     }
     for (good, n) in burns.0 {
-        let there = has(good);
-        if let Some(k) = lay.good(good).map(|k| k as usize) {
-            tf.hold[k] += n.min(there);
-            tf.held_at[k] = tf.held_at[k].max(tf.keeps[k]);
+        let saves = lay.good(good).map_or(0.0, |k| saved[k as usize]);
+        let feeds = cheapest_feed(lay, tf, good);
+        // What lies there, of the cheapest first, and is kept for nobody else. By the first name on the list alone farms bid five pounds for a tonne of hay while fifteen
+        // thousand tonnes of straw rotted beside it, which the teams ate as soon as the hay was gone.
+        let mut lacks = n;
+        for (g, times) in &feeds {
+            let Some(k) = lay.good(*g).map(|k| k as usize) else { continue };
+            let free = (has(*g) - tf.hold[k] - seed::in_barn(lay, tf, k as u16)).max(0.0);
+            let keeps = free.min(lacks * times);
+            if keeps <= 0.0 { continue; }
+            tf.hold[k] += keeps;
+            tf.held_at[k] = tf.held_at[k].max(saves / times).max(tf.keeps[k]);
+            lacks -= keeps / times;
         }
-        if there >= n { continue; }
-        let price = lay.good(good).map(|k| tf.price(k)).filter(|p| *p > 0.0).unwrap_or(0.0);
+        if lacks <= n * 1.0e-3 { continue; }
+        let price = |g: GoodId| lay.good(g).map_or(0.0, |k| tf.price(k));
+        let (buys, times) = feeds.into_iter().find(|f| price(f.0) > 0.0 && cost::is_to_be_had(look, town, f.0)).unwrap_or((good, 1.0));
         // A team that stands still costs a day's ploughing, so its feed may cost more than
         // usual, up to the hands' work that it saves.
-        let worth = if price > 0.0 { (price * DEARLY as f64).min(saved[lay.good(good).map_or(0, |k| k as usize)] as f64) } else { asks_for(look, tf, good) };
-        if worth > 0.0 { tf.wants.push(Want { good, amount: n, worth: worth as f32, day: 0, sows: false }); }
+        let price = price(buys);
+        let worth = if price > 0.0 { (price * DEARLY as f64).min((saves / times) as f64) } else { asks_for(look, tf, buys) };
+        if worth > 0.0 { tf.wants.push(Want { good: buys, amount: has(buys) + lacks * times, worth: worth as f32, day: 0, sows: false }); }
     }
     keep_teams(look, lay, tf);
     stock_up(look, lay, tf);
