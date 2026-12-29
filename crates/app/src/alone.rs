@@ -40,6 +40,7 @@ mod made_ways;
 mod market;
 mod matter;
 mod mine;
+mod months;
 mod morning;
 mod purse;
 pub(crate) mod names;
@@ -111,6 +112,7 @@ static COMMANDS: &[Command] = &[
     founding::FOUNDING,
     gaps::GAPS,
     dearth::DEARTH,
+    months::MONTHS,
     shops::SHOPS,
     chains::CHAINS,
     roofs::ROOFS,

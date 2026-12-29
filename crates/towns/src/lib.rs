@@ -177,6 +177,9 @@ impl Towns {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { first::open(look, opening, tray) }
 
+    /// The market in which a piece of land sells from today, whoever says so.
+    pub fn sells_in(&self, tract: TractId) -> Option<TownId> { self.sells.get(tract).copied().flatten() }
+
     /// Keeps a question until its answer comes, and gives it a number.
     fn ask(&mut self, what: Asked) -> u32 {
         self.asks = (self.asks + 1) % (TAGS - 1);

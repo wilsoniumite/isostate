@@ -92,6 +92,10 @@ impl World {
 
     pub fn heard(&self) -> &Heard { &self.bench.heard }
 
+    /// Every coin that changed hands on the day lived last, and every sale of it. Whoever keeps an account of all towns takes it from here.
+    pub fn paid_today(&self) -> &[board::Received] { &self.bench.done.received }
+    pub fn sold_today(&self) -> &[TradeDone] { &self.bench.done.trades }
+
     /// The sums heard since this was last asked.
     pub fn sums(&mut self) -> BTreeMap<(&'static str, String, GoodId), f64> { std::mem::take(&mut self.bench.heard.sums) }
 

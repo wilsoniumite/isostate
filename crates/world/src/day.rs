@@ -46,7 +46,7 @@ pub(crate) struct Bench {
     pub ear: Option<Ear>,
     pub heard: Heard,
     pub at_stalls: Option<crate::ear::AtStalls>,
-    done: Done,
+    pub done: Done,
     spare: Vec<Tray>,
 }
 

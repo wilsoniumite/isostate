@@ -47,15 +47,15 @@ whole town. At the end of a year it adds up the hungry months of both kinds, and
 const OPEN: f64 = 1.15;
 
 /// Food in a town, in pounds for a million kilocalories.
-struct Bread {
+pub(crate) struct Bread {
     /// The cheapest kind of which enough is sold to live on, and what that costs.
-    here: Option<(GoodId, f64)>,
+    pub here: Option<(GoodId, f64)>,
     /// What it would cost to bring, of all kinds that lie in reach: what, from where, what it costs there and landed, and how much of it
     /// a week would bring the prices together, in days' food of this town.
-    brought: Option<(GoodId, TownId, f64, f64, f64)>,
+    pub brought: Option<(GoodId, TownId, f64, f64, f64)>,
 }
 
-fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Bread {
+pub(crate) fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Bread {
     let (board, facts) = (world.board(), world.facts());
     let line = |t: TownId, g: GoodId| &board.wares[(t, facts.ware(Ware::Good(g)))];
     let lasting = || facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).map(|(g, _)| g);
@@ -107,7 +107,7 @@ fn penniless(world: &World, town: TownId, price: f64) -> f64 {
 
 /// Days of food for the town that merchants brought in the last month, and carried off; that lies in all stores, with merchants and with
 /// families; and of what was sold there in a month to others than merchants, how many in 100 were only to lie in a house.
-fn moves(world: &World, food: &[f64], town: TownId, needs: f64) -> [f64; 6] {
+pub(crate) fn moves(world: &World, food: &[f64], town: TownId, needs: f64) -> [f64; 6] {
     let mut out = [0.0; 6];
     let (mut sold, mut kept) = (0.0, 0.0);
     for (g, _) in world.facts().goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01) {
@@ -137,7 +137,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     args.done()?;
     let mut world = begin(&setup)?;
     let food: Vec<f64> = world.eaten_at_home().iter().zip(world.food_in()).map(|(home, table)| if *home > 0.0 { table } else { 0.0 }).collect();
-    let town = follow.map(|n| figures::town(world.board(), &n).ok_or_else(|| format!("there is no town \"{n}\""))).transpose()?;
+    // One that is founded on the way is followed from then on.
+    let mut town = None;
     let last = names::day(&to.to_string()).unwrap_or(Day(0));
     // Hungry months of the year: where bread would be cheaper if it were brought, where it would not, and where there is none in reach.
     let mut poor = 0.0f64;
@@ -149,6 +150,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         for h in &paper.happenings {
             if let Some(b) = h.because.as_ref().filter(|b| b.word.0.starts_with("merchant.house.ended")) { *ended.entry(b.word.0.trim_start_matches("merchant.house.ended.").to_string()).or_default() += 1; }
         }
+        if let (None, Some(n)) = (town, &follow) { town = figures::town(world.board(), n); }
         if let Some(town) = town.filter(|_| today >= since) {
             one_day(&world, &food, town);
             if (today + 1).date().day == 1 { carts(&world, &food, town); }
