@@ -53,7 +53,7 @@ pub fn feeder(look: &Look, town: TownId, plan: &LinePlan, tonnes_a_day: f64) -> 
             let work = look.land.ground_work(&l.dam, 0.0, look.facts);
             // Its earth is in the bill of the dam; here who stands there, and what this valley takes beyond it.
             let work = GroundWork { clears: work.clears, level_m: work.level_m, ..l.beyond_the_bill(look, l.m3 / 1.0e6) };
-            if ground::price(look, town, &[work.clone(), begin::drowned(look, &l.edge)], Party::Nobody).is_none() { break; }
+            if ground::price(look, town, &[work.clone(), begin::drowned(look, &l.edge)], Party::Nobody, true).is_none() { break; }
             let Some(tract) = look.land.tract_at(l.gate) else { break };
             let plot = Plot { edge: l.dam, gate: l.gate, tract, work, to_boats_m: None, to_river_m: Some(0.0) };
             let also = Also { build, size: (l.m3 / 1_000_000.0).max(size[0]), plot, what: SiteUse::Reservoir, end: None, town, lake: Some((l.edge, l.level_m)), main_m: 0.0 };

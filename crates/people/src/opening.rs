@@ -66,7 +66,9 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
     if people == 0 {
         return;
     }
-    let this_year = year_of(ctx.day).floor() as i16;
+    // It is the last evening of the year before, and those of whom the table says that they are not yet one were born in that year. As long as this was the year of the evening
+    // itself the youngest were of 1748 and the next of 1750, and in 1763 nobody came to fourteen.
+    let this_year = year_of(ctx.day + 1).floor() as i16;
     let by_age = share_out(people as i64, ages);
     // Those who have a household of their own.
     let grown = |age: usize, n: i64| (n as f64 * maths::ease(14.0, 27.0, age as f64)).round() as i64;

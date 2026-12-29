@@ -25,7 +25,7 @@ const WRITTEN_SHORT: u32 = 10_000;
 type Said = (&'static str, f64);
 
 pub(crate) fn told_alike(setup: &Setup, folder: &std::path::Path, painter: &mut Painter) -> Result<String, String> {
-    let (then, now) = (Day::of(1750, Month(3), 15), Day::of(1751, Month(1), 10));
+    let now = Day::of(1751, Month(1), 10);
     let player = Player::begin_in(setup.game("Earlier"), folder);
     wait(&player, "the region", |p| p.sight())?;
     run_to(&player, now)?;

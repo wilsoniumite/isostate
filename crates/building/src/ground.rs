@@ -64,19 +64,19 @@ pub struct Stake {
     pub stood: bool,
 }
 
-/// Does the law let a court force a sale here?
-pub fn may_force(look: &Look, town: TownId) -> bool { prices::setting(look, town, "law.force_sale", 0.0) >= 1.0 }
+/// Does the law let a court force a sale here? For a line it may have been given by an act that was made for that one line.
+pub fn may_force(look: &Look, town: TownId, line: bool) -> bool { prices::setting(look, town, "law.force_sale", 0.0) >= 1.0 || line && cost::may_force(look, town) }
 
 /// What everybody who stands there wants from somebody, and whether a court is needed for it.
-/// None when one of them will not sell and nobody can make them.
-pub fn price(look: &Look, town: TownId, works: &[GroundWork], who: Party) -> Option<(f64, bool)> {
+/// None when one of them will not sell and nobody can make them. `line` says that it is for a way.
+pub fn price(look: &Look, town: TownId, works: &[GroundWork], who: Party, line: bool) -> Option<(f64, bool)> {
     let mut all = 0.0;
     let mut court = false;
     for w in works {
         if w.clears.is_empty() { continue; }
         if let Some(c) = cost::clearing_for(look, town, w, who, false) {
             all += c;
-        } else if may_force(look, town) {
+        } else if may_force(look, town, line) {
             all += cost::clearing_for(look, town, w, who, true)?;
             court = true;
         } else {

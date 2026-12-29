@@ -20,6 +20,8 @@ base::givens! { pub GIVENS:
     /// less than whoever risks his own, and it builds of what lasts.
     PUBLIC_WAITS = 0.05, "a year", Unchecked, "from memory: towns borrowed at three to five in a hundred";
 
+    /// The part of what somebody has beyond his drawer that he puts into one venture that earns without end.
+    INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
     /// How much more whoever hires alone offers in each week in which he had the coin and nobody came.
     KEENER = 0.04, "a week", Chosen, "a guess";
     /// What somebody gives over what hands come for who has more of them before him than he needs, to have the better ones.

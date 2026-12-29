@@ -5,7 +5,9 @@
 //! Counted in measures of each good since the world was last read or begun. It is not kept with a game, and
 //! nothing that anybody decides hangs on it.
 
+use crate::grow::Side;
 use crate::lay::Lay;
+use crate::tools::JOBS;
 use crate::town::Load;
 
 /// Which way something went. The names are what [`crate::Fields`] tells them by.
@@ -43,6 +45,16 @@ pub struct Account {
     rows: [Vec<f64>; MANY],
     /// By crop: what has turned ripe ([`crate::grow::Side::turned`]).
     pub(crate) turned: Vec<[f64; 6]>,
+    /// By job, for the farm that hires and for the families: hours that it asks for by hand, those of them that teams and machines have done,
+    /// hours that hands have given, whoever minds a team among them, and those asked for that nobody gave.
+    pub(crate) work: [[[f64; 4]; 2]; JOBS],
+    /// Of the two: hours that they had to give, and those of them that went into new ground.
+    pub(crate) gave: [[f64; 2]; 2],
+    /// By month, of the two: hours that hands have given, and those that were asked of them in vain in what has its season, the fallow among it.
+    pub(crate) months: [[[f64; 2]; 2]; 12],
+    /// By crop, of the two: hectares sown, and tonnes reaped.
+    pub(crate) sown: Vec<[f64; 2]>,
+    pub(crate) cut: Vec<[f64; 2]>,
 }
 
 impl Account {
@@ -50,6 +62,14 @@ impl Account {
         let row = &mut self.rows[way as usize];
         if row.len() <= good { row.resize(good + 1, 0.0); }
         row[good] += f64::from(n);
+    }
+    /// What a day has sown and reaped, for one of the two.
+    pub(crate) fn day(&mut self, lay: &Lay, side: usize, d: &Side) {
+        for list in [&mut self.sown, &mut self.cut] { if list.len() < lay.crops.len() { list.resize(lay.crops.len(), [0.0; 2]); } }
+        for (c, crop) in lay.crops.iter().enumerate() {
+            if crop.seed.1 > 0.0 { self.sown[c][side] += f64::from(d.seed[c] / crop.seed.1); }
+            self.cut[c][side] += f64::from(d.reaped[c]);
+        }
     }
     /// What a load has more of than it had before.
     pub(crate) fn took(&mut self, lay: &Lay, way: Way, before: &Load, after: &Load) {

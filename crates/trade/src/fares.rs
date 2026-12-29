@@ -256,6 +256,16 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
     best
 }
 
+/// What a thing is to be had for by a carrier who reckons his fares. Where not one whole boat was sold in a month, what somebody gave for a splinter of one says nothing of what a boat
+/// costs, and it is what one costs to make here if that is more: a fare that was reckoned with barges at seven pounds could never pay for one at forty, so no bargeman bought any, and loads
+/// waited for years beside a new canal.
+fn to_be_had_for(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let has = cost::to_have(look, town, good).filter(|p| *p > 0.0);
+    if look.facts.goods[good].measure != facts::Measure::Piece || line(look, town, look.facts.ware(Ware::Good(good))).sold.to_f64() >= 1.0 { return has; }
+    let made = if town.index() < look.board.costs.rows() { look.board.costs[(town, good)].cost.map(Price::to_f64) } else { None };
+    has.into_iter().chain(made).reduce(f64::max)
+}
+
 /// What the carriers of one town see. Calls `with` with it, because it borrows closures.
 pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience: f64, has: &dyn Fn(GoodId) -> bool, drawn: &[f64], with: impl FnOnce(&Sees) -> R) -> R {
     let hour = wage(look, common, town, common.labourer);
@@ -273,7 +283,7 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         drawn,
         manger: &common.manger,
         beast: &|g| common.manger.beast(g).map(|_| (cost::works_years(look, g).unwrap_or(1.0), butcher(g))),
-        price: &|g| common.manger.costs(g, |g| cost::to_have(look, town, g).filter(|p| *p > 0.0)),
+        price: &|g| common.manger.costs(g, |g| to_be_had_for(look, town, g)),
         wage: &|t| wage(look, common, town, Some(t)),
         knows: &|i| town.index() < look.board.known.rows() && look.board.knows(town, i),
         may: &|spares| cost::may_spare(look, town, spares),
@@ -378,7 +388,10 @@ pub(crate) fn worn_road(look: &Look, fares: &[Fare]) -> Option<usize> {
 }
 
 /// What carriers ask over the whole region, for the board: the carrier that most of them
-/// send, at the mean by ratio of what those ask who send it. A town counts by its people.
+/// send, at the mean by ratio of what those ask who send it. A town counts by what its carriers carry on that kind of way, and
+/// where nobody carries anything on it yet, by its people. By its people alone the bargemen of towns without a canal, who asked what a boat would cost
+/// them, made nine tenths of the fare on the only canal there was: loads were sent by it at a fifth of what its own bargemen asked, and paid twice
+/// what the cart beside it took.
 ///
 /// Or, `at_cost`, what it costs them, without what they ask more while carts are short. That is what a farmer goes by who takes his own corn
 /// and timber to market with his own team.
@@ -388,29 +401,29 @@ pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier], at_cost:
         (f.rate.tonne_km, f.rate.tonne_m_up) = (f.rate.tonne_km / dear, f.rate.tonne_m_up / dear);
         f
     }).collect::<Vec<Fare>>();
-    let ask: Vec<(f64, Vec<Fare>)> = carriers
-        .iter()
-        .filter(|c| c.gone.is_none() && !c.fares.is_empty())
-        .map(|c| (1.0 + heads(look, c.town), plain(c)))
-        .collect();
+    let there = || carriers.iter().filter(|c| c.gone.is_none() && !c.fares.is_empty());
+    let ask: Vec<(f64, Vec<Fare>)> = there().map(|c| (1.0 + heads(look, c.town), plain(c))).collect();
     if ask.is_empty() {
         return if at_cost { common.costs.clone() } else { common.rates.clone() };
     }
     let kinds = (0..look.facts.way_kinds.len())
         .map(|k| {
+            let carried: Vec<f64> = there().map(|c| c.work.get(k).map_or(0.0, |w| w.km as f64)).collect();
+            let somebody = carried.iter().sum::<f64>() > 0.0;
+            let ask = || ask.iter().zip(&carried).map(|((heads, fares), km)| (if somebody { *km } else { *heads }, fares)).filter(|a| a.0 > 0.0);
             let mut votes: Vec<(u8, bool, f64)> = Vec::new();
-            for (w, fares) in &ask {
+            for (w, fares) in ask() {
                 let f = &fares[k];
                 let known = f.rate.tonne_km < NO_WAY;
                 match votes.iter_mut().find(|v| v.0 == f.rate.carrier && v.1 == known) {
                     Some(v) => v.2 += w,
-                    None => votes.push((f.rate.carrier, known, *w)),
+                    None => votes.push((f.rate.carrier, known, w)),
                 }
             }
             // Where anybody can carry, those who cannot have no say.
             votes.sort_by(|a, b| b.1.cmp(&a.1).then(b.2.total_cmp(&a.2)).then(a.0.cmp(&b.0)));
             let (carrier, known, _) = votes[0];
-            let those: Vec<(f64, Rate)> = ask.iter().map(|(w, fares)| (*w, fares[k].rate)).filter(|(_, r)| r.carrier == carrier && (r.tonne_km < NO_WAY) == known).collect();
+            let those: Vec<(f64, Rate)> = ask().map(|(w, fares)| (w, fares[k].rate)).filter(|(_, r)| r.carrier == carrier && (r.tonne_km < NO_WAY) == known).collect();
             let whole = those.iter().map(|x| x.0).sum::<f64>().max(1e-9);
             // By ratio, as people think of prices: one town in which a horse costs what a manor does makes no way dearer in the others.
             let mean = |of: &dyn Fn(&Rate) -> f64| {

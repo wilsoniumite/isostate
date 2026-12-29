@@ -448,7 +448,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                     }
                     if bench.trial && bench.steps.first().is_some_and(|s| s.gives[0].0 == good) {
                         bench.trial = false;
-                        tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t));
+                        // Many have tried it here before him and given it up again, and that is no news.
+                        let seen = look.board.seen(*id, t.ware);
+                        if seen.last.is_none() && seen.slow.is_none() { tray.tell(telling::first_of_its_kind(look, *id, g.id, good, t)); }
                     }
                 }
                 // Rooms and ground are let by the month; loans are the bank's affair.

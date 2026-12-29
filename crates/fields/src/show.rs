@@ -9,7 +9,7 @@ use crate::grow;
 use crate::held::{self, fields_of as fields_of_tract};
 use crate::lay::*;
 use crate::plot::*;
-use crate::soil::SoilRules;
+use crate::soil::{self, SoilRules};
 use crate::winter;
 use crate::tools::*;
 use base::*;
@@ -414,6 +414,75 @@ fn animal(f: &Fields, lay: &Lay, look: &Look, id: AnimalId) -> Option<Vec<Block>
     ])
 }
 
+/// What an hour and a hectare are in the fields of a town, for `iso-run worth --sheet`: every figure is a sum over the town, and whatever is a
+/// share is multiplied by its hectares, so that towns can be added up.
+fn hectare(f: &Fields, look: &Look, town: TownId, tf: &crate::town::TownFarm, lay: &Lay) -> Vec<(String, f64)> {
+    let mut sum: std::collections::BTreeMap<String, f64> = std::collections::BTreeMap::new();
+    let mut put = |name: String, x: f64| *sum.entry(name).or_default() += x;
+    let rules = SoilRules::of(look.givens);
+    for i in (0..f.town_of.len()).filter(|i| f.town_of[*i] == town.0 && *i < lay.place.len() && !f.farms[*i].gone) {
+        let (g, s, farm, p) = (&f.ground[i], &f.soils[i], &f.farms[i], &lay.place[i]);
+        for (u, name) in ["plough", "meadow", "pasture", "orchard", "planted", "wood", "common", "idle", "wild"].iter().enumerate() { put(format!("ground.{name}"), g[u] as f64); }
+        put("own.fields".into(), (farm.own * fields_of_tract(g)) as f64);
+        put("own.plough".into(), (farm.own * g[PLOUGH]) as f64);
+        put("fields".into(), fields_of_tract(g) as f64);
+        let ha = tilled(g) as f64;
+        if ha <= 0.0 { continue; }
+        put("tilled".into(), ha);
+        for (name, x) in [("nitrogen", s.food[0]), ("phosphorus", s.food[1]), ("potassium", s.food[2]), ("mould", s.mould), ("sweet", s.sweet), ("good", p.good), ("level", p.level)] { put(format!("soil.{name}"), x as f64 * ha); }
+        put("soil.foul".into(), (s.foul * g[PLOUGH]) as f64);
+        put("soil.stirred".into(), (s.stirred * g[PLOUGH]) as f64);
+        for (n, id) in lay.new.iter().enumerate() {
+            let name = &look.facts.ideas[*id].name;
+            if look.board.knows(town, *id) { put(format!("known.{name}"), ha); }
+            if farm.took & (1 << n) != 0 { put(format!("took.{name}"), ha); }
+            else if farm.dear & (1 << n) != 0 { put(format!("dear.{name}"), ha); }
+        }
+        let works = farm.works(tilled(g));
+        for s in f.slots[i].iter().filter(|s| !s.is_free() && s.ha > 0.01) {
+            let (c, soil) = (s.crop as usize, &f.soils[i]);
+            let crop = &lay.crops[c];
+            let name = &look.facts.crops[crop.id].name;
+            let ideas = tf.yields[c] as f64;
+            let b = soil::bears(&rules, lay, i, works, soil, c, ideas);
+            let fit = soil::ground_fit(&rules, p, &crop.limits, lay.crop_at(i, c).0, works);
+            let sour = 1.0 - soil.sweet as f64;
+            let (body, sour) = (0.7 + 0.5 * p.good as f64, 1.0 - rules.sour * sour * sour);
+            let foul = if crop.cover == PLOUGH && !crop.rests { 1.0 - rules.weeds * soil.foul as f64 } else { 1.0 };
+            let best = crop.yields as f64 * rules.fed;
+            let fed = b.tonnes / (best * fit * body * sour * foul * ideas).max(1e-9);
+            let ha = s.ha as f64;
+            for (what, x) in [("ha", 1.0), ("own", farm.own as f64), ("best", best), ("fit", fit), ("body", body), ("sour", sour), ("foul", foul), ("fed", fed), ("ideas", ideas), ("tonnes", b.tonnes)] { put(format!("bears.{name}.{what}"), x * ha); }
+        }
+        // What the farmer would do if he sat down over it tonight.
+        if !f.lay.place.is_empty() && let Some(v) = crate::choose::think(f, look, i) {
+            put("would.own".into(), (v.would * fields_of_tract(g)) as f64);
+            put("rent".into(), v.rent as f64 * fields_of_tract(g) as f64);
+            for (n, x) in ["sales", "work", "road", "else"].iter().zip(v.parts) { put(format!("sum.{n}"), x as f64 * fields_of_tract(g) as f64); }
+        }
+    }
+    let a = &tf.account;
+    for (job, name) in JOB_NAMES.iter().enumerate() {
+        for (side, who) in ["great", "small"].iter().enumerate() {
+            for (what, x) in ["asked", "teams", "hands", "undone"].iter().zip(a.work[job][side]) { if x != 0.0 { put(format!("work.{name}.{who}.{what}"), x); } }
+        }
+        for (tool, part) in tf.using(job) {
+            let name_of = lay.helpers.get(tool.helper as usize).map_or("hands", |h| look.facts.helpers[h.helper].name.as_str());
+            put(format!("tool.{name}.{name_of}"), part as f64 * tf.yearly[job] as f64);
+        }
+    }
+    for (m, row) in a.months.iter().enumerate() { for (who, [gave, vain]) in ["great", "small"].iter().zip(*row) { put(format!("month.{m:02}.{who}.hands"), gave); put(format!("month.{m:02}.{who}.in_vain"), vain); } }
+    for (who, [had, new]) in ["great", "small"].iter().zip(a.gave) { put(format!("work.had.{who}"), had); put(format!("work.broke.{who}"), new); }
+    for (list, what) in [(&a.sown, "sown"), (&a.cut, "cut")] {
+        for (c, row) in list.iter().enumerate() { for (who, x) in ["great", "small"].iter().zip(row) { if *x != 0.0 { put(format!("{what}.{}.{who}", look.facts.crops[lay.crops[c].id].name), *x); } } }
+    }
+    // Pounds an hour by hand and with what they do it with, times the hours of a year: what of the cost teams take off.
+    put("wage".into(), tf.wage as f64 * tf.farmed_ha as f64);
+    put("small.hour".into(), tf.small.hour as f64 * tf.farmed_ha as f64);
+    put("farmed".into(), tf.farmed_ha as f64);
+    sum.into_iter().map(|(n, x)| (format!("hectare.{n}"), x)).collect()
+}
+
 /// The figures behind what the farms of a town do, for `iso-run follow`.
 pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> {
     let Party::Farms(town) = who else { return Vec::new() };
@@ -451,14 +520,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     .map(|(n, x)| (n.to_string(), x as f64))
     .collect();
     // Beasts of work that ought to stand in the yards and do not.
-    let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
-    let lacks: f64 = (0..JOBS)
-        .flat_map(|job| tf.using(job).map(move |(tool, part)| (tool, tf.yearly[job] * part)))
-        .filter_map(|(tool, yearly)| lay.helpers.get(tool.helper as usize).map(|h| (h, tool.does, yearly)))
-        .flat_map(|(h, does, yearly)| crate::tools::stands(look, h, does, yearly).collect::<Vec<_>>())
-        .map(|(g, stands)| (stands as f64 - has(g)).max(0.0))
-        .sum();
-    out.push(("lacks_beasts".to_string(), lacks));
+    out.push(("lacks_beasts".to_string(), tf.lacks_beasts(look, lay, town)));
     // How far small, middling and large farms are with each new machine, and what it would bring them.
     for t in &tf.newer {
         let name = &look.facts.ideas[t.idea].name;
@@ -602,6 +664,13 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
         }
     }
     for (a, [all, goes]) in stands.iter().enumerate() { out.extend([(format!("woods.tonnes.{a}"), *all), (format!("woods.tonnes.{a}.goes"), *goes)]); }
+    out.extend(hectare(f, look, town, tf, lay));
+    // How they come to plough as they do: each team that they know, what an hour by it costs beside one by hand, and what a beast of it costs and saves.
+    for w in tf.ways(look, lay, town, PLOUGHING) {
+        // The same team with other beasts before it has the name of the first in the facts.
+        let (h, drawn_by) = (&lay.helpers[w.at as usize], w.drawn_by.map_or("nothing", |g| look.facts.goods[g].name.as_str()));
+        for (what, x) in w.figures { out.push((format!("teams.plough.{}.{drawn_by}.{what}", look.facts.helpers[h.helper].name), x)); }
+    }
     let w = &tf.winters;
     out.extend([("winter.lent", w.lent), ("winter.carries", w.carries), ("winter.bare", w.bare), ("winter.finds", w.finds), ("winter.moves", w.moves() as f32)].map(|(n, x)| (n.to_string(), x as f64)));
     for (n, c) in lay.churns.iter().enumerate() {

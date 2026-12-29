@@ -8,7 +8,7 @@
 use crate::given::*;
 use crate::lay::Lay;
 use crate::plot::NONE;
-use crate::tools::{self, JOBS};
+use crate::tools;
 use crate::town::TownFarm;
 use base::*;
 use board::{Look, WareLine};
@@ -146,7 +146,7 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
     }
     tf.turns = tools::turning(look, lay, town);
     tools::take_up(look, lay, town, tf);
-    for job in 0..JOBS { tf.choose_for(look, lay, town, job, own); }
+    tf.chooses(look, lay, town, own);
     for (h, herd) in lay.herds.iter().enumerate() {
         let hours = herd.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
         let yard: f64 = herd.killed.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum::<f64>() - hours;

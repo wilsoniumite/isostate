@@ -194,9 +194,14 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     {
         let said = Said::new("start.behind").with(Arg::Name(run.game.name.clone())).with(Arg::Year(s.day.year()));
         places.push(corner(st, st.say(&said)));
-    } else if let physics @ (super::Physics::Coming(_) | super::Physics::Broken(_)) = &st.physics {
-        let key = if matches!(physics, super::Physics::Coming(_)) { "start.physics" } else { "start.physics.broken" };
-        places.push(corner(st, st.w(key)));
+    } else {
+        match &st.physics {
+            super::Physics::Coming(_) => places.push(corner(st, st.w("start.physics"))),
+            // Whoever has changed a file of facts is told which line it is.
+            super::Physics::Broken(why) if !why.is_empty() => places.push(corner(st, format!("{}: {why}", st.w("start.physics.broken")))),
+            super::Physics::Broken(_) => places.push(corner(st, st.w("start.physics.broken"))),
+            super::Physics::Here(_) => {}
+        }
     }
     places
 }
@@ -233,7 +238,7 @@ fn ready_made(st: &State, wide_: f32) -> El<Act> {
 /// A few small words in the corner, on paper no larger than they are.
 fn corner(st: &State, text: String) -> Place<Act> {
     let k = st.settings.text.max(1.0);
-    let (w, h) = ((st.ruler.wide(&text, ui::TextLook::Faint) + 24.0) * k, 30.0 * k);
+    let (w, h) = (((st.ruler.wide(&text, ui::TextLook::Faint) + 24.0) * k).min(st.size[0] - 24.0), 30.0 * k);
     place(draw::Rect { x: st.size[0] - w - 12.0, y: st.size[1] - h - 12.0, w, h }, El::Panel { pad: 7.0, kid: Box::new(faint(text)) })
 }
 

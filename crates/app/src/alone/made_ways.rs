@@ -35,6 +35,10 @@ that somebody there would think of, with the sum and what speaks against it.
   --years N           so many years instead
   --edits FILE        changes made on the way; `iso-run edits --help`
   --why TOWN          only what this town thinks of, all of it; without it the best of each town
+  --best KIND         the best lines for a kind of way, all towns together, and how the sum was done: what it costs in
+                      pounds and in hours of common work a metre, what goes there and what would. Can be given several times
+  --top N             so many of them (default 10)
+  --walk N            and the first N of them are walked, whoever had walked them before: what one would really come to
   --quiet             without what happens on the way
   --net               how many ways of each kind there are at first and at last, and how long
   --trial KIND        a kind of way by its name in the facts. Stands in for what the country lacks:
@@ -69,6 +73,9 @@ fn run(args: &mut Args) -> Result<(), String> {
     let why = args.text("why")?;
     let quiet = args.flag("quiet");
     let net = args.flag("net");
+    let best = args.texts("best")?;
+    let top: usize = args.number("top", 10)?;
+    let walk: usize = args.number("walk", 0)?;
     let every = args.flag("all");
     let mut asked = args.text("trial")?.map(|kind| Asked::new(&setup.facts, &kind)).transpose()?;
     let (tonnes, people) = (args.numbers("tonnes")?.map(|n| n[0]), args.numbers("people")?.map(|n| n[0]));
@@ -141,6 +148,12 @@ fn run(args: &mut Args) -> Result<(), String> {
     if !yearly { pictures(&world, &cameras, &out)?; }
     if net { lie(&world, &setup); }
     for text in &drawn { draw(&world, &setup, text)?; }
+    if !best.is_empty() {
+        fires(&world, &setup);
+        founded(&world, &setup);
+        for kind in &best { the_best(&world, &setup, kind, top, walk)?; }
+        return stopped.map_or(Ok(()), Err);
+    }
     thoughts(&world, &setup, why.as_deref())?;
     quays(&world, &setup);
     trams(&world);
@@ -373,6 +386,8 @@ impl Trial {
     pub fn morning(&mut self, world: &mut World) -> Vec<Edit> {
         let day = world.today() + 1;
         self.fair.open(world);
+        // Nobody waits here until a year of it has been seen.
+        if !self.begun { world.take_loads_as_known(); }
         let (facts, board) = (world.facts().clone(), world.board());
         let towns: Vec<(TownId, f64)> = board.towns_alive().map(|(t, l)| (t, l.everybody().max(200) as f64)).collect();
         let mut out = Vec::new();
@@ -642,7 +657,9 @@ fn standing(world: &World, setup: &Setup) {
         let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km());
         let why = world.why_laid(id).map(|w| if w.word == Word::new("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
         let ropes: Vec<String> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).map(|p| { let at = l.line.at((p.from_m + p.to_m) as f64 / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; a rope of {:.0} m, {:.0} m up, at {:.2},{:.2}", p.to_m - p.from_m, p.high_m, at.0, at.1) }).collect();
-        let why = format!("{}{why}", ropes.concat());
+        let locks: Vec<f32> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Lock).map(|p| p.high_m).collect();
+        let locks = if locks.is_empty() { String::new() } else { format!("; {} locks, {:.0} m in all, the highest of {:.1} m", locks.len(), locks.iter().sum::<f32>(), locks.iter().copied().fold(0.0, f32::max)) };
+        let why = format!("{locks}{}{why}", ropes.concat());
         println!(
             "    {}  L{} {kind} {:.1} km, {} to {}, {}, opened {}{closed}; {:.1} t and {:.0} people a day, toll {:.4} and {:.4}, sound {:.2}, {} lane(s), full {:.2}{why}",
             written(world.today()), id.0, l.length_m / 1000.0, end(l.ends[0]), end(l.ends[1]), super::follow::called(world, setup, l.owner), written(l.opened),
@@ -650,6 +667,90 @@ fn standing(world: &World, setup: &Setup) {
         );
     }
     if !any { println!("    none"); }
+}
+
+/// Lines that were walked, by kind and year and what came of them; and how each company for ways stands.
+fn founded(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    let mut by: BTreeMap<(WayKindId, EndOfIt), Vec<i32>> = BTreeMap::new();
+    for (kind, day, end) in world.lines_walked() { by.entry((kind, end)).or_default().push(day.year()); }
+    println!("\nLines that were walked, the last time for each two places");
+    for ((kind, end), mut years) in by { years.sort_unstable(); println!("  {:<14} {:<18} {}", facts.way_kinds[kind].name, format!("{end:?}"), years.iter().map(|y| y.to_string()).collect::<Vec<_>>().join(" ")); }
+    println!("\nCompanies for ways: pounds asked for on the list, before the first spade, and come; the bill, what was spent, how much is done, and what is in hand");
+    let names = Plain { board: Some(board), ..setup.names() };
+    let n = |x: f64| figures::short(Some(x as f32));
+    for c in world.way_companies_stand() {
+        let towns = c.towns.map_or("-".to_string(), |t| t.map(|t| board.towns[t].name.clone()).join(" to "));
+        let list = c.list.map_or(String::new(), |(wants, least, came)| format!("; list {} / {} / {}", n(wants), n(least), n(came)));
+        println!("  {:<12} {towns:<28} since {} {:?} {}{list}; brings {} and {} beside, worth {}; bill {}, spent {}, {:.0}% done, {} in hand, {} links{}", facts.way_kinds[c.kind].name, written(c.since), c.standing, c.phase, n(c.brings[0]), n(c.brings[1]), n(c.brings[2]), n(c.bill), n(c.spent), c.done * 100.0, n(c.in_hand), c.links, c.why.map_or(String::new(), |w| format!("; {}", names.say(&w))));
+        // What went between its two towns in the last year, by whatever way.
+        let both = c.towns.map(|[a, b]| [a.min(b), a.max(b)]);
+        let mut went: Vec<_> = world.board().goes_between.iter().filter(|g| Some(g.towns) == both).collect();
+        went.sort_by(|a, b| b.tonnes.total_cmp(&a.tonnes).then(a.good.cmp(&b.good)));
+        if !went.is_empty() {
+            let goods: Vec<String> = went.iter().take(9).map(|g| format!("{} {}", n(g.tonnes as f64), facts.goods[g.good].name)).collect();
+            println!("      between the two went {} t in the last year: {}", n(went.iter().map(|g| g.tonnes as f64).sum()), goods.join(", "));
+        }
+        let Some((id, (parts, _, first))) = c.project.and_then(|p| Some((p, world.bill_of(p)?))) else { continue };
+        let goods: Vec<String> = parts.goods.iter().take(8).map(|(g, much, coin)| format!("{} {} for {}", n(*much), facts.goods[*g].name, n(*coin))).collect();
+        let hands: Vec<String> = parts.hands.iter().take(5).map(|(t, hours, coin)| format!("{} hours of a {} for {}", n(*hours), facts.trades[*t].name, n(*coin))).collect();
+        println!("      P{}: {} weeks left, {} to begin; still to be had: {}; {}", id.0, n(parts.weeks), n(first), goods.join(", "), hands.join(", "));
+    }
+}
+
+/// What is burnt in each town, and what as much heat costs in each fuel: a canal carries coal to where wood is dearer than coal and its way.
+fn fires(world: &World, setup: &Setup) {
+    let (board, facts) = (world.board(), &setup.facts);
+    println!("\nWhat is burnt: pounds a tonne, pence for a gigajoule, tonnes a year used, and bought by those who use it");
+    for (town, line) in board.towns_alive() {
+        println!("  {:<16} {} people in it, {} round it", line.name, line.people, line.country);
+        for (id, g) in facts.goods.iter().filter(|(_, g)| g.burns.is_some() && g.weight_t > 0.0) {
+            let l = &board.wares[(town, facts.ware(facts::Ware::Good(id)))];
+            let (used, bought) = (l.used.to_f64() * g.weight_t * 12.0, l.use_usual.to_f64() * g.weight_t * 12.0);
+            if used + bought < 20.0 { continue; }
+            let price = l.going.or(l.slow).map(|p| p.to_f64() / g.weight_t);
+            let mj = g.burns.as_ref().map_or(1.0, |b| b.mj) / g.weight_t;
+            println!("      {:<14} {:>7} {:>7} {:>9} {:>9}", g.name, price.map_or("-".to_string(), |p| format!("{p:.2}")), price.map_or("-".to_string(), |p| format!("{:.2}", p / mj * 1000.0 * 240.0)), figures::short(Some(used as f32)), figures::short(Some(bought as f32)));
+        }
+    }
+}
+
+/// The best lines for one kind of way that anybody in the country could think of, with the sum behind each.
+fn the_best(world: &World, setup: &Setup, kind: &str, top: usize, walk: usize) -> Result<(), String> {
+    let board = world.board();
+    let id = setup.facts.way_kinds.iter().find(|(_, k)| k.name == kind).map(|k| k.0).ok_or_else(|| format!("no kind of way is called {kind}"))?;
+    let mut all: Vec<Thought> = board.towns_alive().flat_map(|(t, _)| world.thoughts_of_ways(t)).filter(|t| t.kind == id && t.km > 0.0).collect();
+    all.sort_by(|a, b| (b.brings / b.cost.max(1.0)).total_cmp(&(a.brings / a.cost.max(1.0))));
+    let mut seen: Vec<([TownId; 2], Option<WorksId>)> = Vec::new();
+    all.retain(|t| {
+        let pair = ([t.towns[0].min(t.towns[1]), t.towns[0].max(t.towns[1])], t.works);
+        let new = !seen.contains(&pair);
+        if new { seen.push(pair); }
+        new
+    });
+    println!("\nThe best lines for a {kind} on {}, of {} that somebody could think of. Pounds; what they bring is by the year", written(world.today()), all.len());
+    let n = |x: f64| if x.is_finite() { figures::short(Some(x as f32)) } else { "-".to_string() };
+    for (n_th, t) in all.iter().take(top).enumerate() {
+        let s = &t.sum;
+        let from = &board.towns[t.towns[0]].name;
+        let to = t.works.map_or_else(|| board.towns[t.towns[1]].name.clone(), |w| format!("W{} {}", w.0, board.works[w].name));
+        let metres = t.km * 1000.0;
+        println!(
+            "  {from} to {to}, {:.1} km: brings {} ({} tolls, {} beside; {} saved if it were free), costs {}, {:.2} of it a year. {:?}{}",
+            t.km, n(t.brings), n(s.tolls), n(s.beside), n(s.saves), n(t.cost), t.brings / t.cost.max(1e-9), t.end, t.walked.map_or(String::new(), |d| format!(", walked in {}", d.year()))
+        );
+        println!(
+            "      a metre {:.2} bare, {:.1} times that, {:.0} hours; the ends {} ({:.0} hours a metre of line). An hour {:.4}. A tonne pays {:.2} now ({:.1} hours), {:.2} by it and {:.2} toll; {} tonnes a year now or at that toll. A traveller {:.2}, {:.2} and {:.2}; {}",
+            s.metre, s.over, s.metre * s.over / s.hour.max(1e-9), n(s.ends), s.ends / metres / s.hour.max(1e-9), s.hour, t.now[0], t.now[0] / s.hour.max(1e-9), t.new[0], s.toll[0], n(t.loads[0]), t.now[1], t.new[1], s.toll[1], n(t.loads[1])
+        );
+        if n_th < walk && t.works.is_none() && let Some((long, climb, cost, a_year, end)) = world.walks_out(id, t.towns) {
+            println!("      walked: {:.1} km, {climb:.0} m up and down, {} pounds ({:.0} hours a metre), leaves {} a year. {end:?}", long / 1000.0, n(cost), cost / long.max(1.0) / s.hour.max(1e-9), n(a_year));
+        }
+        for g in s.goods.iter().take(8) {
+            println!("        {:<24} goes {:>8}, {:>8} at the toll, {:>8} at none; used there {:>8}; {:.2} a tonne cheaper, {:.2} where it is dear", setup.facts.goods[g.good].name, n(g.goes), n(g.then[0]), n(g.then[1]), n(g.used), g.gap, g.dear);
+        }
+    }
+    Ok(())
 }
 
 fn thoughts(world: &World, setup: &Setup, why: Option<&str>) -> Result<(), String> {

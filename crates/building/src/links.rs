@@ -5,7 +5,7 @@
 use crate::company::{Leg, Venture};
 use crate::menders::{Asked, Minded};
 use crate::project::{Reckons, tag};
-use crate::traffic::{self, Case, Goes, Waiting};
+use crate::traffic::{self, Case, Goes, Loads};
 use crate::{Building, SELF, begin, bill, given, prices, promote, roads, stretch};
 use base::*;
 use board::{Happening, Look, Plan, ProjectWhat, Thing, Tray, What};
@@ -286,7 +286,7 @@ impl Building {
         // nothing to it. It comes as long as something passes, and what it would pay is the gap
         // between the prices in the two towns.
         let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
-        let (case, waits) = if by_line { Waiting::for_line(look, &self.traffic, a, b, k.medium, &case) } else { (case, Waiting::between(look, a, b, k.medium, case.now[0])) };
+        let (case, loads) = self.loads(look, k.medium, a, b, case);
         // All pieces of the line, wherever others have joined it.
         let all: Vec<&Link> = self.link_towns.iter().filter(|(x, t)| **t == [a, b] && self.of_link.get(x) == self.of_link.get(&id)).filter_map(|(x, _)| look.ways.links.get(*x)).filter(|l| l.closed.is_none()).collect();
         let km = all.iter().map(|l| l.length_m).sum::<f64>() / 1000.0;
@@ -308,7 +308,7 @@ impl Building {
         // Those from further off count as well, for whom it is only a part of the way.
         let passes = [l.tonnes[0] + l.tonnes[1], l.people[0] + l.people[1]].map(|n| n > COMES);
         let come = if by_line { [l.tonnes[0] + l.tonnes[1] > 0.0, true] } else { [passes[0] || comes(routes.and_then(|r| r.loads.get(b))), passes[1] || comes(routes.and_then(|r| r.people.get(b)))] };
-        let best = traffic::takings(look, &case, own, km, &|p| waits.at(p)).toll;
+        let best = traffic::takings(look, &case, own, km, &loads).toll;
         [0, 1].map(|i| {
             if !come[i] {
                 Some(asks_less(best[i], l.toll[i]))
@@ -348,7 +348,7 @@ impl Building {
         let mut own = traffic::with_ends(look, town, &rate, k.medium, km + rest, climb, 0.0, [None; 2]);
         own.pays[0] += tolls[0] + from_there;
         let case = Case { tonnes, people: 0.0, worth_t: coin / tonnes, now: [route.tonne, 0.0], hours: 0.0, hour: 0.0 };
-        let best = traffic::takings(look, &case, own, km.max(0.001), &|_| 0.0).toll[0];
+        let best = traffic::takings(look, &case, own, km.max(0.001), &Loads::only(look, &case)).toll[0];
         [Some(asks_less(best, l.toll[0])), None]
     }
 
@@ -477,7 +477,7 @@ impl Building {
             let Party::Project(company) = l.owner else { return };
             if gains <= 0.0 || !self.companies.iter().any(|c| c.id == company) { return; }
             let Some((cost, _, weeks)) = whole_cost(look, town, &line, best.lanes, ends).filter(|c| worth(gains) > c.0) else { return };
-            let leg = Leg { towns, ends, line, lanes: best.lanes, also: Vec::new(), cost, weeks, a_year: gains, toll, instead_of: None, reckons, gains: None };
+            let leg = Leg { towns, ends, line, lanes: best.lanes, also: Vec::new(), cost, first: cost, upkeep: 0.0, weeks, a_year: gains, toll, instead_of: None, reckons, gains: None };
             self.undertake(look, Venture { home: town, medium: kind.medium, leg, later: Vec::new(), why, by: Some(company) }, tray);
             return;
         }
@@ -542,7 +542,7 @@ impl Building {
             let new = roads::over(&rate, km, climb, hour);
             let (held, held_hours) = street(&rate);
             let goes = Goes { pays: [0, 1].map(|i| (new[i] * then + held[i]).min(beside[i].max(new[i] + held[i]))), hours: rate.hours_km * km * then + held_hours };
-            let t = traffic::takings(look, &case, goes, km, &|_| 0.0);
+            let t = traffic::takings(look, &case, goes, km, &Loads::only(look, &case));
             if t.saves <= 0.0 { continue; }
             let Some(cost) = surface(look, town, k, Some(old), metres, l.lanes) else { continue };
             let lanes = l.lanes.max(1) as f64;
@@ -557,7 +557,7 @@ impl Building {
                 // With another lane beside it nobody waits so long for the one in front.
                 let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes + 1, rate.carrier)));
                 let goes = Goes { pays: [0, 1].map(|i| (now[i] * then + held[i]).min(beside[i].max(now[i] + held[i]))), hours: rate.hours_km * km * then + held_hours };
-                let t = traffic::takings(look, &case, goes, km, &|_| 0.0);
+                let t = traffic::takings(look, &case, goes, km, &Loads::only(look, &case));
                 let more = if old.worn { 0.0 } else { keeps(old) };
                 let (saves, tolls) = (t.saves - more, t.tolls - more);
                 let toll = [0, 1].map(|i| Price::from_f64(l.toll[i].to_f64() + if is_owners { t.toll[i] } else { 0.0 }));

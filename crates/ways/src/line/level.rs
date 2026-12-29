@@ -43,7 +43,7 @@ pub(crate) struct River { pub along: f64, pub wide: f64, pub deep: f64, pub wade
 
 pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
     let long = course.long();
-    let least = if c.bill.locks { LOCK_LONG_M.value } else { 15.0 };
+    let least = if c.bill.locks { FLIGHT_LONG_M.value } else { 15.0 };
     let n = (long / (long / 300.0).clamp(least, 100.0)).ceil().max(1.0) as usize;
     let strip = crate::net::Strip { line: course.line.clone(), level: vec![0.0; course.line.len()], pieces: Vec::new() };
     let worn = c.bill.kind.worn;
@@ -139,7 +139,7 @@ pub(crate) fn choose(c: &Case, course: &Course, st: &[Station]) -> Option<Vec<f6
         return Some(out);
     }
     let each = st[1].along - st[0].along;
-    let most = if bill.locks { (each / LOCK_LONG_M.value).floor().max(1.0) * LOCK_RISE_M.value } else { each * bill.steepest };
+    let most = if bill.locks { (each / FLIGHT_LONG_M.value).floor().max(1.0) * LOCK_RISE_M.value } else { each * bill.steepest };
     let step = if bill.locks { 0.4 } else { (most / 5.0).clamp(0.05, 1.0) };
     let reach = ((most / step + 1.0e-6).floor() as i64).clamp(1, 120);
     let half = (((2.0 * bill.kind.deepest_cut_m.max(2.0) + 3.0) / step).ceil() as i64).min(160);

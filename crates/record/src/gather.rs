@@ -4,7 +4,6 @@
 use crate::pack::is_pairs;
 use crate::place::{self, Level};
 use crate::{At, Empty, Measure, Over, Sight, Sum, measures, pairs};
-use base::*;
 use rayon::prelude::*;
 
 /// The figures of one measure. "Not a number" stands where there is none.
