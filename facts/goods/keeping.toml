@@ -87,12 +87,13 @@ sugar = 0.11
 dry = 0.03
 sour = 3.6
 lives_days = 75
+lies_c = 7
 trims = 0.1
 ready_hours = 50
 campaign_months = 3
 mark = "unchecked"
 marks = { lives_days = "worked_out" }
-source = "Keeps: half of a heap that is 45 in 100 apples (1 to 12 months), 15 pears (2 to 7), 20 plums (2 to 5 weeks), 10 grapes (2 to 8 weeks) and 10 cherries and berries (days) is gone after so long at nought degrees, when each kind goes by the middle of what Maine says; the mixture is a guess. Trims: 29 in 100 of an apple (Canada), next to nothing of a grape. Hours: peeling, stoning and slicing, a guess"
+source = "Keeps: half of a heap that is 45 in 100 apples (1 to 12 months), 15 pears (2 to 7), 20 plums (2 to 5 weeks), 10 grapes (2 to 8 weeks) and 10 cherries and berries (days) is gone after so long at nought degrees, when each kind goes by the middle of what Maine says; the mixture is a guess. It is kept through the cold half of the year in a loft or a shed: October to March has some 6 degrees in England, from memory of the long series of Manley, and a roof keeps out a little of that. Trims: 29 in 100 of an apple (Canada), next to nothing of a grape. Hours: peeling, stoning and slicing, a guess"
 
 [[food]]
 key = "vegetables"
@@ -101,12 +102,13 @@ sugar = 0.04
 dry = 0.04
 sour = 6.0
 lives_days = 80
+lies_c = 7
 trims = 0.25
 ready_hours = 45
 campaign_months = 3
 mark = "unchecked"
 marks = { lives_days = "worked_out" }
-source = "Keeps: as for fruit, of 25 in 100 late cabbage (5 to 6 months), 10 early (3 to 6 weeks), 30 carrots, turnips and beets (4 to 9 months), 10 onions (1 to 8 months), 5 leeks (2 to 3 months), 10 greens (10 to 14 days) and 10 peas and beans (1 to 2 weeks); each by the middle of what Maine says, the mixture is a guess. Trims: outer leaves, pods and peel, a guess"
+source = "Keeps: as for fruit, of 25 in 100 late cabbage (5 to 6 months), 10 early (3 to 6 weeks), 30 carrots, turnips and beets (4 to 9 months), 10 onions (1 to 8 months), 5 leeks (2 to 3 months), 10 greens (10 to 14 days) and 10 peas and beans (1 to 2 weeks); each by the middle of what Maine says, the mixture is a guess; and kept as fruit is. Trims: outer leaves, pods and peel, a guess"
 
 [[food]]
 key = "potatoes"
