@@ -60,9 +60,11 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
             None => out.push(Large { town: p.town, kind, wants: wants - may, since: p.since }),
         }
     }
-    // Where no bank serves, the attorney of the place writes to the bank of the next town for those who ask him in vain. What a month asks for is told once a week.
+    // Where no bank serves, the attorney of the place writes to the bank of the next town for those who ask him in vain and have land or a house to pledge: that is what
+    // attorneys carried from town to town, for anybody can go and look at it. A shopkeeper has to be known. A bank that sent its man round with ten pounds for each of them
+    // had lost a third of it within two years, and its savers' coin with it. What a month asks for is told once a week.
     for (town, _) in look.board.towns_alive().filter(|t| !look.board.banks.iter().any(|(_, b)| b.town == t.0 && b.serves())) {
-        for kind in Ware::LOANS {
+        for kind in [LoanKind::Safe] {
             let wants = crate::worth::line(look, town, look.facts.ware(Ware::Loan(kind))).map_or(0.0, |l| l.lacking().to_f64()) * 7.0 / 30.0;
             if wants < look.given(&cost::LEAST_LOAN) { continue; }
             match out.iter_mut().find(|l| l.town == town && l.kind == kind) {
@@ -137,9 +139,9 @@ impl Bank {
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
                 let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);
-                // Where there is a bank it writes the loans of shopkeepers, and he has not come for those.
+                // He has not come for the loans of shopkeepers, whom only the bank of the place knows. Where there is none he lends small sums as well, on land and houses.
                 let serves = look.board.banks.iter().any(|(_, b)| b.town == town && b.serves());
-                let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * if serves { 10.0 } else { 1.0 }));
+                let from = Amount::from_f64(self.least[at(kind)].max(look.given(&cost::LEAST_LOAN) * if serves || kind == LoanKind::Venture { 10.0 } else { 1.0 }));
                 tray.ask(town, ware, Ask { who: Party::Bank(me), purse, store: None, amount: Amount(has.0), least: Price::from_f64(least), each: Some([from, one]), what: None });
             }
         }
