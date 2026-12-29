@@ -9,7 +9,7 @@ use super::{OldYear, Plan};
 use base::*;
 use board::{Households, Look, Takes, YearAsks};
 use cost::{FIRST_WAGE, WAITING};
-use facts::{BuildKind, Task, Travels};
+use facts::{BuildKind, Catalogue, Recipe, Task, Travels};
 use rayon::prelude::*;
 use works::USE;
 use works::plan::{Fall, HARDLY, SHARPLY, fall_for, fires, gone_over, ideas_of, is_dam, known, of, plant_of, put};
@@ -48,6 +48,14 @@ pub(super) fn least_of(facts: &facts::Catalogue, way: &Way) -> f64 {
     facts.builds[b].sizes[0] * r.runs_a_year * r.makes[0].1 * 0.5
 }
 
+/// Does it work up a crop that is sour within days? Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
+/// of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
+/// not a stalk of it came to a mill. So nothing costs what it would cost that way either. As long as sugar stood at the price of cane while all of it was to be
+/// boiled of beets, a country asked for beets at any price, and they went to seven million pounds.
+pub(crate) fn sours_first(facts: &Catalogue, r: &Recipe) -> bool {
+    r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0)))
+}
+
 /// The ways of making a good in a town, each with what it costs, everything counted, the cheapest first: at
 /// somebody's bench, in a plant, or in a yard of the farms. None for what is only dug or grown.
 ///
@@ -63,11 +71,7 @@ pub(super) fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, 
         // Beasts are killed in the yards of the farms, which send meat, hides and tallow.
         let killed = |g: GoodId| facts.goods[g].travels == Travels::OnFoot || facts.herds.rows().iter().any(|h| h.good == g && !h.killed.is_empty());
         if r.takes.iter().any(|t| killed(t.0)) { continue; }
-        // Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
-        // of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
-        // not a stalk of it came to a mill.
-        if r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0))) { continue; }
-        if r.forbidden || r.digs.is_some() || r.makes.is_empty() || r.main() != good || r.makes[0].1 <= 0.0 || !known(look, town, &r.knows) { continue; }
+        if sours_first(facts, r) || r.forbidden || r.digs.is_some() || r.makes.is_empty() || r.main() != good || r.makes[0].1 <= 0.0 || !known(look, town, &r.knows) { continue; }
         let place = if asks.folk.at_a_bench(*id) {
             Place::Home
         } else if let Some(b) = plant_of(look, *id).filter(|b| known(look, town, &facts.builds[*b].knows)) {

@@ -12,10 +12,10 @@ The game's own first wage, 12.9 pence a day in 1750, comes from another paper by
 
 | Number | Whole, now | Whole, history | Why |
 |---|---|---|---|
-| `canal_tunnel_metre` | about 410 hours and its ring | **2,400 to 3,500** | Standedge 1794 to 1811 (2,400 or 3,100, two sums are given) and Telford's Harecastle of 1827 (3,500). At Sapperton the contract of 1783 stood at 1,100, and its contractor went to jail for debt |
+| `canal_tunnel_metre` | 1,065 hours on the spot since 28 December 2026 (407 before), and its ring | **2,400 to 3,500** | Standedge 1794 to 1811 (2,400 or 3,100, two sums are given) and Telford's Harecastle of 1827 (3,500). At Sapperton the contract of 1783 stood at 1,100, and its contractor went to jail for debt |
 | `tunnel_metre`, two tracks | about 850 hours and its ring | **4,600**, from 1,700 to 8,300 | Six tunnels in `comparison/numbers`. The 3,200 that stood here is for ONE track: Standedge 1848, and Woodhead 1845 gives 3,300 |
 | `lock` | 7,900 hours on the spot, some 20,000 with Stroud's bricks at the game's price (my rough sum) | **50,000 to 65,000** for walls alone, up to 127,000 with all | Builders' estimates at Stroud leave out gates, digging and carriage. **Leave the hours as they are**, see below |
-| `canal_metre` with locks and digging | about 95, locks apart | **190 to 360** in easy country, 200 to 300 for all England, 600 and more over hills | Three canals of 1766 to 1777, Jeans's total for England, and the Erie at 160 to 240 |
+| `canal_metre` with locks and digging | 420 to 720 as promoters found lines of 28 to 65 km from 1752 to 1768 (28 December 2026, by the pay of the place); about 95 without locks and digging before | **190 to 360** in easy country, 200 to 300 for all England, 600 and more over hills | Three canals of 1766 to 1777, Jeans's total for England, and the Erie at 160 to 240 |
 | `tram_metre` | about 19 | **130** | Way without wires, cars and sheds, 1908 |
 | `motorway_metre` | about 56, bridges and earth apart | **1,450** at British pay | M1. An American road of the 1960s took 155 true hours, 60 of them on the spot |
 | Upkeep of a railway, a metre of line and year | about 2.5 for two tracks | **10 to 14** | All of Great Britain, 1870 to 1900, with bridges and stations |

@@ -22,7 +22,7 @@ use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings, Size};
 use scene::Stage;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use world::{Hands, World};
@@ -32,7 +32,7 @@ pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, Strin
 
 pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
-    Smoke { name: "twelve small landscapes, a sensible line on each", run: landscapes },
+    Smoke { name: "thirteen small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
     Smoke { name: "fields are let again and again, and stay as many as they were on one lease or two", run: fields_let_again },
@@ -153,15 +153,19 @@ fn a_barn() -> Result<String, String> {
     let givens = Givens::default();
     let costs = Costs { waits: 0.1, wastes: 0.2 };
     // Corn that has always cost three pounds, and as much of it in the town as lasts until the harvest in thirty weeks.
-    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0 });
+    let (ahead, just) = (|now: f64| Ahead { now, usual: 3.0 }, Lies { weeks: 30.0, until: 30.0, every: 52.0, grows: 1.0, lacks: 0.0 });
     let [cheap, dear] = [1.5, 6.0].map(|now| ahead(now).to_keep(&givens, costs, just));
     if !(cheap > 1.5 && cheap < 3.0 && dear < 6.0 && dear > 3.0) { return Err(format!("at 1.50 pounds it is worth {cheap:.2} to keep it, and at 6.00 {dear:.2}")); }
-    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0 }));
+    let [full, fuller] = [80.0, 200.0].map(|weeks| ahead(2.5).to_keep(&givens, costs, Lies { weeks, until: 30.0, every: 52.0, grows: weeks / 52.0, lacks: 0.0 }));
     if !(fuller < full && full < ahead(2.5).to_keep(&givens, costs, just)) { return Err(format!("with corn for 80 weeks a sack is worth {full:.2}, and with corn for 200 {fuller:.2}")); }
-    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0 });
+    // Of bread everybody sees how much there is. With just enough of it a sack is worth nearly the same to whoever keeps it, whether it goes for half as much as usual this week or for twice as much; and with corn for twenty
+    // weeks of the thirty everybody knows in the autumn that somebody will do without.
+    let bread = |now: f64, weeks: f64| ahead(now).to_keep(&givens, costs, Lies { weeks, lacks: 30.0 / weeks, ..just });
+    if !((bread(1.5, 30.0) - bread(6.0, 30.0)).abs() < 0.2 * bread(3.0, 30.0) && bread(3.0, 20.0) > 2.0 * bread(3.0, 30.0)) { return Err(format!("with just enough corn a sack is worth {:.2} and {:.2}, and with corn for twenty weeks of thirty {:.2}", bread(1.5, 30.0), bread(6.0, 30.0), bread(3.0, 20.0))); }
+    let milk = ahead(1.0).to_keep(&givens, Costs { waits: 0.1, wastes: 120.0 }, Lies { weeks: 5.0, until: 5.0, every: 0.0, grows: 1.0, lacks: 0.0 });
     if milk > 0.01 { return Err(format!("milk is kept for {milk:.2} pounds")); }
     // Salt that goes for a penny beside a heap, and costs a third of a pound to make: the last of it will be wanted at that, so it is worth the more the sooner the heap is gone.
-    let [two, twelve] = [104.0, 624.0].map(|weeks| Ahead { now: 0.004, usual: 0.33 }.to_keep(&givens, costs, Lies { weeks, until: 0.0, every: 0.0, grows: 1.0 }));
+    let [two, twelve] = [104.0, 624.0].map(|weeks| Ahead { now: 0.004, usual: 0.33 }.to_keep(&givens, costs, Lies { weeks, until: 0.0, every: 0.0, grows: 1.0, lacks: 0.0 }));
     if !(two > 5.0 * 0.004 && two < 0.33 && twelve < two) { return Err(format!("beside salt for two years a tonne is worth {two:.3} pounds to keep, and beside salt for twelve {twelve:.3}")); }
     // A dear spring says something of the next harvest, and nothing of the day on which an orchard bears.
     let [soon, orchard] = [ahead(6.0).in_years(&givens, 1.0), ahead(6.0).from_then_on(&givens, 6.0, 0.1)];
@@ -324,8 +328,8 @@ fn a_bank_shuts() -> Result<String, String> {
     Ok(format!("it shut after {days} days; of a hundred pounds in a year its savers reckon to lose up to {:.1}, and in {told} other towns it is heard of", here * 100.0))
 }
 
-/// Families with more at the bank than in the drawer, twice: with the coin in their drawers, and with all of that taken away. For a week they buy as much, for
-/// the stall draws on what lies at the bank. They once bid by what was in the drawer alone, and went without until their next errand to the bank, a month later.
+/// Families with more at the bank than in the drawer, twice: with the coin in their drawers, and with all of that taken away. For a week they buy the same things, for
+/// the stall draws on what lies at the bank. Not for as many pounds: whoever has less coin lays in less lamp oil for the winter. They once bid by what was in the drawer alone, and went without until their next errand to the bank, a month later.
 fn bought_from_the_bank() -> Result<String, String> {
     use world::{Ear, books::Terms};
     let setup = common()?.starting(Start::Settled);
@@ -337,21 +341,26 @@ fn bought_from_the_bank() -> Result<String, String> {
     for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
     let savers: Vec<Party> = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
     if savers.is_empty() { return Err("no family has more at a bank than in its drawer".to_string()); }
-    let bought = |empty: bool| -> Result<f64, String> {
+    let bought = |empty: bool| -> Result<(BTreeSet<WareId>, f64), String> {
         let mut world = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
         world.listen(Some(Ear::new(savers.clone(), Vec::new())));
         let takes: Vec<Edit> = savers.iter().filter(|_| empty).map(|who| Edit { day: world.today() + 1, what: EditWhat::GiveCoin { to: *who, coin: Coin(-1_000_000 * ONE) }, off: false }).collect();
-        let mut all = 0.0;
+        let (mut what, mut all) = (BTreeSet::new(), 0.0);
         for day in 0..7 {
             world.day(if day == 0 { &takes } else { &[] }).map_err(|why| why_stopped(&why, &setup, world.board()))?;
             // On the first day some of them had bid before anybody came.
-            if day > 0 { all += world.heard().trades.iter().filter(|t| savers.contains(&t.buyer) && matches!(setup.facts.wares[t.ware], facts::Ware::Good(_))).map(|t| (t.coin - t.later).to_f64()).sum::<f64>(); }
+            if day == 0 { continue; }
+            for t in world.heard().trades.iter().filter(|t| savers.contains(&t.buyer) && matches!(setup.facts.wares[t.ware], facts::Ware::Good(_))) {
+                what.insert(t.ware);
+                all += (t.coin - t.later).to_f64();
+            }
         }
-        Ok(all)
+        Ok((what, all))
     };
-    let (with, without) = (bought(false)?, bought(true)?);
-    if without < 0.5 * with { return Err(format!("{} groups with coin at a bank buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies in their drawers", savers.len())); }
-    Ok(format!("{} groups with more at a bank than in the drawer buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies there", savers.len()))
+    let ((with, pounds), (without, fewer)) = (bought(false)?, bought(true)?);
+    let still = with.intersection(&without).count();
+    let said = format!("{} groups with more at a bank than in the drawer buy {} things for {pounds:.0} pounds in a week, and {still} of them, for {fewer:.0}, when nothing lies there", savers.len(), with.len());
+    if 10 * still < 8 * with.len() { Err(said) } else { Ok(said) }
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
@@ -1368,7 +1377,7 @@ fn common() -> Result<&'static Common, String> {
             let region = super::setup::cut_from(&planet, &facts, SMALL.0, SMALL.1);
             // The unseen years only take time here.
             let beginning = Beginning { years_before: 0, ..Beginning::default() };
-            Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None }, took })
+            Ok(Common { setup: Setup { words, facts, planet: Arc::new(planet), region, beginning, givens: Givens::default(), take_up: None, anew: false }, took })
         })
         .as_ref()
         .map_err(String::clone)
@@ -1377,7 +1386,7 @@ fn common() -> Result<&'static Common, String> {
 impl Common {
     fn starting(&self, start: Start) -> Setup {
         let s = &self.setup;
-        Setup { words: s.words.clone(), facts: s.facts.clone(), planet: s.planet.clone(), region: s.region.clone(), beginning: Beginning { start, ..s.beginning.clone() }, givens: s.givens.clone(), take_up: None }
+        Setup { words: s.words.clone(), facts: s.facts.clone(), planet: s.planet.clone(), region: s.region.clone(), beginning: Beginning { start, ..s.beginning.clone() }, givens: s.givens.clone(), take_up: None, anew: false }
     }
 }
 
@@ -1502,9 +1511,17 @@ fn lives(start: Start) -> Result<String, String> {
     let [tied, villages] = tied_to_market(&world, &setup);
     if start != Start::NewLand && tied * 10 < villages * 9 { return Err(format!("only {tied} of {villages} villages have a way to their market on the first morning")); }
     let old = long_dug(&world, start)?;
+    let off = grown_as_wanted(&world)?;
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
-    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, fields off what is wanted of them by {:.0} in 100, until {}", world.board().towns_alive().count(), off * 100.0, written(world.today())))
+}
+
+/// The farmers of the first morning grow what is wanted of them, by worth: the search for the first prices has come near enough to standing still. Where it has not the second
+/// harvest is that of another country. On new land nothing is looked for.
+fn grown_as_wanted(world: &World) -> Result<f64, String> {
+    let off = world.past().off;
+    if off < 0.5 { Ok(off) } else { Err(format!("on the first morning the farmers grow {:.0} in 100 too much or too little of what is wanted of them, by worth", off * 100.0)) }
 }
 
 /// Silver that would have paid at the mint was dug long ago wherever an old country could get at it, or the first ten years drown in coin; and

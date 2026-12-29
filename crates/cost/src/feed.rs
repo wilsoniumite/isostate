@@ -37,6 +37,21 @@ pub fn feed(all: &Catalogue, givens: &Givens) -> Feed {
     out
 }
 
+impl Feed {
+    /// So much of a feed as it is really bought: most of what costs least of all that does as well, and some of the others, since no two farmers and no
+    /// two carters have the same in the bin (`price` of a measure; nothing for what is not to be had). What is no feed is bought as it is asked for.
+    pub fn by_price(&self, givens: &Givens, good: GoodId, much: f64, price: impl Fn(GoodId) -> Option<f64>) -> Vec<(GoodId, f64)> {
+        let of = |list: &'_ [(GoodId, f64)]| list.iter().find(|f| f.0 == good).map(|f| f.1);
+        let (list, own) = match (of(&self.rough), of(&self.corn)) { (Some(own), _) => (&self.rough, own), (_, Some(own)) => (&self.corn, own), _ => return vec![(good, much)] };
+        let there: Vec<(GoodId, f64, f64)> = list.iter().filter_map(|(g, dry)| Some((*g, *dry, price(*g).filter(|p| *p > 0.0)? / dry.max(1e-9)))).collect();
+        let least = there.iter().map(|x| x.2).fold(f64::INFINITY, f64::min);
+        if !least.is_finite() { return vec![(good, much)]; }
+        let part = |each: f64| maths::pow(least / each, givens.get(&FEEDS_BY_PRICE));
+        let all: f64 = there.iter().map(|x| part(x.2)).sum();
+        there.into_iter().map(|(g, dry, each)| (g, much * own / dry * part(each) / all)).collect()
+    }
+}
+
 /// A beast that can be put before a cart, beside the one that the facts name there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Puller {

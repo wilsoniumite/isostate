@@ -336,7 +336,7 @@ impl Lands {
         }
         for g in &board.goes_between {
             let [a, b] = g.towns.map(|t| town_on[t.index()]);
-            if a != b { for n in [a, b] { add(n, "goods_over", g.tonnes[0] as f64); add(n, "coin_over", g.coin[0] as f64); } }
+            if a != b { for n in [a, b] { add(n, "goods_over", g.tonnes as f64); add(n, "coin_over", g.coin as f64); } }
         }
         // By idea and land: how much of the work it could do is done by it.
         for (id, _) in facts.ideas.iter().filter(|(_, i)| i.year >= calendar::FIRST_YEAR) {

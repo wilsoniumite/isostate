@@ -384,7 +384,7 @@ fn when_it_comes(rows: &Rows, list: &[u32]) -> Vec<u16> {
 /// would feed anybody, for what it brings.
 ///
 /// `bare` says for how many months of a year no grass grows.
-fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
+pub(crate) fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
     let wage = tf.wage as f64;
     let mut worth = vec![0.0f64; lay.goods.len()];
     for (k, w) in worth.iter_mut().enumerate() {
@@ -451,13 +451,17 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     let lay = rows.lay;
     let mut bears = vec![0.0f64; lay.goods.len()];
     let live = look.given(&YOUNG_LIVE);
+    let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN));
     for i in list.iter().map(|i| *i as usize) {
-        let plough = rows.ground[i][PLOUGH];
-        let sown = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, plough * share));
-        let stands = rows.slots[i].iter().filter(|s| !s.is_free() && lay.crops[s.crop as usize].cover != PLOUGH).map(|s| (s.crop, s.ha));
-        for (c, ha) in sown.chain(stands) {
-            let crop = &lay.crops[c as usize];
-            for (k, n) in crop.leaves((ha * crop.yields) as f64, ha as f64) { bears[k as usize] += n; }
+        let g = &rows.ground[i];
+        let works = rows.farms[i].works(tilled(g));
+        let sown = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (g[PLOUGH] * share) as f64, 1.0 - again * *share as f64));
+        let stands = rows.slots[i].iter().filter(|s| !s.is_free() && lay.crops[s.crop as usize].cover != PLOUGH).map(|s| (s.crop, s.ha as f64, 1.0));
+        // What his neighbours' fields really bear, and not what such a crop bears in good ground: by that they grew twice the maize that they did, and nobody
+        // thought that it would fetch what it cost him.
+        for (c, ha, less) in sown.chain(stands) {
+            let tonnes = soil::bears(&rules, lay, i, works, &rows.soils[i], c as usize, tf.yields[c as usize] as f64).tonnes * less * ha;
+            for (k, n) in lay.crops[c as usize].leaves(tonnes, ha) { bears[k as usize] += n; }
         }
         for b in rows.lives[i].herds.iter().filter(|b| b.kind != NONE) {
             let herd = &lay.herds[b.kind as usize];

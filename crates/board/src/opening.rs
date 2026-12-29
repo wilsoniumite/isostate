@@ -67,15 +67,26 @@ pub struct Opening {
     /// What a usual year of the old country takes and gives, in the order of the towns. Worked
     /// out once, before anybody opens.
     pub year: Vec<TownYear>,
-    /// What the old fields hold for that year to come back every year: of some tracts, kilograms a hectare
-    /// of the three foods of plants and of slow dung, and how sweet they are. The tracts between them are like
-    /// them.
-    pub holds: Vec<(TractId, [f32; 5])>,
+    /// How each tract lies in it and what its fields hold for that year to come back every year.
+    pub holds: Vec<(TractId, OldField)>,
     /// What came about in the years before it, for a game that opens later than the calendar begins.
     pub past: Past,
     /// Where people had dug in the centuries before the first day what somebody always pays for, and what is gone there.
     /// The land no longer has it.
     pub dug: Vec<OldDigging>,
+}
+
+/// A tract as centuries of the same farming have left it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct OldField {
+    /// Which parts of it are ploughed, mown, grazed, planted with trees that bear and kept as coppice.
+    pub lies: [f64; 5],
+    /// Kilograms a hectare of the three foods of plants and of slow dung in its fields, and how sweet they are.
+    pub food: [f32; 3],
+    pub mould: f32,
+    pub sweet: f32,
+    /// The part of them that families work.
+    pub own: f32,
 }
 
 /// An old working: ore that was dug at one place before anybody kept a book, of each of the three parts of its bed.
@@ -116,6 +127,9 @@ pub struct Past {
     pub schooled: f64,
     /// Beds of ore that show nowhere and were bored into, and the year of it.
     pub found: Vec<(BedId, i32)>,
+    /// How far the plan of the first day was from standing still when the search for it ended: of all that is wanted off the land, by worth, how much too much or
+    /// too little of each thing its farmers grow. Over a fifth or so its first harvests will not be like one another.
+    pub off: f64,
 }
 
 impl Past {
@@ -171,8 +185,12 @@ pub struct LiesYear {
     /// Of the fields those that families work for themselves, and pounds that a hectare of all of them leaves.
     pub own: f64,
     pub leaves: f64,
-    /// Hours of hands in each month, on the fields and with the beasts.
+    /// Of the hay that its farmers are short of, the part that their neighbours have over.
+    pub lent: f64,
+    /// Hours of hands in each month, on the fields and with the beasts; those that all hoeing would take; and those of it that are done.
     pub months: [f64; 12],
+    pub hoes: [f64; 12],
+    pub hoed: [f64; 12],
     /// Which part of them is with the beasts, on any day alike.
     pub beasts: f64,
     /// Hours of hands and teams in the year by what is done, in the order of [`LAND_JOBS`].
@@ -182,10 +200,12 @@ pub struct LiesYear {
 impl LiesYear {
     /// Hectares under the plough, the scythe, the beasts and the trees.
     pub fn farmed(&self) -> f64 { self.plough + self.meadow + self.grass + self.trees }
+    /// The part of all hoeing that is done, by month.
+    pub fn clean(&self) -> [f64; 12] { std::array::from_fn(|m| if self.hoes[m] > 0.0 { self.hoed[m] / self.hoes[m] } else { 1.0 }) }
     /// So many times another tract like this one.
     pub fn add(&mut self, one: &LiesYear, times: f64) {
         for (a, x) in [(&mut self.plough, one.plough), (&mut self.sown, one.sown), (&mut self.meadow, one.meadow), (&mut self.grass, one.grass), (&mut self.trees, one.trees), (&mut self.own, one.own), (&mut self.beasts, one.beasts)] { *a += x * times; }
-        for (a, x) in self.months.iter_mut().zip(one.months) { *a += x * times; }
+        for (a, x) in self.months.iter_mut().zip(one.months).chain(self.hoes.iter_mut().zip(one.hoes)).chain(self.hoed.iter_mut().zip(one.hoed)) { *a += x * times; }
         for (a, x) in self.jobs.iter_mut().zip(one.jobs) { *a += x * times; }
     }
 }
@@ -264,8 +284,8 @@ pub trait Households: Sync {
     fn at_a_bench(&self, recipe: RecipeId) -> bool;
     /// What lies in a larder on the first day, a head.
     fn larder(&self, look: &crate::Look, town: TownId) -> Vec<(GoodId, f64)>;
-    /// And what else a household that uses so much of each thing in a year has laid in by then.
-    fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)>;
+    /// And what else a household that uses so much of each thing in a year has laid in by then: until it goes to market again, and against a bad year.
+    fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, [f64; 2])>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
     /// Those who have stopped working, as a share of all people of a town; and pounds a year that a head of them lives on, which those who
@@ -323,6 +343,8 @@ pub struct TownYear {
     /// Measures for each head that lie in the larders and on the woodpiles on the first day. The rest
     /// of the harvest and of the winter's wood is in the barns and yards.
     pub larder: Vec<(GoodId, f64)>,
+    /// What of that they keep against a bad year. It was laid in long ago, and no barn has less of the last harvest for it.
+    pub kept: Vec<(GoodId, f64)>,
     /// How its land lies, when that asks for hands, and pounds a year that it leaves its holders.
     pub lies: LiesYear,
     pub rent: f64,

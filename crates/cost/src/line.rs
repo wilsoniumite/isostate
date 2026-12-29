@@ -20,10 +20,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 use ways::{LinePlan, LinePrices, PieceWhat};
 
-/// May a court make somebody sell here?
-fn may_force(look: &Look, town: TownId) -> bool {
-    look.board.effects.to(Some(town), "law.force_sale", None).is_some_and(|x| x >= 1.0)
-}
+/// May somebody be made to sell here to whoever lays a line? By a court, or by an act that was made for the one line.
+pub fn may_force(look: &Look, town: TownId) -> bool { ["law.force_sale", "law.force_sale_line"].iter().any(|law| look.board.effects.to(Some(town), law, None).is_some_and(|x| x >= 1.0)) }
 
 /// Earth, metres, bridges, tunnels, land. For one track or lane. Many put their coin together
 /// for a line, so it is built of what is cheapest to own at the usual patience; the finder

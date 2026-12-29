@@ -473,9 +473,6 @@ base::givens! { pub GIVENS:
     HARDLY_BEARS = 0.33, "share", Chosen, "a guess: twice the seed and a little over";
     /// Of what beasts eat in winter that is no corn, the part that is straw.
     STRAW_FED = 0.5, "share", Unchecked, "from memory: before roots were fed a beast wintered on straw and got hay when it worked or gave milk";
-    /// How sharply farmers choose between two kinds of corn for their beasts: at 7 of one that costs a
-    /// tenth more they feed half as much.
-    FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Hectares of ploughland for each plough and team.
     HA_A_PLOUGH = 22.0, "ha", Unchecked, "";
     /// How far boats, and ponds, of one harbour differ in what they bring for the same work.
