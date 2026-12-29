@@ -52,6 +52,33 @@ impl Feed {
     }
 }
 
+/// Whatever people eat and nobody can keep until there is more of it, with the dry tonnes of corn that a measure of it still saves in the sty when it has gone bad: sour milk, windfalls, wilted
+/// cabbages, soft potatoes, stale bread. As much as of the sound roots that beasts are fed; of all else by what there is to live on in it beside their corn, the middle one of all kinds, for a
+/// groundnut is half fat, and beside that milk would count for little.
+pub fn scraps(all: &Catalogue, givens: &Givens) -> Vec<(GoodId, f64)> {
+    let (corn, food) = (feed(all, givens).corn, crate::food_in(all));
+    let mut kinds: Vec<f64> = corn.iter().map(|(g, dry)| food[g.index()] / dry).filter(|n| *n > 0.0).collect();
+    kinds.sort_by(f64::total_cmp);
+    let Some(middle) = kinds.get(kinds.len() / 2).copied() else { return Vec::new() };
+    let year = calendar::DAYS_IN_YEAR as f64;
+    let rots = |id: GoodId, g: &facts::Good| food[id.index()] > 0.0 && g.travels != facts::Travels::OnFoot && maths::exp(-g.spoils_a_day * year) < 0.5;
+    all.goods.iter().filter(|(id, g)| rots(*id, g)).map(|(id, _)| (id, corn.iter().find(|c| c.0 == id).map_or(food[id.index()] / middle, |c| c.1))).collect()
+}
+
+/// Days' use of something that goes bad that are worth keeping, where a measure is worth so much to whoever eats it and so much for something else: dried, sold for less, or in the trough.
+/// More comes in `until` days. The last of it has to be as likely sound when its turn comes as the one is less than the other; and as some of it rots in the meantime, there lies more
+/// of it than those days would take.
+///
+/// One rule for whoever has food that goes bad: a farm with more than its town will buy, a family with more than it will eat, whoever dries it of an evening. What is beyond this
+/// goes where it is worth the less, and nobody waits until it is worth nothing.
+pub fn days_to_keep(spoils_a_day: f64, worth: f64, instead: f64, until: f64) -> f64 {
+    if instead <= 0.0 { return f64::INFINITY; }
+    if worth <= instead { return 0.0; }
+    if spoils_a_day <= 1e-9 { return until; }
+    let days = (maths::ln(worth / instead) / spoils_a_day).min(until.max(0.0));
+    (maths::exp(spoils_a_day * days) - 1.0) / spoils_a_day
+}
+
 /// A beast that can be put before a cart, beside the one that the facts name there.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Puller {

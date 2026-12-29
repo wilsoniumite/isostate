@@ -1,0 +1,372 @@
+# How long food keeps, and what it is kept in (design page 6, *Food that keeps*).
+#
+# Nobody writes down here for how many days a food keeps. It follows from what lives on it (`rot`), what it is (`food`), what was done to it and what it lies in
+# (`vessel`). The sums are in crates/matter/src/keeping.rs. `iso-run matter --keeps` prints what comes out, beside the days that were given by hand before and beside what
+# has been read. Drying, boiling down, sugar, salt and souring leave less water for what lives there, or make it too sour; a vessel keeps air, damp and new life out; and what
+# was boiled after it was shut holds nothing alive.
+#
+# `keeping` says of what a good that keeps can be made, in which ways, in which vessels and by whom. How far something has to be dried, boiled down or salted
+# there is worked out, so that it keeps for as long as its good says (`half_spoiled_days`). One more vessel is one more entry.
+#
+# READ ON 29 DECEMBER 2026
+#   Manitoba   Manitoba Agriculture, "Water content and water activity", the least damp at which each kind of life grows:
+#              https://www.gov.mb.ca/agriculture/food-safety/education-resources/print%2Cwater-content-water-activity.html
+#   CDFA       slides 25007ECO of the California Department of Food and Agriculture: yeasts and moulds down to pH 1.5 to 3.5 (read in a summary)
+#   Tasmania   L. Kamperman's thesis on Pseudomonas in minced beef, University of Tasmania 1995: it grows from 4 degrees of frost up, alike from pH 5.4 to 8.6, and not
+#              below 5.0 (read in a summary); the square root of its growth goes with the warmth (Ratkowsky 1982, the same)
+#   Maine      University of Maine Extension, Bulletin 4135, which reprints the table of the U.S. Department of Agriculture: how long fruit and vegetables keep in the cold:
+#              https://extension.umaine.edu/publications/4135e/
+#   Appert     N. Appert, The Art of Preserving, English edition of 1811: https://www.gutenberg.org/files/52551/52551-h/52551-h.htm
+#   Caldwell   J. S. Caldwell, Evaporation of Fruits, U.S. Farmers' Bulletin 1141: https://archive.org/details/evaporationoffru1141cald
+#   Canada     Dominion Department of Agriculture, Bulletin 90 (1927), Dehydration: 2,000 lb of apples are 1,424 lb pared and 237 lb dried (read in a summary)
+
+# ================================================================ what lives on food
+
+[[rot]]
+key = "slime"
+doubles_a_day = 30
+damp = 0.95
+sour = [5.0, 7.0, 9.0]
+warm_c = [-8, 30]
+air = true
+mark = "unchecked"
+marks = { "sour.0" = "read" }
+source = "the bacteria that make meat, fish and milk slimy and foul. Least pH: Tasmania. Damp: 0.97 for most of their kind (Manitoba), and 0.95 for those that are at it here, from memory. They double in some fifty minutes at best, and their growth stands still at eight degrees of frost if the line is drawn on, from memory"
+
+[[rot]]
+key = "souring"
+doubles_a_day = 30
+damp = 0.90
+sour = [4.4, 7.0, 9.0]
+warm_c = [3, 37]
+mark = "unchecked"
+marks = { damp = "read" }
+source = "the hardier bacteria, which need no air: those that sour milk and those that turn a closed jar of meat. Damp: most gram-positive bacteria, Manitoba. The rest from memory: 4.6 is held for the least pH of the poisonous ones, and those of sour milk stop themselves a little below that"
+
+[[rot]]
+key = "yeast"
+doubles_a_day = 12
+damp = 0.88
+sour = [1.5, 5.0, 8.5]
+warm_c = [0, 28]
+sugar = true
+mark = "unchecked"
+marks = { damp = "read" }
+source = "Damp: most yeasts, Manitoba. Least pH: 1.5 to 3.5, CDFA. A doubling in two hours, from memory. The few that live in honey are left out: whoever boils a jam has killed them"
+
+[[rot]]
+key = "mould"
+doubles_a_day = 20
+damp = 0.80
+sour = [1.5, 5.5, 10]
+warm_c = [-2, 27]
+air = true
+mark = "unchecked"
+marks = { damp = "read" }
+source = "Damp: most moulds, Manitoba. How fast: so that both kinds together are seen on a cake at 21 degrees after 2 days at a damp of 0.95, 5 at 0.90 and 13 at 0.85, where bakers reckon 2, 4 and 11 (log of the days = 7.91 less 8.1 times the damp, from memory of a handbook)"
+
+[[rot]]
+key = "dry_mould"
+doubles_a_day = 3.5
+damp = 0.61
+sour = [1.5, 5.5, 10]
+warm_c = [0, 28]
+air = true
+mark = "unchecked"
+marks = { damp = "read" }
+source = "the slow moulds of raisins, stockfish and old jam. Damp: 0.60 to 0.62, Manitoba. How fast: with the line above, 40 days at a damp of 0.80 and 190 at 0.70, where bakers reckon 27 and 170"
+
+# ================================================================ what food is
+#
+# Water, sugar and dry matter from memory of food tables (U.S. Department of Agriculture), pH from memory of the list of the Food and Drug Administration.
+
+[[food]]
+key = "fruit"
+water = 0.84
+sugar = 0.11
+dry = 0.03
+sour = 3.6
+lives_days = 75
+lies_c = 7
+trims = 0.1
+ready_hours = 50
+campaign_months = 3
+mark = "unchecked"
+marks = { lives_days = "worked_out" }
+source = "Keeps: half of a heap that is 45 in 100 apples (1 to 12 months), 15 pears (2 to 7), 20 plums (2 to 5 weeks), 10 grapes (2 to 8 weeks) and 10 cherries and berries (days) is gone after so long at nought degrees, when each kind goes by the middle of what Maine says; the mixture is a guess. It is kept through the cold half of the year in a loft or a shed: October to March has some 6 degrees in England, from memory of the long series of Manley, and a roof keeps out a little of that. Trims: 29 in 100 of an apple (Canada), next to nothing of a grape. Hours: peeling, stoning and slicing, a guess"
+
+[[food]]
+key = "vegetables"
+water = 0.90
+sugar = 0.04
+dry = 0.04
+sour = 6.0
+lives_days = 80
+lies_c = 7
+trims = 0.25
+ready_hours = 45
+campaign_months = 3
+mark = "unchecked"
+marks = { lives_days = "worked_out" }
+source = "Keeps: as for fruit, of 25 in 100 late cabbage (5 to 6 months), 10 early (3 to 6 weeks), 30 carrots, turnips and beets (4 to 9 months), 10 onions (1 to 8 months), 5 leeks (2 to 3 months), 10 greens (10 to 14 days) and 10 peas and beans (1 to 2 weeks); each by the middle of what Maine says, the mixture is a guess; and kept as fruit is. Trims: outer leaves, pods and peel, a guess"
+
+[[food]]
+key = "potatoes"
+water = 0.79
+sugar = 0.01
+dry = 0.18
+sour = 5.8
+lives_days = 225
+lives_c = 4
+lies_c = 5
+trims = 0.15
+ready_hours = 30
+mark = "unchecked"
+marks = { lives_days = "read" }
+source = "Keeps: the late crop 5 to 10 months at 4 degrees, Maine. In a clamp of straw and earth it has about that; five degrees are a guess"
+
+[[food]]
+key = "sugar_beet"
+water = 0.76
+sugar = 0.16
+dry = 0.06
+sour = 6.0
+lives_days = 150
+lies_c = 5
+mark = "unchecked"
+marks = { lives_days = "read" }
+source = "Keeps: beets without their leaves 4 to 6 months, Maine; in a clamp"
+
+[[food]]
+key = "meat"
+water = 0.58
+salt = 0.005
+dry = 0.18
+sour = 5.8
+ready_hours = 40
+mark = "unchecked"
+source = "on the bone, a sixth of it fat; the juices bind a little water as salt does"
+
+[[food]]
+key = "fish"
+water = 0.76
+salt = 0.005
+dry = 0.17
+sour = 6.7
+trims = 0.15
+ready_hours = 15
+mark = "unchecked"
+source = "as landed; herring gutted by the hundred"
+
+[[food]]
+key = "milk"
+water = 0.88
+sugar = 0.048
+salt = 0.003
+dry = 0.03
+sour = 6.6
+mark = "unchecked"
+source = "from memory"
+
+# ================================================================ what it lies in
+
+[[vessel]]
+key = "loft"
+hours = 4
+open = true
+mice = 0.1
+mark = "unchecked"
+source = "in a sack, in a chest or on a hook, dry and with the wind through it. Mice, mites and moths: a tenth a year, as was given for wheat in a barn, from memory"
+
+[[vessel]]
+key = "crock"
+wears = { pottery = 0.03 }
+hours = 12
+open = true
+mice = 0.02
+mark = "chosen"
+source = "a glazed pot of some three kilograms with a cloth or a paper over it: half its weight of pot to what is in it, and one in fifteen breaks in a year. A guess"
+
+[[vessel]]
+key = "sealed_crock"
+takes = { tallow = 0.01 }
+wears = { pottery = 0.03 }
+hours = 16
+shut_days = 365
+mark = "chosen"
+source = "the same filled hot and closed with a finger of hard fat, or with wax, or with a bladder. That half of them have a crack after a year is a guess; wax on jam is held to be unsafe today for that reason. A third of the fat is lost each time"
+
+[[vessel]]
+key = "tub"
+wears = { barrels_boxes = 0.02 }
+hours = 8
+shut_days = 240
+mark = "chosen"
+source = "a tub with a weighted board, all below the brine, whose skin is taken off each week. It lasts the winter and the spring; a guess"
+
+[[vessel]]
+key = "cask"
+wears = { barrels_boxes = 0.03 }
+hours = 6
+shut_days = 900
+mark = "unchecked"
+source = "headed up and full of its own brine: the Navy ate salt meat that had been in the cask for three years and more. Staves that dry and leak make an end of half of them before, a guess"
+
+[[vessel]]
+key = "bottle"
+wears = { bottles = 0.1 }
+hours = 70
+shut_days = 3000
+boils = true
+mark = "unchecked"
+marks = { shut_days = "read" }
+source = "wide necks, corks driven in with a bat and tied with wire (Appert, who ate sorrel after ten years and most things after one to three). A third of a tonne of glass to a tonne, used some three times; the corks and wire in the hours. From memory"
+
+[[vessel]]
+key = "tin"
+takes = { sheet_tinplate = 0.17, tin = 0.004 }
+hours = 190
+shut_days = 4000
+boils = true
+mark = "unchecked"
+source = "cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith, a kilogram each"
+
+[[vessel]]
+key = "light_tin"
+takes = { sheet_tinplate = 0.115 }
+hours = 190
+shut_days = 7000
+boils = true
+knows = ["cheap_steel", "machine_shop"]
+mark = "unchecked"
+source = "rolled steel plate, folded and not soldered: 0.125 of the whole about 1910 and 0.09 about 1970, from memory. The hours are a tinsmith's, and only machines make it"
+
+# ================================================================ where it is done
+
+[[bench]]
+key = "home"
+craft = "cook"
+hands = 1.0
+boils_mj = 16500
+stirs_hours = 150
+bath_mj = 5000
+fills = ["loft", "crock", "sealed_crock", "tub", "cask", "bottle"]
+mark = "unchecked"
+source = "Boiling: as in earthen pots on a hearth (salt.pot, 38,000 MJ to a tonne of salt and 2.3 of water). Stirring: a kettle over a fire loses six or seven kilograms an hour and wants somebody beside it, from memory"
+
+[[bench]]
+key = "by_hand"
+craft = "cook"
+plant = "cannery"
+plant_hours = 60000
+hands = 1.0
+judging = 0.015
+boils_mj = 8400
+stirs_hours = 60
+bath_mj = 5000
+fills = ["sealed_crock", "bottle", "tin"]
+mark = "unchecked"
+source = "a kitchen the size of a hall. Hours in the plant: a cannery's 250 to 400 tonnes a year by hand, 2,000 by machine and 8,000 on a quick line, each times its hours, came to 52,000 to 65,000. Boiling: as in open iron pans (salt.pan_house)"
+
+[[bench]]
+key = "by_machine"
+craft = "machine_hand"
+plant = "cannery"
+plant_hours = 60000
+hands = 0.14
+judging = 0.025
+boils_mj = 2800
+stirs_hours = 15
+bath_mj = 2000
+power_kwh = 45
+hotter = true
+wears = { cardboard = 0.02 }
+knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
+fills = ["sealed_crock", "light_tin"]
+mark = "unchecked"
+source = "about 1910, half of the hands still peeling and cutting: 32 hours a tonne, where hands alone take some 240. Boiling: under a vacuum (salt.vacuum)"
+
+[[bench]]
+key = "quick_line"
+craft = "machine_hand"
+plant = "cannery"
+plant_hours = 60000
+hands = 0.03
+judging = 0.04
+boils_mj = 2800
+stirs_hours = 2
+bath_mj = 1250
+power_kwh = 110
+hotter = true
+wears = { cardboard = 0.015 }
+knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_pallet"]
+fills = ["sealed_crock", "light_tin"]
+mark = "unchecked"
+source = "several hundred tins a minute, peeled by steam, about 1970: 7 hours a tonne"
+
+# ================================================================ what is made of it
+
+[[keeping]]
+key = "dried_fruit"
+of = [{ fruit = 1.0 }]
+ways = [{ by = ["dry"], vessels = ["loft"] }]
+benches = ["home"]
+liked = 0.6
+mark = "unchecked"
+source = "grapes, plums and dates spread on straw in the sun and turned, apples and pears sliced and strung up over the hearth or put into the bread oven when the bread is out. Of what people like in fresh fruit three fifths, a guess. Read: 3 lb of prunes, 4 of raspberries, 5 of loganberries make one dried (Caldwell), 8 of apples (Canada)"
+
+[[keeping]]
+key = "jam"
+of = [{ fruit = 1.0 }]
+ways = [{ by = ["boil"], vessels = ["crock", "sealed_crock"] }, { by = ["sugar", "boil"], vessels = ["crock", "sealed_crock"] }]
+benches = ["home", "by_hand", "by_machine", "quick_line"]
+liked = 0.6
+mark = "unchecked"
+source = "plum and apple butter, which is nothing but fruit boiled down in a copper for a day: five kilograms of plums to one (read of Polish and Austrian powidl), kept in stone pots for more than a year; and jam, a pound of sugar to a pound of fruit"
+
+[[keeping]]
+key = "bottled_fruit"
+of = [{ fruit = 1.0 }, { vegetables = 1.0 }]
+ways = [{ by = ["shut"], vessels = ["bottle", "tin", "light_tin"] }]
+knows = ["canning"]
+benches = ["home", "by_hand", "by_machine", "quick_line"]
+liked = 0.8
+mark = "unchecked"
+source = "Appert's way, without sugar: fruit has one boil in the closed bottle, peas an hour and a half to two hours and a half. Liked: a guess"
+
+[[keeping]]
+key = "pickled_vegetables"
+of = [{ vegetables = 1.0 }]
+ways = [{ by = ["sour"], vessels = ["tub", "cask"] }]
+benches = ["home"]
+liked = 0.8
+mark = "unchecked"
+source = "cabbage shredded and trodden down with salt, turnips, cucumbers: 2.25 to 2.5 kilograms of salt to a hundred, and three to six weeks until it is sour (Clemson University, https://hgic.clemson.edu/making-sauerkraut/). Liked: a guess"
+
+[[keeping]]
+key = "preserved_meat"
+of = [{ meat = 1.0 }]
+ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["loft"] }, { by = ["smoke"], vessels = ["loft"] }]
+benches = ["home"]
+liked = 1.0
+mark = "unchecked"
+source = "bacon and ham, salt beef, and for whoever has no salt strips dried in the smoke, as jerky and biltong are. Read: ten to fifteen pounds of salt to a hundred of pork, and a hundred of green pork are seventy-five of bacon (Jefferson's farm book, https://masshist.org/thomasjeffersonpapers/doc?id=farm_78, both read in a summary)"
+
+[[keeping]]
+key = "salt_fish"
+of = [{ fish = 1.0 }]
+ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["loft"] }, { by = ["smoke"], vessels = ["loft"] }]
+benches = ["home"]
+liked = 1.0
+mark = "unchecked"
+source = "herring in the barrel, bloaters and red herring, and fish hung in the smoke by whoever has no salt; from memory. Stockfish, dried by the frost and the wind alone, is not in it: the rule knows one warmth for every loft"
+
+[[keeping]]
+key = "canned_food"
+of = [{ meat = 0.4, vegetables = 0.35 }, { fish = 1.0, vegetable_oil = 0.09 }]
+ways = [{ by = ["shut"], vessels = ["bottle", "tin", "light_tin"] }]
+knows = ["canning"]
+benches = ["by_hand", "by_machine", "quick_line"]
+liked = 1.0
+mark = "unchecked"
+source = "stews, and sardines and salmon in oil; for ships and armies first. Broth makes up the weight"

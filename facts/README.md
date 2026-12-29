@@ -93,6 +93,9 @@ a key that stands twice.
 | a stuff | `goods`, `back`, `binds`, `into` | what things are made of, for counting (`nature/stuffs.toml`). A new good needs no line there: it is made of what goes into it. Only one that is nothing but iron, or glass, or brick is named under that stuff. What can be won back out of ruins and heaps follows from this too, and nobody writes a way for it. `iso-run matter --made-of` prints all of it, and which recipes give more of an element than goes into them |
 | a material | `knows`, `magnet_kj_m3` | ideas it waits for in every use; how strong a magnet it makes |
 | an ask | `never` | materials that will not do there, whatever their numbers say |
+| a food | | what a good is made of, for how long it keeps (`goods/keeping.toml`): water, sugar, what else holds water, how sour it is, and how long it lives while it is whole. A good with such an entry has its `half_spoiled_days` from the rule, and none stands with the good. `iso-run matter --keeps` prints all of it |
+| a vessel | `open`, `shut_days`, `boils` | whether air and damp come to what is in it, how long until half of them leak, and whether it can be boiled when it is shut |
+| a keeping | `of`, `ways`, `benches` | what a good that keeps is made of, what is done to it and into what it goes then, and where. Its `half_spoiled_days` stand with the good and are what is asked: how far it has to be dried, boiled down or salted for that is worked out, for each vessel, and nobody writes these recipes |
 
 A pair of two noughts in `limits` says nothing, and is no limit.
 
@@ -110,6 +113,7 @@ an hour of a doctor is also one of somebody at a sick bed, for whatever an idea 
 |---|---|
 | `nature/*.toml` | elements, minerals, ores, rocks, stuffs, materials, processes |
 | `goods/<family>.toml` | goods of one family, their hand recipes, helpers and plants |
+| `goods/keeping.toml` | what lives on food, what food is made of, vessels and benches, and what is made so that it keeps |
 | `ask/*.toml` | recipes by property |
 | `builds/*.toml` | houses, public buildings, pieces of ways, farm and water works |
 | `people/*.toml` | trades, wants, sicknesses |

@@ -90,6 +90,8 @@ pub struct Small {
     pub rough: f32,
     pub bin: f32,
     pub lacks: f32,
+    /// Dry tonnes of corn that are spared by what is in the pigs' bucket: what went bad in their larders ([`scraps`]).
+    pub slops: f32,
     pub fed: [f32; 3],
     /// Million kilocalories of corn in their houses and ricks beyond the bread and the seed that they need until there is new
     /// corn: what a pig may have. Reckoned once a week.
@@ -368,9 +370,15 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let theirs = in_ricks(lay, &s);
     let comes = if theirs > 0.0 { ricks * (s.over / theirs).clamp(0.0, 1.0) } else { 0.0 };
     let (graze, days) = ((d.corn - d.door).max(0.0), until.max(1.0));
+    // Before all corn what has gone bad, and the pig and the hens have it first.
+    let fed = s.slops.min(d.corn);
+    s.slops -= fed;
+    let part = |n: f32, of: f32| if of > 1e-6 { (n / of).min(1.0) } else { 0.0 };
+    let [pigs, cows] = [part(fed, d.door), part((fed - d.door).max(0.0), graze)];
+    let (graze, wants_door) = (graze * (1.0 - cows), d.door * (1.0 - pigs));
     let beyond = ((s.bin + comes) / days - graze).max(0.0);
-    let corn = serve(&mut s.bin, graze);
-    let door = if d.door > 1e-6 { serve(&mut s.bin, d.door.min(beyond)) * d.door.min(beyond) / d.door } else { 1.0 };
+    let corn = cows + (1.0 - cows) * serve(&mut s.bin, graze);
+    let door = pigs + (1.0 - pigs) * if wants_door > 1e-6 { serve(&mut s.bin, wants_door.min(beyond)) * wants_door.min(beyond) / wants_door } else { 1.0 };
     s.fed = [hay, corn, door];
     s.lacks = if s.over > 0.0 { (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0) } else { 0.0 };
     // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
@@ -467,7 +475,20 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     for (barn, from) in s.barn.iter_mut().zip(&from) { barn.iter_mut().zip(from).for_each(|(a, b)| *a += b); }
     for h in &mut s.held { h.brings *= 1.0 - 1.0 / year; }
     home(look, lay, town, tf, &mut s, out);
+    scraps(look, lay, town, tf, &mut s, d);
     tf.small = s;
+}
+
+/// What went bad in the larders of those who keep beasts goes into the bucket ([`crate::feed::gone_bad`]): apples that rot, cabbages that wilt. Theirs had only corn before.
+fn scraps(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small, d: &Side) {
+    let room = d.corn * 7.0 - s.slops;
+    if room <= 0.0 { return; }
+    let mut bucket: Vec<(usize, f32)> = Vec::new();
+    for h in s.held.iter().filter(|h| h.beasts > 0.0) {
+        let Some(store) = look.books.store_at(Party::Group(h.group), town) else { continue };
+        s.slops += crate::feed::gone_bad(look, lay, tf, store, room * h.beasts, false, |k, _, n, _| bucket.push((k, n)));
+    }
+    for (k, n) in bucket { tf.account.add(Way::Bucket, k, n); }
 }
 
 /// Carries what the ground has borne into the stores of those who hold it: milk on the day, the
@@ -978,6 +999,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
     };
     part(&mut old.rough, &mut new.rough);
     part(&mut old.bin, &mut new.bin);
+    part(&mut old.slops, &mut new.slops);
     part(&mut old.over, &mut new.over);
     part(&mut old.owes, &mut new.owes);
     part(&mut old.turned, &mut new.turned);
@@ -1318,7 +1340,7 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain([s.rough, s.bin, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain([s.rough, s.bin, s.slops, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if !s.turned.is_finite() { out.push(format!("fields: what town {t}'s families and its great farm owe one another for beasts is no number")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }

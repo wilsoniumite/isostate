@@ -32,6 +32,7 @@ pub struct Smoke { pub name: &'static str, pub run: fn() -> Result<String, Strin
 
 pub static ALL: &[Smoke] = &[
     Smoke { name: "every way of making gives what goes in and has somebody who could run it, and every thing its picture", run: hands_for_all },
+    Smoke { name: "food keeps longer the cooler it lies and without air, and what is to keep longer is boiled down further", run: food_keeps },
     Smoke { name: "thirteen small landscapes, a sensible line on each", run: landscapes },
     Smoke { name: "notes of three banks go round and add up to the penny", run: notes_go_round },
     Smoke { name: "promises for goods go from hand to hand and add up to the penny", run: promises_go_round },
@@ -334,12 +335,16 @@ fn bought_from_the_bank() -> Result<String, String> {
     use world::{Ear, books::Terms};
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
-    // Until some of them have been to the bank. They go once a month, each on a day of their own.
-    live(&mut world, 12, &setup)?;
-    let books = world.books();
-    let mut saved: BTreeMap<Party, Coin> = BTreeMap::new();
-    for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
-    let savers: Vec<Party> = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
+    // Until some of them have been to the bank and left most there. They go once a month, each on a day of their own, so on one evening there may be nobody.
+    let mut savers: Vec<Party> = Vec::new();
+    for _ in 0..5 {
+        live(&mut world, 12, &setup)?;
+        let books = world.books();
+        let mut saved: BTreeMap<Party, Coin> = BTreeMap::new();
+        for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
+        savers = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
+        if !savers.is_empty() { break; }
+    }
     if savers.is_empty() { return Err("no family has more at a bank than in its drawer".to_string()); }
     let bought = |empty: bool| -> Result<(BTreeSet<WareId>, f64), String> {
         let mut world = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
@@ -1413,6 +1418,35 @@ fn hands_for_all() -> Result<String, String> {
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
     let unused = super::never::unused(&facts);
     Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
+}
+
+/// How long food keeps is worked out, and so is how it is made to (`matter::keeping`): a slip there shows as food that keeps for ever or not at all, or as a good that nobody can make.
+fn food_keeps() -> Result<String, String> {
+    let made = |physics: &matter::Physics| matter::work_out(physics, &matter::Here::default()).map(|w| w.catalogue).map_err(|t| format!("{t:?}"));
+    let earth = matter::earth().map_err(|t| format!("{t:?}"))?;
+    let (fresh, dead) = matter::keeps(&earth, &[2.0, 10.0, 20.0]);
+    if let Some(k) = fresh.iter().find(|k| !(k.days > 0.5 && k.days < 3_650.0)) { return Err(format!("{} keeps {} days", k.what, k.days)); }
+    for (what, row) in &dead {
+        if row.windows(2).any(|w| w[1][0] > w[0][0]) { return Err(format!("{what} keeps longer when it is warmer")); }
+        if row.iter().any(|[open, shut]| shut < open) { return Err(format!("{what} keeps longer in the open than without air")); }
+    }
+    let facts = made(&earth)?;
+    // Every good that is made to keep once more, and for half as long again: what is boiled down takes more fire.
+    let mut longer = earth.clone();
+    let keys: Vec<String> = earth.facts.keeping.iter().map(|k| k.key.clone()).collect();
+    for g in longer.facts.good.iter_mut().filter(|g| keys.contains(&g.key)) { g.half_spoiled_days *= 1.5; }
+    let harder = made(&longer)?;
+    let (mut ways, mut hotter) = (0, 0);
+    for key in &keys {
+        let id = facts.good(key).ok_or_else(|| format!("there is no {key}"))?;
+        if facts.find.made_by[id].is_empty() { return Err(format!("nothing makes {key}")); }
+        for r in facts.find.made_by[id].iter().map(|r| &facts.recipes[*r]) {
+            ways += 1;
+            hotter += usize::from(harder.recipes.iter().any(|(_, x)| x.name == r.name && x.heat_mj > r.heat_mj * 1.01));
+        }
+    }
+    if hotter == 0 { return Err("nothing takes more fire to keep longer".to_string()); }
+    Ok(format!("{}; {ways} ways to {} goods that keep", fresh.iter().map(|k| format!("{} {:.0} days", k.what, k.days)).collect::<Vec<_>>().join(", "), keys.len()))
 }
 
 /// The same planet for all, made once. Its number means nothing: it is one on which the ground of the

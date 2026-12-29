@@ -111,6 +111,38 @@ Work is counted in hours of five kinds, and [page 9](09-people.md) uses the same
 
 Within each kind the tasks run from the easiest for a machine to the hardest. A machine takes the easy ones first, wherever it costs less than the wage ([10](10-work-and-prices.md)). So hours fall when a better way is known, when people have practice, or when a machine takes some of the work. No yearly gain is added.
 
+## Food that keeps
+
+"I thought the matter system functioned with properties? Inventing canning is just inventing a certain airtight can recipe, but you have
+non airtight storage methods, and then ofc jam could be combined with any of those no?" (Stella, 28 Dec 2026)
+
+Food goes bad because something lives on it: bacteria, yeasts, moulds. How fast they grow follows from five things, and each takes its part
+of the growth away whatever the others do.
+
+| What counts | What changes it |
+|---|---|
+| The water that is free for them | drying takes it away; salt and sugar hold on to it |
+| How sour the food is | fruit is sour, cabbage sours by itself, meat is not |
+| How warm it lies | a cellar, a winter, an ice house, a cold store |
+| Whether air comes to it | a sack, a crock under a cloth, a cask full of brine, a lid of wax, a cork, a tin |
+| Whether what was in it is dead and nothing new gets in | boiled after it was shut |
+
+What is whole and alive, an apple, a turnip, a potato, defends itself and keeps for as long as it lives, two or three times as long for every ten degrees that it lies
+cooler.
+
+So a way of keeping and a vessel are two choices, and matter tries them with each other. For each good that keeps it is given for how long it has to: jam and dried fruit
+from one autumn to the next, tins for years. Then it finds how far the food has to be dried, boiled down or salted for that in each vessel. Plums under a cloth are boiled to a
+paste that is cut with a knife. Under wax they stay soft. With their own weight of sugar they need an hour over the fire and not a day. And in a bottle that was boiled shut they need neither.
+All of this happens once, before a game begins; the market meets one good, jam, with some recipes, and prices choose. No good is made for each pair of a food and a vessel.
+A measure of what is kept is as much as people like as well, and never holds more to live on than what went into it.
+
+**What it says of history.** Fruit boiled down without sugar takes five kilograms to one, four tonnes of firewood and nearly three times the hours of dried fruit, so it was made where wood and
+autumn evenings cost next to nothing, and it could not save the harvest of 1750 as Claude had hoped. With sugar it takes an eighth of the fruit and a tenth of the work, so it is made by whoever has sugar to spare, and by everybody once sugar is cheap. Bacon wants a tenth of its weight in salt, because without it a third of
+the meat is bad before the smoke has dried it. A bottle and a tin are known; that one heats them shut is the idea ([13](13-ideas.md)).
+
+**Left out.** Hops in beer and vinegar in wine, fat that turns rancid, the rind of a cheese, mice and weevils in corn: those goods keep the days that are given them by hand. And a
+cellar is as warm in every country and every month.†
+
 ## Heat and power
 
 Heat has an amount and a temperature. The amount is what parts or joins the stuffs, plus what the furnace loses. As for the temperature, charcoal and bellows melt copper, at 1,085 °C, and steel at 1,500 °C waits for better furnaces with better linings. Fuels also leave things behind: raw coal spoils iron with its sulphur, so it is baked to coke first.

@@ -457,6 +457,8 @@ base::givens! { pub GIVENS:
     /// The part of its coin that a household of means puts into ground in a month when some is for
     /// sale.
     INTO_GROUND = 0.2, "share", Chosen, "a guess: ground was what everybody with coin wanted";
+    /// Of food that has gone bad, the part that a pig can still eat.
+    TO_THE_TROUGH = 0.9, "share", Chosen, "a guess: a pig eats a rotten apple and a sour pail, and not what is mouldy through";
     /// What spoils quicker than this is carried home on the day, the rest once a week.
     CARRIED_SOON = 0.05, "a day", Chosen, "milk, and nothing that keeps for a fortnight";
     /// The chance of a place for hire that farm people of the old country reckon with on the first

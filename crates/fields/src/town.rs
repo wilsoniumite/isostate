@@ -487,9 +487,6 @@ pub(crate) fn use_up(what: &Load, town: TownId, store: StoreId, out: &mut Tray) 
     for good in what.whole() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: vec![good], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
 }
 
-/// Of what nobody bought and would spoil, the part that a pig can still eat.
-const TO_THE_TROUGH: f32 = 0.9;
-
 /// Puts the hands and the machines of each town to its work, the most pressing first, and
 /// finds out what share of each job is done today. The great farm and the families each have
 /// their own work and their own hands. The teams and machines are the great farm's and go to
@@ -740,15 +737,10 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         1.0 - (lacks / wanted).clamp(0.0, 1.0)
     };
     crate::winter::walk(tf, &d);
-    // On the day after the market what nobody bought and would not keep until the next goes to the pigs.
-    let mut slops = 0.0;
-    for (k, dry) in &lay.slops {
-        if tf.meets.get(*k as usize).is_none_or(|m| (*m + 1) % 7 != look.day.of_week() as u8) { continue; }
-        let good = lay.goods[*k as usize];
-        let takes = ((d.corn * 7.0 - tf.slops - slops) / dry).min(look.books.has(store, good).to_f64() as f32 * TO_THE_TROUGH).max(0.0);
-        eaten.add(good, takes);
-        slops += takes * dry;
-    }
+    // What went bad since yesterday is for the pigs, and what is left of yesterday's milk.
+    let mut bucket: Vec<(usize, f32)> = Vec::new();
+    let slops = crate::feed::gone_bad(look, lay, tf, store, d.corn * 7.0 - tf.slops, true, |k, good, n, lies| if lies { eaten.add(good, n) } else { bucket.push((k, n)) });
+    for (k, n) in bucket { tf.account.add(Way::Bucket, k, n); }
     tf.account.took(lay, Way::Slops, &before, &eaten);
     before = eaten.clone();
     let there = tf.slops + slops;

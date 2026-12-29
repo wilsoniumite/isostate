@@ -21,6 +21,10 @@
 #           it. Works that anybody may found are of kind `plant`.
 # salt pans are of kind `mine`, because they need their "ore" at the gate: the sea.
 #
+# HOW LONG IT KEEPS. What rots as it is reaped, killed or landed has an entry under `food` in keeping.toml, and its days are worked out
+# from that. What is made so that it keeps says here for how long it has to (`half_spoiled_days`), and keeping.toml how that is done. Only where the
+# rule does not reach (corn and its mice, bread, eggs, beer and wine, butter, fat, feed) do the days stand here from memory.
+#
 # WHAT FOOD IS WORTH. `serves.food` is what is in the food as sold, in million kilocalories, and
 # nothing is added for taste. What people like in it stands under `serves.table`, by the hundred
 # kilograms of meat on the bone (people/wants.toml). Meat in a shop of 1750 cost three times what
@@ -458,39 +462,36 @@ key = "potatoes"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 240
 travels = "sacks"
 serves = { food = 0.75 }
 common = 1790
 wikipedia = "Potato"
 mark = "unchecked"
-source = "potatoes, and in hot countries cassava and yams; kept in a clamp of straw and earth until spring"
+source = "potatoes, and in hot countries cassava and yams"
 
 [[good]]
 key = "vegetables"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 3.0
-half_spoiled_days = 20
 travels = "boxed"
 serves = { food = 0.27, table = 1.5 }
 bought_for = "table"
 wikipedia = "Vegetable"
 mark = "unchecked"
-source = "270 kcal a kilogram, between lettuce and carrots; onions keep a winter, peas two days"
+source = "270 kcal a kilogram, between lettuce and carrots"
 
 [[good]]
 key = "fruit"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 2.5
-half_spoiled_days = 40
 travels = "boxed"
 serves = { food = 0.5, table = 3 }
 bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
-source = "500 kcal a kilogram; apples keep to spring, berries a day"
+source = "500 kcal a kilogram"
 
 [[good]]
 key = "dried_fruit"
@@ -504,18 +505,51 @@ bought_for = "table"
 wikipedia = "Dried fruit"
 mark = "unchecked"
 marks = { serves = "worked_out" }
-source = "raisins, prunes, dates, figs, apple rings and dried pears: what is in five tonnes of fresh fruit without the water of four. Of what people like in fresh fruit three fifths, a guess. From memory: it keeps from one autumn to the next in a dry loft, and mites and mould have some of it"
+source = "raisins, prunes, dates, figs, apple rings and dried pears: what is in five tonnes of fresh fruit without the water of four. Of what people like in fresh fruit three fifths, a guess. It is to keep from one autumn to the next in a dry loft, and somewhat longer. How it is made: keeping.toml"
 
-[[recipe]]
-key = "dried_fruit.home"
-makes = { dried_fruit = 1.0 }
-takes = { fruit = 5.0 }
-hours = { tending = 220, hauling = 40 }
-craft = "cook"
-at_home = true
-days = 15
+[[good]]
+key = "jam"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 400
+travels = "boxed"
+serves = { food = 2.5, table = 9 }
+bought_for = "table"
+at_most = 0.3
+stirred_in = "sweet"
+wikipedia = "Fruit preserves"
 mark = "unchecked"
-source = "grapes, plums and dates spread on straw in the sun and turned, apples and pears peeled, sliced and strung up over the hearth or put into the bread oven when the bread is out: some fifty hours to a tonne of fresh fruit, a guess between the two"
+marks = { serves = "worked_out" }
+source = "plum and apple butter and jam: what is in five tonnes of fruit, or in half a tonne of fruit with half a tonne of sugar; liked as dried fruit is, and spread like honey. It is to keep from one autumn until the next. How it is made: keeping.toml"
+
+[[good]]
+key = "bottled_fruit"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.4
+half_spoiled_days = 1000
+travels = "boxed"
+serves = { food = 0.35, table = 2 }
+bought_for = "table"
+wikipedia = "Canning"
+mark = "unchecked"
+marks = { serves = "worked_out" }
+source = "fruit and greens in a closed bottle or tin, weighed with it: seven to eight tenths of a tonne of them, and of what people like in fresh ones four fifths, a guess. It is to keep for two or three years. How it is made: keeping.toml"
+
+[[good]]
+key = "pickled_vegetables"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.3
+half_spoiled_days = 240
+travels = "boxed"
+serves = { food = 0.27, table = 1.6 }
+bought_for = "table"
+wikipedia = "Sauerkraut"
+mark = "unchecked"
+marks = { serves = "worked_out" }
+source = "sour cabbage, turnips and cucumbers: what is in 1.35 tonnes of fresh ones, liked four fifths as well, a guess. It is to last from the autumn until there are new ones. How it is made: keeping.toml"
 
 [[recipe]]
 key = "vegetables.greenhouse"
@@ -712,13 +746,12 @@ key = "meat"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 5
 travels = "boxed"
 serves = { food = 2.3, table = 10 }
 bought_for = "table"
 wikipedia = "Meat"
 mark = "unchecked"
-source = "on the bone, 2,300 kcal a kilogram; two days in summer, two weeks in frost"
+source = "on the bone, 2,300 kcal a kilogram"
 
 [[good]]
 key = "hides"
@@ -1007,13 +1040,12 @@ key = "milk"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.1
-half_spoiled_days = 2
 travels = "tank"
 serves = { food = 0.65, table = 1 }
 bought_for = "table"
 wikipedia = "Milk"
 mark = "unchecked"
-source = "650 kcal a litre; sour in two days without cold"
+source = "650 kcal a litre"
 
 [[good]]
 key = "eggs"
@@ -1102,7 +1134,6 @@ key = "fish"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.4
-half_spoiled_days = 2
 travels = "boxed"
 serves = { food = 0.75, table = 6 }
 bought_for = "table"
@@ -1344,50 +1375,26 @@ weight_kg = 1000
 bulk_m3 = 1.3
 half_spoiled_days = 500
 travels = "boxed"
-serves = { food = 3.3, table = 13 }
+serves = { food = 2.8, table = 13 }
 bought_for = "table"
 wikipedia = "Curing (food preservation)"
 mark = "unchecked"
-source = "bacon, ham, salt beef, stockfish and salt herring: 3,300 kcal a kilogram, less for the fish"
+marks = { serves = "worked_out" }
+source = "bacon, ham and salt beef: what there is to live on in the 1.2 tonnes of meat that a curing house takes for a tonne of it. Bacon has more, ham and salt beef less. How it is made at home: keeping.toml"
 
-[[recipe]]
-key = "preserved_meat.home"
-makes = { preserved_meat = 1.0 }
-takes = { meat = 1.3, salt = 0.13 }
-hours = { tending = 60, hauling = 2 }
-craft = "servant"
-heat_mj = 4000
-heat_c = 60
-at_home = true
-wears = { barrels_boxes = 0.02 }
-days = 60
+[[good]]
+key = "salt_fish"
+family = "food"
+weight_kg = 1000
+bulk_m3 = 1.5
+half_spoiled_days = 500
+travels = "boxed"
+serves = { food = 1.6, table = 13 }
+bought_for = "table"
+wikipedia = "Salted fish"
 mark = "unchecked"
-source = "a pig salted in a tub and hung in the chimney; a quarter of the weight drips and dries away"
-
-[[recipe]]
-key = "preserved_meat.smoke"
-makes = { preserved_meat = 1.0 }
-takes = { meat = 1.6 }
-hours = { tending = 95, hauling = 4 }
-craft = "servant"
-heat_mj = 7000
-heat_c = 60
-at_home = true
-days = 40
-mark = "unchecked"
-source = "for whoever has no salt: cut into strips and dried in the wind or over a smoky fire, as biltong, jerky and the hams of mountain farms are. More of it is lost than of what is salted. From memory, the hours a guess"
-
-[[recipe]]
-key = "preserved_meat.fish"
-makes = { preserved_meat = 1.0 }
-takes = { fish = 2.1, salt = 0.35 }
-hours = { tending = 32, hauling = 4 }
-craft = "servant"
-at_home = true
-wears = { barrels_boxes = 0.04 }
-days = 25
-mark = "unchecked"
-source = "herring gutted at 40 a minute and packed in salt, cod split, salted and dried on racks; the brine is lost"
+marks = { serves = "worked_out" }
+source = "salt herring, klipfish and stockfish: what is in two tonnes of fish and a little more as it is landed. How it is made: keeping.toml"
 
 [[recipe]]
 key = "preserved_meat.curing_house"
@@ -1441,99 +1448,7 @@ bought_for = "table"
 common = 1880
 wikipedia = "Canning"
 mark = "unchecked"
-source = "weighed with its tin, an eighth of the whole; 900 kcal a kilogram"
-
-[[recipe]]
-key = "canned_food.hand"
-makes = { canned_food = 1.0 }
-takes = { meat = 0.4, vegetables = 0.35, sheet_tinplate = 0.17, tin = 0.004, salt = 0.01 }
-hours = { tending = 260, judging = 4 }
-moves = [{ tonnes = 2.2, along_m = 40, up_m = 1 }]
-craft = "smith"
-heat_mj = 9000
-heat_c = 115
-plant = "cannery"
-runs_a_year = 250
-campaign_months = 3
-water_m3 = 1.5
-days = 1
-knows = ["canning"]
-mark = "unchecked"
-source = "tins cut, soldered, filled through a hole and sealed, some ten an hour for a tinsmith; for ships and armies. Broth makes up the weight. Campaign: six weeks to three months at best in most works that put up fruit and greens, most of it from July to September (Children in Fruit and Vegetable Canneries, a survey in seven states, U.S. Children's Bureau Publication 198, p. 4 and 5)"
-
-[[recipe]]
-key = "canned_food.glass"
-makes = { canned_food = 1.0 }
-takes = { fruit = 0.35, vegetables = 0.3, sugar = 0.06, bottles = 0.32 }
-hours = { tending = 130, judging = 2 }
-craft = "cook"
-heat_mj = 8000
-heat_c = 100
-plant = "cannery"
-runs_a_year = 400
-campaign_months = 3
-wears = { natural_rubber = 0.001 }
-water_m3 = 1
-knows = ["canning"]
-instead = { natural_rubber = { takes = { beeswax = 0.0015 } } }
-mark = "unchecked"
-source = "Appert's way, in jars; for a region without tin. Campaign: as canned_food.hand"
-
-[[recipe]]
-key = "canned_food.line"
-makes = { canned_food = 1.0 }
-takes = { vegetables = 0.5, meat = 0.22, sheet_tinplate = 0.125, salt = 0.01, sugar = 0.015 }
-hours = { tending = 32, judging = 0.8 }
-moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
-craft = "machine_hand"
-heat_mj = 4000
-heat_c = 121
-power_kwh = 45
-plant = "cannery"
-runs_a_year = 2000
-campaign_months = 3
-wears = { cardboard = 0.02 }
-water_m3 = 6
-knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
-mark = "unchecked"
-source = "tins folded by machine, cooked under pressure; from memory of about 1910, half of the hands peeling and cutting. Campaign: as canned_food.hand"
-
-[[recipe]]
-key = "canned_food.fish"
-makes = { canned_food = 1.0 }
-takes = { fish = 1.1, vegetable_oil = 0.1, sheet_tinplate = 0.15, salt = 0.02 }
-hours = { tending = 45, judging = 0.8 }
-moves = [{ tonnes = 2.4, along_m = 80, up_m = 2 }]
-craft = "machine_hand"
-heat_mj = 4000
-heat_c = 121
-power_kwh = 45
-plant = "cannery"
-runs_a_year = 2000
-wears = { cardboard = 0.02 }
-water_m3 = 6
-knows = ["canning", "high_pressure_engine", "machine_shop", "germ_theory"]
-mark = "unchecked"
-source = "sardines and salmon; a third of the fish is heads and bones"
-
-[[recipe]]
-key = "canned_food.quick_line"
-makes = { canned_food = 1.0 }
-takes = { vegetables = 0.5, meat = 0.2, sheet_tinplate = 0.09, salt = 0.01, sugar = 0.015, vegetable_oil = 0.01 }
-hours = { tending = 7, judging = 0.3 }
-moves = [{ tonnes = 2.2, along_m = 80, up_m = 2 }]
-craft = "machine_hand"
-heat_mj = 2500
-heat_c = 125
-power_kwh = 110
-plant = "cannery"
-runs_a_year = 8000
-campaign_months = 3
-wears = { cardboard = 0.015 }
-water_m3 = 5
-knows = ["canning", "germ_theory", "induction_motor", "moving_line", "forklift_pallet"]
-mark = "unchecked"
-source = "several hundred tins a minute, peeled by steam; from memory of about 1970. Sauce makes up the weight. Campaign: as canned_food.hand"
+source = "stews and fish, weighed with their tin, an eighth of the whole; 900 kcal a kilogram. How it is made: keeping.toml"
 
 [[good]]
 key = "frozen_food"
@@ -1606,7 +1521,6 @@ key = "sugar_beet"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 90
 travels = "loose"
 wikipedia = "Sugar beet"
 mark = "unchecked"

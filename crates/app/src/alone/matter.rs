@@ -31,6 +31,8 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --food           million kilocalories in a measure of each good: in a kitchen with a quern and a fire, and
                    when mills, presses and sugar houses have done their part; and what a hectare of each crop
                    leaves by each of the two
+  --keeps          how many days food keeps: fresh by what it is made of; laid open and shut
+                   away at so many degrees; and for whatever is made to keep how it is made, and in what
   --stuck          what cannot be begun, those goods first on which most others hang, and
                    what the nearest way to each lacks; with --year only by what is known then
   --late YEARS     goods that can be made only after history had them common, and ways that
@@ -75,6 +77,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let of = args.text("of")?;
     let (costs, stuck, all, strict) = (args.flag("costs"), args.flag("stuck"), args.flag("all"), args.flag("strict"));
     let (hangs_on, who, real, food) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"), args.flag("food"));
+    let keeps = args.flag("keeps");
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     let made_of = args.flag("made-of");
     args.done()?;
@@ -106,6 +109,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     if food {
         on_the_table(facts);
+        return Ok(());
+    }
+    if keeps {
+        keeping(&physics, facts, year.unwrap_or(i32::MAX));
         return Ok(());
     }
     if hangs_on {
@@ -369,5 +376,30 @@ fn in_hours(facts: &Catalogue, years: Vec<i32>, of: &[GoodId]) {
     for id in of {
         let cells: String = costs.iter().map(|c| c[*id].map_or(format!("{:>11}", "·"), |h| if h >= 100.0 { format!("{h:>11.0}") } else { format!("{h:>11.3}") })).collect();
         println!("{:<26}{cells}", facts.goods[*id].name);
+    }
+}
+
+/// What the rule of keeping comes to (`matter::keeping`).
+fn keeping(physics: &matter::Physics, facts: &Catalogue, year: i32) {
+    const DEGREES: [f64; 6] = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0];
+    let (fresh, dead) = matter::keeps(physics, &DEGREES);
+    println!("FRESH FOOD. Days until half of it is gone where such a thing is kept; how damp the air is that would not dry it, and how sour it is\n");
+    println!("  {:<20}{:>8}{:>8}{:>8}", "", "days", "damp", "pH");
+    for k in &fresh { println!("  {:<20}{:>8.1}{:>8.3}{:>8.1}", k.what, k.days, k.damp, k.sour); }
+    println!("\nTHE SAME CUT OPEN, or dead: days at so many degrees, with air and shut away from it\n");
+    println!("  {:<20}{}", "", DEGREES.map(|c| format!("{:>14}", format!("{c:.0} C"))).concat());
+    let days = |x: f64| if x < 9_999.0 { format!("{x:.1}") } else { "ever".to_string() };
+    for (what, row) in &dead { println!("  {what:<20}{}", row.iter().map(|[open, shut]| format!("{:>14}", format!("{} {}", days(*open), days(*shut)))).collect::<String>()); }
+    println!("\nWHAT IS MADE TO KEEP, with what is known by {year}\n");
+    let hours = matter::ways_in_hours(facts, &known_by(facts, year), &terms());
+    for good in &physics.facts.keeping {
+        let Some(id) = facts.good(&good.key) else { continue };
+        println!("  {}: half of it still good after {:.0} days", good.key, (0.5f64).ln() / (1.0 - facts.goods[id].spoils_a_day).ln());
+        for r in &facts.find.made_by[id] {
+            let one = &facts.recipes[*r];
+            let bill = |list: &[(GoodId, f64)]| list.iter().map(|(g, n)| format!("{} {n:.3}", facts.goods[*g].name)).collect::<Vec<_>>().join(", ");
+            let all: Vec<(GoodId, f64)> = one.takes.iter().chain(&one.wears).copied().collect();
+            println!("    {:<62}{:>9}  {}; {:.0} MJ, {:.0} hours", one.name.split_once('.').map_or(one.name.as_str(), |n| n.1), hours[*r].map_or("-".to_string(), |h| format!("{h:.0} h")), bill(&all), one.heat_mj, one.hours.iter().map(|h| h.hours).sum::<f64>());
+        }
     }
 }

@@ -52,6 +52,10 @@ pub fn standing(file: &File) -> Standing {
         sift(&mut file.crop, &mut set_aside, |c, lost| crop(c, &names, lost));
         sift(&mut file.herd, &mut set_aside, |h, lost| herd(h, &names, lost));
         sift(&mut file.plant, &mut set_aside, |p, lost| plant(p, &names, lost));
+        sift(&mut file.food, &mut set_aside, |f, _| food(f, &names));
+        sift(&mut file.vessel, &mut set_aside, |v, _| vessel(v, &names));
+        sift(&mut file.bench, &mut set_aside, |b, lost| bench(b, &names, lost));
+        sift(&mut file.keeping, &mut set_aside, |k, lost| keeping(k, &names, lost));
         no_rings(&mut file, &mut set_aside);
         // Each round that finds anything takes something out, so there is an end to it.
         if set_aside.len() == before {
@@ -102,6 +106,9 @@ impl Names {
             keys(&file.want),
             keys(&file.idea),
             keys(&file.way),
+            keys(&file.food),
+            keys(&file.vessel),
+            keys(&file.bench),
         ]))
     }
 
@@ -601,6 +608,50 @@ fn plant(p: &mut raw::Plant, names: &Names, lost: &mut Vec<String>) -> Stands {
         lost.push(format!("its flowers in month {month}: there are twelve"));
     }
     Ok(())
+}
+
+// ---------------------------------------------------------------- food that keeps
+
+fn food(f: &raw::Food, names: &Names) -> Stands {
+    names.need("good", [&f.key])?;
+    none_below(&[("lives_days", f.lives_days), ("ready_hours", f.ready_hours)])?;
+    let shares = [f.water, f.sugar, f.salt, f.dry, f.trims];
+    if shares.iter().any(|x| !(0.0..1.0).contains(x)) || f.water <= 0.0 || f.water + f.sugar + f.salt + f.dry > 1.0 { return Err("what is in it are no shares of it".to_string()); }
+    Ok(())
+}
+
+fn vessel(v: &raw::Vessel, names: &Names) -> Stands {
+    names.need("good", v.takes.keys().chain(v.wears.keys()))?;
+    names.need("idea", &v.knows)?;
+    bill("takes", &v.takes)?;
+    bill("wears", &v.wears)?;
+    none_below(&[("hours", v.hours), ("shut_days", v.shut_days), ("mice", v.mice)])?;
+    if v.mice < 1.0 { Ok(()) } else { Err("mice cannot have more than all of it".to_string()) }
+}
+
+fn bench(b: &mut raw::Bench, names: &Names, lost: &mut Vec<String>) -> Stands {
+    names.craft(&mut b.craft, lost);
+    names.need("build", &b.plant)?;
+    names.need("good", b.wears.keys())?;
+    names.need("idea", &b.knows)?;
+    names.keep("vessel", &mut b.fills, "what it fills,", lost);
+    none_below(&[("hands", b.hands), ("judging", b.judging), ("boils_mj", b.boils_mj), ("stirs_hours", b.stirs_hours), ("bath_mj", b.bath_mj), ("power_kwh", b.power_kwh), ("days", b.days)])?;
+    if b.plant.is_some() && b.plant_hours <= 0.0 { Err("it never says how many hours are worked in its plant".to_string()) } else { Ok(()) }
+}
+
+/// What goes in without an entry under `food` is taken for something that keeps by itself: sugar, oil.
+fn keeping(k: &mut raw::Keeping, names: &Names, lost: &mut Vec<String>) -> Stands {
+    names.need("good", [&k.key])?;
+    k.of.retain(|of| {
+        let stands = !of.is_empty() && of.values().all(|n| *n > 0.0) && of.keys().all(|key| names.has("good", key));
+        if !stands { lost.push(format!("one of what it is made of, {}: not all of that is a good", of.keys().cloned().collect::<Vec<_>>().join(" and "))); }
+        stands
+    });
+    for way in &mut k.ways { names.keep("vessel", &mut way.vessels, "its vessel", lost); }
+    k.ways.retain(|way| !way.by.is_empty() && !way.vessels.is_empty());
+    names.keep("bench", &mut k.benches, "its bench", lost);
+    names.need("idea", &k.knows)?;
+    if k.of.is_empty() || k.ways.is_empty() || k.benches.is_empty() || k.liked <= 0.0 { Err("nothing is left of it".to_string()) } else { Ok(()) }
 }
 
 // ---------------------------------------------------------------- rings

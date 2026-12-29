@@ -85,7 +85,7 @@ fn ways(world: &World, facts: &facts::Catalogue) -> BTreeMap<String, Vec<f64>> {
         for (name, x) in world.thinks(Party::Farms(t)) {
             let Some(rest) = name.strip_prefix("account.") else { continue };
             // The longest name of a way first: `reaped.own.wheat` is not `reaped` of an `own.wheat`.
-            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "churned", "made_up"] {
+            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "bucket", "churned", "made_up"] {
                 if let Some(g) = rest.strip_prefix(way).and_then(|r| r.strip_prefix('.')).and_then(|n| by_name.get(n)) {
                     out.entry(way.to_string()).or_insert_with(|| vec![0.0; facts.goods.len()])[g.index()] += x;
                     break;
@@ -506,7 +506,7 @@ fn people(facts: &facts::Catalogue, food: &[f64], kinds: &[Option<usize>], list:
 /// Each good over the whole time.
 fn goods(facts: &facts::Catalogue, food: &[f64], begins: &Lies, list: &[Month], first: f64) {
     for (from, to) in (0..list.len()).step_by(12).map(|n| (n, (n + 12).min(list.len()))) {
-        println!("\nEACH GOOD, {} to {}, thousand million kilocalories: lay there > lies there; and what came and went", list[from].name, list[to - 1].name);
+        println!("\nEACH GOOD, {} to {}, thousand million kilocalories: lay there > lies there; and what came and went (bucket: of what spoiled, that which beasts still ate)", list[from].name, list[to - 1].name);
         let mut rows: Vec<(f64, String)> = Vec::new();
         for (g, good) in facts.goods.iter().filter(|(g, _)| food[g.index()] > 0.0) {
             let k = food[g.index()] / 1000.0;

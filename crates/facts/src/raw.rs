@@ -43,6 +43,11 @@ pub struct File {
     pub herd: Vec<Herd>,
     pub plant: Vec<Plant>,
     pub animal: Vec<Animal>,
+    pub rot: Vec<Rot>,
+    pub food: Vec<Food>,
+    pub vessel: Vec<Vessel>,
+    pub bench: Vec<Bench>,
+    pub keeping: Vec<Keeping>,
 }
 
 // ---------------------------------------------------------------- nature
@@ -356,6 +361,169 @@ pub enum ProcessKind {
     Distilling,
     Firing,
     Growing,
+}
+
+// ---------------------------------------------------------------- food that goes bad, and what keeps it
+//
+// How long a food keeps follows from what it is, what was done to it and what it lies in (design page 6, *Food that keeps*). The sums are
+// `matter::keeping`'s; here stands what they are done with.
+
+/// A kind of life that lives on food. How fast it grows goes by the square of how much wetter and of how much warmer it has it than the least it can
+/// do with, and by how sour the food is.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Rot {
+    pub key: String,
+    /// How often it doubles in a day where everything is as it likes it best.
+    pub doubles_a_day: f64,
+    /// The driest food on which it still grows, by the damp of the air that such a food neither wets nor dries: 1 is water, 0.75 a brine that takes no more salt.
+    pub damp: f64,
+    /// How sour a food may be, how it is liked best, and how little sour it may be, by the chemist's scale (pH: lemons 2, meat 6).
+    pub sour: [f64; 3],
+    /// Degrees at which it stands still, and at which it grows best.
+    pub warm_c: [f64; 2],
+    /// It wants air.
+    pub air: bool,
+    /// It lives on sugar.
+    pub sugar: bool,
+    pub mark: Mark,
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// What a food is as it is reaped, killed or landed, as far as it says how long that keeps. A good with such an entry has its days from the rule, whatever
+/// stands in its own.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Food {
+    /// The key of the good.
+    pub key: String,
+    /// Shares of its weight. `salt` counts all that is dissolved in it and is no sugar, as so much salt.
+    pub water: f64,
+    pub sugar: f64,
+    pub salt: f64,
+    /// Of what else is dry in it, what holds water as flour does: starch, fibre, lean meat, and no fat and no bone.
+    pub dry: f64,
+    pub sour: f64,
+    /// While it is whole it lives, and what lives does not rot: days until half of it is gone where it has it as cool as it bears it, and how cool that is. An apple, a turnip,
+    /// an egg. Nought: it is dead.
+    pub lives_days: f64,
+    pub lives_c: f64,
+    /// How warm it is where such a thing is kept. Nought: a cellar.
+    pub lies_c: f64,
+    /// What is cut away before it goes into a pot, as a share: cores, pods, heads and guts.
+    pub trims: f64,
+    /// Hours of hands until a tonne of it is ready for the pot.
+    pub ready_hours: f64,
+    /// It comes all at once, and whoever works it up is at it for so many months ([`Recipe::campaign_months`]).
+    pub campaign_months: f64,
+    pub mark: Mark,
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// What food is kept in. Amounts are for a tonne of what is in it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Vessel {
+    pub key: String,
+    /// What goes away with the food, and what is only worn.
+    pub takes: Bill,
+    pub wears: Bill,
+    /// Hours of hands: filling, tying down, corking, soldering.
+    pub hours: f64,
+    /// Air comes to what is in it, and the damp of the loft with it.
+    pub open: bool,
+    /// Days until half of them have let in air, and what lives on food with it. Nought: they never kept it out.
+    pub shut_days: f64,
+    /// It can be boiled when it is shut.
+    pub boils: bool,
+    /// What mice, mites and moths have of it in a year, as a share.
+    pub mice: f64,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// Where food is made to keep, and how many hands that saves.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Bench {
+    pub key: String,
+    /// Whose work it is.
+    pub craft: Option<String>,
+    /// The plant it is done in, and how many hours are worked in one of size 1 in a year. Left out: at home.
+    pub plant: Option<String>,
+    pub plant_hours: f64,
+    /// Of the hours that hands need, those that are left.
+    pub hands: f64,
+    /// Hours of whoever sees to it, beside each of those.
+    pub judging: f64,
+    /// Megajoules to boil off a tonne of water, hours of stirring meanwhile, and megajoules to heat a tonne of closed vessels through.
+    pub boils_mj: f64,
+    pub stirs_hours: f64,
+    pub bath_mj: f64,
+    /// Kilowatt hours for a tonne.
+    pub power_kwh: f64,
+    /// It gets closed vessels hotter than water boils.
+    pub hotter: bool,
+    /// The vessels that can be filled and closed there.
+    pub fills: Vec<String>,
+    /// Days from the first step to the last, where it does not wait for what salt and smoke take by themselves.
+    pub days: f64,
+    pub wears: Bill,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// Something that is made so that it keeps: what of, and in which ways. `matter` tries each of them in each vessel on each bench, finds how far it has to be dried, boiled down or salted
+/// there to keep for as long as its good asks (`half_spoiled_days`), and writes a recipe for each that can do it.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Keeping {
+    /// The key of the good that comes of it.
+    pub key: String,
+    /// What goes in, each a mixture by weight. How much of it makes one measure follows from what people like in both (`bought_for`).
+    pub of: Vec<Bill>,
+    /// What is done to it, and what it is put into then.
+    pub ways: Vec<KeptWay>,
+    pub benches: Vec<String>,
+    /// How well what was fresh is liked when it has been kept, beside what it was. Sugar and fat stay what they are.
+    pub liked: f64,
+    pub knows: Vec<String>,
+    pub mark: Mark,
+    pub marks: BTreeMap<String, Mark>,
+    pub source: String,
+}
+
+/// Some steps, one after another, and the vessels that do for what comes of them.
+#[derive(Clone, Debug, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct KeptWay {
+    pub by: Vec<KeptBy>,
+    pub vessels: Vec<String>,
+}
+
+/// What can be done to a food so that it keeps.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeptBy {
+    /// The sun, the wind and the oven after the bread take water from it.
+    Dry,
+    /// So does the smoke over a fire, and what wants air does not grow on it for a while.
+    Smoke,
+    /// Boiled down in an open pan.
+    Boil,
+    /// A pound of sugar to a pound of fruit.
+    Sugar,
+    Salt,
+    /// A little salt, and it sours by itself.
+    Sour,
+    /// Shut into its vessel and boiled in it.
+    Shut,
 }
 
 // ---------------------------------------------------------------- made things
