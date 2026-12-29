@@ -401,6 +401,11 @@ impl Works {
                 let Some(project) = c.project else { continue };
                 let Some(line) = look.board.projects.get(project) else { continue };
                 let stands = line.state == ProjectState::Stopped && c.halted;
+                // Or it stands still because there is no coin to go on with, and nobody has come with any.
+                if line.state == ProjectState::Stopped && !c.halted && look.day.years_since(c.since) > look.given(&given::HALF_BUILT) {
+                    tray.call(Call::Halt { project, how: Halt::GiveUp, why: Said::new("works.closed.no_coin") });
+                    continue;
+                }
                 if !(stands || line.state == ProjectState::Rising) || look.day - c.since < 180 { continue; }
                 let r = &look.facts.recipes[c.recipe];
                 if r.main() != w.good && goes_into(r.main()) { continue; }
@@ -416,7 +421,12 @@ impl Works {
                 let f = &self.firms[w.firm];
                 let hopes = self.hopes_of(look, &f.temper, f.home, board::LivesOn::Business, Some(w.firm), key_of(&look.facts.goods[r.main()].family));
                 let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 }) * hopes;
-                if price <= 0.0 { continue; }
+                // What has stood half built for years, and is still not worth going on with, is given up: the stones are sold, and what coin is left goes home.
+                let mut gives_up = || if stands && look.day.years_since(c.since) > look.given(&given::HALF_BUILT) {
+                    let why = Said::new("works.why.no_longer_pays").with(Arg::Good(r.main())).with(Arg::Price(Price::from_f64(price))).with(Arg::Price(Price::from_f64(run.each)));
+                    tray.call(Call::Halt { project, how: Halt::GiveUp, why });
+                };
+                if price <= 0.0 { gives_up(); continue; }
                 let cart = w.road.tonne * sums::load_by_town(look, w.town, w.at, &r.makes, &run.takes) / r.makes[0].1;
                 // And whoever counts on others to dig counts on them until it stands.
                 let counts_on = w.origin.is_some_and(|o| o.daring.counts_on.is_some_and(|g| run.takes.iter().any(|t| t.0 == g)));
@@ -430,6 +440,7 @@ impl Works {
                 } else if worth > still * 1.1 && stands {
                     ("works.why.go_on", Halt::GoOn)
                 } else {
+                    gives_up();
                     continue;
                 };
                 let why = Said::new(word).with(Arg::Good(r.main())).with(Arg::Price(Price::from_f64(price))).with(Arg::Price(Price::from_f64(run.each)));

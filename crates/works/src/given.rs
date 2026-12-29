@@ -157,6 +157,8 @@ base::givens! { pub GIVENS:
     /// The part of what it could do under which a plant that makes a loss is given up, and the years that its owner gives it before that.
     HARDLY_TURNS = 0.1, "share", Chosen, "a guess: half a day a week";
     GIVEN_TIME = 2.0, "years", Chosen, "a guess: the first year is always bad";
+    /// Years from its first day after which a plant that was stopped half built is given up, if it is still not worth what it lacks.
+    HALF_BUILT = 3.0, "years", Chosen, "a guess: frost has been in the walls for two winters";
     /// Years after which the bench of a small shop that stands cold is cleared.
     SMALL_CLEARED = 2.0, "years", Chosen, "a guess: it stands in a hired room, and the rent falls due";
     /// How far the price has to be over the cost of a run before a cold plant is lit again.
