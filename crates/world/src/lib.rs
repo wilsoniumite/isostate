@@ -337,6 +337,8 @@ impl World {
     pub fn walks_out(&self, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { self.parts.building.walks_out(&look!(self), kind, towns) }
     /// How each company for ways stands ([`building::Building::how_companies_stand`]).
     pub fn way_companies_stand(&self) -> Vec<building::CompanyTold> { self.parts.building.how_companies_stand(&look!(self)) }
+    /// In a trial: what goes between the towns has gone there for a year ([`building::Building::take_loads_as_known`]).
+    pub fn take_loads_as_known(&mut self) { self.parts.building.take_loads_as_known(); }
     /// Lines that were walked, and companies that were founded for ways, since the first day ([`building::Building::walked`], [`building::Building::ventures`]).
     pub fn lines_walked(&self) -> Vec<(WayKindId, Day, EndOfIt)> { self.parts.building.walked().collect() }
     pub fn way_companies(&self) -> Vec<(WayKindId, Day, bool, usize, Day)> { self.parts.building.ventures().collect() }

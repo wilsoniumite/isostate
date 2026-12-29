@@ -386,6 +386,8 @@ impl Trial {
     pub fn morning(&mut self, world: &mut World) -> Vec<Edit> {
         let day = world.today() + 1;
         self.fair.open(world);
+        // Nobody waits here until a year of it has been seen.
+        if !self.begun { world.take_loads_as_known(); }
         let (facts, board) = (world.facts().clone(), world.board());
         let towns: Vec<(TownId, f64)> = board.towns_alive().map(|(t, l)| (t, l.everybody().max(200) as f64)).collect();
         let mut out = Vec::new();

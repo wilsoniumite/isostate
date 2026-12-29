@@ -19,9 +19,16 @@ use ways::Rate;
 pub struct Went { pub a: TownId, pub b: TownId, pub good: GoodId, pub tonnes: f32, pub coin: f32 }
 
 /// What went between every two towns that trade, good by good, in the last year, sorted, and moved on once a month. On the first day it is what the plan of an old
-/// country has going between them in a year.
+/// country has going between them in a year. Nobody has seen that go: it says what the roads of old were laid for, and no company is founded on it ([`Traffic::is_known`]).
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub struct Traffic(pub Vec<Went>);
+pub struct Traffic {
+    went: Vec<Went>,
+    /// How many months of it somebody has seen go, up to a year.
+    seen: u8,
+}
+
+/// Months that make a year of loads.
+const YEAR: u8 = 12;
 
 impl Traffic {
     /// What went in the last month, as if it did so all the year round.
@@ -32,14 +39,23 @@ impl Traffic {
 
     /// Another month has gone by, and what went in it takes the place of a twelfth of the year. The merchants tell only of the last month, and
     /// twelve of these are no year: droves of buffaloes and cattle that went by in one month, 48,000 tonnes a year if they had gone on, were what a railway was
-    /// drawn up on for forty.
+    /// drawn up on for forty. Until a year has been seen each month counts as much as every other, and what was supposed before the first of them as much as one.
     pub fn a_month_on(&mut self, look: &Look) {
-        const MONTH: f32 = 1.0 / 12.0;
+        self.seen = (self.seen + 1).min(YEAR);
+        let month = 1.0 / (self.seen + 1).min(YEAR) as f32;
         let part = |w: &Went, of: f32| Went { tonnes: w.tonnes * of, coin: w.coin * of, ..*w };
-        self.0 = Traffic::by_good(self.0.iter().map(|w| part(w, 1.0 - MONTH)).chain(Traffic::last_month(look).iter().map(|w| part(w, MONTH))).collect());
+        self.went = Traffic::by_good(self.went.iter().map(|w| part(w, 1.0 - month)).chain(Traffic::last_month(look).iter().map(|w| part(w, month))).collect());
         // What has shrunk to a sack is no trade any more. What weighs nothing went by a wire.
-        self.0.retain(|w| w.tonnes > 0.05 || w.tonnes < -0.05);
+        self.went.retain(|w| w.tonnes > 0.05 || w.tonnes < -0.05);
     }
+
+    /// Has a whole year of it been seen? Whoever lays a line for forty years waits for that. By the plan of the first day 31,000 tonnes of fruit a year went seventy
+    /// kilometres to a town where it was no dearer; a canal was begun in the sixth week on loads like these, and a year later hardly any of them went.
+    pub fn is_known(&self) -> bool { self.seen >= YEAR }
+    /// What a trial has going there every day has gone there for a year as far as anybody is concerned.
+    pub fn take_as_known(&mut self) { self.seen = YEAR; }
+    /// For the years before the first day: what is supposed to have gone.
+    pub fn supposed(went: Vec<Went>) -> Traffic { Traffic { went, seen: 0 } }
 
     /// One row for each good between each two towns, sorted.
     pub fn by_good(mut all: Vec<Went>) -> Vec<Went> {
@@ -58,16 +74,16 @@ impl Traffic {
     /// Everything between two towns.
     pub fn between(&self, a: TownId, b: TownId) -> &[Went] {
         let (a, b) = (a.min(b), a.max(b));
-        let from = self.0.partition_point(|w| (w.a, w.b) < (a, b));
-        &self.0[from..from + self.0[from..].partition_point(|w| (w.a, w.b) == (a, b))]
+        let from = self.went.partition_point(|w| (w.a, w.b) < (a, b));
+        &self.went[from..from + self.went[from..].partition_point(|w| (w.a, w.b) == (a, b))]
     }
 
     /// Any two towns that trade, with all the tonnes between them.
-    pub fn pairs(&self) -> impl Iterator<Item = (TownId, TownId, f64)> + '_ { self.0.chunk_by(|x, y| (x.a, x.b) == (y.a, y.b)).map(|c| (c[0].a, c[0].b, c.iter().map(|w| w.tonnes as f64).sum())) }
+    pub fn pairs(&self) -> impl Iterator<Item = (TownId, TownId, f64)> + '_ { self.went.chunk_by(|x, y| (x.a, x.b) == (y.a, y.b)).map(|c| (c[0].a, c[0].b, c.iter().map(|w| w.tonnes as f64).sum())) }
 
     /// The same as whoever has only the board sees it.
-    pub fn on_the_board(look: &Look) -> Traffic { Traffic(look.board.goes_between.iter().map(|g| Went { a: g.towns[0], b: g.towns[1], good: g.good, tonnes: g.tonnes, coin: g.coin }).collect()) }
-    pub fn lines(&self) -> impl Iterator<Item = board::GoesBetween> { self.0.iter().map(|w| board::GoesBetween { towns: [w.a, w.b], good: w.good, tonnes: w.tonnes, coin: w.coin }) }
+    pub fn on_the_board(look: &Look) -> Traffic { Traffic { went: look.board.goes_between.iter().map(|g| Went { a: g.towns[0], b: g.towns[1], good: g.good, tonnes: g.tonnes, coin: g.coin }).collect(), seen: YEAR } }
+    pub fn lines(&self) -> impl Iterator<Item = board::GoesBetween> { self.went.iter().map(|w| board::GoesBetween { towns: [w.a, w.b], good: w.good, tonnes: w.tonnes, coin: w.coin }) }
 }
 
 /// Tonnes and pounds of all that is told of, as far as a medium takes it.

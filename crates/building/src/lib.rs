@@ -265,6 +265,8 @@ impl Building {
 
     /// What somebody would find who walked a line between two towns today ([`promote::walk_out`]).
     pub fn walks_out(&self, look: &Look, kind: WayKindId, towns: [TownId; 2]) -> Option<(f64, f64, f64, f64, EndOfIt)> { promote::walk_out(self, look, kind, towns) }
+    /// In a trial: what goes between the towns has gone there for a year ([`Traffic::take_as_known`]).
+    pub fn take_loads_as_known(&mut self) { self.traffic.take_as_known(); }
     /// Every line that somebody ever went out to look for, by its kind: the last day on which one between these two ends was walked, and what came of it.
     pub fn walked(&self) -> impl Iterator<Item = (WayKindId, Day, EndOfIt)> + '_ { self.looked.iter().map(|(k, l)| (k.2, l.asked.day, l.end)) }
     /// Every company that ever set out to lay a way: of which kind, since when, whether it has folded, how many ways are its own, and the day on which it last asked for anything.
@@ -338,8 +340,9 @@ impl Building {
     }
 
     /// Towns whose day it is look for lines, all at the same time, and what they found is
-    /// taken on one after another.
+    /// taken on one after another. Not before somebody has seen a year of loads go.
     fn look_for_lines(&mut self, look: &Look, tray: &mut Tray) {
+        if !self.traffic.is_known() { return; }
         let today: Vec<TownId> = look.board.towns_alive().filter(|(_, t)| look.turn(t.key, 365, "a line worth laying")).map(|t| t.0).collect();
         let me = &*self;
         let found: Vec<promote::Found> = today.par_iter().map(|t| me.promote(look, *t, None)).collect();

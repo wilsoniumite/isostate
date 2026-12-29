@@ -136,7 +136,7 @@ impl Building {
         if since.done { return !self.joins.is_empty() && since.waited < PATIENT && { since.waited += 1; true }; }
         since.waited = 0;
         let scale = since.scale() as f32;
-        self.traffic = Traffic(since.went.iter().map(|w| Went { tonnes: w.tonnes * scale, coin: w.coin * scale, ..*w }).collect());
+        self.traffic = Traffic::supposed(since.went.iter().map(|w| Went { tonnes: w.tonnes * scale, coin: w.coin * scale, ..*w }).collect());
         if since.only_quays {
             if !self.quays_of_old(look, since, tray) { since.done = true; }
             return true;
