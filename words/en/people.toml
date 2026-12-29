@@ -35,7 +35,7 @@
 # {0} the good, {1} the town
 "people.first_made" = "The first {0} made and sold in {1}"
 # {0} the price
-"people.first_made.by_hand" = "By hand, at a kitchen table, for {0} each"
+"people.first_made.by_hand" = "Made by hand in somebody's own workshop, for {0} each"
 # {0} people, {1} the town
 "people.by_hand.came" = "{0} people came to {1}, by your hand"
 "people.by_hand.left" = "{0} people left {1}, by your hand"

@@ -27,6 +27,7 @@
 //! | `held` | families who work ground of their own: who holds what, and how it changes hands |
 //! | `places` | promises of work, parted when land goes to another market |
 //! | `week` | the town's week: prices, work to come, what to send for |
+//! | `teams` | with what each kind of work is done, and which beasts and machines are bought for it: one sum |
 //! | `taking` | what is new on the land, and which tracts have taken to it; who farms by what |
 //! | `breed` | whether a grown young beast stays in the herd or is sold |
 //! | `feed` | what a beast is worth its corn for, and how much of it is kept back |
@@ -99,6 +100,7 @@ mod sky;
 mod soil;
 mod takes;
 mod taking;
+mod teams;
 mod tools;
 mod town;
 mod week;
@@ -544,7 +546,7 @@ impl Part for Fields {
             if !sound || self.farms.get(*i as usize).is_none_or(|f| f.gone) { out.push(format!("fields: of the ground that is being broken on tract {i} more work is left than it takes, or the tract is gone: {list:?}")); }
         }
         for (t, tf) in self.towns.iter().enumerate().filter(|(_, t)| t.alive) {
-            let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).all(|x| x.is_finite() && *x >= 0.0);
+            let sound = tf.prices.iter().chain(&tf.ripe).chain(&tf.ricks).chain(&tf.gate).chain(&tf.pens).chain(&tf.hold).chain(&tf.held_at).chain(&tf.pays).chain(tf.tools.iter().chain(&tf.olds).flat_map(|t| [&t.cost, &t.worth])).all(|x| x.is_finite() && *x >= 0.0);
             if !sound { out.push(format!("fields: the farms of town {t} hold a number that is none")); }
             let ones = [("what winter fodder carries", tf.winters.carries), ("what is lent for the winter", tf.winters.lent), ("what beasts find", tf.winters.finds), ("what guests graze", tf.winters.visited), ("what is let", tf.let_share)];
             let of_each = tf.rears.iter().map(|x| ("the young that are reared", *x)).chain(tf.churned.iter().map(|x| ("the milk that is churned", *x)));

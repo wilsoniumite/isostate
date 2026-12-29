@@ -65,7 +65,7 @@ impl World {
         let (books, gone) = (&self.books, self.gone());
         let [purses, stores, promises] = books.rows();
         let mut c = Counts { towns: self.board.towns_alive().count(), living: living(&self.board) + self.parts.trade.there().len(), ..Counts::default() };
-        let mut add = |to: &mut Rows, gone: bool, empty: bool| {
+        let add = |to: &mut Rows, gone: bool, empty: bool| {
             to.stand += 1;
             to.gone += usize::from(gone);
             to.empty += usize::from(gone && empty);
