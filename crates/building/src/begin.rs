@@ -481,7 +481,6 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
 /// Another place for a project that was refused its first. False when there is none.
 pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
     let tries = p.ground.tries as i64;
-    let named = Named::of(look.facts);
     match &p.plan.what {
         ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
             let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };

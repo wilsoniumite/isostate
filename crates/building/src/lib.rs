@@ -285,7 +285,7 @@ impl Building {
                 project: c.under_way,
                 standing: c.standing,
                 list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
-                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners(look)]),
+                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners()]),
                 bill: p.map_or(c.next.as_ref().map_or(0.0, |l| l.cost), |p| p.bill),
                 spent: p.map_or(0.0, |p| p.spent.to_f64()),
                 done: p.map_or(0.0, |p| p.share_done()),
