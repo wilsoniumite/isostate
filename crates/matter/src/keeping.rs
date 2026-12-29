@@ -46,7 +46,7 @@ base::givens! { pub(crate) GIVENS:
     /// Megajoules of wood to smoke a tonne, as it is hung up.
     SMOKES_MJ = 3000.0, "MJ a tonne", Unchecked, "as was written for bacon at home, 4,000 for a tonne of it and 1.3 of meat, from memory";
     /// Hours of hanging it up, minding the fire and taking it down, for as much.
-    SMOKES_HOURS = 15.0, "hours a tonne", Chosen, "a guess: a quarter of the hours that a tonne of bacon takes at home";
+    SMOKES_HOURS = 5.0, "hours a tonne", Unchecked, "what is left of the 62 hours that were written for a tonne of bacon at home when its meat is cut, 40 hours a tonne, from memory";
     /// How sour a food has to be so that one boil in its vessel is enough. In all else something lives through that, and it is boiled for hours or under pressure.
     ONE_BOIL = 4.6, "pH", Unchecked, "from memory: the limit of all rules for canning since the 1920s";
     /// How many times as much fuel that takes. Under pressure too: it has to get hotter.
