@@ -19,6 +19,8 @@ base::givens! { pub GIVENS:
     LOOKS_ROUND_DAYS = 182.0, "days", Chosen, "a guess: twice a year";
     /// Days between two times that a group thinks about schools, trades and what it leaves.
     THINKS_DAYS = 365.0, "days", Chosen, "design page 2: large decisions about once a year";
+    /// People of one trade in one town, whatever their age, who have one purse between them. More than that have one for each ten years of birth.
+    OWN_PURSE = 400.0, "people", Chosen, "some eighty homes: with 300 a third of all groups went and 4 in 100 people were told more coarsely, with 1,000 half and 14 in 100";
     /// Grown people below which a group moves in with the next.
     FEW = 9.0, "people", Chosen, "half a dozen homes; smaller groups cost as much to reckon and say nothing";
     /// The same among those who live from a firm or an estate: three such homes are worth telling apart.

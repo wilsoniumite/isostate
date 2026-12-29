@@ -426,10 +426,19 @@ impl Group {
     pub fn open_for(&self, gates: &[u16]) -> f64 {
         gates.iter().fold(1.0, |open, g| f64::min(open, self.habits.gates[*g as usize] as f64))
     }
-    /// The mean age of its grown people.
-    pub fn mean_age(&self, now: f64) -> f64 {
-        now - (self.kind.born as f64 + BORN_WITHIN as f64 / 2.0)
+    /// The mean age of its grown people. By its name alone, as long as it has none.
+    pub fn mean_age(&self, now: f64) -> f64 { now - self.mean_birth().unwrap_or(self.kind.born as f64 + BORN_WITHIN as f64 / 2.0) }
+    fn mean_birth(&self) -> Option<f64> {
+        let (all, born) = self.grown.iter().fold((0.0, 0.0), |(all, born), c| { let n = (c.n[WOMEN] + c.n[MEN]) as f64; (all + n, born + n * (c.born as f64 + 0.5)) });
+        (all > 0.0).then(|| born / all)
     }
+    /// The part of its grown people who were born in these years or later.
+    pub fn born_from(&self, year: i16) -> f64 {
+        let n = |c: &Cell| (c.n[WOMEN] + c.n[MEN]) as f64;
+        self.grown.iter().filter(|c| c.born >= year).map(n).sum::<f64>() / self.grown.iter().map(n).sum::<f64>().max(1.0)
+    }
+    /// The ten years by which it ought to be called: those in which its people were born on the mean.
+    pub fn should_be_called(&self) -> i16 { self.mean_birth().map_or(self.kind.born, |b| decade(b as i16)) }
     /// Drops lines with nobody in them and joins children who are alike.
     pub fn tidy(&mut self) {
         self.grown.retain(|c| c.n != [0, 0]);

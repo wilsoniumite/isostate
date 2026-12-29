@@ -483,6 +483,8 @@ pub(crate) struct Out {
     pub going: Vec<Going>,
     /// Groups grown so small that they move in with the next.
     pub folds: Vec<GroupId>,
+    /// Those of one trade who are too few for a purse for each generation; and those whose people are of other years by now than their name says.
+    pub near: Vec<GroupId>,
     /// Which sickness has come to which town, and how bad.
     pub fevers: Vec<(TownId, usize, f64)>,
     /// Shops whose masters leave them.

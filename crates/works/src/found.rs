@@ -90,11 +90,12 @@ pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
             // Only on days on which somebody needs it: who has what, town by town.
             living.resize(look.board.towns.len(), Vec::new());
             for (id, g) in look.board.groups_alive() {
-                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, g.stakes as f64)); }
+                if g.gone.is_none() && g.town.index() < living.len() { living[g.town.index()].push((id, g.stakes as f64 * f64::from(g.women + g.men))); }
             }
         }
         let here = &living[town.index()];
-        // One with nothing saved founds nothing, however good the thought.
+        // One with nothing saved founds nothing, however good the thought. For each of its people by the root of what he has: by that of the whole purse the two halves of a group
+        // would have come forward half as often again as the group.
         let weights: Vec<f64> = here.iter().map(|(id, coin)| maths::sqrt(coin.max(0.0)) * eager(look, &look.board.groups[*id])).collect();
         for n in 0..many {
             if let Some(k) = luck.nth(n as i64).pick(&weights) {

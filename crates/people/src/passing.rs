@@ -87,6 +87,9 @@ pub(crate) struct SomeHouses {
 /// ([`crate::along`]).
 pub(crate) const EARNED: [usize; 3] = [WAGES, SALES, RELIEF];
 
+/// The part of the grown people of a group who have to be a generation younger than the dead, for these to have their heirs among them.
+pub(crate) const HAS_HEIRS: f64 = 0.15;
+
 impl Pass {
     /// Nobody and nothing yet, from a group whose people know and remember what they do.
     pub fn from(g: &Group, to: Kind, why: PassWhy) -> Pass {
@@ -309,7 +312,9 @@ impl People {
     /// Lets people join a group. `like` is the group they came from, whose habits a new
     /// group begins with.
     pub(crate) fn join(&mut self, look: &Look, kit: &Kit, p: &Pass, tray: &mut Tray) -> GroupId {
-        let id = self.find_or_open(look, kit, p.to, tray);
+        // Whoever comes along with his land finds a purse for each kind, as at home. All others live with the nearest generation of their trade as long as that is a few hundred people.
+        let theirs = if p.why == PassWhy::District { None } else { self.nearest_of_the_trade(look, p.to, None, p.heads()) };
+        let id = theirs.unwrap_or_else(|| self.find_or_open(look, kit, p.to, tray));
         if let Some(temper) = self.like_whom(p, id)
             && let Some(g) = self.group_mut(id)
         {
@@ -389,6 +394,8 @@ impl People {
     /// the same town that lives in the same way, else any younger one.
     fn heir(&self, kind: Kind, not: GroupId) -> Option<GroupId> {
         let town = self.towns.get(kind.town.index())?;
+        // In a small trade old and young have one purse, and what the old leave is in it already.
+        if self.group(not).is_some_and(|g| g.born_from(kind.born - GENERATION_DECADES / 3) >= HAS_HEIRS) { return None; }
         town.groups
             .iter()
             .filter(|g| g.id != not && g.kind.born > kind.born - GENERATION_DECADES && g.grown_ups() > 0 && g.kind.lives != LivesOn::Study)
@@ -419,6 +426,7 @@ impl People {
             for id in out.folds {
                 self.fold(look, id, tray);
             }
+            for id in out.near { self.moves_in(look, id, tray); }
             for (town, which, strength) in out.fevers {
                 let t = &mut self.towns[town.index()];
                 if let Some(f) = t.fevers.get_mut(which).filter(|f| f.now <= 0.0 && !t.gone) { f.now = strength; }
@@ -601,6 +609,30 @@ impl People {
         if let Some(into) = into {
             self.merge(look, id, into, tray);
         }
+    }
+
+    /// Of those in a town who live by one trade the generation that is nearest in years, if it and so many more are still too few for two purses. A cooper's trade of forty
+    /// people had six, one for each ten years of birth, and each of them went to every market, thought of houses and kept a larder of its own: half of all groups were such, and
+    /// had three in a hundred of the people. None where there is one of that very kind already.
+    fn nearest_of_the_trade(&self, look: &Look, kind: Kind, not: Option<GroupId>, heads: u32) -> Option<GroupId> {
+        if kind.lives == LivesOn::Study { return None; }
+        let groups = &self.towns.get(kind.town.index())?.groups;
+        let near = groups.iter().filter(|g| Some(g.id) != not && g.kind.lives == kind.lives && g.kind.trade == kind.trade && g.heads() > 0).min_by_key(|g| ((g.kind.born - kind.born).unsigned_abs(), g.id))?;
+        (near.kind != kind && ((near.heads() + heads) as f64) < look.given(&OWN_PURSE)).then_some(near.id)
+    }
+
+    /// A small group and the nearest generation of its trade become one, the smaller with the larger, and are called by the years in which most of them were born.
+    fn moves_in(&mut self, look: &Look, id: GroupId, tray: &mut Tray) {
+        let Some((kind, heads)) = self.group(id).map(|g| (g.kind, g.heads())) else { return };
+        let mut stays = id;
+        if let Some(other) = self.nearest_of_the_trade(look, kind, Some(id), heads) {
+            let (from, into) = if self.group(other).is_some_and(|g| g.heads() < heads) { (other, id) } else { (id, other) };
+            self.merge(look, from, into, tray);
+            stays = into;
+        }
+        let Some((kind, called)) = self.group(stays).map(|g| (g.kind, g.should_be_called())) else { return };
+        let new = Kind { born: called, ..kind };
+        if new != kind && !self.towns[kind.town.index()].groups.iter().any(|g| g.kind == new) && let Some(g) = self.group_mut(stays) { g.kind = new; }
     }
 
     /// Two groups become one, with everything they have.

@@ -45,6 +45,8 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     } else if matches!(g.kind.lives, LivesOn::Property | LivesOn::Business) { ctx.given(&FEW_OWNERS) } else { ctx.given(&FEW) };
     if (now as f64) < few {
         out.folds.push(g.id);
+    } else if g.kind.lives != LivesOn::Study && ((g.heads() as f64) < ctx.given(&OWN_PURSE) || g.should_be_called() != g.kind.born) {
+        out.near.push(g.id);
     }
 }
 

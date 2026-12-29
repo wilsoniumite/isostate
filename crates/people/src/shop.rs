@@ -26,7 +26,7 @@ use crate::making::{evenings, whose};
 use crate::town::{Ctx, Out, Town};
 use crate::working::rest;
 use base::*;
-use board::{BORN_WITHIN, Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
+use board::{Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
 use books::{BookAct, Terms, Why};
 use serde::{Deserialize, Serialize};
 
@@ -350,8 +350,11 @@ impl crate::People {
             let town = &self.towns[line.town.index()];
             // How far somebody would come forward for it: nought where he would not gain, has not learnt it, or is too old to begin.
             let comes = |g: &Group| -> f64 {
-                let age = year - g.kind.born as f64 - BORN_WITHIN as f64 / 2.0;
-                if g.id == h.from || g.purse.is_none() || trade.is_none() || g.kind.trade != trade || !(18.0..look.given(&TIRES_FROM)).contains(&age) || g.kind.lives == LivesOn::Study { return 0.0; }
+                // Where old and young of a trade have one purse a son sits in the same group as his father, and nothing has to be passed on.
+                let young = if g.id == h.from { if h.heirs { g.born_from(old + 10) } else { 0.0 } } else { 1.0 };
+                if g.id == h.from { return if young >= crate::passing::HAS_HEIRS { (g.homes() * young - g.masters()).max(1.0) * (1.0 + 1.0 / look.given(&FOLLOWS)) } else { 0.0 }; }
+                let age = g.mean_age(year);
+                if g.purse.is_none() || trade.is_none() || g.kind.trade != trade || !(18.0..look.given(&TIRES_FROM)).contains(&age) || g.kind.lives == LivesOn::Study { return 0.0; }
                 // Whoever has a shop already does not need a second.
                 let free = (g.homes() - g.masters()).max(0.0);
                 if an_hour * (1.0 - look.given(&BEARS)) < g.sums.own.hour as f64 { return 0.0; }
@@ -362,6 +365,7 @@ impl crate::People {
             };
             let weights: Vec<f64> = town.groups.iter().map(comes).collect();
             let to = look.luck(line.key, "who takes the shop").nth(h.from.0 as i64).pick(&weights).map(|n| town.groups[n].id);
+            if to == Some(h.from) { continue; }
             tray.call(Call::ShopsPass { from: h.from, to, works: h.works, shops: h.shops, why: h.why.clone() });
             // The old share grows less, or ends. What was paid for it goes along: it was not lost. But whoever shuts the last shop of a firm has what
             // still lies in it when it is wound up.
