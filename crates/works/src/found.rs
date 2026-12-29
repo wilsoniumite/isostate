@@ -320,9 +320,8 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
                 let w = heard_line(look, home.town, town, good);
                 let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
                 // What was lacking at a penny is not lacking at a pound: that part of it which would still be bought (treaty 142).
-                let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(cost))));
-                let Some((price, part)) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(cost))))) else { return 0.0 };
-                (price * hopes - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * part)
+                let Some(price) = w.price.and(w.going).or(w.price).map(Price::to_f64).or_else(|| w.would_pay()) else { return 0.0 };
+                (price * hopes - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * w.would_buy(price))
             };
             let mut coin = gain(home.town, 0.0);
             if let Some(other) = other
@@ -461,8 +460,7 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
     let w = good_line(look, town, good);
     let today = c.cost?.to_f64();
     // Where nobody sells it, what those would give who asked for it in vain.
-    let sold_at = w.price.and(w.going).or(w.price).map(Price::to_f64).map(|p| (p, w.lacking_at(Amount::from_f64(1.0), p, Some(today))));
-    let (price, part) = sold_at.or_else(|| w.turned_away.and_then(|_| judging::would_pay(w.keenest(), w.was(Some(today)))))?;
+    let price = w.price.and(w.going).or(w.price).map(Price::to_f64).or_else(|| w.would_pay())?;
     if today <= price || earnest >= price { return None; }
     plant_for(look, town, recipe).filter(|_| facts.recipes[recipe].main() == good)?;
     let r = &facts.recipes[recipe];
@@ -471,7 +469,7 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
     let cheaper = |(g, much): (GoodId, f64)| Some((g, much / out, much / out * (cost::to_have(look, town, g)? - costs[g.index()].earnest?.to_f64())));
     let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
     let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
-    let month = w.sold.to_f64() + lacking(look, &w, good) * part;
+    let month = w.sold.to_f64() + lacking(look, &w, good) * w.would_buy(price);
     (month > 0.0).then_some(Gap { makes: good, recipe, wants, each, price, today, earnest, month })
 }
 

@@ -36,7 +36,7 @@
 //! | `range` | herders and hunters beyond the last field |
 //! | `estates` | farmland that is sold and mortgaged |
 //! | `tools`, `prices`, `gather`, `yards`, `owners`, `sell` | one matter each |
-//! | `open`, `show` | the first day; the board and the cards |
+//! | `open`, `show` | the first day, on which farmers think as on any other; the board and the cards |
 //! | `almanac` | years of weather and harvests worked out without anybody living there |
 //! | `afield` | who is at work where today, for the picture |
 //!
@@ -107,7 +107,7 @@ mod yards;
 
 pub use almanac::{Almanac, Harvest, dunged};
 pub use given::{FED, GIVENS};
-pub use open::Country;
+pub use open::{ASKED, Country};
 
 use base::keep::Unreadable;
 use base::*;

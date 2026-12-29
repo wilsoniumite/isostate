@@ -262,7 +262,7 @@ pub struct Loads {
 
 /// What people would pay for a thing that nobody has there: what those offered who went without, or
 /// half as much again as it costs elsewhere.
-fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.turned_away.map_or(0.0, |p| p.to_f64()).max(elsewhere * 1.5) }
+fn offered(line: &board::WareLine, elsewhere: f64) -> f64 { line.would_pay().unwrap_or(0.0).max(elsewhere * 1.5) }
 
 /// What has usually been paid, each market by what was sold there, as in a bill: at the last mark somebody who gave a fortune for the last nail would call for a
 /// railway.
@@ -318,8 +318,8 @@ impl Loads {
                 (None, Some(y)) => { let (dear, uses) = none_there(lb, la, y, heads(a) / heads(b)); (y.to_f64(), dear, uses, false) }
                 (None, None) => continue,
             };
-            // Whoever stands at the stall and gets none is no guess, where it could not come before.
-            let vain = if by_line && (pa.is_none() || pb.is_none()) { if to_b { lb } else { la }.lacking_here().to_f64() } else { 0.0 };
+            // Whoever stands at the stall and gets none is no guess, where it could not come before, as far as he would give so much for it.
+            let vain = if by_line && (pa.is_none() || pb.is_none()) { let l = if to_b { lb } else { la }; l.lacking_at(l.lacking_here(), dear) } else { 0.0 };
             // A gap wider than the fare is one that merchants are about to close.
             let gap = (dear - cheap) / weighs;
             let gap = if by_line { gap } else { gap.min(now) };

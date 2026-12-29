@@ -258,12 +258,16 @@ fn live(trial: &Trial, towns: &mut [Town], carriers: &mut [Carrier], week: usize
         let luck = trial.luck.who(who(t, "town", 0)).on(day);
         let met = if trial.door { posted(&asks, &bids, Default::default(), luck) } else { meet(&asks, &bids, Default::default(), luck) };
         let had: Vec<f64> = town.makers.iter().map(|m| m.shelf.to_f64()).collect();
-        settle(town, carriers, &met, at_the_end, &sellers, &takers);
+        let mut got = Vec::new();
+        market::had(bids.len(), &met.trades, &mut got);
+        let costs = trial.door.then(|| Price::from_f64(COSTS[t]));
+        let vain = market::told(&bids, &got, market::Stall { paid: met.paid, asked: met.asked, still: met.still, costs }, Bid::comes_for, |n| bids[n].spend);
+        settle(town, carriers, &met, &vain, at_the_end, &sellers, &takers);
         // Whoever sold out would have sold more: his part of what was lacking, or a fifth.
         for (n, m) in town.makers.iter_mut().enumerate() {
             let (sold, brought) = (had[n] - m.shelf.to_f64(), asks[n].amount.to_f64());
             let share = brought / asks.iter().map(|a| a.amount.to_f64()).sum::<f64>().max(1e-9);
-            let orders = if sold >= 0.97 * brought { sold + (met.short.to_f64() * share).max(0.2 * sold) } else { sold };
+            let orders = if sold >= 0.97 * brought { sold + (vain.short.to_f64() * share).max(0.2 * sold) } else { sold };
             m.flow += (orders - m.flow) * 0.25;
         }
     }
@@ -281,7 +285,7 @@ fn bid(who: Key, steps: [(Price, Amount); 4], spend: f64) -> Bid {
 
 /// Carries out the trades. Asks and bids are known by their places in the lists: those of
 /// the town come first, and then the carriers in the order given.
-fn settle(town: &mut Town, carriers: &mut [Carrier], met: &Meeting, [asks, bids]: [usize; 2], sellers: &[usize], takers: &[usize]) {
+fn settle(town: &mut Town, carriers: &mut [Carrier], met: &Meeting, vain: &market::Told, [asks, bids]: [usize; 2], sellers: &[usize], takers: &[usize]) {
     let price = met.price.map(Price::to_f64);
     let mut came = Amount::NONE;
     for trade in &met.trades {
@@ -298,8 +302,8 @@ fn settle(town: &mut Town, carriers: &mut [Carrier], met: &Meeting, [asks, bids]
         }
     }
     // Scarcity: everything on offer was sold, and the price stands above every ask.
-    let scarce = met.left.is_none() && met.short.is_some();
-    town.weeks.push(Week { price, sold: met.sold.to_f64(), unmet: met.unmet.to_f64(), short: met.short.to_f64(), scarce, came: came.to_f64() });
+    let scarce = met.left.is_none() && vain.short.is_some();
+    town.weeks.push(Week { price, sold: met.sold.to_f64(), unmet: vain.unmet.to_f64(), short: vain.short.to_f64(), scarce, came: came.to_f64() });
     town.prices.push(met.price);
     if let Some(p) = price { town.slow = Some(town.slow.map_or(p, |s| s + (p - s) / (3 * YEAR) as f64)); }
 }

@@ -60,11 +60,6 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
     let offered = line_up(slate, asks, luck.why("among sellers"));
     out.left = Amount(offered);
     let Some(first) = slate.levels.first().copied() else {
-        // Nobody sells. What was wanted is told all the same, each step at its own price, and
-        // all of it is what somebody could sell who made it.
-        (out.unmet, out.to_keep) = wished(bids);
-        out.short = out.unmet;
-        out.turned_away = in_earnest(bids, i64::MAX);
         return out;
     };
     let among = luck.why("among buyers");
@@ -85,36 +80,35 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
 
     let (price, there) = match levels.get(from).copied() {
         // It is needed, and not all of it: its ask is the price.
-        Some((ask, there)) if crowd.wants(ask) > before => (ask, there),
+        Some((ask, there)) if crowd.wants(ask) > before => {
+            (out.asked, out.still) = (Some(Price(ask)), Some(Price(ask)));
+            (ask, there)
+        }
         // Even the cheapest asks more than anybody gives.
         _ if from == 0 => {
-            out.next = Some(Price(first.0));
-            out.turned_away = in_earnest(bids, i64::MAX);
+            (out.next, out.still) = (Some(Price(first.0)), Some(Price(first.0)));
             return out;
         }
         // All that are needed are used up. The price climbs, at most to the next source.
         next => {
             let last = levels[from - 1].0;
             let most = next.map_or_else(|| keenest(bids, i64::MAX, !crowd.doors.is_empty()).map_or(last, |p| p.0.max(last)), |n| n.0);
-            out.short = Amount((crowd.would_have(last) - before).max(0));
+            (out.asked, out.still) = (Some(Price(last)), next.map(|n| Price(n.0)));
             (climb(marks, &mut crowd, before, last, most), before)
         }
     };
 
-    let wanted = crowd.wants(price);
-    let sold = wanted.min(there);
+    let sold = crowd.wants(price).min(there);
     out.price = Some(Price(price));
-    out.unmet = Amount(wanted - sold);
+    out.paid = out.price;
     crowd.each_takes(&mut slate.takes, price);
     who_gets(slate, bids, price, sold, among);
-    if wanted > sold { out.to_keep = Amount(slate.gets.iter().filter(|g| bids[g.0 as usize].is_to_keep()).fold(0i64, |sum, g| sum.saturating_add((slate.takes[g.0 as usize] - g.1).max(0)))); }
     let (sold, next) = if slate.doors.is_empty() { pair_up(slate, asks, bids, price, &mut out.trades) } else { pair_on_trust(slate, asks, bids, trust, price, &mut out.trades) };
     // Bills too small to be written may have been all there was.
-    if sold <= 0 { out.price = None; }
+    if sold <= 0 { (out.price, out.paid) = (None, None); }
     out.sold = Amount(sold);
     out.left = Amount(offered - sold);
     out.next = next.map(Price);
-    out.turned_away = if out.unmet.is_some() { Some(Price(price)) } else { in_earnest(bids, price) };
     out
 }
 
@@ -155,7 +149,7 @@ fn want(bid: &Bid, price: i64) -> i64 {
 
 /// How much of something a buyer would have at a price, whatever he can pay.
 #[inline]
-fn up_to(bid: &Bid, price: i64) -> i64 { bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0i64, |s, x| s.saturating_add(x.1.0)) }
+pub(crate) fn up_to(bid: &Bid, price: i64) -> i64 { bid.steps.iter().filter(|(p, a)| p.0 >= price && a.0 > 0).fold(0i64, |s, x| s.saturating_add(x.1.0)) }
 
 /// Everybody who has come to buy, asked again and again what they would take at some price.
 ///
@@ -180,13 +174,6 @@ impl Crowd<'_> {
         let with_coin = self.bids.iter().fold(0i64, |sum, b| sum.saturating_add(want(b, price)));
         if self.doors.is_empty() { return with_coin; }
         (self.left.clear(), self.left.extend(self.sources.iter().map(|s| self.asks[s.2 as usize].amount.0)));
-        with_coin.saturating_add(self.beside_coin(price, |_, _| ()))
-    }
-
-    /// The same if there were enough of it at every stall that is open at this price.
-    fn would_have(&mut self, price: i64) -> i64 {
-        let with_coin = self.bids.iter().fold(0i64, |sum, b| sum.saturating_add(want(b, price)));
-        (self.left.clear(), self.left.resize(self.sources.len(), i64::MAX));
         with_coin.saturating_add(self.beside_coin(price, |_, _| ()))
     }
 
@@ -268,7 +255,7 @@ fn who_is_trusted(doors: &mut Vec<(u64, u32, u32, u32)>, place: &mut Vec<i64>, s
 
 /// So much of an amount as the coin pays for. Asks for a division only when it has to.
 #[inline]
-fn within(amount: i64, spend: i64, price: i64) -> i64 {
+pub(crate) fn within(amount: i64, spend: i64, price: i64) -> i64 {
     if pays(amount, spend, price) { amount } else { buys(spend, price) }
 }
 
@@ -288,79 +275,11 @@ fn buys(spend: i64, price: i64) -> i64 {
 
 /// The same as [`Price::of`], and quicker for small sums.
 #[inline]
-fn costs(amount: i64, price: i64) -> i64 {
+pub(crate) fn costs(amount: i64, price: i64) -> i64 {
     match amount.checked_mul(price).and_then(|v| v.checked_add(ONE - 1)) {
         Some(v) => v / ONE,
         None => Price(price).of(Amount(amount)).0,
     }
-}
-
-/// What a buyer would take where nobody sells, each step at the price named for it.
-fn wish(bid: &Bid) -> i64 {
-    let (mut amount, mut coin) = (0i64, bid.spend.0);
-    for (most, more) in &bid.steps {
-        if more.0 <= 0 || most.0 <= 0 || coin <= 0 {
-            continue;
-        }
-        let some = within(more.0, coin, most.0);
-        amount = amount.saturating_add(some);
-        coin -= costs(some, most.0);
-    }
-    amount
-}
-
-/// All that was wanted where nobody sells, and what of it was only to lie somewhere.
-fn wished(bids: &[Bid]) -> (Amount, Amount) {
-    let (mut all, mut to_keep) = (0i64, 0i64);
-    for bid in bids {
-        let his = wish(bid);
-        all = all.saturating_add(his);
-        if bid.is_to_keep() { to_keep = to_keep.saturating_add(his); }
-    }
-    (Amount(all), Amount(to_keep))
-}
-
-/// How much of all that was wanted in vain has to be wanted at a price before it is told as what
-/// people would give.
-pub const IN_EARNEST: f64 = 0.1;
-
-/// What people offered who went without: the price at which a tenth of all that they wanted would
-/// still have been bought. The very highest offer says nothing. A builder whose house waits for
-/// one nail would give a thousand pounds for it, and whoever took that for the price of nails
-/// would found a works on it, reckon its walls by it, and offer more for the next nail.
-fn in_earnest(bids: &[Bid], below: i64) -> Option<Price> {
-    let mut offers: Vec<(i64, i64)> = Vec::with_capacity(bids.len() * 2);
-    for bid in bids {
-        let mut coin = bid.spend.0;
-        for (most, more) in bid.steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
-            if coin <= 0 { break; }
-            let some = within(more.0, coin, most.0);
-            coin -= costs(some, most.0);
-            if some > 0 && most.0 < below { offers.push((most.0, some)); }
-        }
-    }
-    offers.sort_unstable_by(|a, b| b.cmp(a));
-    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
-    let mut so_far = 0.0;
-    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
-}
-
-pub(crate) fn in_vain(bids: &[Bid], had: &[(Amount, Coin)], of: impl Fn(&Bid) -> bool) -> Option<Price> {
-    let mut offers: Vec<(i64, i64)> = Vec::new();
-    for (bid, (got, paid)) in bids.iter().zip(had).filter(|b| of(b.0)) {
-        let (mut had, mut coin) = (got.0, (bid.spend.0 - paid.0).max(0));
-        for (most, more) in bid.steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
-            let rest = more.0 - had.min(more.0);
-            had -= had.min(more.0);
-            let some = if bid.pays() == crate::NO_TRUST { within(rest, coin, most.0) } else { rest };
-            coin = (coin - costs(some, most.0)).max(0);
-            if some > 0 { offers.push((most.0, some)); }
-        }
-    }
-    offers.sort_unstable_by(|a, b| b.cmp(a));
-    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
-    let mut so_far = 0.0;
-    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
 }
 
 /// The highest price named below a price, by anybody who has coin; or by anybody, where some are trusted.
@@ -573,9 +492,6 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     if let Some((most, ..)) = law { slate.sources.retain(|s| s.0 <= most.0); }
     out.left = Amount(offered);
     if slate.sources.is_empty() {
-        (out.unmet, out.to_keep) = wished(bids);
-        out.short = out.unmet;
-        out.turned_away = in_earnest(bids, i64::MAX);
         out.next = slate.levels.first().map(|l| Price(l.0));
         return out;
     }
@@ -697,8 +613,6 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
         }
         slate.got[i as usize] = (got, coin);
     }
-    slate.gets.clear();
-    slate.gets.extend(slate.buyers.iter().map(|b| (b.1, slate.got[b.1 as usize].0)));
     // What one buyer had of one seller in several steps is one sale.
     out.trades.sort_by_key(|t| (t.bid, t.ask, t.later));
     out.trades.dedup_by(|b, a| {
@@ -709,55 +623,24 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     out.sold = Amount(sold);
     out.left = Amount(offered - sold);
     out.next = slate.sources.get(opened).map(|s| Price(s.0));
-    if sold <= 0 {
-        out.turned_away = in_earnest(bids, i64::MAX);
-        return out;
-    }
+    out.still = slate.left.iter().zip(&slate.sources).find(|(left, _)| **left > 0).map(|(_, s)| Price(s.0));
+    if sold <= 0 { return out; }
     out.price = Some(Price((paid * ONE as i128 / sold as i128) as i64).max(Price(1)));
-    if slate.left.iter().all(|l| *l == 0) {
-        // The shelves are empty. Whoever came too late would have bought so much more at the last door.
-        let (mut lacks, mut to_keep) = (0i64, 0i64);
-        for (i, got) in &slate.gets {
-            let bid = &bids[*i as usize];
-            let his = (want(bid, last) - got).max(0);
-            lacks = lacks.saturating_add(his);
-            if bid.is_to_keep() { to_keep = to_keep.saturating_add(his); }
-        }
-        (out.unmet, out.short, out.to_keep) = (Amount(lacks), Amount(lacks), Amount(to_keep));
-    }
-    out.turned_away = went_without(slate, bids);
+    (out.paid, out.asked) = (Some(Price(last)).filter(|_| out.still.is_none()), Some(Price(last)));
     out
 }
 
 /// What is still wanted of one step at a price.
 fn much_left(step: Option<i64>, keen: i64, price: i64, here: &i64) -> i64 { if price <= -keen { step.unwrap_or(0) - here } else { 0 } }
 
-/// The same as [`in_earnest`], for those parts of the lists that were not filled: what they had is
-/// taken off from the keenest step down.
-fn went_without(slate: &Slate, bids: &[Bid]) -> Option<Price> {
-    let mut offers: Vec<(i64, i64)> = Vec::new();
-    for (i, got) in &slate.gets {
-        let mut had = *got;
-        for (most, more) in bids[*i as usize].steps.iter().filter(|s| s.0.0 > 0 && s.1.0 > 0) {
-            let rest = more.0 - had.min(more.0);
-            had -= had.min(more.0);
-            if rest > 0 { offers.push((most.0, rest)); }
-        }
-    }
-    offers.sort_unstable_by(|a, b| b.cmp(a));
-    let all: f64 = offers.iter().map(|o| o.1 as f64).sum();
-    let mut so_far = 0.0;
-    offers.into_iter().find(|o| { so_far += o.1 as f64; so_far >= all * IN_EARNEST }).map(|o| Price(o.0))
-}
-
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
-    fn ask(who: u32, tonnes: f64, least: f64) -> Ask {
+    pub(crate) fn ask(who: u32, tonnes: f64, least: f64) -> Ask {
         Ask { who: Party::Farms(TownId(who)), purse: PurseId(who), store: None, amount: Amount::from_f64(tonnes), least: Price::from_f64(least), each: None, what: None }
     }
-    fn bid(who: u32, steps: [(f64, f64); 2], coin: f64, days: i32) -> Bid {
+    pub(crate) fn bid(who: u32, steps: [(f64, f64); 2], coin: f64, days: i32) -> Bid {
         let step = |n: usize| steps.get(n).map_or((Price::default(), Amount::NONE), |s| (Price::from_f64(s.0), Amount::from_f64(s.1)));
         Bid { who: Party::Group(GroupId(who)), purse: PurseId(100 + who), store: None, steps: [step(0), step(1), step(2), step(3)], spend: Coin::from_f64(coin), days, pledge: None }
     }
@@ -817,16 +700,5 @@ mod tests {
                 assert!(m.sold.0 >= open - 1_000_000.min(open / 1000 + 10), "round {round}: the price rose above {open} that nobody took: {m:?}");
             }
         }
-    }
-
-    /// A merchant, a herdsman who wants one to breed from, and a butcher all went home without a beast. What the butcher would have given is what it is worth
-    /// to anybody who uses it; the herdsman's offer counts for whoever would bring him one, and the merchant's for nobody.
-    #[test]
-    fn who_would_breed_from_it_does_not_say_what_it_is_worth() {
-        let bids = [bid(1, [(900.0, 1.0), (0.0, 0.0)], 5000.0, crate::TO_SELL), bid(2, [(400.0, 1.0), (0.0, 0.0)], 5000.0, crate::TO_SOW), bid(3, [(5.0, 1.0), (0.0, 0.0)], 50.0, crate::NO_TRUST)];
-        let had = [(Amount::NONE, Coin::NONE); 3];
-        let offers = crate::use_in_vain(&bids, &had).map(|p| p.map_or(0.0, Price::to_f64));
-        assert_eq!(offers, [400.0, 5.0]);
-        assert_eq!(crate::use_in_vain(&bids[..2], &had[..2])[1], None);
     }
 }

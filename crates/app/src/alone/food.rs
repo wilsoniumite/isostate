@@ -394,6 +394,7 @@ fn plan(world: &World, facts: &facts::Catalogue, food: &[f64], corn: &[bool], fi
     println!("  what is made of food: takes in corn, and what is left more or less: {}", takes.iter().take(24).map(|(k, [d, c])| format!("{k} {c:.1} ({d:+.1})")).collect::<Vec<_>>().join(", "));
     let lies = world.planned().iter().fold([0.0f64; 5], |a, y| { let l = &y.lies; [a[0] + l.plough, a[1] + l.sown, a[2] + l.meadow, a[3] + l.grass, a[4] + l.trees] });
     println!("  hectares: plough {:.0}, sown {:.0}, meadow {:.0}, grass {:.0}, trees {:.0}", lies[0], lies[1], lies[2], lies[3], lies[4]);
+    println!("  what its farmers grow is off what is wanted of them by {:.0} in 100, by worth", world.past().off * 100.0);
 }
 
 const PLACES: [(&str, &str); 11] = [("ricks", "ricks"), ("lofts", "lofts"), ("barn.own", "stacks"), ("gate", "gate"), ("farms", "farms"), ("people", "homes"), ("merchants", "merch."), ("works", "works"), ("firms", "firms"), ("projects", "sites"), ("councils", "halls")];

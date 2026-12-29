@@ -384,7 +384,7 @@ fn when_it_comes(rows: &Rows, list: &[u32]) -> Vec<u16> {
 /// would feed anybody, for what it brings.
 ///
 /// `bare` says for how many months of a year no grass grows.
-fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
+pub(crate) fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bare: f32) -> [f64; 2] {
     let wage = tf.wage as f64;
     let mut worth = vec![0.0f64; lay.goods.len()];
     for (k, w) in worth.iter_mut().enumerate() {
@@ -451,13 +451,17 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     let lay = rows.lay;
     let mut bears = vec![0.0f64; lay.goods.len()];
     let live = look.given(&YOUNG_LIVE);
+    let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN));
     for i in list.iter().map(|i| *i as usize) {
-        let plough = rows.ground[i][PLOUGH];
-        let sown = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, plough * share));
-        let stands = rows.slots[i].iter().filter(|s| !s.is_free() && lay.crops[s.crop as usize].cover != PLOUGH).map(|s| (s.crop, s.ha));
-        for (c, ha) in sown.chain(stands) {
-            let crop = &lay.crops[c as usize];
-            for (k, n) in crop.leaves((ha * crop.yields) as f64, ha as f64) { bears[k as usize] += n; }
+        let g = &rows.ground[i];
+        let works = rows.farms[i].works(tilled(g));
+        let sown = rows.farms[i].plan.iter().filter(|p| p.0 != NONE).map(|(c, share)| (*c, (g[PLOUGH] * share) as f64, 1.0 - again * *share as f64));
+        let stands = rows.slots[i].iter().filter(|s| !s.is_free() && lay.crops[s.crop as usize].cover != PLOUGH).map(|s| (s.crop, s.ha as f64, 1.0));
+        // What his neighbours' fields really bear, and not what such a crop bears in good ground: by that they grew twice the maize that they did, and nobody
+        // thought that it would fetch what it cost him.
+        for (c, ha, less) in sown.chain(stands) {
+            let tonnes = soil::bears(&rules, lay, i, works, &rows.soils[i], c as usize, tf.yields[c as usize] as f64).tonnes * less * ha;
+            for (k, n) in lay.crops[c as usize].leaves(tonnes, ha) { bears[k as usize] += n; }
         }
         for b in rows.lives[i].herds.iter().filter(|b| b.kind != NONE) {
             let herd = &lay.herds[b.kind as usize];
@@ -482,8 +486,8 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
         let a_year = DAYS as f64 / 30.0 / known_for;
-        // What somebody would have to lie in his store is no use of a year: he wants it once.
-        let lacks = line.map_or(0.0, |l| (l.lacking() - l.to_keep).at_least_none().to_f64()) * a_year;
+        // What somebody would have to lie in his store is no use of a year: he wants it once ([`board::WareLine::needed_for_years`]).
+        let lacks = line.map_or(0.0, |l| l.needed_for_years()) * a_year;
         let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64())) * a_year + lacks;
         let brings = line.map_or(0.0, |l| (l.came - l.went).to_f64()) * a_year;
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
@@ -516,7 +520,7 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
             share
         } else {
             let (sold, now) = ((goes - in_vain).max(0.0), line.and_then(|l| l.price.or(l.slow)).map_or(0.0, Price::to_f64));
-            let buys = |dearer: f64| sold / dearer + line.map_or(0.0, |l| l.lacking_at(Amount::from_f64(in_vain), now * dearer, None));
+            let buys = |dearer: f64| sold / dearer + line.map_or(0.0, |l| l.lacking_at(Amount::from_f64(in_vain), now * dearer));
             let (mut lo, mut hi) = (1.0, share);
             for _ in 0..24 { let mid = maths::sqrt(lo * hi); if buys(mid) > goes / share { lo = mid } else { hi = mid } }
             hi

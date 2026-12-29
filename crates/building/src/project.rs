@@ -341,7 +341,7 @@ impl Project {
     fn bears_a_year(&self, look: &Look, rest: f64, gives: f64) -> f64 {
         let all = (self.debts(look) + rest).max(1.0);
         let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
-        let grows_to_worth = 12.0 * (maths::pow((self.worth(look) / all).max(1.0), 1.0 / months) - 1.0);
+        let grows_to_worth = 12.0 * (maths::pow((self.worth() / all).max(1.0), 1.0 / months) - 1.0);
         let most = grows_to_worth.min(gives);
         let bears = if self.plan.a_year.is_some() { self.hope().earns_or(all, most - cost::dearer(look)) } else { look.given(&cost::WAITING) * (self.bill / all).max(1.0) };
         cost::in_coin(look, bears).min(most)
@@ -356,13 +356,13 @@ impl Project {
 
     /// The same to those who own it and live along it. They finish what would be dropped by anybody
     /// who has nothing of it but the tolls.
-    pub fn worth_to_owners(&self, look: &Look) -> f64 {
-        if self.beside <= 0.0 || self.plan.a_year.is_none() { return self.worth(look); }
+    pub fn worth_to_owners(&self) -> f64 {
+        if self.beside <= 0.0 || self.plan.a_year.is_none() { return self.worth(); }
         cost::Hope { a_year: self.brings() + self.beside, ..self.hope() }.worth()
     }
 
     /// What it is worth to whoever pays, once done.
-    pub fn worth(&self, look: &Look) -> f64 {
+    pub fn worth(&self) -> f64 {
         if self.plan.a_year.is_some() {
             self.hope().worth()
         } else {
@@ -374,7 +374,7 @@ impl Project {
 
     /// What a week of standing still costs: a week of what it would bring, and a week's
     /// waiting on what has been laid out.
-    fn week_lost(&self, look: &Look) -> f64 {
+    fn week_lost(&self) -> f64 {
         let brings = if self.plan.a_year.is_some() { self.brings() } else { self.bill * self.patience() };
         (brings + self.spent.to_f64() * self.patience()) / 52.0
     }
@@ -522,7 +522,7 @@ impl Project {
         let far: Vec<(GoodId, f64)> = self.still_lacks(look).into_iter().filter(|(g, _)| !today.has(look, self.town, *g)).collect();
         if far.is_empty() { return Vec::new(); }
         let waited = (look.day - self.moved.max(self.since)) as f64 / 7.0;
-        let over = (self.week_lost(look) * waited).min((self.worth_to_owners(look) - self.still_to_pay(look)) / 2.0).max(0.0) / far.len() as f64;
+        let over = (self.week_lost() * waited).min((self.worth_to_owners() - self.still_to_pay(look)) / 2.0).max(0.0) / far.len() as f64;
         far.into_iter().filter_map(|(g, n)| Some((g, n, prices::good(look, self.town, g)? * (1.0 + look.given(&given::HAGGLES)) + over / n))).collect()
     }
 
@@ -552,7 +552,7 @@ impl Project {
         // Where nobody lends and nobody ever did, what people ask for waiting.
         let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| cost::in_coin(look, self.patience()));
         let years = (days as f64 / 365.0).max(1.0);
-        usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost(look) / (coin.max(1.0) * years)
+        usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost() / (coin.max(1.0) * years)
     }
 
     /// Days until it could have paid back all of it: the building and the years in which
@@ -572,8 +572,8 @@ impl Project {
     /// its own accord; other lenders would add it for ever while the house stands still.)
     fn count_debts(&mut self, look: &Look) {
         let owes = self.debts(look);
-        if self.is_ordered(look) { self.sets_aside(owes / self.worth(look).max(1e-9)); }
-        if self.over.is_none() && owes > self.worth(look) {
+        if self.is_ordered(look) { self.sets_aside(owes / self.worth().max(1e-9)); }
+        if self.over.is_none() && owes > self.worth() {
             self.over = Some(Over::GivenUp(Said::new("building.why.owes_too_much").with(Arg::Coin(Coin::from_f64(owes)))));
         }
     }
@@ -693,9 +693,12 @@ impl Project {
         // to wait as long again. So a price that has risen for good is refused for some weeks and
         // then paid.
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
-        let lost = self.week_lost(look) * waited;
+        let lost = self.week_lost() * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) {
+            buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost);
+            if self.is_weekday(look.day) { buying::sends(look, tray, &by, self.stages.needs(look, self.town), free, lost); }
+        }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
@@ -972,7 +975,7 @@ impl Project {
             *old = Stage { done: old.done * (1.0 + more), lacks: old.lacks, ..new };
             if more != 0.0 { old.grow(more); }
         }
-        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth_to_owners(look);
+        let too_dear = !others.is_empty() && self.still_to_pay(look) > self.worth_to_owners();
         for i in others {
             let had = |g: &GoodId| cost::is_to_be_had(look, self.town, *g);
             if !too_dear && self.stages[i].goods.iter().all(|(g, _)| had(g)) { continue; }

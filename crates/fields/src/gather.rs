@@ -54,10 +54,8 @@ pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, pric
     let days = look.given(&STOCK_DAYS);
     let there = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
     let Some(l) = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))) else { return 0.0 };
-    // What was lacking at the old cost, before the price climbed. Where nobody sold any there
-    // was no price, and what people say they would have given is a guess: a part is believed.
-    // But not more of it than would still be bought at what it costs by now ([`board::WareLine::lacking_at`]).
-    let lacks = l.lacking_at(l.short.max(Amount(l.unmet.0 / 2)), price, None);
+    // What was lacking, as far as it would still be bought at what it costs by now ([`board::WareLine::lacking_at`]).
+    let lacks = l.lacking_at(l.short, price);
     let sales = (l.sold.to_f64() + lacks) / 30.0;
     (sales + (sales * days - there) / days).max(0.0)
 }

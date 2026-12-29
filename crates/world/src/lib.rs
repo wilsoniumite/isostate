@@ -76,6 +76,7 @@ mod kept;
 mod laid_out;
 mod leavings;
 mod market_day;
+mod orders;
 mod paid;
 mod parts;
 pub mod over;

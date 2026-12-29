@@ -157,6 +157,9 @@ impl Building {
                 m.bought(look, trade);
             }
         }
+        for e in &done.errands {
+            if let Party::Project(id) = e.who && let Some(p) = self.project_mut(id) { p.spent += e.freight; }
+        }
         for kept in &done.kept {
             let deal = look.books.deal(kept.deal);
             let Party::Project(id) = deal.from else { continue };

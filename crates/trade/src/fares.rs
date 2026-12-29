@@ -369,7 +369,9 @@ pub(crate) fn usual_carts(look: &Look) -> Takes {
     let Some(k) = worn_road(look, &fares) else { return Takes::default() };
     let Some(c) = kinds[k].carriers.get(fares[k].rate.carrier as usize) else { return Takes::default() };
     let km = 1.0 / c.carries_t.max(1e-6);
-    let mut out = Takes { goods: c.burns.iter().map(|(g, n)| (*g, n * km)).collect(), hours: Vec::new() };
+    // Whatever costs least in the trough, as in any yard later on ([`Manger`]).
+    let trough = cost::feed(look.facts, look.givens);
+    let mut out = Takes { goods: c.burns.iter().flat_map(|(g, n)| trough.by_price(look.givens, *g, n * km, sees.price)).collect(), hours: Vec::new() };
     if let Some(v) = c.vehicle { out.goods.push((v, km / c.life_km.max(1.0))); }
     out.hours = c.crew.iter().map(|(t, n)| (*t, n / c.km_an_hour.max(0.01) * km / look.given(&UNDER_WAY))).collect();
     // Put on at one end and taken off at the other.

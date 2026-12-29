@@ -331,7 +331,7 @@ impl Building {
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return };
         // A works that cannot fill the pipes it has lays no more of them.
         let ware = |g: &GoodId| prices::line(look, town, look.facts.find.good_ware[*g]);
-        let (sold, short) = goods.iter().filter_map(ware).fold((0.0, 0.0), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.short.to_f64()));
+        let (sold, short) = goods.iter().filter_map(ware).fold((0.0, 0.0), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.unmet.to_f64()));
         let lain = there.map(|i| &self.nets[i]).filter(|n| n.metres > 0.0);
         if lain.is_some() && sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
         let Some(metre) = metre_a_year(look, town, build, owner) else { return };

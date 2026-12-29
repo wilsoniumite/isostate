@@ -123,7 +123,7 @@ impl Project {
         let rest = self.still_to_pay(look);
         self.bill = self.spent.to_f64() + rest;
         self.fresh = true;
-        if self.plan.a_year.is_some() && self.worth(look) < rest {
+        if self.plan.a_year.is_some() && self.worth() < rest {
             self.look_elsewhere(look, tray, Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest))));
             return false;
         }
@@ -408,7 +408,7 @@ impl Project {
         // Another line is another sum. Whoever pays for it asks again whether it is worth it, and
         // not only once a year.
         let rest = self.still_to_pay(look);
-        if self.plan.a_year.is_some() && self.worth(look) < rest {
+        if self.plan.a_year.is_some() && self.worth() < rest {
             self.over = Some(Over::GivenUp(Said::new("building.why.too_dear").with(Arg::Coin(Coin::from_f64(rest)))));
             return;
         }

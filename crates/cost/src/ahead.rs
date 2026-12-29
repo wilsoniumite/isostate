@@ -82,7 +82,7 @@ pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
 /// home without. For what people remember of shortages ([`judging::Short`]).
 pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
     let had = part_had(line);
-    let price = line.price.or(line.turned_away).map_or(usual, Price::to_f64);
+    let price = line.price.map(Price::to_f64).or_else(|| line.would_pay()).unwrap_or(usual);
     let dear = if usual > 0.0 { (price / usual).max(1.0) } else { 1.0 };
     (had / dear, dear)
 }
@@ -93,6 +93,6 @@ pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
 /// for the week. (Until 25 December 2026 he did not count either, and a market on which nearly all bought for the store
 /// and one buyer for the week went without was one on which there had been nothing at all.)
 pub fn part_had(line: &WareLine) -> f64 {
-    let (sold, lacks) = (line.sold.to_f64(), (line.unmet - line.to_keep).to_f64().max(0.0));
+    let (sold, lacks) = (line.sold.to_f64(), line.unmet.to_f64());
     if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 }
 }

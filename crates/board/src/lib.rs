@@ -148,8 +148,45 @@ pub struct Tray {
     pub ways: Vec<(Party, u32, WayAct)>,
     pub asks: Vec<(TownId, WareId, Ask)>,
     pub bids: Vec<(TownId, WareId, Bid)>,
+    pub orders: Vec<Order>,
     pub calls: Vec<Call>,
     pub tells: Vec<Happening>,
+}
+
+/// What somebody sends for to another town because his own has none and he stands still for want of it: a letter goes there, and a carrier brings the thing home. It
+/// is bought on the first market there after both could have been on the road, from what is left then, at what is asked then, or not at all; the carriers are paid for the way.
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct Order {
+    pub who: Party,
+    pub purse: PurseId,
+    pub store: StoreId,
+    pub home: TownId,
+    pub from: TownId,
+    pub good: GoodId,
+    /// The most that he gives for a measure, with the way; how many he would have, and the coin that he lays out for them.
+    pub most: Price,
+    pub much: Amount,
+    pub spend: Coin,
+    /// When it was written, and from when on it can be served. The world enters both.
+    pub written: Day,
+    pub due: Day,
+}
+
+/// A load that was fetched so, for the carriers who had it on their carts and for whoever paid them.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Errand {
+    pub who: Party,
+    pub from: TownId,
+    pub to: TownId,
+    pub good: GoodId,
+    pub much: Amount,
+    /// What the seller had for it, and what the way cost.
+    pub coin: Coin,
+    pub freight: Coin,
+    /// Of which of the two towns the carriers are, which place on the cart it had, and whether it was one that went home anyhow.
+    pub by: TownId,
+    pub place: u8,
+    pub home: bool,
 }
 
 impl Tray {
@@ -160,6 +197,8 @@ impl Tray {
     /// Only on a day when the ware meets there; otherwise it is dropped.
     pub fn ask(&mut self, town: TownId, ware: WareId, ask: Ask) { self.asks.push((town, ware, ask)); }
     pub fn bid(&mut self, town: TownId, ware: WareId, bid: Bid) { self.bids.push((town, ware, bid)); }
+    /// Sends for something to another town.
+    pub fn order(&mut self, order: Order) { self.orders.push(order); }
     /// Asks something of another part. It is heard tomorrow morning.
     pub fn call(&mut self, call: Call) { self.calls.push(call); }
     pub fn tell(&mut self, what: Happening) { self.tells.push(what); }
@@ -171,6 +210,7 @@ impl Tray {
         self.ways.append(&mut other.ways);
         self.asks.append(&mut other.asks);
         self.bids.append(&mut other.bids);
+        self.orders.append(&mut other.orders);
         self.calls.append(&mut other.calls);
         self.tells.append(&mut other.tells);
     }
@@ -184,6 +224,8 @@ pub struct Done {
     pub ways: Vec<(Party, u32, Result<WayDone, WayRefused>)>,
     /// Every trade of today, sorted by buyer.
     pub trades: Vec<TradeDone>,
+    /// What was fetched from other towns for those who had sent for it. The goods themselves are among the trades, in the town where they were bought.
+    pub errands: Vec<Errand>,
     /// Promises that fell due this morning.
     pub kept: Vec<Kept>,
     /// Coin that came into a purse today by whatever way, sorted by who was paid.
