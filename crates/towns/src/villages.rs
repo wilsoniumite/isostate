@@ -130,13 +130,14 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let along = |s: StreetId| me.streets.get(s).and_then(|a| a.as_ref());
     let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
     let heads = |l: &board::GroupLine| (l.women + l.men + l.children) as f64;
+    let mut sleeps = cost::Sleeps::of(look);
     // Those whose land sells elsewhere by now, and who still live in a lane here.
     let mut strangers: Vec<GroupId> = lets.iter().filter(|l| !l.shop && along(l.street).is_some_and(|a| a.village.is_some())).filter_map(|l| match look.books.deal(l.deal).from { Party::Group(g) => Some(g), _ => None }).collect();
     strangers.sort_unstable();
     strangers.dedup();
     for g in strangers {
         let Some(l) = look.board.groups.get(g).filter(|l| l.town != id && l.gone.is_none()) else { continue };
-        for (bed, part) in cost::beds(look, g) {
+        for (bed, part) in sleeps.beds(g) {
             if let Bed::Street(s) = bed && let Some(v) = along(s).filter(|a| a.town == id).and_then(|a| a.village) { *lanes.entry(v).or_default() += heads(l) * part; }
         }
     }
@@ -153,7 +154,7 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
         // Farm people camp by their fields, and the others wherever they were. So do those lodge who have no room of their own: with others who live as they do.
         let farmer = l.lives_on == LivesOn::Land;
         let out = if farmer { 1.0 } else { before[k] as f64 };
-        for (bed, part) in cost::beds(look, g) {
+        for (bed, part) in sleeps.beds(g) {
             let n = n * part;
             match bed {
                 Bed::Open => (outside[k], roofless) = (outside[k] + n * out, roofless + n * out),
