@@ -90,7 +90,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // Whether a shop is worth going on with, and who has it when its master is dead, is a matter for his family (`people/shop.rs`). Here
             // it is only seen that a kiln has fallen in.
             // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
-            None if !w.has_masters() && l.still as f64 >= look.given(&STANDS_STILL) => {
+            // And nobody keeps a plant that hardly turns and costs him more in a year than it brings, once he has given it time.
+            None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && look.day.years_since(w.founded) > look.given(&GIVEN_TIME)) => {
                 let why = match w.lacks { Some(g) => Said::new("works.closed.lacks").with(Arg::Good(l.main(facts))).with(Arg::Good(g)), None => Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
                 steps.push(Step::Cold { line: n, why });
             }

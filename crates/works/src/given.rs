@@ -154,6 +154,9 @@ base::givens! { pub GIVENS:
     /// Weeks without a run after which a plant is given up though its price would pay, and the part of a full week under which nobody would call it a run.
     STANDS_STILL = 60.0, "weeks", Chosen, "a year and what a harvest may come late: whoever works up fruit has eight weeks in fifty-two";
     NO_RUN = 0.01, "share", Chosen, "a guess: half an hour a week";
+    /// The part of what it could do under which a plant that makes a loss is given up, and the years that its owner gives it before that.
+    HARDLY_TURNS = 0.1, "share", Chosen, "a guess: half a day a week";
+    GIVEN_TIME = 2.0, "years", Chosen, "a guess: the first year is always bad";
     /// Years after which the bench of a small shop that stands cold is cleared.
     SMALL_CLEARED = 2.0, "years", Chosen, "a guess: it stands in a hired room, and the rent falls due";
     /// How far the price has to be over the cost of a run before a cold plant is lit again.
