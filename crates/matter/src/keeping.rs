@@ -329,16 +329,15 @@ impl Ready {
 
 /// What the rule makes of a food in a vessel, for the command that prints it.
 #[derive(Clone, Debug, Default)]
-pub struct Kept { pub what: String, pub damp: f64, pub sour: f64, pub days: f64, pub given: f64 }
+pub struct Kept { pub what: String, pub damp: f64, pub sour: f64, pub days: f64 }
 
-/// Every fresh food with the days that the rule gives it, beside those that stand in the facts.
+/// Every fresh food with the days that the rule gives it.
 pub(crate) fn fresh(file: &raw::File) -> Vec<Kept> {
     file.food.iter().map(|food| Kept {
         what: food.key.clone(),
         damp: Batch::of(food, 1.0).damp(),
         sour: food.sour,
         days: as_it_comes(file, food),
-        given: file.good.iter().find(|g| g.key == food.key).map_or(0.0, |g| g.half_spoiled_days),
     }).collect()
 }
 
@@ -350,3 +349,6 @@ pub(crate) fn by_warmth(file: &raw::File, degrees: &[f64]) -> Vec<(String, Vec<[
         (food.key.clone(), degrees.iter().map(|c| [true, false].map(|air| half(rots(&file.rot, batch.damp(), &batch, air, *c)))).collect())
     }).collect()
 }
+
+/// The days for which each of the goods keeps that have an entry under `food`.
+pub(crate) fn days_of(file: &raw::File) -> Vec<(String, f64)> { file.food.iter().map(|food| (food.key.clone(), as_it_comes(file, food))).collect() }

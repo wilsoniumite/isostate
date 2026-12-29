@@ -51,6 +51,10 @@ pub(crate) fn made_ready(facts: &raw::File) -> facts::Standing {
     lodes::without_powder(&mut whole);
     let mut ready = facts::standing(&whole);
     crate::makeup::add_old(&mut ready.file);
+    // A fresh food keeps for as long as what it is made of says.
+    for (key, days) in crate::keeping::days_of(&ready.file) {
+        if let Some(good) = ready.file.good.iter_mut().find(|g| g.key == key) { good.half_spoiled_days = days; }
+    }
     let written = std::mem::take(&mut ready.file.recipe);
     for recipe in &written {
         for (mut one, spared) in told_out(recipe, |r| &r.instead, raw::Recipe::without) {

@@ -31,7 +31,7 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --food           million kilocalories in a measure of each good: in a kitchen with a quern and a fire, and
                    when mills, presses and sugar houses have done their part; and what a hectare of each crop
                    leaves by each of the two
-  --keeps          how many days food keeps: fresh by what it is made of, beside what the facts say; laid open and shut
+  --keeps          how many days food keeps: fresh by what it is made of; laid open and shut
                    away at so many degrees; and for whatever is made to keep how it is made, and in what
   --stuck          what cannot be begun, those goods first on which most others hang, and
                    what the nearest way to each lacks; with --year only by what is known then
@@ -383,9 +383,9 @@ fn in_hours(facts: &Catalogue, years: Vec<i32>, of: &[GoodId]) {
 fn keeping(physics: &matter::Physics, facts: &Catalogue, year: i32) {
     const DEGREES: [f64; 6] = [0.0, 5.0, 10.0, 15.0, 20.0, 25.0];
     let (fresh, dead) = matter::keeps(physics, &DEGREES);
-    println!("FRESH FOOD. Days until half of it is gone where such a thing is kept, by the rule and as the facts have it; how damp the air is that would not dry it, and how sour it is\n");
-    println!("  {:<20}{:>8}{:>8}{:>8}{:>8}", "", "rule", "facts", "damp", "pH");
-    for k in &fresh { println!("  {:<20}{:>8.1}{:>8.0}{:>8.3}{:>8.1}", k.what, k.days, k.given, k.damp, k.sour); }
+    println!("FRESH FOOD. Days until half of it is gone where such a thing is kept; how damp the air is that would not dry it, and how sour it is\n");
+    println!("  {:<20}{:>8}{:>8}{:>8}", "", "days", "damp", "pH");
+    for k in &fresh { println!("  {:<20}{:>8.1}{:>8.3}{:>8.1}", k.what, k.days, k.damp, k.sour); }
     println!("\nTHE SAME CUT OPEN, or dead: days at so many degrees, with air and shut away from it\n");
     println!("  {:<20}{}", "", DEGREES.map(|c| format!("{:>14}", format!("{c:.0} C"))).concat());
     let days = |x: f64| if x < 9_999.0 { format!("{x:.1}") } else { "ever".to_string() };

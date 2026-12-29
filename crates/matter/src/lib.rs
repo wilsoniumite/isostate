@@ -107,7 +107,7 @@ pub fn work_out(physics: &Physics, here: &Here) -> Result<Worked, Vec<Trouble>> 
     Ok(Worked { catalogue: joined.catalogue, report })
 }
 
-/// How long each fresh food keeps by the rule, beside what stands in the facts; and how long it would if it were dead and lay open or shut, at each of so many degrees.
+/// How long each fresh food keeps by the rule; and how long it would if it were dead and lay open or shut, at each of so many degrees.
 pub fn keeps(physics: &Physics, degrees: &[f64]) -> (Vec<Kept>, Vec<(String, Vec<[f64; 2]>)>) {
     let file = facts::standing(&physics.facts).file;
     (keeping::fresh(&file), keeping::by_warmth(&file, degrees))

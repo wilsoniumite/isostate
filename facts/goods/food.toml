@@ -21,6 +21,10 @@
 #           it. Works that anybody may found are of kind `plant`.
 # salt pans are of kind `mine`, because they need their "ore" at the gate: the sea.
 #
+# HOW LONG IT KEEPS. What rots as it is reaped, killed or landed has an entry under `food` in keeping.toml, and its days are worked out
+# from that. What is made so that it keeps says here for how long it has to (`half_spoiled_days`), and keeping.toml how that is done. Only where the
+# rule does not reach (corn and its mice, bread, eggs, beer and wine, butter, fat, feed) do the days stand here from memory.
+#
 # WHAT FOOD IS WORTH. `serves.food` is what is in the food as sold, in million kilocalories, and
 # nothing is added for taste. What people like in it stands under `serves.table`, by the hundred
 # kilograms of meat on the bone (people/wants.toml). Meat in a shop of 1750 cost three times what
@@ -458,39 +462,36 @@ key = "potatoes"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 240
 travels = "sacks"
 serves = { food = 0.75 }
 common = 1790
 wikipedia = "Potato"
 mark = "unchecked"
-source = "potatoes, and in hot countries cassava and yams; kept in a clamp of straw and earth until spring"
+source = "potatoes, and in hot countries cassava and yams"
 
 [[good]]
 key = "vegetables"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 3.0
-half_spoiled_days = 20
 travels = "boxed"
 serves = { food = 0.27, table = 1.5 }
 bought_for = "table"
 wikipedia = "Vegetable"
 mark = "unchecked"
-source = "270 kcal a kilogram, between lettuce and carrots; onions keep a winter, peas two days"
+source = "270 kcal a kilogram, between lettuce and carrots"
 
 [[good]]
 key = "fruit"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 2.5
-half_spoiled_days = 40
 travels = "boxed"
 serves = { food = 0.5, table = 3 }
 bought_for = "table"
 wikipedia = "Fruit"
 mark = "unchecked"
-source = "500 kcal a kilogram; apples keep to spring, berries a day"
+source = "500 kcal a kilogram"
 
 [[good]]
 key = "dried_fruit"
@@ -712,13 +713,12 @@ key = "meat"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 5
 travels = "boxed"
 serves = { food = 2.3, table = 10 }
 bought_for = "table"
 wikipedia = "Meat"
 mark = "unchecked"
-source = "on the bone, 2,300 kcal a kilogram; two days in summer, two weeks in frost"
+source = "on the bone, 2,300 kcal a kilogram"
 
 [[good]]
 key = "hides"
@@ -1007,13 +1007,12 @@ key = "milk"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.1
-half_spoiled_days = 2
 travels = "tank"
 serves = { food = 0.65, table = 1 }
 bought_for = "table"
 wikipedia = "Milk"
 mark = "unchecked"
-source = "650 kcal a litre; sour in two days without cold"
+source = "650 kcal a litre"
 
 [[good]]
 key = "eggs"
@@ -1102,7 +1101,6 @@ key = "fish"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.4
-half_spoiled_days = 2
 travels = "boxed"
 serves = { food = 0.75, table = 6 }
 bought_for = "table"
@@ -1606,7 +1604,6 @@ key = "sugar_beet"
 family = "food"
 weight_kg = 1000
 bulk_m3 = 1.5
-half_spoiled_days = 90
 travels = "loose"
 wikipedia = "Sugar beet"
 mark = "unchecked"
