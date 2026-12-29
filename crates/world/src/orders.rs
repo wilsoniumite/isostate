@@ -64,7 +64,7 @@ impl World {
                 continue;
             }
             let (mut lacks, mut spend) = (order.much.min(room), order.spend.min(self.books.can_pay(order.purse)));
-            let (mut much, mut coins) = (Amount::NONE, Coins::default());
+            let (mut much, mut cost, mut coins) = (Amount::NONE, Coin::NONE, Coins::default());
             let hall = &mut halls[order.from.index()];
             let what = self.facts.ware(Ware::Good(order.good));
             let mut left = std::mem::take(&mut hall.left);
@@ -82,7 +82,7 @@ impl World {
                 if let Some((_, met)) = hall.met.iter_mut().find(|m| m.0 == what) { met.sent(moved, ask.least); }
                 self.figures.flow(order.from, order.good, crate::wares::Flow::Went, moved.0);
                 self.figures.flow(order.home, order.good, crate::wares::Flow::Came, moved.0);
-                (ask.amount, lacks, much) = (ask.amount - moved, lacks - moved, much + moved);
+                (ask.amount, lacks, much, cost) = (ask.amount - moved, lacks - moved, much + moved, cost + paid);
                 spend = (spend - paid - Coin::from_f64(moved.to_f64() * cart.pounds)).at_least_none();
             }
             left.retain(|l| l.1.amount.is_some());
@@ -90,7 +90,7 @@ impl World {
             if much.is_some() {
                 let freight = match self.books.act(BookAct::Pay { from: order.purse, to: cart.purse, most: Coin::from_f64(much.to_f64() * cart.pounds), why: Why::Freight }, self.day) { BookDone::Paid(p) => p, _ => Coin::NONE };
                 if let Some(owner) = self.books.get_purse(cart.purse).map(|p| p.owner) { hall.paid(owner, cart.purse, order.who, Why::Freight, freight, &self.bench.crowd, &mut coins); }
-                errands.push(Errand { who: order.who, from: order.from, to: order.home, good: order.good, much, freight, by: cart.by, place: cart.place, home: cart.home });
+                errands.push(Errand { who: order.who, from: order.from, to: order.home, good: order.good, much, coin: cost, freight, by: cart.by, place: cart.place, home: cart.home });
                 match taken.iter_mut().find(|t| t.0 == key) { Some(t) => t.1 += much.to_f64() * weighs, None => taken.push((key, much.to_f64() * weighs)) }
             }
             hall.coin.append(&mut coins.0);

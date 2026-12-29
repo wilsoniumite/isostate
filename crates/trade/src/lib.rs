@@ -139,13 +139,15 @@ impl Trade {
         Some(Cart { pounds: way.pounds, days: way.weeks * 7.0, room, load: self.common.load_t[good] as f64, by: way.by, purse, place: way.place, home: way.home })
     }
 
-    /// What was fetched today for those who had sent for it goes on the carts like every other load.
-    fn hear_errands(&mut self, look: &Look, done: &Done) {
+    /// What was fetched today for those who had sent for it goes on the carts like every other load, over the same roads, and past the same toll bars.
+    fn hear_errands(&mut self, look: &Look, done: &Done, passing: &mut Passing) {
         for e in &done.errands {
             let Some(at) = self.common.hauler(e.by).map(|h| h.at as usize) else { continue };
             let Some(leg) = self.common.as_reckoned(look, e.from, e.to, e.by, e.good) else { continue };
             let (out, there) = if e.by == e.from { (true, e.to) } else { (false, e.from) };
             self.carriers[at].take_on(look, leg, out, there, e.good, e.much.to_f64() * self.common.load_t[e.good] as f64, e.place, e.home);
+            self.flows.add(e.good, e.from, e.to, e.much, e.coin + e.freight);
+            self.on_the_way(look, e.from, e.to, e.by, e.good, e.much, passing);
         }
     }
 
@@ -733,7 +735,7 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         base::timed!("hear/trade/trades", self.hear_trades(look, done, &mut passing, tray));
-        self.hear_errands(look, done);
+        self.hear_errands(look, done, &mut passing);
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses

@@ -180,6 +180,8 @@ pub struct Errand {
     pub to: TownId,
     pub good: GoodId,
     pub much: Amount,
+    /// What the seller had for it, and what the way cost.
+    pub coin: Coin,
     pub freight: Coin,
     /// Of which of the two towns the carriers are, which place on the cart it had, and whether it was one that went home anyhow.
     pub by: TownId,
