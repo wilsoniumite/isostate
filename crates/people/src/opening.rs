@@ -515,26 +515,15 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
 /// heard of shortages. What is eaten within days is bought when it is wanted.
 /// Those who begin on new land have their food with them ([`larder`]).
 pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, [f64; 2])> {
-    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
-    let price = |good: GoodId| look.board.wares.row(town).get(look.facts.ware(facts::Ware::Good(good)).index()).and_then(|l| l.price).map_or(0.0, Price::to_f64);
-    // The want for which it is bought: sugar for the table, though it fills as well.
-    let want = |k: &crate::kit::HomeGood| k.serves.get(k.first as usize).map(|s| s.0);
-    let mut bills = vec![0.0; kit.wants.len()];
-    let mut all = 0.0;
-    for (good, a_year) in uses {
-        let bill = a_year * price(*good);
-        all += bill;
-        if let Some(w) = kit.place(*good).and_then(|h| want(&kit.goods[h])) { bills[w] += bill; }
-    }
-    let all = f64::max(all, 1e-9);
+    let bill = Bill::of(look, kit, town, uses);
     let one = |(good, a_year): &(GoodId, f64)| {
         let k = &kit.goods[kit.place(*good)?];
         let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
-        if k.fresh || k.lasts > 0.0 || food && new_land { return None; }
-        let w = want(k)?;
+        if food && new_land { return None; }
+        let kept = bill.keeps(*good, k, *a_year)?;
         // On the middle it is half way between two journeys, with the week of the journey still to go.
-        let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * price(*good) / all));
-        Some((*good, [trip, crate::stores::at_first(look, kit, town, *good, w, bills[w] / all, price(*good))].map(|n| a_year * n / weeks)))
+        let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * bill.price(*good) / bill.all));
+        Some((*good, [a_year * trip / WEEKS_IN_YEAR, kept]))
     };
     uses.iter().filter_map(one).collect()
 }
@@ -542,8 +531,39 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
 /// What of all that a household keeps against a bad year goes bad in a year, and is bought again. It is all that the reserve of an old country takes
 /// of its fields: what is laid in was laid in long ago.
 pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
-    let a_year = calendar::DAYS_IN_YEAR as f64;
-    laid_in(look, kit, town, uses, false).into_iter().map(|(g, [_, kept])| (g, kept * look.facts.goods[g].spoils_a_day * a_year)).filter(|x| x.1 > 0.0).collect()
+    let bill = Bill::of(look, kit, town, uses);
+    let rots = uses.iter().map(|(g, n)| (*g, *n, look.facts.goods[*g].spoils_a_day)).filter(|x| x.2 > 0.0);
+    rots.filter_map(|(g, n, a_day)| Some((g, bill.keeps(g, &kit.goods[kit.place(g)?], n)? * a_day * calendar::DAYS_IN_YEAR as f64))).filter(|x| x.1 > 0.0).collect()
+}
+
+const WEEKS_IN_YEAR: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
+
+/// What a household pays in a year for all that it uses, want by want.
+struct Bill<'a> { look: &'a Look<'a>, kit: &'a Kit, town: TownId, wants: Vec<f64>, all: f64 }
+
+impl<'a> Bill<'a> {
+    fn of(look: &'a Look<'a>, kit: &'a Kit, town: TownId, uses: &[(GoodId, f64)]) -> Bill<'a> {
+        let mut me = Bill { look, kit, town, wants: vec![0.0; kit.wants.len()], all: 0.0 };
+        for (good, a_year) in uses {
+            let bill = a_year * me.price(*good);
+            me.all += bill;
+            if let Some(w) = kit.place(*good).and_then(|h| Self::want(&kit.goods[h])) { me.wants[w] += bill; }
+        }
+        me.all = f64::max(me.all, 1e-9);
+        me
+    }
+
+    /// The want for which it is bought: sugar for the table, though it fills as well.
+    fn want(k: &crate::kit::HomeGood) -> Option<usize> { k.serves.get(k.first as usize).map(|s| s.0) }
+
+    fn price(&self, good: GoodId) -> f64 { self.look.board.wares.row(self.town).get(self.look.facts.ware(facts::Ware::Good(good)).index()).and_then(|l| l.price).map_or(0.0, Price::to_f64) }
+
+    /// How much of a good it keeps beyond the next journey for it, of which it uses so much in a year. None of what is fresh or lasts.
+    fn keeps(&self, good: GoodId, k: &crate::kit::HomeGood, a_year: f64) -> Option<f64> {
+        if k.fresh || k.lasts > 0.0 { return None; }
+        let w = Self::want(k)?;
+        Some(a_year * crate::stores::at_first(self.look, self.kit, self.town, good, w, self.wants[w] / self.all, self.price(good)) / WEEKS_IN_YEAR)
+    }
 }
 
 /// Food for whoever has landed on new ground, until his first corn is reaped and threshed there: of what keeps, and grows in a

@@ -9,7 +9,7 @@ use crate::kit::{Gate, Kit};
 use crate::learning::knows;
 use crate::opening;
 use crate::purse::{Seeks, heads, last_and_next, lays_out, mouths, plan, put_by, set_worth, units};
-use crate::shelf::{Wanes, cube, keeps, most_of, parts, wanes};
+use crate::shelf::{Shares, Shelf, Wanes, cube, keeps, most_of, wanes};
 use crate::town::{Ages, Ctx, Town, year_of};
 use crate::working::hands;
 use base::*;
@@ -21,6 +21,62 @@ const BILLS: usize = 8;
 
 /// People in the middling crowd that is asked instead of a town's own.
 const CROWD: i64 = 20_000;
+
+/// One want of a household, and what it could buy for it here: what stays the same however often it writes its bill, as long as its stoves and wires do ([`Folk::bought`]).
+struct Stall<'a> {
+    /// Each good with how strongly it pulls over the year, and how many units one of it gives.
+    goods: Vec<(usize, f64, f64)>,
+    pulls: Vec<(usize, f64)>,
+    /// Month by month, since in spring there is nobody who still has apples: other things have to do for that then, and of what is kept so much more is laid in as goes bad.
+    year: Vec<Option<&'a Wanes>>,
+    /// The most that can come of each. What is spread on bread (`stirred`) goes by all that they eat, and that is another number each time.
+    mosts: Vec<f64>,
+    stirred: bool,
+    /// By month: how what is bought as one likes it is parted, and how the least; and whether that has been asked at these `mosts`.
+    shares: [Vec<Shares>; 2],
+    asked: [bool; 2],
+}
+
+impl<'a> Stall<'a> {
+    fn of(kit: &Kit, shelf: &Shelf, wanes: &'a [Option<Wanes>], w: usize, g: &Group) -> Stall<'a> {
+        let one = |h: &u16| {
+            let h = *h as usize;
+            shelf.price(h)?;
+            let (m, gives) = shelf.main(kit, h)?;
+            let pull = shelf.offers[h].pull * g.open_for(&kit.goods[h].gates);
+            (m == w && pull > 0.0 && gives > 0.0).then_some((h, pull, gives))
+        };
+        let goods: Vec<(usize, f64, f64)> = kit.wants[w].goods.iter().filter_map(one).collect();
+        let year: Vec<Option<&Wanes>> = goods.iter().map(|p| wanes.get(p.0)?.as_ref()).collect();
+        let at_harvest: Vec<f64> = goods.iter().zip(&year).map(|(p, y)| p.1 / y.map_or(1.0, |y| y.year)).collect();
+        let months = if year.iter().any(Option::is_some) { 12 } else { 1 };
+        let pulls = |m: usize| (0..goods.len()).map(|n| at_harvest[n] * year[n].map_or(1.0, |y| y.pulls[m])).collect::<Vec<f64>>();
+        let shares = [(0..months).map(|m| Shares::of(pulls(m))).collect(), (0..months).map(|m| Shares::of(pulls(m).into_iter().map(cube).collect())).collect()];
+        Stall { pulls: goods.iter().map(|p| (p.0, p.1)).collect(), mosts: Vec::new(), stirred: goods.iter().any(|p| kit.goods[p.0].stirred.is_some()), shares, asked: [false; 2], goods, year }
+    }
+
+    /// How much of each they buy who want so much more than the least, and so much at the least (`wants`), in measures of the good; `eats` as in [`most_of`].
+    fn buys(&mut self, kit: &Kit, w: usize, wants: [f64; 2], to_buy: f64, eats: f64, much: &mut Vec<f64>) {
+        if self.stirred || self.mosts.len() != self.goods.len() {
+            let mosts = most_of(kit, w, &self.pulls, eats);
+            if mosts != self.mosts { (self.mosts, self.asked) = (mosts, [false; 2]); }
+        }
+        // Nobody has to know how he would share out nothing.
+        for ((shares, asked), wanted) in self.shares.iter_mut().zip(&mut self.asked).zip(wants) {
+            if wanted > 0.0 && !std::mem::replace(asked, true) { shares.iter_mut().for_each(|s| s.share(&self.mosts)); }
+        }
+        let months = self.shares[0].len();
+        let part = |form: usize, m: usize, n: usize| if wants[form] > 0.0 { self.shares[form][m].parts()[n] } else { 0.0 };
+        much.clear();
+        much.extend(self.goods.iter().zip(&self.year).enumerate().map(|(n, ((_, _, gives), year))| {
+            (0..months).fold(0.0, |all, m| all + (wants[0] * part(0, m, n) + wants[1] * part(1, m, n)) * to_buy / gives * year.map_or(1.0, |y| y.takes[m]) / months as f64)
+        }));
+    }
+}
+
+/// The wants of a household by their place, with the stoves and wires that it has.
+#[derive(Default)]
+struct Stalls<'a> { gates: Vec<f32>, wants: Vec<Option<Stall<'a>>> }
 
 pub struct Folk {
     kit: Kit,
@@ -176,6 +232,7 @@ impl Folk {
         // to what they have. The bill of the whole basket is held against the purse, with the rent in it and
         // with things that last at what they wear in a year, and a coin is worth so much more or less by what is
         // over or lacking. A stove opens the way to other fuels, so the bill is written some times anew.
+        let mut stalls = Stalls::default();
         for _ in 0..STOVES {
             for (at, gate) in kit.gates.iter().enumerate() {
                 let Gate::Own(h) = gate else { continue };
@@ -189,7 +246,7 @@ impl Folk {
             let later = put_by(&ctx, town, &g);
             let mut seeks = Seeks::default();
             for _ in 0..BILLS {
-                out = self.bought(town, &g, n, rents, ctx.given(&cost::WAITING));
+                out = self.bought(town, &g, n, rents, ctx.given(&cost::WAITING), &mut stalls);
                 if !self.new_land {
                     let again = opening::goes_bad(look, kit, town.id, &out.uses);
                     for (good, much) in again {
@@ -235,8 +292,9 @@ impl Folk {
 
     /// What a group with this worth of a coin takes home in a year, for each of `n` heads. It pays for the part
     /// `rents` of its rooms.
-    fn bought(&self, town: &Town, g: &Group, n: f64, rents: f64, waits: f64) -> Basket {
+    fn bought<'a>(&'a self, town: &Town, g: &Group, n: f64, rents: f64, waits: f64, stalls: &mut Stalls<'a>) -> Basket {
         let (kit, shelf) = (&self.kit, &town.shelf);
+        if stalls.gates != g.habits.gates || stalls.wants.is_empty() { *stalls = Stalls { gates: g.habits.gates.clone(), wants: kit.wants.iter().map(|_| None).collect() }; }
         let mut out = Basket::default();
         let mut run = vec![0.0f64; kit.slots.len()];
         let mut put = |h: usize, much: f64, run: &mut Vec<f64>| {
@@ -249,8 +307,7 @@ impl Folk {
             for &(slot, each) in &k.uses { run[slot as usize] += much * each; }
         };
         let mut rooms = 0.0;
-        // Asked some hundred times for each household, so what it is written on is used again.
-        let (mut goods, mut order, mut liked, mut plain) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
+        let mut much = Vec::new();
         for (w, want) in kit.wants.iter().enumerate() {
             let (a, now) = (&shelf.aisles[w], &g.sums.wants[w]);
             if !a.open() { continue; }
@@ -261,39 +318,11 @@ impl Folk {
             }
             let to_buy = now.to_buy(kit);
             if (least + more) * to_buy <= 0.0 { continue; }
-            let pulls: Vec<(usize, f64, f64)> = want
-                .goods
-                .iter()
-                .map(|h| *h as usize)
-                .filter(|h| shelf.price(*h).is_some())
-                .filter_map(|h| {
-                    let (m, gives) = shelf.main(kit, h)?;
-                    let pull = shelf.offers[h].pull * g.open_for(&kit.goods[h].gates);
-                    (m == w && pull > 0.0 && gives > 0.0).then_some((h, pull, gives))
-                })
-                .collect();
             // What is spread on bread goes by all that they eat.
             let eats = kit.food.map_or(0.0, |f| g.sums.wants[f].plan as f64) / ((least + more) * to_buy).max(1e-9);
-            let mosts = most_of(kit, w, &pulls.iter().map(|p| (p.0, p.1)).collect::<Vec<_>>(), eats);
-            // Month by month, since in spring there is nobody who still has apples: other things have to
-            // do for that then, and of what is kept so much more is laid in as goes bad.
-            let year: Vec<Option<&Wanes>> = pulls.iter().map(|p| self.wanes[town.id.index()].get(p.0)?.as_ref()).collect();
-            let at_harvest: Vec<f64> = pulls.iter().zip(&year).map(|(p, y)| p.1 / y.map_or(1.0, |y| y.year)).collect();
-            let mut much = vec![0.0f64; pulls.len()];
-            let months = if year.iter().any(Option::is_some) { 12 } else { 1 };
-            for m in 0..months {
-                let pull = |n: usize| at_harvest[n] * year[n].map_or(1.0, |y| y.pulls[m]);
-                let mut of = |form: fn(f64) -> f64, wanted: f64, out: &mut Vec<f64>| {
-                    // Nobody has to know how he would share out nothing.
-                    goods.clear();
-                    goods.extend((0..pulls.len()).map(|n| (if wanted > 0.0 { form(pull(n)) } else { 0.0 }, mosts[n])));
-                    parts(&goods, &mut order, out);
-                };
-                of(|p| p, more, &mut liked);
-                of(cube, least, &mut plain);
-                for (n, (_, _, gives)) in pulls.iter().enumerate() { much[n] += (more * liked[n] + least * plain[n]) * to_buy / gives * year[n].map_or(1.0, |y| y.takes[m]) / months as f64; }
-            }
-            for (n, (h, ..)) in pulls.into_iter().enumerate() { if much[n] > 0.0 { put(h, much[n], &mut run); } }
+            let stall = stalls.wants[w].get_or_insert_with(|| Stall::of(kit, shelf, &self.wanes[town.id.index()], w, g));
+            stall.buys(kit, w, [more, least], to_buy, eats, &mut much);
+            for ((h, ..), much) in stall.goods.iter().zip(&much) { if *much > 0.0 { put(*h, *much, &mut run); } }
         }
         // Vaccines and medicines, as far as anybody needs them and they are worth their price here. They stand on no shelf for a want, and as
         // long as the plan had none of them nobody made any on the first day of 1950, and nobody had ever had one.

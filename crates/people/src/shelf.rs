@@ -145,19 +145,43 @@ fn fill(list: &mut [One]) -> Filled {
 }
 
 /// Which part of a want each of some goods gives, where all of them can be had: by its pull and the
-/// most that can come of it.
-pub(crate) fn parts(goods: &[(f64, f64)], order: &mut Vec<(f64, usize)>, parts: &mut Vec<f64>) {
-    parts.clear();
-    parts.resize(goods.len(), 0.0);
-    order.clear();
-    order.extend(goods.iter().enumerate().filter(|g| g.1.0 > 0.0).map(|(n, g)| (g.0 / g.1.max(1e-9), n)));
-    order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    let mut left = 1.0f64;
-    for (at, &(_, n)) in order.iter().enumerate() {
-        if left <= 0.0 { break; }
-        let pool: f64 = order[at..].iter().map(|m| goods[m.1].0).sum();
-        parts[n] = (left * goods[n].0 / pool.max(f64::MIN_POSITIVE)).min(goods[n].1);
-        left = (left - parts[n]).max(0.0);
+/// most that can come of it. Whoever writes a bill again and again asks it with the same pulls each time.
+#[derive(Clone, Debug)]
+pub(crate) struct Shares {
+    pulls: Vec<f64>,
+    /// Those of them that pull at all, the one first that is asked for beyond what can come of it before the others are. As they stood when it was asked last, so there is hardly
+    /// anything to put in order.
+    order: Vec<(f64, usize)>,
+    pools: Vec<f64>,
+    parts: Vec<f64>,
+}
+
+impl Shares {
+    pub fn of(pulls: Vec<f64>) -> Shares {
+        let order = (0..pulls.len()).filter(|n| pulls[*n] > 0.0).map(|n| (0.0, n)).collect();
+        Shares { order, pools: Vec::new(), parts: vec![0.0; pulls.len()], pulls }
+    }
+
+    pub fn parts(&self) -> &[f64] { &self.parts }
+
+    /// With so much at the most of each.
+    pub fn share(&mut self, mosts: &[f64]) {
+        let (pulls, order, pools) = (&self.pulls, &mut self.order, &mut self.pools);
+        for o in order.iter_mut() { o.0 = pulls[o.1] / mosts[o.1].max(1e-9); }
+        order.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+        // How strongly each pulls with all that stand behind it. Each of these sums is added up by itself, the first of them first.
+        pools.clear();
+        for o in order.iter() {
+            pools.push(0.0);
+            for pool in pools.iter_mut() { *pool += pulls[o.1]; }
+        }
+        self.parts.fill(0.0);
+        let mut left = 1.0f64;
+        for (&(_, n), pool) in order.iter().zip(pools) {
+            if left <= 0.0 { break; }
+            self.parts[n] = (left * pulls[n] / pool.max(f64::MIN_POSITIVE)).min(mosts[n]);
+            left = (left - self.parts[n]).max(0.0);
+        }
     }
 }
 
