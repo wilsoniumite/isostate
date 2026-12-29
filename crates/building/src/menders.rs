@@ -133,6 +133,14 @@ impl Orders {
         if let Some(left) = self.left.get_mut() { still_wants(&o, left); }
         self.all.push(o);
     }
+    /// This one is had no more: what it still wanted comes off what all want, and the others are not added up again.
+    fn take_out(&mut self, at: usize) -> Order {
+        let o = self.all.remove(at);
+        if let Some(left) = self.left.get_mut() { for g in o.goods.iter().filter(|g| g.left > CRUMB) { if let Some(x) = left.iter_mut().find(|x| x.0 == g.of) { x.1 = (x.1 - g.left).max(0.0); } } }
+        o
+    }
+    /// Every morning all of it is added up afresh, so that nobody can tell a country that was put away in the evening from one that went on.
+    fn forget_the_sum(&mut self) { self.left = OnceLock::new(); }
     /// Its owner has paid something. That changes nothing of what has still to go into it.
     pub fn paid(&mut self, which: u32, coin: f64) {
         let Some(o) = self.all.iter_mut().find(|o| o.tag == which) else { return };
@@ -211,7 +219,7 @@ impl Menders {
         let Some(from) = prices::purse_of(look.books, a.owner, self.town) else { return };
         // Whatever still waits of an older order for the same thing is counted in this one. What he gave for it is his.
         if a.all && let Some(i) = self.orders.iter().position(|o| o.what == a.what && o.owner == a.owner) {
-            let old = self.orders.change().remove(i);
+            let old = self.orders.take_out(i);
             self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
             self.counts(&old);
@@ -383,6 +391,7 @@ impl Menders {
 
     /// A day at the yard. Tells what was finished that took no goods.
     pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
+        self.orders.forget_the_sum();
         let mut done = Vec::new();
         if !prices::stands(look, self.town) { return done; }
         // Every offer had its answer on the evening of the day it was made, or of the next if it
