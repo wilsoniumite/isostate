@@ -370,14 +370,15 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let theirs = in_ricks(lay, &s);
     let comes = if theirs > 0.0 { ricks * (s.over / theirs).clamp(0.0, 1.0) } else { 0.0 };
     let (graze, days) = ((d.corn - d.door).max(0.0), until.max(1.0));
-    // And before all corn what goes bad.
+    // Before all corn what has gone bad, and the pig and the hens have it first.
     let fed = s.slops.min(d.corn);
     s.slops -= fed;
-    let bucket = if d.corn > 1e-6 { fed / d.corn } else { 0.0 };
-    let (graze, wants_door) = (graze * (1.0 - bucket), d.door * (1.0 - bucket));
+    let part = |n: f32, of: f32| if of > 1e-6 { (n / of).min(1.0) } else { 0.0 };
+    let [pigs, cows] = [part(fed, d.door), part((fed - d.door).max(0.0), graze)];
+    let (graze, wants_door) = (graze * (1.0 - cows), d.door * (1.0 - pigs));
     let beyond = ((s.bin + comes) / days - graze).max(0.0);
-    let corn = bucket + (1.0 - bucket) * serve(&mut s.bin, graze);
-    let door = bucket + (1.0 - bucket) * if wants_door > 1e-6 { serve(&mut s.bin, wants_door.min(beyond)) * wants_door.min(beyond) / wants_door } else { 1.0 };
+    let corn = cows + (1.0 - cows) * serve(&mut s.bin, graze);
+    let door = pigs + (1.0 - pigs) * if wants_door > 1e-6 { serve(&mut s.bin, wants_door.min(beyond)) * wants_door.min(beyond) / wants_door } else { 1.0 };
     s.fed = [hay, corn, door];
     s.lacks = if s.over > 0.0 { (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0) } else { 0.0 };
     // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
