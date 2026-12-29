@@ -913,7 +913,7 @@ fn a_parish() -> Result<String, String> {
     live(&mut world, 5, &setup)?;
     let (town, _) = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).ok_or("no town has a council")?;
     let (law, relief) = setup.facts.laws.iter().find_map(|(id, l)| Some((id, l.answers.iter().position(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(0.0)))?))).ok_or("no law says that nobody is fed")?;
-    let mut act = |world: &mut World, what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()));
+    let act = |world: &mut World, what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()));
     act(&mut world, EditWhat::GiveTown { town, coin: Coin::from_f64(-1.0e6) })?;
     // Their larders last for a while. The week in which most are fed counts.
     let mut fed = world.board().councils[town].poor;

@@ -15,7 +15,7 @@ use super::names::unknown;
 use base::geo::Bounds;
 use base::*;
 use board::{Board, CouncilLine, Output, Power, SentBy, WorksLine, WorksState};
-use facts::{BuildKind, Catalogue, Medium, Travels, Ware};
+use facts::{BuildKind, Catalogue, Medium, Travels};
 use land::{GroundAct, GroundDone, Land, SiteUse, Use, Wet};
 use record::Sight;
 use std::sync::Arc;

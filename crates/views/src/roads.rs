@@ -5,7 +5,7 @@ use crate::colour::{self, Inks, Shades};
 use crate::folk::{Arc, arcs};
 use crate::goods::{on_ways, sent, strands};
 use crate::lay::{Laid, THINNEST, ground_layer, nearness, top_of, wide};
-use crate::numbers::{Numbers, shown};
+use crate::numbers::shown;
 use crate::places::link_at;
 use crate::streams::{Load, gather};
 use crate::{Asked, ends, key};
@@ -396,13 +396,3 @@ pub(crate) fn says_hours(asked: &Asked, at: Spot) -> Option<Said> {
     let hours = *hours_from(asked, town).get(asked.sight.land.tract_at(at)?.index())?;
     hours.is_finite().then(|| Said::new("view.says.hours").with(Arg::Number(hours as f64, Unit::Hours)).with(Arg::Town(town)))
 }
-
-/// For a graph: what the record holds of one measure on every way, summed by kind.
-pub(crate) fn by_kind(asked: &Asked, numbers: &Numbers) -> [f64; 5] {
-    let mut out = [0.0; 5];
-    for (id, l, k) in standing(asked) {
-        if let Some(v) = numbers.get(At::Link(id)) { out[kind_of(medium(asked, k))] += v as f64 * l.length_m / 1000.0; }
-    }
-    out
-}
-pub(crate) fn kind_name(kind: usize) -> &'static str { KINDS[kind.min(4)] }
