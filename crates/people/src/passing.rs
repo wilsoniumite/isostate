@@ -509,6 +509,8 @@ impl People {
         let wills = std::mem::take(&mut self.wills);
         // Hours that are left of each place of which some go to another town this evening.
         let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
+        // Who has come along with his land as whom: a house keeps those who serve in it.
+        let came: Vec<(GroupId, GroupId)> = wills.iter().filter(|w| w.with_their_land).map(|w| (self.now(w.from), self.now(w.to))).collect();
         for mut w in wills {
             (w.from, w.to) = (self.now(w.from), self.now(w.to));
             if w.from == w.to {
@@ -525,7 +527,7 @@ impl People {
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
             if w.with_their_land && let Some(g) = self.group(w.to) {
-                let house = |h: GroupId| { let kind = Kind { town: g.kind.town, ..self.group(self.now(h))?.kind }; self.towns.get(kind.town.index())?.groups.iter().find(|x| x.kind == kind).and_then(|x| Some((x.id, x.purse?))) };
+                let house = |h: GroupId| came.iter().filter(|c| c.0 == self.now(h)).filter_map(|c| self.group(c.1)).find(|x| x.kind.town == g.kind.town).and_then(|x| Some((x.id, x.purse?)));
                 crate::along::follow_their_work(look, &w, g, to, house, &mut left, tray);
             }
             if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
