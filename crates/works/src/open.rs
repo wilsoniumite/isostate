@@ -187,7 +187,8 @@ fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Loo
     let small = hands(one) < seen;
     if !small && !later { one = size.clamp(least, most); }
     let many = (size / one).round().clamp(1.0, 10_000.0) as u32;
-    let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
+    // Two ways of making one thing in one town are two owners, each with a temper and days of his own.
+    let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(r.key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
     let rows = if small { 1 } else { many.min(if later { MOST_ROWS } else { 6 }) };
     // As much work each week as the plan has for all of them.
     let a_week = work.runs / WEEKS_IN_YEAR / rows as f64;

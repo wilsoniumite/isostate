@@ -123,8 +123,8 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
 const TALKS: i32 = 3;
 
 /// Who has left, and what everybody is paid. Once a quarter wages are talked over: they go
-/// part of the way to what the place pays now, up or down, and whoever is wanted is asked
-/// to stay another year.
+/// part of the way to what hands come for in the place now, up or down, as for whoever is hired anew
+/// ([`cost::hiring::comes_for`]), and whoever is wanted is asked to stay another year.
 fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     still_here(id, w, look);
     if !look.turn_among(w.key, 30, TALKS, "wages") { return; }
@@ -132,12 +132,11 @@ fn talk_over_wages(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray)
     let follows = look.given(&WAGE_FOLLOWS);
     let year = look.given(&HIRED_FOR) as i32;
     for job in w.jobs.iter_mut() {
-        let line = ware_line(look.board, w.town, look.facts.find.trade_ware[job.trade]);
-        let Some(price) = line.price.map(Price::to_f64) else { continue };
+        let comes_for = cost::hiring::comes_for(look, w.town, job.trade);
         let until = look.books.deal(job.deal).until;
         // The first talk of one quarter and the last of the next lie half a year apart, and whoever is not asked before his year is up is gone.
         let ends_soon = until.is_some_and(|u| u - look.day < 2 * TALKS * 30);
-        let wage = if (price - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (price - job.wage) * follows } else { job.wage };
+        let wage = if (comes_for - job.wage).abs() > look.given(&WAGE_TALKED_OF) * job.wage { job.wage + (comes_for - job.wage) * follows } else { job.wage };
         if !ends_soon && wage == job.wage { continue; }
         job.wage = wage;
         tray.book(who, 0, BookAct::Alter { deal: job.deal, terms: job.terms(), until: Some(look.day + year) });
