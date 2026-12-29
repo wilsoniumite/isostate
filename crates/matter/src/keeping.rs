@@ -185,15 +185,20 @@ fn better(one: &raw::Recipe, other: &raw::Recipe) -> bool {
 }
 
 /// What goes in for one measure, and what comes with that.
-struct Lot { name: String, takes: raw::Bill, batch: Batch, liked: f64, asks: f64, sugar_liked: f64, ready_hours: f64, campaign_months: f64 }
+///
+/// `liked` and `fills` are what people have of a fresh lot and what there is to live on in it, `asks` the same two of one measure of the good, `sweetens` of a tonne of sugar.
+struct Lot { name: String, takes: raw::Bill, batch: Batch, liked: f64, fills: f64, asks: [f64; 2], sweetens: [f64; 2], ready_hours: f64, campaign_months: f64 }
 
 impl Lot {
     /// How much makes one measure is not known before the sugar is in, so here stands so much as the files say, and `liked` is how well it is liked.
     fn of(file: &raw::File, good: &raw::Good, keeping: &raw::Keeping, of: &raw::Bill) -> Option<Lot> {
         let want = good.bought_for.clone().or_else(|| good.serves.keys().next().cloned())?;
-        let serves = |key: &str| file.good.iter().find(|g| g.key == key).and_then(|g| g.serves.get(&want)).copied().unwrap_or(0.0);
-        let mut lot = Lot { name: of.keys().cloned().collect::<Vec<_>>().join("_"), takes: of.clone(), batch: Batch::default(), liked: 0.0, asks: serves(&good.key), sugar_liked: serves("sugar"), ready_hours: 0.0, campaign_months: 0.0 };
+        let of_it = |key: &str, want: &str| file.good.iter().find(|g| g.key == key).and_then(|g| g.serves.get(want)).copied().unwrap_or(0.0);
+        let serves = |key: &str| of_it(key, &want);
+        let both = |key: &str| [serves(key), of_it(key, "food")];
+        let mut lot = Lot { name: of.keys().cloned().collect::<Vec<_>>().join("_"), takes: of.clone(), batch: Batch::default(), liked: 0.0, fills: 0.0, asks: both(&good.key), sweetens: both("sugar"), ready_hours: 0.0, campaign_months: 0.0 };
         for (key, tonnes) in of {
+            lot.fills += tonnes * of_it(key, "food");
             match file.food.iter().find(|f| f.key == *key) {
                 Some(food) => {
                     lot.batch = lot.batch.and(Batch::of(food, *tonnes));
@@ -208,7 +213,7 @@ impl Lot {
                 }
             }
         }
-        (lot.asks > 0.0 && lot.liked > 0.0).then_some(lot)
+        (lot.asks[0] > 0.0 && lot.liked > 0.0 && (lot.asks[1] <= 0.0 || lot.fills > 0.0)).then_some(lot)
     }
 
     /// Goes through the steps, and finds how far the last of them has to go. None where the food would not keep for so long however far that is.
@@ -264,8 +269,8 @@ struct Ready { batch: Batch, sugar: f64, salt: f64, goes: f64, lost: f64, dries:
 impl Ready {
     fn recipe(&self, lot: &Lot, good: &raw::Good, keeping: &raw::Keeping, by: &[KeptBy], vessel: &raw::Vessel, bench: &raw::Bench) -> raw::Recipe {
         let does = |what: KeptBy| by.contains(&what);
-        // A measure is as much as is liked as well as one measure of the good.
-        let sound = lot.asks / (lot.liked + self.sugar * lot.sugar_liked);
+        // A measure is as much as is liked as well as one measure of the good, and no less than what there is to live on in that: nobody is fed by what was never there.
+        let sound = (lot.asks[0] / (lot.liked + self.sugar * lot.sweetens[0])).max(lot.asks[1] / (lot.fills + self.sugar * lot.sweetens[1]).max(1e-9));
         let runs = sound / (1.0 - self.lost);
         let times = |bill: &raw::Bill, n: f64| bill.iter().map(|(key, x)| (key.clone(), x * n)).collect::<raw::Bill>();
         let mut takes = times(&lot.takes, runs);

@@ -345,12 +345,21 @@ source = "cabbage shredded and trodden down with salt, turnips, cucumbers: 2.25 
 
 [[keeping]]
 key = "preserved_meat"
-of = [{ meat = 1.0 }, { fish = 1.0 }]
+of = [{ meat = 1.0 }]
 ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["loft"] }, { by = ["smoke"], vessels = ["loft"] }]
 benches = ["home"]
 liked = 1.0
 mark = "unchecked"
-source = "bacon and ham, salt beef, salt herring, and for whoever has no salt strips dried in the smoke, as jerky and biltong are. Read: ten to fifteen pounds of salt to a hundred of pork, and a hundred of green pork are seventy-five of bacon (Jefferson's farm book, https://masshist.org/thomasjeffersonpapers/doc?id=farm_78, both read in a summary)"
+source = "bacon and ham, salt beef, and for whoever has no salt strips dried in the smoke, as jerky and biltong are. Read: ten to fifteen pounds of salt to a hundred of pork, and a hundred of green pork are seventy-five of bacon (Jefferson's farm book, https://masshist.org/thomasjeffersonpapers/doc?id=farm_78, both read in a summary)"
+
+[[keeping]]
+key = "salt_fish"
+of = [{ fish = 1.0 }]
+ways = [{ by = ["salt"], vessels = ["cask"] }, { by = ["salt", "smoke"], vessels = ["loft"] }, { by = ["smoke"], vessels = ["loft"] }]
+benches = ["home"]
+liked = 1.0
+mark = "unchecked"
+source = "herring in the barrel, bloaters and red herring, and fish hung in the smoke by whoever has no salt; from memory. Stockfish, dried by the frost and the wind alone, is not in it: the rule knows one warmth for every loft"
 
 [[keeping]]
 key = "canned_food"
