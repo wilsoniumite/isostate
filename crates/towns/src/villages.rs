@@ -131,6 +131,7 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let mut lanes: BTreeMap<VillageId, f64> = BTreeMap::new();
     let heads = |l: &board::GroupLine| (l.women + l.men + l.children) as f64;
     let mut sleeps = cost::Sleeps::of(look);
+    sleeps.look_up(&today.groups_of(id).collect::<Vec<_>>());
     // Those whose land sells elsewhere by now, and who still live in a lane here.
     let mut strangers: Vec<GroupId> = lets.iter().filter(|l| !l.shop && along(l.street).is_some_and(|a| a.village.is_some())).filter_map(|l| match look.books.deal(l.deal).from { Party::Group(g) => Some(g), _ => None }).collect();
     strangers.sort_unstable();

@@ -5,6 +5,7 @@
 //! eleven of fifteen towns that were watched not half of them, and in most not a sixth, had a room there: they came on paper, went on living where
 //! they had always lived, and when their leases ran out all of them bid for the few rooms that there were.
 
+use rayon::prelude::*;
 use crate::rooms_in;
 use base::*;
 use board::{GroupLine, Look};
@@ -36,6 +37,12 @@ struct Own { open: f64, rooms: Vec<(Bed, f64)>, all: f64 }
 
 impl<'a> Sleeps<'a> {
     pub fn of(look: &'a Look<'a>) -> Sleeps<'a> { Sleeps { look, own: BTreeMap::new() } }
+
+    /// Whoever will ask for all of a town has them looked up side by side: each goes through leases of its own.
+    pub fn look_up(&mut self, ids: &[GroupId]) {
+        let look = self.look;
+        self.own.extend(ids.par_iter().filter_map(|id| Some((*id, Own::of(look, *id, look.board.groups.get(*id)?)))).collect::<Vec<_>>());
+    }
 
     pub fn beds(&mut self, id: GroupId) -> Vec<(Bed, f64)> {
         let look = self.look;
