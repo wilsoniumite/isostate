@@ -93,8 +93,9 @@ codegen-units = 1
 codegen-units = 1
 
 # What somebody plays (`packing/`): cargo build --profile shipped -p app
+# Looked through as one whole a day takes 8 in 100 less, and the same comes out to the bit (29 December 2026). It takes 11 minutes to build where it took 3; `lto = "fat"` takes 21 and brings hardly more.
 [profile.shipped]
 inherits = "release"
 incremental = false
-lto = false
-codegen-units = 16
+lto = "thin"
+codegen-units = 1
