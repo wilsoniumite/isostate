@@ -227,7 +227,11 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, tract: TractId) -> Op
         // Land that came to a town founded this week is still on the board with the old one.
         Some(to) if now != Some(to) && now.and_then(|t| me.towns.get(t)).is_none_or(|t| look.day - t.founded > 10) => return Some(TractWish::Follows { tract, to }),
         Some(_) => {}
-        None => if let Some((from, to)) = better_market(me, look, today, tract) { return Some(TractWish::Moves { tract, from, to }); },
+        // Nobody farms it. What lies among the fields of a village goes with them.
+        None => match me.sells_with(tract) {
+            Some(to) => if now != Some(to) { return Some(TractWish::Moves { tract, from: now, to }); },
+            None => if let Some((from, to)) = better_market(me, look, today, tract) { return Some(TractWish::Moves { tract, from, to }); },
+        },
     }
     None
 }

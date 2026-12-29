@@ -73,7 +73,6 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.plan = v.plan;
     farm.rent = v.rent;
     farm.parts = v.parts;
-    farm.beside = v.beside;
     farm.own = v.own;
     (farm.feeds, farm.feeds_worth) = (v.feeds, v.feeds_worth);
     (farm.took, farm.dear) = (v.took, v.dear);
@@ -451,6 +450,7 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     if was == to.0 { return; }
     f.town_of[i] = to.0;
     f.farms[i].sells_since = look.day;
+    f.farms[i].road = choose::road_to(f, look, i, to);
     if let Some(t) = look.land.tracts.get(tract) {
         for h in &t.held {
             let Party::Farms(from) = h.holder else { continue };

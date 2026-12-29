@@ -483,11 +483,15 @@ impl Part for Towns {
         }
         let mut lived: Vec<(TownId, f32)> = Vec::new();
         let mut put: Vec<farmsteads::Cabins> = Vec::new();
+        let mut gone_over: Vec<(VillageId, TownId)> = Vec::new();
         for c in &done.calls {
             match c {
                 // A farmer has chosen another market.
                 Call::District { tract, to, .. } => {
-                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) { self.move_tract(look.land, *tract, *to, tray); }
+                    if self.sells.get(*tract).is_some() && self.towns.get(*to).is_some_and(|t| t.stands()) {
+                        self.move_tract(look.land, *tract, *to, tray);
+                        gone_over.extend(self.villages.iter().filter(|(_, v)| v.tract == *tract && v.stands()).map(|v| (v.0, *to)));
+                    }
                 }
                 Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
@@ -504,6 +508,17 @@ impl Part for Towns {
                     self.houses_built(look, *project, *for_whom, what, *town, tray);
                 }
                 _ => {}
+            }
+        }
+        // What nobody farms among the fields of a village, a wood or a pit, goes where they go, and everybody hears of it tomorrow.
+        if !gone_over.is_empty() {
+            let belongs = Arc::clone(&self.belongs);
+            for (tract, v) in belongs.iter() {
+                let Some(to) = v.and_then(|v| gone_over.iter().find(|g| g.0 == v)).map(|g| g.1) else { continue };
+                let from = self.sells.get(tract).copied().flatten();
+                if from == Some(to) || look.board.tracts.get(tract).is_some_and(|t| t.market.is_some()) { continue; }
+                self.move_tract(look.land, tract, to, tray);
+                tray.call(Call::District { tract, from, to });
             }
         }
         self.cabins_stand(look, &put, tray);

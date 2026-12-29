@@ -67,8 +67,8 @@ pub enum Call {
     TownFounded { town: TownId },
     TownGone { town: TownId, into: Option<TownId> },
     /// A tract sells somewhere else now. Everything in it that belongs to a town goes
-    /// along: farms, people, stores. `fields` decides it for every tract that is farmed,
-    /// felled or grazed; `towns` only for land nobody works, and for all the land of a town
+    /// along: farms, people, stores. `fields` decides it for whole villages and for every farm that lies by itself; `towns` sends what nobody farms after
+    /// the village in whose fields it lies, and says it for all the land of a town
     /// that begins or ends.
     District { tract: TractId, from: Option<TownId>, to: TownId },
 

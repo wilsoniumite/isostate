@@ -4,8 +4,8 @@
 //! this year's weather, and what is ripening.
 //! Does not know: what becomes of a sack of wheat.
 //! Decides, tract by tract and each on a day of its own: what to sow, how to feed the
-//! soil, how many beasts to keep, what to fell or plant, which market to sell in, what
-//! machine to buy or hire, whether to clear wild ground.
+//! soil, how many beasts to keep, what to fell or plant, what
+//! machine to buy or hire, whether to clear wild ground. And village by village: which market to sell in.
 //! Offers: crops, beasts, timber, fish. Wants: hands, tools, fertiliser, ground.
 //! Writes: `tracts`, and its share of `uses` and `would_have`.
 //!
@@ -19,6 +19,7 @@
 //! | `soil`, `grow` | plant food; a day on every tract |
 //! | `seed` | the corn that is kept back for the next sowing, bought, lent or eaten |
 //! | `choose` | the farmer's year: every use of the ground asked what it would leave |
+//! | `sells` | where a village sells, and its fields with it |
 //! | `ground` | doing what was decided, and hearing what others did to the ground |
 //! | `breaks` | new ground: who breaks it, with which hours, and when it is a field |
 //! | `town` | the farms of a town: barn, ricks, pens, hands |
@@ -48,8 +49,8 @@
 //!
 //! # Where a tract sells
 //!
-//! Its farmer decides that for every piece of land in reach of a market, wood and moor
-//! included, and [`board::Call::District`] tells it. Nothing changes hands before that is
+//! Where the village sells whose fields it is, and that is thought about once a year when the harvest is in ([`sells`]). Only a farm that lies by itself
+//! decides alone. [`board::Call::District`] tells it. Nothing changes hands before that is
 //! heard, here as little as elsewhere. Only the land of a town that has ended goes to the next
 //! one at once: nobody can farm for a town that is not there, not even until tomorrow.
 //!
@@ -92,6 +93,7 @@ mod rivers;
 mod season;
 mod seed;
 mod sell;
+mod sells;
 mod show;
 mod sky;
 mod soil;
@@ -301,7 +303,8 @@ impl Fields {
         let mut goes: Vec<(TownId, f32)> = Vec::new();
         let mut moves: Vec<(TractId, TownId)> = Vec::new();
         for i in theirs {
-            let reach = choose::reach(look, TractId(i as u32));
+            // A village goes as one, with its fields.
+            let reach = choose::reach(look, look.board.asked_for(TractId(i as u32)));
             let next = [reach.near, reach.next].into_iter().flatten().map(|n| n.0).find(|t| *t != town && self.towns.get(t.index()).is_some_and(|t| t.alive));
             let Some(to) = next.or(into) else {
                 self.town_of[i] = NOWHERE;
@@ -364,6 +367,7 @@ impl Part for Fields {
         }
         let sums = base::timed!("act/fields/growing", grow::day(self, look));
         base::timed!("act/fields/barns", town::barns(self, look, sums, tray));
+        base::timed!("act/fields/where to sell", sells::evening(self, look, tray));
         base::timed!("act/fields/turns", ground::turns(self, look, tray));
         base::timed!("act/fields/sowing", seed::sow_others(self, look));
         base::timed!("act/fields/fields round", ground::fields_round(self, look));
