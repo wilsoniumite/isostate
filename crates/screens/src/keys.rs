@@ -75,7 +75,6 @@ impl Down {
     }
     pub fn lift(&mut self, what: &str) { self.on.remove(what); }
     pub fn clear(&mut self) { self.on.clear(); }
-    pub fn any(&self) -> bool { !self.on.is_empty() }
     /// Minus one, nought or one, for two keys that pull against each other.
     pub fn pull(&self, less: &str, more: &str) -> f64 {
         f64::from(self.on.contains(more) as i8 - self.on.contains(less) as i8)

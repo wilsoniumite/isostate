@@ -15,7 +15,6 @@ use super::walk::{self, Walk, steps_help};
 use super::names::{day, unknown, ware, written};
 use super::planet::{fine, save};
 use super::setup::{Setup, setup_help, shelf};
-use crate::carried;
 use crate::pace::now;
 use base::*;
 use draw::{Frame, Painter, Sheet, Shown};

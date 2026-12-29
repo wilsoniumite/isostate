@@ -321,6 +321,11 @@ pub fn months_to_have(look: &Look, town: TownId, good: GoodId, much: f64, ahead:
     with(look, town, |t| if t.sold_or_made(good) { t.months_for(good, much, ahead) } else { f64::INFINITY })
 }
 
+/// How much of a good somebody could have in a town within so many months who gives no more than so many pounds for a measure: what stood unsold at the last market but for
+/// what is his `own`, and what is sold in that time; and how much lies unsold in the town from which most of it could be brought. For whoever takes what there is and does the
+/// rest otherwise: a farmer who has to plough, a carrier who chooses his beasts. That somebody once named a price is none of it.
+pub fn for_sale(look: &Look, town: TownId, good: GoodId, months: f64, pounds: f64, own: f64) -> [f64; 2] { with(look, town, |t| t.for_sale(good, months, pounds, own)) }
+
 /// Years for which a beast of work serves whoever drives it. None for what is no beast: that
 /// is burnt or eaten by the hour, and gone.
 ///

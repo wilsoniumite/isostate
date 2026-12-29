@@ -781,11 +781,7 @@ impl Carrier {
         let Some((k, _)) = most else { return NONE };
         let teams = common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
         if own >= teams.len() { return (0.0, f64::INFINITY); }
-        let for_sale = |b: &cost::Puller| {
-            let l = line(look, self.town, look.facts.ware(Ware::Good(b.good)));
-            let left = if l.next.is_some() { (l.offered - l.sold).at_least_none().to_f64() / WEEKS_IN_MONTH } else { 0.0 };
-            (left + 3.0 * l.sold.to_f64()) * b.does()
-        };
+        let for_sale = |b: &cost::Puller| cost::for_sale(look, self.town, b.good, 3.0, f64::INFINITY, 0.0)[0] * b.does();
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &[], |sees| {
             let others = teams.iter().zip(&common.manger.beasts).enumerate().filter(|(n, _)| *n != own).map(|(_, (t, b))| (kilometre(sees, t), for_sale(b)));
             let Some((other, many)) = others.filter(|x| x.0.sure && x.1 > 0.0).map(|(k, many)| (k.whole(), many)).min_by(|a, b| a.0.total_cmp(&b.0)) else { return NONE };

@@ -41,8 +41,6 @@ pub(crate) struct Camera {
 #[derive(Clone, Debug)]
 pub(crate) struct Follow {
     pub of: board::Thing,
-    /// What moves, by its row among the stage's pieces.
-    pub piece: Option<u32>,
     line: Arc<Vec<[f32; 3]>>,
     from: [f64; 2],
     speed: f32,
@@ -56,7 +54,6 @@ impl Follow {
         let long = length(&mover.line);
         (long > 1.0).then(|| Follow {
             of: mover.of,
-            piece: mover.pieces.first().copied(),
             line: mover.line.clone(),
             from,
             speed: mover.metres_a_second,

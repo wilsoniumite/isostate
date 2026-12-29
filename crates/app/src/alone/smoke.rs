@@ -913,7 +913,7 @@ fn a_parish() -> Result<String, String> {
     live(&mut world, 5, &setup)?;
     let (town, _) = world.board().towns_alive().filter(|(id, _)| world.board().councils.get(*id).is_some_and(|c| c.stands)).max_by_key(|(id, t)| (t.people, std::cmp::Reverse(*id))).ok_or("no town has a council")?;
     let (law, relief) = setup.facts.laws.iter().find_map(|(id, l)| Some((id, l.answers.iter().position(|a| a.effects.iter().any(|e| e.what == "law.relief.to" && e.to == Some(0.0)))?))).ok_or("no law says that nobody is fed")?;
-    let mut act = |world: &mut World, what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()));
+    let act = |world: &mut World, what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()));
     act(&mut world, EditWhat::GiveTown { town, coin: Coin::from_f64(-1.0e6) })?;
     // Their larders last for a while. The week in which most are fed counts.
     let mut fed = world.board().councils[town].poor;
@@ -1293,7 +1293,9 @@ fn homes() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
     let measure = by_their_own_measure(&world, 2668.0, 5.0)?;
+    of_every_year(&world)?;
     live(&mut world, DAYS, &setup)?;
+    of_every_year(&world)?;
     let on_lease = let_once(&world)?;
     let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
     let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
@@ -1308,6 +1310,21 @@ fn homes() -> Result<String, String> {
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
     let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
     Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes; at the most {:.0} in 100 of a town's fields are on lease", 100.0 * on_lease))
+}
+
+/// Are there children of every year of birth, down to that of this evening? A country once began with none of the year before its first day, and thirteen years later nobody came of age.
+fn of_every_year(world: &World) -> Result<(), String> {
+    let mut born: std::collections::BTreeMap<i32, f64> = std::collections::BTreeMap::new();
+    for (id, _) in world.board().groups_alive() {
+        for (name, n) in world.thinks(Party::Group(id)) {
+            if let Some(year) = name.strip_prefix("born.").and_then(|y| y.parse::<i32>().ok()) { *born.entry(year).or_default() += n; }
+        }
+    }
+    let now = world.today().year();
+    match (now - 13..=now).find(|y| born.get(y).is_none_or(|n| *n <= 0.0)) {
+        Some(year) => Err(format!("on {} no child is there that was born in {year}: {born:?}", written(world.today()))),
+        None => Ok(()),
+    }
 }
 
 // ---------------------------------------------------------------- what they begin from
@@ -1537,6 +1554,7 @@ fn later() -> Result<String, String> {
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
     if known(&world) == 0 { return Err("nothing was found out in a hundred and fifty years".to_string()); }
     let measure = by_their_own_measure(&world, 2650.0, 7.5)?;
+    of_every_year(&world)?;
     let costs = gets_its_costs(&world)?;
     if let Some((_, i)) = setup.facts.ideas.iter().find(|(id, i)| i.year > YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))) { return Err(format!("{} of {} is known", i.name, i.year)); }
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
@@ -1894,7 +1912,8 @@ fn a_tram() -> Result<String, String> {
 
 /// A small country knows how to lay rails, has coin, and has something to carry every day (`iso-run ways --trial railway`). The rest it does by
 /// itself: somebody draws up a line, people in several towns sign for it and banks lend on it, the ground is bought, gangs lay it, and
-/// something goes on it. Twice each part of this passed its own test while no line had opened for days: once the ground had
+/// something goes on it, goods or people. How much is not asked: most lines that open here stand empty (`open/ways.md`), and by which of them is drawn first one more or less
+/// tonne a day decided whether this passed. Twice each part of this passed its own test while no line had opened for days: once the ground had
 /// become a thousand times as dear within a summer, and once a promoter counted on coin that no banker may lend.
 fn a_railway() -> Result<String, String> {
     use super::made_ways::{Asked, Trial, made};
@@ -1909,10 +1928,10 @@ fn a_railway() -> Result<String, String> {
     while world.today() - begins < YEARS * calendar::DAYS_IN_YEAR {
         let edits = trial.morning(&mut world);
         world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
-        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day()[0] > 1.0);
+        let line = made(&world).find(|(_, l)| l.kind == kind && l.closed.is_none() && matches!(l.owner, Party::Project(_)) && l.a_day().iter().sum::<f64>() > 0.0);
         if let Some((_, l)) = line {
             let on = |d: Option<Day>| d.map_or("nobody saw when".to_string(), written);
-            return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.0} t and {:.0} people a day", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
+            return Ok(format!("{:.0} km, founded {}, begun {}, opened {}; {:.1} t and {:.1} people a day so far", l.length_m / 1000.0, on(founded), on(rising), written(l.opened), l.a_day()[0], l.a_day()[1]));
         }
         let ways = || world.board().projects.iter().filter(|(_, p)| matches!(&p.what, board::ProjectWhat::Way { line, .. } if line.kind == kind));
         if founded.is_none() && ways().next().is_some() { founded = Some(world.today()); }

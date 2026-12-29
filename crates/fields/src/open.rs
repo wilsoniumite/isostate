@@ -1020,7 +1020,7 @@ fn guess(look: &Look, f: &Fields, town: TownId, tf: &mut TownFarm, wage: f32, wo
     }
     let fleet = vec![1.0; lay.tool_goods.len()];
     for job in with_teams(look) {
-        tf.tools[*job] = tools::choose(look, lay, town, *job, wage as f64, look.given(&cost::WAITING), tf.turns, &fleet, &|_, _| 0.0, &|_| false, &|_, _| 1.0);
+        tf.tools[*job] = crate::teams::with_all_to_buy(look, lay, town, *job, wage as f64, look.given(&cost::WAITING), tf.turns, &fleet, &|_| false);
         tf.olds[*job] = tf.tools[*job];
     }
 }
