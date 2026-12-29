@@ -493,6 +493,7 @@ impl Part for Building {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for call in &done.calls { self.hear_call(look, call, tray); }
+        self.mend_houses(look, tray, &done.calls);
         self.hear_answers(look, done, tray);
         self.hear_stakes(look, done, tray);
         self.hear_markets(look, done);

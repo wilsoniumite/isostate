@@ -16,6 +16,7 @@
 //! Until 26 December 2026 the yard was nobody's, and whoever ordered paid a whole year beforehand, doors and glass that nobody could bring with it. The coin stayed, and when it
 //! covered the next order that one was dropped: in Stella's game eight tenths of all coin lay there in 1815.
 
+use rayon::prelude::*;
 use crate::bill::{Stage, put, wear};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::project::{share_by_hours, spend_hours, tag};
@@ -120,7 +121,7 @@ pub struct Orders {
     #[serde(skip)]
     held: OnceLock<f64>,
     #[serde(skip)]
-    whose: OnceLock<Vec<(Minded, Party)>>,
+    whose: OnceLock<Vec<(Minded, Party, u32)>>,
 }
 
 impl std::ops::Deref for Orders {
@@ -138,7 +139,7 @@ impl Orders {
     pub fn push(&mut self, o: Order) {
         if let Some(left) = self.left.get_mut() { still_wants(&o, left); }
         if let Some(held) = self.held.get_mut() { *held += o.his(); }
-        if let Some(whose) = self.whose.get_mut() { whose.push((o.what, o.owner)); }
+        if let Some(whose) = self.whose.get_mut() { whose.push((o.what, o.owner, o.tag)); }
         self.all.push(o);
     }
     /// This one is had no more: what it still wanted comes off what all want, and the others are not added up again.
@@ -153,12 +154,15 @@ impl Orders {
     fn forget_the_sum(&mut self) { (self.left, self.held) = (OnceLock::new(), OnceLock::new()); }
     fn held(&self) -> f64 { *self.held.get_or_init(|| self.all.iter().map(Order::his).sum()) }
     /// Where the order of somebody for something stands.
-    fn of(&self, what: Minded, owner: Party) -> Option<usize> { self.whose.get_or_init(|| self.all.iter().map(|o| (o.what, o.owner)).collect()).iter().position(|w| *w == (what, owner)) }
+    fn of(&self, what: Minded, owner: Party) -> Option<usize> { self.in_short().iter().position(|w| (w.0, w.1) == (what, owner)) }
+    fn in_short(&self) -> &[(Minded, Party, u32)] { self.whose.get_or_init(|| self.all.iter().map(|o| (o.what, o.owner, o.tag)).collect()) }
     /// Its owner has paid something. That changes nothing of what has still to go into it.
     pub fn paid(&mut self, which: u32, coin: f64) {
-        let Some(o) = self.all.iter_mut().find(|o| o.tag == which) else { return };
+        let Some(at) = self.in_short().iter().position(|w| w.2 == which) else { return };
+        let o = &mut self.all[at];
+        let before = o.his();
         o.paid += coin;
-        self.held = OnceLock::new();
+        if let Some(held) = self.held.get_mut() { *held += o.his() - before; }
         // A penny short is no debt.
         o.owes = if o.owes - coin > (o.owes * 0.01).max(0.01) { o.owes - coin } else { 0.0 };
     }
@@ -603,17 +607,29 @@ impl Building {
         self.menders.len() - 1
     }
 
-    /// A landlord has looked at his houses in a street and wants them mended.
-    pub(crate) fn mend_houses(&mut self, look: &Look, tray: &mut Tray, m: &HousesToMend) {
-        if !prices::stands(look, m.town) { return; }
-        let mut all = Stage { name: "upkeep".to_string(), weeks: 52.0, ..Stage::default() };
-        for r in &m.rows {
-            let Some(one) = self.wear_of_one(look, m.town, r.row.build, true, m.owner) else { continue };
-            one.goods.iter().for_each(|(g, n)| put(&mut all.goods, *g, n * r.work));
-            one.hours.iter().for_each(|(t, h)| put(&mut all.hours, *t, h * r.work));
+    /// Landlords have looked at their houses in a street and want them mended: a hundred orders on a day, and those of one town are nobody's business in another.
+    pub(crate) fn mend_houses(&mut self, look: &Look, tray: &mut Tray, calls: &[board::Call]) {
+        let mut by_yard: Vec<Vec<(&HousesToMend, Stage)>> = Vec::new();
+        for m in calls.iter().filter_map(|c| if let board::Call::MendHouses(m) = c { Some(m) } else { None }) {
+            if !prices::stands(look, m.town) { continue; }
+            let mut all = Stage { name: "upkeep".to_string(), weeks: 52.0, ..Stage::default() };
+            for r in &m.rows {
+                let Some(one) = self.wear_of_one(look, m.town, r.row.build, true, m.owner) else { continue };
+                one.goods.iter().for_each(|(g, n)| put(&mut all.goods, *g, n * r.work));
+                one.hours.iter().for_each(|(t, h)| put(&mut all.hours, *t, h * r.work));
+            }
+            let at = self.menders_of(look, m.town, tray);
+            if by_yard.len() <= at { by_yard.resize_with(at + 1, Vec::new); }
+            by_yard[at].push((m, all));
         }
-        let at = self.menders_of(look, m.town, tray);
-        self.menders[at].offer(look, tray, Asked { owner: m.owner, what: Minded::Houses(m.street, m.owner), needs: &all, times: 1.0, years: 0.0, sounder: 0.0, rows: m.rows.clone(), all: true });
+        let trays: Vec<Tray> = self.menders.par_iter_mut().zip(by_yard.par_iter()).map(|(yard, asked)| {
+            let mut tray = Tray::new();
+            for (m, all) in asked {
+                yard.offer(look, &mut tray, Asked { owner: m.owner, what: Minded::Houses(m.street, m.owner), needs: all, times: 1.0, years: 0.0, sounder: 0.0, rows: m.rows.clone(), all: true });
+            }
+            tray
+        }).collect();
+        for t in trays { tray.join(t); }
     }
 
     /// What one of a thing wears in a year in a town. Reckoned anew every few months, since

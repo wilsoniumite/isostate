@@ -32,7 +32,8 @@ impl Building {
                 if let Some(p) = self.project_mut(*project) { p.halt(look, tray, *how, why.clone()); }
             }
             Call::GoAhead { town, what, own } => self.go_ahead(look, tray, *town, *what, *own),
-            Call::MendHouses(m) => self.mend_houses(look, tray, m),
+            // All of them together, when the others have been heard ([`Building::mend_houses`]).
+            Call::MendHouses(_) => {}
             Call::Mend { site, bill } => self.mend_at_once(look, tray, *site, *bill),
             Call::MayForce { who: Party::Project(id), .. } => {
                 if let Some(p) = self.project_mut(*id) { p.ground.may_force = true; }
