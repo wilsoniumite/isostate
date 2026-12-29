@@ -13,10 +13,10 @@
 //! are open; and their things are carried over ([`Will`]). Until then they do nothing
 //! ([`crate::memory::Coming`]).
 
-use crate::group::{Group, Held, Kind};
+use crate::group::{Group, Kind};
 use crate::kit::Kit;
 use crate::making::Bench;
-use crate::memory::{Days, Habits, Means, Sums};
+use crate::memory::{Days, Habits, Means, Parted, Sums};
 use crate::passing::{Moved, Pass, PassWhy, SomeHouses, Will};
 use crate::{People, TAG_PASS};
 use base::*;
@@ -36,7 +36,7 @@ struct Part { pass: Pass, goes: Goes, share: f64 }
 
 /// What those who go have been so far and have at home, for a group that begins with them or takes them in.
 #[derive(Clone)]
-struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, jobs: Vec<Held>, known_since: Day }
+struct Goes { phase: u32, temper: Temper, sums: Sums, means: Means, habits: Habits, days: Days, jobs: Vec<Parted>, known_since: Day }
 
 impl People {
     /// Land sells in another town now, and whoever lives on it goes along: those who work it,
@@ -110,7 +110,7 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64) -> Option<Part> {
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
     let share = grown.iter().map(|c| c.n[0] + c.n[1]).sum::<u32>() as f64 / all as f64;
-    let goes = g.gives(share);
+    let goes = g.gives(share, look);
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
     g.days.touched = look.day;
@@ -156,7 +156,7 @@ fn homes_of(look: &Look, g: &Group, own: &[(TownId, StreetId, land::Houses)], to
 
 impl Group {
     /// So large a part of its people goes. Gives what they are like and what they have, but for what stands in a book: that is carried after them.
-    fn gives(&mut self, share: f64) -> Goes {
+    fn gives(&mut self, share: f64, look: &Look) -> Goes {
         let Group {
             phase, temper, sums, means, habits, days, holds,
             // Told in the pass itself: who goes, and what they have lived through with their coin.
@@ -167,7 +167,7 @@ impl Group {
             purse: _, store: _, coming: _,
             recount: _,
         } = self;
-        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, jobs: holds.parts(share), known_since: holds.trust.since }
+        Goes { phase: *phase, temper: *temper, sums: sums.parts(share), means: means.clone(), habits: habits.clone(), days: *days, jobs: holds.parts(share, look.books, look.day), known_since: holds.trust.since }
     }
 
     /// These have come along with their land. A group that begins with them (`new`) goes on as they did; one that was there already has them beside
@@ -212,7 +212,7 @@ impl People {
         for g in me.towns.iter_mut().flat_map(|t| &mut t.groups) {
             let (which, was, like) = (format!("group {}", g.id.0), counts(g), g.means.clone());
             let lists = (g.sums.benches.len(), g.holds.jobs.len());
-            let goes = g.gives(0.3);
+            let goes = g.gives(0.3, look);
             let mut new = Group::new(g.id, g.kind, g.key, look.chance, look.day, look.givens, &kit);
             new.goes_on_as(goes.clone(), true, look.day);
             let both: Vec<_> = counts(g).into_iter().zip(counts(&new)).map(|(a, b)| (a.0, a.1 + b.1)).collect();
@@ -266,19 +266,25 @@ pub(crate) fn carry(look: &Look, from: GroupId, to: Option<StoreId>, goods: &[(G
     }
 }
 
-/// A works on land that goes to another market keeps its hands, for they live beside it. Its promises
-/// to those who have come along with it are theirs from now on. Those of the farms are for `fields`
+/// A works on land that goes to another market keeps its hands, those who live beside it and those who come from further off. As many hours as those have to give who have come along
+/// with it are promised to them from now on, and the rest to those who stay as before. The promises of the farms are for `fields`
 /// to hand over, since the farm itself is another one then ([`Call::Along`]).
-pub(crate) fn follow_their_work(look: &Look, w: &Will, purse: PurseId, tray: &mut Tray) {
-    if !w.with_their_land { return; }
+pub(crate) fn follow_their_work(look: &Look, w: &Will, g: &Group, purse: PurseId, tray: &mut Tray) {
     let (from, to) = (Party::Group(w.from), Party::Group(w.to));
     let Some(town) = look.board.groups.get(w.to).map(|g| g.town) else { return };
+    let mut free = ((g.sums.able.own + g.sums.able.other - g.at_work().iter().sum::<f32>()) as f64).max(0.0);
     for id in look.books.is_owed(from) {
         let deal = look.books.deal(id);
-        let (Party::Works(works), Terms::Job { hours_a_day, .. }, None) = (deal.from, &deal.terms, deal.ended) else { continue };
+        let (Party::Works(works), Terms::Job { trade, hours_a_day, wage }, None) = (deal.from, &deal.terms, deal.ended) else { continue };
         if hours_a_day.is_none() || look.board.works.get(works).is_none_or(|l| l.town != town) { continue; }
-        let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to, to_purse: purse, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
-        tray.book(from, TAG_PASS, BookAct::End { deal: id });
+        let (all, had) = (hours_a_day.to_f64(), g.holds.jobs.iter().find(|j| j.deal == id).map_or(0.0, |j| j.hours as f64));
+        let goes = all.min(had + free);
+        free = (free - (goes - had).max(0.0)).max(0.0);
+        let goes = Amount::from_f64(goes).min(*hours_a_day);
+        if !goes.is_some() { continue; }
+        let stays = *hours_a_day - goes;
+        let new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
+        tray.book(from, TAG_PASS, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade: *trade, hours_a_day: stays, wage: *wage }, until: deal.until } } else { BookAct::End { deal: id } });
         tray.book(to, TAG_PASS, BookAct::Agree(new));
     }
 }

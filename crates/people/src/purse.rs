@@ -90,6 +90,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             Terms::Loan { .. } | Terms::Supply { .. } | Terms::Dues { .. } => {}
         }
     }
+    g.holds.puts_right(books, ctx.day);
     crate::shop::reads(ctx, g, &firms);
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.

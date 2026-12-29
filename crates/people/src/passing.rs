@@ -525,7 +525,7 @@ impl People {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
-            crate::along::follow_their_work(look, &w, to, tray);
+            if w.with_their_land && let Some(g) = self.group(w.to) { crate::along::follow_their_work(look, &w, g, to, tray); }
             if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
             for h in w.houses {
                 let [from, to] = [w.from, w.to].map(Party::Group);

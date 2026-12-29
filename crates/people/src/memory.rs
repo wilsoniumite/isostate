@@ -159,6 +159,8 @@ pub(crate) struct Habits {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Holds {
     pub jobs: Vec<Held>,
+    /// Hours of places that have gone with some of them, or have come with others, and which the books do not say yet ([`Parted`]).
+    pub parted: Vec<Parted>,
     /// Whoever is in its own service, and lives in its house ([`crate::servants`]).
     pub servants: Roll,
     pub leases: Vec<DealId>,
@@ -184,6 +186,27 @@ pub(crate) struct Holds {
     pub bound: f32,
     /// Coin in the purse that belongs to the benches and not to the family ([`crate::making::turns_over`]).
     pub turns: f32,
+}
+
+/// So many hours of a place at work belong to a group that has come along with its land, and stand in the books in the name of those who stayed until both have a purse where
+/// they are now (`fields::places`, [`crate::along::follow_their_work`]). Whoever read the books in between counted the hours of both as his, and gave up places because he had too
+/// many; and those who had come stood in the market with hours that were promised already.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub(crate) struct Parted {
+    /// The place as it stood in the books when they parted. As soon as it stands there in another way the books are right again.
+    pub place: Held,
+    pub key: Key,
+    pub whole: Amount,
+    /// Below nought for those who stayed.
+    pub hours: f32,
+    pub since: Day,
+}
+
+impl Parted {
+    /// Do the books still say it as it was?
+    fn waits(&self, books: &books::Books, today: Day) -> bool {
+        today - self.since < 14 && books.get_deal(self.place.deal).is_some_and(|d| d.key == self.key && d.ended.is_none() && matches!(d.terms, books::Terms::Job { hours_a_day, .. } if hours_a_day == self.whole))
+    }
 }
 
 /// When they last did something that is done now and then.
@@ -427,25 +450,45 @@ impl Habits {
 impl Holds {
     /// So large a part of its people goes along with the land they live on, and as many of the hours that are promised. Their places at work follow them in
     /// the books within days (`fields::places`, [`crate::along::follow_their_work`]). Until each reads there what is his, these hours are nobody's to offer again.
-    pub fn parts(&mut self, share: f64) -> Vec<Held> {
+    pub fn parts(&mut self, share: f64, books: &books::Books, today: Day) -> Vec<Parted> {
         let by = share.clamp(0.0, 1.0) as f32;
-        let goes = self.jobs.iter().map(|j| Held { hours: j.hours * by, ..*j }).collect();
-        for j in &mut self.jobs { j.hours *= 1.0 - by; }
+        let mut goes = Vec::with_capacity(self.jobs.len());
+        for j in &mut self.jobs {
+            let hours = j.hours * by;
+            j.hours -= hours;
+            let Some(d) = books.get_deal(j.deal) else { continue };
+            let whole = if let books::Terms::Job { hours_a_day, .. } = d.terms { hours_a_day } else { Amount::NONE };
+            let gone = Parted { place: *j, key: d.key, whole, hours, since: today };
+            goes.push(gone);
+            self.parted.push(Parted { hours: -hours, ..gone });
+        }
         goes
     }
-    /// They have come, with so many hours that are promised: of a place of which some hours are here already so many more.
-    pub fn takes_places(&mut self, theirs: Vec<Held>) {
-        for t in theirs { match self.jobs.iter_mut().find(|j| j.deal == t.deal) { Some(j) => j.hours += t.hours, None => self.jobs.push(t) } }
+    /// They have come, with so many hours that are promised.
+    pub fn takes_places(&mut self, theirs: Vec<Parted>) {
+        for t in &theirs { self.has_more(t.place, t.hours); }
+        self.parted.extend(theirs);
+    }
+    /// Of a place of which some hours are here already so many more, or fewer.
+    fn has_more(&mut self, place: Held, hours: f32) {
+        match self.jobs.iter_mut().find(|j| j.deal == place.deal) { Some(j) => j.hours = (j.hours + hours).max(0.0), None => if hours > 0.0 { self.jobs.push(Held { hours, ..place }) } }
+    }
+    /// What the books do not say yet of those who have gone or come these last days, when the places have been read there anew.
+    pub fn puts_right(&mut self, books: &books::Books, today: Day) {
+        self.parted.retain(|p| p.waits(books, today));
+        for p in self.parted.clone() { self.has_more(p.place, p.hours); }
+        self.jobs.retain(|j| j.hours > 0.0);
     }
 
     /// Two are one from now on, and so is what was promised to them. (The promises themselves pass in the books on the same day.)
     pub fn joins(&mut self, theirs: Holds, day: Day) {
         let Holds {
-            jobs, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings, saved, lends, lent, bound, turns,
+            jobs, parted, servants, leases, lets, shops, owns, placed, put_in, at_bank, savings, saved, lends, lent, bound, turns,
             // How long they have been in trade, and whether they are good for what they owe, is said of those who are there, and in their next week of both.
             trust: _,
         } = theirs;
         self.jobs.extend(jobs);
+        self.parted.extend(parted);
         self.servants.joins(&servants);
         self.leases.extend(leases);
         for street in lets { if !self.lets.contains(&street) { self.lets.push(street); } }
