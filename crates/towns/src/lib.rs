@@ -170,6 +170,8 @@ pub struct Towns {
     began: Day,
     #[serde(skip)]
     laid: Option<u8>,
+    #[serde(skip)]
+    lanes_of_old: Option<first::LanesOfOld>,
 }
 
 /// What one town does on one day, reckoned beside all the others.
@@ -531,9 +533,10 @@ impl Part for Towns {
         self.cabins_stand(look, &put, tray);
         for (town, rooms) in lived { self.farms_lived_in(look, town, rooms as f64, tray); }
         self.laid = match self.laid.take() {
-            // The streets lie. By the second evening it stands on the board who lives from property,
-            // and the houses along them are theirs; on the third they stand.
-            Some(1) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(2) }
+            // The streets lie. By the second evening the board says what the fields ask for, and the lanes of the villages are drawn for as many people. It says
+            // too who lives from property, and on the third the houses along all of them are theirs; on the fourth they stand.
+            Some(1) => { first::lay_lanes(self, look, &Today::of(self, look), tray); Some(2) }
+            Some(2) => { first::hand_out(self, look, &Today::of(self, look), tray); Some(3) }
             // And as soon as the bargains of the country stand in the books it is known who lives in them. That is no round with a number: when one more
             // came before it the towns counted a round too early, by leases that nobody had yet, and Taronmeet had 23,122 people for one evening.
             // Where nobody hired or let anything that evening, on new land, it is the day after.

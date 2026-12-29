@@ -74,6 +74,7 @@ pub(crate) struct Ages<'a> {
 }
 
 /// What goods cost in hours in each age, worked out once for all towns.
+#[derive(Clone, Debug)]
 pub(crate) struct Known {
     by_year: Vec<(i32, Vec<f64>)>,
     /// When each idea was had: for a town that is looked at in its own year, and in a country with a
