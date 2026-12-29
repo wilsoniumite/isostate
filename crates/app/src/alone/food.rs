@@ -506,7 +506,7 @@ fn people(facts: &facts::Catalogue, food: &[f64], kinds: &[Option<usize>], list:
 /// Each good over the whole time.
 fn goods(facts: &facts::Catalogue, food: &[f64], begins: &Lies, list: &[Month], first: f64) {
     for (from, to) in (0..list.len()).step_by(12).map(|n| (n, (n + 12).min(list.len()))) {
-        println!("\nEACH GOOD, {} to {}, thousand million kilocalories: lay there > lies there; and what came and went", list[from].name, list[to - 1].name);
+        println!("\nEACH GOOD, {} to {}, thousand million kilocalories: lay there > lies there; and what came and went (bucket: of what spoiled, that which beasts still ate)", list[from].name, list[to - 1].name);
         let mut rows: Vec<(f64, String)> = Vec::new();
         for (g, good) in facts.goods.iter().filter(|(g, _)| food[g.index()] > 0.0) {
             let k = food[g.index()] / 1000.0;

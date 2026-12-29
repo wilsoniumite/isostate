@@ -32,7 +32,7 @@ Things built where they stand, such as floors, viaducts and power lines, are on 
 | Butter and cheese† | milk, salt | milk that keeps |
 | Fish | sea, lakes | meals |
 | Salt | sea water, brine, rock | keeping food, soda |
-| Preserved meat, canned food† (1880), frozen food† (1960) | meat, fish, vegetables; salt, tinplate, cold | meals out of season |
+| Preserved meat, dried fruit†, jam†, pickled vegetables†, bottled fruit and vegetables† (1850), canned food† (1880), frozen food† (1960) | meat, fish, fruit, vegetables; salt, sugar, glass, tinplate, cold ([how each is made to keep](06-matter.md#food-that-keeps)) | meals out of season |
 | Sugar†, vegetable oil† | cane, beet; olives, rape, cottonseed | meals, drink, soap |
 | Beer, wine and cider†, spirits† | grain, fruit | drink |
 | Tea and coffee†, tobacco† | warm hills, warm fields | comfort |
