@@ -1017,6 +1017,13 @@ fn a_new_market() -> Result<String, String> {
     let there: f64 = slept.iter().filter(|(id, _)| world.sells_in(*id) == Some(new)).map(|(_, l)| (l[0] + l[1]) as f64).sum();
     let came: f64 = world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == new).map(|(_, g)| f64::from(g.women + g.men + g.children)).sum();
     if came < 0.85 * there { return Err(format!("{there:.0} people slept on the land of {name}, and {came:.0} of them live there now")); }
+    // Those too who live in the very village in which the market is held: once none of them did, for on that evening its lanes were streets of the new town already.
+    let mut streets = [0u64; 2];
+    for (_, d) in world.books().deals() {
+        let (Party::Group(g), books::Terms::Lease { what: books::Leased::Rooms { street, rooms }, .. }) = (d.from, &d.terms) else { continue };
+        if world.land().streets[*street].town == new && world.board().lane_of.get(*street).copied().flatten().is_none() { streets[(world.board().groups[g].town == new) as usize] += u64::from(*rooms); }
+    }
+    if streets[0] > streets[1] { return Err(format!("in the streets of {name} {} rooms are let to people of other towns, and {} to its own", streets[0], streets[1])); }
     // Whoever is counted there has his bed there, so there is about as much room as where they come from. Once ten times as many people came as had one.
     let [has, had] = [rooms(&world, new), rooms(&world, mother)];
     if has < 0.5 * had { return Err(format!("{name} has {has:.2} rooms a head, and {} has {had:.2}", world.board().towns[mother].name)); }

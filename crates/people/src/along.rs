@@ -97,6 +97,8 @@ impl People {
 struct Ground {
     /// Its villages: lanes that belong to one of them go along.
     villages: Vec<VillageId>,
+    /// The market that has begun in one of these villages. What were its lanes are the streets of that by now, and whoever lives in them goes along like all the others.
+    begins: Option<TownId>,
     /// People who were counted there.
     people: f64,
     /// Of all rooms on the farms of the town in which somebody lives, the part that stands there; of all its people without a roof the part that is there; and of all who live
@@ -112,24 +114,34 @@ impl Ground {
         let mut comes = vec![false; look.land.tracts.len()];
         for t in &m.tracts { if let Some(c) = comes.get_mut(t.index()) { *c = true; } }
         let live = |t: &TractId| board.live.get(*t).map_or(0.0, |l| (l[0] + l[1]) as f64);
-        // As it stood last night, when all of it was the old town's.
-        let lived = |t: TractId| look.land.tracts[t].homes.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * (h.count - h.empty.min(h.count)) as f64).sum::<f64>();
-        let all_farm = board.farm_homes.get(m.from).map_or(0.0, |h| (h.rooms - h.empty_rooms) as f64);
-        let farm: f64 = m.tracts.iter().map(|t| lived(*t)).sum();
-        let (mut villages, mut open, mut all_open) = (Vec::new(), 0.0, 0.0);
-        // The board has some of these villages under the new market already, and the one in which that is held under none.
+        // A market that begins has its land on the board before its people are told of it, so there the old town has only what is left to it. Where a village goes over
+        // to another market all of it is still the old town's.
+        let (mut farm, mut all_farm) = (0.0, 0.0);
+        for (id, t) in look.land.tracts.iter().filter(|x| !x.1.homes.is_empty()) {
+            if !comes[id.index()] && board.tracts.get(id).is_none_or(|l| l.market != Some(m.from)) { continue; }
+            let rooms: f64 = t.homes.iter().map(|h| cost::rooms_in(look.facts, h.build, h.storeys) * (h.count - h.empty.min(h.count)) as f64).sum();
+            all_farm += rooms;
+            if comes[id.index()] { farm += rooms; }
+        }
+        let (mut villages, mut begins, mut open, mut all_open) = (Vec::new(), None, 0.0, 0.0);
+        // The same with the villages, and the one in which the market is held is under none.
         for (id, v) in board.villages.iter().filter(|(_, v)| v.gone.is_none()) {
             let goes = comes.get(v.tract.index()) == Some(&true);
             if goes || v.town == Some(m.from) { all_open += v.roofless as f64; }
-            if goes { villages.push(id); open += v.roofless as f64; }
+            if goes { villages.push(id); begins = begins.or(v.market); open += v.roofless as f64; }
         }
         let people: f64 = m.tracts.iter().map(live).sum();
         let country = board.towns.get(m.from).map_or(0.0, |t| t.country as f64);
         let part = |of: f64, all: f64| if all > 0.0 { (of / all).min(1.0) } else { 0.0 };
-        Ground { villages, people, farms: part(farm, all_farm.max(farm)), open: part(open, all_open), country: part(people, country) }
+        Ground { villages, begins, people, farms: part(farm, all_farm), open: part(open, all_open), country: part(people, country) }
     }
 
-    fn lane(&self, look: &Look, street: StreetId) -> bool { look.board.lane_of.get(street).copied().flatten().is_some_and(|v| self.villages.contains(&v)) }
+    fn lane(&self, look: &Look, street: StreetId) -> bool {
+        match look.board.lane_of.get(street).copied().flatten() {
+            Some(v) => self.villages.contains(&v),
+            None => self.begins.is_some() && look.land.streets.get(street).map(|s| s.town) == self.begins,
+        }
+    }
 
     /// The part of a group that has its bed there.
     fn has(&self, look: &Look, g: &Group) -> f64 {
