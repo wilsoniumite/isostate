@@ -136,8 +136,10 @@ pub(crate) fn housed(me: &Towns, look: &Look, today: &Today, id: TownId, lets: &
     let mut strangers: Vec<GroupId> = lets.iter().filter(|l| !l.shop && along(l.street).is_some_and(|a| a.village.is_some())).filter_map(|l| match look.books.deal(l.deal).from { Party::Group(g) => Some(g), _ => None }).collect();
     strangers.sort_unstable();
     strangers.dedup();
+    strangers.retain(|g| look.board.groups.get(*g).is_some_and(|l| l.town != id && l.gone.is_none()));
+    sleeps.look_up(&strangers);
     for g in strangers {
-        let Some(l) = look.board.groups.get(g).filter(|l| l.town != id && l.gone.is_none()) else { continue };
+        let l = &look.board.groups[g];
         for (bed, part) in sleeps.beds(g) {
             if let Bed::Street(s) = bed && let Some(v) = along(s).filter(|a| a.town == id).and_then(|a| a.village) { *lanes.entry(v).or_default() += heads(l) * part; }
         }
