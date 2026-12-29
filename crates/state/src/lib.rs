@@ -147,7 +147,7 @@ pub struct State {
     /// Houses of the old country that have no ground yet: it is looked for on the first evening,
     /// when the streets lie that they stand along.
     pub(crate) of_old: Vec<build::OfOld>,
-    /// The villages of the old country have their churches as soon as they are on the board.
+    /// The villages of the old country have their churches as soon as their lanes lie there.
     pub(crate) churches: bool,
     /// Those churches, and the year each was built.
     pub(crate) parish: Vec<(BuildId, SiteId, i16)>,
@@ -444,7 +444,9 @@ impl Part for State {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for old in std::mem::take(&mut self.of_old) { build::of_old(self, look, tray, &old); }
-        if self.churches && !look.board.villages.is_empty() {
+        // As soon as the lanes of the villages lie there, for a churchyard has its place beside them. When the churches were given theirs a round earlier, every fortieth stood where a
+        // lane came afterwards, and past that no cart found into the village.
+        if self.churches && look.board.villages_alive().any(|(_, v)| !look.land.streets_in(&base::geo::Bounds::of(&[v.at]), look.day).is_empty()) {
             self.churches = false;
             build::village_churches(self, look, tray);
         }
