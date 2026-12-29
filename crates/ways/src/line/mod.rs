@@ -366,10 +366,11 @@ fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> 
     let mut step = first.clamp(finest, finest.max(3000.0));
     let mut last = step <= finest * 1.2;
     // From afar neither streets nor single yards are seen, and one has to look again.
-    let careful = |step: f64, last: bool| last && !c.bill.ask.rough || worn && step <= CELL_M;
+    let fine_for_carts = |step: f64| worn && step <= CELL_M;
+    let careful = |step: f64, last: bool| !c.bill.ask.rough && (last || fine_for_carts(step));
     let lies = |found: &[search::Mark]| found.iter().all(|m| (m.high - m.ground).abs() <= LEVEL_M);
     let mut found = search::over(c, step, &search::Within::Country, careful(step, last));
-    while !last && !(careful(step, false) && found.as_ref().is_some_and(|f| lies(f))) {
+    while !last && !(fine_for_carts(step) && found.as_ref().is_some_and(|f| lies(f))) {
         let before = step;
         step = (step / 3.0).max(finest);
         last = step <= finest * 1.2;

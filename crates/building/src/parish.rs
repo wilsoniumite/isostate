@@ -17,9 +17,11 @@ use ways::LineAsk;
 impl Building {
     /// A town's yearly look at its own roads and its waterside.
     pub(crate) fn parish_round(&mut self, look: &Look, tray: &mut Tray, town: TownId) {
-        if self.lay_a_lane(look, tray, town) { return; }
+        if base::timed!("act/building/parishes look round/lane", self.lay_a_lane(look, tray, town)) { return; }
+        let quay = base::timed!("act/building/parishes look round/quay", self.quay_for(look, town)).ok();
+        let would = quay.as_ref().map(|q| (q.cost, q.plan.a_year));
         // One that the council has just begun out of its chest is on nobody's list any more.
-        let quay = if self.build_a_quay(look, tray, town) { None } else { self.quay_for(look, town).ok().map(|q| (q.cost, q.plan.a_year)) };
+        let quay = if quay.is_some_and(|q| self.build_a_quay(look, tray, town, q)) { None } else { would };
         self.would_have(look, town, TownWorkWhat::Quay, quay);
     }
 
@@ -108,8 +110,7 @@ impl Building {
 
     /// Loads that come over an open beach cost many hands. What a quay, a dock or a port
     /// would save of them, against its bill.
-    fn build_a_quay(&mut self, look: &Look, tray: &mut Tray, town: TownId) -> bool {
-        let Ok(q) = self.quay_for(look, town) else { return false };
+    fn build_a_quay(&mut self, look: &Look, tray: &mut Tray, town: TownId, q: Quay) -> bool {
         let Some((who, purse)) = parish(look, town) else { return false };
         let own = Coin::from_f64(q.cost).min(look.books.can_pay(purse).share(look.given(&given::QUAY_PUTS)));
         if own.to_f64() < q.cost * look.given(&given::QUAY_LEAST) { return false; }
