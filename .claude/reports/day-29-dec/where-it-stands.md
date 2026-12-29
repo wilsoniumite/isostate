@@ -4,6 +4,8 @@ The usage of the account ran out in the middle of the work. Six runs were stoppe
 
 **Main is 5107618e9 (FORM 73)**, with purse-builds, farm-door, ox-teams, first-canal, first-corn, want-told, plain-slips and lives-there. The program to hold anything against is `D:/WS/isostate-work/proofs/night-beds/iso-run.exe`; lives of c and 3, lucks 1 to 6, to 1755 beside it. For 25 years of the coal country (5/80x100, lucks 1 to 3) and 3@1900: `proofs/night-slips`.
 
+**Evening of 29 December:** Stella was home and wanted a release and quick speed gains by my own hand. quick-day (all of it, and the first day's plan stops going round when it stands still) and keeping-food are IN MAIN, and **version 0.18.0** is made of it (61 smoke tests; `proofs/v18` is the program to hold the next against, with lives of c and 3, lucks 1 to 3, later starts, new land and the hot lands). `proofs/v17` has the same six countries lived by 0.17.0. The rows on these two in the table below are done. What is left: late-start, one-bid, taken-up, falling prices, and the crumbs (`SPEED.md`, In short), which I would take first.
+
 ## Begun and not finished, in the order in which I would take them up
 
 Start `mend.js` with the same name and `resume`: the builder finds his copy, reads `git log main..HEAD` and goes on. The last commit "Not finished: ..." of one-bid, quick-day and taken-up was neither built nor tried: look at it first, or take it off.
