@@ -197,7 +197,7 @@ key = "canal_metre"
 kind = "way_piece"
 size_is = "one metre"
 parts = [
-  { key = "puddled clay", goods = { clay = 7 }, grows = "volume", years = 150 },
+  { key = "puddled clay", goods = { clay = 7 }, instead = { clay = { hours = { hauling = 21 } } }, grows = "volume", years = 150 },
   { key = "towpath and edge", goods = { sand_gravel = 0.8, building_stone = 0.5 }, grows = "volume", years = 40 },
 ]
 hours = { hauling = 17, tending = 1.5 }
@@ -210,7 +210,7 @@ months = 0.02
 sizes = [1, 100000]
 crew = { hauling = 0.4 }
 mark = "unchecked"
-source = "From memory of Brindley's canals: 13 metres wide at the water, 1.5 deep, lined with 45 centimetres of clay trodden wet. The digging itself belongs to the ground it goes through."
+source = "From memory of Brindley's canals: 13 metres wide at the water, 1.5 deep, lined with 45 centimetres of clay trodden wet. The digging itself belongs to the ground it goes through (`CHANNEL_DEEP_M` in ways). Nobody fetched that clay from the market of a town: it was cut out of the bed itself or out of the nearest field that had some, and wheeled or boated along. Three hours a tonne for it: one to dig (clay.dug), two for loading and some hundred metres of barrow or some miles of boat, a guess"
 
 [[build]]
 key = "lock"
@@ -253,6 +253,26 @@ sizes = [5, 20000]
 crew = { hauling = 2 }
 mark = "unchecked"
 source = "From memory: a wall nine metres from foot to edge, filled behind. It is asked for as a dock's wall: 20,000 cubic metres nine metres deep have 167 metres of it round them, so a metre of wall goes with 120."
+
+[[build]]
+key = "wharf_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "wall", asks = { vessel_lock = 3 }, grows = "volume", years = 120 },
+  { key = "edge and paving", goods = { timber = 0.2, building_stone = 0.6, sand_gravel = 3 }, grows = "volume", years = 45 },
+]
+hours = { hauling = 45, tending = 8, judging = 0.5 }
+craft = "mason"
+floor_m2 = 8
+yard_m2 = 0
+steepest = 0.05
+weighs_t_m2 = 3
+months = 0.05
+sizes = [10, 5000]
+crew = { hauling = 1 }
+mark = "chosen"
+source = "Where boats that draw a metre lie: the basin of a canal or the bank of a river. A wall two and a third metres from foot to edge; a wall takes stuff by the square of its height, and the lock's of five metres goes round 13 cubic metres for each metre of it, so this one goes with 3. The hours are for a basin twelve metres wide and as deep as the canal, dug by hand, and for paving. A seagoing ship wants the nine metres of `quay_metre`"
 
 [[build]]
 key = "dock"
@@ -675,7 +695,7 @@ parts = [
   { key = "digging and props", goods = { timber = 0.5, explosives = 0.006 }, instead = { explosives = { hours = { hauling = 360 } } }, grows = "volume", years = 500 },
   { key = "lining", asks = { arch_tunnel_canal = 1 }, grows = "volume", years = 150 },
 ]
-hours = { hauling = 300, tending = 100, judging = 7 }
+hours = { hauling = 800, tending = 250, judging = 15 }
 craft = "miner"
 floor_m2 = 0
 yard_m2 = 0
@@ -684,7 +704,7 @@ weighs_t_m2 = 0
 months = 0.3
 sizes = [30, 6000]
 mark = "unchecked"
-source = "Taken from its nearest kin, the railway tunnel, with half the ground to move."
+source = "Hands on the spot, from the nearest kin that was counted: the railway tunnel at Standedge (4,880 m, one track, 1846 to 1848) had 1,953 navvies at the most and two thirds of that in the mean, supposed, for two years of 300 days of eleven hours, which is some 1,760 hours a metre for a bore of 30 square metres (comparison/reading/ways.md); a canal tunnel has some 18. With its lining and its stuff real ones came to 2,400 to 3,500 hours of common work a metre (Standedge 1794 to 1811, Harecastle 1827). Until 28 December 2026 it had 407, and lines through hills dug ten kilometres of tunnel rather than a flight of locks"
 
 [[build]]
 key = "road_tunnel_metre"

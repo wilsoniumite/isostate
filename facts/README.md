@@ -189,7 +189,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `law.kept_work` (1 kept for people: no machine may take it) | a trade or a task | cost, trade |
 | `law.rival` (0 left alone, 1 price set, 2 bought) | | works, state |
 | `law.interest_most` (the most a year that a lender may take; 0 no limit), `law.owners_owe` (0 all they have, 1 as much again as they put in, 2 no more than their part) | | banks, cost |
-| `law.old_buildings` (protected from so many years on; 0 none is), `law.force_sale` (1 a court may) | | towns, building |
+| `law.old_buildings` (protected from so many years on; 0 none is), `law.force_sale` (1 a court may), `law.force_sale_line` (1 for a way alone, by an act of its own) | | towns, building |
 | `home.down` (the part of a house's price that is paid on the day), `home.years` (over which the rest is paid off); `law.home_down`, `law.home_years` the same by law | | people |
 | `law.roads` (0 nobody's, 1 toll companies', 2 the county's) | | building, state |
 | `law.voice` (0 landowners, 1 ratepayers, 2 householders, 3 every adult) | | state |

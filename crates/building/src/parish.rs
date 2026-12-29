@@ -150,8 +150,10 @@ impl Building {
         let Some(rate) = roads::rate(look, town, kind) else { return Err((NoQuay::NoLoads, [tonnes, 0.0, 0.0])) };
 
         let named = Named::of(look.facts);
+        // Boats on a river draw a metre, and ships at sea several.
+        let by_river = look.facts.way_kinds.get(kind).is_some_and(|k| k.medium == Medium::River);
         let choices = [
-            (named.quay, look.given(&given::QUAY_T), look.given(&given::QUAY_SAVES)),
+            (if by_river { named.wharf.or(named.quay) } else { named.quay }, look.given(&given::QUAY_T), look.given(&given::QUAY_SAVES)),
             (named.dock, look.given(&given::DOCK_T), look.given(&given::DOCK_SAVES)),
             (named.container_port, look.given(&given::PORT_T), look.given(&given::PORT_SAVES)),
         ];
@@ -234,8 +236,8 @@ impl Building {
     /// Where loads change between the water and the land within reach of a place, by the ways that they take now.
     fn landed(&self, look: &Look, middle: Spot, within_m: f64) -> Vec<Landed> {
         let mut out: Vec<(NodeId, Landed)> = Vec::new();
-        for p in &self.traffic.pairs {
-            let Some(route) = look.board.routes.get(p.a).and_then(|r| r.loads.get(p.b)).and_then(Option::as_ref) else { continue };
+        for (a, b, tonnes) in self.traffic.pairs() {
+            let Some(route) = look.board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
             let steps: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(l, forth)| Some((look.ways.links.get(*l)?, *forth))).collect();
             // The water of each step, None for land, and the node after it.
             let by_water = |l: &ways::Link| look.facts.way_kinds.get(l.kind).filter(|k| matches!(k.medium, Medium::River | Medium::Sea)).map(|_| l.kind);
@@ -245,8 +247,8 @@ impl Building {
                 // Only at a landing is it done over the bare bank (`ways::fares`).
                 let quay = !matches!(n.what, ways::NodeWhat::Landing);
                 match out.iter_mut().find(|o| o.0 == node) {
-                    Some(o) => o.1.tonnes += p.tonnes as f64,
-                    None => out.push((node, Landed { at: n.at, kind, tonnes: p.tonnes as f64, quay })),
+                    Some(o) => o.1.tonnes += tonnes,
+                    None => out.push((node, Landed { at: n.at, kind, tonnes, quay })),
                 }
             };
             for (n, (l, forth)) in steps.iter().enumerate() {
