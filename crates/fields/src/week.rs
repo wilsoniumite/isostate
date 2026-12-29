@@ -638,7 +638,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
         let bill: f32 = h.burns.iter().copied().chain(turns).map(|(g, n)| lay.good(g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
         let times = if bill > 0.0 { (tool.does - h.mind).max(0.0) * tf.wage / bill } else { 0.0 };
-        // The beasts themselves have a sum of their own ([`keep_teams`]): against the spade alone each was held at many times what a yoke of oxen costs.
+        // The beasts themselves have a sum of their own ([`crate::teams`]): against the spade alone each was held at many times what a yoke of oxen costs.
         for k in h.burns.iter().copied().chain(turns).filter(|b| cost::works_years(look, b.0).is_none()).filter_map(|(g, _)| lay.good(g)).map(|k| k as usize) {
             saved[k] = saved[k].max(tf.prices[k] * times);
             tf.held_at[k] = tf.held_at[k].max(saved[k]);
@@ -705,9 +705,9 @@ fn keep_teams(look: &Look, lay: &Lay, tf: &mut TownFarm) {
         // Those that come this week as well: they are for the plough, and not to breed from or to be sold again.
         let sent_for = t.lacks * TEAMS_A_WEEK;
         tf.hold[k] += t.works.min(has) + sent_for;
-        // He parts with one for what others in its place would cost him, and for no less than what is asked for one that does no work.
-        if t.works > 0.0 { tf.held_at[k] = tf.held_at[k].max(t.worth).max(tf.keeps[k]); }
-        let worth = (t.costs * DEARLY).min(t.lacks_worth);
+        // For no less than what is asked for one that does no work.
+        if t.works > 0.0 { tf.held_at[k] = tf.held_at[k].max(t.parts_at()).max(tf.keeps[k]); }
+        let worth = t.gives(t.lacks_worth);
         if t.lacks > 0.0 && worth > 0.0 { tf.wants.push(Want { good: t.good, amount: has + sent_for, worth, day: 0, sows: false }); }
     }
 }
