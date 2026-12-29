@@ -137,7 +137,7 @@ All of this happens once, before a game begins; the market meets one good, jam, 
 A measure of what is kept is as much as people like as well, and never holds more to live on than what went into it.
 
 **What it says of history.** Fruit boiled down without sugar takes five kilograms to one, four tonnes of firewood and nearly three times the hours of dried fruit, so it was made where wood and
-autumn evenings cost next to nothing, and it could not save the harvest of 1750 as Claude had hoped. With sugar it takes a tenth of the fruit and of the work, and waits for cheap sugar. Bacon wants a tenth of its weight in salt, because without it a third of
+autumn evenings cost next to nothing, and it could not save the harvest of 1750 as Claude had hoped. With sugar it takes an eighth of the fruit and a tenth of the work, so it is made by whoever has sugar to spare, and by everybody once sugar is cheap. Bacon wants a tenth of its weight in salt, because without it a third of
 the meat is bad before the smoke has dried it. A bottle and a tin are known; that one heats them shut is the idea ([13](13-ideas.md)).
 
 **Left out.** Hops in beer and vinegar in wine, fat that turns rancid, the rind of a cheese, mice and weevils in corn: those goods keep the days that are given them by hand. And a
