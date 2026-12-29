@@ -202,28 +202,28 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
     }
 }
 
-/// The rooms of an old country, on the evening on which it is laid out: those by the market place first,
-/// and the lanes of its villages after them, so that whoever works in the town finds a roof there.
+/// The rooms of an old country, on the evening on which it is laid out: those by the market place first, so that whoever works in the town finds a roof there. The lanes of its
+/// villages come after them, one row from here and one from there, for landlord and tenant are brought together in the order in which they are named (`world`): so every
+/// village is as full as the others, and smiths and labourers live in all of them. When the lanes too were named from the market place outward, 73,700 rooms
+/// between twenty and thirty-five kilometres from the towns of the cool country had 13,000 people in them on the first morning, where there are 69,000 now, and 15,800 rooms close to the towns had
+/// 27,000.
 pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
     let ware = |lane: bool| look.facts.ware(facts::Ware::Room(if lane { facts::RoomKind::Lane } else { facts::RoomKind::Home }));
     for (id, t) in me.towns.iter().filter(|(_, t)| t.stands()) {
-        let mut streets: Vec<(bool, i64, StreetId)> = t
-            .streets
-            .iter()
-            .filter_map(|s| {
-                let (a, land) = (me.streets.get(*s)?.as_ref()?, look.land.streets.get(*s)?);
-                let middle = land.line.at(land.line.length_m() / 2.0)?.0;
-                (land.gone.is_none() && !land.houses.is_empty()).then(|| (a.village.is_some(), middle.far(t.at) as i64, *s))
-            })
-            .collect();
-        streets.sort_unstable();
-        for (lane, _, street) in streets {
-            for h in &look.land.streets[street].houses {
-                let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
-                let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).round();
-                if rooms < 1.0 { continue; }
-                tray.ask(id, ware(lane), market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
-            }
+        let mut rows: Vec<(bool, u64, StreetId, usize)> = Vec::new();
+        for s in &t.streets {
+            let Some((a, land)) = me.streets.get(*s).and_then(|a| a.as_ref()).zip(look.land.streets.get(*s)).filter(|x| x.1.gone.is_none()) else { continue };
+            let Some((middle, _)) = land.line.at(land.line.length_m() / 2.0) else { continue };
+            let (lane, luck) = (a.village.is_some(), look.chance.who(land.key).why("who is named first"));
+            rows.extend((0..land.houses.len()).map(|n| (lane, if lane { luck.nth(n as i64).draw() } else { middle.far(t.at) as u64 }, *s, n)));
+        }
+        rows.sort_unstable();
+        for (lane, _, street, n) in rows {
+            let h = &look.land.streets[street].houses[n];
+            let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
+            let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).round();
+            if rooms < 1.0 { continue; }
+            tray.ask(id, ware(lane), market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
         }
     }
 }
