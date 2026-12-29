@@ -32,7 +32,7 @@ use board::{Call, Look};
 use books::{BookAct, Why};
 use cost::Hope;
 use rayon::prelude::*;
-use std::cell::RefCell;
+use std::cell::{OnceCell, RefCell};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// Somebody who could build: what he has to spare, and what of it he would lay out today.
@@ -69,6 +69,10 @@ pub(crate) struct Ordered {
     /// What the joiner has told them, until somebody orders again: whether all could be had for one more house of a kind in the streets, and in the lanes; and in how many months the next bit of a good.
     comes: RefCell<BTreeMap<(BuildId, u8, bool), bool>>,
     waits: RefCell<BTreeMap<(GoodId, bool), f64>>,
+    /// The streets of the town as they lay this morning: the plots along each, and whether somebody has left a row half built there. And what lies behind those from which
+    /// somebody has thought of another. Everybody who builds here today asks for all of them.
+    morning: OnceCell<Vec<(StreetId, Ground, bool)>>,
+    behind: RefCell<BTreeMap<StreetId, Option<Ground>>>,
     /// Streets from which nobody finds a way for another, and half-built rows that somebody goes on with: they stand on the board until tonight.
     no_way: BTreeSet<StreetId>,
     walls: BTreeSet<ProjectId>,
@@ -126,6 +130,8 @@ struct Kind {
     /// What a pound a year from it is worth to him today, and a pound at the end of its years.
     a_year: f64,
     scrap: f64,
+    /// Metres on a side.
+    wide: f64,
 }
 
 impl Kind {
@@ -133,7 +139,8 @@ impl Kind {
         // Of the kind of house and not of its height: how high to build is the ground's to say.
         let taste = luck.nth(h.build.index() as i64).around(1.0, look.given(&DIFFER));
         let hope = |a_year: f64, scrap: f64| Hope { a_year, scrap, ..streets::hope(look.givens, h, today.takes_months(town, h), 0.0, 0.0, 0.0, rate) }.worth();
-        Kind { home: *h, taste, a_year: hope(1.0, 0.0), scrap: hope(0.0, 1.0) }
+        // A level floor on a slope: twice as wide takes eight times the earth.
+        Kind { home: *h, taste, a_year: hope(1.0, 0.0), scrap: hope(0.0, 1.0), wide: maths::sqrt(h.floor_m2 as f64 / 2.0) }
     }
 }
 
@@ -168,9 +175,7 @@ impl<'a> Reckons<'a> {
     fn one(&self, k: &Kind, ground: &Ground, half: Option<&board::HalfLine>, room: f64) -> (f64, f64, f64) {
         let h = &k.home;
         let plot = h.plot_m2 as f64;
-        // A level floor on a slope: twice as wide takes eight times the earth.
-        let wide = maths::sqrt(h.floor_m2 as f64 / 2.0);
-        let earth = ground.slope * wide * wide * wide / 4.0 * ground.digs;
+        let earth = ground.slope * k.wide * k.wide * k.wide / 4.0 * ground.digs;
         let costs = half.map_or(h.cost as f64, |w| h.cost as f64 * (1.0 - w.done as f64) + w.price as f64);
         let outlay = costs * k.taste + earth + (ground.price_m2 + ground.clears) * plot;
         let hope = streets::hope(self.look.givens, h, 0.0, room + self.t.better(ground.lane, h.warm as f64, ground.saves), ground.shops, ground.price_m2, self.who.rate);
@@ -257,7 +262,8 @@ enum At {
 
 /// `seen` says that he has been there: until then he goes by what everybody knows who lives in the town. `brings` is what a pound brings in the first house
 /// that he would put there.
-struct Place { at: At, ground: Ground, seen: bool, brings: f64 }
+/// `walls` says that somebody left a row half built there.
+struct Place { at: At, ground: Ground, seen: bool, walls: bool, brings: f64 }
 
 impl Towns {
     /// Those whose day it is think where they would build.
@@ -319,13 +325,15 @@ impl Towns {
         let t = &self.towns[town];
         let least = streets::least_front(t);
         let mut out = Vec::new();
-        for s in t.streets.iter().copied().filter(|s| self.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none())) {
-            let Some(ground) = streets::from_afar(self, look, today, s, o) else { continue };
-            if ground.free_m >= least || !o.walls_in(look, s).is_empty() { out.push(Place { at: At::Street(s), ground, seen: false, brings: 0.0 }); }
+        let own = |s: &StreetId| self.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
+        let this_morning = |s: StreetId| Some((s, streets::from_afar(self, look, today, s, &Ordered::default())?, !streets::walls(look, s).is_empty()));
+        for (s, ground, walls) in o.morning.get_or_init(|| t.streets.iter().copied().filter(own).filter_map(this_morning).collect()) {
+            let ground = Ground { free_m: ground.free_m - o.fronts.get(s).copied().unwrap_or(0.0), ..*ground };
+            if ground.free_m >= least || *walls && !o.walls_in(look, *s).is_empty() { out.push(Place { at: At::Street(*s), ground, seen: false, walls: *walls, brings: 0.0 }); }
             // Only a street that is built up sends out another.
-            if ground.free_m < least * 2.0 { out.extend(self.another(look, today, s, o)); }
+            if ground.free_m < least * 2.0 { out.extend(self.another(look, today, *s, o)); }
         }
-        if lanes { out.push(Place { at: At::OutThere, ground: streets::out_there(look, today, town, t, true), seen: true, brings: 0.0 }); }
+        if lanes { out.push(Place { at: At::OutThere, ground: streets::out_there(look, today, town, t, true), seen: true, walls: false, brings: 0.0 }); }
         out
     }
 
@@ -369,9 +377,9 @@ impl Towns {
         let mut rooms = first(&he, o);
         let mut places = self.places(look, today, town, o, !matches!(who.who, Party::Council(_) | Party::State));
         let full_m = streets::least_front(t) * 2.0;
-        let walls = |at: At, o: &Ordered| if let At::Street(s) = at { o.walls_in(look, s) } else { Vec::new() };
+        let walls = |p: &Place, o: &Ordered| match p.at { At::Street(s) if p.walls => o.walls_in(look, s), _ => Vec::new() };
         let old: Vec<OldWalls> = self.old_walls(look, town).into_iter().filter(|w| !deed.walls.contains(&w.works)).collect();
-        places.extend(old.iter().enumerate().map(|(n, w)| Place { at: At::Walls(n), ground: w.ground, seen: true, brings: 0.0 }));
+        places.extend(old.iter().enumerate().map(|(n, w)| Place { at: At::Walls(n), ground: w.ground, seen: true, walls: false, brings: 0.0 }));
         // How many he has heard out, and how many of them since he last built where one of them asked him to.
         let (mut heard, mut in_vain, hears) = (0, 0, look.given(&HEARS_OUT) as i64);
         let mut waits = false;
@@ -384,7 +392,7 @@ impl Towns {
                 for p in &mut places {
                     p.brings = match p.at {
                         At::Walls(n) => rents[0].and_then(|r| he.flats(o, &old[n], r)).map_or(0.0, |p| p.brings),
-                        at => he.brings(o, &rooms[p.ground.lane as usize], &p.ground, &walls(at, o)),
+                        _ => he.brings(o, &rooms[p.ground.lane as usize], &p.ground, &walls(p, o)),
                     };
                 }
             }
@@ -392,7 +400,7 @@ impl Towns {
             if !field && places.iter().all(|p| p.ground.lane || p.brings <= 1.0) {
                 field = true;
                 let ground = streets::out_there(look, today, town, t, false);
-                places.push(Place { at: At::Field, brings: he.brings(o, &rooms[0], &ground, &[]), ground, seen: true });
+                places.push(Place { at: At::Field, brings: he.brings(o, &rooms[0], &ground, &[]), ground, seen: true, walls: false });
             }
             let better = |a: &usize, b: &usize| places[*a].brings.total_cmp(&places[*b].brings).then(b.cmp(a));
             let Some(n) = (0..places.len()).filter(|i| places[*i].brings > 1.0).max_by(better) else {
@@ -410,7 +418,7 @@ impl Towns {
                     At::Field | At::OutThere | At::Walls(_) => None,
                 };
                 let Some(there) = there else { places.swap_remove(n); continue };
-                places[n] = Place { at, brings: he.brings(o, &rooms[0], &there, &walls(at, o)), ground: there, seen: true };
+                places[n] = Place { brings: he.brings(o, &rooms[0], &there, &walls(&places[n], o)), ground: there, seen: true, ..places[n] };
                 if let At::Street(s) = at && ground.free_m >= full_m && there.free_m < full_m {
                     places.extend(self.another(look, today, s, o).map(|p| Place { brings: he.brings(o, &rooms[0], &p.ground, &[]), ..p }));
                 }
@@ -420,7 +428,7 @@ impl Towns {
             let elsewhere = places.iter().filter(|p| p.ground.lane != ground.lane).map(|p| p.brings).fold(1.0, f64::max);
             let rent = rents[ground.lane as usize].unwrap_or(0.0);
             let done = match at {
-                At::Street(s) => he.best(o, &ground, rent, &walls(at, o), elsewhere).inspect(|p| streets::orders(look, town, s, &he.who, &ground, rent, p, deed)),
+                At::Street(s) => he.best(o, &ground, rent, &walls(&places[n], o), elsewhere).inspect(|p| streets::orders(look, town, s, &he.who, &ground, rent, p, deed)),
                 At::From(s) => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| self.lays_another(look, s, &he, &ground, rent, p, luck.why("a new street").nth(s.0 as i64), o, deed)),
                 At::Field => he.best(o, &ground, rent, &[], elsewhere).and_then(|p| streets::through_a_field(self, look, today, town, &he, rent, &p, elsewhere, luck.why("a street through a field"), o, deed)),
                 At::Walls(n) => he.flats(o, &old[n], rent).inspect(|p| { buys_walls(look, town, &he.who, &old[n], rent, p, deed); (he.who.spare, he.who.lays) = (he.who.spare - old[n].asked, he.who.lays - old[n].asked); }),
@@ -458,8 +466,9 @@ impl Towns {
 
     /// Another street from one that is built up, if nobody has looked in vain this year for a way for one.
     fn another(&self, look: &Look, today: &Today, s: StreetId, o: &Ordered) -> Option<Place> {
-        let shut = self.streets.get(s)?.as_ref()?.no_way.is_some_and(|d| look.day - d < 365) || o.no_way.contains(&s);
-        streets::beyond(self, look, today, s).filter(|_| !shut).map(|ground| Place { at: At::From(s), ground, seen: false, brings: 0.0 })
+        if self.streets.get(s)?.as_ref()?.no_way.is_some_and(|d| look.day - d < 365) || o.no_way.contains(&s) { return None; }
+        let ground = (*o.behind.borrow_mut().entry(s).or_insert_with(|| streets::beyond(self, look, today, s)))?;
+        Some(Place { at: At::From(s), ground, seen: false, walls: false, brings: 0.0 })
     }
 
     /// He has it laid, or it gets about that there is no way for one.
