@@ -59,6 +59,7 @@ mod power;
 pub mod roll;
 mod run;
 pub mod saving;
+mod sending;
 mod sum;
 mod taking;
 mod town;
@@ -78,6 +79,7 @@ pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_
 pub use kept::{a_room, if_kept, lies, room_comes_for, wastes};
 pub use line::{Prices, bridge_for, slopes};
 pub use power::{Engine, Turner};
+pub use sending::{Sends, sends_for};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};

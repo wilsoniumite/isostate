@@ -472,6 +472,7 @@ impl Works {
                 let _step = base::watch!("act/works/each by itself/mending and roads");
                 mend::week(id, w, look, tray);
                 machine::put_up(id, w, look, tray);
+                market_day::sends(id, w, look, tray);
                 road::tell(id, w, look, tray);
                 for act in w.purse.into_iter().flat_map(|p| cost::wants_coin(look, w.key, p)) { tray.book(Party::Works(id), 0, act); }
             }

@@ -113,6 +113,8 @@ pub(crate) struct Square<'a> {
     pub interest: Option<Price>,
     /// Who would have goods on trust from whom, stall by stall in the order of towns and wares.
     pub trusts: Vec<Trusts>,
+    /// Stalls at which something is to be bought for another town out of what is left (`orders`).
+    pub sent_for: &'a [(TownId, WareId)],
     /// Whoever wants to hear of every stall.
     pub hears: Option<&'a crate::ear::AtStalls>,
 }
@@ -166,6 +168,8 @@ pub(crate) struct Hall {
     order: Vec<(u64, WareId)>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
+    /// What nobody has bought of the wares that somebody in another town has sent for, the cheapest first.
+    pub left: Vec<(WareId, Ask)>,
 }
 
 /// Something agreed today that is still to be written into the books.
@@ -194,6 +198,7 @@ impl Hall {
         self.promised.clear();
         self.let_out.clear();
         self.between.clear();
+        self.left.clear();
     }
 
     /// A market day: one stall after another.
@@ -292,6 +297,12 @@ impl Hall {
             (Ware::Loan(_), most) => market::chosen(&self.asks, &self.bids, most.unwrap_or(Price(i64::MAX)), &self.likes, &self.rooms, luck.why("market")),
             _ => meet(sq.facts, kind, &self.asks, &self.bids, market::OnTrust { pairs: &self.pairs, lets: &self.lets }, luck.why("market")),
         };
+        if sq.sent_for.binary_search(&(town, ware)).is_ok() {
+            let mut left = self.asks.clone();
+            for t in &meeting.trades { left[t.ask].amount -= t.amount; }
+            left.sort_by_key(|a| (a.least, a.who));
+            self.left.extend(left.into_iter().filter(|a| a.amount.is_some()).map(|a| (ware, a)));
+        }
         let costs = if let Ware::Good(good) = kind { sq.costs(town, good, ware) } else { None };
         if let (Ware::Good(good), Some(hears)) = (kind, sq.hears) {
             hears(&crate::ear::Stall { day: sq.day, town, good, costs, asks: &self.asks, bids: &self.bids, trades: &meeting.trades });
@@ -619,6 +630,8 @@ impl World {
     /// Holds today's markets with what lies on the trays.
     pub(crate) fn markets(&mut self, trays: &[Tray], done: &mut Done) {
         let (day, towns) = (self.day, self.board.towns.len());
+        self.take_orders(trays);
+        let sent_for = self.sent_for();
         {
             let _step = watch!("markets/lined up");
             line_up(trays, |t| t.asks.as_slice(), &mut self.bench.asks);
@@ -669,6 +682,7 @@ impl World {
             papers,
             interest,
             trusts,
+            sent_for: &sent_for,
             hears: self.bench.at_stalls.as_ref(),
         };
         let stalls = &self.bench.stalls;
@@ -690,6 +704,7 @@ impl World {
         for j in &joint {
             joined::hold(j, &nets[j.net], &mut halls, &square, &mut self.books, &mut self.ways, &mut self.figures);
         }
+        self.serve_orders(&sent_for, &mut halls, &mut done.errands);
         for hall in &mut halls {
             write_down(hall, &mut self.books, day, &self.board);
             for (from, to, why, coin) in &hall.coin {

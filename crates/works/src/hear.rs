@@ -19,6 +19,7 @@ use rayon::prelude::*;
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/answers", answers(all, look, done, tray));
     base::timed!("hear/works/trades", trades(all, look, done, tray));
+    errands(all, done);
     base::timed!("hear/works/paid", paid(all, look, done, tray));
     base::timed!("hear/works/received", received(all, look, done, tray));
     base::timed!("hear/works/markets", markets(all, look));
@@ -225,6 +226,13 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             Ware::Room(_) => w.leases.extend(t.deal),
             Ware::Ground(_) => {}
         }
+    }
+}
+
+/// What the way cost of all that was fetched for it from other towns.
+fn errands(all: &mut Works, done: &Done) {
+    for e in &done.errands {
+        if let Party::Works(id) = e.who && let Some(w) = all.works.get_mut(id) { w.accounts.month.goods += e.freight.to_f64(); }
     }
 }
 

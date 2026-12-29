@@ -160,6 +160,8 @@ pub struct Board {
     /// Whoever buys or sells on trust, in the order of their names: works by `works`, merchants by `trade`, the farms of a town by
     /// `fields`, and families, who only buy so, by `people`.
     pub trust: Vec<(Party, TrustLine)>,
+    /// What was sent for to other towns and has not come yet, in the order of who sent for it, and of the goods.
+    pub orders: Vec<crate::Order>,
     /// By `banks`.
     pub banks: Table<BankId, BankLine>,
     /// By `state`.

@@ -112,7 +112,43 @@ pub fn usual_rounds(look: &Look, villagers: f64) -> f64 { fares::first_rounds(lo
 /// Houses thought through together on one thread.
 const BATCH: usize = 32;
 
+/// What it takes to have something fetched from another town today, by whoever does it best.
+#[derive(Clone, Copy, Debug)]
+pub struct Cart {
+    /// Pounds for a measure, and days until it is here, those among them that it waits for a cart or that one takes to come for it.
+    pub pounds: f64,
+    pub days: f64,
+    /// Measures for which there is room this week, and the tonnes that one of them takes up.
+    pub room: f64,
+    pub load: f64,
+    /// Whose carriers have it, where they are paid, which place on the cart it has, and whether that goes home anyhow.
+    pub by: TownId,
+    pub purse: PurseId,
+    pub place: u8,
+    pub home: bool,
+}
+
 impl Trade {
+    /// What somebody in one town would pay the carriers for bringing him a thing from another that is worth so many pounds to him. None where nobody goes. Where all carts are taken for
+    /// weeks there is no room.
+    pub fn fetches(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> Option<Cart> {
+        if self.common.is_forbidden(from, good) || self.common.is_forbidden(to, good) { return None; }
+        let way = self.common.way(look, from, to, good, worth)?;
+        let purse = self.common.hauler(way.by)?.purse;
+        let room = if way.waits > look.given(&given::CLEARS_DAYS) { 0.0 } else { way.room };
+        Some(Cart { pounds: way.pounds, days: way.weeks * 7.0, room, load: self.common.load_t[good] as f64, by: way.by, purse, place: way.place, home: way.home })
+    }
+
+    /// What was fetched today for those who had sent for it goes on the carts like every other load.
+    fn hear_errands(&mut self, look: &Look, done: &Done) {
+        for e in &done.errands {
+            let Some(at) = self.common.hauler(e.by).map(|h| h.at as usize) else { continue };
+            let Some(leg) = self.common.as_reckoned(look, e.from, e.to, e.by, e.good) else { continue };
+            let (out, there) = if e.by == e.from { (true, e.to) } else { (false, e.from) };
+            self.carriers[at].take_on(look, leg, out, there, e.good, e.much.to_f64() * self.common.load_t[e.good] as f64, e.place, e.home);
+        }
+    }
+
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Trade::begin(look, opening, tray) }
@@ -697,6 +733,7 @@ impl Part for Trade {
             if let Some(Seat::Carrier(at)) = self.seats.get(id).copied() { self.carriers[at as usize].went_round(look, r.coin); }
         }
         base::timed!("hear/trade/trades", self.hear_trades(look, done, &mut passing, tray));
+        self.hear_errands(look, done);
         let common = &self.common;
         let outs: Vec<Out> = self
             .houses
