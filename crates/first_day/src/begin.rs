@@ -294,6 +294,8 @@ impl Eve<'_> {
         self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground);
         // How far each price goes at once, and which way it went last.
         let (mut pace, mut went) = (vec![SCARCE; goods], vec![0.0f64; goods]);
+        // What fell off beside something else in the last round.
+        let mut fell: Vec<GoodId> = Vec::new();
         let sums = |year: &OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
         let caught = country.caught(&look!(self));
         // What an hour's pay was worth, in such a year, to those of whom it was read what an hour of rest is.
@@ -332,6 +334,11 @@ impl Eve<'_> {
             // came to seven hundred thousand pounds, since nobody could have more sheep than had come with the ships.
             if opening.beginning.start == board::Start::NewLand { if tried + 1 < LANDED { continue } else { break } }
             let hour = self.givens.get(&cost::FIRST_WAGE);
+            // Where none falls off any more it costs what making it takes. The honey of the first rounds had set a price for sugar that stood when there was no hive left and all of it was
+            // boiled of beets, whatever those cost.
+            let falls = year.falls_beside(&asks.with());
+            for g in fell.drain(..).filter(|g| !falls.iter().any(|f| f.0 == *g)) { fetch[g.index()] = None; }
+            fell.extend(falls.iter().map(|f| f.0));
             let (mut lacks, mut worth) = (0.0, 0.0);
             for (g, over) in year.wanted_over(&asks.with(), &ground, &caught) {
                 vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };
@@ -349,7 +356,7 @@ impl Eve<'_> {
             // What falls off in plenty fetches less than it would cost to make, until somebody finds a use for it. In the plan of 1950 three
             // times as much coke fell off the gas works as anybody wanted. It was sold at what an oven of its own would cost, twice as dear as coal, and paid for the gas:
             // so a third of all current came of boilers under which town gas burned.
-            for (g, over) in year.falls_beside(&asks.with()) {
+            for (g, over) in falls {
                 let now = self.in_the_middle(g, &ground, &fetch);
                 // What it costs today to make some, and not what that cost when somebody first had some over: millers' bran once stood at a price of the first
                 // rounds while the barley that was ground into feed beside it went up a hundredfold, and went up because of it.
