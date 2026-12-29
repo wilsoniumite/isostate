@@ -22,7 +22,7 @@ use draw::Painter;
 use game::{Game, Player};
 use planet::{Planet, Region, Settings, Size};
 use scene::Stage;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 use world::{Hands, World};
@@ -328,8 +328,8 @@ fn a_bank_shuts() -> Result<String, String> {
     Ok(format!("it shut after {days} days; of a hundred pounds in a year its savers reckon to lose up to {:.1}, and in {told} other towns it is heard of", here * 100.0))
 }
 
-/// Families with more at the bank than in the drawer, twice: with the coin in their drawers, and with all of that taken away. For a week they buy as much, for
-/// the stall draws on what lies at the bank. They once bid by what was in the drawer alone, and went without until their next errand to the bank, a month later.
+/// Families with more at the bank than in the drawer, twice: with the coin in their drawers, and with all of that taken away. For a week they buy the same things, for
+/// the stall draws on what lies at the bank. Not for as many pounds: whoever has less coin lays in less lamp oil for the winter. They once bid by what was in the drawer alone, and went without until their next errand to the bank, a month later.
 fn bought_from_the_bank() -> Result<String, String> {
     use world::{Ear, books::Terms};
     let setup = common()?.starting(Start::Settled);
@@ -341,21 +341,26 @@ fn bought_from_the_bank() -> Result<String, String> {
     for (_, d) in books.deals().filter(|(_, d)| d.ended.is_none() && matches!(d.to, Party::Group(_))) { if let Terms::Savings { owed } = d.terms { *saved.entry(d.to).or_default() += owed; } }
     let savers: Vec<Party> = saved.into_iter().filter(|(who, much)| books.purses_of(*who).first().is_some_and(|p| books.coin(*p).is_some() && *much > books.coin(*p) && books.can_pay(*p) > *much)).map(|s| s.0).collect();
     if savers.is_empty() { return Err("no family has more at a bank than in its drawer".to_string()); }
-    let bought = |empty: bool| -> Result<f64, String> {
+    let bought = |empty: bool| -> Result<(BTreeSet<WareId>, f64), String> {
         let mut world = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
         world.listen(Some(Ear::new(savers.clone(), Vec::new())));
         let takes: Vec<Edit> = savers.iter().filter(|_| empty).map(|who| Edit { day: world.today() + 1, what: EditWhat::GiveCoin { to: *who, coin: Coin(-1_000_000 * ONE) }, off: false }).collect();
-        let mut all = 0.0;
+        let (mut what, mut all) = (BTreeSet::new(), 0.0);
         for day in 0..7 {
             world.day(if day == 0 { &takes } else { &[] }).map_err(|why| why_stopped(&why, &setup, world.board()))?;
             // On the first day some of them had bid before anybody came.
-            if day > 0 { all += world.heard().trades.iter().filter(|t| savers.contains(&t.buyer) && matches!(setup.facts.wares[t.ware], facts::Ware::Good(_))).map(|t| (t.coin - t.later).to_f64()).sum::<f64>(); }
+            if day == 0 { continue; }
+            for t in world.heard().trades.iter().filter(|t| savers.contains(&t.buyer) && matches!(setup.facts.wares[t.ware], facts::Ware::Good(_))) {
+                what.insert(t.ware);
+                all += (t.coin - t.later).to_f64();
+            }
         }
-        Ok(all)
+        Ok((what, all))
     };
-    let (with, without) = (bought(false)?, bought(true)?);
-    if without < 0.5 * with { return Err(format!("{} groups with coin at a bank buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies in their drawers", savers.len())); }
-    Ok(format!("{} groups with more at a bank than in the drawer buy for {with:.0} pounds in a week, and for {without:.0} when nothing lies there", savers.len()))
+    let ((with, pounds), (without, fewer)) = (bought(false)?, bought(true)?);
+    let still = with.intersection(&without).count();
+    let said = format!("{} groups with more at a bank than in the drawer buy {} things for {pounds:.0} pounds in a week, and {still} of them, for {fewer:.0}, when nothing lies there", savers.len(), with.len());
+    if 10 * still < 8 * with.len() { Err(said) } else { Ok(said) }
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.
