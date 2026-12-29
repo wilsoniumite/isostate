@@ -144,6 +144,14 @@ pub(crate) fn off_line_m(line: &Line, s: Spot) -> f64 {
     }
 }
 
+/// Is a spot no further from a line than so many metres? The same as asking how far it is ([`off_line_m`]), but of a river that comes from beyond the hills only those stretches
+/// are measured that pass near by.
+pub(crate) fn is_within_m(line: &Line, s: Spot, metres: f64) -> bool {
+    if line.0.len() < 2 { return off_line_m(line, s) <= metres; }
+    let near = Bounds::of(&[s]).grown(metres + 1.0);
+    line.0.windows(2).any(|w| Bounds::of(w).meets(&near) && off_stretch_m(w[0], w[1], s) <= metres)
+}
+
 /// How many metres of a line run inside an outline. Looked at every few metres.
 pub(crate) fn line_inside_m(line: &Line, ring: &Ring) -> f64 {
     const LOOK_M: f64 = 10.0;

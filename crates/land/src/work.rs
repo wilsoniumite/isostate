@@ -33,8 +33,7 @@ pub(crate) fn ground_work(land: &Land, edge: &Ring, weighs_t_m2: f64, all: &Cata
     let looks: Vec<Look> = spots
         .iter()
         .filter_map(|at| {
-            let u = ask::under(land, *at)?;
-            let damp = ask::damp_and_soil(land, *at).map_or(0.0, |d| d.0);
+            let (u, damp) = ask::under_and_damp(land, *at)?;
             Some(Look { at: *at, high: u.height_m as f64, cover: u.cover_m as f64, rock: u.rock, damp })
         })
         .collect();

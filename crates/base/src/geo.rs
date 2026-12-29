@@ -105,14 +105,14 @@ impl Ring {
         Spot::new((x / n) as i32, (y / n) as i32)
     }
     pub fn holds(&self, s: Spot) -> bool {
-        let p = &self.0;
+        let Some(mut a) = self.0.last().copied() else { return false };
         let mut inside = false;
-        for i in 0..p.len() {
-            let (a, b) = (p[i], p[(i + 1) % p.len()]);
+        for b in self.0.iter().copied() {
             if (a.y > s.y) != (b.y > s.y) {
                 let left = s.side(a, b);
                 if (b.y > a.y) == (left > 0) { inside = !inside; }
             }
+            a = b;
         }
         inside
     }
