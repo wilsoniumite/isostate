@@ -777,6 +777,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("school_to".into(), g.habits.school_to as f64),
         ("hour".into(), g.kind.trade.or(g.habits.other).map_or(0.0, |t| town.trades[t.index()].hour)),
     ];
+    for k in &g.kids { out.push((format!("born.{}", k.born), (k.n[0] + k.n[1]) as f64)); }
     // Million kilocalories a year: the least that keeps them, and what they mean to eat.
     if let Some(food) = look.facts.want("food") {
         out.push(("food.least".into(), look.facts.wants[food].least * mouths(g)));
