@@ -116,6 +116,11 @@ pub struct Orders {
     all: Vec<Order>,
     #[serde(skip)]
     left: OnceLock<Vec<(GoodId, f64)>>,
+    /// Pounds in the yard that belong to those who ordered, and who ordered what, in the same row as they stand: for whoever only looks for one of them.
+    #[serde(skip)]
+    held: OnceLock<f64>,
+    #[serde(skip)]
+    whose: OnceLock<Vec<(Minded, Party)>>,
 }
 
 impl std::ops::Deref for Orders {
@@ -125,26 +130,35 @@ impl std::ops::Deref for Orders {
 
 impl Orders {
     pub fn change(&mut self) -> &mut Vec<Order> {
-        self.left = OnceLock::new();
+        self.forget_the_sum();
+        self.whose = OnceLock::new();
         &mut self.all
     }
     /// One more, behind all the others: what it wants comes on top of what they do.
     pub fn push(&mut self, o: Order) {
         if let Some(left) = self.left.get_mut() { still_wants(&o, left); }
+        if let Some(held) = self.held.get_mut() { *held += o.his(); }
+        if let Some(whose) = self.whose.get_mut() { whose.push((o.what, o.owner)); }
         self.all.push(o);
     }
     /// This one is had no more: what it still wanted comes off what all want, and the others are not added up again.
     fn take_out(&mut self, at: usize) -> Order {
         let o = self.all.remove(at);
+        if let Some(whose) = self.whose.get_mut() { whose.remove(at); }
+        if let Some(held) = self.held.get_mut() { *held = (*held - o.his()).max(0.0); }
         if let Some(left) = self.left.get_mut() { for g in o.goods.iter().filter(|g| g.left > CRUMB) { if let Some(x) = left.iter_mut().find(|x| x.0 == g.of) { x.1 = (x.1 - g.left).max(0.0); } } }
         o
     }
     /// Every morning all of it is added up afresh, so that nobody can tell a country that was put away in the evening from one that went on.
-    fn forget_the_sum(&mut self) { self.left = OnceLock::new(); }
+    fn forget_the_sum(&mut self) { (self.left, self.held) = (OnceLock::new(), OnceLock::new()); }
+    fn held(&self) -> f64 { *self.held.get_or_init(|| self.all.iter().map(Order::his).sum()) }
+    /// Where the order of somebody for something stands.
+    fn of(&self, what: Minded, owner: Party) -> Option<usize> { self.whose.get_or_init(|| self.all.iter().map(|o| (o.what, o.owner)).collect()).iter().position(|w| *w == (what, owner)) }
     /// Its owner has paid something. That changes nothing of what has still to go into it.
     pub fn paid(&mut self, which: u32, coin: f64) {
         let Some(o) = self.all.iter_mut().find(|o| o.tag == which) else { return };
         o.paid += coin;
+        self.held = OnceLock::new();
         // A penny short is no debt.
         o.owes = if o.owes - coin > (o.owes * 0.01).max(0.01) { o.owes - coin } else { 0.0 };
     }
@@ -204,7 +218,7 @@ impl Menders {
     /// Pounds that a yard with so much work a year has to have in hand: hands are paid on Saturday, and the owner when the week's work is done.
     fn in_hand(look: &Look, a_year: f64) -> f64 { a_year * look.given(&given::MENDERS_FLOAT) / WEEKS_IN_YEAR }
     /// Pounds that belong to those who ordered, and are for stuff that has not been bought yet.
-    pub fn held(&self) -> f64 { self.orders.iter().map(Order::his).sum() }
+    pub fn held(&self) -> f64 { self.orders.held() }
     /// Pounds that the masters have in it themselves.
     fn own(&self, look: &Look) -> f64 { self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) - self.held() }
     /// What a bill is beside the bare cost of the day: more while the masters have less in hand than they need.
@@ -218,7 +232,7 @@ impl Menders {
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
         let Some(from) = prices::purse_of(look.books, a.owner, self.town) else { return };
         // Whatever still waits of an older order for the same thing is counted in this one. What he gave for it is his.
-        if a.all && let Some(i) = self.orders.iter().position(|o| o.what == a.what && o.owner == a.owner) {
+        if a.all && let Some(i) = self.orders.of(a.what, a.owner) {
             let old = self.orders.take_out(i);
             self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
