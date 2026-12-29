@@ -65,11 +65,11 @@ enum Fold { Last, Mean, Sum }
 use Fold::{Last, Mean, Sum};
 
 /// How the years of each figure become one, and which way is good; nought where neither is. `tools/goals.py` has the same for the scripts.
-const FIGURES: [(&str, Fold, i32); 26] = [
+const FIGURES: [(&str, Fold, i32); 27] = [
     ("field_land", Last, 1), ("wild_land", Last, -1),
     ("ideas_anywhere", Last, 1), ("ideas_used", Last, 1), ("ideas_do", Last, 1), ("power_water", Last, 1), ("power_wind", Last, 1), ("power_steam", Last, 1), ("power_engine", Last, 1), ("power_wire", Last, 1),
     ("works_run", Last, 1), ("works_count", Last, 0), ("works_hands", Last, 1), ("in_use", Mean, 1), ("investment", Mean, 1), ("investment_share", Mean, 1),
-    ("off_the_land", Last, -1), ("each_feeds", Last, 1), ("in_towns", Last, 1),
+    ("off_the_land", Last, -1), ("land_hours_share", Last, -1), ("each_feeds", Last, 1), ("in_towns", Last, 1),
     ("all_people", Last, 0), ("hungry", Mean, -1), ("deaths", Sum, -1), ("price_level", Last, 0), ("dearest", Last, -1), ("coin_lies", Last, -1), ("thread_seconds", Mean, 0),
 ];
 

@@ -390,6 +390,14 @@ impl Group {
         }
         sums
     }
+    /// Hours of a working day that it works in all, for hire, at its benches, in its shops and on its own ground; and those of them that go to the land, its own or that
+    /// of the farms that hire it.
+    pub fn works(&self, books: &books::Books) -> [f64; 2] {
+        let own: f64 = self.on_ground().iter().sum();
+        let farms: f64 = self.holds.jobs.iter().filter(|j| matches!(books.deal(j.deal).from, Party::Farms(_))).map(|j| j.hours as f64).sum();
+        let hired: f64 = self.at_work().iter().chain(&self.in_shops()).map(|h| *h as f64).sum();
+        [own + hired + self.at_benches() / books::WORKING_DAYS as f64, own + farms]
+    }
     /// Hours a day still to be hired out, in its own trade and in others, when those in its own shops are given.
     pub fn free(&self) -> [f32; 2] {
         let ([own, other], shop) = (self.at_work(), self.in_shops());

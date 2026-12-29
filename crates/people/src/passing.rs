@@ -436,6 +436,7 @@ impl People {
         if self.towns.get(p.to.town.index()).is_none_or(|t| t.gone) {
             p.to.town = home;
         }
+        if p.why != PassWhy::Inherits && let Some(g) = self.group(p.from) { crate::watch::passes(&format!("{:?}", p.why), g.kind, p.to, p.heads()); }
         let to = if p.why == PassWhy::Inherits {
             match self.heir(p.to, p.from) {
                 Some(id) => id,
@@ -605,6 +606,7 @@ impl People {
         let Ok(at) = groups.binary_search_by_key(&id, |g| g.id) else { return };
         let old = groups.remove(at);
         let home = self.places[into].town;
+        if let Some(g) = self.group(into) { crate::watch::passes("Folds", old.kind, g.kind, old.heads()); }
         self.places[id].into = Some(into);
         // Whoever was about to open a shop of his own is asked under the name that they have now.
         for a in self.towns[town.index()].askers.iter_mut().filter(|a| a.whose == Some(id)) { a.whose = Some(into); }

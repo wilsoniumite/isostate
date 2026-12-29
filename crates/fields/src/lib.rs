@@ -95,6 +95,7 @@ mod sell;
 mod show;
 mod sky;
 mod soil;
+mod takes;
 mod taking;
 mod tools;
 mod town;

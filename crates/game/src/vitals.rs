@@ -61,8 +61,10 @@ pub static LIST: &[Vital] = &[
     // Pounds a year that go into what is built, and the share that is of all that is made.
     v("investment", Of::Works, Per::Head),
     v("investment_share", Of::Works, Per::Itself),
-    // The share of all people who live off the land, how many each of them feeds, himself among them, and the share who live in the streets of a town.
+    // The share of all people who live off the land, by what they are called; of all hours of work those that go to fields, beasts and woods, whoever gives them; how many people
+    // there are for each whose work that is, by hours, himself among them; and the share who live in the streets of a town.
     v("off_the_land", Of::OutOfTheFields, Per::Itself),
+    v("land_hours_share", Of::OutOfTheFields, Per::Itself),
     v("each_feeds", Of::OutOfTheFields, Per::Itself),
     v("in_towns", Of::OutOfTheFields, Per::Itself),
     // What an hour of work makes, on the land and off it, in pounds of the first year: whether hands can be spared.
@@ -203,7 +205,7 @@ impl Year {
             "ideas_do" => (could > 0.0).then(|| sum(&does) / could),
             "works_run" => Some(c.works_run),
             "off_the_land" => off_the_land,
-            "each_feeds" => off_the_land.filter(|s| *s > 0.0).map(|s| 1.0 / s),
+            "each_feeds" => figure("feeds", At::Region),
             "homes_use" => of_people(homes),
             "in_towns" => of_people(figure("people", At::Region)),
             "work_in_towns" => of_people(Some(c.dwelling.work_there)),

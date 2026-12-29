@@ -24,6 +24,7 @@
 //! | `hours` | what somebody can do in one, what the house takes, and the year of work |
 //! | `taking` | how homes come round to what is new, and who has it |
 //! | `working`, `making`, `own` | hours for hire, at one's own bench, and on ground of one's own |
+//! | `farms` | a farm of one's own: what it takes to begin on one, and what whoever leaves it is paid |
 //! | `shop` | a small shop of one's own: whose hours go there, what it lives from and leaves, who comes after |
 //! | `putting_by` | what is dried, pressed and salted at home before it spoils |
 //! | `season` | hours for hire in another town, for some weeks |
@@ -54,6 +55,7 @@ mod cohorts;
 mod couples;
 mod cures;
 mod dying;
+mod farms;
 mod frontier;
 mod given;
 mod group;
@@ -95,6 +97,7 @@ mod using;
 mod patrons;
 mod servants;
 mod shop;
+mod watch;
 mod working;
 
 use base::keep::Unreadable;
@@ -116,6 +119,7 @@ use std::sync::Arc;
 use town::{Ages, Ctx, Face, Town};
 pub use stands::{AtBench, ForHands, Spare};
 pub use usual::Folk;
+pub use watch::{TradeSeen, living, watch, watched, whys};
 
 /// Could a family ever do this, with its hands and what stands in every house? By the rule by
 /// which benches are chosen.
@@ -239,6 +243,13 @@ impl People {
         let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
         let ages = Ages::new(look.givens);
         making::at_home(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages), self.towns.get(town.index())?, good)
+    }
+
+    /// How every trade looks to whoever chooses one in a town, for `iso-run livings`.
+    pub fn trades_seen(&self, look: &Look, town: TownId) -> Vec<TradeSeen> {
+        let kit = self.kit.clone().unwrap_or_else(|| Arc::new(Kit::new(look.facts, look.givens)));
+        let ages = Ages::new(look.givens);
+        self.towns.get(town.index()).map_or(Vec::new(), |t| watch::trades(&Ctx::new(*look, &kit, &self.faces, &self.free.found, &ages).with(&self.studies), t))
     }
 
     fn kit(&mut self, look: &Look) -> Arc<Kit> {
