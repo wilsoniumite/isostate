@@ -57,7 +57,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     // Whose market is given up is counted with the town that he sells in now.
     for (t, p) in s.poor.iter_mut() { if look.board.towns.get(t).is_none_or(|l| l.gone.is_some()) { *p = Poor::default(); } }
     for n in s.lacked.all.iter_mut().chain(&mut s.lacked.in_house) { *n *= 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64; }
-    let turns: Vec<bool> = (0..towns).map(|t| look.board.towns.get(TownId::new(t)).is_some_and(|l| l.gone.is_none() && look.turn(l.key, WEEK, "the overseers go round"))).collect();
+    let turns: Vec<bool> = (0..towns).map(|t| look.board.towns.get(TownId::new(t)).is_some_and(|l| l.gone.is_none() && look.day.of_week() == look.chance.who(l.key).why("the overseers go round").below(WEEK as u64) as i32)).collect();
     if !turns.contains(&true) { return; }
     let mut there: Vec<Vec<GroupId>> = vec![Vec::new(); towns];
     for (id, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) { if turns.get(g.town.index()) == Some(&true) { there[g.town.index()].push(id); } }

@@ -26,7 +26,6 @@ use crate::mend;
 use crate::prospect::{Eye, Place, Prospect, at_size};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What, WorksState, indoors_m2};
-use books::{BookAct, Why};
 use facts::BuildKind;
 
 /// Pounds that the walls, floors and roof of a plant cost of its whole bill, for somebody of this
@@ -78,7 +77,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
             // it takes to carry out what stands in them.
             let clearing = m2 * look.given(&CLEARS_OUT) * cost::wage(look, place.town, look.facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Hauling))?.0);
             p.bill = (p.bill - shell_costs(look, place.town, build, size, eye.mind.patience)).max(0.0) + clearing;
-            p.ground = w.for_sale?.to_f64();
+            p.ground = w.for_sale?.to_f64().max(crate::market_day::stands_on(look, id, w));
             p.months *= 0.5;
             (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best_today());
             p.weigh_again();
@@ -136,8 +135,7 @@ impl Works {
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;
         let (town, at) = (w.town, w.at);
-        if let Some(to) = self.firms[old].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: asked.min(had), why: Why::Moved }); }
-        self.has_back(old, id, asked.min(had), look);
+        let paid = self.pays_for(id, (b.firm, from), asked, had, look, tray);
         self.passes_to(id, b.firm, look);
         tray.tell(Happening {
             day: look.day,
@@ -145,11 +143,11 @@ impl Works {
             of: vec![Thing::Works(id), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(town), Thing::Good(b.prospect.good)],
             at: Some(at),
             said: Said::new("works.refitted").with(Arg::Works(id)).with(Arg::Town(town)).with(Arg::Build(b.prospect.build)),
-            because: Some(Said::new("works.why.old_walls").with(Arg::Coin(asked)).with(Arg::Good(was))),
+            because: Some(Said::new("works.why.old_walls").with(Arg::Coin(paid)).with(Arg::Good(was))),
             weight: weight(b.prospect.hands),
         });
         b.prospect.ground = 0.0;
-        self.call_builders(b, (had - asked).at_least_none(), from, look, tray);
+        self.call_builders(b, had - paid, from, look, tray);
     }
 
     /// A works comes under another firm.
