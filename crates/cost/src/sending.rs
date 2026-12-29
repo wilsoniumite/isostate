@@ -17,7 +17,8 @@ pub struct Sends {
 pub fn sends_for(look: &Look, home: TownId, good: GoodId, gives: f64) -> Option<Sends> {
     if matches!(look.facts.goods[good].travels, Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal) { return None; }
     let ware = look.facts.find.good_ware[good];
-    let left = |town: TownId| look.board.ware_heard(home, LivesOn::Business, town, ware).next.map(Price::to_f64);
+    // Where some was left, the next shop's price if there is a shop in which nobody has bought yet, and else what they pay there: whoever has a half full shelf sells the rest of it as well.
+    let left = |town: TownId| { let l = look.board.ware_heard(home, LivesOn::Business, town, ware); l.next.or(l.price).filter(|_| crate::town::left_over(&l) > 0.0).map(Price::to_f64) };
     let here = left(home).unwrap_or(f64::INFINITY);
     let (_, from) = look.board.towns_alive().map(|t| t.0).filter(|t| *t != home).filter_map(|town| Some((left(town)? + crate::carriage(look, town, home, good)?, town)))
         .filter(|(pounds, _)| *pounds <= gives.min(here)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?;
