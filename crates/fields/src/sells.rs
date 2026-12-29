@@ -30,7 +30,11 @@ fn is_it(look: &Look, tf: &TownFarm) -> bool {
     if tf.small.reaps == NONE { return look.turn(tf.key, 365, "where to sell"); }
     let wait = look.given(&AFTER_HARVEST_DAYS);
     let own = look.chance.who(tf.key).why("where to sell").between(wait, 2.0 * wait) as i32;
-    look.day.of_year() == (tf.small.reaps as i32 + own).rem_euclid(calendar::DAYS_IN_YEAR)
+    // What most of their bread is may change from year to year, and with it the month in which it comes in: some years the evening came three times, and some years never. So
+    // they think as soon as it has come and half a year lies between this time and the last.
+    let since = (look.day.of_year() - tf.small.reaps as i32 - own).rem_euclid(calendar::DAYS_IN_YEAR);
+    let half = calendar::DAYS_IN_YEAR / 2;
+    tf.asked_where.map_or(since == 0, |last| since < half && look.day - last > half)
 }
 
 /// What a village knows of a market when it thinks about where to sell: pounds a year that all its fields would leave there less what the way costs everybody who lives out there, pounds
@@ -47,6 +51,7 @@ fn fetches(was: f64, now: f64) -> f64 { was.max(1.0) / now.max(0.01 * was.max(1.
 pub(crate) fn evening(f: &mut Fields, look: &Look, tray: &mut Tray) {
     let today: Vec<bool> = f.towns.iter().map(|tf| tf.alive && is_it(look, tf)).collect();
     if !today.iter().any(|t| *t) { return; }
+    for (tf, _) in f.towns.iter_mut().zip(&today).filter(|x| *x.1) { tf.asked_where = Some(look.day); }
     // By the tract on which the houses stand.
     let mut fields: BTreeMap<usize, (TownId, Vec<usize>)> = BTreeMap::new();
     // Pounds for which the land sells in a year in each market.
