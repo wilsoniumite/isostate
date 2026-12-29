@@ -337,6 +337,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             parts: vec![(Word::new("people.ground.own"), h.owned as f64 / homes), (Word::new("people.ground.let"), (h.ha - h.owned).max(0.0) as f64 / homes)],
             measure: None,
         }));
+        blocks.push(number("people.card.ground_worth", h.worth as f64 / homes, Unit::Pounds));
         blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
         blocks.push(number("people.card.ground_feeds", g.sums.own.food as f64, Unit::Share));
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
@@ -816,7 +817,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
             let ctx = Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages);
             out.push((format!("school.{name}.gives"), crate::learning::would_give(&ctx, g, level)));
             // What lies in the purse for things that can wait.
-            out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
+            out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
     }
     {

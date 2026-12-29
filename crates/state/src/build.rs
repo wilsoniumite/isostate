@@ -170,7 +170,7 @@ pub(crate) fn saving_for_itself(hall: &Hall, look: &Look) -> f64 { hall.own.as_r
 /// Has it laid by enough for that? Then it is begun, and the law's house waits no longer for it than before.
 pub(crate) fn start_its_own(hall: &mut Hall, look: &Look, tray: &mut Tray) {
     let (Some(town), Some(purse)) = (hall.town, hall.purse) else { return };
-    let laid = hall.own_laid.min(hall.coin(look) - hall.laid_by);
+    let laid = hall.own_laid.min(hall.coin(look) - hall.laid_by - hall.held);
     let Some(w) = hall.own.clone().filter(|w| laid >= w.cost * look.given(&PUT_UP)) else { return };
     match w.what {
         Wished::Work { what } => tray.call(Call::GoAhead { town, what, own: Coin::from_f64(laid.min(w.cost)) }),
@@ -231,8 +231,9 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
     // What the next weeks need stays in the chest, but for what was laid by for this. What the government has
     // laid by is for the houses that the law has ordered of the towns, and not for one of its own.
     let weeks = hall.need / 12.0 * look.given(&IN_HAND) / 2.0;
-    // Nor is what the town has laid by for a thing of its own ([`Hall::own`]) there for a school.
-    let coin = (hall.coin(look) - hall.own_laid).max(0.0);
+    // Nor is what the town has laid by for a thing of its own ([`Hall::own`]) there for a school, nor what others have paid for papers
+    // that it has not had written yet ([`Hall::held`]).
+    let coin = (hall.coin(look) - hall.own_laid - hall.held).max(0.0);
     let there = if hall.who == Party::State { hall.at_hand(look) - weeks } else { (coin - weeks).max(hall.laid_by.min(coin)) };
     let spare = there.max(0.0) + held;
     if spare < wish.cost * look.given(&PUT_UP) { return false; }

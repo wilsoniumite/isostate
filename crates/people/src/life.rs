@@ -22,9 +22,13 @@ pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
     let years = (ctx.day - g.days.counted).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
     g.days.counted = ctx.day;
     let before = g.grown_ups();
+    let all = g.heads();
     dying::deaths(ctx, town, g, years);
+    crate::watch::passes("Dies", g.kind, g.kind, all.saturating_sub(g.heads()));
     wears(ctx, g, years);
+    let all = g.heads();
     couples::births(ctx, town, g, years);
+    crate::watch::passes("Born", g.kind, g.kind, g.heads().saturating_sub(all));
     couples::wed(ctx, town, g, years);
     learning::grow(ctx, town, g, years, out);
     leave_home(ctx, town, g, years, out);
@@ -67,6 +71,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
     let grown = g.grown_ups();
     let heads = g.heads().max(1);
     let mut kids = std::mem::take(&mut g.kids);
+    let farm = if g.kind.lives == LivesOn::Land && g.kind.trade.is_none() { crate::farms::heirs(ctx, g, &kids) } else { 0.0 };
     // Where the young of this family would go with each trade. Looked up once.
     let mut elsewhere: Vec<(TradeId, Option<(TownId, f64)>)> = Vec::new();
     for (i, k) in kids.iter_mut().enumerate() {
@@ -101,7 +106,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
         }
         town.counted.add(Turn::Wed, wed as f64);
         town.married(wed as f64, wed as f64 * age);
-        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.sums.income, grown, luck.nth(100 + i));
+        let (lives, trade) = learning::lives_like(ctx, town, g.kind, trade, g.sums.income, grown, farm, luck.nth(100 + i));
         g.sent_out(trade, n);
         // Whoever goes away for good goes on this day more than on any other.
         let far = trade.and_then(|t| {
@@ -126,8 +131,12 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
             let m = cell.n[0] + cell.n[1];
             if m == 0 { continue; }
             // It takes a little of the family's coin along, a bed and a pot.
-            let coin = g.sums.last_coin.at_least_none().share(m as f64 / heads as f64 * ctx.given(&DOWRY));
+            let part = m as f64 / heads as f64 * ctx.given(&DOWRY);
+            let coin = g.sums.last_coin.at_least_none().share(part);
             g.sums.last_coin -= coin;
+            // And its portion of the farm: a field and a cow if it farms here too, coin for them if it does not.
+            let (paid, ground) = crate::farms::portion(ctx, g, part, lives == LivesOn::Land && trade.is_none() && to == g.kind.town);
+            let coin = coin + paid;
             // And whoever sets up a farm his part of the bread in the house, for he has no corn of his own before the next harvest. Without it
             // the young farmers of new land starved beside free ground, which nobody goes out to clear who has nothing to eat until it bears.
             let goods = if lives == LivesOn::Land && trade.is_none() { bread_of(ctx, g, m as f64 / heads as f64) } else { Vec::new() };
@@ -151,7 +160,7 @@ fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut O
                 deals: Vec::new(),
                 houses: Vec::new(),
                 homes: Vec::new(),
-                ground: 0.0,
+                ground,
                 income,
                 rent: 0.0,
                 why: PassWhy::LeftHome,

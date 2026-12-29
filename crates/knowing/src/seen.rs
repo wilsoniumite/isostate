@@ -3,7 +3,7 @@
 
 use crate::{given::*, row};
 use base::*;
-use board::{LivesOn, Look};
+use board::{CostLine, LivesOn, Look, WareLine};
 use serde::{Deserialize, Serialize};
 
 /// Days in which everything is looked at once. Bookkeeping, not a rule: nobody acts on it
@@ -22,8 +22,6 @@ pub(crate) struct Seen {
     all: Table<GoodId, f64>,
     /// When it was last more than a little.
     last: Table<GoodId, Option<Day>>,
-    /// What it last cost anywhere.
-    price: Table<GoodId, Option<f32>>,
     turnover: Table<TownId, f32>,
     /// People whose trade is study, and people who need no trade. Counted in rounds.
     heads: Table<TownId, Heads>,
@@ -38,7 +36,6 @@ impl Seen {
         self.making.grow_to(towns);
         self.all.grow_to(goods, 0.0);
         self.last.grow_to(goods, None);
-        self.price.grow_to(goods, None);
         self.turnover.grow_to(towns, 0.0);
         self.study.grow_to(towns, 0.0);
     }
@@ -53,11 +50,8 @@ impl Seen {
             let mut turnover = 0.0;
             for g in look.facts.goods.ids() {
                 let Some(w) = wares.get(look.facts.find.good_ware[g].index()) else { continue };
-                let price = w.price.or(w.slow).or_else(|| costs.get(g.index()).and_then(|c| c.cost)).map(Price::to_f64);
-                if let Some(p) = price {
-                    self.price[g] = Some(p as f32);
-                    turnover += w.sold.to_f64() * p;
-                }
+                let price = costs_here(w, costs.get(g.index()));
+                turnover += w.sold.to_f64() * price.unwrap_or(0.0);
                 // Where it has neither price nor cost somebody makes it all the same: that
                 // counts as a little.
                 let much = w.made.max(w.used).to_f64();
@@ -117,11 +111,27 @@ impl Seen {
         let all = self.all.get(g).copied().unwrap_or(0.0);
         if all > 0.0 { (self.makes(t, g) / all).min(1.0) } else { 0.0 }
     }
-    pub fn price(&self, g: GoodId) -> Option<f64> { self.price.get(g).copied().flatten().map(|p| p as f64) }
     /// Pounds' worth sold in a town in a month.
     pub fn turnover(&self, t: TownId) -> f64 { self.turnover.get(t).copied().unwrap_or(0.0) as f64 }
     pub fn study(&self, t: TownId) -> f64 { self.study.get(t).copied().unwrap_or(0.0) as f64 }
     pub fn study_in_all(&self) -> f64 { self.study.rows().iter().map(|s| *s as f64).sum() }
+}
+
+/// Pounds for a measure in a town over the last month, whoever sold it; or what it has cost there, or costs to make.
+fn costs_here(w: &WareLine, made: Option<&CostLine>) -> Option<f64> { w.went_for().or(w.slow).or_else(|| made.and_then(|c| c.cost)).map(Price::to_f64) }
+
+/// Pounds for a measure in the country: what was paid for all of it that was sold in the last month. Of what nobody has sold, the mean of what it costs in each town.
+pub(crate) fn price(look: &Look, g: GoodId) -> Option<f64> {
+    let ware = look.facts.find.good_ware[g].index();
+    let (mut sold, mut each) = ([0.0; 2], [0.0; 2]);
+    for (t, _) in look.board.towns_alive() {
+        let Some(w) = row(&look.board.wares, t).get(ware) else { continue };
+        let Some(p) = costs_here(w, row(&look.board.costs, t).get(g.index())) else { continue };
+        let much = w.sold.to_f64();
+        sold = [sold[0] + much, sold[1] + much * p];
+        each = [each[0] + 1.0, each[1] + p];
+    }
+    [sold, each].into_iter().find(|s| s[0] > 0.0).map(|s| s[1] / s[0])
 }
 
 /// What those who can read do in the hours in which they do not work, in scholars who do nothing else. A

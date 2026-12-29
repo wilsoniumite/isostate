@@ -238,12 +238,12 @@ fn sits(ctx: &Ctx, town: &Town, g: &Group, s: &mut Shop, line: &OwnShop) {
 
 /// What the shop lacks for its stuff and its hands, out of the purse at home. House and shop have one purse, so the family's coin is there for hides, but not all of it: it
 /// eats first. Those who have a shop have as large a part of what lies in the purse of their group as they are of its homes or as the shop is of all
-/// that comes in, whichever is more.
+/// that comes in, whichever is more. What their benches have to pay for is off that already ([`crate::memory::Sums::last_coin`]).
 fn puts_in(ctx: &Ctx, g: &mut Group, s: &mut Shop, line: &OwnShop, tray: &mut Tray) {
     let lacks = line.lacks as f64 * s.part as f64;
     let Some(purse) = g.purse.filter(|_| lacks > 0.0) else { return };
     let part = (s.masters as f64 / g.homes().max(1e-9)).max(s.brings as f64 * WEEKS / g.yearly().max(1e-9)).min(1.0);
-    let has = (g.sums.last_coin.to_f64() - g.holds.turns.max(g.holds.bound) as f64).max(0.0) * part * EATS_FIRST;
+    let has = g.sums.last_coin.to_f64().max(0.0) * part * EATS_FIRST;
     let pays = Coin::from_f64(lacks.min(has)).min(ctx.look.books.can_pay(purse));
     let Some(to) = ctx.look.books.purses_of(Party::Works(s.works)).first().copied().filter(|_| pays.is_some()) else { return };
     tray.book(g.party(), crate::TAG_STAKE, BookAct::Pay { from: purse, to, most: pays, why: Why::Moved });

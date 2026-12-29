@@ -65,6 +65,7 @@ mod streams;
 mod stuck;
 mod lines;
 mod lives;
+mod livings;
 mod hungry;
 mod in_town;
 mod taking;
@@ -127,6 +128,7 @@ static COMMANDS: &[Command] = &[
     without::WITHOUT,
     worth::WORTH,
     lives::LIVES,
+    livings::LIVINGS,
     hungry::HUNGRY,
     schooling::SCHOOLING,
     upheld::UPHELD,

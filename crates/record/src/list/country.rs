@@ -115,8 +115,15 @@ pub(super) const LIST: &[Measure] = &[
         by_town(s, put, &by_place(s, |g| if g.lives_on == LivesOn::Land { heads(g) } else { 0.0 }));
     }),
     Measure::new("land_people_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("land_people", "all_people", beside),
-    // All who live here beside those who live off the land, themselves among them: one where everybody grows his own bread.
-    Measure::new("feeds", Unit::Ratio, Towns, Scale::Ratio, Last, Mean, nothing).two("all_people", "land_people", beside),
+    // Of the hours that everybody works, those that go to fields, beasts and woods, for oneself or for hire. A count of those who live off the land counts names: they
+    // spin and weave too, and who is called a farmer may be at the bench for half of the year.
+    Measure::new("land_hours", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
+        let at_work = by_place(s, |g| g.at_work as f64);
+        towns(s, put, |t, _| s.board.living.get(t).filter(|l| l.works.all() > 0.0).map(|l| at_work[t.index()] * l.works.all() * l.on_the_land as f64));
+    }),
+    Measure::new("land_hours_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("land_hours", "hours_worked", beside),
+    // All who live here for each of those whose work is on the land, by hours, himself among them: one where all work is farm work.
+    Measure::new("feeds", Unit::Ratio, Towns, Scale::Ratio, Mean, Mean, nothing).two("hours_worked", "land_hours", beside),
     Measure::new("town_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("people", "all_people", beside),
     Measure::new("works_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("works_hands", "at_work", beside),
     // Ideas by which somebody works, lives or farms. How many are known at all is `ideas_anywhere`.
