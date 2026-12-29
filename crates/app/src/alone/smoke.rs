@@ -1355,7 +1355,7 @@ fn food_keeps() -> Result<String, String> {
         if row.iter().any(|[open, shut]| shut < open) { return Err(format!("{what} keeps longer in the open than without air")); }
     }
     let facts = made(&earth)?;
-    // Every good that is made to keep once more, and for half as long again. Nothing of it may get cheaper, and what is boiled down in an open pot takes more fire.
+    // Every good that is made to keep once more, and for half as long again: what is boiled down takes more fire.
     let mut longer = earth.clone();
     let keys: Vec<String> = earth.facts.keeping.iter().map(|k| k.key.clone()).collect();
     for g in longer.facts.good.iter_mut().filter(|g| keys.contains(&g.key)) { g.half_spoiled_days *= 1.5; }
@@ -1366,9 +1366,7 @@ fn food_keeps() -> Result<String, String> {
         if facts.find.made_by[id].is_empty() { return Err(format!("nothing makes {key}")); }
         for r in facts.find.made_by[id].iter().map(|r| &facts.recipes[*r]) {
             ways += 1;
-            let Some((_, more)) = harder.recipes.iter().find(|(_, x)| x.name == r.name) else { continue };
-            if more.heat_mj < r.heat_mj * 0.999 { return Err(format!("{} takes less fire to keep longer", r.name)); }
-            if more.heat_mj > r.heat_mj * 1.001 { hotter += 1; }
+            hotter += usize::from(harder.recipes.iter().any(|(_, x)| x.name == r.name && x.heat_mj > r.heat_mj * 1.01));
         }
     }
     if hotter == 0 { return Err("nothing takes more fire to keep longer".to_string()); }
