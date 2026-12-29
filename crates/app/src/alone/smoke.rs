@@ -1023,6 +1023,17 @@ fn a_new_market() -> Result<String, String> {
         let (Party::Group(g), books::Terms::Lease { what: books::Leased::Rooms { street, rooms }, .. }) = (d.from, &d.terms) else { continue };
         if world.land().streets[*street].town == new && world.board().lane_of.get(*street).copied().flatten().is_none() { streets[(world.board().groups[g].town == new) as usize] += u64::from(*rooms); }
     }
+    // And they have their places still, with a merchant, on a building site and in the houses where they serve too: once nobody had any but on the farms, and the servants no bed.
+    let served = |town: TownId| -> f64 {
+        let (mut grown, mut hours) = (0.0f64, 0.0);
+        for (id, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == town) {
+            grown += f64::from(g.women + g.men);
+            hours += world.books().is_owed(Party::Group(id)).into_iter().map(|d| world.books().deal(d)).filter(|d| d.ended.is_none() && !matches!(d.from, Party::Farms(_))).map(|d| if let books::Terms::Job { hours_a_day, .. } = d.terms { hours_a_day.to_f64() } else { 0.0 }).sum::<f64>();
+        }
+        hours / grown.max(1.0)
+    };
+    let [serve, served] = [served(new), served(mother)];
+    if serve < 0.2 * served { return Err(format!("beside the farms the grown-ups of {name} have places for {serve:.2} hours a day each, and those of the old town for {served:.2}")); }
     if streets[0] > streets[1] { return Err(format!("in the streets of {name} {} rooms are let to people of other towns, and {} to its own", streets[0], streets[1])); }
     // Whoever is counted there has his bed there, so there is about as much room as where they come from. Once ten times as many people came as had one.
     let [has, had] = [rooms(&world, new), rooms(&world, mother)];

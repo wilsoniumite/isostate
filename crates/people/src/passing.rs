@@ -83,7 +83,8 @@ pub(crate) struct SomeHouses {
     pub home: Option<land::Row>,
 }
 
-/// Income that goes where its people go. Rents and shares stay with whoever owns something.
+/// Income that goes with those who move or take up another trade. Rents and shares stay with whoever owns something; only those who come along with their land have a part of these too
+/// ([`crate::along`]).
 pub(crate) const EARNED: [usize; 3] = [WAGES, SALES, RELIEF];
 
 impl Pass {
