@@ -494,6 +494,11 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, [share, small]: 
             *b += n;
         }
     }
+    for y in &mut old.yokes {
+        let goes = crate::breed::Yoke { learns: y.learns * share, wants: 0.0, ..*y };
+        y.learns -= goes.learns;
+        match new.yokes.iter_mut().find(|x| (x.from, x.into) == (y.from, y.into)) { Some(x) => x.learns += goes.learns, None => new.yokes.push(goes) }
+    }
     crate::held::hand_over(&mut old.small, &mut new.small, small, today);
     // Hedges that wait for hands, and what the year has brought so far beside what it brings usually.
     if new.backlog + old.backlog * share > 0.0 { new.cleared_at = (new.cleared_at * new.backlog + old.cleared_at * old.backlog * share) / (new.backlog + old.backlog * share); }

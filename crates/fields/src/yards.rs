@@ -102,6 +102,16 @@ pub fn stands(lay: &Lay, tf: &mut TownFarm, build: BuildId, size: f32, recipes: 
     y.rising = 0.0;
 }
 
+/// The landings and ponds of a town that is no more belong to those farms from tomorrow to which all goes that it leaves.
+pub fn joins(tf: &mut TownFarm, theirs: Vec<Yard>) {
+    for Yard { kind, size, rising, takes, hours, owed, runs: _, why: _ } in theirs {
+        let y = place(tf, kind);
+        (y.size, y.rising) = (y.size + size, y.rising + rising);
+        if y.takes.is_empty() { (y.takes, y.hours) = (takes, hours); }
+        for (g, n) in owed { match y.owed.iter_mut().find(|o| o.0 == g) { Some(o) => o.1 += n, None => y.owed.push((g, n)) } }
+    }
+}
+
 fn place(tf: &mut TownFarm, kind: u16) -> &mut Yard {
     let at = match tf.yards.iter().position(|y| y.kind == kind) {
         Some(at) => at,
