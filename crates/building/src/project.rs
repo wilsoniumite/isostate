@@ -695,7 +695,10 @@ impl Project {
         let waited = ((look.day - self.moved) as f64 / 7.0).max(1.0);
         let lost = self.week_lost(look) * waited;
 
-        if let Some(by) = self.buyer().filter(|_| free > 0.0) { buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost); }
+        if let Some(by) = self.buyer().filter(|_| free > 0.0) {
+            buying::goods(look, tray, &by, self.stages.needs_today(look, self.town), free, lost);
+            if self.is_weekday(look.day) { buying::sends(look, tray, &by, self.stages.needs(look, self.town), free, lost); }
+        }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
         // Hands for a week, and for no more than the goods will keep busy.
