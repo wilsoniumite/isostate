@@ -816,7 +816,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
             let ctx = Ctx::new(*look, &kit, &me.faces, &me.free.found, &ages);
             out.push((format!("school.{name}.gives"), crate::learning::would_give(&ctx, g, level)));
             // What lies in the purse for things that can wait.
-            out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.coin(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
+            out.push((format!("school.{name}.coin"), g.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) - crate::buying::keeps_back(&ctx, town, g)));
         }
     }
     {

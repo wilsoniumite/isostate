@@ -14,7 +14,7 @@ use game::vitals::{self, Counting, LIST, Of, Per, Year};
 use record::Record;
 use std::path::PathBuf;
 use std::time::Instant;
-use world::World;
+use world::{Pledged, World};
 
 pub(crate) struct Counts {
     pub record: Record,
@@ -24,13 +24,15 @@ pub(crate) struct Counts {
     /// When the last evening was over.
     since: Instant,
     years: Vec<Year>,
+    /// Loans on the last evening of each year, by what stands for them.
+    pledged: Vec<(i32, [(&'static str, Pledged); 4])>,
     /// Where the lines go, after every year: a life of a hundred years may be broken off.
     file: Option<PathBuf>,
 }
 
 impl Counts {
     /// On the evening before the first day.
-    pub fn begin(world: &World, file: Option<PathBuf>) -> Counts { Counts { record: Record::default(), counting: Counting::begin(world), aside: 0.0, since: now(), years: Vec::new(), file } }
+    pub fn begin(world: &World, file: Option<PathBuf>) -> Counts { Counts { record: Record::default(), counting: Counting::begin(world), aside: 0.0, since: now(), years: Vec::new(), pledged: Vec::new(), file } }
 
     /// On every evening.
     pub fn evening(&mut self, world: &World, happenings: Vec<Happening>) {
@@ -54,13 +56,25 @@ impl Counts {
         // Written as the game writes it at the end of each year, for what it weighs.
         let bytes = world.keep_year().len();
         let counted = self.counting.year(world, Some(bytes), std::mem::take(&mut self.aside));
+        self.pledged.push((day.year(), world.pledged()));
         self.years.push(Year::of(&self.record, world.facts(), &counted));
         // A line that cannot be written is no reason to stop a country.
         if let Some(Err(why)) = self.file.as_ref().map(|f| save(f, vitals::sheet(&self.years).as_bytes())) { eprintln!("{why}"); }
     }
 
     /// Says what the years came to.
-    pub fn end(&self) { came_to(&self.years); }
+    pub fn end(&self) {
+        came_to(&self.years);
+        bare(&self.pledged);
+    }
+}
+
+/// Of the loans on something that can be taken, those whose debtor does not have it any more.
+fn bare(years: &[(i32, [(&'static str, Pledged); 4])]) {
+    println!("\nLoans on something, on the last evening of each year, and of those the ones whose debtor does not have it any more, with pounds of both");
+    for (year, all) in years {
+        println!("  {year}  {}", all.iter().map(|(k, p)| format!("{k} {} ({:.0}), {} without ({:.0})", p.loans, p.owed, p.bare, p.bare_owed)).collect::<Vec<_>>().join("; "));
+    }
 }
 
 /// The goals of a first century and the guards, from the first year to the last; and what grew most of all that should stay as it is for each head.

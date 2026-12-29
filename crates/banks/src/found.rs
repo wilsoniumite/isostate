@@ -122,7 +122,8 @@ impl Banks {
             let rate = cost::interest_most(look).map_or(rate, |most| rate.min(most));
             lent += much;
             own += much * part[i];
-            earns += much * (rate - b.loses[i]);
+            // They mean what their coin buys, and a loan is written in coin.
+            earns += much * (rate - cost::dearer(look) - b.loses[i]);
         }
         let own = own.max(1.0);
         // A part of what he lends would be his own paper, on which nobody asks interest. How much of it people take he
