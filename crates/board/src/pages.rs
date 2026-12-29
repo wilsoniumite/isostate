@@ -524,7 +524,7 @@ pub struct WareLine {
     /// or was brought along from the town whose ground this one stands on. What a trade is paid is known only where it comes to a hand for a month (`cost::wage`).
     pub lately: Amount,
     pub sold: Amount,
-    /// What was needed in the week of each market, would have been bought at what the thing went for on that day, and was not to be had: by those who use it, and not by
+    /// What was needed in the week of each market, would have been bought at what the thing went for on that day, and was not to be had: by those who use it or sow it, and not by
     /// whoever would only have laid it in or sold it again. For whoever asks whether a thing has run short.
     pub unmet: Amount,
     /// The same with those who would have laid it in or sold it again: all who stood before bare shelves that day. For whoever asks whether he would get any ([`WareLine::to_be_had`]).
@@ -590,8 +590,13 @@ impl WareLine {
     pub fn lacking(&self) -> Amount { self.short }
     /// What those went without who would have used it here.
     pub fn lacking_here(&self) -> Amount { (self.short - self.to_carry).at_least_none() }
-    /// And of those, what was needed in the week, and will be again in the next: whoever would only lay it in wants that once.
+    /// And of those, what was needed in the week, and will be again in the next.
     pub fn needed(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
+    /// How much more a month those would take on the mean of a year, for whoever founds, plants or sows for years: what was needed in the week in every week again, and what was only to lie in a
+    /// larder or a yard once: whoever did not get that asks for the same again at every market until it has come.
+    pub fn needed_for_years(&self) -> f64 { self.needed().to_f64() + self.once_a_year(self.lacking_here() - self.needed()) }
+    /// What is asked for at each market of a month and is one order, in the measure of a month: a twelfth of what one market would have had to bring.
+    pub fn once_a_year(&self, much: Amount) -> f64 { much.to_f64() * 7.0 / 30.0 / 12.0 }
     /// What users went without at what the thing went for, or for what has a price of the day before that climbed. So it is shown to people.
     pub fn users_lack(&self) -> Amount { if self.raw { self.needed() } else { self.unmet } }
 

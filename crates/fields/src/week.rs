@@ -481,8 +481,8 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
         let a_year = DAYS as f64 / 30.0 / known_for;
-        // What somebody would have to lie in his store is no use of a year: he wants it once.
-        let lacks = line.map_or(0.0, |l| l.needed().to_f64()) * a_year;
+        // What somebody would have to lie in his store is no use of a year: he wants it once ([`board::WareLine::needed_for_years`]).
+        let lacks = line.map_or(0.0, |l| l.needed_for_years()) * a_year;
         let takes = line.map_or(0.0, |l| l.used.to_f64().max((l.used + l.went - l.came).to_f64())) * a_year + lacks;
         let brings = line.map_or(0.0, |l| (l.came - l.went).to_f64()) * a_year;
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the

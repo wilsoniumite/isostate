@@ -535,12 +535,8 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
 /// not filled is not added to the next (design page 10). So such a want is taken for one
 /// order that is filled in the course of a year, and for the few that will wear out. And so is whatever is only to lie in a larder or a yard.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
-    let once = |much: Amount| much.to_f64() / WEEKS_IN_MONTH / 12.0;
     // What merchants would carry off is wanted in another town, and is counted there.
-    match lasts(look, good) {
-        None => line.needed().to_f64() + once(line.lacking_here() - line.needed()),
-        Some(years) => once(line.lacking_here()) * (1.0 + 1.0 / years),
-    }
+    lasts(look, good).map_or_else(|| line.needed_for_years(), |years| line.once_a_year(line.lacking_here()) * (1.0 + 1.0 / years))
 }
 
 /// Four prices from the highest down to the least, each by the same ratio below the last.
