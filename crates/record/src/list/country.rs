@@ -27,13 +27,18 @@ pub(super) const LIST: &[Measure] = &[
         for (w, coin) in coin.iter().enumerate().filter(|c| *c.1 > 0.0) {
             let w = WareId::new(w);
             if !matches!(s.facts.wares[w], Ware::Good(_) | Ware::Hours(_)) { continue; }
-            // As the price of the region is a mean, by how much was sold.
-            let (mut sum, mut sold) = (0.0, 0.0);
+            // As the price of the region is a mean, by how much was sold. For what was paid (`Board::paid`) a month runs out slowly: long after the last of it was sold some coin still stands
+            // there, and then it went for what it has gone for in these years. Left out it was coin for which nobody had got anything, and what families bought of it in that year
+            // seemed to have cost a thousand times as much: a year of 100 stood at 370 when it was closed.
+            let (mut sold, mut each) = ([0.0; 2], [0.0; 2]);
             for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < s.board.wares.rows()) {
                 let line = &s.board.wares[(t, w)];
-                if let Some(p) = line.went_for() { sum += p.to_f64() * line.sold.to_f64(); sold += line.sold.to_f64(); }
+                let Some(p) = line.went_for().or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
+                let much = line.sold.to_f64();
+                sold = [sold[0] + much, sold[1] + much * p];
+                each = [each[0] + 1.0, each[1] + p];
             }
-            if sum > 0.0 { put(At::Ware(w), (coin * sold / sum) as f32); }
+            if let Some([much, pounds]) = [sold, each].into_iter().find(|x| x[0] > 0.0) { put(At::Ware(w), (coin * much / pounds) as f32); }
         }
     })
     .nought(),
