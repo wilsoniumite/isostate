@@ -41,6 +41,8 @@ use works::plan::{FIRST_BUDGET, FIRST_FULL, Outcrop, Workings, good_line, known,
 const STEPS: usize = 4;
 /// How much of a gap between hands and work is made good in one round.
 const TOWARDS: f64 = 0.4;
+/// A year stands still when less than this part of all that is wanted in it, by worth, has moved in a round.
+const RESTS: f64 = 0.01;
 
 /// The plan as far as it has got. Prices are looked for at the same time as the plan is made
 /// (`begin`), so it is taken up again whenever they have moved.
@@ -163,7 +165,12 @@ impl OldYear {
             }
         });
         let mut plan = Plan::draw(look, opening, asks, self);
-        for _ in 0..rounds { plan.go_round(); }
+        // At the same prices a year soon comes to rest. Whoever goes round once more after that hears what he knows already.
+        for _ in 0..rounds {
+            let was = plan.y.need.clone();
+            plan.go_round();
+            if plan.moved(&was) < RESTS { break; }
+        }
         // Who makes a thing of what falls off can turn to another way ([`Plan::ration`]). Whoever only wants a fire goes by its price.
         let burns = |g: usize| look.facts.goods[GoodId::new(g)].burns.is_some();
         let left_to_burn = plan.falls_off.iter().enumerate().map(|(g, falls)| *falls && burns(g)).collect();
@@ -358,6 +365,18 @@ impl<'a> Plan<'a> {
     fn price(&self, t: usize, g: GoodId) -> f64 { good_line(self.look, TownId::new(t), g).price.map_or(0.0, Price::to_f64) }
 
     fn towns(&self) -> usize { self.people.len() }
+
+    /// The part of all that is wanted, by its price, that was wanted otherwise a round ago.
+    fn moved(&self, was: &[Vec<f64>]) -> f64 {
+        let (mut off, mut all) = (0.0, 0.0);
+        for (t, (now, was)) in self.y.need.iter().zip(was).enumerate() {
+            for (g, (now, was)) in now.iter().zip(was).enumerate().filter(|x| *x.1.0 + *x.1.1 > 0.0) {
+                let price = self.price(t, GoodId::new(g));
+                (off, all) = (off + (now - was).abs() * price, all + now * price);
+            }
+        }
+        if all > 0.0 { off / all } else { 1.0 }
+    }
 
     /// Once round: what is bought, what is made, who makes it, what they have for it.
     fn go_round(&mut self) {
