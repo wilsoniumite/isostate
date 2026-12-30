@@ -25,7 +25,7 @@ use crate::unforeseen::Unforeseen;
 use crate::{given, prices};
 use base::*;
 use board::{Look, Plan, ProjectState, ProjectWhat, Tray};
-use cost::roll::Roll;
+use cost::roll::{Goes, Roll};
 use books::{BookAct, Pledge, Terms, Why};
 use facts::{LoanKind, Ware};
 use market::Habit;
@@ -234,6 +234,9 @@ impl Nap {
             && (!today_in(self.markets) || self.purse.is_none_or(|p| look.books.can_pay(p).to_f64() <= self.spoken))
     }
 }
+
+/// Weeks of work that lie in a yard and are more than anybody there could be waiting for.
+const IDLE_FOR: f64 = 4.0;
 
 /// A day of a week: for less work than that nobody comes.
 const LEAST_WEEKS: f64 = 0.2;
@@ -701,18 +704,24 @@ impl Project {
         }
         if free > 0.0 { self.ask_round(look, tray, free); }
 
-        // Hands for a week, and for no more than the goods will keep busy.
-        let (at_each, _, finishes) = if free > 0.0 && self.stages.hires_today(look, self.town) { self.yard_allows(look, 1.5) } else { (Vec::new(), None, false) };
+        // Hands for a week, and for no more than the goods will keep busy: goods for the week that is paid for already, and for the one after it.
+        let (at_each, _, finishes) = if free > 0.0 && self.stages.hires_today(look, self.town) { self.yard_allows(look, 2.5) } else { (Vec::new(), None, false) };
         let weeks = at_each.iter().copied().fold(0.0, f64::max);
         // Nobody is taken on for less than a day's work, unless it is all there is left to do of
         // the stage at hand. Were it left undone, nothing after it could begin.
         if weeks > 0.0 && (weeks > LEAST_WEEKS || finishes) && free > 0.0 {
             let hours = prices::WEEK_DAYS;
             let mut wants: Vec<(TradeId, f64, f64)> = Vec::new();
-            let hired = |t: TradeId| self.jobs.hours_after(t, look.day + 6) * hours;
-            for (t, h) in self.stages.hours_soon(at_each) {
+            let takes = self.stages.hours_soon(at_each);
+            // Who is in his pay, and whoever has been paid and will still be there when all that lies in the yard is laid but for this week's work. Until 30 December 2026 those were not
+            // counted: a shaft with a week's pay standing idle on it, for want of props, went to market and took on three hundred men more.
+            let hired = |t: TradeId| {
+                let beyond = takes.iter().filter(|x| x.0 == t).map(|x| x.1 * (1.0 - 1.0 / weeks.max(1.0))).sum::<f64>();
+                self.jobs.hours_after(t, look.day + 6) * hours + (self.rested_of(t) - beyond).max(0.0)
+            };
+            for (t, h) in &takes {
                 let week = h / weeks.max(1.0);
-                wants.push((t, (week - hired(t)).max(0.0), week));
+                wants.push((*t, (week - hired(*t)).max(0.0), week));
             }
             self.make_shift(look, &mut wants, &hired);
             if let Some(by) = self.buyer() { buying::hands(look, tray, &by, &wants, free, lost, look.luck(self.key, "how long hired")); }
@@ -834,11 +843,39 @@ impl Project {
         }
     }
 
+    /// Hours of a trade that are paid for and not yet used.
+    fn rested_of(&self, t: TradeId) -> f64 { self.rested.iter().filter(|r| r.0 == t).map(|r| r.1).sum() }
+
+    /// Once a week those are paid off for whom nothing lies in the yard: whose hours would be left over, with those of the next week, when every load that is there is laid.
+    /// What is wanting of one trade the others do, and need longer for it. They come again when there is something to lay.
+    ///
+    /// Until 30 December 2026 all stayed for the month for which they had been taken on. Of a hundred hours that were paid for on houses forty were lost.
+    fn pays_off(&mut self, look: &Look, tray: &mut Tray) {
+        if self.jobs.is_empty() { return; }
+        let needs = self.stages.hours_soon(self.yard_allows(look, IDLE_FOR).0);
+        let need = |t: TradeId| needs.iter().filter(|n| n.0 == t).map(|n| n.1).sum::<f64>();
+        let mut has = self.rested.clone();
+        self.jobs.iter().for_each(|p| put(&mut has, p.trade, p.hours * prices::WEEK_DAYS));
+        let over: Vec<(TradeId, f64)> = has.iter().map(|(t, h)| (*t, (h - need(*t)).max(0.0).min(self.jobs.hours_of(*t) * prices::WEEK_DAYS))).collect();
+        let all: f64 = over.iter().map(|o| o.1).sum();
+        let there = |t: TradeId| has.iter().filter(|h| h.0 == t).map(|h| h.1).sum::<f64>();
+        let stand_in = needs.iter().map(|(t, n)| (n - there(*t)).max(0.0)).sum::<f64>() / look.given(&given::MAKESHIFT).max(0.05);
+        if all <= stand_in { return; }
+        let me = self.party();
+        let until = look.day + look.given(&given::HIRED_DAYS) as i32;
+        for (t, h) in over {
+            let goes = h * (1.0 - stand_in / all) / prices::WEEK_DAYS;
+            if goes > 0.0 { self.jobs.fewer(t, goes, Goes::Cut { until }, |_| false, |act| tray.book(me, tag::OTHER, act)); }
+        }
+        self.fresh = true;
+    }
+
     /// The week's work: as much of the stage at hand as goods and hours allow, and the
     /// beginning of the next one where there is room for both.
     fn build(&mut self, look: &Look, tray: &mut Tray) {
         let Some(yard) = self.yard else { return };
         if !self.doing.is_empty() { return; }
+        self.pays_off(look, tray);
         let shift = look.given(&given::MAKESHIFT);
         let mut hours = self.rested.clone();
         let mut left: Vec<(GoodId, f64)> = Vec::new();
