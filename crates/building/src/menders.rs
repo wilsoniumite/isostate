@@ -122,6 +122,9 @@ pub struct Orders {
     held: OnceLock<f64>,
     #[serde(skip)]
     whose: OnceLock<Vec<(Minded, Party, u32)>>,
+    /// Behind the one that was looked for last by its number.
+    #[serde(skip)]
+    next: usize,
 }
 
 impl std::ops::Deref for Orders {
@@ -156,9 +159,19 @@ impl Orders {
     /// Where the order of somebody for something stands.
     fn of(&self, what: Minded, owner: Party) -> Option<usize> { self.in_short().iter().position(|w| (w.0, w.1) == (what, owner)) }
     fn in_short(&self) -> &[(Minded, Party, u32)] { self.whose.get_or_init(|| self.all.iter().map(|o| (o.what, o.owner, o.tag)).collect()) }
+    /// Where the order with this number stands. The week's work is entered and paid for in the order in which it was done, and the orders stand in it too: so whoever looks for one
+    /// goes on from the last, and only if it is not there from the front. A yard of an old town has thousands of them, and each of its owners' payments went through all.
+    fn by_number(&mut self, tag: u32) -> Option<usize> {
+        let from = self.next.min(self.all.len());
+        let all = self.in_short();
+        let is = |w: &(Minded, Party, u32)| w.2 == tag;
+        let at = all[from..].iter().position(is).map(|i| from + i).or_else(|| all[..from].iter().position(is))?;
+        self.next = at + 1;
+        Some(at)
+    }
     /// Its owner has paid something. That changes nothing of what has still to go into it.
     pub fn paid(&mut self, which: u32, coin: f64) {
-        let Some(at) = self.in_short().iter().position(|w| w.2 == which) else { return };
+        let Some(at) = self.by_number(which) else { return };
         let o = &mut self.all[at];
         let before = o.his();
         o.paid += coin;
@@ -493,8 +506,11 @@ impl Menders {
         let shift = look.given(&given::MAKESHIFT);
         let on_top = self.on_top(look);
         let mut done = Vec::new();
-        for d in std::mem::take(&mut self.doing) {
-            let Some(o) = self.orders.change().iter_mut().find(|o| o.tag == d.tag) else { continue };
+        let did = std::mem::take(&mut self.doing);
+        let places: Vec<Option<usize>> = did.iter().map(|d| self.orders.by_number(d.tag)).collect();
+        let orders = self.orders.change();
+        for (d, at) in did.into_iter().zip(places) {
+            let Some(o) = at.map(|at| &mut orders[at]) else { continue };
             for (good, n) in d.goods {
                 let Some(g) = o.goods.iter_mut().find(|g| g.of == good) else { continue };
                 let n = (n * ran).min(g.left);
