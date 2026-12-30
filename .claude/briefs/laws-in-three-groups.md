@@ -23,4 +23,6 @@ Her country of 1918 as a trial: `D:/WS/isostate-work/scratch/gov-1920`, `away/19
 
 **Done in 0.18.28:** each button says what it would come to (5): a tax what it would take of a pound (`treasury.rs would_take`, reckoned every day and not kept), everything else what would change hands in a year (`LawLine::moves`). These stand among the effects on the board, so the fingerprint of a run counts them in, though nothing in the country goes by them.
 
-**Still to do:** left over to pay off debts first (4); schools, sick and roads in the same three words "each, those who use it, everybody" (2).
+**Done in 0.18.31:** what is left over can pay off debts first (4). The rates then rise no higher than the law has them, and only as far as rids the government of its debts within a year (`treasury.rs aims_at`); in the meantime it borrows nothing for the towns. At the full rates a country of 1752 with debts of three thousand pounds had taken in a hundred and fifty thousand.
+
+**Left out, on purpose:** the same three words "each, those who use it, everybody" for schools, the sick and roads (2). Their answers say already who pays ("Their families pay", "Insurance out of pay", "The state pays"; "Nobody's", "Toll companies'", "The county's"), and for schools it matters as well up to which age. With that the brief is done.

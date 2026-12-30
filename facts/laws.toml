@@ -163,6 +163,12 @@ wikipedia = "Citizen's dividend"
   source = "A name for a way, not a size."
 
   [[law.answers]]
+  key = "debts"
+  effects = [{ what = "law.left_over", to = 2.0 }]
+  mark = "worked_out"
+  source = "A name for a way, not a size. Pitt's sinking fund of 1786 was to pay off the debts of Britain out of what taxes left over (from memory)."
+
+  [[law.answers]]
   key = "everybody"
   effects = [{ what = "law.left_over", to = 1.0 }]
   mark = "worked_out"

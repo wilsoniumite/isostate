@@ -54,7 +54,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     s.hall.to_market(look, tray, &s.sums);
     s.hall.work(look, tray, &[]);
     // Nobody lends on taxes that no law lays.
-    if by_law(force).is_none() { borrow(s, look, tray); }
+    if by_law(force).is_none() { borrow(s, look, tray, force); }
     mint(s, look, tray, sent);
 }
 
@@ -194,7 +194,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
     let has = s.hall.as_ever(look, tray);
     let laid = sums::laid(&s.sums, force, &s.wide);
     let needs = needs(s, look, force);
-    s.level = stands_at(force, sums::level(look, &laid, needs));
+    s.level = aims_at(look, force, &laid, needs, owes(s, look));
     s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
     s.hall.took.add(Why::Tax, needs.min(could));
     s.hall.asks = needs.min(could);
@@ -209,7 +209,7 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // What does not come in is not counted on.
     let laid = sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(s.hall.comes_in()));
     let chest = fills(s, look, needs);
-    let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), stands_at(force, sums::level(look, &laid, needs + chest)));
+    let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), aims_at(look, force, &laid, needs + chest, owes(s, look)));
     s.level += (wants - s.level) * look.given(&MOVES);
     let p = sums::promised(look, &s.sums, force, &s.wide);
     let grants = grants(s, look);
@@ -226,14 +226,28 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
 /// The chest is filled up, or run down, within about a year, and what the towns still wait for is paid.
 fn fills(s: &State, look: &Look, needs: f64) -> f64 { needs / 12.0 * look.given(&IN_HAND) + s.councils.rows().iter().map(|c| c.unpaid).sum::<f64>() - chest(s, look) }
 
-/// Where everybody gets what is left, the rates are never lower than the law has them. Else they are as low as they can be.
-fn stands_at(force: &InForce, needed: f64) -> f64 { if force.left_over == 1 { needed.max(1.0) } else { needed } }
+/// How high the four taxes should stand to find so much in a year. Where everybody gets what is left they are never lower than the law has them. Where debts are paid with it they go as high as that, or only as far as rids it of
+/// all it owes within a year: at the full rates a country of 1752 with debts of three thousand pounds took in a hundred and fifty thousand and sat on them. Else they are as low as they can be.
+fn aims_at(look: &Look, force: &InForce, laid: &[sums::Laid], need: f64, owes: f64) -> f64 {
+    let needed = sums::level(look, laid, need);
+    match force.left_over {
+        1 => needed.max(1.0),
+        2 if owes >= 1.0 => sums::level(look, laid, need + owes).min(1.0).max(needed),
+        _ => needed,
+    }
+}
+
+/// What it still owes on all its loans.
+pub(crate) fn owes(s: &State, look: &Look) -> f64 {
+    s.hall.loans(look.books).into_iter().map(|d| if let Terms::Loan { owed, .. } = look.books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum()
+}
 
 /// What each of the four taxes would take of a pound under each of its answers. If one is laid heavier the other three become lighter, and so does the one itself where it stood alone: that no button says by its name.
 fn would_take(s: &State, look: &Look, force: &InForce) -> Vec<(String, f64)> {
     let (part, needs) = (s.hall.comes_in(), needs(s, look, force));
     let need = needs + fills(s, look, needs);
-    let aims = |force: &InForce| stands_at(force, sums::level(look, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need));
+    let owes = owes(s, look);
+    let aims = |force: &InForce| aims_at(look, force, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need, owes);
     // The taxes of today are still on their way to where they should be, so the others are shown as far on theirs.
     let on_its_way = match aims(force) { aim if aim > 0.0 && s.level > 0.0 => s.level / aim, _ => 1.0 };
     let mut out = Vec::new();
@@ -337,13 +351,15 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
 
 /// Borrows when the chest runs low, against the taxes, and for what towns would have of it; pays back when it is full. The
 /// lenders decide whether they trust it.
-fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
+fn borrow(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let (Some(town), Some(purse)) = (s.hall.town, s.hall.purse) else { return };
     let month = goes_out(s, look) / 12.0;
     // What is held for the schools of the law is not there to pay lenders with.
     let coin = chest(s, look);
     let hand = look.given(&IN_HAND);
-    if coin > month * (hand + 2.0) && s.to_lend <= 0.0 {
+    // Where the law has debts paid first, the wishes of the towns wait for it.
+    let for_towns = if force.left_over == 2 { 0.0 } else { s.to_lend };
+    if coin > month * (hand + 2.0) && for_towns <= 0.0 {
         // One loan at a time, the oldest first, and not every day.
         if !look.day.is_turn_of(look.chance.who(s.hall.key), MONTH, "pays back") { return; }
         if let Some(d) = s.hall.loans(look.books).first() {
@@ -357,7 +373,7 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray) {
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
     if month <= 0.0 || !look.meets(town, ware) { return; }
     // What brings the chest back to where it should be, and what towns ask for that is not there. It takes less when it is dear.
-    let lacks = if coin > month { 0.0 } else { month * hand - coin } + s.to_lend;
+    let lacks = if coin > month { 0.0 } else { month * hand - coin } + for_towns;
     if lacks < 1.0 { return; }
     tray.bid(town, ware, Bid {
         who: Party::State,

@@ -138,10 +138,12 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     let sets = |what: &str| look.facts.laws[law].answers.get(answer).and_then(|a| a.effects.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back()).unwrap_or(0.0);
     let need = crate::treasury::needs(s, look, &then);
     // Where everybody gets what is left the taxes stand as the law has them, and whatever is promised to somebody comes off what goes out by head.
-    let over = if then.left_over == 1 { (sums::laid(&s.sums, &then, &s.wide).iter().map(|l| l.brings(look, 1.0)).sum::<f64>() - need).max(0.0) } else { 0.0 };
+    let over = if then.left_over > 0 { (sums::laid(&s.sums, &then, &s.wide).iter().map(|l| l.brings(look, 1.0)).sum::<f64>() - need).max(0.0) } else { 0.0 };
+    // Of debts no more is paid than there are. Those who are paid have as much less out on loan, so nobody gains by it.
+    let over = if then.left_over == 2 { over.min(crate::treasury::owes(s, look)) } else { over };
     let taxed = bears(s, &then);
     let by_head: [f64; KINDS] = parts(&s.sums.kinds.each_ref().map(|k| k.heads));
-    let bears = if over > 0.0 { by_head } else { taxed };
+    let bears = if over > 0.0 && then.left_over == 1 { by_head } else { taxed };
     let kept: Vec<&str> = look.facts.laws[law].answers.get(answer).map_or(Vec::new(), |a| a.effects.iter().filter(|e| e.what == "law.kept_work" && e.to == Some(1.0)).filter_map(|e| e.of.as_deref()).collect());
     let (mut pays, mut moves) = between(s, look, seen, &about, &sets, &kept, &bears);
     // Someone gets it, and everybody bears it as the taxes of the day fall.
@@ -195,7 +197,8 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     let is_tax = look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax."));
     if is_tax || about("law.left_over") {
         // The same money, raised in this way, and what is left of it.
-        for i in 0..KINDS { pays[i] += over * by_head[i] - (need + over) * taxed[i]; }
+        let handed_out = if then.left_over == 1 { over } else { 0.0 };
+        for i in 0..KINDS { pays[i] += handed_out * by_head[i] - (need + over) * taxed[i]; }
         moves += if is_tax { need + over } else { over };
     }
     if about("law.day_hours") || about("law.free_days") {

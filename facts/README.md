@@ -184,7 +184,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `save.least`, `share.least` (pounds a home that a bank takes in, and that somebody has to put into a firm at the least) | | people |
 | `stores.weeks` (ways of keeping stock. That a wire makes stores smaller comes of itself) | | trade, works |
 | `carry.load_hours` | medium | trade |
-| `law.left_over` (0 lowers taxes, 1 to everybody by head), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
+| `law.left_over` (0 lowers taxes, 1 to everybody by head, 2 pays off debts first), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
 | `law.relief` (share of the least), `law.relief.to` (0 nobody, 1 the parish in a hungry year, 2 workhouse, 3 everybody) | | state |
 | `law.common` (1 open), `law.common_to_lords` (share of a fenced common that goes to landlords), `law.trade_open` (1 anybody may learn), `law.union` (0 forbidden, 1 allowed, 2 members only) | | people, fields |
 | `law.work_from_age`, `law.school_to_age`, `law.school_paid`, `law.university_paid` (shares paid by all) | | people, state |

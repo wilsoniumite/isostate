@@ -49,7 +49,7 @@ pub(crate) struct InForce {
     pub tax_works: f64,
     /// Only in games that were begun before 0.18.26: there the rent of land went to everybody before anything else was paid.
     pub rent_to_all: f64,
-    /// What is done with what taxes bring beyond what is needed: 0 they are lowered until there is none, 1 it goes to everybody by head.
+    /// What is done with what taxes bring beyond what is needed: 0 they are lowered until there is none, 1 it goes to everybody by head, 2 it pays off debts, and once there are none the taxes are lowered.
     pub left_over: u8,
     /// 0 nobody, 1 the parish in a hungry year, 2 the workhouse, 3 everybody by head.
     pub relief_to: u8,
