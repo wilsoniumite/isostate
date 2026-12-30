@@ -394,9 +394,9 @@ impl Works {
         // there to need the rest.
         w.pledged += rest;
         // With what it takes to run full for the first weeks: by what it lays out while it runs a
-        // tenth full it would send nearly all of that up to its owners.
+        // tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
         let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
-        if p.waits > 0.0 { w.lean = Some(Lean { coin: p.lean + first, years: look.given(&FILLS), since: None }); }
+        if p.waits > 0.0 || b.new_works { w.lean = Some(Lean { coin: p.lean + first, years: look.given(if p.waits > 0.0 { &FILLS } else { &GIVEN_TIME }), since: None }); }
         let why = p.why(if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" });
         let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), deep_m: p.lode.map_or(0.0, |l| l.depth_m), onto, rooms: p.rooms > 0.0 };
         // Every part of it is worth its share of what the whole earns. A lender who was told all of

@@ -290,7 +290,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let facts = look.facts;
     // What a small shop leaves over lies at home with its masters, and whichever of them has most by him thinks of another bench.
     let home = w.richest(look).map_or(0.0, |r| r.1);
-    let own = all.firms[w.firm].free(look) + (w.spare(look) - w.keeps(look)).max(0.0) + home;
+    let own = all.firms[w.firm].free(look) + (w.spare(look) - w.holds(look)).max(0.0) + home;
     let luck = look.luck(w.key, "a plan for the works");
     // What it could raise with others beside it, reckoned by what it has: whoever has
     // nothing left over is trusted by nobody.
@@ -420,7 +420,7 @@ fn go_after_it(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let lode = w.lode?;
     let firm = &all.firms[w.firm];
     let (theirs, asks) = town_puts_in(look, firm.home);
-    let coin = firm.free(look) + (w.spare(look) - w.keeps(look)).max(0.0) + theirs;
+    let coin = firm.free(look) + (w.spare(look) - w.holds(look)).max(0.0) + theirs;
     let eye = Eye { all, look, mind: all.wary(w, look), coin, asks: Some(asks), luck: look.luck(w.key, "how to get at it"), but: Some(id), unheard: taking::does_without(look, w), hoped: hoped(all, look, &firm.temper, firm.home, board::LivesOn::Business, Some(w.firm)), itself: 0, far: false, alone: false };
     let mut place = Place::town(look, w.town)?;
     place.at = w.at;

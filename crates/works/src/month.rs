@@ -211,7 +211,7 @@ impl Works {
         // What a shop with masters in it leaves over goes home with them every week, and they bring what it lacks.
         if w.has_masters() && !w.is_cold() { return; }
         let free = w.free(look);
-        let keeps = w.keeps(look);
+        let keeps = w.keeps();
         let first = unpaid(look, who);
         let over = masters::over(id, w, look);
         let has = (look.books.can_pay(up) - firm.pledged).to_f64().max(0.0);

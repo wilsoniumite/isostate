@@ -275,7 +275,7 @@ impl Works {
             let idle: Vec<&&Workplace> = there.iter().filter(|w| w.busy(look.facts) < 0.1).collect();
             let of = |f: &dyn Fn(&Workplace) -> bool| idle.iter().filter(|w| f(w)).count();
             let no_goods = |w: &Workplace| w.lines.iter().any(|l| l.cold.is_none() && l.fed < 0.1);
-            let no_coin = |w: &Workplace| w.free(look) < w.keeps(look) * 0.25;
+            let no_coin = |w: &Workplace| w.free(look) < w.keeps() * 0.25;
             let no_pay = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.poor > 8);
             let no_buyers = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.wished < 0.1 * l.most(look.facts));
             out.push(format!(
@@ -305,7 +305,7 @@ impl Works {
                 let lies = w.store.map_or(0.0, |st| look.books.has(st, good).to_f64());
                 out.push(format!(
                     "   {:<18} {:>2} x{:<3} wishes {:.3} of {:.3}, fed {:.2} able {:.2} poor {:>2}; brings {:.3} of {:.3}, coin {:.1} of {:.1}, bound {:.1}; price {:.4} seen {:.4} his {:.4} each {:.4} full {:.4}; town sells {:.3} and lacks {:.3}, his flow {:.3}, has {:.3}, lacks {}; a month {:.2} worth {:.1} lets {:.1}",
-                    look.facts.goods[good].name, w.town.0, l.count, l.wished, l.most(look.facts), l.fed, l.able, l.poor, sums::brings_now(l, w, look), l.sum.gross, w.free(look), w.keeps(look), w.tab.bound(),
+                    look.facts.goods[good].name, w.town.0, l.count, l.wished, l.most(look.facts), l.fed, l.able, l.poor, sums::brings_now(l, w, look), l.sum.gross, w.free(look), w.keeps(), w.tab.bound(),
                     p(line.price), p(line.seen().slow), s.map_or(0.0, |s| s.tag.to_f64()), l.sum.each, l.sum.full, line.sold.to_f64(), line.lacking().to_f64(), s.map_or(0.0, |s| s.flow), lies,
                     w.lacks.map_or("-", |g| look.facts.goods[g].name.as_str()), w.tab.line.a_month.to_f64(), w.tab.line.worth.to_f64(), w.tab.line.lets.to_f64()
                 ));

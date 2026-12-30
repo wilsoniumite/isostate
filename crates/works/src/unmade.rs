@@ -96,7 +96,7 @@ impl Works {
                 let hours: f64 = l.sum.hands.iter().map(|h| h.1).sum();
                 out.push(Plant {
                     id, town: w.town, good: l.main(look.facts), recipe: l.recipe, count: l.count, runs: [l.most(look.facts), l.wished, l.runs], river: w.river.map(|r| r.0), hired: if w.lines.len() == 1 { have } else { have / w.lines.len() as f64 }, hours: [l.most(look.facts) * hours, l.wished * hours, l.runs * hours], cold: l.cold.is_some(),
-                    lacks: w.lacks.filter(|_| l.fed < 0.8), no_coin: w.free(look) < w.keeps(look) * 0.25, no_hands: have < 0.5 * want, poor: l.poor > 4,
+                    lacks: w.lacks.filter(|_| l.fed < 0.8), no_coin: w.free(look) < w.keeps() * 0.25, no_hands: have < 0.5 * want, poor: l.poor > 4,
                 });
             }
         }
@@ -115,7 +115,7 @@ impl Works {
                 let hands: (f64, f64) = w.posts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.want, a.1 + p.have));
                 let stops = if !w.stands() || l.cold.is_some() { "stands cold" }
                     else if l.fed < 0.5 { "no stuff" }
-                    else if w.free(look) < w.keeps(look) * 0.25 { "no coin" }
+                    else if w.free(look) < w.keeps() * 0.25 { "no coin" }
                     else if hands.1 < 0.5 * hands.0 { "no hands" }
                     else if l.poor > 4 { "a run does not pay" }
                     else if l.wished < 0.5 * l.most(facts) { "does not want to make more" }
@@ -127,7 +127,7 @@ impl Works {
                     says: format!(
                         "{}{} x{}{}: wishes {:.2} and runs {:.2} of {:.2} a week, fed {:.2} able {:.2} poor {}; a run brings {:.2} of {:.2}; coin {:.0} of {:.0}, hands {:.0} of {:.0} hours; asks {:.4}, costs {:.4}, whole {:.4}",
                         facts.builds[l.build].name, if main { "" } else { " (beside)" }, l.count, if w.small { " small" } else { "" }, l.wished, l.runs, l.most(facts), l.fed, l.able, l.poor,
-                        brings_now(l, w, look), l.sum.gross, w.free(look), w.keeps(look), hands.1, hands.0, s.map_or(0.0, |s| s.tag.to_f64()), l.sum.each, l.sum.full,
+                        brings_now(l, w, look), l.sum.gross, w.free(look), w.keeps(), hands.1, hands.0, s.map_or(0.0, |s| s.tag.to_f64()), l.sum.each, l.sum.full,
                     ),
                 });
             }

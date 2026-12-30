@@ -158,7 +158,7 @@ pub fn over(id: WorksId, w: &Workplace, look: &Look) -> f64 {
     let mending: f64 = w.mends.iter().flat_map(|m| m.goods.iter()).map(|(g, a)| a * w.shelf(*g).map_or(0.0, |s| w.shelves[s].usual)).sum();
     // Wages that were never paid come before lenders and owners, also those of hands who have been sent home since. Nor is it the owners' as
     // long as somebody waits for the price of what was worked up.
-    w.free(look) - w.keeps(look) - unpaid(look, Party::Works(id)) - mending - machine::to_pay(w, look) - w.tab.net()
+    w.free(look) - w.holds(look) - unpaid(look, Party::Works(id)) - mending - machine::to_pay(w, look) - w.tab.net()
 }
 
 /// Half of what is over goes to the lenders, the dearest first, while there are any. Where no fire burns nothing more will come in, and lenders
@@ -197,7 +197,7 @@ impl Works {
             w.accounts.month.table += table;
         }
         let over = over(id, w, look);
-        if over <= w.keeps(look) * look.given(&OVER_FROM) { return; }
+        if over <= w.keeps() * look.given(&OVER_FROM) { return; }
         let mut rest = over - pays_lenders(id, w, over, look, tray);
         let who = Party::Works(id);
         let owners = look.books.owners(Party::Firm(w.firm));
@@ -289,7 +289,7 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
     // A year that has only begun says as much of the whole as has passed of it.
     let months = ((look.day - w.founded.max(Day::FIRST)) as f64 / 365.0 * 12.0).max(1.0);
     let of_a_year = 1.0 - maths::pow(11.0 / 12.0, months);
-    let lacks = if w.outlay() > 0.0 { (w.keeps(look) - w.spare(look)).max(0.0) + unpaid(look, Party::Works(id)) } else { 0.0 };
+    let lacks = if w.outlay() > 0.0 { (w.keeps() - w.spare(look)).max(0.0) + unpaid(look, Party::Works(id)) } else { 0.0 };
     let (hands, boys) = at_table(w, look);
     OwnShop {
         shops: shops as f32,

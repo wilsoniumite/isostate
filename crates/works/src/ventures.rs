@@ -95,7 +95,7 @@ impl Works {
             fed: main.map_or(0.0, |l| l.fed),
             wants: main.is_some_and(|l| l.wished > 0.1 * l.most(look.facts)),
             coin: w.free(look),
-            keeps: w.keeps(look),
+            keeps: w.keeps(),
             stock: w.tab.stock,
             standing: w.standing(),
             paid: w.lines.iter().map(|l| l.paid).sum(),

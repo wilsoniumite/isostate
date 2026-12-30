@@ -266,7 +266,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let trusted = Amount::from_f64((now + soon) * hands).is_some();
     if !spend.is_some() && !trusted { return; }
     // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
-    let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps(look) { market::COIN_FIRST } else { market::TRUST_FIRST };
+    let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps() { market::COIN_FIRST } else { market::TRUST_FIRST };
     let part = if trusted { hands } else { 1.0 };
     let mut bid = |steps: [(Price, Amount); 4], spend: Coin, days: i32| if steps[0].1.is_some() || steps.iter().any(|s| s.1.is_some()) {
         tray.bid(w.town, w.shelves[s].ware, Bid { who: Party::Works(id), purse, store: Some(room), steps, spend, days, pledge: None });
@@ -280,7 +280,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
         before = f64::max(before, store[n] * part);
         (Price::from_f64((later * RUNGS[n] * UP_TO).min(bears)), Amount::from_f64(more))
     });
-    let left = (w.spare(look) - w.keeps(look) - spend.to_f64()).max(0.0);
+    let left = (w.spare(look) - w.keeps() - spend.to_f64()).max(0.0);
     bid(steps, Coin::from_f64(left * share), how | market::TO_KEEP);
 }
 
@@ -510,7 +510,7 @@ pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if !w.stands() || w.lines.iter().all(|l| l.cold.is_some()) { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
     if !look.meets(w.town, ware) { return; }
-    let lacks = w.keeps(look) * 0.5 - w.spare(look);
+    let lacks = w.keeps() * 0.5 - w.spare(look);
     if lacks < 1.0 { return; }
     // What others owe him for goods is as good as coin to whoever knows them, and costs less than a loan on his shelves.
     if let Some((deal, amount)) = cost::turns_to_coin(look, Party::Works(id), w.town, purse, lacks) {

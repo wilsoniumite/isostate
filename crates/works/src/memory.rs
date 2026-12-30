@@ -140,8 +140,8 @@ pub struct Workplace {
 /// Walls, floors and a roof that have outlived what was in them.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Walls { pub build: BuildId, pub year: i16, pub size: f64 }
-/// Pounds to live on in the first years, and over how many years they are used up once everything
-/// stands that was planned. Until then all of it is kept.
+/// Pounds to begin with and to live on in the first years, and over how many years they are used up once everything
+/// stands that was planned. Until then all of it is kept. Nobody has to fill it up again when it is spent.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Lean { pub coin: f64, pub years: f64, pub since: Option<Day> }
 
@@ -665,10 +665,13 @@ impl Workplace {
     }
 
     /// The working coin it keeps: as many weeks of what it lays out as its own bad weeks have taught it
-    /// ([`crate::stores`]), and what is left of the coin for its first years.
-    pub fn keeps(&self, look: &Look) -> f64 {
-        self.outlay().max(self.wages()) * self.purse_weeks + self.lean.map_or(0.0, |l| l.left(look.day))
-    }
+    /// ([`crate::stores`]).
+    pub fn keeps(&self) -> f64 { self.outlay().max(self.wages()) * self.purse_weeks }
+
+    /// What nobody takes out of it: that, or what is left of the coin that its founder put in to begin with ([`Lean`]). A new works has had no bad weeks yet and lays out next to nothing before its first engine
+    /// turns. By what it keeps alone all its first coin was over, and went up to its owners in the first month: of sixteen thousand pounds with which 46 works opened in 1839 ten thousand were gone so within
+    /// eight weeks, and they stood there with their hands hired and could not pay for the first cart of stuff.
+    pub fn holds(&self, look: &Look) -> f64 { self.keeps().max(self.lean.map_or(0.0, |l| l.left(look.day))) }
 
     /// Is a part of what was planned for it still rising? Then what stands already has not had
     /// its chance: there is current, and the lamps are not made yet.
