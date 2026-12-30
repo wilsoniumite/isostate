@@ -69,9 +69,13 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
         let w = &eye.all.works[id];
         if m2 < lo * one { continue; }
         let most = hi.min(m2 / one);
+        // Kilns, stills and heaps of ore stand in the open: what its walls leave free of the ground has to do for them. A gasworks once moved into three workshops, and had thirty square metres for its holders and its coal.
+        let under_roof: f64 = walls_of(w, look).iter().map(|x| look.facts.builds[x.build].floor_m2 * x.size).sum();
+        let open = w.site.and_then(|s| look.land.sites.get(s)).map_or(0.0, |s| s.edge.area_m2() - under_roof).max(0.0);
         for part in [1.0, 0.5, 0.25] {
             let size = most * part;
             if size < lo { break; }
+            if (b.yard_m2 - b.floor_m2).max(0.0) * size > open { continue; }
             let Some(mut p) = at_size(eye, place, buyers, recipe, build, size, 0.0, &[]) else { continue };
             // The walls are paid for with what is asked for them, ground and all, and with the days
             // it takes to carry out what stands in them.
