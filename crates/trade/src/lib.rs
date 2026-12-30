@@ -354,34 +354,40 @@ impl Trade {
         self.common.how_far(look);
     }
 
-    fn sweep(&mut self, look: &Look) {
+    fn is_to_sweep(&self, look: &Look) -> bool {
         let every = look.given(&given::REACH_DAYS) as i32;
         let towns = look.board.towns_alive().count();
         // It looks at every field in the region, so new ways are gathered for a while first.
         let every = if self.common.new_ways { every / 3 } else { every };
-        if towns > 0 && self.common.swept.is_none_or(|d| look.day - d >= every) {
-            let (reach, carted) = legs::sweep(look, &self.common);
+        towns > 0 && self.common.swept.is_none_or(|d| look.day - d >= every)
+    }
+
+    /// Every house has its day. And beside them, once in a while, all land looks for its nearest markets: nobody asks for that before the evening, and as long as the houses waited for it so did
+    /// everybody else, for up to ninety thousandths of a second.
+    fn mind_houses(&mut self, look: &Look, tray: &mut Tray) {
+        let sweeps = self.is_to_sweep(look);
+        let common = &self.common;
+        let turns = [look.turns(look.given(&given::LOOKS_DAYS) as i32, "look round"), look.turns(base::calendar::DAYS_IN_YEAR, "stock taking")];
+        let houses = &mut self.houses;
+        let mind = || -> Vec<Out> {
+            houses
+                .par_chunks_mut(BATCH)
+                .map(|houses| {
+                    let mut out = Out::default();
+                    for h in houses {
+                        if h.gone.is_none() { h.day(look, common, &turns, &mut out) } else { h.after_end(look, &mut out) }
+                    }
+                    out
+                })
+                .collect()
+        };
+        let (swept, outs) = rayon::join(|| sweeps.then(|| base::timed!("act/trade/houses/the nearest markets of all land", legs::sweep(look, common))), mind);
+        if let Some((reach, carted)) = swept {
             self.fresh.reach = Some(reach);
             self.common.carted = carted;
             self.common.swept = Some(look.day);
             self.common.new_ways = false;
         }
-    }
-
-    fn mind_houses(&mut self, look: &Look, tray: &mut Tray) {
-        let common = &self.common;
-        let turns = [look.turns(look.given(&given::LOOKS_DAYS) as i32, "look round"), look.turns(base::calendar::DAYS_IN_YEAR, "stock taking")];
-        let outs: Vec<Out> = self
-            .houses
-            .par_chunks_mut(BATCH)
-            .map(|houses| {
-                let mut out = Out::default();
-                for h in houses {
-                    if h.gone.is_none() { h.day(look, common, &turns, &mut out) } else { h.after_end(look, &mut out) }
-                }
-                out
-            })
-            .collect();
         self.gather(look, outs, tray);
         self.forget_ended(look);
     }
@@ -709,10 +715,6 @@ impl Part for Trade {
         {
             let _step = watch!("act/trade/routes to all towns");
             self.find_ways(look, tray);
-        }
-        {
-            let _step = watch!("act/trade/the nearest markets of all land");
-            self.sweep(look);
         }
         let _step = watch!("act/trade/houses");
         base::timed!("act/trade/houses/mind", self.mind_houses(look, tray));

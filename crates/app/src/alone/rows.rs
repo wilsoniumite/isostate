@@ -157,7 +157,7 @@ impl Rows {
 
         let rises = |s: ProjectState| matches!(s, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped);
         put("projects", board.projects.len(), board.projects.rows().iter().filter(|p| rises(p.state)).map(|p| p.bill.to_f64()).collect(), "pounds of its bill", &["act/building/every plan by itself"]);
-        put("ways", ways.links.len(), ways.links.rows().iter().filter(|l| l.closed.is_none()).map(|l| l.length_m / 1000.0).collect(), "kilometres", &["act/building/links minded", "act/trade/routes to all towns", "act/trade/the nearest markets of all land"]);
+        put("ways", ways.links.len(), ways.links.rows().iter().filter(|l| l.closed.is_none()).map(|l| l.length_m / 1000.0).collect(), "kilometres", &["act/building/links minded", "act/trade/routes to all towns", "act/trade/houses/the nearest markets of all land"]);
         put("nets", board.nets.len(), board.nets.iter().map(|n| f64::from(n.homes)).collect(), "homes", &["act/building/nets minded", "act/building/what lies in the streets"]);
         put("banks", board.banks.len(), board.banks.rows().iter().filter(|b| b.gone.is_none()).map(|b| b.lent.to_f64()).collect(), "pounds lent", &["act/banks", "hear/banks", "night/post/banks"]);
 
