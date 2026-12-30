@@ -94,7 +94,9 @@ pub fn right_of_way(look: &Look, town: TownId, works: &[GroundWork], who: Party)
 impl Project {
     pub fn go_to_the_ground(&mut self, look: &Look, tray: &mut Tray) {
         // Anything may have been built there since the plan was made.
-        let Some((pays, court)) = begin::asks(look, &self.plan, &self.ground.works) else {
+        // The player's hand asks nobody and pays nobody.
+        let asks = if self.purse.is_none() { Some((0.0, false)) } else { begin::asks(look, &self.plan, &self.ground.works) };
+        let Some((pays, court)) = asks else {
             return self.look_elsewhere(look, tray, Said::new("building.why.owner_refuses"));
         };
         self.ground.pays = pays;
@@ -420,7 +422,6 @@ impl Project {
     /// Pays everybody who stood there, each by what they lose, and takes down their houses.
     fn pay_for_ground(&mut self, look: &Look, tray: &mut Tray) {
         if self.ground.works.is_empty() { return; }
-        let Some(purse) = self.purse else { return };
         let me = self.party();
         let mut dues: Vec<(Party, f64)> = Vec::new();
         // What wheels wear goes between the hedges and is counted by the measure. A made road
@@ -453,6 +454,7 @@ impl Project {
                 }
             }
         }
+        let Some(purse) = self.purse else { return };
         let theirs = |p: Party| p != Party::Nobody && p != me && p != self.plan.for_whom;
         let weights: Vec<f64> = dues.iter().map(|d| if theirs(d.0) { d.1.max(0.01) } else { 0.0 }).collect();
         let shares = share_out(Coin::from_f64(self.ground.pays).0, &weights);
@@ -535,7 +537,7 @@ pub fn stakes_along(look: &Look, plan: &ways::LinePlan, yards: &[Ring]) -> Vec<S
     if !roads::holds_ground(kind) { return Vec::new(); }
     let near = plan.line.0.first().and_then(|s| look.ways.nearest(*s)).and_then(|n| look.ways.nodes.get(n)).and_then(|n| n.links.first());
     let name = near.or(plan.on.first()).copied().unwrap_or(LinkId(0));
-    chunks(look, plan, kind.wide_m, yards)
+    chunks(look, plan, kind.wide_m, yards, false)
         .into_iter()
         .filter_map(|line| {
             let gate = *line.0.first()?;
@@ -553,7 +555,7 @@ pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
     let holds = |k: WayKindId| look.facts.way_kinds.get(k).filter(|k| roads::holds_ground(k));
     let (Some(kind), Some(first), Some(last)) = (holds(plan.kind), plan.line.0.first(), plan.line.0.last()) else { return GroundWork::default() };
     let mut met: Vec<SiteId> = Vec::new();
-    for line in chunks(look, plan, kind.wide_m, &[]) {
+    for line in chunks(look, plan, kind.wide_m, &[], false) {
         let strip = line.strip(kind.wide_m);
         met.extend(look.land.sites_in(&strip.bounds(), look.day).into_iter().filter(|id| {
             let s = &look.land.sites[*id];
@@ -570,7 +572,7 @@ pub fn crossed(look: &Look, plan: &ways::LinePlan) -> GroundWork {
 /// own. Yards that were built on it meanwhile stay, and the road goes round their corner.
 pub fn under_a_track(look: &Look, plan: &ways::LinePlan) -> GroundWork {
     let Some(kind) = look.facts.way_kinds.get(plan.kind).filter(|_| roads::becomes_a_road(look, plan)) else { return GroundWork::default() };
-    let clears = chunks(look, plan, kind.wide_m, &[]).into_iter().flat_map(|line| look.land.fields_under(&line.strip(kind.wide_m))).collect();
+    let clears = chunks(look, plan, kind.wide_m, &[], false).into_iter().flat_map(|line| look.land.fields_under(&line.strip(kind.wide_m))).collect();
     GroundWork { clears, ..GroundWork::default() }
 }
 
@@ -590,11 +592,10 @@ fn in_a_yard(s: Spot, yards: &[Yard], aside: f64) -> bool {
     yards.iter().any(|y| y.near.holds(s) && (y.edge.holds(s) || y.round.nearest_within(s, aside).is_some_and(|n| n.2 < aside)))
 }
 
-/// Yards that somebody has built on an old track before it was made a road. They were not
-/// bought and stay where they are. A new line is another matter: whoever stands in its way was
-/// bought out, or the line goes elsewhere, so there this finds none.
+/// Yards that stand on a line: those that somebody has built on an old track before it was made a road, which were not
+/// bought and stay where they are, and one that went up while a new line was on its way. Whoever stood in the way of a new line before that
+/// was bought out.
 fn stand_on_a_track(look: &Look, plan: &ways::LinePlan, aside: f64) -> Vec<Ring> {
-    if !plan.in_place { return Vec::new(); }
     let sites = look.land.sites_in(&plan.line.bounds().grown(aside), look.day).into_iter().map(|id| &look.land.sites[id]);
     sites.filter(|s| !matches!(s.what, SiteUse::Way(_))).map(|s| s.edge.clone()).collect()
 }
@@ -621,7 +622,10 @@ fn between_yards(line: &Line, (from, to): (f64, f64), yards: &[Ring], aside: f64
 
 /// A line cut into stretches short enough to have an outline, leaving out what runs under
 /// ground, what lies in its own stations, and yards that stand on an old track.
-pub fn chunks(look: &Look, plan: &ways::LinePlan, wide_m: f64, yards: &[Ring]) -> Vec<Line> {
+///
+/// `lies` says that it lies there already. Then it goes round whatever stands on it: a stretch with one shed in it was once
+/// refused whole, twelve hundred metres of it, and was never the line's own.
+pub fn chunks(look: &Look, plan: &ways::LinePlan, wide_m: f64, yards: &[Ring], lies: bool) -> Vec<Line> {
     let long = plan.line.length_m();
     let aside = wide_m / 2.0 + 2.0;
     // No station is longer than this from its gate to its far end.
@@ -640,7 +644,7 @@ pub fn chunks(look: &Look, plan: &ways::LinePlan, wide_m: f64, yards: &[Ring]) -
         let (a, b) = (p.from_m as f64, p.to_m as f64);
         open = open.into_iter().flat_map(|(x, y)| [(x, y.min(a)), (x.max(b), y)]).filter(|(x, y)| y - x > 1.0).collect();
     }
-    let stand = stand_on_a_track(look, plan, aside);
+    let stand = if lies || plan.in_place { stand_on_a_track(look, plan, aside) } else { Vec::new() };
     if !stand.is_empty() { open = open.into_iter().flat_map(|stretch| between_yards(&plan.line, stretch, &stand, aside)).collect(); }
     let each = look.given(&given::STAKED_M).max(wide_m * 4.0);
     let mut out = Vec::new();

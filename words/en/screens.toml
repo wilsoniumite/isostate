@@ -1800,7 +1800,7 @@
 "tool.public" = "Public building"
 "tip.tool.public" = "A university, a school, a hospital, a park."
 "tool.way" = "Way"
-"tip.tool.way" = "A road, a canal or a railway to another town. You see its line and its cost first."
+"tip.tool.way" = "A road, a canal or a railway to another town. You see its line and its cost first. Works and houses in its way are pulled down, and nobody is paid for them."
 "tool.way.other" = "Then click on the other town"
 "tool.way.looking" = "The line stands on the map"
 "tool.market" = "Give it a market"

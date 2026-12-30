@@ -522,6 +522,11 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
         // straight pieces, at its bend in the middle as well.
         let sharp = new.iter().map(|l| sharpest(&world.ways().links[*l].line)).fold(0.0, f64::max);
         if facts.way_kinds[kind].tightest_m >= 50.0 && sharp > 0.25 { return Err(format!("{name}: turns by {:.0} degrees on one spot", sharp.to_degrees())); }
+        // Rails and water lie on ground of their own, through a town as well, and whatever stood there has gone.
+        if matches!(facts.way_kinds[kind].medium, facts::Medium::Rail | facts::Medium::Canal) && facts.way_kinds[kind].wide_m >= 5.0 {
+            let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
+            if theirs > 60.0 || own < all * 0.9 { return Err(format!("{name}: of {all:.0} m above ground {own:.0} lie on its own ground, and {theirs:.0} on what is somebody else's")); }
+        }
         told.push(format!("{name} {:.0} km", new.iter().map(|l| world.ways().links[*l].length_m).sum::<f64>() / 1000.0));
         // And up again.
         let edits: Vec<Edit> = new.iter().map(|l| Edit { day: world.today() + 1, what: EditWhat::Close { thing: Thing::Link(*l) }, off: false }).collect();
@@ -530,6 +535,28 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
         if let Some(l) = new.iter().find(|l| world.ways().links[**l].closed.is_none()) { return Err(format!("{name} L{} was told to close and did not", l.0)); }
     }
     Ok(told.join(", "))
+}
+
+/// Metres of a line above ground that lie on ground entered as a way's, those on which something else stands, and all of them. The yards at its ends are its own.
+fn on_whose_ground(world: &World, id: LinkId) -> (f64, f64, f64) {
+    const STEP_M: f64 = 10.0;
+    let (l, land, day) = (&world.ways().links[id], world.land(), world.today());
+    let long = l.line.length_m();
+    let (mut own, mut theirs, mut all) = (0.0, 0.0, 0.0);
+    let mut m = STEP_M;
+    while m < long - STEP_M {
+        let under = l.pieces.iter().any(|p| p.what == ways::PieceWhat::Tunnel && (p.from_m as f64..=p.to_m as f64).contains(&m));
+        if let Some((at, _)) = l.line.at(m).filter(|_| !under) {
+            all += STEP_M;
+            let here = Ring(vec![at.step(0.0, 1.0), at.step(2.0, 1.0), at.step(4.0, 1.0)]).bounds();
+            let on: Vec<land::SiteUse> = land.sites_in(&here, day).into_iter().map(|s| &land.sites[s]).filter(|s| s.edge.holds(at)).map(|s| s.what).collect();
+            let its = |s: &land::SiteUse| matches!(s, land::SiteUse::Way(_) | land::SiteUse::Station | land::SiteUse::Harbour | land::SiteUse::Reservoir);
+            if on.iter().any(its) { own += STEP_M; }
+            if on.iter().any(|s| !its(s)) { theirs += STEP_M; }
+        }
+        m += STEP_M;
+    }
+    (own, theirs, all)
 }
 
 // ---------------------------------------------------------------- what is told

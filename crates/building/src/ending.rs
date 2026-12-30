@@ -173,7 +173,7 @@ impl Project {
                 // an old track where somebody has built a yard since is left out.
                 if let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| roads::holds_ground(k)) {
                     let yards: Vec<Ring> = self.also.iter().map(|a| a.plot.edge.clone()).collect();
-                    for piece in chunks(look, line, kind.wide_m, &yards) {
+                    for piece in chunks(look, line, kind.wide_m, &yards, true) {
                         let (Some(gate), Some((middle, _))) = (piece.0.first().copied(), piece.at(piece.length_m() / 2.0)) else { continue };
                         let far = |l: LinkId| look.ways.links[l].line.nearest(middle).map_or(f64::INFINITY, |n| n.2);
                         let Some(link) = self.links.iter().copied().min_by(|a, b| far(*a).total_cmp(&far(*b)).then(a.cmp(b))) else { continue };
@@ -197,7 +197,7 @@ impl Project {
     /// so that its outline finds the ground free.
     fn lay_open_track(&self, look: &Look, tray: &mut Tray, line: &LinePlan, was: Party) {
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
-        for piece in chunks(look, line, kind.wide_m, &[]) {
+        for piece in chunks(look, line, kind.wide_m, &[], true) {
             let strip = piece.strip(kind.wide_m);
             let m2 = strip.area_m2() as i64;
             for tract in look.land.tracts_in(&strip) {

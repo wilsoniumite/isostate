@@ -327,10 +327,12 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
 
 /// Something the player puts there: no bill, no purse and nobody to ask.
 pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan, also: Vec<Also>) -> Project {
-    let (stakes, floods, _) = lay_out(look, &plan, &also).unwrap_or_default();
+    let (stakes, floods, works) = lay_out(look, &plan, &also).unwrap_or_default();
     // Its ground is entered when it is there; nothing has to be held for it before.
     let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
-    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+    // Nobody is asked, and still whatever stands in its way has to go. A railway of 1874 was once laid through nineteen works and eleven streets that way, and as they stood on its ground none of it was ever
+    // entered as its own: for seventy years people went on building on the rails.
+    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, works), (0.0, false), Drawn::default())
 }
 
 /// The same for a way that was laid before anybody can remember, with its toll.
