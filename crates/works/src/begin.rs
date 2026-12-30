@@ -9,6 +9,7 @@
 //! back. Nobody's savings are touched by a founder: each group decides for itself
 //! (TREATIES.md, 20).
 
+use crate::demand::buyers;
 use crate::given::*;
 use crate::memory::*;
 use crate::prospect::*;
@@ -35,6 +36,11 @@ pub enum Stage {
     Opening,
     /// The list lies open until this day.
     Gathering(Day),
+    /// The coin is there, and the mines that it needs are being dug. Nobody builds the furnace before he has the ore: when they stand it is seen whether it still pays.
+    ///
+    /// As long as both were begun on one day, with a third of the coin for each and the rest to be borrowed, the furnace stood after a season and the mine never: of 221 mines that somebody had wanted for himself in the years after 1836
+    /// 171 were given up and 20 were open, and what stood above them bought at the market's price what it had been reckoned to have for a tenth of it. The ten largest plans of those years ended so.
+    Digs,
 }
 
 /// Whose coin a plan counts on.
@@ -298,8 +304,16 @@ impl Works {
                 Stage::Gathering(_) if had.to_f64() >= others * 0.999 => Some(true),
                 Stage::Gathering(until) if look.day >= until => Some(own + had.to_f64() >= (own + others) * look.given(&PROMISED)),
                 Stage::Gathering(_) => None,
+                Stage::Digs => {
+                    let state = |m: &(WorksId, Before)| &self.works[m.0];
+                    if b.mines.iter().any(|m| state(m).state == WorksState::Gone) { Some(false) } else { b.mines.iter().all(|m| state(m).stands()).then_some(true) }
+                }
             };
             match goes {
+                Some(true) if stage == Stage::Digs => {
+                    let b = self.begun.remove(at);
+                    self.build_above(b, look, tray);
+                }
                 Some(true) => {
                     let b = self.begun.remove(at);
                     self.go_ahead(b, had, look, tray);
@@ -364,11 +378,8 @@ impl Works {
         for (id, step) in &b.mines {
             let m = &mut self.works[*id];
             let Some(theirs) = m.purse else { continue };
-            // Nobody lends a pound or two. What would be left to borrow of so small a pit whoever founds
-            // it pays himself, or it would wait for ever for the rest of its ladders.
-            let own = part(step.bill);
-            let small = step.bill - own.to_f64() < cost::least_loan(look, step.town, facts::LoanKind::Venture);
-            let own = if small { Coin::from_f64(step.bill) } else { own }.min(free);
+            // It comes first, so all that he has goes into it before anything is borrowed. Once it stands a lender sees what he lends on.
+            let own = Coin::from_f64(step.bill).min(free);
             free -= own;
             let stock = Coin::from_f64(step.stock).min(free);
             free -= stock;
@@ -386,13 +397,40 @@ impl Works {
             tray.call(Call::Build(Box::new(plan)));
         }
         tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: purse, most: rest, why: Why::Moved });
+        self.works[b.works].pledged += rest;
+        let own = part(main);
+        if b.mines.is_empty() { return self.call_for_the_main(&b, own, look, tray); }
+        self.begun.push(Founding { stage: Stage::Digs, ..b });
+    }
 
+    /// The mines stand. Does what was to stand above them still pay, at the prices of today? Else it is left, and the mine sells to whoever wants it.
+    fn build_above(&mut self, b: Founding, look: &Look, tray: &mut Tray) {
+        let p = &b.prospect;
+        let w = &self.works[b.works];
+        let pays = Place::town(look, p.town).is_some_and(|place| {
+            let buyers = buyers(self, look, &w.mind, &place.towns, p.good, Some(b.works));
+            buyers.best() <= 0.0 || buyers.left(p.makes / 12.0) > p.each
+        });
+        let has = w.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
+        if !pays || w.purse.is_none() { return self.abandon(b, look, tray); }
+        let bill = p.bill + p.ground;
+        let steps: f64 = p.before.iter().map(|s| s.bill).sum::<f64>() + b.mines.iter().map(|m| m.1.bill).sum::<f64>();
+        let main = (bill - steps).max(bill * 0.05);
+        self.call_for_the_main(&b, Coin::from_f64(main.min((has - p.stock).max(has * 0.5))), look, tray);
+    }
+
+    /// Calls the builders for what the plan is for, with so much of one's own coin in it.
+    fn call_for_the_main(&mut self, b: &Founding, own: Coin, look: &Look, tray: &mut Tray) {
+        let p = &b.prospect;
+        let Some(purse) = self.works[b.works].purse else { return };
+        let bill = p.bill + p.ground;
+        let steps: f64 = p.before.iter().map(|s| s.bill).sum::<f64>() + b.mines.iter().map(|m| m.1.bill).sum::<f64>();
+        let main = (bill - steps).max(bill * 0.05);
         let w = &mut self.works[b.works];
         // Small shops have no ground of their own, and a works that stands has its already.
         let onto = (!w.has_ground() || w.site.is_some()).then_some(b.works);
-        // All of it is spoken for until the builders have drawn their part and the plant is
+        // All of its coin is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
-        w.pledged += rest;
         // With what it takes to run full for the first weeks: by what it lays out while it runs a
         // tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
         let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
@@ -402,9 +440,9 @@ impl Works {
         // Every part of it is worth its share of what the whole earns. A lender who was told all of
         // it for each would lend twice on the same coin.
         let earns = |cost: f64| Coin::from_f64(p.earns * cost / bill.max(1e-9));
-        let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: earns(main), own: part(main), why };
+        let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: earns(main), own, why };
         tray.call(Call::Build(Box::new(plan)));
-        w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: part(s.bill), a_year: earns(s.bill) }));
+        w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: Coin::from_f64(own.to_f64() * s.bill / main.max(1e-9)), a_year: earns(s.bill) }));
     }
 
     /// Steps that share the ground of a works are begun as soon as that ground is staked.
@@ -474,6 +512,14 @@ impl Works {
     /// It comes to nothing: everybody gets back what they paid in, and gives back the parts
     /// they had for it.
     pub(crate) fn abandon(&mut self, b: Founding, look: &Look, tray: &mut Tray) {
+        if b.stage == Stage::Digs {
+            // Its coin has gone into the works and the mines, and the owners have their parts for it. What was to stand above is left; the mines go on by themselves.
+            let w = &mut self.works[b.works];
+            w.coming.retain(|c| c.since != b.since || c.project.is_some());
+            if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+            if b.new_works { self.fold(b.works, None, look, tray); }
+            return;
+        }
         let of = Party::Firm(b.firm);
         let had: Coin = b.backers.iter().map(|x| x.paid).sum();
         crate::unmade::note(look, b.prospect.town, b.prospect.good, Some(b.prospect.recipe), "given up for want of coin", [(b.means.own + b.means.others()).to_f64(), (had + b.means.own).to_f64()]);

@@ -149,6 +149,14 @@ pub struct Before {
     pub along: bool,
 }
 
+impl Before {
+    /// Months until it stands, with the shaft if it is a mine.
+    fn months(&self, look: &Look, patience: f64) -> Option<f64> {
+        let shaft = cost::shaft(look, self.town, self.build, self.size, self.lode.map_or(0.0, |l| l.depth_m as f64))?;
+        Some(cost::build_by(look, self.town, self.build, self.size, patience)?.months + shaft.months)
+    }
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Prospect {
     pub town: TownId,
@@ -425,6 +433,9 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     steps_beside(eye, place, &mut p, buyers.with, made).ok_or(Not::Step)?;
     // Those who have never had such a thing come round to it one after another.
     p.months += makers_first(look, place, &p).ok_or(Not::Makers)? + buyers.waits;
+    // His own ore comes first, and the plant is only begun when the mine stands. What is built beside it on the same ground is built meanwhile.
+    let takes = |dug: bool| p.before.iter().filter(|b| b.lode.is_some() == dug).filter_map(|b| b.months(look, eye.mind.patience)).fold(0.0, f64::max);
+    p.months = p.months.max(takes(false)) + takes(true);
     p.waits = buyers.waits;
     p.lean = lean_years(look, place, &p, buyers.waits / 12.0);
     p.stock += p.lean;
