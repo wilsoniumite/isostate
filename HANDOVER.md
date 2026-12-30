@@ -7,6 +7,7 @@ You manage the building of Isolated State for Stella, who is its designer. She s
 look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what is begun, the next ten things, which worlds to try them on. No page tells the state of things, for it is wrong within hours.
 **Five pieces were cut off on 29 December when the usage ran out:** `.claude/reports/day-29-dec/where-it-stands.md` says how far each is and in which order to go on. Take this line out when they are in.
 **The night and morning of 30 December (0.18.14 to 0.18.18)** went from speed to faults that speed had led to, and from there to why new works fail: `.claude/reports/day-30-dec/for-the-architecture-review.md` and `what-founders-promise.md` beside it. Read both before the architecture review.
+**The day of 30 December (0.18.19 and 0.18.20)** was led by what Stella saw in her game: why no more railways came, a pit in the middle of a town, works on her railway. `.claude/reports/day-30-dec/whose-ground.md` has it. Two things are agreed with her and wait: the page of laws (`.claude/briefs/laws-in-three-groups.md`) and one way of counting on every page, of which the first pieces are in (`.claude/briefs/one-way-of-counting.md`). Her game of 1750 to 1944 lies whole in `D:/WS/isostate-work/scratch/gov-1944`; she begins a new one.
 (Older scripts of the same names and their printouts lie in `D:/WS/isostate-work/scratch/manager/`.)
 
 ## What to read for which work
