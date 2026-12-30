@@ -23,28 +23,6 @@
 
 # ---------------------------------------------------------------- land and taxes
 
-[[law]]
-key = "land_rent"
-wikipedia = "Land value tax"
-
-  [[law.answers]]
-  key = "landowners"
-  effects = [{ what = "law.rent_to_all", to = 0.0 }]
-  mark = "worked_out"
-  source = "Nought is what the words mean."
-
-  [[law.answers]]
-  key = "partly_everybody"
-  effects = [{ what = "law.rent_to_all", to = 0.3 }]
-  mark = "chosen"
-  source = "No country did it for long. Lloyd George's land duties of 1910 came nearest and were gone by 1920. A third or so is a guess at what could have been carried."
-
-  [[law.answers]]
-  key = "everybody"
-  effects = [{ what = "law.rent_to_all", to = 1.0 }]
-  mark = "worked_out"
-  source = "One is what the words mean. Henry George's proposal of 1879."
-
 # Four taxes make a mix. The numbers say how the burden is shared: whoever needs more or less than they bring in raises
 # or lowers all four in step (`state/sums.rs level`), so twice of each is the same as once of each.
 # The four were one question until 0.18.24, and a game that was begun before keeps that one with its own facts.
@@ -106,6 +84,12 @@ wikipedia = "Land Tax (England)"
   mark = "worked_out"
   source = "Nought is what the word means."
 
+  [[law.answers]]
+  key = "all_of_it"
+  effects = [{ what = "law.tax.rent", to = 1.0 }]
+  mark = "worked_out"
+  source = "One is what the words mean. Henry George's proposal of 1879. No country did it: Lloyd George's land duties of 1910 came nearest and were gone by 1920."
+
 [[law]]
 key = "tax_pay"
 wikipedia = "Income tax"
@@ -165,6 +149,24 @@ wikipedia = "Corporate tax"
   effects = [{ what = "law.tax.works", to = 0.4 }]
   mark = "chosen"
   source = "Twice the usual."
+
+# As long as taxes are lowered until nothing is left, only the proportions of the four count. Where what is left goes to
+# everybody, they are never lower than the numbers here, and then these are the rates themselves.
+[[law]]
+key = "left_over"
+wikipedia = "Citizen's dividend"
+
+  [[law.answers]]
+  key = "lowers_taxes"
+  effects = [{ what = "law.left_over", to = 0.0 }]
+  mark = "worked_out"
+  source = "A name for a way, not a size."
+
+  [[law.answers]]
+  key = "everybody"
+  effects = [{ what = "law.left_over", to = 1.0 }]
+  mark = "worked_out"
+  source = "A name for a way, not a size. Thomas Paine asked for it in 1797, and Alaska has paid a part of its oil to everybody by head since 1982 (from memory)."
 
 # ---------------------------------------------------------------- the poor, the old, the sick
 

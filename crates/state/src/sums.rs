@@ -168,21 +168,45 @@ pub(crate) fn brings(look: &Look, rate: f64) -> f64 { (rate * (1.0 - hides(look)
 /// Never quite nothing, or no rate would be the best.
 fn hides(look: &Look) -> f64 { look.given(&HIDES).max(1e-3) }
 
+/// What a tax is laid on, in pounds a year, and at what rate.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Laid {
+    pub base: f64,
+    pub rate: f64,
+    /// It lies open to everybody: nobody can hide a field, or work less of it because its rent is taxed. So a higher rate brings in more up to all of it.
+    pub open: bool,
+}
+
+impl Laid {
+    pub fn new(base: f64, rate: f64) -> Laid { Laid { base: base.max(0.0), rate, open: false } }
+    /// What it brings in with all rates so much higher.
+    pub fn brings(&self, look: &Look, level: f64) -> f64 { self.base * if self.open { (self.rate * level).clamp(0.0, 1.0) } else { brings(look, self.rate * level) } }
+    /// The same tax where only a part of what is asked for comes in.
+    pub fn comes(self, part: f64) -> Laid { Laid { base: self.base * part, ..self } }
+}
+
 /// By how much rates have to be raised or lowered in step to bring in `need`, given what
 /// each is laid on. Where nothing would bring in enough, the height that brings in most.
-pub(crate) fn level(look: &Look, laid: &[(f64, f64)], need: f64) -> f64 {
+pub(crate) fn level(look: &Look, laid: &[Laid], need: f64) -> f64 {
     // The sum of base times rate times level, less what hides: a level less b times its square.
-    let a: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * rate).sum();
-    let b: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * rate * rate).sum::<f64>() * hides(look);
-    if a <= 0.0 || need <= 0.0 { return 0.0; }
-    let inside = a * a - 4.0 * b * need;
-    if inside <= 0.0 { a / (2.0 * b) } else { (a - maths::sqrt(inside)) / (2.0 * b) }
+    let solve = |some: &dyn Fn(&&Laid) -> bool, need: f64| {
+        let a: f64 = laid.iter().filter(some).map(|l| l.base * l.rate).sum();
+        let b: f64 = laid.iter().filter(some).filter(|l| !l.open).map(|l| l.base * l.rate * l.rate).sum::<f64>() * hides(look);
+        if a <= 0.0 || need <= 0.0 { return 0.0; }
+        if b <= 0.0 { return need / a; }
+        let inside = a * a - 4.0 * b * need;
+        if inside <= 0.0 { a / (2.0 * b) } else { (a - maths::sqrt(inside)) / (2.0 * b) }
+    };
+    let all = solve(&|_| true, need);
+    // Nobody can take more than all of what lies open. What is still wanted then the others bring.
+    let Some(open) = laid.iter().find(|l| l.open && l.rate * all > 1.0) else { return all };
+    solve(&|l| !l.open, need - open.base).max(1.0 / open.rate)
 }
 
 /// The most that rates in this proportion can bring in.
-pub(crate) fn most(look: &Look, laid: &[(f64, f64)]) -> f64 {
+pub(crate) fn most(look: &Look, laid: &[Laid]) -> f64 {
     let top = level(look, laid, f64::MAX);
-    laid.iter().map(|(base, rate)| base.max(0.0) * brings(look, rate * top)).sum()
+    laid.iter().map(|l| l.brings(look, top)).sum()
 }
 
 /// What one group owes and is owed for a month, in pounds. None is below nought.
@@ -228,7 +252,7 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     if !hungry {
         let rents = g.income[2].max(0.0) as f64 * heads * wide.ground;
         let by_all = rents * force.rent_to_all.clamp(0.0, 1.0);
-        let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + brings(look, force.tax_rent * level) * (rents - by_all);
+        let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + (force.tax_rent * level).clamp(0.0, 1.0) * (rents - by_all);
         out.for_all = by_all * month;
         out.to_state = (taxes + by_all) * month + brings(look, force.tax_sales * level) * bought[0];
         // Whoever lives in a room and works a field pays the rate on both.
@@ -318,12 +342,12 @@ pub(crate) fn promised(look: &Look, sums: &Sums, force: &InForce, wide: &Wide) -
 }
 
 /// What the four taxes are laid on, and their rates as the law has them.
-pub(crate) fn laid(sums: &Sums, force: &InForce, wide: &Wide) -> [(f64, f64); 4] {
+pub(crate) fn laid(sums: &Sums, force: &InForce, wide: &Wide) -> [Laid; 4] {
     let of = |f: fn(&Kind) -> f64| sums.kinds.iter().map(f).sum::<f64>();
     [
-        (of(|k| k.taxed_wages), force.tax_pay),
-        (of(|k| k.rents) * wide.ground * (1.0 - force.rent_to_all.clamp(0.0, 1.0)), force.tax_rent),
-        (of(|k| k.bought), force.tax_sales),
-        (sums.earned, force.tax_works),
+        Laid::new(of(|k| k.taxed_wages), force.tax_pay),
+        Laid { open: true, ..Laid::new(of(|k| k.rents) * wide.ground * (1.0 - force.rent_to_all.clamp(0.0, 1.0)), force.tax_rent) },
+        Laid::new(of(|k| k.bought), force.tax_sales),
+        Laid::new(sums.earned, force.tax_works),
     ]
 }

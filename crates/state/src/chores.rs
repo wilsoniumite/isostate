@@ -449,7 +449,7 @@ pub(crate) fn met(look: &Look, hall: &Hall, service: &str, force: &InForce, reac
 /// Dues that all taxes and payments of the day make in a year among so many people.
 pub(crate) fn dues(look: &Look, heads: f64, force: &InForce) -> f64 {
     let taxes = [force.tax_pay, force.tax_rent, force.tax_sales, force.rent_to_all, force.pension, force.care_paid];
-    let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3);
+    let kinds = taxes.iter().filter(|t| **t > 0.0).count() + usize::from(force.relief_to == 3) + usize::from(force.left_over == 1);
     heads / look.given(&HOUSEHOLD).max(1.0) * look.given(&DUES_A_YEAR) * kinds as f64
 }
 

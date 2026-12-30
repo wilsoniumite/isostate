@@ -544,6 +544,7 @@ palerock = "#c4bba8"
 # ------------------------------------------------------------------ laws
 "law.land_rent" = "fence_land"
 "law.taxes" = "coins"
+"law.left_over" = "= law.taxes"
 "law.tax_sales" = "= law.taxes"
 "law.tax_rent" = "= law.land_rent"
 "law.tax_pay" = "= law.taxes"

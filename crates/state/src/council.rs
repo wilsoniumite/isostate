@@ -207,7 +207,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // A rate is laid on what everybody has, and counted on by what of it comes in.
     c.base = base_of(s, look, t) * c.hall.comes_in();
     // The rate is laid on one thing at one height, and everything else follows from that.
-    let could = sums::most(look, &[(c.base, 1.0)]);
+    let could = sums::most(look, &[sums::Laid::new(c.base, 1.0)]);
     // A council that could not even pay its clerk is none. One that stands is given up only
     // when it can pay but half of him.
     let Some(clerk) = hall::a_year_of(look, t, Task::Clerking) else { return };
@@ -257,7 +257,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
     let own = build::saving_for_itself(&c.hall, look);
     let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish) + own;
-    let wants = hall::bearable(look, &c.hall, &[(base_of(s, look, t), 1.0)], sums::level(look, &[(c.base, 1.0)], need));
+    let wants = hall::bearable(look, &c.hall, &[sums::Laid::new(base_of(s, look, t), 1.0)], sums::level(look, &[sums::Laid::new(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
     // The poor have a rate of their own, and pensions, the sick and the schools are the government's.
     let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish) + own, chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
@@ -328,7 +328,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
             if c.stands {
                 c.hall.as_ever(look, tray);
                 let need = c.hall.need - c.hall.of_law + c.hall.mending(look) - c.hall.mending_of_law(look, force);
-                c.rate = sums::level(look, &[(c.base, 1.0)], need);
+                c.rate = sums::level(look, &[sums::Laid::new(c.base, 1.0)], need);
                 // Its teachers have taught for years, and the taxes of the first day are as high as that costs. They were set by a
                 // tenth of it, as if every school had opened yesterday.
                 c.grant = c.hall.of_law + c.hall.mending_of_law(look, force) + law_loans(&c, look, force);

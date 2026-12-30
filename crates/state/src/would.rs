@@ -123,11 +123,11 @@ fn bears(s: &State, force: &InForce) -> [f64; KINDS] {
     let shares: f64 = s.sums.kinds.iter().map(|k| k.shares).sum();
     let owns = |k: &Kind| if shares > 0.0 { k.shares } else { k.rents };
     let owned: f64 = s.sums.kinds.iter().map(owns).sum::<f64>().max(1e-9);
-    let all: f64 = laid.iter().map(|l| l.0 * l.1).sum();
+    let all: f64 = laid.iter().map(|l| l.base * l.rate).sum();
     if all <= 0.0 { return [0.0; KINDS]; }
     s.sums.kinds.each_ref().map(|k| {
         let rent = k.rents * s.wide.ground * (1.0 - force.rent_to_all.clamp(0.0, 1.0));
-        (k.taxed_wages * force.tax_pay + rent * force.tax_rent + k.bought * force.tax_sales + laid[3].0 * force.tax_works * owns(k) / owned) / all
+        (k.taxed_wages * force.tax_pay + rent * force.tax_rent + k.bought * force.tax_sales + laid[3].base * force.tax_works * owns(k) / owned) / all
     })
 }
 
@@ -136,7 +136,12 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     // What this question is about: whatever any of its answers sets.
     let about = |what: &str| look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what == what);
     let sets = |what: &str| look.facts.laws[law].answers.get(answer).and_then(|a| a.effects.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back()).unwrap_or(0.0);
-    let bears = bears(s, &then);
+    let need = crate::treasury::needs(s, look, &then);
+    // Where everybody gets what is left the taxes stand as the law has them, and whatever is promised to somebody comes off what goes out by head.
+    let over = if then.left_over == 1 { (sums::laid(&s.sums, &then, &s.wide).iter().map(|l| l.brings(look, 1.0)).sum::<f64>() - need).max(0.0) } else { 0.0 };
+    let taxed = bears(s, &then);
+    let by_head: [f64; KINDS] = parts(&s.sums.kinds.each_ref().map(|k| k.heads));
+    let bears = if over > 0.0 { by_head } else { taxed };
     let kept: Vec<&str> = look.facts.laws[law].answers.get(answer).map_or(Vec::new(), |a| a.effects.iter().filter(|e| e.what == "law.kept_work" && e.to == Some(1.0)).filter_map(|e| e.of.as_deref()).collect());
     let (mut pays, mut moves) = between(s, look, seen, &about, &sets, &kept, &bears);
     // Someone gets it, and everybody bears it as the taxes of the day fall.
@@ -187,11 +192,11 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
         for i in 0..KINDS { pays[i] += all * kinds[i].heads / heads - kinds[i].rents * share; }
         moves += all;
     }
-    if look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax.")) {
-        // The same money, raised in this way.
-        let need = crate::treasury::needs(s, look, &then);
-        for i in 0..KINDS { pays[i] -= need * bears[i]; }
-        moves += need;
+    let is_tax = look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax."));
+    if is_tax || about("law.left_over") {
+        // The same money, raised in this way, and what is left of it.
+        for i in 0..KINDS { pays[i] += over * by_head[i] - (need + over) * taxed[i]; }
+        moves += if is_tax { need + over } else { over };
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a

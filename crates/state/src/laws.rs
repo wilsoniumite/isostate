@@ -47,7 +47,10 @@ pub(crate) struct InForce {
     pub tax_rent: f64,
     pub tax_sales: f64,
     pub tax_works: f64,
+    /// Only in games that were begun before 0.18.26: there the rent of land went to everybody before anything else was paid.
     pub rent_to_all: f64,
+    /// What is done with what taxes bring beyond what is needed: 0 they are lowered until there is none, 1 it goes to everybody by head.
+    pub left_over: u8,
     /// 0 nobody, 1 the parish in a hungry year, 2 the workhouse, 3 everybody by head.
     pub relief_to: u8,
     pub relief: f64,
@@ -87,6 +90,7 @@ impl InForce {
             "law.tax.sales" => self.tax_sales = to,
             "law.tax.works" => self.tax_works = to,
             "law.rent_to_all" => self.rent_to_all = to,
+            "law.left_over" => self.left_over = to as u8,
             "law.relief.to" => self.relief_to = to as u8,
             "law.relief" => self.relief = to,
             "law.pension_age" => self.pension_age = to,

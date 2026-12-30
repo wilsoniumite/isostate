@@ -24,7 +24,7 @@ pub(crate) fn today(s: &State, look: &Look, tray: &mut Tray, force: &InForce) {
     if force.rival != 2 || !s.stands || s.able < 1.0 { return; }
     let (Some(chest), Some(seat)) = (s.hall.purse, s.hall.town) else { return };
     // Pounds a year that its taxes could bring beside all that it has promised already.
-    let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
+    let laid = sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(s.hall.comes_in()));
     let mut free = sums::most(look, &laid) - crate::treasury::needs(s, look, force);
     for (id, f) in look.board.firms.iter() {
         if f.gone.is_some() || !look.turn(f.key, calendar::DAYS_IN_YEAR, "whether it has a rival") { continue; }

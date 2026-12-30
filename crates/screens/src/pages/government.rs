@@ -70,7 +70,7 @@ enum About { MoneyIn, MoneyOut, Rules }
 
 fn about(l: &facts::Law) -> About {
     const TAX: &str = "law.tax.";
-    const PAID: [&str; 8] = ["law.rent_to_all", "law.relief.to", "law.relief", "law.pension", "law.care_paid", "law.school_paid", "law.university_paid", "law.roads"];
+    const PAID: [&str; 9] = ["law.left_over", "law.rent_to_all", "law.relief.to", "law.relief", "law.pension", "law.care_paid", "law.school_paid", "law.university_paid", "law.roads"];
     let sets = |is: &dyn Fn(&str) -> bool| l.answers.iter().flat_map(|a| &a.effects).any(|e| is(&e.what));
     if sets(&|w| w.starts_with(TAX)) { About::MoneyIn } else if sets(&|w| PAID.contains(&w)) { About::MoneyOut } else { About::Rules }
 }
@@ -107,7 +107,7 @@ fn by_buttons(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) 
     if is_mix { order.sort_by(|a, b| part(*a).total_cmp(&part(*b))); }
     let level = c.board().effects.to(None, board::TAX_LEVEL, None).filter(|_| is_mix);
     let beside = match level {
-        Some(x) => term(c.num(part(now) * x, Unit::Share), TextLook::Number, tip("laws.takes")),
+        Some(x) => term(c.num((part(now) * x).min(1.0), Unit::Share), TextLook::Number, tip("laws.takes")),
         None => wanted(c, id, &line, heads),
     };
     let name = format!("law {}", l.name);

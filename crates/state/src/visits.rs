@@ -185,6 +185,7 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // down is not paid out either.
     let seen = s.seen_to();
     let mut pot = s.pot.to_f64();
+    let left = crate::treasury::for_everybody(s, look, force);
     let months = calendar::DAYS_IN_YEAR as f64 / MONTH as f64;
     for id in today {
         let g = &look.board.groups[id];
@@ -197,12 +198,12 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         let Some(purse) = look.books.purses_of(Party::Group(id)).first().copied() else { continue };
         let me = Party::State;
         if let (true, Some(chest)) = (s.stands, s.hall.purse) {
-            let of_all = if due.to_state > 0.0 { due.for_all / due.to_state } else { 0.0 };
+            let of_all = if due.to_state > 0.0 { maths::lerp(left, 1.0, due.for_all / due.to_state) } else { 0.0 };
             s.slips.pay(tray, look.day, me, [purse, chest], due.to_state * seen, Why::Tax, of_all);
             s.hall.asks += due.to_state * seen;
-            // The rent of the land that is everybody's, by head: each gets his part of what
-            // lies there on his day. It fills again before he comes round.
-            if force.rent_to_all > 0.0 && all_heads > 0.0 {
+            // What is everybody's, by head: each gets his part of what lies there on his day. It
+            // fills again before he comes round.
+            if pot > 0.0 && all_heads > 0.0 {
                 let part = (pot * sums::heads(g) / all_heads).min(pot);
                 pot -= part;
                 s.pot = Coin::from_f64(pot);
@@ -228,6 +229,7 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
 fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let all = look.board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, f)| (id, f.key));
     let quarter = QUARTER as f64 / calendar::DAYS_IN_YEAR as f64;
+    let left = crate::treasury::for_everybody(s, look, force);
     for id in s.firms.today(look, QUARTER, "tax day", all) {
         let f = &look.board.firms[id];
         let earned = f.earned.to_f64().max(0.0);
@@ -235,7 +237,7 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         let purse = look.books.purses_of(Party::Firm(id)).into_iter().max_by(|a, b| look.books.can_pay(*a).cmp(&look.books.can_pay(*b)).then(b.cmp(a)));
         if let (Some(purse), Some(chest), true) = (purse, s.hall.purse, s.stands) {
             let tax = sums::brings(look, force.tax_works * s.level) * earned * quarter * s.seen_to();
-            s.slips.pay(tray, look.day, Party::State, [purse, chest], tax, Why::Tax, 0.0);
+            s.slips.pay(tray, look.day, Party::State, [purse, chest], tax, Why::Tax, left);
             s.hall.asks += tax;
         }
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)) {

@@ -175,7 +175,7 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, tray: &mut Tray, force: &InFor
     let has = s.hall.as_ever(look, tray);
     let laid = sums::laid(&s.sums, force, &s.wide);
     let needs = needs(s, look, force);
-    s.level = sums::level(look, &laid, needs);
+    s.level = stands_at(force, sums::level(look, &laid, needs));
     s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
     s.hall.took.add(Why::Tax, needs.min(could));
     s.hall.asks = needs.min(could);
@@ -188,20 +188,34 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     if s.sums.heads() <= 0.0 { return; }
     let needs = needs(s, look, force);
     // What does not come in is not counted on.
-    let laid = sums::laid(&s.sums, force, &s.wide).map(|(base, rate)| (base * s.hall.comes_in(), rate));
-    // The chest is filled up, or run down, within about a year, and what the towns still wait for is paid.
-    let chest = needs / 12.0 * look.given(&IN_HAND) + s.councils.rows().iter().map(|c| c.unpaid).sum::<f64>() - chest(s, look);
-    let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), sums::level(look, &laid, needs + chest));
+    let laid = sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(s.hall.comes_in()));
+    let chest = fills(s, look, needs);
+    let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), stands_at(force, sums::level(look, &laid, needs + chest)));
     s.level += (wants - s.level) * look.given(&MOVES);
     let p = sums::promised(look, &s.sums, force, &s.wide);
     let grants = grants(s, look);
-    let brings: f64 = laid.iter().map(|(base, rate)| base.max(0.0) * sums::brings(look, rate * s.level)).sum();
+    let brings: f64 = laid.iter().map(|l| l.brings(look, s.level)).sum();
     let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest, brings * (1.0 / s.hall.comes_in() - 1.0)];
     s.told.moved(look, tray, None, s.level, brings, parts);
     // What cannot be had at any height is not paid out: everybody it was promised to gets
     // the same share of it.
     let could = sums::most(look, &laid);
     s.able = if needs > 0.0 { (could / needs).min(1.0) } else { 1.0 };
+}
+
+/// The chest is filled up, or run down, within about a year, and what the towns still wait for is paid.
+fn fills(s: &State, look: &Look, needs: f64) -> f64 { needs / 12.0 * look.given(&IN_HAND) + s.councils.rows().iter().map(|c| c.unpaid).sum::<f64>() - chest(s, look) }
+
+/// Where everybody gets what is left, the rates are never lower than the law has them. Else they are as low as they can be.
+fn stands_at(force: &InForce, needed: f64) -> f64 { if force.left_over == 1 { needed.max(1.0) } else { needed } }
+
+/// Of each pound that comes in, the part that goes to everybody by head: what is left when its clerks and judges, its debts and all that the laws promise are paid
+/// and there is something in the chest. In a year in which less comes in or more is promised it is that much smaller, before anything else is.
+pub(crate) fn for_everybody(s: &State, look: &Look, force: &InForce) -> f64 {
+    if force.left_over != 1 || !s.stands || s.sums.heads() <= 0.0 { return 0.0; }
+    let brings: f64 = sums::laid(&s.sums, force, &s.wide).iter().map(|l| l.comes(s.hall.comes_in()).brings(look, s.level)).sum();
+    let needs = needs(s, look, force);
+    if brings > 0.0 { (1.0 - (needs + fills(s, look, needs)) / brings).clamp(0.0, 1.0) } else { 0.0 }
 }
 
 fn reach(s: &State, look: &Look, force: &InForce) -> Reach {
@@ -222,8 +236,8 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
     chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
     build::start(&mut s.hall, look, tray, force, &reach, 0.0);
-    // What it holds ready for the towns is not for its own clerks.
-    s.hall.laid_by = look.board.towns_alive().filter_map(|(t, _)| s.councils.get(t)).map(|c| c.claim).sum();
+    // What it holds ready for the towns is not for its own clerks, and neither is what belongs to everybody and has not been handed out yet.
+    s.hall.laid_by = look.board.towns_alive().filter_map(|(t, _)| s.councils.get(t)).map(|c| c.claim).sum::<f64>() + s.pot.to_f64();
 
     let short = s.able < 0.98;
     if short != s.short {
@@ -260,7 +274,7 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
         if wish.paid > 0.0 || !services::SERVICES[service].is_for_health_or_school() { continue; }
         // From the hall it has what is laid by for it. The rest is a loan, if the town can bear it beside all else.
         let lacks = wish.cost - c.hall.laid_by;
-        let could = sums::most(look, &[(c.base, 1.0)]);
+        let could = sums::most(look, &[sums::Laid::new(c.base, 1.0)]);
         let free = could - (c.hall.need - c.hall.of_law) - c.hall.mending(look) - c.hall.debts(look.books);
         if lacks < 1.0 || build::by_the_year(look, lacks) > free / 2.0 { continue; }
         // All of it or nothing: half a loan builds no waterworks.

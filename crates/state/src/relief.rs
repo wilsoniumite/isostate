@@ -219,7 +219,7 @@ fn pays_at(look: &Look, p: &Pays, rate: f64) -> f64 { (sums::brings(look, rate) 
 /// most, since from there on more of it stays away than is added.
 fn laid(look: &Look, pays: &[Pays], need: f64) -> (f64, f64) {
     let comes = |rate: f64| pays.iter().map(|p| pays_at(look, p, rate)).sum::<f64>();
-    let top = sums::level(look, &[(1.0, 1.0)], f64::MAX);
+    let top = sums::level(look, &[sums::Laid::new(1.0, 1.0)], f64::MAX);
     let all = comes(top);
     if all <= need { return (top, all); }
     let (mut low, mut high) = (0.0, top);

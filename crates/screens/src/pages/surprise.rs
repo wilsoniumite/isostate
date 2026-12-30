@@ -88,9 +88,12 @@ fn early(s: &Sight, luck: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>)> {
 }
 
 fn rent_to_all(s: &Sight, _: Chance) -> Option<(Vec<EditWhat>, Vec<Arg>)> {
-    let law = *s.facts.find.law.get("land_rent")?;
-    let answer = s.facts.laws[law].answers.len().checked_sub(1)?;
-    Some((vec![EditWhat::Law { law, answer: answer as u8 }], vec![Arg::Law(law)]))
+    let set = |law: &str, answer: &str| {
+        let law = *s.facts.find.law.get(law)?;
+        let answer = s.facts.laws[law].answers.iter().position(|a| a.name == answer)?;
+        Some(EditWhat::Law { law, answer: answer as u8 })
+    };
+    Some((vec![set("tax_rent", "all_of_it")?, set("left_over", "everybody")?], Vec::new()))
 }
 
 /// Rich iron, close under a middling town.
