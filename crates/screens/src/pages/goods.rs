@@ -75,6 +75,12 @@ pub(crate) fn by_town(c: &Ctx, names: &[&str], ware: WareId) -> BTreeMap<TownId,
     over_months(c, 0, |day| c.record.everywhere(measure, At::Ware(ware), day).into_iter().filter_map(|(at, v)| if let At::TownWare(t, _) = at { Some((t, f64::from(v))) } else { None }).collect())
 }
 
+/// What a measure of the works has been for each of them, in the mean of the last twelve months.
+pub(crate) fn by_works(c: &Ctx, name: &str) -> BTreeMap<WorksId, f64> {
+    let Some(measure) = record::MeasureId::of(name) else { return BTreeMap::new() };
+    over_months(c, 0, |day| c.record.everywhere(measure, At::Region, day).into_iter().filter_map(|(at, v)| if let At::Works(w) = at { Some((w, f64::from(v))) } else { None }).collect())
+}
+
 fn over_months<K: Ord + Copy>(c: &Ctx, years: i32, of: impl Fn(Day) -> BTreeMap<K, f64>) -> BTreeMap<K, f64> {
     let Some(first) = c.record.first() else { return BTreeMap::new() };
     let last = c.day().date();

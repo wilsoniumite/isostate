@@ -76,6 +76,8 @@ pub(crate) struct Worked {
     pub outward: Once<views::graphs::Plotted>,
     pub graph: Once<views::graphs::Plotted>,
     pub money: Once<pages::money::Sums>,
+    /// Each works that stands by itself, with what it is measured by.
+    pub works: Once<Vec<pages::works_list::WorksRow>>,
     pub good: Once<pages::good_card::OfGood>,
     /// The record up to the day looked at.
     pub so_far: Once<Record>,

@@ -49,6 +49,7 @@ mod uptake;
 pub(crate) mod tips;
 pub(crate) mod towns;
 pub(crate) mod whats_new;
+pub(crate) mod works_list;
 
 use crate::act::{Act, ElKey, Side};
 use crate::figures::{self, Points};

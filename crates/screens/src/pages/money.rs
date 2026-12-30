@@ -49,10 +49,11 @@ fn work_out(c: &Ctx) -> Sums {
 
 pub(crate) fn page(c: &Ctx) -> El<Act> {
     let tab = c.st.put("money.tab");
-    let tabs = [("", "money.tab.income"), ("banks", "money.tab.banks"), ("firms", "money.tab.firms"), ("failed", "money.tab.failed")];
+    let tabs = [("", "money.tab.income"), ("banks", "money.tab.banks"), ("firms", "money.tab.firms"), ("works", "money.tab.works"), ("failed", "money.tab.failed")];
     let content = match tab {
         "banks" => banks(c),
         "firms" => firms(c),
+        "works" => super::works_list::page(c),
         "failed" => scroll("money.failed", failed(c)),
         _ => scroll("money.income", income(c)),
     };
