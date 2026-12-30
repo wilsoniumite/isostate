@@ -11,6 +11,7 @@ use crate::{Land, Plot, PlotWant, SiteUse, Wet, ask, shapes, work};
 use base::geo::Bounds;
 use base::*;
 use facts::Catalogue;
+use rayon::prelude::*;
 
 /// How many places are looked at here and there, how many of the best are walked round
 /// and measured, and how many are told.
@@ -52,19 +53,24 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
         search.about(within, chance, &mut stakes);
     }
 
-    let mut judged: Vec<(f64, Stake)> = stakes.into_iter().filter_map(|s| search.judge(&s).map(|h| (h, s))).collect();
+    // Along forty streets three hundred places are judged for one plot, and none of them looks at another. As long as one did it after the other everybody waited for whoever staked his ground today.
+    let mut judged: Vec<(f64, Stake)> = stakes.into_par_iter().with_min_len(8).filter_map(|s| search.judge(&s).map(|h| (h, s))).collect();
     let by_ease = |a: &(f64, Stake), b: &(f64, Stake)| a.0.total_cmp(&b.0).then(a.1.middle.cmp(&b.1.middle));
     judged.sort_by(by_ease);
     judged.truncate(MEASURED);
-    for j in &mut judged { search.walk_round(j); }
+    judged.par_iter_mut().with_max_len(1).for_each(|j| search.walk_round(j));
     judged.sort_by(by_ease);
 
-    let mut found: Vec<(f64, Plot)> = Vec::new();
-    for (_, stake) in judged {
+    let measure = |(_, stake): &(f64, Stake)| {
         let edge = stake.ring();
-        if found.iter().any(|(_, p)| shapes::common_m2(&p.edge, &edge) > 0.5) { continue; }
         let work = work::ground_work(land, &edge, want.weighs_t_m2, all);
         let hours = work::hours(&work, all, want.mine, land) + search.sinking(stake.middle);
+        (*stake, edge, work, hours)
+    };
+    let measured: Vec<_> = judged.par_iter().with_max_len(1).map(measure).collect();
+    let mut found: Vec<(f64, Plot)> = Vec::new();
+    for (stake, edge, work, hours) in measured {
+        if found.iter().any(|(_, p)| shapes::common_m2(&p.edge, &edge) > 0.5) { continue; }
         let Some(tract) = ask::tract_at(land, stake.middle).filter(|_| hours.is_finite()) else { continue };
         let gate = (0..4)
             .map(|i| shapes::halfway(edge.0[i], edge.0[(i + 1) % 4]))
