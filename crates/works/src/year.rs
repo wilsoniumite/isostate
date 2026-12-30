@@ -70,6 +70,9 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     let stood = look.day.years_since(w.since);
     let ore_left = w.lode.is_some() && !mine::is_spent(w, &all.dug, look);
     if w.state == WorksState::Derelict && stood > look.given(&CLEARED_YEARS) && !(ore_left && !w.small) { return vec![Step::Fold]; }
+    // A mill may wait for better times, and somebody else may want its walls. Round a pit that has brought up all there is nobody has anything to wait for: it stood empty for thirty years, and half of all
+    // works on the heaps of an old country were such ruins.
+    if w.lode.is_some() && !ore_left && matches!(w.state, WorksState::Cold | WorksState::Derelict) { return vec![Step::Fold]; }
     if w.shut {
         // It only grows old.
         steps.push(Step::AskLess { coin: Coin::NONE });

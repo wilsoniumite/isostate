@@ -5,7 +5,7 @@
 //! says why nobody makes a thing, asks the works and the ground themselves and hears the same.
 //!
 //! * **Who makes a good in a town** or will once his plant stands. One works in fifty does.
-//! * **In which beds there is still something,** by good. Four beds in five are heaps of rubbish that somebody has long gone through.
+//! * **In which beds there is still enough for a works,** by good. Nine beds in ten are heaps with a few barrows of rubble in each.
 //! * **Which ore he has heard of who lives among these towns.** Whoever thinks of iron asks it once for each thing that a furnace needs, and so does his neighbour.
 //!
 //! What stays from day to day is where one would dig in a bed who comes from this town or that, and on which piece of ground that lies ([`Outcrops`]): an outline that is
@@ -13,7 +13,9 @@
 //! of that. How deep the ore lies there is asked every day afresh, because people move earth.
 
 use crate::Works;
+use crate::given::HORIZON;
 use crate::mine;
+use crate::sums::plant_of;
 use base::*;
 use board::{LivesOn, Look};
 use std::collections::BTreeMap;
@@ -33,7 +35,7 @@ pub(crate) struct Overview {
     said: RwLock<BTreeMap<Asked, Arc<Vec<Dig>>>>,
 }
 
-/// A bed that still holds something, in the order of their numbers; and where in it one digs who comes from the towns that were asked for.
+/// A bed that still holds enough, in the order of their numbers; and where in it one digs who comes from the towns that were asked for.
 #[derive(Debug)]
 struct Bed { id: BedId, middle: Spot, outline: Key, from: Mutex<Vec<Outcrop>> }
 
@@ -47,7 +49,20 @@ type Ground = (Spot, Option<TractId>);
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Outcrops(Vec<(BedId, Key, Vec<Outcrop>)>);
 
-fn holds_something(lode: &land::Lode) -> bool { lode.left.iter().any(|a| a.to_f64() > 1.0) }
+fn left(lode: &land::Lode) -> f64 { lode.left.iter().map(|a| a.to_f64()).sum() }
+
+/// Tonnes that have to lie in a place before anybody thinks of a works there: what keeps one of the usual size busy for as long as founders reckon ahead ([`HORIZON`]). In 1836 a country had 380 beds of gravel with sixty million tonnes in each, and
+/// beside them twelve thousand heaps where a house had stood, half of them of less than two tonnes. Whoever thought of a pit went to see a few of all these and found nothing but heaps; and where one was large
+/// enough to pay he had dug it away in a year or two: of the works on heaps in a country of 1885 more than half stood empty on what they had used up. Heaps are for those who go through them by hand
+/// ([`crate::commons`]), and for a works only where a mine or a town has left a hill.
+fn enough_of(look: &Look, good: GoodId) -> f64 {
+    let year = |r: &RecipeId| {
+        let (b, r) = (&look.facts.builds[plant_of(look, *r)?], &look.facts.recipes[*r]);
+        r.digs?;
+        Some(1.0f64.clamp(b.sizes[0], b.sizes[1].max(b.sizes[0])) * r.runs_a_year * r.makes.iter().find(|m| m.0 == good)?.1 * mine::tonnes(look, good))
+    };
+    look.facts.find.made_by[good].iter().filter_map(year).min_by(f64::total_cmp).map_or(0.0, |t| t * look.given(&HORIZON)).max(1.0)
+}
 
 impl Overview {
     pub fn of(all: &Works, look: &Look, known: Outcrops) -> Overview {
@@ -62,7 +77,8 @@ impl Overview {
         of_works.dedup();
         let mut beds: Vec<Vec<Bed>> = (0..look.facts.goods.len()).map(|_| Vec::new()).collect();
         let mut known = known.0.into_iter().peekable();
-        for (id, middle, lode) in look.board.beds_left(look.land).iter().map(|l| (l.bed, l.middle, &look.land.beds[l.bed])).filter(|l| holds_something(l.2)) {
+        let enough: Vec<f64> = look.facts.ores.iter().map(|(_, o)| enough_of(look, o.good)).collect();
+        for (id, middle, lode) in look.board.beds_left(look.land).iter().map(|l| (l.bed, l.middle, &look.land.beds[l.bed])).filter(|l| left(l.2) > enough[l.2.bed.ore.index()]) {
             let (good, outline) = (look.facts.ores[lode.bed.ore].good, outline(&lode.edge));
             while known.next_if(|k| k.0 < id).is_some() {}
             let from = known.next_if(|k| k.0 == id).filter(|k| k.1 == outline).map_or(Vec::new(), |k| k.2);
@@ -94,12 +110,13 @@ impl Overview {
     }
 }
 
-/// Lodes of which somebody in the first of these towns has heard, that still hold ore, and whose ore would be
+/// Lodes of which somebody in the first of these towns has heard, that still hold ore enough for a works, and whose ore would be
 /// brought to one of them. Of each the spot nearest to the town; and where that lies deep, the
 /// nearest one at which the bed comes to the surface as well, if there is any.
 pub fn lodes_of(all: &Works, look: &Look, good: GoodId, towns: &[TownId]) -> Arc<Vec<Dig>> {
     if let Some(o) = &all.overview { return o.lodes(look, good, towns); }
-    let beds = look.land.beds.iter().filter(|(_, l)| look.facts.ores[l.bed.ore].good == good && holds_something(l)).map(|(id, l)| (id, l.edge.middle(), None));
+    let enough = enough_of(look, good);
+    let beds = look.land.beds.iter().filter(|(_, l)| look.facts.ores[l.bed.ore].good == good && left(l) > enough).map(|(id, l)| (id, l.edge.middle(), None));
     Arc::new(digs(look, beds, towns))
 }
 
