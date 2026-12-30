@@ -394,6 +394,8 @@ base::givens! { pub GIVENS:
     BENDS = 1.0, "in a hundred for one in a hundred", Chosen, "what a founder supposes; the buyers decide themselves";
     /// The same for what comes from kitchens, fields and far off, when it gets cheaper.
     OTHERS_BEND = 3.0, "in a hundred for one in a hundred", Chosen, "a guess: hand work gives way soon";
+    /// Of what people need for their own use every week and go without, the part that a founder counts on where hardly any is bought: he has only their word for it.
+    ON_THEIR_WORD = 0.25, "share", Chosen, "a guess, as with ideas that a town hears of and has no ground for (`knowing::given::UNFOUNDED`)";
 }
 
 /// Some of every kind of people move about, and rent however easily a house is had.

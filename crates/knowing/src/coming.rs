@@ -1,8 +1,13 @@
 //! How an idea is had for the first time (design page 13).
 //!
-//! It waits for its year, for the ideas it builds on, and for goods that are in use. After
-//! that it is luck, a little more of it where people study. There is one draw a month for
-//! each idea, on a day of its own, so no year brings them all at once.
+//! It waits for its year. After that it is luck, a little more of it where people study, and a good deal
+//! less for every idea that it builds on and nobody knows yet, and for goods it works with that nobody uses
+//! ([`UNFOUNDED`]): the same rule by which it is understood when one town tells another. **Nothing is locked.** There is one draw a month for
+//! each idea, on a day of its own, so no year brings them all at once. And what one town has found another may find by
+//! itself, without anybody having come from there.
+//!
+//! Until 30 December 2026 all of it had to be there, and an idea came once. On new land with four thousand settlers, where cast iron was never made, the coke furnace came in 1897 and the
+//! pumping engine in 1879, and eleven ideas waited for a current that nobody raised.
 
 use crate::{Knowing, given::*, seen::ROUND, skill, skill::Heard};
 use base::*;
@@ -51,21 +56,29 @@ pub(crate) fn by_study(look: &Look, study: f64, people: f64) -> f64 {
     maths::sqrt(1.0 + study / people.max(1.0) * 1000.0 / look.given(&STUDY_DOUBLES).max(1e-9) * 3.0)
 }
 
-/// How often in a year an idea for which nothing is missing comes to this region.
+/// How much rarer it is for what is missing. None as long as its day has not come.
+pub(crate) fn odds(k: &Knowing, look: &Look, id: IdeaId) -> Option<f64> {
+    let waits = waits_for(k, look, id);
+    if waits.iter().any(|w| matches!(w, Waits::Held | Waits::Never | Waits::Year(_))) { return None; }
+    Some(maths::pow(look.given(&UNFOUNDED), waits.len() as f64))
+}
+
+/// How often in a year an idea for which nothing is missing comes to this region. A large country finds more than a small one, but a
+/// small one does not find less than what the calendar says: its settlers read the same books and write to the same cousins.
 pub(crate) fn how_often(k: &Knowing, look: &Look, branch: &str) -> f64 {
     let people: f64 = look.board.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
     if people <= 0.0 { return 0.0; }
     look.given(&COMES)
-        * maths::sqrt(people / look.given(&TINKERERS).max(1.0))
+        * maths::sqrt(people / look.given(&TINKERERS).max(1.0)).max(1.0)
         * by_study(look, k.seen.study_in_all(), people)
         * look.board.effects.times(None, "idea.pace", Some(branch))
 }
 
 pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     for (id, idea) in look.facts.ideas.iter() {
-        if k.ideas[id].towns > 0 || !look.turn(idea.key, ROUND, "an idea may come") { continue; }
-        if !waits_for(k, look, id).is_empty() { continue; }
-        let likely = 1.0 - maths::exp(-how_often(k, look, &idea.branch) * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
+        if !look.turn(idea.key, ROUND, "an idea may come") || k.ideas[id].towns > 0 && look.board.towns_alive().all(|(t, _)| k.skill(t, id) > 0.0) { continue; }
+        let Some(odds) = odds(k, look, id) else { continue };
+        let likely = 1.0 - maths::exp(-how_often(k, look, &idea.branch) * odds * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
         let luck = look.luck(idea.key, "an idea comes");
         if !luck.happens(likely) { continue; }
         let Some((town, because)) = where_to(k, look, id, luck.nth(1)) else { continue };
@@ -73,11 +86,11 @@ pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     }
 }
 
-/// The town it comes to, and why there: mostly the one that makes most of what the idea
+/// The town it comes to, of those that do not know it, and why there: mostly the one that makes most of what the idea
 /// works with, and more likely one where people study.
 fn where_to(k: &Knowing, look: &Look, id: IdeaId, luck: Chance) -> Option<(TownId, Said)> {
     let idea = &look.facts.ideas[id];
-    let towns: Vec<TownId> = look.board.towns_alive().map(|(t, _)| t).filter(|t| t.index() < k.known.rows()).collect();
+    let towns: Vec<TownId> = look.board.towns_alive().map(|(t, _)| t).filter(|t| t.index() < k.known.rows() && k.skill(*t, id) <= 0.0).collect();
     let people: f64 = towns.iter().map(|t| look.board.towns[*t].everybody() as f64).sum::<f64>().max(1.0);
     let study = k.seen.study_in_all().max(1e-9);
     let lists: Vec<&Vec<GoodId>> = idea.in_use.iter().filter(|l| !l.is_empty()).collect();

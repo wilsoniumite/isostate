@@ -35,10 +35,10 @@ pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
                 _ => {}
             }
         }
-        if waits.is_empty() {
+        if let Some(odds) = coming::odds(k, look, id) {
             blocks.push(fact("knowing.idea.state", Value::Said(Said::new("knowing.idea.within_reach"))));
             // Its mean wait from here, by the rate that decides.
-            let a_year = coming::how_often(k, look, &idea.branch);
+            let a_year = coming::how_often(k, look, &idea.branch) * odds;
             if a_year > 0.0 { blocks.push(number("knowing.idea.wait", 1.0 / a_year, Unit::Years)); }
         }
         if !to.is_empty() { blocks.push(Block::Links { term: Word::new("knowing.idea.waits_for"), to }); }

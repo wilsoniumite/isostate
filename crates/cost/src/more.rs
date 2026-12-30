@@ -7,7 +7,7 @@
 //! **He sees one step ahead and no further.** If it costs less, more of it is bought ([`BENDS`]), others bring less of it ([`OTHERS_BEND`]), and those who go without today take theirs ([`lacking`]). What people would turn to instead, what the others
 //! would do about it, and what would become of the price of what they turn to, nobody reckons: that comes about when they do it, and then everybody sees it.
 
-use crate::given::{BENDS, HORIZON, OTHERS_BEND};
+use crate::given::{BENDS, HORIZON, ON_THEIR_WORD, OTHERS_BEND};
 use base::*;
 use board::{Look, WareLine};
 
@@ -40,10 +40,16 @@ impl Curve {
 /// where none is bought for one order. A bid costs nothing as long as nobody comes with any: a family that has never worked up iron asks for a week's worth to see what comes of it, ten merchants ask for weeks of what lacks
 /// in the next town, and those who would work it up for these ask for coal. In a country of 1836 five sixths of all that founders laid out was for such wishes, for a works that was to make fifty times what the whole region
 /// had ever used, and half of all works had no orders.
+///
+/// **But what was never made has never been bought either.** Of what people need to use it themselves, week after week, a part counts in any case ([`ON_THEIR_WORD`]). Without that nothing could begin that has to begin large: on new land nine hundred tonnes of
+/// cast iron a month were asked for in vain, by some at thirty times what it costs to make, and in a hundred and sixty-eight years nobody built the smallest furnace, for he reckoned with five tonnes. So there was no
+/// steam engine either, no rail and no current.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
     // What merchants would carry off is wanted in another town, and is counted there.
     let once = line.once_a_year(line.lacking_here());
-    lasts(look, good).map_or_else(|| line.needed_for_years().min((line.sold - line.went).to_f64()).max(once), |years| once * (1.0 + 1.0 / years))
+    let needed = line.needed_for_years();
+    let bought = (line.sold - line.went).to_f64();
+    lasts(look, good).map_or_else(|| needed.min(bought.max(needed * look.given(&ON_THEIR_WORD))).max(once), |years| once * (1.0 + 1.0 / years))
 }
 
 /// How many years a good serves, if it is something that is bought once and kept: what a
