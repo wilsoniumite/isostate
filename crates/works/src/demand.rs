@@ -534,9 +534,15 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
 /// who waits for fifteen looms asks for the same fifteen every week, and an order that was
 /// not filled is not added to the next (design page 10). So such a want is taken for one
 /// order that is filled in the course of a year, and for the few that will wear out. And so is whatever is only to lie in a larder or a yard.
+///
+/// **Nobody builds for thirty years on words.** What was asked for in vain counts for no more than as much again as is bought here now, for a market can double, and whoever comes when it has can double it once more; and
+/// where none is bought for one order. A bid costs nothing as long as nobody comes with any: a family that has never worked up iron asks for a week's worth to see what comes of it, ten merchants each ask for all that lacks
+/// in the next town, and those who would work it up for these ask for coal. In a country of 1836 five sixths of all that founders laid out was for such wishes, for a works that was to make fifty times what its towns
+/// had ever used, and half of all works had no orders.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
     // What merchants would carry off is wanted in another town, and is counted there.
-    lasts(look, good).map_or_else(|| line.needed_for_years(), |years| line.once_a_year(line.lacking_here()) * (1.0 + 1.0 / years))
+    let once = line.once_a_year(line.lacking_here());
+    lasts(look, good).map_or_else(|| line.needed_for_years().min((line.sold - line.went).to_f64()).max(once), |years| once * (1.0 + 1.0 / years))
 }
 
 /// Four prices from the highest down to the least, each by the same ratio below the last.
