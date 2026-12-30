@@ -2,7 +2,7 @@
 
 Old countries: a day takes another twentieth less time, and the longest stops are half as long.
 
-A game that was saved by 0.18.8 or a later version opens in this one, and an older one does not.
+A game that was saved by an earlier version does not open in this one. (Until 30 December this page said that games of 0.18.8 and later do. That was wrong. They open again from 0.18.14 on.)
 
 ## What is new since 0.18.12
 
@@ -10,7 +10,6 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 - **The longest stops are shorter.** A parish that weighed a lane went through all the yards of the country round about sixty thousand times over, to see whether it cut off a corner of one. In 1815 that took more than a second; it is a good half of a second now. Whoever looks for a valley for a dam, for the nearest market or for a place to dig no longer lets everybody else wait for so long.
 - **How often somebody has built such a thing before is counted and no longer looked up.** Until now every new plan had the accounts of all that was ever built read through: 76,000 of them after forty years.
 - For those who measure: `iso-run run --stopwatch --film N` writes down who did what on one day, and `tools/film.py` draws it, so that one sees who waits for whom.
-- A game that was saved with 0.18.8 or later goes on in this version.
 
 ## What 0.18.12 brought
 
@@ -19,7 +18,6 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 - **Whoever thinks of flats in old walls asks the map which street they stand in.** Until now the distance to every street of the town was measured for each dead works, anew each morning. The more dead works a town has, the more this saves.
 - **Menders find an order where they left off.** In an old town a yard has thousands, and for each payment the whole list was searched from the front.
 - For those who try things: a long run says by itself when its years grow slower than its people grow (a line that begins with SLOWER), and with `--not-slower X` it stops there and puts the country away. The stopwatch also shows the longest single piece of every step, for that is what everybody waits for.
-- A game that was saved with 0.18.8 or later goes on in this version.
 
 ## What 0.18.11 brought
 
@@ -27,14 +25,12 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 - **The search asks less in towns.** On its first look from afar it asked of every two of a town's hundreds of lanes whether one could get across from the one to the other. They all meet anyway. In half a year of searches done both ways every road came out as good as before.
 - **A promoter who already knows that a new road is too dear no longer walks round every garden** to hear it once more.
 - For those who measure: `iso-run run --stopwatch` now ends with the ten slowest days and what each of them waited for.
-- A game that was saved with 0.18.8, 0.18.9 or 0.18.10 goes on in this version.
 
 ## What 0.18.10 brought
 
 - **Whoever builds hires no more hands while those he has stand idle.** A shaft whose props had run out had a whole week's pay standing about on it, and went to market and took on three hundred men more. It spent nearly all it had with a twentieth of the work done, and whoever had lent to it lost the money.
 - **Hands for whom nothing lies in the yard are paid off at the end of the week,** and come again when there is something to lay. Until now all stayed for the month they had been hired for. On houses, about forty in every hundred hours that were paid for were lost; now it is about ten.
 - Buildings go up as fast as before, for about a third less labour, and cost closer to what was reckoned.
-- **A game that you saved with 0.18.8 or 0.18.9 goes on in this version.** The notes said otherwise, and they were wrong.
 
 ## What 0.18.9 brought
 

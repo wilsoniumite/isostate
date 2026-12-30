@@ -2,7 +2,7 @@
 
 Fewer stutters: the few days on which everything waited for one road are four times shorter.
 
-A game that was saved by 0.18.8 or a later version opens in this one, and an older one does not.
+A game that was saved by an earlier version does not open in this one. (Until 30 December this page said that games of 0.18.8 and later do. That was wrong. They open again from 0.18.14 on.)
 
 ## What is new since 0.18.10
 
@@ -10,14 +10,12 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 - **The search asks less in towns.** On its first look from afar it asked of every two of a town's hundreds of lanes whether one could get across from the one to the other. They all meet anyway. In half a year of searches done both ways every road came out as good as before.
 - **A promoter who already knows that a new road is too dear no longer walks round every garden** to hear it once more.
 - For those who measure: `iso-run run --stopwatch` now ends with the ten slowest days and what each of them waited for.
-- A game that was saved with 0.18.8, 0.18.9 or 0.18.10 goes on in this version.
 
 ## What 0.18.10 brought
 
 - **Whoever builds hires no more hands while those he has stand idle.** A shaft whose props had run out had a whole week's pay standing about on it, and went to market and took on three hundred men more. It spent nearly all it had with a twentieth of the work done, and whoever had lent to it lost the money.
 - **Hands for whom nothing lies in the yard are paid off at the end of the week,** and come again when there is something to lay. Until now all stayed for the month they had been hired for. On houses, about forty in every hundred hours that were paid for were lost; now it is about ten.
 - Buildings go up as fast as before, for about a third less labour, and cost closer to what was reckoned.
-- **A game that you saved with 0.18.8 or 0.18.9 goes on in this version.** The notes said otherwise, and they were wrong.
 
 ## What 0.18.9 brought
 
