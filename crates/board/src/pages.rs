@@ -556,7 +556,7 @@ pub struct WareLine {
     pub carried: Amount,
     pub to_carry: Amount,
     /// Of what was sold, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
-    /// merchant's shelf (`market::TO_KEEP`). And of `short`, what those would have laid in who use it themselves.
+    /// merchant's shelf (`market::TO_KEEP`). And of `short`, what those would have laid in who use it themselves, and what builders want once (`market::ONCE`).
     pub kept: Amount,
     pub to_keep: Amount,
     /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
@@ -604,12 +604,12 @@ impl WareLine {
     /// And of those, what was needed in the week, and will be again in the next.
     pub fn needed(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
     /// How much more a month those would take on the mean of a year, for whoever founds, plants or sows for years: what was needed in the week in every week again, and what was only to lie in a
-    /// larder or a yard once: whoever did not get that asks for the same again at every market until it has come.
+    /// larder or a yard, or in one roof, once: whoever did not get that asks for the same again at every market until it has come.
     pub fn needed_for_years(&self) -> f64 { self.needed().to_f64() + self.once_a_year(self.lacking_here() - self.needed()) }
     /// What is asked for at each market of a month and is one order, in the measure of a month: a twelfth of what one market would have had to bring.
     pub fn once_a_year(&self, much: Amount) -> f64 { much.to_f64() * 7.0 / 30.0 / 12.0 }
     /// What users went without at what the thing went for, or for what has a price of the day before that climbed. So it is shown to people.
-    pub fn users_lack(&self) -> Amount { if self.raw { self.needed() } else { self.unmet } }
+    pub fn users_lack(&self) -> Amount { if self.raw { self.needed().max(self.unmet) } else { self.unmet } }
 
     /// The part of those who go without that would still buy if it cost so many pounds: all of them at the price at which they were counted, a
     /// tenth at what the keenest offered, and nobody above that. Between the two on a straight line by ratio. What was lacking at a penny is not lacking at a pound.

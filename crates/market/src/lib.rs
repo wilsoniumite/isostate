@@ -234,6 +234,9 @@ pub const TO_SELL: i32 = 8;
 /// Or he puts it into the ground or breeds from it, and it comes back as more of the same. What seed is worth goes by what the corn of next year will
 /// bring, and a ewe by her lambs, so it says no more than a merchant's bid about what corn or mutton is worth to anybody who eats it.
 pub const TO_SOW: i32 = 16;
+/// He needs it now, and once he has it he will not come again: the zinc for one roof. He asks for the same zinc at every market until he has it, and whoever counted him each time would build a works
+/// for a customer who comes once. In a country of 1836 five sixths of all that founders laid out went into works for such orders, of a dozen times what the town used.
+pub const ONCE: i32 = 32;
 
 impl Bid {
     /// Of goods alone, and so are the next: for all else `days` are days.
@@ -243,10 +246,10 @@ impl Bid {
     pub fn is_to_use(&self) -> bool { self.days & (TO_SELL | TO_SOW) == 0 }
     /// What he has come for.
     pub fn comes_for(&self) -> For {
-        if self.is_to_sell() { For::Sale } else if self.days & TO_SOW != 0 { For::Seed } else if self.is_to_keep() { For::HisStore } else { For::TheWeek }
+        if self.is_to_sell() { For::Sale } else if self.days & TO_SOW != 0 { For::Seed } else if self.is_to_keep() { For::HisStore } else if self.days & ONCE != 0 { For::OneOrder } else { For::TheWeek }
     }
     /// Which of the three it is.
-    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW) }
+    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW | ONCE) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

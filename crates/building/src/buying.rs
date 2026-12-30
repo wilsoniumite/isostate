@@ -83,7 +83,7 @@ pub fn goods<'a>(look: &Look, tray: &mut Tray, by: &Buyer, needs: impl IntoItera
             (Price::from_f64(usual * look.given(&given::CAN_WAIT)), at_least_one(wants[2])),
             (Price::from_f64(usual * look.given(&given::STOCKS_AT)), at_least_one(wants[3])),
         ];
-        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps, spend: Coin::from_f64(free / (n + 1.0)), days: 0, pledge: None };
+        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps, spend: Coin::from_f64(free / (n + 1.0)), days: market::ONCE, pledge: None };
         if bid.spend.is_some() { tray.bid(by.town, ware, bid); }
     }
 }
@@ -112,7 +112,7 @@ pub fn wishes(look: &Look, tray: &mut Tray, by: &Buyer, rather: &[(GoodId, f64, 
         let ware = look.facts.ware(Ware::Good(*good));
         if !look.meets(by.town, ware) || *each <= 0.0 { continue; }
         let none = (Price::default(), Amount::NONE);
-        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps: [(Price::from_f64(*each), at_least_one(*n)), none, none, none], spend: Coin::from_f64(free.min(n * each)), days: 0, pledge: None };
+        let bid = Bid { who: by.party, purse: by.purse, store: Some(by.yard), steps: [(Price::from_f64(*each), at_least_one(*n)), none, none, none], spend: Coin::from_f64(free.min(n * each)), days: market::ONCE, pledge: None };
         if bid.spend.is_some() { tray.bid(by.town, ware, bid); }
     }
 }

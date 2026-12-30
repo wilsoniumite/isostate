@@ -26,6 +26,8 @@ pub enum For {
     TheWeek,
     /// The same, but it is only to lie in his own house or yard until he needs it ([`crate::TO_KEEP`]).
     HisStore,
+    /// He needs it this week, and never again when he has it ([`crate::ONCE`]).
+    OneOrder,
     /// To sow it or to breed from it, so that he has more of the same ([`crate::TO_SOW`]).
     Seed,
     /// To sell it again ([`crate::TO_SELL`]).
@@ -40,7 +42,7 @@ pub struct Told {
     pub unmet: Amount,
     /// The same with those who would have laid it in or sold it again: all who stood before bare shelves.
     pub bare: Amount,
-    /// How much more would have been bought at the price `at`, by everybody; and of that what was only to lie in somebody's own store, and what
+    /// How much more would have been bought at the price `at`, by everybody; and of that what was only to lie in somebody's own store or is wanted once, and what
     /// merchants would have sold again. Without such a price it is all that was asked for, each step of a list at its own.
     pub short: Amount,
     pub to_keep: Amount,
@@ -98,14 +100,14 @@ pub fn told(bids: &[Bid], had: &[(Amount, Coin)], stall: Stall, comes: impl Fn(&
             coin = (coin - costs(some, most.0)).max(0);
             if some <= 0 { continue; }
             his = his.saturating_add(some);
-            match why { For::TheWeek => offers[0].push((most.0, some)), For::HisStore => offers[1].push((most.0, some)), For::Seed => offers[2].push((most.0, some)), For::Sale => {} }
+            match why { For::TheWeek | For::OneOrder => offers[0].push((most.0, some)), For::HisStore => offers[1].push((most.0, some)), For::Seed => offers[2].push((most.0, some)), For::Sale => {} }
         }
         let short = if lacks { at.map_or(his, beyond) } else { 0 };
         let bare = if still.or(paid).is_none() { short } else { day.map_or(0, beyond) };
         out.bare.0 = out.bare.0.saturating_add(bare);
-        if matches!(why, For::TheWeek | For::Seed) { out.unmet.0 = out.unmet.0.saturating_add(bare); }
+        if matches!(why, For::TheWeek | For::OneOrder | For::Seed) { out.unmet.0 = out.unmet.0.saturating_add(bare); }
         out.short.0 = out.short.0.saturating_add(short);
-        match why { For::HisStore => out.to_keep.0 = out.to_keep.0.saturating_add(short), For::Sale => out.to_carry.0 = out.to_carry.0.saturating_add(short), _ => {} }
+        match why { For::HisStore | For::OneOrder => out.to_keep.0 = out.to_keep.0.saturating_add(short), For::Sale => out.to_carry.0 = out.to_carry.0.saturating_add(short), _ => {} }
     }
     let [mut week, mut store, seed] = offers;
     // Whoever only lays it in says what it is worth where nobody else has gone without.
