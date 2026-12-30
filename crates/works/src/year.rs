@@ -175,7 +175,10 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             let why = of_the_ore().or_else(|| steps.iter().rev().find_map(|s| if let Step::Cold { why, .. } = s { Some(why.clone()) } else { None }));
             steps.push(Step::Close { why: why.unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good))) });
         } else {
-            let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), stood);
+            // Nobody asks the full price again because the roof has fallen in meanwhile.
+            let empty = if w.state == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
+            let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), empty);
+            if !w.small && asked <= broken_up(w, look) { return vec![Step::Fold]; }
             steps.push(Step::AskLess { coin: Coin::from_f64(asked) });
         }
         return steps;
@@ -192,6 +195,18 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
         steps.push(step);
     }
     steps
+}
+
+/// Pounds that a works which stands empty would bring in pieces: what of its machines still runs, sold in a hurry, and the ground, where it lies so near to a town that others want it. As long as somebody might give more for
+/// the whole it is for sale; after that it is broken up. So a dead mill in a town soon makes room for the next, and one far out in the country stands until its walls fall. Before this rule each stood for thirty years, and more than a
+/// third of all works of an old country were such.
+fn broken_up(w: &Workplace, look: &Look) -> f64 {
+    let goes_for = |good: GoodId| { let l = good_line(look, w.town, good); l.price.or(l.slow).map_or(0.0, Price::to_f64) };
+    let machines: f64 = w.lines.iter().flat_map(|l| &l.machines).map(|m| (m.count - m.worn).max(0.0) * goes_for(m.good)).sum();
+    let town = &look.board.towns[w.town];
+    let wanted = town.middle.far(w.at) <= crate::prospect::hands_come_from(look, w.town);
+    let m2 = w.site.filter(|_| wanted).and_then(|s| look.land.sites.get(s)).map_or(0.0, |s| s.edge.area_m2());
+    machines * look.given(&judging::IN_A_HURRY) + m2 * town.ground[1].to_f64() / w.mind.patience.max(0.01)
 }
 
 /// One plan at a time.
