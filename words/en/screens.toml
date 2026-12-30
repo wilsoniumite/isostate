@@ -844,6 +844,7 @@
 "tip.goods.largest.pounds" = "What all that is made of each per year fetched, at the prices of each month. The lines go up when more is made, and when it gets dearer."
 "goods.largest.pounds" = "Largest goods, in pounds"
 "goods.count" = "Count by"
+"good.graph.flows" = "Supply and demand"
 "tip.goods.count" = "How supply, demand and balance are shown and ranked, and what the graph shows. Amount: each good in its own measure, ranked by what it usually costs. Tonnes: by weight. Pounds: at today's price."
 "goods.sort" = "Sort by"
 "tip.goods.sort" = "Unless you count by tonnes or pounds, supply, demand and balance are ranked by what a good usually costs: the middle of its prices over all years, without inflation. The rows keep their order while the years run. An arrow marks those that have risen or fallen since."

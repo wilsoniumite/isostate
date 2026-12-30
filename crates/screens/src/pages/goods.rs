@@ -55,11 +55,18 @@ pub(crate) const BALANCE: usize = 3;
 
 /// What supply, demand and balance are counted in, on this page and in its graph.
 const COUNTS: [(Count, &str, &str); 3] = [(Count::Usual, "", "count.amount"), (Count::Tonnes, "tonnes", "count.tonnes"), (Count::Pounds, "pounds", "count.pounds")];
-fn counted(c: &Ctx) -> Count { COUNTS.iter().find(|x| x.1 == c.st.put("goods.count")).map_or(Count::Usual, |x| x.0) }
+pub(crate) fn counted(c: &Ctx) -> Count { COUNTS.iter().find(|x| x.1 == c.st.put("goods.count")).map_or(Count::Usual, |x| x.0) }
+
+/// The three buttons for it. Chosen here it holds on the card of every good, and the other way round.
+pub(crate) fn count_by(c: &Ctx) -> Vec<(String, Act, bool)> {
+    COUNTS.iter().map(|(n, key, w)| (c.w(w), Act::Put("goods.count".to_string(), key.to_string()), counted(c) == *n)).collect()
+}
+/// In what an amount is written then, where `own` is the measure of the good itself.
+pub(crate) fn unit_of(count: Count, own: Unit) -> Unit { match count { Count::Usual => own, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds } }
 
 impl GoodRow {
     /// By what an amount of it is to be multiplied: tonnes in one, or the pounds that one costs today. Nothing where it has neither: a kilowatt hour weighs nothing.
-    fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
+    pub(crate) fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
         match count {
             Count::Usual => Some(1.0),
             Count::Tonnes => Some(c.facts().goods[self.good].weight_t).filter(|t| *t > 0.0),
@@ -226,7 +233,6 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
     let head = match town { Some(t) => c.say(&Said::new("goods.of_town").with(Arg::Town(t))), None => c.w("goods.of_region") };
     let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b), Act::Sort(table, n), by.0 == n)).collect();
-    let counts = COUNTS.iter().map(|(n, key, w)| (c.w(w), Act::Put("goods.count".to_string(), key.to_string()), counted(c) == *n)).collect();
     let families = std::iter::once(String::new())
         .chain(families(c))
         .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
@@ -241,7 +247,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(6.0, {
             // Large letters leave room for the lists alone.
             let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
-            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.count"), hanging("goods.count", counts), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.count"), hanging("goods.count", count_by(c)), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
         }),
         fill(list(c, shown, town, table, by, family)),
     ])
@@ -284,7 +290,7 @@ fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
 }
 
 /// Each month as the mean of the twelve that end with it. The points of whole years stay as they are.
-fn over_a_year(points: &mut figures::Points) {
+pub(crate) fn over_a_year(points: &mut figures::Points) {
     let was = points.clone();
     for n in 1..was.len() {
         let of_a_month = |n: usize| n > 0 && was[n].0 - was[n - 1].0 < 45;
@@ -365,7 +371,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let gone = r.made <= 0.0;
             let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
             // The unit stands once in a row, with the supply.
-            let unit = match count { Count::Usual => much, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds };
+            let unit = unit_of(count, much);
             let times = r.each(c, count);
             let shown = |n: f64, unit: Unit| times.map_or_else(|| "–".to_string(), |t| c.st.words.short(n * t, unit));
             let Answers { supply, demand, balance, price, look } = told(c, r, town);

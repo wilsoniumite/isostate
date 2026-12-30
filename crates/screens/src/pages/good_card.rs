@@ -107,6 +107,8 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     ];
     if let Some(chain) = chain(c) { out.push(chain); }
 
+    // What weighs nothing keeps its own measure.
+    let count = match super::goods::counted(c) { views::Count::Tonnes if g.weight_t <= 0.0 => views::Count::Usual, n => n };
     // The three questions, each with its map.
     // The same four numbers as in the list of goods, in the same order.
     let rows = super::goods::rows(c, town);
@@ -114,10 +116,12 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         let super::goods::Answers { supply, demand, balance, price, look } = super::goods::told(c, r, town);
         let (much, words) = (c.unit_of(figures::MADE, good), &c.st.words);
         let set = |el: El<Act>| match town { Some(t) => super::editing::change(c, Thing::Town(t), "goods", Some(crate::act::Pick::Good(good)), el), None => super::editing::result("change.result.region", el) };
+        let (unit, each) = (super::goods::unit_of(count, much), r.each(c, count));
+        let shown = |n: f64| each.map_or_else(|| "–".to_string(), |e| words.short(n * e, unit));
         out.push(row(6.0, vec![
-            set(tile(c.w("term.supply"), words.short(r.made, much), TextLook::Heading, supply)),
-            set(tile(c.w("term.demand"), words.short(r.demand, much), TextLook::Heading, demand)),
-            tile(c.w("term.balance"), words.short_change(r.made - r.demand, much), if look == TextLook::Faint { TextLook::Heading } else { look }, balance),
+            set(tile(c.w("term.supply"), shown(r.made), TextLook::Heading, supply)),
+            set(tile(c.w("term.demand"), shown(r.demand), TextLook::Heading, demand)),
+            tile(c.w("term.balance"), each.map_or_else(|| "–".to_string(), |e| words.short_change((r.made - r.demand) * e, unit)), if look == TextLook::Faint { TextLook::Heading } else { look }, balance),
             tile(c.w("term.price"), r.price.map_or_else(|| "–".to_string(), |p| words.short(p, c.unit_of(figures::PRICE, good))), TextLook::Heading, price),
         ]));
         // A price that is shown is one at which somebody can buy today.
@@ -156,7 +160,22 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         chosen.ware = Some(f.find.good_ware[good]);
         pictured(c.icon("map"), c.w(&v.view().name().0), on.is_some(), on.map_or(Act::View(chosen), Act::Unview), Some(tip(v.view().name()).says(Said::new(v.view().question()))))
     }).collect()));
-    if let Some(figure) = c.good_figure(figures::PRICE, good, town) {
+    let flows = c.st.put("good.graph") == "flows";
+    let kinds = [("", "term.price"), ("flows", "good.graph.flows")];
+    let mut heads = vec![choices("good.graph", kinds.iter().map(|(k, w)| (c.w(w), Act::Put("good.graph".to_string(), k.to_string()), (*k == "flows") == flows)).collect()), spring()];
+    if flows { heads.extend([term(c.w("goods.count"), TextLook::Faint, tip("goods.count")), hanging("goods.count", super::goods::count_by(c))]); }
+    out.push(row(6.0, heads));
+    if flows {
+        // In pounds it is what each month's supply fetched and what each month's use cost, and not today's price for all of them.
+        let (made, used): (&[&str], &[&str]) = if count == views::Count::Pounds { (&["made_value"], &["used_value"]) } else { (figures::MADE, figures::DEMAND) };
+        let lines = [("term.supply", made, inks::navy()), (if count == views::Count::Pounds { "term.used" } else { "term.demand" }, used, inks::orange())];
+        let wanted: Vec<Wanted> = lines.into_iter().filter_map(|(w, m, ink)| Some(Wanted { name: c.w(w), figure: c.good_figure(m, good, town)?, ink, behind: false })).collect();
+        let times = if count == views::Count::Tonnes { g.weight_t as f32 } else { 1.0 };
+        let mut lines = super::timeline::graph_times(c, wanted, c.run.span, c.run.by_ratio, &|_| times);
+        for l in &mut lines.lines { super::goods::over_a_year(&mut l.points); }
+        lines.unit = Some(match count { views::Count::Usual => c.unit_of(figures::MADE, good), views::Count::Tonnes => Unit::TonnesAYear, views::Count::Pounds => Unit::PoundsAYear });
+        out.push(El::Graph { graph: lines, high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
+    } else if let Some(figure) = c.good_figure(figures::PRICE, good, town) {
         let mut wanted = vec![Wanted { name: c.w("term.price"), figure, ink: inks::navy(), behind: false }];
         if town.is_some() && let Some(r) = c.good_figure(figures::PRICE, good, None) { wanted.push(Wanted { name: c.w("name.region"), figure: r, ink: inks::grey(), behind: true }); }
         out.push(El::Graph { graph: graph(c, wanted, c.run.span, c.run.by_ratio), high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
