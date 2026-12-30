@@ -38,6 +38,7 @@ static STEPS: Mutex<Vec<&'static Step>> = Mutex::new(Vec::new());
 pub struct Step {
     pub name: &'static str,
     nanos: AtomicU64,
+    longest: AtomicU64,
     times: AtomicU64,
     asked: AtomicU64,
     listed: AtomicBool,
@@ -45,7 +46,14 @@ pub struct Step {
 
 /// What came of a step since it was last taken down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Taken { pub name: &'static str, pub nanos: u64, pub times: u64, pub asked: u64 }
+pub struct Taken {
+    pub name: &'static str,
+    pub nanos: u64,
+    /// The one time that it took longest. Where many are taken side by side everybody waits for that one.
+    pub longest: u64,
+    pub times: u64,
+    pub asked: u64,
+}
 
 /// A step that is being taken. It ends when this is let go of.
 #[must_use = "the step ends at once"]
@@ -67,11 +75,12 @@ pub fn take() -> Vec<Taken> {
     let steps = STEPS.lock().unwrap_or_else(PoisonError::into_inner);
     let mut out: Vec<Taken> = Vec::with_capacity(steps.len());
     for s in steps.iter() {
-        let t = Taken { name: s.name, nanos: s.nanos.swap(0, Relaxed), times: s.times.swap(0, Relaxed), asked: s.asked.swap(0, Relaxed) };
+        let t = Taken { name: s.name, nanos: s.nanos.swap(0, Relaxed), longest: s.longest.swap(0, Relaxed), times: s.times.swap(0, Relaxed), asked: s.asked.swap(0, Relaxed) };
         // The same name may stand in several places.
         match out.iter_mut().find(|o| o.name == t.name) {
             Some(o) => {
                 o.nanos += t.nanos;
+                o.longest = o.longest.max(t.longest);
                 o.times += t.times;
                 o.asked += t.asked;
             }
@@ -85,7 +94,7 @@ pub fn take() -> Vec<Taken> {
 
 impl Step {
     pub const fn new(name: &'static str) -> Step {
-        Step { name, nanos: AtomicU64::new(0), times: AtomicU64::new(0), asked: AtomicU64::new(0), listed: AtomicBool::new(false) }
+        Step { name, nanos: AtomicU64::new(0), longest: AtomicU64::new(0), times: AtomicU64::new(0), asked: AtomicU64::new(0), listed: AtomicBool::new(false) }
     }
 
     #[inline]
@@ -119,6 +128,7 @@ impl Begun {
     fn end(&self) {
         let nanos = (self.clock.now)().saturating_sub(self.nanos);
         self.step.nanos.fetch_add(nanos, Relaxed);
+        self.step.longest.fetch_max(nanos, Relaxed);
         self.step.asked.fetch_add((self.clock.asked)().saturating_sub(self.asked), Relaxed);
         self.step.times.fetch_add(1, Relaxed);
     }

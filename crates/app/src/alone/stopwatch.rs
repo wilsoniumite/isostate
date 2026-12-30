@@ -73,7 +73,18 @@ fn worked() -> Option<u64> { None }
 pub(crate) fn beginning() { println!("{}", table("the beginning", &watch::take(), 1)); }
 
 #[derive(Clone, Copy, Default)]
-struct Sum { nanos: u64, times: u64, asked: u64 }
+struct Sum { nanos: u64, longest: u64, times: u64, asked: u64 }
+
+impl Sum {
+    /// What was taken on one more day, or in one more year: the longest times of the days are added up like the days themselves.
+    fn and(&mut self, t: &Taken) {
+        self.nanos += t.nanos;
+        self.longest += t.longest;
+        self.times += t.times;
+        self.asked += t.asked;
+    }
+    fn taken(&self, name: &'static str) -> Taken { Taken { name, nanos: self.nanos, longest: self.longest, times: self.times, asked: self.asked } }
+}
 
 /// How the projects stand, and what a kept year weighs: whatever is copied costs by its bytes.
 pub(crate) fn weighs(world: &World) {
@@ -119,12 +130,7 @@ impl Sheet {
     /// Takes down a day. A mean says nothing of the one day in a hundred on which everything waits for a single thing, and that is the day that is noticed.
     pub fn day(&mut self, day: Day) {
         let taken = watch::take();
-        for t in &taken {
-            let s = self.year.entry(t.name).or_default();
-            s.nanos += t.nanos;
-            s.times += t.times;
-            s.asked += t.asked;
-        }
+        for t in &taken { self.year.entry(t.name).or_default().and(t); }
         let whole = taken.iter().filter(|t| !t.name.contains('/')).map(|t| t.nanos).sum();
         self.days.push(OneDay { day, whole, steps: taken.iter().map(|t| (t.name, t.nanos)).collect() });
     }
@@ -156,19 +162,9 @@ impl Sheet {
     pub fn year(&mut self, year: i32, print: bool) {
         // What was done since its last day belongs to it too.
         let mut sums = std::mem::take(&mut self.year);
-        for t in watch::take() {
-            let s = sums.entry(t.name).or_default();
-            s.nanos += t.nanos;
-            s.times += t.times;
-            s.asked += t.asked;
-        }
-        let taken: Vec<Taken> = sums.iter().map(|(name, s)| Taken { name, nanos: s.nanos, times: s.times, asked: s.asked }).collect();
-        for t in &taken {
-            let s = self.all.entry(t.name).or_default();
-            s.nanos += t.nanos;
-            s.times += t.times;
-            s.asked += t.asked;
-        }
+        for t in watch::take() { sums.entry(t.name).or_default().and(&t); }
+        let taken: Vec<Taken> = sums.iter().map(|(name, s)| s.taken(name)).collect();
+        for t in &taken { self.all.entry(t.name).or_default().and(t); }
         self.years += 1;
         if print { println!("{}", table(&format!("{year}"), &taken, 1)); }
     }
@@ -179,7 +175,7 @@ impl Sheet {
     /// The mean of all years, when there were several.
     pub fn end(&self) {
         if self.years > 1 {
-            let all: Vec<Taken> = self.all.iter().map(|(name, s)| Taken { name, nanos: s.nanos, times: s.times, asked: s.asked }).collect();
+            let all: Vec<Taken> = self.all.iter().map(|(name, s)| s.taken(name)).collect();
             println!("{}", table(&format!("the mean of {} years", self.years), &all, self.years));
         }
         self.slowest();
@@ -191,7 +187,7 @@ impl Sheet {
 
 fn table(what: &str, taken: &[Taken], years: u64) -> String {
     let whole: u64 = taken.iter().filter(|t| !t.name.contains('/')).map(|t| t.nanos).sum();
-    let mut out = format!("\n  {what}\n  {:>9} {:>6} {:>11} {:>10} {:>12}  step\n", "seconds", "share", "times", "each, us", "asked memory");
+    let mut out = format!("\n  {what}\n  {:>9} {:>9} {:>6} {:>11} {:>10} {:>12}  step\n", "seconds", "longest", "share", "times", "each, us", "asked memory");
     under(None, 0, taken, whole.max(1) as f64, years.max(1) as f64, &mut out);
     out
 }
@@ -209,8 +205,9 @@ fn under(of: Option<&str>, deep: usize, all: &[Taken], whole: f64, years: f64, o
     for t in here {
         if deep > 0 && (t.nanos as f64) < whole * LEAST { continue; }
         out.push_str(&format!(
-            "  {:>9.3} {:>5.1}% {:>11} {:>10.1} {:>12}  {}{}\n",
+            "  {:>9.3} {:>9.3} {:>5.1}% {:>11} {:>10.1} {:>12}  {}{}\n",
             t.nanos as f64 / 1e9 / years,
+            t.longest as f64 / 1e9 / years,
             100.0 * t.nanos as f64 / whole,
             (t.times as f64 / years).round(),
             t.nanos as f64 / 1e3 / t.times.max(1) as f64,
