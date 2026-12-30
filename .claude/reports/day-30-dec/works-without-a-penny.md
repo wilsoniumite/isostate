@@ -17,7 +17,7 @@ So more than half of all works that could run at a profit stand still, and more 
 
 **The circle.** A works without coin cannot buy the first cart of stuff, so it makes nothing, so it sells nothing, so it has no coin. Nobody breaks it:
 
-* *Its firm* helped only if a pound or more was lacking, by what the works lays out while it stands still. Mended: from a twentieth of that on (`month.rs hand_up`).
+* *Its firm* helped only if a pound or more was lacking, by what the works lays out while it stands still. Mended: from a twentieth of that on (`month.rs hand_up`). Two lives of three years each showed no difference in the country that could be told from chance: it was a fault, and a small one.
 * *Its firm has none either:* 75 warm and 381 cold ones. **Nobody lends to them, though they owe nothing and a run would pay.** In life a merchant put out stuff on trust to whoever had a workshop and buyers, and a bank lent on goods that were as good as sold. Not looked into yet: `cost/src/trust.rs` (`let_have`, `takes_word`), and what a bank asks before it lends to a works that has sold nothing lately. At first sight: how much anybody lets a buyer have is measured by his own trade of the last months (`TrustLine::a_month`), and one who has stood still has none.
 * *Somebody who takes it over* comes once in some years, since what is asked for a cold works falls by four tenths a year.
 
