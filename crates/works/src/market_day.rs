@@ -205,6 +205,9 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
         if !raw && fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
         shelf.ask = if raw {
             let worth = mind.expects(&line.seen(), None).unwrap_or(shelf.ask);
+            // What a harvest cost is spent, and so it is no matter at the market. A pit is dug anew every week, and one that stands idle has coal to sell as a mill has flour. Without this pits dug less until the heap was right and
+            // left the price where it was: in a town of 1843 twelve of them asked seven hundredths of a pound for coal that cost them three, dug a tenth of what they could, and the town went without a hundred thousand tonnes a month.
+            let worth = if fair > 0.0 && worth.to_f64() > fair { worth.times(maths::pow(fair / worth.to_f64(), mind.made.cost * idle)) } else { worth };
             mind.of_the_day(worth, floor.max(Price(1)), has, likes)
         } else {
             mind.next_among(shelf.ask, floor.max(Price(1)), has, likes, line.price, vain)
