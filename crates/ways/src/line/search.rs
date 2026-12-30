@@ -49,6 +49,9 @@ const WAYS: usize = 4;
 
 const NONE: u32 = u32::MAX;
 
+/// More places than this in one box are a town.
+const CROWD: u32 = 24;
+
 pub(crate) struct Place {
     x: f64,
     y: f64,
@@ -86,8 +89,8 @@ struct Boxes {
     tall: usize,
     head: Vec<u32>,
     next: Vec<u32>,
-    /// The boxes are so wide that only the lowest spot of each is looked at.
-    afar: bool,
+    /// How many places lie in each, where boxes are so wide that only the lowest spot of the open country is looked at. Else nothing.
+    many: Vec<u32>,
 }
 
 impl Boxes {
@@ -107,7 +110,10 @@ impl Boxes {
         let b = at.1 * self.wide + at.0;
         self.next.push(self.head[b]);
         self.head[b] = place;
+        if let Some(n) = self.many.get_mut(b) { *n += 1; }
     }
+    /// Do so many places lie there that nobody asks from each of them to every other?
+    fn is_crowded(&self, i: usize, j: usize) -> bool { self.many.get(j * self.wide + i).is_some_and(|n| *n > CROWD) }
 }
 
 /// What lies between two neighbouring places. Kept and filled anew for each two.
@@ -320,8 +326,9 @@ fn bare_ways(c: &Case, places: &[Place], boxes: &Boxes, goal: u32) -> Vec<f64> {
 
 /// Every place to which one goes on from this one but by the old way on which it lies.
 ///
-/// From afar one changes from one old way to another where they meet, or over open country. Each of a town's lanes has a place at either end, however short it is, so in one box
-/// of a kilometre and a half three hundred of them lie, and to ask of every two whether one gets across took a second for a single parish. A gap between two lanes is seen from close by.
+/// From afar one changes in a town from one old way to another where they meet, or over open country. Each of its lanes has a place at either end, however short it is, so in one box
+/// of a kilometre and a half three hundred of them lie, and to ask of every two whether one gets across took a second for a single parish. A gap between two lanes of a town is seen from
+/// close by. (Where nobody hopped from lane to lane out in the country either, one line in twelve came out dearer by a fifth.)
 #[inline]
 fn round(boxes: &Boxes, places: &[Place], p: u32, go: &mut impl FnMut(u32)) {
     let from = &places[p as usize];
@@ -333,9 +340,10 @@ fn round(boxes: &Boxes, places: &[Place], p: u32, go: &mut impl FnMut(u32)) {
             let (x, y) = (i as i64 + di, j as i64 + dj);
             if x < 0 || y < 0 || x >= boxes.wide as i64 || y >= boxes.tall as i64 { continue; }
             let mut q = boxes.head[y as usize * boxes.wide + x as usize];
+            let crowded = from.on.is_some() && (boxes.is_crowded(i, j) || boxes.is_crowded(x as usize, y as usize));
             while q != NONE {
                 let same = from.on.is_some() && from.on.map(|o| o.0) == places[q as usize].on.map(|o| o.0);
-                let hops = || { let to = &places[q as usize]; boxes.afar && from.on.is_some() && to.on.is_some() && maths::hypot(from.x - to.x, from.y - to.y) >= geo::CM_IN_M };
+                let hops = || { let to = &places[q as usize]; crowded && to.on.is_some() && maths::hypot(from.x - to.x, from.y - to.y) >= geo::CM_IN_M };
                 if q != p && !same && !hops() { go(q); }
                 q = boxes.next[q as usize];
             }
@@ -355,7 +363,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
     let aside = maths::sqrt((whole_way * whole_way - c.far * c.far).max(0.0)) / 2.0 * geo::CM_IN_M;
     let (wide, tall) = (((far_cm + 2.0 * beyond) / step_cm) as usize + 2, (2.0 * aside / step_cm) as usize + 2);
     let origin = [from.0 - beyond * along[0] + aside * along[1], from.1 - beyond * along[1] - aside * along[0]];
-    let mut boxes = Boxes { from: origin, along, step_cm, wide, tall, head: vec![NONE; wide * tall], next: Vec::new(), afar: step >= 2.0 * CELL_M };
+    let mut boxes = Boxes { from: origin, along, step_cm, wide, tall, head: vec![NONE; wide * tall], next: Vec::new(), many: if step >= 2.0 * CELL_M { vec![0; wide * tall] } else { Vec::new() } };
 
     let mut open = vec![false; wide * tall];
     match within {
@@ -403,7 +411,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
             let (x, y) = boxes.middle(i, j);
             let mut best: Option<(bool, f64, f64, f64)> = None;
             let aside = 0.27 * step_cm;
-            let tries: &[(f64, f64)] = if boxes.afar { &[(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] } else { &[(0.0, 0.0)] };
+            let tries: &[(f64, f64)] = if step >= 2.0 * CELL_M { &[(0.0, 0.0), (1.0, 0.0), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] } else { &[(0.0, 0.0)] };
             for (dx, dy) in tries {
                 let (x, y) = (x + dx * aside, y + dy * aside);
                 let what = c.relief.what(x, y);
