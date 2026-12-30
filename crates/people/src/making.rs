@@ -748,7 +748,7 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
     let worth: Vec<(f64, f64)> = benches.iter().map(|b| b.pays(ctx, town)).map(|pays| (pays, evenings(ctx, town, g, pays))).collect();
     // Hours that a bench would work of so many, and those that a first lot would take of them.
     let would = |b: &Bench, hours: f64, evenings: f64| {
-        let lot = b.first_lot(ctx, town, hours, evenings);
+        let lot = b.first_lot(ctx, town, g, hours, evenings);
         (b.plan(ctx, store, hours * evenings, lot).hours, lot)
     };
     let mut does = Vec::with_capacity(benches.len());
@@ -872,12 +872,20 @@ struct Plan { runs: [f64; STEPS_OF_ONE as usize], hours: f64, held_up: f32, lack
 
 impl Bench {
     /// Of so many `hours` in a week, of whose `evenings` ([`evenings`]) so large a part is worth working, those that would go into a first
-    /// lot. Nobody borrows hours for what may not sell.
-    fn first_lot(&self, ctx: &Ctx, town: &Town, hours: f64, evenings: f64) -> f64 {
+    /// lot. Nobody borrows hours for what may not sell, and nobody lets him have the stuff on trust: it is no larger than what lies there and what he has the coin for. To sell coal under another name is two
+    /// minutes of work with a sack of it. So families with two hundred pounds asked for as much as they could have sold in all their hours, for a thousand, at one market after another; and whoever thought of a
+    /// pit heard that so much of it was wanted every week.
+    fn first_lot(&self, ctx: &Ctx, town: &Town, g: &Group, hours: f64, evenings: f64) -> f64 {
         let Some(first) = self.steps.first() else { return 0.0 };
         let sure = first_lot(ctx, town, first.gives[0].0);
         let hours = if sure > ctx.given(&FIRST_LOT) { hours } else { hours.min(self.seats) };
-        hours * sure * evenings
+        let lot = hours * sure * evenings;
+        let (each, Some(purse), Some(store)) = (self.stuff(ctx, town), g.purse, g.store) else { return lot };
+        if lot <= 0.0 || each <= 0.0 { return lot; }
+        let books = ctx.look.books;
+        let buys = (books.can_pay(purse).to_f64() - g.holds.bound as f64).max(0.0) / each;
+        let there = self.needs.iter().filter(|n| n.1 > 0.0).map(|(good, much)| books.has(store, *good).to_f64() / much).fold(f64::INFINITY, f64::min);
+        lot.min((buys + if there.is_finite() { there } else { 0.0 }) * self.run_hours)
     }
     /// Runs of the first step until as much lies there finished as a month of buyers take, and at first no more than a small lot of so many hours.
     fn short_of(&self, lot: f64) -> f64 {
@@ -939,7 +947,7 @@ fn work(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, tag: u
     // Stuff is bought for a first lot also when nothing can be done this week: whoever has no yarn has to buy some before he can
     // weave again.
     let worth = evenings(ctx, town, g, b.pays(ctx, town));
-    b.lot = f64::max(b.first_lot(ctx, town, b.week, 1.0), b.first_lot(ctx, town, b.meant, worth));
+    b.lot = f64::max(b.first_lot(ctx, town, g, b.week, 1.0), b.first_lot(ctx, town, g, b.meant, worth));
     if b.steps.is_empty() || served(ctx, b.steps[0].gives[0].0) { return; }
     // But what lies there finished is a first lot already.
     let main = b.steps[0].gives[0];
