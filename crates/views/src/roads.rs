@@ -65,11 +65,15 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
     let sight = asked.sight;
     let mut key = key::bare(asked);
     let closer = nearness(asked);
-    // One good: what its flows put on the ways, in tonnes, with the way it goes.
-    if let (Some(good), Some(ware)) = (asked.good(), asked.chosen.ware) {
-        let weight = sight.facts.goods.get(good).map_or(1.0, |g| g.weight_t) as f32;
-        let mut rows = sent(asked, "sent", ware);
-        for r in &mut rows { r.2 *= weight; }
+    let pounds = asked.chosen.count == crate::Count::Pounds;
+    // One good, or the worth of all: what is sent from town to town, laid on the ways that it takes. What a farmer brings to his own market is no such trade, and counts only in tonnes.
+    let one = asked.good().zip(asked.chosen.ware);
+    if one.is_some() || pounds {
+        let mut rows = match one { Some((_, ware)) => sent(asked, if pounds { "sent_value" } else { "sent" }, ware), None => sent(asked, "trade", ALL) };
+        if let Some((good, _)) = one.filter(|_| !pounds) {
+            let weight = sight.facts.goods.get(good).map_or(1.0, |g| g.weight_t) as f32;
+            for r in &mut rows { r.2 *= weight; }
+        }
         let mut on = on_ways(asked, &rows);
         if let Some(only) = asked.chosen.way_kind {
             for (i, both) in on.by_link.iter_mut().enumerate() {
@@ -79,7 +83,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         let top = top_of(on.by_link.iter().flatten().copied(), 12);
         let (lines, share) = strands(asked, &on, top);
         if lines.is_empty() { return Laid::nothing(asked); }
-        key.unit = Unit::Tonnes;
+        key.unit = if pounds { Unit::PoundsAYear } else { Unit::Tonnes };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
         key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();

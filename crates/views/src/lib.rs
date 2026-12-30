@@ -28,6 +28,7 @@ mod below;
 mod change;
 pub mod colour;
 mod country;
+pub mod gate;
 mod ends;
 pub mod figures;
 mod folk;
@@ -91,6 +92,14 @@ pub enum Per { AsIs, Head, Km2, Hectare }
 impl View {
     /// "view.price": what it is called.
     pub fn name(&self) -> Word { Word::from(format!("view.{}", self.key)) }
+    /// By what it can be measured, with a word for each, the usual one first. Empty where there is only one way.
+    pub fn counts(&self) -> &'static [(Count, &'static str)] {
+        match self.key {
+            "works" => &[(Count::Usual, "count.hands"), (Count::Tonnes, "count.tonnes"), (Count::Pounds, "count.pounds")],
+            "traffic" => &[(Count::Usual, "count.tonnes"), (Count::Pounds, "count.pounds")],
+            _ => &[],
+        }
+    }
     /// "view.price.asks": the question it answers.
     pub fn question(&self) -> Word { Word::from(format!("view.{}.asks", self.key)) }
 }
@@ -150,6 +159,19 @@ pub struct Chosen {
     /// Coloured by what this history has more, or less, than the other one.
     #[serde(default)]
     pub against: bool,
+    /// What its squares and widths are measured by, where there is more than one way ([`View::counts`]).
+    #[serde(default)]
+    pub count: Count,
+}
+
+/// By what a thing is large.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Count {
+    /// As the view has it by itself: people in a works, tonnes on a road.
+    #[default]
+    Usual,
+    Tonnes,
+    Pounds,
 }
 
 /// Everything a view may read.
@@ -235,6 +257,7 @@ impl Chosen {
             ratio: None,
             lines: false,
             against: false,
+            count: Count::Usual,
         }
     }
     /// The figure it shows at a place.

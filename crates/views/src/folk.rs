@@ -354,17 +354,22 @@ pub(crate) fn works(asked: &Asked) -> Laid {
     let stands = |w: &WorksLine| !matches!(w.state, WorksState::Gone | WorksState::Rising);
     let mut on_ground: Vec<(Spot, f32, usize, bool, WorksId)> = Vec::new();
     let mut in_town: BTreeMap<(TownId, usize), f32> = BTreeMap::new();
-    let mut hands: BTreeMap<TownId, f32> = BTreeMap::new();
+    let mut all: BTreeMap<TownId, f32> = BTreeMap::new();
+    let large = |w: &WorksLine| match asked.chosen.count {
+        crate::Count::Usual => w.hands,
+        crate::Count::Tonnes => crate::gate::gate(&sight.facts, &sight.board, w).tonnes() as f32,
+        crate::Count::Pounds => crate::gate::gate(&sight.facts, &sight.board, w).pounds() as f32,
+    };
     for (id, w) in sight.board.works.iter().filter(|(_, w)| stands(w) && mine(w)) {
-        let lot = lot_of(&sight.facts, w);
-        *hands.entry(w.town).or_default() += w.hands;
+        let (lot, size) = (lot_of(&sight.facts, w), large(w));
+        *all.entry(w.town).or_default() += size;
         match w.site.and_then(|s| sight.land.sites.get(s)) {
-            Some(site) => on_ground.push((site.edge.middle(), w.hands, lot, matches!(w.state, WorksState::Cold | WorksState::Derelict), id)),
-            None => *in_town.entry((w.town, lot)).or_default() += w.hands,
+            Some(site) => on_ground.push((site.edge.middle(), size, lot, matches!(w.state, WorksState::Cold | WorksState::Derelict), id)),
+            None => *in_town.entry((w.town, lot)).or_default() += size,
         }
     }
     let top = top_of(on_ground.iter().map(|w| w.1).chain(in_town.values().copied()), 8);
-    if hands.is_empty() { return Laid::nothing(asked); }
+    if all.is_empty() { return Laid::nothing(asked); }
     let mut there = [false; 6];
     let mut squares = Vec::new();
     // The small ones first, so that a large works is never hidden by a row of shops.
@@ -387,10 +392,11 @@ pub(crate) fn works(asked: &Asked) -> Laid {
         squares.push(Disc { at, across: across(n, top, LARGEST_SQUARE).max(3.5), square: true, ring: cold, colour: tint(LOT_TINTS[lot], 0.96), of: Some(Thing::Works(id)) });
     }
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs: squares }]);
-    laid.key.unit = Unit::Count;
+    laid.key.unit = match asked.chosen.count { crate::Count::Usual => Unit::Count, crate::Count::Tonnes => Unit::TonnesAYear, crate::Count::Pounds => Unit::PoundsAYear };
+    laid.key.sizes = laid.key.unit;
     laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_SQUARE), v)).to_vec();
     laid.key.kinds = (0..6).filter(|l| there[*l]).map(|l| (Said::new(LOTS[l]), tint(LOT_TINTS[l], 1.0))).collect();
-    laid.towns = hands.into_iter().collect();
+    laid.towns = all.into_iter().collect();
     laid
 }
 

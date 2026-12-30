@@ -172,7 +172,7 @@
 "tip.view.output_km2" = "What is made in a year less the materials and fuel in it, for each square kilometre of a town and its land."
 "view.works" = "Works and mines"
 "view.works.asks" = "What stands where?"
-"tip.view.works" = "A square for each works by the people in it. Hollow ones are cold. Workshops too small for ground of their own stand in a row under their town, one square for each kind."
+"tip.view.works" = "A square for each works by the people in it, or by its tonnes or its pounds. Hollow ones are cold. Workshops too small for ground of their own stand in a row under their town, one square for each kind."
 "view.looking" = "Unemployment"
 "view.looking.asks" = "Who looks for whom?"
 "tip.view.looking" = "The colour is the share of people who look for work and find none. A ring is work that nobody was found for. Where both are large, the work asks for something that the people there cannot do."
@@ -197,7 +197,7 @@
 
 "view.traffic" = "Traffic"
 "view.traffic.asks" = "What is each way for?"
-"tip.view.traffic" = "Every way as wide as its load in a year, for all goods or for one."
+"tip.view.traffic" = "Every way as wide as its load in a year, by tonnes or by worth, for all goods or for one."
 "view.trade" = "Trade"
 "view.trade.asks" = "Which towns need each other?"
 "tip.view.trade" = "Arcs between towns by the worth of what they send each other. The wide end stands at the town that sells more."

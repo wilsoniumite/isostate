@@ -172,6 +172,12 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
         let movers = k.movers.iter().map(|(t, by)| pair(place_link(c, *t), El::Text { text: c.st.words.change(f64::from(*by), k.unit), look: if *by >= 0.0 { TextLook::Good } else { TextLook::Bad } }));
         out.push(column(2.0, movers.collect()));
     }
+    // By what it is large stands in the open: it says what the map is about, as the legend does.
+    if !view.counts().is_empty() {
+        let to = |n: views::Count| Act::Swap(Box::new(chosen.clone()), Box::new(Chosen { count: n, ..chosen.clone() }));
+        let ways = view.counts().iter().map(|(n, w)| (c.w(w), to(*n), chosen.count == *n)).collect();
+        out.push(row(6.0, vec![term(c.w("maps.count"), TextLook::Faint, tip("maps.count")), choices(&format!("count.{}", view.key), ways)]));
+    }
     out.push(fold(&format!("key.{n}.{}", view.key), faint(c.w("maps.finer")), false, finer(c, chosen, k)));
     column(3.0, out)
 }

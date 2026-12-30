@@ -2,13 +2,12 @@
 //! gates, by the ground they stand on, and by how much of all that is made of a good comes from them.
 
 use super::Ctx;
-use super::goods::{MONTHS, head, spare};
+use super::goods::{head, spare};
 use crate::act::Act;
 use crate::held::{self, Rank};
 use crate::parts::*;
 use base::*;
 use board::{Thing, WorksState};
-use facts::raw::Travels;
 use std::collections::BTreeMap;
 use ui::{El, Table, TableRow, TextLook};
 
@@ -38,30 +37,6 @@ const MATTERS: f64 = 0.001;
 /// The smallest hundreds say nothing and cost time.
 const SHOWN: usize = 300;
 
-/// Is it brought on wheels, on a back or in a boat? What comes by pipe or wire never sees the gate.
-fn hauled(c: &Ctx, good: GoodId) -> f64 {
-    let g = &c.facts().goods[good];
-    if matches!(g.travels, Travels::Pipe | Travels::Wire | Travels::Signal) { 0.0 } else { g.weight_t }
-}
-
-/// What a good went for in a town, and else what it usually costs there.
-fn price(c: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
-    let b = c.board();
-    let ware = *c.facts().find.good_ware.get(good)?;
-    if town.index() >= b.wares.rows() { return None; }
-    let l = &b.wares[(town, ware)];
-    l.went_for().or(l.slow).map(|p| p.to_f64())
-}
-
-/// The fuel that gives heat cheapest in a town, of those that a way of making can burn, and how much of it so much heat takes.
-fn fired(c: &Ctx, town: TownId, r: &facts::Recipe, mj: f64) -> Option<(GoodId, f64)> {
-    let f = c.facts();
-    let hot = |g: GoodId| f.goods[g].burns.filter(|x| x.mj > 0.0 && (!r.fuels.is_empty() || x.reaches_c >= r.heat_c));
-    let all: Vec<GoodId> = if r.fuels.is_empty() { f.goods.ids().collect() } else { r.fuels.clone() };
-    let best = all.into_iter().filter_map(|g| Some((price(c, town, g)? / hot(g)?.mj, g))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)))?.1;
-    Some((best, mj / hot(best)?.mj))
-}
-
 pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
     let (b, f) = (c.board(), c.facts());
     let goods = super::goods::rows(c, None);
@@ -74,26 +49,9 @@ pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
         .iter()
         .filter(|(_, w)| w.how_many <= 1 && matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Cold))
         .map(|(id, w)| {
-            let (mut gives, mut takes): (BTreeMap<GoodId, f64>, BTreeMap<GoodId, f64>) = Default::default();
-            let mut burns = 0.0;
-            for o in &w.makes {
-                let Some(r) = f.recipes.get(o.recipe).filter(|r| !r.makes.is_empty()) else { continue };
-                let runs = f64::from(o.a_month) * MONTHS / r.makes[0].1.max(1e-9);
-                for (g, n) in &r.makes { *gives.entry(*g).or_default() += runs * n; }
-                for (g, n) in &r.takes { *takes.entry(*g).or_default() += runs * n; }
-                if r.heat_mj > 0.0 && let Some((g, n)) = fired(c, w.town, r, runs * r.heat_mj) {
-                    burns += n * hauled(c, g);
-                    *takes.entry(g).or_default() += n;
-                }
-            }
-            // What it makes for its own next step goes from one hall to the other, and not through the gate.
-            let within = |g: &GoodId| gives.get(g).copied().unwrap_or(0.0).min(takes.get(g).copied().unwrap_or(0.0));
-            let through = |list: &BTreeMap<GoodId, f64>| list.iter().map(|(g, n)| (n - within(g)) * hauled(c, *g)).sum::<f64>();
-            let fetches = |g: GoodId, n: f64| price(c, w.town, g).map_or(0.0, |p| p * n);
-            let sold: Vec<(GoodId, f64, f64)> = gives.iter().map(|(g, n)| (*g, n - within(g), fetches(*g, n - within(g)))).collect();
+            let g = views::gate::gate(f, b, w);
             // The record counts each step under one roof, and here only what leaves it is meant.
-            let all = gives.iter().map(|(g, n)| fetches(*g, *n)).sum::<f64>();
-            let leaves = if all > 0.0 { sold.iter().map(|s| s.2).sum::<f64>() / all } else { 1.0 };
+            let leaves = if g.worth_of_all > 0.0 { g.pounds() / g.worth_of_all } else { 1.0 };
             let makes = of_year.get(&id).copied().unwrap_or(0.0) * leaves;
             let earns = f64::from(w.earns);
             // One that has not run for a year yet has earned for a few months only.
@@ -104,15 +62,15 @@ pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
                 id,
                 key: w.key,
                 town: w.town,
-                main: sold.iter().max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0))).map(|s| s.0),
+                main: g.sells.iter().max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0))).map(|s| s.0),
                 earns,
                 makes,
                 margin: if year && sells { earns / makes } else { f64::NAN },
-                comes: through(&takes),
-                burns,
-                goes: through(&gives),
+                comes: g.comes,
+                burns: g.burns,
+                goes: g.goes,
                 ha: w.site.and_then(|s| c.sight.land.sites.get(s)).map_or(0.0, |s| s.edge.area_m2() / 10_000.0),
-                first_in: gives.iter().filter_map(|(g, n)| Some((*g, n / made.get(g)?.max(*n)))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))),
+                first_in: g.makes.iter().filter_map(|(g, n)| Some((*g, n / made.get(g)?.max(*n)))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))),
             }
         })
         .collect()
