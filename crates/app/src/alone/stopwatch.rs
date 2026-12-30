@@ -5,6 +5,7 @@
 use crate::memory;
 use crate::pace::now;
 use base::keep::to_bytes;
+use base::Day;
 use base::watch::{self, Clock, Taken};
 use board::ProjectState;
 use std::collections::BTreeMap;
@@ -106,12 +107,62 @@ pub(crate) fn weighs(world: &World) {
 
 /// Everything measured in a run.
 #[derive(Default)]
-pub(crate) struct Sheet { all: BTreeMap<&'static str, Sum>, years: u64 }
+pub(crate) struct Sheet { all: BTreeMap<&'static str, Sum>, years: u64, year: BTreeMap<&'static str, Sum>, days: Vec<OneDay> }
+
+/// What every step took on one day, in billionths of a second.
+struct OneDay { day: Day, whole: u64, steps: Vec<(&'static str, u64)> }
+
+/// So many of the slowest days are told of.
+const SLOWEST: usize = 10;
 
 impl Sheet {
+    /// Takes down a day. A mean says nothing of the one day in a hundred on which everything waits for a single thing, and that is the day that is noticed.
+    pub fn day(&mut self, day: Day) {
+        let taken = watch::take();
+        for t in &taken {
+            let s = self.year.entry(t.name).or_default();
+            s.nanos += t.nanos;
+            s.times += t.times;
+            s.asked += t.asked;
+        }
+        let whole = taken.iter().filter(|t| !t.name.contains('/')).map(|t| t.nanos).sum();
+        self.days.push(OneDay { day, whole, steps: taken.iter().map(|t| (t.name, t.nanos)).collect() });
+    }
+
+    /// The slowest days, and what took longer on each of them than on others.
+    fn slowest(&self) {
+        let n = self.days.len();
+        if n < SLOWEST { return; }
+        let mut by: Vec<&OneDay> = self.days.iter().collect();
+        by.sort_by_key(|d| (std::cmp::Reverse(d.whole), d.day));
+        let seconds = |nanos: u64| nanos as f64 / 1e9;
+        let mut usual: BTreeMap<&str, u64> = BTreeMap::new();
+        for d in &self.days { for (step, nanos) in &d.steps { *usual.entry(step).or_default() += nanos; } }
+        let over = |step: &str, nanos: u64| nanos as f64 - usual.get(step).map_or(0.0, |all| (*all as f64 - nanos as f64).max(0.0)) / (n - 1) as f64;
+        println!("\n  the slowest of {n} days; the middle one took {:.3} s, one in a hundred {:.3} s or more", seconds(by[n / 2].whole), seconds(by[n / 100].whole));
+        for d in by.iter().take(SLOWEST) {
+            let mut more: Vec<(f64, &str)> = d.steps.iter().map(|(step, nanos)| (over(step, *nanos), *step)).filter(|m| m.0 > 0.1 * d.whole as f64).collect();
+            // Of a step and a part of it that took nearly all of that, the part says more.
+            let all = more.clone();
+            more.retain(|(much, step)| !all.iter().any(|(part, other)| other.strip_prefix(step).is_some_and(|o| o.starts_with('/')) && *part > 0.7 * much));
+            more.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(b.1)));
+            let more: Vec<String> = more.iter().take(4).map(|(much, step)| format!("{step} {:+.3}", much / 1e9)).collect();
+            let at = d.day.date();
+            println!("  {}-{:02}-{:02} {:>8.3} s   {}", at.year, at.month.0 + 1, at.day, seconds(d.whole), more.join(", "));
+        }
+    }
+
     /// Takes down a year, and prints it if it is wanted.
     pub fn year(&mut self, year: i32, print: bool) {
-        let taken = watch::take();
+        // What was done since its last day belongs to it too.
+        let mut sums = std::mem::take(&mut self.year);
+        for t in watch::take() {
+            let s = sums.entry(t.name).or_default();
+            s.nanos += t.nanos;
+            s.times += t.times;
+            s.asked += t.asked;
+        }
+        let taken: Vec<Taken> = sums.iter().map(|(name, s)| Taken { name, nanos: s.nanos, times: s.times, asked: s.asked }).collect();
         for t in &taken {
             let s = self.all.entry(t.name).or_default();
             s.nanos += t.nanos;
@@ -131,6 +182,7 @@ impl Sheet {
             let all: Vec<Taken> = self.all.iter().map(|(name, s)| Taken { name, nanos: s.nanos, times: s.times, asked: s.asked }).collect();
             println!("{}", table(&format!("the mean of {} years", self.years), &all, self.years));
         }
+        self.slowest();
         if let Some((now, most)) = memory::held() {
             println!("memory: {:.0} MB now, {:.0} MB at the most", now as f64 / 1e6, most as f64 / 1e6);
         }

@@ -71,7 +71,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       it asked for memory, for every year that is printed and for the mean of
                       them, how much memory the program held, what a kept year weighs, how long the
                       lists are and what one row of each stands for, now and at the end of the first year
-                      (`iso-run rows`). A year is then kept at its end, as the game keeps it.
+                      (`iso-run rows`), and the slowest days of all with what each of them waited for.
+                      A year is then kept at its end, as the game keeps it.
                       A day's steps are taken one after another; the parts of some are taken
                       side by side, and what several threads need for a part is added up. Set
                       RAYON_NUM_THREADS=1 for the work alone
@@ -209,6 +210,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let at = now();
         let lived = world.day(&edits);
         living += at.elapsed().as_secs_f64();
+        if asked.stopwatch { watched.day(day); }
         let done = match lived {
             Ok(done) => done,
             Err(why) => {
