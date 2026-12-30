@@ -37,7 +37,7 @@ Three histories of four years from 1836, new beside old, by whole years:
 * made in an hour: more in all 12 years, +5.5 in 100 on the mean. **Part of that is only coal counted at the prices of the first day**: homes use 1.2 in 100 more.
 * people in the works +7.6, power from steam +15, laid out for new things +13;
 * somewhat fewer works (-1.7): the dearer pits close.
-* More people went hungry in 9 of the 12 years, mostly in the first two: at the worst 8,289 of 800,000 where there had been 896. Not looked into. One may guess at those who lived by digging with their own spade, whose coal is worth less now, and at hands that left the farms (-1.5 in 100 of the hours on the land).
+* More people went hungry in 9 of the 12 years, mostly in the first two: at the worst 8,289 of 800,000 where there had been 896. Looked into afterwards (first history, `iso-run hungry`): nearly all of them were carpenters in one town, Halmouth, in one winter, and a tenth of that town went hungry in the same winter without the change. They earned more than before, not less; bread there had become dearer, since more people had something to spend. An old weakness of the largest town (`OPEN.md`).
 
 ## What is left
 
