@@ -128,6 +128,21 @@ fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
     Price::from_f64(if_kept(look, &w.mind, w.town, good, costs))
 }
 
+/// Measures a week that it could sell beside those it has sold, if it asked no more than what a run costs: a founder's question ([`cost::more`]), put by somebody whose halls stand already. Of what the town would take
+/// at that price he counts on the part that belongs to somebody who could make as much as he can, and on no more than he can make.
+///
+/// Without it a works planned by its own sales alone. In a country of 1843 two hundred larger ones had an empty shelf every week and a price half as high again as their costs, and made a sixteenth of what they could: whoever had once
+/// made little had little to sell, sold little, and hoped for a fifth more of that.
+fn could_sell_more(w: &Workplace, s: usize, look: &Look) -> f64 {
+    let shelf = &w.shelves[s];
+    let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good);
+    let could: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum();
+    let Some(costs) = warm().map(|l| l.sum.each).reduce(f64::min).filter(|_| could > shelf.sold) else { return 0.0 };
+    let Some(market) = cost::more::Market::at(look, w.town, shelf.good) else { return 0.0 };
+    let others = (ware_line(look.board, w.town, shelf.ware).offered.to_f64() / WEEKS_IN_MONTH - shelf.offered).max(0.0);
+    (market.room(costs * (1.0 + look.given(&EITHER_WAY))) / WEEKS_IN_MONTH * could / (others + could)).min(could - shelf.sold)
+}
+
 /// After the market: what the sales say about the usual week, and what to ask next time.
 pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let shelf = &w.shelves[s];
@@ -142,7 +157,7 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let orders = if gone {
         let share = shelf.offered * WEEKS_IN_MONTH / line.offered.to_f64().max(shelf.offered * WEEKS_IN_MONTH);
         let missed = line.lacking_at(line.lacking(), fair) / WEEKS_IN_MONTH * share;
-        shelf.sold + missed.max(shelf.sold * look.given(&HOPE_MORE))
+        shelf.sold + missed.max(shelf.sold * look.given(&HOPE_MORE)).max(could_sell_more(w, s, look))
     } else {
         shelf.sold
     };
