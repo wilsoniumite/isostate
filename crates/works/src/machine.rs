@@ -294,15 +294,26 @@ pub fn lacking(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 
 /// What one is worth to a works: what it saves in a year for as long as it lasts, at its
 /// owner's own patience. One without which nothing is done saves all that a run leaves over.
+///
+/// **What turns the wheels is worth its price where the next best way comes to the same,** and so much more as it spares, or as much less as a run loses. In the cost of a run stands beside its wear the waiting for the coin that is
+/// in it, and that is nearly all for an engine that turns two hours a day. As long as only the wear was added again here, one was worth to a small pit a tenth of what it cost, and the pit had been founded because with one it would
+/// pay: of 133 works that opened in a country of 1839 the middle one never ran in its first year, with engines for sale in its own town, and laid out its coin for hands who had nothing to do.
 pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let mut best = 0.0f64;
     for l in w.lines.iter().filter(|l| l.cold.is_none()) {
         for h in l.sum.helps.iter().filter(|h| h.good == good && h.wants > 0.0) {
             let runs = l.wished.max(l.runs) * WEEKS_IN_YEAR / h.wants;
             let years = (1.0 / (h.wear * runs).max(1e-9)).min(look.given(&HORIZON));
-            let all = (brings_now(l, w, look) - l.sum.gross).max(0.0) + h.wear * h.price;
-            let saves = if is_engine(h) { h.saves.min(all) } else if h.must { all } else { h.saves };
-            best = best.max(saves * runs * maths::annuity(w.mind.patience.max(0.01), years));
+            let leaves = brings_now(l, w, look) - l.sum.gross;
+            let for_years = runs * maths::annuity(w.mind.patience.max(0.01), years);
+            best = best.max(if h.part > 0.0 {
+                let spares = h.saves - h.wear * h.price;
+                h.price + if is_engine(h) { spares.min(leaves) } else { spares } * for_years
+            } else if h.must {
+                (leaves.max(0.0) + h.wear * h.price) * for_years
+            } else {
+                h.saves * for_years
+            });
         }
     }
     best
