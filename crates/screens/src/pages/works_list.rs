@@ -45,6 +45,9 @@ pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
     let made: BTreeMap<GoodId, f64> = goods.iter().filter(|r| r.made > 0.0 && fetched(r) >= matters).map(|r| (r.good, r.made)).collect();
     // What it has made in the last year, at the prices of each month: that is what its profit of that year came out of.
     let of_year = super::goods::by_works(c, "works_makes");
+    // One that has grown over its first yard has others beside it.
+    let mut yards: BTreeMap<WorksId, f64> = BTreeMap::new();
+    for s in c.sight.land.sites.rows().iter().filter(|s| s.gone.is_none()) { if let Party::Works(w) = s.holder { *yards.entry(w).or_default() += s.edge.area_m2() / 10_000.0; } }
     b.works
         .iter()
         .filter(|(_, w)| w.how_many <= 1 && matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Cold))
@@ -69,7 +72,7 @@ pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
                 comes: g.comes,
                 burns: g.burns,
                 goes: g.goes,
-                ha: w.site.and_then(|s| c.sight.land.sites.get(s)).map_or(0.0, |s| s.edge.area_m2() / 10_000.0),
+                ha: yards.get(&id).copied().unwrap_or(0.0),
                 first_in: g.makes.iter().filter_map(|(g, n)| Some((*g, n / made.get(g)?.max(*n)))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))),
             }
         })
