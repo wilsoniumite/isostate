@@ -156,8 +156,9 @@ pub(crate) struct Near {
     pub shore: Arc<Cells<Spot>>,
     /// Lakes made by people.
     pub ponds: Arc<Cells<LakeId>>,
-    /// Places in `Land::shaped`, in the order things were done.
-    pub shaped: Arc<Cells<u32>>,
+    /// Places in `Land::shaped`, in the order things were done, each with how far it reaches. In a town every house and works has levelled its ground, three hundred in one box in 1836, and
+    /// whoever looks at a spot passes them all: so what is not there is told from the list itself.
+    pub shaped: Arc<Cells<(u32, Bounds)>>,
     /// Who may hold something in which tract. Whoever held it once may still stand here.
     pub who: Arc<BTreeSet<(Party, TractId)>>,
     /// The same of sites, and of houses by their street.
@@ -181,7 +182,8 @@ impl Near {
         }
     }
     pub fn put_shape(&mut self, at: u32, edge: &Ring) {
-        Arc::make_mut(&mut self.shaped).put(&edge.bounds().grown(BANK_REACHES_M), at);
+        let reaches = edge.bounds().grown(BANK_REACHES_M);
+        Arc::make_mut(&mut self.shaped).put(&reaches, (at, reaches));
     }
     pub fn put_holders(&mut self, id: TractId, tract: &Tract) {
         for h in &tract.held { self.put_holder(h.holder, id); }

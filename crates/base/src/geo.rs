@@ -43,7 +43,7 @@ impl Spot {
 }
 
 /// A box that holds something, for finding it quickly.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Bounds { pub lo: Spot, pub hi: Spot }
 
 impl Bounds {

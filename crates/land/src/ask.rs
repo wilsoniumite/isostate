@@ -95,9 +95,9 @@ pub(crate) fn height(land: &Land, at: Spot) -> f64 {
 fn shaped(land: &Land, at: Spot, natural: f64) -> (f64, bool) {
     let mut h = natural;
     let mut level = false;
-    for i in land.near.shaped.at(at) {
+    for (i, reaches) in land.near.shaped.at(at) {
+        if !reaches.holds(at) { continue; }
         let s = &land.shaped[*i as usize];
-        if !s.edge.bounds().grown(crate::cells::BANK_REACHES_M).holds(at) { continue; }
         let inside = s.edge.holds(at);
         match s.to {
             Shape::Level(to) if inside => {

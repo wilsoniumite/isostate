@@ -250,6 +250,21 @@ impl Search<'_> {
     fn judge(&self, stake: &Stake) -> Option<f64> {
         let edge = stake.ring();
         let looks = stake.looks(&edge);
+        // Whether it is free comes first: that is quickly asked, half of all places fall by it, and what the ground is like at nine spots takes twenty times as long.
+        if let Some(bed) = self.want.over {
+            if !self.land.beds.get(bed)?.edge.holds(stake.middle) { return None; }
+        }
+        let mine = |id: SiteId| self.want.mine.is_some_and(|m| self.land.sites[id].holder == m);
+        if ask::stands_on(self.land, &edge, Some(SiteUse::Works), mine).is_some() { return None; }
+        let near = edge.bounds();
+        let mut streets = self.land.near.streets.meeting(&near.grown(work::DEEPEST_M));
+        streets.retain(|id| {
+            let s = &self.land.streets[*id];
+            s.gone.is_none() && s.line.bounds().grown((s.half_m + s.deep_m) as f64).meets(&near)
+        });
+        // Nobody shuts a street, and a yard keeps off its paving.
+        let shuts = |s: &crate::Street| shapes::line_meets(&s.line, &edge) || looks.iter().any(|l| shapes::off_line_m(&s.line, *l) < s.half_m as f64);
+        if streets.iter().any(|id| shuts(&self.land.streets[*id])) { return None; }
         let mut high = [0.0f64; 9];
         let (mut hours_m3, mut damp) = (0.0f64, 0.0f64);
         for (i, at) in looks.iter().enumerate() {
@@ -262,25 +277,14 @@ impl Search<'_> {
             hours_m3 += if u.cover_m > 1.0 { self.soft_hours } else { rock } / 9.0;
             damp += water / 9.0;
         }
-        if let Some(bed) = self.want.over {
-            if !self.land.beds.get(bed)?.edge.holds(stake.middle) { return None; }
-        }
-        let mine = |id: SiteId| self.want.mine.is_some_and(|m| self.land.sites[id].holder == m);
-        if ask::stands_on(self.land, &edge, Some(SiteUse::Works), mine).is_some() { return None; }
         let mean = high.iter().sum::<f64>() / 9.0;
         let off = high.iter().map(|h| (h - mean).abs()).sum::<f64>() / 9.0;
         // Half of what is off is cut and the other half filled.
         let mut hours = self.m2 * off / 2.0 * (hours_m3 + FILL_HOURS.value + work::carry_hours(&Givens::default(), 100.0));
         if damp > DRAIN_FROM.value { hours += self.m2 * DRAIN_HOURS.value; }
-        let near = edge.bounds();
-        for id in self.land.near.streets.meeting(&near.grown(work::DEEPEST_M)) {
-            let s = &self.land.streets[id];
-            let reach = (s.half_m + s.deep_m) as f64;
-            if s.gone.is_some() || !s.line.bounds().grown(reach).meets(&near) { continue; }
-            // Nobody shuts a street, and a yard keeps off its paving.
-            if shapes::line_meets(&s.line, &edge) || looks.iter().any(|l| shapes::off_line_m(&s.line, *l) < s.half_m as f64) { return None; }
+        for id in streets {
             // Houses on so much of its plots would have to go.
-            let houses: u32 = s.houses.iter().map(|h| h.count).sum();
+            let houses: u32 = self.land.streets[id].houses.iter().map(|h| h.count).sum();
             if houses > 0 { hours += houses as f64 * work::street_share(self.land, id, &edge) * HOUSE_HOURS.value; }
         }
         Some(hours + self.sinking(stake.middle))
