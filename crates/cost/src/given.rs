@@ -388,6 +388,12 @@ base::givens! { pub GIVENS:
     FEEDS_BY_PRICE = 7.0, "power", Chosen, "a guess: no two farmers have the same in the bin";
     /// Of the price of a house, what has to be paid on the day where nobody lends more.
     ON_THE_DAY = 0.33, "share", Unchecked, "from memory: lenders of 1750 went to two thirds of what a house was worth; the same as OWN_LEAST in towns";
+    /// Nobody reckons further ahead than this.
+    HORIZON = 30.0, "years", Chosen, "a guess: a working life";
+    /// How much less people buy when a thing gets dearer: 1 keeps the spending even.
+    BENDS = 1.0, "in a hundred for one in a hundred", Chosen, "what a founder supposes; the buyers decide themselves";
+    /// The same for what comes from kitchens, fields and far off, when it gets cheaper.
+    OTHERS_BEND = 3.0, "in a hundred for one in a hundred", Chosen, "a guess: hand work gives way soon";
 }
 
 /// Some of every kind of people move about, and rent however easily a house is had.

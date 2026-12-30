@@ -53,6 +53,7 @@ mod hands;
 pub mod hiring;
 mod kept;
 mod line;
+pub mod more;
 pub mod masters;
 mod packed;
 mod page;

@@ -6,6 +6,8 @@
 
 pub use cost::{BLUNT, FIRST_WAGE, MINE_REACH, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
+pub use cost::given::{BENDS, HORIZON, OTHERS_BEND};
+
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
     TRIFLE = 0.02, "share", Chosen, "a guess: nobody sends his men home for want of thread that is one part in fifty of what a shoe costs him";
@@ -176,8 +178,6 @@ base::givens! { pub GIVENS:
 
     /// How full a founder reckons a plant will be when it runs well.
     USE = 0.85, "share", Unchecked, "usual use of capacity in good years, from memory";
-    /// Nobody reckons further ahead than this.
-    HORIZON = 30.0, "years", Chosen, "a guess: a working life";
     /// The share of a plant that a founder counts on borrowing.
     LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
@@ -203,10 +203,6 @@ base::givens! { pub GIVENS:
     SEES_FAR = 0.02, "share of looks", Chosen, "a guess, and meant to be rare: some handful a year in a region, for finding such gaps is what a player is to do";
     /// How often a founder also looks at something that nobody makes yet.
     CURIOUS = 0.25, "share of looks", Chosen, "a guess";
-    /// How much less people buy when a thing gets dearer: 1 keeps the spending even.
-    BENDS = 1.0, "in a hundred for one in a hundred", Chosen, "what a founder supposes; the buyers decide themselves";
-    /// The same for what comes from kitchens, fields and far off, when it gets cheaper.
-    OTHERS_BEND = 3.0, "in a hundred for one in a hundred", Chosen, "a guess: hand work gives way soon";
     /// Share of the works that could use a new good in what they make which a founder thinks will do
     /// so at first.
     NEW_SHARE = 0.05, "share", Chosen, "a guess: a few try it because it is new";

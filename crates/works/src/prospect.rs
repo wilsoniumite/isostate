@@ -446,6 +446,7 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     // For the card, the whole cost taken apart, the plant and the waiting in it.
     let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
+    p.parts.goods += dearer(look, place, &whole, p.makes / out, made) as f32;
     for m in made {
         // Soap for the felts of a paper mill is wear, as it was when it was bought.
         let part = if r.takes.iter().any(|t| t.0 == m.good) {
@@ -527,7 +528,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         };
         each -= (m.had - costs) * m.each;
     }
-    each = (each + unsold(look, place, r, could) / out).max(buyers.best() * PICKED_UP);
+    each = (each + unsold(look, place, r, could) / out + dearer(look, place, &run, could / out, made) / out).max(buyers.best() * PICKED_UP);
     if let Some(bed) = place.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)) { each /= 1.0 - cost::royalty(look, bed.bed.ore); }
     // It makes as much as it can, or as much as still pays a run.
     let mut makes = could;
@@ -611,12 +612,37 @@ fn unsold(look: &Look, place: &Place, r: &facts::Recipe, a_year: f64) -> f64 {
         let price = cost::fetches(look, place.town, *good);
         let comes = runs * much;
         if price <= 0.0 || comes <= 0.0 { return 0.0; }
-        let ware = look.facts.ware(facts::Ware::Good(*good));
-        let goes: f64 = place.towns.iter().filter(|t| t.index() < look.board.wares.rows()).map(|t| { let l = &look.board.wares[(*t, ware)]; l.sold.to_f64() + l.lacking().to_f64() }).sum();
-        much * price * (1.0 - goes / comes).max(0.0)
+        much * (price - within_reach(look, place, *good, price).fetches(comes)).max(0.0)
     };
     r.makes[1..].iter().map(beside).sum()
 }
+
+/// A good as it is bought in all the towns within reach together, for whoever comes with some or wants some.
+fn within_reach(look: &Look, place: &Place, good: GoodId, price: f64) -> cost::more::Market {
+    let ware = look.facts.ware(facts::Ware::Good(good));
+    let lines = place.towns.iter().filter(|t| t.index() < look.board.wares.rows()).map(|t| &look.board.wares[(*t, ware)]);
+    // What one town sends to the next is sold in both, and used in one.
+    let (sold, used) = lines.fold((0.0, 0.0), |s, l| (s.0 + l.sold.to_f64(), s.1 + (l.sold - l.went).to_f64().max(0.0)));
+    cost::more::Market::new(look, price, used, sold.min(used), Vec::new())
+}
+
+/// The pounds by which a run gets dearer because its owner comes for so much of what goes into it: the twin of what his own load does to the price of what he makes. Of the works that opened in the country of 1836 the middle one paid a quarter
+/// more for a run than its founder had reckoned. What he makes for himself he does not buy, and nobody pays more for long than what it costs to make.
+fn dearer(look: &Look, place: &Place, run: &cost::RunCost, runs: f64, made: &[Making]) -> f64 {
+    /// A smaller part of a run than this is not worth the reckoning.
+    const COUNTS: f64 = 0.03;
+    if place.town.index() >= look.board.costs.rows() { return 0.0; }
+    let whole = run.whole + run.beside;
+    let one = |(good, much): &(GoodId, f64)| {
+        if made.iter().any(|m| m.good == *good) { return 0.0; }
+        let Some(price) = cost::to_have(look, place.town, *good).filter(|p| p * much > whole * COUNTS) else { return 0.0 };
+        let costs = look.board.costs[(place.town, *good)].cost.map_or(f64::INFINITY, Price::to_f64);
+        let then = price * within_reach(look, place, *good, price).dearer(runs * much / 12.0);
+        much * (then.min(costs.max(price)) - price)
+    };
+    run.takes.iter().map(one).sum()
+}
+
 
 /// Tonnes of ore that one mine here could reach.
 pub fn ore_near(look: &Look, lode: &Working) -> f64 {

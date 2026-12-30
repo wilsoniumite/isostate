@@ -38,8 +38,8 @@ pub enum Stage {
     Gathering(Day),
     /// The coin is there, and the mines that it needs are being dug. Nobody builds the furnace before he has the ore: when they stand it is seen whether it still pays.
     ///
-    /// As long as both were begun on one day, with a third of the coin for each and the rest to be borrowed, the furnace stood after a season and the mine never: of 221 mines that somebody had wanted for himself in the years after 1836
-    /// 171 were given up and 20 were open, and what stood above them bought at the market's price what it had been reckoned to have for a tenth of it. The ten largest plans of those years ended so.
+    /// As long as both were begun on one day, with a third of the coin for each and the rest to be borrowed, the furnace stood after a season and the mine after years or never: of 76 mines that somebody had begun for himself in the years
+    /// after 1836 twenty were open a year and a half later, and what stood above the others bought at the market's price what it had been reckoned to have for a tenth of it. The ten largest plans of those years ended so.
     Digs,
 }
 
