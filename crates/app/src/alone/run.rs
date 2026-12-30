@@ -35,6 +35,9 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
   --days N            lives so many days instead, and prints the last of them
   --hours X           lives no longer than so many hours by the clock, and ends with the year that is
                       going on then. Whoever is slower lives fewer years and not other ones
+  --not-slower X      ends with the year in which a head takes X times as long as at the beginning, and
+                      puts the country away beside the sheet, to be looked at. (Without it a run only
+                      says so, in a line that begins with SLOWER.)
   --keep-at Y,Y       puts the whole country away as it stands when these years begin, as FILE-YEAR.world
                       beside the sheet, for --take-up; and beside it all that was told until then, as
                       FILE-YEAR.record, for `iso-run never`
@@ -130,6 +133,7 @@ struct Asked {
     to: i32,
     days: Option<i32>,
     hours: Option<f64>,
+    not_slower: Option<f64>,
     keep_at: Vec<i32>,
     every: i32,
     columns: Vec<Column>,
@@ -159,6 +163,7 @@ impl Asked {
             to: args.number("to", 1760)?,
             days: args.text("days")?.map(|t| t.parse::<i32>().map_err(|e| format!("--days {t}: {e}"))).transpose()?,
             hours: args.text("hours")?.map(|t| t.parse::<f64>().map_err(|e| format!("--hours {t}: {e}"))).transpose()?,
+            not_slower: args.text("not-slower")?.map(|t| t.parse::<f64>().map_err(|e| format!("--not-slower {t}: {e}"))).transpose()?,
             keep_at: args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect(),
             every: args.number("every", 1)?.max(1),
             columns: names.iter().map(|n| Column::read(n, facts)).collect::<Result<_, _>>()?,
@@ -187,7 +192,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let mut asked = Asked::from(args, &setup.facts)?;
     args.done()?;
-    if !asked.keep_at.is_empty() && asked.out.is_none() { return Err("--keep-at puts them beside the sheet: say --out FILE".to_string()); }
+    if (!asked.keep_at.is_empty() || asked.not_slower.is_some()) && asked.out.is_none() { return Err("--keep-at puts them beside the sheet: say --out FILE".to_string()); }
 
     base::watch::set_apart(asked.apart);
     if asked.stopwatch { stopwatch::start(asked.work); }
@@ -203,9 +208,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     let mut counts = Counts::begin(&world, asked.out.as_ref().map(|out| out.with_extension("vitals.csv")));
     let last = asked.days.map_or_else(|| Day::of(asked.to, Month(0), 1), |n| world.today() + 1 + n);
     let (mut living, mut keeping) = (0.0, 0.0);
+    let mut slower = stopwatch::Slower::default();
     let mut stopped = None;
     let mut said = Vec::new();
-    let prices = if asked.keep_at.is_empty() { Vec::new() } else { super::worth::prices_of(&world, &setup)? };
+    let prices = if asked.keep_at.is_empty() && asked.not_slower.is_none() { Vec::new() } else { super::worth::prices_of(&world, &setup)? };
     while world.today() + 1 < last {
         let day = world.today() + 1;
         let edits = asked.edits.on(day, &world);
@@ -245,14 +251,18 @@ fn run(args: &mut Args) -> Result<(), String> {
                 watched.year(row.year, print);
                 if let Some((begun, first)) = &mut start && rows::is_first_year(*begun, day) && day + 1 < last { *first = Rows::of(&world); }
             }
+            let times = slower.year(row.seconds, people(world.board()));
+            if let Some(times) = times { slower.tell(row.year, times); }
+            let too_slow = times.zip(asked.not_slower).is_some_and(|(times, most)| times >= most);
             paper.rows.push(row);
             living = 0.0;
-            if asked.keep_at.contains(&(day.year() + 1)) && day.is_year_end() && let Some(out) = &asked.out {
+            if (too_slow || asked.keep_at.contains(&(day.year() + 1))) && day.is_year_end() && let Some(out) = &asked.out {
                 let name = out.file_stem().unwrap_or_default().to_string_lossy();
                 let file = out.with_file_name(format!("{name}-{}.world", day.year() + 1));
                 super::worth::put_away(&world, &prices, &file)?;
                 super::planet::save(&super::never::beside(&file), &keep::to_bytes(&counts.record))?;
             }
+            if too_slow { break; }
             if asked.hours.is_some_and(|h| begun.elapsed().as_secs_f64() > h * 3600.0) { break; }
         }
     }

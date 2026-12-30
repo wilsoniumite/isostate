@@ -185,6 +185,32 @@ impl Sheet {
     }
 }
 
+/// Do the years of a long life grow slower than its people grow in number? What a year takes for a head is held against what it took in the third to the seventh year of the run: before that a
+/// country is young, and nothing has piled up in it. Where it goes on growing something is kept that nobody needs any more, or somebody looks at everybody else.
+#[derive(Default)]
+pub(crate) struct Slower { heads: Vec<f64>, told: f64 }
+
+impl Slower {
+    const YOUNG: usize = 2;
+    const FIRST: usize = 7;
+
+    /// How many times as much a head takes now as it did then. None as long as there is nothing to hold it against.
+    pub fn year(&mut self, seconds: f64, people: u64) -> Option<f64> {
+        self.heads.push(seconds / people.max(1) as f64);
+        if self.heads.len() < Self::FIRST + 3 { return None; }
+        // One slow year may be somebody else at work on the computer.
+        let middle = |part: &[f64]| { let mut all = part.to_vec(); all.sort_by(f64::total_cmp); all[all.len() / 2] };
+        Some(middle(&self.heads[self.heads.len() - 3..]) / middle(&self.heads[Self::YOUNG..Self::FIRST]).max(1e-12))
+    }
+
+    /// Says so when it has become half as much again since it was last said.
+    pub fn tell(&mut self, year: i32, times: f64) {
+        if times < self.told.max(1.0) + 0.5 { return; }
+        self.told = times;
+        eprintln!("SLOWER: the years up to {year} take {times:.1} times as long for each head as those at the beginning did. Put the country away (--keep-at) and look at it with --take-up FILE --stopwatch");
+    }
+}
+
 fn table(what: &str, taken: &[Taken], years: u64) -> String {
     let whole: u64 = taken.iter().filter(|t| !t.name.contains('/')).map(|t| t.nanos).sum();
     let mut out = format!("\n  {what}\n  {:>9} {:>9} {:>6} {:>11} {:>10} {:>12}  step\n", "seconds", "longest", "share", "times", "each, us", "asked memory");
