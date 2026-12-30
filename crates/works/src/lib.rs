@@ -525,6 +525,7 @@ impl Part for Works {
         let dug = std::mem::take(&mut self.dug);
 
         // Every works by itself: all at once, since none looks at another.
+        let stage = base::watch!("act/works/1 all by themselves");
         let batches: Vec<(Tray, Vec<WorksId>, Vec<WorksId>)> = self
             .works
             .rows_mut()
@@ -542,6 +543,7 @@ impl Part for Works {
                 (tray, months, years)
             })
             .collect();
+        drop(stage);
         let (mut months, mut years) = (Vec::new(), Vec::new());
         for (t, m, y) in batches {
             tray.join(t);
@@ -559,9 +561,11 @@ impl Part for Works {
         let known = std::mem::take(&mut self.outcrops);
         self.overview = Some(base::timed!("act/works/overview", std::sync::Arc::new(overview::Overview::of(self, look, known))));
         let all: &Works = self;
+        let stage = base::watch!("act/works/2 decisions and founders");
         let steps: Vec<(WorksId, Vec<year::Step>)> = years.par_iter().map(|id| { let _step = base::watch!("act/works/large decisions"); (*id, year::look(all, look, *id)) }).collect();
         let founders = { let _step = base::watch!("act/works/who looks about"); found::who_looks(all, look) };
         let found: Vec<found::Found> = founders.par_iter().map(|f| { let _step = base::watch!("act/works/a founder looks about"); found::look_about(all, look, *f) }).collect::<Vec<_>>().into_iter().flatten().collect();
+        drop(stage);
         self.outcrops = self.overview.take().and_then(std::sync::Arc::into_inner).map(overview::Overview::outcrops).unwrap_or_default();
         base::timed!("act/works/plans read again", self.read_again(look, tray));
         for (id, steps) in steps {

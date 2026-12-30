@@ -14,6 +14,7 @@ use crate::given::*;
 use crate::homes::{self, Home};
 use crate::streets::Ground;
 use crate::Towns;
+use base::geo::Bounds;
 use base::*;
 use board::{Look, WorksState, indoors_m2};
 use facts::BuildKind;
@@ -57,8 +58,11 @@ impl Towns {
         let fits = (m2 / (b.floor_m2 * (1.0 + look.given(&STAIRS)))).floor();
         if fits < 1.0 { return None; }
         let near = |s: &StreetId| look.land.streets.get(*s).filter(|s| s.gone.is_none()).and_then(|s| s.line.nearest(site.gate)).map(|n| n.2);
-        let of_the_town = |s: &&StreetId| self.streets.get(**s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none());
-        let (street, _) = t.streets.iter().filter(of_the_town).filter_map(|s| Some((*s, near(s)?))).filter(|s| s.1 < look.given(&NEXT_DOOR_M)).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
+        let of_the_town = |s: &StreetId| self.streets.get(*s).and_then(|a| a.as_ref()).is_some_and(|a| a.village.is_none() && a.town == w.town);
+        // Only of those round about. To ask every street of a town how far off it runs took a third of all that its builders think of on a day.
+        let next_door = look.given(&NEXT_DOOR_M);
+        let round = look.land.streets_in(&Bounds::of(&[site.gate]).grown(next_door), look.day);
+        let (street, _) = round.into_iter().filter(of_the_town).filter_map(|s| Some((s, near(&s)?))).filter(|s| s.1 < next_door).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
         // A room there is let as the usual one, and each flat takes a metre of a front that is as long as there are flats.
         let flat = Home {
             build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep as f32, warm: t.usual_warm,
