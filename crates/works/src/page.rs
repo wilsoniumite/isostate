@@ -37,7 +37,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         // Of one that has been gone since another year there is a stone.
         if line.now.is_over() { continue; }
         let line = &mut *line.now;
-        line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { (w.state != WorksState::Gone) as u32 };
+        line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { !matches!(w.state, WorksState::Gone | WorksState::Homes) as u32 };
         line.makes.clear();
         line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: (l.runs * l.out(facts) * WEEKS_IN_MONTH) as f32, sent: w.sent, skill: w.skill_of(l) as f32 }));
         // The plant that most of it is made in gives the place its look.

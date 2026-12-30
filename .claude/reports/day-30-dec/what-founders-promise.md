@@ -12,6 +12,9 @@ Asked of the region of planet 1 (170 by 238 km, 790,000 people) on New Year's Da
 All of them together promised 253 in 100 of their outlay a year and kept 1.3. Of 1,730 founded in the last six years 65 in 100 stood cold, were ruins or were gone. In the three years from 1836 on, 1,747 times a firm founded since the first day could not pay:
 974 of these had no orders, 486 no price that pays a run, 120 no stuff, 108 no coin (`iso-run ventures --years 3`).
 
+**Those that are flats now are among them.** 1,058 of the works that seemed to be open in 1836, and 2,350 in Stella's country of 1885, are old walls in which people live. They keep nothing and take nothing, and make the old years look worse than they were. Of the 1,730 founded in the last six years hardly any
+is a house of flats, and there the middle one keeps nothing either. Of those at work for one to eight years the middle one takes a tenth of what its founder thought it would.
+
 **Everybody believes his sums all the same.** What came of works is told and heard (`judging/hope.rs`), but it was weighed for each pound that those firms own against ten years of the belief that sums are right. New works are a small part of what they own, and so people
 reckoned with 2 to 6 in 100 less than the sums where 35 to 40 in 100 would have been true.
 

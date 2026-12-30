@@ -44,7 +44,7 @@ struct Stood { block: Oblong, what: PlantWhat, turned: bool }
 
 pub(super) fn state_of(w: &WorksLine, year: i32) -> State {
     match w.state {
-        WorksState::Rising | WorksState::Running | WorksState::Slack => State::InUse,
+        WorksState::Rising | WorksState::Running | WorksState::Slack | WorksState::Homes => State::InUse,
         WorksState::Cold => State::Cold,
         WorksState::Derelict | WorksState::Gone => if (year - w.since.year()) as f64 > given::ROOF_YEARS.value { State::Roofless } else { State::Broken },
     }

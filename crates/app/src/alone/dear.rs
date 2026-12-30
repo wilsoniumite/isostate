@@ -114,7 +114,7 @@ pub(crate) fn line(world: &World, facts: &Catalogue, first: &[f64]) -> String {
     }
     let [middle, most] = next_town(world);
     let (mut there, mut run, mut hands) = (0.0, 0.0, 0.0);
-    for (_, w) in world.board().works.iter().filter(|w| !matches!(w.1.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone)) {
+    for (_, w) in world.board().works.iter().filter(|w| !matches!(w.1.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone | WorksState::Homes)) {
         there += w.how_many.max(1) as f64;
         hands += w.hands as f64;
         if matches!(w.state, WorksState::Running | WorksState::Slack) { run += w.how_many.max(1) as f64; }

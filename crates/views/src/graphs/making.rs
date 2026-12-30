@@ -120,7 +120,7 @@ type Named = (Said, Option<Thing>);
 /// goods, the largest first; in the region the lots of the map of works.
 fn knots(ask: &Asking, town: Option<TownId>) -> (Vec<Named>, BTreeMap<WorksId, usize>) {
     let (board, all) = (&ask.sight.board, &ask.sight.facts);
-    let runs = |w: &board::WorksLine| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict) && w.lode.is_none() && !w.makes.is_empty();
+    let runs = |w: &board::WorksLine| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict | WorksState::Homes) && w.lode.is_none() && !w.makes.is_empty();
     let Some(town) = town else {
         // The lot of mines stands on the left, so the others move up by one.
         let names = (1..6).map(|l| (Said::new(lot_name(l)), None)).collect();

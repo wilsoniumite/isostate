@@ -226,7 +226,7 @@ const RUNS_WELL: f32 = 0.5;
 fn hands_by_town(s: &Sight) -> Vec<[f64; 3]> {
     // A ruin could make nothing if somebody lit a fire in it.
     let shut = |w: &board::WorksLine| w.state == WorksState::Cold || w.how_many == 0;
-    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict));
+    let all = || s.board.works.rows().iter().filter(|w| !matches!(w.state, WorksState::Gone | WorksState::Rising | WorksState::Derelict | WorksState::Homes));
     let size = |w: &board::WorksLine| w.size as f64;
     // Hands to each measure of size, for every kind of plant, when all of it runs.
     let mut full = vec![(0.0f64, 0.0f64); s.facts.builds.len()];

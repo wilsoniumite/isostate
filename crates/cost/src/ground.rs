@@ -283,7 +283,7 @@ pub(crate) fn site(town: &Town, id: SiteId, forced: bool) -> Option<f64> {
         }
         SiteUse::Works | SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => {
             let works = town.page.works_at(look, id).and_then(|w| look.board.works.get(w));
-            match works.filter(|w| matches!(w.state, WorksState::Rising | WorksState::Running | WorksState::Slack)) {
+            match works.filter(|w| matches!(w.state, WorksState::Rising | WorksState::Running | WorksState::Slack | WorksState::Homes)) {
                 Some(w) => {
                     let mut again = 0.0;
                     let mut left = 1.0f64;

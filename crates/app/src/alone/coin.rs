@@ -358,7 +358,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         // ---- works and plans
         let (mut stand, mut run_) = (0.0, 0.0);
         for (_, w) in board.works.iter() {
-            if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone) { stand += w.how_many.max(1) as f64; }
+            if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone | WorksState::Homes) { stand += w.how_many.max(1) as f64; }
             if w.state == WorksState::Running { run_ += w.how_many.max(1) as f64; }
         }
         for (n, name) in ["firms founded in the year", "works opened", "firms failed"].iter().enumerate() { put(name, y.begun[n]); }

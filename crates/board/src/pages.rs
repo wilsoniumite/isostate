@@ -1345,7 +1345,17 @@ pub struct WishStep {
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-pub enum WorksState { #[default] Rising, Running, Slack, Cold, Derelict, Gone }
+pub enum WorksState {
+    #[default]
+    Rising,
+    Running,
+    Slack,
+    Cold,
+    Derelict,
+    Gone,
+    /// People live in its old walls, and nothing is made there any more. It stands at the end because kept games name these by their place.
+    Homes,
+}
 
 /// A stretch of river, in kilowatts of a dry month at the shaft: all that falls there, and what
 /// the wheels on it use when they turn.

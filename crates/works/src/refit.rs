@@ -106,7 +106,7 @@ impl Works {
         let walls = walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         w.homes = true;
-        w.change(WorksState::Running, look.day);
+        w.change(WorksState::Homes, look.day);
         w.touched = look.day;
         tray.tell(Happening {
             day: look.day,

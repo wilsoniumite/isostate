@@ -166,9 +166,9 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     for (w, l) in b.works.iter_mut() {
         // Its `since` is that of how it stands now and not of the works, so it is no witness for a day before.
         let ran = there[w.index()] && l.hands > 0.0;
-        if !there[w.index()] { l.state = WorksState::Gone; } else if l.state == WorksState::Gone || (ran && matches!(l.state, WorksState::Cold | WorksState::Derelict | WorksState::Rising)) { l.state = WorksState::Running; }
+        if !there[w.index()] { l.state = WorksState::Gone; } else if l.state == WorksState::Gone || (ran && matches!(l.state, WorksState::Cold | WorksState::Derelict | WorksState::Rising | WorksState::Homes)) { l.state = WorksState::Running; }
         // One that has gone since counts none any more. How many small ones of a kind stood there is not written down.
-        if !l.now.is_over() { l.now.how_many = if l.state == WorksState::Gone { 0 } else { l.how_many.max(1) }; }
+        if !l.now.is_over() { l.now.how_many = if matches!(l.state, WorksState::Gone | WorksState::Homes) { 0 } else { l.how_many.max(1) }; }
     }
     for f in b.firms.rows_mut() { stood(Some(f.founded), &mut f.gone, day); }
     let mut there = vec![false; b.banks.len()];

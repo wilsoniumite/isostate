@@ -117,7 +117,7 @@ impl Row {
             r.idle += g.looking as f64;
         }
         for (_, w) in board.works.iter() {
-            if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone) { r.stand += w.how_many.max(1); }
+            if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone | WorksState::Homes) { r.stand += w.how_many.max(1); }
             if w.state == WorksState::Running || w.state == WorksState::Slack { r.run += w.how_many.max(1); }
         }
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
@@ -277,7 +277,7 @@ fn by_town(world: &World, first: &[f64]) {
     for (town, line) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
         let (mut hands, mut idle) = (0.0, 0.0);
         for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == town) { (hands, idle) = (hands + (g.at_work + g.looking) as f64, idle + g.looking as f64); }
-        let stand: u32 = board.works.iter().filter(|(_, w)| w.town == town && !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone)).map(|(_, w)| w.how_many.max(1)).sum();
+        let stand: u32 = board.works.iter().filter(|(_, w)| w.town == town && !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone | WorksState::Homes)).map(|(_, w)| w.how_many.max(1)).sum();
         let (mut bought, mut lost) = (0.0, 0.0);
         for good in facts.goods.ids() { let v = vain(world, town, good, first); (bought, lost) = (bought + v.0, lost + v.1); }
         println!("    {:<18}{:>8}{:>8.0}{:>8.0}{:>6.1}{:>6}{:>10.0}{:>10.0}", line.name, line.everybody(), hands, idle, 100.0 * idle / f64::max(hands, 1.0), stand, bought, lost);

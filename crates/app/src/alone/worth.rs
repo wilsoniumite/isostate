@@ -402,7 +402,7 @@ fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Mo
     // Works.
     let (mut stand, mut run) = (0.0, 0.0);
     for (_, w) in board.works.iter() {
-        if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone) { stand += w.how_many.max(1) as f64; }
+        if !matches!(w.state, WorksState::Rising | WorksState::Derelict | WorksState::Gone | WorksState::Homes) { stand += w.how_many.max(1) as f64; }
         if matches!(w.state, WorksState::Running | WorksState::Slack) { run += w.how_many.max(1) as f64; }
     }
     table.put("works: stand".into(), stand);

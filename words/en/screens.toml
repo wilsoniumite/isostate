@@ -1066,6 +1066,8 @@
 "tip.state.cold" = "It costs more to run than it brings in. It may be lit again if the price comes back."
 "state.derelict" = "Derelict"
 "tip.state.derelict" = "Nobody has looked after it for years."
+"state.homes" = "Turned into flats"
+"tip.state.homes" = "People live in its old walls. Nothing is made here any more."
 "state.gone" = "Demolished"
 "tip.state.gone" = "Pulled down, and its ground used for something else."
 "power.hands" = "By hand"

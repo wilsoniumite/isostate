@@ -64,6 +64,8 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     w.sent = sent_by(w, look);
     let busy = w.busy(look.facts);
     match w.state {
+        // Flats of before December 2026 passed for works that have nothing to do.
+        WorksState::Running | WorksState::Slack if w.homes => (w.state, w.touched) = (WorksState::Homes, look.day),
         WorksState::Running if busy < look.given(&SLACK) && look.day - w.since > 180 => {
             w.change(WorksState::Slack, look.day);
             if !w.small {

@@ -229,6 +229,7 @@ pub(crate) fn state_word(s: WorksState) -> &'static str {
         WorksState::Cold => "state.cold",
         WorksState::Derelict => "state.derelict",
         WorksState::Gone => "state.gone",
+        WorksState::Homes => "state.homes",
     }
 }
 pub(crate) fn power_word(p: Power) -> &'static str {

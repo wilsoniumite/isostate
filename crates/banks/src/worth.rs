@@ -237,7 +237,7 @@ pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: O
 /// Is what a loan stands on at work, so that it can bring in what is due on it?
 pub(crate) fn at_work(look: &Look, against: Pledge, who: Party) -> bool {
     match against {
-        Pledge::Works(id) => look.board.works.get(id).is_some_and(|w| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Rising)),
+        Pledge::Works(id) => look.board.works.get(id).is_some_and(|w| matches!(w.state, WorksState::Running | WorksState::Slack | WorksState::Rising | WorksState::Homes)),
         Pledge::Houses(street) => look.land.streets.get(street).is_some_and(|s| s.gone.is_none() && s.houses.iter().any(|h| h.owner == who && h.empty < h.count)),
         Pledge::Link(link) => way(look, link) > 0.0,
         Pledge::Project(id) => look.board.projects.get(id).is_some_and(|p| p.state == ProjectState::Finished),
