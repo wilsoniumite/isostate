@@ -1049,6 +1049,9 @@ pub(crate) fn along(f: &mut Fields, look: &Look, goes: &[Goes]) {
     }
 }
 
+/// Of all that is parted anew, a part so small is no part: whoever multiplied by its reverse would make a mountain of a rounding.
+const CRUMB_OF_ALL: f32 = 1e-6;
+
 /// Parts what some of them have together anew: to each so large a part of what he has, and what is left over then to all in the same measure. The whole is as large as it was.
 fn parts_anew(rows: &mut [Held], keeps: impl Fn(&Held) -> f32) {
     let of: [fn(&mut Held) -> &mut f32; 8] = [|h| &mut h.ha, |h| &mut h.owned, |h| &mut h.beasts, |h| &mut h.ricks, |h| &mut h.stands, |h| &mut h.clears, |h| &mut h.claims, |h| &mut h.brings];
@@ -1058,10 +1061,11 @@ fn parts_anew(rows: &mut [Held], keeps: impl Fn(&Held) -> f32) {
         let whole: f32 = rows.iter_mut().map(|r| *of(r)).sum();
         let theirs: f32 = rows.iter_mut().zip(&parts).map(|(r, p)| *of(r) * p).sum();
         if whole <= 0.0 { continue; }
-        if theirs > 0.0 {
+        if theirs > whole * CRUMB_OF_ALL {
             for (r, p) in rows.iter_mut().zip(&parts) { *of(r) *= p * whole / theirs; }
         } else {
-            // None of them had any of it: they have it by the ground that each has now.
+            // None of them had any of it, or no more than a rounding had left: they have it by the ground that each has now. In September 1755 three hundredths of a hectare was staked out and those who stayed had 3e-45 of it, and
+            // what each had then was no number.
             let ha: f32 = rows.iter().map(|r| r.ha).sum();
             for r in rows.iter_mut() { let n = whole * r.ha / ha; *of(r) = n; }
         }
