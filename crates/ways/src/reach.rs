@@ -18,6 +18,7 @@ use crate::{Carted, NodeWhat, Rates, Reaching, Ways};
 use base::*;
 use facts::{Catalogue, Medium, Travels};
 use land::Land;
+use rayon::prelude::*;
 
 /// One town that a place can sell in, and the next step on the way there.
 #[derive(Clone, Copy, Debug)]
@@ -222,19 +223,22 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
     let open = *fares.of(OPEN);
     // A cart goes over its own fields at the pace of the pack horse.
     let field_km = |kind: u16| if open.runs { open.km } else { fares.of(kind).km };
-    let mut offer = |tract: TractId, from: Spot, m: Market, extra: f64, per_km: f64| {
+    let offer = |tract: TractId, from: Spot, m: Market, extra: f64, per_km: f64| {
         let km = land.tracts[tract].middle.far(from) * WINDS.value / 1000.0;
-        put_in(&mut out[tract.index()], Market { town: m.town, cost: m.cost.saturating_add(whole(extra + km * per_km)), km: m.km + km as f32, step: m.step });
+        (tract, Market { town: m.town, cost: m.cost.saturating_add(whole(extra + km * per_km)), km: m.km + km as f32, step: m.step })
     };
-    for (link, l) in w.links.iter() {
+    // Each way goes along by itself and says what it offers to whom; it is entered way after way. On the day of this sweep everybody else has long been done, and to go along fifteen thousand
+    // of them one after another took half of the time for which all the others waited.
+    let along = |(link, l): (usize, &crate::Link)| {
+        let (link, mut offers) = (LinkId::new(link), Vec::new());
         let kind = l.kind.0 as u16;
-        if l.closed.is_some() || !fares.of(kind).runs { continue; }
-        let Some(k) = w.kinds.get(l.kind) else { continue };
+        if l.closed.is_some() || !fares.of(kind).runs { return offers; }
+        let Some(k) = w.kinds.get(l.kind) else { return offers };
         let by_boat = k.medium == Medium::River && k.natural();
-        if !k.feet && !by_boat { continue; }
+        if !k.feet && !by_boat { return offers; }
         let family = fares.family(kind);
         let ends = l.ends.map(|e| at.two[e.index() * at.wide + family]);
-        if ends[0][0].town == u32::MAX && ends[1][0].town == u32::MAX { continue; }
+        if ends[0][0].town == u32::MAX && ends[1][0].town == u32::MAX { return offers; }
         // To the first end the load goes back along the link, to the second forth.
         let weights = [weigh_link(l, false), weigh_link(l, true)];
         let whole_link = weights.map(|x| fares.along(kind, &x));
@@ -251,11 +255,14 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
                     if m.town == u32::MAX { continue; }
                     let to = (l.ends[end].index() * at.wide + family) as u32;
                     let m = Market { km: m.km + (l.length_m / 1000.0 * part) as f32, step: Step::Link { to, by: link.0, part: part as f32 }, ..m };
-                    offer(tract, spot, m, load + whole_link[end] * part, field_km(kind));
+                    offers.push(offer(tract, spot, m, load + whole_link[end] * part, field_km(kind)));
                 }
             }
         }
-    }
+        offers
+    };
+    let told: Vec<Vec<(TractId, Market)>> = w.links.rows().par_iter().enumerate().with_min_len(32).map(along).collect();
+    for (tract, m) in told.into_iter().flatten() { put_in(&mut out[tract.index()], m); }
     // And what can be brought to a node on somebody's back.
     if open.runs {
         for (i, n) in w.nodes.rows().iter().enumerate() {
@@ -264,7 +271,7 @@ fn beside_ways(w: &Ways, land: &Land, relief: &Relief, at: &AtNodes, fares: &Far
             let Some(tract) = tract_now(land, relief, n.at) else { continue };
             for m in two {
                 let m = Market { step: Step::Link { to: (i * at.wide + at.wide - 1) as u32, by: NO_LINK, part: 0.0 }, ..m };
-                if m.town != u32::MAX { offer(tract, n.at, m, 2.0 * open.load, open.km); }
+                if m.town != u32::MAX { let (tract, m) = offer(tract, n.at, m, 2.0 * open.load, open.km); put_in(&mut out[tract.index()], m); }
             }
         }
     }

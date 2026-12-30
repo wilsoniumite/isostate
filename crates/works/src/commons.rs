@@ -20,6 +20,7 @@ use base::*;
 use board::{Call, CommonLine, Done, Look, Tray};
 use facts::load::suits;
 use land::{GroundAct, GroundDone, Refused, SiteUse};
+use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -97,12 +98,13 @@ impl Works {
     /// The best place for a good in the country of a town: by what the cart costs, by the hours for a tonne
     /// and by how far down it has got, among all outcrops that a spade is enough for. `market_of` says
     /// where a spot sells.
-    pub(crate) fn best_common(look: &Look, dug: &Workings, good: GoodId, town: TownId, beds: &[(BedId, Vec<Spot>)], cart: &dyn Fn(Spot) -> Option<f64>) -> Option<Common> {
+    pub(crate) fn best_common(look: &Look, dug: &Workings, good: GoodId, town: TownId, beds: &[(BedId, Vec<Spot>)], cart: &(dyn Fn(Spot) -> Option<f64> + Sync)) -> Option<Common> {
         let an_hour = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).map_or(0.0, |t| cost::wage(look, town, t.0));
-        let one = beds
-            .iter()
-            .filter(|(bed, _)| look.facts.ores[look.land.beds[*bed].bed.ore].good == good)
-            .flat_map(|(bed, spots)| spots.iter().map(move |s| (*bed, *s)))
+        let of_it: Vec<(BedId, Spot)> = beds.iter().filter(|(bed, _)| look.facts.ores[look.land.beds[*bed].bed.ore].good == good).flat_map(|(bed, spots)| spots.iter().map(move |s| (*bed, *s))).collect();
+        // Thousands of outcrops and heaps, once a month for each town: on that day all others waited for this one search.
+        let each: Vec<_> = of_it
+            .into_par_iter()
+            .with_min_len(8)
             .filter_map(|(bed, at)| {
                 let cart = cart(at)?;
                 let lode = mine::next_ore(look, bed, at, dug.near(look, bed, at))?;
@@ -110,6 +112,9 @@ impl Works {
                 let dig = by_hand(look, &lode)? * an_hour;
                 Some((cart + dig, cart, bed, at, Working { open: true, ..lode }))
             })
+            .collect();
+        let one = each
+            .into_iter()
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.cmp(&b.3)))?;
         let (_, cart, bed, at, lode) = one;
         Some(Common { town, good, bed, at, lode, cart, owner: whose(look, bed, at), site: None, left: false })
