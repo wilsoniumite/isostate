@@ -245,7 +245,13 @@ struct Load {
 
 /// Something that comes by a pipe or a wire and by nothing else, and the two markets between which such a line would lie: where it is cheap and where it is dear.
 #[derive(Clone)]
-struct ByLine { from: Market, to: Market, weighs: f64 }
+struct ByLine {
+    from: Market,
+    to: Market,
+    weighs: f64,
+    /// What one costs to make where it is dear.
+    most: f64,
+}
 
 impl ByLine {
     /// Tonnes a year that would go for so many pounds each: what the one end would still take at what it costs at the other and the fare. With every tonne that goes it gets dearer here and cheaper there, and the line can ask no more than what is left between the two.
@@ -254,7 +260,7 @@ impl ByLine {
     /// keenest offered for the first tonne, times all that would be used there.
     fn goes(&self, pays: f64) -> f64 {
         let fare = pays.max(0.0) * self.weighs;
-        let (mut lo, mut hi) = (self.from.price, self.to.best() - fare);
+        let (mut lo, mut hi) = (self.from.price, self.to.best().min(self.most) - fare);
         if hi <= lo || lo <= 0.0 { return 0.0; }
         for _ in 0..24 {
             let mid = (lo + hi) / 2.0;
@@ -276,6 +282,9 @@ pub struct Loads {
     burnt: [Vec<(GoodId, f64, f64)>; 2],
     /// Tonnes that pass here from elsewhere, and pounds that one of them is worth.
     passing: [f64; 2],
+    /// What a tonne pays now that goes by other means. That is the ceiling for all that could go by a cart: a tonne of gas is worth thousands, and as long as whatever else would go by the same pipe was thought to pay as much, a
+    /// pipe for two hundred tonnes of oil and wine promised half a million pounds a year.
+    by_cart: f64,
     /// What a tonne pays now.
     now: f64,
     /// Of what a place uses, the part that would come from a cheaper one; and how strongly trade grows by the price at the door.
@@ -350,18 +359,23 @@ impl Loads {
             let gap = if by_line { gap } else { gap.min(now) };
             if by_line {
                 let (here, there) = if to_b { (la, lb) } else { (lb, la) };
+                // A line has to be better than making it there. Some few paid 2,200 pounds for a thousand cubic metres of gas in a town where a works of its own would have made it for fifteen: they would not have gone on doing so for as long as a pipe lies.
+                let end = if to_b { b } else { a };
+                let made = if end.index() < look.board.costs.rows() { let c = &look.board.costs[(end, id)]; c.earnest.into_iter().chain(c.cost).map(Price::to_f64).min_by(f64::total_cmp) } else { None };
+                let most = made.unwrap_or(f64::INFINITY);
                 // What stands idle for want of a line is offered and not sold.
                 let from = Market::new(look, cheap, here.used.to_f64(), here.sold.max(here.offered).max(here.used).to_f64(), Vec::new());
                 let to = if (if to_b { pb } else { pa }).is_some() {
-                    Market::new(look, dear, there.used.to_f64(), there.sold.to_f64(), cost::more::without(look, there, id).into_iter().collect())
+                    let price = dear.min(most).max(cheap);
+                    Market::new(look, price, there.used.to_f64() * maths::pow(dear / price, look.given(&cost::given::BENDS)), there.sold.to_f64(), cost::more::without(look, there, id).into_iter().collect())
                 } else {
                     // Where nobody has any they would come to use half of what is used here, head for head, if it cost half as much again; and those who ask for it already count for no more than as many again.
                     let as_here = here.used.to_f64() * if to_b { heads(b) / heads(a) } else { heads(a) / heads(b) } * 0.5;
                     let would = cost::more::Curve(vec![(cheap * 3.0, as_here * 0.5), (cheap * 1.5, as_here), (cheap, as_here * 1.5)]);
                     Market::new(look, 0.0, 0.0, 0.0, std::iter::once(would).chain(cost::more::asked(there, there.needed_for_years().min(as_here))).collect())
                 };
-                let line = ByLine { from, to, weighs };
-                let gap = (line.to.best() - cheap) / weighs;
+                let line = ByLine { from, to, weighs, most };
+                let gap = (line.to.best().min(most) - cheap) / weighs;
                 if gap <= 0.0 || line.goes(0.0) <= 0.0 { continue; }
                 lines.push((goods.len(), line));
                 goods.push(Load { good: id, goes, cheap: cheap / weighs, gap, dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, holds: 0.0, to_b });
@@ -372,25 +386,27 @@ impl Loads {
             goods.push(Load { good: id, goes, cheap: cheap / weighs, gap: gap.max(0.0), dear: dear.max(cheap) / weighs, uses: uses * weighs * 12.0, holds, to_b });
         }
         let known: f64 = goods.iter().map(|l| l.goes).sum();
-        Loads { goods, by_line: lines, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY }
+        Loads { goods, by_line: lines, burnt, passing: [(case.tonnes - known).max(0.0), case.worth_t], by_cart: now, now, share: look.given(&given::WOULD_COME), bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY }
     }
 
     /// The same on a way that lets no more tonnes pass in a year than so many.
     pub fn no_more_than(&self, most: f64) -> Loads { Loads { most, ..self.clone() } }
 
     /// Of what goes now nobody knows more than how much it is and what a tonne of it is worth.
-    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), by_line: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY } }
+    pub fn only(look: &Look, case: &Case) -> Loads { Loads { goods: Vec::new(), by_line: Vec::new(), burnt: Default::default(), passing: [case.tonnes, case.worth_t], by_cart: case.now[0], now: case.now[0], share: 0.0, bends: look.given(&given::TRADE_BENDS), most: f64::INFINITY } }
 
     /// Tonnes a year that go for so much.
     pub fn at(&self, pays: f64) -> f64 {
         if pays >= self.now { return 0.0; }
-        let [passes, worth] = self.passing;
-        (passes * maths::pow((worth + self.now) / (worth + pays).max(1e-9), self.bends) + (0..self.goods.len()).map(|n| self.of(n, pays)).sum::<f64>()).min(self.most)
+        let ([passes, worth], now) = (self.passing, self.by_cart);
+        let passes = if pays < now { passes * maths::pow((worth + now) / (worth + pays).max(1e-9), self.bends) } else { 0.0 };
+        (passes + (0..self.goods.len()).map(|n| self.of(n, pays)).sum::<f64>()).min(self.most)
     }
 
     /// The same of one good.
     fn of(&self, n: usize, pays: f64) -> f64 {
         if let Some((_, line)) = self.by_line.iter().find(|x| x.0 == n) { return line.goes(pays); }
+        if pays >= self.by_cart { return 0.0; }
         let l = &self.goods[n];
         // What goes already will cost at the dear end what it costs at the other and the new fare, and more of it is bought: but no more than is used there in all, and
         // that grows as people buy for the same coin what has become cheaper.

@@ -496,6 +496,9 @@ fn otherwise(eye: &Eye, place: &Place, recipe: RecipeId, run: &cost::RunCost, a_
                 return made.then_some(Making { good, each, had, full: earnest, way: None });
             }
             let (full, way) = ways_to(eye, place, good).into_iter().filter_map(|w| Some((w.plant(eye, place, good, each * a_year)?.0, w))).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.recipe.cmp(&b.1.recipe)))?;
+            // What he makes for himself he could sell as well, and so it costs him what others would still give for as much of it: coking coal of his own is no cheaper under his kiln than what the smelter pays for it. As long as it stood in the sum at
+            // what it takes to dig, he put up a works above his mine where the mine alone would have paid.
+            let full = full.max(within_reach(look, place, good, had).fetches(each * a_year / 12.0));
             (full < had).then_some(Making { good, each, had, full, way: Some(way) })
         })
         .collect()
@@ -522,7 +525,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
                 let (_, step) = way.plant(eye, place, m.good, m.each * could)?;
                 let run = way.run(eye, place, m.good, step.size, m.each * could, true)?;
                 own.push(Before { stock: if step.lode.is_some() { run.each * m.each * could / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step });
-                run.each + way.way
+                (run.each + way.way).max(within_reach(look, place, m.good, m.had).fetches(m.each * could / 12.0))
             }
             None => m.full,
         };
