@@ -31,6 +31,9 @@ pub struct Ruin {
 }
 
 impl Ruin {
+    /// Has the yard in which it stands been given back since? Then its walls are stones in the grass.
+    fn yard_is_gone(&self, look: &Look) -> bool { self.site.is_some_and(|s| look.land.sites.get(s).is_none_or(|s| s.gone.is_some())) }
+
     /// The part of it that nobody has carried off yet, by the heap in which its stones lie.
     fn there(&self, heap: Option<&land::Heap>, facts: &facts::Catalogue) -> f64 {
         let Some(h) = heap else { return 1.0 };
@@ -46,6 +49,7 @@ impl Building {
         self.ruins.iter().position(|r| {
             r.town == plan.town
                 && r.site.is_some()
+                && !r.yard_is_gone(look)
                 && match (&r.what, &plan.what) {
                     (ProjectWhat::Plant { build: a, lode: l, .. }, ProjectWhat::Plant { build: b, lode: m, onto: None, .. }) => a == b && l == m,
                     (ProjectWhat::Public { build: a, .. }, ProjectWhat::Public { build: b, .. }) => a == b,
@@ -190,7 +194,7 @@ impl Building {
         let lasts = look.given(&given::RUIN_YEARS);
         let gone = |r: &Ruin| matches!(r.what, ProjectWhat::Homes { street: Some(s), .. } if look.land.streets.get(s).is_none_or(|s| s.gone.is_some()));
         self.ruins.retain(|r| {
-            if gone(r) { return false; }
+            if gone(r) || r.yard_is_gone(look) { return false; }
             if look.day.years_since(r.since) < lasts { return true; }
             if let Some(site) = r.site { tray.ground(crate::SELF, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, look.land.sites.get(site).map_or(r.holder, |s| s.holder)) }); }
             false
