@@ -1869,6 +1869,8 @@ pub struct LawLine {
 
 /// Among the effects of the laws: by how much the four taxes stand above or below the numbers that the laws give them, all in step.
 pub const TAX_LEVEL: &str = "law.tax.level";
+/// And there: what a tax would take of a pound under one of its answers, everything else being as it is.
+pub fn would_take(law: &str, answer: &str) -> String { format!("{TAX_LEVEL}.{law}.{answer}") }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct TreasuryLine {

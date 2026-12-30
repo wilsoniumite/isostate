@@ -102,6 +102,9 @@ pub struct State {
     pub(crate) stands: bool,
     /// By how much the rates of the law are raised or lowered, all in step.
     pub(crate) level: f64,
+    /// What each tax would take of a pound under each of its answers, for the page of laws ([`board::would_take`]). Reckoned anew every day.
+    #[serde(skip)]
+    pub(crate) would_take: Vec<(String, f64)>,
     /// Share of what it promised that it can pay.
     pub(crate) able: f64,
     pub(crate) short: bool,
@@ -462,7 +465,10 @@ impl Part for State {
         board.laws = self.book.lines(|law| order::kept(self, night, board, law));
         let mut laws = self.book.posted(night.facts);
         // How high the four taxes stand together: each takes its part in the mix times this.
-        if self.stands { laws.push((board::TAX_LEVEL.to_string(), None, board::Change::To(self.level))); }
+        if self.stands {
+            laws.push((board::TAX_LEVEL.to_string(), None, board::Change::To(self.level)));
+            laws.extend(self.would_take.iter().map(|(name, rate)| (name.clone(), None, board::Change::To(*rate))));
+        }
         put_laws(&mut board.effects.region, laws);
         board.effects.towns.grow_to(self.councils.len(), Vec::new());
         // What nobody upholds in a town stands on its own page, which is read before that of the region.

@@ -105,7 +105,7 @@ fn balance(c: &Ctx) -> El<Act> {
     column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 
-/// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix, and beside its name stands what it takes of a pound today.
+/// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix.
 fn by_buttons(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) -> El<Act> {
     let line = c.board().laws.get(id).cloned().unwrap_or_default();
     let now = line.answer as usize;
@@ -114,20 +114,25 @@ fn by_buttons(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) 
     let is_mix = about(l) == About::MoneyIn && l.answers.iter().all(|a| a.effects.len() == 1);
     // From the least to the most, whichever of them history began with.
     if is_mix { order.sort_by(|a, b| part(*a).total_cmp(&part(*b))); }
-    let level = c.board().effects.to(None, board::TAX_LEVEL, None).filter(|_| is_mix);
-    let beside = match level {
-        Some(x) => term(c.num((part(now) * x).min(1.0), Unit::Share), TextLook::Number, tip("laws.takes")),
-        None => wanted(c, id, &line, heads),
-    };
+    const A_THOUSANDTH: f64 = 0.001;
     let name = format!("law {}", l.name);
+    // Each button says what it would come to: a tax what it would take of a pound, all others what would change hands in a year, if that is not the same for all.
+    let moves = |n: usize| f64::from(line.moves.get(n).copied().unwrap_or(0.0));
+    let differ = (0..l.answers.len()).any(|n| (moves(n) - moves(0)).abs() >= 1.0);
+    let comes_to = |n: usize| if is_mix {
+        c.board().effects.to(None, &board::would_take(&l.name, &l.answers[n].name), None).filter(|x| *x > 0.0).map(|x| if x < A_THOUSANDTH { c.w("laws.under") } else { c.num(x, Unit::Share) })
+    } else {
+        Some(moves(n)).filter(|x| differ && *x >= 1.0).map(|x| c.num(x, Unit::PoundsAYear))
+    };
+    let label = |n: usize| { let word = c.w(&answer_word(c, id, n).0); comes_to(n).map_or(word.clone(), |x| format!("{word} · {x}")) };
     column(3.0, vec![
         row(8.0, vec![
             pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
             fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
             upheld(c, &line).unwrap_or(El::Nothing),
-            beside,
+            wanted(c, id, &line, heads),
         ]),
-        choices(&format!("{name} answers"), order.into_iter().map(|n| (c.w(&answer_word(c, id, n).0), Act::Edit(EditWhat::Law { law: id, answer: n as u8 }), n == now)).collect()),
+        choices(&format!("{name} answers"), order.into_iter().map(|n| (label(n), Act::Edit(EditWhat::Law { law: id, answer: n as u8 }), n == now)).collect()),
         fold(&name, faint(c.w("laws.who_gains")), false, answers(c, id, &line, heads)),
     ])
 }

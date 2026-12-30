@@ -21,4 +21,6 @@ Her country of 1918 as a trial: `D:/WS/isostate-work/scratch/gov-1920`, `away/19
 
 **Done in 0.18.27:** a government that takes in nothing lives on its chest first, and the news and the page name the laws (6): `treasury.rs stand, by_law, laws_behind`. In 1751, with all taxes taken away in January: before, it ended within five weeks with 1,196 pounds in its chest; now it is told of in April and ends in the summer of the next year, when the chest is empty.
 
-**Still to do:** left over to pay off debts first (4); schools, sick and roads in the same three words "each, those who use it, everybody" (2); what a button would become, before it is pressed (5).
+**Done in 0.18.28:** each button says what it would come to (5): a tax what it would take of a pound (`treasury.rs would_take`, reckoned every day and not kept), everything else what would change hands in a year (`LawLine::moves`). These stand among the effects on the board, so the fingerprint of a run counts them in, though nothing in the country goes by them.
+
+**Still to do:** left over to pay off debts first (4); schools, sick and roads in the same three words "each, those who use it, everybody" (2).

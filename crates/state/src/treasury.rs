@@ -39,7 +39,9 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         let sits = if s.stands { chores::met(look, &s.hall, "court", force, &reach(s, look, force)) } else { 0.0 };
         s.court += (sits - s.court) * (MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
     }
+    s.would_take.clear();
     if !s.stands { return; }
+    s.would_take = would_take(s, look, force);
     s.hall.ask_for_purse(look, tray);
     if look.day.is_turn_of(me, QUARTER, "sets the taxes") { set_taxes(s, look, tray, force); }
     let sent = if look.day.is_turn_of(me, MONTH, "lends to towns") { lend(s, look, tray) } else { 0.0 };
@@ -226,6 +228,24 @@ fn fills(s: &State, look: &Look, needs: f64) -> f64 { needs / 12.0 * look.given(
 
 /// Where everybody gets what is left, the rates are never lower than the law has them. Else they are as low as they can be.
 fn stands_at(force: &InForce, needed: f64) -> f64 { if force.left_over == 1 { needed.max(1.0) } else { needed } }
+
+/// What each of the four taxes would take of a pound under each of its answers. If one is laid heavier the other three become lighter, and so does the one itself where it stood alone: that no button says by its name.
+fn would_take(s: &State, look: &Look, force: &InForce) -> Vec<(String, f64)> {
+    let (part, needs) = (s.hall.comes_in(), needs(s, look, force));
+    let need = needs + fills(s, look, needs);
+    let aims = |force: &InForce| stands_at(force, sums::level(look, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need));
+    // The taxes of today are still on their way to where they should be, so the others are shown as far on theirs.
+    let on_its_way = match aims(force) { aim if aim > 0.0 && s.level > 0.0 => s.level / aim, _ => 1.0 };
+    let mut out = Vec::new();
+    for (id, law) in look.facts.laws.iter() {
+        if !law.answers.iter().all(|a| a.effects.len() == 1 && a.effects[0].what.starts_with("law.tax.")) { continue; }
+        for (n, a) in law.answers.iter().enumerate() {
+            let rate = a.effects[0].to.unwrap_or(0.0);
+            out.push((board::would_take(&law.name, &a.name), (rate * aims(&s.book.if_were(look.facts, Some((id, n)))) * on_its_way).min(1.0)));
+        }
+    }
+    out
+}
 
 /// Of each pound that comes in, the part that goes to everybody by head: what is left when its clerks and judges, its debts and all that the laws promise are paid
 /// and there is something in the chest. In a year in which less comes in or more is promised it is that much smaller, before anything else is.
