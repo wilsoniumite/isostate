@@ -79,7 +79,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       The second column is the longest single time of each day, added up over the
                       days: where many are taken side by side everybody waits for that one.
                       A day's steps are taken one after another; the parts of some are taken
-                      side by side, and what several threads need for a part is added up. Set
+                      side by side, and what several threads need for a part is added up. The first day after
+                      --take-up is left out: what was not kept is worked out on it. Set
                       RAYON_NUM_THREADS=1 for the work alone
   --work              the stopwatch goes by what each thread did and not by the clock. For
                       comparing two programs while others are at work on the computer, with
@@ -209,6 +210,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let last = asked.days.map_or_else(|| Day::of(asked.to, Month(0), 1), |n| world.today() + 1 + n);
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut slower = stopwatch::Slower::default();
+    let mut waking = setup.take_up.is_some();
     let mut stopped = None;
     let mut said = Vec::new();
     let prices = if asked.keep_at.is_empty() && asked.not_slower.is_none() { Vec::new() } else { super::worth::prices_of(&world, &setup)? };
@@ -218,7 +220,8 @@ fn run(args: &mut Args) -> Result<(), String> {
         let at = now();
         let lived = world.day(&edits);
         living += at.elapsed().as_secs_f64();
-        if asked.stopwatch { watched.day(day); }
+        // On its first day a country that was put away works out once what it had not kept, and all threads wait for it. That is no part of any other day.
+        if asked.stopwatch { if std::mem::take(&mut waking) { base::watch::take(); } else { watched.day(day); } }
         let done = match lived {
             Ok(done) => done,
             Err(why) => {
