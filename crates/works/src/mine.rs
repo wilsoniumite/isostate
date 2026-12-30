@@ -111,10 +111,15 @@ pub fn next_ore(look: &Look, bed: BedId, at: Spot, gone_t: f64) -> Option<Workin
     let lode = look.land.beds.get(bed)?;
     let b = &lode.bed;
     let (class, grade) = lode.next().map(|n| (n.0 as u8, n.1 as f32))?;
-    // A heap is dug from its edge, and is no deeper for having been dug.
-    if lode.heap.is_some() { return Some(Working { bed, class, grade, depth_m: 0.0, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false }); }
     let area = lode.edge.area_m2().max(1.0);
     let reach = look.given(&MINE_REACH);
+    if lode.heap.is_some() {
+        // The number of a heap that is used up is given to the next one, wherever that lies (`world/weighed.rs`). Of 660 works on heaps in a country of 1885 a third dug in one that lay eighty kilometres away,
+        // and none of these ever noticed that its own was gone. A plot is staked within twice this reach (`prospect::stake`), and its gate lies a little beyond.
+        if lode.edge.middle().far(at) > maths::sqrt(area / maths::PI) + 2.5 * reach { return None; }
+        // It is dug from its edge, and is no deeper for having been dug.
+        return Some(Working { bed, class, grade, depth_m: 0.0, dug_t: 0.0, hole_m3: 0.0, tip_m3: 0.0, open: false });
+    }
     let near = (maths::PI * reach * reach / area).min(1.0);
     let all: f64 = b.tonnes.iter().sum::<f64>().max(1.0);
     let gone = gone_t / (all * near);
