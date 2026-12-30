@@ -46,6 +46,8 @@ pub struct Program {
     sound: Sound,
     /// The world has stopped, and why is in the log.
     stopped: bool,
+    /// The last day on which a note was let pass, and how often one was.
+    let_pass: (Option<base::Day>, u32),
     /// What was in view when it was last looked over for the sounds, and the seconds since.
     heard: scene::Heard,
     since_heard: f32,
@@ -81,6 +83,7 @@ impl Program {
             window: None,
             sound,
             stopped: false,
+            let_pass: (None, 0),
             heard: scene::Heard::default(),
             since_heard: HEARD_EVERY,
             knows_goods: false,
@@ -187,7 +190,13 @@ impl Program {
         for name in self.screens.rings() { self.sound.play(name); }
         for line in self.sound.told() { self.log.line(&line); }
         // Why a world stopped is written down once. Whoever plays sees a page that says so, and closes it.
-        match self.screens.standing().and_then(|s| s.stopped) {
+        let standing = self.screens.standing();
+        // And what was let pass, for whoever looks for faults: once a month at the most, and not for ever.
+        if let Some((day, what)) = standing.as_ref().and_then(|s| s.let_pass.clone()) && self.let_pass.0 != Some(day) && self.let_pass.1 < 60 {
+            self.let_pass = (Some(day), self.let_pass.1 + 1);
+            self.log.line(&format!("a note did not add up on {}, and the game went on: {}", crate::alone::names::written(day), what.iter().take(4).cloned().collect::<Vec<_>>().join("; ")));
+        }
+        match standing.and_then(|s| s.stopped) {
             Some(why) if !self.stopped => { self.log.line(&crate::fault::why_stopped(&why)); self.stopped = true; }
             Some(_) => {}
             None => self.stopped = false,

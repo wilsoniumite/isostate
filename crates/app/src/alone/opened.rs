@@ -112,6 +112,7 @@ fn play(folder: &Path, days: i32) -> Result<(), String> {
     run_to(&player, end)?;
     let then = wait(&player, "the last day", |p| p.sight().filter(|s| s.day >= end))?;
     println!("went on to {}, {} towns", super::names::written(then.day), then.board.towns_alive().count());
+    if let Some((day, what)) = player.standing().let_pass { println!("a note did not add up on {}, and it went on: {}", super::names::written(day), what.join("; ")); }
     player.end();
     Ok(())
 }

@@ -46,6 +46,9 @@ pub(crate) struct Bench {
     pub ear: Option<Ear>,
     pub heard: Heard,
     pub at_stalls: Option<crate::ear::AtStalls>,
+    /// Does it go on where only a part's own notes do not add up, and which did not ([`World::goes_on`])?
+    pub goes_on: bool,
+    pub slips: Vec<String>,
     pub done: Done,
     spare: Vec<Tray>,
 }
@@ -170,7 +173,7 @@ impl World {
         if self.ledger_waits() { self.begin_to_weigh(); }
         if month_end {
             let _step = watch!("the month's check");
-            self.month()?;
+            self.month().or_else(|why| self.lets_pass(why))?;
         }
         Ok(DayPaper { day, happenings: news, month_end })
     }

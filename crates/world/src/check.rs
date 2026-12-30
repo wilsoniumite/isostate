@@ -49,7 +49,7 @@ impl World {
         out
     }
 
-    pub(crate) fn month(&self) -> Result<(), Stopped> {
+    pub(crate) fn month(&self) -> Result<(), (Stopped, bool)> {
         let look = look!(self);
         let books = || {
             let _step = watch!("the month's check/books");
@@ -68,8 +68,21 @@ impl World {
         if faults.is_empty() && land.is_empty() && parts.is_empty() && ways.is_empty() && wares.is_empty() {
             return Ok(());
         }
+        let only_notes = faults.is_empty() && land.is_empty() && ways.is_empty() && wares.is_empty();
         let others = land.into_iter().chain(ways).chain(wares).chain(parts).collect();
-        Err(Stopped { day: self.day, faults, others })
+        Err((Stopped { day: self.day, faults, others }, only_notes))
+    }
+
+    /// From now on it goes on where all coin and goods, the land, the ways and the prices are in order and only what some part keeps in its own notes is not. For whoever plays: a trading house
+    /// that remembered a ton and a half of scrap copper too many ended a game of 135 years (30 December 2026). Whoever tries things wants it to stop there, and finds what is wrong.
+    pub fn goes_on(&mut self) { self.bench.goes_on = true; }
+    /// What was let pass since this was last asked, and on which day.
+    pub fn let_pass(&mut self) -> Vec<String> { std::mem::take(&mut self.bench.slips) }
+
+    pub(crate) fn lets_pass(&mut self, (why, only_notes): (Stopped, bool)) -> Result<(), Stopped> {
+        if !(self.bench.goes_on && only_notes) { return Err(why); }
+        self.bench.slips.extend(why.others);
+        Ok(())
     }
 
     /// A way that stands runs from one point that is there to another, and what is noted of

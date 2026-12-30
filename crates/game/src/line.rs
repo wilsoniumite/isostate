@@ -1,7 +1,7 @@
 //! One history that is being lived: its world, the last day it has lived, and its scribe.
 
 use crate::cellar::{Job, Start};
-use crate::inside::{Inside, now};
+use crate::inside::{Inside, lock, now};
 use crate::pieces::{Label, What};
 use crate::scribe::{Gone, Scribe};
 use crate::vitals::Counting;
@@ -34,7 +34,8 @@ impl Line {
     /// Cuts the land, draws the old country and lets the years before the first day go by.
     /// Call it on the threads a world works on.
     pub fn begin(inside: &Arc<Inside>, history: History, waiting: &dyn Waiting) -> Result<Line, Stopped> {
-        let world = begin(&inside.game(), waiting)?;
+        let mut world = begin(&inside.game(), waiting)?;
+        world.goes_on();
         inside.cellar.begin_with(world.ground());
         let lived = world.today();
         let line = Line { history, world, lived, broken: false, scribe: Scribe::new(inside.clone(), Record::default()), counting: None };
@@ -43,7 +44,8 @@ impl Line {
     }
 
     /// Goes on from a kept state.
-    pub fn go_on(inside: &Arc<Inside>, history: History, from: Start) -> Line {
+    pub fn go_on(inside: &Arc<Inside>, history: History, mut from: Start) -> Line {
+        from.world.goes_on();
         Line { history, counting: None, world: from.world, lived: from.lived, broken: false, scribe: Scribe::new(inside.clone(), from.record) }
     }
 
@@ -59,6 +61,8 @@ impl Line {
         let paper = guard(day, || world.day(&edits)).inspect_err(|_| self.broken = true)?;
         self.lived = day;
         inside.lived_to(self.history.id, day);
+        let slips = self.world.let_pass();
+        if !slips.is_empty() { lock(&inside.standing).let_pass = Some((day, slips)); }
         self.scribe.tell(paper.happenings);
         if !edits.is_empty() { self.scribe.edited(day); }
         if day.is_month_end() { self.hand(true)?; }

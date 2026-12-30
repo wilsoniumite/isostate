@@ -160,6 +160,8 @@ pub struct Standing {
     pub busy: Option<(Said, f32)>,
     /// The books did not balance. Where, and on which day.
     pub stopped: Option<world::Stopped>,
+    /// What some part of it had noted wrongly, at the end of the last month in which that was found: the game went on ([`world::World::goes_on`]).
+    pub let_pass: Option<(Day, Vec<String>)>,
     /// Each with the last day it has been lived to.
     pub histories: Vec<(HistoryId, HistoryWhat, Day)>,
     /// The history that orders are for, and the one on show. They differ while the player

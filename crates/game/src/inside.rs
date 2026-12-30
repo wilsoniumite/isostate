@@ -166,6 +166,7 @@ impl Inside {
             seconds_a_year: 0.0,
             busy: None,
             stopped: None,
+            let_pass: None,
             histories: game.histories.iter().map(|h| (h.id, h.what, ends.get(&h.id).copied().unwrap_or(first))).collect(),
             played,
             shown: played,
