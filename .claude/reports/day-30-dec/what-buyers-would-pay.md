@@ -21,3 +21,12 @@ Thirty-five pipelines in Stella's country had promised 8.5 million pounds a year
 It was asked of 455 founders in the country of 1836 what they had counted on: what was missing that day, people who would buy more, rivals who would stop, those who go without. Two years and more later their works made 4 in 100 of what had been planned, and the middle one nothing. **It made hardly any difference what they had counted on**: whoever planned for less than a twentieth of all that was used around him, or for what was missing that very day, made 11 to 13 in 100.
 
 The ten largest plans had all been reckoned with stuff from a mine of one's own. The founder put a third of the coin into the mine and a third into what stood above it, and borrowed the rest for both. What stood above opened after a season, bought at the market's price what it had been reckoned to have for a tenth of it, and closed; the mine came after years or not at all. So now the mine comes first, with all of his own coin; what is to stand above it is begun when it stands, if it still pays then; and the years that it takes stand in the sum (`works/begin.rs Stage::Digs, build_above`).
+
+## What came of it
+
+| Country | Lives and years | By whole years, new beside old |
+|---|---|---|
+| planet 1 from 1836 | two lives of six years, the last three | made in an hour -1.7 and +2.1 %; invested -12 and -8 %; plants in use +4 and +8 % |
+| a small country from 1750 | one life of 25 years, in halves | made in an hour +3.2 and +0.8 %; invested +1 and -32 %; plants in use +4 and +8 %; hungry -51 and -24 % |
+
+Of the founders after 1836, two years and more later: 333 plans for 742,000 pounds a year instead of 455 for 1,823,000; 58 in 100 of the works open instead of 51; made of what was planned 8 in 100 instead of 4. **The middle one still makes nothing.** So the greater part of the riddle is not what buyers would pay. It is why a works that stands, in a place where the price would pay it, does not run.
