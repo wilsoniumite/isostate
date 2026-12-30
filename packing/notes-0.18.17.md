@@ -1,0 +1,187 @@
+# Isolated State 0.18.17
+
+Old mills in which people live were shown and counted as works with nothing to do. They have a name of their own now.
+
+A game that was saved by 0.18.8 or a later version opens in this one, and an older one does not.
+
+## What is new since 0.18.16
+
+* **A works whose walls were turned into flats says so.** Its card reads "Turned into flats". Until now such a house passed for a works that runs below capacity, for as long as it stood: 1,058 of them in a country of 1836, and in one of 1885 nearly one in five of all works.
+* **The number of works and how far they are used leave the flats out.** So the first is lower than before, by about a tenth in 1836. Nothing else in the country changes by it.
+* **A house of flats whose ground was bought from under it is gone,** and no longer stays in the lists for ever.
+* In a game from before, old flats get their right name within a month.
+
+## What 0.18.16 brought
+
+* **A works that stands empty is broken up when the pieces bring more than the whole.** What its owner asks for it falls from year to year. As soon as its machines, sold in a hurry, and its ground would bring as much, he sells those. So a dead mill soon makes room in a town, and one far out in the country stands there until its walls fall. Until now each stood for about thirty years, and in a country of 1836 ruins and cold works were a third of all. After two years with this rule that country has 400 ruins where it had 1,500.
+* **A works that has become a ruin no longer asks its full price again.** The years for which it had stood empty were counted anew when its roof fell in.
+* **Places at heaps of rubble that people have left are forgotten.** A heap leaves no hole. Of 76,000 places where people had once dug by hand in 1836 they were at work in a thousand, and all of them were gone through every day. Whoever goes back to a heap pays the owner it has today.
+* What happens in a game differs from 0.18.15. In three countries that lived five years with and without this, people, lives and output came out within two in a hundred.
+
+## What 0.18.15 brought
+
+* **No works digs in a heap on the other side of the country any more.** When a heap was used up its number passed to a new one somewhere else, and the works that had stood on the first went on with the second. In a country of 1885 a third of all works on heaps did that, over eighty kilometres on the mean, and people who dig by hand could do the same. They stop now when their own heap is gone.
+* **Nobody founds a works on a heap that would not keep one man busy for as long as he reckons ahead.** A house that is taken down leaves a heap, and an old country has tens of thousands of them, half of them of less than two tonnes. Whoever thought of a gravel pit went to see a few places, and nearly all of them were such heaps. Rubble is still gone through by hand, and a hill that a mine has left still carries a works.
+* **A pit that has brought up all there is, and stands cold, is cleared away at its owner's next yearly look.** Until now it stood empty for up to thirty years.
+* **Whoever looks about for something to found takes a quarter less of the computer's time.** He asks first whether a place is free and looks at the ground after that, and he no longer passes every piece of land that was ever levelled within a kilometre.
+* What happens in a game differs from 0.18.14. In an old country about half as many works stand on heaps after a year. People, wages and output came out much the same: three small countries lived thirteen years with and without these changes, and none of the three moved the same way as the others.
+
+## What 0.18.14 brought
+
+* **Scrap that a trading house had already sold was offered a second time.** The house's own books said it was gone, a second list still offered it, and at the end of the month the two did not agree. Only the house itself sells what stands on its shelf now. The game this happened in was taken up again from New Year 1885 and went on past that month.
+* **A game goes on when only a part's own notes do not add up.** It writes what it found into its log, once a month at the most. If money, land, roads or prices do not add up, the world still stops, because nothing after that could be trusted.
+* **Games saved by 0.18.8 or later open again.** The notes to 0.18.10, 0.18.11, 0.18.12 and 0.18.13 said that they did, and that was wrong: each of those versions refused every game but its own. A game that one of them turned away was not harmed, and opens in this version.
+* **Ore you lay by hand lies at the surface**, or as near to it as that ore is ever found. Coal used to be put three hundred metres down, where nobody in 1795 could see it or reach it, so nothing ever came of it.
+
+## What 0.18.13 brought
+
+- **A day takes another 5 to 6 in 100 less time** in a country of 750,000 people after forty and after sixty-five years. Against 0.18.11 that is 13 in 100 after forty years. What happens in a game is the same to the last digit.
+- **The longest stops are shorter.** A parish that weighed a lane went through all the yards of the country round about sixty thousand times over, to see whether it cut off a corner of one. In 1815 that took more than a second; it is a good half of a second now. Whoever looks for a valley for a dam, for the nearest market or for a place to dig no longer lets everybody else wait for so long.
+- **How often somebody has built such a thing before is counted and no longer looked up.** Until now every new plan had the accounts of all that was ever built read through: 76,000 of them after forty years.
+- For those who measure: `iso-run run --stopwatch --film N` writes down who did what on one day, and `tools/film.py` draws it, so that one sees who waits for whom.
+
+## What 0.18.12 brought
+
+- **A day takes 9 to 10 in 100 less time,** measured in a country of 750,000 people that had lived for forty years, and in a small one of 1800. What happens in a game is the same to the last digit.
+- **Whoever looks for ground judges all places at once.** Three hundred spots along forty streets were judged one after another by a single founder, and everybody waited for him.
+- **Whoever thinks of flats in old walls asks the map which street they stand in.** Until now the distance to every street of the town was measured for each dead works, anew each morning. The more dead works a town has, the more this saves.
+- **Menders find an order where they left off.** In an old town a yard has thousands, and for each payment the whole list was searched from the front.
+- For those who try things: a long run says by itself when its years grow slower than its people grow (a line that begins with SLOWER), and with `--not-slower X` it stops there and puts the country away. The stopwatch also shows the longest single piece of every step, for that is what everybody waits for.
+
+## What 0.18.11 brought
+
+- **The calendar no longer stops for a second or two while somebody looks for a road.** On nearly every day of a year the country is thought out in a twentieth of a second. But on a handful of days a parish looked for a lane, or a promoter for a road, and everything waited for that one: up to 1.5 seconds in a coal country of 1800, up to 2.4 seconds in a larger one of 1757. The longest of those days now take about 0.4 and 0.6 seconds.
+- **The search asks less in towns.** On its first look from afar it asked of every two of a town's hundreds of lanes whether one could get across from the one to the other. They all meet anyway. In half a year of searches done both ways every road came out as good as before.
+- **A promoter who already knows that a new road is too dear no longer walks round every garden** to hear it once more.
+- For those who measure: `iso-run run --stopwatch` now ends with the ten slowest days and what each of them waited for.
+
+## What 0.18.10 brought
+
+- **Whoever builds hires no more hands while those he has stand idle.** A shaft whose props had run out had a whole week's pay standing about on it, and went to market and took on three hundred men more. It spent nearly all it had with a twentieth of the work done, and whoever had lent to it lost the money.
+- **Hands for whom nothing lies in the yard are paid off at the end of the week,** and come again when there is something to lay. Until now all stayed for the month they had been hired for. On houses, about forty in every hundred hours that were paid for were lost; now it is about ten.
+- Buildings go up as fast as before, for about a third less labour, and cost closer to what was reckoned.
+
+## What 0.18.9 brought
+
+- **Great farms keep six weeks of what they pay out in the chest, and no longer fourteen.** They sell all the year round, so there is no long gap to bridge; a book for farmers of 1770 puts it at about six weeks. What they do not need goes to their owners, who spend it or bring it to the bank.
+- **A bank writes small loans too,** as long as one brings more than coin that lies in the till. As soon as the law held its rate down, nobody could get less than a hundred pounds from it.
+- **Where a town has no bank, the attorney writes to the bank of the next one** for those who have land or a house to pledge. A shopkeeper still has to be known to his banker: a bank that lent to strangers in small sums was ruined within three years when I tried it.
+- **The partners of a bank leave profits in it** until fifteen in a hundred of all it has is their own.
+- In the two countries I watched, about half as much coin lies idle, prices stand higher and works employ some more people. In a coal country more people had left the land after twenty-five years, in two games of three. Prices still fall over the years, only from higher up.
+
+## What 0.18.8 brought
+
+- **Whoever would build a house knows some forty streets** of his town, and others know others. Each used to weigh all of them, every time.
+- **Where everybody has his bed** is counted side by side for all who live in a town, and for strangers in its lanes too. It took a tenth of the time in which everybody acts, and one hand did it.
+
+## What 0.18.7 brought
+
+- **A small trade has one purse.** People live in the game as groups: one for each trade in each town and each ten years of birth. So a trade of forty people was six households' worth of shopping lists, larders and plans, and half of all groups were like that, with three in a hundred of the people. Now those of one trade share a purse as long as they are fewer than some four hundred, and are told by their real ages. A third fewer groups, and a day takes a quarter less time, in young countries and in old ones.
+- **A son who sits at the same table inherits the shop.** Heirs were looked for in the next group only.
+- **Who founds a works** goes by people and by what each of them has, and no longer by how many purses that is spread over.
+- A works that is closed asks for no road, and a parish reckons its quay once and not twice.
+
+## What 0.18.6 brought
+
+- **A parish that wonders about a lane to its neighbour** walks it roughly first, and round every garden only when there is something to lay. In a country lived to 1800 that takes a tenth off the work of a day, and it was work for which everybody else waited.
+
+## What 0.18.5 brought
+
+- **A works that has stood half built for three years** and is still not worth finishing, or has nobody who would pay for it, is given up. Its stones are sold and the coin that is left goes home. In a country lived to 1800 a third of all works under construction had been standing still, for three to four years on average.
+- **What homes use** is told honestly over decades now in the figures that a game keeps of itself (`vitals.csv`): by the prices of the first year and by those of today, and the middle of the two.
+- **Orders for repairs** are taken in each town side by side.
+
+## What 0.18.4 brought
+
+- **The stretches of a long line are walked side by side** by whoever wonders about it, and half as closely. A hundred days of that country of 1755 take 9.7 seconds now; in 0.18.0 the same took over 15.
+
+## What 0.18.3 brought
+
+- **Who thinks of a road or a canal walks its course roughly first,** and goes along it with a chain only when he means to lay it. Once a year the promoters of each town used to go round every single yard on the way, for seconds, while everybody else waited. In a country of 390,000 people in 1755 that was done, a hundred days took 15.8 seconds and take 10.2 now.
+- **A plant that hardly turns and makes a loss** is given up after two years. As many people work in works as before, and the plants that are left are used more.
+- **Shops are let on the day on which cottages are,** so all that is to let in a town is gone through twice a week and not three times. And nobody thinks about building a house every single week any more: every other week will do.
+
+## What 0.18.2 brought
+
+- **A works that never runs closes.** Until now a week was a bad one only if a run would have lost money. So whoever had no wool, or no buyers, for five years went on for ever as long as wool cloth fetched a good price. In a country lived to 1800, 1,700 of 2,800 works stood empty. Now a plant that has not run once in all of a year and a harvest more is given up, its machines are sold, and its coin goes home to its owners.
+  In that country lived on to 1812, works stand idle a little less, and coin that lies still falls from 18 to 13 in 100.
+- **The bench of a small shop that has closed is cleared after two years** and not after eight.
+- **Old works in which people live** are left in peace. They used to be asked every morning what they mean to make today.
+
+## What 0.18.1 brought
+
+- **A year goes by a third faster,** measured on a country of 390,000 people in 1755: a hundred days took 12.6 seconds and take about 8.5. The menders of each town added up all their thousands of orders again whenever one more came in, and everybody else had to wait for them. Those with money for a house weighed every plot in town twice. And the program itself is built more thoroughly.
+- Nothing else has changed. The same country has the same history, but for the last digit of a sum here and there.
+
+## What 0.18.0 brought
+
+This is the largest change of the economy so far. Hunger was never what the first hundred years are about. They are about taking in land, using new ideas, building works, and people leaving the fields. So that is what was looked at.
+
+**People leave the fields for works**
+- **Makers hear what is wanted.** As long as one overpriced coat stood in one shop window, the board told every tailor that nothing was missing. Now it tells them how much would be bought at what a coat costs to make.
+- **Clothes are spun and woven.** Outfits of skins had been far too cheap, so hardly anybody wove.
+- **A works that lacks something sends for it** to the next town, instead of waiting for a merchant to have the idea.
+- **People judge a living by their own country** and not by a table of England.
+
+**The land**
+- **Oxen plough.** Farms planned with oxen by one sum and bought them by another, so they planned to plough and then dug by hand. Now four fifths of the ploughing is done by teams.
+- **A farm costs something.** What a household has on the land is its own. Newcomers pay for it and leavers are paid.
+- **Families clear their own land,** and build by their fields where the walk is too long.
+- **An old country opens as its own farmers would have it.** The plan of the first day used to count on soil two and a half times too good, and the second harvest showed it.
+
+**Towns**
+- **Houses go where they pay.** Whoever has money looks at all the places they know. Three to four times as many rooms get finished in the streets.
+- **New towns have beds.** Whoever has a bed on a piece of land lives there and comes along when that land gets its own market.
+
+**Things that come by themselves**
+- **Steam.** In a country with coal the first engine came in 1783, 1785 and 1789, in three games out of three.
+- **Canals.** In a large country with coal four long games out of four dug one before 1800. One lay beside a river that did the same work, and closed.
+
+**And**
+- **Jam.** How long food keeps now follows from what it is, what it lies in and how warm that is. Jam, pickles and bottled fruit come out of that. What people cannot eat before it goes bad feeds the beasts.
+- **You can force your laws.** A switch on the government page makes every law hold at once.
+- **Silver** takes as many hours to dig as it did in 1750, so prices no longer drown in it. No price can run away from its own last bid any more in the places where that was found.
+- **A new game offers a region half as large.** The larger one is one click away.
+- **A game no longer stops** with "the books do not balance" on payday.
+
+## What it does to a country
+
+Two small countries of some 400,000 people, three games each, 1750 to 1754, in 0.17.0 and in this version.
+
+| | Planet 3, 0.17 | Planet 3, now | A cool country, 0.17 | The cool country, now |
+|---|---|---|---|---|
+| People at work in works, end of 1754 | 2,200 | **9,500** | 4,400 | **12,400** |
+| Works | 2,300 | **3,800** | 2,500 | **3,800** |
+| Land under the plough, hectares | 190,000 | **212,000** | 260,000 | **298,000** |
+| Prices, 1750 = 100 | 690 | **110** | 360 | **109** |
+| Deaths a year | 10,300 | **8,600** | 11,600 | **9,400** |
+
+**And speed.** A new game stands after as long as before. A year at the beginning takes about a fifth longer than in 0.17 on the same ground, since so many more people do so much more. The late years, which were the slow ones, cost a little more than half of what they did.
+
+## What to look at with suspicion
+
+- **A start in 1990 has a famine in its second year,** worse than in 0.17. One in 1900 often has one too. The page on which a game begins says that starts from 1890 on do not hold, and it means it.
+- **Prices fall for decades** in a country without silver, because more is made every year and the coin stays the same. Works lose hands by it. The cause is known and the mend is not in yet.
+- **Where corn is scarce** more people go hungry in some years than one would like, since they leave the fields faster than corn gets dear.
+- **Horses** still cost many times what it takes to rear one.
+- **A saved game** may go on a hair differently from one that was never saved.
+
+## What is not finished
+
+- **A country left to itself builds no railway.** Whoever would build one cannot find enough people with coin to put into it.
+- **It is slow.** A year of the usual region takes some twenty seconds at full speed on a large computer in 1750, and more later.
+- **The later centuries stand still within a quarter of a year:** more than half of the works of 1900 do.
+- **The long tooltips and the encyclopedia still talk the old way.**
+- **Many numbers are from memory** and marked so on the page of rules, until somebody has looked them up.
+
+What earlier versions brought stands in the notes of [0.17.1](https://github.com/wilsoniumite/isostate/releases/tag/v0.17.1).
+
+## Which file
+
+- **Windows** 10 or 11, 64-bit: `isolated-state-0.18.17-windows-x64.zip`. Unpack it anywhere and start `isolated-state.exe`. It wants a graphics card that can do Direct3D 12 or Vulkan.
+- **macOS** 11 or later, Apple and Intel: `isolated-state-0.18.17-macos.zip`. Right-click the app, **Open**, and **Open** once more.
+- **Linux**, 64-bit: `isolated-state-0.18.17-linux-x64.tar.gz`. It wants Vulkan.
+
+Nothing has to be installed, and the game needs no connection. Begin in 1750 if you want what has been looked at most.
+
+**Your computer will warn you.** The program is not signed, so Windows does not know who made it and says "Windows protected your PC". **More info**, then **Run anyway**. A virus scanner may also be suspicious of a program that nobody has seen before. If yours is and you would rather not trust it, leave the game alone, or build it yourself: everything it is made of is here.

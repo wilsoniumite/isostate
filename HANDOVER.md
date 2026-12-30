@@ -6,6 +6,7 @@ You manage the building of Isolated State for Stella, who is its designer. She s
 **First, in ten minutes:** run `tools/under_way.sh` (every copy, its branch, how far it is from `main`; a minute or two) and `tools/ready.sh` (commits that builders have tagged for you),
 look at `git log --oneline -20`, and read `ROADMAP.md`: what Stella wants, what is begun, the next ten things, which worlds to try them on. No page tells the state of things, for it is wrong within hours.
 **Five pieces were cut off on 29 December when the usage ran out:** `.claude/reports/day-29-dec/where-it-stands.md` says how far each is and in which order to go on. Take this line out when they are in.
+**The night of 30 December (0.18.14 to 0.18.17)** went from speed to faults that speed had led to: `.claude/reports/day-30-dec/for-the-architecture-review.md` and `what-founders-promise.md` beside it. Read both before the architecture review.
 (Older scripts of the same names and their printouts lie in `D:/WS/isostate-work/scratch/manager/`.)
 
 ## What to read for which work

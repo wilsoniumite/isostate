@@ -27,6 +27,9 @@ Eight threads take 170 ms, twelve 153, sixteen 155, twenty-four 149. **More thre
    more shelves), the stalls (twice), founders (1.7 times), parishes that look for lanes (2.7 times, for every lane is a place on the way). None of that is a list of the dead. It is a country with ever more small shops, traders, lanes and shelves for the same people.
    **So the question is one of the model before it is one of speed:** what makes 1,200 trading houses out of 870 for the same people, and would a country with half as many differ in anything that anybody sees?
 
+**A hundred shelves for each house.** On New Year's Day 1836 the 1,224 trading houses have 122,000 shelves for 790,000 people, one for every six or seven, and think about 17,500 of them a day: the largest single step there is, a seventh of all work. 17 in 100 are empty and sell nothing.
+Of what is called a works 1,058 were flats, 3,250 stood empty or in ruins and some 3,900 were open (0.18.16 and 0.18.17 have mended the first two), and those that are open sell a tenth to a fifth of what their founders thought (`what-founders-promise.md`). These two are one question: **why does everybody begin so much more than there is custom for?**
+
 ## Rows of the dead
 
 Of building plans 78,684 rows stand for 2,582 that are not over, of firms 24,203 for 3,830, of works 15,223 for 4,455, of groups 14,396 for 1,259, after forty years. To go through them is cheap (a list of the living in `works` brought nothing at all).
