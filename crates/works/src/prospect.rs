@@ -70,6 +70,12 @@ impl Eye<'_> {
     /// The part of what a plan needs with which it is begun: all of one's own, and of what
     /// others are asked for the part with which a list is full enough.
     fn begins_with(&self) -> f64 { if self.asks.is_some() { self.look.given(&PROMISED) } else { 1.0 } }
+    /// How well those will do it whom he can hire. They come from the trade as the town knows it and have never stood in this works, so on its first day they do less than others in an hour (`hear`, where a plant opens), and
+    /// he has to pay them from then on. As long as every founder reckoned with the hands of an old works, a new one laid out four tenths more in wages than its sum had said. Whoever does the same thing already has hands who know it.
+    pub fn hands_know(&self, town: TownId, recipe: RecipeId) -> Option<f64> {
+        let own = self.but.map_or(0.0, |w| { let w = &self.all.works[w]; w.lines.iter().filter(|l| l.recipe == recipe).map(|l| w.skill_of(l)).fold(0.0, f64::max) });
+        Some(own.max(town_skill(self.look, town, recipe) * self.look.given(&NEW_HANDS)))
+    }
     /// What they think that a thing of this kind will fetch, beside what the sums say.
     pub fn hopes(&self, good: GoodId) -> f64 {
         let kind = key_of(&self.look.facts.goods[good].family);
@@ -346,7 +352,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let now = buyers.best();
     if now <= 0.0 { return Err(Not::Few); }
     let usual = 1.0f64.clamp(lo, hi);
-    let bought = run_but(look, &eye.unheard, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, None, None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
+    let bought = run_but(look, &eye.unheard, place.town, recipe, usual, r.runs_a_year * sky * usual * use_, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
     let saved = |made: &[Making]| made.iter().map(|m| (m.had - m.full) * m.each).sum::<f64>();
 
     // Everything bought first. Where that pays he begins so, and thinks of steps of his own when the works stands (`year::plans`): two
@@ -427,7 +433,7 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     if p.own(look) * eye.begins_with() > eye.could_pay(p.back) { return Err(Not::Coin(p.own(look), eye.could_pay(p.back))); }
     p.price_now = buyers.best_today();
     // For the card, the whole cost taken apart, the plant and the waiting in it.
-    let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, None, None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
+    let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
     for m in made {
         // Soap for the felts of a paper mill is wear, as it was when it was bought.
@@ -490,7 +496,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
     let b = &look.facts.builds[build];
     let out = r.makes[0].1;
     let could = r.runs_a_year * cost::by_sky(look, place.at, recipe) * out * size * look.given(&USE);
-    let run = run_but(look, &eye.unheard, place.town, recipe, size, could / out, None, None, eye.mind.patience, place.river_kw, true, &[], &[])?;
+    let run = run_but(look, &eye.unheard, place.town, recipe, size, could / out, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, true, &[], &[])?;
     let mut each = run.each + cartage;
     // What he makes himself costs him a run in that plant and the way from there, and the plant stands in the bill. What
     // he counts on others for costs him what they will ask.
@@ -614,7 +620,7 @@ fn steps_beside(eye: &Eye, place: &Place, p: &mut Prospect, with: Option<(GoodId
     }
     while let Some(Step { town, recipe, size, runs, deep }) = open.pop() {
         let here = town == place.town;
-        let run = run_but(look, &eye.unheard, town, recipe, size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
+        let run = run_but(look, &eye.unheard, town, recipe, size, runs, eye.hands_know(town, recipe), None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
         let near;
         let towns = if here { &place.towns } else { near = reach(look, town); &near };
         for (good, amount) in &run.takes {
@@ -651,7 +657,7 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     // Everything was reckoned at what the good costs with its plant. Here the plant is
     // paid for in the bill, so what it would have to bring back comes home.
     let here = step.town == place.town;
-    let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, None, None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
+    let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, eye.hands_know(step.town, step.recipe), None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
     let way = cost::carriage(look, step.town, place.town, good)?;
     // What is sold here, though not enough of it, may have been cheaper than he can make it.
     p.earns += (had - one.each - way) * a_year;
@@ -722,7 +728,7 @@ impl Way {
         let r = &eye.look.facts.recipes[self.recipe];
         debug_assert_eq!(r.main(), good);
         let river_kw = if self.town == place.town { place.river_kw } else { 0.0 };
-        run_but(eye.look, &eye.unheard, self.town, self.recipe, size, a_year / r.makes[0].1, None, None, eye.mind.patience, river_kw, only_run, &[], &[])
+        run_but(eye.look, &eye.unheard, self.town, self.recipe, size, a_year / r.makes[0].1, eye.hands_know(self.town, self.recipe), None, eye.mind.patience, river_kw, only_run, &[], &[])
     }
     /// A plant of this kind for so much of the good in a year, and what a measure of it comes to with the plant and the way.
     fn plant(&self, eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<(f64, Before)> {
