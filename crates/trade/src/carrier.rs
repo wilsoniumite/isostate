@@ -353,8 +353,17 @@ impl Carrier {
                 continue;
             }
             let days = (whole / able).max(line[0].0 / could);
-            // The day's work, from the best place down.
             let mut goes = w.waits_h as f64 * (1.0 / days.max(1e-9)).min(1.0);
+            // Nobody is taken on who would wait longer than [`CLEARS_DAYS`], and on the day that he was promised his load is there ([`crate::sending`]). So by then it has left the inn as well, also from the last place, whoever has
+            // come past it since. When the cheapest places were only served after all others they never were: in the largest town of a country of 1836 three hundred thousand hours of loads stood in the book that had long been
+            // delivered. For their sake nobody was taken on at the two lowest fares for years, merchants heard of a wait of two hundred and sixty days and sent no corn, and the fare by sea rose week after week to twelve thousand times its cost.
+            for q in &mut w.queue {
+                let due = *q as f64 / clears.max(1.0);
+                *q = (*q as f64 - due) as f32;
+                goes -= due;
+            }
+            goes = goes.max(0.0);
+            // The rest of the day's work, from the best place down.
             for q in w.queue.iter_mut().rev() {
                 let now = goes.min(*q as f64);
                 *q = (*q as f64 - now) as f32;
