@@ -22,18 +22,19 @@ use board::{Look, Tray};
 use facts::Worked;
 use facts::load::{suits, way_name};
 use land::GroundAct;
+use rayon::prelude::*;
 
-/// Everything that was ever brought up from each bed, and where. Made afresh every morning.
+/// Everything that was ever brought up from each bed, and where. Made afresh every morning. Not from heaps: they are no deeper for having been dug ([`next_ore`]).
 #[derive(Clone, Debug, Default)]
 pub struct Workings { all: Vec<(BedId, Spot, f64)> }
 
 impl Workings {
-    pub fn of(all: &Works) -> Workings {
-        let mines = all.works.rows().iter().filter_map(|w| w.lode.map(|l| (l.bed, w.at, l.dug_t)));
-        let own = all.commons.iter().map(|c| (c.bed, c.at, c.lode.dug_t));
-        let mut all: Vec<(BedId, Spot, f64)> = mines.chain(own).filter(|x| x.2 > 0.0).collect();
+    pub fn of(all: &Works, land: &land::Land) -> Workings {
+        let mines = all.works.rows().par_iter().filter_map(|w| w.lode.map(|l| (l.bed, w.at, l.dug_t)));
+        let own = all.commons.par_iter().map(|c| (c.bed, c.at, c.lode.dug_t));
+        let mut all: Vec<(BedId, Spot, f64)> = mines.chain(own).filter(|x| x.2 > 0.0 && land.beds[x.0].heap.is_none()).collect();
         // The order is that of the works, whatever order they were found in.
-        all.sort_by_key(|x| x.0);
+        all.par_sort_by_key(|x| x.0);
         Workings { all }
     }
 

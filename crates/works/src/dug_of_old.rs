@@ -128,7 +128,7 @@ impl crate::Works {
     pub fn bonanzas(&self, look: &Look, carts: &Takes) -> Vec<Bonanza> {
         let always: Vec<(GoodId, Price)> = look.board.treasury.mint.into_iter().collect();
         let mut sums = Sums::new(look, carts, &always);
-        let (dug, lands) = (Workings::of(self), look.land.large_lands());
+        let (dug, lands) = (Workings::of(self, look.land), look.land.large_lands());
         let mut out = Vec::new();
         for (bed, lode) in look.land.beds.iter().filter(|(_, l)| l.heap.is_none() && l.bed.shows) {
             if !sums.asked_for(lode.bed.ore) { continue; }

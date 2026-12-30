@@ -225,7 +225,7 @@ fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Loo
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
             if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, old, look, tray); }
-            all.dug = mine::Workings::of(all);
+            all.dug = mine::Workings::of(all, look.land);
         }
         if all.works[id].has_ground() {
             // Where the last houses stand, on whichever side there is dry ground, and not where
@@ -284,7 +284,7 @@ fn dug_before(all: &mut Works, id: WorksId, recipe: RecipeId, runs: f64, luck: C
     let r = &look.facts.recipes[recipe];
     let Some(new) = all.works[id].lode else { return };
     // What was dug before any of them is no longer in the bed, and nobody's part of what is.
-    let others = mine::Workings::of(all).near(look, new.bed, all.works[id].at) - old.near(look, new.bed, all.works[id].at);
+    let others = mine::Workings::of(all, look.land).near(look, new.bed, all.works[id].at) - old.near(look, new.bed, all.works[id].at);
     // Whoever dug beside it before has taken his part, and must not be left on dry ground.
     let most = crate::prospect::ore_near(look, &new) * look.given(&OLD_TAKEN) - others;
     // One a little longer than the other.
@@ -377,7 +377,7 @@ fn commons(all: &mut Works, look: &Look, opening: &Opening) {
     let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).collect();
     goods.sort_unstable();
     goods.dedup();
-    let dug = mine::Workings::of(all);
+    let dug = mine::Workings::of(all, look.land);
     for n in 0..opening.towns.len() {
         let here = opening.towns[n].at;
         let cart = |at: Spot| {

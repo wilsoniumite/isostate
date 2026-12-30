@@ -521,7 +521,7 @@ impl Part for Works {
             let _step = base::watch!("act/works/rivers");
             self.share_rivers(look);
         }
-        base::timed!("act/works/workings", self.dug = mine::Workings::of(self));
+        base::timed!("act/works/workings", self.dug = mine::Workings::of(self, look.land));
         let dug = std::mem::take(&mut self.dug);
 
         // Every works by itself: all at once, since none looks at another.
