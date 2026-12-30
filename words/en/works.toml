@@ -58,6 +58,7 @@
 "works.closed.nobody_takes_it" = "It went bankrupt and no one took it over"
 "works.handed_on" = "Handed on"
 "works.stake.taken_over" = "{0} has gone bankrupt. Anyone who pays for its first weeks can have it"
+"works.stake.begins_again" = "{0} has halls and buyers, and no coin for the first weeks"
 "works.stake.handed_on" = "An owner of {0} wants to be out of it and sells his part"
 "works.closed.no_pay" = "It lost money on {0} for most of a year"
 "works.closed.lacks" = "It couldn't get any {1}, and {0} can't be made without it"

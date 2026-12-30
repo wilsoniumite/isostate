@@ -584,6 +584,7 @@ impl Part for Works {
 
         base::timed!("act/works/go on", self.go_on(look, tray));
         base::timed!("act/works/adrift", self.settle_adrift(look, tray));
+        base::timed!("act/works/asks for more", self.ask_for_more(look, tray));
         base::timed!("act/works/owners", self.settle_owners(look, tray));
         base::timed!("act/works/papers", self.have_papers_written(look, tray));
         base::timed!("act/works/commons", self.fence_commons(look, tray));

@@ -250,7 +250,7 @@ impl Works {
     /// How many parts of a firm are to be had for so much coin. What the older owners have is
     /// worth what the firm was worth before, less what it owes, so they lose nothing by it and whoever comes in pays for none
     /// of what its lenders have in it.
-    fn parts_for(&self, firm: FirmId, coin: f64, joins: Option<f64>, look: &Look) -> u32 {
+    pub(crate) fn parts_for(&self, firm: FirmId, coin: f64, joins: Option<f64>, look: &Look) -> u32 {
         let f = &self.firms[firm];
         let has: u32 = look.books.owners(Party::Firm(firm)).iter().map(|o| o.3).sum();
         // Whoever joins a row of small shops with one of his own has as large a part in the row as any other there.
