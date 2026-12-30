@@ -14,3 +14,9 @@ The giant pit itself is none of these: families still dig limestone there. They 
 How it was looked for: `scratch/probes/pits.patch` (in `D:/WS/isostate-work`), and `probes/pits.py`, `sites.py`, `room.py`.
 
 One thing learnt on the way: a first guess, that a line loses its ground when it is divided, was wrong and cost nothing because the count was made before the mend.
+
+## What the mends do to a country
+
+Twelve years of the country of 1836 and five of Stella's from 1924, each lived with the old rules and the new: what an hour of work makes changed by +1.4, +3.3 and -1.6 percent in the three stretches of the one, and by +0.2 in the other, which is the usual to and fro. In hers, yards that councils hold with nothing in them fell from 1,760 to 1,250 hectares, fenced pits that nobody digs in from 411 to 262, and works with less than a quarter of the ground they need from 373 to 310, within six years. A year was lived 14 to 20 percent faster, though both ran on a busy machine.
+
+**For whoever measures next:** the sheet of `run --out` has *December's* figure in each column that is a flow, and not the year's. Read `FILE.vitals.csv` for whole years. An hour went into a loss of 6 percent that was one December.
