@@ -227,6 +227,27 @@ fn herds(live: &mut Live, wants: &[(u16, f32); BEASTS_KEPT], lay: &Lay, rears: &
     }
 }
 
+/// Whoever comes by sea to stay brings a few beasts to breed from, of kinds that farmers here want and nobody has: to the farm that wants most of them, before all others round the town
+/// where the ship lands. A farmer buys his first cow of a neighbour, and of what there is none in the whole country he could wait for ever: on new land the seven horses that had been landed were gone after nine years,
+/// and in 1918 there was still neither a horse nor a sheep nor a hen, though the first farm of the list had meant to keep a hundred and seventy sheep since it was broken.
+pub(crate) fn by_ship(f: &mut Fields, look: &Look, town: TownId, people: u32) {
+    /// So few grown ones in the whole country are as good as none.
+    const NONE_THERE: f64 = 20.0;
+    let mut there = vec![0.0f64; f.lay.herds.len()];
+    for b in f.lives.iter().flat_map(|l| &l.herds).filter(|b| b.kind != NONE) { there[b.kind as usize] += b.heads as f64; }
+    let tonnes = people as f64 * look.given(&LANDS_WITH);
+    for kind in (0..there.len()).filter(|k| there[*k] < NONE_THERE) {
+        let wants = |i: usize| f.lives[i].herds.iter().find(|b| b.kind as usize == kind).map_or(0.0, |b| b.want - b.heads);
+        let best = (0..f.lives.len()).filter(|i| wants(*i) > 0.5).max_by(|a, b| {
+            let near = |i: usize| f.town_of.get(i).is_some_and(|t| *t as usize == town.index());
+            near(*a).cmp(&near(*b)).then(wants(*a).total_cmp(&wants(*b))).then(b.cmp(a))
+        });
+        let Some(i) = best else { continue };
+        let n = (tonnes / f.lay.herds[kind].weight.max(1e-3) as f64) as f32;
+        if let Some(b) = f.lives[i].herds.iter_mut().find(|b| b.kind as usize == kind) { b.heads += n; }
+    }
+}
+
 /// What stands for years: hay, trees that bear, coppice, and which of each is wanted where there is none yet.
 pub(crate) fn standing(f: &mut Fields, i: usize, [hay, trees, coppice]: [Option<u16>; 3]) {
     let g = f.ground[i];

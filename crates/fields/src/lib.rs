@@ -449,6 +449,7 @@ impl Part for Fields {
                 Call::Split { tract, into } => ground::split(self, look, *tract, into),
                 Call::Ground { from, to, share } => held::passes(self, *from, *to, *share),
                 Call::Along { from, to, town, share } => places::come(self, look, *from, *to, *town, *share),
+                Call::Came { from: None, to, people, .. } => ground::by_ship(self, look, *to, *people),
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
                 Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
                 Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),

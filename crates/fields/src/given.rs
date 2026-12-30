@@ -257,6 +257,8 @@ base::givens! { pub GIVENS:
     STRAW_SPARED = 0.5, "share", Unchecked, "";
     /// Share of its coin that a family puts into beasts when it goes out to live behind a herd.
     STAKES_ON_BEASTS = 0.6, "share", Chosen, "the rest is flour and powder for the first winter";
+    /// Living beasts that somebody who comes by sea to stay has with him, of each kind that is lacking where he lands.
+    LANDS_WITH = 0.02, "t a head", Chosen, "a guess: a ship with a hundred and fifty people lands seven horses, or some sixty sheep";
     /// What a beast to breed from costs beside one for the butcher.
     HEIFERS_COST = 1.4, "ratio", Chosen, "a heifer in calf is two beasts";
     /// What a herd that is only beginning feeds, beside one as large as its grass.

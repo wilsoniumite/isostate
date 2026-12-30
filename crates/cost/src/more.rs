@@ -41,7 +41,8 @@ impl Curve {
 /// in the next town, and those who would work it up for these ask for coal. In a country of 1836 five sixths of all that founders laid out was for such wishes, for a works that was to make fifty times what the whole region
 /// had ever used, and half of all works had no orders.
 ///
-/// **But what was never made has never been bought either.** Of what people need to use it themselves, week after week, a part counts in any case ([`ON_THEIR_WORD`]). Without that nothing could begin that has to begin large: on new land nine hundred tonnes of
+/// **But what was never made has never been bought either.** Where hardly any is bought a part of what people need to use it themselves, week after week, counts all the same ([`ON_THEIR_WORD`]), until the first has opened. Then it is
+/// again as above: when that part counted everywhere, homes in an old country had a hundredth less in every one of twelve years. Without that nothing could begin that has to begin large: on new land nine hundred tonnes of
 /// cast iron a month were asked for in vain, by some at thirty times what it costs to make, and in a hundred and sixty-eight years nobody built the smallest furnace, for he reckoned with five tonnes. So there was no
 /// steam engine either, no rail and no current.
 pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
@@ -49,7 +50,10 @@ pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
     let once = line.once_a_year(line.lacking_here());
     let needed = line.needed_for_years();
     let bought = (line.sold - line.went).to_f64();
-    lasts(look, good).map_or_else(|| needed.min(bought.max(needed * look.given(&ON_THEIR_WORD))).max(once), |years| once * (1.0 + 1.0 / years))
+    /// So small a part of what is needed is hardly any.
+    const HARDLY: f64 = 0.05;
+    let counts = if bought < HARDLY * needed { needed * look.given(&ON_THEIR_WORD) } else { bought };
+    lasts(look, good).map_or_else(|| needed.min(counts).max(once), |years| once * (1.0 + 1.0 / years))
 }
 
 /// How many years a good serves, if it is something that is bought once and kept: what a
