@@ -1,0 +1,24 @@
+# Works that would pay and stand still (30 December 2026, night)
+
+Asked because the middle new works makes nothing two years after it was founded, whatever its founder had counted on (`what-buyers-would-pay.md`).
+
+**New Year 1839, planet 1, 790,000 people, every larger works that stands** (`poor.py` beside this page reads what the probe `founders-ask.patch` prints with `POOR=1`):
+
+| | works |
+|---|---|
+| all | 3,977 |
+| the price in their town pays a run and a tenth more | 2,293 |
+| of these make less than a twentieth of what they could | **1,251** |
+| of these have coin for less than a tenth of a week of full work | **724** |
+| of these owe nobody anything | 635 |
+| their firm has as much lying free as would start them | 268 (94 of 169 that are warm, 174 of 555 that are cold) |
+
+So more than half of all works that could run at a profit stand still, and more than half of those for want of a first few pounds. The middle one of the warm ones needs 16 pounds for a week at full pace, and one to put a little in the window, which is how a works that has sold nothing begins again (`week.rs wanted`).
+
+**The circle.** A works without coin cannot buy the first cart of stuff, so it makes nothing, so it sells nothing, so it has no coin. Nobody breaks it:
+
+* *Its firm* helped only if a pound or more was lacking, by what the works lays out while it stands still. Mended: from a twentieth of that on (`month.rs hand_up`).
+* *Its firm has none either:* 75 warm and 381 cold ones. **Nobody lends to them, though they owe nothing and a run would pay.** In life a merchant put out stuff on trust to whoever had a workshop and buyers, and a bank lent on goods that were as good as sold. Not looked into yet: `cost/src/trust.rs` (`let_have`, `takes_word`), and what a bank asks before it lends to a works that has sold nothing lately.
+* *Somebody who takes it over* comes once in some years, since what is asked for a cold works falls by four tenths a year.
+
+**What to try next:** stuff on trust for a works whose price pays a run, for as much as its first sales would bring, by whoever sells that stuff; it is paid back from the first sales. It is the least change, it is what was usual, and it needs no new kind of loan.
