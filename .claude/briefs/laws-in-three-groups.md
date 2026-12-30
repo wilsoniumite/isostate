@@ -10,3 +10,7 @@ Stella: "taxes shouldn't be absolute like that. You should be able to set a tax 
 6. A government that takes in too little lives on its chest and on loans before it ends (`state/treasury.rs stand`), and the reason told names the laws.
 
 Her country of 1918 as a trial: `D:/WS/isostate-work/scratch/gov-1920`, `away/1917.world`, `law.toml`; with both laws the government ended in September 1918 and 15 to 20 banks failed in 1919, without the second 4.
+
+**Done in 0.18.25** (30 December, at night): the page in three groups; the tax mix as four laws `tax_sales`, `tax_rent`, `tax_pay`, `tax_works` (1, but for "all of it"); the answers of everything that moves money as buttons; the line on top (5, without what a button would become). Only the proportions of the four count, since all rise and fall in step (`state/sums.rs level`), and beside each stands what it takes today. A game keeps its own facts, so older games show the one question they were begun with.
+
+**Still to do:** what is left over as a law of its own, with `land_rent` going into it and "all of it" for the rent of land (4, 1); schools, sick and roads in the same three words "each, those who use it, everybody" (2); what a button would become (5); a government that lives on its chest and on loans before it ends, and says which laws it ended by (6). With all four at "no tax" it ends within the year without a word of warning.

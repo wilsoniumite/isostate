@@ -45,57 +45,126 @@ wikipedia = "Land value tax"
   mark = "worked_out"
   source = "One is what the words mean. Henry George's proposal of 1879."
 
-# The numbers are rates, and also say how the burden is shared: whoever needs more or less
-# than they bring in raises or lowers all four in step.
+# Four taxes make a mix. The numbers say how the burden is shared: whoever needs more or less than they bring in raises
+# or lowers all four in step (`state/sums.rs level`), so twice of each is the same as once of each.
+# The four were one question until 0.18.24, and a game that was begun before keeps that one with its own facts.
 [[law]]
-key = "taxes"
-wikipedia = "History of taxation in the United Kingdom"
+key = "tax_sales"
+wikipedia = "Excise"
 
   [[law.answers]]
-  key = "what_is_bought"
-  effects = [
-    { what = "law.tax.sales", to = 0.07 },
-    { what = "law.tax.rent", to = 0.10 },
-    { what = "law.tax.pay", to = 0.0 },
-    { what = "law.tax.works", to = 0.0 },
-  ]
+  key = "middle"
+  effects = [{ what = "law.tax.sales", to = 0.07 }]
   mark = "unchecked"
-  source = "From memory of Britain about 1750: some 5 million pounds a year of excise and customs on some 70 million of spending, and a land tax of some 2 million on 20 million of rents."
+  source = "From memory of Britain about 1750: some 5 million pounds a year of excise and customs on some 70 million of spending. They were most of what the state took until after 1842."
 
   [[law.answers]]
-  key = "pay"
+  key = "low"
+  effects = [{ what = "law.tax.sales", to = 0.035 }]
+  mark = "chosen"
+  source = "Half of the usual."
+
+  [[law.answers]]
+  key = "high"
+  effects = [{ what = "law.tax.sales", to = 0.14 }]
+  mark = "chosen"
+  source = "Twice the usual."
+
+  [[law.answers]]
+  key = "none"
+  effects = [{ what = "law.tax.sales", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the word means."
+
+[[law]]
+key = "tax_rent"
+wikipedia = "Land Tax (England)"
+
+  [[law.answers]]
+  key = "middle"
+  effects = [{ what = "law.tax.rent", to = 0.1 }]
+  mark = "unchecked"
+  source = "From memory of Britain about 1750: a land tax of some 2 million pounds a year on 20 million of rents."
+
+  [[law.answers]]
+  key = "low"
   year = 1842
-  effects = [
-    { what = "law.tax.sales", to = 0.05 },
-    { what = "law.tax.rent", to = 0.05 },
-    { what = "law.tax.pay", to = 0.04 },
-    { what = "law.tax.works", to = 0.04 },
-  ]
+  effects = [{ what = "law.tax.rent", to = 0.05 }]
   mark = "chosen"
-  source = "Year from memory: Peel's income tax of 1842, sevenpence in the pound (0.03) on incomes over 150 pounds. The rates are a guess at the usual of the hundred years after it, without the wars, which the game leaves out."
+  source = "From memory: the land tax was fixed in 1798 and weighed less with every year of rising rents. The year is that of the income tax, which took its place."
 
   [[law.answers]]
-  key = "what_works_earn"
+  key = "high"
   year = 1965
-  effects = [
-    { what = "law.tax.sales", to = 0.10 },
-    { what = "law.tax.rent", to = 0.25 },
-    { what = "law.tax.pay", to = 0.22 },
-    { what = "law.tax.works", to = 0.30 },
-  ]
+  effects = [{ what = "law.tax.rent", to = 0.2 }]
   mark = "chosen"
-  source = "Year from memory: the corporation tax of 1965. The rates are rough means of the sixty years after it."
+  source = "A rough mean of the sixty years after 1965, held against the other three."
 
   [[law.answers]]
-  key = "rent"
-  effects = [
-    { what = "law.tax.sales", to = 0.0 },
-    { what = "law.tax.rent", to = 0.50 },
-    { what = "law.tax.pay", to = 0.0 },
-    { what = "law.tax.works", to = 0.0 },
-  ]
+  key = "none"
+  effects = [{ what = "law.tax.rent", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the word means."
+
+[[law]]
+key = "tax_pay"
+wikipedia = "Income tax"
+
+  [[law.answers]]
+  key = "none"
+  effects = [{ what = "law.tax.pay", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the word means."
+
+  [[law.answers]]
+  key = "low"
+  year = 1842
+  effects = [{ what = "law.tax.pay", to = 0.04 }]
   mark = "chosen"
-  source = "The single tax on land that Henry George asked for. It was never the law, so the player has to choose it. Half is a guess."
+  source = "Year from memory: Peel's income tax of 1842, sevenpence in the pound (0.03) on incomes over 150 pounds. The rate is a guess at the usual of the hundred years after it, without the wars, which the game leaves out."
+
+  [[law.answers]]
+  key = "middle"
+  year = 1965
+  effects = [{ what = "law.tax.pay", to = 0.15 }]
+  mark = "chosen"
+  source = "A rough mean of the sixty years after 1965, held against the other three."
+
+  [[law.answers]]
+  key = "high"
+  effects = [{ what = "law.tax.pay", to = 0.3 }]
+  mark = "chosen"
+  source = "Twice the usual."
+
+[[law]]
+key = "tax_works"
+wikipedia = "Corporate tax"
+
+  [[law.answers]]
+  key = "none"
+  effects = [{ what = "law.tax.works", to = 0.0 }]
+  mark = "worked_out"
+  source = "Nought is what the word means."
+
+  [[law.answers]]
+  key = "low"
+  year = 1842
+  effects = [{ what = "law.tax.works", to = 0.04 }]
+  mark = "chosen"
+  source = "From memory: the income tax of 1842 was laid on what trades earned as well."
+
+  [[law.answers]]
+  key = "middle"
+  year = 1965
+  effects = [{ what = "law.tax.works", to = 0.2 }]
+  mark = "chosen"
+  source = "Year from memory: the corporation tax of 1965. A rough mean of the sixty years after it, held against the other three."
+
+  [[law.answers]]
+  key = "high"
+  effects = [{ what = "law.tax.works", to = 0.4 }]
+  mark = "chosen"
+  source = "Twice the usual."
 
 # ---------------------------------------------------------------- the poor, the old, the sick
 

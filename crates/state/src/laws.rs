@@ -135,21 +135,21 @@ impl Book {
     pub fn open(look: &Look) -> Book {
         let mut book = Book::default();
         book.follow(look);
-        if look.given(&LAWS_MOVE) < 0.5 { return book; }
-        for (law, l) in look.facts.laws.iter() {
-            let came = (0..l.answers.len()).filter_map(|a| Some((Self::day_of(look, law, a)?, a))).filter(|c| c.0 <= look.day).max();
-            // What nobody has changed is as old as the calendar.
-            match came {
-                Some((since, answer)) => (book.lines[law].answer, book.lines[law].since) = (answer as u8, since),
-                None => book.lines[law].since = look.day.min(Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1),
-            }
-        }
         book
     }
 
-    /// One line for each question in the facts.
+    /// One line for each question in the facts, also for those that are newer than the game: the last answer whose day has come.
     fn follow(&mut self, look: &Look) {
-        for _ in self.lines.len()..look.facts.laws.len() { self.lines.add(Standing { since: look.day, ..Standing::default() }); }
+        for n in self.lines.len()..look.facts.laws.len() {
+            let law = LawId(n as u32);
+            // What nobody has changed is as old as the calendar.
+            let mut line = Standing { since: look.day.min(Day::of(calendar::FIRST_YEAR, Month(0), 1) - 1), ..Standing::default() };
+            if look.given(&LAWS_MOVE) >= 0.5 {
+                let came = (0..look.facts.laws[law].answers.len()).filter_map(|a| Some((Self::day_of(look, law, a)?, a))).filter(|c| c.0 <= look.day).max();
+                if let Some((since, answer)) = came { (line.answer, line.since) = (answer as u8, since); }
+            }
+            self.lines.add(line);
+        }
     }
 
     /// The day on which an answer comes into force by itself.

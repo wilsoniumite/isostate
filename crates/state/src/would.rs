@@ -187,7 +187,7 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
         for i in 0..KINDS { pays[i] += all * kinds[i].heads / heads - kinds[i].rents * share; }
         moves += all;
     }
-    if about("law.tax.sales") {
+    if look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax.")) {
         // The same money, raised in this way.
         let need = crate::treasury::needs(s, look, &then);
         for i in 0..KINDS { pays[i] -= need * bears[i]; }

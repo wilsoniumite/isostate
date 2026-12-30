@@ -460,7 +460,10 @@ impl Part for State {
 
     fn post(&self, night: &Night, board: &mut Board) {
         board.laws = self.book.lines(|law| order::kept(self, night, board, law));
-        put_laws(&mut board.effects.region, self.book.posted(night.facts));
+        let mut laws = self.book.posted(night.facts);
+        // How high the four taxes stand together: each takes its part in the mix times this.
+        if self.stands { laws.push((board::TAX_LEVEL.to_string(), None, board::Change::To(self.level))); }
+        put_laws(&mut board.effects.region, laws);
         board.effects.towns.grow_to(self.councils.len(), Vec::new());
         // What nobody upholds in a town stands on its own page, which is read before that of the region.
         for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], if self.book.forced { Vec::new() } else { order::posted(&c.order, night.facts) }); }

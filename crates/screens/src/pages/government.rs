@@ -64,32 +64,88 @@ fn upheld(c: &Ctx, line: &board::LawLine) -> Option<El<Act>> {
     (line.kept < 0.995).then(|| term(word(), TextLook::Bad, tip("law.kept")))
 }
 
+/// What a law is about: what comes in, what goes out, or what people may do.
+#[derive(Clone, Copy, PartialEq)]
+enum About { MoneyIn, MoneyOut, Rules }
+
+fn about(l: &facts::Law) -> About {
+    const TAX: &str = "law.tax.";
+    const PAID: [&str; 8] = ["law.rent_to_all", "law.relief.to", "law.relief", "law.pension", "law.care_paid", "law.school_paid", "law.university_paid", "law.roads"];
+    let sets = |is: &dyn Fn(&str) -> bool| l.answers.iter().flat_map(|a| &a.effects).any(|e| is(&e.what));
+    if sets(&|w| w.starts_with(TAX)) { About::MoneyIn } else if sets(&|w| PAID.contains(&w)) { About::MoneyOut } else { About::Rules }
+}
+
 fn laws(c: &Ctx) -> El<Act> {
     let heads = heads(c);
-    let rows = c.facts().laws.iter().map(|(id, l)| {
-        let line = c.board().laws.get(id).cloned().unwrap_or_default();
-        let now = answer_word(c, id, line.answer as usize);
-        // The answer that most would gain by, if it is not the one in force.
-        let best = line.would.iter().enumerate().filter(|(n, _)| *n != line.answer as usize).map(|(n, w)| (sides(w, &heads), n)).max_by(|a, b| (a.0[0] - a.0[1]).total_cmp(&(b.0[0] - b.0[1])));
-        let wanted = best.filter(|b| b.0[0] > b.0[1]);
-        let head = column(1.0, vec![
-            row(8.0, vec![
-                pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
-                fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
-                faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
-            ]),
-            row(8.0, vec![
-                El::Text { text: c.w(&now.0), look: if line.kept > 0.005 { TextLook::Good } else { TextLook::Faint } },
-                upheld(c, &line).unwrap_or(El::Nothing),
-                spring(),
-                wanted.map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share))), TextLook::Faint, tip("law.wanted").title(Arg::Phrase(answer_word(c, id, n))).number(s[0], Unit::Share))),
-            ]),
-        ]);
-        fold(&format!("law {}", l.name), head, false, answers(c, id, &line, &heads))
-    });
-    let mut out = vec![forced(c)];
-    out.extend(rows);
-    column(4.0, out)
+    let mut out = vec![balance(c), forced(c)];
+    for (group, word) in [(About::MoneyIn, "laws.money_in"), (About::MoneyOut, "laws.money_out"), (About::Rules, "laws.rules")] {
+        out.push(term(c.w(word), TextLook::Heading, tip(word)));
+        out.extend(c.facts().laws.iter().filter(|(_, l)| about(l) == group).map(|(id, l)| if group != About::Rules { by_buttons(c, id, l, &heads) } else { question(c, id, l, &heads) }));
+    }
+    column(6.0, out)
+}
+
+/// What the government takes in and pays out in a year, and what is left of it.
+fn balance(c: &Ctx) -> El<Act> {
+    let t = &c.board().treasury;
+    if t.seat.is_none() { return El::Nothing; }
+    let took = t.took.iter().map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
+    let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
+    let one = |word: &'static str, much: f64, look: TextLook| column(0.0, vec![term(c.w(word), TextLook::Faint, tip(word)), El::Text { text: c.num(much, Unit::PoundsAYear), look }]);
+    let left = took - spent;
+    row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < 0.0 { TextLook::Bad } else { TextLook::Good }))])
+}
+
+/// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix, and beside its name stands what it takes of a pound today.
+fn by_buttons(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) -> El<Act> {
+    let line = c.board().laws.get(id).cloned().unwrap_or_default();
+    let now = line.answer as usize;
+    let mut order: Vec<usize> = (0..l.answers.len()).collect();
+    let part = |n: usize| l.answers.get(n).and_then(|a| a.effects.first()?.to).unwrap_or(0.0);
+    let is_mix = about(l) == About::MoneyIn && l.answers.iter().all(|a| a.effects.len() == 1);
+    // From the least to the most, whichever of them history began with.
+    if is_mix { order.sort_by(|a, b| part(*a).total_cmp(&part(*b))); }
+    let level = c.board().effects.to(None, board::TAX_LEVEL, None).filter(|_| is_mix);
+    let beside = match level {
+        Some(x) => term(c.num(part(now) * x, Unit::Share), TextLook::Number, tip("laws.takes")),
+        None => wanted(c, id, &line, heads),
+    };
+    let name = format!("law {}", l.name);
+    column(3.0, vec![
+        row(8.0, vec![
+            pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
+            fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
+            upheld(c, &line).unwrap_or(El::Nothing),
+            beside,
+        ]),
+        choices(&format!("{name} answers"), order.into_iter().map(|n| (c.w(&answer_word(c, id, n).0), Act::Edit(EditWhat::Law { law: id, answer: n as u8 }), n == now)).collect()),
+        fold(&name, faint(c.w("laws.who_gains")), false, answers(c, id, &line, heads)),
+    ])
+}
+
+/// The answer that most would gain by, if it is not the one in force.
+fn wanted(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> El<Act> {
+    let best = line.would.iter().enumerate().filter(|(n, _)| *n != line.answer as usize).map(|(n, w)| (sides(w, heads), n)).max_by(|a, b| (a.0[0] - a.0[1]).total_cmp(&(b.0[0] - b.0[1])));
+    best.filter(|b| b.0[0] > b.0[1]).map_or(El::Nothing, |(s, n)| term(c.say(&Said::new("law.wanted").with(Arg::Number(s[0], Unit::Share))), TextLook::Faint, tip("law.wanted").title(Arg::Phrase(answer_word(c, id, n))).number(s[0], Unit::Share)))
+}
+
+fn question(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) -> El<Act> {
+    let line = c.board().laws.get(id).cloned().unwrap_or_default();
+    let now = answer_word(c, id, line.answer as usize);
+    let head = column(1.0, vec![
+        row(8.0, vec![
+            pictured::of(c, Thing::Law(id)).map_or(El::Nothing, |icon| pictured::plain(icon, 20.0)),
+            fill(term(c.w(&format!("law.{}", l.name)), TextLook::Body, tip(format!("law.{}", l.name)).web(&l.wikipedia))),
+            faint(if line.since > Day::FIRST { line.since.year().to_string() } else { String::new() }),
+        ]),
+        row(8.0, vec![
+            El::Text { text: c.w(&now.0), look: if line.kept > 0.005 { TextLook::Good } else { TextLook::Faint } },
+            upheld(c, &line).unwrap_or(El::Nothing),
+            spring(),
+            wanted(c, id, &line, heads),
+        ]),
+    ]);
+    fold(&format!("law {}", l.name), head, false, answers(c, id, &line, heads))
 }
 
 /// Whether laws go as far as somebody upholds them, or hold in any case.

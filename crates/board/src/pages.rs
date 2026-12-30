@@ -1867,6 +1867,9 @@ pub struct LawLine {
     pub loose: Vec<TownId>,
 }
 
+/// Among the effects of the laws: by how much the four taxes stand above or below the numbers that the laws give them, all in step.
+pub const TAX_LEVEL: &str = "law.tax.level";
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct TreasuryLine {
     pub coin: Coin,
