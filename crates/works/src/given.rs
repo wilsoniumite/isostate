@@ -224,6 +224,10 @@ base::givens! { pub GIVENS:
     LEAST_DEEP = 2.0, "metres", Chosen, "a man deep, so that he can throw it out";
     /// A bed that lies no deeper than this can be seen where a stream or a cart has cut into it.
     AT_THE_TOP = 5.0, "metres", Chosen, "a guess: the bank of a brook";
+    /// Years until a hole in which nobody digs any more is filled with rubbish and ashes, and its fence is gone.
+    FILLED_YEARS = 10.0, "years", Chosen, "a guess: towns filled theirs within a decade or two, for the ground or for want of a tip";
+    /// The part of all that a tonne costs from which on the ground under a pit is worth a look round for another place.
+    GROUND_TELLS = 0.1, "share", Chosen, "a guess: below it nobody would notice";
     /// Cubic metres of hole from which the villages' own pits are fenced, and count as ground
     /// that is good for nothing else.
     FENCED_FROM = 1000.0, "cubic metres", Chosen, "a guess: as large as a house, too large to be ploughed round";

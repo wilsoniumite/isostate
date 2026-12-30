@@ -19,7 +19,7 @@ use crate::tag;
 use base::*;
 use board::{Call, CommonLine, Done, Look, Tray};
 use facts::load::suits;
-use land::{GroundAct, GroundDone, Refused, SiteUse};
+use land::{GroundAct, GroundDone, Refused, SiteUse, Use};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 
@@ -64,6 +64,9 @@ fn by_hand(look: &Look, lode: &Working) -> Option<f64> {
     ways.map(|r| r.hours.iter().map(|h| h.hours).sum::<f64>() / (r.makes[0].1 * mine::tonnes(look, good)).max(1e-12)).min_by(f64::total_cmp)
 }
 
+/// What an hour of digging costs in a town.
+fn an_hour(look: &Look, town: TownId) -> f64 { look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).map_or(0.0, |t| cost::wage(look, town, t.0)) }
+
 /// Spots at which a bed might come to the surface: just inside its corners, and its middle.
 pub fn spots(look: &Look, bed: BedId) -> Vec<Spot> {
     let Some(lode) = look.land.beds.get(bed) else { return Vec::new() };
@@ -83,6 +86,21 @@ pub fn owner(look: &Look, at: Spot) -> Party {
     tract.held.iter().filter(|h| h.holder != Party::Nobody).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map_or(Party::Nobody, |h| h.holder)
 }
 
+/// Pounds a year for a square metre at a spot: what the town asks in its middle, less and less towards its edge, and beyond that what its edge costs.
+fn rent_at(look: &Look, town: TownId, at: Spot) -> f64 {
+    let Some(t) = look.board.towns.get(town) else { return 0.0 };
+    let [middle, edge] = t.ground.map(|p| p.to_f64().max(1.0e-9));
+    let far = t.middle.far(at) / maths::sqrt(t.built_m2.max(1) as f64 / maths::PI);
+    if middle <= edge { edge } else { middle * maths::pow(edge / middle, far.min(1.0)) }
+}
+
+/// Pounds that a tonne costs in ground where one begins to dig: a hole takes the more of it the shallower it is, and nobody can build there afterwards.
+fn ground_for_a_tonne(look: &Look, town: TownId, at: Spot, lode: &Working) -> f64 {
+    let solid = look.facts.ores[look.land.beds[lode.bed].bed.ore].density.max(1.0);
+    let m2 = 3.0 / (lode.depth_m as f64).max(look.given(&LEAST_DEEP)) / solid;
+    m2 * rent_at(look, town, at) / look.given(&cost::WAITING).max(0.01)
+}
+
 /// Which of the pits are whose, by their places in the list. A town has some eighty that it digs in and thousands that it has left, and asks for its own only.
 struct Pits(Vec<Vec<usize>>);
 
@@ -99,7 +117,12 @@ impl Works {
     /// and by how far down it has got, among all outcrops that a spade is enough for. `market_of` says
     /// where a spot sells.
     pub(crate) fn best_common(look: &Look, dug: &Workings, good: GoodId, town: TownId, beds: &[(BedId, Vec<Spot>)], cart: &(dyn Fn(Spot) -> Option<f64> + Sync)) -> Option<Common> {
-        let an_hour = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&facts::Task::Hauling)).map_or(0.0, |t| cost::wage(look, town, t.0));
+        Works::best_and_its_sum(look, dug, good, town, beds, cart).map(|b| b.1)
+    }
+
+    /// The same, with pounds for a tonne from there.
+    fn best_and_its_sum(look: &Look, dug: &Workings, good: GoodId, town: TownId, beds: &[(BedId, Vec<Spot>)], cart: &(dyn Fn(Spot) -> Option<f64> + Sync)) -> Option<(f64, Common)> {
+        let an_hour = an_hour(look, town);
         let of_it: Vec<(BedId, Spot)> = beds.iter().filter(|(bed, _)| look.facts.ores[look.land.beds[*bed].bed.ore].good == good).flat_map(|(bed, spots)| spots.iter().map(move |s| (*bed, *s))).collect();
         // Thousands of outcrops and heaps, once a month for each town: on that day all others waited for this one search.
         let each: Vec<_> = of_it
@@ -108,16 +131,27 @@ impl Works {
             .filter_map(|(bed, at)| {
                 let cart = cart(at)?;
                 let lode = mine::next_ore(look, bed, at, dug.near(look, bed, at))?;
-                // A bed in the hills and a heap behind the town are held against each other by one sum: the cart, and the hours.
+                // A bed in the hills and a heap behind the town are held against each other by one sum: the cart, the hours, and the ground that the hole takes. Nobody loses any by carting off a heap.
                 let dig = by_hand(look, &lode)? * an_hour;
-                Some((cart + dig, cart, bed, at, Working { open: true, ..lode }))
+                let ground = if look.land.beds[bed].heap.is_some() { 0.0 } else { ground_for_a_tonne(look, town, at, &lode) };
+                Some((cart + dig + ground, cart, bed, at, Working { open: true, ..lode }))
             })
             .collect();
         let one = each
             .into_iter()
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.cmp(&b.3)))?;
-        let (_, cart, bed, at, lode) = one;
-        Some(Common { town, good, bed, at, lode, cart, owner: whose(look, bed, at), site: None, left: false })
+        let (sum, cart, bed, at, lode) = one;
+        Some((sum, Common { town, good, bed, at, lode, cart, owner: whose(look, bed, at), site: None, left: false }))
+    }
+
+    /// Would the villages do better to leave a pit of theirs to those who want to build, and dig at the best other place? What its whole yard would bring in rent is shared among the tonnes that come out of it in a year.
+    fn ground_is_too_dear(look: &Look, c: &Common, cart: &dyn Fn(Spot) -> Option<f64>, best: impl Fn() -> Option<(f64, Common)>) -> bool {
+        let Some(yard) = c.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()) else { return false };
+        let a_year = c.lode.dug_t / look.day.years_since(yard.since).max(1.0);
+        let ground = yard.edge.area_m2() * rent_at(look, c.town, c.at) / a_year.max(1.0);
+        let Some(rest) = cart(c.at).zip(by_hand(look, &c.lode)).map(|(cart, hours)| cart + hours * an_hour(look, c.town)) else { return false };
+        if ground < (ground + rest) * look.given(&GROUND_TELLS) { return false; }
+        best().is_some_and(|(sum, b)| (b.bed, b.at) != (c.bed, c.at) && sum < ground + rest)
     }
 
     /// Goes over the places of one town: what has been dug too deep is left, and what is
@@ -141,9 +175,11 @@ impl Works {
             let find = |all: &[Common], pits: &Pits, is_it: &dyn Fn(&Common) -> bool| pits.0[town.index()].iter().copied().find(|n| is_it(&all[*n]));
             let now = find(&self.commons, pits, &|c| c.good == good && !c.left && old(c.bed) == in_heaps);
             if let Some(n) = now {
+                // A town grows round its pits, and one day the ground under one is worth more than what comes out of it.
+                let moves = Works::ground_is_too_dear(look, &self.commons[n], &cart, || Works::best_and_its_sum(look, &dug, good, town, beds, &cart));
                 let c = &mut self.commons[n];
                 let next = mine::next_ore(look, c.bed, c.at, dug.near(look, c.bed, c.at)).filter(|l| by_hand(look, l).is_some());
-                if let Some(next) = next.filter(|_| cart(c.at).is_some()) {
+                if let Some(next) = next.filter(|_| !moves && cart(c.at).is_some()) {
                     c.lode = Working { dug_t: c.lode.dug_t, hole_m3: c.lode.hole_m3, tip_m3: c.lode.tip_m3, open: true, ..next };
                     c.cart = cart(c.at).unwrap_or(c.cart);
                     c.owner = whose(look, c.bed, c.at);
@@ -194,6 +230,12 @@ impl Works {
             if !look.turn(key, 365, "a fence round the pits") { continue; }
             let wants = mine::takes_m2(&c.lode, look);
             let who = (Party::Nobody, tag::of(tag::COMMON, n));
+            if c.left && c.site.is_some() {
+                // The villages dig elsewhere. Some year the hole is full of rubbish, and whoever wants to build may build there.
+                let filled = look.chance.who(key).why("the hole is filled").nth(i64::from(look.day.year())).unit() < 1.0 / look.given(&FILLED_YEARS).max(1.0);
+                if let Some(site) = c.site.filter(|s| filled && look.land.sites.get(*s).is_some_and(|s| s.gone.is_none())) { tray.ground(who.0, who.1, GroundAct::Leave { site, to: (Use::Idle, c.owner) }); }
+                continue;
+            }
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {
                 Some((site, s)) => {
                     let has = s.edge.area_m2().max(1.0);

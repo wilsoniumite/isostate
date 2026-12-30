@@ -40,9 +40,11 @@ impl Works {
         }
         w.mends.clear();
         w.for_sale = None;
-        if let Some(site) = w.site.take() {
-            tray.ground(who, 0, GroundAct::Leave { site, to: (Use::Idle, to.unwrap_or(Party::Nobody)) });
-        }
+        // One that has grown over its first yard has a second beside it, and a mill its pond, and it knows by heart only the first. Every other was once left to its firm and then to the council, fence and all: in a country
+        // of 1836 nine hundred yards stood in and about the towns with nothing in them, 640 hectares, and nobody could build there.
+        let first = w.site.take();
+        let others = look.land.sites.iter().filter(|(id, s)| s.gone.is_none() && s.holder == who && Some(*id) != first).map(|(id, _)| id);
+        for site in first.into_iter().chain(others) { tray.ground(who, 0, GroundAct::Leave { site, to: (Use::Idle, to.unwrap_or(Party::Nobody)) }); }
         let was = w.state;
         w.change(WorksState::Gone, look.day);
         (w.purse, w.store) = (None, None);
