@@ -28,6 +28,10 @@ iso-run opened FOLDER: opens the folder of a kept game and only reads in it. It 
                       there were, and writes a line of counts for it into vitals.csv
   --put-away YEAR,..  the same states as YEAR.world, for `--take-up` with `--game FOLDER`
 
+iso-run opened FOLDER --play DAYS: goes on with it as the game itself does when a player opens it, for so many days, and
+leaves it. That writes into the folder, so give it a copy; it refuses one where the game keeps its own. For seeing before a
+version is given out whether games of earlier ones go on in it.
+
 A figure file holds rows of 24 bytes: kind of place, three numbers of it (all u32), year (i32; the month, 1 to 12, in the
 upper half where it is one of a month), value (f32). Kinds: 0 region, 1 town, 2 tract, 3 link, 4 works, 5 group, 6 bank,
 7 bed, 8 ware, 9 town and ware, 10 town and idea, 11 idea, 12 from, to, ware, 13 town and living, 14 group and want.
@@ -59,6 +63,7 @@ fn bad(e: impl std::fmt::Display) -> String { e.to_string() }
 
 fn run(args: &mut super::args::Args) -> Result<(), String> {
     let folder = PathBuf::from(args.next().ok_or("which game? The folder of one")?);
+    if let Some(days) = args.text("play")? { args.done()?; return play(&folder, days.parse().map_err(bad)?); }
     let out = PathBuf::from(args.text("out")?.ok_or("--out FOLDER is wanted")?);
     let (record, facts) = (args.flag("record"), args.flag("facts"));
     let days = |t: Option<String>, g: &Opened| -> Result<Vec<(String, Day)>, String> {
@@ -93,6 +98,21 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let first = first_prices(&g.world(first).map_err(bad)?, &g.game.facts);
         for (name, day) in away { put_away(&g.world(day).map_err(bad)?, &first, &out.join(format!("{name}.world")))?; }
     }
+    Ok(())
+}
+
+fn play(folder: &Path, days: i32) -> Result<(), String> {
+    use super::view::{run_to, wait};
+    let whole = std::fs::canonicalize(folder).map_err(bad)?;
+    if whole.starts_with(std::fs::canonicalize(game::Shelf::usual().folder).unwrap_or_default()) && !game::Shelf::usual().folder.as_os_str().is_empty() { return Err("that is where the game keeps its own: take a copy".to_string()); }
+    let player = game::Player::load(folder).map_err(bad)?;
+    let there = wait(&player, "the kept day", |p| p.sight())?;
+    println!("opened on {}, {} towns", super::names::written(there.day), there.board.towns_alive().count());
+    let end = there.day + days;
+    run_to(&player, end)?;
+    let then = wait(&player, "the last day", |p| p.sight().filter(|s| s.day >= end))?;
+    println!("went on to {}, {} towns", super::names::written(then.day), then.board.towns_alive().count());
+    player.end();
     Ok(())
 }
 
