@@ -32,6 +32,8 @@ Stella had played 0.18.8 from 1750 to 1836, on the middle lands of Planet 1: "th
 
 So: speed until the allowance is used up, with long lives beside it at night; the review of the plan, short, with her; the review of the architecture with those lives in hand; refactors one at a time, each held against the dozen; and only then her large playtest.
 
+**The first evidence is there:** what an old country waits for, and what grows in it while its people do not (`.claude/reports/day-30-dec/for-the-architecture-review.md`).
+
 **What there is for it.** `iso-run worlds` has the worlds. `iso-run run --stopwatch` names the slowest days, what each waited for, and the longest single piece of every step. `tools/weigh.py` holds two programs together. What is missing: laws as part of a world's words, a list of the dozen, and one command that lives all of them.
 
 ## Where we are
