@@ -2206,6 +2206,7 @@
 # ------------------------------------------------------------------ what's new
 
 "new.version" = "Version"
+"new.sold_out" = "Works that sell out look at what their town would buy, and make more."
 "new.first_weeks" = "Sound works that stood still for want of a few pounds can ask their town for the coin to begin again."
 "new.buyers" = "Founders and builders now ask what so much of it would fetch, and what it would cost to buy so much. And the mine comes before the works."
 "new.by_products" = "Founders no longer plan giant works on by-products that nobody would buy."
