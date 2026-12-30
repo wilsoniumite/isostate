@@ -19,4 +19,6 @@ Her country of 1918 as a trial: `D:/WS/isostate-work/scratch/gov-1920`, `away/19
 * Land cannot be hidden, and nobody works it less because its rent is taxed: a rate on it brings in all of what it asks for, up to all of the rent (`sums.rs Laid::open`). Before, two thirds of a full tax on it would have vanished as with pay.
 * A fault: the pot lay in the chest and was counted as the government's own, so it paid its clerks from what belonged to everybody (`treasury.rs keep_house`).
 
-**Still to do:** left over to pay off debts first (4); schools, sick and roads in the same three words "each, those who use it, everybody" (2); what a button would become (5); a government that lives on its chest and on loans before it ends, and says which laws it ended by (6). With all four at "no tax" it ends within the year without a word of warning.
+**Done in 0.18.27:** a government that takes in nothing lives on its chest first, and the news and the page name the laws (6): `treasury.rs stand, by_law, laws_behind`. In 1751, with all taxes taken away in January: before, it ended within five weeks with 1,196 pounds in its chest; now it is told of in April and ends in the summer of the next year, when the chest is empty.
+
+**Still to do:** left over to pay off debts first (4); schools, sick and roads in the same three words "each, those who use it, everybody" (2); what a button would become, before it is pressed (5).

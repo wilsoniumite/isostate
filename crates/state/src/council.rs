@@ -312,7 +312,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     build::start_its_own(&mut c.hall, look, tray);
     show(c, look, t, force, &reach);
     let short = c.hall.cut > 0;
-    if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut); }
+    if short && !c.short { crate::treasury::tell_short(look, tray, Some(t), c.hall.cut, None); }
     c.short = short;
 }
 

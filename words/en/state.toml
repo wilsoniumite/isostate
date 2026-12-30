@@ -83,6 +83,8 @@
 "state.council.ends" = "{0} gives up its council"
 "state.because.can_pay" = "There is enough to tax to pay its clerks"
 "state.because.cannot_pay" = "There is not enough to tax to pay its clerks"
+"state.because.nothing_taxed" = "The laws tax nothing"
+"state.because.given_away" = "The laws tax only the rent of land, and give all of that away"
 "state.because.no_clerks" = "It could pay its clerks, but for a year nobody has worked at its desks"
 "state.because.seat_gone" = "The town it sat in is gone"
 

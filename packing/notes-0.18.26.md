@@ -7,7 +7,7 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 ## What is new since 0.18.25
 
 * **What is left over** is a law of its own. As before it lowers all taxes, or it goes to everybody by head. Then each tax stands as high as its button says, clerks, judges, debts and promises are paid first, and in a bad year less is handed out before anything else is cut.
-* **All of the rent of land** can be taxed. With what is left over going to everybody, that is what the law "Who receives the rent of the land" did before, but the government no longer falls over it: it used to give the rent away first and then had nothing to pay its judges with. It is still a hard blow: whoever lived by selling to landowners loses his customers overnight, and in a trial in 1921 four times as many went hungry as without it.
+* **All of the rent of land** can be taxed. With what is left over going to everybody, that is what the law "Who receives the rent of the land" did before, but the government no longer falls over it: it used to give the rent away first and then had nothing to pay its judges with.
 * A tax on the rent of land brings in all it asks for. Nobody can hide a field.
 * The money that belongs to everybody is kept apart in the treasury. The government used to pay its clerks from it.
 * A game that was begun before 0.18.25 keeps the laws it was begun with.

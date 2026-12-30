@@ -89,11 +89,20 @@ fn laws(c: &Ctx) -> El<Act> {
 fn balance(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
     if t.seat.is_none() { return El::Nothing; }
-    let took = t.took.iter().map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
+    // What is borrowed has not been taken in.
+    let took = t.took.iter().filter(|x| why(&x.0) != "lent").map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
     let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
     let one = |word: &'static str, much: f64, look: TextLook| column(0.0, vec![term(c.w(word), TextLook::Faint, tip(word)), El::Text { text: c.num(much, Unit::PoundsAYear), look }]);
     let left = took - spent;
-    row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < 0.0 { TextLook::Bad } else { TextLook::Good }))])
+    let sums = row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < 0.0 { TextLook::Bad } else { TextLook::Good }))]);
+    // These are the figures of a year. That from today on nothing will come in they say only when it is too late.
+    let laid: f64 = ["law.tax.pay", "law.tax.rent", "law.tax.sales", "law.tax.works"].iter().filter_map(|w| c.board().effects.to(None, w, None)).sum();
+    if laid <= 0.0 { return column(3.0, vec![sums, term(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
+    // Whoever spends more than he takes in is told how long that can go on.
+    const FAR_OFF: f64 = 3.0;
+    let lasts = t.coin.to_f64() / (-left).max(1e-9);
+    if left >= 0.0 || lasts > FAR_OFF { return sums; }
+    column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 
 /// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix, and beside its name stands what it takes of a pound today.

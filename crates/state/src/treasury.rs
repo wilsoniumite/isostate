@@ -51,7 +51,8 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     }
     s.hall.to_market(look, tray, &s.sums);
     s.hall.work(look, tray, &[]);
-    borrow(s, look, tray);
+    // Nobody lends on taxes that no law lays.
+    if by_law(force).is_none() { borrow(s, look, tray); }
     mint(s, look, tray, sent);
 }
 
@@ -94,7 +95,9 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     } else if s.stands {
         let empty = s.clerks_there() < A_FEW;
         s.empty = if empty { s.empty.or(Some(look.day)) } else { None };
-        could > least / 2.0 && s.empty.is_none_or(|d| look.day.years_since(d) < 1.0)
+        // Whoever takes in nothing lives on what lies in his chest, as long as it pays his house for another month.
+        let lives_on = s.hall.at_hand(look) > (s.hall.need / 12.0).max(least / 12.0);
+        (could > least / 2.0 || lives_on) && s.empty.is_none_or(|d| look.day.years_since(d) < 1.0)
     } else {
         could > least && called_for(s, look, tray, town)
     };
@@ -109,12 +112,26 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     tray.tell(Happening {
         day: look.day,
         what: What::LawChanged,
-        of: vec![Thing::Town(town)],
+        of: std::iter::once(Thing::Town(town)).chain(if stands { Vec::new() } else { laws_behind(look, force) }).collect(),
         at: look.board.towns.get(town).map(|l| l.middle),
         said: Said::new(if stands { "state.begins" } else { "state.ends" }).with(Arg::Town(town)),
-        because: Some(Said::new(if stands { "state.because.can_pay" } else if could > least / 2.0 { "state.because.no_clerks" } else { "state.because.cannot_pay" })),
+        because: Some(Said::new(if stands { "state.because.can_pay" } else { by_law(force).unwrap_or(if could > least / 2.0 { "state.because.no_clerks" } else { "state.because.cannot_pay" }) })),
         weight: 3.0,
     });
+}
+
+/// What the laws themselves have to do with it that nothing comes in: they tax nothing, or they give away all of what they tax. A government fell in 1918 of two laws, one of 1881 and one of that August, and nobody said by which.
+fn by_law(force: &InForce) -> Option<&'static str> {
+    let others = force.tax_pay + force.tax_sales + force.tax_works;
+    if others + force.tax_rent <= 0.0 { return Some("state.because.nothing_taxed"); }
+    (others <= 0.0 && force.rent_to_all >= 1.0).then_some("state.because.given_away")
+}
+
+/// The laws to look at then: those that say what is taxed, and what becomes of it. None where they are not to blame.
+fn laws_behind(look: &Look, force: &InForce) -> Vec<Thing> {
+    if by_law(force).is_none() { return Vec::new(); }
+    let says = |l: &facts::Law| l.answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax.") || e.what == "law.rent_to_all" && force.rent_to_all > 0.0);
+    look.facts.laws.iter().filter(|(_, l)| says(l)).map(|(id, _)| Thing::Law(id)).collect()
 }
 
 /// So small a part of the clerks that a government needs is none of them.
@@ -196,7 +213,8 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let grants = grants(s, look);
     let brings: f64 = laid.iter().map(|l| l.brings(look, s.level)).sum();
     let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest, brings * (1.0 / s.hall.comes_in() - 1.0)];
-    s.told.moved(look, tray, None, s.level, brings, parts);
+    // That nothing is taxed is no news of a lower tax: whoever set the law knows it, and what comes of it is told when it comes ([`by_law`]).
+    if by_law(force).is_none() { s.told.moved(look, tray, None, s.level, brings, parts); }
     // What cannot be had at any height is not paid out: everybody it was promised to gets
     // the same share of it.
     let could = sums::most(look, &laid);
@@ -233,7 +251,7 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let reach = reach(s, look, force);
     // Its own house comes out of the same taxes as everything else, and first: without
     // clerks nothing comes in at all.
-    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide));
+    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide)).max(s.hall.at_hand(look));
     chores::plan(&mut s.hall, look, force, &reach, &Mending::default(), could);
     build::start(&mut s.hall, look, tray, force, &reach, 0.0);
     // What it holds ready for the towns is not for its own clerks, and neither is what belongs to everybody and has not been handed out yet.
@@ -242,7 +260,7 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let short = s.able < 0.98;
     if short != s.short {
         s.short = short;
-        if short { tell_short(look, tray, None, 0); }
+        if short { tell_short(look, tray, None, 0, by_law(force).map(|why| (why, laws_behind(look, force)))); }
     }
 }
 
@@ -400,16 +418,17 @@ pub(crate) fn struck(s: &mut State, look: &Look, tray: &mut Tray, silver: Amount
 }
 
 /// Told once when the money ends, and not again until it has been enough in between.
-pub(crate) fn tell_short(look: &Look, tray: &mut Tray, town: Option<TownId>, cut: u16) {
+pub(crate) fn tell_short(look: &Look, tray: &mut Tray, town: Option<TownId>, cut: u16, by: Option<(&'static str, Vec<Thing>)>) {
+    let (why, laws) = by.unwrap_or(("state.because.no_rate_enough", Vec::new()));
     let mut said = Said::new(if town.is_some() { "state.short.town" } else { "state.short" });
     if let Some(t) = town { said = said.with(Arg::Town(t)).with(Arg::Number(cut as f64, Unit::Count)); }
     tray.tell(Happening {
         day: look.day,
         what: What::TreasuryShort,
-        of: vec![town.map_or(Thing::Region, Thing::Town)],
+        of: std::iter::once(town.map_or(Thing::Region, Thing::Town)).chain(laws).collect(),
         at: town.and_then(|t| look.board.towns.get(t)).map(|l| l.middle),
         said,
-        because: Some(Said::new("state.because.no_rate_enough")),
+        because: Some(Said::new(why)),
         weight: if town.is_some() { 0.6 } else { 2.0 },
     });
 }

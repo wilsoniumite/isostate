@@ -1613,7 +1613,11 @@
 "laws.rules" = "Rules"
 "tip.laws.rules" = "What people may do, and what they owe one another. Most of these cost the government nothing but the clerks and judges who see to them."
 "laws.left" = "Left over"
-"tip.laws.left" = "What was taken in last month less what was spent, reckoned for a year. The government keeps some in its treasury. What becomes of the rest is a law of its own."
+"tip.laws.left" = "What was taken in over the last year less what was spent, without what was borrowed. The government keeps some in its treasury. What becomes of the rest is a law of its own."
+"laws.nothing_taxed" = "Nothing is taxed. The government ends when the {0} in its treasury are gone"
+"tip.laws.nothing_taxed" = "What stands above is of the last year. From now on nothing more comes in."
+"laws.lasts" = "At this pace the treasury is empty in {0} months"
+"tip.laws.lasts" = "What lies there now, by what is spent beyond what comes in. The taxes are set anew four times a year, and before it is empty they rise if the laws let them."
 "laws.takes" = "Takes today"
 "tip.laws.takes" = "Of every pound that this tax is laid on, the part that is asked for today."
 "laws.who_gains" = "Who gains and who loses"
@@ -2217,6 +2221,7 @@
 # ------------------------------------------------------------------ what's new
 
 "new.version" = "Version"
+"new.lives_on" = "A government without taxes lives on its treasury first, and you are told which laws it is that end it."
 "new.left_over" = "What is left over is a law of its own: it lowers the taxes, or goes to everybody by head. The rent of land can be taxed in full."
 "new.tax_mix" = "The laws in three groups, and four taxes that you mix with buttons."
 "new.sold_out" = "Works that sell out look at what their town would buy, and make more."
