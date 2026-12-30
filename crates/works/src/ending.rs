@@ -43,8 +43,11 @@ impl Works {
         // One that has grown over its first yard has a second beside it, and a mill its pond, and it knows by heart only the first. Every other was once left to its firm and then to the council, fence and all: in a country
         // of 1836 nine hundred yards stood in and about the towns with nothing in them, 640 hectares, and nobody could build there.
         let first = w.site.take();
-        let others = look.land.sites.iter().filter(|(id, s)| s.gone.is_none() && s.holder == who && Some(*id) != first).map(|(id, _)| id);
+        let mut others: Vec<SiteId> = look.land.sites.iter().filter(|(id, s)| s.gone.is_none() && s.holder == who && Some(*id) != first).map(|(id, _)| id).collect();
+        // Where somebody else is at work in halls of his, the ground goes with them to whoever has them now.
+        if !others.is_empty() { for w in self.works.rows().iter().filter(|w| w.stands_or_rises()) { others.retain(|s| w.site != Some(*s)); } }
         for site in first.into_iter().chain(others) { tray.ground(who, 0, GroundAct::Leave { site, to: (Use::Idle, to.unwrap_or(Party::Nobody)) }); }
+        let w = &mut self.works[id];
         let was = w.state;
         w.change(WorksState::Gone, look.day);
         (w.purse, w.store) = (None, None);

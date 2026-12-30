@@ -237,8 +237,11 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
     match &plan.what {
         ProjectWhat::Plant { build, size, recipes, onto, .. } => {
-            let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site);
             if let Some(p) = &plan.plot {
+                // It grows round its own yard. A plot found elsewhere, because a neighbour has built there meanwhile, is a second one beside that: it was once entered as the yard itself, which moved there, and
+                // a gasworks of 1917 stood on open field while its thirty square metres lay under a shed three kilometres away.
+                let round_it = |s: &SiteId| look.land.sites.get(*s).is_some_and(|s| s.gone.is_none() && p.edge.holds(s.edge.middle()));
+                let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site).filter(round_it);
                 stakes.push(stake(p, site_use(look, *build, recipes), grows));
                 works.push(p.work.clone());
                 // A works that is a dam has its lake behind it, and that land is bought first.

@@ -377,7 +377,8 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
         if !w.has_ground() {
             // Small ones are houses among houses: their ground is the town's kind of ground.
             tray.ground(Party::Works(id), 0, land::GroundAct::Leave { site, to: (land::Use::Town, Party::Works(id)) });
-        } else {
+        } else if w.site.is_none_or(|s| s == site || look.land.sites.get(s).is_none_or(|s| s.gone.is_some())) {
+            // A second yard, elsewhere, is held beside the first and given back with it ([`Works::fold`]).
             let first = w.site.replace(site).is_none();
             if let Some(s) = look.land.sites.get(site) { w.at = s.gate; }
             // It was planned for the spot that was thought of. The builders may have had to go a little further, and the ore is
