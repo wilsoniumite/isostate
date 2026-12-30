@@ -534,7 +534,35 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
         world.day(&[]).map_err(|why| format!("{why:?}"))?;
         if let Some(l) = new.iter().find(|l| world.ways().links[**l].closed.is_none()) { return Err(format!("{name} L{} was told to close and did not", l.0)); }
     }
+    told.push(through_a_yard(world, facts, &pairs)?);
     Ok(told.join(", "))
+}
+
+/// A railway is drawn through the middle of somebody's yard: the yard goes, and the line has its ground there as everywhere.
+fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 2])]) -> Result<String, String> {
+    let (Some(kind), Some(&(_, [a, b]))) = (facts.way_kinds.iter().find(|(_, k)| k.name == "railway").map(|k| k.0), pairs.first()) else { return Ok("no railway".to_string()) };
+    let [from, to] = [a, b].map(|t| world.board().towns[t].middle);
+    let straight = Line(vec![from, to]);
+    let long = from.far(to);
+    // The one nearest to the straight line between the two, well away from both ends.
+    let yard = world
+        .land()
+        .sites
+        .iter()
+        .filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Works | land::SiteUse::Mine | land::SiteUse::Pit) && s.edge.middle().far(from).min(s.edge.middle().far(to)) > long * 0.2)
+        .filter_map(|(id, s)| Some((straight.nearest(s.edge.middle())?.2, id)))
+        .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+    let Some((_, yard)) = yard else { return Err("there is no yard between the two nearest towns".to_string()) };
+    let before = world.ways().links.len();
+    let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from, via: vec![world.land().sites[yard].edge.middle()], to, offered: false }, off: false };
+    world.day(&[edit]).map_err(|why| format!("{why:?}"))?;
+    for _ in 0..12 { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
+    let new: Vec<LinkId> = world.ways().links.iter().skip(before).filter(|(_, l)| l.kind == kind && l.closed.is_none()).map(|l| l.0).collect();
+    if new.is_empty() { return Err("no railway came through the yard".to_string()); }
+    let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
+    let stands = world.land().sites[yard].gone.is_none();
+    if stands || theirs > 0.0 || own < all * 0.95 { return Err(format!("a railway through a yard: the yard stands {stands}; of {all:.0} m above ground {own:.0} are the line's, and on {theirs:.0} stands something else")); }
+    Ok(format!("and a railway of {:.0} km through somebody's yard, which has gone", all / 1000.0))
 }
 
 /// Metres of a line above ground that lie on ground entered as a way's, those on which something else stands, and all of them. The yards at its ends are its own.
