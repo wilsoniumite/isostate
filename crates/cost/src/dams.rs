@@ -15,6 +15,7 @@ use crate::given::*;
 use base::*;
 use board::Look;
 use land::{GroundWork, Land};
+use rayon::prelude::*;
 use std::collections::{BTreeMap, BTreeSet};
 
 #[derive(Clone, Debug)]
@@ -68,20 +69,29 @@ pub fn lake(land: &Land, reach: ReachId, at_m: Option<f64>, high_m: f64) -> Opti
     let (up, across) = (below + maths::PI, below + maths::PI / 2.0);
     let spot = |(u, v): (i32, i32)| foot.step(across, u as f64 * SQUARE_M).step(up, (v as f64 + 0.5) * SQUARE_M);
     let deep = |c: (i32, i32)| level - land.height(spot(c)) as f64;
-    let mut wet: BTreeSet<(i32, i32)> = BTreeSet::new();
+    // Row after row up the valley, a place for each square that is not too far aside: a flood asks of every square five times over whether it is wet already.
+    const ASIDE: i32 = (WIDE_M / SQUARE_M) as i32 + 2;
+    const ROW: usize = 2 * ASIDE as usize + 1;
+    let place = |c: (i32, i32)| c.1 as usize * ROW + (c.0 + ASIDE) as usize;
+    let mut is_wet: Vec<bool> = Vec::new();
+    let mut wet: Vec<(i32, i32)> = Vec::new();
     let mut open = vec![(0, 0)];
     let mut m3 = 0.0;
     while let Some(c) = open.pop() {
-        if wet.contains(&c) { continue; }
+        if is_wet.get(place(c)).is_some_and(|w| *w) { continue; }
         let d = deep(c);
         if d <= 0.0 { continue; }
         if land.tract_at(spot(c)).is_none() || c.0.unsigned_abs() as f64 * SQUARE_M > WIDE_M { return None; }
-        wet.insert(c);
+        if is_wet.len() <= place(c) { is_wet.resize((c.1 as usize + 1) * ROW, false); }
+        is_wet[place(c)] = true;
+        wet.push(c);
         if wet.len() > SQUARES { return None; }
         m3 += d * SQUARE_M * SQUARE_M;
         for (u, v) in [(c.0 + 1, c.1), (c.0 - 1, c.1), (c.0, c.1 + 1), (c.0, c.1 - 1)] { if v >= 0 { open.push((u, v)); } }
     }
     if wet.len() < 3 { return None; }
+    wet.sort_unstable();
+    let wet: BTreeSet<(i32, i32)> = wet.into_iter().collect();
     // Along the wall it has to be one piece: a second hollow there would let the water out.
     let row: Vec<i32> = wet.iter().filter(|c| c.1 == 0).map(|c| c.0).collect();
     let (first, last) = (*row.first()?, *row.last()?);
@@ -227,15 +237,15 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
     };
     let waits = look.given(&WAITING).max(0.01);
     // How narrow each place is beside the valley behind it, by a wall of a dozen metres.
-    let mut likely: Vec<(f64, ReachId, f64)> = Vec::new();
-    for (id, r) in land.reaches.iter() {
-        if r.tidal || r.salt || r.line.0.len() < 2 { continue; }
-        let Some((_, _, far)) = r.line.nearest_within(near, within_m) else { continue };
-        if far > within_m || !runs_past(id) { continue; }
+    let along = |(id, r): (usize, &land::Reach)| {
+        let (id, mut likely) = (ReachId::new(id), Vec::<(f64, ReachId, f64)>::new());
+        if r.tidal || r.salt || r.line.0.len() < 2 { return likely; }
+        let Some((_, _, far)) = r.line.nearest_within(near, within_m) else { return likely };
+        if far > within_m || !runs_past(id) { return likely; }
         // A stream that would not fill it is no use.
-        if let DamFor::Water { m3 } = wants { if a_year_m3(r) * look.given(&LAKE_FILLS) < m3 { continue; } }
+        if let DamFor::Water { m3 } = wants { if a_year_m3(r) * look.given(&LAKE_FILLS) < m3 { return likely; } }
         let long = r.line.length_m();
-        let Some(falls) = runs_down(land, &r.line) else { continue };
+        let Some(falls) = runs_down(land, &r.line) else { return likely };
         let mut m = EVERY_M;
         while m < long - 50.0 {
             let here = m;
@@ -268,12 +278,16 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
             };
             likely.push((score, id, here));
         }
-    }
+        likely
+    };
+    // Few ever look for a dam, and on such a day everybody else has long been done with his work: one search took sixty thousandths of a second while fifteen threads of sixteen rested.
+    let mut likely: Vec<(f64, ReachId, f64)> = land.reaches.rows().par_iter().enumerate().with_min_len(16).flat_map_iter(along).collect();
     likely.sort_by(|a, b| b.0.total_cmp(&a.0).then((a.1, a.2.to_bits()).cmp(&(b.1, b.2.to_bits()))));
     likely.truncate(if matches!(wants, DamFor::Power { .. }) { LIKELY_FALLS } else { LIKELY });
 
-    let mut best: Option<(f64, DamSite)> = None;
-    for (_, reach, along_m) in likely {
+    // Every place by itself, and of them the best, the likelier one where two are alike. A place that cannot be better than another has the deeds of its valley read in vain.
+    let at_one = |(_, reach, along_m): (f64, ReachId, f64)| {
+        let mut best: Option<(f64, DamSite)> = None;
         let r = &land.reaches[reach];
         for high_m in HEIGHTS_M {
             let Some(l) = lake(land, reach, Some(along_m), high_m) else { break };
@@ -300,8 +314,10 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
             if best.as_ref().is_none_or(|b| after > b.0) { best = Some((after, DamSite { reach, along_m, high_m, lake: l, kw, drowned })); }
             if enough { break; }
         }
-    }
-    best.map(|b| b.1)
+        best
+    };
+    let found: Vec<Option<(f64, DamSite)>> = likely.into_par_iter().with_max_len(1).map(at_one).collect();
+    found.into_iter().flatten().reduce(|best, one| if one.0 > best.0 { one } else { best }).map(|b| b.1)
 }
 
 /// The place of a dam that somebody has drawn: its river, how far along it stands, and how high the

@@ -32,6 +32,19 @@ static CLOCK: OnceLock<Clock> = OnceLock::new();
 static RUNS: AtomicBool = AtomicBool::new(false);
 static APART: AtomicBool = AtomicBool::new(false);
 static STEPS: Mutex<Vec<&'static Step>> = Mutex::new(Vec::new());
+static FILMS: AtomicBool = AtomicBool::new(false);
+static FILM: Mutex<Vec<Shot>> = Mutex::new(Vec::new());
+static THREADS: AtomicU64 = AtomicU64::new(0);
+thread_local! { static THREAD: u64 = THREADS.fetch_add(1, Relaxed); }
+
+/// One time that a step was taken: by which thread, from when to when.
+#[derive(Clone, Copy, Debug)]
+pub struct Shot { pub thread: u64, pub name: &'static str, pub from: u64, pub to: u64 }
+
+/// From now on every single step is written down with its thread and its times: for a day or two, to see who waits for whom.
+pub fn film(on: bool) { FILMS.store(on, Relaxed); }
+/// What was filmed since this was last asked.
+pub fn shots() -> Vec<Shot> { std::mem::take(&mut *FILM.lock().unwrap_or_else(PoisonError::into_inner)) }
 
 /// One step, wherever it stands in the code. Made by [`crate::watch!`].
 #[derive(Debug)]
@@ -126,7 +139,9 @@ impl Drop for Running {
 impl Begun {
     #[cold]
     fn end(&self) {
-        let nanos = (self.clock.now)().saturating_sub(self.nanos);
+        let now = (self.clock.now)();
+        let nanos = now.saturating_sub(self.nanos);
+        if FILMS.load(Relaxed) { FILM.lock().unwrap_or_else(PoisonError::into_inner).push(Shot { thread: THREAD.with(|t| *t), name: self.step.name, from: self.nanos, to: now }); }
         self.step.nanos.fetch_add(nanos, Relaxed);
         self.step.longest.fetch_max(nanos, Relaxed);
         self.step.asked.fetch_add((self.clock.asked)().saturating_sub(self.asked), Relaxed);

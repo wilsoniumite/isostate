@@ -82,6 +82,8 @@ iso-run run: begins a region, lives it to a year, and prints a line for each yea
                       side by side, and what several threads need for a part is added up. The first day after
                       --take-up is left out: what was not kept is worked out on it. Set
                       RAYON_NUM_THREADS=1 for the work alone
+  --film N            with --stopwatch: writes down who did what on the Nth day, every single step with
+                      its thread and its times, into film.csv (`tools/film.py` shows it)
   --work              the stopwatch goes by what each thread did and not by the clock. For
                       comparing two programs while others are at work on the computer, with
                       RAYON_NUM_THREADS=1
@@ -135,6 +137,7 @@ struct Asked {
     days: Option<i32>,
     hours: Option<f64>,
     not_slower: Option<f64>,
+    film: Option<i32>,
     keep_at: Vec<i32>,
     every: i32,
     columns: Vec<Column>,
@@ -165,6 +168,7 @@ impl Asked {
             days: args.text("days")?.map(|t| t.parse::<i32>().map_err(|e| format!("--days {t}: {e}"))).transpose()?,
             hours: args.text("hours")?.map(|t| t.parse::<f64>().map_err(|e| format!("--hours {t}: {e}"))).transpose()?,
             not_slower: args.text("not-slower")?.map(|t| t.parse::<f64>().map_err(|e| format!("--not-slower {t}: {e}"))).transpose()?,
+            film: args.text("film")?.map(|t| t.parse::<i32>().map_err(|e| format!("--film {t}: {e}"))).transpose()?,
             keep_at: args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect(),
             every: args.number("every", 1)?.max(1),
             columns: names.iter().map(|n| Column::read(n, facts)).collect::<Result<_, _>>()?,
@@ -211,16 +215,24 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (mut living, mut keeping) = (0.0, 0.0);
     let mut slower = stopwatch::Slower::default();
     let mut waking = setup.take_up.is_some();
+    let began = world.today();
     let mut stopped = None;
     let mut said = Vec::new();
     let prices = if asked.keep_at.is_empty() && asked.not_slower.is_none() { Vec::new() } else { super::worth::prices_of(&world, &setup)? };
     while world.today() + 1 < last {
         let day = world.today() + 1;
         let edits = asked.edits.on(day, &world);
+        let films = asked.film.is_some_and(|n| day - began == n);
+        base::watch::film(films);
         let at = now();
         let lived = world.day(&edits);
         living += at.elapsed().as_secs_f64();
         // On its first day a country that was put away works out once what it had not kept, and all threads wait for it. That is no part of any other day.
+        if films {
+            let mut film = String::from("thread,from_us,to_us,step\n");
+            for s in base::watch::shots() { film.push_str(&format!("{},{:.1},{:.1},{}\n", s.thread, s.from as f64 / 1e3, s.to as f64 / 1e3, s.name)); }
+            std::fs::write("film.csv", film).map_err(|e| e.to_string())?;
+        }
         if asked.stopwatch { if std::mem::take(&mut waking) { base::watch::take(); } else { watched.day(day); } }
         let done = match lived {
             Ok(done) => done,
