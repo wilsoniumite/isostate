@@ -231,8 +231,11 @@ impl Works {
                 firm.quarter -= lacks;
             }
         } else if free - w.tab.bound() < keeps * look.given(&HELPED_FROM) && w.accounts.earns() > -w.standing() * w.mind.patience {
+            // Less than this part of what it should keep is not worth the walk. As long as that was a pound, whatever the works, a shop that lays out sixteen pounds a week when it is busy and one when it stands still was left without a penny by a
+            // firm that had eight lying there: of 169 larger works that could have run at a profit in 1839 and had no coin to begin with, 94 had such a firm.
+            const WORTH_THE_WALK: f64 = 0.05;
             let lacks = (keeps * look.given(&HELPED_TO) - free + w.tab.bound()).min(has * look.given(&HELPS_WITH));
-            if lacks > 1.0 {
+            if lacks > keeps * WORTH_THE_WALK {
                 tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from: up, to: purse, most: Coin::from_f64(lacks), why: Why::Moved });
                 firm.quarter -= lacks;
             }
