@@ -616,7 +616,9 @@ impl State {
             "ore" => t.and_then(|t| t.ore).and_then(|ore| {
                 let f = sight.facts.ores.get(ore)?.formed.first()?;
                 let middle = |[a, b]: [f64; 2]| (a * 0.75 + b * 0.25) as f32;
-                painting(Stroke::Ore { ore, grade: f.grade[1] as f32, thick_m: middle(f.thick_m), top_m: middle(f.depth_m) }, wide_m)
+                // As near to the surface as it ever lies, for whoever lays a bed wants somebody to dig there. In a game of December 2026 its player laid coal two hundred times in 1795, each
+                // time three hundred metres down, where nobody could see it and no rope went.
+                painting(Stroke::Ore { ore, grade: f.grade[1] as f32, thick_m: middle(f.thick_m), top_m: f.depth_m[0] as f32 }, wide_m)
             }),
             "take_ore" => painting(Stroke::TakeOre, wide_m),
             "cover" => t.and_then(|t| t.ground).and_then(|u| painting(Stroke::Cover(u), wide_m)),
