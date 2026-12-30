@@ -6,7 +6,7 @@ A game that was saved by 0.18.8 or a later version opens in this one, and an old
 
 ## What is new since 0.18.22
 
-* **A sound firm can ask its town for the coin of its first weeks.** In a country of 1839 more than half of all larger works that could have run at a profit stood still, most of them because they had not a few pounds for the first cart of stuff and the first Saturday's wages. They owed nobody anything, and nobody brought them any: only a firm that had gone bankrupt could look for new owners. Now a sound one can as well, and gives parts of itself for it. In trials four to twelve in a hundred more people worked in the works, and more was made in every hour.
+* **A sound firm can ask its town for the coin of its first weeks.** In a country of 1839 more than four in ten of all larger works that could have run at a profit stood still, most of them because they had not a few pounds for the first cart of stuff and the first Saturday's wages. They owed nobody anything, and nobody brought them any: only a firm that had gone bankrupt could look for new owners. Now a sound one can as well, and gives parts of itself for it. In trials four to twelve in a hundred more people worked in the works, and more was made in every hour.
 * A firm helps its own works with small sums too. It used to give nothing if less than a pound was lacking.
 
 ## What 0.18.22 brought

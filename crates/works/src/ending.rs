@@ -249,7 +249,7 @@ impl Works {
         Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * WEEKS_IN_YEAR))
     }
 
-    /// A sound firm whose purse is empty asks its town for more. In a country of 1839 more than half of all larger works that could have run at a profit stood still, and more than half of those for want of a first few pounds, though six in seven of them owed
+    /// A sound firm whose purse is empty asks its town for more. In a country of 1839 more than four in ten of all larger works that could have run at a profit stood still, and six in ten of those for want of a first few pounds, though five in six of them owed
     /// nobody anything: who has no coin buys no stuff, who has no stuff sells nothing, and who sells nothing has no coin. Whoever had failed could lay out a list for new owners, and whoever had not could not.
     pub(crate) fn ask_for_more(&mut self, look: &Look, tray: &mut Tray) {
         for n in 0..self.firms.len() {

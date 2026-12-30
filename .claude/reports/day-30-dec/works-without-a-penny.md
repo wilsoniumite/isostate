@@ -1,5 +1,16 @@
 # Works that would pay and stand still (30 December 2026, night)
 
+**Corrected on the same night.** The first count below was taken on New Year's Eve and had jam, pickles, dried and bottled fruit, canned food, wine and sugar in it, whose works rest in winter as they should. Without them (`still_true.py`):
+
+| larger works | New Year 1839 | New Year 1843, with 0.18.23 |
+|---|---|---|
+| a run would pay | 1,760 | 1,781 |
+| of these stand still | 759 | 656 |
+| of these with an empty purse | **456** | **172** |
+| neither they nor their firm have any coin | 243 | 62 |
+
+So the purse was the right lever, and the first numbers were half as large again as the truth. **Never count works that stand still in January without leaving out what lives by the harvest.**
+
 Asked because the middle new works makes nothing two years after it was founded, whatever its founder had counted on (`what-buyers-would-pay.md`).
 
 **New Year 1839, planet 1, 790,000 people, every larger works that stands** (`poor.py` beside this page reads what the probe `founders-ask.patch` prints with `POOR=1`):
