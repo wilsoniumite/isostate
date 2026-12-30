@@ -19,8 +19,20 @@ const LONGEST_HEAD: u32 = 1 << 28;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Kind { Planet, Game, Facts, Ground }
 
-/// The version whose files this program can read: its own.
+/// The version of this program, for what it writes.
 pub(crate) fn version() -> &'static str { env!("CARGO_PKG_VERSION") }
+
+/// The first version whose files this program can read. Whoever changes what a game keeps, in whatever crate, sets it to the version that he makes (and `world::kept::FORM` one higher): what was
+/// written in another form would be read as nonsense. Tried with a game of 0.18.8 that had come to 1884.
+///
+/// Until 30 December 2026 a program read only files of its own version, though nothing in them had changed, and whoever took a new one lost his game.
+const READS_FROM: [u32; 3] = [0, 18, 8];
+
+/// Can this program read what that version has written? Nothing of a later one: what it kept nobody here knows.
+pub(crate) fn reads(written_by: &str) -> bool {
+    let number = |v: &str| { let mut n = v.split('.').map(|n| n.parse::<u32>().ok()); Some([n.next()??, n.next()??, n.next()??]) };
+    written_by == version() || number(written_by).zip(number(version())).is_some_and(|(that, own)| (READS_FROM..=own).contains(&that))
+}
 
 #[derive(Serialize, Deserialize)]
 struct Cover {
@@ -88,7 +100,7 @@ fn open(path: &Path, kind: Kind) -> Result<(File, Cover), Unreadable> {
     file.read_exact(&mut cover).map_err(|e| cannot(path, e))?;
     let cover: Cover = from_bytes(&cover).map_err(|e| cannot(path, e.0))?;
     if cover.kind != kind { return Err(cannot(path, "another kind of file")); }
-    if cover.version != version() { return Err(cannot(path, format!("kept by version {} of the game", cover.version))); }
+    if !reads(&cover.version) { return Err(cannot(path, format!("kept by version {} of the game", cover.version))); }
     Ok((file, cover))
 }
 

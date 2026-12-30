@@ -354,6 +354,13 @@ impl Trade {
         self.common.how_far(look);
     }
 
+    /// Has a house a shelf for a good at the desk with this store? Then it sells what lies there itself, and nobody else does it for the house.
+    pub fn sells_itself(&self, house: MerchantId, store: StoreId, good: GoodId) -> bool {
+        let Some(Seat::House(at)) = self.seats.get(house).copied() else { return false };
+        let h = &self.houses[at as usize];
+        h.desks.iter().position(|d| d.store == Some(store)).is_some_and(|desk| h.find(good, desk as u8).is_ok())
+    }
+
     fn is_to_sweep(&self, look: &Look) -> bool {
         let every = look.given(&given::REACH_DAYS) as i32;
         let towns = look.board.towns_alive().count();

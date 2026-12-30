@@ -101,7 +101,7 @@ impl Shelf {
                 let sheet = paper::read::<Front>(&path.join(SHEET), Kind::Game).and_then(|(front, body)| Ok((front, crate::cellar::Sheet::read(&body)?)));
                 let Ok((front, sheet)) = sheet else {
                     // Named by its folder, and as old as its file: that much can always be told.
-                    let version = paper::written_by(&path.join(SHEET)).filter(|v| v != paper::version());
+                    let version = paper::written_by(&path.join(SHEET)).filter(|v| !paper::reads(v));
                     let name = path.file_name()?.to_string_lossy().to_string();
                     let kept = fs::metadata(path.join(SHEET)).and_then(|m| m.modified()).ok().and_then(|t| t.duration_since(UNIX_EPOCH).ok()).map_or(0, |d| d.as_secs());
                     return Some(KeptGame { path, name, planet: String::new(), day: Day::FIRST, people: 0, picture, kept, fits: Fits::No { version }, start: Default::default(), edits: 0, histories: 0, notes: 0 });

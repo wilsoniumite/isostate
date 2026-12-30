@@ -124,7 +124,7 @@ impl Heap {
                 _ => continue,
             };
             match head_of(&path) {
-                Ok((head, body_at, bytes)) if head.version == version() => inside.enter(path, head, body_at, bytes, kept),
+                Ok((head, body_at, bytes)) if crate::paper::reads(&head.version) => inside.enter(path, head, body_at, bytes, kept),
                 Ok(_) | Err(_) => {}
             }
         }

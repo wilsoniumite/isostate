@@ -124,6 +124,9 @@ pub(crate) fn offer(world: &mut World) -> Tray {
             moved.push((now_in, good, store));
             continue;
         }
+        // A trading house sells from its own shelf what it deals in, and knows what lies under seal beside it. As long as the same was offered here as well, all that lay in the store, a
+        // load that was still on its way was sold too: in January 1885 of Stella's game a house had none left of the copper that was to come, and the world stopped (30 December 2026).
+        if let Party::Merchant(house) = who && world.parts.trade.sells_itself(house, store, good) { continue; }
         let Some(purse) = look.books.purse_at(who, town) else { continue };
         tray.ask(town, look.facts.find.good_ware[good], Ask { who, purse, store: Some(store), amount, least, each: None, what: None });
     }
