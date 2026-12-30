@@ -60,3 +60,6 @@ Each was found by asking the works themselves: a line for each founder on the da
 6. **Runs that cost more than they fetch from the day a works opens** are the largest group that is left (22 of 83 works after eight weeks), most of them of the fifth kind.
 
 What came of it, four and a half years from New Year 1836 on, of works judged for a year or longer: shut or gone 50 in 100 before, 44 after 1 to 4; by what was laid out 69 and 52. From 1790 on 40 and 35, 47 and 40. **The middle founder still keeps nothing, and those that are open take a tenth of what was promised.**
+
+**A better sum for the fifth cause was tried and is not in the game.** Own stuff stood in the sum at what it could be sold for once so much more of it came to market (`own-stuff.patch` in `D:/WS/isostate-work/scratch/probes/`). Three small countries for thirteen years: wages 4 in 100 higher, output 2 lower, hunger 42 higher. From 1790 and 1836 on, six
+years each: output 10 and 13 in 100 lower. In the same three small countries nothing got clearly worse with `MAKES_ITSELF=0` either (wages 8 higher, output 1 higher, hunger 32 higher); hunger differs by several times from one life to the next, so that the harm in the two old countries above rests on one life each.
