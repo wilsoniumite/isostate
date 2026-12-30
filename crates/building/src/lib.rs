@@ -142,6 +142,9 @@ pub struct Building {
     menders: Vec<Menders>,
     /// What is over, for cards and for whoever keeps it up.
     past: BTreeMap<ProjectId, Account>,
+    /// How many works of an unsure sort each has finished ([`Building::finished_by`]).
+    #[serde(skip)]
+    finished: std::sync::OnceLock<BTreeMap<(Party, board::WorkSort), u32>>,
     ruins: Vec<Ruin>,
     /// Companies and menders' yards that have ended, and when: as long as anything of them stands in the books.
     ended: Vec<(ProjectId, Day)>,

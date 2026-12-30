@@ -139,12 +139,22 @@ impl Building {
         let Some(sort) = sort_of(look, p.town, &p.plan.what, p.bill) else { return (None, 0.0) };
         let there = self.memory.get(&sort).map_or(0, |m| m.built) as f64;
         // The same people do not dig the same hole twice. A shed teaches nobody how to build a mill.
-        let own = self.past.values().filter(|a| a.for_whom == p.plan.for_whom && a.state == board::ProjectState::Finished && a.sort == Some(sort)).count() as f64;
+        let own = self.finished_by(p.plan.for_whom, sort) as f64;
         let practised = maths::pow(1.0 + there + own * look.given(&given::OWN_LINES), -look.given(&given::PRACTISED));
         let of = match sort { WorkSort::Way(_) => "ways", WorkSort::Mine => "mines", WorkSort::Works => "works" };
         let known = look.board.effects.times(Some(p.town), "plan.error", Some(of));
         let seen = if sort == WorkSort::Works { look.given(&given::MILLS_SURER) } else { 1.0 };
         (Some(sort), practised * known * seen)
+    }
+
+    /// How many of a sort somebody has had built. Nobody goes through the accounts for it: after forty years there are seventy-six thousand of them, and they were all read for each new plan.
+    fn finished_by(&self, who: Party, sort: WorkSort) -> u32 {
+        let all = self.finished.get_or_init(|| {
+            let mut all = std::collections::BTreeMap::new();
+            for a in self.past.values().filter(|a| a.state == board::ProjectState::Finished) { if let Some(sort) = a.sort { *all.entry((a.for_whom, sort)).or_default() += 1; } }
+            all
+        });
+        all.get(&(who, sort)).copied().unwrap_or(0)
     }
 
     /// It has ended, one way or the other, and people talk of what it came to: of how much more there

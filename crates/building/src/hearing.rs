@@ -344,7 +344,9 @@ impl Building {
             });
         }
         self.talked_of(look, &p, true);
-        self.past.insert(p.id, Account::of(&p, ProjectState::Finished, look.day, None));
+        let account = Account::of(&p, ProjectState::Finished, look.day, None);
+        if let (Some(sort), Some(all)) = (account.sort, self.finished.get_mut()) { *all.entry((account.for_whom, sort)).or_default() += 1; }
+        self.past.insert(p.id, account);
     }
 
     /// A way is open: its company has another line, its ends can be used by others, and
