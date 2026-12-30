@@ -489,6 +489,9 @@ fn otherwise(eye: &Eye, place: &Place, recipe: RecipeId, run: &cost::RunCost, a_
         .collect()
 }
 
+/// However much the rest of a run brings, its main product costs whoever makes it so much of the best that anybody pays: it has to be picked up and carried off.
+const PICKED_UP: f64 = 0.01;
+
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId, size: f64, cartage: f64, made: &[Making]) -> Option<Prospect> {
     let look = eye.look;
@@ -513,6 +516,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         };
         each -= (m.had - costs) * m.each;
     }
+    each = (each + unsold(look, place, r, could) / out).max(buyers.best() * PICKED_UP);
     if let Some(bed) = place.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)) { each /= 1.0 - cost::royalty(look, bed.bed.ore); }
     // It makes as much as it can, or as much as still pays a run.
     let mut makes = could;
@@ -585,6 +589,22 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
     };
     p.weigh_again();
     Some(p)
+}
+
+/// Of what comes beside the main product of a run, the pounds for which nobody would buy it, if the plant ran so much a year. The run takes all of it off its bill at the price of today, and that is right as long as it is little: as much
+/// again as is sold within reach now, and what is wanted there in vain. In a country of 1923 that burnt 7,000 tonnes of petrol somebody drew up a refinery for three million, whose twelve million tonnes of diesel, lamp oil and asphalt were to
+/// pay for everything: a tonne of petrol came to forty pounds less than nothing, and the works had a bill of minus twenty million.
+fn unsold(look: &Look, place: &Place, r: &facts::Recipe, a_year: f64) -> f64 {
+    let runs = a_year / r.makes[0].1.max(1e-12) / 12.0;
+    let beside = |(good, much): &(GoodId, f64)| {
+        let price = cost::fetches(look, place.town, *good);
+        let comes = runs * much;
+        if price <= 0.0 || comes <= 0.0 { return 0.0; }
+        let ware = look.facts.ware(facts::Ware::Good(*good));
+        let goes: f64 = place.towns.iter().filter(|t| t.index() < look.board.wares.rows()).map(|t| { let l = &look.board.wares[(*t, ware)]; l.sold.to_f64() + l.lacking().to_f64() }).sum();
+        much * price * (1.0 - goes / comes).max(0.0)
+    };
+    r.makes[1..].iter().map(beside).sum()
 }
 
 /// Tonnes of ore that one mine here could reach.
