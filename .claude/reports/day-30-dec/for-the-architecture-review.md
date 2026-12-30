@@ -33,7 +33,16 @@ Of building plans 78,684 rows stand for 2,582 that are not over, of firms 24,203
 What was dear each time was somebody who searched the whole list **for each of many questions**. Found and mended on 30 December, always with the same history: the accounts of all that was ever built, read for each new plan; a yard's orders, searched for each payment; every street of a town,
 measured for each dead works that is for sale. Whoever looks for more of them: hold two ages of one country together, step by step (`run --stopwatch --work` with `--take-up` of both), and look at what grew.
 
+## Heaps: one tip instead of sixty thousand beds
+
+A house that is taken down leaves a heap, and `world/weighed.rs lay_open` makes of each heap a bed of its own for every thing that can be had from it: gravel, clay, limestone, bricks, timber, scrap iron and copper, tin, lead. In 1836 that is
+12,155 beds of gravel with two tonnes in the middle one, 9,734 of firewood, 5,799 of limestone, 5,172 of clay, beside 380, 0, 107 and 216 real ones; in 1885 twice as many. They are walked through by founders (mended in 0.18.15), by whoever goes
+through heaps by hand (`works/commons.rs`), by whoever keeps account of what is known below the ground (`knowing/below.rs`), and they fill a kept game.
+**A town has a tip or two for each of its quarters, and rubble is carted there or used again next door.** One heap for each quarter, with the same things in it, would be a hundredth of the beds, and would be worth a works. That is also the
+place for Stella's wish that the last tenth of all scrap be dearer to have than new metal (OPEN.md): thinner heaps are dearer, as in a mine.
+
 ## What was tried and brought nothing
 
 A waiting thread for each of the nine parts (worse), smaller pieces inside a founder's round (worse), a list of the living works and firms (nothing, and by some slip another history), an index for the places of heaps (nothing), the newer instructions of processors since 2013 (one or two in 100),
-more than twelve threads (nothing). Of ten guesses that night seven were wrong. **The film shows in a minute what a table of means hides:** one step that sits there alone for ninety thousandths of a second, once a month.
+more than twelve threads (nothing). **A build that goes by what a training run did** (`llvm-tools`, `-Cprofile-generate`, `-Cprofile-use`, trained on 1815 and 1757, judged on 1790 and 1836, three pairs side by side): the same history and 2.5 in 100
+less time, every time. Each version would have to be built twice on three systems and live some days in between; not worth it as long as single faults bring as much. Of ten guesses that night seven were wrong. **The film shows in a minute what a table of means hides:** one step that sits there alone for ninety thousandths of a second, once a month.

@@ -5,6 +5,8 @@ Every cut from 23 to 25 December 2026, and what was tried in vain, is told in `a
 
 ## In short
 
+* **30 December, 0.18.15: hold two ages of one country beside each other on one thread, and put a watch into the step that grew** (`D:/WS/isostate-work/scratch/probes/*.py` set such watches and `git checkout -- crates` takes them out; a watch is only printed under a step that has a row of its own).
+  A founder's look took 14 thousandths of a second in 1836, a third of it for looking at places on which something stood already, and at each spot he passed every piece of ground that was ever levelled within a kilometre. By the clock of twelve threads the same step seems to be 60 in 100 of a day, for whoever waits is counted too.
 * **30 December, 0.18.11 to 0.18.13: film a day before you change anything.** `run --stopwatch --film N` writes down who did what on the Nth day, and `python tools/film.py film.csv` draws it: a row for each thread, and under it what works while all others rest. The stopwatch also names the ten slowest
   days with what each waited for, and the longest single piece of every step. A long run says SLOWER when a head takes half as long again as in its first years, and `--not-slower X` stops it there. What an old country waits for, and what that asks of the architecture: `.claude/reports/day-30-dec/for-the-architecture-review.md`.
 * **A year of a small region** takes 35 to 55 seconds of work in 1750 and 65 to 100 in 1754 (version 0.17.1, planets 7 and 5, one thread, on a busy computer). On planet 5 it went from 46 to 279 in fifty years, while people grew by a half.
