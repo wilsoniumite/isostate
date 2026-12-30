@@ -281,9 +281,9 @@ fn nearest_in(edge: &Ring, to: Spot, middle: Spot) -> Spot {
     if edge.holds(inside) { inside } else { middle }
 }
 
-/// Pounds to bring a tonne from a spot to the market of its town, at a glance: for whoever
-/// compares many spots. What is really paid from a gate that stands is told by its road
-/// ([`crate::road`]).
+/// Pounds to bring a tonne from a spot to the market of its town, at a glance and by a farmer's way, from the middle of
+/// the field: for whoever compares many spots where he digs with his own spade. What a works pays, from a gate on the lane, is told by its road
+/// ([`crate::road::tonne`]).
 pub fn cart(look: &Look, at: Spot, town: TownId) -> f64 {
     let by_board = look.land.tract_at(at).and_then(|t| look.board.reach.get(t)).and_then(|r| r.near).filter(|n| n.0 == town).map(|n| n.1 as f64);
     by_board.unwrap_or_else(|| {

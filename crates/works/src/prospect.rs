@@ -114,11 +114,11 @@ impl Place {
     pub fn village(look: &Look, village: VillageId) -> Option<Place> {
         let v = look.board.villages.get(village).filter(|v| v.stands())?;
         let river_kw = river(look, v.at, look.given(&PLOT_WITHIN)).map_or(0.0, |r| r.1 as f64);
-        Some(Place { at: v.at, cart: mine::cart(look, v.at, v.town?), river_kw, ..Place::town(look, v.town?)? })
+        Some(Place { at: v.at, cart: crate::road::tonne(look, v.at, v.town?, facts::Travels::Loose), river_kw, ..Place::town(look, v.town?)? })
     }
     pub fn over(all: &Works, look: &Look, town: TownId, bed: BedId, at: Spot) -> Option<Place> {
         let lode = mine::next_ore(look, bed, at, all.dug.near(look, bed, at))?;
-        Some(Place { at, lode: Some(lode), cart: mine::cart(look, at, town), river_kw: 0.0, ..Place::town(look, town)? })
+        Some(Place { at, lode: Some(lode), cart: crate::road::tonne(look, at, town, facts::Travels::Loose), river_kw: 0.0, ..Place::town(look, town)? })
     }
 }
 
@@ -962,7 +962,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
         .filter_map(|plot| {
             let found = match p.lode { Some(l) => Some(mine::under(look, p.town, p.build, p.size, p.recipe, l.bed, plot.gate, &eye.all.dug)?), None => None };
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;
-            let cart = mine::cart(look, plot.gate, p.town);
+            let cart = crate::road::tonne(look, plot.gate, p.town, crate::road::by_cart(look, p.good));
             Some((ground + found.map_or(0.0, |f| f.1) + cart * load * p.makes * years, ground, cart, plot, found))
         })
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.gate.cmp(&b.3.gate)));

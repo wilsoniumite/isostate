@@ -20,12 +20,7 @@ use ways::WayAct;
 /// is.
 pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
     let Some(middle) = look.board.towns.get(town).map(|t| t.middle) else { return Road::default() };
-    let travels = match look.facts.goods[good].travels {
-        // What goes out by a wire needs a cart all the same for what comes in.
-        Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal => Travels::Loose,
-        by_road => by_road,
-    };
-    let mut road = match look.ways.route(look.land, at, middle, &look.board.rates, travels, look.facts) {
+    let mut road = match look.ways.route(look.land, at, middle, &look.board.rates, by_cart(look, good), look.facts) {
         Some(route) => {
             let toll: f64 = route.links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(|l| l.toll[0].to_f64() * l.length_m / 1000.0).sum();
             let hours = hands(look, &route.links, route.km as f64, route.changes);
@@ -35,6 +30,23 @@ pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
     };
     road.hire = hire(&road, town, look);
     road
+}
+
+/// How a good goes through a gate. What goes out by a wire needs a cart all the same for what comes in.
+pub fn by_cart(look: &Look, good: GoodId) -> Travels {
+    match look.facts.goods[good].travels {
+        Travels::Never | Travels::Pipe | Travels::Wire | Travels::Signal => Travels::Loose,
+        by_road => by_road,
+    }
+}
+
+/// Pounds a tonne from a spot to the market of its town by the ways that are there: what a works would pay whose gate stood at that spot ([`look_up`]), for whoever thinks of founding one.
+///
+/// Founders went by the way of a farmer ([`mine::cart`]), who begins in the middle of his field and has open ground to cross before he comes to a lane. On the mean of 5,500 works of 1836 that was three and a half times what
+/// their carts really cost: clay and sand an hour from a town seemed to cost more to fetch than to dig and burn, and nobody opened a pit there; and where it was too cheap somebody did, and found out.
+pub fn tonne(look: &Look, at: Spot, town: TownId, travels: Travels) -> f64 {
+    let way = look.board.towns.get(town).and_then(|t| look.ways.route(look.land, at, t.middle, &look.board.rates, travels, look.facts));
+    way.map_or_else(|| mine::cart(look, at, town), |r| r.tonne)
 }
 
 /// Hours of hands for a tonne over a way, there and back with an empty cart, and at both ends.
