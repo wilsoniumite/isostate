@@ -17,6 +17,7 @@ use base::*;
 use board::Thing;
 use record::{At, Figure};
 use std::collections::BTreeMap;
+use views::Count;
 use ui::{El, Head, Table, TableRow, TextLook};
 
 /// The board counts by the month.
@@ -51,6 +52,23 @@ pub(crate) struct GoodRow {
 const BY: [&str; 8] = ["goods.by.name", "term.supply", "term.demand", "term.balance", "term.price", "goods.by.weight", "goods.by.growth", "goods.by.strayed"];
 /// Supply less demand. Whoever clicks its head looks for what is lacking.
 pub(crate) const BALANCE: usize = 3;
+
+/// What supply, demand and balance are counted in, on this page and in its graph.
+const COUNTS: [(Count, &str, &str); 3] = [(Count::Usual, "", "count.amount"), (Count::Tonnes, "tonnes", "count.tonnes"), (Count::Pounds, "pounds", "count.pounds")];
+fn counted(c: &Ctx) -> Count { COUNTS.iter().find(|x| x.1 == c.st.put("goods.count")).map_or(Count::Usual, |x| x.0) }
+
+impl GoodRow {
+    /// By what an amount of it is to be multiplied: tonnes in one, or the pounds that one costs today. Nothing where it has neither: a kilowatt hour weighs nothing.
+    fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
+        match count {
+            Count::Usual => Some(1.0),
+            Count::Tonnes => Some(c.facts().goods[self.good].weight_t).filter(|t| *t > 0.0),
+            Count::Pounds => self.price,
+        }
+    }
+    /// The same for ranking it among the others. Amounts of unlike things cannot be held against one another, so there it is what one usually costs.
+    fn ranks(&self, c: &Ctx, count: Count) -> f64 { if count == Count::Usual { self.usual } else { self.each(c, count).unwrap_or(f64::NAN) } }
+}
 
 /// One measure of every good so many years ago, read from a single page of the record.
 fn everywhere(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> {
@@ -208,6 +226,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 
     let head = match town { Some(t) => c.say(&Said::new("goods.of_town").with(Arg::Town(t))), None => c.w("goods.of_region") };
     let sorts = BY.iter().enumerate().map(|(n, b)| (c.w(b), Act::Sort(table, n), by.0 == n)).collect();
+    let counts = COUNTS.iter().map(|(n, key, w)| (c.w(w), Act::Put("goods.count".to_string(), key.to_string()), counted(c) == *n)).collect();
     let families = std::iter::once(String::new())
         .chain(families(c))
         .map(|f| (if f.is_empty() { c.w("family.all") } else { c.names.key("family", &f) }, Act::Put("goods.family".to_string(), f.clone()), family == f))
@@ -222,7 +241,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(6.0, {
             // Large letters leave room for the lists alone.
             let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
-            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.count"), hanging("goods.count", counts), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
         }),
         fill(list(c, shown, town, table, by, family)),
     ])
@@ -238,26 +257,28 @@ fn families(c: &Ctx) -> Vec<String> {
 /// The largest goods as lines over ten years, fifty, or all.
 fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
     let mut top: Vec<&GoodRow> = rows.iter().collect();
-    top.sort_by(|a, b| b.value.total_cmp(&a.value).then(a.good.cmp(&b.good)));
+    let count = counted(c);
+    let much = |r: &GoodRow| Some(r.made * r.ranks(c, count)).filter(|n| n.is_finite()).unwrap_or(0.0);
+    top.sort_by(|a, b| much(b).total_cmp(&much(a)).then(a.good.cmp(&b.good)));
     top.truncate(5);
     let own = inks::apart(&top.iter().map(|r| c.facts().goods[r.good].key).collect::<Vec<_>>());
     let wanted: Vec<Wanted> = top
         .iter()
         .zip(own)
         .filter_map(|(r, ink)| {
-            let figure: Figure = c.good_figure(figures::MADE, r.good, town)?;
+            let figure: Figure = c.good_figure(if count == Count::Pounds { &["made_value"] } else { figures::MADE }, r.good, town)?;
             Some(Wanted { name: c.thing(Thing::Good(r.good)), figure, ink, behind: false })
         })
         .collect();
     if wanted.is_empty() { return El::Nothing; }
-    // How much is made of each, by what one usually costs: a line rises when more is made, and not when a price goes mad.
-    let usual: BTreeMap<Figure, f32> = wanted.iter().zip(&top).map(|(w, r)| (w.figure, r.usual as f32)).collect();
+    // How much is made of each, by what one usually costs: a line rises when more is made, and not when a price goes mad. In pounds it is what each month's making fetched, and then it does both.
+    let usual: BTreeMap<Figure, f32> = wanted.iter().zip(&top).map(|(w, r)| (w.figure, if count == Count::Pounds { 1.0 } else { r.ranks(c, count) as f32 })).collect();
     let mut lines = graph_times(c, wanted, c.run.span, c.run.by_ratio, &|f| usual.get(&f).copied().unwrap_or(1.0));
     for l in &mut lines.lines { over_a_year(&mut l.points); }
-    lines.unit = Some(Unit::PoundsAYear);
+    lines.unit = Some(if count == Count::Tonnes { Unit::TonnesAYear } else { Unit::PoundsAYear });
     let spans = [(Some(10), "span.10"), (Some(50), "span.50"), (None, "span.all")];
     column(2.0, vec![
-        row(6.0, vec![fill(term(c.w("goods.largest"), TextLook::Faint, tip("goods.largest"))), choices("goods.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect())]),
+        row(6.0, vec![fill(term(c.w("goods.largest"), TextLook::Faint, tip(match count { Count::Usual => "goods.largest", Count::Tonnes => "goods.largest.tonnes", Count::Pounds => "goods.largest.pounds" }))), choices("goods.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect())]),
         El::Graph { graph: lines, high: 120.0, pick: Some(|d| Act::ChooseDay(Some(d))) },
     ])
 }
@@ -300,6 +321,7 @@ pub(crate) fn told(c: &Ctx, r: &GoodRow, town: Option<TownId>) -> Answers {
 
 fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usize, bool), family: &str) -> El<Act> {
     let f = c.facts();
+    let count = counted(c);
     let starred = |g: GoodId| c.st.kept.stars.contains(&f.goods[g].name);
     // Names have to be sorted as they are read, and a row is sorted by a number.
     let mut names: Vec<(String, GoodId)> = rows.iter().map(|r| (c.thing(Thing::Good(r.good)), r.good)).collect();
@@ -310,20 +332,20 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
         .map(|r| {
             let n = match by.0 {
                 0 => place[&r.good],
-                2 => r.demand * r.usual,
-                BALANCE => (r.made - r.demand) * r.usual,
+                2 => r.demand * r.ranks(c, count),
+                BALANCE => (r.made - r.demand) * r.ranks(c, count),
                 4 => r.price.unwrap_or(f64::NAN),
                 5 => r.weight,
                 6 => r.grown.unwrap_or(f64::NAN),
                 7 => r.strayed.map_or(f64::NAN, f64::abs),
-                _ => r.value,
+                _ => r.made * r.ranks(c, count),
             };
             // A star keeps a good at the top, whichever way the table is turned.
             let n = if starred(r.good) { if by.1 { 1.0e18 } else { -1.0e18 } } else { n };
             Rank { key: f.goods[r.good].key, by: n, row: r }
         })
         .collect();
-    let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).0;
+    let of = key_of(family).and(town.map_or(0, |t| u64::from(t.0) + 1)).and(c.st.kept.stars.len() as u64).and(count as u64).0;
     let rows = c.st.orders.arrange(table, of, by, ranked);
     let heads = vec![
         spare(head(c, "", 20.0, false, None), 5),
@@ -343,7 +365,9 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let gone = r.made <= 0.0;
             let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
             // The unit stands once in a row, with the supply.
-            let bare = |n: f64| c.st.words.short(n, Unit::OfGood);
+            let unit = match count { Count::Usual => much, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds };
+            let times = r.each(c, count);
+            let shown = |n: f64, unit: Unit| times.map_or_else(|| "–".to_string(), |t| c.st.words.short(n * t, unit));
             let Answers { supply, demand, balance, price, look } = told(c, r, town);
             let over = r.made - r.demand;
             TableRow {
@@ -352,9 +376,9 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
                     El::Icon { icon: c.icon(if starred(r.good) { "star" } else { "star.off" }), size: 14.0, tip: Some(tip("goods.star")), act: Some(Act::Star(r.good)) },
                     pictured::filled(c, Thing::Good(r.good), 24.0, El::Nothing),
                     El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None },
-                    set(r.good, term(if gone { "–".to_string() } else { c.st.words.short(r.made, much) }, TextLook::Number, supply)),
-                    set(r.good, term(bare(r.demand), TextLook::Number, demand)),
-                    term(c.st.words.short_change(over, Unit::OfGood), look, balance),
+                    set(r.good, term(if gone { "–".to_string() } else { shown(r.made, unit) }, TextLook::Number, supply)),
+                    set(r.good, term(shown(r.demand, Unit::OfGood), TextLook::Number, demand)),
+                    term(times.map_or_else(|| "–".to_string(), |t| c.st.words.short_change(over * t, Unit::OfGood)), look, balance),
                     term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, price),
                 ],
                 act: Some(Act::ChooseGood(r.good)),

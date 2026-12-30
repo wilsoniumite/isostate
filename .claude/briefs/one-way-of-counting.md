@@ -26,6 +26,6 @@ Stella: "we should have a very, very consolidated and consistent view of how we 
 * d. Every number: "show on the map". Middling.
 * e. Breakdowns.
 
-a and b can be done by themselves; c and d belong with the big review of the architecture, since they are the same thought as "shared questions, not shared structure".
+a and b are done (0.18.19: `views::Count`, `views/src/gate.rs`, `goods.rs COUNTS`), but the choice does not yet hold from one page to the next, the card of a good still counts in its own measure only, and "at usual prices" is what "amount" ranks by. They could be done by themselves; c and d belong with the big review of the architecture, since they are the same thought as "shared questions, not shared structure".
 
 Trial: in Stella's country of April 1920 (`D:/WS/isostate-work/scratch/gov-1920`) the largest works by tonnes are to be the same on the map as in Money, Works, by freight.
