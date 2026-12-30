@@ -26,7 +26,10 @@ const WIDE_FROM_M: f64 = 25_000.0;
 /// No way needs more room than this beside its middle: half of a motorway, and a margin.
 const ROOM_M: f64 = 20.0;
 
-pub(crate) struct Walls { lo: Spot, square: u32, wide: i64, tall: i64, marked: Vec<bool>, yards: Vec<(Bounds, SiteId)> }
+pub(crate) struct Walls { lo: Spot, square: u32, wide: i64, tall: i64, marked: Vec<bool>, yards: Vec<(Bounds, SiteId)>, at: Vec<Vec<u32>> }
+
+/// The yards themselves are found by larger squares, 655 metres wide.
+const LARGE: u32 = 16;
 
 impl Walls {
     pub fn of(land: &Land, around: &Bounds) -> Walls {
@@ -34,12 +37,16 @@ impl Walls {
         let square = if across < WIDE_FROM_M { SQUARE } else { SQUARE + 2 };
         let count = |lo: i32, hi: i32| ((hi as i64 - lo as i64).max(0) >> square) + 1;
         let (wide, tall) = (count(around.lo.x, around.hi.x), count(around.lo.y, around.hi.y));
-        let mut w = Walls { lo: around.lo, square, wide, tall, marked: vec![false; (wide * tall) as usize], yards: Vec::new() };
+        let mut w = Walls { lo: around.lo, square, wide, tall, marked: vec![false; (wide * tall) as usize], yards: Vec::new(), at: Vec::new() };
+        let row = w.larges(w.wide);
+        w.at = vec![Vec::new(); (w.larges(w.tall) * row) as usize];
         for id in land.sites_in(around, NOW) {
             let s = &land.sites[id];
             // A way is crossed, over or under it or on the level, and is no wall.
             if matches!(s.what, SiteUse::Way(_)) { continue; }
             w.mark(&s.edge.bounds().grown(ROOM_M));
+            let [x0, x1, y0, y1] = w.large(&s.edge.bounds());
+            for y in y0..=y1 { for x in x0..=x1 { w.at[(y * row + x) as usize].push(w.yards.len() as u32); } }
             w.yards.push((s.edge.bounds(), id));
         }
         for id in land.streets_in(&around.grown(PLOTS_M), NOW) {
@@ -48,6 +55,15 @@ impl Walls {
             for part in s.line.0.windows(2) { w.mark(&Bounds::of(part).grown(PLOTS_M)); }
         }
         w
+    }
+
+    /// How many large squares as many small ones in a row make.
+    fn larges(&self, count: i64) -> i64 { ((count << self.square) >> LARGE) + 1 }
+
+    /// The same for the large squares in which the yards are found.
+    fn large(&self, b: &Bounds) -> [i64; 4] {
+        let at = |v: i32, lo: i32, count: i64| ((v as i64 - lo as i64) >> LARGE).clamp(0, self.larges(count) - 1);
+        [at(b.lo.x, self.lo.x, self.wide), at(b.hi.x, self.lo.x, self.wide), at(b.lo.y, self.lo.y, self.tall), at(b.hi.y, self.lo.y, self.tall)]
     }
 
     /// The squares that a box touches, as the first and last column and row.
@@ -64,10 +80,17 @@ impl Walls {
     }
 
     /// The yards to which a stretch comes nearer than so much, each with the spot on the stretch
-    /// at which it does.
+    /// at which it does. In the order in which the yards were listed: whoever adds up what they cost has the same sum.
+    ///
+    /// Asked sixty thousand times for one lane. As long as each went through all yards of the country round about, a parish took a second to hear that its lane was not worth it.
     pub fn yards<'a>(&'a self, land: &'a Land, from: Spot, to: Spot, aside_m: f64) -> impl Iterator<Item = (SiteId, Spot)> + 'a {
         let round = Bounds::of(&[from, to]).grown(aside_m);
-        self.yards.iter().filter(move |y| y.0.meets(&round)).filter_map(move |y| Some((y.1, comes_near(&land.sites[y.1].edge, from, to, aside_m)?)))
+        let [x0, x1, y0, y1] = self.large(&round);
+        let row = self.larges(self.wide);
+        let mut near: Vec<u32> = Vec::new();
+        for y in y0..=y1 { for x in x0..=x1 { near.extend(self.at[(y * row + x) as usize].iter().filter(|n| self.yards[**n as usize].0.meets(&round))); } }
+        if near.len() > 1 { near.sort_unstable(); near.dedup(); }
+        near.into_iter().map(|n| &self.yards[n as usize]).filter_map(move |y| Some((y.1, comes_near(&land.sites[y.1].edge, from, to, aside_m)?)))
     }
 
     /// Do walls stand anywhere about a short stretch?
