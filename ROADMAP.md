@@ -14,6 +14,26 @@ A country begun in 1750 is good when these four things happen in it, each becaus
 **Hunger is one alarm line** (`hungry`, `died_hungry`): worse than before beyond luck, yes or no. It is no goal, and a country is not better because fewer are hungry in it while nothing else moves.
 The goals are directions and no targets. No number is fitted to them, and nothing is given a push so that they come.
 
+## What changes on 30 December 2026
+
+Stella had played 0.18.8 from 1750 to 1836, on the middle lands of Planet 1: "the game feels a lot more stable. It doesn't feel like anything blows up. [...] sensible works get mostly built, [...] things industrialize, [...] ideas get used as they come along." Wages, shares, marrying, births and towns all move, and nothing explodes. So the way of working changes. What she said, in short:
+
+- **Chase none of the old figures,** neither hunger nor works nor towns. Think from first principles: look for what is wrong on its face, for what can be made simpler, and for refactors after which the game mostly behaves as before. "If things move a little, that's fine mostly."
+- **Speed is worth more than before,** because next come many worlds (climates, grounds, beginnings, laws) and long lives: 200 years, or all 300. The same country behaves very differently by its laws, by what has been discovered, and by how long it has had to settle.
+- **A life that grows slow is a reason to stop it** and look at the years that are slow. A run could warn by itself.
+- **Later eras** are to be pushed into.
+- **A large review of the architecture** after her allowance begins anew (3 January, 22:00), and before it perhaps a review of the plan with her. Then many runs. "Could of course change. I definitely want input on that."
+- "Start moving a little bit slower": zooming out, and how complex the code is.
+
+**The manager's answer, for her to turn over.** The runs come first and not last. They take the computer's time and hardly any of the allowance, and the review needs them twice:
+
+1. **To know where it hurts.** What grows slow, what piles up and what never comes alive in 200 years says which parts the review has to turn over. From the code alone one finds what looks ugly.
+2. **To know what "mostly the same" means.** A dozen worlds unlike each other, each lived twice with other luck, tell how far apart two honest games lie in every figure of the sheet. A refactor that stays within that is healthy. It is an alarm and no aim: nobody makes a figure better by it. (A version that was chosen for its figures is never the yardstick in the games it was chosen in; on 30 December that error cost an hour.)
+
+So: speed until the allowance is used up, with long lives beside it at night; the review of the plan, short, with her; the review of the architecture with those lives in hand; refactors one at a time, each held against the dozen; and only then her large playtest.
+
+**What there is for it.** `iso-run worlds` has the worlds. `iso-run run --stopwatch` names the slowest days, what each waited for, and the longest single piece of every step. `tools/weigh.py` holds two programs together. What is missing: laws as part of a world's words, a list of the dozen, and one command that lives all of them.
+
 ## Where we are
 
 | Stage | What it is | State |
