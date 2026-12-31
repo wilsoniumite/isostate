@@ -105,6 +105,7 @@
 "fields.beast.leaves" = "Leaves"
 "fields.market" = "Sells in"
 "tip.fields.market" = "The town where its harvest brings most after the road is paid. A farmer does not change market for a penny."
+"tip.fields.beside" = "Where the harvest would bring most if it were not sold here, and what a hectare would leave in a year there. That is reckoned once a year after the harvest at the prices of ordinary years, and the rent at those of this season."
 "fields.reach" = "Road to market"
 "tip.fields.reach" = "Pounds to bring a tonne there. Milk and vegetables also spoil on the way, and cattle walk."
 "fields.rent" = "Rent"

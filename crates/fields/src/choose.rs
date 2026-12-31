@@ -49,7 +49,7 @@ pub struct Claim {
     pub road: f64,
 }
 impl Claim {
-    fn leaves(&self) -> f64 { self.gross - self.cost }
+    pub(crate) fn leaves(&self) -> f64 { self.gross - self.cost }
     fn add(&mut self, o: &Claim, n: f64, thinner: f64) {
         self.gross += o.gross * n * thinner;
         self.cost += o.cost * n;
@@ -226,6 +226,19 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         r = eye.reckon(r.town, r.road, farm.works(tilled(&f.ground[i])));
     }
     Some(Verdict { took, dear, ..eye.settle(&r) })
+}
+
+/// What all that is farmed of so much ground brings and costs in a year, when it is used as a market would have it: the rent is what that leaves for a farmed hectare. Of woods and the waste nothing is in it.
+pub(crate) fn of_the_farmed(r: &Reckon, look: &Look, g: &Ground) -> Claim {
+    let (area, spread) = (g.iter().sum::<f32>().max(0.1) as f64, look.given(&GROUND_SPREAD));
+    let mut whole = Claim::default();
+    for u in 0..COVERS {
+        if u == WILD || u == IDLE || u == WOOD { continue; }
+        // A common gives what a pasture gives, to everybody and so to nobody.
+        let claim = if u == COMMON { &r.uses[PASTURE] } else { &r.uses[u] };
+        whole.add(claim, g[u] as f64, 1.0 - spread * g[u] as f64 / area);
+    }
+    whole
 }
 
 /// Pounds a year for all that is sold off a tract in a market, before what it costs.
@@ -826,16 +839,8 @@ impl Eye<'_> {
         (v.keeper, v.fells) = (self.keeper, r.fells);
         self.keeps_a_wood(&gate, &mut v, &g);
 
-        let area = g.iter().sum::<f32>().max(0.1) as f64;
-        let spread = self.look.given(&GROUND_SPREAD);
         let used = farmed(&g) as f64;
-        let mut whole = Claim::default();
-        for u in 0..COVERS {
-            if u == WILD || u == IDLE || u == WOOD { continue; }
-            // A common gives what a pasture gives, to everybody and so to nobody.
-            let claim = if u == COMMON { &r.uses[PASTURE] } else { &r.uses[u] };
-            whole.add(claim, g[u] as f64, 1.0 - spread * g[u] as f64 / area);
-        }
+        let whole = of_the_farmed(r, self.look, &g);
         if used > 0.05 {
             let n = 1.0 / used;
             v.rent = (whole.leaves() * n) as f32;

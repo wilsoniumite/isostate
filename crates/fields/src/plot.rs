@@ -244,7 +244,7 @@ pub struct Farm {
     pub feeds_worth: [f32; 3],
     /// Since when it has sold where it sells.
     pub sells_since: Day,
-    /// Pounds a hectare that the next best market would leave, and which it is.
+    /// The next best market, and what a farmed hectare would leave there in pounds a year at the prices of ordinary years, for its card beside the rent.
     pub beside: Option<(TownId, f32)>,
     /// Which of the new things on the land ([`crate::taking`]) are done here, one bit for each, and
     /// which would not have paid when they were last thought of.
