@@ -94,6 +94,24 @@ impl Row<'_> {
     /// Of its rooms in which nobody lives, those in which somebody could. The others are waiting
     /// to fall down (`wear`).
     fn fit(&self) -> f64 { self.free * wear::fit(self.houses) }
+    /// Is it of the houses that are to be pulled down for something better?
+    fn makes_way(&self, c: &Clearing) -> bool { self.houses.build == c.build && self.houses.built == c.built && self.houses.owner == c.then.who && self.rooms_each as f32 == c.rooms_each }
+}
+
+/// Houses that were to make way, as things stand today: under the name by which their owner goes now, and only as many as are still his. Some may have fallen by
+/// themselves, and others have gone to an heir or to the family that lives there. Those stand where they stood, so he builds as many fewer as their plots would bear. None
+/// if there is nobody any more who means to build, or no plot for him.
+fn still_his(look: &Look, town: TownId, mut c: Clearing, rows: &[Row]) -> Option<Clearing> {
+    let who = today::who_now(look, c.then.who);
+    if who != c.then.who { (c.then.who, c.then.purse) = (who, today::purse_in(look, who, town)?); }
+    if look.board.gone_since(who).is_some() { return matches!(who, Party::Group(_)).then_some(c); }
+    let his: u32 = rows.iter().filter(|r| r.makes_way(&c)).map(|r| r.houses.for_others()).sum();
+    if his < c.count {
+        let plot = |b: BuildId| look.facts.builds.get(b).map_or(1.0, |b| (b.floor_m2 + b.yard_m2).max(1.0));
+        c.then.without(((c.count - his) as f64 * plot(c.build) / plot(c.then.build)).ceil() as u32);
+        c.count = his;
+    }
+    (c.then.count > 0).then_some(c)
 }
 
 pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: Meets) -> Letting {
@@ -192,7 +210,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let home_weeks = (home_weeks * beside).min(52.0);
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
             let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
-            let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone().filter(|c| !c.is_off(s)) };
+            let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
             if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
                 if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
             }
@@ -201,22 +219,24 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             // leases run out. Nobody is put on the street: the families look for other rooms
             // when their time is up, like anybody.
             let mut kept_back = 0.0;
+            told.clearing = told.clearing.take().and_then(|c| still_his(look, id, c, &rows));
             if let Some(c) = &mut told.clearing {
-                // Some may have fallen down by themselves meanwhile.
-                c.count = c.count.min(c.stand(s));
-                let down = ((free / c.rooms_each.max(0.1) as f64).floor() as u32).min(c.count);
-                if down > 0 {
-                    out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, row: c.row, count: down });
-                    c.count -= down;
+                // Of a family that has moved in with another it is told at the end of the month whose its houses are now. Until then none comes down.
+                let waits = look.board.gone_since(c.then.who).is_some();
+                let down = if waits { 0 } else { ((free / c.rooms_each.max(0.1) as f64).floor() as u32).min(c.count) };
+                let mut left = down;
+                for r in rows.iter().filter(|r| r.makes_way(c)) {
+                    let n = left.min(r.houses.for_others());
+                    if n > 0 { out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, row: r.houses.row(), count: n }); }
+                    left -= n;
                 }
+                c.count -= down;
                 kept_back = free.min(c.count as f64 * c.rooms_each as f64) + down as f64 * c.rooms_each as f64;
             }
-            if told.clearing.as_ref().is_some_and(|c| c.count == 0) {
-                if let Some(c) = told.clearing.take() {
-                    let (call, called) = streets::call(look, id, *sid, s.plan, &c.then);
-                    out.tray.call(call);
-                    out.called.push(called);
-                }
+            if let Some(c) = told.clearing.take_if(|c| c.count == 0) {
+                let (call, called) = streets::call(look, id, *sid, s.plan, &c.then);
+                out.tray.call(call);
+                out.called.push(called);
             }
 
             // The best rooms are the ones that are let; what is free is free in the worst.

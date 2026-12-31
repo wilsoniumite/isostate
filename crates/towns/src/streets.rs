@@ -388,7 +388,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let more = p.home.rooms as f64 * p.count as f64 > rooms * clears;
         let why = Said::new(if more { "towns.build.ground_dearer" } else { "towns.build.old_worn" }).with(Arg::Build(h.build)).with(Arg::Year(h.built));
         let w = wish(&he.who, &p, ground.price_m2 * new_m2, false, why);
-        best_one = Some((gain, Clearing { row: h.row(), count: clears as u32, rooms_each: rooms as f32, since: look.day, then: w }));
+        best_one = Some((gain, Clearing { build: h.build, built: h.built, count: clears as u32, rooms_each: rooms as f32, since: look.day, then: w }));
     }
     best_one.map(|b| b.1)
 }

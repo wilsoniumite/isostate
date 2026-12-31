@@ -621,18 +621,14 @@ fn street_to(land: &mut Land, street: StreetId, town: TownId) -> Answer {
 
 fn unhouse(land: &mut Land, street: StreetId, of: Row, count: u32) -> Answer {
     let s = standing(land, street)?;
-    let mut left = count;
-    for h in s.houses.iter_mut().filter(|h| h.row() == of) {
-        let n = left.min(h.count);
-        h.count -= n;
-        // The empty ones come down first.
-        h.empty = h.empty.saturating_sub(n).min(h.count);
-        h.own = h.own.min(h.count - h.empty);
-        left -= n;
-    }
-    if left == count && count > 0 { return Err(Refused::NotHeld); }
+    let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
+    let n = count.min(h.count);
+    h.count -= n;
+    // The empty ones come down first.
+    h.empty = h.empty.saturating_sub(n).min(h.count);
+    h.own = h.own.min(h.count - h.empty);
     s.houses.retain(|h| h.count > 0);
-    s.built_m = (s.built_m - (count - left) as f32 * s.plan.front_m()).max(0.0);
+    s.built_m = (s.built_m - n as f32 * s.plan.front_m()).max(0.0);
     Ok(GroundDone::Done)
 }
 
@@ -729,33 +725,23 @@ mod tests {
     use super::*;
     use planet::Bed;
 
-    /// Two landlords have houses of one kind and year in a street. Those of the one who was paid come down, and not those of whoever stands first in the list.
+    /// Two landlords built the same kind of house in one street in one year. When the second pulls his down for something better, those of the first stand, and so does
+    /// the one in which the first lives himself.
     #[test]
-    fn the_houses_of_the_right_landlord_come_down() {
-        let row = |owner: Party, count: u32| Houses { build: BuildId(0), material: None, built: 1750, storeys: 1, count, empty: 0, own: 0, owner, worn: [0; 2] };
-        let (seller, buyer) = (Party::Firm(FirmId(1)), Party::Firm(FirmId(0)));
+    fn whoever_pulls_down_his_houses_leaves_those_of_his_neighbour() {
+        let (first, second) = (Party::Group(GroupId(0)), Party::Group(GroupId(1)));
+        let of = |owner, count, own| Houses { build: BuildId(0), material: None, built: 1750, storeys: 1, count, empty: 2, own, owner, worn: [0; 2] };
         let mut land = Land::default();
         let street = land.streets.add(Street {
-            key: Key(1),
-            town: TownId(0),
-            line: Line(vec![Spot::from_m(0.0, 0.0), Spot::from_m(100.0, 0.0)]),
-            plan: StreetPlan::Row,
-            half_m: 4.0,
-            deep_m: 20.0,
-            laid: Day(0),
-            gone: None,
-            front_m: 200.0,
-            built_m: 10.0 * StreetPlan::Row.front_m(),
-            houses: vec![row(seller, 6), row(buyer, 4)],
-            fallen: Vec::new(),
+            key: Key::default(), town: TownId(0), line: Line::default(), plan: StreetPlan::Row, half_m: 5.0, deep_m: 20.0, laid: Day(0), gone: None, front_m: 200.0, built_m: 100.0,
+            houses: vec![of(first, 5, 1), of(second, 6, 0)], fallen: Vec::new(),
         });
-        let theirs = |land: &Land, who: Party| land.streets[street].houses.iter().filter(|h| h.owner == who).map(|h| h.count).sum::<u32>();
-        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 3 }, Day(1)).is_ok());
-        assert_eq!([theirs(&land, seller), theirs(&land, buyer)], [6, 1]);
-        // More than he has takes nobody else's.
-        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 3 }, Day(1)).is_ok());
-        assert_eq!([theirs(&land, seller), theirs(&land, buyer)], [6, 0]);
-        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 1 }, Day(1)).is_err());
+        let row = of(second, 6, 0).row();
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 4 }, Day(1)).is_ok());
+        assert_eq!(land.streets[street].houses, [of(first, 5, 1), Houses { count: 2, empty: 0, ..of(second, 6, 0) }]);
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 9 }, Day(2)).is_ok());
+        assert_eq!(land.streets[street].houses, [of(first, 5, 1)]);
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 1 }, Day(3)).is_err());
     }
 
     /// Two shores with a narrow sea between them. A quay on one of them does not make the sea a land over which one walks to the other.

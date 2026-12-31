@@ -408,6 +408,14 @@ pub(crate) fn purse_in(look: &Look, who: Party, town: TownId) -> Option<PurseId>
     look.books.purses_of(who).into_iter().find(|p| { let p = look.books.purse(*p); p.home == town && !p.closed })
 }
 
+/// Under what name somebody goes by now: that of the family with which his has moved in since, if it has.
+pub(crate) fn who_now(look: &Look, who: Party) -> Party {
+    match who {
+        Party::Group(g) => look.board.heir_of(g).map_or(who, Party::Group),
+        _ => who,
+    }
+}
+
 /// What somebody is like, drawn once for life. A family is the same when it lets rooms as when it lends. For others who
 /// have houses it is drawn here.
 pub(crate) fn temper(look: &Look, who: Party) -> Temper {

@@ -701,7 +701,7 @@ pub enum GroundAct {
     /// Half its width and the depth of its plots as in [`Street`].
     LayStreet { town: TownId, line: Line, plan: StreetPlan, half_m: f32, deep_m: f32 },
     House { street: StreetId, houses: Houses },
-    /// So many houses of a row come down, the empty ones first: pulled down, or taken by a river.
+    /// So many houses of a row are pulled down, the empty ones first.
     Unhouse { street: StreetId, row: Row, count: u32 },
     /// The houses of a row are further gone by so many thousandths, those that are lived in and
     /// those that stand empty; or less far, where somebody has mended them.

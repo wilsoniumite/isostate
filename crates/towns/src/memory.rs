@@ -214,26 +214,16 @@ pub(crate) struct Along {
     pub no_way: Option<Day>,
 }
 
-/// Houses that are let no more, because something better is to stand there.
+/// Houses that are let no more, because something better is to stand there: so many of those of one kind and year which belong to whoever
+/// means to build (`then`). Of his neighbours' none.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Clearing {
-    pub row: land::Row,
+    pub build: BuildId,
+    pub built: i32,
     pub count: u32,
     pub rooms_each: f32,
     pub since: Day,
     pub then: Wish,
-}
-
-impl Clearing {
-    /// How many of them still stand.
-    pub fn stand(&self, s: &land::Street) -> u32 { s.houses.iter().filter(|h| h.row() == self.row).map(|h| h.count).sum() }
-    /// Has somebody else the houses by now, or the ground they stood on? Then nothing is cleared and nothing built. Where the last of
-    /// them have fallen by themselves their ground is free all the sooner.
-    pub fn is_off(&self, s: &land::Street) -> bool {
-        let r = &self.row;
-        let fell = |f: &land::Fallen| (f.build, f.material, f.built, f.storeys) == (r.build, r.material, r.built, r.storeys) && f.fell >= self.since;
-        self.stand(s) == 0 && !s.fallen.iter().any(fell)
-    }
 }
 
 /// Houses that somebody has decided to build.
@@ -249,6 +239,15 @@ pub(crate) struct Wish {
     pub a_year: f64,
     pub own: f64,
     pub why: Said,
+}
+
+impl Wish {
+    /// So many fewer of them.
+    pub fn without(&mut self, houses: u32) {
+        let left = self.count.saturating_sub(houses);
+        let part = left as f64 / self.count.max(1) as f64;
+        (self.count, self.cost, self.a_year, self.own) = (left, self.cost * part, self.a_year * part, self.own * part);
+    }
 }
 
 /// A street that was asked for and has no number yet.
