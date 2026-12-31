@@ -718,6 +718,13 @@ pub(crate) fn step_of(benches: &mut [Bench], tag: u32) -> Option<(&mut Bench, us
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let Some(store) = g.store else { return };
     let rest_hour = f64::max(rest(town.times.rest, g), 1e-9);
+    let all = ctx.look.facts;
+    for n in 0..g.sums.benches.len() {
+        let b = &mut g.sums.benches[n];
+        // The village may have begun a new pit since last week, or have none any more. Without one, and with what has been forbidden since, nobody goes on.
+        for s in b.steps.iter_mut().filter(|s| s.digs.is_some()) { s.digs = town.digs.iter().find(|d| d.recipe == s.recipe).copied(); }
+        if b.steps.iter().any(|s| all.recipes[s.recipe].forbidden || s.digs.is_none() && all.recipes[s.recipe].digs.is_some()) { close(ctx, town, g, n); }
+    }
     let mut benches = std::mem::take(&mut g.sums.benches);
     for b in &mut benches {
         clear(ctx, town, g, b, store, rest_hour);
@@ -782,11 +789,6 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
 /// What was sold since last week, what is left, and what it is to cost now.
 fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_hour: f64) {
     let books = ctx.look.books;
-    // The village may have begun a new pit since last week, or have none any more.
-    for s in b.steps.iter_mut().filter(|s| s.digs.is_some()) { s.digs = town.digs.iter().find(|d| d.recipe == s.recipe).copied(); }
-    if b.steps.iter().any(|s| s.digs.is_none() && ctx.look.facts.recipes[s.recipe].digs.is_some()) { b.steps.clear(); }
-    // What has been forbidden since nobody goes on with.
-    if b.steps.iter().any(|s| ctx.look.facts.recipes[s.recipe].forbidden) { b.steps.clear(); }
     // What the stuff for one run costs this week.
     let stuff = b.stuff(ctx, town);
     let mut stuff_each = 0.0;
@@ -1008,6 +1010,14 @@ pub(crate) fn wears(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mu
     }
 }
 
+/// What somebody has dug comes home by itself, whatever is left in the house. What it was heated with is burnt beside it.
+pub(crate) fn burns(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mut Tray) {
+    for &(good, much) in &s.takes {
+        let much = Amount::from_f64(much * runs);
+        if much.is_some() { tray.book(Party::Group(who), TAG_USE, BookAct::Run { store, takes: vec![(good, much)], gives: Vec::new(), why: Why::Burnt, rest: books::Rest::Usual }); }
+    }
+}
+
 /// Hours a week that nobody pays for and the house does not take.
 pub(crate) fn spare_hours(g: &Group) -> f64 {
     let free = g.free();
@@ -1192,7 +1202,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
     g.sums.benches.push(new);
 }
 
-/// The last of them have left a bench. What lies there is still to be sold, and stuff that was laid in for it and
+/// The last of them have left a bench, or it cannot go on. What lies there is still to be sold, and stuff that was laid in for it and
 /// is of no use now, neither at another bench nor in the house.
 fn close(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
     let b = &mut g.sums.benches[n];
@@ -1261,15 +1271,16 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
     // What of its stuff whoever makes this makes himself, by what an hour of it brings here.
     let rung = town.crafts.iter().find(|c| c.recipe == recipe).map_or(0, |c| c.rung as usize);
     let own = |good: GoodId| town.own.get(good.index()).and_then(|o| o[rung]).filter(|_| makes_own);
+    // A smith burns charcoal for his iron and for his tools, so one step is met by several ways, and each time all that goes into it is wanted once more.
+    // Six steps cannot be met by more ways than this unless something is needed to make itself.
+    const WAYS: usize = 32;
+    let mut met = 0;
     while let Some((id, per)) = open.pop() {
         // A chain longer than this is a trade for several works and not for one table.
-        if steps.len() >= 6 {
+        if steps.len() >= 6 || met >= WAYS {
             return None;
         }
-        if let Some(s) = steps.iter_mut().find(|s| s.recipe == id) {
-            s.per += per;
-            continue;
-        }
+        met += 1;
         let r = &all.recipes[id];
         let mut takes: Vec<(GoodId, f64)> = r.takes.clone();
         let wears: Vec<(GoodId, f64)> = r.wears.iter().copied().filter(|(good, _)| price(*good).is_some()).collect();
@@ -1293,11 +1304,15 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         let digs = town.digs.iter().find(|d| d.recipe == id).copied();
         // Without a place for it nobody digs.
         if r.digs.is_some() && digs.is_none() { return None; }
+        stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
+        if let Some(s) = steps.iter_mut().find(|s| s.recipe == id) {
+            s.per += per;
+            continue;
+        }
         let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
         // What a villager digs for his own bench never leaves the village.
         let at_home = g.means.inside as f64;
         let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, if id == recipe { d.sent } else { at_home }, an_hour));
-        stuff += per * digs.map_or(0.0, |d| dues(ctx, &d, r.makes[0].1, price(r.main())));
         steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, wears, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
     }
     let run_hours: f64 = steps.iter().map(|s| s.per * s.hours).sum();
