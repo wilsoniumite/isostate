@@ -404,6 +404,7 @@ fn assemble(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra, (sta
         uses: extra.reckons.map_or([0.0; 2], |r| r.uses),
         doing: Vec::new(),
         rested: Vec::new(),
+        in_hand: Default::default(),
         jobs: Default::default(),
         ground: Ground { works, pays, needs_court, ..Ground::default() },
         stakes,

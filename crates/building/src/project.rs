@@ -138,6 +138,7 @@ pub struct Project {
     pub doing: Vec<(u32, f64)>,
     /// Hours paid for and not yet used.
     pub rested: Vec<(TradeId, f64)>,
+    pub in_hand: in_hand::InHand,
     pub jobs: Roll,
     pub made_of: Vec<(String, facts::Made)>,
     /// What parts of it would rather be of, how much, and what one is worth to it. Nobody has
@@ -883,7 +884,7 @@ impl Project {
         self.pays_off(look, tray);
         let shift = look.given(&given::MAKESHIFT);
         let mut hours = self.rested.clone();
-        in_hand::makes_do(look, yard, &mut hours);
+        self.in_hand.makes_do(look, &mut hours);
         let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut left: Vec<(GoodId, f64)> = Vec::new();
         let mut takes: Vec<(GoodId, f64)> = Vec::new();
@@ -917,7 +918,7 @@ impl Project {
         hours.iter_mut().for_each(|h| h.1 *= keeps);
         self.rested = hours;
         if self.doing.is_empty() { return; }
-        in_hand::use_up(look, tray, self.party(), yard, &worked);
+        self.in_hand.use_up(look, tray, Party::Project(self.id), yard, &worked);
         let takes: Vec<(GoodId, Amount)> = takes
             .into_iter()
             .map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g))))

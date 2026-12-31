@@ -73,7 +73,9 @@ pub fn goods<'a>(look: &Look, tray: &mut Tray, by: &Buyer, needs: impl IntoItera
         let cost = if seen.last.is_none() && seen.slow.is_none() { cost::to_have(look, by.town, *good).map(Price::from_f64) } else { None };
         if let Some(p) = by.habit.expects(&seen, cost).filter(|p| p.0 > 0) { today.push((ware, wants, *weeks_each, p.to_f64(), *holds_up)); }
     }
-    let n = today.len() as f64;
+    // A trowel costs next to nothing, and no part of the coin for the bricks of the same day is kept back for it.
+    let kit = look.facts.find.kit.map(|kit| look.facts.ware(Ware::Good(kit)));
+    let n = today.iter().filter(|t| Some(t.0) != kit).count() as f64;
     let holding = today.iter().filter(|t| t.4).count().max(1) as f64;
     for (ware, wants, weeks_each, usual, holds_up) in today {
         let most = most_for(look, usual, if holds_up { delay / holding } else { 0.0 }, weeks_each, wants[0]);

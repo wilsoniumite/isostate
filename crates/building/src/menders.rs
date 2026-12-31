@@ -206,6 +206,7 @@ pub struct Menders {
     pub orders: Orders,
     pub jobs: Roll,
     pub rested: Vec<(TradeId, f64)>,
+    pub in_hand: in_hand::InHand,
     /// What is going in today.
     pub doing: Vec<Doing>,
     /// Pounds of orders in the last year, gliding; and the hours of them by trade, by which it goes who the masters are.
@@ -523,7 +524,7 @@ impl Menders {
     fn mend(&mut self, look: &Look, tray: &mut Tray, yard: StoreId) -> Vec<(Minded, f32)> {
         if self.orders.is_empty() || !self.doing.is_empty() { return Vec::new(); }
         let shift = look.given(&given::MAKESHIFT);
-        in_hand::makes_do(look, yard, &mut self.rested);
+        self.in_hand.makes_do(look, &mut self.rested);
         let mut rested = self.rested.clone();
         let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut lies: Vec<(GoodId, f64)> = self.orders.goods_left().iter().map(|&(g, _)| (g, look.books.has(yard, g).to_f64())).collect();
@@ -545,7 +546,7 @@ impl Menders {
             if goods.is_empty() && needs.is_empty() { continue; }
             self.doing.push(Doing { tag: o.tag, goods, hours });
         }
-        in_hand::use_up(look, tray, self.party(), yard, &worked);
+        self.in_hand.use_up(look, tray, Party::Project(self.id), yard, &worked);
         let takes: Vec<(GoodId, Amount)> = takes.into_iter().map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g)))).filter(|t| t.1.is_some()).collect();
         if takes.is_empty() { return self.did(look, tray, 1.0); }
         // The old gutter comes down when the new one goes up.
@@ -665,6 +666,7 @@ impl Building {
             orders: Orders::default(),
             jobs: Roll::default(),
             rested: Vec::new(),
+            in_hand: Default::default(),
             doing: Vec::new(),
             a_year: 0.0,
             crafts: Vec::new(),
