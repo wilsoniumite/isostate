@@ -162,7 +162,10 @@ impl Works {
             let tract = look.land.tract_at(at)?;
             (look.board.tracts.get(tract)?.market? == town).then(|| mine::cart(look, at, town))
         };
-        let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).collect();
+        // What can be had near by, and what is dug today: where the last heap of a thing is picked clean there is none left to look at, and the place has to be left all the same. As long as only the first were gone over the
+        // village went on digging there, and when the number of the heap was given to another it dug in that one, wherever it lay.
+        let digs = pits.0[town.index()].iter().map(|n| &self.commons[*n]).filter(|c| !c.left).map(|c| c.good);
+        let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).chain(digs).collect();
         goods.sort_unstable();
         goods.dedup();
         // A bed lasts for lifetimes and a heap for some weeks: a town has a place for each, and is not without clay for a quarter because
