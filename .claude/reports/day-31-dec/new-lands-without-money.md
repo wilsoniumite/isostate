@@ -33,7 +33,16 @@ In 1830 the tills held 71 to 201 of 385 to 573, and 47 to 133 were lent. All coi
 
 ## 3. A second cause, found the same evening and mended
 
-The least share of a partner (5 pounds), the least loan (5), the least savings book (10), the usual loan (100) and what a good must be worth to count as in use (5 a month) were pounds of 1750 for ever. Where an hour's pay had fallen five hundredfold, five pounds were the pay of some 200 years: hardly anybody could be a partner or borrow. They are so many hours of common work now (`cost::of_today`). Without a pound more of coin the new lands of lucks 1 to 4 have in 1850 some 1,280 works running where they had 101 to 151, and 11,000 to 12,000 hands in works where they had 2,000 to 2,900 (`worth-hard.md`). So a good part of what section 1 lays on the want of coin was laid on it by these five numbers. How much is left, and whether the tills still fill, is being lived (`hard-as-N` and `hard-enough-N` in the same folder).
+The least share of a partner (5 pounds), the least loan (5), the least savings book (10), the usual loan (100) and what a good must be worth to count as in use (5 a month) were pounds of 1750 for ever. Where an hour's pay had fallen five hundredfold, five pounds were the pay of some 200 years: hardly anybody could be a partner or borrow. They are so many hours of common work now (`cost::of_today`). Without a pound more of coin the new lands of lucks 1 to 4 have in 1850 some 1,280 works running where they had 101 to 151, and 11,000 to 12,000 hands in works where they had 2,000 to 2,900 (`worth-hard.md`). So a good part of what section 1 lays on the want of coin was laid on it by these five numbers. How much is left was lived the same evening (`hard-as-N` and `hard-enough-N` in the same folder, `iso-run coin` as above, program `a4d49bc73`). Hands in works:
+
+| | 1790 | 1810 | 1830 | 1850 | 1870 | 1880 |
+|---|---|---|---|---|---|---|
+| luck 1, mended | 117 | 1,835 | 4,064 | 8,740 | 17,110 | 17,610 |
+| luck 1, mended, coin a head held as well | 878 | 5,601 | 8,518 | 12,000 | 17,950 | 17,570 |
+| luck 3, mended | 115 | 1,421 | 5,254 | 15,300 | 15,780 | 15,920 |
+| luck 3, mended, coin a head held as well | 147 | 3,786 | 10,920 | 18,680 | 16,970 | 14,480 |
+
+Luck 1 has twice the hands of section 1 in 1880, and more coin adds nothing there any more. Until 1830 more coin still doubles them. The banks hold 79 and 87 in 100 of all coin in 1880, so the second fault stands. Luck 2 came to an end in 1808 with an outline as wide as the planet: a crumb of soap whose record said tonnes had been multiplied every week (`world/weighed.rs`, `Kind::shares`); that is mended too. `money-that-stands.md` has the rest.
 
 ## What to be careful with
 
