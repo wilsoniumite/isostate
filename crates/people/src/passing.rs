@@ -312,6 +312,9 @@ impl People {
     /// Lets people join a group. `like` is the group they came from, whose habits a new
     /// group begins with.
     pub(crate) fn join(&mut self, look: &Look, kit: &Kit, p: &Pass, tray: &mut Tray) -> GroupId {
+        // Who they were is asked before a group is begun for them. Whoever comes over the sea comes from the number that nobody has yet, and it is the one that a new group is given.
+        let like = self.group(p.from).map(|f| Like::of(look, f, p.why));
+        let from = self.places.get(p.from).map(|x| x.town);
         // Whoever comes along with his land finds a purse for each kind, as at home. All others live with the nearest generation of their trade as long as that is a few hundred people.
         let theirs = if p.why == PassWhy::District { None } else { self.nearest_of_the_trade(look, p.to, None, p.heads()) };
         let id = theirs.unwrap_or_else(|| self.find_or_open(look, kit, p.to, tray));
@@ -320,13 +323,11 @@ impl People {
         {
             g.temper = temper;
         }
-        let like = self.group(p.from).map(|f| Like::of(look, f, p.why));
         // In the country they have not met what goes about in streets, and beyond the sea it is
         // another country's. So whoever lived in a village and now lives in a town is new to it, whether he
         // comes from far away or is a farmer's child from its own villages who takes up a trade there.
         // Whoever goes from village to village is not, nor is anybody whose village only sells in
         // another town from now on.
-        let from = self.places.get(p.from).map(|x| x.town);
         let out = |town: Option<TownId>, lives: LivesOn| town.and_then(|t| look.board.towns.get(t)).map_or(0.0, |t| t.out[lives as usize].clamp(0.0, 1.0));
         // By where those live who are of their kind here already; and where there are none, by all who live by the same.
         let village = self.group(id).filter(|g| g.heads() > 0).map_or(out(Some(p.to.town), p.to.lives), |g| 1.0 - g.means.inside);
