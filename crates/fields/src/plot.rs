@@ -144,6 +144,24 @@ pub struct Soil {
 /// Kinds of beast on one tract at a time.
 pub const BEASTS_KEPT: usize = 3;
 
+/// Things that are spread on one tract at a time: lime, dung, and three kinds of sack. Crops can lack three foods, so nobody
+/// has a use for a fourth.
+pub const DRESSINGS_KEPT: usize = 5;
+
+/// So much of something that a farmer means to spread on a tract.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+pub struct Dressing {
+    /// Its place in [`crate::lay::Lay::dressings`], or [`NONE`].
+    pub what: u16,
+    /// Tonnes wanted and not yet spread.
+    pub tonnes: f32,
+    /// Pounds that a tonne of it was worth in his town when he made up his mind: what it adds to the
+    /// harvests, less the way home and the spreading. Dearer than that he goes without.
+    pub worth: f32,
+}
+
+impl Default for Dressing { fn default() -> Self { Self { what: NONE, tonnes: 0.0, worth: 0.0 } } }
+
 #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
 pub struct Beasts {
     pub kind: u16,
@@ -237,11 +255,8 @@ pub struct Farm {
     /// Pounds a hectare a year, and its parts: sales, work, carriage, all else.
     pub rent: f32,
     pub parts: [f32; 4],
-    /// Tonnes wanted and not yet spread: lime, fertiliser, bought dung.
-    pub feeds: [f32; 3],
-    /// Pounds that a tonne of each was worth in his town when he made up his mind: what it adds to the
-    /// harvests, less the way home and the spreading. Dearer than that he goes without.
-    pub feeds_worth: [f32; 3],
+    /// What he means to spread: lime, bought dung, and what comes in sacks.
+    pub feeds: [Dressing; DRESSINGS_KEPT],
     /// Since when it has sold where it sells.
     pub sells_since: Day,
     /// The next best market, and what a farmed hectare would leave there in pounds a year at the prices of ordinary years, for its card beside the rent.
@@ -265,8 +280,8 @@ pub enum Change {
     /// Share of the wild animals taken.
     Hunt { tract: u32, share: f32 },
     Fish { tract: u32, tonnes: f32 },
-    /// Shares of the wanted lime, fertiliser and dung that came.
-    Spread { tract: u32, share: [f32; 3] },
+    /// Shares of what was to be spread that came, in the order of [`Farm::feeds`].
+    Spread { tract: u32, share: [f32; DRESSINGS_KEPT] },
 }
 
 impl Farm {

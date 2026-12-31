@@ -567,8 +567,9 @@ wears = { peat = 0.02 }
 water_m3 = 30
 days = 120
 knows = ["sheet_glass", "gasworks"]
+instead = { fertiliser = { takes = { manure = 0.5 } } }
 mark = "unchecked"
-source = "glass on iron frames heated by pipes, about 25 kg a square metre in 1950; a hand to 25 t a year at the most. The weight is water and air"
+source = "glass on iron frames heated by pipes, about 25 kg a square metre in 1950; a hand to 25 t a year at the most. The weight is water and air. Before there was a grain that holds all three plant foods the beds were dunged: 0.5 t of dung holds as much phosphorus as 0.02 t of it, and more of the other two"
 
 [[recipe]]
 key = "vegetables.greenhouse_run"

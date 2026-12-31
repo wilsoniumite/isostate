@@ -148,14 +148,10 @@ base::givens! { pub GIVENS:
     SEED_EATEN = 0.33, "share", Chosen, "a guess: about what somebody lacks who is hungry and not yet starving";
     /// What is given back for lent seed, beside what was lent.
     SEED_LENT = 0.25, "share", Chosen, "a guess: a peck on the bushel at the threshing, for half a year or more and the risk";
-    /// Nitrogen in a tonne of fertiliser.
-    FERT_N = 80.0, "kg/t", Chosen, "the facts give 200 kg of plant food a tonne for all of it; shared out evenly";
-    /// Phosphorus in a tonne of fertiliser.
-    FERT_P = 40.0, "kg/t", Chosen, "as above";
-    /// Potassium in a tonne of fertiliser.
-    FERT_K = 80.0, "kg/t", Chosen, "as above";
     /// Kilograms of plant food a farmer adds or leaves off when he weighs how much to spread.
     DOSE_KG = 15.0, "kg/ha", Chosen, "a sack or so";
+    /// The least that he adds at once, as a share of what he has laid on already.
+    DOSE_GROWS = 0.25, "share", Chosen, "so that a heavy dressing is weighed to within a fifth or so, in some twenty steps and not two hundred";
     /// How wet drained ground is, 0 dry to 1 marsh.
     DRAINED_WET = 0.45, "share", Chosen, "moist";
     /// How wet watered ground is.

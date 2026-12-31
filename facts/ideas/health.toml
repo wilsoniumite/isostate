@@ -3,7 +3,10 @@
 #
 # **By what it reaches people.** A cure in a book heals nobody. Where an effect names a good
 # (`of`), it holds for those who have that good, and as far as somebody is there to give it
-# (`cure` with the good): vaccines, antibiotics, medicines; an hour of a nurse or a doctor
+# (`cure` with the good): vaccines, antibiotics, medicines; an hour of a nurse or a doctor.
+# An idea names the thing that IT made possible and no forerunner of it: cowpox lymph prevents
+# smallpox and not polio, and herbs carry no insulin, so `cowpox_lymph` and `herbal_remedies` are
+# goods of their own and no effect below names them
 # (`treatment`); an hour in a hospital (`ward_care`). Without `of` it is what people do for
 # themselves once they know: boil the water and the milk, wash their hands, eat greens, give a
 # sick child sugar and salt. Water and drains are no ideas: they count where they are built.
@@ -61,8 +64,8 @@ year = 1796
 in_use = [["cattle", "milk"]]
 craft = "medicines"
 effects = [
-  { what = "deaths.young", of = "vaccines", times = 0.8 },
-  { what = "deaths.grown", of = "vaccines", times = 0.98 },
+  { what = "deaths.young", of = "cowpox_lymph", times = 0.8 },
+  { what = "deaths.grown", of = "cowpox_lymph", times = 0.98 },
 ]
 wikipedia = "Smallpox vaccine"
 mark = "chosen"
@@ -282,7 +285,7 @@ key = "childhood_vaccines"
 branch = "health"
 year = 1923
 after = ["germ_theory", "smallpox_vaccine"]
-in_use = [["medicines", "vaccines"]]
+in_use = [["medicines", "cowpox_lymph"]]
 craft = "medicines"
 effects = [
   { what = "deaths.young", of = "vaccines", times = 0.8 },

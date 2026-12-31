@@ -29,8 +29,9 @@ says what becomes of the entry that names it.
 (What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 
 **chemical** `soda_potash` `soap` `detergent` `sulphur` `sulphuric_acid` `chlorine_bleach` `hydrochloric_acid` `hydrofluoric_acid`
-`saltpetre` `explosives` `fertiliser` `glue` `pesticides` `ammonia` `coal_tar` `paint` `matches` `carbon_electrodes` `natural_rubber`
-`synthetic_rubber` `ethylene` `polyethylene` `pvc` `film` `medicines` `vaccines` `antibiotics` `surgical_tools` `xray_scanner`(piece)
+`saltpetre` `explosives` `fertiliser` `phosphate_fertiliser` `nitrogen_fertiliser` `potash_fertiliser` `glue` `pesticides` `ammonia`
+`coal_tar` `paint` `limewash` `matches` `carbon_electrodes` `natural_rubber` `synthetic_rubber` `ethylene` `polyethylene` `pvc` `film`
+`herbal_remedies` `medicines` `cowpox_lymph` `vaccines` `antibiotics` `surgical_tools` `xray_scanner`(piece)
 
 **machine**(piece) `water_wheel` `windmill` `pumping_engine` `steam_engine` `steam_turbine` `petrol_engine` `diesel_engine` `jet_engine`
 `dynamo` `transformer` `electric_motor` `solar_panel` `wind_turbine` `lead_battery` `lithium_battery` `plough` `seed_drill`

@@ -1478,7 +1478,7 @@ source = "Bessemer: air blown through the melt for twenty minutes, its own silic
 
 [[recipe]]
 key = "steel.converter_basic"
-makes = { steel = 1.0, slag = 0.02, fertiliser = 0.22 }
+makes = { steel = 1.0, slag = 0.02, phosphate_fertiliser = 0.22 }
 takes = { cast_iron = 1.17, lime = 0.14, manganese = 0.008, coke = 0.05 }
 hours = { hauling = 1.6, tending = 5.0, judging = 0.4 }
 moves = [{ tonnes = 2.8, along_m = 60, up_m = 6 }]
@@ -3189,7 +3189,7 @@ source = "red nickel earth cooked with acid under pressure in vessels lined with
 
 [[recipe]]
 key = "rare_earths.cracked"
-makes = { rare_earths = 1.0, fertiliser = 0.5 }
+makes = { rare_earths = 1.0, phosphate_fertiliser = 0.5 }
 takes = { monazite = 2.3, soda_potash = 1.2, sulphuric_acid = 0.8, hydrochloric_acid = 1.8 }
 hours = { hauling = 6.0, tending = 95.0, judging = 14.0 }
 craft = "chemist"

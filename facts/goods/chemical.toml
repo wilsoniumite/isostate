@@ -5,9 +5,12 @@
 # living/crops.toml), oil, and coal with lime. Bound nitrogen comes from coke ovens and
 # from the air, with gas, coal or falling water behind it.
 #
-#   fertiliser   mixed so that a tonne holds about 200 kg of nitrogen, phosphoric acid and
-#                potash together. Stronger ones are cut with limestone here, so that a tonne
-#                means the same in 1850 and in 2000.
+#   fertiliser   the four sacks (mixed, phosphate, nitrogen, potash) each hold about 200 kg of
+#                plant food in a tonne, as the trade counted it: nitrogen, phosphoric acid and
+#                potash. Stronger ones are cut with limestone here, so that a tonne means the
+#                same in 1850 and in 2000. What each holds of the three stands with the good,
+#                as the element itself (44 in 100 of phosphoric acid is phosphorus, 83 in 100
+#                of potash is potassium), for a field can only use what is in the sack.
 #   ammonia      as the pure gas, pressed liquid.
 #
 # WHAT A TONNE IS of the heavy chemicals. Each is counted as the stuff itself and not as
@@ -249,7 +252,7 @@ source = "CaF2 + H2SO4 at about 265 degrees (Wikipedia, 'Hydrofluoric acid', rea
 
 [[recipe]]
 key = "hydrofluoric_acid.phosphate_rock"
-makes = { hydrofluoric_acid = 1.0, fertiliser = 85.0 }
+makes = { hydrofluoric_acid = 1.0, phosphate_fertiliser = 85.0 }
 takes = { phosphorite = 51.0, sulphuric_acid = 34.5 }
 hours = { hauling = 255.0, tending = 395.0, judging = 28.0 }
 moves = [{ tonnes = 215, along_m = 60, up_m = 4 }]
@@ -265,7 +268,7 @@ days = 30
 knows = ["artificial_fertiliser", "contact_acid"]
 joins = true
 mark = "unchecked"
-source = "for a land without fluorspar: rock phosphate holds 3 to 4 in 100 of fluorine, and half of it goes up the chimney of a superphosphate works until somebody catches it in water. All of that work is in the sum, as 85 runs of fertiliser.superphosphate; what is added is the catching and one more boiling with acid. From memory"
+source = "for a land without fluorspar: rock phosphate holds 3 to 4 in 100 of fluorine, and half of it goes up the chimney of a superphosphate works until somebody catches it in water. All of that work is in the sum, as 85 runs of phosphate_fertiliser.superphosphate; what is added is the catching and one more boiling with acid. From memory"
 
 # ================================================================ soda, potash and chlorine
 
@@ -436,7 +439,7 @@ source = "some five million in their boxes: fire at hand for four thousand peopl
 
 [[recipe]]
 key = "soap.home"
-makes = { soap = 1.0 }
+makes = { soap = 0.67 }
 takes = { tallow = 0.45, soda_potash = 0.1, lime = 0.07 }
 hours = { hauling = 5.0, tending = 60.0 }
 heat_mj = 6000
@@ -446,7 +449,7 @@ water_m3 = 0.5
 days = 6
 instead = { soda_potash = { hours = { hauling = 20.0, tending = 30.0 } } }
 mark = "unchecked"
-source = "soft soap of the farm kitchen: fat boiled with lye until it thickens, less fat in a tonne than hard soap has. Where no potash is bought, the ashes of the neighbours' hearths are begged, sifted and leached. From memory"
+source = "soft soap of the farm kitchen: fat boiled with lye until it thickens, less fat in a tonne than hard soap has: 0.45 t of tallow where hard soap takes 0.667, which is the 0.67 that a run makes. Where no potash is bought, the ashes of the neighbours' hearths are begged, sifted and leached. From memory"
 
 [[recipe]]
 key = "soap.pan"
@@ -758,10 +761,47 @@ family = "chemical"
 weight_kg = 1000
 bulk_m3 = 1.0
 travels = "sacks"
+plant_food = { nitrogen = 74, phosphorus = 35, potassium = 55 }
+common = 1930
+wikipedia = "Compound fertilizer"
+mark = "worked_out"
+source = "one grain that holds all three, as the ways of making it put in: 74 kg of nitrogen, 79 of phosphoric acid and 67 of potash in a tonne"
+
+[[good]]
+key = "phosphate_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { phosphorus = 87 }
 common = 1850
-wikipedia = "Fertilizer"
-mark = "chosen"
-source = "a mixture with 200 kg of plant food in a tonne, about what superphosphate held"
+wikipedia = "Superphosphate"
+mark = "worked_out"
+source = "200 kg of phosphoric acid in a tonne, which is 87 of phosphorus. It feeds nothing else: a field that lacks nitrogen is no better for it"
+
+[[good]]
+key = "nitrogen_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { nitrogen = 200 }
+common = 1880
+wikipedia = "Ammonium sulfate"
+mark = "worked_out"
+source = "sulphate of ammonia, nitrate of soda or urea, cut to 200 kg of nitrogen in a tonne"
+
+[[good]]
+key = "potash_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { potassium = 166 }
+common = 1861
+wikipedia = "Potash"
+mark = "worked_out"
+source = "200 kg of potash in a tonne, which is 166 of potassium"
 
 [[good]]
 key = "ammonia"
@@ -786,19 +826,19 @@ mark = "unchecked"
 source = "as spread or sprayed"
 
 [[recipe]]
-key = "fertiliser.ground_rock"
-makes = { fertiliser = 1.0 }
+key = "phosphate_fertiliser.ground_rock"
+makes = { phosphate_fertiliser = 0.3 }
 takes = { phosphorite = 0.85, manure = 1.2 }
 hours = { hauling = 8.0, tending = 14.0 }
 moves = [{ tonnes = 3, along_m = 60, up_m = 1 }]
 at_home = true
 days = 120
-mark = "unchecked"
-source = "rock pounded to flour and rotted with dung; works slowly, and best on sour soil"
+mark = "chosen"
+source = "rock pounded to flour and rotted with dung. The 0.85 t of rock hold 280 kg of phosphoric acid, nearly a sack and a half; but raw rock gives it up over many years and only on sour ground, so what a field has of it within the time a farmer reckons with is counted as 0.3 of a sack. The share is a guess; that it is well under one is sure"
 
 [[recipe]]
-key = "fertiliser.superphosphate"
-makes = { fertiliser = 1.0 }
+key = "phosphate_fertiliser.superphosphate"
+makes = { phosphate_fertiliser = 1.0 }
 takes = { phosphorite = 0.6, sulphuric_acid = 0.37 }
 hours = { hauling = 3.0, tending = 4.5, judging = 0.3 }
 moves = [{ tonnes = 2.5, along_m = 60, up_m = 4 }]
@@ -836,8 +876,8 @@ mark = "unchecked"
 source = "nitrogen, phosphorus and potash in one grain, 1930 on"
 
 [[recipe]]
-key = "fertiliser.oven_ammonia"
-makes = { fertiliser = 1.0 }
+key = "nitrogen_fertiliser.oven_ammonia"
+makes = { nitrogen_fertiliser = 1.0 }
 takes = { ammonia = 0.24, sulphuric_acid = 0.71, limestone = 0.06 }
 hours = { hauling = 0.8, tending = 2.5, judging = 0.1 }
 craft = "machine_hand"
@@ -852,8 +892,8 @@ mark = "unchecked"
 source = "the sulphate made beside gasworks and coke ovens from about 1880"
 
 [[recipe]]
-key = "fertiliser.potash"
-makes = { fertiliser = 1.0 }
+key = "potash_fertiliser.potash"
+makes = { potash_fertiliser = 1.0 }
 takes = { sylvite = 0.36, limestone = 0.66 }
 hours = { hauling = 0.6, tending = 0.8 }
 craft = "machine_hand"
@@ -955,6 +995,17 @@ mark = "unchecked"
 source = "a tonne covers some 6,000 square metres once; a room taken as half a thing of daily use a year"
 
 [[good]]
+key = "limewash"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "boxed"
+serves = { home_things = 10 }
+wikipedia = "Whitewash"
+mark = "chosen"
+source = "slaked lime with chalk and a little fat: it is for a wall and for nothing else. It keeps no iron from rusting, no ship from the worm and no joinery from the weather, so it is no paint. On a wall it takes two coats and is done again every year, where paint lasts some six; that is a twelfth of what a tonne of paint gives a home, and 10 is rounded up from it. The years are from memory"
+
+[[good]]
 key = "carbon_electrodes"
 family = "chemical"
 weight_kg = 1000
@@ -987,8 +1038,8 @@ mark = "unchecked"
 source = "white lead grown on sheets of lead in dung heaps, ground in linseed oil on a stone. The lead takes up a quarter of its weight in air; it poisoned those who made it"
 
 [[recipe]]
-key = "paint.limewash"
-makes = { paint = 1.0 }
+key = "limewash.hand"
+makes = { limewash = 1.0 }
 takes = { lime = 0.55, limestone = 0.4, tallow = 0.03, clay = 0.04 }
 hours = { hauling = 1.0, tending = 9.0 }
 at_home = true
@@ -1172,7 +1223,7 @@ source = "German works of 1937: lime and coke melted together in an arc furnace,
 [[recipe]]
 key = "synthetic_rubber.spirit"
 makes = { synthetic_rubber = 1.0 }
-takes = { spirits = 2.4, coal_tar = 0.3 }
+takes = { spirits = 7.2, coal_tar = 0.3 }
 hours = { hauling = 1.0, tending = 14.0, judging = 1.5 }
 craft = "chemist"
 heat_mj = 40000
@@ -1187,7 +1238,7 @@ knows = ["synthetic_rubber"]
 joins = true
 instead = { stainless_steel = { takes = { steel = 0.004, glass = 0.0003 } } }
 mark = "unchecked"
-source = "from alcohol of grain or potatoes, Russia 1932. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
+source = "from alcohol of grain or potatoes, Russia 1932. The 2.4 t that stood here were tonnes of pure alcohol; this good is at 40 in 100 by volume, about a third alcohol by weight, so it takes 7.2 of it. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
 
 # ================================================================ plastics
 
@@ -1277,7 +1328,7 @@ source = "light oil split in hot pipes; what is written as petrol is the rest th
 [[recipe]]
 key = "ethylene.spirit"
 makes = { ethylene = 1.0 }
-takes = { spirits = 1.8 }
+takes = { spirits = 5.5 }
 hours = { tending = 2.5, judging = 0.3 }
 craft = "chemist"
 heat_mj = 9000
@@ -1289,7 +1340,7 @@ water_m3 = 6
 knows = ["plastics"]
 joins = true
 mark = "unchecked"
-source = "from alcohol, for a region without oil or gas; the rest leaves as water"
+source = "from alcohol, for a region without oil or gas; the rest leaves as water. Theory asks 1.64 t of pure alcohol and a still that loses a tenth takes 1.8, which is 5.5 t of this good at 40 in 100 by volume, about a third alcohol by weight"
 
 [[recipe]]
 key = "polyethylene.pressed"
@@ -1404,17 +1455,46 @@ source = "ten and more thin coats laid at one pass, in colour"
 # ================================================================ medicine
 
 [[good]]
+key = "herbal_remedies"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 400
+travels = "boxed"
+serves = { care = 20000 }
+cure = { a_head = 0.0001, keeps_years = 0.25 }
+common = 1700
+wikipedia = "Herbal medicine"
+mark = "chosen"
+source = "what a garden, a wood and a still give: a tonne is some two million doses, each taken to be worth a hundredth of a nurse's hour, as all medicines were counted before they were parted. Two hundred doses a year for each person, from memory of what Britain takes now, are as much as anybody has a use for. What these doses do to deaths is nothing: no idea of medicine works through them"
+
+[[good]]
 key = "medicines"
 family = "chemical"
 weight_kg = 1000
 bulk_m3 = 4.0
 half_spoiled_days = 900
 travels = "boxed"
-serves = { care = 20000 }
+serves = { care = 80000 }
 cure = { a_head = 0.0001, keeps_years = 0.25 }
+common = 1885
 wikipedia = "Medication"
 mark = "chosen"
-source = "a tonne is some two million doses with their boxes, each taken to be worth a hundredth of a nurse's hour. Two hundred doses a year for each person, from memory of what Britain takes now, are as much as anybody has a use for"
+source = "what a chemist makes and weighs out: fever powders from the dye works, and later insulin, sulfa and the rest. The same two million doses in a tonne, each taken to be worth a twenty-fifth of a nurse's hour, four times a herbal dose, because it is measured, keeps, and is the same every time: a guess. What each drug does to deaths is said by the ideas, which name this good"
+
+[[good]]
+key = "cowpox_lymph"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 5.0
+half_spoiled_days = 180
+travels = "boxed"
+serves = { care = 300000 }
+common = 1800
+cure = { a_head = 0.0000002, by = "treatment", by_a_head = 0.1, keeps_years = 10 }
+wikipedia = "Smallpox vaccine"
+mark = "chosen"
+source = "lymph from a cowpox sore, passed from one arm to the next and later kept on calves. It is against smallpox and against nothing else, so it carries what the vaccine of 1796 did and no later one. Numbers as the one vaccine had them: about a million doses with their glass, each worth a third of a nurse's hour, one dose in five years for each person of any age, and six minutes a year of somebody who gives it"
 
 [[good]]
 key = "vaccines"
@@ -1424,11 +1504,11 @@ bulk_m3 = 5.0
 half_spoiled_days = 180
 travels = "boxed"
 serves = { care = 300000 }
-common = 1800
+common = 1923
 cure = { a_head = 0.0000002, by = "treatment", by_a_head = 0.1, keeps_years = 10 }
 wikipedia = "Vaccine"
 mark = "chosen"
-source = "about a million doses with their glass, each worth a third of a nurse's hour to whoever takes it; what it does to deaths is said by the ideas. One dose in five years for each person of any age, and six minutes a year of somebody who gives it"
+source = "bred in a works against a sickness that nobody can catch from a cow: diphtheria, whooping cough, polio and measles. Numbers as above"
 
 [[good]]
 key = "antibiotics"
@@ -1471,8 +1551,8 @@ mark = "unchecked"
 source = "first a tube with its table and lead screens, later a ring that turns about the body"
 
 [[recipe]]
-key = "medicines.herbs"
-makes = { medicines = 1.0 }
+key = "herbal_remedies.herbs"
+makes = { herbal_remedies = 1.0 }
 takes = { vegetables = 5.0, bark = 1.0, spirits = 0.2, beeswax = 0.05 }
 hours = { hauling = 10.0, tending = 700.0, judging = 160.0 }
 heat_mj = 20000
@@ -1522,8 +1602,8 @@ mark = "unchecked"
 source = "from oil and from farms, tested at every step; the clerking is the papers the law asks for. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
 
 [[recipe]]
-key = "vaccines.calf"
-makes = { vaccines = 1.0 }
+key = "cowpox_lymph.calf"
+makes = { cowpox_lymph = 1.0 }
 takes = { milk = 2.0, spirits = 0.1, glass = 0.7 }
 hours = { tending = 1800.0, judging = 700.0 }
 craft = "nurse"

@@ -195,9 +195,6 @@ pub struct Fields {
     /// week: on the second of them, when purse and barn are full, all of them do.
     #[serde(skip)]
     pub(crate) laid: Option<u8>,
-    /// Plant food in a tonne of what is spread.
-    #[serde(skip)]
-    pub(crate) holds: [[f32; 3]; 3],
 }
 
 impl Fields {
@@ -209,7 +206,6 @@ impl Fields {
     fn wake(&mut self, look: &Look) {
         self.looked.take();
         self.lay.wake(look, &self.water);
-        self.holds = week::read_holds(look);
         if self.farms.len() < look.land.tracts.len() { ground::new_rows(self, look); }
     }
 
