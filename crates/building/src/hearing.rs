@@ -216,6 +216,11 @@ impl Building {
         // What is left standing is whose the ground is.
         for r in self.ruins.iter_mut().filter(|r| nobody(r.holder)) { r.holder = r.site.and_then(|s| look.land.sites.get(s)).map_or(Party::Nobody, |s| s.holder); }
         for m in &mut self.menders { m.follow_owners(look, tray); }
+        // Nobody minds a way or a yard any more that is not there.
+        let gone = |id: LinkId| look.gone_since(Name::Link(id)).is_some();
+        let closed: std::collections::BTreeSet<LinkId> = self.costs_a_year.keys().chain(self.tolling.keys()).copied().filter(|l| gone(*l)).collect();
+        for id in closed { self.forget_link(id); }
+        self.behind.retain(|what, _| match what { Minded::Link(id) => !gone(*id), Minded::Site(id) => look.gone_since(Name::Site(*id)).is_none(), _ => true });
         for n in 0..self.live.len() {
             let plan = &self.live[n].plan;
             if !look.books.get_purse(plan.purse).is_some_and(|p| p.closed) { continue; }
