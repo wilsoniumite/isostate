@@ -411,7 +411,6 @@ impl Part for Building {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.fresh.clear();
-        self.menders.iter_mut().for_each(|m| m.orders.forget_the_sum());
         if self.ids.len() != self.live.len() { self.ids = self.live.iter().map(|p| p.id).collect(); }
         if self.naps.len() != self.live.len() { self.naps = vec![Nap::default(); self.live.len()]; }
         for (p, _) in self.live.iter_mut().zip(&self.naps).filter(|(_, nap)| !nap.sleeps()) { p.fresh = false; }
@@ -449,6 +448,9 @@ impl Part for Building {
         trays.into_iter().for_each(|t| tray.join(t));
         base::timed!("act/building/ended", self.close_ended(look, tray));
 
+        let yards: Vec<Tray> = self.menders.par_iter_mut().map(|m| { let mut t = Tray::new(); m.act(look, &mut t); t }).collect();
+        yards.into_iter().for_each(|t| tray.join(t));
+
         base::timed!("act/building/companies", self.run_companies(look, tray));
         base::timed!("act/building/links minded", self.mind_links(look, tray));
         base::timed!("act/building/sites minded", self.mind_sites(look, tray));
@@ -467,15 +469,7 @@ impl Part for Building {
         }
         // When all orders of the day are in: a new one takes the place of an older one for the same thing, and what the menders did today on
         // that one would be told to nobody.
-        let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self
-            .menders
-            .par_iter_mut()
-            .map(|m| {
-                let mut t = Tray::new();
-                let done = m.act(look, &mut t);
-                (t, done)
-            })
-            .collect();
+        let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self.menders.par_iter_mut().map(|m| { let mut t = Tray::new(); let done = m.work(look, &mut t); (t, done) }).collect();
         for (t, done) in mended {
             tray.join(t);
             self.mended(done);
