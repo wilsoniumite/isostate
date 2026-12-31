@@ -341,7 +341,9 @@ pub(super) fn dam(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let ink = if built < 1900 { GroundInk::Masonry } else { GroundInk::Concrete };
     let tract = tract_of(b, site.gate);
     let parts = ((long / 12.0).ceil() as usize).max(1);
-    let rising = here.rise(id);
+    let works = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).find(|w| !w.parts.is_empty());
+    // For more turbines nobody pulls down the dam that they stand behind.
+    let rising = here.rise(id).filter(|_| works.is_none());
     let top = foot + high * rising.map_or(1.0, |r| r.done).max(0.05);
     // As broad as it is high there. The ground of a works is raised to its level, and of a dam that belongs to one only the crest looks out of the bank.
     let broad = |high: f32| (deep / 2.0).min(high.max(0.0) as f64 * 0.9 + 3.0);
@@ -363,8 +365,7 @@ pub(super) fn dam(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let half = broad(high);
     if rising.is_some_and(|r| r.scaffold) { super::scaffolds::crane(b, frame.spot(0.0, half + 6.0), frame.angle, 14.0, foot + 1.0, here.year, Thing::Site(id)); }
     // Where a power house belongs to it, it stands at the foot, away from the water, where the valley goes on beyond the bank.
-    let power = here.ix.works_on.get(&id).and_then(|w| w.first()).map(|w| &here.sight.board.works[*w]);
-    if let Some(w) = power {
+    if let Some(w) = works {
         let dry = if pond.is_some_and(|p| p.edge.holds(frame.spot(0.0, deep / 2.0 + 30.0))) { -1.0 } else { 1.0 };
         let floor = site.edge.0.iter().filter_map(|s| land.terrain.height_at(*s)).fold(foot as f64, f64::min) as f32;
         let toe = (0..40).map(|k| half + 20.0 + 6.0 * k as f64).find(|v| land.height(frame.spot(0.0, dry * v)) < floor + 4.0).unwrap_or(half + 20.0);
