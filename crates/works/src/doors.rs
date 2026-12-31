@@ -8,11 +8,11 @@
 //! | From | It may become | Through |
 //! |---|---|---|
 //! | (nothing) | rising | [`Works::new_works`] |
-//! | rising | running | [`Workplace::opens`]: its first plant stands |
+//! | rising | running | [`Works::opens`]: its first plant stands |
 //! | | cold | [`Works::shut`] by the player's hand, [`Workplace::loses_ground`] |
 //! | running, slack | the other of the two | [`Workplace::goes_as`], once a month, by how much it makes |
 //! | | cold | [`Works::close`], [`Works::shut`], [`Workplace::loses_ground`] |
-//! | cold, derelict | running | [`Works::light`], [`Works::buy_old`], [`Workplace::opens`] (a new plant), and what was shut by hand only by [`Works::unshut`] |
+//! | cold, derelict | running | [`Works::light`], [`Works::buy_old`], [`Works::opens`] (a new plant), and what was shut by hand only by [`Works::unshut`] |
 //! | | rising | [`Works::refit`]: something else is put into its walls |
 //! | | homes | [`Works::walls_taken`]: flats are |
 //! | cold | derelict | [`Works::ask_less`], after some years |
@@ -205,22 +205,6 @@ impl Workplace {
 
     // ------------------------------------------------------------ what it can see to by itself
 
-    /// A plant of it stands, the first or one more. If it was still rising or stood cold it runs from today, and is for sale no more. Where the player has closed the place, what
-    /// stands there now stands cold with the rest. Tells how it stood before, or nothing if it goes on standing shut.
-    pub(crate) fn opens(&mut self, n: usize, look: &Look) -> Option<WorksState> {
-        let was = self.state();
-        if self.is_shut() {
-            let l = &mut self.lines[n];
-            l.fire.0.get_or_insert(look.day);
-            l.wished = 0.0;
-            week::set_out(self, look);
-            self.touched = look.day;
-            return None;
-        }
-        if matches!(was, WorksState::Rising | WorksState::Cold | WorksState::Derelict) { self.step(How::Running, look.day); }
-        Some(was)
-    }
-
     /// Once a month: is it at work, or does it make little of what it could? One that has just begun has half a year. Told of a larger one that has gone slack.
     pub(crate) fn goes_as(&mut self, id: WorksId, busy: f64, look: &Look, tray: &mut Tray) {
         match self.stand.how {
@@ -342,11 +326,30 @@ impl Works {
         id
     }
 
-    /// A cold plant of a works is lit again. If all of it stood cold it runs from today, is for sale no more, and it is told.
-    pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
+    /// A plant of it stands, the first or one more. If it was still rising or stood cold it runs from today, is for sale no more, and what its firm had given up is back. Where the player has closed the place, what
+    /// stands there now stands cold with the rest. Tells how it stood before, or nothing if it goes on standing shut.
+    pub(crate) fn opens(&mut self, id: WorksId, n: usize, look: &Look) -> Option<WorksState> {
         let w = &mut self.works[id];
-        let was_empty = w.stands_empty();
-        if was_empty && !w.step(How::Running, look.day) { return; }
+        let was = w.state();
+        if w.is_shut() {
+            w.lets_go(n, look.day);
+            week::set_out(w, look);
+            w.touched = look.day;
+            return None;
+        }
+        if matches!(was, WorksState::Rising | WorksState::Cold | WorksState::Derelict) {
+            w.step(How::Running, look.day);
+            self.is_back(id, look);
+        }
+        Some(was)
+    }
+
+    /// A cold plant of a works is lit again. If all of it stood cold it runs from today, is for sale no more, its firm has back what it had given up, and it is told.
+    pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
+        let was_empty = self.works[id].stands_empty();
+        if was_empty && !self.works[id].step(How::Running, look.day) { return; }
+        self.is_back(id, look);
+        let w = &mut self.works[id];
         w.warm(line, look);
         if was_empty {
             let good = w.good;
@@ -371,7 +374,7 @@ impl Works {
     }
 
     /// The fires go out. Everybody goes home, nothing more is bought or mended and what is on the shelves is sold off; its first coin is kept for nothing any more, and the walls stand there
-    /// for whoever wants them.
+    /// for whoever wants them. Its firm gives up what still stood there.
     pub(crate) fn close(&mut self, id: WorksId, why: Said, look: &Look, tray: &mut Tray) { self.goes_cold(id, why, false, look, tray) }
 
     fn goes_cold(&mut self, id: WorksId, why: Said, by_hand: bool, look: &Look, tray: &mut Tray) {
@@ -381,6 +384,7 @@ impl Works {
         let asked = Coin::from_f64(w.standing());
         let for_sale = !w.small && !spent && !by_hand;
         if !w.step(How::Cold(if by_hand { Empty::Shut } else if for_sale { Empty::Asks(asked) } else { Empty::Kept }), look.day) { return; }
+        self.gives_up(id, look);
         let shops = if self.works[id].small { self.works[id].lines.iter().filter(|l| l.count > 0).map(|l| l.count).sum() } else { 1 };
         if shops > 0 { self.ended(look.day, self.works[id].small, why.word.clone(), 1, shops); }
         let w = &mut self.works[id];
@@ -424,6 +428,8 @@ impl Works {
         if !w.is_shut() { return; }
         w.stand.how = How::Cold(Empty::Kept);
         w.step(How::Running, look.day);
+        self.is_back(id, look);
+        let w = &mut self.works[id];
         for n in 0..w.lines.len() { w.warm(n, look); }
         mend_what_is_due(w, look);
         week::set_out(w, look);
@@ -542,11 +548,12 @@ impl Works {
 
     /// The end of a works: whoever builds for it is called off, the ground is given back, what
     /// is in its store and its purse and what it owes goes to its firm, and a firm without any
-    /// works is wound up.
+    /// works is wound up. What still stood there is lost to it.
     pub(crate) fn fold(&mut self, id: WorksId, to: Option<Party>, look: &Look, tray: &mut Tray) {
         let who = Party::Works(id);
         if self.works[id].is_gone() { return; }
         self.call_off(id, &Said::new("works.why.gone"), look, tray);
+        self.gives_up(id, look);
         let w = &mut self.works[id];
         crate::market_day::let_all_go(id, w, tray);
         crate::premises::gives_back(id, w, look, tray);
@@ -573,6 +580,8 @@ impl Works {
         if let Some(list) = self.by_town.get_mut(town.index()) { list.retain(|x| *x != id); }
         let f = &mut self.firms[firm];
         f.works.retain(|x| *x != id);
+        // The loss stays with the firm, and what it was lost on is no more.
+        f.given_up.retain(|g| g.0 != id);
         f.touched = look.day;
         if was == WorksState::Derelict && !small {
             tray.tell(Happening {

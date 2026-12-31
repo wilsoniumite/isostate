@@ -164,7 +164,8 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
         }
     }
     let weeks = look.given(&FIRST_STOCK);
-    w.opens(n, look);
+    all.opens(id, n, look);
+    let w = &mut all.works[id];
     crate::week::set_out(w, look);
     // What it would keep by its own sum, which it goes by from the first market on, and something of the last lot that it bought: one has just been to
     // market and another goes tomorrow. When all of them began with the same four weeks nobody bought anything for a month. The spinners of 1950 sold no yarn for five

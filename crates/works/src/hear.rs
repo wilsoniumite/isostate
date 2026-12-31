@@ -437,7 +437,8 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
         }
     };
     // Where the player has closed the place it stands cold with the rest.
-    let Some(was) = w.opens(line, look) else { return };
+    let Some(was) = all.opens(id, line, look) else { return };
+    let w = &mut all.works[id];
     if w.road.on.is_none() { road::see_to(w, look); }
     if let Some((sum, fuel)) = crate::sums::reckon(&w.lines[line], w, look) {
         w.lines[line].sum = sum;

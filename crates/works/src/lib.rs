@@ -644,7 +644,6 @@ impl Part for Works {
             ("works.rows.joined", "who opened the last shops of the row"),
             ("works.rows.road.links", "the way that its carts went last: it is looked up again before one goes out"),
             ("works.rows.promised.with", "the furnace for which a pit was sunk: without it the pit goes on by itself"),
-            ("firms.rows.given_up", "what a firm lost with works of its own that are gone"),
         ]
     }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
