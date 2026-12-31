@@ -56,8 +56,9 @@ pub(crate) fn holds_back(w: &Workplace, look: &Look) -> Option<Said> {
     if brings < 1.0 - look.given(&EITHER_WAY) { return Some(Said::new("works.idle.no_pay").with(Arg::Good(w.good)).with(Arg::Number(brings, Unit::Share))); }
     // Its wish is what it means to sell. Whatever else it may be, coin, stuff, hands and price are not in its way.
     (l.wished < 0.5 * l.most(facts)).then(|| {
-        let sells = w.shelf(w.good).map_or(0.0, |s| w.shelves[s].flow) / (l.most(facts) * l.out(facts)).max(1e-12);
-        Said::new("works.idle.few_buyers").with(Arg::Good(w.good)).with(Arg::Number(sells.min(1.0), Unit::Share))
+        // What is asked for, and not what it sells: of that others have a part.
+        let asked = w.shelf(w.good).map_or(0.0, |s| w.shelves[s].flow) / (l.most(facts) * l.out(facts)).max(1e-12);
+        Said::new("works.idle.few_buyers").with(Arg::Good(w.good)).with(Arg::Number(asked.min(1.0), Unit::Share))
     })
 }
 
@@ -72,7 +73,8 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     // Of a works that has gone cold this is the last thing that it lacked, and nobody knows whether it still would.
     if let Some(good) = w.lacks.filter(|_| !w.is_cold()) { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
     if let Some(why) = holds_back(w, look) { out.push(fact("works.idle", Value::Said(why))); }
-    for p in w.posts.iter().filter(|p| p.want > p.have * 1.1 + 1.0) {
+    // Nobody is looked for where no fire is lit.
+    for p in w.posts.iter().filter(|p| w.stands() && !w.is_cold() && p.want > p.have * 1.1 + 1.0) {
         out.push(Block::Fact(Fact {
             term: Word::new("works.lacks_hands"),
             value: Value::Thing(Thing::Trade(p.trade)),
