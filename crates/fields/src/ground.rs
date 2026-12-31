@@ -476,14 +476,17 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
     f.due[i] = i32::MAX;
 }
 
+/// By town: the part of its farms' coin and stores that has gone along with land this evening. The books still show all of it until tomorrow.
+pub(crate) type Gone = std::collections::BTreeMap<u32, f64>;
+
 /// A tract sells in another town now, by our own choice or because a town began or ended.
 /// Its ground changes hands, and its share of the old farms' coin and stores goes along.
-pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
+pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, gone: &mut Gone, tray: &mut Tray) {
     let i = tract.index();
     if i >= f.farms.len() || !f.towns.get(to.index()).is_some_and(|t| t.alive) { return; }
     if f.farms[i].gone {
         // Cut in two since somebody spoke of it: each piece goes there.
-        for child in heirs(look, tract).into_iter().filter(|c| *c != i) { district(f, look, TractId(child as u32), to, tray); }
+        for child in heirs(look, tract).into_iter().filter(|c| *c != i) { district(f, look, TractId(child as u32), to, gone, tray); }
         return;
     }
     let was = f.town_of[i];
@@ -510,7 +513,11 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     let (great, all) = (here - theirs, old.farmed_ha - old.small.ha);
     let share = if all > 0.05 { (great / all).clamp(0.0, 1.0) } else { (here / old.farmed_ha).min(1.0) };
     if new.purse.is_some() {
-        pass_on(look, TownId(was), &old, new, share as f64, tray);
+        // A village comes tract by tract, and each has its share of what those before it have left. When each had it of the whole purse, half of the land took two thirds of the coin along.
+        let gone = gone.entry(was).or_insert(0.0);
+        let goes = share as f64 * (1.0 - *gone);
+        pass_on(look, TownId(was), &old, new, goes, tray);
+        *gone += goes;
     } else {
         // A town founded today has no purse before tomorrow. It is sent after them then.
         match new.follows.iter_mut().find(|x| x.0 == was) {
