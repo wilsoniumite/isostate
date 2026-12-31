@@ -38,8 +38,8 @@ pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(
     let rooms = rooms_for(look, build, size)?;
     let line = ware_line(look.board, town, look.facts.ware(Ware::Room(RoomKind::Shop)));
     let rent = cost::a_room(look, town)?;
-    // A room that stands empty is offered at each market.
-    (line.offered.a_week_of_a_twelfth().0 >= rooms).then_some((rooms, (rooms * rent).a_year().0))
+    // A room that stands empty is offered at each market. They are whole rooms, and a figure of the last thirty days only comes ever closer to them.
+    (line.offered.a_week().0.round() >= rooms).then_some((rooms, (rooms * rent).a_year().0))
 }
 
 /// Does an agreement run on for more than a month? For rooms that will soon be gone others are looked for.
