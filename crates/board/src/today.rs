@@ -6,7 +6,7 @@
 //! What hangs from the ground of this very hour has no place here, since people dig and build all day.
 
 use crate::hearing::Hearing;
-use crate::pages::{Board, GroupLine, LIVINGS, LivesOn, ProjectLine, TractLine};
+use crate::pages::{Board, GroupLine, LIVINGS, LivesOn, ProjectLine, ProjectState, TractLine};
 use base::*;
 use land::Land;
 use std::borrow::Cow;
@@ -187,12 +187,13 @@ impl Board {
 }
 
 impl Today {
-    /// Strikes out whoever has gone and adds whoever has come. Nobody comes back.
+    /// Strikes out whoever has gone and adds whoever has come. Nobody comes back but a company: it is entered as what it has built itself, rests when a line is
+    /// finished, and looks for partners again for the next one. So it stays on the list until it is given up.
     fn strike_out(&mut self, board: &Board) {
         let is_there = |id: &GroupId| board.groups[*id].gone.is_none();
         self.groups.retain(is_there);
         self.groups.extend((self.seen[0]..board.groups.len()).map(GroupId::new).filter(is_there));
-        let stands = |id: &ProjectId| !board.projects[*id].is_over();
+        let stands = |id: &ProjectId| { let p = &board.projects[*id]; !p.is_over() || p.state == ProjectState::Finished && p.for_whom == Party::Project(*id) };
         self.projects.retain(stands);
         self.projects.extend((self.seen[1]..board.projects.len()).map(ProjectId::new).filter(stands));
         self.seen = [board.groups.len(), board.projects.len()];
@@ -202,5 +203,27 @@ impl Today {
         self.tracts_in.resize(board.towns.len(), Vec::new());
         self.tracts_in.iter_mut().for_each(Vec::clear);
         for (id, t) in board.tracts.iter() { if let Some(here) = t.market.and_then(|m| self.tracts_in.get_mut(m.index())) { here.push(id); } }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Board, ProjectLine, ProjectState, ProjectWhat};
+    use base::*;
+    use land::Land;
+
+    /// The first is a company that lays a line and then looks for partners for a second one; the second a house that is built once.
+    #[test]
+    fn a_company_that_looks_for_partners_again_is_on_the_list() {
+        let (mut board, land) = (Board::default(), Land::default());
+        let line = |for_whom: Party| ProjectLine { key: Key(0), for_whom, town: TownId(0), what: ProjectWhat::Bore { at: Spot::default(), deep_m: 1.0 }, site: None, since: Day(0), ready: Day(0), share_done: 0.0, bill: Coin::NONE, spent: Coin::NONE, a_year: Coin::NONE, hands: 0.0, state: ProjectState::Waiting };
+        for for_whom in [Party::Project(ProjectId(0)), Party::State] { board.projects.add(line(for_whom)); }
+        for (state, alive) in [(ProjectState::Waiting, 2), (ProjectState::Finished, 0), (ProjectState::Waiting, 1), (ProjectState::GivenUp, 0)] {
+            board.projects[ProjectId(0)].state = state;
+            if state != ProjectState::Waiting { board.projects[ProjectId(1)].state = ProjectState::Finished; }
+            board.day = board.day + 1;
+            board.look_over(&land);
+            assert_eq!(board.projects_alive().count(), alive, "{state:?}");
+        }
     }
 }
