@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn a_company_that_looks_for_partners_again_is_on_the_list() {
         let (mut board, land) = (Board::default(), Land::default());
-        let line = |for_whom: Party| ProjectLine { key: Key(0), for_whom, town: TownId(0), what: ProjectWhat::Bore { at: Spot::default(), deep_m: 1.0 }, site: None, since: Day(0), ready: Day(0), share_done: 0.0, bill: Coin::NONE, spent: Coin::NONE, a_year: Coin::NONE, hands: 0.0, state: ProjectState::Waiting };
+        let line = |for_whom: Party| ProjectLine { key: Key(0), for_whom, town: TownId(0), what: ProjectWhat::Bore { at: Spot::default(), deep_m: 1.0 }, site: None, since: Day(0), risen: None, ready: Day(0), share_done: 0.0, bill: Coin::NONE, spent: Coin::NONE, a_year: Coin::NONE, hands: 0.0, state: ProjectState::Waiting };
         for for_whom in [Party::Project(ProjectId(0)), Party::State] { board.projects.add(line(for_whom)); }
         for (state, alive) in [(ProjectState::Waiting, 2), (ProjectState::Finished, 0), (ProjectState::Waiting, 1), (ProjectState::GivenUp, 0)] {
             board.projects[ProjectId(0)].state = state;

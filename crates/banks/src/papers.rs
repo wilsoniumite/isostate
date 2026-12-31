@@ -144,13 +144,7 @@ impl Bank {
         // Under a law that caps interest a bank lends less on each thing. And to one name never more than it could
         // bear to lose, whatever he brings; what others have lent him is their affair.
         if !note.minded && against != Pledge::Taxes {
-            bears *= lends;
-            let owes_it: Coin = look.books.owes(deal.from).into_iter().filter(|d| *d != id).map(|d| look.books.deal(d)).filter(|d| d.to == who).map(|d| match d.terms {
-                Terms::Loan { owed, .. } => owed,
-                _ => Coin::NONE,
-            }).sum();
-            let on_this = others_on(look, deal.from, against, id).0;
-            bears = bears.min((one_name - owes_it.to_f64()).max(0.0) + on_this.to_f64());
+            bears = (bears * lends).min(left_for_him(look, who, one_name, id));
         }
         // What he is behind with to his hands, his landlord and the state comes first.
         bears -= worth::owes(look, deal.from).1;
@@ -287,6 +281,7 @@ impl Bank {
     fn read_again(&mut self, look: &Look, me: BankId, id: DealId, tray: &mut Tray) {
         let patience = self.patience;
         let lends = self.lends;
+        let one_name = cost::to_one_name(look, self.counted.own());
         let Some(note) = self.loans.get_mut(&id) else { return };
         if look.day - note.looked < 365 {
             return;
@@ -302,7 +297,9 @@ impl Bank {
         note.paid = Some(line.bill.to_f64());
         note.haste = worth::plan_haste(look, line);
         let less = if note.minded || lends[at(*kind)] <= 0.0 { 1.0 } else { lends[at(*kind)] };
-        let bears = plan_worth(look, line, note.custom, patience) * (1.0 - note.haste) * less;
+        let mut bears = plan_worth(look, line, note.custom, patience) * (1.0 - note.haste) * less;
+        // Dearer bricks are no reason to put half the bank into one building.
+        if !note.minded { bears = bears.min(left_for_him(look, Party::Bank(me), one_name, id)); }
         note.most = note.most.max(Coin::from_f64(bears));
         // A building that stood still a year ago and stands still today earns nobody anything, and the interest on it
         // grows. No lender waits longer. It is given up: what lies in the yard and the ground are sold, that is
@@ -409,4 +406,16 @@ pub(crate) fn follow_plans(look: &Look, waiting: &mut Waiting) {
     waiting.list.extend((new..all.len()).map(ProjectId::new));
     waiting.seen = all.len() as u32;
     waiting.list.retain(|id| all.get(*id).is_some_and(|line| line.state == ProjectState::Waiting));
+}
+
+/// The most that a bank may have in the thing behind this loan, others' coin in it counted, so that whoever borrows owes it no
+/// more in all than it lends to one name.
+fn left_for_him(look: &Look, bank: Party, one_name: f64, id: DealId) -> f64 {
+    let deal = look.books.deal(id);
+    let Terms::Loan { against, .. } = deal.terms else { return 0.0 };
+    let owes_it: Coin = look.books.owes(deal.from).into_iter().filter(|d| *d != id).map(|d| look.books.deal(d)).filter(|d| d.to == bank).map(|d| match d.terms {
+        Terms::Loan { owed, .. } => owed,
+        _ => Coin::NONE,
+    }).sum();
+    (one_name - owes_it.to_f64()).max(0.0) + others_on(look, deal.from, against, id).0.to_f64()
 }
