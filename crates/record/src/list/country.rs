@@ -8,7 +8,7 @@
 
 use super::*;
 use crate::{Grain::*, Over::*, Scale, Sum::*};
-use board::{GroupLine, LivesOn, PaidLine, ProjectWhat, Who, Whose, WorksState};
+use board::{GroupLine, LivesOn, PaidLine, ProjectState, ProjectWhat, Who, Whose, WorksState};
 use books::Why;
 use facts::Ware;
 use land::{Tract, Use};
@@ -102,7 +102,9 @@ pub(super) const LIST: &[Measure] = &[
     // Houses on which work began in the last 365 days, in streets and among the fields.
     Measure::new("homes_begun", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
         let mut many = vec![0.0; s.board.towns.len()];
-        for p in s.board.projects.rows().iter().filter(|p| s.board.day - p.since < DAYS_IN_YEAR && p.since <= s.board.day) {
+        // Not what is only planned, nor what was given up again before anything of it stood.
+        let begun = |p: &&board::ProjectLine| p.risen.is_some_and(|d| s.board.day - d < DAYS_IN_YEAR) && (p.state != ProjectState::GivenUp || p.has_walls());
+        for p in s.board.projects.rows().iter().filter(begun) {
             if let ProjectWhat::Homes { count, .. } | ProjectWhat::Farmhouse { count, .. } = p.what && let Some(n) = many.get_mut(p.town.index()) { *n += count as f64; }
         }
         by_town(s, put, &many);

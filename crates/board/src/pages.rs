@@ -1546,7 +1546,9 @@ pub struct ProjectLine {
     pub town: TownId,
     pub what: crate::ProjectWhat,
     pub site: Option<SiteId>,
+    /// The day of the plan, and that on which the work began. Between the two it looks for coin and ground, and many a plan never gets further.
     pub since: Day,
+    pub risen: Option<Day>,
     /// When it should be ready, as far as anybody can see.
     pub ready: Day,
     /// How far the work has come, 0 to 1; of what was given up, how far it had come by then.

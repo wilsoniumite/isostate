@@ -72,6 +72,7 @@ fn blank() -> ProjectLine {
         what: ProjectWhat::Net { build: BuildId(0), km: 0.0, streets: Vec::new() },
         site: None,
         since: Day::FIRST,
+        risen: None,
         ready: Day::FIRST,
         share_done: 1.0,
         bill: Coin::NONE,
@@ -94,6 +95,7 @@ fn of_project(night: &Night, p: &Project, day_h: f64) -> ProjectLine {
         what: p.plan.what.clone(),
         site: p.site(),
         since: p.since,
+        risen: p.risen,
         ready: night.day + ((p.weeks_left() + waits) * 7.0) as i32,
         share_done: p.share_done() as f32,
         bill: Coin::from_f64(p.bill),
@@ -112,6 +114,7 @@ fn of_company(c: &Company) -> ProjectLine {
         what: c.first.clone(),
         site: None,
         since: c.since,
+        risen: None,
         ready: c.since,
         // A company that still looks for its coin is a line that is only planned.
         share_done: if c.standing == Standing::Raising { 0.0 } else { 1.0 },

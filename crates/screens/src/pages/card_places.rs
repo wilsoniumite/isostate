@@ -600,7 +600,8 @@ fn project(c: &Ctx, id: ProjectId, out: &mut Vec<El<Act>>) {
         board::ProjectState::GivenUp => "project.given_up",
     };
     out.push(row(8.0, vec![term(c.w(state), TextLook::Body, tip(state)), fill(gauge(f64::from(p.share_done), inks::orange(), 8.0)), small(c.num(f64::from(p.share_done), Unit::Share))]));
-    out.push(pair(small(c.w("project.begun")), small(c.arg(Arg::Day(p.since)))));
+    let (word, day) = p.risen.map_or(("project.planned", p.since), |d| ("project.begun", d));
+    out.push(pair(small(c.w(word)), small(c.arg(Arg::Day(day)))));
     if matches!(p.state, board::ProjectState::Rising | board::ProjectState::Waiting) { out.push(pair(term(c.w("project.ready"), TextLook::Small, tip("project.ready")), small(c.arg(Arg::Day(p.ready))))); }
     out.push(pair(small(c.w("term.hands")), small(c.num(f64::from(p.hands), Unit::Count))));
 }
