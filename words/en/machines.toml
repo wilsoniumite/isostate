@@ -75,7 +75,7 @@
 # ------------------------------------------------------------------ goods: tools, making, offices
 
 "good.tools" = "Tools"
-"tip.good.tools" = "Hammers, saws, spades and files. Hardly anything is made without them, not even tools."
+"tip.good.tools" = "Hammers, saws, spades and files. Hardly anything is made without them, not even tools. Farms, builders and workshops wear them out by the hour, and work a little slower when nobody sells new ones."
 "good.machinery" = "Machinery"
 "tip.good.machinery" = "Gears, presses, mixers, rollers: whatever a works needs that has no name of its own here."
 "good.lathe" = "Lathe"
