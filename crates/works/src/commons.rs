@@ -162,7 +162,10 @@ impl Works {
             let tract = look.land.tract_at(at)?;
             (look.board.tracts.get(tract)?.market? == town).then(|| mine::cart(look, at, town))
         };
-        let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).collect();
+        // What can be had near by, and what is dug today: where the last heap of a thing is picked clean there is none left to look at, and the place has to be left all the same. As long as only the first were gone over the
+        // village went on digging there, and when the number of the heap was given to another it dug in that one, wherever it lay.
+        let digs = pits.0[town.index()].iter().map(|n| &self.commons[*n]).filter(|c| !c.left).map(|c| c.good);
+        let mut goods: Vec<GoodId> = beds.iter().map(|b| look.facts.ores[look.land.beds[b.0].bed.ore].good).chain(digs).collect();
         goods.sort_unstable();
         goods.dedup();
         // A bed lasts for lifetimes and a heap for some weeks: a town has a place for each, and is not without clay for a quarter because
@@ -193,6 +196,7 @@ impl Works {
                     Some(n) => {
                         let c = &mut self.commons[n];
                         c.left = false;
+                        (c.cart, c.owner) = (new.cart, new.owner);
                         c.lode = Working { dug_t: c.lode.dug_t, hole_m3: c.lode.hole_m3, tip_m3: c.lode.tip_m3, ..new.lode };
                     }
                     None => {
@@ -209,6 +213,16 @@ impl Works {
             *pits = Pits::of(&self.commons, pits.0.len());
         }
         self.dug = dug;
+    }
+
+    /// A town is no more. Its villages go to market in the next one and dig on where they dug, but for what is dug there already: that hole is left, and so is every one where nobody comes after.
+    pub(crate) fn pits_go_to(&mut self, town: TownId, into: Option<TownId>, look: &Look) {
+        let kind = |c: &Common| (c.good, look.land.beds[c.bed].heap.is_some());
+        let has: Vec<(GoodId, bool)> = self.commons.iter().filter(|c| Some(c.town) == into && !c.left).map(kind).collect();
+        for c in self.commons.iter_mut().filter(|c| c.town == town) {
+            c.left |= into.is_none() || has.contains(&kind(c));
+            if let Some(to) = into { (c.town, c.cart) = (to, mine::cart(look, c.at, to)); }
+        }
     }
 
     /// Four times a year each town, on a day of its own, sees where its people dig; and once a
@@ -231,9 +245,10 @@ impl Works {
             let wants = mine::takes_m2(&c.lode, look);
             let who = (Party::Nobody, tag::of(tag::COMMON, n));
             if c.left && c.site.is_some() {
-                // The villages dig elsewhere. Some year the hole is full of rubbish, and whoever wants to build may build there.
+                // The villages dig elsewhere. Some year the hole is full of rubbish, and whoever wants to build may build there. The ground is his who holds the yard by then: whoever was paid when they left may have been gone for years.
                 let filled = look.chance.who(key).why("the hole is filled").nth(i64::from(look.day.year())).unit() < 1.0 / look.given(&FILLED_YEARS).max(1.0);
-                if let Some(site) = c.site.filter(|s| filled && look.land.sites.get(*s).is_some_and(|s| s.gone.is_none())) { tray.ground(who.0, who.1, GroundAct::Leave { site, to: (Use::Idle, c.owner) }); }
+                let yard = c.site.and_then(|site| Some((site, look.land.sites.get(site).filter(|s| filled && s.gone.is_none())?)));
+                if let Some((site, s)) = yard { tray.ground(who.0, who.1, GroundAct::Leave { site, to: (Use::Idle, s.holder) }); }
                 continue;
             }
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {

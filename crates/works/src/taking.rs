@@ -115,7 +115,8 @@ pub fn parts(look: &Look, w: &Workplace, share: impl Fn(&Took) -> f64) -> Vec<(V
 /// not got, with what one would be worth.
 pub fn think(all: &Works, look: &Look, id: WorksId) -> (Vec<Took>, Vec<(GoodId, f64, f64)>) {
     let w = &all.works[id];
-    if w.town.index() >= look.board.known.rows() { return (w.took.clone(), Vec::new()); }
+    // Where no fire is lit nobody thinks of anything new, and nothing is forgotten.
+    if w.is_cold() || w.town.index() >= look.board.known.rows() { return (w.took.clone(), Vec::new()); }
     let mut out: Vec<Took> = Vec::new();
     let mut would_have = Vec::new();
     let owns = all.firms[w.firm].worth.max(w.standing() + w.free(look)).max(1.0);
@@ -140,6 +141,11 @@ pub fn think(all: &Works, look: &Look, id: WorksId) -> (Vec<Took>, Vec<(GoodId, 
         if now.share > was.share { now.since = look.day; }
         out.push(now);
     }
+    // A plant that stands cold beside others has its machines in it and is lit with them. What only it had taken to was forgotten here once: its looms stood idle while hands wove, and were sold for old iron a year later.
+    let cold = |t: &&Took| t.share > 0.0 && w.lines.iter().filter(|l| l.cold.is_some()).any(|l| helpers_for(look, l.recipe).any(|(_, h)| newest(look.facts, &h.knows) == Some(t.idea)));
+    let kept: Vec<Took> = w.took.iter().filter(|t| !out.iter().any(|o| o.idea == t.idea)).filter(cold).copied().collect();
+    out.extend(kept);
+    out.sort_by_key(|t| t.idea);
     (out, would_have)
 }
 

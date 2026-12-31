@@ -42,7 +42,10 @@ pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(
     (line.offered.to_f64() / WEEKS_IN_MONTH >= rooms).then_some((rooms, rooms * rent * 12.0))
 }
 
-/// Rooms under an agreement. Of those that run out within a month new ones are looked for.
+/// Does an agreement run on for more than a month? For rooms that will soon be gone others are looked for.
+fn lasts(deal: &books::Deal, day: Day) -> bool { deal.until.is_none_or(|u| u > day + 30) }
+
+/// Rooms under an agreement, and those of them that it keeps for longer than a month.
 fn has(id: WorksId, w: &mut Workplace, look: &Look) -> (f64, f64) {
     let (mut all, mut lasting) = (0.0, 0.0);
     w.leases.retain(|d| {
@@ -50,7 +53,7 @@ fn has(id: WorksId, w: &mut Workplace, look: &Look) -> (f64, f64) {
         let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = deal.terms else { return false };
         if deal.ended.is_some() || deal.from != Party::Works(id) { return false; }
         all += rooms as f64;
-        if deal.until.is_none_or(|u| u > look.day + 30) { lasting += rooms as f64; }
+        if lasts(deal, look.day) { lasting += rooms as f64; }
         true
     });
     (all, lasting)
@@ -77,12 +80,12 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let ware = look.facts.ware(Ware::Room(RoomKind::Shop));
     if (w.rents <= 0.0 && w.leases.is_empty()) || !look.meets(w.town, ware) { return; }
     let Some(purse) = w.purse else { return };
-    let (all, lasting) = has(id, w, look);
+    let lasting = has(id, w, look).1;
     let who = Party::Works(id);
-    if all >= w.rents + 1.0 {
-        // The dearest that is wholly too much goes first.
+    if lasting >= w.rents + 1.0 {
+        // The dearest that is wholly too much goes first. What runs out by itself is not counted, or the room that was hired to follow the old one would be given back for it.
         let each = |d: &DealId| if let Terms::Lease { what: Leased::Rooms { rooms, .. }, a_month } = look.books.deal(*d).terms { (rooms as f64, a_month.to_f64() / rooms.max(1) as f64) } else { (0.0, 0.0) };
-        let gone = w.leases.iter().copied().filter(|d| each(d).0 <= all - w.rents).max_by(|a, b| each(a).1.total_cmp(&each(b).1).then(b.cmp(a)));
+        let gone = w.leases.iter().copied().filter(|d| lasts(look.books.deal(*d), look.day) && each(d).0 <= lasting - w.rents).max_by(|a, b| each(a).1.total_cmp(&each(b).1).then(b.cmp(a)));
         if let Some(d) = gone {
             tray.book(who, 0, BookAct::End { deal: d });
             w.leases.retain(|x| *x != d);

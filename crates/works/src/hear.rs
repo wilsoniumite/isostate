@@ -63,13 +63,14 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             (Party::Firm(id), BookDone::Opened(purse, _)) if kind == tag::OPEN => {
                 if let Some(f) = all.firms.get_mut(id) { f.purse = Some(*purse); }
             }
-            (Party::Works(id), BookDone::Refused) if kind == tag::FIT => {
-                if let Some(l) = all.works.get_mut(id).and_then(|w| w.lines.get_mut(n)) { l.fitting = None; }
-            }
-            (Party::Works(id), BookDone::Ran(share)) => {
+            (Party::Works(id), BookDone::Ran(_) | BookDone::Refused) => {
                 let Some(w) = all.works.get_mut(id) else { continue };
+                // Of what the books refuse nothing was done.
+                let share = &if let BookDone::Ran(share) = what { *share } else { 0.0 };
                 match kind {
                     tag::RUN => {
+                        // All that was asked for today is out of the store.
+                        for s in &mut w.shelves { s.is_out(1.0); }
                         let Some(line) = w.lines.get(n) else { continue };
                         let runs = line.asked * share;
                         let good = line.main(look.facts);
@@ -89,10 +90,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     }
                     tag::FIT => machine::stands(id, w, n, *share, look, tray),
                     tag::DRAW => {
-                        if let Some(s) = w.shelves.get_mut(n) {
-                            s.drawn += s.drawing * share;
-                            s.drawing = 0.0;
-                        }
+                        if let Some(s) = w.shelves.get_mut(n) { s.is_out(*share); }
                     }
                     _ => {}
                 }
@@ -205,7 +203,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 }
                 let g = &look.facts.goods[good];
                 if fleeting(g) {
-                    // An hour's service is used as it is given.
+                    // Current and hours of service lie in no store. His plants use them as they run, and what none of them used he does not buy again, as by a meter.
                     shelf.drawn += amount;
                 } else if quick(g) && shelf.need > 0.0
                     && let Some(store) = w.store
@@ -385,8 +383,8 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
             let first = w.site.replace(site).is_none();
             if let Some(s) = look.land.sites.get(site) { w.at = s.gate; }
             // It was planned for the spot that was thought of. The builders may have had to go a little further, and the ore is
-            // as deep as it is there.
-            if first && let Some(l) = w.lode.filter(|l| l.dug_t <= 0.0) { w.lode = mine::next_ore(look, l.bed, w.at, gone.near(look, l.bed, w.at)).map(|now| Working { open: l.open, ..now }).or(w.lode); }
+            // as deep as it is there. So it is for one that lost its old ground while they were at work.
+            if first && let Some(l) = w.lode.filter(|l| l.dug_t <= 0.0 || w.lines.is_empty()) { w.lode = mine::next_ore(look, l.bed, w.at, gone.near(look, l.bed, w.at)).map(|now| Working { open: l.open, ..now }).or(w.lode); }
         }
     }
     if let Some(bed) = lode

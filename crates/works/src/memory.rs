@@ -308,8 +308,8 @@ pub struct Shelf {
     pub offered: f64,
     pub sold: f64,
     pub last: Day,
-    /// Bought and put to use on the same day, because it does not keep; and how much of
-    /// such a thing is on its way from the store to the vat.
+    /// What is in the vat: bought and taken out of the store at once, because it does not keep. And how much the books have still to take out of
+    /// the store, for the vat or for a run that was asked for ([`Shelf::asks_for`]).
     pub drawn: f64,
     pub drawing: f64,
     /// Wear that has been put off: tools and machines that should have been bought.
@@ -326,6 +326,18 @@ pub struct Shelf {
 }
 
 impl Shelf {
+    /// What the next run may count on in the vat: with what comes into it today, since that is asked for before any run.
+    pub fn in_vat(&self) -> f64 { (self.drawn + self.drawing).max(0.0) }
+    /// So much was asked for out of the store for a run. It lies there until the evening and is nobody else's, and into the vat it does not go.
+    pub fn asks_for(&mut self, much: f64) {
+        self.drawing += much;
+        self.drawn -= much;
+    }
+    /// The books have taken it out, or such a part of it as was there.
+    pub fn is_out(&mut self, share: f64) {
+        self.drawn = (self.drawn + self.drawing * share).max(0.0);
+        self.drawing = 0.0;
+    }
     /// For how many measures `usual` counts beside so many that were bought just now: a crumb says little about what a thing costs, a week's need of it much.
     pub fn known_by(&self, bought: f64) -> f64 { (self.need + self.owed).max(bought * 1e-3) }
 }
@@ -589,6 +601,11 @@ impl Line {
     pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
     /// Measures of the main product in one run.
     pub fn out(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].makes[0].1 }
+    /// Measures of it that it has made in a week of late. What a plant did glides away when it does nothing any more and never comes to nought by itself; less than the smallest unit is none.
+    pub fn makes(&self, facts: &Catalogue) -> f64 {
+        let a_week = self.runs * self.out(facts);
+        if a_week * (ONE as f64) < 1.0 { 0.0 } else { a_week }
+    }
     /// Runs in a year of all of it, while it is new and nothing is lacking.
     pub fn full(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].runs_a_year * self.size * self.sky }
     /// Runs in a week when nothing is lacking.
@@ -618,6 +635,20 @@ impl Workplace {
     /// How well one of its plants is run: what has been learnt there, and what it has a gift for.
     pub fn skill_of(&self, line: &Line) -> f64 { (line.skill + self.knack).max(0.0) as f64 }
     pub fn shelf(&self, good: GoodId) -> Option<usize> { self.shelves.binary_search_by_key(&good, |s| s.good).ok() }
+    /// What lies in the store of what is on a shelf and has not been asked for yet today. The books take it out in the evening, and as long as each plant looked there for itself two of them asked for the
+    /// same last tools: the second found none, and its whole week's run fell through. What is gone by the evening is never lying there.
+    pub fn lies(&self, s: usize, look: &Look) -> f64 {
+        let shelf = &self.shelves[s];
+        if fleeting(&look.facts.goods[shelf.good]) { return 0.0; }
+        self.store.map_or(0.0, |store| (look.books.has(store, shelf.good).to_f64() - shelf.drawing).max(0.0))
+    }
+    /// All that there is of it this morning for whoever asks next, in the vat and in the store. What a pit digs with it asks for only in the evening, when the ground has answered ([`crate::hear`]): that is spoken for as well, or its other
+    /// pit counts on the same props, and whoever buys current on the day on which he digs counts the current of tonight, buys next to none, and digs by hand the week after.
+    pub fn at_hand(&self, s: usize, look: &Look) -> f64 {
+        let (shelf, today) = (&self.shelves[s], look.day.of_week() as u8);
+        let digs = self.lines.iter().filter(|l| l.asked > 0.0 && l.day == today && look.facts.recipes[l.recipe].digs.is_some());
+        (self.lies(s, look) + shelf.in_vat() - digs.map(|l| l.asked * of(&l.sum.takes, shelf.good)).sum::<f64>()).max(0.0)
+    }
     pub fn post(&self, trade: TradeId) -> Option<usize> { self.posts.binary_search_by_key(&trade, |p| p.trade).ok() }
 
     /// Has it ground of its own, with a gate? The small shops of a town are houses among houses.
@@ -767,5 +798,35 @@ pub fn put<I: Copy + PartialEq>(list: &mut Vec<(I, f64)>, what: I, n: f64) {
     match list.iter_mut().find(|x| x.0 == what) {
         Some(x) => x.1 += n,
         None => list.push((what, n)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shelf(drawn: f64, drawing: f64) -> Shelf {
+        Shelf { good: GoodId(0), ware: WareId(0), weekday: 0, made: false, ask: Price(0), tag: Price(0), cost: 0.0, flow: 0.0, need: 0.0, offered: 0.0, sold: 0.0, last: Day(0), drawn, drawing, owed: 0.0, usual: 0.0, bidding: false, vain: 0, short: Default::default(), hurt: 1.0 }
+    }
+
+    /// Milk that was bought last night is drawn this morning before the cheese is begun: it is in the vat for it, and gone in the evening.
+    #[test]
+    fn what_is_on_its_way_to_the_vat_is_in_it() {
+        let mut s = shelf(2.0, 10.0);
+        assert_eq!(s.in_vat(), 12.0);
+        s.drawn -= 12.0;
+        assert_eq!(s.in_vat(), 0.0);
+        s.is_out(1.0);
+        assert_eq!((s.drawn, s.drawing), (0.0, 0.0));
+    }
+
+    /// What a run has asked for is in no vat, and once the books have answered nothing of it is left on the slate.
+    #[test]
+    fn what_a_run_asked_for_is_nobody_elses() {
+        let mut s = shelf(0.0, 0.0);
+        s.asks_for(3.0);
+        assert_eq!((s.in_vat(), s.drawing), (0.0, 3.0));
+        s.is_out(1.0);
+        assert_eq!((s.drawn, s.drawing), (0.0, 0.0));
     }
 }

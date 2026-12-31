@@ -24,8 +24,8 @@ use market::{Ask, Bid};
 /// Everything a works does on the market day of one good.
 pub fn goods(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, look: &Look, tray: &mut Tray) {
     let (Some(purse), Some(store)) = (w.purse, w.store) else { return };
-    let good = &look.facts.goods[w.shelves[s].good];
-    let lies = if fleeting(good) { 0.0 } else { look.books.has(store, w.shelves[s].good).to_f64() };
+    // What this morning's runs have asked for is gone before the market opens: whoever bakes on the day on which he buys his flour does not count what is in the dough.
+    let lies = w.lies(s, look);
     let shelf = &w.shelves[s];
     // Bricks for a new lining and machines that are waited for: wanted once and not by the week.
     let once = w.mending_of(shelf.good) + machine::lacking(w, shelf.good, look);
@@ -41,7 +41,7 @@ pub fn goods(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, look: &Look, 
     }
     let shelf = &w.shelves[s];
     if shelf.need > own * (1.0 + look.given(&HIRE_FROM)) || once > lies || shelf.owed > 0.0 {
-        buy(id, w, s, lies + fresh, own, once, purse, store, look, tray);
+        buy(id, w, s, fresh, own, once, purse, store, look, tray);
     }
 }
 
@@ -243,7 +243,7 @@ fn had_none(w: &mut Workplace, s: usize, look: &Look) {
 // ---------------------------------------------------------------- buying
 
 #[allow(clippy::too_many_arguments)]
-fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64, purse: PurseId, room: StoreId, look: &Look, tray: &mut Tray) {
+fn buy(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, own: f64, once: f64, purse: PurseId, room: StoreId, look: &Look, tray: &mut Tray) {
     let facts = look.facts;
     let shelf = &w.shelves[s];
     let good = shelf.good;
@@ -254,12 +254,12 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     // For the week that comes, and beyond that at each of four prices beside what it will cost later.
     let (now, store) = if fleeting(&facts.goods[good]) {
         // It has to serve for the one week that comes.
-        ((need * (1.0 + look.given(&SPARE)) - shelf.drawn).max(0.0), [0.0; 4])
+        ((need * (1.0 + look.given(&SPARE)) - w.at_hand(s, look)).max(0.0), [0.0; 4])
     } else {
         let keeps = !quick(&facts.goods[good]);
         let how = stands(w, s, later, look);
         let lot = if keeps { at_a_time(w, need * usual, look) } else { 1.0 };
-        let has = lies + shelf.drawn + shelf.drawing;
+        let has = w.at_hand(s, look) + fresh;
         let laid = laid_in(w, good, usual, look);
         let now = (need + once - has).max(0.0);
         // As the shelf runs low the dearer of these begin to count, and when it is cheap the shelf is never full.
@@ -324,11 +324,11 @@ fn lays_out(w: &Workplace, needs: f64, look: &Look) -> (f64, f64) {
 pub fn sends(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let (Some(purse), Some(store)) = (w.purse, w.store) else { return };
     let who = Party::Works(id);
-    for shelf in &w.shelves {
+    for (s, shelf) in w.shelves.iter().enumerate() {
         let g = &look.facts.goods[shelf.good];
         let need = (shelf.need - w.makes_a_week(shelf.good, look.facts)).max(0.0);
         if shelf.made || need <= 0.0 || fleeting(g) || quick(g) || look.board.has_sent_for(who, shelf.good) { continue; }
-        let has = look.books.has(store, shelf.good).to_f64() + shelf.drawn + shelf.drawing;
+        let has = w.at_hand(s, look);
         if has >= need { continue; }
         let bears = gives(w, shelf.good, look);
         let Some(there) = cost::sends_for(look, w.town, shelf.good, bears) else { continue };
@@ -398,8 +398,8 @@ fn bears(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 /// already, while whoever sews at home gives ten times the price. So for something small he goes up until his whole bill feels it. And where all
 /// else lies there and is paid for, whatever the run leaves over is there for the one thing that is lacking: nothing else asks for a part of it.
 fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
-    let Some(store) = w.store else { return 0.0 };
-    let there = |g: GoodId, much: f64| look.books.has(store, g).to_f64() + w.shelf(g).map_or(0.0, |s| w.shelves[s].drawn) >= much;
+    if w.store.is_none() { return 0.0; }
+    let there = |g: GoodId, much: f64| w.shelf(g).map_or(0.0, |s| w.at_hand(s, look)) >= much;
     w.lines
         .iter()
         .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
