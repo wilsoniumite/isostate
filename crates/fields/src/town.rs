@@ -647,7 +647,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 tf.broke[n] = (wants / crate::breaks::SEASON).min(*left);
                 *left -= tf.broke[n];
             }
-            for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING + on_new }].into_iter().enumerate() {
+            for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING }].into_iter().enumerate() {
                 let row = &mut tf.account.gave[n];
                 (row[0], row[1]) = (row[0] + f64::from(had), row[1] + f64::from(tf.broke[n]));
             }
