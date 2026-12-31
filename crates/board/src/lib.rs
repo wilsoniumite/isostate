@@ -37,7 +37,6 @@ pub use cards::*;
 pub use edits::*;
 pub use happenings::*;
 pub use hearing::*;
-pub use now::names_in;
 /// By these a line says what was risked and what ran short, for whoever only reads it.
 pub use judging::{Of, On};
 pub use opening::*;
@@ -324,7 +323,7 @@ pub trait Part: Send + Sync {
     fn check(&self, look: &Look) -> Vec<String> { let _ = look; Vec::new() }
 
     /// Everybody and every place whose name stands in its memory: with the list, and with the very row for whoever asks for it.
-    fn names(&self, each: &mut dyn FnMut(&str, &dyn Fn() -> String, Name));
+    fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name));
     /// Those of its lists that may name somebody who is no more, by how their names begin, each with the reason. In all others whoever has gone is put right or struck out.
     fn remembers(&self) -> &'static [(&'static str, &'static str)] { &[] }
 

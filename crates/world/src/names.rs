@@ -16,6 +16,8 @@ pub struct Named {
     /// How many names stand in it, and how many of them are of those who have been gone for longer than was asked.
     pub names: usize,
     pub gone: usize,
+    /// And how many of such stand in the row of somebody who is no more himself: whose a works was that is gone. That is history, and nobody waits for them.
+    pub among_the_gone: usize,
     /// The one who has been gone for longest: in which row he stands, who it is and since when.
     pub first: Option<(String, Name, Day)>,
     /// Why the dead may stand there, if they may.
@@ -27,20 +29,22 @@ impl World {
     pub fn named(&self, longer_than: i32) -> Vec<Named> {
         let look = look!(self);
         let merchants = self.gone();
+        // Of a merchant who was struck off the list nobody knows any more when he ended.
+        let since = |name: Name| look.gone_since(name).or_else(|| matches!(name, Name::Party(who @ Party::Merchant(_)) if merchants(who)).then_some(Day(0)));
         let mut out = Vec::new();
         for part in self.parts.all() {
             let mut lists: BTreeMap<(String, &'static str), Named> = BTreeMap::new();
-            part.names(&mut |list, row, name| {
-                let since = look.gone_since(name).or_else(|| matches!(name, Name::Party(who @ Party::Merchant(_)) if merchants(who)).then_some(Day(0)));
-                let kind = kind(name);
-                let of = match lists.get_mut(&(list.to_string(), kind)) {
-                    Some(of) => of,
-                    None => lists.entry((list.to_string(), kind)).or_insert_with(|| Named { part: part.name(), list: format!("{list}: {kind}"), why: part.remembers().iter().find(|r| list.starts_with(r.0)).map(|r| r.1), ..Named::default() }),
-                };
+            part.names(&mut |place, name| {
+                let (list, kind) = (place.list(), kind(name));
+                let of = lists.entry((list, kind)).or_insert_with_key(|(list, _)| {
+                    let why = part.remembers().iter().find(|r| list.starts_with(r.0)).map(|r| r.1);
+                    Named { part: part.name(), list: format!("{list}: {kind}"), why, ..Named::default() }
+                });
                 of.names += 1;
-                let Some(since) = since.filter(|since| self.day - *since > longer_than) else { return };
+                let Some(since) = since(name).filter(|since| self.day - *since > longer_than) else { return };
+                if place.whose().iter().any(|who| look.gone_since(*who).is_some()) { of.among_the_gone += 1; return; }
                 of.gone += 1;
-                if of.first.as_ref().is_none_or(|f| since < f.2) { of.first = Some((row(), name, since)); }
+                if of.first.as_ref().is_none_or(|f| since < f.2) { of.first = Some((place.row(), name, since)); }
             });
             out.extend(lists.into_values());
         }

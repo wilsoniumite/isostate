@@ -17,6 +17,7 @@ pub(crate) const DEAD: Command = Command {
         "
 iso-run dead: begins a region or takes up a world, lives for some days, and prints for each list of each part how many of the
 names in it are of families, firms, towns, ways, sites and pieces of land that have been gone for longer than a month.
+Those in the row of somebody who is no more himself are counted by themselves: that is history.
 
   iso-run dead --quick --number 7 --cut 120,160 --days 2000
   iso-run dead --game FOLDER --take-up FILE
@@ -42,10 +43,10 @@ fn run(args: &mut Args) -> Result<(), String> {
 
 pub(crate) fn print(world: &World, longer_than: i32, all: bool) {
     println!("\nNames of those who have been gone for more than {longer_than} days on {}, by list", written(world.today()));
-    println!("  {:<10}{:>9}{:>9}  {:<70}", "", "names", "gone", "list");
+    println!("  {:<10}{:>9}{:>9}{:>9}  {:<60}", "", "names", "history", "gone", "list");
     for l in world.named(longer_than) {
         if !all && (l.gone == 0 || l.why.is_some()) { continue; }
         let first = l.first.map_or(String::new(), |(row, name, since)| format!("   {name:?} since {}, at {row}", written(since)));
-        println!("  {:<10}{:>9}{:>9}  {:<70}{first}{}", l.part, l.names, l.gone, l.list, l.why.map_or(String::new(), |w| format!("   MAY: {w}")));
+        println!("  {:<10}{:>9}{:>9}{:>9}  {:<60}{first}{}", l.part, l.names, l.among_the_gone, l.gone, l.list, l.why.map_or(String::new(), |w| format!("   MAY: {w}")));
     }
 }

@@ -51,13 +51,13 @@ pub fn differences<T: Serialize>(one: &T, other: &T, most: usize) -> Differences
 
 /// Where a name stands.
 #[derive(Clone, Copy)]
-pub struct Place<'a>(&'a [Step]);
+pub struct Place<'a> { steps: &'a [Step], whose: &'a [Name] }
 
 impl Place<'_> {
     /// The list: the fields that lead to it, without saying in which row. What stands as the key of a map ends in `[key]`.
     pub fn list(&self) -> String {
         let mut out = String::new();
-        for step in self.0 {
+        for step in self.steps {
             match step {
                 Step::Field(name) => { if !out.is_empty() { out.push('.'); } out.push_str(name); }
                 Step::Key(_) => out.push_str("[key]"),
@@ -67,13 +67,16 @@ impl Place<'_> {
         out
     }
     /// And the very row.
-    pub fn row(&self) -> String { path_of(self.0) }
+    pub fn row(&self) -> String { path_of(self.steps) }
+    /// In whose row it stands, the outermost first: a row of a [`crate::Table`] is his whose number it has, what stands in a map his who is its key, and what comes
+    /// behind a field `id` his who is named there.
+    pub fn whose(&self) -> &[Name] { self.whose }
 }
 
 /// Everybody and every place that is named in a thing, as it is written when it is kept. What is not kept (`#[serde(skip)]`) is not gone through: it is made again from
 /// the rest whenever a game is fetched, so it names nobody whom the rest does not name.
-pub fn names<T: Serialize>(thing: &T, each: &mut dyn FnMut(Place, Name)) {
-    let mut walk = Walk { path: Vec::new(), at: 0, what: What::Names { each, party: None, id: None } };
+pub fn names<T: Serialize>(thing: &T, each: &mut dyn FnMut(&Place, Name)) {
+    let mut walk = Walk { path: Vec::new(), at: 0, what: What::Names(Listen { each, party: None, id: None, rows: None, whose: Vec::new(), heard: None }) };
     let _ = thing.serialize(&mut walk);
 }
 
@@ -95,8 +98,18 @@ fn told<T: Serialize>(thing: &T, wanted: &[usize]) -> Vec<(String, String)> {
 enum What<'a> {
     Marks(Vec<u64>),
     Told { wanted: &'a [usize], out: Vec<(String, String)> },
-    /// The kind of party in which we are, and the kind of id whose number comes next.
-    Names { each: &'a mut dyn FnMut(Place, Name), party: Option<&'static str>, id: Option<&'static str> },
+    Names(Listen<'a>),
+}
+
+struct Listen<'a> {
+    each: &'a mut dyn FnMut(&Place, Name),
+    /// The kind of party in which we are, the kind of id whose number comes next, and of the list that comes next whose rows it has.
+    party: Option<&'static str>,
+    id: Option<&'static str>,
+    rows: Option<&'static str>,
+    /// In whose rows we are, and the last name that was heard.
+    whose: Vec<Name>,
+    heard: Option<Name>,
 }
 
 #[derive(Clone, Copy)]
@@ -119,14 +132,20 @@ fn path_of(steps: &[Step]) -> String {
     path
 }
 
-impl Walk<'_> {
+impl<'a> Walk<'a> {
+    /// Whoever only listens for names.
+    fn ear(&mut self) -> Option<&mut Listen<'a>> { if let What::Names(l) = &mut self.what { Some(l) } else { None } }
+
     fn leaf(&mut self, bits: u64, text: impl FnOnce() -> String) -> Way {
         match &mut self.what {
             What::Marks(marks) => marks.push(bits),
             What::Told { wanted, out } => {
                 if wanted.get(out.len()) == Some(&self.at) { out.push((path_of(&self.path), text())); }
             }
-            What::Names { each, party, id } => if let Some(name) = id.take().and_then(|id| Name::of(id, *party, bits as u32)) { each(Place(&self.path), name); },
+            What::Names(l) => if let Some(name) = l.id.take().and_then(|id| Name::of(id, l.party, bits as u32)) {
+                l.heard = Some(name);
+                (l.each)(&Place { steps: &self.path, whose: &l.whose }, name);
+            },
         }
         self.at += 1;
         Ok(())
@@ -147,14 +166,37 @@ impl Walk<'_> {
 fn of_bytes(bytes: &[u8]) -> u64 { crate::keep::fingerprint(bytes) }
 
 /// Whatever has things inside. Counts them, for their paths.
-struct Inside<'w, 'a> { walk: &'w mut Walk<'a>, n: usize, named: bool }
+struct Inside<'w, 'a> {
+    walk: &'w mut Walk<'a>,
+    n: usize,
+    named: bool,
+    /// Whose rows they are, if this is the list of a table; and in how many rows of somebody we have stepped here and not out of again.
+    by: Option<&'static str>,
+    whose: usize,
+}
 
 impl<'a> Inside<'_, 'a> {
     fn row<T: Serialize + ?Sized>(&mut self, thing: &T) -> Way {
         self.n += 1;
-        self.walk.within(Step::Row(self.n - 1), thing)
+        let whose = self.by.and_then(|by| Name::of(by, None, (self.n - 1) as u32));
+        self.enters(whose);
+        let way = self.walk.within(Step::Row(self.n - 1), thing);
+        self.leaves();
+        way
     }
-    fn over(self) -> Way {
+    fn field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way {
+        if let Some(l) = self.walk.ear() { l.heard = None; }
+        self.walk.within(Step::Field(name), thing)?;
+        if name == "id" { let whose = self.walk.ear().and_then(|l| l.heard); self.enters(whose); }
+        Ok(())
+    }
+    fn enters(&mut self, whose: Option<Name>) { if let (Some(l), Some(who)) = (self.walk.ear(), whose) { l.whose.push(who); self.whose += 1; } }
+    fn leaves(&mut self) {
+        let many = std::mem::take(&mut self.whose);
+        if let Some(l) = self.walk.ear() { l.whose.truncate(l.whose.len() - many); }
+    }
+    fn over(mut self) -> Way {
+        self.leaves();
         if self.named { self.walk.path.pop(); }
         Ok(())
     }
@@ -198,17 +240,17 @@ impl<'w, 'a> ser::Serializer for &'w mut Walk<'a> {
     fn serialize_unit_struct(self, _: &'static str) -> Way { Ok(()) }
     fn serialize_unit_variant(self, _: &'static str, n: u32, name: &'static str) -> Way { self.leaf(n as u64, || name.to_string()) }
     fn serialize_newtype_struct<T: Serialize + ?Sized>(self, of: &'static str, thing: &T) -> Way {
-        if let What::Names { id, .. } = &mut self.what { *id = Some(of); }
+        if let Some(l) = self.ear() { l.id = Some(of); }
         let way = thing.serialize(&mut *self);
-        if let What::Names { id, .. } = &mut self.what { *id = None; }
+        if let Some(l) = self.ear() { l.id = None; }
         way
     }
     fn serialize_newtype_variant<T: Serialize + ?Sized>(self, of: &'static str, n: u32, name: &'static str, thing: &T) -> Way {
-        if of == "Party" && matches!(self.what, What::Names { .. }) {
+        if of == "Party" && let Some(l) = self.ear() {
             // Whoever it is stands in this place, and not in one within it.
-            if let What::Names { party, .. } = &mut self.what { *party = Some(name); }
+            l.party = Some(name);
             let way = thing.serialize(&mut *self);
-            if let What::Names { party, .. } = &mut self.what { *party = None; }
+            if let Some(l) = self.ear() { l.party = None; }
             return way;
         }
         self.leaf(n as u64, || name.to_string())?;
@@ -216,24 +258,28 @@ impl<'w, 'a> ser::Serializer for &'w mut Walk<'a> {
     }
     fn serialize_seq(self, long: Option<usize>) -> Result<Inside<'w, 'a>, fmt::Error> {
         self.long(long)?;
-        Ok(Inside { walk: self, n: 0, named: false })
+        let by = self.ear().and_then(|l| l.rows.take());
+        Ok(Inside { walk: self, n: 0, named: false, by, whose: 0 })
     }
-    fn serialize_tuple(self, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> { Ok(Inside { walk: self, n: 0, named: false }) }
-    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> { Ok(Inside { walk: self, n: 0, named: false }) }
+    fn serialize_tuple(self, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> { Ok(Inside { walk: self, n: 0, named: false, by: None, whose: 0 }) }
+    fn serialize_tuple_struct(self, _: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> { Ok(Inside { walk: self, n: 0, named: false, by: None, whose: 0 }) }
     fn serialize_tuple_variant(self, _: &'static str, n: u32, name: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> {
         self.leaf(n as u64, || name.to_string())?;
         self.path.push(Step::Field(name));
-        Ok(Inside { walk: self, n: 0, named: true })
+        Ok(Inside { walk: self, n: 0, named: true, by: None, whose: 0 })
     }
     fn serialize_map(self, long: Option<usize>) -> Result<Inside<'w, 'a>, fmt::Error> {
         self.long(long)?;
-        Ok(Inside { walk: self, n: 0, named: false })
+        Ok(Inside { walk: self, n: 0, named: false, by: None, whose: 0 })
     }
-    fn serialize_struct(self, _: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> { Ok(Inside { walk: self, n: 0, named: false }) }
+    fn serialize_struct(self, of: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> {
+        if let Some(l) = self.ear() { l.rows = of.strip_prefix("rows by "); }
+        Ok(Inside { walk: self, n: 0, named: false, by: None, whose: 0 })
+    }
     fn serialize_struct_variant(self, _: &'static str, n: u32, name: &'static str, _: usize) -> Result<Inside<'w, 'a>, fmt::Error> {
         self.leaf(n as u64, || name.to_string())?;
         self.path.push(Step::Field(name));
-        Ok(Inside { walk: self, n: 0, named: true })
+        Ok(Inside { walk: self, n: 0, named: true, by: None, whose: 0 })
     }
 }
 
@@ -266,21 +312,29 @@ impl ser::SerializeMap for Inside<'_, '_> {
     type Error = fmt::Error;
     fn serialize_key<T: Serialize + ?Sized>(&mut self, key: &T) -> Way {
         self.n += 1;
-        self.walk.within(Step::Key(self.n - 1), key)
+        if let Some(l) = self.walk.ear() { l.heard = None; }
+        self.walk.within(Step::Key(self.n - 1), key)?;
+        let whose = self.walk.ear().and_then(|l| l.heard);
+        self.enters(whose);
+        Ok(())
     }
-    fn serialize_value<T: Serialize + ?Sized>(&mut self, thing: &T) -> Way { self.walk.within(Step::Row(self.n - 1), thing) }
+    fn serialize_value<T: Serialize + ?Sized>(&mut self, thing: &T) -> Way {
+        let way = self.walk.within(Step::Row(self.n - 1), thing);
+        self.leaves();
+        way
+    }
     fn end(self) -> Way { self.over() }
 }
 impl ser::SerializeStruct for Inside<'_, '_> {
     type Ok = ();
     type Error = fmt::Error;
-    fn serialize_field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way { self.walk.within(Step::Field(name), thing) }
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way { self.field(name, thing) }
     fn end(self) -> Way { self.over() }
 }
 impl ser::SerializeStructVariant for Inside<'_, '_> {
     type Ok = ();
     type Error = fmt::Error;
-    fn serialize_field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way { self.walk.within(Step::Field(name), thing) }
+    fn serialize_field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way { self.field(name, thing) }
     fn end(self) -> Way { self.over() }
 }
 
@@ -295,7 +349,10 @@ mod tests {
     enum What { Nothing, For(Party), Street { street: StreetId, m: f32 } }
 
     #[derive(Serialize)]
-    struct Memory { houses: Vec<(Party, u32)>, by: BTreeMap<TownId, Option<GroupId>>, what: [What; 3], recipe: RecipeId }
+    struct House { id: MerchantId, owner: Option<GroupId> }
+
+    #[derive(Serialize)]
+    struct Memory { houses: Vec<(Party, u32)>, by: BTreeMap<TownId, Option<GroupId>>, what: [What; 3], recipe: RecipeId, of: Table<FirmId, Vec<House>>, last: LinkId }
 
     /// Everybody is found with the list in which he stands, whatever stands round him, and no number that names nobody.
     #[test]
@@ -305,19 +362,27 @@ mod tests {
             by: BTreeMap::from([(TownId(6), None), (TownId(7), Some(GroupId(8)))]),
             what: [What::For(Party::Works(WorksId(9))), What::Nothing, What::Street { street: StreetId(10), m: 11.0 }],
             recipe: RecipeId(12),
+            of: Table::from_vec(vec![vec![], vec![House { id: MerchantId(13), owner: Some(GroupId(14)) }]]),
+            last: LinkId(15),
         };
         let mut found = Vec::new();
-        names(&memory, &mut |place, name| found.push((place.list(), place.row(), name)));
-        let of = |list: &str, row: &str, name| (list.to_string(), row.to_string(), name);
+        names(&memory, &mut |place, name| found.push((place.list(), place.row(), name, place.whose().to_vec())));
+        let own = |list: &str, row: &str, name, whose: &[Name]| (list.to_string(), row.to_string(), name, whose.to_vec());
+        let of = |list: &str, row: &str, name| own(list, row, name, &[]);
+        let (firm, house) = (Name::Party(Party::Firm(FirmId(1))), Name::Party(Party::Merchant(MerchantId(13))));
         assert_eq!(found, [
             of("houses", "houses[1][0]", Name::Party(Party::Farms(TownId(4)))),
             of("by[key]", "by[key 0]", Name::Town(TownId(6))),
             of("by[key]", "by[key 1]", Name::Town(TownId(7))),
-            of("by", "by[1]", Name::Party(Party::Group(GroupId(8)))),
+            own("by", "by[1]", Name::Party(Party::Group(GroupId(8))), &[Name::Town(TownId(7))]),
             of("what.For", "what[0].For", Name::Party(Party::Works(WorksId(9)))),
             of("what.Street.street", "what[2].Street.street", Name::Street(StreetId(10))),
+            own("of.rows.id", "of.rows[1][0].id", house, &[firm]),
+            own("of.rows.owner", "of.rows[1][0].owner", Name::Party(Party::Group(GroupId(14))), &[firm, house]),
+            of("last", "last", Name::Link(LinkId(15))),
         ]);
         // An id is kept as its bare number.
         assert_eq!(keep::to_bytes(&TownId(300)), keep::to_bytes(&300u32));
+        assert_eq!(keep::from_bytes::<Table<FirmId, u32>>(&keep::to_bytes(&Table::<FirmId, u32>::from_vec(vec![5, 6]))).unwrap().rows(), [5, 6]);
     }
 }

@@ -8,12 +8,22 @@ use std::ops::{Index, IndexMut};
 /// A list whose rows are found by one kind of id. Rows are added and never removed. One
 /// owner does otherwise and says so: `books` gives the place of a promise that has long
 /// been kept to a new one, or a region would drag every wage since 1750 along.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(bound(serialize = "T: Serialize", deserialize = "T: Deserialize<'de>"))]
+#[derive(Clone, Debug, PartialEq, Deserialize)]
+#[serde(bound(deserialize = "T: Deserialize<'de>"))]
 pub struct Table<I, T> {
     rows: Vec<T>,
     #[serde(skip)]
     of: PhantomData<fn() -> I>,
+}
+
+/// As it would be derived, but that it says whose rows these are to whoever listens.
+impl<I: Id, T: Serialize> Serialize for Table<I, T> {
+    fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {
+        use serde::ser::SerializeStruct;
+        let mut table = to.serialize_struct(I::ROWS, 1)?;
+        table.serialize_field("rows", &self.rows)?;
+        table.end()
+    }
 }
 
 impl<I, T> Default for Table<I, T> {

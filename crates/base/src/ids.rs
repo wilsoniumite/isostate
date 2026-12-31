@@ -6,6 +6,8 @@
 use serde::{Deserialize, Serialize};
 
 pub trait Id: Copy + Ord + Send + Sync + 'static {
+    /// What a table of such rows says of itself while it is written ([`crate::leaves::names`]).
+    const ROWS: &'static str;
     fn new(index: usize) -> Self;
     fn index(self) -> usize;
 }
@@ -17,6 +19,7 @@ macro_rules! ids {
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         pub struct $name(pub u32);
         impl Id for $name {
+            const ROWS: &'static str = concat!("rows by ", stringify!($name));
             #[inline] fn new(index: usize) -> Self { Self(index as u32) }
             #[inline] fn index(self) -> usize { self.0 as usize }
         }
