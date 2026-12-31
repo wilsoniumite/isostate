@@ -533,6 +533,8 @@ impl Part for Building {
             ("live.plan.plot", "the plot as it was walked over"),
             ("live.also.plot", "the same"),
             ("live.plan.what.Way.line.work", "the line as it was walked over"),
+            ("live.stakes.what", "under which way a stretch is staked: it is entered as the new one's when that opens"),
+            ("nets.owner", "the mains of a firm that is no more lie in the ground until whoever sells there next takes them, or they rot"),
             ("live.plan.what.Farmhouse.tract", "the land itself puts the house on the piece that has most of the fields"),
         ]
     }

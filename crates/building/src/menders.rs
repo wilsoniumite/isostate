@@ -291,16 +291,27 @@ impl Menders {
 
     /// Once a week: what somebody had ordered who has moved in with others since is for those from now on, for they have his houses and his coin. As long as the order kept his name
     /// it asked a purse that was closed, nobody went on with it, what was over went back to nobody, and houses that were mended all the same were looked for among his and
-    /// stayed as they were. Where nobody goes on in his place nobody wants it any more.
+    /// stayed as they were. Where nobody goes on in his place nobody wants it any more,
+    /// nor where the way or the yard is not there any more: a week's stuff and work went into it all the same.
     pub fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
         let gone = |o: &Order| look.board.gone_since(o.owner).is_some();
         // What stood paid for on the first evening was nobody's in particular, and still says whose houses it was for.
         let paid_for = |o: &Order| o.owner == Party::Nobody && matches!(o.what, Minded::Houses(_, whose) if look.last_of(whose) != whose);
-        let Some(purse) = self.purse.filter(|_| self.orders.iter().any(|o| gone(o) || paid_for(o))) else { return };
+        let is_not_there = |o: &Order| match o.what {
+            Minded::Link(id) => look.gone_since(Name::Link(id)).is_some(),
+            Minded::Site(id) => look.gone_since(Name::Site(id)).is_some(),
+            Minded::Houses(street, _) => look.gone_since(Name::Street(street)).is_some(),
+            Minded::Net(_) | Minded::Wall(_) => false,
+        };
+        let Some(purse) = self.purse.filter(|_| self.orders.iter().any(|o| gone(o) || paid_for(o) || is_not_there(o))) else { return };
         let town = self.town;
         let mut over = Vec::new();
         self.orders.change().retain_mut(|o| {
             if paid_for(o) && let Minded::Houses(_, whose) = &mut o.what { *whose = look.last_of(*whose); }
+            if is_not_there(o) {
+                over.push(o.clone());
+                return false;
+            }
             if !gone(o) { return true; }
             let was = o.owner;
             let Some((to, from)) = look.who_now(was).and_then(|to| Some((to, prices::purse_of(look.books, to, town)?))) else {
