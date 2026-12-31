@@ -450,6 +450,8 @@ pub struct Bill {
     /// Pounds a year to keep it up: each part anew when it is worn out, and for roads,
     /// houses and public buildings whoever minds them. The crew of a plant is in [`run`].
     pub upkeep: f64,
+    /// What of that is for whoever minds it. The owner of a public house hires those himself, and the menders ask for the rest.
+    pub minding: f64,
     /// Which material each part is made of, for the picture and the card.
     pub made_of: Vec<(String, Option<MaterialId>)>,
     /// What some parts would rather have been made of: good, how much, and the pounds for
@@ -478,6 +480,7 @@ impl Bill {
         a.carriage += b.carriage;
         self.months += other.months;
         self.upkeep += other.upkeep;
+        self.minding += other.minding;
         for part in &other.made_of {
             if !self.made_of.contains(part) {
                 self.made_of.push(part.clone());
@@ -509,6 +512,7 @@ impl Bill {
             },
             months: self.months,
             upkeep: self.upkeep * n,
+            minding: self.minding * n,
             made_of: self.made_of.clone(),
             rather: self.rather.iter().map(|(g, a, each)| (*g, a * n, *each)).collect(),
         }

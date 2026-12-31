@@ -391,7 +391,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
     // A town of which nobody has written down a price yet cannot be reckoned with.
     if town.index() >= look.board.wares.rows() || town.index() >= look.board.known.rows() { return; }
     if let Some(bill) = bill(look, town, p.build, p.size) {
-        p.upkeep = bill.upkeep;
+        // Whoever minds it the hall hires itself, among its chores.
+        p.upkeep = bill.upkeep - bill.minding;
         if p.cost <= 0.0 { p.cost = bill.coin; }
     }
     // Somebody may sell this year what nobody had in the last.
