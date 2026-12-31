@@ -102,15 +102,16 @@ pub struct Verdict {
     pub tract: usize,
     pub town: usize,
     pub road: Road,
-    pub turns: Vec<(usize, usize, f32)>,
+    /// Out of what and into what, so many hectares, and hours for one of them.
+    pub turns: Vec<(usize, usize, f32, f32)>,
     /// New ground that somebody means to break in the year to come, and who ([`crate::breaks`]).
     pub breaks: Vec<Break>,
     pub plan: [(u16, f32); FIELDS_KEPT],
     pub trees: Option<u16>,
     pub coppice: Option<u16>,
     pub hay: Option<u16>,
-    /// Kind and hectares planted in rows, of what goes over to `PLANTED`.
-    pub rows: Option<(u16, f32)>,
+    /// The kind that is planted in rows, if any of it goes over to `PLANTED` for that.
+    pub rows: Option<u16>,
     pub herds: [(u16, f32); BEASTS_KEPT],
     pub pays: u32,
     pub feeds: [f32; 3],
@@ -118,9 +119,8 @@ pub struct Verdict {
     pub feeds_worth: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
-    /// Hours to dig it and spread it, and those that the turns of the ground take.
+    /// Hours to dig it and spread it.
     pub marl_hours: f32,
-    pub hours: f32,
     pub rent: f32,
     pub parts: [f32; 4],
     pub keeper: Keeper,
@@ -1033,7 +1033,7 @@ impl Eye<'_> {
                 (b.hours, b.ha) = (b.hours - ha * hours, b.ha - ha);
                 (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
                 v.breaks.push(piece(b.whose, ha));
-                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
                 continue;
             }
             (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
@@ -1041,15 +1041,12 @@ impl Eye<'_> {
                 // Hedges round it, by whoever has it then.
                 let own = self.farm.own as f64;
                 v.breaks.extend([(Whose::Farm, 1.0 - own), (Whose::Families, own)].map(|(whose, part)| piece(whose, ha * part)));
-                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
                 continue;
             }
             (g[from], g[to]) = (g[from] - ha as f32, g[to] + ha as f32);
-            v.hours += (ha * hours) as f32;
-            if to == PLANTED {
-                if let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1) + ha as f32)); }
-            }
-            v.turns.push((from, to, ha as f32));
+            if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
+            v.turns.push((from, to, ha as f32, hours as f32));
         }
         // What has lain idle for years is a wood by then, or nobody's.
         let left = g[IDLE] * 0.08;
@@ -1057,7 +1054,7 @@ impl Eye<'_> {
             let to = if self.p.trees > 0.3 && r.stump > 0.0 { WOOD } else { WILD };
             g[IDLE] -= left;
             g[to] += left;
-            v.turns.push((IDLE, to, left));
+            v.turns.push((IDLE, to, left, 0.0));
         }
     }
 

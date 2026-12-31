@@ -62,7 +62,14 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     // Until the call is heard the ground is still held for the old town.
     let holds = if f.town_of[i] == NOWHERE { to } else { TownId(f.town_of[i]) };
     let grazed = crate::takes::beasts_on(look, f, i, holds, f.farms[i].own);
-    for (from, into, ha) in &v.turns { turn(f, look, i, *from, *into, *ha, holds, tray); }
+    // Hours and trees go by what was really turned: where corn still stands on a field nothing is planted yet.
+    if let Some(kind) = v.rows { f.woods[i].plant = kind; }
+    let mut hours = v.marl_hours;
+    for (from, into, ha, each) in &v.turns {
+        let ha = turn(f, look, i, *from, *into, *ha, holds, tray);
+        hours += ha * each;
+        if *into == PLANTED && v.rows.is_some() { f.woods[i].rows[0] += ha; }
+    }
     crate::breaks::plan(f, i, &v.breaks, holds);
 
     // With ground that goes from the one side to the other go the beasts on it, and whoever has them is owed for them.
@@ -80,17 +87,11 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
         let s = &mut f.soils[i];
         s.sweet += (1.0 - s.sweet) * v.marl;
     }
-    if let Some((kind, ha)) = v.rows {
-        let w = &mut f.woods[i];
-        w.plant = kind;
-        w.rows[0] += ha;
-    }
     (f.woods[i].keeper, f.woods[i].fells) = (v.keeper, v.fells);
     if v.kept > 0.05 { keep_wood(f, look, i, v.kept, tray); }
     crate::held::stumps(f, look, i);
     if let Some(t) = f.towns.get_mut(holds.index()) {
         // Whoever works a field digs the marl for it, and lays it down to grass.
-        let hours = v.hours + v.marl_hours;
         t.small.falls_to(hours * v.own);
         let hours = hours * (1.0 - v.own);
         let all = t.backlog + hours;
@@ -113,21 +114,21 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     }
 }
 
-/// Puts one turn of the ground on the tray and into our own copy.
+/// Puts one turn of the ground on the tray and into our own copy. Tells how many hectares it came to.
 #[allow(clippy::too_many_arguments)]
-pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize, ha: f32, town: TownId, tray: &mut Tray) {
+pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize, ha: f32, town: TownId, tray: &mut Tray) -> f32 {
     // What stands is reaped first: only ploughland that bears nothing now goes to another
     // use. The rest waits for a year in which the farmer's day falls after its harvest.
     let ha = if from == PLOUGH {
         let taken: f32 = f.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum();
         ha.min((f.ground[i][PLOUGH] - taken).max(0.0))
     } else { ha };
-    if ha <= 0.0 { return; }
+    if ha <= 0.0 { return 0.0; }
     let tract = TractId(i as u32);
     let who = Party::Farms(town);
     let holder = |cover: usize| if cover == WILD { Party::Nobody } else { who };
     let mut m2 = (ha as f64 * M2 + 0.5) as i64;
-    let Some(t) = look.land.tracts.get(tract) else { return };
+    let Some(t) = look.land.tracts.get(tract) else { return 0.0 };
     let tag = TAG_TRACT + tract.0;
     if from == WILD {
         // Nobody's ground is wild, or was used once and left. Both are free.
@@ -156,6 +157,7 @@ pub(crate) fn turn(f: &mut Fields, look: &Look, i: usize, from: usize, to: usize
         let left = 1.0 - (ha / (g[PLANTED] + ha).max(1e-3)).clamp(0.0, 1.0);
         for r in &mut f.woods[i].rows { *r *= left; }
     }
+    ha
 }
 
 /// The state takes a wood that was nobody's into keeping.
