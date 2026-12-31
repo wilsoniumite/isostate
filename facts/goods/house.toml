@@ -50,7 +50,7 @@ source = "from memory"
 [[recipe]]
 key = "doors_windows.plastic"
 makes = { doors_windows = 1 }
-takes = { pvc = 0.38, steel = 0.18, synthetic_rubber = 0.01 }
+takes = { pvc = 0.67, steel = 0.32, synthetic_rubber = 0.02 }
 hours = { tending = 85, judging = 1 }
 craft = "machine_hand"
 electric_kwh = 250
@@ -59,7 +59,7 @@ runs_a_year = 230
 wears = { tools = 0.0004 }
 knows = ["plastics", "synthetic_rubber", "float_glass"]
 mark = "unchecked"
-source = "from memory: two panes with dry air between them. The panes are not in here: whatever has windows asks for its glass by itself, as the good says, and half a tonne of glass to the tonne of frames was counting it twice. That the second pane of a sealed unit is asked for nowhere is a small gap, and it is in the asks of a window and not here"
+source = "from memory: two panes with dry air between them. The panes are not in here: whatever has windows asks for its glass by itself, as the good says, and half a tonne of glass to the tonne of frames was counting it twice. What is left is what a tonne of frames is made of, so the three that stay are scaled up to it. That the second pane of a sealed unit is asked for nowhere is a small gap, and it is in the asks of a window and not here"
 
 [[good]]
 key = "lift"
