@@ -1484,12 +1484,12 @@ measure = "tonne"
 weight_kg = 1000
 bulk_m3 = 0.6
 travels = "boxed"
-serves = { home_things = 100 }
+serves = { home_things = 30 }
 lasts_years = 12
 common = 1000
 wikipedia = "Hand tool"
 mark = "unchecked"
-source = "a tonne of hammers, saws, spades, axes and files with steel edges, handles and all; some 400 of them. In a house about one in four is wanted as a chair or a pot is, every day: the axe at the woodpile, the knives, the garden spade; so a tonne does the work of a hundred plain things of the house (300 stood here as long as homes bought the spades of the fields as well). What work uses up is `kit_g_h` in people/trades.toml. What is made in a lesser way counts as less than a tonne"
+source = "a tonne of hammers, saws, spades, axes and files with steel edges, handles and all; some 400 of them. In a house the axe, the hammer and the garden spade are taken up for some minutes a day where a chair or a pot serves for an hour or two, so a tonne of them does the work of some thirty plain things of the house, a guess (300 stood here as long as homes bought the spades of the fields and the benches as well). What work uses up is `kit_g_h` in people/trades.toml. What is made in a lesser way counts as less than a tonne"
 
 [[recipe]]
 key = "tools.stone_and_wood"
