@@ -80,8 +80,10 @@ const TOLD: [&str; 20] = [
 
 /// What a part says of these stands at the top of the card in red, each as a sentence of its own: whoever opens the card should
 /// not have to look for what is wrong.
-const ALERTS: [(&str, &str); 4] = [
+const ALERTS: [(&str, &str); 5] = [
     ("works.shut", "works.alert.shut"),
+    // The part has the whole sentence for this one.
+    ("works.idle", ""),
     ("works.lacks", "works.alert.lacks"),
     ("works.lacks_hands", "works.alert.labour"),
     ("works.dear_road", "works.alert.transport"),
@@ -94,7 +96,7 @@ pub(crate) fn alerts(c: &Ctx, t: Thing) -> Vec<El<Act>> {
     let told = facts.filter_map(|f| {
         let (_, word) = ALERTS.iter().find(|a| a.0 == f.term.0)?;
         let said = Said::new(*word);
-        let said = match &f.value { Value::Thing(t) => said.with(arg_of(*t)?), Value::Number(n, u) => said.with(Arg::Number(*n, *u)), _ => said };
+        let said = match &f.value { Value::Said(whole) if word.is_empty() => whole.clone(), Value::Thing(t) => said.with(arg_of(*t)?), Value::Number(n, u) => said.with(Arg::Number(*n, *u)), _ => said };
         let unit = if let Value::Number(..) = f.value { Unit::PoundsEach } else { Unit::Hours };
         let about = f.parts.iter().fold(tip(f.term.clone()), |a, (w, n)| a.part(w.clone(), *n, unit));
         Some(alert(c.say(&said), about))

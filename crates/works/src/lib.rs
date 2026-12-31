@@ -270,6 +270,8 @@ impl Works {
     }
     pub fn how_they_stand(&self, look: &Look) -> Vec<String> {
         let mut out = Vec::new();
+        let wrong = self.works.rows().iter().filter(|w| month::said_cold_and_lit(w)).count();
+        if wrong > 0 { out.push(format!("WRONG: {wrong} works are called cold or derelict and are at work")); }
         for small in [true, false] {
             let there: Vec<&Workplace> = self.works.rows().iter().filter(|w| w.small == small && w.stands() && !w.is_cold() && w.lines.iter().any(|l| l.count > 0)).collect();
             let idle: Vec<&&Workplace> = there.iter().filter(|w| w.busy(look.facts) < 0.1).collect();

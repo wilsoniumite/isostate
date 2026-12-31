@@ -244,6 +244,49 @@ pub(crate) fn power_word(p: Power) -> &'static str {
     }
 }
 
+/// The months of the year in which a works does nearly all it does, the first and the last, if it was so in each of the last years. None for whatever
+/// goes on all the year, and for what has not stood for two years.
+fn season(line: &[(Day, Option<f32>)], today: Day) -> Option<(usize, usize)> {
+    /// Months that are looked back upon.
+    const BACK: usize = 36;
+    let mut last: Vec<(usize, f32)> = line.iter().rev().filter(|p| p.0 <= today).take(BACK).map_while(|p| Some((p.0.date().month.0 as usize % 12, p.1?))).collect();
+    last.truncate(last.len() / 12 * 12);
+    if last.len() < 24 { return None; }
+    let years = (last.len() / 12) as f32;
+    let mut mean = [0.0f32; 12];
+    for (m, busy) in &last { mean[*m] += busy / years; }
+    let top = mean.iter().copied().fold(0.0, f32::max);
+    let is_on: [bool; 12] = std::array::from_fn(|m| mean[m] >= top * 0.5);
+    let many = is_on.iter().filter(|x| **x).count();
+    // Hardly at work at all, or most of the year.
+    if top < 0.1 || many > 7 { return None; }
+    // One stretch of the year, which may go over New Year.
+    let begins: Vec<usize> = (0..12).filter(|m| is_on[*m] && !is_on[(*m + 11) % 12]).collect();
+    let [from] = begins[..] else { return None };
+    let is_so = |year: &[(usize, f32)]| { let all: f32 = year.iter().map(|p| p.1).sum(); all > 0.0 && year.iter().filter(|p| is_on[p.0]).map(|p| p.1).sum::<f32>() >= all * 0.7 };
+    last.chunks(12).all(is_so).then_some((from, (from + many - 1) % 12))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn year_by_year(busy: impl Fn(i32, usize) -> f32) -> Vec<(Day, Option<f32>)> {
+        let first = Day::of(1750, Month(0), 1).month_count();
+        (0..48).map(|n| (Day::of_month_count(first + n + 1) - 1, Some(busy(n / 12, n as usize % 12)))).collect()
+    }
+
+    #[test]
+    fn a_season_is_what_comes_again_every_year() {
+        let today = Day::of(1754, Month(0), 1);
+        assert_eq!(season(&year_by_year(|_, m| if (8..11).contains(&m) { 0.8 } else { 0.02 }), today), Some((8, 10)));
+        assert_eq!(season(&year_by_year(|_, m| if m >= 10 || m < 2 { 0.6 } else { 0.0 }), today), Some((10, 1)));
+        assert_eq!(season(&year_by_year(|_, _| 0.4), today), None);
+        // Idle for a while once is no season.
+        assert_eq!(season(&year_by_year(|y, m| if y == 2 && m < 5 { 0.9 } else { 0.1 }), today), None);
+    }
+}
+
 fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     let b = c.board();
     let Some(w) = b.works.get(id) else { return };
@@ -253,12 +296,17 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     let mut under = vec![thing_link(c, Thing::Town(w.town)), small(c.say(&Said::new("town.since").with(Arg::Year(w.since.year()))))];
     if w.how_many > 1 { under.push(small(c.say(&Said::new("works.together").with(Arg::Number(f64::from(w.how_many), Unit::Count))))); }
     if !gone { under.push(term(c.w(state), TextLook::Small, tip(state))); }
+    if !gone && let Some((from, to)) = c.figure(figures::BUSY, at).map(|f| c.line(f)).and_then(|l| season(&l, c.day())) {
+        let month = |m: usize| Arg::Phrase(Word::from(format!("month.{}", super::frame::MONTHS[m])));
+        under.push(small(c.say(&if from == to { Said::new("works.season.one").with(month(from)) } else { Said::new("works.season").with(month(from)).with(month(to)) })));
+    }
     out.push(head(c, t, under));
 
     // What is wrong with it. A thing that has just closed answers as well: when, and why.
     let mut wrong = Vec::new();
     if gone {
-        let closed = c.so_far().about(t).into_iter().rev().find(|h| h.what == board::What::WorksClosed).cloned();
+        // That its walls were cleared away years later says nothing of why it closed.
+        let closed = c.so_far().about(t).into_iter().rev().find(|h| h.what == board::What::WorksClosed && h.said.word.0 != "works.cleared").cloned();
         wrong.push(alert(closed.as_ref().map_or_else(|| c.w(state), |h| c.say(&Said::new("works.closed_on").with(Arg::Day(h.day)))), tip(state)));
         if let Some(why) = closed.and_then(|h| h.because) { wrong.push(body(c.say(&why))); }
     }

@@ -2,6 +2,8 @@
 //! First how it does now, then the sum its founder made, beside the next best place.
 
 use crate::Works;
+use crate::given::{EITHER_WAY, SLACK};
+use crate::memory::Workplace;
 use crate::page::hands;
 use crate::prospect::Not;
 use crate::sums::*;
@@ -38,6 +40,27 @@ const SUM: [&str; 9] = [
     "works.sum.left",
 ];
 
+/// Why a works that is at work makes so little of what it could, in one sentence. None where it makes enough, and where stuff or hands
+/// are what it lacks: its card names those by themselves.
+pub(crate) fn holds_back(w: &Workplace, look: &Look) -> Option<Said> {
+    let facts = look.facts;
+    if !w.stands() || w.shut || w.homes || w.busy(facts) >= look.given(&SLACK) { return None; }
+    let l = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).max_by(|a, b| a.most(facts).total_cmp(&b.most(facts)))?;
+    if !may_run(look, w.town, l.recipe) { return Some(Said::new("works.why.barred").with(Arg::Good(w.good))); }
+    if w.lacks.is_some() && l.fed < 0.8 { return None; }
+    if w.free(look) < w.keeps() * 0.25 { return Some(Said::new("works.idle.no_coin")); }
+    let (want, have) = w.posts.iter().fold((0.0, 0.0), |s, p| (s.0 + p.want, s.1 + p.have));
+    if have < 0.5 * want { return None; }
+    if is_unsold(l, w, look) { return Some(Said::new("works.idle.no_buyers").with(Arg::Good(w.good))); }
+    let brings = brings_now(l, w, look) / l.sum.gross.max(1e-12);
+    if brings < 1.0 - look.given(&EITHER_WAY) { return Some(Said::new("works.idle.no_pay").with(Arg::Good(w.good)).with(Arg::Number(brings, Unit::Share))); }
+    // Its wish is what it means to sell. Whatever else it may be, coin, stuff, hands and price are not in its way.
+    (l.wished < 0.5 * l.most(facts)).then(|| {
+        let sells = w.shelf(w.good).map_or(0.0, |s| w.shelves[s].flow) / (l.most(facts) * l.out(facts)).max(1e-12);
+        Said::new("works.idle.few_buyers").with(Arg::Good(w.good)).with(Arg::Number(sells.min(1.0), Unit::Share))
+    })
+}
+
 fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     let w = all.works.get(id)?;
     let facts = look.facts;
@@ -46,7 +69,9 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     out.push(number("works.busy", w.busy(facts), Unit::Share));
     out.extend(crate::masters::card(w, look));
     if w.shut { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
-    if let Some(good) = w.lacks { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
+    // Of a works that has gone cold this is the last thing that it lacked, and nobody knows whether it still would.
+    if let Some(good) = w.lacks.filter(|_| !w.is_cold()) { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
+    if let Some(why) = holds_back(w, look) { out.push(fact("works.idle", Value::Said(why))); }
     for p in w.posts.iter().filter(|p| p.want > p.have * 1.1 + 1.0) {
         out.push(Block::Fact(Fact {
             term: Word::new("works.lacks_hands"),

@@ -254,7 +254,7 @@ fn bought_cheaper(w: &Workplace, l: &Line, look: &Look) -> bool {
 }
 
 /// A cold plant is not lit where the running ones have the market filled already.
-fn for_nobody(w: &Workplace, l: &Line, look: &Look, all: &Works, id: WorksId) -> bool {
+pub(crate) fn for_nobody(w: &Workplace, l: &Line, look: &Look, all: &Works, id: WorksId) -> bool {
     let good = l.main(look.facts);
     let towns = reach(look, w.town);
     let buyers = buyers(all, look, &w.mind, &towns, good, Some(id));
@@ -579,7 +579,7 @@ impl Works {
         w.touched = look.day;
     }
 
-    fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
+    pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         warm(w, line, look);
         let was = w.state;

@@ -242,7 +242,8 @@ impl Works {
         let w = &self.works[id];
         if !w.stands() || w.homes || w.shut || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
         let pays = |l: &crate::memory::Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
-        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
+        // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
+        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(l.cold.is_some() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }
@@ -280,7 +281,8 @@ impl Works {
             let Some(to) = w.purse else { continue };
             tray.book(Party::Firm(id), 0, BookAct::Pay { from, to, most: Coin::from_f64(gets), why: Why::Moved });
             w.lean = Some(crate::memory::Lean { coin: gets, years: look.given(&GIVEN_TIME), since: Some(look.day) });
-            crate::year::warm(w, line, look);
+            // By the one rule by which any fire is lit again. As long as only the plant was warmed here, the works went on being called cold and stood for sale while it ran: founders bought it, landlords made flats of it, and it was cleared away as a ruin.
+            self.light(works, line, look, tray);
         }
     }
 

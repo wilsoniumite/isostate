@@ -63,6 +63,8 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     w.held_to = held_to(w, look);
     w.sent = sent_by(w, look);
     let busy = w.busy(look.facts);
+    // In games of 0.18.23 to 0.18.34 a works that was lit again could go on being called cold and stand for sale.
+    if said_cold_and_lit(w) { (w.state, w.since, w.for_sale) = (WorksState::Running, look.day, None); }
     match w.state {
         // Flats of before December 2026 passed for works that have nothing to do.
         WorksState::Running | WorksState::Slack if w.homes => (w.state, w.touched) = (WorksState::Homes, look.day),
@@ -77,7 +79,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
                     said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
                     because: match w.lines.iter().find(|l| l.cold.is_none() && !may_run(look, w.town, l.recipe)) {
                         Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
-                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))),
+                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))).or_else(|| crate::card::holds_back(w, look)),
                     },
                     weight: 0.5,
                 });
@@ -89,6 +91,9 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     // Where nothing is being built nothing is spoken for.
     if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
 }
+
+/// Is there a fire in it, though its card says that there is none?
+pub(crate) fn said_cold_and_lit(w: &Workplace) -> bool { matches!(w.state, WorksState::Cold | WorksState::Derelict) && !w.homes && w.lines.iter().any(|l| l.cold.is_none() && l.count > 0) }
 
 /// What the same plant makes the same thing of most cheaply. The way of making is kept for life,
 /// but a miller grinds what is brought to him: his stones ask not whether it is wheat or rye.
