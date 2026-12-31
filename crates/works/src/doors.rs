@@ -9,14 +9,13 @@
 //! |---|---|---|
 //! | (nothing) | rising | [`Works::new_works`] |
 //! | rising | running | [`Works::opens`]: its first plant stands |
-//! | | cold | [`Works::shut`] by the player's hand, [`Workplace::loses_ground`] |
+//! | | cold | [`Workplace::loses_ground`] |
 //! | running, slack | the other of the two | [`Workplace::goes_as`], once a month, by how much it makes |
 //! | | cold | [`Works::close`], [`Works::shut`], [`Workplace::loses_ground`] |
 //! | cold, derelict | running | [`Works::light`], [`Works::buy_old`], [`Works::opens`] (a new plant), and what was shut by hand only by [`Works::unshut`] |
 //! | | rising | [`Works::refit`]: something else is put into its walls |
 //! | | homes | [`Works::walls_taken`]: flats are |
 //! | cold | derelict | [`Works::ask_less`], after some years |
-//! | derelict | cold | [`Works::shut`] |
 //! | all of these, and homes | gone | [`Works::fold`] |
 //!
 //! What is not in the table does not happen ([`may_follow`]). Whoever tries is refused, and the check at the end of the month says so aloud ([`refused`]).
@@ -95,7 +94,7 @@ fn may_follow(was: WorksState, then: WorksState) -> bool {
         Running => matches!(then, Slack | Cold | Gone),
         Slack => matches!(then, Running | Cold | Gone),
         Cold => matches!(then, Running | Rising | Homes | Derelict | Gone),
-        Derelict => matches!(then, Running | Rising | Homes | Cold | Gone),
+        Derelict => matches!(then, Running | Rising | Homes | Gone),
         Homes => then == Gone,
         Gone => false,
     }
@@ -410,13 +409,32 @@ impl Works {
         tray.call(Call::WorksClosed { works: id, firm, town: w.town, hands: hands as f32, why });
     }
 
-    /// Closed by the player's hand. It stays closed, so nothing more is built for it and
-    /// nobody may buy it. False where there is nothing to close: also in a mill in which people live, for no fire burns there.
+    /// Closed by the player's hand. It stays closed, so nothing more is built for it and nobody may buy it. One in which no fire burned already stands as it did, for as long as it has, and only its gate is
+    /// locked: it has let nobody go and ends nothing today. One that is still rising comes to nothing, for there is nothing in it that could be opened again. False where there is nothing to close: also in a mill in which people live, for no fire burns there.
     pub(crate) fn shut(&mut self, id: WorksId, look: &Look, tray: &mut Tray) -> bool {
         if self.works.get(id).is_none_or(|w| w.is_gone() || w.is_shut() || w.has_homes()) { return false; }
         let why = Said::new("works.closed.by_hand");
         self.call_off(id, &why, look, tray);
-        self.goes_cold(id, why, true, look, tray);
+        let w = &mut self.works[id];
+        match w.stand.how {
+            How::Rising => {
+                if !w.small {
+                    tray.tell(Happening {
+                        day: look.day,
+                        what: What::ProjectStopped,
+                        of: vec![Thing::Works(id), Thing::Town(w.town), Thing::Firm(w.firm)],
+                        at: Some(w.at),
+                        said: Said::new("works.given_up").with(Arg::Works(id)),
+                        because: Some(why),
+                        weight: 0.7,
+                    });
+                }
+                self.fold(id, None, look, tray);
+            }
+            How::Cold(_) => { w.step(How::Cold(Empty::Shut), look.day); }
+            How::Derelict(_) => { w.step(How::Derelict(Empty::Shut), look.day); }
+            _ => self.goes_cold(id, why, true, look, tray),
+        }
         true
     }
 
