@@ -251,6 +251,8 @@ impl Common {
             self.owners = owners(look);
             self.seeks_owners = false;
         }
+        // Only in the first days is anybody given a shop, and after them the list is of no use ([`crate::purses::seek_owners`]).
+        if !self.owners.is_empty() && look.day - self.begun >= look.given(&GIVEN_DAYS) as i32 { self.owners = Table::default(); }
     }
 
     pub fn crowd(&self, town: TownId, good: GoodId) -> Crowd {

@@ -402,6 +402,8 @@ impl Trade {
     /// A house that gave up long ago, with nothing in the books that is still its own, is struck off. Forty to two hundred of
     /// them end in five years in a small region, and each would be looked at every day and put away with every year until 2050.
     fn forget_ended(&mut self, look: &Look) {
+        // A desk that is opened after the first week is its own affair, and nobody has anything coming to him from the house that he left.
+        for h in self.houses.iter_mut().filter(|h| h.from.is_some() && look.day - h.since > 7) { h.from = None; }
         let done = |h: &House| h.gone.is_some_and(|on| look.day - on > base::calendar::DAYS_IN_YEAR) && h.trips.is_empty() && look.books.purses_of(h.party()).is_empty();
         if !self.houses.iter().any(done) { return; }
         for h in self.houses.iter().filter(|h| done(h)) { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::Ended; } }

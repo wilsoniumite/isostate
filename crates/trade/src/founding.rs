@@ -387,6 +387,9 @@ impl Trade {
             }
         }
         let heir = heir.map(|i| self.houses[i].id);
+        // What still comes in for those whose shelves had gone to this house goes on to where its own have gone.
+        let me = self.houses[at].id;
+        for h in self.houses.iter_mut().filter(|h| h.heir == Some(me)) { h.heir = heir; }
         let h = &mut self.houses[at];
         h.gone = Some(look.day);
         h.heir = heir;
