@@ -404,6 +404,12 @@ impl Trade {
     fn forget_ended(&mut self, look: &Look) {
         // A desk that is opened after the first week is its own affair, and nobody has anything coming to him from the house that he left.
         for h in self.houses.iter_mut().filter(|h| h.from.is_some() && look.day - h.since > 7) { h.from = None; }
+        // Nor will he keep a stall anywhere who has given up, or in a village that is no more.
+        if !self.meant.is_empty() {
+            let (seats, houses) = (&self.seats, &self.houses);
+            let is_there = |who: MerchantId| match seats.get(who) { Some(Seat::House(at)) => houses[*at as usize].gone.is_none(), Some(Seat::Carrier(_)) => true, _ => false };
+            self.meant.retain(|(village, who)| is_there(*who) && look.gone_since(Name::Village(*village)).is_none());
+        }
         let done = |h: &House| h.gone.is_some_and(|on| look.day - on > base::calendar::DAYS_IN_YEAR) && h.trips.is_empty() && look.books.purses_of(h.party()).is_empty();
         if !self.houses.iter().any(done) { return; }
         for h in self.houses.iter().filter(|h| done(h)) { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::Ended; } }
