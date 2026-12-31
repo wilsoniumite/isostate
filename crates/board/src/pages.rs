@@ -229,34 +229,6 @@ impl Board {
         known.filter(|key| *key != Key::default()).unwrap_or_else(|| books::key_of_party(party))
     }
 
-    /// Since when somebody is no more, if he is not: a family that died out or moved in with another, a works that was given up, a house of merchants, a
-    /// building site that is finished. What he had and owed is seen to from that day on (`world::over`).
-    pub fn gone_since(&self, who: Party) -> Option<Day> {
-        let ended = || self.over.binary_search_by_key(&who, |o| o.0).ok().map(|n| self.over[n].1);
-        match who {
-            Party::Group(id) => self.groups.get(id)?.gone,
-            Party::Works(id) => self.works.get(id).filter(|w| w.state == WorksState::Gone).map(|w| w.since),
-            Party::Firm(id) => self.firms.get(id)?.gone,
-            Party::Bank(id) => self.banks.get(id)?.gone,
-            Party::Farms(town) => self.towns.get(town)?.gone,
-            Party::Council(town) => self.towns.get(town)?.gone.or_else(ended),
-            // A company and a menders' yard are entered as what they themselves have built.
-            Party::Project(id) => ended().or_else(|| self.projects.get(id).filter(|p| p.is_over() && p.for_whom != who).map(|p| p.ready)),
-            Party::Merchant(_) => ended(),
-            Party::Nobody | Party::State | Party::Hand => None,
-        }
-    }
-    /// Who goes on in the place of somebody who is no more, if anybody does: the family into which another has gone over, the firm of a works, whoever a
-    /// site was for, the bank that took over another.
-    pub fn goes_on(&self, who: Party) -> Option<Party> {
-        match who {
-            Party::Group(id) => self.groups.get(id)?.heir.map(Party::Group),
-            Party::Works(id) => self.works.get(id).map(|w| Party::Firm(w.firm)),
-            Party::Bank(id) => self.banks.get(id)?.into.map(Party::Bank),
-            Party::Project(id) => self.projects.get(id).map(|p| p.for_whom).filter(|to| *to != who && *to != Party::Nobody),
-            _ => None,
-        }
-    }
     /// A part writes down those of its own who have ended. `mine` says who they are.
     pub fn have_ended(&mut self, mine: impl Fn(Party) -> bool, ended: impl IntoIterator<Item = (Party, Day)>) {
         self.over.retain(|o| !mine(o.0));
@@ -913,7 +885,7 @@ pub struct GroupLine {
     /// then it is where they were born on the mean: how old they are says [`GroupNow::ages`].
     pub born: i16,
     pub gone: Option<Day>,
-    /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
+    /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::last_of`].
     pub heir: Option<GroupId>,
     /// What it is like, drawn once for life. Whoever founds, lets or bores for it goes by this one too.
     pub temper: judging::Temper,

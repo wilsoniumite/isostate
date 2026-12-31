@@ -241,7 +241,7 @@ impl World {
         }
         let most = gave.into_iter().max_by_key(|g| (g.1, Reverse(g.0))).map(|g| g.0);
         let at = self.board.towns[new].middle;
-        let nearest = || self.board.towns_alive().filter(|t| t.0 < new).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
+        let nearest = || self.board.nearest_town(at, |t| t < new);
         most.or_else(nearest)
     }
 

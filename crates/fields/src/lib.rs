@@ -236,13 +236,7 @@ impl Fields {
         let stands = |id: TownId| id != town && self.towns.get(id.index()).is_some_and(|t| t.alive);
         let old = look.board.towns.get(town).map(|t| t.middle).and_then(|at| {
             let before = look.land.tract_at(at).and_then(|t| self.town_of.get(t.index())).map(|t| TownId(*t));
-            before.filter(|id| stands(*id)).or_else(|| {
-                look.board
-                    .towns_alive()
-                    .filter(|(id, _)| stands(*id))
-                    .min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0)))
-                    .map(|(id, _)| id)
-            })
+            before.filter(|id| stands(*id)).or_else(|| look.board.nearest_town(at, stands))
         });
         let mut tf = old.map_or_else(|| TownFarm::new(key, &self.lay), |old| self.towns[old.index()].begins_with_its_own(key, &self.lay));
         tf.common_open = owners::common_open(look, town);

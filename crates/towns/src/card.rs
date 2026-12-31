@@ -214,7 +214,7 @@ fn village(me: &Towns, look: &Look, id: VillageId) -> Option<Vec<Block>> {
         out.push(number("towns.card.village.keepers", rounded(hands), Unit::Count));
         if let Some(r) = v.ready {
             out.push(number("towns.card.village.hall", r.built as f64, Unit::Share));
-            if let Some(Party::Group(g)) = r.by.map(|by| crate::today::who_now(look, by)) { out.push(fact("towns.card.village.founder", Value::Thing(Thing::Group(g)))); }
+            if let Some(Party::Group(g)) = r.by.map(|by| look.last_of(by)) { out.push(fact("towns.card.village.founder", Value::Thing(Thing::Group(g)))); }
             out.push(number("towns.card.village.dealers", r.dealers as f64, Unit::Count));
         }
         // Whoever has it nearer here than to the market of today would come.

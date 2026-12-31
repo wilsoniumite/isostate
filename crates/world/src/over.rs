@@ -11,11 +11,7 @@
 //!
 //! | Who is no more | Whose it is |
 //! |---|---|
-//! | a family | the family it went over into, wherever that has gone since |
-//! | a works | its firm |
-//! | a building site | whoever had it built |
-//! | a bank | the bank that took it over |
-//! | the farms or the council of a town | those of the nearest town that is still there |
+//! | one in whose place another goes on: a family that moved in with others, a works, a building site, a bank, the farms and the council of a town that ended | that one's ([`board::now`]) |
 //! | a merchant house, a carrier, a firm, a company | what he owes is paid, then those who owned him have it (`books::Books::winds_up`) |
 //! | whoever has left nobody, and the council of a town that can pay for none any more | the lenders first, then the council, and where there is none the government |
 //!
@@ -111,24 +107,11 @@ fn pass_on(look: &Look, gone: Vec<(Party, After)>, tray: &mut Tray) {
 /// Whose it is what somebody leaves. None as long as he who goes on in his place has no purse to put it in.
 fn after(look: &Look, who: Party) -> Option<After> {
     // Whoever took his place may be gone himself by now.
-    let mut to = who;
-    while let Some(next) = next_of(look, to) {
-        to = next;
-        if look.board.gone_since(to).is_none() { break; }
-    }
+    let to = look.last_of(who);
     // One who is being wound up himself has it as long as his books are open: it is paid out with the rest.
     if to != who && !look.books.purses_of(to).is_empty() { return Some(After::GoesOn(to, home_of(look, to))); }
     if to != who && look.board.gone_since(to).is_none() { return None; }
     Some(After::Nobody(public(look, who)))
-}
-
-fn next_of(look: &Look, who: Party) -> Option<Party> {
-    match who {
-        _ if look.board.gone_since(who).is_none() => None,
-        Party::Farms(town) => nearest(look, town, |_| true).map(Party::Farms),
-        Party::Council(town) if look.board.towns.get(town).is_some_and(|t| t.gone.is_some()) => nearest(look, town, |t| has_council(look, t)).map(Party::Council),
-        _ => look.board.goes_on(who),
-    }
 }
 
 /// The council of the town where they had their own, or the nearest, or the government.
@@ -137,17 +120,9 @@ fn public(look: &Look, who: Party) -> Option<(Party, TownId)> {
     let state = || { let seat = look.board.treasury.seat?; (!look.books.purses_of(Party::State).is_empty()).then_some((Party::State, seat)) };
     // What a town could not keep a council with is the government's before it is the next town's.
     if matches!(who, Party::Council(_)) && let Some(state) = state() { return Some(state); }
-    if has_council(look, town) { return Some((Party::Council(town), town)); }
-    nearest(look, town, |t| has_council(look, t)).map(|t| (Party::Council(t), t)).or_else(state)
-}
-
-fn has_council(look: &Look, town: TownId) -> bool {
-    look.board.towns.get(town).is_some_and(|t| t.gone.is_none()) && look.board.councils.get(town).is_some_and(|c| c.stands) && !look.books.purses_of(Party::Council(town)).is_empty()
-}
-
-fn nearest(look: &Look, town: TownId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
-    let at = look.board.towns.get(town)?.middle;
-    look.board.towns_alive().filter(|(t, _)| *t != town && will_do(*t)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0)
+    let has_council = |t: TownId| look.board.has_council(t, &|who| !look.books.purses_of(who).is_empty());
+    if has_council(town) { return Some((Party::Council(town), town)); }
+    look.board.next_town(town, has_council).map(|t| (Party::Council(t), t)).or_else(state)
 }
 
 fn home_of(look: &Look, who: Party) -> TownId {

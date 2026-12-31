@@ -415,10 +415,7 @@ impl Trade {
 
     /// A town is no more. Its merchants wind up, its carters move on with all they have.
     pub(crate) fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
-        let to = into.or_else(|| {
-            let here = look.board.towns.get(town)?.middle;
-            look.board.towns_alive().filter(|(t, _)| *t != town).min_by(|a, b| a.1.middle.far(here).total_cmp(&b.1.middle.far(here)).then(a.0.cmp(&b.0))).map(|t| t.0)
-        });
+        let to = into.or_else(|| look.board.next_town(town, |_| true));
         let Some(to) = to else { return };
         for at in 0..self.houses.len() {
             if self.houses[at].gone.is_none() && self.houses[at].home() == town {

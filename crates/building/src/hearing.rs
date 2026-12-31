@@ -41,9 +41,9 @@ impl Building {
             Call::Opened { owner: Party::Project(id), purse, store } => self.opened(tray, *id, *purse, *store),
             Call::Failed { who, to, .. } => self.somebody_failed(look, tray, *who, *to),
             Call::TownGone { town, into } => self.town_gone(look, tray, *town, *into),
-            Call::Split { tract, into } => {
+            Call::Split { tract, .. } => {
                 // `fields` waits for it there too (`ground.rs`, `split`).
-                let Some(largest) = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2)) else { return };
+                let Some(largest) = look.land.largest_piece(*tract) else { return };
                 // Which piece of ground it is wakes nobody.
                 for p in &mut self.live {
                     if let ProjectWhat::Ground { tract: t, .. } = &mut p.plan.what { if t == tract { *t = largest; } }
@@ -63,7 +63,7 @@ impl Building {
 
     /// Joins a new town to its nearest neighbour.
     fn tie_town(&mut self, look: &Look, town: TownId, middle: Spot) {
-        let nearest = look.board.towns_alive().filter(|t| t.0 != town).min_by(|a, b| a.1.middle.far(middle).total_cmp(&b.1.middle.far(middle)).then(a.0.cmp(&b.0))).map(|t| t.0);
+        let nearest = look.board.nearest_town(middle, |t| t != town);
         if let Some(n) = nearest { self.join(look.day, Place::Town(town), Place::Town(n), 1.0); }
     }
 
@@ -203,13 +203,8 @@ impl Building {
     /// Once a week: what is built for a family that has moved in with another is built for those from now on, and a purse from which somebody paid and that is closed by
     /// now is not asked any more, but the one he has. Else a site took its owner's coin home into a purse of nobody's and never had any again.
     pub(crate) fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
-        let next = |who: Party| {
-            let mut to = who;
-            while look.board.gone_since(to).is_some() { to = look.board.goes_on(to)?; }
-            (to != who).then_some(to)
-        };
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
-        for who in owners { if let Some(to) = next(who) { self.somebody_failed(look, tray, who, to); } }
+        for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
         for n in 0..self.live.len() {
             let plan = &self.live[n].plan;
             if !look.books.get_purse(plan.purse).is_some_and(|p| p.closed) { continue; }

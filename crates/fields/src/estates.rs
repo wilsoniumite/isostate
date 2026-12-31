@@ -149,7 +149,7 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
     let works = matches!(to, Party::Group(g) if look.board.groups.get(g).is_some_and(|g| g.lives_on == LivesOn::Land));
     let mut left = sold;
     // Whoever put it up may have moved in with others since then. They have his coin and his ground, and it goes off theirs.
-    let owner = match by { Party::Group(g) => Party::Group(look.board.heir_of(g).unwrap_or(g)), _ => by };
+    let owner = look.last_of(by);
     match (why, owner) {
         (Seller::Behind, Party::Group(g)) => {
             let old = tf.small.row(g);

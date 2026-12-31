@@ -116,7 +116,7 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     if let Some(d) = g.gone {
         out.push(small(c.say(&Said::new("group.gone").with(Arg::Year(d.year())))));
         // Who took its people in, as far as they are still there.
-        if let Some(h) = b.heir_of(id) { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
+        if let Party::Group(h) = b.last_of(Party::Group(id), &|_| true) && h != id { out.push(pair(term(c.w("group.heir"), TextLook::Body, tip("group.heir")), thing_link(c, Thing::Group(h)))); }
     }
     if g.now.is_over() { return; }
     let heads = f64::from(g.women + g.men + g.children);

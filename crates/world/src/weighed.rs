@@ -378,7 +378,7 @@ pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
     let (mut out, mut taken_up, mut fetched) = (Vec::new(), Vec::new(), NOTHING);
     if world.ledger.since.is_none() { return Walls { fell: out, taken_up, fetched }; }
     let (land, facts, year, worth) = (&world.land, &world.facts, world.day.year(), world.ledger.worth.as_slice());
-    let nearest = |at: Spot| world.board.towns_alive().min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0);
+    let nearest = |at: Spot| world.board.nearest_town(at, |_| true);
     let houses = |h: &land::Houses, count: u32| built_of(facts, worth, h.build, h.material, count.min(h.count) as f64, (year - h.built).max(0) as f64);
     for (who, _, act) in trays.iter().flat_map(|t| &t.ground) {
         match act {

@@ -49,4 +49,7 @@ pub(crate) fn print(world: &World, longer_than: i32, all: bool) {
         let first = l.first.map_or(String::new(), |(row, name, since)| format!("   {name:?} since {}, at {row}", written(since)));
         println!("  {:<10}{:>9}{:>9}{:>9}  {:<60}{first}{}", l.part, l.names, l.among_the_gone, l.gone, l.list, l.why.map_or(String::new(), |w| format!("   MAY: {w}")));
     }
+    let minds = world.of_two_minds();
+    println!("  {} are no more of whom a part says that another goes on than the board does", minds.len());
+    for (part, name, own, board) in minds.iter().take(20) { println!("    {part}: {name:?} is {own:?}, and by the board {board:?}"); }
 }

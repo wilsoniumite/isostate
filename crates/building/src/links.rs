@@ -50,7 +50,7 @@ pub fn parish(look: &Look, town: TownId) -> Option<(Party, PurseId)> {
 /// The market that a spot belongs to, else the nearest town.
 pub fn town_near(look: &Look, at: Spot) -> Option<TownId> {
     let sells = look.land.tract_at(at).and_then(|t| look.board.tracts.get(t)).and_then(|t| t.market).filter(|t| prices::stands(look, *t));
-    sells.or_else(|| look.board.towns_alive().min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0))
+    sells.or_else(|| look.board.nearest_town(at, |_| true))
 }
 
 /// Whoever could pay for a common road here, in the order in which they are asked: the

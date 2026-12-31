@@ -609,6 +609,10 @@ impl Land {
     pub fn tract_within(&self, tract: TractId, at: Spot) -> TractId { ask::youngest(self, tract, at) }
     /// The tracts in use that touch a box or an outline.
     pub fn tracts_in(&self, edge: &Ring) -> Vec<TractId> { ask::tracts_in(self, edge) }
+    /// The pieces in use that a piece of land has come to, in the order of their ids: itself, as long as nobody has cut it.
+    pub fn pieces(&self, tract: TractId) -> Vec<TractId> { ask::pieces(self, tract) }
+    /// And the largest of them, for whoever can have only one.
+    pub fn largest_piece(&self, tract: TractId) -> Option<TractId> { ask::pieces(self, tract).into_iter().max_by_key(|t| self.tracts[*t].area_m2) }
     /// All tracts in use, in the order of their ids.
     pub fn in_use(&self) -> impl Iterator<Item = (TractId, &Tract)> + '_ {
         self.tracts.iter().filter(|(_, t)| t.into.is_empty())

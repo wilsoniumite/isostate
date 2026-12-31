@@ -310,16 +310,6 @@ impl Ways {
 
     pub(crate) fn stands(&self, link: LinkId) -> bool { self.links.get(link).is_some_and(|l| l.closed.is_none()) }
 
-    /// The link that a name stands for today: itself, or whatever took its place.
-    pub(crate) fn now(&self, link: LinkId) -> Option<LinkId> {
-        let mut id = link;
-        loop {
-            let l = self.links.get(id)?;
-            if l.closed.is_none() { return Some(id); }
-            id = l.became?;
-        }
-    }
-
     /// Puts a node into the middle of a link. The link keeps its name and is the first part
     /// from now on, so whoever lent on it or minds it still finds it; the second is new.
     /// It opened when the first did, so the past still shows the whole.

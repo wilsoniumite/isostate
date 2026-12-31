@@ -471,7 +471,7 @@ impl Bank {
             // What a lender has lost who has moved in with others is theirs, and so is what an owner owed who has. Where nobody goes on in a lender's place his part is asked of
             // nobody any more, and is no other lender's.
             let gone = |who: Party| look.books.purses_of(who).is_empty();
-            let now = |mut who: Party| { while gone(who) && let Some(next) = look.board.goes_on(who) { who = next; } who };
+            let now = |who: Party| if gone(who) { look.last_of(who) } else { who };
             for l in &mut c.lenders { l.0 = now(l.0); }
             for (owner, part, most) in std::mem::take(&mut c.owners) {
                 let owner = now(owner);

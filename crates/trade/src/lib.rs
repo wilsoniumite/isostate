@@ -457,7 +457,7 @@ impl Trade {
             let Some(node) = look.ways.nodes.get(end) else { continue };
             let near = match node.what {
                 NodeWhat::Town(town) => Some(town),
-                _ => look.board.towns_alive().min_by(|a, b| a.1.middle.far(node.at).total_cmp(&b.1.middle.far(node.at)).then(a.0.cmp(&b.0))).map(|n| n.0),
+                _ => look.board.nearest_town(node.at, |_| true),
             };
             self.common.stale.extend(near);
         }

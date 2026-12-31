@@ -756,6 +756,11 @@ impl Part for People {
         telling::check(self, look)
     }
 
+    fn goes_by(&self, name: Name) -> Option<Option<Name>> {
+        let Name::Party(Party::Group(id)) = name else { return None };
+        let last = self.now(id);
+        Some(self.group(last).map(|_| Name::Party(Party::Group(last))))
+    }
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }

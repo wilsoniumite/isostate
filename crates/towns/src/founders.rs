@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Ready {
     pub since: Day,
     pub cause: Cause,
-    /// Who began to pay for the hall, whoever he has moved in with since ([`today::who_now`]). None where nobody knows how to build one.
+    /// Who began to pay for the hall, whoever he has moved in with since ([`board::now`]). None where nobody knows how to build one.
     pub by: Option<Party>,
     /// The part of it that stands, and its site.
     pub built: f32,
@@ -178,9 +178,9 @@ impl Towns {
         let Some(hall) = look.facts.build("market_hall") else { return };
         for (_, v) in self.villages.iter_mut() {
             let (Some(r), at) = (&mut v.ready, v.at) else { continue };
-            let Some(by) = r.by.map(|by| today::who_now(look, by)) else { continue };
+            let Some(by) = r.by.map(|by| look.last_of(by)) else { continue };
             // The builders hear within a week that a family has moved in with another, so both names are asked who goes by them now.
-            for (_, p) in look.board.projects.iter().filter(|(_, p)| p.since >= r.since && matches!(p.what, ProjectWhat::Public { build, .. } if build == hall) && today::who_now(look, p.for_whom) == by) {
+            for (_, p) in look.board.projects.iter().filter(|(_, p)| p.since >= r.since && matches!(p.what, ProjectWhat::Public { build, .. } if build == hall) && look.last_of(p.for_whom) == by) {
                 let Some(site) = p.site.filter(|s| look.land.sites.get(*s).is_some_and(|s| s.gate.far(at) <= 2.0 * HALL_WITHIN_M)) else { continue };
                 (r.built, r.hall) = (p.share_done, Some(site));
             }
@@ -190,9 +190,9 @@ impl Towns {
     /// The plan was given up, half built or before anybody broke ground. Whoever asks next year may find
     /// another founder. A market that is open already does without a roof.
     pub(crate) fn hall_given_up(&mut self, look: &Look, by: Party, town: TownId) {
-        let by = today::who_now(look, by);
+        let by = look.last_of(by);
         for (_, v) in self.villages.iter_mut() {
-            let theirs = v.ready.is_some_and(|r| r.by.is_some_and(|b| today::who_now(look, b) == by) && r.hall.is_none_or(|s| look.land.sites.get(s).is_none_or(|s| s.gone.is_some())));
+            let theirs = v.ready.is_some_and(|r| r.by.is_some_and(|b| look.last_of(b) == by) && r.hall.is_none_or(|s| look.land.sites.get(s).is_none_or(|s| s.gone.is_some())));
             if theirs && self.sells.get(v.tract).copied().flatten() == Some(town) { v.ready = None; }
         }
     }

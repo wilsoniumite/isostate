@@ -327,6 +327,10 @@ pub trait Part: Send + Sync {
     /// Those of its lists that may name somebody who is no more, by how their names begin, each with the reason. In all others whoever has gone is put right or struck out.
     fn remembers(&self) -> &'static [(&'static str, &'static str)] { &[] }
 
+    /// Who goes on for one of its own who is no more, by its own memory: for a part that has to know it on the very morning, before the board does. None: it asks the
+    /// board like everybody else. On the evening both have to say the same.
+    fn goes_by(&self, name: Name) -> Option<Option<Name>> { let _ = name; None }
+
     fn keep(&self) -> Vec<u8>;
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), base::keep::Unreadable>;
 }

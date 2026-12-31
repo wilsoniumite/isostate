@@ -496,7 +496,7 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     if i >= f.farms.len() || !f.towns.get(to.index()).is_some_and(|t| t.alive) { return; }
     if f.farms[i].gone {
         // Cut in two since somebody spoke of it: each piece goes there.
-        for child in heirs(look, tract).into_iter().filter(|c| *c != i) { district(f, look, TractId(child as u32), to, gone, tray); }
+        for child in look.land.pieces(tract).into_iter().filter(|c| *c != tract) { district(f, look, child, to, gone, tray); }
         return;
     }
     let was = f.town_of[i];
@@ -597,7 +597,7 @@ pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::Pro
         Ground { build, tract, m2 } => {
             let ids = f.lay.ids;
             // It may have been cut in two while they were digging.
-            for i in heirs(look, *tract) {
+            for i in look.land.pieces(*tract).into_iter().map(TractId::index) {
                 let ha = (*m2 as f64 / M2) as f32;
                 let part = look.land.tracts[TractId(i as u32)].area_m2 as f32 / look.land.tracts[*tract].area_m2.max(1) as f32;
                 let ha = ha * part.min(1.0);
@@ -641,7 +641,7 @@ pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::
     match what {
         Ground { build, .. } if !crate::could_build(look.facts, *build) => {}
         Ground { tract, build, m2 } => {
-            for i in heirs(look, *tract) { f.farms[i].digging = false; }
+            for t in look.land.pieces(*tract) { f.farms[t.index()].digging = false; }
             // The river keeps the water that was meant for it.
             if Some(*build) == f.lay.ids.ditch {
                 let river = digs::river_of(f, look, tract.index());
@@ -655,18 +655,6 @@ pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::
         }
         _ => {}
     }
-}
-
-/// The tracts in use that came of one.
-fn heirs(look: &Look, tract: TractId) -> Vec<usize> {
-    let mut out = Vec::new();
-    let mut open = vec![tract];
-    while let Some(t) = open.pop() {
-        let Some(x) = look.land.tracts.get(t) else { continue };
-        if x.into.is_empty() { out.push(t.index()); } else { open.extend(x.into.iter().copied()); }
-    }
-    out.sort_unstable();
-    out
 }
 
 /// One empty row for a tract that is new.

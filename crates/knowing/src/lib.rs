@@ -178,12 +178,7 @@ impl Knowing {
         self.make_room(look, towns);
         for t in (had..towns).map(TownId::new) {
             let at = look.board.towns[t].middle;
-            let home = look
-                .board
-                .towns_alive()
-                .filter(|(o, _)| o.index() < had)
-                .min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0)))
-                .map(|(o, _)| o);
+            let home = look.board.nearest_town(at, |o| o.index() < had);
             let Some(home) = home else { continue };
             for id in look.facts.ideas.ids() {
                 let of_home = self.known[(home, id)];

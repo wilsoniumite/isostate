@@ -271,7 +271,8 @@ impl People {
         let at = groups.binary_search_by_key(&id, |g| g.id).ok()?;
         groups.get(at)
     }
-    /// Who a group became, if it moved in with another.
+    /// Who a group became, if it moved in with another. By its own places, and not by [`board::now`]: this very morning groups join that stand on the board as they were last
+    /// night. By the evening both say the same ([`board::Part::goes_by`]).
     pub(crate) fn now(&self, mut id: GroupId) -> GroupId {
         while let Some(next) = self.places.get(id).and_then(|p| p.into) {
             id = next;
@@ -703,7 +704,7 @@ impl People {
         let at = look.board.towns.get(town).map(|t| t.middle).unwrap_or_default();
         let alive = |t: TownId| t != town && self.towns.get(t.index()).is_some_and(|x| !x.gone);
         let next = into.filter(|t| alive(*t)).or_else(|| {
-            look.board.towns_alive().filter(|(t, _)| alive(*t)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|(t, _)| t)
+            look.board.nearest_town(at, alive)
         });
         // The last town of a region stays on the books as long as anybody lives there.
         let Some(next) = next else { return };

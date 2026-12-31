@@ -104,7 +104,7 @@ impl Row<'_> {
 /// to the family that lives there, and he builds as many fewer as their plots would bear. What falls by itself is not among them: it does so on the day on which he makes
 /// up his mind (`streets::turn`), and after that none of them stands empty for long. None if there is nobody any more who means to build, or no plot for him.
 fn still_his(look: &Look, town: TownId, mut c: Clearing, rows: &[Row]) -> Option<Clearing> {
-    let who = today::who_now(look, c.then.who);
+    let who = look.last_of(c.then.who);
     if who != c.then.who { (c.then.who, c.then.purse) = (who, today::purse_in(look, who, town)?); }
     if look.board.gone_since(who).is_some() { return matches!(who, Party::Group(_)).then_some(c); }
     let his: u32 = rows.iter().filter(|r| r.makes_way(&c)).map(|r| r.houses.for_others()).sum();

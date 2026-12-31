@@ -377,6 +377,15 @@ impl Ways {
     pub fn new() -> Ways { Ways::default() }
     /// The rivers, lakes and sea lanes that are there without anybody building.
     pub fn from_water(land: &Land, all: &Catalogue) -> Ways { water::from_water(land, all) }
+    /// The way that a name stands for today: itself, or whatever took its place. None where it was given up.
+    pub fn now(&self, link: LinkId) -> Option<LinkId> {
+        let mut id = link;
+        loop {
+            let l = self.links.get(id)?;
+            if l.closed.is_none() { return Some(id); }
+            id = l.became?;
+        }
+    }
     /// Makes the open sea so many times as wide for whoever sails over it as it is on the map: only the part of a lane that
     /// runs far from every coast. The lanes, the landings and the land stay the same, so two histories
     /// differ in nothing but how far the other shore is, in days as well as in pounds. To be asked for before anybody has sailed.

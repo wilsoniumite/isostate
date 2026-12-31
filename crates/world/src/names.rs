@@ -52,6 +52,18 @@ impl World {
     }
 }
 
+impl World {
+    /// Whoever or whatever is no more and of whom the board ([`board::now`]) says that another goes on than the part does to which he belongs, with both answers.
+    pub fn of_two_minds(&self) -> Vec<(&'static str, Name, Option<Name>, Option<Name>)> {
+        let (look, b) = (look!(self), &self.board);
+        let parties = (b.groups.ids().map(Party::Group)).chain(b.works.ids().map(Party::Works)).chain(b.firms.ids().map(Party::Firm)).chain(b.banks.ids().map(Party::Bank)).chain(b.projects.ids().map(Party::Project));
+        let gone: Vec<Name> = parties.map(Name::Party).chain(b.towns.ids().map(Name::Town)).filter(|n| look.gone_since(*n).is_some()).collect();
+        let parts = self.parts.all();
+        let both = |name: &Name| parts.iter().filter_map(|p| Some((p.name(), *name, p.goes_by(*name)?, look.now(*name)))).filter(|x| x.2 != x.3).collect::<Vec<_>>();
+        gone.iter().flat_map(both).collect()
+    }
+}
+
 fn kind(name: Name) -> &'static str {
     match name {
         Name::Party(who) => match who {
