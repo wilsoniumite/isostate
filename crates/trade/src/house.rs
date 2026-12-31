@@ -27,6 +27,10 @@ pub(crate) const RUN: u32 = u32::MAX - 255;
 /// And of the seats that a carrier makes ready.
 pub(crate) const SEATS: u32 = RUN - 1;
 
+/// What is on the road when a load has come. Loads are whole numbers of the smallest measure, and so is what is left of them: a crumb of the sum was taken for a load
+/// that is still under way, and nothing was stolen from such a shelf any more.
+fn without(road: f64, load: Amount) -> f64 { (Amount::from_f64(road) - load).at_least_none().to_f64() }
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct House {
     pub id: MerchantId,
@@ -475,9 +479,9 @@ impl House {
         out.events.push(Event::Road { town: self.desks[t.to as usize].town, good: t.good, by: -by });
         if let Ok(s) = self.find(t.good, t.to) {
             let s = &mut self.shelves[s];
-            s.road = (s.road - by).max(0.0);
+            s.road = without(s.road, t.amount);
             if t.left {
-                s.under = (s.under - by).max(0.0);
+                s.under = without(s.under, t.amount);
                 s.stirred = look.day;
             }
         }
@@ -486,7 +490,7 @@ impl House {
     /// The books say how much of a load really left. What did not is not on the road.
     pub fn left(&mut self, look: &Look, id: u32, moved: Amount, events: &mut Vec<Event>) -> Option<Trip> {
         let at = self.trips.iter().position(|t| t.id == id && !t.left)?;
-        let less = (self.trips[at].amount - moved).at_least_none().to_f64();
+        let less = (self.trips[at].amount - moved).at_least_none();
         let trip = &mut self.trips[at];
         trip.left = true;
         trip.amount = moved;
@@ -494,12 +498,12 @@ impl House {
         if moved.is_none() {
             self.trips.swap_remove(at);
         }
-        if less > 0.0 {
-            events.push(Event::Road { town: self.desks[trip.to as usize].town, good: trip.good, by: -less });
+        if less.is_some() {
+            events.push(Event::Road { town: self.desks[trip.to as usize].town, good: trip.good, by: -less.to_f64() });
         }
         if let Ok(s) = self.find(trip.good, trip.to) {
             let s = &mut self.shelves[s];
-            s.road = (s.road - less).max(0.0);
+            s.road = without(s.road, less);
             s.under += moved.to_f64();
             s.stirred = look.day;
         }
