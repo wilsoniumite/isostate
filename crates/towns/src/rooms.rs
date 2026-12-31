@@ -192,7 +192,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let home_weeks = (home_weeks * beside).min(52.0);
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
             let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
-            let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
+            let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone().filter(|c| !c.is_off(s)) };
             if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
                 if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
             }
@@ -203,10 +203,10 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let mut kept_back = 0.0;
             if let Some(c) = &mut told.clearing {
                 // Some may have fallen down by themselves meanwhile.
-                c.count = c.count.min(s.houses.iter().filter(|h| h.build == c.build && h.built == c.built).map(|h| h.count).sum());
+                c.count = c.count.min(c.stand(s));
                 let down = ((free / c.rooms_each.max(0.1) as f64).floor() as u32).min(c.count);
                 if down > 0 {
-                    out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, build: c.build, built: c.built, count: down });
+                    out.tray.ground(c.then.who, NO_ANSWER, GroundAct::Unhouse { street: *sid, row: c.row, count: down });
                     c.count -= down;
                 }
                 kept_back = free.min(c.count as f64 * c.rooms_each as f64) + down as f64 * c.rooms_each as f64;

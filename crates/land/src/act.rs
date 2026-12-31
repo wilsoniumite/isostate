@@ -27,7 +27,7 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
         GroundAct::Split { tract, along } => split::split(land, tract, &along, day).map(GroundDone::Split),
         GroundAct::LayStreet { town, line, plan, half_m, deep_m } => lay_street(land, town, line, plan, [half_m, deep_m], day),
         GroundAct::House { street, houses } => house(land, street, houses),
-        GroundAct::Unhouse { street, build, built, count } => unhouse(land, street, build, built, count),
+        GroundAct::Unhouse { street, row, count } => unhouse(land, street, row, count),
         GroundAct::Wear { street, row, by } => wear(land, street, row, by),
         GroundAct::Fall { street, row, count } => fall(land, street, row, count, day),
         GroundAct::Empty { street, row, empty } => empty_houses(land, street, row, empty),
@@ -619,10 +619,10 @@ fn street_to(land: &mut Land, street: StreetId, town: TownId) -> Answer {
     Ok(GroundDone::Done)
 }
 
-fn unhouse(land: &mut Land, street: StreetId, build: BuildId, built: i32, count: u32) -> Answer {
+fn unhouse(land: &mut Land, street: StreetId, of: Row, count: u32) -> Answer {
     let s = standing(land, street)?;
     let mut left = count;
-    for h in s.houses.iter_mut().filter(|h| h.build == build && h.built == built) {
+    for h in s.houses.iter_mut().filter(|h| h.row() == of) {
         let n = left.min(h.count);
         h.count -= n;
         // The empty ones come down first.
@@ -722,4 +722,38 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
     Arc::make_mut(&mut land.near.ponds).put(&edge.bounds(), id);
     land.lakes.add(Pond { key: key.and(key_of("lake").0), edge, level_m, salt: false, dam: Some(dam), since: day });
     Ok(GroundDone::Lake(id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two landlords have houses of one kind and year in a street. Those of the one who was paid come down, and not those of whoever stands first in the list.
+    #[test]
+    fn the_houses_of_the_right_landlord_come_down() {
+        let row = |owner: Party, count: u32| Houses { build: BuildId(0), material: None, built: 1750, storeys: 1, count, empty: 0, own: 0, owner, worn: [0; 2] };
+        let (seller, buyer) = (Party::Firm(FirmId(1)), Party::Firm(FirmId(0)));
+        let mut land = Land::default();
+        let street = land.streets.add(Street {
+            key: Key(1),
+            town: TownId(0),
+            line: Line(vec![Spot::from_m(0.0, 0.0), Spot::from_m(100.0, 0.0)]),
+            plan: StreetPlan::Row,
+            half_m: 4.0,
+            deep_m: 20.0,
+            laid: Day(0),
+            gone: None,
+            front_m: 200.0,
+            built_m: 10.0 * StreetPlan::Row.front_m(),
+            houses: vec![row(seller, 6), row(buyer, 4)],
+            fallen: Vec::new(),
+        });
+        let theirs = |land: &Land, who: Party| land.streets[street].houses.iter().filter(|h| h.owner == who).map(|h| h.count).sum::<u32>();
+        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 3 }, Day(1)).is_ok());
+        assert_eq!([theirs(&land, seller), theirs(&land, buyer)], [6, 1]);
+        // More than he has takes nobody else's.
+        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 3 }, Day(1)).is_ok());
+        assert_eq!([theirs(&land, seller), theirs(&land, buyer)], [6, 0]);
+        assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 1 }, Day(1)).is_err());
+    }
 }

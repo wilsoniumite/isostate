@@ -356,7 +356,7 @@ impl Towns {
                     if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
                     let count = cost::river_takes(look, s, h, falls);
                     if count == 0 { continue; }
-                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count });
+                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, row: h.row(), count });
                     let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
                     fell.entry(s.town).or_insert((0, at)).0 += count;
                 }
