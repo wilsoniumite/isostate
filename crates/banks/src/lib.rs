@@ -44,6 +44,8 @@ mod on_trust;
 mod papers;
 mod savers;
 mod say;
+#[cfg(test)]
+mod tests;
 mod till;
 mod together;
 mod worth;

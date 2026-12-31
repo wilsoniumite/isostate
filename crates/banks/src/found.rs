@@ -368,11 +368,21 @@ impl Banks {
     /// passed on and not before, or the heir would strike out loans that are not yet its own:
     /// what was noted of each loan, and the part it had in younger banks. Whoever had a part in
     /// it has one in its heir now.
-    fn hand_over(&mut self, gone: BankId) {
-        let Some(to) = self.heir(gone) else { return };
+    ///
+    /// What it minded for others was never its own: the papers of neighbours, and whoever is still called on for a firm that failed. That goes to
+    /// the house that sees to the debts of its town from now on, whether or not anybody took over its ledger.
+    pub(crate) fn hand_over(&mut self, look: &Look, gone: BankId) {
+        let heir = self.heir(gone);
+        let minds = self.house_of(crate::on_trust::judged_in(look, self.banks[gone].town)).or(heir);
         let b = &mut self.banks[gone];
-        let (loans, stakes) = (std::mem::take(&mut b.loans), std::mem::take(&mut b.stakes));
-        self.banks[to].loans.extend(loans);
+        let (loans, stakes, called) = (std::mem::take(&mut b.loans), std::mem::take(&mut b.stakes), std::mem::take(&mut b.called));
+        let (minded, own): (Vec<_>, Vec<_>) = loans.into_iter().partition(|(_, note)| note.minded);
+        if let Some(to) = minds {
+            self.banks[to].loans.extend(minded);
+            self.banks[to].called.extend(called);
+        }
+        let Some(to) = heir else { return };
+        self.banks[to].loans.extend(own);
         self.banks[to].stakes.extend(stakes);
         for (id, bank) in self.banks.iter_mut() {
             for stake in bank.stakes.iter_mut().filter(|s| s.0 == gone) {
@@ -388,7 +398,7 @@ impl Banks {
     pub(crate) fn follow_gone(&mut self, look: &Look) {
         let gone: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.purse.is_some() && b.gone.is_some_and(|d| d < look.day - 1)).map(|b| b.0).collect();
         for id in gone {
-            self.hand_over(id);
+            self.hand_over(look, id);
             self.banks[id].purse = None;
         }
     }
