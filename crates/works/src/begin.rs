@@ -523,7 +523,7 @@ impl Works {
             // Its coin has gone into the works and the mines, and the owners have their parts for it. What was to stand above is left; the mines go on by themselves.
             let w = &mut self.works[b.works];
             w.coming.retain(|c| c.since != b.since || c.project.is_some());
-            if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+            w.nothing_more_comes(look.day);
             if b.new_works { self.fold(b.works, None, look, tray); }
             return;
         }

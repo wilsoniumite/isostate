@@ -52,9 +52,10 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
 fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for (who, asked, what) in &done.book {
         let (kind, n) = tag::split(*asked);
+        // What is gone has its place behind the last, where nothing is found.
         let n = match (*who, kind) {
-            (Party::Works(id), tag::RUN | tag::FIT) => { let Some(n) = all.stands_now(id, n) else { continue }; n }
-            (Party::Works(id), tag::MEND) => { let Some(n) = all.works.get(id).and_then(|w| mend::done_now(w, n)) else { continue }; n }
+            (Party::Works(id), tag::RUN | tag::FIT) => all.stands_now(id, n).unwrap_or(usize::MAX),
+            (Party::Works(id), tag::MEND) => all.works.get(id).and_then(|w| mend::done_now(w, n)).unwrap_or(usize::MAX),
             _ => n,
         };
         match (*who, what) {
@@ -103,7 +104,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         let (kind, n) = tag::split(*asked);
         if *who == Party::Nobody && kind == tag::COMMON { all.fenced(n, what); }
         let Party::Works(id) = *who else { continue };
-        let line = all.stands_now(id, n);
+        let n = all.stands_now(id, n).unwrap_or(usize::MAX);
         let Some(w) = all.works.get_mut(id) else { continue };
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
             w.site = Some(*site);
@@ -111,7 +112,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             if let Some((edge, level_m)) = w.fills.take() { tray.ground(*who, tag::of(tag::GROUND, 1), land::GroundAct::Flood { dam: *site, edge, level_m }); }
         }
         if kind != tag::DIG { continue; }
-        let Some((n, line)) = line.and_then(|n| Some((n, w.lines.get(n)?))) else { continue };
+        let Some(line) = w.lines.get(n) else { continue };
         let found: f64 = match what {
             Ok(GroundDone::Tonnes(t)) => t.iter().map(|a| a.to_f64()).sum(),
             _ => 0.0,

@@ -64,11 +64,12 @@ pub fn roofed(id: WorksId, w: &mut Workplace, look: &Look) -> f64 {
     1.0 - hired * (1.0 - (has(id, w, look).0 / w.rents).min(1.0))
 }
 
-/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more.
+/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more. Those for a bench that is still being built are on the list already, and stay there.
 pub fn wants_less(w: &mut Workplace, line: usize, part: f64) {
     let of = |l: &Line| l.size * l.hired as f64;
     let all: f64 = w.lines.iter().map(of).sum();
-    if all > 0.0 { w.rents = (w.rents * (1.0 - of(&w.lines[line]) * part / all)).max(0.0); }
+    let to_come: f64 = w.coming.iter().map(|c| c.rooms).sum();
+    if all > 0.0 { w.rents = (w.rents - (w.rents - to_come).max(0.0) * of(&w.lines[line]) * part / all).max(0.0); }
 }
 
 /// On the day on which shop rooms are let: hires what is lacking, and gives back what no shop is in any more.
