@@ -89,6 +89,8 @@ pub(crate) struct Passing {
 
 impl Passing {
     pub fn pass(&mut self, link: LinkId, forth: bool, tonnes: f64, people: f64) {
+        // Where nobody goes nothing is noted. Else whoever comes after them would be told of once for every time that nobody went there before him.
+        if tonnes <= 0.0 && people <= 0.0 { return; }
         if link.index() >= self.by_link.len() {
             self.by_link.resize(link.index() + 1, [0.0; 4]);
         }
