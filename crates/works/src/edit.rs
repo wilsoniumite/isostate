@@ -57,9 +57,10 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
         Some(s) => look.land.sites.get(s).is_some_and(|s| s.edge.holds(at)),
         None => look.board.towns.get(w.town).is_some_and(|t| t.middle == at),
     };
-    let shut = all.works.iter().find(|(_, w)| w.shut && w.state != WorksState::Gone && w.lines.iter().any(|l| l.recipe == recipe) && is_here(w));
-    if let Some(id) = shut.map(|w| w.0) {
-        all.unshut(id, look, tray);
+    // A town may have several rows of one kind. Where more than one of them was closed all open, for nobody could say which is meant.
+    let shut: Vec<WorksId> = all.works.iter().filter(|(_, w)| w.shut && w.state != WorksState::Gone && w.lines.iter().any(|l| l.recipe == recipe) && is_here(w)).map(|w| w.0).collect();
+    if !shut.is_empty() {
+        for id in shut { all.unshut(id, look, tray); }
         return Some(());
     }
     let r = facts.recipes.get(recipe).filter(|r| !r.makes.is_empty())?;

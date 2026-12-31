@@ -1142,17 +1142,23 @@ fn masters() -> Result<String, String> {
     let home = world.board().paid.iter().filter(|p| p.why == world::books::Why::OwnShop).map(|p| p.coin.to_f64()).sum::<f64>();
     if home <= 0.0 { return Err("no master took anything home".to_string()); }
     if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
-    // Closed by hand they open again by hand, and those very ones: they have no ground by which they could be found, only their town.
-    let (row, at, recipe) = {
-        let runs = |w: &board::WorksLine| w.site.is_none() && w.how_many > 0 && w.state == board::WorksState::Running;
-        let (id, w) = world.board().works.iter().find(|(_, w)| runs(w)).ok_or("no row of small shops is at work")?;
-        (id, world.board().towns[w.town].middle, w.makes.first().ok_or("a row of small shops makes nothing")?.recipe)
+    // Closed by hand they open again by hand, and those very ones: they have no ground by which they could be found, only their town and what they do. Where a town
+    // has several rows of one kind, one word opens all that were closed.
+    let runs = |w: &board::WorksLine| w.site.is_none() && w.how_many > 0 && w.state == board::WorksState::Running;
+    let kind = |w: &board::WorksLine| (w.town, w.makes.first().map(|m| m.recipe));
+    let works = &world.board().works;
+    let rows = works.rows().iter().filter(|w| runs(w)).map(|w| works.iter().filter(|(_, o)| runs(o) && kind(o) == kind(w)).map(|o| o.0).collect::<Vec<_>>()).max_by_key(Vec::len).ok_or("no row of small shops is at work")?;
+    let (town, recipe) = kind(&works[rows[0]]);
+    let (at, recipe) = (world.board().towns[town].middle, recipe.ok_or("a row of small shops makes nothing")?);
+    let mut by_hand = |what: Vec<EditWhat>| {
+        let day = world.today() + 1;
+        let edits: Vec<Edit> = what.into_iter().map(|what| Edit { day, what, off: false }).collect();
+        world.day(&edits).map(|_| rows.iter().filter(|w| world.board().works[**w].state == board::WorksState::Cold).count()).map_err(|why| why_stopped(&why, &setup, world.board()))
     };
-    let mut by_hand = |what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| world.board().works[row].state).map_err(|why| why_stopped(&why, &setup, world.board()));
-    let shut = by_hand(EditWhat::Close { thing: board::Thing::Works(row) })?;
-    if shut != board::WorksState::Cold { return Err(format!("a row of small shops that was closed by hand is {shut:?}")); }
-    let open = by_hand(EditWhat::FoundWorks { at, recipe, size: 1.0 })?;
-    if open == board::WorksState::Cold { return Err("a row of small shops that was opened again by hand stays cold".to_string()); }
+    let shut = by_hand(rows.iter().map(|w| EditWhat::Close { thing: board::Thing::Works(*w) }).collect())?;
+    if shut != rows.len() { return Err(format!("of {} rows of small shops that were closed by hand {shut} are closed", rows.len())); }
+    let still = by_hand(vec![EditWhat::FoundWorks { at, recipe, size: 1.0 }])?;
+    if still > 0 { return Err(format!("of {} rows of small shops that were opened again by hand {still} stay cold", rows.len())); }
     Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
 }
 
