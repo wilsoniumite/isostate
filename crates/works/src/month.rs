@@ -94,16 +94,21 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
 /// Is there a fire in it, though its card says that there is none?
 pub(crate) fn said_cold_and_lit(w: &Workplace) -> bool { matches!(w.state, WorksState::Cold | WorksState::Derelict) && !w.homes && w.lines.iter().any(|l| l.cold.is_none() && l.count > 0) }
 
-/// Can a plant that was built for one way of making go by another as it stands?
+/// Are two ways of making those of one plant, so that whoever has it can go from either to the other as it stands? `outfit` says which of them does its work with things that are bought for it ([`machine::kept`]).
 ///
-/// Fed with something else that asks for no knowledge it was not built with it does more or less by what that is like: rye is ground a little faster than wheat, and scrap melts faster than ore. And whatever does its work with things that are bought
-/// for it, the coach or the lorry of a post, does as much as those do ([`machine::kept`], here `outfit`). But a way that gets more out of a plant by anything else is that of a newer one, though the facts call both by one name: self-acting mules in the hall of the
-/// old ones, oxygen in the converter. That is built when the old one is due (`year`, `taking`). As long as nobody asked, an old furnace made fifteen times as much from one month to the next, with a tenth of its hands and without a mason.
-fn stands_for(now: &Recipe, then: &Recipe, outfit: bool) -> bool {
+/// Fed with something else that asks for no knowledge it was not built with it does more or less by what that is like: rye is ground a little faster than wheat, and scrap melts faster than ore. And with the coach or the lorry a post does as much as those do.
+/// But a way that gets more out of a plant by anything else is that of a newer one, though the facts call both by one name: self-acting mules in the hall of the old ones, oxygen in the converter. That is built when the old one is due (`year`, `taking`). As long
+/// as nobody asked, an old furnace made fifteen times as much from one month to the next, with a tenth of its hands and without a mason.
+///
+/// Nor does the newer plant turn into the old one. When only the way up was barred, a brewery with steel tanks that had no soap for some weeks went back to the cellar, made a quarter of its beer from then on, and could never come back: in the first year of a small country of 1990
+/// thirty-seven works went such a way.
+fn one_plant(now: &Recipe, then: &Recipe, outfit: [bool; 2]) -> bool {
     let a_year = |r: &Recipe| r.runs_a_year * r.makes[0].1;
+    if a_year(now) == a_year(then) { return true; }
+    let (less, more, bought) = if a_year(now) < a_year(then) { (now, then, outfit[1]) } else { (then, now, outfit[0]) };
     let has = |r: &Recipe, good: GoodId| r.takes.iter().any(|t| t.0 == good);
-    let other_stuff = || then.takes.iter().any(|t| !has(now, t.0)) || now.takes.iter().any(|t| !has(then, t.0));
-    a_year(then) <= a_year(now) || outfit || asks_nothing_new(now, then) && other_stuff()
+    let other_stuff = || more.takes.iter().any(|t| !has(less, t.0)) || less.takes.iter().any(|t| !has(more, t.0));
+    bought || asks_nothing_new(less, more) && other_stuff()
 }
 
 /// Is all that one has to know for a way of making known to whoever goes by another?
@@ -118,10 +123,11 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
     if line.cold.is_some() || now.digs.is_some() || now.takes.is_empty() { return; }
     // Of a row of small shops one plant stands in the books for all. It goes over to something new when most of them would, and not when the first does.
     let would = |r: &Recipe| { let part = w.takes_to(look, &r.knows); if w.small { part >= 0.5 } else { part > 0.0 } };
+    let outfit = |id: RecipeId| machine::kept(look, id).next().is_some();
     let mut best: Option<(f64, RecipeId, RunSum, Option<GoodId>)> = None;
     for id in &facts.find.made_by[now.main()] {
         let r = &facts.recipes[*id];
-        let same = *id != line.recipe && in_one_plant(r, now) && r.digs.is_none() && !r.forbidden && stands_for(now, r, machine::kept(look, *id).next().is_some());
+        let same = *id != line.recipe && in_one_plant(r, now) && r.digs.is_none() && !r.forbidden && one_plant(now, r, [outfit(line.recipe), outfit(*id)]);
         if !same || !known(look, w.town, &r.knows) || !asks_nothing_new(now, r) && !would(r) { continue; }
         let mut other = line.clone();
         other.recipe = *id;
@@ -307,13 +313,15 @@ mod tests {
     }
 
     /// A windmill grinds rye as it stands, a little faster than wheat. A hall of mules does not become one of self-acting mules, which make half as much again, by anybody's knowing of them; nor does a kiln
-    /// do three times as much with the same limestone. But a post that buys lorries goes as far as they do.
+    /// do three times as much with the same limestone. But a post that buys lorries goes as far as they do. And whoever goes over can come back.
     #[test]
-    fn another_stuff_is_no_newer_plant() {
-        assert!(stands_for(&way(WHEAT, 420.0, &[]), &way(RYE, 440.0, &[]), false));
-        assert!(stands_for(&way(RYE, 440.0, &[]), &way(WHEAT, 420.0, &[]), false));
-        assert!(!stands_for(&way(COTTON, 130.0, &[MULE]), &way(COTTON, 190.0, &[MULE, STEEL]), false));
-        assert!(!stands_for(&way(COTTON, 1000.0, &[]), &way(COTTON, 3000.0, &[]), false));
-        assert!(stands_for(&way(WHEAT, 100.0, &[]), &way(RYE, 300.0, &[STEEL]), true));
+    fn another_stuff_is_no_other_plant() {
+        let both = |a: &Recipe, b: &Recipe, outfit: bool| { assert_eq!(one_plant(a, b, [false, outfit]), one_plant(b, a, [outfit, false])); one_plant(a, b, [false, outfit]) };
+        assert!(both(&way(WHEAT, 420.0, &[]), &way(RYE, 440.0, &[]), false));
+        assert!(!both(&way(COTTON, 130.0, &[MULE]), &way(COTTON, 190.0, &[MULE, STEEL]), false));
+        assert!(!both(&way(WHEAT, 130.0, &[MULE]), &way(RYE, 190.0, &[MULE, STEEL]), false));
+        assert!(!both(&way(COTTON, 1000.0, &[]), &way(COTTON, 3000.0, &[]), false));
+        assert!(both(&way(COTTON, 130.0, &[MULE]), &way(COTTON, 130.0, &[STEEL]), false));
+        assert!(both(&way(WHEAT, 100.0, &[]), &way(RYE, 300.0, &[STEEL]), true));
     }
 }
