@@ -519,5 +519,5 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
             weight: 0.7,
         });
     }
-    if all.works[id].state() == WorksState::Rising && all.works[id].coming.is_empty() { all.fold(id, None, look, tray); }
+    if all.works[id].lines.is_empty() { all.ends_with_its_last(id, look, tray); }
 }

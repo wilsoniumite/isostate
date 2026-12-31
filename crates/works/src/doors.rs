@@ -529,6 +529,17 @@ impl Works {
         self.has_back(firm, id, asked, look);
     }
 
+    /// Is something being put up in it, or meant to be? What somebody means to do with it who would buy it first is not its own.
+    pub(crate) fn is_built_on(&self, id: WorksId) -> bool {
+        let w = &self.works[id];
+        let buyers = || self.begun.iter().filter(|b| b.works == id && b.prospect.buys.is_some());
+        !w.later.is_empty() || self.begun.iter().any(|b| b.works == id && b.prospect.buys.is_none()) || w.coming.iter().any(|c| c.project.is_some() || !buyers().any(|b| b.since == c.since))
+    }
+
+    /// The last shutters of a row are closed, or the last plant of a works has been pulled down or will not be built after all. What still lies there goes to whoever had it, and it is no more; unless something is
+    /// being built there, for then it waits for that. Of a works in which people live the walls are enough.
+    pub(crate) fn ends_with_its_last(&mut self, id: WorksId, look: &Look, tray: &mut Tray) { if !self.works[id].has_homes() && !self.is_built_on(id) { self.fold(id, None, look, tray); } }
+
     /// The end of a works: whoever builds for it is called off, the ground is given back, what
     /// is in its store and its purse and what it owes goes to its firm, and a firm without any
     /// works is wound up.

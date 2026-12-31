@@ -66,7 +66,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     if w.has_homes() && w.site.is_none() { return vec![Step::Fold]; }
     if !w.stands() || w.has_homes() { return steps; }
     if w.lines.is_empty() {
-        if w.coming.is_empty() { steps.push(Step::Fold); }
+        if !all.is_built_on(id) { steps.push(Step::Fold); }
         return steps;
     }
     let stood = look.day.years_since(w.since());
@@ -515,7 +515,7 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
 impl Works {
     /// Does what a works decided on its day.
     pub(crate) fn carry_out(&mut self, id: WorksId, steps: Vec<Step>, look: &Look, tray: &mut Tray) {
-        let mut gone: Vec<usize> = Vec::new();
+        let (mut gone, mut last_shop): (Vec<usize>, bool) = (Vec::new(), false);
         for step in steps {
             match step {
                 Step::Mend => {
@@ -544,6 +544,7 @@ impl Works {
                     let last = empty && self.works[id].lines.iter().all(|l| l.count == 0 || !l.is_lit());
                     if shops > 0 { self.ended(look.day, true, why, u32::from(last), shops); }
                     if empty { gone.push(line); }
+                    last_shop |= last;
                 }
                 Step::Build { prospect, change, apart } => self.build_on(id, *prospect, change, apart, look, tray),
                 Step::Save { coin } => {
@@ -561,6 +562,7 @@ impl Works {
             self.scrap(id, line, look, tray);
             self.pulled_down.push((id, line));
         }
+        if last_shop || self.works[id].lines.is_empty() { self.ends_with_its_last(id, look, tray); }
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
         w.touched = look.day;
@@ -606,8 +608,7 @@ impl Works {
         for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
-        // The last shutters are closed. What still lies there goes to whoever was the master.
-        if last && self.works[id].coming.is_empty() && !self.begun.iter().any(|b| b.works == id) { self.fold(id, None, look, tray); }
+        if last { self.ends_with_its_last(id, look, tray); }
     }
 
     /// Shops that somebody means to open beside others of their kind, for the same count.
