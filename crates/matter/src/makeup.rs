@@ -66,7 +66,7 @@ pub(crate) fn add_old(file: &mut raw::File) {
         });
     }
     let backs: BTreeSet<&str> = file.stuff.iter().filter_map(|s| s.back.as_deref()).collect();
-    let in_walls: BTreeSet<&str> = file.build.iter().flat_map(|b| &b.parts).flat_map(|p| p.goods.keys()).chain(file.material.iter().map(|m| &m.good)).map(String::as_str).collect();
+    let in_walls: BTreeSet<&str> = file.build.iter().flat_map(|b| &b.parts).flat_map(|p| p.goods.keys().chain(p.instead.values().flat_map(|i| i.takes.keys()))).chain(file.material.iter().map(|m| &m.good)).map(String::as_str).collect();
     for key in in_walls {
         let raw = ["chemical", "cloth", "food", "fuel"];
         let Some(good) = goods.get(key).filter(|g| g.weight_kg > 0.0 && !backs.contains(key) && !raw.contains(&g.family.as_str())) else { continue };

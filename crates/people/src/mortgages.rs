@@ -37,7 +37,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
         let lacks = needs - has;
         // As long as there is something in the purse nobody goes to a lender.
         let thin = g.means.hungry_months > 0.0 || g.habits.poor || g.sums.last_coin.to_f64() < g.sums.drawer as f64;
-        if !thin || lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
+        if !thin || lacks < cost::least_deed(&ctx.look) { continue; }
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }
         // The hungry do not haggle, and what they cannot have at a neighbour's price they take at another's.

@@ -108,7 +108,7 @@ base::givens! { pub GIVENS:
     /// The part of all that a bank has which is its partners' own, before they take profits home.
     PARTNERS_OWN = 0.15, "share", ReadBefore, "the Smith banks, 1797 to 1818: Gent, Partnership structure and governance at English country banks, pp. 210-211 (investigation falling-prices)";
     /// less, and there is a smallest that it still writes.
-    LOAN_USUAL = 100.0, "pounds", Chosen, "a guess: bills and mortgages of country banks ran from some tens to some hundreds of pounds";
+    LOAN_USUAL = 100.0, "pounds of 1750", Chosen, "a guess: bills and mortgages of country banks ran from some tens to some hundreds of pounds";
     /// For how long a bank hires a clerk.
     JOB_DAYS = 180.0, "days", Chosen, "half a year, spread by chance so that no two leave on one day";
 

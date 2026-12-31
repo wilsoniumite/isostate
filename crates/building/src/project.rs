@@ -139,7 +139,7 @@ pub struct Project {
     /// Hours paid for and not yet used.
     pub rested: Vec<(TradeId, f64)>,
     pub jobs: Roll,
-    pub made_of: Vec<(String, Option<MaterialId>)>,
+    pub made_of: Vec<(String, facts::Made)>,
     /// What parts of it would rather be of, how much, and what one is worth to it. Nobody has
     /// that for sale, so it goes up without; but it asks for it.
     pub rather: Vec<(GoodId, f64, f64)>,
@@ -1025,9 +1025,9 @@ impl Project {
         for i in others {
             let had = |g: &GoodId| cost::is_to_be_had(look, self.town, *g);
             if !too_dear && self.stages[i].goods.iter().all(|(g, _)| had(g)) { continue; }
-            let of = |list: &[(String, Option<MaterialId>)], name: &str| list.iter().find(|m| m.0 == name).map(|m| m.1);
-            if let Some(material) = of(&was_of, &was[i].name)
-                && let Some(m) = self.made_of.iter_mut().find(|m| m.0 == was[i].name) { m.1 = material; }
+            let of = |list: &[(String, facts::Made)], name: &str| list.iter().find(|m| m.0 == name).map(|m| m.1);
+            if let Some(made) = of(&was_of, &was[i].name)
+                && let Some(m) = self.made_of.iter_mut().find(|m| m.0 == was[i].name) { m.1 = made; }
             self.stages.anew()[i] = was[i].clone();
         }
         self.rather = drawn.rather;

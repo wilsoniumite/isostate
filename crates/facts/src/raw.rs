@@ -794,6 +794,9 @@ pub struct Instead {
     pub takes: Bill,
     /// Hours beside those that are asked anyway.
     pub hours: Work,
+    /// Of a part of something built: years until it is worn out when it is made so. Left out: as long as made the
+    /// usual way. An iron rail does what a steel one does, and is gone in a third of the time.
+    pub years: f64,
 }
 
 /// A load shifted inside a recipe. Carrying it along is hauling, and the hours follow from
@@ -1076,15 +1079,17 @@ pub struct Part {
 }
 
 impl Part {
-    /// The same made without one of the things it takes, if it says how.
+    /// The same made without one of the things it takes, if it says how. What stands in for it may
+    /// itself be done without: steel rails, else iron ones, else cast ones.
     pub fn without(&self, what: &str) -> Option<Part> {
         let mut other = self.clone();
         let instead = other.instead.remove(what)?;
-        other.goods.remove(what);
+        other.goods.remove(what)?;
         for (good, amount) in instead.takes {
             *other.goods.entry(good).or_default() += amount;
         }
         other.hours.add(&instead.hours);
+        if instead.years > 0.0 { other.years = instead.years; }
         Some(other)
     }
 }

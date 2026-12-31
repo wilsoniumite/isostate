@@ -211,7 +211,7 @@ base::givens! { pub GIVENS:
     /// Years over which people have come to know how much dearer or cheaper everything becomes.
     LOOKS_BACK = 15.0, "years", Chosen, "a guess: half a working life; prices of 1750 to 1900 went up and down by a third within twenty years, and who lent on consols asked three in a hundred all the same";
     /// The least that a partner puts into a firm before it is cut into shares.
-    SHARE_LEAST = 5.0, "pounds", Chosen, "a guess: a share in a canal was a hundred pounds, one in a ship or a shop a few";
+    SHARE_LEAST = 5.0, "pounds of 1750", Chosen, "a guess: a share in a canal was a hundred pounds, one in a ship or a shop a few";
     /// The part of the people of ninety and more who cannot get through a day without somebody, none of whom is younger than
     /// seventy; and hours a day that such a one takes of whoever looks after him.
     FRAIL = 0.6, "share", Unchecked, "from memory of surveys of about 2000: one in ten from seventy to seventy-five, half and more past ninety";

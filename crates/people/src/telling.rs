@@ -22,8 +22,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     board.groups.grow_to(me.places.len(), blank);
     // A group's line changes on the days it sat down over its affairs, and when somebody
     // joined it: a few thousand of thirty on any day.
-    let (seen, effects) = (&board.groups, &board.effects);
-    let least = |town: TownId| effects.to(Some(town), "share.least", None).unwrap_or(night.givens.get(&SHARE_LEAST));
+    let seen = &board.groups;
     let serves = me.kit.as_ref().and_then(|k| k.serves);
     let fills = cost::eaten_at_home(night.facts);
     let fills = &fills;
@@ -31,7 +30,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         .towns
         .par_iter()
         .flat_map_iter(|t| {
-            let (enough, least) = (&enough, least(t.id));
+            let (enough, least) = (&enough, t.times.partner);
             t.groups.iter().filter(move |g| g.days.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves, fills)))
         })
         .collect();

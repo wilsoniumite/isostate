@@ -36,7 +36,7 @@ pub struct Account {
     pub used: Vec<(GoodId, f32)>,
     pub hours: f32,
     pub top_hands: f32,
-    pub made_of: Vec<(String, Option<MaterialId>)>,
+    pub made_of: Vec<(String, facts::Made)>,
     pub why: Said,
     /// Why it was given up.
     pub because: Option<Said>,

@@ -322,7 +322,7 @@ pub(crate) fn bill(town: &Town, id: BuildId, size: f64, piers: f64, patience: &P
         heap.work.extend(stood.way.work.of(&packed.work).iter().map(|w| (w.kind, w.hours * much)));
         heap.kwh += stood.way.kwh * much;
         upkeep += stood.coin * much / stood.way.years;
-        made_of.push((part.name.clone(), stood.way.material));
+        made_of.push((part.name.clone(), stood.way.made));
     }
     let labour = raised.labour_grows(&size);
     heap.work.extend(built.labour.of(&packed.work).iter().map(|w| (w.kind, w.hours * labour)));

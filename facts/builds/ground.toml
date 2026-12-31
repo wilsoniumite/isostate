@@ -162,7 +162,7 @@ key = "borehole_metre"
 kind = "water"
 size_is = "one metre of hole"
 parts = [
-  { key = "casing", goods = { pipes = 0.012 }, grows = "volume", years = 40 },
+  { key = "casing", goods = { pipes = 0.012 }, instead = { pipes = { takes = { wooden_pipes = 0.012 }, years = 20 } }, grows = "volume", years = 40 },
   { key = "tools worn out", goods = { tools = 0.0025 }, grows = "volume", years = 0.5 },
 ]
 hours = { hauling = 5, tending = 7, judging = 0.6 }

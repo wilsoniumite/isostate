@@ -13,7 +13,7 @@
 use crate::given::{BRIDGE_M, HEAVY_T_HA, ROOTS_DRY, SPOILS_SOON, YEAR_HOURS};
 use crate::power::{Mover, movers};
 use base::*;
-use facts::{Build, BuildKind, Catalogue, FarmWork, Grows, HAND_KW, Helper, Hours, Lies, Task};
+use facts::{Build, BuildKind, Catalogue, FarmWork, Grows, HAND_KW, Helper, Hours, Lies, Made, Task};
 use std::collections::BTreeMap;
 
 pub(crate) const TASKS: usize = 5;
@@ -132,7 +132,8 @@ pub(crate) struct Way {
     pub goods: Span,
     pub work: Span,
     pub knows: Span,
-    pub material: Option<MaterialId>,
+    /// Which of the part's ways it is.
+    pub made: Made,
     /// To raise it to its place.
     pub kwh: f64,
     /// Years that the part stands when it is made so ([`crate::lasts`]).
@@ -401,13 +402,13 @@ impl Making<'_> {
             let mut parts = Vec::with_capacity(b.parts.len());
             for part in &b.parts {
                 let mut ways = Vec::with_capacity(part.ways.len());
-                for way in &part.ways {
+                for (n, way) in part.ways.iter().enumerate() {
                     ways.push(Way {
                         goods: put(&mut self.packed.pairs, way.goods.iter().copied()),
                         // Whoever builds hires a machine for the days it is needed.
                         work: self.hours(&way.hours, None, false, f64::INFINITY),
                         knows: put(&mut self.packed.ideas, way.knows.iter().copied()),
-                        material: way.material,
+                        made: Made { way: n as u16, material: way.material },
                         kwh: way.power_kwh.max(0.0),
                         years: crate::lasts(all, part, way),
                     });

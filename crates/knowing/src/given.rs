@@ -34,7 +34,7 @@ base::givens! { pub GIVENS:
     STUDY_DRAWS = 3.0, "ratio", Chosen, "design page 13: later ideas tend to start where the university stands";
     /// Worth of a good made or used in a month in the whole region from which on it counts
     /// as in use.
-    A_LITTLE = 5.0, "pounds a month", Chosen, "design page 13: a little is enough, because the year already holds the pace";
+    A_LITTLE = 5.0, "pounds of 1750 a month", Chosen, "design page 13: a little is enough, because the year already holds the pace";
     /// For how long a good that nobody makes any more still counts as in use.
     STILL_AT_HAND = 3.0, "years", Chosen, "there are some left in the sheds";
 

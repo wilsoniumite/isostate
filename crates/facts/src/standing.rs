@@ -309,7 +309,7 @@ fn spare<T>(entry: &mut T, missing: Vec<String>, without: impl Fn(&T, &str) -> O
 /// Of the ways to do without, those go that ask for something nobody has written either.
 fn keep_instead(instead: &mut BTreeMap<String, Instead>, names: &Names, lost: &mut Vec<String>) {
     instead.retain(|key, i| {
-        let stands = names.need("good", i.takes.keys()).and_then(|()| bill("instead", &i.takes)).and_then(|()| work("instead", &i.hours));
+        let stands = names.need("good", i.takes.keys()).and_then(|()| bill("instead", &i.takes)).and_then(|()| work("instead", &i.hours)).and_then(|()| none_below(&[("years", i.years)]));
         if let Err(why) = &stands {
             lost.push(format!("its way of doing without \"{key}\": {why}"));
         }
@@ -343,6 +343,7 @@ fn recipe(r: &mut raw::Recipe, names: &Names, lost: &mut Vec<String>) -> Stands 
     names.need("good", [&main])?;
     names.keep_lines("good", &mut r.makes, "what falls off beside,", lost);
 
+    for (key, i) in r.instead.iter().filter(|(_, i)| i.years != 0.0) { lost.push(format!("the {} years of its way without \"{key}\": only a part of something built has a life of its own", i.years)); }
     keep_instead(&mut r.instead, names, lost);
     let missing = |key: &&String| !is_free(key) && !names.has("good", key);
     let taken: Vec<String> = r.takes.keys().chain(r.wears.keys()).filter(missing).cloned().collect();

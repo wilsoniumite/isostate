@@ -24,7 +24,7 @@ says what becomes of the entry that names it.
 
 **metal** `cast_iron` `wrought_iron` `steel` `tool_steel` `high_speed_steel` `carbide` `magnet_steel` `stainless_steel` `copper` `tin`
 `lead` `zinc` `antimony` `bronze` `brass` `pewter` `gold` `silver` `platinum` `mercury` `aluminium` `titanium` `manganese` `nickel` `tungsten`
-`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails` `steel_beams` `sheet_tinplate` `pipes` `nails_screws` `iron_wire`
+`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails`(rolled of wrought iron) `cast_rails` `steel_rails` `steel_beams` `sheet_tinplate` `pipes` `wooden_pipes`(family wood) `nails_screws` `iron_wire`
 `copper_wire` `tungsten_wire` `ferrite_magnets` `neodymium_magnets` `scrap_iron` `scrap_copper` `scrap_aluminium`
 (What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 
@@ -40,8 +40,8 @@ says what becomes of the entry that names it.
 `winding_engine` `safety_lamp` `rock_drill` `pit_locomotive` `coal_cutter` `steam_shovel` `bulldozer` `dump_truck` `excavator` `tunnel_borer` `crane`
 `conveyor_forklift` `pumps` `chainsaw`
 
-**vehicle**(piece) `cart` `coach` `barge` `sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
-`steamship` `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
+**vehicle**(piece) `cart` `coach` `barge` `sailing_ship`(of wood) `iron_sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
+`paddle_steamer`(of wood) `steamship`(iron or steel, with a screw) `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
 
 **house** `doors_windows` `lift`(piece) `stove`(piece) `room_stove`(piece) `tiled_stove`(piece) `narrow_fireplace`(piece) `narrow_hearth`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
 `filament_lamp`(piece) `tungsten_lamp`(piece) `led_lamp`(piece) `pots_cutlery` `clocks_watches`(piece) `jewellery` `toys_instruments` `electrical_goods`(piece)
@@ -83,13 +83,13 @@ Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a
 
 ## Ideas, by craft (design page 13 has the years)
 
-power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `flue_gas_washing` `long_running_reactor` `hot_gas_turbine`
+power `pumping_engine` `rotary_engine` `high_pressure_engine` `iron_water_wheel` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `flue_gas_washing` `long_running_reactor` `hot_gas_turbine`
 metal `coke_iron` `crucible_steel` `puddling` `rolling_mill` `hot_blast` `cheap_steel` `basic_steel` `aluminium_electric` `high_speed_steel` `arc_furnace` `stainless_steel` `cemented_carbide` `neodymium_magnet` `zinc_condenser` `electric_refining` `hydrogen_iron`
 cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `iron_power_loom` `sewing_machine` `nylon` `polyester`
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
 chemistry `alkali_works` `ammonia_soda` `lead_chamber_acid` `contact_acid` `gasworks` `coal_tar_dyes` `oil_still` `ammonia_from_air` `oil_from_coal` `plastics` `oil_cracking` `synthetic_rubber` `vulcanising` `dynamite` `photography`
 glass_stone `cement` `sheet_glass` `float_glass` `glass_wool` `paper_machine` `wood_pulp` `plywood`
-fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
+fields `clover_turnips` `seed_drill` `iron_plough` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `ore_tables` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`

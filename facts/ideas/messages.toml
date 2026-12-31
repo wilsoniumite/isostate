@@ -29,7 +29,7 @@ key = "sea_cable"
 branch = "messages"
 year = 1851
 after = ["telegraph"]
-in_use = [["copper_wire"], ["sailing_ship", "steamship"]]
+in_use = [["copper_wire"], ["sailing_ship", "iron_sailing_ship", "paddle_steamer", "steamship"]]
 craft = "wires"
 effects = [{ what = "wire.over_sea", to = 1.0 }]
 wikipedia = "Submarine communications cable"

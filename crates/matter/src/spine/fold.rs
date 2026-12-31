@@ -296,10 +296,7 @@ impl<'a> Folder<'a> {
     fn as_built(&self, part: &raw::Part, year: i32) -> raw::Part {
         let mut part = part.clone();
         let there = |key: &str| self.rank.goods.get(key).is_some_and(|y| *y <= year);
-        let missing: Vec<String> = part.goods.keys().filter(|key| !there(key)).cloned().collect();
-        for key in missing {
-            part = part.without(&key).unwrap_or(part);
-        }
+        while let Some(other) = part.goods.keys().filter(|key| !there(key)).find_map(|key| part.without(key)) { part = other; }
         part
     }
 
@@ -449,6 +446,7 @@ fn beats(a: &Draft, b: &Draft, of: &str) -> bool {
     a.digs == b.digs
         && a.lies == b.lies
         && a.material.is_none() == b.material.is_none()
+        && outlasts(a.in_use, b.in_use)
         && outlasts(a.lasts, b.lasts)
         && outlasts(a.lasts_bare, b.lasts_bare)
         && a.knows.is_subset(&b.knows)

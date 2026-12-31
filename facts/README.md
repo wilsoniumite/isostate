@@ -42,6 +42,23 @@ What a recipe only wears out and that lasts for years is an outfit: whoever foun
 before the first run. If a machine needs some of them for each plant, say in `wears` what a run uses
 up and with the good how many years it lasts (`lasts_years`); the number of machines follows.
 
+## A second way to the same good
+
+A good is one number, its amount. Two ways to it compete by what they cost and by nothing else: nobody who
+buys can see how a thing was made. So before you write a second way ask: **is it the same thing to whoever
+uses it?** If not, the difference stands in a number or in another good. In the note alone it is lost: in
+Stella's land of 1883, 81 in 100 of all tools were of stone and wood, which counted as much as steel ones.
+
+| What differs | Where it goes | So written |
+|---|---|---|
+| It does the same work, only less of it or for a shorter time, and is bought again and again | `makes`: how much of the good thing it is worth. Scale the lesser way down and never the better one up, or matter comes out of nothing | `machinery.wooden` 0.45, `pumps.elm` 0.3, `tools.stone_and_wood` 0.25 |
+| It lasts longer or shorter in something that is built once and stands for decades | Two goods, and the part says how long it stands with each: `goods = { pipes = 0.045 }, instead = { pipes = { takes = { wooden_pipes = 0.045 }, years = 20 } }, years = 80`. What stands in for a thing may itself have something that stands in for it. Or the part `asks` for what it must do, and each material brings its own life. `makes` would let the first purchase cost too much | rails, water mains; beams, boilers |
+| It cannot do the work at all | A good of its own, named only where it serves. The test: at the honest number, does the lesser way still win? | `cast_rails`, `wooden_pipes` |
+| It spares its user hours, fuel or room | A helper, `turns`, or a good of its own whose carrier or helper says what it does | `iron_sailing_ship`, `paddle_steamer` |
+
+`iso-run matter --beside` sets every good with two ways or more side by side: what each makes, what each
+costs in five years, which is cheapest, and the notes that say sooner, weaker, less or the like.
+
 **Four questions to ask after adding anything.** `iso-run matter --facts facts` answers them
 without compiling:
 
@@ -183,7 +200,7 @@ this list does nothing: add it here together with the rule that reads it.
 | `office.hours` (clerking) | | cost |
 | `wire.over_sea` (1: a message goes by wire or through the air to a town that no way over land leads to, if both know how) | | knowing |
 | `road.trusts` (1: somebody here knows how a road is kept by a toll) | | building |
-| `save.least`, `share.least` (pounds a home that a bank takes in, and that somebody has to put into a firm at the least) | | people |
+| `save.least`, `share.least` (pounds of 1750 a home that a bank takes in, and that somebody has to put into a firm at the least: in later years as much as pays for the same hours of common work) | | people |
 | `stores.weeks` (ways of keeping stock. That a wire makes stores smaller comes of itself) | | trade, works |
 | `carry.load_hours` | medium | trade |
 | `law.left_over` (0 lowers taxes, 1 to everybody by head, 2 pays off debts first), `law.tax.pay`, `law.tax.rent`, `law.tax.sales`, `law.tax.works` | | state |
