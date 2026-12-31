@@ -42,7 +42,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         let l = &mut board.groups[id];
         l.gone = Some(day);
         let l = &mut *l.now;
-        (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
+        (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
