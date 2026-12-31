@@ -95,7 +95,8 @@ fn of_project(night: &Night, p: &Project, day_h: f64) -> ProjectLine {
         what: p.plan.what.clone(),
         site: p.site(),
         since: p.since,
-        risen: p.risen,
+        // On the evening on which its ground is there nobody has begun yet, and this is the last that the board hears of it until something has been built.
+        risen: p.risen.or((p.phase == Phase::Rising).then_some(night.day + 1)),
         ready: night.day + ((p.weeks_left() + waits) * 7.0) as i32,
         share_done: p.share_done() as f32,
         bill: Coin::from_f64(p.bill),
