@@ -347,6 +347,8 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
     c.ended = (!stands).then_some(look.day);
     if stands {
         (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
+        // Its chest is a new one. What others had paid for deeds went with the old one.
+        c.hall.held = 0.0;
     } else {
         // Whoever worked for it is let go. Its houses stay where they are, and nobody minds
         // them.
