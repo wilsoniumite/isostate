@@ -1,0 +1,31 @@
+# A country whose laws let owners do as they like, from its first weeks on.
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "common_land"
+answer = "fenced"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "interest"
+answer = "as_agreed"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "hungry"
+answer = "nobody"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "what_owners_owe"
+answer = "their_part"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "unions"
+answer = "forbidden"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "tax_rent"
+answer = "none"

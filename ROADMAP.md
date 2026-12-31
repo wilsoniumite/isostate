@@ -14,7 +14,7 @@ A country begun in 1750 is good when these four things happen in it, each becaus
 **Hunger is one alarm line** (`hungry`, `died_hungry`): worse than before beyond luck, yes or no. It is no goal, and a country is not better because fewer are hungry in it while nothing else moves.
 The goals are directions and no targets. No number is fitted to them, and nothing is given a push so that they come.
 
-## What changes on 30 December 2026
+## What changed on 30 December 2026
 
 Stella had played 0.18.8 from 1750 to 1836, on the middle lands of Planet 1: "the game feels a lot more stable. It doesn't feel like anything blows up. [...] sensible works get mostly built, [...] things industrialize, [...] ideas get used as they come along." Wages, shares, marrying, births and towns all move, and nothing explodes. So the way of working changes. What she said, in short:
 
@@ -34,7 +34,7 @@ So: speed until the allowance is used up, with long lives beside it at night; th
 
 **The first evidence is there:** what an old country waits for, and what grows in it while its people do not (`.claude/reports/day-30-dec/for-the-architecture-review.md`).
 
-**What there is for it.** `iso-run worlds` has the worlds. `iso-run run --stopwatch` names the slowest days, what each waited for, and the longest single piece of every step. `tools/weigh.py` holds two programs together. What is missing: laws as part of a world's words, a list of the dozen, and one command that lives all of them.
+**What there is for it.** `iso-run worlds` has the worlds. `iso-run run --stopwatch` names the slowest days, what each waited for, and the longest single piece of every step. `tools/weigh.py` holds two programs together. `python tools/dozen.py PROGRAM LUCK HOURS` lives the dozen, two of them with other laws from their first weeks on (`tools/dozen/`).
 
 ## Where we are
 
@@ -50,33 +50,24 @@ So: speed until the allowance is used up, with long lives beside it at night; th
 **Is now the moment for tuning? No** (28 December 2026). Nearly all that the design asks for stands as real code and much of it lives. But Stella's game of 104 years showed one connected group that never came alive: engines, deep mines, power looms,
 railways, canals and the learned trades. And it showed that founders fill a country with works that sell nothing. Those are causes and no numbers. Of the 245 pieces that were looked at on 25 December, 164 were called full from reading the code; whoever says so of a piece from now on has seen it at work.
 
-**Begun on 27 December,** each on a branch `piece/NAME` (`tools/under_way.sh` says how far it is): `new-ground` (who may break land, old prices, horses), `engines` (what a rare hour costs, wind, coal), `what-is-over` (whoever ends pays and is closed),
-`own-country` (people marry by what their own country gives), `late-day` (a late day costs what its people cost), `true-figures` (figures and news tell what happened), `proof` (how a change is proven; `tools/`), `two-shores` (a world with two lands). Take them in first; `own-country` and `what-is-over` before whatever touches `fields`, `people` or `trade`.
-`own-country` stands on `piece/as-many-as-eat` and brings all of it along, so that branch is not merged by itself. Two searches run beside them: `look/basket-*` (what can be cut, joined or made one rule; a plan in steps comes of it) and the reckoning (whether people can work out from the matter system what a thing should cost; a first try of it is to come on `piece/reckoning`).
-What was planned around all this, hour by hour, is in the manager's note of that night, `D:/WS/isostate-work/scratch/night/STATE.md`.
+## The next five things
 
-**Then a quiet window, before any of the ten below is begun** (the manager's plan of 28 December): when all of these are in, nobody has a file open, and everything that moves code is done at once, alone, with the same history: `board/pages.rs` cut by who writes there, a crate of its own for the first day, the lines apart from the building yard, `works/together.rs` to `app`, and what the two searches ask of the shape (`read-design.md`, `read-same.md`). The ten begin from the new shape; only silver may come before, together with `engines`.
+Agreed with Stella on 31 December 2026, in this order. The ten things that stood here until then are in `archive/roadmap-to-0.18.md`; whatever of them is still wanted is a question to the long lives (below).
 
-## The next ten things
+| | What | How one knows that it is done |
+|---|---|---|
+| 1 | **The plan.** Pages that tell the truth again, old copies gone, and what 1.0 is | this page and `open/FIRST.md` name nothing that is mended |
+| 2 | **A dozen long lives,** worlds unlike each other, from 1750 to 2050 and each with two kinds of luck (`tools/dozen.py`). Nobody has seen a country live through the second half of the game yet; Stella's to 1944 went furthest | one page: what stops, what grows slow, what never comes alive, and how far apart two honest games lie |
+| 3 | **How people reckon.** This is the review of the architecture: the crates have held, the sums that people make have not. "What would it fetch if I came with so much of it?" was answered wrongly in three places. First the best sum that somebody can make from what he can know, then, **in one place**, how far he errs | the middle founder keeps something, some still fail, and nobody does what no one in his senses would |
+| 4 | **The waste paper basket.** Rules switched off one after another (`iso-run without`), and what nobody misses is taken out | fewer rules and fewer lines than before |
+| 5 | **An evening of watching.** Is it good to look at for three hours, and does the country tell what happens in it and why? | one can click on whatever stands still and read why |
 
-In this order, unless what is begun turns something over. `open/FIRST.md` has the same things by how much each stands in the way; here they stand by what has to come before what, so silver, tenth there, is first here. A brief is a page in `.claude/briefs/`. Pages that begin with look- or read- are the findings of the night of 27 December (`OPEN.md` says where they lie).
+**On the third.** Stella: "compute the accurate, smart, rational options given good information. And then you want to, in one clean place, add noise to it for the founders to make sillier decisions. Because the problem is, the decisions can't be too silly." The manager adds two things: the noise leans neither way, for whoever goes ahead is mostly whoever guessed too high, so that hope comes by itself;
+and it is the larger the less is known, small for a tenth bakery and large for a first railway. **Before any of it one question is tried:** is it the coin that failed founders lose which keeps the country going? It was poorer when people were allowed to believe what comes of works (`what-founders-promise.md`). If that is the reason, better sums alone will do harm, and what is wrong is how savings find their use.
 
-| | What | Goal | Brief, or where it is described |
-|---|---|---|---|
-| 1 | **Silver as an old country has it.** Its rich shallow ore was dug centuries ago, and on the first evening the last mine at work just pays at the mint. Together with `engines` or right behind it: once miners are cheap again, the flood of coin goes on for longer | works | `look-money.md`, silver-fifty-times-too-cheap; brief to come |
-| 2 | **Founders who ask how much they will really sell,** who else lives on the same stuff, and what became of the last three | works | `true_sums`, after `engines` |
-| 3 | **Works end when nobody buys,** and a bid stops at what the thing is worth | works | `said_once`, parts 4 and 2 |
-| 4 | **One employer:** one rule by which a bid for hands goes up when nobody comes and comes down when many offer | people out of the fields | `read-parts.md`, one-employer; `engines` begins it |
-| 5 | **Loans that reach whoever builds and makes,** and one sum for what a lender gives, asked by all who build | works | `coin_at_work`; `said_once`, part 3; `read-parts.md`, ask-the-lender |
-| 6 | **Houses that get finished.** In the good towns a room lets for three to seven times what a new one has to bring, and still no town grows: a house takes 63 months, and a third of all that were begun were given up. Follow ten building sites: which goods (doors, glass, timber), hands or coin do they wait for, and why does nobody make those? Then the mad rents of small places. After that, markets that are founded for people who do not come | people out of the fields | `refute-towns-state.md` (rooms let for many times their cost), `look-towns.md`, new_markets_starve, markets_flicker; brief to come |
-| 7 | **The first railway.** Ground judged by its slope, more than one look for a station, one sum for promoters and those who give, a list that stays open | technologies | `read-features.md`, A4 and A5; brief to come |
-| 8 | **Learned trades that renew themselves:** doctors, and the first engineer | technologies | `read-features.md`, A6; brief to come |
-| 9 | **The game says what goes wrong,** and `iso-run never` says what never happened in a game and at which gate it stopped | all | `read-features.md`, A3; `open/screens.md` |
-| 10 | **A hundred years on every world,** and then the question again: why does an hour make no more in 1799 than in 1750? First the hectare: teams, rotation, dung, and several farmers in a town where one great farm stands | land | `look-land.md`, full_land_no_better_hectare; `read-design.md`, many-farmers |
+**What the long lives are asked,** from the older lists: do railways and canals come by themselves, and in which decade; do doctors and engineers last; are houses finished; do the prices rise with the silver after 1825; does a country of 1950 and 1990 that grew from 1750 hold, where one that begins there does not?
 
-**Then:** what the state does with the rent it holds for everybody (`look-state.md`, rent_pot_makes_the_debt); the clothier who brings yarn to a cottage and fetches the cloth; works of a later first day (`late_works`); facts that two parts hold (`one_holder`); what sixty reports leave open (`pages_sorted`).
-
-**Order in the code that is left after the quiet window** (a house with owners, `read-design.md`) waits for days when no builder has those files open. Whoever moves files goes first and alone in that crate.
+**Three pieces lie unfinished,** each some two hundred commits behind: `late-start` (39 commits; the starts of 1900 and 1990, better on some grounds and worse on others), `one-bid` and `taken-up` (their last commits were never built). Take the thought and not the branch: `one-bid` belongs to the third thing, and whether `late-start` is needed is said by the lives.
 
 **What closes the list of features.** Stella, 25 December: "you kind of have to be the one to answer that question". It is closed when each of the four goals has been seen to happen on sensible ground in a country left alone for a hundred years, and when an old land and an empty one on two shores can be played.
 Large ideas of hers are cheapest before that day, and she should be told so. Then comes **the great looking-around**: views drawn by lot over planets, years, seasons and heights, every map, films of what a camera does; whoever looks is told nothing of what others found, two look at the same views apart from each other, and odd maps, which may point at a fault in the
@@ -102,6 +93,7 @@ Whoever tries writes down beforehand what he expects. A surprise is a fault only
 | That land by itself | `--world old_land`, `old_land_no_coal`, `old_land_half`, `new_land` | full; full without coal; half empty; and the empty shore with some thousands just landed. Quicker, each with a first day of its own |
 | Later starts | `--from 1900`, `--from 1990` | before every merge that touches the first day or a purse |
 | Her own game | `D:/WS/isostate-work/scratch/hot-lands` | 2.8 million people after 104 years: the only country in which what piles up can be seen. It has no coal, so it is no judge of steam |
+| The dozen | `tools/dozen.py` | ordinary, hard, poor and warm ground, full land, owners' laws, carers' laws, what a player meets, new land, two shores, the old land with and without coal: 300 years each |
 | Plenty | still to be made | whatever goes wrong there cannot be the ground's fault |
 
 `--cut` cuts the coarse planets 1 to 12 round the middles that they offered until 28 December 2026, so these grounds stay the same to the last bit however much the offer learns, and `--cut 240,336` is the usual region as it was before that day.

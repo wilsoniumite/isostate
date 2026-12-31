@@ -1,0 +1,31 @@
+# A country that looks after its people and pays for it out of rents, from its first weeks on.
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "common_land"
+answer = "open"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "hungry"
+answer = "everybody"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "school"
+answer = "free_to_twelve"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "old_age"
+answer = "pension_at_seventy"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "unions"
+answer = "allowed"
+[[edit]]
+day = "1750-02"
+what = "law"
+law = "tax_rent"
+answer = "high"
