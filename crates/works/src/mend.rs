@@ -112,12 +112,15 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     }
 }
 
+/// How worn a part is when so large a share of it is new. One that was replaced whole is new, however long it had been used beyond its time; of many some are, and they are those that were worn out.
+fn worn_after(worn: f32, share: f64) -> f32 { if share >= 1.0 { 0.0 } else { (worn - share as f32).max(0.0) } }
+
 /// The new part is in. The old one is sold for what is in it.
 pub fn finished(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
     if n >= w.mends.len() || w.mends[n].done < 1.0 { return; }
     let mend = w.mends.remove(n);
     let Some(line) = w.lines.get_mut(mend.line) else { return };
-    if let Some(worn) = line.worn.get_mut(mend.part) { *worn = (*worn - mend.share as f32).max(0.0); }
+    if let Some(worn) = line.worn.get_mut(mend.part) { *worn = worn_after(*worn, mend.share); }
     // The new one may be of better stuff than the old.
     if let Some(lasts) = line.lasts.get_mut(mend.part) { *lasts += (mend.years as f32 - *lasts) * mend.share.min(1.0) as f32; }
     let spent: f64 = mend.goods.iter().map(|(g, a)| a * cost::to_have(look, w.town, *g).unwrap_or(0.0)).sum();
@@ -188,4 +191,17 @@ pub fn sell_worn(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let old = std::mem::take(&mut w.old);
     pile(id, w, old.iter().map(|(good, measures)| land::Down { good: *good, measures: *measures, sound: 0.0 }).collect(), tray);
     sell_old(id, w, &old, look, tray);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The lining of a kiln that stood cold for years was worn to 1.4 of its life. The new one is not two fifths worn on its first day.
+    #[test]
+    fn a_part_replaced_whole_is_new() {
+        assert_eq!(worn_after(1.4, 1.0), 0.0);
+        assert_eq!(worn_after(0.95, 1.0), 0.0);
+        assert!((worn_after(0.5, 0.1) - 0.4).abs() < 1e-6);
+    }
 }
