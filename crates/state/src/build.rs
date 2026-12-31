@@ -37,12 +37,6 @@ pub(crate) fn bill(look: &Look, town: TownId, build: BuildId, size: f64) -> Opti
     cost::build_by(look, town, build, size, look.given(&cost::PUBLIC_WAITS))
 }
 
-/// Pounds a year for the crew of a house of this size.
-pub(crate) fn crew_cost(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
-    let hours = look.facts.builds[build].crew.iter();
-    hours.map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
-}
-
 /// Once a year: what is lacking most?
 pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach) {
     let Some(town) = hall.town else { return };
@@ -123,7 +117,8 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             // The pipes for its share of the streets are on the same bill in the mind of
             // whoever decides, though they are laid afterwards.
             let net = pipes.and_then(|p| bill(look, town, p, reach.streets_m * size / enough)).map_or(0.0, |b| by_the_year(look, b.coin) + b.upkeep);
-            let a_year = by_the_year(look, house.coin) + house.upkeep + crew_cost(look, town, build, size) + net;
+            // Whoever minds the house is in its upkeep ([`cost::Bill::upkeep`]).
+            let a_year = by_the_year(look, house.coin) + house.upkeep + net;
             let times = whole_worth * size / enough / a_year.max(1e-9);
             if paid > 0.0 {
                 // The law does not ask whether it pays. The larger need goes first.
