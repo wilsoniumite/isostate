@@ -13,7 +13,7 @@
 use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
 use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
-use crate::house::{Out, RUN};
+use crate::house::{Out, RUN, SEATS};
 use crate::legs::{Homeward, Inn, Leg, PLACES, person_toll, rides};
 use crate::manger::Manger;
 use crate::purses::{Partners, pay_owners, seek_owners};
@@ -42,7 +42,8 @@ pub(crate) struct Carrier {
     /// By kind of way.
     pub fares: Vec<Fare>,
     pub repriced: bool,
-    /// Done in a day, gliding over a month; taken on today; and since the last week's end.
+    /// Done in a day, gliding over a month; taken on today; and since the last week's end. The people of the week are kilometres of seats that stood
+    /// ready on the last market day.
     pub work: Vec<Work>,
     pub today: Vec<Work>,
     pub week: Vec<Work>,
@@ -386,7 +387,6 @@ impl Carrier {
                 if new <= 0.0 && *mean < NOTHING { *mean = 0.0; }
             }
             week.km += t.km;
-            week.loads += t.loads;
             // Where ice has shut a part of its ways, only the rest says how much is carried now.
             let open = 1.0 - common.rests.get(self.town).and_then(|r| r.get(k)).copied().unwrap_or(0.0);
             for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / 30.0 * open).max(now) }; }
@@ -900,8 +900,12 @@ impl Carrier {
         if self.journeys <= 0.0 {
             self.journeys = (heads(look, self.town) * look.given(&FIRST_JOURNEYS)) as f32;
         } else {
-            let all_gone = self.sold >= 0.95 * self.journeys;
-            let seen = if all_gone { self.sold.max(self.journeys) + l.unmet.to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
+            // Only by the seats that were there can he see how many would have gone. Where all of them are taken, or there was no coach yet, or nothing to feed its horses, he
+            // hears of those who went home without. As long as he took that for a week in which nobody wanted to ride, he wished for a fifth less of the first coach or bus
+            // every week that he waited for it, and in the end he ordered none.
+            let ready = self.week.iter_mut().map(|w| std::mem::take(&mut w.people)).sum::<f32>() / look.given(&SPARE_SEATS) as f32;
+            let all_gone = self.sold >= 0.95 * ready;
+            let seen = if all_gone { self.journeys.max(self.sold + l.unmet.to_f64() as f32 * 7.0 / 30.0) } else { self.sold };
             self.journeys += (seen - self.journeys) * look.given(&FOLLOWS) as f32;
         }
         self.sold = 0.0;
@@ -913,6 +917,7 @@ impl Carrier {
         for (k, part) in &ride.on {
             if self.sends(look, *k, true).is_none() { continue; }
             self.today[*k].people += (km * part) as f32;
+            self.week[*k].people += (km * part) as f32;
             for (c, of_it) in self.teams(look, common, *k, true) {
                 let drives = of_it * km * part / c.seats.max(1e-6);
                 for (g, n) in used_up(look, common, store, c, drives, &mut self.owed) { add(&mut takes, g, n); }
@@ -922,7 +927,7 @@ impl Carrier {
         let seats = Amount::from_f64(km);
         let mut gives = vec![(good, seats)];
         gives.extend(from_the_butcher(common, &takes));
-        out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
+        out.tray.book(self.party(), SEATS, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
         let least = Price::from_f64(ride.pays + person_toll(look, common, self.town));
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
@@ -950,11 +955,11 @@ impl Carrier {
         let me = self.party();
         // Each kind of way by itself: for want of a sail no cart stands still.
         for k in 0..self.week.len() {
-            let w = std::mem::take(&mut self.week[k]);
-            let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
+            let km = std::mem::take(&mut self.week[k].km);
+            let Some(c) = self.sends(look, k, false).filter(|_| km > 0.0) else { continue };
             // That went with the boats of another town.
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
-            let drives = w.km as f64 / c.carries_t.max(1e-6);
+            let drives = km as f64 / c.carries_t.max(1e-6);
             let mut takes = Vec::new();
             for (t, part) in self.teams(look, common, k, false) {
                 for (g, n) in used_up(look, common, store, t, part * drives, &mut self.owed) { add(&mut takes, g, n); }
@@ -1028,6 +1033,9 @@ impl Carrier {
         let asks = Partners { me, key: self.key, town: self.town, purse, since: self.since, wants: keeps, gains };
         seek_owners(look, common, &asks, &mut self.asked, out);
     }
+
+    /// How many of the seats meant for today had all they take.
+    pub fn seated(&mut self, share: f64) { for w in &mut self.week { w.people *= share as f32; } }
 
     /// How much of last week's work on one kind of way had all it takes.
     pub fn ran(&mut self, kind: usize, share: f64) {

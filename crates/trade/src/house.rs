@@ -24,6 +24,8 @@ pub(crate) enum Seat {
 /// The tags on a carrier's week, whose answers matter: from here on, one for each kind of way.
 /// Everything below is the number of a trip.
 pub(crate) const RUN: u32 = u32::MAX - 255;
+/// And of the seats that a carrier makes ready.
+pub(crate) const SEATS: u32 = RUN - 1;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct House {
