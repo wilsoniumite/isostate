@@ -1574,7 +1574,7 @@ fn tied_to_market(world: &World, setup: &Setup) -> [usize; 2] {
 fn fed_by_its_fields(world: &World, setup: &Setup) -> Result<f64, String> {
     let food = cost::food_in(&setup.facts);
     let sown: Vec<bool> = setup.facts.goods.iter().map(|(id, _)| setup.facts.crops.iter().any(|(_, c)| c.gives.iter().any(|g| g.0 == id))).collect();
-    let bear: f64 = world.planned().iter().flat_map(|y| &y.makes).filter(|m| sown[m.0.index()]).map(|(g, n)| n * food[g.index()]).sum();
+    let bear: f64 = world.planned().iter().flat_map(|y| &y.makes).filter(|m| sown[m.0.index()]).map(|(g, n)| n.0 * food[g.index()]).sum();
     let people: f64 = world.board().towns_alive().map(|(_, t)| (t.people + t.country) as f64).sum();
     let fed = bear / (people * LEAST_A_HEAD).max(1e-9);
     if fed < 1.0 { return Err(format!("the fields of the first day bear food for {:.0} in 100 of its people", fed * 100.0)); }

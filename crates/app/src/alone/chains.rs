@@ -92,7 +92,7 @@ fn made_foods(world: &World, facts: &Catalogue, food: &[f64]) -> Vec<GoodId> {
     let mut made: BTreeMap<GoodId, f64> = BTreeMap::new();
     for y in world.planned() {
         for w in y.work.iter().filter(|w| !matches!(w.place, WorkPlace::Yard { .. })) {
-            for (g, n) in facts.recipes[w.recipe].makes.iter().take(1) { *made.entry(*g).or_default() += n * w.runs * food[g.index()]; }
+            for (g, n) in facts.recipes[w.recipe].makes.iter().take(1) { *made.entry(*g).or_default() += n * w.runs.0 * food[g.index()]; }
         }
     }
     let mut list: Vec<(GoodId, f64)> = made.into_iter().filter(|x| x.1 > 0.0).collect();
@@ -149,13 +149,13 @@ impl Sums {
         let mut plan: BTreeMap<GoodId, [f64; MANY]> = BTreeMap::new();
         for (y, (_, t)) in world.planned().iter().zip(world.board().towns.iter()) {
             let n = f64::from(t.everybody());
-            for f in &y.folk { for (g, much) in &f.uses { plan.entry(*g).or_default()[EATEN] += much * f.share * n / people; } }
+            for f in &y.folk { for (g, much) in &f.uses { plan.entry(*g).or_default()[EATEN] += much.0 * f.share * n / people; } }
             for w in &y.work {
                 let (takes, makes) = match w.place { WorkPlace::Home => (TO_BENCHES, BENCHES), WorkPlace::Yard { .. } => (TO_BEASTS, FARMS), _ => (TO_WORKS, WORKS) };
-                for (g, x) in &w.takes { plan.entry(*g).or_default()[takes] += x * w.runs / people; }
-                for (g, x) in &facts.recipes[w.recipe].makes { plan.entry(*g).or_default()[makes] += x * w.runs / people; }
+                for (g, x) in &w.takes { plan.entry(*g).or_default()[takes] += x * w.runs.0 / people; }
+                for (g, x) in &facts.recipes[w.recipe].makes { plan.entry(*g).or_default()[makes] += x * w.runs.0 / people; }
             }
-            for (g, x) in &y.makes { plan.entry(*g).or_default()[OWN] += x / people; }
+            for (g, x) in &y.makes { plan.entry(*g).or_default()[OWN] += x.0 / people; }
         }
         for row in plan.values_mut() { row[OWN] = (row[OWN] - row[BENCHES] - row[WORKS] - row[FARMS]).max(0.0); }
         // Oilseed is told by the oil in it, and a beast by its meat.

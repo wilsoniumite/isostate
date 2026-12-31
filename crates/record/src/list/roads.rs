@@ -9,11 +9,11 @@ use ways::Link;
 pub(super) const LIST: &[Measure] = &[
     // Tonnes a year, both ways together and each by itself, from the first end of the way
     // to the second and back. Over the region: past the mean kilometre.
-    Measure::new("traffic", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.tonnes[0] + l.tonnes[1]) as f64 * rate::YEAR)),
-    Measure::new("traffic_forth", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[0] as f64 * rate::YEAR)),
-    Measure::new("traffic_back", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[1] as f64 * rate::YEAR)),
+    Measure::passes("traffic", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| a_day(l.tonnes[0] + l.tonnes[1]))),
+    Measure::passes("traffic_forth", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| a_day(l.tonnes[0]))),
+    Measure::passes("traffic_back", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| a_day(l.tonnes[1]))),
     // Travellers a year, both ways.
-    Measure::new("travellers", Unit::Count, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.people[0] + l.people[1]) as f64 * rate::YEAR)),
+    Measure::passes("travellers", Unit::Count, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| a_day(l.people[0] + l.people[1]))),
     // Load beside what it can carry: 1 is full.
     Measure::new("full", Unit::Share, Links, Scale::Even, Mean, WeighedBy("traffic"), |s, put| {
         for (id, _) in standing(s) { put(At::Link(id), s.ways.full_by(id, &s.board.rates) as f32); }
@@ -37,16 +37,16 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("km_pipes", Unit::Kilometres, Region, Scale::Ratio, Last, Last, |s, put| laid(s, put, |m, _| m == Medium::Pipe)),
     Measure::new("km_wires", Unit::Kilometres, Region, Scale::Ratio, Last, Last, |s, put| laid(s, put, |m, _| m == Medium::Wire)),
     // Tonne-kilometres a year.
-    Measure::new("carried_road", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Road)),
-    Measure::new("carried_canal", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Canal)),
-    Measure::new("carried_river", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::River)),
-    Measure::new("carried_sea", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Sea)),
-    Measure::new("carried_rail", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Rail)),
+    Measure::passes("carried_road", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Road)),
+    Measure::passes("carried_canal", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Canal)),
+    Measure::passes("carried_river", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::River)),
+    Measure::passes("carried_sea", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Sea)),
+    Measure::passes("carried_rail", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| carried(s, put, |m| m == Medium::Rail)),
     // Kilometres travelled in a year, by all travellers together.
-    Measure::new("ridden_road", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Road)),
-    Measure::new("ridden_rail", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Rail)),
-    Measure::new("ridden_water", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| matches!(m, Medium::Canal | Medium::River | Medium::Sea))),
-    Measure::new("ridden_air", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Air)),
+    Measure::passes("ridden_road", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Road)),
+    Measure::passes("ridden_rail", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Rail)),
+    Measure::passes("ridden_water", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| matches!(m, Medium::Canal | Medium::River | Medium::Sea))),
+    Measure::passes("ridden_air", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| ridden(s, put, |m| m == Medium::Air)),
     // Pounds for a tonne and a kilometre, by the cheapest carrier that goes there.
     Measure::new("rate_road", Unit::PoundsATonneKm, Region, Scale::Ratio, Mean, Last, |s, put| rate(s, put, |m| m == Medium::Road)),
     Measure::new("rate_boat", Unit::PoundsATonneKm, Region, Scale::Ratio, Mean, Last, |s, put| rate(s, put, |m| matches!(m, Medium::Canal | Medium::River | Medium::Sea))),
@@ -93,9 +93,11 @@ pub(super) const LIST: &[Measure] = &[
 
 fn standing(s: &Sight) -> impl Iterator<Item = (LinkId, &Link)> + '_ { s.ways.links.iter().filter(|(_, l)| l.closed.is_none()) }
 
-fn links(s: &Sight, put: Put, of: impl Fn(&Link) -> f64) {
-    for (id, l) in standing(s) { put(At::Link(id), of(l) as f32); }
+fn links<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(&Link) -> T) {
+    for (id, l) in standing(s) { put(At::Link(id), of(l).told()); }
 }
+/// The net counts what passes on each way by the day.
+fn a_day(much: f32) -> ByYear<f64> { ByDay::of(much).a_year() }
 
 fn laid(s: &Sight, put: Put, counts: impl Fn(Medium, bool) -> bool) {
     let mut km = 0.0;
@@ -106,15 +108,15 @@ fn laid(s: &Sight, put: Put, counts: impl Fn(Medium, bool) -> bool) {
     put(At::Region, km as f32);
 }
 
-fn over_links(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool, passes: impl Fn(&Link) -> f64) {
-    let mut sum = 0.0;
+fn over_links(s: &Sight, put: Put<ByYear<f32>>, counts: impl Fn(Medium) -> bool, passes: impl Fn(&Link) -> f32) {
+    let mut sum = ByYear::NONE;
     for (_, l) in standing(s) {
-        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += passes(l) * l.to_go_m() / 1000.0 * rate::YEAR; }
+        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += (ByDay::of(passes(l)).to_f64() * l.to_go_m() / 1000.0).a_year(); }
     }
-    put(At::Region, sum as f32);
+    put(At::Region, sum.kept());
 }
-fn carried(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool) { over_links(s, put, counts, |l| (l.tonnes[0] + l.tonnes[1]) as f64); }
-fn ridden(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool) { over_links(s, put, counts, |l| (l.people[0] + l.people[1]) as f64); }
+fn carried(s: &Sight, put: Put<ByYear<f32>>, counts: impl Fn(Medium) -> bool) { over_links(s, put, counts, |l| l.tonnes[0] + l.tonnes[1]); }
+fn ridden(s: &Sight, put: Put<ByYear<f32>>, counts: impl Fn(Medium) -> bool) { over_links(s, put, counts, |l| l.people[0] + l.people[1]); }
 
 /// Only of kinds that lie somewhere: a railway nobody has built carries for no price.
 fn rate(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool) {

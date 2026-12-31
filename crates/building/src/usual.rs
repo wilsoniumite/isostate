@@ -15,8 +15,8 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
         let mean = (b.storeys[0].max(1) as f64 + b.storeys[1].max(b.storeys[0]).max(1) as f64) / 2.0;
         let size = count * storeys.max(1) as f64 / mean * times;
         let Some(one) = wears.entry(build).or_insert_with(|| wear(look, town, build, 1.0, false, look.given(&cost::WAITING))) else { return };
-        for (g, n) in &one.goods { put(&mut out.goods, *g, n * size); }
-        for (t, h) in &one.hours { put(&mut out.hours, *t, h * size); }
+        for (g, n) in &one.goods { put(&mut out.goods, *g, ByYear::of(n * size)); }
+        for (t, h) in &one.hours { put(&mut out.hours, *t, ByYear::of(h * size)); }
     };
     opening
         .towns
@@ -37,8 +37,8 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 let b = &all.builds[k.what];
                 let size = (k.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1].max(b.sizes[0]));
                 let Some(one) = wear(look, town, k.what, size, false, look.given(&cost::PUBLIC_WAITS)) else { continue };
-                for (g, n) in one.goods { put(&mut out.goods, g, n); }
-                for (t, h) in one.hours { put(&mut out.hours, t, h); }
+                for (g, n) in one.goods { put(&mut out.goods, g, ByYear::of(n)); }
+                for (t, h) in one.hours { put(&mut out.hours, t, ByYear::of(h)); }
             }
             out
         })

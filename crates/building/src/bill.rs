@@ -338,7 +338,7 @@ pub fn carried_by(kind: &facts::WayKind, piece: &ways::Piece) -> Option<(BuildId
     }
 }
 
-pub fn put<I: Copy + PartialEq>(list: &mut Vec<(I, f64)>, what: I, n: f64) {
+pub fn put<I: Copy + PartialEq, T: std::ops::AddAssign>(list: &mut Vec<(I, T)>, what: I, n: T) {
     match list.iter_mut().find(|x| x.0 == what) {
         Some(x) => x.1 += n,
         None => list.push((what, n)),

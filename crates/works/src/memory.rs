@@ -789,7 +789,7 @@ impl Accounts {
 // ---------------------------------------------------------------- short lists
 
 /// How much of one thing stands in a short list.
-pub fn of<I: Copy + PartialEq>(list: &[(I, f64)], what: I) -> f64 {
+pub fn of<I: Copy + PartialEq, T: Copy + std::iter::Sum>(list: &[(I, T)], what: I) -> T {
     list.iter().filter(|x| x.0 == what).map(|x| x.1).sum()
 }
 pub fn put<I: Copy + PartialEq>(list: &mut Vec<(I, f64)>, what: I, n: f64) {

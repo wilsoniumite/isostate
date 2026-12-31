@@ -272,7 +272,7 @@ pub(super) fn ways_of_the_country(look: &Look, ways: &mut [Vec<Vec<Way>>], falls
 
 /// What a plant of size 1 wears away in a year, each part made anew by what is cheapest to own.
 /// Whoever minds it is counted with its runs. None for what is no plant.
-pub(super) fn wears(look: &Look, town: TownId, build: BuildId) -> Option<Takes> {
+pub(super) fn wears(look: &Look, town: TownId, build: BuildId) -> Option<Takes<f64>> {
     let b = &look.facts.builds[build];
     if !matches!(b.kind, BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Water | BuildKind::Farm) { return None; }
     let price = |g: GoodId| cost::to_have(look, town, g).unwrap_or(f64::INFINITY);
@@ -347,7 +347,7 @@ impl Plan<'_> {
     /// not of what a yard of its farms takes from nature.
     pub(super) fn could(&self, t: usize, g: usize) -> f64 {
         if self.ways[t][g].iter().any(|w| w.dam.is_none() && !matches!(w.place, Place::Yard(_))) { return f64::INFINITY; }
-        let gives = |y: &(RecipeId, f64)| { let r = &self.look.facts.recipes[y.0]; if r.main().index() == g { y.1 * r.makes[0].1 } else { 0.0 } };
+        let gives = |y: &(RecipeId, ByYear<f64>)| { let r = &self.look.facts.recipes[y.0]; if r.main().index() == g { y.1.0 * r.makes[0].1 } else { 0.0 } };
         self.asks.land[t].yards.iter().map(gives).fold(0.0, f64::max)
     }
 

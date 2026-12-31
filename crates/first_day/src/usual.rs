@@ -108,7 +108,7 @@ struct Plan<'a> {
     /// By good: is it sent from town to town?
     sent: Vec<bool>,
     /// What a plant of size 1 wears away in a year, by town and build.
-    kept: Vec<Vec<Option<Takes>>>,
+    kept: Vec<Vec<Option<Takes<f64>>>>,
     wages: Vec<f64>,
     common: Option<TradeId>,
     field: Option<TradeId>,
@@ -261,7 +261,7 @@ impl OldYear {
         // Nobody lands what nobody buys, so of fish it is asked what the water would give.
         for (g, n) in caught { there[g.index()] = *n; }
         // Of the woods it is asked together how much of what grows is felled for beams and for the fire.
-        let grows: f64 = asks.land.iter().map(|l| l.grows_m3).sum();
+        let grows: f64 = asks.land.iter().map(|l| l.grows_m3.0).sum();
         let wood: Vec<(GoodId, f64)> = asks.land.first().map_or(Vec::new(), |l| l.wood_m3.clone());
         // Beside what the coppices give, which belong to the farms.
         let felled: f64 = wood.iter().map(|(g, m3)| (need(g.index()) - there[g.index()]).max(0.0) * m3).sum();
@@ -280,7 +280,7 @@ impl OldYear {
         let all = |rows: &[Vec<f64>], g: usize| rows.iter().map(|t| t[g]).sum::<f64>();
         let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
         (0..goods).filter(|g| self.can_make[*g] && !self.left_to_burn[*g] && !dug(*g)).filter_map(|g| {
-            let beside = all(&self.beside, g) + asks.land.iter().map(|l| of(&l.gives, GoodId::new(g))).sum::<f64>();
+            let beside = all(&self.beside, g) + asks.land.iter().map(|l| of(&l.gives, GoodId::new(g)).0).sum::<f64>();
             (beside > 0.0).then(|| (GoodId::new(g), all(&self.need, g) / beside))
         }).collect()
     }
@@ -291,7 +291,7 @@ impl OldYear {
         let mut out = vec![0.0; goods];
         for row in self.make.iter().chain(&self.beside) { out.iter_mut().zip(row).for_each(|(a, x)| *a += x); }
         for (g, digs) in self.digs.iter().enumerate() { out[g] += digs.iter().sum::<f64>(); }
-        for (g, n) in asks.land.iter().flat_map(|l| &l.gives) { out[g.index()] += n; }
+        for (g, n) in asks.land.iter().flat_map(|l| &l.gives) { out[g.index()] += n.0; }
         out
     }
 
@@ -316,7 +316,8 @@ impl OldYear {
 
 fn priced(look: &Look, good: GoodId) -> bool { good_line(look, TownId(0), good).price.is_some() }
 
-fn list(row: &[f64]) -> Vec<(GoodId, f64)> { row.iter().enumerate().filter(|g| *g.1 > 0.0).map(|(g, n)| (GoodId::new(g), *n)).collect() }
+fn a_year(row: Vec<f64>) -> Vec<ByYear<f64>> { row.into_iter().map(ByYear::of).collect() }
+fn list(row: &[f64]) -> Vec<(GoodId, ByYear<f64>)> { row.iter().enumerate().filter(|g| *g.1 > 0.0).map(|(g, n)| (GoodId::new(g), ByYear::of(*n))).collect() }
 
 impl<'a> Plan<'a> {
     fn draw(look: &'a Look<'a>, opening: &Opening, asks: &'a YearAsks<'a>, y: &'a mut OldYear) -> Plan<'a> {
@@ -389,7 +390,7 @@ impl<'a> Plan<'a> {
         // Of every pound that is paid for something in the end, so much went to those who worked
         // for it. The rest is rent, and what is asked for waiting.
         let paid = |rows: [&Vec<f64>; 2]| rows.iter().map(|r| r.iter().zip(&self.wages).map(|(h, w)| h * w).sum::<f64>()).sum::<f64>();
-        let kept: f64 = self.asks.upkeep.iter().enumerate().map(|(t, k)| k.goods.iter().map(|(g, n)| n * self.price(t, *g)).sum::<f64>() + k.hours.iter().map(|(k, h)| h * self.wages[k.index()]).sum::<f64>()).sum();
+        let kept: f64 = self.asks.upkeep.iter().enumerate().map(|(t, k)| k.goods.iter().map(|(g, n)| n.0 * self.price(t, *g)).sum::<f64>() + k.hours.iter().map(|(k, h)| h.0 * self.wages[k.index()]).sum::<f64>()).sum();
         // An hour at a bench at home is paid what it is worth between meals, and what is made there is sold at that price.
         // Counted at the wage of a day it would leave nothing over for those who own the ground.
         let common = self.common.map_or(self.look.given(&FIRST_WAGE), |c| self.wages[c.index()]);
@@ -406,9 +407,9 @@ impl<'a> Plan<'a> {
         // But no more of it than is there: a farmer reckons what his ground leaves by the best that he could grow, and in a wide
         // country of poor soils that came to four times what everybody had over, so the landlords ate less than their
         // farmhands.
-        let rents: f64 = self.asks.land.iter().map(|l| l.rent).sum();
+        let rents: f64 = self.asks.land.iter().map(|l| l.rent.0).sum();
         self.y.pays_rent = if rents > 0.0 { (left / rents).min(1.0) } else { 1.0 };
-        let owned: f64 = self.asks.land.iter().map(|l| l.owned).sum::<f64>() * self.y.pays_rent;
+        let owned: f64 = self.asks.land.iter().map(|l| l.owned.0).sum::<f64>() * self.y.pays_rent;
         let owners = (left - owned).max(0.02 * earn);
         self.y.owners += (owners - self.y.owners) * TOWARDS;
         // Hands that are left over in the whole country, beside all there are.
@@ -484,7 +485,7 @@ impl<'a> Plan<'a> {
     }
 
     /// What comes off the land of a town, and what falls off beside other things made there.
-    fn comes(&self, t: usize, g: usize) -> f64 { of(&self.asks.land[t].gives, GoodId::new(g)) + self.y.beside[t][g] }
+    fn comes(&self, t: usize, g: usize) -> f64 { of(&self.asks.land[t].gives, GoodId::new(g)).0 + self.y.beside[t][g] }
 
     /// How much of a good has to be made in each town, and at each of its pits.
     fn made_of(&self, good: GoodId) -> (Vec<f64>, Vec<f64>) {
@@ -554,8 +555,7 @@ impl<'a> Plan<'a> {
                     }
                 }
             }
-            add(&mut row[0], &self.asks.land[t].takes.hours, 1.0);
-            add(&mut row[0], &self.asks.upkeep[t].hours, 1.0);
+            for (t, h) in self.asks.land[t].takes.hours.iter().chain(&self.asks.upkeep[t].hours) { row[0][t.index()] += h.0; }
             for w in &self.y.folk[t] { if let Some(k) = w.keeps { add(&mut row[0], &[k], w.share * self.people[t]); } }
         }
         for (g, digs) in self.y.digs.iter().enumerate() {
@@ -579,7 +579,7 @@ impl<'a> Plan<'a> {
         let comes = self.comes_true();
         let brought: Vec<(GoodId, f64)> = self.made_here().into_iter().enumerate().filter(|(g, part)| *part < 1.0 && self.brings(*g)).map(|(g, part)| (GoodId::new(g), 1.0 - part)).collect();
         // What nobody has nobody has in his house either.
-        let there = |list: Vec<(GoodId, f64)>| list.into_iter().map(|(g, n)| (g, n * comes[g.index()])).filter(|x| x.1 > 0.0).collect::<Vec<_>>();
+        let there = |g: GoodId| comes[g.index()];
         (0..self.towns())
             .map(|t| {
                 let id = TownId::new(t);
@@ -589,7 +589,9 @@ impl<'a> Plan<'a> {
                     .flat_map(|w| if self.field.is_some() && w.trade == self.field { self.farmers_and_hands(t, w) } else { vec![w.clone()] })
                     .map(|w| {
                         let (basket, keeps) = lives_on(self.look, self.asks, id, &w);
-                        FolkYear { rooms: basket.rooms, servants: keeps.map_or(0.0, |k| k.1), lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income, uses: there(basket.uses), stands: there(basket.stands), joined: basket.joined }
+                        let uses = basket.uses.into_iter().map(|(g, n)| (g, n * there(g))).filter(|x| x.1.is_some()).collect();
+                        let stands = basket.stands.into_iter().map(|(g, n)| (g, n * there(g))).filter(|x| x.1 > 0.0).collect();
+                        FolkYear { rooms: basket.rooms, servants: ByYear::of(keeps.map_or(0.0, |k| k.1)), lives: w.lives, trade: w.trade, share: w.share, school: w.school, hours: w.spent, income: w.income.map(ByYear::of), uses, stands, joined: basket.joined }
                     })
                     .collect();
                 let mut work = Vec::new();
@@ -608,7 +610,7 @@ impl<'a> Plan<'a> {
                             },
                             Place::Yard(build) => WorkPlace::Yard { build, size },
                         };
-                        work.push(WorkYear { recipe: way.recipe, place, runs, takes: way.takes.clone(), hours: way.hours.clone() });
+                        work.push(WorkYear { recipe: way.recipe, place, runs: ByYear::of(runs), takes: way.takes.clone(), hours: way.hours.clone() });
                     }
                 }
                 let mut makes = self.y.make[t].clone();
@@ -618,7 +620,7 @@ impl<'a> Plan<'a> {
                         let runs = much / r.makes[0].1;
                         makes[g] += much;
                         let size = runs / r.runs_a_year.max(1e-9) * self.look.given(&FIRST_FULL);
-                        work.push(WorkYear { recipe: pit.recipe, place: WorkPlace::Pit { build: pit.build, size, bed: pit.at.bed, at: pit.at.at }, runs, takes: pit.takes.clone(), hours: pit.hours.clone() });
+                        work.push(WorkYear { recipe: pit.recipe, place: WorkPlace::Pit { build: pit.build, size, bed: pit.at.bed, at: pit.at.at }, runs: ByYear::of(runs), takes: pit.takes.clone(), hours: pit.hours.clone() });
                     }
                 }
                 for (g, much) in makes.iter_mut().enumerate() { *much += self.comes(t, g); }
@@ -635,10 +637,10 @@ impl<'a> Plan<'a> {
                     brought: brought.clone(),
                     folk,
                     work,
-                    wanted,
-                    had,
-                    at_home,
-                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).collect(),
+                    wanted: a_year(wanted),
+                    had: a_year(had),
+                    at_home: a_year(at_home),
+                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).map(|(g, n)| (g, ByYear::of(n))).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     larder,
@@ -647,8 +649,8 @@ impl<'a> Plan<'a> {
                     rent: self.asks.land[t].rent * self.y.pays_rent,
                     pays_rent: self.y.pays_rent,
                     mended: self.asks.mended[t].clone(),
-                    comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), f.3)).collect(),
-                    hauls: hauls[t],
+                    comes: flows.iter().filter(|f| f.2 == t).map(|f| (f.0, TownId::new(f.1), ByYear::of(f.3))).collect(),
+                    hauls: ByYear::of(hauls[t]),
                 }
             })
             .collect()

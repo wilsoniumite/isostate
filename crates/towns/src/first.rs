@@ -87,7 +87,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
 
 fn lay(me: &mut Towns, look: &Look, tray: &mut Tray, s: FirstStreet, town: TownId, belongs: Belongs) {
     let ground = layout::ground_under(look.land, &s.line, s.half_m as f64, s.deep_m as f64, s.plan.sides());
-    let new = NewStreet { town, plan: s.plan, half_m: s.half_m, deep_m: s.deep_m, belongs, saves: s.saves, first: s.houses, ground, price_m2: 0.0, wish: None };
+    let new = NewStreet { town, plan: s.plan, half_m: s.half_m, deep_m: s.deep_m, belongs, saves: s.saves.0, first: s.houses, ground, price_m2: 0.0, wish: None };
     me.lay(tray, Party::Council(town), s.line, new);
 }
 

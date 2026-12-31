@@ -35,7 +35,7 @@ impl Trade {
             let key = key_of(&plan.name).and(at as u64);
             let carrier = trade.new_carrier(look, town, key, Coin::from_f64(people * look.given(&FIRST_CARRIER_COIN)), None, tray);
             // What goes from here to other towns in a usual year, and what goes out to the villages.
-            let between = opening.year.get(at).map_or(0.0, |y| y.hauls);
+            let between = opening.year.get(at).map_or(0.0, |y| y.hauls.0);
             trade.carriers[carrier].always = [between, first_rounds(look, plan.country_people as f64)];
             // A small town has a few merchants who deal in everything between them, a large
             // one has somebody for each family of goods.
@@ -64,7 +64,7 @@ impl Trade {
         let to = TownId::new(at);
         self.common.crowd.grow_to(opening.towns.len());
         for (good, from, a_year) in &opening.year[at].comes {
-            let (good, from, a_week) = (*good, *from, a_year / rate::WEEKS_IN_YEAR);
+            let (good, from, a_week) = (*good, *from, a_year.a_week().0);
             let price = |t: TownId| look.board.wares.row(t)[look.facts.ware(facts::Ware::Good(good)).index()].price.map_or(0.0, Price::to_f64);
             let (fetches, costs) = (price(to), price(from));
             let Some(family) = self.common.families.iter().position(|f| f.goods.contains(&good)) else { continue };

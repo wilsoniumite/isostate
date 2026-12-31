@@ -11,6 +11,7 @@ use crate::lay::*;
 use crate::plot::*;
 use crate::tools::*;
 use crate::town::TownFarm;
+use base::ByMonth;
 use board::{AfieldLine, AtWork, Board, FARM_WORK, Growth, Night, Standing, Stubble, YardLine};
 use facts::FarmWork;
 use rayon::prelude::*;
@@ -91,7 +92,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         line.crops.clear();
         line.left.clear();
         let l = f.lately.get(i).copied().unwrap_or_default();
-        (line.felled, line.cleared, line.stumps) = (l.felled, l.cleared, f.farms[i].stumps);
+        (line.felled, line.cleared, line.stumps) = (ByMonth::of(l.felled), ByMonth::of(l.cleared), f.farms[i].stumps);
         if f.farms[i].gone { return; }
         line.left.extend(l.last.iter().enumerate().filter(|(_, l)| l.ha > 0.01).filter_map(|(n, l)| lay.crops.get(l.crop as usize).map(|c| Stubble { crop: c.id, part: n as u8, ha: l.ha, stood: l.stood, reap: l.reap })));
         let tf = f.towns.get(f.town_of[i] as usize).filter(|t| t.alive);
@@ -114,7 +115,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         sum[0] += f.ground[i][PLOUGH];
         sum[1] += f.lately.get(i).map_or(0.0, |l| l.felled);
     }
-    for (sum, line) in sums.into_iter().zip(board.yards.rows_mut()) { [line.tilled_ha, line.felled_ha] = sum; }
+    for (sum, line) in sums.into_iter().zip(board.yards.rows_mut()) { (line.tilled_ha, line.felled_ha) = (sum[0], ByMonth::of(sum[1])); }
 }
 
 /// So many hours of a job, as if all of them were done by hand, in people and teams: those of the farm

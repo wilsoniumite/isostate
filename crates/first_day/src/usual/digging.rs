@@ -77,7 +77,7 @@ impl OldYear {
     /// What a measure of everything that is dug costs in each town: at the pit from which it comes
     /// there for least, and the cart. So a town far from the coal burns wood, and nobody begins with
     /// a price for it that holds at the pit's mouth only.
-    pub fn dug_for(&self, look: &Look, opening: &Opening, carts: &Takes) -> Vec<Vec<(GoodId, f64)>> {
+    pub fn dug_for(&self, look: &Look, opening: &Opening, carts: &Takes<f64>) -> Vec<Vec<(GoodId, f64)>> {
         let facts = look.facts;
         let cart: f64 = carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum::<f64>() + carts.hours.iter().map(|(k, h)| h * cost::wage(look, TownId(0), *k)).sum::<f64>();
         let pits: Vec<(GoodId, f64, Vec<(Spot, f64)>)> = facts

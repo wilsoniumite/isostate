@@ -93,7 +93,7 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
                 WorkPlace::Plant { build, size } => (build, size, None),
                 WorkPlace::Pit { build, size, bed, at } => {
                     let r = &look.facts.recipes[work.recipe];
-                    let a_year = if opening.beginning.start == board::Start::NewLand { 0.0 } else { work.runs * r.makes[0].1 * mine::tonnes(look, r.main()) };
+                    let a_year = if opening.beginning.start == board::Start::NewLand { 0.0 } else { work.runs.0 * r.makes[0].1 * mine::tonnes(look, r.main()) };
                     let Some(lode) = mine::after_years(look, &old, bed, at, a_year) else { continue };
                     (build, size, Some((Working { open: mine::from_above(look, build), ..lode }, at)))
                 }
@@ -191,7 +191,7 @@ fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Loo
     let key = look.board.towns.get(town).map_or(key_of("old country").and(n as u64), |t| t.key).and(facts.goods[good].key.0).and(r.key.0).and(lode.map_or(0, |l| l.0.bed.0 as u64 + 1));
     let rows = if small { 1 } else { many.min(if later { MOST_ROWS } else { 6 }) };
     // As much work each week as the plan has for all of them.
-    let a_week = work.runs / rate::WEEKS_IN_YEAR / rows as f64;
+    let a_week = work.runs.a_week().0 / rows as f64;
     for k in 0..rows {
         let key = key.and(k as u64);
         if !small && lode.is_none() && let Some(host) = roofs::host(all, users, look, town, recipe) {
@@ -224,7 +224,7 @@ fn place(all: &mut Works, users: &roofs::Users, old: &mine::Workings, look: &Loo
         let made = if quick(&facts.goods[good]) { 0.0 } else { made * w.cover_of(good, look) };
         if let Some(gift) = &mut w.gift { put(&mut gift.goods, good, made); }
         if all.works[id].lode.is_some() {
-            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs / rows as f64, luck, old, look, tray); }
+            if opening.beginning.start != board::Start::NewLand { dug_before(all, id, recipe, work.runs.0 / rows as f64, luck, old, look, tray); }
             all.dug = mine::Workings::of(all, look.land);
         }
         if all.works[id].has_ground() {
@@ -262,7 +262,7 @@ fn dam_of_old(all: &mut Works, look: &Look, n: usize, work: &WorkYear, (build, s
     let falls = look.land.reaches.get(reach).map_or(0.0, |x| cost::dam_kw(look, x, high_m, lake.m3));
     all.works[id].river = Some((reach, falls as f32));
     let paid = cost::build(look, town, build, size).map_or(0.0, |x| x.coin);
-    stand_up(all, id, work.recipe, build, size, 1, paid, None, Some(work.runs / rate::WEEKS_IN_YEAR), look);
+    stand_up(all, id, work.recipe, build, size, 1, paid, None, Some(work.runs.a_week().0), look);
     // Since somebody first knew how.
     let first = look.facts.builds[build].knows.iter().chain(&r.knows).map(|i| look.facts.ideas[*i].year).max().unwrap_or(calendar::FIRST_YEAR);
     let luck = look.chance.who(key).why("how old it is on the first day");

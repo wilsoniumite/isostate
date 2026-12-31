@@ -56,7 +56,7 @@ pub(crate) fn trades(f: &Fields, look: &Look, opening: &board::Opening, tray: &m
         for (good, a_year) in &year.land {
             let ware = look.facts.ware(Ware::Good(*good));
             let Some(price) = look.board.wares[(town, ware)].price else { continue };
-            let amount = Amount::from_f64(a_year / 12.0);
+            let amount = Amount::from_f64(a_year.a_month().0);
             if amount.is_some() { tray.ask(town, ware, Ask { who: Party::Farms(town), purse, store: Some(store), amount, least: price, each: None, what: None }); }
         }
     }

@@ -185,7 +185,7 @@ fn differ(a: &[f64], b: &[f64]) -> f64 {
 }
 
 /// What each part says of a usual year, at one set of prices.
-struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, mended: Vec<board::Takes>, carts: board::Takes }
+struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, mended: Vec<board::Takes>, carts: board::Takes<f64> }
 
 impl Asks {
     fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, mended: &self.mended, carts: &self.carts } }
@@ -378,7 +378,7 @@ impl Eve<'_> {
             // the ground for a quarry came to 250 million.
             if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground); }
             if tried == 0 { continue; }
-            let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n * on_table[g.index()]).sum()).collect();
+            let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n.0 * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
             let eaten: Vec<f64> = opening.towns.iter().map(|t| (t.people + t.country_people) as f64 * eats).collect();
             lately.push(if worth > 0.0 { lacks / worth } else { 0.0 });
@@ -451,8 +451,8 @@ impl Eve<'_> {
         let carts = trade::usual_carts(&look);
         for (all, town) in upkeep.iter_mut().zip(&opening.towns) {
             let km = trade::usual_rounds(&look, town.country_people as f64);
-            all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, n * km)));
-            all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, n * km)));
+            all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, ByYear::of(n * km))));
+            all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, ByYear::of(n * km))));
         }
         Asks { folk, land, upkeep, mended, carts }
     }
@@ -561,7 +561,7 @@ impl Eve<'_> {
     /// plan as it stands.
     fn who_goes_to_town(&self, opening: &Opening) -> (f64, Vec<f64>) {
         let field = self.facts.trade("farmhand");
-        let of = |hours: &[f64]| field.and_then(|k| hours.get(k.index())).copied().unwrap_or(0.0);
+        let of = |hours: &[ByYear<f64>]| field.and_then(|k| hours.get(k.index())).map_or(0.0, |h| h.0);
         let (mut needed, mut had, mut there, mut all) = (0.0, 0.0, 0.0, 0.0);
         for (t, year) in opening.towns.iter().zip(&opening.year) {
             let people = (t.people + t.country_people) as f64;
@@ -577,7 +577,7 @@ impl Eve<'_> {
         // What one of the people of a pit town works in a year for hire, children and old people counted
         // in.
         let each = self.givens.get(&cost::YEAR_HOURS) / self.givens.get(&towns::HEADS_A_HAND);
-        let digs = |y: &board::TownYear| y.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Pit { .. })).map(|w| w.runs * w.hours.iter().map(|h| h.1).sum::<f64>()).sum::<f64>() / each.max(1.0);
+        let digs = |y: &board::TownYear| y.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Pit { .. })).map(|w| w.runs.0 * w.hours.iter().map(|h| h.1).sum::<f64>()).sum::<f64>() / each.max(1.0);
         (1.0 - country, opening.year.iter().map(digs).collect())
     }
 

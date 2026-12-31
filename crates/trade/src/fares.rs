@@ -339,7 +339,7 @@ pub(crate) fn first_rounds(look: &Look, villagers: f64) -> f64 { villagers * loo
 /// What one tonne takes for each kilometre on the roads that carts have worn, at the first prices:
 /// what is worn out and burnt, and the hours of the hands. They are paid for the days on which
 /// they wait for a load as well.
-pub(crate) fn usual_carts(look: &Look) -> Takes {
+pub(crate) fn usual_carts(look: &Look) -> Takes<f64> {
     let hour = look.given(&cost::given::FIRST_WAGE);
     // Such a plan knows horses alone.
     let manger = Manger::default();

@@ -374,8 +374,8 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
 
     if camera.fields {
         who_is_there(stage, &eye);
-        for (what, of) in [("felled", (|l| l.felled) as fn(&board::AfieldLine) -> f32), ("made into fields", |l| l.cleared)] {
-            if let Some((t, l)) = sight.board.afield.iter().max_by(|a, b| of(a.1).total_cmp(&of(b.1))).filter(|t| of(t.1) > 0.0) {
+        for (what, of) in [("felled", (|l| l.felled) as fn(&board::AfieldLine) -> ByMonth<f32>), ("made into fields", |l| l.cleared)] {
+            if let Some((t, l)) = sight.board.afield.iter().max_by(|a, b| of(a.1).total_cmp(&of(b.1))).filter(|t| of(t.1).is_some()) {
                 let (x, y) = sight.land.tracts[t].middle.km();
                 eprintln!("   most ground was {what} lately at {x:.2},{y:.2}: {:.2} ha in a month", of(l));
             }

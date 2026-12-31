@@ -23,12 +23,12 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
         .enumerate()
         .map(|(n, first)| {
             let mut out = Takes::default();
-            let mut goods: Vec<(GoodId, f64)> = Vec::new();
+            let mut goods: Vec<(GoodId, ByYear<f64>)> = Vec::new();
             let mut put = |trade: Option<TradeId>, hours: f64| {
                 let Some(trade) = trade.filter(|_| hours > 0.0) else { return };
                 match out.hours.iter_mut().find(|h| h.0 == trade) {
-                    Some(h) => h.1 += hours,
-                    None => out.hours.push((trade, hours)),
+                    Some(h) => h.1 += ByYear::of(hours),
+                    None => out.hours.push((trade, ByYear::of(hours))),
                 }
             };
             if opening.beginning.start == Start::NewLand || first.what != Market::Town { return out; }
@@ -49,7 +49,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 let Some((id, run)) = crate::chores::way_known(look, TownId::new(n), p.what).and_then(|r| Some((r, crate::chores::one_run(look, TownId::new(n), r)?))) else { continue };
                 let runs = all.recipes[id].runs_a_year * p.size * look.given(&USUALLY_FULL);
                 for (t, h) in &run.hands { put(Some(*t), h * runs); }
-                for (g, a) in &run.takes { goods.push((*g, a * runs)); }
+                for (g, a) in &run.takes { goods.push((*g, ByYear::of(a * runs))); }
             }
             let of_size = |key: &str, rooms: f64, put: &mut dyn FnMut(Option<TradeId>, f64)| {
                 let Some(build) = SERVICES.iter().find(|s| s.key == key).and_then(|s| all.build(s.build)) else { return };

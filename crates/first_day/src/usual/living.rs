@@ -92,14 +92,14 @@ impl Plan<'_> {
                     w.keeps = keeps;
                     (w.worth, w.rest, w.dangers) = (basket.worth, basket.rest, basket.dangers);
                     if let Some((k, hours)) = keeps { sold += hours * cost::wage(look, id, k) * w.share * people[t]; }
-                    let mut paid = if w.owns() { 0.0 } else { basket.rent };
-                    for (g, n) in basket.uses {
+                    let mut paid = if w.owns() { 0.0 } else { basket.rent.0 };
+                    for (g, n) in basket.uses.into_iter().map(|(g, n)| (g, n.0)) {
                         row[g.index()] += n * w.share * people[t];
                         paid += n * good_line(look, id, g).price.map_or(0.0, Price::to_f64) * if first { 1.0 } else { comes[g.index()] };
                     }
                     sold += paid * w.share * people[t];
                 }
-                for (g, n) in asks.land[t].takes.goods.iter().chain(&asks.upkeep[t].goods) { row[g.index()] += n; }
+                for (g, n) in asks.land[t].takes.goods.iter().chain(&asks.upkeep[t].goods) { row[g.index()] += n.0; }
                 (row, sold)
             })
             .collect();
@@ -187,7 +187,7 @@ impl Plan<'_> {
                     let spins = if self.field == Some(k) { evenings.min((h.own - away - home).max(0.0)) } else { 0.0 };
                     out.bench += spins;
                     // What their own ground leaves is theirs.
-                    let left = if self.field == Some(k) { asks.land[t].owned * self.y.pays_rent / (w.share * n).max(1e-9) } else { 0.0 };
+                    let left = if self.field == Some(k) { asks.land[t].owned.0 * self.y.pays_rent / (w.share * n).max(1e-9) } else { 0.0 };
                     let bench = if away + home > 0.0 { home / (away + home) } else { 0.0 };
                     income = [income[0] + (h.own * (1.0 - bench) - spins).max(0.0) * self.wages[k.index()], income[1] + h.own * bench * at_home(k.index()) + spins * home_pays, left];
                 }

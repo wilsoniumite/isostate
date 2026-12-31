@@ -247,7 +247,7 @@ fn left_by(all: &Catalogue, crop: CropId) -> Option<FarmWork> {
 }
 
 /// Is anybody felling on a tract, so that it can be seen?
-pub(crate) fn is_felled(sight: &Sight, tract: TractId) -> bool { sight.board.afield.get(tract).is_some_and(|l| l.felled > 0.02) }
+pub(crate) fn is_felled(sight: &Sight, tract: TractId) -> bool { sight.board.afield.get(tract).is_some_and(|l| l.felled.0 > 0.02) }
 
 /// Where the woodcutters of a tract are, if there are any, and the shepherd. Gives back the clearing
 /// round the first of them.
@@ -723,7 +723,7 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
     for acre in &laid.acres {
         let Some(Some(year)) = years.get(&acre.tract) else { continue };
         let snow = snow(acre.tract);
-        crew.won(acre, year.line.cleared, year.line.stumps);
+        crew.won(acre, year.line.cleared.0, year.line.stumps);
         let here = match acre.what { Use::Plough => year.plough(acre.place), Use::Meadow => year.meadow(acre.place), _ => continue };
         let Some(here) = here.filter(|h| h.sown > 0.0 || !matches!(h.growth, Growth::Growing | Growth::Ripe)) else {
             // It rests, and whatever grazes here goes over it. A third of a pasture's grass grows on it.
@@ -764,7 +764,7 @@ pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<Tra
         match p {
             Post::Felling { tract, at, key } => {
                 let (Some(yard), Some(l)) = (yard_of(*tract), board.afield.get(*tract)) else { continue };
-                if l.felled > 0.01 { crew.fells(*at, *key, *tract, yard.felling.hands * l.felled / yard.felled_ha.max(l.felled), when.day); }
+                if l.felled.0 > 0.01 { crew.fells(*at, *key, *tract, yard.felling.hands * l.felled.0 / yard.felled_ha.max(l.felled).0, when.day); }
             }
             Post::Flock { tract, at, key, herd } => {
                 if snow(*tract) > 0.4 || !board.tracts.get(*tract).is_some_and(|l| l.herds.iter().any(|h| h.0 == *herd && h.1 >= A_FLOCK)) { continue; }

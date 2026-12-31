@@ -122,7 +122,7 @@ impl Knowing {
             }
         }
         if opening.beginning.is_later() { k.as_it_spread(look, opening); }
-        for (to, year) in opening.year.iter().enumerate() { k.went.extend(year.comes.iter().map(|(good, from, much)| (*from, TownId::new(to), *good, (much / 12.0) as f32))); }
+        for (to, year) in opening.year.iter().enumerate() { k.went.extend(year.comes.iter().map(|(good, from, much)| (*from, TownId::new(to), *good, much.a_month().0 as f32))); }
         below::first_day(&mut k, look, opening);
         effects::region(&mut k, look, true);
         for t in (0..opening.towns.len()).map(TownId::new) { effects::town(&mut k, look, t); }

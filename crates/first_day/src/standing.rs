@@ -57,14 +57,14 @@ impl Eve<'_> {
         for (t, year) in opening.year.iter().enumerate() {
             let town = TownId::new(t);
             let heads = opening.towns.get(t).map_or(0.0, |f| (f.people + f.country_people) as f64);
-            let row = |list: &[(GoodId, f64)]| { let mut out = vec![0.0f64; goods]; for (g, n) in list { out[g.index()] += n / rate::WEEKS_IN_YEAR; } out };
+            let row = |list: &[(GoodId, ByYear<f64>)]| { let mut out = vec![0.0f64; goods]; for (g, n) in list { out[g.index()] += n.a_week().0; } out };
             let (uses, makes) = (row(&year.uses), row(&year.makes));
             let came = row(&year.comes.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>());
             let mut went = vec![0.0f64; goods];
-            for other in &opening.year { for (g, from, n) in &other.comes { if *from == town { went[g.index()] += n / rate::WEEKS_IN_YEAR; } } }
+            for other in &opening.year { for (g, from, n) in &other.comes { if *from == town { went[g.index()] += n.a_week().0; } } }
             // Those who have ground enough to live from.
             let mut own = vec![0.0f64; goods];
-            for f in year.folk.iter().filter(|f| f.lives == board::LivesOn::Land && f.trade.is_none()) { for (g, n) in &f.uses { own[g.index()] += n * f.share * heads / rate::WEEKS_IN_YEAR; } }
+            for f in year.folk.iter().filter(|f| f.lives == board::LivesOn::Land && f.trade.is_none()) { for (g, n) in &f.uses { own[g.index()] += (*n * f.share * heads).a_week().0; } }
             let off_the_land: Vec<bool> = { let mut out = vec![false; goods]; for (g, _) in &year.land { out[g.index()] = true; } out };
             for g in 0..goods {
                 if uses[g] <= 0.0 && makes[g] <= 0.0 { continue; }

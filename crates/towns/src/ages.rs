@@ -179,7 +179,7 @@ impl Ages<'_> {
             .into_iter()
             .zip(t.rows)
             .filter(|(l, r)| !r.houses.is_empty() || r.plan == StreetPlan::Market || (r.plan == StreetPlan::OldRoad && l.around.lo.far(self_at) < reach_m))
-            .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: r.saves as f32, laid: r.laid, houses: r.houses })
+            .map(|(l, r)| FirstStreet { line: l.line, plan: r.plan, half_m: l.half_m as f32, deep_m: l.deep_m as f32, saves: ByYear::of(r.saves as f32), laid: r.laid, houses: r.houses })
             .collect();
         // Nobody keeps up a bridge to where no house was built after all.
         const BESIDE_IT_M: f64 = 40.0;

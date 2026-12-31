@@ -36,7 +36,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Fields {
     }
     let mut c = Country::draw(look, opening);
     let mut wanted = vec![0.0; look.facts.goods.len()];
-    for (g, n) in opening.year.iter().flat_map(|y| &y.land) { wanted[g.index()] += n; }
+    for (g, n) in opening.year.iter().flat_map(|y| &y.land) { wanted[g.index()] += n.0; }
     // Without a plan nobody has found out yet what the old fields hold.
     if opening.holds.is_empty() && !c.new_land { for _ in 0..SOILS_ASKED { c.asked(look, 1, &wanted, |_, _| ()); } }
     c.look_round(look);
@@ -524,7 +524,7 @@ impl Country {
             for (all, one) in sum.0.iter_mut().zip(gives) { *all += one * every as f64; }
             for (good, n) in used { sum.1[good.index()] += n * every as f64; }
             sum.2 += hands * every as f64;
-            out[town].rent += rent * every as f64;
+            out[town].rent += ByYear::of(rent * every as f64);
         }
         // What grows on the waste and in the woods, whether or not anybody fells it, and pounds to cart a tonne of it to town.
         let mut grows = vec![0.0f64; out.len()];
@@ -543,19 +543,19 @@ impl Country {
         let by_cart = |k: Option<u16>, hours: f64| (k, hours + k.map_or(0.0, |k| cart * look.facts.goods[lay.goods[k as usize]].weight_t));
         let felled = [by_cart(lay.ids.timber, look.given(&FELL_HOURS)), by_cart(lay.ids.firewood, look.given(&CORD_HOURS)), by_cart(lay.ids.bark, look.given(&CORD_HOURS))];
         let catch = self.catch(look);
-        let yards: Vec<Vec<(RecipeId, f64)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, catch[t] / (y.gives[0].1 as f64).max(1e-6))).collect()).collect();
+        let yards: Vec<Vec<(RecipeId, ByYear<f64>)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, ByYear::of(catch[t] / (y.gives[0].1 as f64).max(1e-6)))).collect()).collect();
         for (((((year, (gives, used, hands)), yards), own), tf), grows) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns).zip(grows) {
-            year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], n)).collect();
+            year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], ByYear::of(n))).collect();
             year.takes = Takes {
-                goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), n)).collect(),
-                hours: farmhand.map(|t| (t, hands)).into_iter().collect(),
+                goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), ByYear::of(n))).collect(),
+                hours: farmhand.map(|t| (t, ByYear::of(hands))).into_iter().collect(),
             };
             year.yards = yards;
-            year.grows_m3 = grows;
+            year.grows_m3 = ByYear::of(grows);
             year.own = own[1] / own[0].max(1e-9);
             // Laid out as in life: of what families hold so large a part is let to them ([`crate::held`]).
             year.owned = year.rent * year.own * (1.0 - tf.let_share as f64);
-            year.lies.leaves = year.rent / year.lies.farmed().max(1e-6);
+            year.lies.leaves = year.rent.0 / year.lies.farmed().max(1e-6);
             year.lies.lent = tf.winters.lent as f64;
             year.felled = felled.iter().filter_map(|(k, hours)| Some((lay.goods[(*k)? as usize], *hours))).collect();
             year.wood_m3 = [(lay.ids.timber, 1.0), (lay.ids.firewood, 1.0 / choose::WOOD_T_M3 as f64)].iter().filter_map(|(k, m3)| Some((lay.goods[(*k)? as usize], *m3))).collect();
@@ -947,12 +947,12 @@ fn knows_its_town(lay: &Lay, tf: &mut TownFarm, town: TownId, years: &[TownYear]
     let mut brings = vec![0.0f64; lay.goods.len()];
     for (y, sign) in years.iter().enumerate().map(|(t, y)| (y, if t == town.index() { 1.0 } else { -1.0 })) {
         for (good, _, much) in y.comes.iter().filter(|c| sign > 0.0 || c.1 == town) {
-            if let Some(k) = lay.good(*good) { brings[k as usize] += sign * much; }
+            if let Some(k) = lay.good(*good) { brings[k as usize] += sign * much.0; }
         }
     }
     for (good, much) in &year.uses {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
-        (tf.goes[k], tf.carts[k]) = (much.max(much - brings[k]) as f32, brings[k] as f32);
+        (tf.goes[k], tf.carts[k]) = (much.0.max(much.0 - brings[k]) as f32, brings[k] as f32);
     }
 }
 
@@ -1046,7 +1046,7 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
     let mut taken = Load::default();
     // Of what others send to this town the larders were filled out of their barns.
     let ours = |good: GoodId| year.map_or(1.0, |y| {
-        let of = |list: &[(GoodId, f64)]| list.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
+        let of = |list: &[(GoodId, ByYear<f64>)]| list.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1.0);
         (of(&y.makes) / of(&y.uses).max(1e-9)).min(1.0)
     });
     for (good, each) in year.into_iter().flat_map(|y| &y.larder) {
@@ -1142,6 +1142,6 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
     let hired: f64 = year.into_iter().flat_map(|y| &y.folk).filter(|w| w.lives == board::LivesOn::Land && w.trade.is_some()).map(|w| w.hours.land * w.share).sum::<f64>() * people as f64;
     let wages = hired * tf.wage as f64 * look.given(&FIRST_COIN);
     // Where nobody holds of a landlord there is no quarter day.
-    let rents = if new_land { 0.0 } else { year.map_or(0.0, |y| y.rent) / 4.0 };
+    let rents = if new_land { 0.0 } else { year.map_or(0.0, |y| y.rent.0) / 4.0 };
     tf.first = Some(First { coin: (wages + rents) as f32, stores: stores.0 });
 }

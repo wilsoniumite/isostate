@@ -33,11 +33,11 @@ impl Users {
         let goods = look.facts.goods.len();
         let mut u = Users { by_plant: vec![Vec::new(); goods], all: vec![0.0; goods] };
         for year in &opening.year {
-            for (g, n) in &year.uses { u.all[g.index()] += n; }
+            for (g, n) in &year.uses { u.all[g.index()] += n.0; }
             for w in year.work.iter().filter(|w| matches!(w.place, board::WorkPlace::Plant { .. })) {
                 for (g, n) in &w.takes {
                     let list = &mut u.by_plant[g.index()];
-                    match list.iter_mut().find(|x| x.0 == w.recipe) { Some(x) => x.1 += n * w.runs, None => list.push((w.recipe, n * w.runs)) }
+                    match list.iter_mut().find(|x| x.0 == w.recipe) { Some(x) => x.1 += n * w.runs.0, None => list.push((w.recipe, n * w.runs.0)) }
                 }
             }
         }

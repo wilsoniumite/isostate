@@ -176,7 +176,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let heads = g.heads() as f64;
         // What it lives on until it has seen a few weeks of its own.
         let third = match kind.lives { LivesOn::Property => RENTS, LivesOn::Savings => RELIEF, _ => SHARES };
-        for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (third, way.folk.income[2])] { g.sums.income[kind] = (pounds * heads) as f32; }
+        for (kind, pounds) in [(WAGES, way.folk.income[0]), (SALES, way.folk.income[1]), (third, way.folk.income[2])] { g.sums.income[kind] = (pounds.0 * heads) as f32; }
         g.coming.first = Some(Coin::from_f64(heads * ctx.given(&FIRST_COIN) * way.rich));
         for (n, gate) in ctx.kit.gates.iter().enumerate() {
             if let crate::kit::Gate::Joined(h) = gate { g.habits.gates[n] = way.folk.joined.iter().find(|j| j.0 == ctx.kit.goods[*h as usize].good).map_or(0.0, |j| j.1) as f32; }
@@ -189,7 +189,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
         let full = ctx.look.chance.who(key).why("how full the larder is").between(1.0 - differ, 1.0 + differ);
         g.coming.given = way.folk.stands.iter().map(|(good, n)| (*good, Amount::from_f64(n * heads))).filter(|x| x.1.is_some()).collect();
         let mut lies: Vec<(GoodId, f64)> = laid_in(&ctx.look, ctx.kit, town.id, &way.folk.uses, new_land).into_iter().map(|(g, [trip, kept])| (g, trip + kept)).collect();
-        for (good, n) in &mut lies { if let Some(b) = year.brought.iter().find(|b| b.0 == *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1 * b.1)); } }
+        for (good, n) in &mut lies { if let Some(b) = year.brought.iter().find(|b| b.0 == *good) { *n = n.max(way.folk.uses.iter().find(|u| u.0 == *good).map_or(0.0, |u| u.1.0 * b.1)); } }
         g.coming.given.extend(lies.into_iter().map(|(good, n)| (good, Amount::from_f64(n * heads * full))).filter(|x| x.1.is_some()));
         // Counted and reckoned on days of their own from the first weeks on.
         let ago = |why: &str, every: f64| ctx.day - (ctx.look.chance.who(key).why(why).unit() * every) as i32;
@@ -209,7 +209,7 @@ fn settle(ctx: &Ctx, first: &FirstTown, year: &TownYear, ages: &[f64], town: &mu
 /// first. What the others can do goes to the trades that want more of it than live by it.
 pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray) {
     let quick: Vec<usize> = (0..ctx.kit.trades.len()).filter(|t| ctx.kit.trades[*t].quick).collect();
-    let mut open: Vec<f64> = quick.iter().map(|t| year.wanted.get(*t).copied().unwrap_or(0.0) / cost::WORK_DAYS).collect();
+    let mut open: Vec<f64> = quick.iter().map(|t| year.wanted.get(*t).map_or(0.0, |h| h.0) / cost::WORK_DAYS).collect();
     let bench = |g: &Group| crate::working::at_bench(g).0;
     // What their own ground asks for in these weeks they have looked over like every week.
     let ground = |g: &Group| g.on_ground()[1];
@@ -222,13 +222,13 @@ pub(crate) fn for_hire(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut T
     }
     for g in &mut town.groups {
         // Where most is still wanted; where nothing is, where most of it is.
-        let most = |n: &usize| (open[*n].max(0.0), year.wanted.get(quick[*n]).copied().unwrap_or(0.0));
+        let most = |n: &usize| (open[*n].max(0.0), year.wanted.get(quick[*n]).map_or(0.0, |h| h.0));
         if let Some(n) = (0..quick.len()).max_by(|a, b| { let (a2, b2) = (most(a), most(b)); a2.0.total_cmp(&b2.0).then(a2.1.total_cmp(&b2.1)).then(b.cmp(a)) }) {
             g.habits.other = Some(TradeId::new(quick[n]));
             open[n] -= g.sums.able.other as f64;
         }
-        if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade && f.servants > 0.0) {
-            crate::servants::as_ever(ctx, town.id, g, folk.servants * g.heads() as f64 / cost::WORK_DAYS, tray);
+        if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade && f.servants.is_some()) {
+            crate::servants::as_ever(ctx, town.id, g, folk.servants.0 * g.heads() as f64 / cost::WORK_DAYS, tray);
         }
         let Some(purse) = g.purse else { continue };
         let taken = bench(g) + ground(g);
@@ -379,7 +379,7 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
         .map(|w| {
             let r = &ctx.look.facts.recipes[w.recipe];
             let practised: f64 = w.hours.iter().map(|h| h.1).sum();
-            AtHome { recipe: w.recipe, trade: making::whose(r), hours: w.runs * practised / weeks, practised: r.hours.iter().map(|h| h.hours).sum::<f64>().max(1e-9) }
+            AtHome { recipe: w.recipe, trade: making::whose(r), hours: w.runs.0 * practised / weeks, practised: r.hours.iter().map(|h| h.hours).sum::<f64>().max(1e-9) }
         })
         .collect();
     open.sort_by(|a, b| b.hours.total_cmp(&a.hours).then(a.recipe.cmp(&b.recipe)));
@@ -468,7 +468,7 @@ fn who_goes(look: &Look, all: &[f64]) -> Vec<f64> {
 /// were born, the youngest first.
 fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) -> Vec<Way<'a>> {
     let all: f64 = decades.iter().map(|d| d.1 as f64).sum::<f64>().max(1.0);
-    let mean = year.folk.iter().map(|f| f.share * f.income.iter().sum::<f64>()).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
+    let mean = year.folk.iter().map(|f| f.share * f.income.iter().map(|x| x.0).sum::<f64>()).sum::<f64>() / year.folk.iter().map(|f| f.share).sum::<f64>().max(1e-9);
     // Those at an age to work, from whom the few of a rare trade are taken.
     let least = ctx.given(&FEW) * 1.5;
     // The only doctor of a town is a man of forty and not one of seventy-five, or there is none two years later.
@@ -496,14 +496,14 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
             let ends = some.iter().map(|d| d.0);
             ((ends.clone().min().unwrap_or(i16::MIN), ends.max().unwrap_or(i16::MAX)), heads / there.max(1.0))
         };
-        out.push(Way { folk, born, share, rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) });
+        out.push(Way { folk, born, share, rich: folk.income.iter().map(|x| x.0).sum::<f64>() / mean.max(1e-9) });
     }
     // Those at rest are the old: of each decade so many beside those who work as have stopped by that age.
     if let Some(folk) = year.folk.iter().find(|f| f.lives == LivesOn::Savings && f.share > 0.0) {
         for (born, _) in decades {
             let part = crate::learning::rests_by(ctx, town, ctx.now - *born as f64 - BORN_WITHIN as f64 / 2.0).min(0.99);
             let others: f64 = out.iter().filter(|w: &&Way| !matches!(w.folk.lives, LivesOn::Savings | LivesOn::Property | LivesOn::Business) && (w.born.0..=w.born.1).contains(born)).map(|w| w.share).sum();
-            if part > 0.0 && others > 0.0 { out.push(Way { folk, born: (*born, *born), share: others * part / (1.0 - part), rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) }); }
+            if part > 0.0 && others > 0.0 { out.push(Way { folk, born: (*born, *born), share: others * part / (1.0 - part), rich: folk.income.iter().map(|x| x.0).sum::<f64>() / mean.max(1e-9) }); }
         }
     }
     out
@@ -514,13 +514,14 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
 /// ([`crate::shelf::every`]); and beyond that what a household keeps at other times ([`crate::stores`]) that has only
 /// heard of shortages. What is eaten within days is bought when it is wanted.
 /// Those who begin on new land have their food with them ([`larder`]).
-pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)], new_land: bool) -> Vec<(GoodId, [f64; 2])> {
+pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, ByYear<f64>)], new_land: bool) -> Vec<(GoodId, [f64; 2])> {
     let bill = Bill::of(look, kit, town, uses);
-    let one = |(good, a_year): &(GoodId, f64)| {
+    let one = |(good, a_year): &(GoodId, ByYear<f64>)| {
+        let a_year = a_year.0;
         let k = &kit.goods[kit.place(*good)?];
         let food = kit.food.is_some_and(|w| k.serves.iter().any(|s| s.0 == w));
         if food && new_land { return None; }
-        let kept = bill.keeps(*good, k, *a_year)?;
+        let kept = bill.keeps(*good, k, a_year)?;
         // On the middle it is half way between two journeys, with the week of the journey still to go.
         let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * bill.price(*good) / bill.all));
         Some((*good, [a_year * trip / rate::WEEKS_IN_YEAR, kept]))
@@ -530,10 +531,10 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
 
 /// What of all that a household keeps against a bad year goes bad in a year, and is bought again. It is all that the reserve of an old country takes
 /// of its fields: what is laid in was laid in long ago.
-pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
+pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, ByYear<f64>)]) -> Vec<(GoodId, ByYear<f64>)> {
     let bill = Bill::of(look, kit, town, uses);
-    let rots = uses.iter().map(|(g, n)| (*g, *n, look.facts.goods[*g].spoils_a_day)).filter(|x| x.2 > 0.0);
-    rots.filter_map(|(g, n, a_day)| Some((g, bill.keeps(g, &kit.goods[kit.place(g)?], n)? * a_day * rate::YEAR))).filter(|x| x.1 > 0.0).collect()
+    let rots = uses.iter().map(|(g, n)| (*g, n.0, look.facts.goods[*g].spoils_a_day)).filter(|x| x.2 > 0.0);
+    rots.filter_map(|(g, n, a_day)| Some((g, ByDay::of(bill.keeps(g, &kit.goods[kit.place(g)?], n)? * a_day).a_year()))).filter(|x| x.1.is_some()).collect()
 }
 
 
@@ -541,10 +542,10 @@ pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f6
 struct Bill<'a> { look: &'a Look<'a>, kit: &'a Kit, town: TownId, wants: Vec<f64>, all: f64 }
 
 impl<'a> Bill<'a> {
-    fn of(look: &'a Look<'a>, kit: &'a Kit, town: TownId, uses: &[(GoodId, f64)]) -> Bill<'a> {
+    fn of(look: &'a Look<'a>, kit: &'a Kit, town: TownId, uses: &[(GoodId, ByYear<f64>)]) -> Bill<'a> {
         let mut me = Bill { look, kit, town, wants: vec![0.0; kit.wants.len()], all: 0.0 };
         for (good, a_year) in uses {
-            let bill = a_year * me.price(*good);
+            let bill = a_year.0 * me.price(*good);
             me.all += bill;
             if let Some(w) = kit.place(*good).and_then(|h| Self::want(&kit.goods[h])) { me.wants[w] += bill; }
         }

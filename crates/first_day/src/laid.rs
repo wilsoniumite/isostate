@@ -84,7 +84,7 @@ impl Eve<'_> {
             let to = TownId::new(t);
             for (good, from, much) in &year.comes {
                 let g = &self.facts.goods[*good];
-                let (tonnes, coin) = (much * g.weight_t, much * self.board.wares[(to, self.facts.find.good_ware[*good])].price.map_or(0.0, Price::to_f64));
+                let (tonnes, coin) = (much.0 * g.weight_t, much.0 * self.board.wares[(to, self.facts.find.good_ware[*good])].price.map_or(0.0, Price::to_f64));
                 went.push(Went { a: to.min(*from), b: to.max(*from), good: *good, tonnes: ByYear::of(tonnes as f32), coin: ByYear::of(coin as f32) });
             }
         }

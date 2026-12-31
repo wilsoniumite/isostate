@@ -333,8 +333,8 @@ impl Menders {
     pub fn as_ever(&mut self, look: &Look, year: &board::Takes, tray: &mut Tray) {
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
         let part = look.given(&given::MENDERS_WEEKS).max(1.0) / 52.0;
-        let goods: Vec<Part<GoodId>> = year.goods.iter().filter_map(|(g, n)| Some(Part { of: *g, left: n * part, each: prices::good(look, self.town, *g)? })).collect();
-        let hours: Vec<Part<TradeId>> = year.hours.iter().map(|(t, h)| Part { of: *t, left: h * part, each: prices::wage(look, self.town, *t) }).collect();
+        let goods: Vec<Part<GoodId>> = year.goods.iter().filter_map(|(g, n)| Some(Part { of: *g, left: n.0 * part, each: prices::good(look, self.town, *g)? })).collect();
+        let hours: Vec<Part<TradeId>> = year.hours.iter().map(|(t, h)| Part { of: *t, left: h.0 * part, each: prices::wage(look, self.town, *t) }).collect();
         let stuff: f64 = goods.iter().map(|g| g.each * g.left).sum();
         let work: f64 = hours.iter().map(|h| h.each * h.left).sum();
         // Whose houses they are does not matter any more: they are paid for.
@@ -342,14 +342,14 @@ impl Menders {
         if stuff + work <= 0.0 { return; }
         self.serial += 1;
         self.a_year = (stuff + work) / part;
-        self.crafts = year.hours.clone();
+        self.crafts = year.hours.iter().map(|(t, h)| (*t, h.0)).collect();
         // What the masters have in hand themselves is a part of the coin that lies there.
         let (coin, lies) = (stuff * 0.5 + work, goods.iter().map(|g| (g.of, Amount::from_f64(g.left * 0.5))).filter(|g| g.1.is_some()).collect::<Vec<_>>());
         let paid = (coin - Self::in_hand(look, self.a_year)).max(0.0);
         self.orders.change().push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(coin) });
         if !lies.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives: lies, why: Why::ByHand, rest: books::Rest::Usual }); }
-        for (t, h) in &year.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *t, h / cost::WORK_DAYS, look.given(&given::HIRED_DAYS)); }
+        for (t, h) in &year.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *t, h.0 / cost::WORK_DAYS, look.given(&given::HIRED_DAYS)); }
         self.whose(look, tray);
     }
 

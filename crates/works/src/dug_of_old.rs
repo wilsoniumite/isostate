@@ -43,7 +43,7 @@ struct Sums<'a> {
 }
 
 impl<'a> Sums<'a> {
-    fn new(look: &'a Look<'a>, carts: &Takes, always: &'a [(GoodId, Price)]) -> Sums<'a> {
+    fn new(look: &'a Look<'a>, carts: &Takes<f64>, always: &'a [(GoodId, Price)]) -> Sums<'a> {
         let km: f64 = carts.goods.iter().map(|(g, n)| n * cost::to_have(look, TownId(0), *g).unwrap_or(0.0)).sum::<f64>() + carts.hours.iter().map(|(k, h)| h * cost::wage(look, TownId(0), *k)).sum::<f64>();
         Sums { look, km: km * look.given(&WINDS), always, brings: BTreeMap::new(), ways: BTreeMap::new() }
     }
@@ -69,7 +69,7 @@ impl<'a> Sums<'a> {
 }
 
 /// `carts` is what a tonne and a kilometre take, and `always` the goods for which somebody pays so much however many are brought.
-pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes, always: &[(GoodId, Price)]) -> Vec<OldDigging> {
+pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes<f64>, always: &[(GoodId, Price)]) -> Vec<OldDigging> {
     if opening.beginning.start == Start::NewLand || opening.towns.is_empty() { return Vec::new(); }
     let mut sums = Sums::new(look, carts, always);
     let reach = look.given(&MINE_REACH);
@@ -125,7 +125,7 @@ pub struct Bonanza { pub town: TownId, pub bed: BedId, pub at: Spot, pub deep_m:
 
 impl crate::Works {
     /// Every place that the towns know of where the next tonne of such an ore brings more than it costs, the best first.
-    pub fn bonanzas(&self, look: &Look, carts: &Takes) -> Vec<Bonanza> {
+    pub fn bonanzas(&self, look: &Look, carts: &Takes<f64>) -> Vec<Bonanza> {
         let always: Vec<(GoodId, Price)> = look.board.treasury.mint.into_iter().collect();
         let mut sums = Sums::new(look, carts, &always);
         let (dug, lands) = (Workings::of(self, look.land), look.land.large_lands());

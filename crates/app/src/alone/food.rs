@@ -326,8 +326,8 @@ fn beside(world: &World, facts: &facts::Catalogue, food: &[f64], list: &[Month],
     let (mut makes, mut homes) = (vec![0.0f64; goods], vec![0.0f64; goods]);
     for (y, h) in world.planned().iter().zip(&heads) {
         let h = h * first / now;
-        for (g, n) in &y.makes { makes[g.index()] += n; }
-        for f in &y.folk { for (g, n) in &f.uses { homes[g.index()] += n * f.share * h; } }
+        for (g, n) in &y.makes { makes[g.index()] += n.0; }
+        for f in &y.folk { for (g, n) in &f.uses { homes[g.index()] += n.0 * f.share * h; } }
     }
     let year = |from: usize, which: &dyn Fn(&str, &str, f64) -> bool, g: usize| list.iter().skip(from).take(12).flat_map(|m| &m.sums).filter(|(k, r)| which(k.0, &k.1, r[g])).map(|(_, r)| r[g]).sum::<f64>();
     println!("\nPLAN AND LIFE, thousand million kilocalories a year: what comes about (in life what came into a store), and what homes use");
@@ -363,15 +363,15 @@ fn plan(world: &World, facts: &facts::Catalogue, food: &[f64], corn: &[bool], fi
         // The towns have other numbers by now; the shares are those of the first day.
         let h = h * people / now;
         let mut homes: BTreeMap<GoodId, f64> = BTreeMap::new();
-        for f in &y.folk { for (g, n) in &f.uses { *homes.entry(*g).or_default() += n * f.share * h; } }
+        for f in &y.folk { for (g, n) in &f.uses { *homes.entry(*g).or_default() += n.0 * f.share * h; } }
         let mut works: BTreeMap<GoodId, f64> = BTreeMap::new();
         let mut made: BTreeMap<GoodId, f64> = BTreeMap::new();
         for w in &y.work {
             let r = &facts.recipes[w.recipe];
-            for (g, n) in &w.takes { *works.entry(*g).or_default() += n * w.runs; }
-            for (g, n) in &r.makes { *made.entry(*g).or_default() += n * w.runs; }
-            let sum: f64 = r.makes.iter().map(|(g, n)| n * w.runs * food[g.index()]).sum::<f64>() - w.takes.iter().map(|(g, n)| n * w.runs * food[g.index()]).sum::<f64>();
-            let of_corn: f64 = w.takes.iter().filter(|t| corn[t.0.index()]).map(|(g, n)| n * w.runs * food[g.index()]).sum();
+            for (g, n) in &w.takes { *works.entry(*g).or_default() += n * w.runs.0; }
+            for (g, n) in &r.makes { *made.entry(*g).or_default() += n * w.runs.0; }
+            let sum: f64 = r.makes.iter().map(|(g, n)| n * w.runs.0 * food[g.index()]).sum::<f64>() - w.takes.iter().map(|(g, n)| n * w.runs.0 * food[g.index()]).sum::<f64>();
+            let of_corn: f64 = w.takes.iter().filter(|t| corn[t.0.index()]).map(|(g, n)| n * w.runs.0 * food[g.index()]).sum();
             if sum.abs() + of_corn > 0.0 {
                 let row = takes.entry(format!("{}{}", r.name, if w.place == WorkPlace::Home { " (home)" } else { "" })).or_default();
                 (row[0], row[1]) = (row[0] + sum / 1000.0, row[1] + of_corn / 1000.0);
@@ -380,9 +380,9 @@ fn plan(world: &World, facts: &facts::Catalogue, food: &[f64], corn: &[bool], fi
         for (g, n) in &homes { put("homes eat and burn", *g, *n); *eats.entry(*g).or_default() += n; }
         for (g, n) in &works { put("works and benches take", *g, *n); }
         for (g, n) in &made { put("works and benches make", *g, *n); }
-        for (g, n) in &y.uses { put("all that is used", *g, *n); let known = homes.get(g).copied().unwrap_or(0.0) + works.get(g).copied().unwrap_or(0.0); put("used by nobody named: teams, menders, carts", *g, (n - known).max(0.0)); }
-        for (g, n) in &y.makes { put("all that comes about", *g, *n); put("off the land, seed and feed of its own beasts taken off", *g, (n - made.get(g).copied().unwrap_or(0.0)).max(0.0)); }
-        for (g, n) in &y.land { put("asked of the land", *g, *n); }
+        for (g, n) in &y.uses { put("all that is used", *g, n.0); let known = homes.get(g).copied().unwrap_or(0.0) + works.get(g).copied().unwrap_or(0.0); put("used by nobody named: teams, menders, carts", *g, (n.0 - known).max(0.0)); }
+        for (g, n) in &y.makes { put("all that comes about", *g, n.0); put("off the land, seed and feed of its own beasts taken off", *g, (n.0 - made.get(g).copied().unwrap_or(0.0)).max(0.0)); }
+        for (g, n) in &y.land { put("asked of the land", *g, n.0); }
     }
     println!("\nTHE PLAN OF THE FIRST DAY, a year, thousand million kilocalories (and of that corn); a head in brackets");
     for (k, [a, c]) in &rows { println!("  {k:<58}{a:>9.1} ({c:.1})   [{:.3} ({:.3})]", a * 1000.0 / people, c * 1000.0 / people); }

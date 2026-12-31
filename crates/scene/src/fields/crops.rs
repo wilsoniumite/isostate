@@ -296,7 +296,7 @@ impl<'a> Year<'a> {
     }
 
     /// Tells which field was won last. While its trees are being burnt it bears nothing.
-    pub fn won(self, place: Option<u16>) -> Year<'a> { Year { raw: place.filter(|_| self.line.cleared >= super::work::CLEARS_HA), ..self } }
+    pub fn won(self, place: Option<u16>) -> Year<'a> { Year { raw: place.filter(|_| self.line.cleared.0 >= super::work::CLEARS_HA), ..self } }
 
     /// One of the crops of its line as it stands on the day that is drawn.
     pub fn state(&self, crop: usize) -> Option<&Standing> { self.crops.get(crop)?.as_ref().map(|c| &c.of) }

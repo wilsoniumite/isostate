@@ -569,9 +569,9 @@ impl Carrier {
 
     /// The hands of the carriers of an old country, on the evening on which it is laid out: for what the
     /// plan of the year has them carry, less what the family does itself.
-    pub fn keeps(&self, look: &Look, opening: &Opening, carts: &Takes, tray: &mut Tray) {
+    pub fn keeps(&self, look: &Look, opening: &Opening, carts: &Takes<f64>, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
-        let km = opening.year.get(self.town.index()).map_or(0.0, |y| y.hauls) + opening.towns.get(self.town.index()).map_or(0.0, |t| first_rounds(look, t.country_people as f64));
+        let km = opening.year.get(self.town.index()).map_or(0.0, |y| y.hauls.0) + opening.towns.get(self.town.index()).map_or(0.0, |t| first_rounds(look, t.country_people as f64));
         let whole = carts.hours.iter().map(|h| h.1 * km / cost::WORK_DAYS).sum::<f64>();
         let hired = (1.0 - look.given(&FAMILY_HOURS) / whole.max(1e-9)).max(0.0);
         for (trade, each) in &carts.hours { cost::hiring::as_ever(look, tray, (self.party(), purse, self.town), *trade, each * km / cost::WORK_DAYS * hired, look.given(&JOB_DAYS)); }

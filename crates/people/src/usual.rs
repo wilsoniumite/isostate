@@ -254,12 +254,12 @@ impl Folk {
                         if let Some(u) = out.uses.iter_mut().find(|u| u.0 == good) { u.1 += much; }
                     }
                 }
-                out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, months / n)));
-                out.costs += fees / n;
-                g.sums.rent = (out.rent * n) as f32;
+                out.uses.extend(lessons.iter().map(|&(h, months)| (kit.goods[h].good, ByYear::of(months / n))));
+                out.costs += ByYear::of(fees / n);
+                g.sums.rent = (out.rent.0 * n) as f32;
                 g.sums.rooms = (out.rooms * n) as f32;
-                let over = out.costs * n / income.max(1e-9);
-                if out.costs <= 0.0 || income <= 0.0 || (over - 1.0).abs() < 0.002 { break; }
+                let over = out.costs.0 * n / income.max(1e-9);
+                if !out.costs.is_some() || income <= 0.0 || (over - 1.0).abs() < 0.002 { break; }
                 if g.habits.poor {
                     // Whoever has not enough for the least of everything pays for his room and has so much less for
                     // the rest.
@@ -302,8 +302,8 @@ impl Folk {
             let price = shelf.price(h).unwrap_or(0.0);
             let used = if k.lasts > 0.0 { much / k.lasts } else { much };
             if k.lasts > 0.0 { out.stands.push((k.good, much / n)); }
-            out.uses.push((k.good, used / n));
-            out.costs += used * price / n;
+            out.uses.push((k.good, ByYear::of(used / n)));
+            out.costs += ByYear::of(used * price / n);
             for &(slot, each) in &k.uses { run[slot as usize] += much * each; }
         };
         let mut rooms = 0.0;
@@ -333,11 +333,11 @@ impl Folk {
         }
         for (slot, much) in run.into_iter().enumerate().filter(|r| r.1 > 0.0) {
             let h = kit.slots[slot] as usize;
-            out.uses.push((kit.goods[h].good, much / n));
-            out.costs += much * shelf.price(h).unwrap_or(0.0) / n;
+            out.uses.push((kit.goods[h].good, ByYear::of(much / n)));
+            out.costs += ByYear::of(much * shelf.price(h).unwrap_or(0.0) / n);
         }
         out.rooms = rooms / n;
-        out.rent = (out.rooms * shelf.rent).a_year().0 * rents;
+        out.rent = (out.rooms * shelf.rent).a_year() * rents;
         out.costs += out.rent;
         out
     }
@@ -417,7 +417,7 @@ impl Households for Folk {
         const EATS: f64 = 0.8;
         opening::larder(look, &self.kit, &self.towns[town.index()].warmth, EATS, 1.0 + 0.5 * look.given(&LARDERS_DIFFER)).into_iter().map(|(g, n)| (g, n.to_f64())).collect()
     }
-    fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, [f64; 2])> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
+    fn laid_in(&self, look: &Look, town: TownId, uses: &[(GoodId, ByYear<f64>)]) -> Vec<(GoodId, [f64; 2])> { opening::laid_in(look, &self.kit, town, uses, self.new_land) }
     fn home_hour(&self, look: &Look) -> f64 { look.given(&HOME_HOUR) }
     fn at_rest(&self, look: &Look, town: TownId) -> [f64; 2] {
         let ctx = Ctx::new(*look, &self.kit, &[], &[], &self.ages);

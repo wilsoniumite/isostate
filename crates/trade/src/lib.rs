@@ -107,7 +107,7 @@ struct Fresh {
 
 /// What a tonne takes for each kilometre on the roads of an old country, at the prices on the
 /// board: feed, the wear of horses and carts, and the hours of whoever goes with them.
-pub fn usual_carts(look: &Look) -> board::Takes { fares::usual_carts(look) }
+pub fn usual_carts(look: &Look) -> board::Takes<f64> { fares::usual_carts(look) }
 
 /// Tonnes and kilometres a year on the round out to so many villagers, and back with what they sell.
 pub fn usual_rounds(look: &Look, villagers: f64) -> f64 { fares::first_rounds(look, villagers) }
@@ -191,11 +191,11 @@ impl Trade {
             let to = TownId::new(t);
             for (good, from, much) in &y.comes {
                 let Some(r) = route(*from, to, true) else { continue };
-                let tonnes = (much * look.facts.goods[*good].weight_t / days * scale) as f32;
+                let tonnes = (much.0 * look.facts.goods[*good].weight_t / days * scale) as f32;
                 for (id, forth) in &r.links { out.entry(*id).or_default().0[usize::from(!*forth)] += tonnes; }
             }
             // On foot as ever, and of what they buy of seats a part goes further than the last tram.
-            let rides = y.uses.iter().find(|u| Some(u.0) == self.common.journeys).map_or(0.0, |u| u.1) * look.given(&given::RIDES_OUT);
+            let rides = y.uses.iter().find(|u| Some(u.0) == self.common.journeys).map_or(0.0, |u| u.1.0) * look.given(&given::RIDES_OUT);
             let free = look.board.living.get(to).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
             let hours = common::heads(look, to) * cost::hours_out(look.facts).0 * free * look.given(&given::FAR_PART);
             let km = hours * look.given(&cost::WALKS_KMH) + rides;

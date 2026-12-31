@@ -132,9 +132,10 @@ pub(crate) fn in_a_year(waits: f64, kit: &Kit, g: &Group, h: usize, price: f64) 
 }
 
 /// What people have had who have lived so for years, by what each of them uses in one and what stands in their houses.
-pub(crate) fn as_ever(kit: &Kit, uses: &[(GoodId, f64)], stands: &[(GoodId, f64)]) -> Vec<f32> {
-    let of = |list: &[(GoodId, f64)], good: GoodId| list.iter().filter(|u| u.0 == good).map(|u| u.1).sum::<f64>();
-    kit.heals.iter().map(|h| &kit.goods[*h as usize]).map(|k| of(if k.lasts > 0.0 { stands } else { uses }, k.good) as f32).collect()
+pub(crate) fn as_ever(kit: &Kit, uses: &[(GoodId, ByYear<f64>)], stands: &[(GoodId, f64)]) -> Vec<f32> {
+    let used = |good: GoodId| uses.iter().filter(|u| u.0 == good).map(|u| u.1.0).sum::<f64>();
+    let stands = |good: GoodId| stands.iter().filter(|u| u.0 == good).map(|u| u.1).sum::<f64>();
+    kit.heals.iter().map(|h| &kit.goods[*h as usize]).map(|k| if k.lasts > 0.0 { stands(k.good) } else { used(k.good) } as f32).collect()
 }
 
 /// How much of a cure a group takes home at each of four prices.

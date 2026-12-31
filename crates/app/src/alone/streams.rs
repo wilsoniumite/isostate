@@ -52,13 +52,13 @@ fn planned(years: &[TownYear], heads: &[f64], facts: &facts::Catalogue) -> Flows
     let mut out = Flows { made: vec![[0.0; MANY]; goods], used: vec![[0.0; MANY]; goods], spoiled: vec![0.0; goods] };
     let (mut uses, mut makes) = (vec![0.0f64; goods], vec![0.0f64; goods]);
     for (y, heads) in years.iter().zip(heads) {
-        for (g, n) in &y.uses { uses[g.index()] += n; }
-        for (g, n) in &y.makes { makes[g.index()] += n; }
-        for f in &y.folk { for (g, n) in &f.uses { out.used[g.index()][HOMES] += n * f.share * heads; } }
+        for (g, n) in &y.uses { uses[g.index()] += n.0; }
+        for (g, n) in &y.makes { makes[g.index()] += n.0; }
+        for f in &y.folk { for (g, n) in &f.uses { out.used[g.index()][HOMES] += n.0 * f.share * heads; } }
         for w in &y.work {
             let at = match w.place { WorkPlace::Home => BENCHES, WorkPlace::Yard { .. } => FARMS, _ => WORKS };
-            for (g, n) in &w.takes { out.used[g.index()][at] += n * w.runs; }
-            for (g, n) in &facts.recipes[w.recipe].makes { out.made[g.index()][at] += n * w.runs; }
+            for (g, n) in &w.takes { out.used[g.index()][at] += n * w.runs.0; }
+            for (g, n) in &facts.recipes[w.recipe].makes { out.made[g.index()][at] += n * w.runs.0; }
         }
     }
     for g in 0..goods {
@@ -121,7 +121,7 @@ pub(super) fn between(world: &World, setup: &Setup, first: &[Vec<f64>]) {
     let price = |t: usize, g: GoodId| first.get(t).map_or(0.0, |p| p[facts.ware(Ware::Good(g)).index()]);
     let mut rows: BTreeMap<GoodId, [f64; 2]> = BTreeMap::new();
     for (t, y) in world.planned().iter().enumerate() {
-        for (g, _, much) in &y.comes { rows.entry(*g).or_default()[0] += much * price(t, *g) / heads; }
+        for (g, _, much) in &y.comes { rows.entry(*g).or_default()[0] += much.0 * price(t, *g) / heads; }
     }
     for f in &world.board().flows { rows.entry(f.good).or_default()[1] += f.a_month.to_f64().0 * 12.0 * price(f.to.index(), f.good) / heads; }
     let mut rows: Vec<(GoodId, [f64; 2])> = rows.into_iter().collect();
@@ -175,9 +175,9 @@ pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
         for (t, (y, n)) in world.planned().iter().zip(&heads).enumerate() {
             for f in y.folk.iter().filter(|f| f.lives == who) {
                 people[0] += f.share * n;
-                for (g, much) in &f.uses { rows.entry(facts.goods[*g].name.clone()).or_default()[0] += much * f.share * n * price(t, facts.ware(Ware::Good(*g))); }
-                rows.entry("servants".into()).or_default()[0] += f.servants * f.share * n * cost_of_a_servant(world, t);
-                rows.entry("all that comes in".into()).or_default()[0] += f.income.iter().sum::<f64>() * f.share * n;
+                for (g, much) in &f.uses { rows.entry(facts.goods[*g].name.clone()).or_default()[0] += much.0 * f.share * n * price(t, facts.ware(Ware::Good(*g))); }
+                rows.entry("servants".into()).or_default()[0] += f.servants.0 * f.share * n * cost_of_a_servant(world, t);
+                rows.entry("all that comes in".into()).or_default()[0] += f.income.iter().map(|x| x.0).sum::<f64>() * f.share * n;
             }
         }
         for (_, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.lives_on == who) {
@@ -266,7 +266,7 @@ fn hands(world: &World, heads: &[f64]) {
     }
     println!("  hours of a head and year, plan>now: {}", plan.iter().map(|(k, n)| format!("{k} {n:.0}>{:.0}", now.get(k).copied().unwrap_or(0.0))).collect::<Vec<_>>().join("; "));
     let facts = world.facts();
-    for y in years { for w in y.work.iter().filter(|w| w.place == WorkPlace::Home) { benches.entry(facts.goods[facts.recipes[w.recipe].main()].name.clone()).or_default()[0] += w.runs * w.hours.iter().map(|h| h.1).sum::<f64>() / people; } }
+    for y in years { for w in y.work.iter().filter(|w| w.place == WorkPlace::Home) { benches.entry(facts.goods[facts.recipes[w.recipe].main()].name.clone()).or_default()[0] += w.runs.0 * w.hours.iter().map(|h| h.1).sum::<f64>() / people; } }
     let mut list: Vec<_> = benches.into_iter().collect();
     list.sort_by(|a, b| b.1[0].total_cmp(&a.1[0]).then(a.0.cmp(&b.0)));
     println!("  at the bench, hours a head and year, plan>now of hours that those who sit there have: {}", list.iter().take(32).map(|(k, [a, b, c])| format!("{k} {a:.1}>{b:.1} of {c:.0}")).collect::<Vec<_>>().join("; "));
