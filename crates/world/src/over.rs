@@ -78,11 +78,12 @@ pub(crate) fn see_off(world: &World) -> Tray {
 }
 
 /// And whoever is there still himself, and has coin or goods in a town that is not: they go to where he has his others, in the town to which people go now if he has any there. A family that was
-/// joined with one of the next town had its loft left where nobody lived any more. A merchant sees to his desks himself, for he knows what is under seal there (`trade`).
+/// joined with one of the next town had its loft left where nobody lived any more. A merchant sees to his desks himself, for he knows what is under seal there (`trade`),
+/// and a bank to its tills (`banks/together.rs`): one that shuts its doors with its town is wound up where it stood, and pays its savers out of that very till.
 fn bring_home(look: &Look, tray: &mut Tray) {
     let ended: BTreeSet<TownId> = look.board.towns.iter().filter(|(_, t)| t.gone.is_some_and(|since| look.day - since > GRACE)).map(|t| t.0).collect();
     if ended.is_empty() { return; }
-    let is_there = |who: Party| !matches!(who, Party::Nobody | Party::Merchant(_)) && look.board.gone_since(who).is_none();
+    let is_there = |who: Party| !matches!(who, Party::Nobody | Party::Merchant(_) | Party::Bank(_)) && look.board.gone_since(who).is_none();
     // The first of his that is in the next town, or in any that stands.
     let other = |town: TownId, all: Vec<TownId>| { let next = look.town_now(town); all.iter().position(|t| Some(*t) == next).or_else(|| all.iter().position(|t| !ended.contains(t))) };
     let mut moves: BTreeSet<(Party, TownId)> = BTreeSet::new();

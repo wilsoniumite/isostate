@@ -52,7 +52,7 @@ impl World {
         }
         // And what somebody who is there still has in a town that is not.
         let [mut purses, mut stores] = ["coin of the living in a town", "goods of the living in a town"].map(|list| Named { part: "books", list: list.to_string(), ..Named::default() });
-        purses.why = Some("what is still owed to him there comes in there, and goes on within the week");
+        purses.why = Some("what is still owed to him there comes in there, and goes on within the week; and a bank that shut with its town is wound up there");
         let has = |to: &mut Named, who: Party, town: TownId, much: String| {
             to.names += 1;
             let Some(went) = look.gone_since(Name::Town(town)).filter(|went| self.day - *went > longer_than && since(Name::Party(who)).is_none()) else { return };

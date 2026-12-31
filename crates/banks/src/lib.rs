@@ -307,6 +307,7 @@ impl Part for Banks {
         &[
             ("banks.rows.loans.becomes", "what was built with the loan, for the day on which it is settled"),
             ("hurt", "who lost what by whom in the last two years"),
+            ("banks.rows.town", "a bank that has shut its doors with its town is wound up where it stood"),
             ("banks.rows.called.lenders", "a lender who is being wound up himself has his part as long as his books are open"),
         ]
     }
