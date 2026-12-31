@@ -138,7 +138,7 @@ impl Roll {
                 says(BookAct::End { deal: p.deal });
                 self.0.remove(n);
             } else if let (true, Goes::Cut { until }) = (some, how) {
-                p.hours -= over;
+                (p.hours, p.until) = (p.hours - over, Some(until));
                 over = 0.0;
                 says(BookAct::Alter { deal: p.deal, terms: p.terms(), until: Some(until) });
             }
