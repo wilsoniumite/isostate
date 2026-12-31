@@ -408,7 +408,6 @@ impl Works {
             });
         }
         tray.call(Call::WorksClosed { works: id, firm, town: w.town, hands: hands as f32, why });
-        if for_sale { tray.call(Call::ForSale { works: id, least: asked }); }
     }
 
     /// Closed by the player's hand. It stays closed, so nothing more is built for it and
@@ -445,14 +444,13 @@ impl Works {
     }
 
     /// Once a year an empty works grows older: after some years its roof falls in, and if it is for sale less is asked for it.
-    pub(crate) fn ask_less(&mut self, id: WorksId, coin: Coin, look: &Look, tray: &mut Tray) {
+    pub(crate) fn ask_less(&mut self, id: WorksId, coin: Coin, look: &Look) {
         let w = &mut self.works[id];
         let Some(empty) = w.stand.how.empty() else { return };
         let for_sale = w.asks().is_some();
         let empty = if for_sale { Empty::Asks(coin.max(Coin(ONE))) } else { empty };
         let falls_in = w.state() == WorksState::Derelict || look.day.years_since(w.since()) > look.given(&RUIN_YEARS);
         w.step(if falls_in { How::Derelict(empty) } else { How::Cold(empty) }, look.day);
-        if for_sale { tray.call(Call::ForSale { works: id, least: coin }); }
     }
 
     /// An old works is bought by whoever means to run it. The plant that he wants is lit, what has to be mended of it is, and it runs from today under his firm. Whoever built it has lost it.

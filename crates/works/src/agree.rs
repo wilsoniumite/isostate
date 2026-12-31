@@ -1,4 +1,4 @@
-//! Does all agree that is written down of a works? How it stands, what its plants do, what its firm has given up of it, what the landlords have on their list, whose the ground is, and what the board says.
+//! Does all agree that is written down of a works? How it stands, what its plants do, what its firm has given up of it, whose the ground is, and what the board says, by which landlords and everybody else go.
 //!
 //! Every door ([`crate::doors`]) does all that hangs on it, so what is asked here ought to come out nought. It is asked of every country at the end of each month (`world`, `check.rs`), and `iso-run stands` prints it.
 
@@ -6,34 +6,30 @@ use crate::Works;
 use crate::memory::Workplace;
 use base::*;
 use board::{Look, WorksState};
-use std::collections::BTreeMap;
 
 /// Something that is written of a works and does not go with something else that is.
 #[derive(Clone, Debug)]
 pub struct Apart { pub works: WorksId, pub what: &'static str, pub more: String }
 
 impl Works {
-    /// All that does not agree, works by works. `offered` is the landlords' list of walls that are for sale (`towns`).
-    pub fn apart(&self, look: &Look, offered: &BTreeMap<WorksId, Coin>) -> Vec<Apart> {
+    /// All that does not agree, works by works.
+    pub fn apart(&self, look: &Look) -> Vec<Apart> {
         let mut out = Vec::new();
         for (id, w) in self.works.iter() {
-            for (what, more) in self.apart_in(id, w, look, offered.get(&id).copied()) { out.push(Apart { works: id, what, more }); }
+            for (what, more) in self.apart_in(id, w, look) { out.push(Apart { works: id, what, more }); }
         }
         out
     }
 
-    fn apart_in(&self, id: WorksId, w: &Workplace, look: &Look, offered: Option<Coin>) -> Vec<(&'static str, String)> {
+    fn apart_in(&self, id: WorksId, w: &Workplace, look: &Look) -> Vec<(&'static str, String)> {
         let mut out: Vec<(&'static str, String)> = Vec::new();
         let state = w.state();
         let mut wrong = |is: bool, what: &'static str, more: &dyn Fn() -> String| if is { out.push((what, more())); };
         let since = || format!("{state:?} since day {}", w.since().0);
-        // The landlords' list and what is asked.
-        wrong(offered.is_some() && w.asks().is_none(), "on the landlords' list, and not for sale", &since);
-        wrong(offered.is_none() && w.asks().is_some(), "for sale, and not on the landlords' list", &since);
-        if let (Some(o), Some(a)) = (offered, w.asks()) { wrong(o != a, "for sale, and the landlords know another price", &|| format!("{} and {}", o.to_f64(), a.to_f64())); }
         // The board.
         if let Some(l) = look.board.works.get(id) {
             wrong((l.state, l.since, l.site, l.firm, l.town) != (state, w.since(), w.site, w.firm, w.town), "stands otherwise on the board", &|| format!("{:?} there and {state:?} here", l.state));
+            wrong(!l.now.is_over() && l.asks != w.asks(), "for sale by the board and not by its own books, or the other way about, or at another price", &|| format!("{:?} there and {:?} here", l.asks.map(Coin::to_f64), w.asks().map(Coin::to_f64)));
         }
         // What is gone has nothing left.
         let firm = self.firms.get(w.firm);

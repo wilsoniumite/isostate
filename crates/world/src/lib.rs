@@ -262,7 +262,7 @@ impl World {
     pub fn benches(&self) -> (Vec<AtBench>, Vec<Spare>) { self.parts.people.benches(&look!(self)) }
     pub fn for_hands(&self) -> Vec<ForHands> { self.parts.people.for_hands(&look!(self)) }
     /// What is written of a works and does not agree with something else that is ([`works::Apart`]).
-    pub fn works_apart(&self) -> Vec<works::Apart> { self.parts.works.apart(&look!(self), self.parts.towns.walls_offered()) }
+    pub fn works_apart(&self) -> Vec<works::Apart> { self.parts.works.apart(&look!(self)) }
     /// How works stand and what they ended of, for `iso-run run --works`.
     pub fn how_works_stand(&self) -> Vec<String> { self.parts.works.how_they_stand(&look!(self)) }
     /// What would pay in a town if it were made in earnest, for `iso-run ventures --gaps`.

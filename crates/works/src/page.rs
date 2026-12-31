@@ -61,6 +61,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
         line.earns = ByYear::of(w.accounts.earns()).kept();
         line.broke = w.broke;
+        line.asks = w.asks();
         line.own = w.told_own;
     }
     if night.day.of_year() == 0 {

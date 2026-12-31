@@ -552,7 +552,7 @@ impl Works {
                     self.firms[firm].saving = self.firms[firm].saving.max(coin);
                 }
                 Step::Close { why } => self.close(id, why, look, tray),
-                Step::AskLess { coin } => self.ask_less(id, coin, look, tray),
+                Step::AskLess { coin } => self.ask_less(id, coin, look),
                 Step::Fold => self.fold(id, None, look, tray),
             }
         }

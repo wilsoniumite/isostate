@@ -31,17 +31,19 @@ fn flats(look: &Look, town: TownId) -> Option<(BuildId, cost::Bill)> {
 }
 
 impl Towns {
-    /// Works that have been lit again since somebody wanted to sell their walls, or are gone, are for sale no more.
+    /// What stands for sale this morning, by the board: whoever has a works says there whether he would sell it and for how much. But for walls that one of us has bought and whose owner has not heard of it yet.
     pub(crate) fn walls_for_sale(&mut self, look: &Look) {
-        self.old_works.retain(|id, _| look.board.works.get(*id).is_some_and(|w| matches!(w.state, WorksState::Cold | WorksState::Derelict)));
+        /// Days until the board says of walls that were bought that they are for sale no more.
+        const HEARD: i32 = 3;
+        self.walls_bought.retain(|b| look.day - b.1 < HEARD);
+        let bought = |id: WorksId| self.walls_bought.iter().any(|b| b.0 == id);
+        self.old_works = look.board.works.iter().filter_map(|(id, w)| Some((id, w.asks?))).filter(|w| !bought(w.0)).collect();
     }
-
-    /// The walls that landlords know to be for sale, and what is asked for them.
-    pub fn walls_offered(&self) -> &std::collections::BTreeMap<WorksId, Coin> { &self.old_works }
 
     /// Old works that stand empty in a town and are for sale.
     pub(crate) fn old_walls(&self, look: &Look, town: TownId) -> Vec<OldWalls> {
-        let left = |id: WorksId| { let w = &look.board.works[id]; w.town == town && look.day.years_since(w.since) >= look.given(&LEFT_COLD) };
+        // One whose roof has fallen in has been left for good, however short a time ago that was.
+        let left = |id: WorksId| { let w = &look.board.works[id]; w.town == town && (w.state == WorksState::Derelict || look.day.years_since(w.since) >= look.given(&LEFT_COLD)) };
         let mut all = self.old_works.iter().filter(|w| left(*w.0)).peekable();
         if all.peek().is_none() { return Vec::new(); }
         let Some((build, bill)) = flats(look, town) else { return Vec::new() };

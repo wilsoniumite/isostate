@@ -283,7 +283,7 @@ impl Towns {
             })
             .collect();
         for (town, d, waits, o) in deeds {
-            self.enter_deed(None, d, tray);
+            self.enter_deed(look.day, None, d, tray);
             if o.no_field { self.towns[town].no_field = Some(look.day); }
             for s in o.no_way { if let Some(a) = self.streets.get_mut(s).and_then(|a| a.as_mut()) { a.no_way = Some(look.day); } }
             for (who, coin) in waits { if coin > 0.0 { self.would_build.insert(who, coin as f32); } else { self.would_build.remove(&who); } }
