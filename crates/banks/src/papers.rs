@@ -396,7 +396,8 @@ fn best_waiting(look: &Look, town: TownId, waiting: &Waiting) -> Option<(Party, 
             let has: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p)).sum();
             line.for_whom != who && has < line.bill
         })
-        .map(|(_, line)| (line.for_whom, (line.a_year.to_f64().0 / line.bill.to_f64()) as f32))
+        // A plan keeps the name of whoever drew it up. Where the farms of a town that has ended wait for a barn, it is those who have its land now.
+        .filter_map(|(_, line)| Some((look.who_now(line.for_whom)?, (line.a_year.to_f64().0 / line.bill.to_f64()) as f32)))
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
 }
 
