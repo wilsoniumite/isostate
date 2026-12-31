@@ -514,10 +514,15 @@ impl Works {
         self.call_builders(b, had - paid, from, look, tray);
     }
 
-    /// Somebody has bought the walls to let rooms in them ([`Call::TakeWalls`]). What stood in them is sold, its firm has back what was paid of what it had given up, and nothing is made there any more.
+    /// Somebody has bought the walls to let rooms in them ([`Call::TakeWalls`]). Whoever else meant to buy them goes home with his coin. What stood in them is sold, its firm has back what was paid of what it had given up, and
+    /// has no more to do with the ground under them: nobody pays rent for that but those who live there. Whoever built the works has lost it, and nothing is made there any more.
     pub(crate) fn walls_taken(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
-        let Some((w, asked)) = self.works.get_mut(id).and_then(|w| { let asked = w.asks()?; Some((w, asked)) }) else { return };
+        let Some(asked) = self.works.get(id).and_then(|w| w.asks()) else { return };
+        self.call_off(id, &Said::new("works.why.lived_in").with(Arg::Good(self.works[id].good)), look, tray);
+        let w = &mut self.works[id];
         if !w.step(How::Homes, look.day) { return; }
+        if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
+        crate::premises::gives_back(id, w, look, tray);
         let walls = crate::refit::walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         let firm = w.firm;
