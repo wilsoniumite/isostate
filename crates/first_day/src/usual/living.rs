@@ -43,7 +43,7 @@ impl Living {
 pub(super) fn all_livings(look: &Look, folk: &dyn Households, town: TownId, first: &board::FirstTown) -> Vec<Living> {
     let country = first.country_people as f64 / ((first.people + first.country_people) as f64).max(1.0);
     let [landlords, masters] = folk.owners(look, country);
-    let [at_rest, _] = folk.at_rest(look, town);
+    let at_rest = folk.at_rest(look, town)[0] * (1.0 - landlords - masters);
     let mut list = vec![(LivesOn::Property, None, 7.0, landlords), (LivesOn::Business, None, 5.0, masters), (LivesOn::Savings, None, 1.0, at_rest)];
     let rest = 1.0 - landlords - masters - at_rest;
     list.extend(look.facts.trades.iter().map(|(k, trade)| {

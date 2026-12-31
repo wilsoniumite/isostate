@@ -288,8 +288,8 @@ pub trait Households: Sync {
     fn laid_in(&self, look: &crate::Look, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, [f64; 2])>;
     /// What an hour between meals is reckoned at, beside a labourer's hour for hire.
     fn home_hour(&self, look: &crate::Look) -> f64;
-    /// Those who have stopped working, as a share of all people of a town; and pounds a year that a head of them lives on, which those who
-    /// work there give up: the pension that the law promises, and what children do for their parents.
+    /// Those who have stopped working, as a share of all people of a town who do not live on what they own; and pounds a year that a head of them
+    /// lives on, which those who work there give up: the pension that the law promises, and what children do for their parents.
     fn at_rest(&self, look: &crate::Look, town: TownId) -> [f64; 2];
     /// Landlords, and masters, as a share of the people of a town of which so large a part lives
     /// on the land.

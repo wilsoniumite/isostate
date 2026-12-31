@@ -20,7 +20,7 @@
 
 use crate::given::*;
 use crate::couples::Schooling;
-use crate::group::{Cell, Group, Kid, Kind, MEN, RENTS, SALES, SHARES, WAGES, WOMEN};
+use crate::group::{Cell, Group, Kid, Kind, MEN, RELIEF, RENTS, SALES, SHARES, WAGES, WOMEN, mean_birth};
 use crate::kit::{FIRST, HIGH_SCHOOL, LEVELS, STUDY, TradeKit};
 use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
@@ -555,7 +555,7 @@ fn part_of(went: &[Cell], g: &Group) -> f64 {
     n as f64 / (g.grown_ups() + n).max(1) as f64
 }
 
-/// Of the people of an old country who have come to an age, the part that has stopped working by then, year by year by the same rule
+/// Of the people of an old country who live by their work and have come to an age, the part that has stopped by then, year by year by the same rule
 /// ([`rest_at_last`]): with a pension from the age on which the law gives one, and before that as people stop who have put nothing by.
 /// The plan of the first day once had nobody at rest: 19 of 187,700 in 1750 and 342 of 870,200 in 1990, where 41,900 stopped within the
 /// year whom it had counted as hands.
@@ -571,14 +571,17 @@ pub(crate) fn rests_by(ctx: &Ctx, town: &Town, age: f64) -> f64 {
 
 /// The old stop working when they can live without it, or when nobody wants them. They go
 /// on living in the town, on what they have put by, a pension, their children or the parish.
+///
+/// Each by his own age: in a small trade old and young have one purse, and on the mean such a group is forty for ever. Whoever lives on what he owns has no work to
+/// stop. He keeps it until he dies, and then it goes to his heirs ([`hand_down`]).
 fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out) {
-    if g.kind.lives == LivesOn::Savings || g.mean_age(ctx.now) < ctx.given(&TIRES_FROM) {
-        return;
-    }
-    let age = g.mean_age(ctx.now);
+    if matches!(g.kind.lives, LivesOn::Savings | LivesOn::Property | LivesOn::Business) { return; }
+    let tires = ctx.given(&TIRES_FROM);
+    let Some(born) = mean_birth(g.grown.iter().filter(|c| ctx.now - c.born as f64 - 0.5 >= tires)) else { return };
     let bare = (town.plain_living() * mouths(g)).max(1e-9);
-    let still = (ctx.given(&LIVES_TILL) - age).max(4.0);
-    let has = (g.unearned() + g.sums.last_coin.to_f64() / still) / (bare * ctx.given(&RESTS_ON));
+    let still = (ctx.given(&LIVES_TILL) - (ctx.now - born)).max(4.0);
+    // He counts on what goes with him, coin and what he is given. Rents and shares stay with those who go on ([`EARNED`]).
+    let has = (g.sums.income[RELIEF] as f64 + g.sums.last_coin.to_f64() / still) / (bare * ctx.given(&RESTS_ON));
     let must = ctx.given(&RESTS_ANYHOW);
     let can = must + (1.0 - must) * has.min(1.0);
     let (pension, pensioned) = (town.times.pension_age, ctx.given(&PENSIONED));
@@ -586,7 +589,7 @@ fn rest_at_last(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
         if pension.is_some_and(|p| age >= p) {
             return pensioned;
         }
-        let a_year = maths::ease(ctx.given(&TIRES_FROM), 80.0, age) * can * years;
+        let a_year = maths::ease(tires, 80.0, age) * can * years;
         a_year / (1.0 + a_year)
     };
     let (grown, kids) = g.take(ctx.now, share, true, ctx.luck(g.key, "rest at last"));

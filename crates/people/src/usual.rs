@@ -177,10 +177,10 @@ impl Folk {
         let kind = Kind { town: town.id, lives, trade, born: 0 };
         let mut g = Group::new(GroupId(0), kind, key_of("the usual household"), ctx.look.chance, ctx.day, ctx.look.givens, &self.kit);
         let this_year = year_of(ctx.day).floor() as i16;
-        // Those who have stopped working are old and have nobody at home, and among the others they are missing.
+        // Those who have stopped working are old and have nobody at home, and among the others they are missing. Who lives on what he owns has none to stop.
         let rests = |age: usize| crate::learning::rests_by(ctx, town, age as f64 + 0.5);
-        let old = lives == LivesOn::Savings;
-        let by_age: Vec<f64> = self.by_age.iter().enumerate().map(|(age, n)| n * if old { rests(age) } else { 1.0 - rests(age) }).collect();
+        let there = |age: usize| match lives { LivesOn::Savings => rests(age), LivesOn::Property | LivesOn::Business => 1.0, _ => 1.0 - rests(age) };
+        let by_age: Vec<f64> = self.by_age.iter().enumerate().map(|(age, n)| n * there(age)).collect();
         for (age, n) in share_out(CROWD, &by_age).into_iter().enumerate() {
             let born = this_year - 1 - age as i16;
             let stay = (n as f64 * (1.0 - maths::ease(14.0, 27.0, age as f64))).round() as i64;

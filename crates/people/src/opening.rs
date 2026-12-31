@@ -498,11 +498,11 @@ fn ways<'a>(ctx: &Ctx, town: &Town, year: &'a TownYear, decades: &[(i16, i64)]) 
         };
         out.push(Way { folk, born, share, rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) });
     }
-    // Those at rest are the old: of each decade so many beside the others as have stopped by that age.
+    // Those at rest are the old: of each decade so many beside those who work as have stopped by that age.
     if let Some(folk) = year.folk.iter().find(|f| f.lives == LivesOn::Savings && f.share > 0.0) {
         for (born, _) in decades {
             let part = crate::learning::rests_by(ctx, town, ctx.now - *born as f64 - BORN_WITHIN as f64 / 2.0).min(0.99);
-            let others: f64 = out.iter().filter(|w: &&Way| w.folk.lives != LivesOn::Savings && (w.born.0..=w.born.1).contains(born)).map(|w| w.share).sum();
+            let others: f64 = out.iter().filter(|w: &&Way| !matches!(w.folk.lives, LivesOn::Savings | LivesOn::Property | LivesOn::Business) && (w.born.0..=w.born.1).contains(born)).map(|w| w.share).sum();
             if part > 0.0 && others > 0.0 { out.push(Way { folk, born: (*born, *born), share: others * part / (1.0 - part), rich: folk.income.iter().sum::<f64>() / mean.max(1e-9) }); }
         }
     }
