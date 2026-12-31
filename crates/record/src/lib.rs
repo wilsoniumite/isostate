@@ -94,6 +94,23 @@ pub struct Sight {
     pub board: Arc<Board>,
 }
 
+impl Sight {
+    /// Hours a day of work in a town that nobody was found for, in all trades together. Whoever finds nobody asks for the same hours again at the next market, and
+    /// the board adds up the markets of thirty days: one of them is meant here.
+    pub fn hours_wanted(&self, town: TownId) -> Option<f64> {
+        if town.index() >= self.board.wares.rows() { return None; }
+        let row = self.board.wares.row(town);
+        Some(self.facts.trades.ids().map(|t| row[self.facts.ware(facts::Ware::Hours(t)).index()].lacking().to_f64()).sum::<f64>() * 7.0 / 30.0)
+    }
+    /// The same as places for so many people, each of whom works as long as is usual in the town.
+    pub fn places_open(&self, town: TownId) -> Option<f64> {
+        let year = self.board.living.get(town)?.works;
+        // Hours are hired for all days but Sundays, whether or not a holiday is among them.
+        let a_day = year.all() / (year.days() + year.off());
+        if a_day > 0.0 { Some(self.hours_wanted(town)? / a_day) } else { None }
+    }
+}
+
 /// The memory of one history. A copy costs little: it shares pages, happenings and what
 /// was asked lately with the one it was made from.
 #[derive(Clone, Default, Serialize, Deserialize)]

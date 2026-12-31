@@ -407,26 +407,11 @@ pub(crate) fn says_works(asked: &Asked, at: Spot) -> Option<Said> {
 }
 
 /// People without work as a colour, and a ring for places without people: hours that were
-/// asked for in vain, counted as people who work as long as others there do.
+/// asked for in vain, counted as people who work as long as others there do. Less than a day's work for one is no place.
 pub(crate) fn looking(asked: &Asked) -> Laid {
     let sight = asked.sight;
     let mut laid = lay::plain(asked, crate::Drawn::Ground);
-    let mut at_work: Table<TownId, f64> = Table::filled(sight.board.towns.len(), 0.0);
-    for g in sight.board.groups.rows() {
-        if let (None, Some(n)) = (g.gone, at_work.get_mut(g.town)) { *n += g.at_work as f64; }
-    }
-    let hours: Vec<WareId> = sight.facts.wares.iter().filter(|(_, w)| matches!(w, Ware::Hours(_))).map(|w| w.0).collect();
-    let mut wanted: Vec<(TownId, f32)> = Vec::new();
-    for (t, _) in sight.board.towns_alive() {
-        if t.index() >= sight.board.wares.rows() { continue; }
-        let (mut short, mut sold) = (0.0, 0.0);
-        for w in &hours {
-            let line = &sight.board.wares[(t, *w)];
-            short += line.lacking().to_f64();
-            sold += line.sold.to_f64();
-        }
-        if short > 0.0 && sold > 0.0 { wanted.push((t, (at_work[t] * short / sold) as f32)); }
-    }
+    let wanted: Vec<(TownId, f32)> = sight.board.towns_alive().filter_map(|(t, _)| Some((t, sight.places_open(t)? as f32))).filter(|w| w.1 >= 1.0).collect();
     if wanted.is_empty() { return laid; }
     let top = top_of(wanted.iter().map(|w| w.1), 3);
     let rings = wanted

@@ -101,13 +101,7 @@ pub(super) const LIST: &[Measure] = &[
     })
     .two("without_work", "at_work", idle),
     // Hours a day of work that nobody was found for.
-    Measure::new("hours_wanted", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
-        towns(s, put, |t, _| {
-            if t.index() >= s.board.wares.rows() { return None; }
-            let row = s.board.wares.row(t);
-            Some(s.facts.trades.ids().map(|k| row[s.facts.ware(Ware::Hours(k)).index()].short.to_f64()).sum())
-        });
-    }),
+    Measure::new("hours_wanted", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| towns(s, put, |t, _| s.hours_wanted(t))),
     // Pounds for an hour, over all trades as many work in them.
     Measure::new("wage", Unit::PoundsAnHour, Towns, Scale::Ratio, Mean, WeighedBy("at_work"), |s, put| {
         let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
