@@ -23,7 +23,7 @@ For whoever works on `market`, `cost` or `judging`: what a price says, which tow
 
 | Matter | Settled |
 |---|---|
-| **What goes by wire or pipe** (14) | Towns joined by standing links of a kind that carries it are one market for it. `world` holds that meeting for all of them together and settles it across towns. What is sent out to everybody (`Travels::Signal`: a broadcast, an hour of a computer or a model elsewhere) asks for no link: all towns are one market for it, and the way costs nothing |
+| **What goes by wire or pipe** (14) | Towns joined by standing links of a kind that carries it are one market for it. `world` holds that meeting for all of them together and settles it across towns. The price on the board has the toll of the line in it, which the seller pays out of it: whoever sells asks without it, and takes it off what he sees (`WareLine::gets`). What is sent out to everybody (`Travels::Signal`: a broadcast, an hour of a computer or a model elsewhere) asks for no link: all towns are one market for it, and the way costs nothing |
 | **What goes by wire or pipe, or is sent out to everybody,** (21) | meets on one weekday in all towns, so that joined towns can trade |
 | **What goes bad within days** (149) | What loses between `books::FRESH[0]` and `[1]` in a day (milk, fish, meat, bread, cut cane) is milked, landed and killed for each morning's stalls and fetched from there each morning, but markets meet once a week. So `Books::spoil` leaves it out, and `Books::sour` takes a week's worth of it on the evening of its market: of what somebody has had for longer than that day, and nothing of what he bought. Whoever adds a thing that spoils within days has nothing to do for it |
 

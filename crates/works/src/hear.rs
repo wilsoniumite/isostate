@@ -275,8 +275,8 @@ fn paid(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     }
 }
 
-/// Coin that came in for a plan, coin that builders have drawn for one, and what a firm was
-/// paid on its shares in others.
+/// Coin that came in for a plan, coin that builders have drawn for one, what a firm was
+/// paid on its shares in others, and tolls that works have paid: for their carts, and for the wire and the pipe through which they sell.
 fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for r in &done.received {
         match (r.to, r.why) {
@@ -287,6 +287,13 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             // House and shop have one purse. What a family has put in for hides is no living that it had from the shop.
             (Party::Works(id), Why::Moved) if matches!(r.from, Party::Group(_)) => {
                 if let Some(w) = all.works.get_mut(id) { w.accounts.month.home -= r.coin.to_f64(); }
+            }
+            (_, Why::Toll) => {
+                if let Party::Works(id) = r.from
+                    && let Some(w) = all.works.get_mut(id)
+                {
+                    w.accounts.month.dues += r.coin.to_f64();
+                }
             }
             (Party::Project(_), Why::Founded) => {
                 if let Party::Works(id) = r.from

@@ -78,12 +78,13 @@ impl Council {
         Council { hall: Hall::new(Party::Council(t), key, t), ..Council::default() }
     }
 
-    pub fn line(&self) -> CouncilLine {
+    pub fn line(&self, givens: &Givens) -> CouncilLine {
         CouncilLine {
             stands: self.stands,
             // Filled in by whoever has the books at hand, and the poor by those who went round (`relief`).
             coin: Coin::NONE,
             rate: self.rate as f32,
+            brings: if self.stands { Coin::from_f64(sums::comes_in(givens, self.rate) * self.base) } else { Coin::NONE },
             poor: board::PoorLine::default(),
             water: self.shown.water,
             drains: self.shown.drains,

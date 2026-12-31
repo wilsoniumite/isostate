@@ -32,7 +32,7 @@ const REMEMBERED: f64 = 2.0;
 /// The town in whose house it is judged what somebody of this one owes: its own, or if it has given up its market the nearest that has a
 /// house. Seven of the sixteen largest debts that stood unpaid in a country of 1799 were of merchants of one town that was given up in 1769, each asked
 /// for 122 times. Dead houses owed one another for thirty years, and the living counted such claims as worth.
-fn judged_in(look: &Look, town: TownId) -> TownId {
+pub(crate) fn judged_in(look: &Look, town: TownId) -> TownId {
     let towns = &look.board.towns;
     let Some(of_old) = towns.get(town).filter(|t| t.gone.is_some()) else { return town };
     let houses = look.board.banks.iter().filter(|(_, b)| b.gone.is_none() && b.door != Door::Shut && towns.get(b.town).is_some_and(|t| t.gone.is_none()));

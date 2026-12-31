@@ -61,6 +61,8 @@ const MONTHLY: usize = 13;
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Met {
     pub price: Option<Price>,
+    /// Of that, what was asked for the wire or the pipe.
+    pub toll: Price,
     pub sold: Amount,
     /// Of what was sold, what was only to lie somewhere, and what went to merchants or was sent for from another town.
     pub kept: Amount,
@@ -418,7 +420,7 @@ impl OfTown {
         let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
         let slow_was = line.slow;
         line.met = day;
-        line.price = m.price;
+        (line.price, line.toll) = (m.price, m.toll);
         line.next = m.next;
         (line.turned_away, line.or_sown, line.short_at) = (m.vain.offered, m.vain.or_sown, m.vain.at);
         line.stored = Amount(line.stored.0 + since[4]).at_least_none();

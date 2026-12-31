@@ -517,6 +517,8 @@ impl VillageLine {
 pub struct WareLine {
     /// What it cost at the last market. None: nobody sells it here.
     pub price: Option<Price>,
+    /// Of that, what goes to whoever owns the wire or the pipe by which it comes, and not to its seller ([`WareLine::gets`]). Nought for all that is carried.
+    pub toll: Price,
     /// What it goes for these weeks, every market of the last month weighed by what was sold there; and
     /// where less was sold in it than is usual, or than one whole thing or one hand for a month (`cost::a_whole_one`, `cost::a_whole_hand`), the slow price for the rest. So a crumb at a mad
     /// price says next to nothing, and half as much sold at twice the price says half of it. Whoever adds up a cost, a
@@ -591,6 +593,8 @@ impl WareLine {
     /// What it has cost these weeks: every market of the last month, each weighed by what was sold there; where nothing was sold in it, what is
     /// asked. For whoever adds up a month, or shows a price beside what was made and sold in one (treaty 104).
     pub fn went_for(&self) -> Option<Price> { self.going.or(self.price) }
+    /// What of a price here comes to whoever sells it. What he asks is without the toll, and the market adds it.
+    pub fn gets(&self, price: Price) -> Price { Price(price.0 - self.toll.0.min(price.0 - 1).max(0)) }
     /// What can be seen of its price here, by whoever has to guess at the next one.
     pub fn seen(&self) -> Seen { Seen { last: self.told.or(self.price), slow: self.slow, year_ago: self.year_ago, long: self.long, raw: self.raw } }
     /// How much was wanted in vain, at the price at which that was counted. Whoever asks whether more is wanted here
@@ -1904,6 +1908,8 @@ pub struct CouncilLine {
     pub coin: Coin,
     /// Of what rooms, farmland and the ground of works are worth in rent, for all that it does but feeding the poor.
     pub rate: f32,
+    /// Pounds that this brings in a year, by what of it comes in. Whoever lends to the town goes by it.
+    pub brings: Coin,
     pub poor: PoorLine,
     pub water: f32,
     pub drains: f32,

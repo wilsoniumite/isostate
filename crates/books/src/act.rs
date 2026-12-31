@@ -604,7 +604,7 @@ fn alter(b: &mut Books, id: DealId, mut terms: Terms, until: Option<Day>) -> Boo
             deal.missed = 0;
             if until.is_some() {
                 // It is paid back from here on, in even payments of all that is owed now. The
-                // days on which it falls due stay the same.
+                // days on which it falls due stay the same, or are counted from its last day if that has gone by.
                 *new_lent = *owed;
                 deal.since = fell_due;
             }

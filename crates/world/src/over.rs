@@ -21,7 +21,8 @@
 //!
 //! No public purse takes over what the dead owed. Their lenders get what there is.
 //!
-//! The ground they held goes the same way, once a month.
+//! The ground they held goes the same way, houses and ways with it, on the day on which their books are closed: from then on nobody knows of a merchant or a company
+//! that it ever was. What comes to the others later is seen to once a month.
 
 use crate::World;
 use base::*;
@@ -44,6 +45,7 @@ pub(crate) fn see_off(world: &World) -> Tray {
     let mut tray = Tray::new();
     let look: Look = look!(world);
     if look.day.0.rem_euclid(WEEK) == 0 {
+        let mut closed: Vec<(Party, After)> = Vec::new();
         for who in in_the_books(look.books, look.board) {
             let Some(since) = look.board.gone_since(who) else { continue };
             let late = look.day - since > A_YEAR_AND_A_DAY;
@@ -51,7 +53,10 @@ pub(crate) fn see_off(world: &World) -> Tray {
             let Some(after) = after(&look, who) else { continue };
             if look.day - since < SHARED_OUT && matches!(after, After::Nobody(_)) { continue; }
             for act in look.books.winds_up(who, after, late, look.day) {
-                if look.day - since < GRACE && matches!(act, BookAct::Close { .. }) { continue; }
+                if let BookAct::Close { .. } = act {
+                    if look.day - since < GRACE { continue; }
+                    closed.push((who, after));
+                }
                 // Whoever has to let go of a claim is told what he has lost. A bank hears it by the number under which it lets go of a debt itself.
                 if let BookAct::WriteOff { deal, coin } = act {
                     let d = look.books.deal(deal);
@@ -69,6 +74,7 @@ pub(crate) fn see_off(world: &World) -> Tray {
                 tray.book(who, 0, act);
             }
         }
+        pass_on(&look, closed, &mut tray);
     }
     if look.turn(key_of("what the dead leave"), MONTH, "a court sits") { land(&look, &mut tray); }
     tray
@@ -79,19 +85,26 @@ fn in_the_books(books: &Books, board: &Board) -> BTreeSet<Party> {
     books.purses().map(|(_, p)| p.owner).chain(books.stores().map(|(_, s)| s.owner)).filter(|who| board.gone_since(*who).is_some()).collect()
 }
 
-/// Ground, houses and ways of those who are no more.
+/// Ground, houses and ways that have come to those who are no more since their books were closed.
 fn land(look: &Look, tray: &mut Tray) {
     let sites = look.land.sites.iter().filter(|(_, s)| s.gone.is_none()).map(|(_, s)| s.holder);
     let houses = look.land.streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| s.houses.iter().map(|h| h.owner));
-    // The houses of a council stand where they are, though it can pay for nobody who minds them, as long as there is the town.
-    let gone = |who: &Party| match who {
-        Party::Council(town) => look.board.towns.get(*town).is_some_and(|t| t.gone.is_some()),
-        _ => look.board.gone_since(*who).is_some_and(|since| look.day - since > GRACE),
-    };
-    for from in sites.chain(houses).filter(gone).collect::<BTreeSet<Party>>() {
-        let Some(After::GoesOn(to, _) | After::Nobody(Some((to, _)))) = after(look, from) else { continue };
+    let gone = |who: &Party| look.board.gone_since(*who).is_some_and(|since| look.day - since > GRACE);
+    let who: BTreeSet<Party> = sites.chain(houses).filter(gone).collect();
+    pass_on(look, who.into_iter().filter_map(|from| Some((from, after(look, from)?))).collect(), tray);
+}
+
+/// All that the land and the ways have in the name of each of these goes to whoever goes on in his place. Where nobody does it is the council's or the government's,
+/// whoever had parts in him: that is who keeps up a station on whose line nobody runs any more.
+fn pass_on(look: &Look, gone: Vec<(Party, After)>, tray: &mut Tray) {
+    if gone.is_empty() { return; }
+    let ways: BTreeSet<Party> = look.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|(_, l)| l.owner).collect();
+    for (from, after) in gone {
+        // The houses of a council stand where they are, though it can pay for nobody who minds them, as long as there is the town.
+        if matches!(from, Party::Council(town) if look.board.towns.get(town).is_some_and(|t| t.gone.is_none())) { continue; }
+        let (After::GoesOn(to, _) | After::Nobody(Some((to, _)))) = after else { continue };
         tray.ground(from, 0, GroundAct::PassOn { from, to });
-        tray.way(from, 0, WayAct::PassOn { from, to });
+        if ways.contains(&from) { tray.way(from, 0, WayAct::PassOn { from, to }); }
     }
 }
 

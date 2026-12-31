@@ -149,10 +149,12 @@ pub(crate) fn worth_of(rooms: [f64; 2], rents: [f64; 2]) -> f64 { rooms[0] * ren
 
 /// What a rate really brings in, for a pound it is laid on. At twice the rate a little less
 /// than twice as much, and from some height on less with every step.
-pub(crate) fn brings(look: &Look, rate: f64) -> f64 { (rate * (1.0 - hides(look) * rate)).max(0.0) }
+pub(crate) fn brings(look: &Look, rate: f64) -> f64 { comes_in(look.givens, rate) }
+/// The same for whoever writes the board.
+pub(crate) fn comes_in(givens: &Givens, rate: f64) -> f64 { (rate * (1.0 - hides(givens) * rate)).max(0.0) }
 
 /// Never quite nothing, or no rate would be the best.
-fn hides(look: &Look) -> f64 { look.given(&HIDES).max(1e-3) }
+fn hides(givens: &Givens) -> f64 { givens.get(&HIDES).max(1e-3) }
 
 /// What a tax is laid on, in pounds a year, and at what rate.
 #[derive(Clone, Copy, Debug)]
@@ -177,7 +179,7 @@ pub(crate) fn level(look: &Look, laid: &[Laid], need: f64) -> f64 {
     // The sum of base times rate times level, less what hides: a level less b times its square.
     let solve = |some: &dyn Fn(&&Laid) -> bool, need: f64| {
         let a: f64 = laid.iter().filter(some).map(|l| l.base * l.rate).sum();
-        let b: f64 = laid.iter().filter(some).filter(|l| !l.open).map(|l| l.base * l.rate * l.rate).sum::<f64>() * hides(look);
+        let b: f64 = laid.iter().filter(some).filter(|l| !l.open).map(|l| l.base * l.rate * l.rate).sum::<f64>() * hides(look.givens);
         if a <= 0.0 || need <= 0.0 { return 0.0; }
         if b <= 0.0 { return need / a; }
         let inside = a * a - 4.0 * b * need;

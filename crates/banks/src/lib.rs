@@ -44,6 +44,8 @@ mod on_trust;
 mod papers;
 mod savers;
 mod say;
+#[cfg(test)]
+mod tests;
 mod till;
 mod together;
 mod worth;
@@ -60,7 +62,7 @@ use facts::{LoanKind, Ware};
 use memory::{Bank, Hurt, Waiting};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -77,16 +79,13 @@ impl Banks {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Self::open_all(look, opening, tray) }
 
-    /// Borrowers who paid this morning all that was due, after they had been given time.
+    /// Borrowers who paid this morning all that was due, after they had been given time: whether a house lent to them itself or minds what a
+    /// neighbour did. Those who were given time are few, so they are looked for among those who paid.
     fn kept(&mut self, look: &Look, done: &Done) {
-        for k in done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due) {
-            let deal = look.books.deal(k.deal);
-            if let (books::Terms::Loan { .. }, Party::Bank(lender)) = (&deal.terms, deal.to)
-                && let Some(note) = self.banks.get_mut(lender).and_then(|b| b.loans.get_mut(&k.deal))
-            {
-                note.waits = false;
-            }
-        }
+        let mut waits = self.banks.rows_mut().iter_mut().flat_map(|b| &mut b.loans).filter(|(_, n)| n.waits).peekable();
+        if waits.peek().is_none() { return; }
+        let paid: BTreeSet<DealId> = done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due && matches!(look.books.deal(k.deal).terms, books::Terms::Loan { .. })).map(|k| k.deal).collect();
+        for (id, note) in waits { if paid.contains(id) && look.books.deal(*id).key == note.key { note.waits = false; } }
     }
 
     /// Coin that came into the tills today, and what for: interest from banks that have some of
@@ -97,7 +96,9 @@ impl Banks {
         let first = done.received.partition_point(|r| r.to < Party::Bank(BankId(0)));
         for r in &done.received[first..] {
             let Party::Bank(id) = r.to else { break };
-            let Some(bank) = self.banks.get_mut(id) else { continue };
+            // The till of a house that went over to this one. What it owed its savers came along, so nothing of it is earned.
+            let came_over = r.why == Why::WoundUp && matches!(r.from, Party::Bank(old) if self.heir(old) == Some(id));
+            let Some(bank) = self.banks.get_mut(id).filter(|_| !came_over) else { continue };
             match r.why {
                 Why::Interest | Why::Share | Why::WoundUp => bank.earned += r.coin.to_f64(),
                 // The first coin of the old country comes from nobody. It was written down when
@@ -185,10 +186,11 @@ impl Part for Banks {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         base::timed!("act/banks/move in", self.move_in(look, tray));
+        // First, so that what a house that is gone had minded finds somebody in its town.
+        base::timed!("act/banks/fill places", self.fill_places(look, tray));
         base::timed!("act/banks/follow gone", self.follow_gone(look));
         base::timed!("act/banks/find founders", self.find_founders(look, tray));
         base::timed!("act/banks/become banks", self.become_banks(look, tray));
-        base::timed!("act/banks/fill places", self.fill_places(look, tray));
         base::timed!("act/banks/follow plans", papers::follow_plans(look, &mut self.waiting));
         // Whoever would take over the debtors of a house that is wound up.
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
@@ -235,7 +237,6 @@ impl Part for Banks {
         }
         for call in &done.calls {
             match call {
-                Call::TownFounded { town } => self.an_attorney_for(look, *town, tray),
                 Call::TownGone { town, into } => {
                     let gone: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.town == *town && b.gone.is_none()).map(|b| b.0).collect();
                     for bank in gone {

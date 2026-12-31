@@ -120,8 +120,8 @@ pub fn tell(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
             && let Some(purse) = w.purse
             && let Some(to) = look.books.purses_of(l.owner).first().copied()
         {
+            // What of it was paid stands in his accounts tonight (`hear`).
             tray.book(who, 0, BookAct::Pay { from: purse, to, most: due, why: Why::Toll });
-            w.accounts.month.dues += due.to_f64();
         }
     }
     // The horse and its cart are a farmer's, who is paid for lending them.

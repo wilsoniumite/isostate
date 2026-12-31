@@ -154,13 +154,17 @@ pub(crate) fn hand(b: &mut Books, from: PurseId, to: PurseId, coin: i64) {
     if coin <= 0 || from == to { return; }
     let own = bank_of(b, from).filter(|_| !within(b, from, to)).map(|bank| (bank, b.paper[bank].room()));
     if !b.purses[from].paper.is_empty() {
-        // Silver is wanted there. What is lacking of it is fetched from the bank first.
+        // Silver is wanted there. What is lacking of it is fetched first from the banks whose notes do not pass: the others go as they are.
         let home = b.purses[to].home;
         let into = b.purses[to].owner;
         let takes = |bank: BankId| into == Party::Bank(bank) || b.paper[bank].passes.contains(&home);
         let good: i64 = b.purses[from].paper.iter().filter(|p| takes(p.0)).map(|p| p.1.0).sum();
-        let lacks = coin - good - b.purses[from].metal().0;
-        if lacks > 0 { cash(b, from, None, lacks); }
+        let mut lacks = coin - good - b.purses[from].metal().0;
+        let strange: Vec<BankId> = if lacks > 0 { b.purses[from].paper.iter().map(|p| p.0).filter(|bank| !takes(*bank)).collect() } else { Vec::new() };
+        for bank in strange {
+            if lacks <= 0 { break; }
+            lacks -= cash(b, from, Some(bank), lacks);
+        }
     }
     let (written, home) = {
         let Books { purses, paper, .. } = b;
@@ -260,5 +264,34 @@ pub(crate) fn wound_up(b: &mut Books, bank: BankId, day: Day) {
     let claims: Vec<DealId> = b.index.of(Party::Bank(bank)).map(|o| o.owes.clone()).unwrap_or_default();
     for id in claims {
         if matches!(b.deals[id].terms, Terms::Savings { .. }) { finish(b, id, day); }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{BookAct, Books, Why};
+    use base::*;
+
+    /// Somebody has a hundred pounds of the notes of his own town, a hundred of another town's, and no silver. He pays a hundred and fifty at home.
+    #[test]
+    fn silver_is_fetched_for_the_notes_that_do_not_pass() {
+        let mut b = Books::default();
+        let pounds = |n: i64| Coin(n * ONE);
+        let tills = [0, 1].map(|n| b.open_purse(Party::Bank(BankId(n)), TownId(n)));
+        let [payer, paid] = [0, 1].map(|n| b.open_purse(Party::Merchant(MerchantId(n)), TownId(0)));
+        // Until the other town's notes pass here no more he has been paid with both.
+        for away in [vec![TownId(0), TownId(1)], vec![TownId(1)]] {
+            for (n, passes) in [vec![TownId(0)], away].into_iter().enumerate() {
+                b.act(BookAct::Paper { bank: BankId(n as u32), till: tills[n], most: pounds(100), passes }, Day(0));
+                if b.purse(tills[n]).coin.is_none() {
+                    b.act(BookAct::Coin { purse: tills[n], coin: pounds(1000) }, Day(0));
+                    b.act(BookAct::Pay { from: tills[n], to: payer, most: pounds(100), why: Why::Lent }, Day(0));
+                }
+            }
+        }
+        assert_eq!(b.purse(payer).metal(), Coin::NONE);
+        b.act(BookAct::Pay { from: payer, to: paid, most: pounds(150), why: Why::Freight }, Day(1));
+        assert_eq!((b.purse(paid).notes_of(BankId(0)), b.purse(paid).notes_of(BankId(1)), b.purse(paid).metal()), (pounds(100), Coin::NONE, pounds(50)));
+        assert_eq!((b.purse(payer).notes_of(BankId(1)), tills.map(|t| b.coin(t))), (pounds(50), [pounds(1000), pounds(950)]));
     }
 }

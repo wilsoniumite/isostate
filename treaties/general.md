@@ -12,7 +12,7 @@ Whoever writes any part reads this first: the order of a day, ids, of which day 
 | **A week of hired work** (18) | Six days |
 | **Ids that lead nowhere** (28) | A ledger answers `Refused`. No id from a part may stop the program |
 | **Closed by the player** (43) | Stays closed until the player opens it. Nobody buys or reopens it |
-| **What the dead leave** (81) | Each part hands on what its own people leave on the day it happens. Whatever is left, and whatever comes to them later, goes the way of *What is over* (`TREATIES.md`): coin, goods and promises once a week, ground, houses and ways once a month (`world/over.rs`) |
+| **What the dead leave** (81) | Each part hands on what its own people leave on the day it happens. Whatever is left, and whatever comes to them later, goes the way of *What is over* (`TREATIES.md`): coin, goods and promises once a week, ground, houses and ways on the day on which his books are closed, and what comes to him later once a month (`world/over.rs`) |
 
 ## Figures
 

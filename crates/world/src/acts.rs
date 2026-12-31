@@ -238,14 +238,18 @@ impl World {
             // What has ended this morning can still be looked up.
             let deal = self.books.deal(k.deal);
             let (from, to, why) = (deal.from, deal.to, deal.terms.why());
-            // Whoever adds up what families spend finds the rent of their rooms beside the bread, and apart from what a farmer pays for a field.
-            let bought = match (from, &deal.terms) {
-                (Party::Group(_), books::Terms::Lease { what: books::Leased::Rooms { street, .. }, .. }) => Why::Bought(self.facts.ware(facts::Ware::Room(self.board.rooms_of(*street)))),
-                _ => why,
-            };
-            self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), bought, k.paid);
+            self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), paid_for(&self.facts, &self.board, deal), k.paid);
             self.bench.received.push(Received { to, purse: deal.to_purse, from, why, coin: k.paid });
         }
+    }
+}
+
+/// What a payment on a promise was for, in the sums of the month. Whoever adds up what families spend finds the rent of their rooms beside the
+/// bread, and apart from what a farmer pays for a field.
+fn paid_for(facts: &facts::Catalogue, board: &board::Board, deal: &books::Deal) -> Why {
+    match (deal.from, &deal.terms) {
+        (Party::Group(_), Terms::Lease { what: books::Leased::Rooms { street, .. }, .. }) => Why::Bought(facts.ware(facts::Ware::Room(board.rooms_of(*street)))),
+        _ => deal.terms.why(),
     }
 }
 
@@ -381,15 +385,15 @@ impl Clerk<'_> {
             (Watch::Pays { from, to, purse, why }, BookDone::Paid(coin)) => self.note(from, to, purse, why, *coin),
             (Watch::PaysOn { deal, asked }, BookDone::Paid(coin)) => {
                 let deal = self.books.deal(deal);
-                let forth = (deal.from, deal.to, deal.to_purse, deal.terms.why());
-                let back = |why| (deal.to, deal.from, deal.from_purse, why);
-                let (from, to, purse, why) = match (&deal.terms, asked) {
+                let forth = (deal.from, deal.to, deal.to_purse, [deal.terms.why(), paid_for(self.facts, self.board, deal)]);
+                let back = |why| (deal.to, deal.from, deal.from_purse, [why; 2]);
+                let (from, to, purse, [why, sums]) = match (&deal.terms, asked) {
                     // A lender who pays out more, a saver who pays in.
                     (Terms::Loan { .. }, Some(asked)) if asked.0 < 0 => back(Why::Lent),
                     (Terms::Savings { .. }, Some(asked)) if asked.0 >= 0 => back(Why::Saved),
                     _ => forth,
                 };
-                self.note(from, to, purse, why, *coin);
+                self.note_both(from, to, purse, [why, sums], *coin);
             }
             (Watch::Mints { by, owner, purse }, BookDone::Paid(coin)) => {
                 let (hand, why) = if by == Party::Hand { (Party::Hand, Why::ByHand) } else { (Party::Nobody, Why::Founded) };
@@ -424,12 +428,15 @@ impl Clerk<'_> {
         }
     }
 
-    fn note(&mut self, from: Party, to: Party, purse: PurseId, why: Why, coin: Coin) {
+    fn note(&mut self, from: Party, to: Party, purse: PurseId, why: Why, coin: Coin) { self.note_both(from, to, purse, [why; 2], coin) }
+
+    /// With the reason that whoever was paid hears, and the one in the sums of the month ([`paid_for`]).
+    fn note_both(&mut self, from: Party, to: Party, purse: PurseId, [why, sums]: [Why; 2], coin: Coin) {
         if !coin.is_some() {
             return;
         }
         let (payer, paid): (Who, Who) = (self.crowd.who(from), self.crowd.who(to));
-        self.coin.add(payer, paid, why, coin);
+        self.coin.add(payer, paid, sums, coin);
         self.received.push(Received { to, purse, from, why, coin });
     }
 }
