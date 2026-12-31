@@ -346,6 +346,8 @@ impl Bank {
     /// The works that has moved onto the ground of a new plant is what the loan is against.
     fn find_the_works(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         for (id, note) in self.loans.iter_mut().filter(|(_, n)| n.site.is_some() && n.project.is_none()) {
+            // It has been given up since, and no works will come there.
+            if note.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { note.site = None; continue; }
             let Some((works, _)) = look.board.works.iter().rev().find(|(_, w)| w.site == note.site) else { continue };
             let deal = look.books.deal(*id);
             let Terms::Loan { kind, lent, owed, rate, days, .. } = deal.terms else { continue };
