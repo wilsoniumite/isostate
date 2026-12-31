@@ -982,7 +982,7 @@ fills_t_day = 15000
 
 [[way.carriers]]
 key = "river_steamer"
-vehicle = "steamship"
+vehicle = "paddle_steamer"
 life_km = 6000000
 carries_t = 130
 seats = 40
@@ -995,6 +995,22 @@ climb = 420
 load_hours_t = 5
 fills_t_day = 40000
 knows = ["steamer"]
+
+[[way.carriers]]
+key = "river_iron_steamer"
+vehicle = "steamship"
+life_km = 9000000
+carries_t = 130
+seats = 40
+km_an_hour = 9
+hours_a_day = 13
+crew = 9
+craft = "seaman"
+burns = { coal = 0.022 }
+climb = 420
+load_hours_t = 5
+fills_t_day = 40000
+knows = ["iron_screw_steamer"]
 
 [[way.carriers]]
 key = "river_motor_ship"
@@ -1039,7 +1055,7 @@ fills_t_day = 60000
 
 [[way.carriers]]
 key = "lake_steamer"
-vehicle = "steamship"
+vehicle = "paddle_steamer"
 life_km = 5000000
 carries_t = 150
 seats = 70
@@ -1052,6 +1068,22 @@ climb = 420
 load_hours_t = 5
 fills_t_day = 150000
 knows = ["steamer"]
+
+[[way.carriers]]
+key = "lake_iron_steamer"
+vehicle = "steamship"
+life_km = 7500000
+carries_t = 150
+seats = 70
+km_an_hour = 13
+hours_a_day = 14
+crew = 9
+craft = "seaman"
+burns = { coal = 0.026 }
+climb = 420
+load_hours_t = 5
+fills_t_day = 150000
+knows = ["iron_screw_steamer"]
 
 [[way.carriers]]
 key = "lake_motor_ship"
@@ -1080,7 +1112,7 @@ tightest_m = 500
 metre = {}
 fades_years = 1000000
 mark = "unchecked"
-source = "from memory; what a harbour takes is in the loading, and quays and docks lower it. Loading a motor ship: 5.83 dollars a ton in 1956 (M. Levinson, The Box, through summaries), at a docker's 2.50 an hour, which is from memory"
+source = "from memory; what a harbour takes is in the loading, and quays and docks lower it. A sailing ship of iron carries a fifth more than one of wood: a vessel 150 feet long, 24 wide and 16 deep, some 415 tons by the old rule of tonnage, has room for 80 tons more (chestofbooks.com, Engineer's and Mechanic's Encyclopedia, Iron Vessels, read on 31 December 2026). That it lasts half longer is from memory; the same is taken for steamers on rivers and lakes. Loading a motor ship: 5.83 dollars a ton in 1956 (M. Levinson, The Box, through summaries), at a docker's 2.50 an hour, which is from memory"
 
 [[way.carriers]]
 key = "sailing_ship"
@@ -1098,8 +1130,24 @@ load_hours_t = 9
 fills_t_day = 500000
 
 [[way.carriers]]
+key = "iron_sailing_ship"
+vehicle = "iron_sailing_ship"
+life_km = 450000
+carries_t = 204
+seats = 4
+km_an_hour = 5.5
+hours_a_day = 24
+crew = 4.2
+craft = "seaman"
+burns = { canvas = 0.00001, rope = 0.00002 }
+climb = 300
+load_hours_t = 9
+fills_t_day = 500000
+knows = ["iron_screw_steamer"]
+
+[[way.carriers]]
 key = "paddle_steamer"
-vehicle = "steamship"
+vehicle = "paddle_steamer"
 life_km = 700000
 carries_t = 420
 seats = 60
