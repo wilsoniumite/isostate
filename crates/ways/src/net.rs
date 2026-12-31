@@ -67,6 +67,18 @@ impl Strip {
         out
     }
 
+    /// Puts a piece over whatever carried it there.
+    pub fn lay_over(&mut self, new: Piece) {
+        let mut out = Vec::with_capacity(self.pieces.len() + 2);
+        for p in &self.pieces {
+            if p.from_m < new.from_m { out.push(Piece { to_m: p.to_m.min(new.from_m), ..*p }); }
+            if p.to_m > new.to_m { out.push(Piece { from_m: p.from_m.max(new.to_m), ..*p }); }
+        }
+        out.push(new);
+        out.sort_by(|a, b| a.from_m.total_cmp(&b.from_m));
+        self.pieces = out;
+    }
+
     /// The same way seen from its other end.
     pub fn turned(mut self) -> Strip {
         let long = self.long() as f32;

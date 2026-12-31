@@ -283,7 +283,7 @@ impl House {
             let s = self.shelves[at];
             let desk: &Desk = &self.desks[s.desk as usize];
             let empty = desk.store.is_none_or(|st| look.books.has(st, s.good).is_none());
-            let quiet = look.day - s.stirred > days && s.road < 1e-6 && empty;
+            let quiet = look.day - s.stirred > days && s.road <= 0.0 && empty;
             if quiet && !self.trips.iter().any(|t| t.good == s.good && t.to == s.desk) {
                 out.events.push(crate::house::Event::Shelf { town: desk.town, good: s.good, by: -1 });
                 self.shelves.remove(at);

@@ -580,8 +580,10 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
         };
         out.looks.push((look, side, land));
     }
-    // An old way has its bridges. Streets have them too, or end at the bank.
-    if track.is_none() {
+    // An old way has its bridges, and streets have them too, or end at the bank. But where carts have worn a track there may only be a ford.
+    if let Some((track, x, y)) = track {
+        out.rivers.extend(track.rivers_between(x, y).map(|(at, r)| (at, r.wide, r.deep, r.wades)));
+    } else {
         c.relief.rivers(c.land, Spot::new(a.x as i32, a.y as i32), Spot::new(b.x as i32, b.y as i32), &mut out.over);
         for o in &out.over {
             let r = &c.land.reaches[o.reach];

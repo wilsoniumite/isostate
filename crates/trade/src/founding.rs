@@ -216,19 +216,22 @@ impl Trade {
         self.houses[parent].handed.extend(handed);
     }
 
-    /// Somebody sets up for themselves.
-    pub(crate) fn part(&mut self, look: &Look, parent: MerchantId, desk: u8, family: Option<u8>, tray: &mut Tray) {
+    /// Somebody sets up for themselves: at the first of these desks whose town has room for him, and where none has, at home with this family of goods.
+    pub(crate) fn part(&mut self, look: &Look, parent: MerchantId, desks: &[u8], family: Option<u8>, tray: &mut Tray) {
         let Some(Seat::House(at)) = self.seats.get(parent).copied() else { return };
         let p = &self.houses[at as usize];
-        if p.gone.is_some() || desk as usize >= p.desks.len() {
+        if p.gone.is_some() {
             return;
         }
-        let town = p.desks[desk as usize].town;
         // A town that has a house for these goods is served by it, and by the desks of others.
-        let has = |h: &House| h.gone.is_none() && h.home() == town && h.families.iter().any(|f| p.families.contains(f));
-        if family.is_none() && self.houses.iter().any(has) {
-            return;
-        }
+        let has = |town: TownId| self.houses.iter().any(|h| h.gone.is_none() && h.home() == town && h.families.iter().any(|f| p.families.contains(f)));
+        let alone = desks.iter().copied().find(|d| p.desks.get(*d as usize).is_some_and(|d| !has(d.town)));
+        let (desk, family) = match (alone, family) {
+            (Some(desk), _) => (desk, None),
+            (None, Some(_)) => (0, family),
+            (None, None) => return,
+        };
+        let town = p.desks[desk as usize].town;
         let p = &mut self.houses[at as usize];
         let families = match family {
             Some(f) => {
@@ -530,14 +533,12 @@ impl House {
             return;
         }
         // Whoever can live by one desk alone. Whether the town has room for them is seen when
-        // they ask.
-        for (d, desk) in self.desks.iter().enumerate().skip(1) {
-            let alone: f64 = self.shelves.iter().filter(|s| s.desk as usize == d).map(brings).sum();
-            if alone > living(desk.town) && alive(look, desk.town) && desk.open().is_some() {
-                out.events.push(Event::Part { parent: self.id, desk: d as u8, family: None });
-                return;
-            }
-        }
+        // they ask ([`Trade::part`]). As long as a refusal ended the stock taking, a house with one good desk in an old town asked for it every year, and nothing else in it ever stood alone.
+        let lives = |(d, desk): &(usize, &Desk)| {
+            let alone: f64 = self.shelves.iter().filter(|s| s.desk as usize == *d).map(brings).sum();
+            alone > living(desk.town) && alive(look, desk.town) && desk.open().is_some()
+        };
+        let desks: Vec<u8> = self.desks.iter().enumerate().skip(1).filter(lives).map(|(d, _)| d as u8).collect();
         // Where others deal in the same, a shop that does not feed a family is given up when it has stood for two years, and they have its customers. The
         // last months count most in what it gained, and those before the last year for a third of it still ([`House::gains`]).
         let all = self.gains as f64;
@@ -546,14 +547,13 @@ impl House {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.little") });
             return;
         }
+        let mut family = None;
         if self.families.len() > 1 {
             let by_family = |f: u8| self.shelves.iter().filter(|s| common.family_of[s.good] == f).map(brings).sum::<f64>();
             let feeds = living(self.home());
             let whole: f64 = self.families.iter().map(|f| by_family(*f)).sum();
-            let least = self.families.iter().map(|f| (by_family(*f), *f)).filter(|(b, _)| *b > feeds && whole - b > feeds).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-            if let Some((_, f)) = least {
-                out.events.push(Event::Part { parent: self.id, desk: 0, family: Some(f) });
-            }
+            family = self.families.iter().map(|f| (by_family(*f), *f)).filter(|(b, _)| *b > feeds && whole - b > feeds).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|(_, f)| f);
         }
+        if !desks.is_empty() || family.is_some() { out.events.push(Event::Part { parent: self.id, desks, family }); }
     }
 }

@@ -72,7 +72,7 @@ use carrier::Carrier;
 use common::{Common, Hauler};
 use facts::{Medium, Travels, Ware};
 use flows::{Flows, Passing};
-use house::{Event, House, Out, RUN, Seat};
+use house::{Event, House, Out, RUN, SEATS, Seat};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -235,7 +235,7 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
                 }
-                Event::Part { parent, desk, family } => self.part(look, parent, desk, family, tray),
+                Event::Part { parent, desks, family } => self.part(look, parent, &desks, family, tray),
                 Event::Ends { house, why } => self.wind_up(look, house, None, why, tray),
                 Event::SeeksOwner => self.common.seeks_owners = true,
             }
@@ -478,6 +478,7 @@ impl Trade {
             let (Party::Merchant(id), true) = (*who, *tag != 0) else { continue };
             match (self.seats.get(id).copied(), what) {
                 (Some(Seat::Carrier(at)), BookDone::Ran(share)) if *tag >= RUN => self.carriers[at as usize].ran((*tag - RUN) as usize, *share),
+                (Some(Seat::Carrier(at)), BookDone::Ran(share)) if *tag == SEATS => self.carriers[at as usize].seated(*share),
                 (Some(Seat::House(at)), BookDone::Moved(_) | BookDone::Refused) if *tag < RUN => {
                     let moved = if let BookDone::Moved(a) = what { *a } else { Amount::NONE };
                     let h = &mut self.houses[at as usize];

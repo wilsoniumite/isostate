@@ -13,7 +13,7 @@
 use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
 use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
-use crate::house::{Out, RUN};
+use crate::house::{Out, RUN, SEATS};
 use crate::legs::{Homeward, Inn, Leg, PLACES, person_toll, rides};
 use crate::manger::Manger;
 use crate::purses::{Partners, pay_owners, seek_owners};
@@ -42,7 +42,8 @@ pub(crate) struct Carrier {
     /// By kind of way.
     pub fares: Vec<Fare>,
     pub repriced: bool,
-    /// Done in a day, gliding over a month; taken on today; and since the last week's end.
+    /// Done in a day, gliding over a month; taken on today; and since the last week's end. The people of the week are kilometres of seats that stood
+    /// ready on the last market day, and its `sound` says which part of the coaches, trains and cars for them stands in the yard.
     pub work: Vec<Work>,
     pub today: Vec<Work>,
     pub week: Vec<Work>,
@@ -150,6 +151,10 @@ struct Needs {
 
 /// A hair more than anything he bids himself, so that he never buys his own horse.
 const MORE_THAN_BID: f64 = 1.001;
+/// What is carried fades by a part a day and never comes to nothing by itself. Under a metre or a kilogram a day nobody goes there any more. In a country of 1917 a railway on
+/// which nobody drove had 4e-43 kilometres left; weighed by those the mean of all fares came to one pound for a kilometre, a hundred times what a horse asks, and nobody ever laid
+/// another. And the barges of a dead canal lay in the yard for ever, and what a horse would have saved on it was what he gave for horses.
+const NOTHING: f32 = 1.0e-3;
 /// Pounds at which a price is tried to see how much of it there is in a kilometre: more than any butcher gives.
 const FAR_UP: f64 = 1000.0;
 
@@ -377,11 +382,11 @@ impl Carrier {
         for k in 0..self.work.len() {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
-            w.km += (t.km - w.km) / 30.0;
-            w.loads += (t.loads - w.loads) / 30.0;
-            w.people += (t.people - w.people) / 30.0;
+            for (mean, new) in [(&mut w.km, t.km), (&mut w.loads, t.loads), (&mut w.people, t.people)] {
+                *mean += (new - *mean) / 30.0;
+                if new <= 0.0 && *mean < NOTHING { *mean = 0.0; }
+            }
             week.km += t.km;
-            week.loads += t.loads;
             // Where ice has shut a part of its ways, only the rest says how much is carried now.
             let open = 1.0 - common.rests.get(self.town).and_then(|r| r.get(k)).copied().unwrap_or(0.0);
             for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / 30.0 * open).max(now) }; }
@@ -543,7 +548,9 @@ impl Carrier {
             if w.people > 0.0 || w.yard[1] > 0.0 {
                 for (c, part) in self.teams(look, common, k, true) {
                     let [km, yard] = [w.people, w.yard[1].max(w.people)].map(|km| part * km as f64 / c.seats.max(1e-6));
-                    n.vehicles(look, &common.manger, c, [km, km, yard], under_way, 1.0);
+                    // Nobody rides without a coach, so before there is one he keeps neither men, horses nor oats for it, however many would like to go.
+                    let goes = km * self.week[k].sound as f64;
+                    n.vehicles(look, &common.manger, c, [goes, goes, yard], under_way, 1.0);
                 }
             }
         }
@@ -785,12 +792,16 @@ impl Carrier {
     /// Pounds for one beast at which a kilometre with such a team costs him as much as with the cheapest of the other beasts that are to be had, and for how many
     /// horses' work there are of those: what was left over at the last market and what comes to it in a quarter of a year. A yoke of oxen that costs next to nothing still costs the hours of the man who
     /// walks beside it. No end to it for a cart.
+    ///
+    /// He weighs them on the way where most of his loads go behind beasts. By the way where most of them go at all a horse was worth nothing to him in a port, where that is the
+    /// sea, and in every town with a railway, and as many others as he liked would have done as well: he bid nothing for beasts, and those for his roads died out.
     fn as_good_as_others(&self, look: &Look, common: &Common, good: GoodId) -> (f64, f64) {
         const NONE: (f64, f64) = (f64::INFINITY, 0.0);
         let Some(own) = common.manger.beasts.iter().position(|b| b.good == good) else { return NONE };
-        let most = self.work.iter().enumerate().filter(|(_, w)| w.km > 0.0).max_by(|a, b| a.1.km.total_cmp(&b.1.km).then(b.0.cmp(&a.0)));
+        let teams = |k: usize| common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
+        let most = self.work.iter().enumerate().filter(|(k, w)| w.km > 0.0 && !teams(*k).is_empty()).max_by(|a, b| a.1.km.total_cmp(&b.1.km).then(b.0.cmp(&a.0)));
         let Some((k, _)) = most else { return NONE };
-        let teams = common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
+        let teams = teams(k);
         if own >= teams.len() { return (0.0, f64::INFINITY); }
         let for_sale = |b: &cost::Puller| cost::for_sale(look, self.town, b.good, 3.0, f64::INFINITY, 0.0)[0] * b.does();
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &[], |sees| {
@@ -819,10 +830,14 @@ impl Carrier {
         let drawn = self.drawn(look, common);
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &has, &drawn, |sees| {
             let mut most: f64 = 0.0;
-            for (k, w) in self.work.iter().enumerate().filter(|(_, w)| w.km > 0.0 || w.people > 0.0) {
-                let (loads, Some(f)) = (w.km > 0.0, self.fares.get(k)) else { continue };
+            // Loads and people each by themselves. As long as only the loads were asked wherever both go, a coach was worth nothing on a road with carts on it, and no carrier ever had one.
+            let goes = self.work.iter().enumerate().flat_map(|(k, w)| [(k, true, w.km), (k, false, w.people)]).filter(|g| g.2 > 0.0);
+            for (k, loads, _) in goes {
+                let Some(f) = self.fares.get(k) else { continue };
                 let Some(c) = self.sends(look, k, !loads) else { continue };
                 let place = if loads { f.rate.carrier } else { f.rider } as usize;
+                // A pack horse draws nothing: it is what the load goes with, like a cart.
+                let own = own.filter(|_| c.vehicle != Some(good));
                 if own.is_some_and(|own| own >= common.manger.teams(k, place).len()) { continue; }
                 let each = |c: &Kind| if loads { c.carries_t } else { c.seats }.max(1e-6);
                 let haul = |c: &Kind| if loads { 2.0 * c.load_hours_t * sees.hour / sees.haul_km } else { sees.time / c.km_an_hour.max(0.01) };
@@ -848,7 +863,8 @@ impl Carrier {
                 let bears = (paid - bare_free) / bare_pound.max(1e-12);
                 let takes = |o: &Kind| o.vehicle == Some(good) || o.burns.iter().any(|(g, _)| *g == good || (own.is_some() && common.manger.is_beast(*g)));
                 let without = |(_, _, o): &(usize, usize, &Kind)| {
-                    let carries = if loads { o.carries_t } else { o.seats };
+                    // Whoever walks pays no fare.
+                    let carries = if loads { o.carries_t } else if o.vehicle.is_some() { o.seats } else { 0.0 };
                     carries > 0.0 && !takes(o) && o.knows.iter().all(|i| (sees.knows)(*i)) && (sees.may)(&o.spares)
                 };
                 let kinds = look.facts.way_kinds.rows();
@@ -889,8 +905,12 @@ impl Carrier {
         if self.journeys <= 0.0 {
             self.journeys = (heads(look, self.town) * look.given(&FIRST_JOURNEYS)) as f32;
         } else {
-            let all_gone = self.sold >= 0.95 * self.journeys;
-            let seen = if all_gone { self.sold.max(self.journeys) + l.unmet.to_f64() as f32 * 7.0 / 30.0 } else { self.sold };
+            // Only by the seats that were there can he see how many would have gone. Where all of them are taken, or there was no coach yet, or nothing to feed its horses, he
+            // hears of those who went home without, and goes by them. As long as he took that for a week in which nobody wanted to ride, he wished for a fifth less of the
+            // first coach or bus every week that he waited for it, and in the end he ordered none.
+            let ready = self.week.iter_mut().map(|w| std::mem::take(&mut w.people)).sum::<f32>() / look.given(&SPARE_SEATS) as f32;
+            let all_gone = self.sold >= 0.95 * ready;
+            let seen = self.sold + if all_gone { l.unmet.to_f64() as f32 * 7.0 / 30.0 } else { 0.0 };
             self.journeys += (seen - self.journeys) * look.given(&FOLLOWS) as f32;
         }
         self.sold = 0.0;
@@ -898,20 +918,25 @@ impl Carrier {
             return;
         }
         let km = self.journeys as f64 * look.given(&SPARE_SEATS);
+        // He wants coaches for all of them, but there are seats only in those that stand in the yard. As long as he needed no more than what a week wears out, a splinter of
+        // one coach made all the seats of a town.
+        let there = ride.on.iter().map(|(k, _)| self.week[*k].sound as f64).fold(1.0, f64::min);
         let mut takes: Vec<(GoodId, Amount)> = Vec::new();
         for (k, part) in &ride.on {
             if self.sends(look, *k, true).is_none() { continue; }
             self.today[*k].people += (km * part) as f32;
+            self.week[*k].people += (km * there * part) as f32;
             for (c, of_it) in self.teams(look, common, *k, true) {
-                let drives = of_it * km * part / c.seats.max(1e-6);
+                let drives = of_it * km * there * part / c.seats.max(1e-6);
                 for (g, n) in used_up(look, common, store, c, drives, &mut self.owed) { add(&mut takes, g, n); }
             }
         }
         takes.retain(|t| t.1.is_some());
-        let seats = Amount::from_f64(km);
+        let seats = Amount::from_f64(km * there);
+        if !seats.is_some() { return; }
         let mut gives = vec![(good, seats)];
         gives.extend(from_the_butcher(common, &takes));
-        out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
+        out.tray.book(self.party(), SEATS, BookAct::Run { store, takes, gives, why: Why::Made, rest: books::Rest::Usual });
         // Whoever rides pays the tolls of the ways he is likely to take, as a load does.
         let least = Price::from_f64(ride.pays + person_toll(look, common, self.town));
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
@@ -939,11 +964,11 @@ impl Carrier {
         let me = self.party();
         // Each kind of way by itself: for want of a sail no cart stands still.
         for k in 0..self.week.len() {
-            let w = std::mem::take(&mut self.week[k]);
-            let Some(c) = self.sends(look, k, false).filter(|_| w.km > 0.0) else { continue };
+            let km = std::mem::take(&mut self.week[k].km);
+            let Some(c) = self.sends(look, k, false).filter(|_| km > 0.0) else { continue };
             // That went with the boats of another town.
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
-            let drives = w.km as f64 / c.carries_t.max(1e-6);
+            let drives = km as f64 / c.carries_t.max(1e-6);
             let mut takes = Vec::new();
             for (t, part) in self.teams(look, common, k, false) {
                 for (g, n) in used_up(look, common, store, t, part * drives, &mut self.owed) { add(&mut takes, g, n); }
@@ -1018,6 +1043,9 @@ impl Carrier {
         seek_owners(look, common, &asks, &mut self.asked, out);
     }
 
+    /// How many of the seats meant for today had all they take.
+    pub fn seated(&mut self, share: f64) { for w in &mut self.week { w.people *= share as f32; } }
+
     /// How much of last week's work on one kind of way had all it takes.
     pub fn ran(&mut self, kind: usize, share: f64) {
         let share = share.clamp(0.0, 1.0) * self.worn_on.get(kind).copied().unwrap_or(1.0) as f64;
@@ -1050,6 +1078,8 @@ impl Carrier {
             // What the family itself can drive goes on any day, with a neighbour's cart or boat if need be. Whoever had no barge at all handed his loads to
             // the next town's, and whoever had a last plank of one kept them: forty sacks a day waited in a river port for fourteen years.
             let family = look.given(&FAMILY_HOURS) * look.given(&UNDER_WAY);
+            // For whoever rides it is the coaches that count. Horses come after them.
+            self.week[k].sound = match self.sends(look, k, true).and_then(|c| c.vehicle) { Some(v) => stands(v).unwrap_or(0.0).min(1.0) as f32, None => 0.0 };
             self.work[k].could_h = if part.is_finite() { (part * all).max(family).min(1e9) as f32 } else { 0.0 };
         }
     }

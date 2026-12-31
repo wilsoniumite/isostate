@@ -273,6 +273,9 @@ impl<'c> Closing<'c> {
         year
     }
 
+    /// Hours of a clerk for one of the facts, with the desks and machines that are known.
+    fn office_hour(&self, task: Task) -> f64 { if task == Task::Clerking { self.town.sheet.office } else { 1.0 } }
+
     fn stand(&self, id: BuildId) -> Option<Year> {
         let town = self.town;
         let build = &town.facts().builds[id];
@@ -283,7 +286,7 @@ impl<'c> Closing<'c> {
         let mut hands = 0.0;
         let crew = town.packed.builds[id.index()].crew.of(&town.packed.work);
         for w in crew {
-            sum += self.hour(w.kind, w.scale).times(w.hours);
+            sum += self.hour(w.kind, w.scale).times(w.hours * self.office_hour(town.packed.kinds[w.kind as usize].task));
             hands += w.hours;
         }
         let [floor, yard] = stands_on(build, &size);
@@ -325,11 +328,10 @@ impl<'c> Closing<'c> {
             sum.fuel += current(town, self)?.1 * flat.current_kwh / 1000.0;
         }
         let others = sum.wages;
-        let office_hour = |task: Task| if task == Task::Clerking { town.sheet.office } else { 1.0 };
         let mut hours = 0.0;
         for w in flat.work.of(&packed.work) {
             let much = w.hours * practice.hours;
-            sum += self.hour(w.kind, w.scale).times(much * office_hour(packed.kinds[w.kind as usize].task));
+            sum += self.hour(w.kind, w.scale).times(much * self.office_hour(packed.kinds[w.kind as usize].task));
             hours += much;
         }
         let mut lies = r.days;
@@ -342,7 +344,7 @@ impl<'c> Closing<'c> {
             let [judging, clerking] = office(town, hands, flat.moves_t * runs, year.office);
             for (task, much) in [(Task::Judging, judging), (Task::Clerking, clerking)] {
                 if let Some(who) = packed.usual[task as usize] {
-                    sum += self.hour(packed.general(who, task), 0).times(much / runs * office_hour(task));
+                    sum += self.hour(packed.general(who, task), 0).times(much / runs * self.office_hour(task));
                 }
             }
             lies += town.look.given(&LIES);

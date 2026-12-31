@@ -138,7 +138,7 @@ impl Roll {
                 says(BookAct::End { deal: p.deal });
                 self.0.remove(n);
             } else if let (true, Goes::Cut { until }) = (some, how) {
-                p.hours -= over;
+                (p.hours, p.until) = (p.hours - over, Some(until));
                 over = 0.0;
                 says(BookAct::Alter { deal: p.deal, terms: p.terms(), until: Some(until) });
             }
@@ -152,4 +152,19 @@ impl Roll {
     }
     /// Everybody goes home.
     pub fn all_go(&mut self, mut says: impl FnMut(BookAct)) { for p in self.0.drain(..) { says(BookAct::End { deal: p.deal }); } }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_is_cut_stays_as_long_as_the_books_say() {
+        let place = |n: usize, hours: f64| Place { deal: DealId::new(n), trade: TradeId::new(0), hours, wage: 0.01, in_kind: 0.0, lives_in: 0.0, since: Day(0), until: Some(Day(30)) };
+        let mut roll = Roll(vec![place(0, 10.0), place(1, 10.0)]);
+        let mut said = Vec::new();
+        roll.fewer(TradeId::new(0), 13.0, Goes::Cut { until: Day(50) }, |_| false, |act| said.push(act));
+        assert!(matches!(said[..], [BookAct::End { .. }, BookAct::Alter { until: Some(Day(50)), .. }]));
+        assert_eq!((roll.len(), roll[0].hours, roll[0].until), (1, 7.0, Some(Day(50))));
+    }
 }

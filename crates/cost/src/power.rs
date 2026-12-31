@@ -126,6 +126,8 @@ pub(crate) struct Turning {
     /// Hours of its year in which it is wanted for each kilowatt hour that it gives: more than it turns itself where it has to be large enough for all the
     /// wheels in the hours in which it does. So many of them have to stand there, whole ([`Engine`]).
     pub stands: f64,
+    /// How many of them there are for each kilowatt hour that they give in a year, whole ones. A beast among them eats all the year, however few of its hours are wanted.
+    many: f64,
     /// What it costs beside the others for whoever has it already, and has to choose what to go on with: the price of what stands there is spent.
     pub again: f64,
 }
@@ -188,7 +190,7 @@ fn turning(by: &Reckon, number: usize, kwh: f64, part: f64) -> Option<Turning> {
         // Bare hands at a crank.
         let hauler = packed.usual[Task::Hauling as usize]?;
         cost.wages = by.town.wage(hauler) / kw;
-        return Some(Turning { mover: number, cost, burns: None, stands: 0.0, again: cost.total() });
+        return Some(Turning { mover: number, cost, burns: None, stands: 0.0, many: 0.0, again: cost.total() });
     };
     let price = by.town.had(engine).each;
     if !price.is_finite() || by.lacks.contains(&engine) {
@@ -227,7 +229,7 @@ fn turning(by: &Reckon, number: usize, kwh: f64, part: f64) -> Option<Turning> {
     }
     let there = by.has.iter().find(|h| h.0 == engine).map_or(0.0, |h| h.1);
     let again = cost.total() - (cost.wear + cost.waiting) * there;
-    cost.total().is_finite().then_some(Turning { mover: number, cost, burns, stands: by.town.year / (kw * year), again })
+    cost.total().is_finite().then_some(Turning { mover: number, cost, burns, stands: by.town.year / (kw * year), many: engines, again })
 }
 
 /// What turns so many kilowatt hours a year at the least cost. `river_kw` is the fall and
@@ -346,7 +348,7 @@ impl Wheels {
             if let Some(minder) = usual[Task::Tending as usize].filter(|_| mover.minding > 0.0) {
                 hands.push((minder, kwh * mover.minding / mover.kw));
             }
-            goods.extend(mover.eats.iter().map(|(g, a_year)| (*g, kwh * a_year / (mover.year * mover.kw))));
+            goods.extend(mover.eats.iter().map(|(g, a_year)| (*g, kwh * a_year * one.many)));
             goods.extend(one.burns.map(|(g, n)| (g, n * kwh)));
         }
     }
