@@ -59,8 +59,11 @@ impl Towns {
             }
             let Some(t) = town.and_then(|t| self.towns.get_mut(t)) else { continue };
             if let Some(p) = from { take_out(&mut t.tracts, &p); }
+            // Whoever builds may have a piece of it as he could have had the whole.
+            if let Some(saves) = from.and_then(|p| t.offers.iter().find(|o| o.0 == p)).map(|o| o.1) { t.offers.push((id, saves)); }
             put_in(&mut t.tracts, id);
         }
+        if self.belongs.len() < land.tracts.len() { for (_, t) in self.towns.iter_mut() { t.offers.retain(|o| land.tracts[o.0].into.is_empty()); } }
         if self.belongs.len() < land.tracts.len() {
             let mut rows = self.belongs.rows().to_vec();
             for i in rows.len()..land.tracts.len() {
