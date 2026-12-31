@@ -20,22 +20,22 @@ use ways::Link;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Minders { of: Table<LinkId, Option<TownId>> }
 
-fn nearest(look: &Look, link: LinkId) -> Option<TownId> {
+fn nearest(look: &Look, link: LinkId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
     let link = &look.ways.links[link];
-    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, |_| true)
+    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, will_do)
 }
 
 impl Minders {
-    /// The roads of a town that has ended are the next one's at once: for up to a year nobody mended them.
+    /// The roads of a town that has ended are the next one's at once: for up to a year nobody mended them. Where the player ends it the board still has it tonight.
     pub fn town_ends(&mut self, look: &Look, town: TownId) {
-        for (id, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = nearest(look, id); }
+        for (id, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = nearest(look, id, |t| t != town); }
     }
 
     pub fn today(&mut self, look: &Look) {
-        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id)); }
+        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id, |_| true)); }
         let at = look.day.of_year() as usize;
         for id in (at..self.of.len()).step_by(calendar::DAYS_IN_YEAR as usize).map(LinkId::new) {
-            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id); }
+            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id, |_| true); }
         }
     }
 
