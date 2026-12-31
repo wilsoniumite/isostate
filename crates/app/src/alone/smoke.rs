@@ -1947,7 +1947,8 @@ fn houses_to_let() -> Result<String, String> {
     let (mut begun, mut stand, mut rooms) = (0, 0, [0.0f64; 2]);
     for (_, p) in world.board().projects.iter() {
         let board::ProjectWhat::Homes { count, street, build, storeys, .. } = p.what else { continue };
-        begun += count;
+        // Most plans wait for a lender or for ground.
+        if p.risen.is_some() { begun += count; }
         if p.state == board::ProjectState::Finished { stand += count; }
         rooms[street.is_some_and(|s| world.board().rooms_of(s) == facts::RoomKind::Lane) as usize] += cost::rooms_in(&setup.facts, build, storeys) * count as f64;
     }
