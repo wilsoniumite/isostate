@@ -17,6 +17,8 @@ pub struct Account {
     pub site: Option<SiteId>,
     pub link: Option<LinkId>,
     pub since: Day,
+    /// The day on which the work began. None of what never got off the paper.
+    pub risen: Option<Day>,
     pub ended: Day,
     pub state: ProjectState,
     /// How far it had come by then.
@@ -53,6 +55,7 @@ impl Account {
             site: p.site(),
             link: p.link,
             since: p.since,
+            risen: p.risen,
             ended: day,
             state,
             done: if state == ProjectState::Finished { 1.0 } else { p.share_done() as f32 },
@@ -81,6 +84,7 @@ impl Account {
             site: None,
             link: None,
             since: day,
+            risen: None,
             ended: day,
             state: ProjectState::GivenUp,
             done: 0.0,
@@ -107,6 +111,7 @@ impl Account {
             what: self.what.clone(),
             site: self.site,
             since: self.since,
+            risen: self.risen,
             ready: self.ended,
             share_done: self.done,
             bill: if self.cost.is_some() { self.cost } else { self.bill },

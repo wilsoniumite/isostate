@@ -288,6 +288,7 @@ pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let sight = here.sight;
     let build = here.ix.built_on.get(&id).map(|x| x.0).or_else(|| here.ix.rising_on.get(&id)?.iter().find_map(|p| match &sight.board.projects[*p].what { board::ProjectWhat::Plant { build, .. } => Some(*build), _ => None }));
     let name = build.and_then(|x| sight.facts.builds.get(x)).map_or("", |x| x.name.as_str());
+    let rising = here.rise(id);
     let year = here.year;
     let Some(mut yard) = Yard::of(site, 1.0) else { return };
     let whole = yard.span();
@@ -302,7 +303,9 @@ pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             let near = [whole.u0 + whole.wide() * ((i % 4) as f64 + 0.5) / 4.0, whole.v0 + whole.deep() * 0.5];
             let Some((o, turned)) = yard.take_either(size[0] * LARGE, size[1] * LARGE, near, 1.2) else { break };
             let [u, v] = o.middle();
-            Item::new(what.clone(), frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, of).turn(turn_of(own.nth(i as i64))).level(level).put(b);
+            let faces = frame.angle - QUARTER + if turned { QUARTER } else { 0.0 };
+            Item::new(what.clone(), frame.spot(u, v), faces, of).turn(turn_of(own.nth(i as i64))).level(level).risen(rising.map_or(1.0, |r| r.done)).put(b);
+            if i == 0 && rising.is_some_and(|r| r.scaffold) { super::scaffolds::heaps(b, frame.spot(u, v), faces, [size[0], size[1], 3.0], level, of); }
         }
     };
     match name {
@@ -311,6 +314,8 @@ pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         "fish_landing" => {
             row(b, PieceWhat::Way(kit::WayPart::Quay { long: 90 }), [9.0, 6.0], 1);
             row(b, part(PlantWhat::Workshop, 5.0, 4.0, 2.8, Ink::DarkTimber), [5.0, 4.0], 2);
+            // Boats come when there is somewhere to draw them up.
+            if rising.is_some() { return; }
             let boat = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Rowboat, decade: decade(year), load: Load::Empty });
             row(b, boat, [1.6, 4.5], ((area / 300.0) as usize).clamp(2, 9));
         }

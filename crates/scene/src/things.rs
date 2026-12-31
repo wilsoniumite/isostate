@@ -102,7 +102,7 @@ pub(crate) fn put_up(bench: &mut Bench) {
             // One that lies by itself in the country grows where it is.
             let site = &sight.land.sites[id];
             let middle = site.edge.middle();
-            if b.size > 4 && !matches!(site.what, SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir) && site.edge.area_m2() < if b.size > 5 { 60_000.0 } else { 15_000.0 } { continue; }
+            if b.size > 4 && !matches!(here.looks(id), SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir) && site.edge.area_m2() < if b.size > 5 { 60_000.0 } else { 15_000.0 } { continue; }
             b.moved = Some(Moved { from: middle, apart: 1.0 + (larger - 1.0) * 0.55, larger });
             a_yard_from_afar(b, &here, id);
         }
@@ -121,7 +121,9 @@ pub(crate) fn put_up(bench: &mut Bench) {
 /// Whatever stands on a piece of ground with an outline of its own.
 fn yard(b: &mut Bench, here: &Here, id: SiteId) {
     let site = &here.sight.land.sites[id];
-    match site.what {
+    // Ground that is only staked lies there as it did. No wall runs round it yet, and no pit is begun.
+    if here.rise(id).is_some_and(|r| r.is_paper()) { return; }
+    match here.looks(id) {
         SiteUse::Works => works::put(b, here, id, site),
         SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, here, id, site),
         SiteUse::Public(build) => public::put(b, here, id, site, build),
@@ -153,7 +155,7 @@ fn a_yard_from_afar(b: &mut Bench, here: &Here, id: SiteId) {
     let site = &here.sight.land.sites[id];
     let reach = Ring(site.edge.0.iter().map(|p| m.of(*p)).collect()).bounds().grown(60.0);
     if !reach.meets(&b.bounds) { return; }
-    if matches!(site.what, SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir | SiteUse::Mine | SiteUse::Harbour) {
+    if matches!(here.looks(id), SiteUse::Pit | SiteUse::Tip | SiteUse::Reservoir | SiteUse::Mine | SiteUse::Harbour) {
         let (first, smoke) = (b.placed.len(), b.smoke.len());
         b.moved = None;
         yard(b, here, id);

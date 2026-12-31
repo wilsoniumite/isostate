@@ -346,6 +346,12 @@ pub struct Reaching {
 pub struct Carted { pub link: LinkId, pub forth: bool, pub tonnes: f32, pub people: f32 }
 
 impl Link {
+    /// Each kind that it has been, and the day on which it became that, the first first. Bettered in its place it is the same way, and it was opened long before.
+    pub fn kinds(&self) -> impl Iterator<Item = (Day, WayKindId)> + '_ {
+        std::iter::once(self.opened).chain(self.was.iter().map(|w| w.0)).zip(self.was.iter().map(|w| w.1).chain([self.kind]))
+    }
+    /// The day on which it became what it was on a day.
+    pub fn kind_since(&self, day: Day) -> Day { self.kinds().map(|k| k.0).take_while(|d| *d <= day).last().unwrap_or(self.opened) }
     /// Tonnes and people a day, both ways, over the last year.
     pub fn a_day(&self) -> [f64; 2] { [self.year[0] as f64, self.year[1] as f64] }
     /// So much goes on it, as if it had been so for a year: told by whoever puts a country there that has

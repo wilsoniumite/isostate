@@ -128,7 +128,8 @@ pub enum Order {
     /// Takes back the last edit of the played history. If the history began with it, the
     /// history goes, and the one it came from is taken up again.
     Undo,
-    Switch { edit: usize, off: bool },
+    /// Switches edits off, or on again, by their places in the list. The years since the first of them are lived again once.
+    Switch { edits: Vec<usize>, off: bool },
     /// Looks at an earlier day. None returns to the present.
     LookAt(Option<Day>),
     /// Lives on from the day looked at: a new played history. Given again for the same day

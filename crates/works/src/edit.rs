@@ -51,12 +51,16 @@ fn on_site(all: &Works, site: SiteId) -> Option<WorksId> { all.works.iter().find
 /// None where things are missing in this history. Then the change does nothing.
 fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tray: &mut Tray) -> Option<()> {
     let facts = look.facts;
-    // One that was closed by hand and is put there again is the same one, opened.
-    let shut = all.works.iter().find(|(_, w)| {
-        w.shut && w.state != WorksState::Gone && w.lines.iter().any(|l| l.recipe == recipe) && w.site.and_then(|s| look.land.sites.get(s)).is_some_and(|s| s.edge.holds(at))
-    });
-    if let Some(id) = shut.map(|w| w.0) {
-        all.unshut(id, look, tray);
+    // One that was closed by hand and is put there again is the same one, opened. Small ones that are counted together have no ground of their own, and
+    // lie in the middle of their town.
+    let is_here = |w: &Workplace| match w.site {
+        Some(s) => look.land.sites.get(s).is_some_and(|s| s.edge.holds(at)),
+        None => look.board.towns.get(w.town).is_some_and(|t| t.middle == at),
+    };
+    // A town may have several rows of one kind. Where more than one of them was closed all open, for nobody could say which is meant.
+    let shut: Vec<WorksId> = all.works.iter().filter(|(_, w)| w.shut && w.state != WorksState::Gone && w.lines.iter().any(|l| l.recipe == recipe) && is_here(w)).map(|w| w.0).collect();
+    if !shut.is_empty() {
+        for id in shut { all.unshut(id, look, tray); }
         return Some(());
     }
     let r = facts.recipes.get(recipe).filter(|r| !r.makes.is_empty())?;

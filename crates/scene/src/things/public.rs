@@ -3,7 +3,7 @@
 
 use super::index::Here;
 use super::put::*;
-use super::{people, play, seen};
+use super::{people, play};
 use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
@@ -76,12 +76,11 @@ fn size_of(here: &Here, build: BuildId, site: &Site) -> f64 {
 }
 
 pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: BuildId) {
-    let (sight, all) = (here.sight, &here.sight.facts);
-    let Some(kind) = all.builds.get(build) else { return };
+    let Some(kind) = here.sight.facts.builds.get(build) else { return };
     let of = Thing::Site(id);
     let size = size_of(here, build, site);
-    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| &sight.board.projects[*p]);
-    let done = rising.map_or(1.0, |p| seen::done(p.share_done));
+    let rising = here.rise(id);
+    let done = rising.map_or(1.0, |r| r.done);
     let built = year_of(here, id, site);
     let ten = decade(built);
     let name = kind.name.as_str();
@@ -120,6 +119,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         "care_home" => PieceWhat::Public(Public::CareHome { decade: ten }),
         "workhouse" => PieceWhat::Public(Public::Workhouse),
         "bank_house" => PieceWhat::Public(Public::Bank),
+        "car_park" if rising.is_some() => return,
         "car_park" => return parked(b, here, id, site, &shape),
         "well_shaft" => PieceWhat::Public(Public::Fountain),
         _ => {
@@ -153,7 +153,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         // The one that looks at the gate if either side would do.
         let faces = if !turned && off(toward(at, site.gate), faces).abs() > QUARTER { faces + maths::PI } else { faces };
         Item::new(what.clone(), at, faces, of).turn(turn_of(luck(site.key, "a public building").nth(i as i64))).scaled(fit).level(ground).risen(done).put(b);
-        if rising.is_some() {
+        if rising.is_some_and(|r| r.scaffold) {
             let size = [w / LARGE * fit, d / LARGE * fit, 9.0 * fit];
             super::scaffolds::round(b, at, front, size, ground, done, here.year, of);
             if i == 0 { super::scaffolds::crane(b, at.step(front, d * fit * 0.5 + 4.0), front + maths::PI, 12.0, ground, here.year, of); }
@@ -170,8 +170,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: Bu
         let open = |s: Spot| s.far(gate) > 9.0 && houses.iter().all(|(f, half)| { let [u, v] = f.uv(s); u.abs() > half[0] || v.abs() > half[1] });
         if let Some(p) = play::room(here, site, &open) { play::put(b, here, &p, site.key, of); }
     }
-    if spire && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
-    if matches!(name, "school" | "high_school") && b.detail == Detail::Near && done >= 1.0 { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
+    if spire && rising.is_none() && b.detail != Detail::Far { graves(b, site, &shape, [w * fit, d * fit], here.year - built, of); }
+    if matches!(name, "school" | "high_school") && b.detail == Detail::Near && rising.is_none() { people::about(b, site.gate.toward(site.edge.middle(), 0.35), 2.0, 9.0, (size * 5.0).clamp(3.0, 12.0) as usize, PersonState::Playing, site.key, Some(ground), of); }
 }
 
 /// The year a thing on a site was built: what the council's list says, or its builders, or
@@ -278,6 +278,8 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let of = Thing::Site(id);
     let middle = site.edge.middle();
     let n = site.edge.0.len();
+    let rising = here.rise(id);
+    let done = rising.map_or(1.0, |r| r.done);
     b.taken.push((site.edge.clone(), GroundInk::Grass));
     let paths = 4.min(n);
     let mut paths: Vec<[Spot; 3]> = (0..paths).map(|i| {
@@ -296,7 +298,7 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         if let Some((rest, p)) = (0..paths.len()).map(without).find_map(|rest| play::room(here, site, &|at| open(&rest, at)).filter(|p| p.is_a_clubs()).map(|p| (rest, p))) { (paths, pitch) = (rest, Some(p)); }
     }
     let lawn = |at: Spot| open(&paths, at);
-    if let Some(p) = &pitch { play::put(b, here, p, site.key, of); }
+    if let Some(p) = pitch.as_ref().filter(|_| rising.is_none()) { play::put(b, here, p, site.key, of); }
     // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
     // and the last thing of a park that is seen.
     let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
@@ -305,7 +307,8 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     {
         let around = site.edge.bounds();
         let many = ((site.edge.area_m2() * b.moved.map_or(1.0, |m| m.apart * m.apart) / (260.0 * larger * larger)) as i64).clamp(3, 700);
-        for i in 0..many {
+        // One after the other, as the work goes on.
+        for i in 0..(many as f32 * done) as i64 {
             let own = luck(site.key, "a tree in a park").nth(i);
             let at = Spot::new(around.lo.x + ((around.hi.x - around.lo.x) as f64 * own.why("east").unit()) as i32, around.lo.y + ((around.hi.y - around.lo.y) as f64 * own.why("north").unit()) as i32);
             let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
@@ -317,14 +320,14 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         }
     }
     for p in &paths { b.taken.push((Line(p.to_vec()).strip(3.6), GroundInk::Gravel)); }
-    if let Some(p) = pitch.as_ref().filter(|_| b.detail != Detail::Far) { play::pavilion(b, here, site, p, &lawn, of); }
+    if let Some(p) = pitch.as_ref().filter(|_| b.detail != Detail::Far && rising.is_none()) { play::pavilion(b, here, site, p, &lawn, of); }
     let round = 9.0f64.min(site.edge.area_m2().sqrt() / 5.0);
     b.taken.push((Ring((0..8).map(|i| middle.step(maths::TAU * i as f64 / 8.0, round)).collect()), GroundInk::Gravel));
     let built = year_of(here, id, site);
     let what = if (1840..1930).contains(&built) { Public::Bandstand } else { Public::Fountain };
     let fit = (round * 1.6 / takes(b, &PieceWhat::Public(what.clone()))[0]).min(1.0);
-    Item::new(PieceWhat::Public(what), middle, toward(middle, site.gate), of).scaled(fit).put(b);
-    if b.detail == Detail::Near { people::about(b, middle, round * 0.7, round * 1.5, (site.edge.area_m2() / 2500.0).clamp(1.0, 8.0) as usize, PersonState::Walking, site.key, None, of); }
+    Item::new(PieceWhat::Public(what), middle, toward(middle, site.gate), of).scaled(fit).risen(done).put(b);
+    if b.detail == Detail::Near && rising.is_none() { people::about(b, middle, round * 0.7, round * 1.5, (site.edge.area_m2() / 2500.0).clamp(1.0, 8.0) as usize, PersonState::Walking, site.key, None, of); }
 }
 
 /// A dam across its valley, from bank to bank.
@@ -340,30 +343,37 @@ pub(super) fn dam(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     // to reach from one height of the land to another must grow with the hills.
     let ink = if built < 1900 { GroundInk::Masonry } else { GroundInk::Concrete };
     let tract = tract_of(b, site.gate);
-    let half = (deep / 2.0).min(high as f64 * 0.9 + 3.0);
-    let parts = ((long / 24.0).ceil() as usize).max(1);
-    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
-    let top = foot + high * rising.unwrap_or(1.0).max(0.05);
+    let parts = ((long / 12.0).ceil() as usize).max(1);
+    let works = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).find(|w| !w.parts.is_empty());
+    // For more turbines nobody pulls down the dam that they stand behind.
+    let rising = here.rise(id).filter(|_| works.is_none());
+    let top = foot + high * rising.map_or(1.0, |r| r.done).max(0.05);
+    // As broad as it is high there. The ground of a works is raised to its level, and of a dam that belongs to one only the crest looks out of the bank.
+    let broad = |high: f32| (deep / 2.0).min(high.max(0.0) as f64 * 0.9 + 3.0);
+    let crest = 2.5;
     for i in 0..parts {
-        let (u0, u1) = (long * (i as f64 / parts as f64 - 0.5), long * ((i + 1) as f64 / parts as f64 - 0.5));
-        if !touches(b, &[frame.spot(u0, -half), frame.spot(u1, -half), frame.spot(u0, half), frame.spot(u1, half)]) { continue; }
-        let crest = 2.5;
-        let c = |u: f64, v: f64, z: f32| at_level(b, frame.spot(u, v), z);
-        let faces = [
-            [c(u0, -half, foot), c(u1, -half, foot), c(u1, -crest, top), c(u0, -crest, top)],
-            [c(u0, half, foot), c(u1, half, foot), c(u1, crest, top), c(u0, crest, top)],
-            [c(u0, -crest, top), c(u1, -crest, top), c(u1, crest, top), c(u0, crest, top)],
-        ];
+        let ends = [i, i + 1].map(|i| long * (i as f64 / parts as f64 - 0.5));
+        let ground = ends.map(|u| land.height(frame.spot(u, 0.0)));
+        // So far up the slopes the work has not come yet.
+        if ground.iter().all(|g| *g > top) { continue; }
+        let half = ground.map(|g| broad(top - g + 1.0));
+        if !touches(b, &[frame.spot(ends[0], -half[0]), frame.spot(ends[1], -half[1]), frame.spot(ends[0], half[0]), frame.spot(ends[1], half[1])]) { continue; }
+        // It goes a hand's breadth into the ground and no deeper: where a face lies far below the land, the land over it is taken away.
+        let on_top = |n: usize, side: f64| at_level(b, frame.spot(ends[n], side * crest), top.max(ground[n] + 0.2));
+        let below = |n: usize, side: f64| { let s = frame.spot(ends[n], side * half[n]); at_level(b, s, land.height(s) - 0.3) };
+        let faces = [[below(0, -1.0), below(1, -1.0), on_top(1, -1.0), on_top(0, -1.0)], [below(0, 1.0), below(1, 1.0), on_top(1, 1.0), on_top(0, 1.0)], [on_top(0, -1.0), on_top(1, -1.0), on_top(1, 1.0), on_top(0, 1.0)]];
         for f in faces { face(&mut b.shaped, &f, ink, tract, glam::Vec3::Y); }
     }
     b.taken.push((site.edge.clone(), GroundInk::Grass));
-    if rising.is_some() { super::scaffolds::crane(b, frame.spot(0.0, half + 6.0), frame.angle, 14.0, foot + 1.0, here.year, Thing::Site(id)); }
-    // Where a power house belongs to it, it stands at the foot, away from the water.
-    let power = here.ix.works_on.get(&id).and_then(|w| w.first()).map(|w| &here.sight.board.works[*w]);
-    if let Some(w) = power {
-        let dry = if pond.is_some_and(|p| p.edge.holds(frame.spot(0.0, half + 30.0))) { -1.0 } else { 1.0 };
+    let half = broad(high);
+    if rising.is_some_and(|r| r.scaffold) { super::scaffolds::crane(b, frame.spot(0.0, half + 6.0), frame.angle, 14.0, foot + 1.0, here.year, Thing::Site(id)); }
+    // Where a power house belongs to it, it stands at the foot, away from the water, where the valley goes on beyond the bank.
+    if let Some(w) = works {
+        let dry = if pond.is_some_and(|p| p.edge.holds(frame.spot(0.0, deep / 2.0 + 30.0))) { -1.0 } else { 1.0 };
+        let floor = site.edge.0.iter().filter_map(|s| land.terrain.height_at(*s)).fold(foot as f64, f64::min) as f32;
+        let toe = (0..40).map(|k| half + 20.0 + 6.0 * k as f64).find(|v| land.height(frame.spot(0.0, dry * v)) < floor + 4.0).unwrap_or(half + 20.0);
         let what = PieceWhat::Plant(PlantPart { what: PlantWhat::Hall, decade: ten_of(w, built), wide: 240, deep: 120, tall: 100, wall: Ink::Concrete, state: State::InUse });
-        Item::new(what, frame.spot(0.0, dry * (half + 20.0)), frame.angle + dry * QUARTER, Thing::Site(id)).level(foot + 1.0).put(b);
+        Item::new(what, frame.spot(0.0, dry * toe), frame.angle + dry * QUARTER, Thing::Site(id)).put(b);
     }
 }
 fn ten_of(w: &board::WorksLine, built: i32) -> u8 { decade(w.parts.first().map_or(built, |p| p.1 as i32)) }

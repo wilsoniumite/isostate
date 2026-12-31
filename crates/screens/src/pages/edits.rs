@@ -118,7 +118,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                 if e.off { faint(c.w("edits.is_off")) } else if ahead { faint(c.w("edits.ahead")) } else { El::Nothing },
             ])),
             place.map_or(El::Nothing, |s| mark(c.icon("goto"), 14.0, Act::GoToSpot(s), tip("card.go"))),
-            toggle(c.w(if e.off { "edits.on" } else { "edits.off" }), false, Act::Order(Order::Switch { edit: n, off: !e.off }), Some(tip("edits.off"))),
+            toggle(c.w(if e.off { "edits.on" } else { "edits.off" }), false, Act::Order(Order::Switch { edits: vec![n], off: !e.off }), Some(tip("edits.off"))),
         ])
     };
     let (region, places): (Vec<_>, Vec<_>) = edits.iter().enumerate().rev().partition(|(_, e)| whole(&e.what));

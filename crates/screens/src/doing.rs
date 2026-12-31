@@ -518,7 +518,7 @@ impl State {
     /// Some orders reach back over years, and are asked about first.
     fn order(&mut self, order: Order) {
         let Some(run) = &mut self.run else { return };
-        let (days, asks) = match order {
+        let (days, asks) = match &order {
             Order::Undo => {
                 if run.edits().is_empty() { return; }
                 match run.player.undo_drops() {
@@ -527,7 +527,7 @@ impl State {
                     None => (run.player.days_again(None), "undo.sure"),
                 }
             }
-            Order::Switch { edit, .. } => (run.player.days_again(Some(edit)), "undo.sure"),
+            Order::Switch { edits, .. } => (edits.iter().map(|e| run.player.days_again(Some(*e))).max().unwrap_or(0), "undo.sure"),
             _ => (0, "undo.sure"),
         };
         let years = days / calendar::DAYS_IN_YEAR;

@@ -161,13 +161,13 @@ fn works(ask: &Asking) -> Vec<(Said, Vec<f32>)> {
 
 // ---------------------------------------------------------------- spreads
 
-/// How many there are in each class, from the smallest to the largest; and over time the
-/// poorest tenth, the middle and the richest tenth. Classes go by ratio: from 10 to 20 is
-/// as far as from 100 to 200.
+/// How many there are in each class, from the smallest to the largest. Classes go by ratio:
+/// from 10 to 20 is as far as from 100 to 200.
 pub(super) fn spread(ask: &Asking) -> Plotted {
     let key = ask.spec.measures.first().copied().unwrap_or_default();
-    let mut out = Plotted { unit: unit(ask, key), ..Plotted::default() };
-    let rows = weighed(ask, key, ask.to);
+    // The bars count heads. What the measure itself counts in stands in the name of each class.
+    let mut out = Plotted { unit: Some(Unit::Count), ..Plotted::default() };
+    let rows = weighed(ask, key);
     let Some((lo, hi)) = crate::ends::of_values(rows.iter().map(|r| r.0), true, 0.0) else { return out };
     // Two to a doubling is fine enough for incomes and leaves no class of works empty.
     let wide = if hi / lo > 30.0 { 2.0f32 } else if hi / lo > 4.0 { 2.0f32.sqrt() } else { (hi / lo).powf(1.0 / 12.0).max(1.005) };
@@ -175,7 +175,7 @@ pub(super) fn spread(ask: &Asking) -> Plotted {
     let class = |v: f32| ((v / first).ln() / wide.ln()).floor() as i32;
     let mut many: BTreeMap<i32, f32> = (class(lo)..=class(hi)).map(|c| (c, 0.0)).collect();
     for (v, n) in &rows { *many.entry(class(*v)).or_default() += n; }
-    let unit = out.unit.unwrap_or(Unit::Count);
+    let unit = unit(ask, key).unwrap_or(Unit::Count);
     let from = |c: i32| (first * wide.powi(c)) as f64;
     out.bars = many.iter().map(|(c, n)| (Said::new("graph.class").with(Arg::Number(from(*c), unit)).with(Arg::Number(from(*c + 1), unit)), vec![*n])).collect();
     out.columns = vec![Said::new(match key {
@@ -183,33 +183,11 @@ pub(super) fn spread(ask: &Asking) -> Plotted {
         "hands" => "graph.works",
         _ => "graph.towns",
     })];
-
-    let marks = [(0.9, "graph.upper_tenth"), (0.5, "graph.middle"), (0.1, "graph.lower_tenth")];
-    let mut lines = marks.map(|m| (Said::new(m.1), Vec::new()));
-    for day in days(ask) {
-        let mut rows = weighed(ask, key, day);
-        rows.sort_unstable_by(|a, b| a.0.total_cmp(&b.0));
-        for (line, (share, _)) in lines.iter_mut().zip(marks) { line.1.push((day, at_share(&rows, share))); }
-    }
-    out.lines = lines.into();
-    out.line_of = vec![None; 3];
-    out
-}
-
-/// So many days through the time asked for that a spread is worked out for: each of them
-/// asks for every place there is.
-const DAYS: i32 = 30;
-fn days(ask: &Asking) -> Vec<Day> {
-    let (from, to) = (ask.from.max(ask.record.first().unwrap_or(ask.from)), ask.to.min(ask.record.last().unwrap_or(ask.to)));
-    let years = to.year() - from.year();
-    let every = (years / DAYS).max(1);
-    let mut out: Vec<Day> = (from.year()..to.year()).filter(|y| y.rem_euclid(every) == 0).map(|y| Day::of(y, Month(11), 31)).filter(|d| *d >= from).collect();
-    out.push(to);
     out
 }
 
 /// Each value with how many it stands for: people for incomes, one for a works or a town.
-fn weighed(ask: &Asking, key: &str, day: Day) -> Vec<(f32, f32)> {
+fn weighed(ask: &Asking, key: &str) -> Vec<(f32, f32)> {
     let sight = ask.sight;
     let of = ask.ware().map_or(At::Region, |w| At::TownWare(record::WHOLE, w));
     let town = ask.town();
@@ -219,23 +197,12 @@ fn weighed(ask: &Asking, key: &str, day: Day) -> Vec<(f32, f32)> {
         // One good's price in all towns is asked about every town, whichever was named.
         _ => town,
     };
-    let weights: BTreeMap<At, f32> = ask.spec.measures.get(1).map(|m| ask.everywhere(m, At::Region, day).into_iter().collect()).unwrap_or_default();
-    ask.everywhere(key, of, day)
+    let weights: BTreeMap<At, f32> = ask.spec.measures.get(1).map(|m| ask.everywhere(m, At::Region, ask.to).into_iter().collect()).unwrap_or_default();
+    ask.everywhere(key, of, ask.to)
         .into_iter()
         .filter(|(at, v)| *v > 0.0 && (town.is_none() || here(*at) == town) && matches!(at, At::Group(_) | At::Works(_) | At::TownWare(..)))
         .map(|(at, v)| (v, if weights.is_empty() { 1.0 } else { weights.get(&at).copied().unwrap_or(0.0) }))
         .collect()
-}
-
-/// The value under which so large a share of a sorted list lies.
-fn at_share(rows: &[(f32, f32)], share: f32) -> Option<f32> {
-    let all: f32 = rows.iter().map(|r| r.1).sum();
-    let mut sum = 0.0;
-    rows.iter().find(|r| {
-        sum += r.1;
-        sum >= all * share && r.1 > 0.0
-    })
-    .map(|r| r.0)
 }
 
 // ---------------------------------------------------------------- ages

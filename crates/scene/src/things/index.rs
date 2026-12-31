@@ -9,7 +9,7 @@ use crate::GroundInk;
 use crate::ground::near::{Box4, Near};
 use base::geo::Bounds;
 use base::*;
-use board::{Board, ProjectState, ProjectWhat, WorksState};
+use board::{Board, ProjectLine, ProjectState, ProjectWhat, WorksState};
 use facts::{BuildKind, Medium, Travels};
 use kit::Ink;
 use land::SiteUse;
@@ -20,7 +20,8 @@ use std::sync::{Arc, Mutex, OnceLock, Weak};
 #[derive(Default)]
 pub(super) struct Index {
     pub works_on: BTreeMap<SiteId, Vec<WorksId>>,
-    /// What is being built: on a site, along a street, as a way.
+    /// What is not done yet: on a site, along a street, as a way. On a site also from the day on which it is staked, and what was given up half built, for as
+    /// long as its walls stand there. How far it is and whether anybody builds there says [`Here::rise`].
     pub rising_on: BTreeMap<SiteId, Vec<ProjectId>>,
     /// Along a street with how many houses. Rows that were given up stand there as far as they had come, until
     /// somebody goes on from their walls or the frost has them.
@@ -114,7 +115,16 @@ impl Index {
         for (id, s) in land.sites.iter() {
             let seen = matches!(s.what, SiteUse::Pit | SiteUse::Mine | SiteUse::Works | SiteUse::Tip);
             if seen && s.gone.is_some_and(|g| g <= sight.day && sight.day - g < scar) { ix.left.push((id, s.edge.bounds())); }
+            // Staked ground is held by the work until that is done. The board names one site of each, and a railway has a station and a yard at both of its ends.
+            if s.gone.is_none_or(|g| g > sight.day) && !matches!(s.what, SiteUse::Way(_)) && let Party::Project(p) = s.holder && board.projects.get(p).is_some_and(|p| !p.is_over()) {
+                let on = ix.rising_on.entry(id).or_default();
+                if !on.contains(&p) { on.push(p); }
+            }
         }
+        // Walls that somebody left, where nobody has gone on from them.
+        let left = board.projects.iter().filter(|(_, p)| p.state == ProjectState::GivenUp && p.has_walls()).filter_map(|(id, p)| Some((p.site?, id)));
+        let left: BTreeMap<SiteId, ProjectId> = left.filter(|(s, _)| land.sites.get(*s).is_some_and(|s| s.gone.is_none_or(|g| g > sight.day)) && !ix.rising_on.contains_key(s) && !ix.built_on.contains_key(s) && !ix.works_on.contains_key(s)).collect();
+        ix.rising_on.extend(left.into_iter().map(|(s, p)| (s, vec![p])));
         for (id, l) in sight.ways.links.iter() {
             let Some(closed) = l.closed.filter(|c| *c <= sight.day && sight.day - *c < scar && l.became.is_none()) else { continue };
             if sight.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Rail | Medium::Canal) && k.wide_m > 5.0) { ix.closed.push((closed, id)); }
@@ -182,7 +192,31 @@ pub(super) struct Here<'a> {
     pub year: i32,
 }
 
+/// How far something has come that is not done, and whether it stands in a scaffold: it does not where the ground is only staked, nor where the work was given up.
+#[derive(Clone, Copy)]
+pub(super) struct Rise { pub done: f32, pub scaffold: bool }
+
+impl Rise {
+    pub fn of(p: &ProjectLine) -> Rise { Rise { done: seen::done(p.share_done), scaffold: matches!(p.state, ProjectState::Rising | ProjectState::Stopped) } }
+    /// Nothing of it stands, and nobody is at it.
+    pub fn is_paper(&self) -> bool { self.done <= 0.0 && !self.scaffold }
+}
+
 impl<'a> Here<'a> {
+    /// None where all that belongs on a site stands.
+    pub fn rise(&self, id: SiteId) -> Option<Rise> { self.ix.rising_on.get(&id)?.first().map(|p| Rise::of(&self.sight.board.projects[*p])) }
+
+    /// What a site is drawn as. A works that is a dam lies across its valley like any other, whoever has it. What is put beside a works that stands makes it nothing else.
+    pub fn looks(&self, id: SiteId) -> SiteUse {
+        let all = &self.sight.facts;
+        let what = self.sight.land.sites[id].what;
+        if what != SiteUse::Works { return what; }
+        let mut works = self.ix.works_on.get(&id).into_iter().flatten().filter_map(|w| self.sight.board.works[*w].plant).peekable();
+        let is_dam = |b: BuildId| all.builds[b].kind == BuildKind::Water;
+        let mut rising = self.ix.rising_on.get(&id).into_iter().flatten().filter_map(|p| match &self.sight.board.projects[*p].what { ProjectWhat::Plant { build, .. } => Some(*build), _ => None });
+        if if works.peek().is_some() { works.any(is_dam) } else { rising.any(is_dam) } { SiteUse::Reservoir } else { what }
+    }
+
     pub fn of(sight: &'a Sight, bounds: &Bounds) -> Here<'a> { Here { sight, ix: Index::of(sight), year: seen::year(bounds, sight.day) } }
 
     /// The places whose streets come near a box, each with the box round it.

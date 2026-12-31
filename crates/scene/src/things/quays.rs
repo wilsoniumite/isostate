@@ -90,7 +90,7 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
     let at_sea = land.boats_within(row[row.len() / 2].outer, 60.0).is_some_and(|w| matches!(w.0, Wet::Sea)) || near_sea(land, row[row.len() / 2].outer);
     // Where a harbour has been built the ships load there, at its cranes. Before the houses lie the few boats of those who live in them.
     let town = land.streets[id].town;
-    let harbour = land.sites_in(&base::geo::Bounds::of(&[row[row.len() / 2].inner]).grown(HARBOUR_M), here.sight.day).into_iter().any(|x| land.sites.get(x).is_some_and(|x| x.what == land::SiteUse::Harbour && x.town == Some(town)));
+    let harbour = land.sites_in(&base::geo::Bounds::of(&[row[row.len() / 2].inner]).grown(HARBOUR_M), here.sight.day).into_iter().any(|id| here.rise(id).is_none() && land.sites.get(id).is_some_and(|x| x.what == land::SiteUse::Harbour && x.town == Some(town)));
     let kind = |i: usize| match (at_sea, year, if harbour { 0 } else { i % 3 }) {
         (false, ..1940, _) => VehicleWhat::Barge,
         (false, ..) => VehicleWhat::Rowboat,
@@ -127,7 +127,7 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
             Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(p.water).put(b);
         }
         let gap = if cranes > 0 && (i % 2 == 0 || i + 1 == many) { 24.0 } else { own.why("a gap").nth(i as i64).between(9.0, 30.0) };
-        if gap >= 24.0 && from + gap < long {
+        if cranes > 0 && gap >= 24.0 && from + gap < long {
             cranes -= 1;
             let c = place(from + gap / 2.0);
             let out = c.along + side * QUARTER;

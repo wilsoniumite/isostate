@@ -24,7 +24,7 @@ pub(super) fn round(b: &mut Bench, at: Spot, faces: f64, size: [f64; 3], level: 
 }
 
 /// Brick, sand and somebody with a barrow, in front of the work.
-fn heaps(b: &mut Bench, at: Spot, faces: f64, size: [f64; 3], level: f32, of: Thing) {
+pub(super) fn heaps(b: &mut Bench, at: Spot, faces: f64, size: [f64; 3], level: f32, of: Thing) {
     if b.detail != Detail::Near { return; }
     // Between the scaffold and the paving there is a strip a barrow wide.
     let f = Frame::new(at, faces);

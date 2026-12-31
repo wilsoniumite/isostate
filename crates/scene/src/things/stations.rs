@@ -64,7 +64,9 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let whole = yard.span();
     let (frame, level) = (yard.frame, site.level_m);
     let own = luck(site.key, "a station");
-    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
+    let rising = here.rise(id).map(|r| r.done);
+    // Nobody waits where no train comes.
+    let served = rail.is_some();
     let (angle, tonnes, travellers, load, coal) = rail.map_or((frame.angle, 0.0, 50.0, Load::Crates, 0.0), |c| (c.angle, c.tonnes, c.people, c.load, c.coal));
     // Do the tracks run along the gate side, or into the yard?
     let along = off(angle, frame.angle);
@@ -89,7 +91,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
                 // The rails lie before its front.
                 let rails = rail_side(here, site, at, frame.angle + if turned { QUARTER } else { 0.0 });
                 Item::new(what, at, rails, of).turn(turn_of(own)).level(level).risen(rising.unwrap_or(1.0)).put(b);
-                if b.detail == Detail::Near { people::about(b, at.step(rails, deep * 0.35), 1.0, wide * 0.3, 2 + size as usize * 3, PersonState::Waiting, site.key, Some(level), of); }
+                if b.detail == Detail::Near && rising.is_none() && served { people::about(b, at.step(rails, deep * 0.35), 1.0, wide * 0.3, 2 + size as usize * 3, PersonState::Waiting, site.key, Some(level), of); }
                 // On the side of the town stand those who bring people there and take them away.
                 if b.detail != Detail::Far && rising.is_none() && size > 0 { forecourt(b, &mut yard, year, at, rails + maths::PI, deep, size, own, level, of); }
                 break;
@@ -283,13 +285,19 @@ fn airfield(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let (along, across, turned) = if long >= deep { (long, deep, false) } else { (deep, long, true) };
     let ring = |u: f64, v: f64, w: f64, d: f64| if turned { frame.ring(Oblong::about(-v, u, d, w)) } else { frame.ring(Oblong::about(u, v, w, d)) };
     let place = |u: f64, v: f64| if turned { frame.spot(-v, u) } else { frame.spot(u, v) };
-    b.taken.push((ring(0.0, across * 0.18, along * 0.92, 60.0), GroundInk::Tar));
-    b.taken.push((ring(0.0, -across * 0.05, along * 0.7, 26.0), GroundInk::Tar));
-    b.taken.push((ring(along * 0.05, -across * 0.22, along * 0.34, across * 0.2), GroundInk::Paving));
+    // Tar and paving are laid from the middle outward.
+    let rising = here.rise(id).map(|r| r.done);
+    let laid = rising.unwrap_or(1.0) as f64;
+    if laid > 0.0 {
+        b.taken.push((ring(0.0, across * 0.18, along * 0.92 * laid, 60.0), GroundInk::Tar));
+        b.taken.push((ring(0.0, -across * 0.05, along * 0.7 * laid, 26.0), GroundInk::Tar));
+        b.taken.push((ring(along * 0.05, -across * 0.22, along * 0.34 * laid, across * 0.2), GroundInk::Paving));
+    }
     let built = public::year_of(here, id, site);
     let hall = PlantPart { what: PlantWhat::PaleFactory, decade: decade(built), wide: dm((along * 0.22 / LARGE).clamp(20.0, 120.0), 3.0), deep: 160, tall: 84, wall: Ink::Concrete, state: State::InUse };
     let faces = frame.angle + if turned { QUARTER } else { 0.0 } + QUARTER;
-    Item::new(PieceWhat::Plant(hall), place(along * 0.05, -across * 0.36), faces, of).level(site.level_m).put(b);
+    Item::new(PieceWhat::Plant(hall), place(along * 0.05, -across * 0.36), faces, of).level(site.level_m).risen(rising.unwrap_or(1.0)).put(b);
+    if rising.is_some() { return; }
     // As many stand on the apron as so many travellers fill, their noses to the hall. Where
     // nobody flies there is none.
     let flown = comes(here, site, Medium::Air).map_or(0.0, |c| c.people + c.tonnes * 10.0);
@@ -447,7 +455,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let whole = yard.span();
     let (frame, level) = (yard.frame, site.level_m);
     let own = luck(site.key, "a harbour");
-    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
+    let rising = here.rise(id).map(|r| r.done);
     let tonnes = sea.as_ref().map_or(0.0, |c| c.tonnes) + inland.as_ref().map_or(0.0, |c| c.tonnes);
     let load = sea.as_ref().or(inland.as_ref()).map_or(Load::Crates, |c| c.load);
 
@@ -460,9 +468,10 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         // The wall of the quay, down into the water.
         let along = toward(a, c);
         let tract = tract_of(b, site.gate);
-        if Bounds::of(&[a, c]).grown(4.0).meets(&b.bounds) {
+        if rising != Some(0.0) && Bounds::of(&[a, c]).grown(4.0).meets(&b.bounds) {
             let foot = water - 6.0;
-            let wall = [at_level(b, a, foot), at_level(b, c, foot), at_level(b, c, level + 0.1), at_level(b, a, level + 0.1)];
+            let top = foot + (level + 0.1 - foot) * rising.unwrap_or(1.0);
+            let wall = [at_level(b, a, foot), at_level(b, c, foot), at_level(b, c, top), at_level(b, a, top)];
             let outward = glam::Vec3::new(maths::cos(out) as f32, 0.0, -maths::sin(out) as f32);
             face(&mut b.shaped, &wall, GroundInk::Masonry, tract, outward);
         }
@@ -484,12 +493,13 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             let end = a.toward(c, if own.why("which end the light stands at").happens(0.5) { 0.02 } else { 0.98 }).step(out + maths::PI, 12.0);
             let [u, v] = frame.uv(end);
             yard.close(Oblong::about(u, v, 20.0, 20.0));
-            Item::new(PieceWhat::Way(WayPart::Lighthouse), end, along, of).scaled((area.sqrt() / 160.0).clamp(0.35, 1.0)).level(level).put(b);
+            Item::new(PieceWhat::Way(WayPart::Lighthouse), end, along, of).scaled((area.sqrt() / 160.0).clamp(0.35, 1.0)).level(level).risen(rising.unwrap_or(1.0)).put(b);
         }
     }
 
     // Behind the quay: transit sheds and warehouses, or boxes in rows.
     if boxes {
+        if rising.is_some() { return; }
         const BOX_M: [f64; 2] = [12.2, 2.44];
         let colours = [Ink::Paint1, Ink::Paint2, Ink::Paint3, Ink::Tin, Ink::Rust];
         let rows = ((tonnes / 300.0).ceil().clamp(4.0, 60.0) as usize).min(if b.detail == Detail::Far { 20 } else { 60 });
@@ -522,7 +532,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             w *= 0.7;
         }
     }
-    if b.detail == Detail::Near { people::about(b, site.gate.toward(site.edge.middle(), 0.4), 2.0, 9.0, (tonnes / 40.0).clamp(2.0, 9.0) as usize, PersonState::Carrying, site.key, Some(level), of); }
+    if b.detail == Detail::Near && rising.is_none() { people::about(b, site.gate.toward(site.edge.middle(), 0.4), 2.0, 9.0, (tonnes / 40.0).clamp(2.0, 9.0) as usize, PersonState::Carrying, site.key, Some(level), of); }
 }
 
 /// Ships alongside, as many as a harbour with so much trade has in it, and no longer than

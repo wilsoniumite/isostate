@@ -1262,6 +1262,7 @@
 "tip.project.finished" = "Handed over to whoever wanted it."
 "project.given_up" = "Abandoned"
 "tip.project.given_up" = "What was spent on it is lost."
+"project.planned" = "Planned"
 "project.begun" = "Begun"
 "project.ready" = "Expected finish"
 "tip.project.ready" = "As far as anybody can see today."

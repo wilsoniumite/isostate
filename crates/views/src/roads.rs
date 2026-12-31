@@ -152,11 +152,7 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
     let ways = &asked.sight.ways;
     let rows: Vec<(LinkId, usize, f32)> = standing(asked)
         .filter(|(id, _, _)| !ways.is_natural(*id))
-        .map(|(id, l, k)| {
-            // The year it became what it is.
-            let since = l.was.iter().map(|w| w.0).filter(|d| *d <= asked.day).max().unwrap_or(l.opened);
-            (id, kind_of(medium(asked, k)), since.year() as f32)
-        })
+        .map(|(id, l, k)| (id, kind_of(medium(asked, k)), l.kind_since(asked.day).year() as f32))
         .collect();
     if rows.is_empty() { return Laid::nothing(asked); }
     let closer = nearness(asked).sqrt();
@@ -242,7 +238,7 @@ pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
         .with(Arg::WayKind(kind))
         .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * calendar::DAYS_IN_YEAR as f64, Unit::Tonnes))
         .with(Arg::Number(full, Unit::Share));
-    Some(if natural { said } else { said.with(Arg::Year(l.opened.year())) })
+    Some(if natural { said } else { said.with(Arg::Year(l.kind_since(asked.day).year())) })
 }
 
 // ---------------------------------------------------------------- trade between towns
