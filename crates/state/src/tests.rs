@@ -1,0 +1,121 @@
+//! What a hall does with its wishes and with its coin. No country: only a hall, a few pages of the board and the books.
+
+use crate::build::{Sum, hears, saving, think};
+use crate::chores::Reach;
+use crate::hall::{Hall, Raises, Wish, Wished};
+use crate::laws::InForce;
+use base::*;
+use board::{Board, Look, TownWork, TownWorkWhat, Tray};
+use books::{BookAct, Books, Deal, Pledge, Terms, Why};
+
+#[derive(Default)]
+struct Small { facts: facts::Catalogue, givens: Givens, board: Board, books: Books, land: land::Land, ways: ways::Ways }
+
+impl Small {
+    fn look(&self) -> Look<'_> { Look { day: Day(0), facts: &self.facts, givens: &self.givens, board: &self.board, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(1) } }
+}
+
+const TOWN: TownId = TownId(0);
+
+/// A hall that wishes for a house of 42 pounds, has laid by for it, and would give four pounds a year for having it.
+fn wishes(paid: f64) -> (Hall, Sum) {
+    let what = Wished::House { service: 0, build: BuildId(0), size: 1.0 };
+    let hall = Hall { wish: Some(Wish { what, cost: 42.0, paid, since: Day(0) }), laid_by: 12.6, ..Hall::new(Party::Council(TOWN), Key(1), TOWN) };
+    (hall, Sum { what, worth: 4.0, cost: 42.0, keeps: 1.0 })
+}
+
+#[test]
+fn a_wish_that_costs_a_thousand_times_as_much_is_gone_the_same_day() {
+    let (small, mut tray) = (Small::default(), Tray::new());
+    let look = small.look();
+    let (mut hall, sum) = wishes(0.0);
+    let laid_by_in_a_year = saving(&hall, &look);
+    assert!(laid_by_in_a_year > 0.0);
+    assert!(!hears(&mut hall, &look, &mut tray, Some(sum), 42_000.0, 12.6));
+    assert!(hall.wish.is_none());
+    // The rate is what is laid by for it and what the chest has too little: both are less.
+    assert_eq!((saving(&hall, &look), hall.laid_by), (0.0, 0.0));
+    assert_eq!(tray.tells.len(), 1);
+}
+
+#[test]
+fn a_wish_that_is_a_little_dearer_is_saved_for_with_the_true_sum() {
+    let (small, mut tray) = (Small::default(), Tray::new());
+    let (mut hall, sum) = wishes(0.0);
+    assert!(!hears(&mut hall, &small.look(), &mut tray, Some(sum), 45.0, 12.6));
+    assert_eq!((hall.wish.as_ref().map(|w| w.cost), hall.laid_by), (Some(45.0), 12.6));
+    let (_, sum) = wishes(0.0);
+    assert!(hears(&mut hall, &small.look(), &mut tray, Some(sum), 45.0, 14.0));
+}
+
+#[test]
+fn what_the_law_orders_stays_ordered() {
+    let (small, mut tray) = (Small::default(), Tray::new());
+    let (mut hall, sum) = wishes(1.0);
+    assert!(!hears(&mut hall, &small.look(), &mut tray, Some(sum), 42_000.0, 12.6));
+    assert_eq!(hall.wish.map(|w| w.cost), Some(42_000.0));
+}
+
+#[test]
+fn a_quay_that_has_become_dear_is_dropped_when_the_hall_thinks_again() {
+    let mut small = Small::default();
+    let quay = |cost: f64| TownWork { town: TOWN, what: TownWorkWhat::Quay, cost: Coin::from_f64(cost), gains: ByYear::of(Coin::from_f64(100.0)), since: Day(0) };
+    let mut hall = Hall::new(Party::Council(TOWN), Key(1), TOWN);
+    for (cost, wished) in [(500.0, true), (800.0, true), (500_000.0, false), (500.0, true)] {
+        small.board.town_works = vec![quay(cost)];
+        think(&mut hall, &small.look(), &InForce::default(), &Reach::default());
+        assert_eq!(hall.wish.as_ref().map(|w| w.cost), wished.then_some(cost), "at {cost} pounds");
+        if wished { hall.laid_by = 100.0; } else { assert_eq!(hall.laid_by, 0.0); }
+    }
+}
+
+/// A chest from which a hall lays out a hundred pounds a year, and what it has to raise.
+fn raises(look: &Look, hall: &Hall, lies: f64) -> Raises { Raises::new(look, hall, 100.0, 100.0, lies) }
+
+#[test]
+fn what_lies_there_beyond_a_year_goes_back_and_no_more_than_that() {
+    let small = Small::default();
+    let look = small.look();
+    let mut hall = Hall::new(Party::Council(TOWN), Key(1), TOWN);
+    // A year and the months in hand are its own.
+    let least = raises(&look, &hall, 0.0).all();
+    let mut lies = least;
+    hall.gives_back(&look, &raises(&look, &hall, lies), 0.0, 1.0);
+    assert_eq!(hall.back, 0.0);
+    // Its woods bring as much as it lays out, month by month, so nothing of the hoard is needed but the months in hand.
+    hall.took.add(Why::Rent, 100.0);
+    lies += 1000.0;
+    let mut given = 0.0;
+    for _ in 0..120 {
+        hall.gives_back(&look, &raises(&look, &hall, lies), 0.0, 0.5);
+        // Three groups of its people come by in the month.
+        let month: f64 = [20.0, 30.0, 50.0].iter().map(|heads| hall.hands_back(*heads, 100.0)).sum();
+        lies -= month;
+        given += month;
+    }
+    assert!((lies - (least - 100.0)).abs() < 1.0, "{lies} pounds are left of {}", least + 1000.0);
+    assert!(given <= 1100.0 + 1e-6);
+    // What a town waits for stays there.
+    hall.back = 0.0;
+    hall.gives_back(&look, &raises(&look, &hall, least + 400.0), 600.0, 1.0);
+    assert_eq!(hall.back, 0.0);
+}
+
+#[test]
+fn whoever_owes_pays_that_back_before_he_gives_anything() {
+    let mut small = Small::default();
+    let [me, lender] = [Party::Council(TOWN), Party::State];
+    let [from_purse, to_purse] = [me, lender].map(|p| small.books.open_purse(p, TOWN));
+    let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(300 * ONE), owed: Coin(300 * ONE), rate: Price(0), days: 3650, against: Pledge::Taxes };
+    let deal = Deal { key: Key(7), from: me, from_purse, to: lender, to_purse, terms, since: Day(0), until: Some(Day(3650)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    small.books.act(BookAct::Agree(deal), Day(0));
+    let look = small.look();
+    let mut hall = Hall::new(me, Key(1), TOWN);
+    let over = 200.0;
+    let raises = raises(&look, &hall, raises(&look, &hall, 0.0).all() + over);
+    hall.gives_back(&look, &raises, 0.0, 1.0);
+    assert_eq!(hall.back, 0.0);
+    let mut tray = Tray::new();
+    hall.pays_back(&look, &mut tray, -raises.all());
+    assert!(matches!(tray.book[..], [(who, _, BookAct::Settle { coin, .. })] if who == me && (coin.to_f64() - over).abs() < 1e-3), "{:?}", tray.book);
+}

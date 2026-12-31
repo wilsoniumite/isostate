@@ -42,13 +42,13 @@ pub(crate) fn bill(look: &Look, town: TownId, build: BuildId, size: f64) -> Opti
 }
 
 /// What a hall wishes for, or might, as it stands today.
-struct Sum {
-    what: Wished,
+pub(crate) struct Sum {
+    pub what: Wished,
     /// Pounds a year that the town would give for having it.
-    worth: f64,
+    pub worth: f64,
     /// The bill at the prices of today, and pounds a year that go to it when that is paid.
-    cost: f64,
-    keeps: f64,
+    pub cost: f64,
+    pub keeps: f64,
 }
 
 impl Sum {
@@ -336,7 +336,7 @@ pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
 /// The mason has named his price, and `spare` is there for it: can it begin? If that is more than it was thought to be, it is asked again whether it is worth it. If it is not
 /// nobody saves for it any longer. If it is, the town saves on, with the true sum in mind. A council once wrote such a sum down and asked nobody: its water works were to cost
 /// 42 pounds and then 60,343, and for ten years it took nearly all the coin of a country for them.
-fn hears(hall: &mut Hall, look: &Look, tray: &mut Tray, sum: Option<Sum>, cost: f64, spare: f64) -> bool {
+pub(crate) fn hears(hall: &mut Hall, look: &Look, tray: &mut Tray, sum: Option<Sum>, cost: f64, spare: f64) -> bool {
     let (Some(town), Some(wish)) = (hall.town, hall.wish.clone()) else { return false };
     if cost > wish.cost && sum.is_some_and(|s| !s.holds(look, &wish, cost)) {
         drops_wish(hall);
@@ -666,72 +666,4 @@ pub(crate) fn unknown(look: &Look) -> Vec<&'static str> {
     if look.facts.good(named[0]).is_none() { out.push(named[0]); }
     out.extend(named[1..].iter().filter(|w| look.facts.want(w).is_none()));
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use board::{Board, TownWork, TownWorkWhat};
-    use books::Books;
-
-    #[derive(Default)]
-    struct Small { facts: facts::Catalogue, givens: Givens, board: Board, books: Books, land: land::Land, ways: ways::Ways }
-
-    impl Small {
-        fn look(&self) -> Look<'_> { Look { day: Day(0), facts: &self.facts, givens: &self.givens, board: &self.board, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(1) } }
-    }
-
-    const TOWN: TownId = TownId(0);
-
-    /// A hall that wishes for a house of 42 pounds, has laid by for it, and would give four pounds a year for having it.
-    fn wishes(paid: f64) -> (Hall, Sum) {
-        let what = Wished::House { service: 0, build: BuildId(0), size: 1.0 };
-        let hall = Hall { wish: Some(Wish { what, cost: 42.0, paid, since: Day(0) }), laid_by: 12.6, ..Hall::new(Party::Council(TOWN), Key(1), TOWN) };
-        (hall, Sum { what, worth: 4.0, cost: 42.0, keeps: 1.0 })
-    }
-
-    #[test]
-    fn a_wish_that_costs_a_thousand_times_as_much_is_gone_the_same_day() {
-        let (small, mut tray) = (Small::default(), Tray::new());
-        let look = small.look();
-        let (mut hall, sum) = wishes(0.0);
-        let laid_by_in_a_year = saving(&hall, &look);
-        assert!(laid_by_in_a_year > 0.0);
-        assert!(!hears(&mut hall, &look, &mut tray, Some(sum), 42_000.0, 12.6));
-        assert!(hall.wish.is_none());
-        // The rate is what is laid by for it and what the chest has too little: both are less.
-        assert_eq!((saving(&hall, &look), hall.laid_by), (0.0, 0.0));
-        assert_eq!(tray.tells.len(), 1);
-    }
-
-    #[test]
-    fn a_wish_that_is_a_little_dearer_is_saved_for_with_the_true_sum() {
-        let (small, mut tray) = (Small::default(), Tray::new());
-        let (mut hall, sum) = wishes(0.0);
-        assert!(!hears(&mut hall, &small.look(), &mut tray, Some(sum), 45.0, 12.6));
-        assert_eq!((hall.wish.as_ref().map(|w| w.cost), hall.laid_by), (Some(45.0), 12.6));
-        let (_, sum) = wishes(0.0);
-        assert!(hears(&mut hall, &small.look(), &mut tray, Some(sum), 45.0, 14.0));
-    }
-
-    #[test]
-    fn what_the_law_orders_stays_ordered() {
-        let (small, mut tray) = (Small::default(), Tray::new());
-        let (mut hall, sum) = wishes(1.0);
-        assert!(!hears(&mut hall, &small.look(), &mut tray, Some(sum), 42_000.0, 12.6));
-        assert_eq!(hall.wish.map(|w| w.cost), Some(42_000.0));
-    }
-
-    #[test]
-    fn a_quay_that_has_become_dear_is_dropped_when_the_hall_thinks_again() {
-        let mut small = Small::default();
-        let quay = |cost: f64| TownWork { town: TOWN, what: TownWorkWhat::Quay, cost: Coin::from_f64(cost), gains: ByYear::of(Coin::from_f64(100.0)), since: Day(0) };
-        let mut hall = Hall::new(Party::Council(TOWN), Key(1), TOWN);
-        for (cost, wished) in [(500.0, true), (800.0, true), (500_000.0, false), (500.0, true)] {
-            small.board.town_works = vec![quay(cost)];
-            think(&mut hall, &small.look(), &InForce::default(), &Reach::default());
-            assert_eq!(hall.wish.as_ref().map(|w| w.cost), wished.then_some(cost), "at {cost} pounds");
-            if wished { hall.laid_by = 100.0; } else { assert_eq!(hall.laid_by, 0.0); }
-        }
-    }
 }

@@ -202,7 +202,8 @@ pub enum Why {
     // Goods. `Built` is also said of coin that was spent on building and mending, where
     // somebody adds up what they spent.
     Grown, Dug, Made, UsedUp, Eaten, Burnt, Built, Spoiled, Lost, Shipped, Sold, Scrapped,
-    /// Coin again: everybody's part of the rent of the ground, where a law shares that out by head. It goes to rich and poor alike.
+    /// Coin again, to each head alike, rich and poor: everybody's part of the rent of the ground, where a law shares that out, and what a government or a town has
+    /// beyond all that it needs.
     Dividend,
 }
 
