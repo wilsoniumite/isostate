@@ -340,30 +340,36 @@ pub(super) fn dam(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     // to reach from one height of the land to another must grow with the hills.
     let ink = if built < 1900 { GroundInk::Masonry } else { GroundInk::Concrete };
     let tract = tract_of(b, site.gate);
-    let half = (deep / 2.0).min(high as f64 * 0.9 + 3.0);
-    let parts = ((long / 24.0).ceil() as usize).max(1);
+    let parts = ((long / 12.0).ceil() as usize).max(1);
     let rising = here.rise(id);
     let top = foot + high * rising.map_or(1.0, |r| r.done).max(0.05);
+    // As broad as it is high there. The ground of a works is raised to its level, and of a dam that belongs to one only the crest looks out of the bank.
+    let broad = |high: f32| (deep / 2.0).min(high.max(0.0) as f64 * 0.9 + 3.0);
+    let crest = 2.5;
     for i in 0..parts {
-        let (u0, u1) = (long * (i as f64 / parts as f64 - 0.5), long * ((i + 1) as f64 / parts as f64 - 0.5));
-        if !touches(b, &[frame.spot(u0, -half), frame.spot(u1, -half), frame.spot(u0, half), frame.spot(u1, half)]) { continue; }
-        let crest = 2.5;
-        let c = |u: f64, v: f64, z: f32| at_level(b, frame.spot(u, v), z);
-        let faces = [
-            [c(u0, -half, foot), c(u1, -half, foot), c(u1, -crest, top), c(u0, -crest, top)],
-            [c(u0, half, foot), c(u1, half, foot), c(u1, crest, top), c(u0, crest, top)],
-            [c(u0, -crest, top), c(u1, -crest, top), c(u1, crest, top), c(u0, crest, top)],
-        ];
+        let ends = [i, i + 1].map(|i| long * (i as f64 / parts as f64 - 0.5));
+        let ground = ends.map(|u| land.height(frame.spot(u, 0.0)));
+        // So far up the slopes the work has not come yet.
+        if ground.iter().all(|g| *g > top) { continue; }
+        let half = ground.map(|g| broad(top - g + 1.0));
+        if !touches(b, &[frame.spot(ends[0], -half[0]), frame.spot(ends[1], -half[1]), frame.spot(ends[0], half[0]), frame.spot(ends[1], half[1])]) { continue; }
+        // It goes a hand's breadth into the ground and no deeper: where a face lies far below the land, the land over it is taken away.
+        let on_top = |n: usize, side: f64| at_level(b, frame.spot(ends[n], side * crest), top.max(ground[n] + 0.2));
+        let below = |n: usize, side: f64| { let s = frame.spot(ends[n], side * half[n]); at_level(b, s, land.height(s) - 0.3) };
+        let faces = [[below(0, -1.0), below(1, -1.0), on_top(1, -1.0), on_top(0, -1.0)], [below(0, 1.0), below(1, 1.0), on_top(1, 1.0), on_top(0, 1.0)], [on_top(0, -1.0), on_top(1, -1.0), on_top(1, 1.0), on_top(0, 1.0)]];
         for f in faces { face(&mut b.shaped, &f, ink, tract, glam::Vec3::Y); }
     }
     b.taken.push((site.edge.clone(), GroundInk::Grass));
+    let half = broad(high);
     if rising.is_some_and(|r| r.scaffold) { super::scaffolds::crane(b, frame.spot(0.0, half + 6.0), frame.angle, 14.0, foot + 1.0, here.year, Thing::Site(id)); }
-    // Where a power house belongs to it, it stands at the foot, away from the water.
+    // Where a power house belongs to it, it stands at the foot, away from the water, where the valley goes on beyond the bank.
     let power = here.ix.works_on.get(&id).and_then(|w| w.first()).map(|w| &here.sight.board.works[*w]);
     if let Some(w) = power {
-        let dry = if pond.is_some_and(|p| p.edge.holds(frame.spot(0.0, half + 30.0))) { -1.0 } else { 1.0 };
+        let dry = if pond.is_some_and(|p| p.edge.holds(frame.spot(0.0, deep / 2.0 + 30.0))) { -1.0 } else { 1.0 };
+        let floor = site.edge.0.iter().filter_map(|s| land.terrain.height_at(*s)).fold(foot as f64, f64::min) as f32;
+        let toe = (0..40).map(|k| half + 20.0 + 6.0 * k as f64).find(|v| land.height(frame.spot(0.0, dry * v)) < floor + 4.0).unwrap_or(half + 20.0);
         let what = PieceWhat::Plant(PlantPart { what: PlantWhat::Hall, decade: ten_of(w, built), wide: 240, deep: 120, tall: 100, wall: Ink::Concrete, state: State::InUse });
-        Item::new(what, frame.spot(0.0, dry * (half + 20.0)), frame.angle + dry * QUARTER, Thing::Site(id)).level(foot + 1.0).put(b);
+        Item::new(what, frame.spot(0.0, dry * toe), frame.angle + dry * QUARTER, Thing::Site(id)).put(b);
     }
 }
 fn ten_of(w: &board::WorksLine, built: i32) -> u8 { decade(w.parts.first().map_or(built, |p| p.1 as i32)) }

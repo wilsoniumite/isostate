@@ -204,6 +204,16 @@ impl<'a> Here<'a> {
     /// None where all that belongs on a site stands.
     pub fn rise(&self, id: SiteId) -> Option<Rise> { self.ix.rising_on.get(&id)?.first().map(|p| Rise::of(&self.sight.board.projects[*p])) }
 
+    /// What a site is drawn as. A works that is a dam lies across its valley like any other, whoever has it.
+    pub fn looks(&self, id: SiteId) -> SiteUse {
+        let all = &self.sight.facts;
+        let what = self.sight.land.sites[id].what;
+        if what != SiteUse::Works { return what; }
+        let works = self.ix.works_on.get(&id).into_iter().flatten().filter_map(|w| self.sight.board.works[*w].plant);
+        let rising = self.ix.rising_on.get(&id).into_iter().flatten().filter_map(|p| match &self.sight.board.projects[*p].what { ProjectWhat::Plant { build, .. } => Some(*build), _ => None });
+        if works.chain(rising).any(|b| all.builds[b].kind == BuildKind::Water) { SiteUse::Reservoir } else { what }
+    }
+
     pub fn of(sight: &'a Sight, bounds: &Bounds) -> Here<'a> { Here { sight, ix: Index::of(sight), year: seen::year(bounds, sight.day) } }
 
     /// The places whose streets come near a box, each with the box round it.

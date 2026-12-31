@@ -318,7 +318,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
     let mut towers: Vec<(i64, SiteId)> = Vec::new();
     for id in sight.land.sites_in(&place.around.grown(YARDS_M), sight.day) {
         let s = &sight.land.sites[id];
-        if matches!(s.what, SiteUse::Way(_) | SiteUse::Reservoir) || !near(s) { continue; }
+        if matches!(here.looks(id), SiteUse::Way(_) | SiteUse::Reservoir) || !near(s) { continue; }
         let far = s.edge.middle().far(reach.middle);
         let floor: f64 = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).map(|p| sight.facts.builds.get(p.0).map_or(0.0, |b| b.floor_m2 * p.2 as f64)).sum();
         // The church in the middle before the others, the works with the most floor, the largest park. And
