@@ -23,7 +23,7 @@
 use crate::World;
 use base::*;
 use board::{Board, Call, Look, Tray};
-use books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Terms};
+use books::{A_YEAR_AND_A_DAY, After, BookAct, Books, Terms, Why};
 use land::GroundAct;
 use std::collections::BTreeSet;
 use ways::WayAct;
@@ -71,9 +71,37 @@ pub(crate) fn see_off(world: &World) -> Tray {
             }
         }
         pass_on(&look, closed, &mut tray);
+        bring_home(&look, &mut tray);
     }
     if look.turn(key_of("what the dead leave"), MONTH, "a court sits") { land(&look, &mut tray); }
     tray
+}
+
+/// And whoever is there still himself, and has coin or goods in a town that is not: they go to where he has his others, in the town to which people go now if he has any there. A family that was
+/// joined with one of the next town had its loft left where nobody lived any more. A merchant sees to his desks himself, for he knows what is under seal there (`trade`).
+fn bring_home(look: &Look, tray: &mut Tray) {
+    let ended: BTreeSet<TownId> = look.board.towns.iter().filter(|(_, t)| t.gone.is_some_and(|since| look.day - since > GRACE)).map(|t| t.0).collect();
+    if ended.is_empty() { return; }
+    let is_there = |who: Party| !matches!(who, Party::Nobody | Party::Merchant(_)) && look.board.gone_since(who).is_none();
+    // The first of his that is in the next town, or in any that stands.
+    let other = |town: TownId, all: Vec<TownId>| { let next = look.town_now(town); all.iter().position(|t| Some(*t) == next).or_else(|| all.iter().position(|t| !ended.contains(t))) };
+    let mut moves: BTreeSet<(Party, TownId)> = BTreeSet::new();
+    for (from, p) in look.books.purses().filter(|(_, p)| p.coin.is_some() && ended.contains(&p.home) && is_there(p.owner)) {
+        let his = look.books.purses_of(p.owner);
+        match other(p.home, his.iter().map(|p| look.books.purse(*p).home).collect()) {
+            Some(to) => tray.book(p.owner, 0, BookAct::Pay { from, to: his[to], most: p.coin, why: Why::Moved }),
+            // All that he has is there, and goes with him.
+            None => { moves.insert((p.owner, p.home)); }
+        }
+    }
+    for (from, s) in look.books.stores().filter(|(_, s)| ended.contains(&s.town) && is_there(s.owner) && s.goods.iter().any(|g| g.1.is_some())) {
+        let his = look.books.stores_of(s.owner);
+        match other(s.town, his.iter().map(|s| look.books.store(*s).town).collect()) {
+            Some(to) => for (good, much) in &s.goods { tray.book(s.owner, 0, BookAct::Move { from, to: his[to], good: *good, most: *much, why: Why::Moved }); },
+            None => {}
+        }
+    }
+    for (owner, town) in moves { if let Some(home) = look.town_now(town) { tray.book(owner, 0, BookAct::Rehome { owner, home }); } }
 }
 
 /// Those who are no more and still have a purse, a store or a promise.
