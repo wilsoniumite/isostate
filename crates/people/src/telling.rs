@@ -242,7 +242,7 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     // at home.
     let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
     let (sold, lacking) = line.map_or((ByMonth::NONE, ByMonth::NONE), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
-    let should = ByMonth::of(town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / rate::YEAR);
+    let should = ByYear::of(town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>()).a_month();
     let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {
         let small = |k: &&crate::group::Kid| (from..high).contains(&ctx.age(k.born));

@@ -388,7 +388,7 @@ fn all_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: To
 fn shafts(all: &Works, look: &Look, town: TownId) -> ByMonth<f64> {
     let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines);
     let turned = lines.filter(|l| l.cold.is_none() && !matches!(l.sum.power, board::Power::Water | board::Power::Wire));
-    ByWeek::of(turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>()).a_twelfth()
+    ByWeek::of(turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>()).a_month()
 }
 
 /// What the works of a town would give for a fuel that nobody sells there yet, where their fires could burn it: as much as the heat costs
@@ -406,7 +406,7 @@ fn fire_curve(all: &Works, look: &Look, town: TownId, good: GoodId) -> Curve {
             let each = of(&l.sum.at, now) / facts.goods[now].burns.as_ref()?.mj;
             // Nobody has his grate torn out to pay the same.
             let gives = each * mj * (1.0 - look.given(&EITHER_WAY));
-            let month = ByWeek::of(l.wished.max(l.runs)).a_twelfth() * heat / mj;
+            let month = ByWeek::of(l.wished.max(l.runs)).a_month() * heat / mj;
             (gives > 0.0 && month.is_some()).then_some((gives, month))
         })
         .collect();
@@ -524,14 +524,14 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             let amount = of(&facts.recipes[l.recipe].makes, good);
             if amount <= 0.0 { continue; }
             // Not its size, but what its inputs, its hands and its coin have let it do of late.
-            let most = ByWeek::of(l.most(facts) * amount).a_twelfth() * use_ * l.able * lit_again(look, w, l, until);
-            let inside = inside.get_or_insert_with(|| ByWeek::of(w.shelf(good).map_or(0.0, |s| w.shelves[s].need)).a_twelfth());
+            let most = ByWeek::of(l.most(facts) * amount).a_month() * use_ * l.able * lit_again(look, w, l, until);
+            let inside = inside.get_or_insert_with(|| ByWeek::of(w.shelf(good).map_or(0.0, |s| w.shelves[s].need)).a_month());
             let own = inside.min(most);
             *inside -= own;
             // Whoever makes it beside something else makes it whatever it fetches, but no
             // more of it than of the other.
             let main = l.main(facts) == good;
-            let could = if main { most - own } else { ByWeek::of(l.runs * amount).a_twelfth() };
+            let could = if main { most - own } else { ByWeek::of(l.runs * amount).a_month() };
             // A plant that stands cold is lit again a little later than another stops.
             let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some_and(|d| d <= until) { look.given(&LIGHT_AGAIN) } else { 1.0 } };
             if could.is_some() { out.push((cost, could)); }
@@ -600,7 +600,7 @@ fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId
             (makes - need).max(0.0)
         })
         .sum::<f64>();
-    ByWeek::of(a_week).a_twelfth()
+    ByWeek::of(a_week).a_month()
 }
 
 /// What goes from one town to another now.

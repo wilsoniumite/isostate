@@ -399,7 +399,7 @@ fn moves(ctx: &Ctx, year: &mut YearOfWork, wish: f64, agree: bool) {
         }
     } else {
         // Where the day is as long as ever, people stay away on Mondays, as they always did.
-        const A_YEAR: f32 = 52.0;
+        const A_YEAR: f32 = rate::WEEKS_IN_YEAR as f32;
         let long = year.hours as f64 > 0.5 * (ctx.given(&SHORT_DAY) + ctx.given(&cost::WORKED_DAY));
         let steps = if long { [(&mut year.mondays, A_YEAR), (&mut year.holidays, 6.0)] } else { [(&mut year.saturdays, A_YEAR / 2.0), (&mut year.holidays, 12.0)] };
         for (off, most) in steps {

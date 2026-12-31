@@ -195,7 +195,7 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
     if w.small || law < 1.0 { return None; }
     if law >= 2.0 && !look.books.owners(Party::Firm(w.firm)).iter().any(|o| o.1 == Party::State) { return None; }
     let line = good_line(look, w.town, w.good);
-    let ours = ByWeek::of(w.makes_a_week(w.good, look.facts)).a_twelfth();
+    let ours = ByWeek::of(w.makes_a_week(w.good, look.facts)).a_month();
     let alone = ours > look.given(&ALONE) * line.sold.to_f64().max(ByMonth::of(1e-9));
     let full = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).map(|l| l.sum.full).fold(0.0, f64::max);
     (alone && full > 0.0).then(|| Price::from_f64(full))

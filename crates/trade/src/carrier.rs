@@ -259,8 +259,8 @@ impl Carrier {
         let (half, least, step) = (look.given(&GOES_HOME_EMPTY), look.given(&LADEN), 1.0 + self.habit.step.max(0.0));
         for h in &mut self.homes {
             let [out, back] = std::mem::take(&mut h.today);
-            h.out += (out - h.out) / 30.0;
-            h.back += (back - h.back) / 30.0;
+            h.out += (out - h.out) / rate::MONTH as f32;
+            h.back += (back - h.back) / rate::MONTH as f32;
             let room = h.out as f64 * half;
             h.booked = (h.booked as f64 - room).max(0.0) as f32;
             if weekly {
@@ -312,7 +312,7 @@ impl Carrier {
     }
 
     pub fn day(&mut self, look: &Look, common: &Common, out: &mut Out) {
-        self.rounds = [self.rounds[0] + (self.rounds[1] - self.rounds[0]) / 30.0, 0.0];
+        self.rounds = [self.rounds[0] + (self.rounds[1] - self.rounds[0]) / rate::MONTH as f32, 0.0];
         // What waited is a day's work less, and yesterday's loads go into the month's mean. The
         // hands go to every way by what waits there, and do as much on each as it has feed for; and no more
         // gets away than the carts and boats can take that stand in the yard. Where half the boats are missing
@@ -341,7 +341,7 @@ impl Carrier {
         let sum = |q: &[f32]| q.iter().map(|q| *q as f64).sum::<f64>();
         let line: Vec<[(f64, f64); PLACES]> = (0..self.work.len()).map(|k| std::array::from_fn(|n| (on_them(k, &|w| sum(&w.queue[n..])), on_them(k, &|w| sum(&w.comes[n + 1..]))))).collect();
         for ((w, able), line) in self.work.iter_mut().zip(able).zip(line) {
-            for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / 30.0; }
+            for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / rate::MONTH as f32; }
             // With no boat of his own a carrier hands the load to a boat of the next town.
             let could = if w.sound > 0.0 && w.could_h > 0.0 { w.could_h as f64 } else { f64::INFINITY };
             // Hands go where the loads are. So he can promise what all of them do in those days less all that waits, and
@@ -383,15 +383,15 @@ impl Carrier {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
             for (mean, new) in [(&mut w.km, t.km), (&mut w.loads, t.loads), (&mut w.people, t.people)] {
-                *mean += (new - *mean) / 30.0;
+                *mean += (new - *mean) / rate::MONTH as f32;
                 if new <= 0.0 && *mean < NOTHING { *mean = 0.0; }
             }
             week.km += t.km;
             // Where ice has shut a part of its ways, only the rest says how much is carried now.
             let open = 1.0 - common.rests.get(self.town).and_then(|r| r.get(k)).copied().unwrap_or(0.0);
-            for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / 30.0 * open).max(now) }; }
+            for (yard, now) in w.yard.iter_mut().zip([w.km, w.people]) { *yard = if open >= 1.0 { now } else { (*yard + (now - *yard) / rate::MONTH as f32 * open).max(now) }; }
         }
-        self.walks[0] += (self.walks[1] - self.walks[0]) / 30.0;
+        self.walks[0] += (self.walks[1] - self.walks[0]) / rate::MONTH as f32;
         self.walks[1] = 0.0;
 
         self.go_home(look, look.day.of_week() as u8 == self.reckons);
@@ -910,7 +910,7 @@ impl Carrier {
             // first coach or bus every week that he waited for it, and in the end he ordered none.
             let ready = self.week.iter_mut().map(|w| std::mem::take(&mut w.people)).sum::<f32>() / look.given(&SPARE_SEATS) as f32;
             let all_gone = self.sold >= 0.95 * ready;
-            let seen = self.sold + if all_gone { l.unmet.to_f64().0 as f32 * 7.0 / 30.0 } else { 0.0 };
+            let seen = self.sold + if all_gone { l.unmet.a_week().0 as f32 } else { 0.0 };
             self.journeys += (seen - self.journeys) * look.given(&FOLLOWS) as f32;
         }
         self.sold = 0.0;

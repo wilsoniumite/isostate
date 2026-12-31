@@ -60,7 +60,7 @@ pub(crate) fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Br
     let line = |t: TownId, g: GoodId| &board.wares[(t, facts.ware(Ware::Good(g)))];
     let lasting = || facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).map(|(g, _)| g);
     // A day's food of a twentieth of the town in a week.
-    let some = |t: TownId, g: GoodId| line(t, g).sold.to_f64().0 * food[g.index()] * 7.0 / 30.0 > needs * 0.05;
+    let some = |t: TownId, g: GoodId| line(t, g).sold.to_f64().0 * food[g.index()] * rate::WEEK / rate::MONTH > needs * 0.05;
     let here = lasting().filter(|g| some(town, *g)).filter_map(|g| Some((g, line(town, g).price?.to_f64() / food[g.index()]))).min_by(|a, b| a.1.total_cmp(&b.1));
     let mut brought: Option<(GoodId, TownId, f64, f64, f64)> = None;
     for g in lasting() {
@@ -68,7 +68,7 @@ pub(crate) fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Br
             // Half a day's food a week has to be for sale there, and at the price of the last market if that is higher: what a crumb went for
             // that is gone feeds nobody.
             let l = line(from, g);
-            if l.offered.to_f64().0 * food[g.index()] * 7.0 / 30.0 < needs * 0.5 { continue; }
+            if l.offered.to_f64().0 * food[g.index()] * rate::WEEK / rate::MONTH < needs * 0.5 { continue; }
             let Some(b) = world.gap_between(g, from, town) else { continue };
             let f = food[g.index()];
             let costs = l.price.map_or(b.here, |p| p.to_f64().max(b.here));

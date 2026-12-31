@@ -297,7 +297,7 @@ pub(crate) fn eaten(look: &Look, lay: &Lay, town: TownId, s: &mut Small, out: &m
         let Some(g) = look.board.groups.get(h.group).filter(|g| g.hungry_months > after) else { continue };
         let Some(store) = look.books.store_at(Party::Group(h.group), town) else { continue };
         let part = h.ha * h.seed / all;
-        let wants = (g.women + g.men + g.children) as f32 * (look.given(&cost::EATS) / 52.0 * look.given(&SEED_EATEN)) as f32;
+        let wants = (g.women + g.men + g.children) as f32 * (look.given(&cost::EATS) / rate::WEEKS_IN_YEAR * look.given(&SEED_EATEN)) as f32;
         let share = (wants / (feeds * part)).min(1.0);
         let gives: Vec<(GoodId, Amount)> = lay.crops.iter().enumerate().filter(|(c, _)| s.seed[*c] > 0.0 && lay.feeds[*c] > 0.0).map(|(c, crop)| {
             let n = s.seed[c] * part * share;

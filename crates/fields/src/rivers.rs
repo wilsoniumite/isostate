@@ -106,7 +106,7 @@ impl Drains {
             let mut snow = 0.0f32;
             for m in 0..24 {
                 let (c, mm) = (lay.warmth[id.index()][m % 12], lay.rain[id.index()][m % 12]);
-                const DAYS: f32 = 30.4;
+                const DAYS: f32 = rate::MONTH as f32;
                 let gone = off.melts(snow, c, DAYS);
                 snow = if c < 0.0 { (snow + mm / off.snow_mm).min(1.0) } else { snow - gone };
                 if m >= 12 { course[r][m - 12] += t.area_m2 as f64 * (off.rain(mm, c) + off.melt(gone) as f64) / DAYS as f64; }
@@ -199,7 +199,7 @@ pub fn day(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let (falls, warm) = sky.over(&lay.sky, p);
             let c = sky.of_month(&lay.warmth[i]) + warm;
             let storm = storms[p.under[0] as usize] * (1.0 - p.mix) + storms[p.under[1] as usize] * p.mix;
-            let mm = sky.of_month(&lay.rain[i]) * falls * storm / 30.4;
+            let mm = sky.of_month(&lay.rain[i]) * falls * storm / rate::MONTH as f32;
             if c < 0.0 { return 0.0; }
             let woods = if farms[i].area_ha > 0.0 { (grounds[i][WOOD] + grounds[i][PLANTED]) / farms[i].area_ha } else { 0.0 };
             let rain = runs_off.rain(mm, c) * (1.0 - holds * woods.min(1.0)) as f64;

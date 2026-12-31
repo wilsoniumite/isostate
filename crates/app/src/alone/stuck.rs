@@ -228,7 +228,7 @@ fn look(world: &World, top: usize, asked: &Asked) {
         match p.state {
             board::ProjectState::Finished => houses[1] += count,
             board::ProjectState::GivenUp => houses[2] += count,
-            _ => { houses[3] += count; open.push((world.today() - p.since) as f64 / 30.4); }
+            _ => { houses[3] += count; open.push((world.today() - p.since) as f64 / rate::MONTH); }
         }
         houses[0] += count;
     }

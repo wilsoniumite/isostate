@@ -18,8 +18,6 @@ use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 use ways::{LinePlan, PieceWhat};
 
-pub const WEEKS_A_MONTH: f64 = 52.0 / 12.0;
-
 /// One part of the work, that has to be nearly done before the next can begin.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Stage {
@@ -177,7 +175,7 @@ fn way_of<'a>(part: &'a BuildPart, bill: &Bill) -> Option<&'a PartWay> {
 /// Ground made ready on a plot.
 pub fn earth(look: &Look, town: TownId, work: &GroundWork) -> Drawn {
     let bill = cost::ground(look, town, work);
-    let stage = Stage::of(look, town, "earth", &bill, bill.months * WEEKS_A_MONTH, |g| is_stuff(look, g));
+    let stage = Stage::of(look, town, "earth", &bill, bill.months * rate::WEEKS_IN_MONTH, |g| is_stuff(look, g));
     Drawn { coin: bill.coin, upkeep: bill.upkeep.0, made_of: Vec::new(), rather: bill.rather, stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
 }
 
@@ -187,7 +185,7 @@ pub fn built(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64
     let b = look.facts.builds.get(build)?;
     let bill = cost::build_by(look, town, build, size, patience)?;
     let months = if bill.months > 0.0 { bill.months } else { b.months * maths::cbrt(size) };
-    let weeks = months * WEEKS_A_MONTH;
+    let weeks = months * rate::WEEKS_IN_MONTH;
     Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep.0, made_of: bill.made_of, rather: bill.rather })
 }
 
@@ -196,7 +194,7 @@ pub fn shaft(look: &Look, town: TownId, build: BuildId, size: f64, deep_m: f64) 
     let bill = cost::shaft(look, town, build, size, deep_m)?;
     if bill.coin <= 0.0 { return Some(Drawn::default()); }
     let named = |g: GoodId| is_stuff(look, g) || is_named(look, &[build], g);
-    let stage = Stage::of(look, town, "shaft", &bill, bill.months * WEEKS_A_MONTH, named);
+    let stage = Stage::of(look, town, "shaft", &bill, bill.months * rate::WEEKS_IN_MONTH, named);
     Some(Drawn { coin: bill.coin, stages: vec![stage], ..Drawn::default() })
 }
 
@@ -267,7 +265,7 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<Wa
     // kind of work has its share of that by its hours.
     let hours = |b: &Bill| b.hours.iter().map(|h| h.1).sum::<f64>();
     let all = hours(&whole).max(1e-9);
-    let weeks = |b: &Bill| whole.months * WEEKS_A_MONTH * hours(b) / all;
+    let weeks = |b: &Bill| whole.months * rate::WEEKS_IN_MONTH * hours(b) / all;
     // Bridges are written at several heights, so beside what the kind names itself any
     // stuff that a wall can be made of counts as laid.
     let named: Vec<BuildId> = kind.metre.iter().map(|m| m.0).chain([kind.bridge, kind.viaduct, kind.tunnel, kind.lock, kind.ferry, kind.rope].into_iter().flatten()).chain(kind.wider.iter().copied()).collect();
@@ -322,7 +320,7 @@ pub fn wear(look: &Look, town: TownId, build: BuildId, size: f64, minded: bool, 
         let hands = if b.kind == facts::BuildKind::WayPiece { size } else { facts::Grows::Skin.at(size) };
         b.crew.iter().for_each(|h| put(&mut hours, h.trade, h.hours * hands));
     }
-    Some(Stage { name: "upkeep".to_string(), goods: keep(&goods), hours: keep(&hours), weeks: 52.0, ..Stage::default() })
+    Some(Stage { name: "upkeep".to_string(), goods: keep(&goods), hours: keep(&hours), weeks: rate::WEEKS_IN_YEAR, ..Stage::default() })
 }
 
 /// Which build carries a way over or through, and whether it is counted by the one.

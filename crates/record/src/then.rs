@@ -77,7 +77,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
         (l.hungry, l.students, l.away) = (0, 0, 0);
         l.moved_to.clear();
     }
-    of.each("moved", At::Region, |at, v| if let At::Between(from, to, _) = at && let Some(l) = b.living.get_mut(from) { l.moved_to.push((to, ByYear::of(v).thirty_days().kept())); });
+    of.each("moved", At::Region, |at, v| if let At::Between(from, to, _) = at && let Some(l) = b.living.get_mut(from) { l.moved_to.push((to, ByYear::of(v).a_month().kept())); });
     for l in b.living.rows_mut() { l.moved_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0))); }
     let mut living = |key: &str, put: &dyn Fn(&mut board::LivingLine, f64)| of.towns(key, |t, v| if let Some(l) = b.living.get_mut(t) { put(l, v); });
     const PASSED: [&str; board::TURNS] = ["births", "deaths", "arrivals", "departures", "settlers", "emigrants", "came_home", "by_road", "weddings"];
@@ -177,14 +177,14 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.banks("bank_notes", |x, v| if let Some(l) = b.banks.get_mut(x) { l.notes = Coin::from_f64(v); });
     of.banks("bank_own", |x, v| if let Some(l) = b.banks.get_mut(x) { l.own = Coin::from_f64(v); });
     for l in b.banks.rows_mut() { (l.lost, l.pays, l.asks) = (ByMonth::NONE, 0.0, [0.0; 2]); }
-    of.banks("bank_lost", |x, v| if let Some(l) = b.banks.get_mut(x) { l.lost = ByYear::of(v).thirty_days().kept(); });
+    of.banks("bank_lost", |x, v| if let Some(l) = b.banks.get_mut(x) { l.lost = ByYear::of(v).a_month().kept(); });
     of.banks("savings_rate", |x, v| if let Some(l) = b.banks.get_mut(x) { l.pays = v as f32; });
     of.banks("loan_rate", |x, v| if let Some(l) = b.banks.get_mut(x) { l.asks[0] = v as f32; });
     of.banks("venture_rate", |x, v| if let Some(l) = b.banks.get_mut(x) { l.asks[1] = v as f32; });
     for (x, l) in b.banks.iter_mut() { l.gone = if there[x.index()] { None } else { l.gone.filter(|d| *d <= day).or(Some(day)) }; }
 
     // ------------------------------------------------------------ wares
-    let month = |v: f64| -> ByMonth<Amount> { ByYear::of(v).thirty_days().kept() };
+    let month = |v: f64| -> ByMonth<Amount> { ByYear::of(v).a_month().kept() };
     let towns: Vec<TownId> = b.towns_alive().map(|t| t.0).filter(|t| t.index() < b.wares.rows()).collect();
     for t in towns {
         for l in b.wares.row_mut(t) {
@@ -227,7 +227,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     let worth = |b: &Board, l: &board::WorksLine| -> f64 {
         let good = |o: &board::Output| later.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| later.facts.find.good_ware[m.0]);
         let price = |w: WareId| b.wares[(l.town, w)].went_for().map_or(0.0, |p| p.to_f64());
-        if l.town.index() < b.wares.rows() { l.makes.iter().filter_map(|o| Some((o.a_month.to_f64() * price(good(o)?)).a_year_of_thirties().0)).sum() } else { 0.0 }
+        if l.town.index() < b.wares.rows() { l.makes.iter().filter_map(|o| Some((o.a_month.to_f64() * price(good(o)?)).a_year().0)).sum() } else { 0.0 }
     };
     let mut made: Vec<(WorksId, f64)> = Vec::new();
     of.works("works_makes", |w, v| made.push((w, v)));
@@ -243,7 +243,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     });
     flows.sort_by_key(|f| (f.good, f.from, f.to));
     of.each("sent_value", At::Region, |at, v| if let At::Between(from, to, w) = at && let Some(Ware::Good(good)) = later.facts.wares.get(w) {
-        if let Ok(n) = flows.binary_search_by_key(&(*good, from, to), |f| (f.good, f.from, f.to)) { flows[n].coin = ByYear::of(v).thirty_days().kept(); }
+        if let Ok(n) = flows.binary_search_by_key(&(*good, from, to), |f| (f.good, f.from, f.to)) { flows[n].coin = ByYear::of(v).a_month().kept(); }
     });
     b.flows = flows;
 
@@ -285,7 +285,7 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     // What it took in taxes and paid out, each line as large beside the others as at the end of the year.
     let to = |lines: &mut Vec<(Why, ByMonth<Coin>)>, is: Option<f64>, counts: &dyn Fn(Why) -> bool| {
         let was: ByMonth<f64> = lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum();
-        if let Some(is) = is.filter(|_| was.is_some()) { for l in lines.iter_mut().filter(|l| counts(l.0)) { l.1 = ByMonth::of(l.1.to_f64().0 * is / rate::THIRTIES_IN_YEAR / was.0).kept(); } }
+        if let Some(is) = is.filter(|_| was.is_some()) { for l in lines.iter_mut().filter(|l| counts(l.0)) { l.1 = ByMonth::of(l.1.to_f64().0 * is / rate::MONTHS_IN_YEAR / was.0).kept(); } }
     };
     to(&mut b.treasury.took, of.region("taxes"), &|w| w == Why::Tax);
     to(&mut b.treasury.spent, of.region("state_spends"), &|w| Some(w) != silver);

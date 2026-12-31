@@ -62,7 +62,7 @@ fn lived_through(ctx: &Ctx, town: &Town, people: f64, crowd: f64, had: &[f64]) -
     ctx.look.facts.sicknesses.iter().enumerate().map(|(n, s)| {
         let (luck, about) = (luck.nth(n as i64), goes_about(town, s.by_water));
         let mut f = Fever { held: if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 }, ..Fever::default() };
-        for week in 0..(3.0 * s.safe_years * 52.0) as i64 {
+        for week in 0..(3.0 * s.safe_years * rate::WEEKS_IN_YEAR) as i64 {
             f.wears_off(s.safe_years);
             if f.now <= 0.0 && luck.why("begins").nth(week).happens(by_itself(ctx, s, people, crowd, about) * f.open() * rate::WEEK_IN_YEARS) { f.now = luck.why("how bad").nth(week).between(0.3, 1.0); }
             if f.now <= 0.0 { continue; }

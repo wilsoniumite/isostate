@@ -35,12 +35,12 @@ impl Harvests {
             let reaped: Vec<i32> = of_it.iter().filter(|c| !near || grows(c)).map(|c| c.reaped.0 as i32).collect();
             if reaped.is_empty() { return None; }
             let stays = (1.0 - facts.goods[g].spoils_a_day).max(1e-3);
-            let mut left: [f64; 12] = std::array::from_fn(|m| maths::pow(stays, reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0) as f64 * 30.4));
+            let mut left: [f64; 12] = std::array::from_fn(|m| maths::pow(stays, reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0) as f64 * rate::MONTH));
             left.sort_by(|a, b| b.total_cmp(a));
             Some(left)
         };
         let mut all = Harvests { left: facts.goods.ids().map(left).collect(), for_one: Vec::new() };
-        let lasts = |g: GoodId| { let a_day = facts.goods[g].spoils_a_day; if a_day > 0.0 { (maths::ln(2.0) / a_day / 30.4).clamp(1.0, 12.0) } else { 0.0 } };
+        let lasts = |g: GoodId| { let a_day = facts.goods[g].spoils_a_day; if a_day > 0.0 { (maths::ln(2.0) / a_day / rate::MONTH).clamp(1.0, 12.0) } else { 0.0 } };
         all.for_one = facts.goods.ids().map(|g| all.laid_in(g, lasts(g))).collect();
         all
     }

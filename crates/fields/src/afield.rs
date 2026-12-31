@@ -11,7 +11,7 @@ use crate::lay::*;
 use crate::plot::*;
 use crate::tools::*;
 use crate::town::TownFarm;
-use base::ByMonth;
+use base::{ByMonth, rate};
 use board::{AfieldLine, AtWork, Board, FARM_WORK, Growth, Night, Standing, Stubble, YardLine};
 use facts::FarmWork;
 use rayon::prelude::*;
@@ -66,7 +66,7 @@ pub fn heavy(s: &Slot, crop: &CropLay) -> f32 { 0.4 + 0.6 * s.gives / crop.yield
 pub(crate) fn fade(f: &mut Fields) {
     f.lately.resize(f.farms.len(), Lately::default());
     f.lately.par_iter_mut().zip(&f.slots).with_min_len(ROWS).for_each(|(l, slots)| {
-        (l.felled, l.cleared) = (l.felled * (1.0 - 1.0 / 30.0), l.cleared * (1.0 - 1.0 / 30.0));
+        (l.felled, l.cleared) = (l.felled * (1.0 - 1.0 / rate::MONTH as f32), l.cleared * (1.0 - 1.0 / rate::MONTH as f32));
         for (last, s) in l.last.iter_mut().zip(slots) {
             if s.stage == Stage::Ripe { let (ha, stood) = stands(s); *last = Last { crop: s.crop, reap: s.reap, ha, stood }; }
         }

@@ -106,7 +106,7 @@ fn to_be_let(look: &Look, today: &Today, a: &Along, t: &Town) -> f64 {
     let lane = a.village.is_some();
     let [rooms, empty] = t.stock(lane);
     if empty <= 0.0 { return 1.0; }
-    let sold = if today::posted(look, a.town) { look.board.wares[(a.town, today.wares.rooms(lane))].sold.a_year_of_thirties() } else { ByYear::NONE };
+    let sold = if today::posted(look, a.town) { look.board.wares[(a.town, today.wares.rooms(lane))].sold.a_year() } else { ByYear::NONE };
     let beside = if a.rooms > 0.0 && rooms > 0.0 { ((a.rooms - a.let_out) / a.rooms).max(0.0) / (empty / rooms) } else { 1.0 };
     (sold.0 / empty as f64 / (beside as f64).max(0.1)).min(1.0)
 }

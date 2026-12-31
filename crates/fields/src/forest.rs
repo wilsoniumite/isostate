@@ -134,6 +134,6 @@ pub fn may_fell(w: &Woods, g: &Ground, planted: bool, age: usize, years: f64) ->
     if age < from { return [1.0 - kept, kept]; }
     // The foresters fell as fast as the class below grows into this one, and no faster because
     // timber is dear this year.
-    let a_week = if w.keeper == Keeper::State { ((RIPE + 1) as f64 / years.max(1.0) / 52.0).min(1.0) } else { 1.0 };
+    let a_week = if w.keeper == Keeper::State { ((RIPE + 1) as f64 / years.max(1.0) / rate::WEEKS_IN_YEAR).min(1.0) } else { 1.0 };
     [1.0 - kept + kept * a_week, 0.0]
 }

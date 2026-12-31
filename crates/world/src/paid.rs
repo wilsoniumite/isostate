@@ -11,9 +11,6 @@ use board::{GroupLine, LivesOn, PaidLine, Who};
 use books::Why;
 use serde::{Deserialize, Serialize};
 
-/// Days that a figure by the month looks back over.
-pub(crate) const MONTH: i64 = 30;
-
 const WHO: [Who; 15] = [
     Who::People(LivesOn::Land),
     Who::People(LivesOn::Shopwork),
@@ -113,9 +110,10 @@ impl Passed {
 
     /// Every morning. Rounded up, so that what nobody pays any more comes to nothing.
     pub fn fade(&mut self) {
+        let [day, month] = rate::DAY_OF_MONTH;
         for sum in &mut self.month {
             if *sum > 0 {
-                *sum -= (*sum + MONTH - 1) / MONTH;
+                *sum -= (*sum * day + month - 1) / month;
             }
         }
     }

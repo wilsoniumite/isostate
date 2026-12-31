@@ -191,7 +191,7 @@ pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
                 books::Why::Wages => "servants".into(),
                 why => format!("({why:?})").to_lowercase(),
             };
-            rows.entry(name).or_default()[1] += p.coin.to_f64().0 * rate::YEAR / 30.0;
+            rows.entry(name).or_default()[1] += p.coin.to_f64().0 * rate::MONTHS_IN_YEAR;
         }
         let mut rows: Vec<(String, f64, f64)> = rows.into_iter().map(|(k, [a, b])| (k, a / people[0].max(1.0), b / people[1].max(1.0))).collect();
         rows.sort_by(|a, b| b.1.max(b.2).total_cmp(&a.1.max(a.2)).then(a.0.cmp(&b.0)));

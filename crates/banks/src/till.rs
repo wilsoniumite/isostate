@@ -47,7 +47,7 @@ impl Bank {
         let Some(purse) = self.purse else { return false };
         let before = self.counted;
         let days = (look.day - before.day).max(0) as f64;
-        self.lost_month *= 1.0 - (days / 30.0).min(1.0);
+        self.lost_month *= 1.0 - (days / rate::MONTH).min(1.0);
         // Notes that were brought for coin since then, and those for which there was none.
         let paper = look.books.paper(me);
         let (cashed, refused) = paper.map_or((Coin::NONE, Coin::NONE), |p| (p.cashed, p.refused));
@@ -199,7 +199,7 @@ impl Bank {
     }
 
     /// Of all that can be asked for on demand, what may well be asked for in a month, as a share.
-    pub fn month_share(&self) -> f64 { maths::sqrt(self.unrest * 30.0 / 7.0) }
+    pub fn month_share(&self) -> f64 { maths::sqrt(self.unrest * rate::WEEKS_IN_MONTH) }
 
     /// And in pounds.
     pub fn restless(&self) -> f64 { self.counted.on_demand().to_f64() * self.month_share() }
@@ -565,11 +565,11 @@ impl Bank {
         let ware = look.facts.ware(Ware::Good(good));
         if !look.meets(self.town, ware) { return; }
         let c = &self.counted;
-        let week = self.ledgers(look) / 52.0 - self.clerks_give() * cost::WORK_DAYS / 52.0;
+        let week = self.ledgers(look) / rate::WEEKS_IN_YEAR - self.clerks_give() * cost::WORK_DAYS / rate::WEEKS_IN_YEAR;
         if week < 0.5 { return; }
         // An hour of somebody who has the desk and the ledgers is worth no less than a clerk's.
         let worth = line(look, self.town, ware).and_then(|l| l.price.or(l.slow)).unwrap_or_else(|| Price::from_f64(cost::wage(look, self.town, clerk)));
-        let spend = (worth.to_f64() * 2.0 * week).min(c.till.to_f64() / 52.0);
+        let spend = (worth.to_f64() * 2.0 * week).min(c.till.to_f64() / rate::WEEKS_IN_YEAR);
         tray.bid(self.town, ware, Bid {
             who: Party::Bank(me),
             purse,
@@ -592,7 +592,7 @@ impl Bank {
             return;
         }
         let c = &self.counted;
-        let gap = (self.ledgers(look) - self.bought * 52.0) / cost::WORK_DAYS - self.clerks_give();
+        let gap = (self.ledgers(look) - self.bought * rate::WEEKS_IN_YEAR) / cost::WORK_DAYS - self.clerks_give();
         // Less than a morning a week the banker does alone.
         if gap < 0.5 {
             return;

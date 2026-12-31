@@ -106,8 +106,8 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         let row = trades.entry(t.name.clone()).or_default();
         for (town, _) in board.towns_alive() {
             let l = &board.wares[(town, ware)];
-            row.open += l.lacking().to_f64().0 * 7.0 / 30.0 / day;
-            row.offered += l.offered.to_f64().0 * 7.0 / 30.0 / day;
+            row.open += l.lacking().to_f64().0 * rate::WEEK / rate::MONTH / day;
+            row.offered += l.offered.to_f64().0 * rate::WEEK / rate::MONTH / day;
             if let (Some(now), Some(then)) = (l.price, first.price.get(town.index()).map(|p| p[ware.index()]).filter(|p| *p > 0.0)) {
                 row.ratio.0 += maths::ln(now.to_f64().max(1e-9) / then);
                 row.ratio.1 += 1.0;

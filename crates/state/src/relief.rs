@@ -43,7 +43,6 @@ const TALKS: usize = 5;
 pub(crate) struct Lacked { pub all: [f64; KINDS], pub in_house: [f64; KINDS] }
 
 const WEEK: i32 = 7;
-const WEEKS: f64 = 52.0;
 
 /// Somebody who cannot buy his bread this week: his purse, how many they are, pounds that are wanting, and how much of that the law
 /// gives him; what he lives on, and how much a workhouse would give him.
@@ -132,13 +131,13 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let Some(purse) = look.books.purse_at(Party::Group(*id), t) else { continue };
         let (hungry, coin) = (g.hungry_months > 0.0, look.books.can_pay(purse).to_f64());
         let mouths = (g.women + g.men) as f64 + g.children as f64 * want.young;
-        let eats = want.least * mouths / WEEKS;
+        let eats = want.least * mouths / rate::WEEKS_IN_YEAR;
         // The law's part of a bare living is reckoned for a usual year. In a dear one the bread alone costs more, and nobody
         // is fed by a part of a loaf.
-        let law = if hungry && matches!(force.relief_to, 1 | 2) { force.relief * there.bare * mouths / WEEKS } else { 0.0 };
+        let law = if hungry && matches!(force.relief_to, 1 | 2) { force.relief * there.bare * mouths / rate::WEEKS_IN_YEAR } else { 0.0 };
         let needs = (eats * bread).max(law);
         // Whoever is well has his wages at the end of the week. On whoever is not they have been too little.
-        let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.at_least_none().to_f64().0).sum::<f64>() * sums::heads(g) / WEEKS };
+        let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.at_least_none().to_f64().0).sum::<f64>() * sums::heads(g) / rate::WEEKS_IN_YEAR };
         // An overseer who finds a family thin orders the week's bread. What they have in the house and in the purse has not kept them
         // fed, whatever it comes to on paper, unless it is a month's bread and more: that is nobody whom his neighbours feed.
         let thin = hungry && coin < eats * bread * look.given(&LEFT_WEEKS);
@@ -160,7 +159,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
 /// Pounds that somebody has to pay within the week for his roof, and for what he has eaten on the slate.
 fn soon_gone(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     look.books.owes(Party::Group(id)).into_iter().map(|d| look.books.deal(d)).map(|d| match &d.terms {
-        Terms::Lease { .. } => d.behind.to_f64() + d.a_year().0 / WEEKS,
+        Terms::Lease { .. } => d.behind.to_f64() + d.a_year().0 / rate::WEEKS_IN_YEAR,
         Terms::Trust { owed, good, .. } if on_table[good.index()] > 0.0 && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= WEEK)) => owed.to_f64(),
         _ => 0.0,
     }).sum()
@@ -215,7 +214,7 @@ fn costs(offered: &[(f64, f64)], many: f64) -> Option<f64> {
 }
 
 /// What one of them pays this week at a rate.
-fn pays_at(look: &Look, p: &Pays, rate: f64) -> f64 { (sums::brings(look, rate) * p.worth / WEEKS).min(p.spare).max(0.0) }
+fn pays_at(look: &Look, p: &Pays, rate: f64) -> f64 { (sums::brings(look, rate) * p.worth / rate::WEEKS_IN_YEAR).min(p.spare).max(0.0) }
 
 /// How high the rate has to be so that so much comes in this week, and what does. No higher than the height at which a rate brings in
 /// most, since from there on more of it stays away than is added.

@@ -153,7 +153,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
         // Weeks until the rooms that stand empty are let, at the pace of the last month.
         let sold = if today::posted(look, id) { look.board.wares[(id, ware)].sold.a_week() } else { ByWeek::NONE };
         let empty = t.stock(lane)[1] as f64;
-        if empty <= 0.0 { 0.0 } else if !sold.is_some() { 52.0 } else { (empty / sold.0).min(52.0) }
+        if empty <= 0.0 { 0.0 } else if !sold.is_some() { rate::WEEKS_IN_YEAR } else { (empty / sold.0).min(rate::WEEKS_IN_YEAR) }
     };
     let shop_weeks = slow_to_go(today.wares.shop, false);
     // Of the streets, and of the lanes.
@@ -208,7 +208,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             // waited longer than they have, and comes down further until somebody takes it. If all
             // moved by the same step, one that once asked too much would stand empty for ever.
             let beside = if *t_empty > 0.0 && *t_rooms > 0.0 && rooms > 0.0 { (free / rooms) / (*t_empty as f64 / *t_rooms as f64) } else { 1.0 };
-            let home_weeks = (home_weeks * beside).min(52.0);
+            let home_weeks = (home_weeks * beside).min(rate::WEEKS_IN_YEAR);
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
             let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
             let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };

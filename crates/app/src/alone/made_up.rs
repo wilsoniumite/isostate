@@ -276,7 +276,7 @@ impl Country<'_> {
             if makes <= 0.0 { continue; }
             let pits: Vec<(usize, f64)> = own.iter().map(|i| (*i, (could * TAKES[*i] / (LEAST[*i] * use_)).max(1.0))).collect();
             let bill = grows(BILL[g], size) + pits.iter().map(|(i, s)| grows(BILL[*i], *s)).sum::<f64>();
-            let stock = run * makes / 52.0 * given(&works::FIRST_STOCK);
+            let stock = run * makes / rate::WEEKS_IN_YEAR * given(&works::FIRST_STOCK);
             let earns = (left - run) * makes;
             let hope = cost::Hope { a_year: ByYear::of(earns), grows: 0.0, years, wait: BUILT_IN as f64 + buyers.waits / 12.0, scrap: 0.0, patience };
             let (worth, back) = (hope.worth() - bill - stock, hope.earns_on(bill + stock));

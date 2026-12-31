@@ -186,10 +186,10 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
     for (t, _) in board.towns_alive() {
         for (g, _) in facts.goods.iter().filter(|(_, g)| !matches!(g.travels, facts::Travels::Never | facts::Travels::Wire | facts::Travels::Signal | facts::Travels::Pipe)) {
             let l = &board.wares[(t, facts.ware(Ware::Good(g)))];
-            sum.sold += l.sold.to_f64().0 * l.going.map_or(0.0, Price::to_f64) * 7.0 / 30.0;
+            sum.sold += l.sold.to_f64().0 * l.going.map_or(0.0, Price::to_f64) * rate::WEEK / rate::MONTH;
         }
     }
-    sum.sent += board.flows.iter().map(|f| f.coin.to_f64().0).sum::<f64>() * 7.0 / 30.0;
+    sum.sent += board.flows.iter().map(|f| f.coin.to_f64().0).sum::<f64>() * rate::WEEK / rate::MONTH;
     let mut seen: Vec<TownId> = Vec::new();
     for y in world.yards() {
         let row = sum.yards.entry((y.town, y.way)).or_default();

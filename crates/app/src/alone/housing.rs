@@ -71,7 +71,7 @@ fn half_of(days: &[(i32, u32)]) -> f64 {
     let mut all = days.to_vec();
     all.sort_unstable();
     let (whole, mut sum) = (all.iter().map(|d| d.1).sum::<u32>(), 0);
-    all.iter().find(|d| { sum += d.1; sum * 2 >= whole }).map_or(0.0, |d| d.0 as f64 / 30.4)
+    all.iter().find(|d| { sum += d.1; sum * 2 >= whole }).map_or(0.0, |d| d.0 as f64 / rate::MONTH)
 }
 
 impl Homes {
@@ -111,7 +111,7 @@ impl Homes {
     /// Months for which half of the houses that stand open have done so.
     fn half_open_for(&self) -> f64 {
         let (all, mut sum) = (self.stand_open(), 0);
-        self.open.iter().find(|o| { sum += o.1; sum * 2 >= all }).map_or(0.0, |o| o.0 as f64 / 30.4)
+        self.open.iter().find(|o| { sum += o.1; sum * 2 >= all }).map_or(0.0, |o| o.0 as f64 / rate::MONTH)
     }
 }
 

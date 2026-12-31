@@ -356,7 +356,7 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
         w.small_year += hours * hand * own * more;
         if warm(look.day.month().0 as usize) {
             let pays = (rules.weeds * corn_worth) as f32 / (hours * hand).max(1.0);
-            let a_day = hours * hand / (months * 30.4);
+            let a_day = hours * hand / (months * rate::MONTH as f32);
             w.coming.push((pays, a_day * (1.0 - own)));
             if own > 0.0 { w.small.push((pays / more, a_day * own * more)); }
         }
@@ -496,7 +496,7 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
     let weeks = tf.began.map_or(0.0, |b| (look.day - b) as f64 / 7.0);
     for (k, bears) in bears.into_iter().enumerate() {
         let line = prices::line(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k])));
-        let a_year = |month: ByMonth<f64>| month.0 * (rate::THIRTIES_IN_YEAR / known_for);
+        let a_year = |month: ByMonth<f64>| month.0 * (rate::MONTHS_IN_YEAR / known_for);
         // What somebody would have to lie in his store is no use of a year: he wants it once ([`board::WareLine::needed_for_years`]).
         let lacks = line.map_or(0.0, |l| a_year(l.needed_for_years()));
         let takes = line.map_or(0.0, |l| a_year(l.used.to_f64().max((l.used + l.went - l.came).to_f64()))) + lacks;
@@ -583,13 +583,13 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let until = if hay_in == NONE { 365 } else { (hay_in as i32 - look.day.of_year()).rem_euclid(DAYS).max(14) };
     let heads = |i: usize| rows.lives[i].herds.iter().filter(|h| h.kind != NONE).map(|h| h.heads * lay.herds[h.kind as usize].eats_with(tf.rears[h.kind as usize])).sum::<f32>();
     let typical = list.iter().map(|i| *i as usize).max_by(|a, b| heads(*a).total_cmp(&heads(*b)).then(b.cmp(a)));
-    let months = until as f32 / 30.4;
+    let months = until as f32 / rate::MONTH as f32;
     let rests = |i: usize, m: usize| {
         let m = (look.day.month().0 as usize + m) % 12;
         (grass_grows(lay.warmth[i][m], lay.rain[i][m], lay.place[i].wet) as f64) < look.given(&GRASS_STOPS)
     };
     let bare: f32 = typical.map_or(0.0, |i| (0..months.ceil() as usize).filter(|m| rests(i, *m)).count() as f32);
-    let ends = typical.is_some_and(|i| (0..=(look.given(&KILLED_OFF_DAYS) / 30.4) as usize).any(|m| rests(i, m)));
+    let ends = typical.is_some_and(|i| (0..=(look.given(&KILLED_OFF_DAYS) / rate::MONTH) as usize).any(|m| rests(i, m)));
     let bears = what_beasts_bear(look, lay, town, tf, typical.map_or(0.0, |i| lay.place[i].winter * 12.0));
     let (mut grass, mut paid, mut all) = (0.0f32, 0.0f32, 0.0f32);
     for (h, herd) in lay.herds.iter().enumerate() {
@@ -609,10 +609,10 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     crate::breed::week(look, lay, town, tf, winter as f64, bears[0]);
     rear(look, lay, tf, winter, bears[0]);
     // Corn for as many of them as are worth it.
-    let corn = tf.corn_a_day * 30.4 * if all > 0.0 { paid / all } else { 1.0 };
+    let corn = tf.corn_a_day * rate::MONTH as f32 * if all > 0.0 { paid / all } else { 1.0 };
     // And for those of the families whose own bin does not last.
-    let corn = corn + tf.small.lacks * 30.4;
-    let bin = look.given(&THRESHED_WEEKS) as f32 * 7.0 / 30.4;
+    let corn = corn + tf.small.lacks * rate::MONTH as f32;
+    let bin = look.given(&THRESHED_WEEKS) as f32 * 7.0 / rate::MONTH as f32;
     let fodder = |tf: &mut TownFarm, list: &[(u16, f32)], a_month: f32, months: f32, bears: f64| {
         // What lies in the ricks will be there when it is wanted. Threshed there has to be
         // some weeks of it.
@@ -643,7 +643,7 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     fodder(tf, &lay.rough, grass, bare, bears[0]);
     // Hay is mown once. Corn is to be had all the year, so of that lies there what the sum says, and no more than until the
     // next harvest.
-    let ahead = crate::feed::for_beasts(look, lay, town, tf, bears[1]) as f32 * 7.0 / 30.4;
+    let ahead = crate::feed::for_beasts(look, lay, town, tf, bears[1]) as f32 * 7.0 / rate::MONTH as f32;
     fodder(tf, &lay.corn, corn, ahead.min(months.max(1.0)), bears[1]);
 
     // What teams and machines burn at today's pace in the week that comes, and in those for which it is kept: on the families' fields as on those of the farm, for they go to both.
@@ -747,7 +747,7 @@ fn machines(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, w: &Work) -> Ve
     let steady = [BEASTS, CARTING, FELLING, OTHER].map(|job| (job, tf.need[job] + tf.small.need[job]));
     for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-        let all_year = steady.iter().find(|s| s.0 == job).map_or(0.0, |s| s.1 * 30.4);
+        let all_year = steady.iter().find(|s| s.0 == job).map_or(0.0, |s| s.1 * rate::MONTH as f32);
         for m in 0..12 { months[h.good as usize][m] += (w.year[job][m] + all_year) * part * h.share / tool.does; }
         worth[h.good as usize] = worth[h.good as usize].max(tool.worth);
     }
@@ -898,7 +898,7 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     }
 
     // Work there is in the slackest season is work for the whole year.
-    let slack = w.hands.iter().copied().fold(f32::INFINITY, f32::min) / 30.4;
+    let slack = w.hands.iter().copied().fold(f32::INFINITY, f32::min) / rate::MONTH as f32;
     let herds: f32 = lay.herds.iter().enumerate().map(|(h, k)| tf.heads[h] * k.hours / DAYS as f32).sum();
     let steady = (slack + herds + (tf.need[FELLING] + tf.need[CARTING]) * 0.7) / WORKING;
 

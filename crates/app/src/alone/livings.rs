@@ -88,7 +88,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let now = borne(&world, &prices);
         let bears: [f64; 4] = std::array::from_fn(|n| now[n] - bore[n]);
         bore = now;
-        let days = books::WORKING_DAYS as f64 * 52.0 / 12.0;
+        let days = books::WORKING_DAYS as f64 * rate::WEEKS_IN_MONTH;
         let hours: [f64; 2] = std::array::from_fn(|n| worked.iter().map(|w| w[n]).sum::<f64>() * days);
         println!("  the land bore, at the prices of the first day: great farms {:.0} pounds of crops and {:.0} of beasts in {:.1} million hours, families {:.0} and {:.0} in {:.1} million; {:.2} and {:.2} pounds in 1000 hours; in all {:.0} pounds, {:.2} in 1000 hours", bears[0], bears[2], hours[0] / 1e6, bears[1], bears[3], hours[1] / 1e6,
             (bears[0] + bears[2]) / hours[0].max(1.0) * 1e3, (bears[1] + bears[3]) / hours[1].max(1.0) * 1e3, bears.iter().sum::<f64>(), bears.iter().sum::<f64>() / (hours[0] + hours[1]).max(1.0) * 1e3);

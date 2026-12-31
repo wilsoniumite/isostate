@@ -538,7 +538,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     // What lies at rest is ploughed again and again while weeds grow, so that they do not seed.
     let bare = (g[PLOUGH] - corn - cleans).max(0.0);
     if now.c >= STIRS_C && bare > 0.05 {
-        let days = (p.warm_months * 30.4).max(60.0);
+        let days = (p.warm_months * rate::MONTH as f32).max(60.0);
         sum.work(PLOUGHING, r.fallow * bare / days, p.level, both.own, r.more);
         soil.stirred += (both.got[PLOUGHING] - soil.stirred) / days;
     }

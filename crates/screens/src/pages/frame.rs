@@ -508,7 +508,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
         .part("way.tunnels", of(&[ways::PieceWhat::Tunnel]), Unit::Count)
         .part("way.ropes", of(&[ways::PieceWhat::Rope]), Unit::Count)
         .part("way.locks", of(&[ways::PieceWhat::Lock]), Unit::Count)
-        .part("way.takes", s.weeks / 52.0, Unit::Years);
+        .part("way.takes", s.weeks / rate::WEEKS_IN_YEAR, Unit::Years);
     let cost = tip("way.costs")
         .part("way.costs.earth", s.parts[0], Unit::Pounds)
         .part("way.costs.over", s.parts[1], Unit::Pounds)

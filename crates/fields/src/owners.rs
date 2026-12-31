@@ -167,7 +167,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     }
     // For goods what they have bought, and not what they would like to: by the wants of the week, with all that stood in the yard already, a town that lacked one horse kept coin back for the
     // whole team, and by what was lacking alone for tractors that nobody had for sale. Its owners and landlords went without.
-    let outlay = wages + (rents + tf.trust.a_month.to_f64()).0 / 4.35;
+    let outlay = wages + (rents + tf.trust.a_month.to_f64()).0 / rate::WEEKS_IN_MONTH;
     tf.outlay = if tf.outlay <= 0.0 { outlay as f32 } else { tf.outlay + (outlay as f32 - tf.outlay) * 0.3 };
     // What is due for goods that were had on trust is not theirs to share out.
     let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64;

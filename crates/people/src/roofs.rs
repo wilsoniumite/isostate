@@ -746,7 +746,7 @@ pub(crate) fn by_hand(ctx: &Ctx, town: &Town) -> bool { stands_by_the_frost(&ctx
 
 /// Is a house that is begun in this month up before the ground freezes?
 fn stands_by_the_frost(look: &board::Look, town: &Town, month: usize) -> bool {
-    let ahead = (look.given(&RAISES_WEEKS) * 7.0 / 30.0).ceil() as usize + 1;
+    let ahead = (look.given(&RAISES_WEEKS) / rate::WEEKS_IN_MONTH).ceil() as usize + 1;
     !(0..=ahead).any(|m| frozen(town, (month + m) % 12))
 }
 

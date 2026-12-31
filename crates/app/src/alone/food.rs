@@ -494,7 +494,7 @@ fn people(facts: &facts::Catalogue, food: &[f64], kinds: &[Option<usize>], list:
     println!("\nPEOPLE. Million kilocalories a head at a year's pace: `least` that keeps a body, `meant` by the purses, `had` as they felt it, `eaten` out of the books, and of that by kinds. `body` 1 is the least; `thin` under 0.7; pounds for a million kilocalories of the cheapest corn");
     println!("  {:<8}{:>9}{:>9}{:>9}{:>7}{:>7}{:>7}{:>7}{:>7} |{}{:>9} | hectares meant, stand, left; heads", "", "alive", "hungry", "thin", "body", "least", "meant", "had", "eaten", KINDS.map(|k| format!("{k:>8}")).concat(), "lb/Mkcal");
     for m in list {
-        let pace = rate::YEAR / 30.4 / m.alive.max(1.0);
+        let pace = rate::MONTHS_IN_YEAR / m.alive.max(1.0);
         let mut by = [0.0f64; 7];
         for (_, row) in m.sums.iter().filter(|s| s.0.1 == "eaten") { for (g, _) in facts.goods.iter() { if let Some(k) = kinds[g.index()] { by[k] -= row[g.index()] * food[g.index()] * pace; } } }
         let mut herds: Vec<_> = m.herds.iter().filter(|h| !h.0.contains('.')).collect();

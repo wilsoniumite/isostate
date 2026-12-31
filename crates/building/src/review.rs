@@ -83,7 +83,7 @@ impl Project {
     /// until the last of what it lacks has come. Nobody reckons further than he would go on hoping.
     fn late_years(&self, look: &Look) -> f64 {
         let wait = self.still_lacks(look).into_iter().map(|(g, n)| cost::months_to_have(look, self.town, g, n, 0.0)).fold(0.0, f64::max) / 12.0;
-        (wait - self.weeks_left() / 52.0).clamp(0.0, look.given(&given::HOPES))
+        (wait - self.weeks_left() / rate::WEEKS_IN_YEAR).clamp(0.0, look.given(&given::HOPES))
     }
 
     /// Houses can be sold as they stand, to somebody who builds such houses. A mine or half a bridge finds nobody.

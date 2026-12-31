@@ -852,7 +852,7 @@ pub fn drifts(look: &Look, tf: &TownFarm, own: f32, would: f64) -> f32 {
     // A farm that finds no hands for its fields lets them go to those who ask, at the pace at which
     // a family lets go of what it cannot keep. It does not wait for the leases to run out while
     // people starve beside its fallow.
-    let undone = ((WELL_KEPT - tf.kept).max(0.0) * look.given(&LETS_GO) as f32 * 52.0).min(1.0);
+    let undone = ((WELL_KEPT - tf.kept).max(0.0) * look.given(&LETS_GO) as f32 * rate::WEEKS_IN_YEAR as f32).min(1.0);
     let own = if asked { own + (1.0 - own) * undone } else { own };
     // Ground that no family takes goes back to whoever hires.
     let waste = if s.ha > 0.0 { (s.open[0] / s.ha).clamp(0.0, 1.0) } else { 0.0 };

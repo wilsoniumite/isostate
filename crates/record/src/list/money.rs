@@ -39,7 +39,7 @@ pub(super) const LIST: &[Measure] = &[
             for o in &w.makes {
                 let Some(good) = s.facts.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
                 let line = &s.board.wares[(w.town, s.facts.find.good_ware[good])];
-                sum += (o.a_month.to_f64() * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64())).a_year_of_thirties();
+                sum += (o.a_month.to_f64() * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64())).a_year();
             }
             if sum.is_some() { put(At::Works(id), sum.kept()); }
         });
@@ -85,7 +85,7 @@ pub(super) const LIST: &[Measure] = &[
     // What goes from hand to hand on their word alone.
     Measure::new("bank_notes", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.notes.to_f64())),
     Measure::new("bank_own", Unit::Pounds, Banks, Scale::Ratio, Last, Add, |s, put| banks(s, put, |b| b.own.to_f64())),
-    Measure::passes("bank_lost", Unit::Pounds, Banks, Scale::Ratio, Mean, Add, |s, put| banks(s, put, |b| b.lost.a_year_of_thirties())),
+    Measure::passes("bank_lost", Unit::Pounds, Banks, Scale::Ratio, Mean, Add, |s, put| banks(s, put, |b| b.lost.a_year())),
     // By the year: what savers get, what is asked for a safe loan and for a venture.
     Measure::new("savings_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("deposits"), |s, put| rates(s, put, |b| b.pays as f64)),
     Measure::new("loan_rate", Unit::ShareAYear, Banks, Scale::Even, Mean, WeighedBy("lent"), |s, put| rates(s, put, |b| b.asks[0] as f64)),
@@ -102,7 +102,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::passes("lent_anew", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| {
         let coin: ByMonth<f64> = s.board.paid.iter().filter(|l| l.from == Who::Banks && l.to != Who::Banks && l.why == Why::Lent).map(|l| l.coin.to_f64()).sum();
-        put(At::Region, coin.a_year_of_thirties().kept());
+        put(At::Region, coin.a_year().kept());
     }),
 ];
 
@@ -174,7 +174,7 @@ pub(super) fn added(s: &Sight, mut each: impl FnMut(TownId, GoodId, ByYear<f64>)
             let cost = costs.and_then(|c| c.get(g.index()));
             let Some(price) = line.went_for().or(line.slow).or(cost.and_then(|c| c.shown.cost)) else { continue };
             let within = cost.map_or(0.0, |c| (c.shown.parts.goods + c.shown.parts.fuel) as f64);
-            each(t, g, line.made.a_year_of_thirties() * (price.to_f64() - within));
+            each(t, g, line.made.a_year() * (price.to_f64() - within));
         }
     }
 }

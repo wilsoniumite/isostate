@@ -173,7 +173,7 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
         for o in &w.makes {
             let Some(r) = all.recipes.get(o.recipe) else { continue };
             let Some(main) = r.makes.first() else { continue };
-            let runs = o.a_month.a_year_of_thirties().0 / main.1.max(1e-12);
+            let runs = o.a_month.a_year().0 / main.1.max(1e-12);
             for (g, n) in &r.makes {
                 let v = runs * n * worth(ask, w.town, *g);
                 *by_works.entry((w.town, *g)).or_default() += v;
@@ -194,11 +194,11 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
             if !(line.made.is_some() || line.used.is_some() || line.came.is_some() || line.went.is_some()) { continue; }
             let each = worth(ask, t, g);
             let s = &mut goods[g.index()];
-            let rest = (line.made.a_year_of_thirties().0 * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
+            let rest = (line.made.a_year().0 * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
             if from_land(g) { s.land += rest; } else { s.home += rest; }
-            s.used += line.used.a_year_of_thirties().0 * each;
-            s.came += line.came.a_year_of_thirties().0 * each;
-            s.went += line.went.a_year_of_thirties().0 * each;
+            s.used += line.used.a_year().0 * each;
+            s.came += line.came.a_year().0 * each;
+            s.went += line.went.a_year().0 * each;
         }
     }
     goods

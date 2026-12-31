@@ -107,7 +107,7 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
     let shelf = &w.shelves[s];
     // A row of small shops is as many sellers.
     let shops = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.count).sum::<u32>().max(1) as f64;
-    let sold = ware_line(look.board, w.town, shelf.ware).sold.a_week_of_a_twelfth().0;
+    let sold = ware_line(look.board, w.town, shelf.ware).sold.a_week().0;
     let part = if sold > 0.0 { (shelf.flow / sold).min(1.0) / shops } else { 1.0 / shops };
     market::adds_alone(look.givens, part)
 }
@@ -140,8 +140,8 @@ fn could_sell_more(w: &Workplace, s: usize, look: &Look) -> f64 {
     let could: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let Some(costs) = warm().map(|l| l.sum.each).reduce(f64::min).filter(|_| could > shelf.sold) else { return 0.0 };
     let Some(market) = cost::more::Market::at(look, w.town, shelf.good) else { return 0.0 };
-    let others = (ware_line(look.board, w.town, shelf.ware).offered.a_week_of_a_twelfth().0 - shelf.offered).max(0.0);
-    (market.room(costs * (1.0 + look.given(&EITHER_WAY))).a_week_of_a_twelfth().0 * could / (others + could)).min(could - shelf.sold)
+    let others = (ware_line(look.board, w.town, shelf.ware).offered.a_week().0 - shelf.offered).max(0.0);
+    (market.room(costs * (1.0 + look.given(&EITHER_WAY))).a_week().0 * could / (others + could)).min(could - shelf.sold)
 }
 
 /// After the market: what the sales say about the usual week, and what to ask next time.
@@ -156,9 +156,9 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     // Sold out: more would have gone. How much more at what it costs him, the board says for the whole town, and
     // a maker takes the part of it that belongs to somebody of their size.
     let orders = if gone {
-        let ours = ByWeek::of(shelf.offered).a_twelfth();
+        let ours = ByWeek::of(shelf.offered).a_month();
         let share = ours / line.offered.to_f64().max(ours);
-        let missed = line.lacking_at(line.lacking(), fair).a_week_of_a_twelfth().0 * share;
+        let missed = line.lacking_at(line.lacking(), fair).a_week().0 * share;
         shelf.sold + missed.max(shelf.sold * look.given(&HOPE_MORE)).max(could_sell_more(w, s, look))
     } else {
         shelf.sold
@@ -372,7 +372,7 @@ fn manned(w: &Workplace, look: &Look) -> f64 {
     let wage = |trade: TradeId| w.posts.iter().find(|p| p.trade == trade).map_or(0.0, |p| p.usual);
     let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
     if asks <= 0.0 { return 1.0; }
-    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / rate::WEEKS_IN_TWELFTH;
+    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / rate::WEEKS_IN_MONTH;
     // What a master does himself is done, coin or no coin.
     let own: f64 = w.posts.iter().map(|p| (p.own + p.boys) * p.usual).sum::<f64>() * DAYS;
     ((w.wages() + own + more) / asks).min(1.0)
@@ -454,7 +454,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         let most = most.min(cost::hiring::others(look, w.town, trade, w.posts.iter().map(|x| x.trade), look.given(&WRONG_HAND)));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();
-        let spend = Coin::from_f64(free / (DAYS * rate::WEEKS_IN_TWELFTH));
+        let spend = Coin::from_f64(free / (DAYS * rate::WEEKS_IN_MONTH));
         if most <= 0.0 || usual <= 0.0 || !spend.is_some() { return; }
         let lacks = cost::hiring::Lacks { trade, hours: gap, worth: most };
         let (most, usual) = cost::hiring::names(look, w.town, &lacks, cost::hiring::Names::List);
@@ -495,7 +495,7 @@ pub fn trades(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     for s in &w.shelves {
         let price = Price::from_f64(if s.made { ware_line(look.board, w.town, s.ware).price.map_or(s.usual, Price::to_f64) } else { s.usual });
         let makes: f64 = w.lines.iter().map(|l| l.wished * of(&look.facts.recipes[l.recipe].makes, s.good)).sum();
-        let amount = Amount::from_f64(if s.made { makes } else { s.need } * rate::WEEKS_IN_TWELFTH);
+        let amount = Amount::from_f64(if s.made { makes } else { s.need } * rate::WEEKS_IN_MONTH);
         if !amount.is_some() || price.0 <= 0 { continue; }
         if s.made {
             tray.ask(w.town, s.ware, Ask { who, purse, store: Some(store), amount, least: price, each: None, what: None });

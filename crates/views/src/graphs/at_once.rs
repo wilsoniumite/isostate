@@ -146,7 +146,7 @@ fn works(ask: &Asking) -> Vec<(Said, Vec<f32>)> {
     let (mut sales, mut parts) = (0.0f64, [0.0f64; 7]);
     for o in &w.makes {
         let Some(good) = all.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
-        let a_year = o.a_month.a_year_of_thirties().0;
+        let a_year = o.a_month.a_year().0;
         let line = &board.wares[(w.town, all.ware(facts::Ware::Good(good)))];
         sales += a_year * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64());
         let p = board.costs[(w.town, good)].shown.parts;

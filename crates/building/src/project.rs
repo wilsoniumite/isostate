@@ -343,7 +343,7 @@ impl Project {
     /// give for coin if he could bear anything. What the house earns is in what coin buys, and the loan is in coin.
     fn bears_a_year(&self, look: &Look, rest: f64, gives: f64) -> f64 {
         let all = (self.debts(look) + rest).max(1.0);
-        let months = 12.0 * (self.weeks_left() / 52.0).max(1.0);
+        let months = 12.0 * (self.weeks_left() / rate::WEEKS_IN_YEAR).max(1.0);
         let grows_to_worth = 12.0 * (maths::pow((self.worth() / all).max(1.0), 1.0 / months) - 1.0);
         let most = grows_to_worth.min(gives);
         let bears = if self.plan.a_year.is_some() { self.hope().earns_or(all, most - cost::dearer(look)) } else { look.given(&cost::WAITING) * (self.bill / all).max(1.0) };
@@ -351,7 +351,7 @@ impl Project {
     }
 
     fn hope(&self) -> cost::Hope {
-        cost::Hope { a_year: ByYear::of(self.brings()), grows: self.grows, years: self.years, wait: self.weeks_left() / 52.0, scrap: 0.0, patience: self.patience() }
+        cost::Hope { a_year: ByYear::of(self.brings()), grows: self.grows, years: self.years, wait: self.weeks_left() / rate::WEEKS_IN_YEAR, scrap: 0.0, patience: self.patience() }
     }
 
     /// What it should bring in a year, by what the asker reckoned.
@@ -379,7 +379,7 @@ impl Project {
     /// waiting on what has been laid out.
     fn week_lost(&self) -> f64 {
         let brings = if self.plan.a_year.is_some() { self.brings() } else { self.bill * self.patience() };
-        (brings + self.spent.to_f64() * self.patience()) / 52.0
+        (brings + self.spent.to_f64() * self.patience()) / rate::WEEKS_IN_YEAR
     }
 
     // ------------------------------------------------------------ its days
@@ -563,7 +563,7 @@ impl Project {
     fn pays_back_in(&self, rest: f64) -> i32 {
         let brings = self.brings() * 2.0 / 3.0;
         let years = if brings > 0.0 { rest / brings } else { self.years / 2.0 };
-        ((self.weeks_left() / 52.0 + years.min(self.years)) * rate::YEAR) as i32
+        ((self.weeks_left() / rate::WEEKS_IN_YEAR + years.min(self.years)) * rate::YEAR) as i32
     }
 
     fn buyer(&self) -> Option<Buyer<'_>> {
@@ -599,7 +599,7 @@ impl Project {
             .map(|d| look.books.deal(d))
             // While it rises its lender adds the interest to the debt and asks for nothing.
             .filter(|d| matches!(d.terms, Terms::Loan { .. }) && d.until.is_some())
-            .map(|d| d.a_year().0 / 52.0)
+            .map(|d| d.a_year().0 / rate::WEEKS_IN_YEAR)
             .sum()
     }
 

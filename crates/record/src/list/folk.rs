@@ -205,7 +205,7 @@ fn from(s: &Sight, put: Put<ByYear<f32>>, source: usize) {
 fn dividend(s: &Sight) -> ByYear<f32> {
     let coin: ByMonth<f64> = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
     let all: f64 = alive(s).map(|(_, g)| heads(g)).sum();
-    if all > 0.0 { (coin.a_year_of_thirties() / all).kept() } else { ByYear::NONE }
+    if all > 0.0 { (coin.a_year() / all).kept() } else { ByYear::NONE }
 }
 
 fn living<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(TownId, &LivingLine) -> Option<T>) {
@@ -247,7 +247,7 @@ fn kinds<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(&GroupLine) -> (T, f
 fn public(s: &Sight, put: Put<ByYear<f32>>, counts: impl Fn(&board::PaidLine) -> bool, whose: impl Fn(&board::PaidLine) -> Who) {
     let mut sums = [ByYear::NONE; board::LIVINGS.len()];
     for l in s.board.paid.iter().filter(|l| counts(l)) {
-        if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.a_year_of_thirties(); }
+        if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.a_year(); }
     }
     for k in board::LIVINGS {
         put(At::Living(WHOLE, k as u8), sums[k as usize].kept());

@@ -165,7 +165,7 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
         let living = &board.living[t];
         let mean = |sum: f64, all: f64| if all > 0.0 { sum / all } else { f64::NAN };
         out.push((t, [
-            heads, living.hungry as f64, if usual > 0.0 { (now / usual).exp() } else { f64::NAN }, lies / heads.max(1.0) / (0.71 / 52.0), mean(house[0], house[3]), mean(house[1], house[3]), mean(house[2], house[3]),
+            heads, living.hungry as f64, if usual > 0.0 { (now / usual).exp() } else { f64::NAN }, lies / heads.max(1.0) / (0.71 / rate::WEEKS_IN_YEAR), mean(house[0], house[3]), mean(house[1], house[3]), mean(house[2], house[3]),
             mean(fear, heads), mean(poor[0], poor[1]), mean(well[0], well[1]), living.larder.heard as f64, mean(purse[0], purse[1]), mean(loses[On::Safe as usize], has), mean(loses[On::Venture as usize], has), mean(loses[On::Share as usize], has),
             bank.map_or(f64::NAN, |b| b[0] as f64), bank.map_or(f64::NAN, |b| b[1] as f64), mean(stuff[0], stuff[3]), mean(stuff[1], stuff[3]), mean(stuff[2], stuff[3]), living.real_wage as f64, mean(vain[0], vain[1]), living.larder.for_hearsay as f64, said(On::Safe, &cost::LOSES_SAFE), said(On::Venture, &cost::LOSES_VENTURE), board.first_lost(world.givens(), t, LivesOn::Business, On::Share, 0.0, Default::default()), said(On::Trust, &cost::BAD_DEBTS),
             mean(loses[On::Bank as usize], has), board.first_lost(world.givens(), t, LivesOn::Business, On::Bank, 0.0, Default::default()), of_house(&|b| b.pays as f64), of_house(&|b| b.owes_savers.to_f64()), of_house(&|b| b.notes.to_f64()), came(Key(0)), kinds[0], kinds[1], of_banks, of_house(&|b| b.till.to_f64()), of_house(&|b| b.own.to_f64()),

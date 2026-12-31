@@ -33,7 +33,7 @@ impl Flows {
 
     /// Each evening: a day out of thirty is forgotten and today's is put in.
     pub fn turn(&mut self) {
-        let stays = 1.0 - 1.0 / 30.0;
+        let stays = 1.0 - 1.0 / rate::MONTH;
         for r in &mut self.rows {
             r.a_month *= stays;
             r.coin *= stays;

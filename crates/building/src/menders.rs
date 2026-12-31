@@ -332,7 +332,7 @@ impl Menders {
     /// carpenters who do it have been with the yard for a while.
     pub fn as_ever(&mut self, look: &Look, year: &board::Takes, tray: &mut Tray) {
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
-        let part = look.given(&given::MENDERS_WEEKS).max(1.0) / 52.0;
+        let part = look.given(&given::MENDERS_WEEKS).max(1.0) / rate::WEEKS_IN_YEAR;
         let goods: Vec<Part<GoodId>> = year.goods.iter().filter_map(|(g, n)| Some(Part { of: *g, left: n.0 * part, each: prices::good(look, self.town, *g)? })).collect();
         let hours: Vec<Part<TradeId>> = year.hours.iter().map(|(t, h)| Part { of: *t, left: h.0 * part, each: prices::wage(look, self.town, *t) }).collect();
         let stuff: f64 = goods.iter().map(|g| g.each * g.left).sum();
@@ -631,7 +631,7 @@ impl Building {
         let mut by_yard: Vec<Vec<(&HousesToMend, Stage)>> = Vec::new();
         for m in calls.iter().filter_map(|c| if let board::Call::MendHouses(m) = c { Some(m) } else { None }) {
             if !prices::stands(look, m.town) { continue; }
-            let mut all = Stage { name: "upkeep".to_string(), weeks: 52.0, ..Stage::default() };
+            let mut all = Stage { name: "upkeep".to_string(), weeks: rate::WEEKS_IN_YEAR, ..Stage::default() };
             for r in &m.rows {
                 let Some(one) = self.wear_of_one(look, m.town, r.row.build, true, m.owner) else { continue };
                 one.goods.iter().for_each(|(g, n)| put(&mut all.goods, *g, n * r.work));

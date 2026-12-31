@@ -221,25 +221,25 @@ impl Sums {
                 let far = board.groups.get(s.group).map_or(0.0, |g| 1.0 - g.inside as f64);
                 let land = f64::from(u8::from(s.lives == board::LivesOn::Land));
                 let row = self.seats.entry(g).or_default();
-                for (a, b) in row.iter_mut().zip([s.meant, s.worked, s.rests, s.buyers, s.stuff, s.worked * far, s.worked * land]) { *a += b * 52.0; }
+                for (a, b) in row.iter_mut().zip([s.meant, s.worked, s.rests, s.buyers, s.stuff, s.worked * far, s.worked * land]) { *a += b * rate::WEEKS_IN_YEAR; }
             }
             let Some(r) = s.recipe else { continue };
             let hours: f64 = facts.recipes[r].hours.iter().map(|h| h.hours).sum();
             let row = self.ways.entry((r, true)).or_default();
-            (row[0], row[1]) = (row[0] + s.worked * 52.0 / hours.max(1e-9), row[1] + s.worked * 52.0);
+            (row[0], row[1]) = (row[0] + s.worked * rate::WEEKS_IN_YEAR / hours.max(1e-9), row[1] + s.worked * rate::WEEKS_IN_YEAR);
         }
         let mut towns: BTreeMap<GoodId, Vec<TownId>> = BTreeMap::new();
         for p in world.plants() {
             let row = self.ways.entry((p.recipe, false)).or_default();
-            (row[0], row[1]) = (row[0] + p.runs[2] * 52.0, row[1] + p.hours[2] * 52.0);
+            (row[0], row[1]) = (row[0] + p.runs[2] * rate::WEEKS_IN_YEAR, row[1] + p.hours[2] * rate::WEEKS_IN_YEAR);
             let a_run: f64 = facts.recipes[p.recipe].makes.iter().map(|m| m.1 * first[m.0.index()]).sum();
             let t = self.works.entry(p.good).or_default();
             let shops = p.count as f64;
             if p.cold { t.cold += shops; continue; }
             towns.entry(p.good).or_default().push(p.town);
             t.shops += shops;
-            (t.could, t.wishes, t.does) = (t.could + p.runs[0] * 52.0 * a_run, t.wishes + p.runs[1].min(p.runs[0]) * 52.0 * a_run, t.does + p.runs[2].min(p.runs[0]) * 52.0 * a_run);
-            (t.hired, t.needed) = (t.hired + p.hired * days, t.needed + p.hours[2] * 52.0);
+            (t.could, t.wishes, t.does) = (t.could + p.runs[0] * rate::WEEKS_IN_YEAR * a_run, t.wishes + p.runs[1].min(p.runs[0]) * rate::WEEKS_IN_YEAR * a_run, t.does + p.runs[2].min(p.runs[0]) * rate::WEEKS_IN_YEAR * a_run);
+            (t.hired, t.needed) = (t.hired + p.hired * days, t.needed + p.hours[2] * rate::WEEKS_IN_YEAR);
             if p.runs[2] < 0.25 * p.runs[0] {
                 t.idle += shops;
                 // The first of these that holds.

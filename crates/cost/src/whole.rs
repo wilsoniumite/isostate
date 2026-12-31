@@ -529,7 +529,7 @@ fn lying(town: &Town) -> Vec<(OreId, f64, f64)> {
             let good = look.facts.ores[lode.bed.ore].good;
             let lies = lode.left.iter().map(|a| a.to_f64()).sum::<f64>() / look.facts.goods[good].weight_t.max(1e-12);
             if town.id.index() >= look.board.wares.rows() { continue; }
-            if lies < look.board.wares[(town.id, look.facts.find.good_ware[good])].sold.to_f64().0 * rate::THIRTIES_IN_YEAR { continue; }
+            if lies < look.board.wares[(town.id, look.facts.find.good_ware[good])].sold.to_f64().0 * rate::MONTHS_IN_YEAR { continue; }
         }
         let at = if lode.edge.holds(here.middle) {
             here.middle

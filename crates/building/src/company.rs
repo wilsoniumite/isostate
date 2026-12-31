@@ -166,7 +166,7 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
         years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
         // As many weeks as the line takes, and the quarter of a year before the first spade that
         // its own line on the board speaks of.
-        wait: (leg.weeks + 13.0) / 52.0,
+        wait: (leg.weeks + 13.0) / rate::WEEKS_IN_YEAR,
         scrap: 0.0,
         patience: look.given(&cost::WAITING),
     };
@@ -459,7 +459,7 @@ impl Building {
         // Nobody has the coin for a canal in his drawer, nor does he need it there. What the first half year takes has to come before the first spade; for the
         // rest people are asked while the work goes on, and pay out of what they lay by in those years. All of it has to be in sight.
         let first = v.leg.first.min(need);
-        let years = ((v.leg.weeks - promote::FIRST_WEEKS) / 52.0).max(0.0);
+        let years = ((v.leg.weeks - promote::FIRST_WEEKS) / rate::WEEKS_IN_YEAR).max(0.0);
         let enough = |has: f64, towns: &[TownId]| would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, years) >= need - has && would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, 0.0) >= first - has;
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
         let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
@@ -848,6 +848,6 @@ fn short_by(look: &Look, p: &Project) -> Option<f64> {
     };
     let has = look.books.can_pay(p.purse?).to_f64();
     if has >= next { return None; }
-    let soon = p.takes(look, 52.0).max(next).min(p.still_to_pay(look));
+    let soon = p.takes(look, rate::WEEKS_IN_YEAR).max(next).min(p.still_to_pay(look));
     Some((soon - has).max(0.0)).filter(|w| *w > 0.0)
 }

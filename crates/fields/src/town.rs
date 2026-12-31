@@ -908,7 +908,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     }
     work(tf, CARTING, tonnes * tf.road_h, 0.9);
     if droves > 0.0 { work(tf, OTHER, droves, 0.0); }
-    tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / 30.0;
+    tf.carted += (tonnes * tf.got[CARTING] - tf.carted) / rate::MONTH as f32;
 
     use_up(&eaten, town, store, &mut out);
     let gives = brought.whole();

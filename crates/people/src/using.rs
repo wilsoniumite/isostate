@@ -203,7 +203,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // A body lives on what it ate over some weeks, and not on today's dinner.
         Group::glide(&mut g.means.body, eaten, ctx.given(&BODY_WEEKS));
         if (g.means.body as f64) < ctx.given(&HUNGRY_UNDER) {
-            g.means.hungry_months += 7.0 / 30.4;
+            g.means.hungry_months += 1.0 / rate::WEEKS_IN_MONTH as f32;
         } else {
             g.means.hungry_months = 0.0;
         }

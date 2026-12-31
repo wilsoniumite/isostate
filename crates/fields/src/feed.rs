@@ -124,7 +124,7 @@ pub(crate) fn last_of_it(lay: &Lay, tf: &TownFarm, price: impl Fn(u16) -> f64) -
     let mut order: Vec<(f64, f64)> = lay.corn.iter().enumerate().map(|(n, (k, dry))| (price(*k) / *dry as f64, tf.fodder.get(n).copied().unwrap_or(0.0) as f64)).filter(|x| x.0 > 0.0).collect();
     order.sort_by(|a, b| a.0.total_cmp(&b.0));
     let Some(first) = order.first().map(|x| x.0) else { return f64::INFINITY };
-    let (mut lacks, mut last) = (tf.corn_a_day as f64 * 30.4, first);
+    let (mut lacks, mut last) = (tf.corn_a_day as f64 * rate::MONTH, first);
     for (costs, there) in order.into_iter().filter(|x| x.1 > 0.0) {
         last = costs;
         lacks -= there;

@@ -53,7 +53,7 @@ impl Row {
         let (h, m) = (self.heads.max(1e-9), self.mouths.max(1e-9));
         println!(
             "      {name:<22} {:>8.0} {:>6.0} {:>6.0}  {:>5.2} {:>5.1} {:>5.1}  {:>6.2} {:>5.2} {:>6.1}  {:>6.2} {:>6.2} {:>6.2} {:>5.0}  {:>5.2} {:>5.2} {:>5.2} {:>5.2} {:>6.2}",
-            self.heads, self.dead, self.hunger, self.body / h, self.thin[0] / h * 100.0, self.thin[1] / h * 100.0, self.had / m / 0.71, self.own / h, self.there / m / 0.71 * 52.0,
+            self.heads, self.dead, self.hunger, self.body / h, self.thin[0] / h * 100.0, self.thin[1] / h * 100.0, self.had / m / 0.71, self.own / h, self.there / m / 0.71 * rate::WEEKS_IN_YEAR,
             self.coin / h, self.income / h, self.bare / h, self.poor / h * 100.0, self.hours[0] / h, self.hours[1] / h, self.hours[2] / h, self.hours[3] / h, self.ha / h,
         );
     }
@@ -190,12 +190,12 @@ fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i
     println!("      in store, weeks of the least of the whole town, as it is (and what has first to be pressed, killed or boiled); what a year of the least costs a grown person");
     for (id, row) in &towns {
         row.say(&board.towns[*id].name);
-        let week = row.mouths * 0.71 / 52.0;
+        let week = row.mouths * 0.71 / rate::WEEKS_IN_YEAR;
         let whose = barns.iter().filter(|b| b.0.0 == *id).map(|((_, who), [a, b])| format!("{who} {:.1} ({:.1})", a / week, b / week)).collect::<Vec<_>>().join(", ");
         // The cheapest things there, by what fills.
         let mut dear: Vec<(f64, &str, f64)> = facts.goods.iter().filter(|(g, _)| as_it_is(*g)).filter_map(|(g, good)| {
             let l = &board.wares[(*id, facts.ware(Ware::Good(g)))];
-            Some((l.price.or(l.next)?.to_f64() / on_table[g.index()].max(1e-9), good.name.as_str(), l.sold.to_f64().0 * on_table[g.index()] / week * 7.0 / 30.0))
+            Some((l.price.or(l.next)?.to_f64() / on_table[g.index()].max(1e-9), good.name.as_str(), l.sold.to_f64().0 * on_table[g.index()] / week * rate::WEEK / rate::MONTH))
         }).filter(|x| x.0.is_finite()).collect();
         dear.sort_by(|a, b| a.0.total_cmp(&b.0));
         if let Some(m) = markets.get(id) {

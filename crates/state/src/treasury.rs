@@ -412,7 +412,7 @@ fn mint(s: &mut State, look: &Look, tray: &mut Tray, sent: f64) {
     let pays = mint_pays(look.givens, look.facts, silver);
     // It pays out of the chest and has it back in two days, so it can buy with all of it
     // but what the wages of the week need.
-    let spend = Coin::from_f64(s.hall.coin(look) - sent - goes_out(s, look) / 52.0).at_least_none();
+    let spend = Coin::from_f64(s.hall.coin(look) - sent - goes_out(s, look) / rate::WEEKS_IN_YEAR).at_least_none();
     if spend.is_none() || pays.0 <= 0 { return; }
     let much = pays.buys(spend);
     let none = (Price(0), Amount::NONE);

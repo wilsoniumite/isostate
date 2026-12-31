@@ -367,7 +367,7 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
         let mut before: Vec<f32> = earlier.iter().filter_map(|p| of(p, "deaths")).collect();
         before.sort_by(f32::total_cmp);
         let usual = before.get(before.len() / 2).filter(|_| before.len() >= 6).copied().unwrap_or(f32::INFINITY).min(people * USUAL_AT_MOST).max(1.0);
-        Some(month * DAYS_IN_YEAR as f32 / 30.0 <= usual * OVER)
+        Some(month * rate::MONTHS_IN_YEAR as f32 <= usual * OVER)
     };
     // How many hunger took in the last twelve months, and how many the fevers that went about, of so
     // many people.

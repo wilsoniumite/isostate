@@ -292,7 +292,7 @@ fn tell(world: &World, setup: &Setup, who: Party, notes: &Notes, asked: &Asked) 
         && let (Some(g), Some(food)) = (world.board().groups.get(id), facts.want("food"))
     {
         let kcal: f64 = goods.iter().map(|(g, a)| facts.goods[*g].serves.iter().find(|s| s.0 == food).map_or(0.0, |s| s.1 * a)).sum();
-        let week = facts.wants[food].least * think("mouths") / 52.0;
+        let week = facts.wants[food].least * think("mouths") / rate::WEEKS_IN_YEAR;
         first.push_str(&format!(
             "  saved {}  income {}/yr (bare {})  larder {:.1} weeks of the least  body {:.2}{}  hours: hired {} idle {} bench {}",
             n(g.coin.to_f64() - coin), n(think("income")), n(think("bare")), kcal / week.max(1e-9), think("body"), if think("poor") > 0.5 { " POOR" } else { "" },
@@ -414,7 +414,7 @@ fn hungry(world: &World, setup: &Setup) {
         row[1] += heads;
         row[2] += g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads;
         row[3] += g.at_work as f64;
-        let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / 52.0).max(1e-9);
+        let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / rate::WEEKS_IN_YEAR).max(1e-9);
         row[if weeks < 1.0 { 4 } else if weeks < 8.0 { 5 } else { 6 }] += heads;
     }
     // Works by what they make, and how busy they are.

@@ -21,7 +21,7 @@ pub(crate) fn run(args: &mut Args) -> Result<(), String> {
     let (stuffs, goods) = (args.flag("stuffs"), args.flag("goods"));
     args.done()?;
     let mut world = begin(&setup)?;
-    for _ in 0..3 + (months as f64 * 30.42).round() as usize {
+    for _ in 0..3 + (months as f64 * rate::MONTH).round() as usize {
         let due = edits.on(world.today() + 1, &world);
         world.day(&due).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     }

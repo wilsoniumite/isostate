@@ -15,7 +15,7 @@ use board::{Look, WareLine};
 const MONTHS: usize = 12;
 
 /// Weeks from today to the middle of the month after so many others; nought for this one.
-fn until(day: Day, k: usize) -> f64 { if k == 0 { 0.0 } else { (k as f64 + 0.5 - day.through_month()) * rate::WEEKS_IN_TWELFTH } }
+fn until(day: Day, k: usize) -> f64 { if k == 0 { 0.0 } else { (k as f64 + 0.5 - day.through_month()) * rate::WEEKS_IN_MONTH } }
 
 /// So many weeks' use, beside what one always has, that should lie there today, when bringing a measure
 /// costs so much in each month of a usual year, and so much today. `keeps` is the part of its worth that
@@ -59,7 +59,7 @@ fn lays(day: Day, most: f64, least: f64, by_month: &[f32; MONTHS], today: f64, w
     }
     let now: f64 = (1..MONTHS).map(|used| comes[used][0]).sum();
     // As much of it can still come before the month is over as beside the usual use.
-    ((now - (1.0 - day.through_month()) * (most - 1.0)) * rate::WEEKS_IN_TWELFTH).max(0.0)
+    ((now - (1.0 - day.through_month()) * (most - 1.0)) * rate::WEEKS_IN_MONTH).max(0.0)
 }
 
 /// Weeks until it is cheaper to bring something than it is today, where today is one of the dear times:
@@ -70,7 +70,7 @@ pub fn holds_until(day: Day, by_month: &[f32; MONTHS], today: f64) -> f64 {
     // Dear is what costs at least as much again as in the best month.
     if today < 2.0 * cheap { return 0.0; }
     let half = (today + cheap) / 2.0;
-    (1..MONTHS).find(|k| (by_month[(first + k) % MONTHS] as f64) < half).map_or(0.0, |k| ((k as f64 - day.through_month()) * rate::WEEKS_IN_TWELFTH).max(0.0))
+    (1..MONTHS).find(|k| (by_month[(first + k) % MONTHS] as f64) < half).map_or(0.0, |k| ((k as f64 - day.through_month()) * rate::WEEKS_IN_MONTH).max(0.0))
 }
 
 /// What the market of a town alone would have given somebody this week who came for a ware with as much coin

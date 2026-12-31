@@ -1,7 +1,7 @@
 //! The pages of the board. Each says which part writes it; all may read it.
 //!
 //! What passes in a time says by its type in which ([`base::rate`]): what was sold, made and paid by the month, which is what went by in the
-//! last thirty days, gliding, so that no figure jumps when a month turns; what somebody earns and owes by the year.
+//! last month, gliding, so that no figure jumps when a month turns; what somebody earns and owes by the year.
 
 use base::*;
 use books::Why;

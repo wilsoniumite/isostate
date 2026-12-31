@@ -140,7 +140,7 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
                 let part = a as u8 + if planted { 16 } else { 0 };
                 if there * felled > 0.5 { cords.push(Source { cost, tract: *i, there: there * felled, part }); }
                 // From a stand that is to grow old only what is in the way of the others is taken.
-                let thins = there * thinned * look.given(&THINNED) / 52.0;
+                let thins = there * thinned * look.given(&THINNED) / rate::WEEKS_IN_YEAR;
                 if thins > 0.01 { cords.push(Source { cost, tract: *i, there: thins, part: part + THINS }); }
             }
         }
@@ -187,7 +187,7 @@ pub fn pay_the_state(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, 
     let ha: f32 = list.iter().map(|i| *i as usize).filter(|i| rows.woods[*i].keeper == forest::Keeper::State).map(|i| rows.ground[i][WOOD] + rows.ground[i][PLANTED]).sum();
     tf.forest_ha = ha;
     if ha <= 0.0 { return; }
-    let hours = ha as f64 * look.given(&FORESTER_HOURS) / 52.0;
+    let hours = ha as f64 * look.given(&FORESTER_HOURS) / rate::WEEKS_IN_YEAR;
     tf.cleared_at = (tf.cleared_at * tf.backlog + tf.wage * hours as f32) / (tf.backlog + hours as f32).max(1e-6);
     tf.backlog += hours as f32;
     let owes = tf.stumpage as f64 - hours * tf.wage as f64;

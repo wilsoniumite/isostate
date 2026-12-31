@@ -200,7 +200,7 @@ impl Cell {
         (had > 1e-9).then(|| (ln / had, had * maths::exp(ln / had)))
     }
     /// What those who use it buy, on the mean of the last year.
-    fn usually_used(&self) -> ByMonth<Amount> { (ByWeek::of(self.uses[1][0] as f64).a_month() / rate::WEEKS_IN_YEAR).kept() }
+    fn usually_used(&self) -> ByMonth<Amount> { (ByYear::of(self.uses[1][0] as f64).a_month()).kept() }
     /// On the first day: so much has been bought in every week for years, at one price.
     fn has_used(&mut self, a_week: f64, price: Price) {
         let ln = maths::ln(price.to_f64().max(1e-9));
@@ -210,11 +210,11 @@ impl Cell {
 
 /// A figure by the month after one more market.
 fn glide(stood: &mut ByMonth<Amount>, new: i64, quiet: &mut u8) {
-    let stood = &mut stood.0;
+    let (stood, [week, month]) = (&mut stood.0, rate::WEEK_OF_MONTH);
     *quiet = if new > 0 { 0 } else { quiet.saturating_add(1) };
     // More than can be counted counts as the most that can: a merchant who values his shelf at
     // famine prices wishes for a loan of more pounds than there are numbers for.
-    stood.0 = if *quiet >= QUIET { 0 } else { (stood.0 - (stood.0 as i128 * 7 / 30) as i64).saturating_add(new.max(0)) };
+    stood.0 = if *quiet >= QUIET { 0 } else { (stood.0 - (stood.0 as i128 * week as i128 / month as i128) as i64).saturating_add(new.max(0)) };
 }
 
 /// A price in two bytes: the power of two below it, and ten bits of what is over. Right to a
@@ -250,7 +250,7 @@ impl Remembers for Figures {
     /// when every market of it was like `m`. The price is remembered from a quarter of a year of them, but for whoever
     /// thinks of years: people have lived all of those that they `remember` at it.
     fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Week, day: Day, remember: f64) {
-        let a_month = |x: Amount| ByMonth::of(Amount((x.0 as i128 * 30 / 7) as i64));
+        let a_month = |x: Amount| ByMonth::of(Amount((x.0 as i128 * rate::WEEK_OF_MONTH[1] as i128 / rate::WEEK_OF_MONTH[0] as i128) as i64));
         (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
         (line.price, line.slow, line.short_at, line.met) = (m.price, m.price, m.price, day);
         let Some(price) = m.price else { return };

@@ -61,7 +61,7 @@ fn pays_in(ctx: &Ctx, g: &Group) -> i32 {
     let month = (most + if look.land.region.middle.lat < 0.0 { 6 } else { 0 }) % 12;
     // Six weeks after its first day.
     let months = (month + 12 - look.day.date().month.0 as usize) % 12;
-    let days = (months as f64 - look.day.through_month()) * 30.4 + 45.0;
+    let days = (months as f64 - look.day.through_month()) * rate::MONTH + 45.0;
     (if days < MONTH as f64 { days + rate::YEAR } else { days }) as i32
 }
 

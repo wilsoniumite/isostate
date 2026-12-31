@@ -90,7 +90,7 @@ fn line(world: &World, setup: &Setup, town: TownId, on: i32, new: bool) {
     let (board, books, facts) = (world.board(), world.books(), &setup.facts);
     let on_table = world.food_in();
     let food = |store: StoreId| books.store(store).goods.iter().map(|(g, a)| on_table[g.index()] * a.to_f64()).sum::<f64>();
-    let least = facts.want("food").map_or(1.0, |w| facts.wants[w].least) * 0.85 / 52.0;
+    let least = facts.want("food").map_or(1.0, |w| facts.wants[w].least) * 0.85 / rate::WEEKS_IN_YEAR;
     // Those who live from the land, those of its villages and the town, those who own.
     let mut rows = [[0.0f64; 9]; 3];
     for (id, g) in board.groups.iter().filter(|(_, g)| g.town == town && g.gone.is_none()) {

@@ -739,7 +739,7 @@ impl Town {
 
     /// The counts of a month run out evenly, a thirtieth each day.
     fn fade(&mut self, ctx: &Ctx) {
-        let keep = 1.0 - 1.0 / 30.0;
+        let keep = 1.0 - 1.0 / rate::MONTH;
         let kin = 1.0 - 1.0 / (rate::YEAR * ctx.given(&KIN_YEARS));
         for x in &mut self.counted.month {
             *x *= keep;
@@ -773,7 +773,7 @@ impl Town {
         let over = line.built_m2 as f64 / 1e6;
         let a_year = std::mem::take(&mut self.burnt) * rate::WEEKS_IN_YEAR;
         // What a winter burns has blown away by the next; a sick lung has not.
-        if over > 0.0 { self.smoke += (a_year / over - self.smoke) / 52.0; }
+        if over > 0.0 { self.smoke += (a_year / over - self.smoke) / rate::WEEKS_IN_YEAR; }
         for (t, safe) in self.safe.iter_mut().enumerate() { *safe = board.effects.times(Some(self.id), "deaths.work", Some(&ctx.look.facts.trades[TradeId::new(t)].name)); }
         (self.treats, self.library, self.kept) = match board.councils.get(self.id) {
             Some(c) => {

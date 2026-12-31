@@ -127,7 +127,7 @@ fn together(world: &World) {
         .collect();
     let price = |_: TownId, g: GoodId| middle[g.index()];
     let lies: f64 = world.books().stores().filter(|(_, s)| matches!(s.owner, Party::Merchant(_)) && s.town.index() < board.wares.rows()).map(|(_, s)| s.goods.iter().map(|(g, n)| n.to_f64() * price(s.town, *g)).sum::<f64>()).sum();
-    let sold: f64 = towns.iter().map(|t| facts.goods.ids().map(|g| board.wares[(*t, ware(g))].sold.to_f64().0 * price(*t, g)).sum::<f64>()).sum::<f64>() * 7.0 / 30.0;
+    let sold: f64 = towns.iter().map(|t| facts.goods.ids().map(|g| board.wares[(*t, ware(g))].sold.to_f64().0 * price(*t, g)).sum::<f64>()).sum::<f64>() * rate::WEEK / rate::MONTH;
     println!("  merchants have {lies:.0} pounds of goods in store, {:.2} weeks of all that is sold; {:.0} pounds a month go from town to town", lies / sold.max(1e-9), board.flows.iter().map(|f| f.coin.to_f64().0).sum::<f64>());
     // How long they mean a shelf to last that is filled from another town, beside what is laid in for a season, each weighed by what it sells.
     let (mut means, mut sells, mut each) = (0.0, 0.0, Vec::new());

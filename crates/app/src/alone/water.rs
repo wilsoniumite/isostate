@@ -188,7 +188,7 @@ fn say_month(world: &World) {
         .iter()
         .filter_map(|l| {
             let w = board.wares[(l.town, facts.ware(facts::Ware::Good(l.good)))];
-            let uses = w.used.to_f64().0.max(w.sold.to_f64().0) * 7.0 / 30.0;
+            let uses = w.used.to_f64().0.max(w.sold.to_f64().0) * rate::WEEK / rate::MONTH;
             let price = w.price?.to_f64();
             let most = l.by_month.iter().copied().fold(0.0, f32::max);
             (uses > 0.0).then(|| ((most - l.today).max(0.0) as f64 * l.part as f64 * uses, format!("{} in {}: to bring it costs {:.0}% of its price today and {:.0}% in the worst month; {:.0}% of it comes so; {:.1} weeks lie there", facts.goods[l.good].name, board.towns[l.town].name, 100.0 * l.today as f64 / price, 100.0 * most as f64 / price, l.part * 100.0, w.stored.to_f64() / uses)))

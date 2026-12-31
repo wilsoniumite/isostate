@@ -226,7 +226,7 @@ pub(crate) fn keeps(ctx: &Ctx, warmth: &[f32; 12]) -> Vec<Keeps> {
         // From the middle of the month of the harvest to the middle of this one.
         Some(std::array::from_fn(|m| {
             let months = reaped.iter().map(|r| (m as i32 + 1 - r).rem_euclid(12)).min().unwrap_or(0);
-            maths::pow(a_day, months as f64 * 30.4)
+            maths::pow(a_day, months as f64 * rate::MONTH)
         }))
     };
     ctx.kit.goods.iter().map(one).collect()

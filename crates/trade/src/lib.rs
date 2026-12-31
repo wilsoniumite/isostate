@@ -202,7 +202,7 @@ impl Trade {
             for (there, a_km) in legs::journeys(look, &self.common, to) {
                 let Some(r) = route(to, there, false) else { continue };
                 let people = (km * a_km / days * scale) as f32;
-                self.travels[to].push((there, people * 30.0));
+                self.travels[to].push((there, people * rate::MONTH as f32));
                 for (id, _) in &r.links { let p = &mut out.entry(*id).or_default().1; (p[0], p[1]) = (p[0] + people, p[1] + people); }
             }
         }
@@ -591,7 +591,7 @@ impl Trade {
             self.travels[town].clear();
             for (there, a_km) in legs::journeys(look, &self.common, town) {
                 let Some(route) = look.board.person_goes(town, there) else { continue };
-                self.travels[town].push((there, ((km + sold) * a_km * 30.0 / 7.0) as f32));
+                self.travels[town].push((there, ((km + sold) * a_km * rate::WEEKS_IN_MONTH) as f32));
                 // Where the best way is by rail or by water he has to buy a seat.
                 let walks = |id: &LinkId| look.ways.links.get(*id).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| k.medium == Medium::Road);
                 if !route.links.iter().all(|(id, _)| walks(id)) { continue; }
@@ -805,7 +805,7 @@ impl Part for Trade {
             // Nobody waits longer than from one round to the next. While the carriers are further
             // behind than that, villagers go with a cart of their own.
             let comes = c.round_waits <= 7.0;
-            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: ByMonth::of(c.rounds[0] * 30.0), seat_kmh: c.pace, rides: c.purse }; }
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: ByDay::of(c.rounds[0]).a_month().kept(), seat_kmh: c.pace, rides: c.purse }; }
         }
     }
 

@@ -355,7 +355,7 @@ impl Building {
                 continue;
             }
             // The purse first: one piece at a time has to be paid for, and not all at once.
-            let earns = self.hope(look, town, idea.score * idea.cost / years, 52.0).earns_on(idea.cost);
+            let earns = self.hope(look, town, idea.score * idea.cost / years, rate::WEEKS_IN_YEAR).earns_on(idea.cost);
             let bears = self.bears(look, town, idea.of.medium, &payer, earns, &stops.iter().map(|s| s.town).collect::<Vec<_>>());
             if bears < idea.cost * pencil_off / (stops.len() - 1) as f64 {
                 end(idea, EndOfIt::NoPurse, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
@@ -486,7 +486,7 @@ impl Building {
             a_year: ByYear::of(a_year),
             grows: luck.nth(1).between(0.0, look.given(&given::HOPEFUL)),
             years: look.given(&given::RECKONS),
-            wait: weeks / 52.0,
+            wait: weeks / rate::WEEKS_IN_YEAR,
             scrap: 0.0,
             // Where a lender asks more for a pound than its owner, nobody borrows it: then they put up all of
             // it themselves, if they have it (`Building::undertake`).
@@ -562,7 +562,7 @@ impl Building {
         let l = self.looked.get(&looking(here, idea.to, idea.kind)).filter(|l| l.asked.holds(look.day, idea.score, l.holds_for(look), look.given(&given::MORE_GOES)))?;
         let pays = l.cubes > 0.0 && matches!(l.end, EndOfIt::NotWorthIt | EndOfIt::NotBelieved | EndOfIt::TooDear) && {
             let a_year = idea.score * idea.cost / years - l.keeps as f64 * idea.cost;
-            self.hope(look, town, a_year, 52.0 * look.given(&given::LINE_TAKES)).worth() >= idea.cost * look.board.came_to(WorkSort::Way(idea.kind))
+            self.hope(look, town, a_year, rate::WEEKS_IN_YEAR * look.given(&given::LINE_TAKES)).worth() >= idea.cost * look.board.came_to(WorkSort::Way(idea.kind))
         };
         (!pays).then_some(*l)
     }
@@ -630,7 +630,7 @@ impl Building {
         let brings = guess.saves + through.saves;
         let brings = if matches!(payer, Payer::State) { brings } else { (guess.tolls + through.tolls).max(brings) };
         // How long it takes nobody knows before it is drawn up. A year is little enough.
-        let hope = self.hope(look, town, brings, 52.0);
+        let hope = self.hope(look, town, brings, rate::WEEKS_IN_YEAR);
         let most = (hope.worth() / look.given(&given::PENCIL).max(0.01)).min(bears);
         if most <= 0.0 { return Err(EndOfIt::BringsTooLittle); }
 
