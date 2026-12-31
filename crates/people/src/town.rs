@@ -910,7 +910,7 @@ impl Town {
             to_sea,
             ages,
             lives_to: dying::lives_to(ctx, self.risk) as f32,
-            real_wage: self.living.buys(common * self.times.day_hours * rate::YEAR, 1.0).unwrap_or(0.0) as f32,
+            real_wage: self.living.buys(common * self.times.day_hours * cost::WORK_DAYS, 1.0).unwrap_or(0.0) as f32,
             hers: if wages > 0.0 { (hers / wages) as f32 } else { 0.0 },
             her_pay: crate::hours::let_do(ctx, self, 30.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },
