@@ -95,7 +95,7 @@ pub(crate) struct WantNow {
     pub base: f32,
     /// The least of it for all of them, whether they can pay for it or not.
     pub least: f32,
-    /// What it really had, a slow mean over some weeks.
+    /// What it really had, a slow mean over some weeks. Warmth beside what the season asks for, so that all year round it stands beside `plan`.
     pub had: f32,
     /// Units that were bought and enjoyed on the spot since the last week was added up.
     pub fresh: f32,

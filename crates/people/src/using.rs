@@ -176,6 +176,9 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         g.sums.wants[p].free = (town.treats * in_town * g.sums.wants[p].heads as f64) as f32;
     }
     for (had, now) in had.iter_mut().zip(&g.sums.wants) { *had += now.free as f64 * WEEK; }
+    // Little is burnt in July and much in January, and neither says whether anybody was cold: that is asked beside what the season wants, on the mean of the year like
+    // the plan. Held against the plan as it was burnt, everybody was short of wood in summer, and nobody ever in winter.
+    if let Some(warmth) = kit.warmth { had[warmth] /= town.shelf.aisles.get(warmth).map_or(1.0, |a| a.season).max(1e-3); }
     for (w, now) in g.sums.wants.iter_mut().enumerate() {
         Group::glide(&mut now.had, had[w] / WEEK, 6.0);
     }
