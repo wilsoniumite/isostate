@@ -69,3 +69,7 @@ pub struct Fact {
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum Value { Number(f64, Unit), Said(Said), Thing(Thing), Unknown }
+impl Value {
+    /// So much of something, or so much of it a year if that is what it is ([`Counted`]).
+    pub fn number(n: impl Counted, of: Unit) -> Value { let (n, unit) = n.counted(of); Value::Number(n, unit) }
+}

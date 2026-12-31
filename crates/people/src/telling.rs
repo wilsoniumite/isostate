@@ -168,8 +168,8 @@ pub(crate) fn by_hand(look: &Look, town: TownId, people: i32) -> Happening {
 
 // ---------------------------------------------------------------- cards
 
-fn number(term: &'static str, value: f64, unit: Unit) -> Block {
-    Block::Fact(Fact { term: Word::new(term), value: Value::Number(value, unit), parts: Vec::new(), measure: None })
+fn number(term: &'static str, value: impl Counted, of: Unit) -> Block {
+    Block::Fact(Fact { term: Word::new(term), value: Value::number(value, of), parts: Vec::new(), measure: None })
 }
 
 pub(crate) fn card(me: &People, look: &Look, kit: &Kit, thing: Thing) -> Option<Card> {
@@ -341,7 +341,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             measure: None,
         }));
         blocks.push(number("people.card.ground_worth", h.worth as f64 / homes, Unit::Pounds));
-        blocks.push(number("people.card.ground_brings", h.brings.to_f64().0 / heads, Unit::PoundsAYear));
+        blocks.push(number("people.card.ground_brings", h.brings.to_f64() / heads, Unit::Pounds));
         blocks.push(number("people.card.ground_feeds", g.sums.own.food as f64, Unit::Share));
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }

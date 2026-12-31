@@ -34,5 +34,5 @@ pub use given::{Given, Givens, Mark};
 pub use ids::*;
 pub use life::Life;
 pub use rate::{ByDay, ByMonth, ByWeek, ByYear, Per};
-pub use said::{Arg, Said, Unit, Word};
+pub use said::{Arg, Counted, Said, Unit, Word};
 pub use table::{Cross, Table};

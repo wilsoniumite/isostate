@@ -5,6 +5,7 @@ use crate::amount::{Amount, Coin, Price};
 use crate::calendar::Day;
 use crate::geo::Spot;
 use crate::ids::*;
+use crate::rate::{ByMonth, ByWeek, ByYear, Figure};
 use serde::{Deserialize, Serialize};
 use std::borrow::Cow;
 
@@ -99,6 +100,14 @@ impl Unit {
     }
 }
 
+/// A number as it is shown, with its unit. Whoever has a figure by the week, the month or the year hands it over as it is and names what
+/// there is so much of: it is shown by the year, and says so.
+pub trait Counted { fn counted(self, of: Unit) -> (f64, Unit); }
+impl Counted for f64 { fn counted(self, of: Unit) -> (f64, Unit) { (self, of) } }
+impl<T: Figure> Counted for ByWeek<T> { fn counted(self, of: Unit) -> (f64, Unit) { (self.a_year().0, of.a_year()) } }
+impl<T: Figure> Counted for ByMonth<T> { fn counted(self, of: Unit) -> (f64, Unit) { (self.a_year().0, of.a_year()) } }
+impl<T: Figure> Counted for ByYear<T> { fn counted(self, of: Unit) -> (f64, Unit) { (self.0.to_f64(), of.a_year()) } }
+
 /// What goes into a phrase. Things are named by id, so that the reader's language
 /// and a thing's present name are found when it is read, and it can be clicked.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -135,4 +144,9 @@ pub enum Arg {
     Phrase(Word),
     /// A name somebody was given: a founder, a hill.
     Name(String),
+}
+
+impl Arg {
+    /// So much of something, or so much of it a year if that is what it is.
+    pub fn number(n: impl Counted, of: Unit) -> Arg { let (n, unit) = n.counted(of); Arg::Number(n, unit) }
 }

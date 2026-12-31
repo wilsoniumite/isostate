@@ -11,7 +11,7 @@ use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
 
 fn fact(term: &'static str, value: Value) -> Block { Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None }) }
-fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+fn number(term: &'static str, n: impl Counted, of: Unit) -> Block { fact(term, Value::number(n, of)) }
 fn said(term: &'static str, s: &Said) -> Block { fact(term, Value::Said(s.clone())) }
 
 /// A list of goods with how much of each, the largest first.
@@ -95,7 +95,7 @@ impl Building {
         out.extend(thought_and_true(p.unforeseen.thought, p.spent.to_f64() + p.still_to_pay(look), &p.unforeseen.came_out));
         out.extend([
             number("building.card.coin", coin, Unit::Pounds),
-            number("building.card.brings", p.plan.a_year.to_f64().0, Unit::PoundsAYear),
+            number("building.card.brings", p.plan.a_year, Unit::Pounds),
             number("building.card.return_on_rest", p.return_on_rest(look), Unit::ShareAYear),
         ]);
         if let Some(w) = &p.why { out.push(said("building.card.waits_for", w)); }

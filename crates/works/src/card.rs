@@ -22,7 +22,7 @@ pub fn card(all: &Works, look: &Look, thing: Thing) -> Option<Card> {
 fn fact(term: &'static str, value: Value) -> Block {
     Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
 }
-fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+fn number(term: &'static str, n: impl Counted, of: Unit) -> Block { fact(term, Value::number(n, of)) }
 
 /// Of the price of what is made, so much for carriage is worth a warning.
 const DEAR_ROAD: f64 = 0.3;

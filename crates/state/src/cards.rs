@@ -10,7 +10,7 @@ const OF_KIND: [&str; KINDS] =
 fn fact(term: &'static str, value: Value) -> Block {
     Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
 }
-fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+fn number(term: &'static str, n: impl Counted, of: Unit) -> Block { fact(term, Value::number(n, of)) }
 
 /// Each answer with what it would have brought or cost each kind of living, a head, and how
 /// many people it would have left better off.
@@ -31,9 +31,9 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
     if law.answers.iter().any(|a| a.effects.iter().any(|e| e.what == "law.relief.to")) {
         let lines = || s.poor.rows().iter().map(|p| p.line);
         let people: f64 = look.board.towns_alive().map(|t| t.1.everybody() as f64).sum();
-        blocks.push(number("state.law.poor.lacks", lines().map(|p| p.lacks as f64).sum(), Unit::Count));
-        blocks.push(number("state.law.poor.fed", lines().map(|p| p.fed as f64).sum(), Unit::Count));
-        blocks.push(number("state.law.poor.gives", lines().map(|p| p.gives.to_f64().0).sum::<f64>() * 52.0 / people.max(1.0), Unit::PoundsAYear));
+        blocks.push(number("state.law.poor.lacks", lines().map(|p| p.lacks as f64).sum::<f64>(), Unit::Count));
+        blocks.push(number("state.law.poor.fed", lines().map(|p| p.fed as f64).sum::<f64>(), Unit::Count));
+        blocks.push(number("state.law.poor.gives", lines().map(|p| p.gives.to_f64()).sum::<ByWeek<f64>>() / people.max(1.0), Unit::Pounds));
     }
     let heads = s.sums.heads();
     for (a, would) in line.would.iter().enumerate() {
@@ -50,7 +50,7 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         // What each head would have got, or paid: the parts of a sum that is nought.
         let parts: Vec<(Word, f64)> = OF_KIND.iter().zip(would).map(|(k, w)| (Word::new(*k), *w as f64)).collect();
         blocks.push(Block::Sum { term: Word::new("state.law.a_head"), lines: parts, beside: None, unit: Unit::PoundsAYear });
-        if let Some(m) = line.moves.get(a) { blocks.push(number("state.law.moves", *m as f64, Unit::PoundsAYear)); }
+        if let Some(m) = line.moves.get(a) { blocks.push(number("state.law.moves", ByYear::of(*m), Unit::Pounds)); }
         if let Some(y) = law.answers[a].year { blocks.push(number("state.law.year", y as f64, Unit::Year)); }
     }
     blocks.push(Block::Story);

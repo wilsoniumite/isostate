@@ -7,7 +7,7 @@ use board::{Block, Card, Fact, Look, Thing, Value};
 fn fact(term: &'static str, value: Value) -> Block {
     Block::Fact(Fact { term: Word::new(term), value, parts: Vec::new(), measure: None })
 }
-fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+fn number(term: &'static str, n: impl Counted, of: Unit) -> Block { fact(term, Value::number(n, of)) }
 
 pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
     let idea = look.facts.ideas.get(id)?;
@@ -152,7 +152,7 @@ pub(crate) fn bed(k: &Knowing, look: &Look, id: BedId) -> Option<Card> {
             if let Some(t) = line.by { said = said.with(Arg::Town(t)); }
             blocks.push(fact("knowing.bed.found", Value::Said(said)));
             blocks.push(number("knowing.bed.known", line.known_t, Unit::Tonnes));
-            blocks.push(number("knowing.bed.dug", line.dug_t.0, Unit::Tonnes));
+            blocks.push(number("knowing.bed.dug", line.dug_t, Unit::Tonnes));
             if let Some(years) = line.years_left { blocks.push(number("knowing.bed.lasts", years as f64, Unit::Years)); }
         }
         // The land is never hidden from the player.

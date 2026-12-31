@@ -83,7 +83,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         let top = top_of(on.by_link.iter().flatten().copied(), 12);
         let (lines, share) = strands(asked, &on, top);
         if lines.is_empty() { return Laid::nothing(asked); }
-        key.unit = if pounds { Unit::PoundsAYear } else { Unit::Tonnes };
+        key.unit = if pounds { Unit::PoundsAYear } else { Unit::TonnesAYear };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
         key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();

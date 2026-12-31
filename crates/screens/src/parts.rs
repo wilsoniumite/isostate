@@ -123,10 +123,10 @@ pub(crate) const TERM: &str = "tip.is.term";
 pub(crate) const WEB: &str = "tip.is.web";
 
 pub(crate) trait Told: Sized {
-    fn number(self, n: f64, unit: Unit) -> Self;
+    fn number(self, n: impl Counted, of: Unit) -> Self;
     fn said(self, value: Said) -> Self;
     fn figure(self, figure: Option<Figure>) -> Self;
-    fn part(self, word: impl Into<Word>, n: f64, unit: Unit) -> Self;
+    fn part(self, word: impl Into<Word>, n: impl Counted, of: Unit) -> Self;
     /// In place of the word for its term: the name of a town, a works, a good.
     fn title(self, name: Arg) -> Self;
     /// One more sentence, under the one that every term has of its own.
@@ -138,10 +138,10 @@ pub(crate) trait Told: Sized {
 }
 
 impl Told for Tip {
-    fn number(mut self, n: f64, unit: Unit) -> Tip { self.value = Some(Said::new("a.number").with(Arg::Number(n, unit))); self }
+    fn number(mut self, n: impl Counted, of: Unit) -> Tip { self.value = Some(Said::new("a.number").with(Arg::number(n, of))); self }
     fn said(mut self, value: Said) -> Tip { self.value = Some(value); self }
     fn figure(mut self, figure: Option<Figure>) -> Tip { self.figure = figure.map(figures::pack); self }
-    fn part(mut self, word: impl Into<Word>, n: f64, unit: Unit) -> Tip { self.parts.push((word.into(), n, unit)); self }
+    fn part(mut self, word: impl Into<Word>, n: impl Counted, of: Unit) -> Tip { let (n, unit) = n.counted(of); self.parts.push((word.into(), n, unit)); self }
     fn title(mut self, name: Arg) -> Tip { self.about.push((Word::new(TITLE), Said::new("a.name").with(name))); self }
     fn says(mut self, said: Said) -> Tip { self.about.push((Word::new(SAYS), said)); self }
     fn place(mut self, thing: Thing) -> Tip {

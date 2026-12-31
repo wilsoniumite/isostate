@@ -149,7 +149,7 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     let m = &c.board().matter;
     if let Some(old) = m.old.get(good.index()).filter(|x| **x >= 0.001) {
         let (year, ever) = m.won.get(good.index()).copied().unwrap_or_default();
-        let about = tip("world.old_share").part("world.won_back", year.to_f64().0, Unit::OfGoodAYear).part("world.won_ever", f64::from(ever), Unit::OfGood);
+        let about = tip("world.old_share").part("world.won_back", year, Unit::OfGood).part("world.won_ever", f64::from(ever), Unit::OfGood);
         out.push(pair(term(c.w("world.old_share"), TextLook::Body, about), El::Text { text: c.num(f64::from(*old), Unit::Share), look: TextLook::Number }));
     }
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();

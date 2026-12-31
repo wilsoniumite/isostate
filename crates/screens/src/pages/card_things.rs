@@ -42,13 +42,14 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     if let Some(d) = f.gone { out.push(El::Text { text: c.say(&Said::new("firm.gone").with(Arg::Year(d.year()))), look: TextLook::Bad }); }
     // Of one that has been gone for years nobody knows any more what it had.
     if f.now.is_over() { return; }
-    let one = |word: &'static str, n: f64, unit: Unit| tile(c.w(word), c.st.words.short(n, unit), if n < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, unit));
-    let earned = f.earned.to_f64().0;
+    fn one(c: &Ctx, word: &'static str, n: impl Counted + Copy, of: Unit) -> El<Act> {
+        tile(c.w(word), c.st.words.short(n, of), if n.counted(of).0 < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, of))
+    }
     out.push(row(6.0, vec![
-        super::editing::result("change.result.works", one("term.earns", earned, Unit::PoundsAYear)),
-        one("firm.worth", f.worth.to_f64(), Unit::Pounds),
-        super::editing::change(c, Thing::Firm(id), "coin", None, one("firm.coin", f.coin.to_f64(), Unit::Pounds)),
-        one("firm.owes", f.owes.to_f64(), Unit::Pounds),
+        super::editing::result("change.result.works", one(c, "term.earns", f.earned, Unit::Pounds)),
+        one(c, "firm.worth", f.worth.to_f64(), Unit::Pounds),
+        super::editing::change(c, Thing::Firm(id), "coin", None, one(c, "firm.coin", f.coin.to_f64(), Unit::Pounds)),
+        one(c, "firm.owes", f.owes.to_f64(), Unit::Pounds),
     ]));
     // Its profits over time: what all its works earned, added up.
     let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
@@ -60,7 +61,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
         g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::navy(), dashed: false, faint: false, wide: 2.0 });
-        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(earned, Unit::PoundsAYear)));
+        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(f.earned, Unit::Pounds)));
         out.push(El::Graph { graph: g, high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     let whole: f64 = f.owners.iter().map(|o| f64::from(o.1)).sum();
@@ -120,12 +121,14 @@ fn group(c: &Ctx, id: GroupId, out: &mut Vec<El<Act>>) {
     if g.now.is_over() { return; }
     let heads = f64::from(g.women + g.men + g.children);
     if g.hungry_months > 0.5 { out.push(alert(c.say(&Said::new("group.hungry").with(Arg::Number(f64::from(g.hungry_months), Unit::Count))), tip("term.hungry"))); }
-    let one = |word: &'static str, n: f64, unit: Unit, about: ui::Tip| tile(c.w(word), c.st.words.short(n, unit), TextLook::Heading, about);
+    let one = |word: &'static str, n: String, about: ui::Tip| tile(c.w(word), n, TextLook::Heading, about);
+    let short = |n: f64, of: Unit| c.st.words.short(n, of);
+    let income: ByYear<f32> = g.income.iter().copied().sum();
     out.push(row(6.0, vec![
-        one("term.people", heads, Unit::Count, tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
-        super::editing::result("change.result.town", one("term.income", f64::from(g.income.iter().map(|x| x.0).sum::<f32>()), Unit::PoundsAYear, tip("term.income").figure(c.figure(figures::INCOME, At::Group(id))))),
-        super::editing::change(c, Thing::Group(id), "coin", None, one("group.coin", g.coin.to_f64(), Unit::Pounds, tip("group.coin").number(g.coin.to_f64(), Unit::Pounds))),
-        one("group.at_work", f64::from(g.at_work), Unit::Count, tip("group.at_work").part("group.at_work", f64::from(g.at_work), Unit::Count).part("group.looking", f64::from(g.looking), Unit::Count)),
+        one("term.people", short(heads, Unit::Count), tip("term.people").part("group.women", f64::from(g.women), Unit::Count).part("group.men", f64::from(g.men), Unit::Count).part("group.children", f64::from(g.children), Unit::Count)),
+        super::editing::result("change.result.town", one("term.income", c.st.words.short(income, Unit::Pounds), tip("term.income").figure(c.figure(figures::INCOME, At::Group(id))))),
+        super::editing::change(c, Thing::Group(id), "coin", None, one("group.coin", short(g.coin.to_f64(), Unit::Pounds), tip("group.coin").number(g.coin.to_f64(), Unit::Pounds))),
+        one("group.at_work", short(f64::from(g.at_work), Unit::Count), tip("group.at_work").part("group.at_work", f64::from(g.at_work), Unit::Count).part("group.looking", f64::from(g.looking), Unit::Count)),
     ]));
     out.push(striped(vec![
         pair(term(c.w("group.lives_on"), TextLook::Body, tip(lives_on(g.lives_on))), small(c.w(lives_on(g.lives_on)))),

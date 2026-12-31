@@ -61,7 +61,7 @@ fn left_there(w: &World, of: Thing) -> Vec<Block> {
         let (year, ever) = m.won.get(g.index()).copied().unwrap_or_default();
         let mut out = Vec::new();
         if old > 0.0005 { out.push(fact("world.old_share", Value::Number(old, Unit::Share))); }
-        if ever > 0.0 { out.push(Block::Fact(Fact { term: "world.won_back".into(), value: Value::Number(year.to_f64().0, Unit::OfGoodAYear), parts: vec![("world.won_ever".into(), ever as f64)], measure: None })); }
+        if ever > 0.0 { out.push(Block::Fact(Fact { term: "world.won_back".into(), value: Value::number(year, Unit::OfGood), parts: vec![("world.won_ever".into(), ever as f64)], measure: None })); }
         return out;
     }
     let weighs = |g: GoodId| w.facts.goods[g].weight_t;

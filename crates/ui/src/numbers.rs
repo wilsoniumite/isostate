@@ -6,7 +6,7 @@
 
 use crate::Words;
 use crate::words::which_form;
-use base::Unit;
+use base::{Counted, Unit};
 
 /// How a number is to be written.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -26,9 +26,9 @@ impl Words {
     /// A number as people write it: "£1.20", "12,400 t", "3.1%", "1 in 2,000".
     pub fn number(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Usual) }
     /// The same where it stands by itself beside its name: "£61.3M".
-    pub fn alone(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Alone) }
+    pub fn alone(&self, value: impl Counted, of: Unit) -> String { let (value, unit) = value.counted(of); self.write(value, unit, Write::Alone) }
     /// The same for a narrow place: "£867k", "24.3M".
-    pub fn short(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Short) }
+    pub fn short(&self, value: impl Counted, of: Unit) -> String { let (value, unit) = value.counted(of); self.write(value, unit, Write::Short) }
     /// Without its unit.
     pub fn bare(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Bare) }
     /// With a plus or a minus before it, for what has changed: "+4%", "−£31".

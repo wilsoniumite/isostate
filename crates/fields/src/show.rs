@@ -181,7 +181,7 @@ pub(crate) fn card(f: &Fields, look: &Look, thing: Thing) -> Option<Card> {
     Some(Card { of: thing, blocks })
 }
 
-fn number(term: &'static str, value: f64, unit: Unit) -> Block { with_parts(term, value, unit, Vec::new()) }
+fn number(term: &'static str, value: impl Counted, of: Unit) -> Block { let (value, unit) = value.counted(of); with_parts(term, value, unit, Vec::new()) }
 fn with_parts(term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)>) -> Block {
     Block::Fact(Fact { term: term.into(), value: Value::Number(value, unit), parts, measure: None })
 }

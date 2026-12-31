@@ -656,7 +656,7 @@ impl<'a> Ctx<'a> {
 
     pub fn w(&self, key: &str) -> String { self.st.words.get(key).to_string() }
     pub fn say(&self, said: &Said) -> String { self.st.words.say(said, &self.names) }
-    pub fn num(&self, n: f64, unit: Unit) -> String { self.st.words.alone(n, unit) }
+    pub fn num(&self, n: impl Counted, unit: Unit) -> String { self.st.words.alone(n, unit) }
     pub fn thing(&self, thing: Thing) -> String { self.names.thing(thing) }
     pub fn arg(&self, arg: Arg) -> String { self.say(&Said::new("a.name").with(arg)) }
     pub fn icon(&self, key: &str) -> ui::Icon { self.st.icons.find(key) }

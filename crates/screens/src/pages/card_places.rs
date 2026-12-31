@@ -190,13 +190,13 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
         goods.sort_by(|a, b| b.1.0.total_cmp(&a.1.0).then(a.0.cmp(&b.0)));
         let whole: ByMonth<f64> = goods.iter().map(|g| g.1.0).sum();
         let word = if out { "town.sells" } else { "town.buys" };
-        let head = pair(term(c.w(word), TextLook::Heading, tip(word)), small(c.st.words.short(whole.a_year().0, Unit::PoundsAYear)));
+        let head = pair(term(c.w(word), TextLook::Heading, tip(word)), small(c.st.words.short(whole, Unit::Pounds)));
         let mut rows = Vec::new();
         for (g, (coin, with)) in goods.iter().take(5) {
             // With whom stands in the tooltip, the largest first.
             let mut with: Vec<_> = with.iter().collect();
             with.sort_by(|a, b| b.1.total_cmp(a.1).then(a.0.cmp(b.0)));
-            let about = tip(if out { "town.sends" } else { "town.gets" }).title(Arg::Good(*g)).number(coin.a_year().0, Unit::PoundsAYear);
+            let about = tip(if out { "town.sends" } else { "town.gets" }).title(Arg::Good(*g)).number(*coin, Unit::Pounds);
             let about = with.iter().take(4).fold(about, |t, w| t.place(Thing::Town(*w.0)));
             rows.push(row(6.0, vec![fill(pictured::good(c, *g)), term(c.num(*coin / whole.max(ByMonth::of(1e-9)), Unit::Share), TextLook::Small, about)]));
         }
@@ -214,7 +214,7 @@ fn trade(c: &Ctx, id: TownId) -> El<Act> {
         })
         .sum();
     let mut out = vec![El::Rule, row(12.0, vec![side(true), side(false)])];
-    if gap.is_some() { out.push(pair(term(c.w("town.between"), TextLook::Body, tip("town.between")), small(c.num(gap.a_year().0, Unit::PoundsAYear)))); }
+    if gap.is_some() { out.push(pair(term(c.w("town.between"), TextLook::Body, tip("town.between")), small(c.num(gap, Unit::Pounds)))); }
     column(6.0, out)
 }
 
@@ -315,13 +315,13 @@ fn works(c: &Ctx, id: WorksId, out: &mut Vec<El<Act>>) {
     // The four numbers by which one works is held against another, each with what it is made of in its tooltip.
     let year = super::cards::sum_of(c, t, "works.year");
     let sales = year.first().map(|l| l.1).filter(|s| *s > 0.0);
-    let earns = w.earns.to_f64().0;
-    let good_or_bad = |n: f64| if n < 0.0 { TextLook::Bad } else { TextLook::Heading };
+    let earns = w.earns.to_f64();
+    let look = if earns < ByYear::NONE { TextLook::Bad } else { TextLook::Heading };
     let profit = year.iter().fold(tip("term.earns").figure(c.figure(figures::EARNS, at)), |t, (w, n, u)| t.part(w.clone(), *n, *u));
-    let margin = tip("term.margin").part("term.earns", earns, Unit::PoundsAYear).part("works.year.sales", sales.unwrap_or(0.0), Unit::PoundsAYear);
+    let margin = tip("term.margin").part("term.earns", earns, Unit::Pounds).part("works.year.sales", sales.unwrap_or(0.0), Unit::PoundsAYear);
     out.push(row(6.0, vec![
-        result("change.result.works", tile(c.w("term.earns"), c.st.words.short(earns, Unit::PoundsAYear), good_or_bad(earns), profit)),
-        result("change.result.works", tile(c.w("term.margin"), sales.map_or_else(|| "–".to_string(), |s| c.num(earns / s, Unit::Share)), good_or_bad(earns), margin)),
+        result("change.result.works", tile(c.w("term.earns"), c.st.words.short(earns, Unit::Pounds), look, profit)),
+        result("change.result.works", tile(c.w("term.margin"), sales.map_or_else(|| "–".to_string(), |s| c.num(earns.0 / s, Unit::Share)), look, margin)),
         change(c, Thing::Town(w.town), "people", None, tile(c.w("term.hands"), c.num(f64::from(w.hands), Unit::Count), TextLook::Heading, tip("term.hands").figure(c.figure(figures::HANDS, at)))),
         result("change.result.works", tile(c.w("term.busy"), c.num(f64::from(w.busy), Unit::Share), TextLook::Heading, tip("term.busy").figure(c.figure(figures::BUSY, at)))),
     ]));
@@ -455,9 +455,9 @@ fn saves(c: &Ctx, id: LinkId) -> El<Act> {
     let by = |r: &ways::Rate| km * r.tonne_km + climb * r.tonne_m_up;
     let (here, open) = (by(rate), by(&rates.open));
     if here <= 0.0 || open <= here { return El::Nothing; }
-    let a_year = f64::from(l.tonnes[0] + l.tonnes[1]) * f64::from(calendar::DAYS_IN_YEAR);
+    let tonnes = ByDay::of(l.tonnes[0] + l.tonnes[1]).a_year();
     let about = tip("way.saves").part("way.saves.here", here, Unit::Pounds).part("way.saves.open", open, Unit::Pounds);
-    pair(term(c.w("way.saves"), TextLook::Body, about), small(c.num((open - here) * a_year, Unit::PoundsAYear)))
+    pair(term(c.w("way.saves"), TextLook::Body, about), small(c.num((open - here) * tonnes, Unit::Pounds)))
 }
 
 /// The goods whose way this is: every flow from town to town that is routed over it.

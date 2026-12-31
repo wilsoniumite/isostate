@@ -25,7 +25,7 @@ pub(crate) fn card(me: &Towns, look: &Look, thing: Thing) -> Option<Card> {
 }
 
 fn fact(term: &'static str, value: Value) -> Block { Block::Fact(Fact { term: term.into(), value, parts: Vec::new(), measure: None }) }
-fn number(term: &'static str, n: f64, unit: Unit) -> Block { fact(term, Value::Number(n, unit)) }
+fn number(term: &'static str, n: impl Counted, of: Unit) -> Block { fact(term, Value::number(n, of)) }
 
 /// The houses that stand among the fields of a tract, and in how many somebody lives.
 fn farmhouses(look: &Look, id: TractId) -> Option<Vec<Block>> {
@@ -332,7 +332,7 @@ fn tenants(me: &Towns, look: &Look, id: StreetId, a: &Along, t: &Town) -> Vec<Bl
     let each = |p: &(f64, ByMonth<f64>)| p.1 / p.0.max(1e-6);
     let like: Vec<(StreetId, ByMonth<f64>)> = paid.iter().filter(|(s, _)| me.streets.get(**s).and_then(|x| x.as_ref()).is_some_and(|x| x.village.is_some() == a.village.is_some())).map(|(s, p)| (*s, each(p))).collect();
     if let Some(rent) = paid.get(&id).map(each) {
-        out.push(number("towns.card.rent_paid", rent.a_year().0, Unit::PoundsAYear));
+        out.push(number("towns.card.rent_paid", rent, Unit::Pounds));
         let place = 1 + like.iter().filter(|(s, r)| *r > rent || (*r == rent && *s < id)).count();
         out.push(fact("towns.card.rank", Value::Said(Said::new("towns.card.rank_of").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(like.len() as f64, Unit::Count)))));
     }
