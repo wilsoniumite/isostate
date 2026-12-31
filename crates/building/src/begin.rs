@@ -95,14 +95,14 @@ fn beside(look: &Look, town: TownId, a: &Also, patience: f64) -> Option<Drawn> {
     Some(all)
 }
 
-/// Of the pounds that a line comes to ([`whole`]), those for the stations, yards and basins at its ends, with their ground.
-pub fn at_its_ends(look: &Look, town: TownId, also: &[Also]) -> f64 {
+/// Of the pounds that a line comes to ([`whole`]), those for some of the stations, yards and basins at its ends, with their ground.
+pub fn at_its_ends<'a>(look: &Look, town: TownId, also: impl Iterator<Item = &'a Also>) -> f64 {
     let patience = cost::patience_of(look, Party::Nobody);
     let one = |a: &Also| {
         let built: f64 = beside(look, town, a, patience)?.stages.iter().map(|s| s.coin(look, town)).sum();
         Some(built + ground::price(look, town, std::slice::from_ref(&a.plot.work), Party::Nobody, true)?.0)
     };
-    also.iter().filter(|a| a.end.is_some()).filter_map(one).sum()
+    also.filter_map(one).sum()
 }
 
 /// The pipe that leads a town its water: what the good that is lifted out of a river is laid as.

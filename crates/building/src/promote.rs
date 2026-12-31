@@ -259,7 +259,7 @@ impl Building {
         // `hops` are the towns on the way and what goes from each to the next and no further. A line of a
         // hundred kilometres lives by journeys of twenty, and whoever looks only at its two ends does not
         // find it.
-        let mut pencil = |to: End, case: Case, hops: &[(f64, Case)]| {
+        let mut pencil = |to: End, case: Case, on: &[End], hops: &[(f64, Case)]| {
             for (id, k, rate) in &kinds {
                 let by_line = matches!(k.medium, Medium::Pipe | Medium::Wire);
                 let km = here.spot.far(to.spot) / 1000.0 * look.given(&given::WINDS);
@@ -298,7 +298,9 @@ impl Building {
                 let known = self.looked.get(&looking(here, to, *id)).filter(|l| look.day.years_since(l.asked.day) < look.given(&given::LOOKS_AGAIN)).and_then(|l| l.costs(&seen, *id));
                 let metres = known.unwrap_or_else(|| km * 1000.0 * (bare + self.beside_it(look, &seen, *id, here.spot, to.spot) * ways::LinePrices::fill(&seen)));
                 let metre = metres / (km * 1000.0);
-                let ends = self.rough_ends(look, town, k, &t, [here, to]);
+                // Trains and boats stop in the towns on the way, and nobody lands there.
+                let on = if k.medium == Medium::Air { &[][..] } else { on };
+                let ends = self.rough_ends(look, town, k, &t, &[&[here, to], on].concat());
                 let cost = metres + ends;
                 let score = if cost > 0.0 { brings * years / cost } else { 0.0 };
                 (thought.now, thought.new, thought.brings, thought.cost, thought.end) = (case.now, new, brings, cost, EndOfIt::BringsTooLittle);
@@ -317,10 +319,11 @@ impl Building {
         near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         for (_, other) in &near {
             let (Some(to), Some(case)) = (End::of(look, *other), traffic::case(look, &self.traffic, town, *other)) else { continue };
-            let hops = self.hops(look, here, to, &near, &case);
-            pencil(to, case, &hops);
+            let on = via(look, here, to, &near);
+            let hops = self.hops(look, here, to, &on, &case);
+            pencil(to, case, &on, &hops);
         }
-        for (to, case) in self.pits(look, here) { pencil(to, case, &[]); }
+        for (to, case) in self.pits(look, here) { pencil(to, case, &[], &[]); }
 
         // Whoever listens hears how far each of them got, and what it was held against last.
         let mut end = |i: &Idea, how: EndOfIt, sums: Option<[f64; 3]>, walked: Option<Day>| if let Some(t) = told.as_mut().and_then(|t| t.get_mut(i.thought)) {
@@ -390,7 +393,7 @@ impl Building {
             let (cost, metres) = legs.iter().fold((0.0, 0.0), |(c, m), l| (c + l.cost, m + l.line.length_m));
             // What stands at its ends is no part of what a metre comes to: with the pencil that is reckoned by itself.
             let built_in = |l: &Leg| if matches!(payer, Payer::Company) { company::builds_in(look, l.towns) } else { town };
-            let at_ends: f64 = legs.iter().map(|l| begin::at_its_ends(look, built_in(l), &l.also)).sum();
+            let at_ends: f64 = legs.iter().map(|l| begin::at_its_ends(look, built_in(l), l.also.iter().filter(|a| a.end.is_some()))).sum();
             let (all, long) = learnt.iter().fold((cost - at_ends, metres), |(c, m), l| (c + l.0, m + l.1));
             let cubes = if long > 0.0 { ((all / long - metre) / ways::LinePrices::fill(&seen).max(1e-9)).max(0.0) } else { 0.0 };
             let keeps = legs.iter().map(|l| l.upkeep).sum::<f64>() / cost.max(1.0);
@@ -399,6 +402,8 @@ impl Building {
                 end(idea, why, Some([idea.score * idea.cost / years, idea.cost, bears]), None);
                 continue;
             }
+            // Where one piece ends and the next begins there is one station, and both have it on their bill.
+            let cost = cost - legs.iter().skip(1).map(|l| begin::at_its_ends(look, built_in(l), l.also.iter().filter(|a| a.end == Some(0)))).sum::<f64>();
 
             // The pieces follow one another, but the first earns while the next is built.
             let weeks = legs.iter().map(|l| l.weeks).fold(0.0, f64::max);
@@ -584,10 +589,9 @@ impl Building {
 
     /// The towns that a line to another would come by, and what goes from each to the next and no
     /// further, over how many kilometres. None where nobody lives on the way.
-    fn hops(&self, look: &Look, here: End, to: End, near: &[(f64, TownId)], whole: &Case) -> Vec<(f64, Case)> {
-        let on = via(look, here, to, near);
+    fn hops(&self, look: &Look, here: End, to: End, on: &[End], whole: &Case) -> Vec<(f64, Case)> {
         if on.is_empty() { return Vec::new(); }
-        let stops: Vec<End> = std::iter::once(here).chain(on).chain([to]).collect();
+        let stops: Vec<End> = std::iter::once(here).chain(on.iter().copied()).chain([to]).collect();
         let winds = look.given(&given::WINDS);
         stops
             .windows(2)
@@ -596,9 +600,9 @@ impl Building {
             .collect()
     }
 
-    /// Stations or basins at both ends, by the pencil. None at an end where there is one already, nor at the gate of a works ([`Building::stop`]).
-    fn rough_ends(&self, look: &Look, town: TownId, kind: &WayKind, t: &Takings, ends: [End; 2]) -> f64 {
-        let new = ends.iter().filter(|e| e.works.is_none() && self.stops_in(e.town, kind.medium).next().is_none()).count() as f64;
+    /// Stations or basins wherever it stops, by the pencil. None where there is one already, nor at the gate of a works ([`Building::stop`]).
+    fn rough_ends(&self, look: &Look, town: TownId, kind: &WayKind, t: &Takings, stops: &[End]) -> f64 {
+        let new = stops.iter().filter(|e| e.works.is_none() && self.stops_in(e.town, kind.medium).next().is_none()).count() as f64;
         ends_of(look, kind, t.tonnes, t.people)
             .into_iter()
             .filter_map(|(b, size, _)| cost::build(look, town, b, size))
@@ -1005,7 +1009,7 @@ impl Building {
             let t = traffic::takings(look, &case, new, km, &loads);
             let brings = if matches!(payer, Payer::State) { t.saves } else { t.tolls };
             let seen = cost::Prices::new(*look, towns[0]).unasked();
-            let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t, ends);
+            let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t, &ends);
             Some(brings * maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS)) / cost.max(1e-9))
         };
         sum().filter(|s| s.is_finite()).unwrap_or(0.0)
