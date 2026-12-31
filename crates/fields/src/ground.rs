@@ -454,16 +454,16 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         f.woods[k] = woods;
         parts.push((k, part));
         let old = f.farms[i].clone();
-        let dug = if all > 0.0 { farmed(book) / all } else { part };
+        let ditches = if all > 0.0 { farmed(book) / all } else { part };
         f.farms[k] = Farm {
             key: t.key,
             gone: false,
             area_ha: (t.area_m2 as f64 / M2) as f32,
-            drained: old.drained * dug,
-            watered: old.watered * dug,
-            stepped: old.stepped * dug,
-            piped: old.piped * dug,
-            pumped: old.pumped * dug,
+            drained: old.drained * ditches,
+            watered: old.watered * ditches,
+            stepped: old.stepped * ditches,
+            piped: old.piped * ditches,
+            pumped: old.pumped * ditches,
             stumps: old.stumps * part,
             digging: false,
             feeds: old.feeds.map(|x| x * part),
