@@ -224,7 +224,9 @@ impl Towns {
     pub(crate) fn raise(&mut self, look: &Look, today: &Today, site: Site, tray: &mut Tray) -> TownId {
         let land = look.land;
         let v = &self.villages[site.village];
-        let (at, name, times, lanes, people) = (v.at, v.name.clone(), v.raised, v.streets.clone(), v.people);
+        let (at, name, times, people) = (v.at, v.name.clone(), v.raised, v.people);
+        // One that has grown over since the town was last looked at is no street for the market.
+        let lanes: Vec<StreetId> = v.streets.iter().copied().filter(|s| land.streets.get(*s).is_some_and(|s| s.gone.is_none())).collect();
         let mut key = crate::first::key_of_town(land, at);
         // A second market at the same place is another town.
         if times > 0 { key = key.and(times as u64); }
