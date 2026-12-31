@@ -10,11 +10,11 @@ pub trait Id: Copy + Ord + Send + Sync + 'static {
     fn index(self) -> usize;
 }
 
+// Kept as the bare number, and it says its name while it is written: by that [`crate::leaves::names`] finds everybody whom a list holds. Not `transparent`, which would keep the name back.
 macro_rules! ids {
     ($($(#[$m:meta])* $name:ident),* $(,)?) => { $(
         $(#[$m])*
         #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
-        #[serde(transparent)]
         pub struct $name(pub u32);
         impl Id for $name {
             #[inline] fn new(index: usize) -> Self { Self(index as u32) }
@@ -110,4 +110,42 @@ pub enum Party {
     Project(ProjectId),
     /// The player. What a player makes from nothing is entered against this name.
     Hand,
+}
+
+/// Whoever or whatever can come to an end while its number goes on standing in somebody's list.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Name {
+    Party(Party),
+    Town(TownId),
+    Village(VillageId),
+    /// Cut in two it is no more, and its pieces are.
+    Tract(TractId),
+    Site(SiteId),
+    Street(StreetId),
+    Link(LinkId),
+}
+
+impl Name {
+    /// By what the id says of itself while it is written, and the kind of party that stands round it, if one does.
+    pub(crate) fn of(id: &str, party: Option<&str>, n: u32) -> Option<Name> {
+        Some(match id {
+            "TownId" => match party {
+                Some("Farms") => Name::Party(Party::Farms(TownId(n))),
+                Some(_) => Name::Party(Party::Council(TownId(n))),
+                None => Name::Town(TownId(n)),
+            },
+            "GroupId" => Name::Party(Party::Group(GroupId(n))),
+            "WorksId" => Name::Party(Party::Works(WorksId(n))),
+            "FirmId" => Name::Party(Party::Firm(FirmId(n))),
+            "MerchantId" => Name::Party(Party::Merchant(MerchantId(n))),
+            "BankId" => Name::Party(Party::Bank(BankId(n))),
+            "ProjectId" => Name::Party(Party::Project(ProjectId(n))),
+            "VillageId" => Name::Village(VillageId(n)),
+            "TractId" => Name::Tract(TractId(n)),
+            "SiteId" => Name::Site(SiteId(n)),
+            "StreetId" => Name::Street(StreetId(n)),
+            "LinkId" => Name::Link(LinkId(n)),
+            _ => return None,
+        })
+    }
 }

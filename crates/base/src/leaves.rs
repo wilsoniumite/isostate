@@ -6,8 +6,12 @@
 //! it is a **leaf** and has a path: `books.deals.rows[812].owed.0`. Two things are laid side
 //! by side leaf by leaf, and the first that differ are told with their paths.
 //!
+//! The same walk finds everybody and every place that is named in a thing, with the list in which the name stands ([`names`]): nobody has to write down which lists
+//! he keeps, and nobody can forget one.
+//!
 //! For finding faults. Nothing in a game asks for it.
 
+use crate::ids::Name;
 use serde::ser::{self, Serialize};
 use std::fmt::{self, Display};
 
@@ -45,24 +49,54 @@ pub fn differences<T: Serialize>(one: &T, other: &T, most: usize) -> Differences
     Differences { leaves: apart.len(), first }
 }
 
+/// Where a name stands.
+#[derive(Clone, Copy)]
+pub struct Place<'a>(&'a [Step]);
+
+impl Place<'_> {
+    /// The list: the fields that lead to it, without saying in which row. What stands as the key of a map ends in `[key]`.
+    pub fn list(&self) -> String {
+        let mut out = String::new();
+        for step in self.0 {
+            match step {
+                Step::Field(name) => { if !out.is_empty() { out.push('.'); } out.push_str(name); }
+                Step::Key(_) => out.push_str("[key]"),
+                Step::Row(_) => {}
+            }
+        }
+        out
+    }
+    /// And the very row.
+    pub fn row(&self) -> String { path_of(self.0) }
+}
+
+/// Everybody and every place that is named in a thing, as it is written when it is kept. What is not kept (`#[serde(skip)]`) is not gone through: it is made again from
+/// the rest whenever a game is fetched, so it names nobody whom the rest does not name.
+pub fn names<T: Serialize>(thing: &T, each: &mut dyn FnMut(Place, Name)) {
+    let mut walk = Walk { path: Vec::new(), at: 0, what: What::Names { each, party: None, id: None } };
+    let _ = thing.serialize(&mut walk);
+}
+
 /// A number for every leaf, in order.
 fn marks<T: Serialize>(thing: &T) -> Vec<u64> {
     let mut walk = Walk { path: Vec::new(), at: 0, what: What::Marks(Vec::new()) };
     // Only a leaf can fail, and none does.
     let _ = thing.serialize(&mut walk);
-    match walk.what { What::Marks(marks) => marks, What::Told { .. } => Vec::new() }
+    match walk.what { What::Marks(marks) => marks, _ => Vec::new() }
 }
 
 /// The paths of some leaves and what stands there, by their number, which must rise.
 fn told<T: Serialize>(thing: &T, wanted: &[usize]) -> Vec<(String, String)> {
     let mut walk = Walk { path: Vec::new(), at: 0, what: What::Told { wanted, out: Vec::new() } };
     let _ = thing.serialize(&mut walk);
-    match walk.what { What::Told { out, .. } => out, What::Marks(_) => Vec::new() }
+    match walk.what { What::Told { out, .. } => out, _ => Vec::new() }
 }
 
 enum What<'a> {
     Marks(Vec<u64>),
     Told { wanted: &'a [usize], out: Vec<(String, String)> },
+    /// The kind of party in which we are, and the kind of id whose number comes next.
+    Names { each: &'a mut dyn FnMut(Place, Name), party: Option<&'static str>, id: Option<&'static str> },
 }
 
 #[derive(Clone, Copy)]
@@ -72,24 +106,27 @@ struct Walk<'a> { path: Vec<Step>, at: usize, what: What<'a> }
 
 type Way = Result<(), fmt::Error>;
 
+fn path_of(steps: &[Step]) -> String {
+    let mut path = String::new();
+    for step in steps {
+        match step {
+            Step::Field(name) if path.is_empty() => path.push_str(name),
+            Step::Field(name) => { path.push('.'); path.push_str(name); }
+            Step::Row(n) => path.push_str(&format!("[{n}]")),
+            Step::Key(n) => path.push_str(&format!("[key {n}]")),
+        }
+    }
+    path
+}
+
 impl Walk<'_> {
     fn leaf(&mut self, bits: u64, text: impl FnOnce() -> String) -> Way {
         match &mut self.what {
             What::Marks(marks) => marks.push(bits),
             What::Told { wanted, out } => {
-                if wanted.get(out.len()) == Some(&self.at) {
-                    let mut path = String::new();
-                    for step in &self.path {
-                        match step {
-                            Step::Field(name) if path.is_empty() => path.push_str(name),
-                            Step::Field(name) => { path.push('.'); path.push_str(name); }
-                            Step::Row(n) => path.push_str(&format!("[{n}]")),
-                            Step::Key(n) => path.push_str(&format!("[key {n}]")),
-                        }
-                    }
-                    out.push((path, text()));
-                }
+                if wanted.get(out.len()) == Some(&self.at) { out.push((path_of(&self.path), text())); }
             }
+            What::Names { each, party, id } => if let Some(name) = id.take().and_then(|id| Name::of(id, *party, bits as u32)) { each(Place(&self.path), name); },
         }
         self.at += 1;
         Ok(())
@@ -160,8 +197,20 @@ impl<'w, 'a> ser::Serializer for &'w mut Walk<'a> {
     fn serialize_unit(self) -> Way { Ok(()) }
     fn serialize_unit_struct(self, _: &'static str) -> Way { Ok(()) }
     fn serialize_unit_variant(self, _: &'static str, n: u32, name: &'static str) -> Way { self.leaf(n as u64, || name.to_string()) }
-    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, _: &'static str, thing: &T) -> Way { thing.serialize(self) }
-    fn serialize_newtype_variant<T: Serialize + ?Sized>(self, _: &'static str, n: u32, name: &'static str, thing: &T) -> Way {
+    fn serialize_newtype_struct<T: Serialize + ?Sized>(self, of: &'static str, thing: &T) -> Way {
+        if let What::Names { id, .. } = &mut self.what { *id = Some(of); }
+        let way = thing.serialize(&mut *self);
+        if let What::Names { id, .. } = &mut self.what { *id = None; }
+        way
+    }
+    fn serialize_newtype_variant<T: Serialize + ?Sized>(self, of: &'static str, n: u32, name: &'static str, thing: &T) -> Way {
+        if of == "Party" && matches!(self.what, What::Names { .. }) {
+            // Whoever it is stands in this place, and not in one within it.
+            if let What::Names { party, .. } = &mut self.what { *party = Some(name); }
+            let way = thing.serialize(&mut *self);
+            if let What::Names { party, .. } = &mut self.what { *party = None; }
+            return way;
+        }
         self.leaf(n as u64, || name.to_string())?;
         self.within(Step::Field(name), thing)
     }
@@ -233,4 +282,42 @@ impl ser::SerializeStructVariant for Inside<'_, '_> {
     type Error = fmt::Error;
     fn serialize_field<T: Serialize + ?Sized>(&mut self, name: &'static str, thing: &T) -> Way { self.walk.within(Step::Field(name), thing) }
     fn end(self) -> Way { self.over() }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::*;
+    use serde::Serialize;
+    use std::collections::BTreeMap;
+
+    #[derive(Serialize)]
+    enum What { Nothing, For(Party), Street { street: StreetId, m: f32 } }
+
+    #[derive(Serialize)]
+    struct Memory { houses: Vec<(Party, u32)>, by: BTreeMap<TownId, Option<GroupId>>, what: [What; 3], recipe: RecipeId }
+
+    /// Everybody is found with the list in which he stands, whatever stands round him, and no number that names nobody.
+    #[test]
+    fn whoever_is_named_is_found() {
+        let memory = Memory {
+            houses: vec![(Party::State, 3), (Party::Farms(TownId(4)), 5)],
+            by: BTreeMap::from([(TownId(6), None), (TownId(7), Some(GroupId(8)))]),
+            what: [What::For(Party::Works(WorksId(9))), What::Nothing, What::Street { street: StreetId(10), m: 11.0 }],
+            recipe: RecipeId(12),
+        };
+        let mut found = Vec::new();
+        names(&memory, &mut |place, name| found.push((place.list(), place.row(), name)));
+        let of = |list: &str, row: &str, name| (list.to_string(), row.to_string(), name);
+        assert_eq!(found, [
+            of("houses", "houses[1][0]", Name::Party(Party::Farms(TownId(4)))),
+            of("by[key]", "by[key 0]", Name::Town(TownId(6))),
+            of("by[key]", "by[key 1]", Name::Town(TownId(7))),
+            of("by", "by[1]", Name::Party(Party::Group(GroupId(8)))),
+            of("what.For", "what[0].For", Name::Party(Party::Works(WorksId(9)))),
+            of("what.Street.street", "what[2].Street.street", Name::Street(StreetId(10))),
+        ]);
+        // An id is kept as its bare number.
+        assert_eq!(keep::to_bytes(&TownId(300)), keep::to_bytes(&300u32));
+    }
 }

@@ -507,6 +507,7 @@ impl Part for Building {
 
     fn check(&self, look: &Look) -> Vec<String> { self.faults(look) }
 
+    fn names(&self, each: &mut dyn FnMut(&str, &dyn Fn() -> String, Name)) { board::names_in(self, each) }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }

@@ -13,6 +13,7 @@ mod coin;
 mod compare;
 mod counted;
 mod counts;
+mod dead;
 mod dear;
 mod dearth;
 mod earlier;
@@ -104,6 +105,7 @@ static COMMANDS: &[Command] = &[
     planet::READY,
     run::RUN,
     rows::ROWS,
+    dead::DEAD,
     run::CHECK,
     morning::MORNING,
     purse::PURSE,
