@@ -130,14 +130,17 @@ impl Towns {
         }
     }
 
-    /// The town that a town's land went to, if it has ended.
+    /// Itself, or if it has ended the town where its people go to market today: they live in a village again. The board says the same of it tomorrow ([`board::now`]).
     pub(crate) fn standing(&self, town: TownId) -> Option<TownId> {
-        let mut id = town;
-        loop {
-            let t = self.towns.get(id)?;
-            if t.stands() { return Some(id); }
-            id = t.into?;
-        }
+        let old = self.towns.get(town)?;
+        if old.stands() { return Some(town); }
+        let market = self.villages.get(old.village).and_then(|v| self.sells.get(v.tract).copied().flatten());
+        let stands = |t: &TownId| self.towns.get(*t).is_some_and(|t| t.stands());
+        market.filter(stands).or_else(|| self.nearest(old.at, town))
+    }
+    /// The nearest that stands, but for one.
+    fn nearest(&self, at: Spot, not: TownId) -> Option<TownId> {
+        self.towns.iter().filter(|(o, t)| *o != not && t.stands()).min_by(|a, b| a.1.at.far(at).total_cmp(&b.1.at.far(at)).then(a.0.cmp(&b.0))).map(|x| x.0)
     }
 
     /// A street has come about that was asked for in the name of a town. Gives the town it
@@ -311,7 +314,7 @@ impl Towns {
     /// and the town is a village of one of them, under the name it always had.
     pub(crate) fn end(&mut self, look: &Look, id: TownId, why: Said, tray: &mut Tray) {
         let (at, what, village) = (self.towns[id].at, self.towns[id].what, self.towns[id].village);
-        let nearest = self.towns.iter().filter(|(o, t)| *o != id && t.stands()).min_by(|a, b| a.1.at.far(at).total_cmp(&b.1.at.far(at)).then(a.0.cmp(&b.0))).map(|x| x.0);
+        let nearest = self.nearest(at, id);
         let own = look.land.tract_at(at);
         let next = |me: &Towns, tract: TractId| {
             let r = ground::reach(look, tract)?;

@@ -394,7 +394,7 @@ impl State {
         let from = Party::Council(town);
         c.hall.posts.all_go(|act| tray.book(from, NO_ANSWER, act));
         // Where there is no council at all, the government has it.
-        let (to, home) = match (into.and_then(|i| order::next_council(self, look, i, f64::INFINITY)), self.hall.town) {
+        let (to, home) = match (into.filter(|i| self.councils.get(*i).is_some_and(|c| c.stands)).or_else(|| look.board.next_town(town, |t| self.councils.get(t).is_some_and(|c| c.stands))), self.hall.town) {
             (Some(into), _) => (Party::Council(into), into),
             (None, Some(seat)) if self.hall.purse.is_some() => (Party::State, seat),
             _ => return,

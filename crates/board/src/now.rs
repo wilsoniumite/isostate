@@ -9,8 +9,8 @@
 //! | a works | its firm |
 //! | a building site | whoever had it built |
 //! | a bank | the bank that took it over |
-//! | the farms of a town, and the town | the nearest town that is still there |
-//! | the council of a town that has ended | that of the nearest town that has one |
+//! | the farms of a town, and the town | the town in whose market the village sells that it has become; where that sells nowhere, the nearest |
+//! | the council of a town that has ended | that of the same town, or where it has none that of the nearest that has one |
 //! | a merchant house, a carrier, a firm, a company | nobody |
 //! | a way | what took its place ([`Ways::now`]); cut in two it keeps its name, and the second half is new |
 //! | a piece of land that was cut | its pieces ([`Land::pieces`]); whoever can have only one of them has the largest |
@@ -67,8 +67,13 @@ impl Board {
     pub fn has_council(&self, town: TownId, has_purse: &dyn Fn(Party) -> bool) -> bool {
         self.towns.get(town).is_some_and(|t| t.gone.is_none()) && self.councils.get(town).is_some_and(|c| c.stands) && has_purse(Party::Council(town))
     }
-    /// The town to which most goes that has belonged to one that ended: the nearest of those that will do.
-    pub fn next_town(&self, town: TownId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> { self.nearest_town(self.towns.get(town)?.middle, |t| t != town && will_do(t)) }
+    /// The town to which most goes that has belonged to one that ended: where its people, who live in a village again, go to market today, if that will do; else the nearest that does.
+    pub fn next_town(&self, town: TownId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
+        let at = self.towns.get(town)?.middle;
+        let will_do = |t: TownId| t != town && will_do(t);
+        let market = self.villages.iter().find(|(_, v)| v.at == at).and_then(|(_, v)| v.town);
+        market.filter(|t| self.towns.get(*t).is_some_and(|t| t.gone.is_none()) && will_do(*t)).or_else(|| self.nearest_town(at, will_do))
+    }
     /// Of the towns that stand and will do the nearest as the crow flies.
     pub fn nearest_town(&self, at: Spot, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
         self.towns_alive().filter(|(t, _)| will_do(*t)).min_by(|a, b| a.1.middle.far(at).total_cmp(&b.1.middle.far(at)).then(a.0.cmp(&b.0))).map(|t| t.0)
