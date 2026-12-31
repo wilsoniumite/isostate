@@ -224,6 +224,8 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     w.posts[p].bidding = false;
                     w.posts[p].vain = 0;
                 }
+                // The gate was shut on the morning of the day on which they were hired. They stood in its pay until it next sat down with its books, for up to 38 days.
+                if w.is_cold() && w.stands() { market_day::let_all_go(id, w, tray); }
             }
             // For a promise of others that he passed on he owes nothing.
             Ware::Loan(_) => w.loans.extend(t.deal.filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. }))),

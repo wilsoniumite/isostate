@@ -262,6 +262,8 @@ fn clear_out(id: WorksId, w: &mut Workplace, walls: Vec<Walls>, look: &Look, tra
     }
     w.mends.clear();
     w.walls = walls;
+    // It needs nothing for a trade that is over.
+    week::set_out(w, look);
 }
 
 impl Works {
@@ -368,8 +370,8 @@ impl Works {
         week::set_out(w, look);
     }
 
-    /// The fires go out. Everybody goes home, what is on the shelves is sold off, and the
-    /// walls stand there for whoever wants them.
+    /// The fires go out. Everybody goes home, nothing more is bought or mended and what is on the shelves is sold off; its first coin is kept for nothing any more, and the walls stand there
+    /// for whoever wants them.
     pub(crate) fn close(&mut self, id: WorksId, why: Said, look: &Look, tray: &mut Tray) { self.goes_cold(id, why, false, look, tray) }
 
     fn goes_cold(&mut self, id: WorksId, why: Said, by_hand: bool, look: &Look, tray: &mut Tray) {
@@ -388,6 +390,7 @@ impl Works {
         // Its first coin was there to begin with. Now it is for its lenders and its owners, and whoever lights it again brings his own.
         w.lean = None;
         crate::market_day::let_all_go(id, w, tray);
+        week::set_out(w, look);
         let firm = w.firm;
         if !w.small {
             tray.tell(Happening {
