@@ -389,8 +389,8 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
             let first = w.site.replace(site).is_none();
             if let Some(s) = look.land.sites.get(site) { w.at = s.gate; }
             // It was planned for the spot that was thought of. The builders may have had to go a little further, and the ore is
-            // as deep as it is there.
-            if first && let Some(l) = w.lode.filter(|l| l.dug_t <= 0.0) { w.lode = mine::next_ore(look, l.bed, w.at, gone.near(look, l.bed, w.at)).map(|now| Working { open: l.open, ..now }).or(w.lode); }
+            // as deep as it is there. So it is for one that lost its old ground while they were at work.
+            if first && let Some(l) = w.lode.filter(|l| l.dug_t <= 0.0 || w.lines.is_empty()) { w.lode = mine::next_ore(look, l.bed, w.at, gone.near(look, l.bed, w.at)).map(|now| Working { open: l.open, ..now }).or(w.lode); }
         }
     }
     if let Some(bed) = lode

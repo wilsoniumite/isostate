@@ -33,11 +33,10 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         return;
     }
     if w.site.is_some_and(|s| look.land.sites.get(s).is_none_or(|x| x.gone.is_some())) {
-        // Somebody bought the ground from under it, or the law did.
+        // Somebody bought the ground from under it, or the law did. What a mine has dug there is gone all the same ([`mine::Workings`]).
         w.site = None;
         w.lines.clear();
         w.mends.clear();
-        w.lode = None;
         w.for_sale = None;
         w.change(WorksState::Cold, look.day);
     }
@@ -156,9 +155,9 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
     week::count(w, look);
 }
 
-/// Whoever holds the ground above a mine has a share of what it sells.
+/// Whoever holds the ground above a mine has a share of what it sells, as long as there is a pit.
 fn landlord(id: WorksId, w: &mut Workplace, purse: PurseId, look: &Look, tray: &mut Tray) {
-    let Some(bed) = w.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)).filter(|_| w.accounts.year.sales > 0.0) else { return };
+    let Some(bed) = w.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)).filter(|_| w.accounts.year.sales > 0.0 && !w.lines.is_empty()) else { return };
     let who = Party::Works(id);
     let share = w.accounts.year.sales / 12.0 * cost::royalty(look, bed.bed.ore);
     let Some(tract) = look.land.tract_at(w.at).and_then(|t| look.land.tracts.get(t)) else { return };
