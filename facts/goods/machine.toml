@@ -3343,6 +3343,7 @@ key = "spinning_jenny"
 good = "spinning_jenny"
 task = "tending"
 at = ["spinner"]
+of = ["wool_yarn", "linen_yarn", "cotton_yarn", "yarn"]
 share = 0.45
 does_hours = 14
 minding = { tending = 1.6 }
@@ -3357,6 +3358,7 @@ key = "water_frame"
 good = "water_frame"
 task = "tending"
 at = ["spinner"]
+of = ["wool_yarn", "linen_yarn", "cotton_yarn", "yarn"]
 share = 0.8
 does_hours = 110
 minding = { tending = 2.2 }
@@ -3372,6 +3374,7 @@ key = "spinning_mule"
 good = "machinery"
 task = "tending"
 at = ["spinner"]
+of = ["wool_yarn", "linen_yarn", "cotton_yarn", "yarn"]
 share = 0.9
 does_hours = 250
 minding = { tending = 2 }
@@ -3387,6 +3390,7 @@ key = "self_acting_mule"
 good = "machinery"
 task = "tending"
 at = ["spinner"]
+of = ["wool_yarn", "linen_yarn", "cotton_yarn", "yarn"]
 share = 0.94
 does_hours = 300
 minding = { tending = 1 }
@@ -3402,6 +3406,7 @@ key = "ring_frame"
 good = "machinery"
 task = "tending"
 at = ["spinner"]
+of = ["wool_yarn", "linen_yarn", "cotton_yarn", "yarn"]
 share = 0.98
 does_hours = 420
 minding = { tending = 0.35 }
