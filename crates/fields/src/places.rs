@@ -30,7 +30,6 @@ pub struct Places {
 /// A town is given up, and tomorrow all that its farms had promised is a promise of those of another.
 /// Which of them those were has to be known when it is told who went where.
 pub(crate) fn leave(f: &mut Fields, look: &Look, town: TownId) {
-    f.left.retain(|l| look.day - l.0 < 7);
     f.left.extend(look.books.owes(Party::Farms(town)).into_iter().filter_map(|id| {
         let d = look.books.deal(id);
         let Party::Group(g) = d.to else { return None };
@@ -50,6 +49,8 @@ pub(crate) fn come(f: &mut Fields, look: &Look, from: GroupId, to: GroupId, town
 /// Once both have a purse in the new town the promises are parted. On the morning after, those who
 /// have a part of their wage in corn go on having it.
 pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
+    // Within a week it is told who went where.
+    f.left.retain(|l| look.day - l.0 < 7);
     // Less than one hand gives in a day is no place.
     let whole = cost::usual_day(look.givens, look.board);
     // Villages of one town may go to two others on one evening. What the first have taken of a place is gone, though the books say so only tomorrow.

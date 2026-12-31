@@ -337,8 +337,11 @@ impl Fields {
         // market on the very day it was given up. Whoever would have it otherwise says so tomorrow.
         for (tract, to) in moves { ground::district(self, look, tract, to, gone, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
+        let mut old = std::mem::take(&mut self.towns[town.index()].small);
         if let Some(to) = heir {
             if let Some(new) = self.towns.get_mut(to.index()) {
+                // What nobody took along who farms a hectare.
+                held::hand_over(&mut old, &mut new.small, 1.0, look.day);
                 new.in_corn.joins(&in_corn);
                 yards::joins(new, yards);
             }

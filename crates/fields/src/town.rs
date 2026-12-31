@@ -663,7 +663,9 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
 pub(crate) fn barns(f: &mut Fields, look: &Look, days: Vec<TownDay>, tray: &mut Tray) {
     let Fields { towns, lay, .. } = f;
     let lay = &*lay;
-    let trays: Vec<Tray> = towns.par_iter_mut().zip(days).enumerate().map(|(t, (tf, d))| barn(look, lay, TownId(t as u32), tf, d)).collect();
+    // Of a town that is no more nobody goes out. For good its people had gone on shooting as much game and felling as much wood every day as on its last one, though neither was taken out
+    // of any wood, and it was carried into lofts where nobody lived.
+    let trays: Vec<Tray> = towns.par_iter_mut().zip(days).enumerate().map(|(t, (tf, d))| if tf.alive { barn(look, lay, TownId(t as u32), tf, d) } else { Tray::new() }).collect();
     for t in trays { tray.join(t); }
 }
 
