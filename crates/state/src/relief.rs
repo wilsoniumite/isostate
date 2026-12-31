@@ -67,7 +67,9 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)).filter(|w| turns.get(w.town.index()) == Some(&true)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
             let Some(purse) = crate::visits::pays_from(look, id) else { continue };
-            works[w.town.index()].push(Pays { purse, worth: site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64(), spare: look.books.can_pay(purse).to_f64() });
+            let (here, worth) = (&mut works[w.town.index()], site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64());
+            // For all that a firm has in this town it has one purse, and what lies there is counted once.
+            match here.last_mut().filter(|p| p.purse == purse) { Some(p) => p.worth += worth, None => here.push(Pays { purse, worth, spare: look.books.can_pay(purse).to_f64() }) }
         }
     }
     let on_table = cost::eaten_at_home(look.facts);
