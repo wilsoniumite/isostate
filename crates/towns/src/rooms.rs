@@ -84,7 +84,9 @@ pub(crate) fn enter(me: &mut Towns, look: &Look) {
         let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = &look.books.deal(f.deal).terms else { continue };
         // The book counts whole rooms; what was traded says how many when it does not.
         let rooms = if (*rooms as f32 - f.rooms).abs() < 1.0 { *rooms as f32 } else { f.rooms };
-        if let Some(t) = me.towns.get_mut(f.town) { t.lets.push(Let { deal: f.deal, street: *street, rooms, shop: f.shop }); }
+        // A street may have come under another town on the very day, and its leases go with it.
+        let town = me.streets.get(*street).and_then(|a| a.as_ref()).map_or(f.town, |a| a.town);
+        if let Some(t) = me.towns.get_mut(town) { t.lets.push(Let { deal: f.deal, street: *street, rooms, shop: f.shop }); }
     }
 }
 
