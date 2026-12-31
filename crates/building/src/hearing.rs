@@ -205,6 +205,16 @@ impl Building {
     pub(crate) fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
         for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
+        // And what is built for one who is no more and in whose place nobody goes on is given up. So is what was to be added to a works that has been torn down. A council that can
+        // pay for nobody today may sit again next year, as long as there is its town.
+        let nobody = |who: Party| match who {
+            Party::Council(town) => look.town_now(town).is_none(),
+            Party::Works(_) => look.board.gone_since(who).is_some(),
+            _ => who != Party::Nobody && look.who_now(who).is_none(),
+        };
+        for n in 0..self.live.len() { if self.live[n].over.is_none() && nobody(self.live[n].plan.for_whom) { self.wake(n).over = Some(Over::GivenUp(Said::new("building.why.owner_gone"))); } }
+        // What is left standing is whose the ground is.
+        for r in self.ruins.iter_mut().filter(|r| nobody(r.holder)) { r.holder = r.site.and_then(|s| look.land.sites.get(s)).map_or(Party::Nobody, |s| s.holder); }
         for m in &mut self.menders { m.follow_owners(look, tray); }
         for n in 0..self.live.len() {
             let plan = &self.live[n].plan;
