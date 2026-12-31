@@ -84,22 +84,15 @@ impl Banks {
         self.banks.iter().find(|(_, b)| b.town == town && b.gone.is_none() && b.door != Door::Shut).map(|b| b.0)
     }
 
-    /// A town that has nobody who writes papers gets an attorney. He is there for those on the land as well.
-    pub(crate) fn an_attorney_for(&mut self, look: &Look, town: TownId, tray: &mut Tray) {
-        if self.house_of(town).is_some() { return; }
-        let line = look.board.towns.get(town);
-        // The one who comes after a bank that failed is another man.
-        let before = self.banks.iter().filter(|(_, b)| b.town == town).count() as u64;
-        let key = line.map_or(key_of("town").and(town.0 as u64), |t| t.key).and(key_of("bank").0);
-        let id = self.banks.add(new_house(look, if before > 0 { key.and(before) } else { key }, town));
-        tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
-    }
-
-    /// Where the only house of a town has shut its doors somebody else hangs out his plate.
+    /// In a town that has nobody who writes papers an attorney hangs out his plate, for those on the land as well: in a new town, where
+    /// the only house has shut its doors, and where it went over to another by somebody's hand.
     pub(crate) fn fill_places(&mut self, look: &Look, tray: &mut Tray) {
-        let without: Vec<TownId> = self.banks.rows().iter().filter(|b| b.door == Door::Shut && b.gone.is_none_or(|d| look.day - d < 60)).map(|b| b.town).collect();
-        for town in without {
-            if look.board.towns.get(town).is_some_and(|t| t.gone.is_none()) { self.an_attorney_for(look, town, tray); }
+        let without: Vec<(TownId, Key)> = look.board.towns_alive().filter(|(town, _)| self.house_of(*town).is_none()).map(|(town, t)| (town, t.key.and(key_of("bank").0))).collect();
+        for (town, key) in without {
+            // The one who comes after a bank that failed is another man.
+            let before = self.banks.iter().filter(|(_, b)| b.town == town).count() as u64;
+            let id = self.banks.add(new_house(look, if before > 0 { key.and(before) } else { key }, town));
+            tray.book(Party::Bank(id), 0, BookAct::Open { owner: Party::Bank(id), town });
         }
     }
 

@@ -237,7 +237,6 @@ impl Part for Banks {
         }
         for call in &done.calls {
             match call {
-                Call::TownFounded { town } => self.an_attorney_for(look, *town, tray),
                 Call::TownGone { town, into } => {
                     let gone: Vec<BankId> = self.banks.iter().filter(|(_, b)| b.town == *town && b.gone.is_none()).map(|b| b.0).collect();
                     for bank in gone {
