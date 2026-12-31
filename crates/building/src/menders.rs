@@ -294,12 +294,13 @@ impl Menders {
     /// stayed as they were. Where nobody goes on in his place nobody wants it any more.
     pub fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
         let gone = |o: &Order| look.board.gone_since(o.owner).is_some();
-        // What stood paid for on the first evening was nobody's in particular.
-        for o in self.orders.all.iter_mut().filter(|o| o.owner == Party::Nobody) { if let Minded::Houses(_, whose) = &mut o.what { *whose = look.last_of(*whose); } }
-        let Some(purse) = self.purse.filter(|_| self.orders.iter().any(gone)) else { return };
+        // What stood paid for on the first evening was nobody's in particular, and still says whose houses it was for.
+        let paid_for = |o: &Order| o.owner == Party::Nobody && matches!(o.what, Minded::Houses(_, whose) if look.last_of(whose) != whose);
+        let Some(purse) = self.purse.filter(|_| self.orders.iter().any(|o| gone(o) || paid_for(o))) else { return };
         let town = self.town;
         let mut over = Vec::new();
         self.orders.change().retain_mut(|o| {
+            if paid_for(o) && let Minded::Houses(_, whose) = &mut o.what { *whose = look.last_of(*whose); }
             if !gone(o) { return true; }
             let was = o.owner;
             let Some((to, from)) = look.who_now(was).and_then(|to| Some((to, prices::purse_of(look.books, to, town)?))) else {
