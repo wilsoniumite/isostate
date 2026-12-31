@@ -18,30 +18,34 @@ use ways::Link;
 /// The town that lies nearest to each link. Found when a link is new, and looked at again
 /// once a year, a few each day, because towns come and go.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
-pub(crate) struct Minders { of: Table<LinkId, Option<TownId>> }
+pub(crate) struct Minders {
+    of: Table<LinkId, Option<TownId>>,
+    /// Roads whose town has ended since the last morning.
+    left: Vec<LinkId>,
+}
 
-fn nearest(look: &Look, link: LinkId, will_do: impl Fn(TownId) -> bool) -> Option<TownId> {
+fn nearest(look: &Look, link: LinkId) -> Option<TownId> {
     let link = &look.ways.links[link];
-    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, will_do)
+    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, |_| true)
 }
 
 impl Minders {
-    /// The roads of a town that has ended have no minder until each is asked for again, which is within the year
-    /// ([`Self::today`]), and until then nobody mends them.
-    ///
-    /// They are not handed to the nearest town on the day itself. Where the player ends two towns at once, or a town
-    /// ends on the day another does, last night's board still has the other one, so the first would hand its roads to a
-    /// town that is going too, and that one has had its turn already: 247 of 1250 roads then stood in the name of a town
-    /// that was gone a month before (`iso-run check --only dead`).
+    /// The roads of a town that has ended go to the next one on the morning after ([`Self::today`]), and do not wait for their
+    /// day in the year. Not at once: last night's board still has every other town that ends today, and the first of two would
+    /// hand its roads to the second after that one had handed over its own.
     pub fn town_ends(&mut self, town: TownId) {
-        for (_, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = None; }
+        for (id, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) {
+            *of = None;
+            self.left.push(id);
+        }
     }
 
     pub fn today(&mut self, look: &Look) {
-        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id, |_| true)); }
+        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id)); }
         let at = look.day.of_year() as usize;
-        for id in (at..self.of.len()).step_by(calendar::DAYS_IN_YEAR as usize).map(LinkId::new) {
-            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id, |_| true); }
+        let turn = (at..self.of.len()).step_by(calendar::DAYS_IN_YEAR as usize).map(LinkId::new);
+        for id in std::mem::take(&mut self.left).into_iter().chain(turn) {
+            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id); }
         }
     }
 
