@@ -58,7 +58,8 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
     if w.shelves[s].ask.0 <= 0 {
         // The first time: a little under what others get here, or cost and a margin.
         let cost = w.lines.iter().find(|l| l.main(look.facts) == good).map(|l| l.sum.full);
-        let first = expects(look, &w.mind, w.town, good, None).map(|p| p * (1.0 - w.mind.step.clamp(0.0, 0.5)));
+        let line = ware_line(look.board, w.town, w.shelves[s].ware);
+        let first = expects(look, &w.mind, w.town, good, None).map(|p| line.gets(Price::from_f64(p)).to_f64() * (1.0 - w.mind.step.clamp(0.0, 0.5)));
         let first = first.or(cost.map(|c| c * (1.0 + w.mind.margin.max(0.0)))).or(cost::to_have(look, w.town, good)).unwrap_or(0.0);
         w.shelves[s].ask = Price::from_f64(first);
     }
@@ -204,13 +205,13 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
         let over = f64::max(over, idle);
         if !raw && fair > 0.0 && shelf.ask.to_f64() > fair { shelf.ask = shelf.ask.times(maths::pow(fair / shelf.ask.to_f64(), mind.made.cost * over)); }
         shelf.ask = if raw {
-            let worth = mind.expects(&line.seen(), None).unwrap_or(shelf.ask);
+            let worth = mind.expects(&line.seen(), None).map_or(shelf.ask, |p| line.gets(p));
             // What a harvest cost is spent, and so it is no matter at the market. A pit is dug anew every week, and one that stands idle has coal to sell as a mill has flour. Without this pits dug less until the heap was right and
             // left the price where it was: in a town of 1843 twelve of them asked seven hundredths of a pound for coal that cost them three, dug a tenth of what they could, and the town went without a hundred thousand tonnes a month.
             let worth = if fair > 0.0 && worth.to_f64() > fair { worth.times(maths::pow(fair / worth.to_f64(), mind.made.cost * idle)) } else { worth };
             mind.of_the_day(worth, floor.max(Price(1)), has, likes)
         } else {
-            mind.next_among(shelf.ask, floor.max(Price(1)), has, likes, line.price, vain)
+            mind.next_among(shelf.ask, floor.max(Price(1)), has, likes, line.price.map(|p| line.gets(p)), vain)
         };
     }
     // What is only lying about goes to whoever gives what it is worth to keep it.
@@ -231,10 +232,10 @@ fn had_none(w: &mut Workplace, s: usize, look: &Look) {
     // What comes out of the ground has the price of the day, whoever asks it.
     if !shelf.made || shelf.ask.0 <= 0 || look.facts.find.raw[shelf.good] { return; }
     let line = ware_line(look.board, w.town, shelf.ware);
-    let (Some(would_give), vain) = (line.keenest().map(Price::from_f64), line.in_vain()) else { return };
+    let (Some(would_give), vain) = (line.keenest().map(|p| line.gets(Price::from_f64(p))), line.in_vain()) else { return };
     if vain <= 0.0 { return; }
     let weeks = w.cover_of(shelf.good, look);
-    let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price, vain);
+    let would = w.mind.next_among(shelf.ask, floor(w, shelf.good, look).max(Price(1)), 0.0, weeks, line.price.map(|p| line.gets(p)), vain);
     let ask = would.min(would_give).max(shelf.ask);
     // Nobody has seen another price on the door since there was something behind it.
     (w.shelves[s].ask, w.shelves[s].tag) = (ask, ask);

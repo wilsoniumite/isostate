@@ -11,6 +11,8 @@
 //! each measure sold, near or far, as on real nets. They know about how much that is from
 //! what passed in the last month, and ask so much more. When the market is over, what went
 //! through each stretch is known, the tolls are added up and shared out among the sellers.
+//! The line of the ware says how much of its price the toll was, so a well that goes by the
+//! price of the day does not ask for it a second time (`WareLine::gets`).
 //!
 //! **What the wire keeps** is lost, and every buyer gets less by the same share. What a
 //! buyer hears of is what arrived.
@@ -351,6 +353,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
             ware,
             Met {
                 price: meeting.price,
+                toll: stamp,
                 sold: sold[n].max(bought[n]),
                 offered: asks.iter().zip(&asks_in).filter(|(_, at)| **at == n).map(|(a, _)| a.amount).sum(),
                 next: meeting.next,
