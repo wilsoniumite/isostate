@@ -148,7 +148,9 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
     // What was his before is so much less.
     let works = matches!(to, Party::Group(g) if look.board.groups.get(g).is_some_and(|g| g.lives_on == LivesOn::Land));
     let mut left = sold;
-    match (why, by) {
+    // Whoever put it up may have moved in with others since then. They have his coin and his ground, and it goes off theirs.
+    let owner = match by { Party::Group(g) => Party::Group(look.board.heir_of(g).unwrap_or(g)), _ => by };
+    match (why, owner) {
         (Seller::Behind, Party::Group(g)) => {
             let old = tf.small.row(g);
             let ha = sold.min(old.owned);
@@ -166,7 +168,7 @@ pub(crate) fn sold(look: &Look, town: TownId, tf: &mut TownFarm, by: Party, to: 
             left -= into_hands(tf, to, works, sold);
         }
         _ => {
-            notary.less(look, by, m2);
+            notary.less(look, owner, m2);
             let his = into_hands(tf, to, works, sold);
             left -= his;
             tf.let_share = (tf.let_share - his / tf.farmed_ha.max(1.0)).max(0.0);
