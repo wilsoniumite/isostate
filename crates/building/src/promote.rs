@@ -827,7 +827,8 @@ impl Building {
             let plot = (0..LOOKS_AGAIN).find_map(|again| {
                 plots(again)
                     .into_iter()
-                    .filter(|(_, p)| elsewhere(p) && in_one_piece(p))
+                    // The goods yard beside the station and not on it: once both were planned on one spot, and a line whose own station stood in its way was given up.
+                    .filter(|(_, p)| elsewhere(p) && in_one_piece(p) && !out.iter().any(|a| a.plot.edge.overlaps(&p.edge)))
                     .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
                     .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
                     .map(|p| p.1)

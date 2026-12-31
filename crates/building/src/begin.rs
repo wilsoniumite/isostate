@@ -423,6 +423,8 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
     let beside = p.plan.plot.as_ref().map(|m| m.gate);
     let mut gates: [Option<Spot>; 2] = [None, None];
     let mut without: Vec<usize> = Vec::new();
+    // What has its place already: nothing of a line stands on another part of it.
+    let mut placed: Vec<Ring> = Vec::new();
     for (i, a) in p.also.iter_mut().enumerate() {
         if a.lake.is_some() { continue; }
         // The rails go to the first thing at an end. What else belongs to that end, a goods
@@ -436,15 +438,17 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             let mut all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
             // Nobody drives over a runway, wherever it comes to lie.
             if medium == Some(Medium::Air) { all.retain(|(_, p)| !promote::is_crossed(look, &p.edge)); }
+            all.retain(|(_, p)| !placed.iter().any(|r| r.overlaps(&p.edge)));
             let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
             match cheapest(if new.is_empty() { all } else { new }) {
                 Some(plot) => a.plot = plot,
                 // Room for the platforms and none for the goods yard: then without it, unless
                 // its old place is near enough.
-                None => if first.is_some_and(|gate| a.plot.gate.far(gate) > BESIDE_M) { without.push(i); },
+                None => if first.is_some_and(|gate| a.plot.gate.far(gate) > BESIDE_M) || placed.iter().any(|r| r.overlaps(&a.plot.edge)) { without.push(i); },
             }
         }
         if let Some(gate) = a.end.and_then(|e| gates.get_mut(e as usize)) { gate.get_or_insert(a.plot.gate); }
+        if !without.contains(&i) { placed.push(a.plot.edge.clone()); }
     }
     let mut i = 0;
     p.also.retain(|_| {

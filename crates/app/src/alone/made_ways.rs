@@ -555,10 +555,18 @@ fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 
     let Some((_, yard)) = yard else { return Err("there is no yard between the two nearest towns".to_string()) };
     let before = world.ways().links.len();
     let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from, via: vec![world.land().sites[yard].edge.middle()], to, offered: false }, off: false };
-    world.day(&[edit]).map_err(|why| format!("{why:?}"))?;
-    for _ in 0..12 { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
+    let mut said: Vec<String> = Vec::new();
+    for n in 0..13 {
+        let done = world.day(if n == 0 { std::slice::from_ref(&edit) } else { &[] }).map_err(|why| format!("{why:?}"))?;
+        said.extend(done.happenings.iter().map(|h| format!("{:?} {:?} because {:?}", h.what, h.said, h.because)));
+    }
     let new: Vec<LinkId> = world.ways().links.iter().skip(before).filter(|(_, l)| l.kind == kind && l.closed.is_none()).map(|l| l.0).collect();
-    if new.is_empty() { return Err("no railway came through the yard".to_string()); }
+    if new.is_empty() {
+        let s = &world.land().sites[yard];
+        let of_ways: Vec<&String> = said.iter().filter(|s| s.to_lowercase().contains("way") || s.contains("ByHand") || s.contains("line")).take(12).collect();
+        return Err(format!("no railway came through the yard: {:?} of {:.0} m2, {:.0} m from the straight line of {long:.0} m, gone since {:?}; still in hand: {:?}; told: {of_ways:?}", s.what, s.edge.area_m2(), straight.nearest(s.edge.middle()).map_or(0.0, |n| n.2), s.gone,
+            world.board().projects.iter().filter(|(_, p)| format!("{:?}", p.what).contains("Way")).map(|(id, p)| format!("P{} {:?} since {:?}", id.0, p.state, p.since)).collect::<Vec<_>>()));
+    }
     let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
     let stands = world.land().sites[yard].gone.is_none();
     if stands || theirs > 0.0 || own < all * 0.95 { return Err(format!("a railway through a yard: the yard stands {stands}; of {all:.0} m above ground {own:.0} are the line's, and on {theirs:.0} stands something else")); }
