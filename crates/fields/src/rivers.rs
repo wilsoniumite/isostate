@@ -253,7 +253,9 @@ impl Fields {
             l.rise_m = now;
             l.fresh_m = (now - l.peak_m).max(0.0);
             l.peak_m = l.peak_m.max(now);
-            l.held = l.peak_m <= keeps_out.get(l.reach.index()).copied().unwrap_or(0.0);
+            let held = std::mem::replace(&mut l.held, l.peak_m <= keeps_out.get(l.reach.index()).copied().unwrap_or(0.0));
+            // Behind a wall that has held so far everything was dry this morning, down to the lowest field.
+            if held && !l.held { l.fresh_m = l.peak_m; }
             if now < least * 0.5 { l.over = Some(look.day); }
         }
         for (i, now) in rise.iter().enumerate().filter(|(_, m)| **m >= least) {
