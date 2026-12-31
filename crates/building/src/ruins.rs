@@ -147,12 +147,14 @@ impl Building {
             let at = p.site().and_then(|s| look.land.sites.get(s)).map(|s| s.gate).or(along).or_else(|| look.board.towns.get(p.town).map(|t| t.middle)).unwrap_or_default();
             tray.ground(p.party(), tag::OTHER, GroundAct::Pile { place: HeapPlace::Ruin(p.id), at, town: Some(p.town), owner: p.plan.for_whom, goods: used });
         }
-        // Houses have no outline of their own: they stand along their street.
+        // Houses have no outline of their own: they stand along their street. And what was to be put up in the yard of a works that stands
+        // is nobody's to take on: that yard is the works', and once it was handed to the next founder of such a works with everybody in it.
         let row = matches!(p.plan.what, ProjectWhat::Homes { street: Some(_), .. });
-        if stands && (row || p.site().is_some()) {
+        let site = p.stakes.iter().filter(|s| !s.for_now && s.grows.is_none()).find_map(|s| s.site);
+        if stands && (row || site.is_some()) {
             self.ruins.push(Ruin {
                 project: p.id,
-                site: p.site(),
+                site,
                 what: p.plan.what.clone(),
                 town: p.town,
                 holder: p.plan.for_whom,
