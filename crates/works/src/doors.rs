@@ -545,10 +545,10 @@ impl Works {
     /// has no more to do with the ground under them: nobody pays rent for that but those who live there. Whoever built the works has lost it, and nothing is made there any more.
     ///
     /// Where a founder has bought it on the same day, or its own fire has been lit again, it is not for sale any more when that is heard. Then he has his coin back, and nobody builds flats in it.
-    pub(crate) fn walls_taken(&mut self, id: WorksId, (by, purse, coin): (Party, PurseId, Coin), look: &Look, tray: &mut Tray) {
-        let Some(w) = self.works.get(id) else { return };
-        let Some(asked) = w.asks() else {
-            if let Some(from) = self.firms[w.firm].purse { tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from, to: purse, most: coin, why: Why::Moved }); }
+    pub(crate) fn walls_taken(&mut self, id: WorksId, by: Party, (from, to, coin): (PurseId, Option<PurseId>, Coin), look: &Look, tray: &mut Tray) {
+        let Some(asked) = self.works.get(id).and_then(Workplace::asks) else {
+            // Out of the purse into which he paid: that of the firm that had it then, and not of the founder who has it now.
+            if let Some(paid) = to { tray.book(look.books.purse(paid).owner, 0, BookAct::Pay { from: paid, to: from, most: coin, why: Why::Moved }); }
             self.too_late.push(by);
             return;
         };

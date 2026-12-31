@@ -57,8 +57,8 @@ pub enum Call {
 
     // From `towns`
     /// Somebody has paid for an old works that stood for sale ([`crate::WorksNow::asks`]), to make homes of it. It keeps its
-    /// walls and makes nothing any more; the rooms are let in the street beside it.
-    TakeWalls { works: WorksId, by: Party, purse: PurseId, coin: Coin },
+    /// walls and makes nothing any more; the rooms are let in the street beside it. `coin` went out of `from` into `to`, the purse of the firm that had it on the board that morning, if that has one.
+    TakeWalls { works: WorksId, by: Party, from: PurseId, to: Option<PurseId>, coin: Coin },
     /// Somebody is having a market hall built in a village that sells in `town`, and so many people would
     /// have that market nearer. Merchants who would keep a stall there say so.
     MarketMeant { village: VillageId, town: TownId, people: u32 },
