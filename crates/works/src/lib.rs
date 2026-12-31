@@ -185,7 +185,7 @@ pub struct Works {
     pub(crate) uses: Table<TownId, (Day, Vec<board::UseLine>)>,
     /// What works ended of, by year, the small ones and the others: how many works, and how many shops in them.
     pub(crate) ends: std::collections::BTreeMap<(i32, bool, Word), [u32; 2]>,
-    /// Works by town, and what was ever dug where. Made again every morning.
+    /// Works by town, and what was ever dug where. Made again whenever everybody acts, and the second also for whoever puts up a mine by hand before that.
     #[serde(skip)]
     pub(crate) by_town: Vec<Vec<WorksId>>,
     #[serde(skip)]
