@@ -266,6 +266,7 @@ impl Building {
             }
         }
         self.town_works.retain(|w| w.town != town);
+        self.ruins.iter_mut().filter(|r| r.town == town).for_each(|r| if let Some(t) = into { r.town = t });
         self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
         if let Some(i) = self.menders.iter().position(|m| m.town == town) {
             // Whoever ordered something has his coin back, the masters have theirs, and the slates go to the menders next door, if there are any.
