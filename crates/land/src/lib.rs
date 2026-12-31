@@ -639,6 +639,8 @@ impl Land {
     pub fn boats_within(&self, at: Spot, most_m: f64) -> Option<(Wet, f64)> { ask::boats_within(self, at, most_m) }
     /// The nearest river of any size, and metres to it.
     pub fn river_from(&self, at: Spot) -> Option<(ReachId, f64)> { ask::river_from(self, at) }
+    /// The river to whose bank a yard comes down, as one does that was sought there.
+    pub fn river_along(&self, edge: &Ring) -> Option<ReachId> { plots::river_along(self, edge, |_| true) }
 
     /// What it would take to make this outline ready, at the best level.
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {
