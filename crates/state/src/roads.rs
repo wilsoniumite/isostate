@@ -26,9 +26,15 @@ fn nearest(look: &Look, link: LinkId, will_do: impl Fn(TownId) -> bool) -> Optio
 }
 
 impl Minders {
-    /// The roads of a town that has ended are the next one's at once: for up to a year nobody mended them. Where the player ends it the board still has it tonight.
-    pub fn town_ends(&mut self, look: &Look, town: TownId) {
-        for (id, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = nearest(look, id, |t| t != town); }
+    /// The roads of a town that has ended have no minder until each is asked for again, which is within the year
+    /// ([`Self::today`]), and until then nobody mends them.
+    ///
+    /// They are not handed to the nearest town on the day itself. Where the player ends two towns at once, or a town
+    /// ends on the day another does, last night's board still has the other one, so the first would hand its roads to a
+    /// town that is going too, and that one has had its turn already: 247 of 1250 roads then stood in the name of a town
+    /// that was gone a month before (`iso-run check --only dead`).
+    pub fn town_ends(&mut self, town: TownId) {
+        for (_, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = None; }
     }
 
     pub fn today(&mut self, look: &Look) {
