@@ -1500,7 +1500,9 @@ fn hands_for_all() -> Result<String, String> {
 fn kit_is_worn(facts: &facts::Catalogue) -> Option<String> {
     let Some(kit) = facts.find.kit else { return Some("nobody has written what people have in their hands".to_string()) };
     let bare = |r: &facts::Recipe| !r.wears.iter().any(|w| facts.is_kit(w.0));
-    let gathered = |g: GoodId| facts.find.made_by[g].is_empty() || facts.find.made_by[g].iter().any(|r| { let r = &facts.recipes[*r]; r.at_home && r.takes.is_empty() && bare(r) });
+    // Trees are felled by the farms. What lies on the tip is there for whoever comes later.
+    let new = |r: &&facts::Recipe| r.digs.is_none_or(|o| !facts.ores[o].is_old());
+    let gathered = |g: GoodId| { let mut ways = facts.find.made_by[g].iter().map(|r| &facts.recipes[*r]).filter(new).peekable(); ways.peek().is_none() || ways.any(|r| r.at_home && r.takes.is_empty() && bare(r)) };
     if !facts.find.made_by[kit].iter().any(|r| { let r = &facts.recipes[*r]; r.at_home && r.knows.is_empty() && bare(r) && r.takes.iter().all(|t| gathered(t.0)) }) { return Some("no tool can be made without a tool".to_string()); }
     let digs = facts.recipes.rows().iter().filter(|r| r.digs.is_some_and(|o| !facts.ores[o].is_old()) && r.hours.iter().map(|h| h.hours).sum::<f64>() > 0.0);
     let (all, without) = digs.fold((0, 0), |n, r| (n.0 + 1, n.1 + usize::from(bare(r))));
