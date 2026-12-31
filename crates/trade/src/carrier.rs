@@ -785,12 +785,16 @@ impl Carrier {
     /// Pounds for one beast at which a kilometre with such a team costs him as much as with the cheapest of the other beasts that are to be had, and for how many
     /// horses' work there are of those: what was left over at the last market and what comes to it in a quarter of a year. A yoke of oxen that costs next to nothing still costs the hours of the man who
     /// walks beside it. No end to it for a cart.
+    ///
+    /// He weighs them on the way where most of his loads go behind beasts. By the way where most of them go at all a horse was worth nothing to him in a port, where that is the
+    /// sea, and in every town with a railway, and as many others as he liked would have done as well: he bid nothing for beasts, and those for his roads died out.
     fn as_good_as_others(&self, look: &Look, common: &Common, good: GoodId) -> (f64, f64) {
         const NONE: (f64, f64) = (f64::INFINITY, 0.0);
         let Some(own) = common.manger.beasts.iter().position(|b| b.good == good) else { return NONE };
-        let most = self.work.iter().enumerate().filter(|(_, w)| w.km > 0.0).max_by(|a, b| a.1.km.total_cmp(&b.1.km).then(b.0.cmp(&a.0)));
+        let teams = |k: usize| common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
+        let most = self.work.iter().enumerate().filter(|(k, w)| w.km > 0.0 && !teams(*k).is_empty()).max_by(|a, b| a.1.km.total_cmp(&b.1.km).then(b.0.cmp(&a.0)));
         let Some((k, _)) = most else { return NONE };
-        let teams = common.manger.teams(k, self.fares.get(k).map_or(0, |f| f.rate.carrier) as usize);
+        let teams = teams(k);
         if own >= teams.len() { return (0.0, f64::INFINITY); }
         let for_sale = |b: &cost::Puller| cost::for_sale(look, self.town, b.good, 3.0, f64::INFINITY, 0.0)[0] * b.does();
         seen_from(look, common, self.town, self.habit.patience.max(0.0), &|_| false, &[], |sees| {
@@ -823,6 +827,8 @@ impl Carrier {
                 let (loads, Some(f)) = (w.km > 0.0, self.fares.get(k)) else { continue };
                 let Some(c) = self.sends(look, k, !loads) else { continue };
                 let place = if loads { f.rate.carrier } else { f.rider } as usize;
+                // A pack horse draws nothing: it is what the load goes with, like a cart.
+                let own = own.filter(|_| c.vehicle != Some(good));
                 if own.is_some_and(|own| own >= common.manger.teams(k, place).len()) { continue; }
                 let each = |c: &Kind| if loads { c.carries_t } else { c.seats }.max(1e-6);
                 let haul = |c: &Kind| if loads { 2.0 * c.load_hours_t * sees.hour / sees.haul_km } else { sees.time / c.km_an_hour.max(0.01) };
