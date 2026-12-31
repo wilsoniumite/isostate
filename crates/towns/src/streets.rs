@@ -357,11 +357,12 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, fe
         if guarded.is_some_and(|years| age as f64 >= years) { continue; }
         // Flats in old walls have no plot in the street on which anything else could stand.
         let Some(b) = look.facts.builds.get(h.build).filter(|b| !b.within) else { continue };
-        let old = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys);
         let plot = (b.floor_m2 + b.yard_m2).max(1.0);
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
-        let (keep, warm) = old.map_or((0.0, t.usual_warm as f64), |x| (x.keep as f64, x.warm as f64));
-        let better = t.better(a.village.is_some(), warm, a.saves as f64);
+        let lane = a.village.is_some();
+        let old = homes::standing(look, a.town, t, h.build, h.storeys, lane);
+        let (keep, warm) = old.map_or((0.0, if lane { t.lane_warm } else { t.usual_warm }), |x| (x.keep as f64 * rooms / (x.rooms as f64).max(0.1), x.warm));
+        let better = t.better(lane, warm as f64, a.saves as f64);
         // Its walls have so many years left, fewer where nobody has mended it; then it is worth its
         // ground.
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
