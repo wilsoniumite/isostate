@@ -347,10 +347,17 @@ fn of_book(t: &Tract) -> Ground {
 /// Brings one tract's rows in line with the book. What stood on ground that somebody took
 /// is gone with it, and so is what was dug there.
 fn hold_against(f: &mut Fields, look: &Look, i: usize) {
-    let before = farmed(&f.ground[i]);
+    let before = f.ground[i];
     in_line(f, look, i);
-    let now = farmed(&f.ground[i]);
-    if now < before - 0.01 { digs::built_over(f, look, i, now / before); }
+    let left = left_of(&before, &f.ground[i]);
+    if left < 1.0 { digs::built_over(f, look, i, left); }
+}
+
+/// Which part of the farmed ground is left when others have taken some of a tract. What only is wild again, since a turning was refused or stands in the book tomorrow, nobody has taken.
+fn left_of(before: &Ground, now: &Ground) -> f32 {
+    let farms = farmed(before);
+    let gone = (farms - farmed(now)).min(before.iter().sum::<f32>() - now.iter().sum::<f32>());
+    if gone > 0.01 { 1.0 - gone / farms } else { 1.0 }
 }
 
 fn in_line(f: &mut Fields, look: &Look, i: usize) {
@@ -424,11 +431,12 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
     if i >= f.farms.len() || f.farms[i].gone { return; }
     let whole: f64 = into.iter().filter_map(|c| look.land.tracts.get(*c)).map(|t| t.area_m2 as f64).sum::<f64>().max(1.0);
     // Ditches lie on what is farmed. A tract is cut because one end of it is built over: that end has none of them.
-    let fields = |c: TractId| look.land.tracts.get(c).map_or(0.0, |t| farmed(&of_book(t)));
-    let (before, all) = (farmed(&f.ground[i]), into.iter().map(|c| fields(*c)).sum::<f32>());
-    if all < before - 0.01 { digs::built_over(f, look, i, all / before); }
+    let books: Vec<Ground> = into.iter().map(|c| look.land.tracts.get(*c).map_or([0.0; COVERS], of_book)).collect();
+    let now: Ground = std::array::from_fn(|u| books.iter().map(|g| g[u]).sum());
+    let (all, left) = (farmed(&now), left_of(&f.ground[i], &now));
+    if left < 1.0 { digs::built_over(f, look, i, left); }
     let mut parts: Vec<(usize, f32)> = Vec::new();
-    for c in into {
+    for (c, book) in into.iter().zip(&books) {
         let k = c.index();
         let Some(t) = look.land.tracts.get(*c).filter(|_| k < f.farms.len()) else { continue };
         let part = (t.area_m2 as f64 / whole) as f32;
@@ -446,7 +454,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         f.woods[k] = woods;
         parts.push((k, part));
         let old = f.farms[i].clone();
-        let dug = if all > 0.0 { fields(*c) / all } else { part };
+        let dug = if all > 0.0 { farmed(book) / all } else { part };
         f.farms[k] = Farm {
             key: t.key,
             gone: false,
@@ -687,5 +695,19 @@ pub(crate) fn new_rows(f: &mut Fields, look: &Look) {
         // A wild wood has trees of every age, and most of them old.
         let stand = ground[WILD] * p.trees;
         f.woods.push(Woods { kind: p.kind, ages: [0.06, 0.09, 0.12, 0.15, 0.58].map(|a| a * stand), ..Woods::default() });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Half of the fields under a street take half of the ditches along. A pasture that the book does not have yet, or has refused, takes none.
+    #[test]
+    fn what_others_took() {
+        let of = |wild: f32, plough: f32, pasture: f32| { let mut g = [0.0; COVERS]; (g[WILD], g[PLOUGH], g[PASTURE]) = (wild, plough, pasture); g };
+        assert_eq!(left_of(&of(10.0, 40.0, 0.0), &of(10.0, 20.0, 0.0)), 0.5);
+        assert_eq!(left_of(&of(10.0, 40.0, 40.0), &of(50.0, 40.0, 0.0)), 1.0);
+        assert_eq!(left_of(&of(10.0, 40.0, 0.0), &of(0.0, 40.0, 0.0)), 1.0);
     }
 }
