@@ -13,7 +13,8 @@
 //! up. The debt itself stays as it is in the books, since nobody has let the borrower off. Only
 //! the bank's own coin is less from now on: it asks more for the next loan (`lend`), it pays its
 //! owners less, those who hear of it may come for their savings, and if it owes more than it has
-//! left it has failed (`fail`). If the borrower recovers, so does the bank.
+//! left it has failed (`fail`). If the borrower recovers, so does the bank: what he pays beyond what was still counted on is taken off what
+//! the bank has lost on such loans, at the next look or when the loan ends, whichever comes first.
 //!
 //! Interest on a debt that is not counted on in full is nobody's income (`till`), and what is
 //! added to such a debt while nothing is paid adds nothing to what the bank owns.
@@ -64,9 +65,7 @@ impl Bank {
             if deal.ended.is_some() || deal.to != Party::Bank(me) || self.loans[&id].key != deal.key { continue; }
             let good = Coin::from_f64(owed.to_f64() * self.good_for(look, id, deal, &mut asked)).min(owed);
             let Some(note) = self.loans.get_mut(&id) else { continue };
-            let before = note.good(owed);
-            note.counts = (good < owed).then_some(good);
-            let lost = (before - good).to_f64();
+            let lost = note.counts_on(owed, good).to_f64();
             self.loses_on(kind, lost);
             if lost > 0.0 { fell.push((lost, worth::head(look, deal.from))); }
         }

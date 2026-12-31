@@ -267,7 +267,7 @@ impl Bank {
                 tray.book(who, 0, BookAct::Settle { deal: id, coin: -give });
                 till -= give;
                 // What is paid out today lies in the builders' purse, and is not lost with the rest.
-                if let Some(counts) = &mut note.counts { *counts += give; }
+                if let Some(counts) = &mut note.counts { *counts += give; note.owed += give; }
             }
             // What it could not give now, and another month.
             soon += (want - give) + Coin::from_f64(month).min(may - want);

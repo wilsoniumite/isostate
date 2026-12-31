@@ -97,3 +97,55 @@ fn what_a_house_minded_for_others_goes_to_the_next_of_its_town() {
         assert_eq!(has(2), (if into.is_some() { vec![6] } else { Vec::new() }, 0));
     }
 }
+
+/// A hundred pounds are owed, and he counts on sixty of them.
+fn marked_down() -> (Note, Coin) {
+    let mut note = Note::default();
+    let lost = note.counts_on(Coin(100 * ONE), Coin(60 * ONE));
+    (note, lost)
+}
+
+#[test]
+fn what_is_paid_beyond_what_was_counted_on_is_lost_no_longer() {
+    let pounds = |n: i64| Coin(n * ONE);
+    // Paid fifty, and he takes the rest to be good: the forty are back. Or he thinks of the rest as he did: ten of it will come.
+    for (good, back) in [(50, 40), (10, 0), (0, -10)] {
+        let (mut note, lost) = marked_down();
+        assert_eq!(lost, pounds(40));
+        assert_eq!(note.good(pounds(50)), pounds(10));
+        assert_eq!(note.counts_on(pounds(50), pounds(good)), pounds(-back));
+    }
+    // Paid eighty: twenty more than he had hoped for, whatever becomes of the rest. The next look does not count them again.
+    let (mut note, _) = marked_down();
+    assert_eq!(note.counts_on(pounds(20), Coin::NONE), pounds(-20));
+    assert_eq!(note.counts_on(pounds(20), Coin::NONE), Coin::NONE);
+    // What is let go is no payment.
+    let (mut note, _) = marked_down();
+    assert_eq!(note.lets_go(pounds(100), pounds(70)), Coin::NONE);
+    assert_eq!((note.good(pounds(70)), note.comes_back(pounds(70))), (pounds(60), Coin::NONE));
+    assert_eq!(note.lets_go(pounds(70), pounds(50)), pounds(10));
+}
+
+#[test]
+fn a_debt_that_was_marked_down_and_is_paid_comes_off_what_was_lost() {
+    let mut small = Small::default();
+    let [who, bank] = [Party::Group(GroupId(0)), Party::Bank(BankId(0))];
+    let [from_purse, to_purse] = [who, bank].map(|p| small.books.open_purse(p, TownId(0)));
+    small.books.act(BookAct::Coin { purse: from_purse, coin: Coin(100 * ONE) }, Day(0));
+    let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(100 * ONE), owed: Coin(100 * ONE), rate: Price(0), days: 365, against: Pledge::Taxes };
+    let deal = Deal { key: Key(7), from: who, from_purse, to: bank, to_purse, terms, since: Day(0), until: Some(Day(365)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    let BookDone::Agreed(id) = small.books.act(BookAct::Agree(deal), Day(0)) else { panic!("the books refuse a loan") };
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.purse = Some(to_purse);
+    let mut note = Note { key: Key(7), ..Note::default() };
+    b.loses_on(facts::LoanKind::Safe, note.counts_on(Coin(100 * ONE), Coin(60 * ONE)).to_f64());
+    b.loans.insert(id, note);
+    assert_eq!(b.lost[0], 40.0);
+    // All of it is paid, and the loan has ended before he looks through the ledger again.
+    small.books.act(BookAct::Settle { deal: id, coin: Coin(100 * ONE) }, Day(3));
+    assert!(small.books.deal(id).ended.is_some());
+    b.count(&small.look(4), BankId(0));
+    assert_eq!(b.lost[0], 0.0);
+    assert!(b.loans.is_empty());
+}
