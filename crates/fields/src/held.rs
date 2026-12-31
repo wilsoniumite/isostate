@@ -713,9 +713,11 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
     // The beasts on it are still his, and so is what he has sown there.
     let (gives, strip) = (look.given(&LETS_GO) as f32, look.given(&A_STRIP_HA) as f32);
+    // His own only where the rent can be paid from purse to purse.
+    let lets_own = |g: GroupId| tf.purse.is_some() && look.books.purse_at(Party::Group(g), town).is_some();
     for h in s.held.iter_mut().filter(|h| h.care < WELL_KEPT && h.ha > 0.0) {
         let share = (WELL_KEPT - h.care) * gives;
-        let own = if h.owned * share >= strip { h.owned * share } else { 0.0 };
+        let own = if h.owned * share >= strip && lets_own(h.group) { h.owned * share } else { 0.0 };
         let goes = (h.ha - h.owned).max(0.0) * share + own;
         s.open[0] += goes;
         (h.ha, h.owned) = (h.ha - goes, h.owned - own);

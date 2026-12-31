@@ -167,8 +167,9 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     if monthly {
         owners::law_of_commons(look, rows, town, tf, list);
         owners::month(look, rows.lay, town, tf, &mut notary, &mut out);
-        notary.write(look, tf, &mut out);
     }
+    // Families let ground to the farms in any week, and it is off their own by now: with the paper of the month alone three in four of them had neither ground nor rent.
+    notary.write(look, tf, &mut out);
     (out, changes)
 }
 
