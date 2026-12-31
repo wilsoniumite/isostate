@@ -1,7 +1,7 @@
 //! What each merchant house lives on, for `iso-run shops` and whoever wants to know whether a town has too many of them.
 
 use crate::Trade;
-use crate::common::{WEEKS_IN_YEAR, wage};
+use crate::common::wage;
 use crate::house::Founder;
 use base::*;
 use board::Look;
@@ -52,7 +52,7 @@ impl Trade {
     /// Every house that stands, in the order in which they began.
     pub fn shops(&self, look: &Look) -> Vec<Shop> {
         self.houses.iter().filter(|h| h.gone.is_none()).map(|h| {
-            let sells: f64 = h.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * WEEKS_IN_YEAR;
+            let sells: f64 = h.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * rate::WEEKS_IN_YEAR;
             Shop {
                 id: h.id,
                 town: h.home(),

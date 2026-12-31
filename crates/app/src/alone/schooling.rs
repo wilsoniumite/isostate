@@ -135,7 +135,7 @@ impl Row {
             let of = |name: &str| thinks.iter().find(|x| x.0 == name).map_or(0.0, |x| x.1);
             for (a, level) in r.asks.iter_mut().zip(["first", "high"]) {
                 let [year, gives, coin] = ["asks", "gives", "coin"].map(|x| of(&format!("school.{level}.{x}")));
-                let months = year * 30.0 / 365.0;
+                let months = year * 30.0 / rate::YEAR;
                 a[0] += months;
                 if gives <= 0.0 { a[1] += months; } else if coin <= 0.0 { a[2] += months; } else { a[3] += months * gives; }
             }

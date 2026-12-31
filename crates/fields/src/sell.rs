@@ -120,7 +120,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         if spare.is_some() {
             let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
             // What this week's market brings: less for what spoils and for the wait of those who come late.
-            let going = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / 365.0) * lasts.days * 0.5);
+            let going = tf.prices[k] as f64 * maths::exp(-(facts.spoils_a_day + patience / rate::YEAR) * lasts.days * 0.5);
             // And never less than the work that brings it here, nor than it is worth at home, in the churn
             // or in the trough. Each farmer asks a part of what he expects, so where there was more of
             // something than anybody wanted it went for less each week than the week before, without an
@@ -233,7 +233,7 @@ fn hires(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, ou
         // No two promises run for the same time, or all of a country's hands would be free in
         // one week and again a year later.
         let luck = look.luck(tf.key, "hired for").nth(h.trade.0 as i64);
-        let year = calendar::DAYS_IN_YEAR as f64 * luck.nth(0).between(0.7, 1.3);
+        let year = rate::YEAR * luck.nth(0).between(0.7, 1.3);
         let season = look.given(&SEASON_JOB_DAYS) * luck.nth(1).between(0.7, 1.3);
         for (steps, days) in [(long, year), (short, season)] {
             if steps.iter().all(|s| s.1.is_none()) { continue; }
@@ -253,7 +253,7 @@ pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
             let wage = cost::wage(look, town, h.trade) as f32;
             let whole: f32 = h.steps.iter().filter(|s| s.0 >= wage * 0.98).map(|s| s.1).sum();
             let steady = h.steady.min(whole);
-            for (hours, days) in [(steady, calendar::DAYS_IN_YEAR as f64), (whole - steady, look.given(&SEASON_JOB_DAYS))] { cost::hiring::as_ever(look, out, (Party::Farms(town), purse, town), h.trade, hours as f64, days); }
+            for (hours, days) in [(steady, rate::YEAR), (whole - steady, look.given(&SEASON_JOB_DAYS))] { cost::hiring::as_ever(look, out, (Party::Farms(town), purse, town), h.trade, hours as f64, days); }
         }
     }
 }

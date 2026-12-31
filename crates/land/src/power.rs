@@ -5,7 +5,7 @@ use crate::Land;
 use crate::given::*;
 use base::*;
 
-const HOURS_IN_YEAR: f64 = calendar::DAYS_IN_YEAR as f64 * 24.0;
+const HOURS_IN_YEAR: f64 = rate::YEAR * 24.0;
 
 impl Land {
     /// Metres a second at the hub of a tall turbine, on the mean of the year.
@@ -40,6 +40,6 @@ impl Land {
         let dries = 58.9 * t.warmth_c.iter().map(|c| (*c as f64).clamp(0.0, 30.0)).sum::<f64>() / 12.0;
         let wet = rain / dries.max(50.0);
         let clear = givens.get(&CLEAR_SKY) - givens.get(&CLOUDS_TAKE) * wet / (wet + 0.5);
-        over * clear * calendar::DAYS_IN_YEAR as f64 / 3.6 * givens.get(&PANELS_KEEP)
+        over * clear * rate::YEAR / 3.6 * givens.get(&PANELS_KEEP)
     }
 }

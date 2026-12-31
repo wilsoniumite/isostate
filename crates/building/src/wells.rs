@@ -54,7 +54,7 @@ impl Building {
         let size = (homes / look.given(&given::HOUSES_A_WELL)).clamp(b.sizes[0].max(1.0), b.sizes[1]);
         let hour = prices::common(look, town).map_or(0.0, |c| c.1);
         // An hour at home is worth less than one that somebody pays for.
-        let gains = homes * look.given(&cost::FETCHES_HOURS) * 365.0 * hour * look.given(&given::HOUR_AT_HOME);
+        let gains = homes * look.given(&cost::FETCHES_HOURS) * rate::YEAR * hour * look.given(&given::HOUR_AT_HOME);
         let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
         if gains <= 0.0 { return; }
         // Close to the middle first: everybody goes there, some of them twice a day.

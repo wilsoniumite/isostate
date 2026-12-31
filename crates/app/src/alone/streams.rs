@@ -12,7 +12,6 @@ use facts::Ware;
 use std::collections::BTreeMap;
 use world::World;
 
-const DAYS: f64 = 365.0;
 
 /// Who makes or uses something, as the plan tells them apart.
 const HOMES: usize = 0;
@@ -34,7 +33,7 @@ fn lived(world: &mut World, facts: &facts::Catalogue, days: f64) -> Flows {
     let mut out = Flows { made: vec![[0.0; MANY]; goods], used: vec![[0.0; MANY]; goods], spoiled: vec![0.0; goods] };
     for ((who, why, good), n) in world.sums() {
         let g = good.index();
-        let a_year = n * DAYS / days;
+        let a_year = n * rate::YEAR / days;
         if why == "spoiled" { out.spoiled[g] -= a_year; continue; }
         let at = match who { "people" if why.to_lowercase().starts_with("made") => BENCHES, "people" => HOMES, "works" | "firms" => WORKS, "farms" => FARMS, _ => OTHERS };
         if a_year > 0.0 { out.made[g][at] += a_year } else { out.used[g][at] -= a_year }
@@ -155,9 +154,9 @@ pub(super) fn lasts(world: &World, setup: &Setup, first: &[Vec<f64>]) {
     let ware = |g: GoodId| facts.ware(Ware::Good(g)).index();
     let mean = |g: GoodId| first.iter().map(|t| t[ware(g)]).sum::<f64>() / first.len().max(1) as f64;
     let mut rows: Vec<(f64, String)> = facts.goods.ids().filter(|g| plan.made[g.index()][FARMS] > 0.0).map(|g| {
-        let a_day = plan.used[g.index()].iter().sum::<f64>() / DAYS;
+        let a_day = plan.used[g.index()].iter().sum::<f64>() / rate::YEAR;
         let has = lies.get(&g).copied().unwrap_or_default().map(|x| if a_day > 0.0 { x / a_day } else { 0.0 });
-        (a_day * DAYS * mean(g) / people, format!("{} {:.0} ({})", facts.goods[g].name, has.iter().sum::<f64>(), has.map(|x| format!("{x:.0}")).join(" ")))
+        (a_day * rate::YEAR * mean(g) / people, format!("{} {:.0} ({})", facts.goods[g].name, has.iter().sum::<f64>(), has.map(|x| format!("{x:.0}")).join(" ")))
     }).collect();
     rows.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     println!("  lies there for so many days of the plan's use, all (farms, homes, merchants, works, ricks, barns of families, ripe): {}", rows.iter().take(40).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
@@ -192,7 +191,7 @@ pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
                 books::Why::Wages => "servants".into(),
                 why => format!("({why:?})").to_lowercase(),
             };
-            rows.entry(name).or_default()[1] += p.coin.to_f64().0 * DAYS / 30.0;
+            rows.entry(name).or_default()[1] += p.coin.to_f64().0 * rate::YEAR / 30.0;
         }
         let mut rows: Vec<(String, f64, f64)> = rows.into_iter().map(|(k, [a, b])| (k, a / people[0].max(1.0), b / people[1].max(1.0))).collect();
         rows.sort_by(|a, b| b.1.max(b.2).total_cmp(&a.1.max(a.2)).then(a.0.cmp(&b.0)));
@@ -224,7 +223,7 @@ pub(super) fn houses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
 fn hands(world: &World, heads: &[f64]) {
     let board = world.board();
     let people: f64 = heads.iter().sum::<f64>().max(1.0);
-    let days = books::WORKING_DAYS as f64 * DAYS / 7.0;
+    let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
     // The plan.
     let years = world.planned();
     let mut plan: BTreeMap<&str, f64> = BTreeMap::new();
@@ -283,7 +282,7 @@ fn hands(world: &World, heads: &[f64]) {
         for (name, need) in &has {
             for (n, begins) in [(0, "need."), (1, "small.need.")] {
                 let Some(job) = name.strip_prefix(begins) else { continue };
-                jobs.entry(job.to_string()).or_default()[n] += need * has.get(&name.replace("need", "got")).copied().unwrap_or(0.0) * DAYS / people;
+                jobs.entry(job.to_string()).or_default()[n] += need * has.get(&name.replace("need", "got")).copied().unwrap_or(0.0) * rate::YEAR / people;
             }
         }
     }

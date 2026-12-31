@@ -183,7 +183,7 @@ fn promise(look: &Look, town: TownId, who: Party, id: DealId) -> Read {
     if cost::takes_word(look, lender, id).is_none() { return Read::default(); }
     // What is taken off is the wait at what the lender asks. Which of them he finds is not known yet, so it is reckoned at the bank's.
     let asks = bank.map_or(look.given(&cost::WAITING), |(_, b)| b.asks[at(LoanKind::Safe)] as f64);
-    let most = owed.to_f64() * (1.0 - asks * (until - look.day).max(0) as f64 / 365.0);
+    let most = owed.to_f64() * (1.0 - asks * (until - look.day).max(0) as f64 / rate::YEAR);
     Read { most: most.max(0.0), likes: 1.0, rooms: Vec::new() }
 }
 

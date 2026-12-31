@@ -46,7 +46,6 @@ use crate::memory::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::Line;
 use crate::sums::*;
-use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{Look, ProjectState, WISH_STEPS};
 pub use cost::more::{Curve, lacking};
@@ -491,7 +490,7 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
     // And the heat under their pans, by whatever could give it that nobody sells here.
     for l in all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none()) {
         let Some(now) = l.fuel else { continue };
-        let coin = l.wished.max(l.runs) * WEEKS_IN_YEAR * of(&l.sum.takes, now) * of(&l.sum.at, now);
+        let coin = l.wished.max(l.runs) * rate::WEEKS_IN_YEAR * of(&l.sum.takes, now) * of(&l.sum.at, now);
         if coin <= 0.0 { continue; }
         for g in facts.recipes[l.recipe].fuels.iter().filter(|g| **g != now && good_line(look, town, **g).price.is_none()) { put(&mut out, *g, coin); }
     }
@@ -544,7 +543,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
                 // Still on paper: as long as it takes to build, from the day it was thought of.
                 None => {
                     let b = &facts.builds[c.build];
-                    let left = b.months * facts::Grows::Edge.at(c.size) * DAYS_IN_YEAR as f64 / 12.0 - (look.day - c.since) as f64;
+                    let left = b.months * facts::Grows::Edge.at(c.size) * rate::YEAR / 12.0 - (look.day - c.since) as f64;
                     in_a_year(left)
                 }
             };
@@ -584,7 +583,7 @@ pub fn within_a_year(look: &Look, project: ProjectId) -> f64 {
 }
 
 /// Of something that will be ready in so many days, the part that is done within a year.
-fn in_a_year(days: f64) -> f64 { (DAYS_IN_YEAR as f64 / days.max(1.0)).min(1.0) }
+fn in_a_year(days: f64) -> f64 { (rate::YEAR / days.max(1.0)).min(1.0) }
 
 /// What the works of a town really make of a good, as far as anybody has heard of them `here`.
 fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId) -> ByMonth<f64> {

@@ -6,7 +6,7 @@
 //! winter costs a few looks and not one for every day.
 
 use crate::Trade;
-use crate::common::{Common, WEEKS_IN_YEAR};
+use crate::common::Common;
 use base::*;
 use board::{AheadLine, Board, Look, Tray, What};
 use facts::Ware;
@@ -91,7 +91,7 @@ pub(crate) fn ahead(trade: &Trade, board: &Board, facts: &facts::Catalogue) -> V
 pub(crate) fn shut_weeks(common: &Common, from: TownId, to: TownId) -> f64 {
     let Some(months) = common.leg(from, to, false).and_then(|l| l.by_month.as_ref()) else { return 0.0 };
     let least = months.iter().copied().fold(f32::INFINITY, f32::min);
-    months.iter().filter(|m| **m >= 2.0 * least).count() as f64 * WEEKS_IN_YEAR / 12.0
+    months.iter().filter(|m| **m >= 2.0 * least).count() as f64 * rate::WEEKS_IN_YEAR / 12.0
 }
 
 /// Is a load that goes over this water caught in the ice today?

@@ -375,7 +375,7 @@ pub(crate) fn lives_like(ctx: &Ctx, town: &Town, from: Kind, trade: TradeId, inc
 
 /// Once a year or so a group thinks further ahead than the next wage.
 pub(crate) fn think_ahead(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.days.thought).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = (ctx.day - g.days.thought).max(1) as f64 / rate::YEAR;
     g.days.thought = ctx.day;
     if g.kind.lives == LivesOn::Study { return; }
     plan_school(ctx, town, g);

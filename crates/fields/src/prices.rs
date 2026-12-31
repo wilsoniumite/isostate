@@ -207,7 +207,7 @@ fn bread_lacks(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> f64 {
     let (mut uses, mut there) = (0.0, 0.0);
     for k in (0..lay.goods.len()).filter(|k| is_bread(lay, tf, *k)) {
         let (lies, lie) = in_the_town(look, lay, tf, k, line(look, town, look.facts.ware(Ware::Good(lay.goods[k]))));
-        let years = lies.until * 7.0 / calendar::DAYS_IN_YEAR as f64;
+        let years = lies.until * 7.0 / rate::YEAR;
         if tf.goes[k] < 0.0 { return 1.0; }
         uses += tf.goes[k] as f64 * years * lay.eaten[k] as f64;
         there += (lie + tf.carts[k].max(0.0) as f64 * years) * lay.eaten[k] as f64;
@@ -219,7 +219,7 @@ fn bread_lacks(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> f64 {
 /// is more; and how many measures that is.
 fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&WareLine>) -> (Lies, f64) {
     let until = wait(look, lay, tf, k, 0.0) / 7.0;
-    let every = if tf.comes[k] == NONE { 0.0 } else { calendar::DAYS_IN_YEAR as f64 / 7.0 };
+    let every = if tf.comes[k] == NONE { 0.0 } else { rate::WEEKS_IN_YEAR };
     let grows = 1.0 / tf.crowd.get(k).map_or(1.0, |x| *x as f64).max(1e-3);
     let Some(line) = here else { return (Lies { weeks: 0.0, until, every, grows, lacks: 0.0 }, 0.0) };
     let [ricks, ripe] = tf.to_come(lay, k as u16);
@@ -228,7 +228,7 @@ fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&Wa
     let lies = (line.stored.to_f64() + ricks + ripe + theirs - seed).max(0.0);
     // What is used here and what is carried away in a week. In the first week of a town's farms nobody has counted that yet, and they take it that there is
     // just enough: that is not the same as corn that nobody eats.
-    let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * 7.0 / calendar::DAYS_IN_YEAR as f64;
+    let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * 7.0 / rate::YEAR;
     (Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else if goes < 0.0 { until } else { f64::INFINITY }, until, every, grows, lacks: 0.0 }, lies)
 }
 
@@ -260,7 +260,7 @@ pub fn lasts(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, free: f64) -> Last
 /// Years until what is sown or reared now is sold: a good half of a year after most of it comes in.
 pub fn sold_in(look: &Look, tf: &TownFarm, k: usize) -> f64 {
     let comes = match tf.comes.get(k) { None | Some(&NONE) => 0, Some(comes) => (*comes as i32 - look.day.of_year()).rem_euclid(calendar::DAYS_IN_YEAR) };
-    comes as f64 / calendar::DAYS_IN_YEAR as f64 + 0.5
+    comes as f64 / rate::YEAR + 0.5
 }
 
 /// Days until new corn is threshed, or for which a stock should last of what comes in all the year.
@@ -274,7 +274,7 @@ fn wait(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, free: f64) -> f64 {
             let since = (look.day.of_year() - comes as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64;
             // Old ricks are nearly gone by then: whatever is more than the barn holds is new.
             let is_in = ripe > 0.0 || ricks > free;
-            if since < lead && !is_in { lead - since } else { calendar::DAYS_IN_YEAR as f64 - since + lead }
+            if since < lead && !is_in { lead - since } else { rate::YEAR - since + lead }
         }
     }
 }

@@ -39,7 +39,6 @@ use crate::{ENOUGH, HEARD_FOR, IN_A_HURRY, SHORT_DEAR, SHORT_TIMES, SHORT_WEEKS,
 use base::*;
 use serde::{Deserialize, Serialize};
 
-const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
 /// What somebody runs short of. At home nobody asks which corn it is that fills them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -112,7 +111,7 @@ impl Short {
     pub fn week(&mut self, givens: &Givens, day: Day, years: f64, had: f64, dear: f64) {
         if self.years <= 0.0 { self.day = day; }
         self.fades(day, years);
-        self.years += (1.0 / WEEKS) as f32;
+        self.years += (1.0 / rate::WEEKS_IN_YEAR) as f32;
         let dear = if dear.is_finite() { dear.max(1.0) } else { 1.0 };
         if had >= givens.get(&ENOUGH) {
             self.well += 1.0;
@@ -213,15 +212,15 @@ pub fn keeps_at(l: &Lacks, hurt: f64, costs: Costs, price: f64) -> f64 {
     let price = price.max(1e-3);
     if price >= 1.0 {
         // It will cost the usual again when the shortage is over.
-        let dearer = (price - 1.0) * WEEKS / l.weeks.max(1.0);
+        let dearer = (price - 1.0) * rate::WEEKS_IN_YEAR / l.weeks.max(1.0);
         return weeks(l, hurt, Costs { waits: costs.waits, wastes: costs.wastes + dearer });
     }
     // What is used in n weeks could be bought then at the usual price. So long as what is left of it by then, when
     // the waiting and the waste have had their part, is worth more than it costs today. As often as a thing runs
     // short it is to be had cheaply again, and he need not lay in for longer than until then.
-    let cheap = WEEKS * maths::ln(1.0 / price) / (costs.waits + costs.wastes + l.times).max(1e-3);
+    let cheap = rate::WEEKS_IN_YEAR * maths::ln(1.0 / price) / (costs.waits + costs.wastes + l.times).max(1e-3);
     // And nobody looks much further ahead than a year.
-    weeks(l, hurt, costs).max(cheap * WEEKS / (cheap + WEEKS))
+    weeks(l, hurt, costs).max(cheap * rate::WEEKS_IN_YEAR / (cheap + rate::WEEKS_IN_YEAR))
 }
 
 /// The weeks alone, for whoever asks it ten thousand times a day.

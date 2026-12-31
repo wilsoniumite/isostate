@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
-use crate::memory::{Sells, WEEKS_IN_YEAR, Workplace};
+use crate::memory::{Sells, Workplace};
 use base::*;
 use board::{LivesOn, Look, Tray, WorksState};
 use books::{After, BookAct, Terms, Why};
@@ -27,11 +27,11 @@ impl Works {
             let large = f.works.iter().filter(|w| self.works.get(**w).is_some_and(|w| w.has_ground() && w.stands())).count();
             let Some(purse) = f.purse.filter(|_| large > 0) else { continue };
             let Some(store) = look.books.store_at(Party::Firm(id), f.home) else { continue };
-            let week = (large as f64 * look.given(&PAPERS_A_WORKS) + f.owners.len() as f64 * look.given(&PAPERS_AN_OWNER)) / WEEKS_IN_YEAR;
+            let week = (large as f64 * look.given(&PAPERS_A_WORKS) + f.owners.len() as f64 * look.given(&PAPERS_AN_OWNER)) / rate::WEEKS_IN_YEAR;
             // An hour of somebody who knows the law is worth no less than an overseer's.
             let line = &look.board.wares[(f.home, ware)];
             let worth = line.price.or(line.slow).unwrap_or_else(|| Price::from_f64(cost::wage(look, f.home, manager)));
-            let spend = (worth.to_f64() * 2.0 * week).min((look.books.can_pay(purse) - f.pledged).to_f64() / WEEKS_IN_YEAR);
+            let spend = (worth.to_f64() * 2.0 * week).min((look.books.can_pay(purse) - f.pledged).to_f64() / rate::WEEKS_IN_YEAR);
             if spend <= 0.0 { continue; }
             tray.bid(f.home, ware, market::Bid {
                 who: Party::Firm(id),

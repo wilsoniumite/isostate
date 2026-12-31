@@ -120,7 +120,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     }
     let line = line_through(look, town, kind, &points, use_km, use_m_up)?;
     if k.medium == facts::Medium::Canal
-        && let water::Feeds::Lake(dam) = water::feeder(look, town, &line, tonnes / 365.0)
+        && let water::Feeds::Lake(dam) = water::feeder(look, town, &line, tonnes / rate::YEAR)
     {
         also.push(*dam);
     }

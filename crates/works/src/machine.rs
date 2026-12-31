@@ -208,7 +208,7 @@ pub fn as_it_stands(look: &Look, town: TownId, line: &Line, pace: f64, out: f64,
 /// in a good month it does somewhat more with the same. An engine is bought whole, and does what it can. Where two of them share the hours, sails and the horses for a calm
 /// day, the one goes on where the other is lacking, and so do hands at a crank: the oil mills of 1760 stood still beside their windmills for want of horses.
 pub fn allows(line: &Line, town: TownId, look: &Look, wish: f64) -> Option<(f64, GoodId)> {
-    let could = |h: &Help, a_run: f64| at_work(line, h.good, look) / (a_run * WEEKS_IN_YEAR).max(1e-12);
+    let could = |h: &Help, a_run: f64| at_work(line, h.good, look) / (a_run * rate::WEEKS_IN_YEAR).max(1e-12);
     let must = || line.sum.helps.iter().filter(|h| h.must && h.wear > 0.0);
     let things = must().filter(|h| !is_engine(h)).map(|h| (could(h, h.wear * look.facts.goods[h.good].lasts_years * look.given(&USE).max(0.1)), h.good));
     let year = cost::year_hours(look, town).0;
@@ -302,7 +302,7 @@ pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let mut best = 0.0f64;
     for l in w.lines.iter().filter(|l| l.cold.is_none()) {
         for h in l.sum.helps.iter().filter(|h| h.good == good && h.wants > 0.0) {
-            let runs = l.wished.max(l.runs) * WEEKS_IN_YEAR / h.wants;
+            let runs = l.wished.max(l.runs) * rate::WEEKS_IN_YEAR / h.wants;
             let years = (1.0 / (h.wear * runs).max(1e-9)).min(look.given(&HORIZON));
             let leaves = brings_now(l, w, look) - l.sum.gross;
             let for_years = runs * maths::annuity(w.mind.patience.max(0.01), years);

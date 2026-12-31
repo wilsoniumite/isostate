@@ -230,7 +230,7 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     let mut out = Due::default();
     let heads = heads(g);
     if heads <= 0.0 { return out; }
-    let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let month = MONTH as f64 / rate::YEAR;
     let hungry = g.hungry_months > 0.0;
     // Pay is taxed above a bare living, by whoever earns it for however many.
     out.taxed_wages = (g.income[0].at_least_none().to_f64().0 - there.bare).max(0.0) * heads;

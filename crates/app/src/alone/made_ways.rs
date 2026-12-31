@@ -705,7 +705,7 @@ fn standing(world: &World, setup: &Setup) {
                 // Whose yard it runs into, what goes in and out there, and whether that goes by this line.
                 let yard = match other {
                     ways::NodeWhat::Gate(site) => world.board().works.iter().find(|(_, w)| w.site == Some(site)).map(|(w, line)| match world.by_the_gate(w) {
-                        Some((t, r)) => format!(" of W{} {} ({:.1} t a day{})", w.0, line.name, t / 365.0, if r.links.iter().any(|x| x.0 == id) { ", by it" } else { ", by another way" }),
+                        Some((t, r)) => format!(" of W{} {} ({:.1} t a day{})", w.0, line.name, t / rate::YEAR, if r.links.iter().any(|x| x.0 == id) { ", by it" } else { ", by another way" }),
                         None => format!(" of W{} {} (at rest)", w.0, line.name),
                     }),
                     _ => None,

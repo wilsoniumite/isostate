@@ -179,7 +179,7 @@ pub(crate) fn for_the_young(ctx: &Ctx, town: &Town, g: &Group, trade: TradeId) -
 }
 
 pub(crate) fn look_round(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.days.looked_round).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = (ctx.day - g.days.looked_round).max(1) as f64 / rate::YEAR;
     g.days.looked_round = ctx.day;
     if g.kind.lives == LivesOn::Study { return; }
     let Some(here) = ctx.faces.get(town.id.index()).filter(|f| f.bare > 0.0) else { return };

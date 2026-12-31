@@ -179,21 +179,19 @@ impl Cell {
     }
 }
 
-/// Markets in a year that glides.
-const A_YEAR: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
 impl Cell {
     /// One more market: what those pay who use it, by this market, by the month where they bought less at it than they are used to, and by the
     /// year where that was so in all of the month.
     fn used(&mut self, had: f64, ln: f64) -> Option<Price> {
-        for (sum, stays) in self.uses.iter_mut().zip([1.0 - 7.0 / 30.0, 1.0 - 1.0 / A_YEAR]) {
+        for (sum, stays) in self.uses.iter_mut().zip([1.0 - rate::WEEK / rate::MONTH, 1.0 - 1.0 / rate::WEEKS_IN_YEAR]) {
             *sum = [sum[0] * stays as f32 + had as f32, sum[1] * stays as f32 + ln as f32];
         }
         let [month, year] = self.uses.map(|u| u.map(|x| x as f64));
         if year[0] <= 1e-9 { return None; }
-        let a_week = year[0] / A_YEAR;
+        let a_week = year[0] / rate::WEEKS_IN_YEAR;
         let fill = |sum: [f64; 2], usual: f64, else_ln: f64| { let missing = (usual - sum[0]).max(0.0); (sum[1] + else_ln * missing) / (sum[0] + missing).max(1e-12) };
-        let by_month = fill(month, a_week * 30.0 / 7.0, year[1] / year[0]);
+        let by_month = fill(month, a_week * rate::MONTH / rate::WEEK, year[1] / year[0]);
         Some(Price::from_f64(maths::exp(fill([had, ln], a_week, by_month))).max(Price(1)))
     }
     /// What those who use it paid for a measure on the mean of the last year, as a logarithm, and pounds that they spent on it.
@@ -202,11 +200,11 @@ impl Cell {
         (had > 1e-9).then(|| (ln / had, had * maths::exp(ln / had)))
     }
     /// What those who use it buy, on the mean of the last year.
-    fn usually_used(&self) -> ByMonth<Amount> { (ByWeek::of(self.uses[1][0] as f64).a_month() / A_YEAR).kept() }
+    fn usually_used(&self) -> ByMonth<Amount> { (ByWeek::of(self.uses[1][0] as f64).a_month() / rate::WEEKS_IN_YEAR).kept() }
     /// On the first day: so much has been bought in every week for years, at one price.
     fn has_used(&mut self, a_week: f64, price: Price) {
         let ln = maths::ln(price.to_f64().max(1e-9));
-        self.uses = [30.0 / 7.0, A_YEAR].map(|weeks| [(a_week * weeks) as f32, (a_week * weeks * ln) as f32]);
+        self.uses = [rate::WEEKS_IN_MONTH, rate::WEEKS_IN_YEAR].map(|weeks| [(a_week * weeks) as f32, (a_week * weeks * ln) as f32]);
     }
 }
 
@@ -417,7 +415,7 @@ impl OfTown {
         let cell = &mut self.cells[ware.index()];
         line.raw = raw;
         // Of one in a month, what is sold at each market.
-        let least = whole * 7.0 / 30.0;
+        let least = whole * rate::WEEK / rate::MONTH;
         let since = good.map(|g| std::mem::take(&mut self.since[g.index()])).unwrap_or_default();
         let slow_was = line.slow;
         line.met = day;
@@ -437,7 +435,7 @@ impl OfTown {
             Some(price) => {
                 cell.silent = 0;
                 cell.weigh(price, m, least as f32);
-                cell.lived(price, self.level, 7.0 / calendar::DAYS_IN_YEAR as f64, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
+                cell.lived(price, self.level, 7.0 / rate::YEAR, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
             }
             None => {
                 cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);
@@ -451,7 +449,7 @@ impl OfTown {
 
         // The coin of the month glides as the amounts do, and is gone when they are.
         let (sold, now) = (line.sold.to_f64().0, m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
-        cell.month = if line.sold.is_some() { cell.month * (1.0 - 7.0 / 30.0) + now as f32 } else { 0.0 };
+        cell.month = if line.sold.is_some() { cell.month * (1.0 - rate::WEEK / rate::MONTH) as f32 + now as f32 } else { 0.0 };
         let was = cell.of_the_year();
         line.use_paid = if good.is_some() { cell.used(m.to_use.to_f64(), m.use_ln) } else { None };
         if let (Some(was), Some(now)) = (was, cell.of_the_year()) && self.used > 0.0 { self.level += (now.0 - was.0) * (now.1 / self.used).min(1.0); }

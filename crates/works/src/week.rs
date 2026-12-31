@@ -250,7 +250,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         tray.book(who, tag::of(tag::RIPE, n), BookAct::Run { store, takes: Vec::new(), gives: times(&recipe.makes, ripe), why, rest: books::Rest::OutOf(of) });
         fresh += ripe * out;
     }
-    let could = w.lines[n].full(look.facts) / WEEKS_IN_YEAR;
+    let could = w.lines[n].full(look.facts) / rate::WEEKS_IN_YEAR;
     if w.lines[n].cold.is_none() { another_fire(id, w, n, look, tray); }
     if w.lines[n].cold.is_some() || could <= 0.0 {
         w.lines[n].asked = 0.0;
@@ -277,7 +277,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     // What a run costs when it makes as much as it would sell. By what it costs at the pace of these weeks a power station that had once gone short of
     // coal never came back: at a quarter of its pace a kilowatt hour bore four times the crew, so it did not pay to make any more, while the town
     // around it asked in vain for forty times what it made.
-    let would = (desired.min(most).max(line.wished).max(line.runs) * WEEKS_IN_YEAR).clamp(line.full(facts) * 0.25, line.full(facts).max(1e-6));
+    let would = (desired.min(most).max(line.wished).max(line.runs) * rate::WEEKS_IN_YEAR).clamp(line.full(facts) * 0.25, line.full(facts).max(1e-6));
     let gross = line.sum.gross + line.sum.at_pace(would);
     let brings = brings_now(line, w, look);
     let either = look.given(&EITHER_WAY);
@@ -450,7 +450,7 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     let study = crate::study::does(w, look);
     let Some(line) = w.lines.get_mut(n) else { return };
     let recipe = &facts.recipes[line.recipe];
-    let could = (line.full(facts) / WEEKS_IN_YEAR).max(1e-9);
+    let could = (line.full(facts) / rate::WEEKS_IN_YEAR).max(1e-9);
     let busy = (runs / could).min(1.0);
     line.asked = 0.0;
     line.runs += (runs - line.runs) * look.given(&NOTICE);
@@ -461,7 +461,7 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     // town, and goes on when they have come after (`knowing::skill`). Whom it keeps to study its work
     // take it further, and sooner.
     let ahead = town_skill(look, w.town, line.recipe) + look.given(&AHEAD) * (1.0 + study);
-    line.skill += (ahead.min(1.0) as f32 - line.skill).max(0.0) * ((1.0 + study) * busy / WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
+    line.skill += (ahead.min(1.0) as f32 - line.skill).max(0.0) * ((1.0 + study) * busy / rate::WEEKS_IN_YEAR / look.given(&LEARN_YEARS)) as f32;
     if recipe.days >= 7.0 && runs > 0.0 {
         line.ripening.push((look.day + recipe.days as i32, runs));
     }

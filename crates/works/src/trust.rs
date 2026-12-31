@@ -46,7 +46,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     // diesel, for which it asked 1,400 pounds a tonne and got nothing, was bought by the state for a third of all the coin there was.
     let lies = |s: &Shelf| {
         let all = w.store.map_or(0.0, |store| look.books.has(store, s.good).to_f64());
-        if s.made { all.min((s.flow + s.need) * WEEKS_IN_YEAR) } else { all }
+        if s.made { all.min((s.flow + s.need) * rate::WEEKS_IN_YEAR) } else { all }
     };
     let costs = |s: &Shelf| w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).reduce(f64::max).unwrap_or(f64::INFINITY);
     let each = |s: &Shelf| if s.made { costs(s).min(s.ask.to_f64()).min(cost::fetches(look, w.town, s.good)) } else { s.usual };

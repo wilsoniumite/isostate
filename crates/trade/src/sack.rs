@@ -22,7 +22,7 @@
 //! * **Every consignment has a cost of its own,** so a shelf that sells little is filled
 //!   seldom and by the cartload.
 
-use crate::common::{Common, WEEKS_IN_YEAR, goes_for, letter_weeks, letters_until, line, price_of, wage};
+use crate::common::{Common, goes_for, letter_weeks, letters_until, line, price_of, wage};
 use crate::given::*;
 use crate::house::{House, Out};
 use crate::mouths::as_far_as_used;
@@ -66,7 +66,7 @@ pub(crate) struct Wish {
 /// The part of its worth that a sack loses in a week on a shelf: by waiting, by spoiling,
 /// to whoever lets the room, and to thieves.
 pub(crate) fn keeping(look: &Look, habit: &Habit, town: TownId, good: GoodId, worth: f64) -> f64 {
-    (habit.patience.max(0.0) + cost::wastes(look, town, good, worth) + crate::thieves::take(look, town)) / WEEKS_IN_YEAR
+    (habit.patience.max(0.0) + cost::wastes(look, town, good, worth) + crate::thieves::take(look, town)) / rate::WEEKS_IN_YEAR
 }
 
 /// Pounds for selling one measure over a counter.
@@ -118,7 +118,7 @@ impl House {
         // It is sold, on average, when half the shelf has gone. What is laid in for the winter lies
         // longer, and is dearer by as much when it is sold: whoever has to bring it then pays more.
         let usual = (s.want - s.laid - s.season).max(0.0) as f64;
-        let weeks = way.weeks + 0.5 * usual / (s.sells as f64).max(usual / WEEKS_IN_YEAR).max(1.0e-9);
+        let weeks = way.weeks + 0.5 * usual / (s.sells as f64).max(usual / rate::WEEKS_IN_YEAR).max(1.0e-9);
         let top = worth / (1.0 + self.habit.margin.max(0.0)) / (1.0 + keeps * weeks) - way.pounds - counter(look, common, town, good);
         // What is to last there from one harvest to the next is bought there or not at all: when it runs out it can still be sent. Two desks that both
         // meant to be the barn sent one another three hundred tonnes of maize to and fro every other week, as now the one and now the other price was better.
@@ -176,7 +176,7 @@ impl House {
             // before the first cart has come.
             let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
             let custom = (s.sold - s.passed).max(0.0) as f64;
-            s.goes += ((custom - s.goes as f64) / WEEKS_IN_YEAR) as f32;
+            s.goes += ((custom - s.goes as f64) / rate::WEEKS_IN_YEAR) as f32;
             let seen = if ran_out {
                 let others = common.crowd(town, s.good).shelves.max(1) as f64;
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
@@ -264,13 +264,13 @@ impl House {
         // The ask. A sack is worth here what it will fetch when its turn comes ([`cost::if_kept`]); elsewhere,
         // what it fetches there less the way. It goes for no less than the better of the two.
         let coming = have + s.road;
-        let flows = (s.sells as f64 + if ahead > 0.0 { goes_on } else { 0.0 }).max(coming / (2.0 * WEEKS_IN_YEAR));
+        let flows = (s.sells as f64 + if ahead > 0.0 { goes_on } else { 0.0 }).max(coming / (2.0 * rate::WEEKS_IN_YEAR));
         let own_weeks = if flows > 0.0 { coming / flows } else { 0.0 };
         let elsewhere = pulls.first().map_or(0.0, |p| p.top);
         // What is stored from harvest to harvest is sold bit by bit through the year. So it fetches what he expects of the
         // middle of that time and not today's price: more than today in a cheap autumn, and less in a dear one.
         let years = Ahead { now: worth, usual: Ahead::of(&self.habit, &seen, paid).map_or(worth, |a| a.usual) };
-        let fetches = maths::lerp(worth, years.in_years(look.givens, 0.5 * ahead / WEEKS_IN_YEAR), by_season);
+        let fetches = maths::lerp(worth, years.in_years(look.givens, 0.5 * ahead / rate::WEEKS_IN_YEAR), by_season);
         // It is the whole town's stock that counts, whoever has it: all of it has to be sold before the last of his is. With more there than can go before the next harvest
         // it is worth as much less as the last sack has to wait longer. In a usual year nobody keeps corn over for long, and after a cheap one he does: that is
         // what a corn factor lives by.
@@ -289,7 +289,7 @@ impl House {
         // shelf (`works::market_day::after`). Without this a house that is alone goes by its own price of last week for ever: a hundred cattle stood for a year at
         // twice what they had cost, in a town that bought twenty a week. What has to last until a harvest is no such heap.
         let ask = if let Some(fair) = paid.map(Price::to_f64).filter(|fair| *fair > 0.0 && ask.to_f64() > *fair && have > 0.0) {
-            let has = have / (s.sells as f64).max(have / WEEKS_IN_YEAR);
+            let has = have / (s.sells as f64).max(have / rate::WEEKS_IN_YEAR);
             let over = ((has - every_day) / (has + every_day)).max(0.0) * (1.0 - by_season);
             ask.times(maths::pow(fair / ask.to_f64(), self.habit.made.cost.clamp(0.0, 1.0) * over)).max(Price::from_f64(elsewhere))
         } else { ask };

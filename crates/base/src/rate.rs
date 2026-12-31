@@ -36,8 +36,13 @@ pub const MONTH: f64 = 30.0;
 pub const YEAR: f64 = DAYS_IN_YEAR as f64;
 
 pub const WEEKS_IN_YEAR: f64 = YEAR / WEEK;
+/// The part of a year that a week is.
+pub const WEEK_IN_YEARS: f64 = WEEK / YEAR;
 pub const WEEKS_IN_MONTH: f64 = MONTH / WEEK;
 pub const MONTHS_IN_YEAR: f64 = 12.0;
+pub const MONTH_IN_YEARS: f64 = 1.0 / 12.0;
+/// Weeks in a twelfth of a year.
+pub const WEEKS_IN_TWELFTH: f64 = YEAR / WEEK / 12.0;
 /// The same where whoever asks takes the board's month for the thirty days that it is, and not for a twelfth of a year.
 pub const THIRTIES_IN_YEAR: f64 = YEAR / MONTH;
 

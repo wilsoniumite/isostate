@@ -19,7 +19,7 @@
 //! through: a town in the middle, where nobody eats any, pays for it what it is worth at the end of the road less the road. Whatever the markets
 //! say beyond that was paid by somebody who counts on another merchant, and no merchant goes by it (`common::goes_for`, `sack`).
 
-use crate::common::{Common, WEEKS_IN_YEAR};
+use crate::common::Common;
 use base::*;
 use board::{Board, LivesOn, Look, Night, WareLine};
 use rayon::prelude::*;
@@ -94,8 +94,8 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
     };
     let a_week = l.used.max(l.to_use).max(l.use_usual).a_week_b().0;
     let over = if lies <= 0.0 { 0.0 } else { (lies / a_week.max(1e-12) - until).max(0.0) };
-    let loses = night.givens.get(&cost::WAITING) + calendar::DAYS_IN_YEAR as f64 * night.facts.goods[good].spoils_a_day;
-    Some(pays * maths::exp(-(loses * over / WEEKS_IN_YEAR).min(100.0)))
+    let loses = night.givens.get(&cost::WAITING) + rate::YEAR * night.facts.goods[good].spoils_a_day;
+    Some(pays * maths::exp(-(loses * over / rate::WEEKS_IN_YEAR).min(100.0)))
 }
 
 /// Every evening, when the lines of the day are written.

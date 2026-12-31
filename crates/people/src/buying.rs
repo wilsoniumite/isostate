@@ -22,7 +22,6 @@ use base::*;
 use board::Tray;
 use market::Bid;
 
-const WEEK: f64 = 7.0 / 365.0;
 
 pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray: &mut Tray) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
@@ -41,7 +40,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
         let Some(steps) = shelf.steps(ctx, town.id, h) else { continue };
         let offer = shelf.offers[h];
         // Of what they lack, how much they come round to buying before the next trip.
-        let every = offer.every as f64 * WEEK;
+        let every = offer.every as f64 * rate::WEEK_IN_YEARS;
         let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
         let far_off = town.fair.as_ref().is_some_and(|f| f.sells(h));
         // Food and fire come before the rest when the purse is thin.
@@ -130,7 +129,7 @@ pub(crate) fn goods(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tra
 /// Pounds that a group does not touch for anything that can wait: some weeks of bread and rent, and what the bench
 /// has to pay for its stuff.
 pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
-    g.holds.bound.max(g.holds.turns) as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.sums.rent as f64) * WEEK * ctx.given(&KEEPS_BACK_WEEKS)
+    g.holds.bound.max(g.holds.turns) as f64 + (town.shelf.bare * crate::purse::mouths(g) + g.sums.rent as f64) * rate::WEEK_IN_YEARS * ctx.given(&KEEPS_BACK_WEEKS)
 }
 
 /// How much a group would carry home of one good at each of the four prices, in measures; and how much more of it to have
@@ -140,7 +139,7 @@ pub(crate) fn keeps_back(ctx: &Ctx, town: &Town, g: &Group) -> f64 {
 pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize, steps: &Steps, have: f64, round: f64, lays_in: bool, some: bool) -> ([f64; 4], [f64; 4]) {
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let (k, offer) = (&kit.goods[h], &shelf.offers[h]);
-    let every = offer.every as f64 * WEEK;
+    let every = offer.every as f64 * rate::WEEK_IN_YEARS;
     if k.cure.is_some() { return (crate::cures::wanted(ctx, g, h, steps, every, have), [0.0; 4]); }
     let (mut take, mut lays) = ([0.0; 4], [0.0; 4]);
 
@@ -176,8 +175,8 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
                 // Of a street those come this week whose shelf is as low as it gets, and not those who came last week: with the mean of all of them before
                 // its eyes a group bought half of what it used up, until it had none left for the way to the next market. All of 1950 ate up its sugar in ten
                 // weeks and wore out its shirts, and the works that had made both stood still.
-                let have = if some { (have - rate * WEEK * 0.5 * (offer.every as f64 - 1.0)).max(0.0) } else { have };
-                let gap = rate * WEEK * how.as_ref().map_or(0.0, |(how, usual)| how.weeks(steps.price[n] / usual)) - have;
+                let have = if some { (have - rate * rate::WEEK_IN_YEARS * 0.5 * (offer.every as f64 - 1.0)).max(0.0) } else { have };
+                let gap = rate * rate::WEEK_IN_YEARS * how.as_ref().map_or(0.0, |(how, usual)| how.weeks(steps.price[n] / usual)) - have;
                 lays[n] = gap.max(0.0) * 0.5 * steps.memory;
                 (rate * every + gap.min(0.0)).max(0.0)
             };
@@ -204,7 +203,7 @@ pub(crate) fn wanted(ctx: &Ctx, town: &Town, (g, homes): (&Group, f64), h: usize
         None => kit.level(h).map_or((0.0, 0.0), |level| (g.sums.school_need[level] as f64, crate::learning::would_give(ctx, g, level))),
     };
     if need > 0.0 {
-        let spare = if k.fresh { 0.0 } else { (have - need * WEEK * 2.0).max(0.0) };
+        let spare = if k.fresh { 0.0 } else { (have - need * rate::WEEK_IN_YEARS * 2.0).max(0.0) };
         let much = (need * every - spare).max(0.0);
         for ((t, bends), price) in take.iter_mut().zip([0.6, 0.9, 1.0, 1.1]).zip(steps.price) {
             // Homes differ in what they get out of a thing, so they give it up one after another.

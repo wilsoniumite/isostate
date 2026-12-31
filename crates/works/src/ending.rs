@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
 // Also a line on the ground, in `base`. Here it is a plant.
-use crate::memory::{Lean, Line, WEEKS_IN_YEAR};
+use crate::memory::{Lean, Line};
 use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
@@ -191,7 +191,7 @@ impl Works {
         let runs = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.stands() && !w.is_cold() && !w.shut).flat_map(|w| w.lines.iter().filter(|l| l.cold.is_none()).map(move |l| (w, l)));
         // What it lays out in its first weeks, as a founder reckons it, and what it would leave in a year.
         let needs: f64 = runs().map(|(w, l)| (l.sum.gross - l.sum.own) * l.most(look.facts) * look.given(&FIRST_SALES) * w.purse_weeks.max(look.given(&FIRST_STOCK))).sum();
-        let earns: f64 = runs().map(|(w, l)| (crate::sums::brings(l, w, look) - l.sum.gross) * l.most(look.facts) * look.given(&FIRST_SALES) * WEEKS_IN_YEAR).sum();
+        let earns: f64 = runs().map(|(w, l)| (crate::sums::brings(l, w, look) - l.sum.gross) * l.most(look.facts) * look.given(&FIRST_SALES) * rate::WEEKS_IN_YEAR).sum();
         let until = look.day + look.given(&LIST_OPEN) as i32;
         let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small);
         let whose = if small { self.who_would_sit(id, needs, look) } else { None };
@@ -253,7 +253,7 @@ impl Works {
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }
-        Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * WEEKS_IN_YEAR))
+        Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * rate::WEEKS_IN_YEAR))
     }
 
     /// A sound firm whose purse is empty asks its town for more. In a country of 1839 more than four in ten of all larger works that could have run at a profit stood still, and six in ten of those for want of a first few pounds, though five in six of them owed

@@ -4,7 +4,7 @@
 //! ([`crate::looking`], [`crate::sack`]), so what is told here is what kept them.
 
 use crate::Trade;
-use crate::common::{Common, WEEKS_IN_MONTH, alive, line, wage};
+use crate::common::{Common, alive, line, wage};
 use crate::given::*;
 use crate::house::{Founder, House, Seat};
 use crate::looking::closes;
@@ -245,7 +245,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let safe = crate::stores::usual(look, common, usual, to, good, there, laid_out);
     let weeks = way.weeks + safe;
     let keeps = keeping(look, usual, to, good, there) * weeks;
-    let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / crate::common::WEEKS_IN_YEAR) * weeks;
+    let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / rate::WEEKS_IN_YEAR) * weeks;
     let shop = counter(look, common, to, good);
     let had = h.offered.a_week_b().0;
     let before = there - laid_out * (1.0 + keeps) - shop;
@@ -388,7 +388,7 @@ impl Trade {
         }
         // Something would be left over. Whoever is nearest to doing it speaks for all.
         let says = |of: &[Says]| b.says.iter().any(|s| of.contains(&s.2));
-        let a_month = Arg::Amount(b.good, Amount::from_f64(b.says.iter().map(|s| s.3).sum::<f64>() * WEEKS_IN_MONTH));
+        let a_month = Arg::Amount(b.good, Amount::from_f64(b.says.iter().map(|s| s.3).sum::<f64>() * rate::WEEKS_IN_MONTH));
         if says(&[Says::Sends, Says::Grows, Says::OthersAtIt]) {
             // What really came in the last month, from anywhere. What all of them mean to sell there is a good deal more: some have not the coin for it.
             let came: ByMonth<Amount> = look.board.flows.iter().filter(|f| f.good == b.good && f.to == b.to).map(|f| f.a_month).sum();

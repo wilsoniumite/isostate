@@ -31,16 +31,14 @@ use crate::memory::{Bank, Counted, Note, ShutIn, at, on, told};
 use crate::worth::line;
 use base::*;
 use board::{Door, Look, Tray};
-use books::{BookAct, Deal, Terms, WORKING_DAYS, Why};
+use books::{BookAct, Deal, Terms, Why};
 use cost::roll::Roll;
 use facts::Ware;
 use judging::On;
 use market::Bid;
 
-/// Working days in a year.
 /// Design page 7 names it.
 const BANKING: &str = "banking_insurance";
-const DAYS_OF_WORK: f64 = WORKING_DAYS as f64 * 365.0 / 7.0;
 
 impl Bank {
     /// Counts the till and goes through the ledgers, once a week. Whether a house where it kept coin of its own has shut since.
@@ -79,7 +77,7 @@ impl Bank {
                     // expects to see again. On a plant that is still rising it is added to the
                     // debt, and nobody can be paid with it yet.
                     if deal.missed == 0 && deal.until.is_some() && !note.waits && note.counts.is_none() {
-                        self.earned += owed.to_f64() * rate.to_f64() * days / 365.0;
+                        self.earned += owed.to_f64() * rate.to_f64() * days / rate::YEAR;
                     }
                 }
                 Terms::Trust { owed, .. } => {
@@ -93,7 +91,7 @@ impl Bank {
                     if note.counts.is_none() {
                         now.brings += owed.to_f64() * note.agreed.to_f64();
                         // What was taken off when it was bought is earned day by day until it is paid.
-                        if deal.missed == 0 { self.earned += owed.to_f64() * note.agreed.to_f64() * days / 365.0; }
+                        if deal.missed == 0 { self.earned += owed.to_f64() * note.agreed.to_f64() * days / rate::YEAR; }
                     }
                 }
                 // Behind doors that are shut lies so much as that house can still pay by its own count, and none of it can be fetched.
@@ -235,7 +233,7 @@ impl Bank {
 
         // What borrowers paid, less the clerks. Savers and owners share it in the measure of
         // what each asks for waiting, because the owners' coin is lost first.
-        let left = (self.earned - self.counted.wages * days / 365.0 - std::mem::take(&mut self.work)).max(0.0);
+        let left = (self.earned - self.counted.wages * days / rate::YEAR - std::mem::take(&mut self.work)).max(0.0);
         // What its notes earned belongs to the owners alone: whoever has a note asks no interest on it, and they
         // stand behind it.
         self.savers_fear = savers_fear(look, self.town);
@@ -244,7 +242,7 @@ impl Bank {
         let part = if savers > 0.0 { by_savings * savers / (savers + weight) } else { 0.0 };
         // What a pound would have been paid is known where nobody has saved any yet, and by that people decide whether to bring one.
         if savers + weight > 0.0 {
-            let rate = by_savings / (savers + weight) * 365.0 / days;
+            let rate = by_savings / (savers + weight) * rate::YEAR / days;
             self.pays += (rate - self.pays) / 3.0;
         }
         if savers > 0.0 {
@@ -261,8 +259,8 @@ impl Bank {
         self.earned = 0.0;
         self.paid_on = look.day;
         if own > 0.0 {
-            let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * 365.0 / days;
-            self.owners_got += (got - self.owners_got) * (days / 365.0).min(1.0);
+            let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * rate::YEAR / days;
+            self.owners_got += (got - self.owners_got) * (days / rate::YEAR).min(1.0);
         }
         let lost_there = std::mem::take(&mut self.lost_there);
 
@@ -273,14 +271,14 @@ impl Bank {
             let k = at(kind);
             let lost = std::mem::take(&mut self.lost[k]);
             let had = (self.counted.lent[k] - self.counted.doubt[k]).to_f64() + lost.max(0.0);
-            self.lived.risks(look.givens, look.day, on(kind), had.max(0.0) * days / 365.0, lost);
+            self.lived.risks(look.givens, look.day, on(kind), had.max(0.0) * days / rate::YEAR, lost);
             // And what other bankers say is what they and their like have been through, there and in the towns of which one hears.
             let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind)));
             self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), said, self.put_in.to_f64());
         }
 
         // The same of what it keeps with other houses.
-        self.lived.risks(look.givens, look.day, On::Bank, (self.counted.to_banks - self.counted.away).to_f64().max(0.0) * days / 365.0, lost_there);
+        self.lived.risks(look.givens, look.day, On::Bank, (self.counted.to_banks - self.counted.away).to_f64().max(0.0) * days / rate::YEAR, lost_there);
 
         self.pay_owners(look, me, purse, part, tray);
         self.send(look, me, purse, tray);
@@ -567,7 +565,7 @@ impl Bank {
         let ware = look.facts.ware(Ware::Good(good));
         if !look.meets(self.town, ware) { return; }
         let c = &self.counted;
-        let week = self.ledgers(look) / 52.0 - self.clerks_give() * DAYS_OF_WORK / 52.0;
+        let week = self.ledgers(look) / 52.0 - self.clerks_give() * cost::WORK_DAYS / 52.0;
         if week < 0.5 { return; }
         // An hour of somebody who has the desk and the ledgers is worth no less than a clerk's.
         let worth = line(look, self.town, ware).and_then(|l| l.price.or(l.slow)).unwrap_or_else(|| Price::from_f64(cost::wage(look, self.town, clerk)));
@@ -594,7 +592,7 @@ impl Bank {
             return;
         }
         let c = &self.counted;
-        let gap = (self.ledgers(look) - self.bought * 52.0) / DAYS_OF_WORK - self.clerks_give();
+        let gap = (self.ledgers(look) - self.bought * 52.0) / cost::WORK_DAYS - self.clerks_give();
         // Less than a morning a week the banker does alone.
         if gap < 0.5 {
             return;
@@ -602,7 +600,7 @@ impl Bank {
         let lacks = cost::hiring::Lacks { trade: clerk, hours: gap, worth: self.an_hour_is_worth(look).to_f64() };
         let (most, usual) = cost::hiring::names(look, self.town, &lacks, cost::hiring::Names::List);
         // Nobody is hired whose first month cannot be paid.
-        let spend = (usual * 2.0 * gap).min(c.till.to_f64() * 12.0 / DAYS_OF_WORK);
+        let spend = (usual * 2.0 * gap).min(c.till.to_f64() * 12.0 / cost::WORK_DAYS);
         let days = look.given(&given::JOB_DAYS) * look.luck(self.key, "how long a clerk stays").between(0.5, 1.5);
         tray.bid(self.town, ware, Bid {
             who: Party::Bank(me),

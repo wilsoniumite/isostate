@@ -38,7 +38,6 @@ use base::*;
 use board::{Block, Fact, LIVINGS, Larder, Look, Thing, Value};
 use judging::{Ahead, Costs, Lacks, Lies, Need, Of, Tells, Told, divides, keeps_at};
 
-const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
 /// How a family thinks of something that it keeps.
 #[derive(Clone, Copy, Debug)]
@@ -145,9 +144,9 @@ pub(crate) fn lived(ctx: &Ctx, town: &Town, g: &mut Group) {
         g.lived.lives(givens, day, years, Of::Good(good), had, dear);
     }
     // Coin for a week of the least there is to live on, out of the drawer and out of what comes in.
-    let needs = (town.bare_goods(ctx) * purse::mouths(g) + g.sums.rent as f64) / WEEKS;
+    let needs = (town.bare_goods(ctx) * purse::mouths(g) + g.sums.rent as f64) / rate::WEEKS_IN_YEAR;
     if needs > 0.0 {
-        let had = (g.sums.last_coin.to_f64().max(0.0) + g.net() / WEEKS) / needs;
+        let had = (g.sums.last_coin.to_f64().max(0.0) + g.net() / rate::WEEKS_IN_YEAR) / needs;
         g.lived.lives(givens, day, years, Of::Coin, had, 1.0 / had.clamp(0.1, 1.0));
     }
     g.lived.forgets(|of| if let Of::Good(good) = of { stuff.binary_search(&good).is_ok() } else { true });
@@ -167,7 +166,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
     let mut needs: Vec<Need> = Vec::with_capacity(8);
     // A week without coin is a week with so much less of everything, and bread is what is missed most.
     let coin = lacks(ctx, g, Of::Coin);
-    needs.push(Need { hurt: ctx.kit.food.map_or(coin.dear, |f| hurts(f, coin.dear)), lacks: Lacks { dear: 1.0, ..coin }, wastes: 0.0, a_week: all / WEEKS });
+    needs.push(Need { hurt: ctx.kit.food.map_or(coin.dear, |f| hurts(f, coin.dear)), lacks: Lacks { dear: 1.0, ..coin }, wastes: 0.0, a_week: all / rate::WEEKS_IN_YEAR });
     for w in 0..ctx.kit.wants.len() {
         if !is_kept(ctx, w) { continue; }
         let lacks = lacks_for(ctx, g, w);
@@ -183,7 +182,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &Town, g: &mut Group) {
             wastes += o.pull * cost::wastes(&ctx.look, town.id, k.good, o.price);
         }
         if pulls <= 0.0 { continue; }
-        needs.push(Need { lacks, hurt, wastes: wastes / pulls, a_week: bills[w] / WEEKS });
+        needs.push(Need { lacks, hurt, wastes: wastes / pulls, a_week: bills[w] / rate::WEEKS_IN_YEAR });
     }
     let coin = g.sums.last_coin.to_f64().max(0.0) + g.holds.turns as f64;
     let mut lies = g.sums.own.beyond as f64 * unit;
@@ -249,7 +248,7 @@ pub(crate) fn larder(ctx: &Ctx, town: &Town, groups: &[Group]) -> Larder {
         let has: f64 = g.store.map_or(0.0, |s| ctx.look.books.store(s).goods.iter().map(|(good, a)| a.to_f64() * fills(*good)).sum());
         // Added up over all and divided once. Who has only just begun does not know yet what he needs: by himself he had bread for a thousand
         // million weeks, and the town with him.
-        let least = g.sums.wants[food].least as f64 / WEEKS;
+        let least = g.sums.wants[food].least as f64 / rate::WEEKS_IN_YEAR;
         if least > 0.0 { (food_there, needs) = (food_there + has, needs + least); }
         let own = g.lived.short_of(of);
         let fears = |first: Lacks| own.map_or(first, |s| s.expects(givens, &first));
@@ -288,7 +287,7 @@ pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
     if let Some(food) = ctx.kit.food { out.push(("fears.hunger".to_string(), lacks(ctx, g, Of::Want(WantId::new(food))).a_year())); }
     let costs = Costs { waits: g.temper.patience().max(0.0) + g.habits.tight as f64, wastes: 0.0 };
     let mut tell = |kind: &str, name: &str, a_week: f64, has: f64, price: f64, how: Stands| out.extend(how.lacks.told(&format!("keeps.{kind}.{name}"), a_week, has, how.weeks(price), how.hurt, how.costs));
-    let a_week = purse::bill(ctx, town, g).iter().sum::<f64>().max(1e-9) / WEEKS;
+    let a_week = purse::bill(ctx, town, g).iter().sum::<f64>().max(1e-9) / rate::WEEKS_IN_YEAR;
     let Some(store) = g.store else { return out };
     let books = ctx.look.books;
     for (h, k) in ctx.kit.goods.iter().enumerate().filter(|(_, k)| k.lasts <= 0.0 && !k.fresh) {
@@ -296,7 +295,7 @@ pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
         let (o, a) = (&town.shelf.offers[h], &town.shelf.aisles[w]);
         let there = books.has(store, k.good).to_f64();
         let there = (there - g.benched(k.good, there)).max(0.0);
-        let plan = g.sums.wants[w].plan as f64 * o.asked * o.sure / a.units.max(1e-9) / gives.max(1e-12) / WEEKS;
+        let plan = g.sums.wants[w].plan as f64 * o.asked * o.sure / a.units.max(1e-9) / gives.max(1e-12) / rate::WEEKS_IN_YEAR;
         let Some(usual) = usual(ctx, town.id, g, k.good).filter(|_| plan > 0.0 && o.price > 0.0) else { continue };
         tell("house", &ctx.look.facts.goods[k.good].name, plan * usual, there / plan, o.price / usual, in_the_house(ctx, town, g, w, h, usual));
     }
@@ -349,13 +348,13 @@ pub(crate) fn card(ctx: &Ctx, town: &Town, g: &Group) -> Vec<Block> {
         b.asks_for(ctx, town, g, |good, a_week, hurt, _| if best.is_none_or(|b| hurt > b.2) { best = Some((a_week, good, hurt)); });
         let Some((a_week, good, hurt)) = best else { continue };
         let Some(usual) = usual(ctx, town.id, g, good) else { continue };
-        tell(a_week * WEEKS, good, at_the_bench(ctx, town.id, g, good, hurt, usual).weeks(1.0), Of::Good(good), false);
+        tell(a_week * rate::WEEKS_IN_YEAR, good, at_the_bench(ctx, town.id, g, good, hurt, usual).weeks(1.0), Of::Good(good), false);
     }
     told.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     told.truncate(TOLD);
     let mut card = Vec::new();
     if !told.is_empty() { card.push(Block::Links { term: Word::new("people.card.keeps"), to: told.into_iter().map(|(_, good, said)| (Thing::Good(good), Some(said))).collect() }); }
-    let weeks = g.sums.drawer as f64 / (bills.iter().sum::<f64>() / WEEKS).max(1e-9);
+    let weeks = g.sums.drawer as f64 / (bills.iter().sum::<f64>() / rate::WEEKS_IN_YEAR).max(1e-9);
     if weeks >= 1.0 {
         let said = match g.lived.short_of(Of::Coin).and_then(|s| s.since()) {
             Some(day) => Said::new("people.keeps.coin_since").with(weeks_of(weeks)).with(Arg::Year(day.year())),

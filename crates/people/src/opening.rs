@@ -282,7 +282,7 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     // morning.
     let visit = making::days_to(ctx, g);
     let before = 1.0 - visit as f64 / 7.0;
-    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let weeks = rate::WEEKS_IN_YEAR;
     let come = |good: GoodId| (1..visit).any(|n| town.shelf.weekday[ctx.look.facts.ware(facts::Ware::Good(good)).index()] as i32 == (ctx.day + n).of_week());
     let sales: f64 = g.sums.benches.iter().map(|b| b.a_week() - b.pays_for_stuff(ctx, town, |_| false)).sum();
     for (kind, came) in g.sums.week.came.iter_mut().enumerate() {
@@ -343,7 +343,7 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
     let by = usual * (a + b) / (beside[0] * a + beside[1] * b).max(1e-9);
     let rents = beside.map(|r| r * by);
     town.shelf.rents = rents.map(|r| ByYear::of(r).a_month());
-    let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
+    let days = (ctx.given(&LEASE_YEARS) * rate::YEAR) as i32;
     for (g, n) in line {
         let Some(purse) = g.purse else { continue };
         let part = choice(g, n).in_town(look.givens, g.means.near, beside);
@@ -371,7 +371,7 @@ struct AtHome {
 /// First those whose trade a thing is: a smith makes the ploughs, and all that smiths make has its part of them.
 /// Then everybody else who has hours for it, for whatever is still to be done, the largest first.
 fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
-    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let weeks = rate::WEEKS_IN_YEAR;
     let mut open: Vec<AtHome> = year
         .work
         .iter()
@@ -523,7 +523,7 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
         let kept = bill.keeps(*good, k, *a_year)?;
         // On the middle it is half way between two journeys, with the week of the journey still to go.
         let trip = 0.5 * (1.0 + crate::shelf::every(look.givens, a_year * bill.price(*good) / bill.all));
-        Some((*good, [a_year * trip / WEEKS_IN_YEAR, kept]))
+        Some((*good, [a_year * trip / rate::WEEKS_IN_YEAR, kept]))
     };
     uses.iter().filter_map(one).collect()
 }
@@ -533,10 +533,9 @@ pub(crate) fn laid_in(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64
 pub(crate) fn goes_bad(look: &Look, kit: &Kit, town: TownId, uses: &[(GoodId, f64)]) -> Vec<(GoodId, f64)> {
     let bill = Bill::of(look, kit, town, uses);
     let rots = uses.iter().map(|(g, n)| (*g, *n, look.facts.goods[*g].spoils_a_day)).filter(|x| x.2 > 0.0);
-    rots.filter_map(|(g, n, a_day)| Some((g, bill.keeps(g, &kit.goods[kit.place(g)?], n)? * a_day * calendar::DAYS_IN_YEAR as f64))).filter(|x| x.1 > 0.0).collect()
+    rots.filter_map(|(g, n, a_day)| Some((g, bill.keeps(g, &kit.goods[kit.place(g)?], n)? * a_day * rate::YEAR))).filter(|x| x.1 > 0.0).collect()
 }
 
-const WEEKS_IN_YEAR: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
 /// What a household pays in a year for all that it uses, want by want.
 struct Bill<'a> { look: &'a Look<'a>, kit: &'a Kit, town: TownId, wants: Vec<f64>, all: f64 }
@@ -562,7 +561,7 @@ impl<'a> Bill<'a> {
     fn keeps(&self, good: GoodId, k: &crate::kit::HomeGood, a_year: f64) -> Option<f64> {
         if k.fresh || k.lasts > 0.0 { return None; }
         let w = Self::want(k)?;
-        Some(a_year * crate::stores::at_first(self.look, self.kit, self.town, good, w, self.wants[w] / self.all, self.price(good)) / WEEKS_IN_YEAR)
+        Some(a_year * crate::stores::at_first(self.look, self.kit, self.town, good, w, self.wants[w] / self.all, self.price(good)) / rate::WEEKS_IN_YEAR)
     }
 }
 
@@ -607,7 +606,7 @@ pub(crate) fn larder(look: &Look, kit: &Kit, warmth: &[f32; 12], mouths: f64, fu
             }
         }
     }
-    let need = kit.wants[food].least * 1.4 * mouths * (days + look.given(&NEW_CORN_DAYS)) / calendar::DAYS_IN_YEAR as f64 * full;
+    let need = kit.wants[food].least * 1.4 * mouths * (days + look.given(&NEW_CORN_DAYS)) / rate::YEAR * full;
     let each = need / found.len().max(1) as f64;
     found.into_iter().map(|(good, much)| (good, Amount::from_f64(each / much))).collect()
 }

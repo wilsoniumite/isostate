@@ -265,7 +265,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let parts = [0.0, 0.0, 0.0, 0.0, c.hall.need - c.hall.of_law, mending, loans + saving * (1.0 - of_wish) + own, chest, base_of(s, look, t) * c.rate * (1.0 - c.hall.comes_in())];
     c.told.moved(look, tray, Some(t), c.rate, sums::brings(look, c.rate) * c.base, parts);
 
-    let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
+    let month = MONTH as f64 / rate::YEAR;
     let had = c.claim;
     c.claim = if of_wish > 0.0 {
         // Out of the taxes, some of it each month; and what lies idle in the chest of the government goes to

@@ -34,7 +34,7 @@ const LIVES: usize = LIVINGS.len();
 const LISTENS_TO: usize = 24;
 
 /// What nobody brings within a year is no news any more: by then that of the next year has come. In days.
-const NO_NEWS: f64 = calendar::DAYS_IN_YEAR as f64;
+const NO_NEWS: f64 = rate::YEAR;
 
 /// What one town has to do with another.
 #[derive(Clone, Copy, Debug)]

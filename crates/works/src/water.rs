@@ -58,7 +58,7 @@ pub fn is_dam(look: &Look, recipe: RecipeId, build: BuildId) -> bool {
 /// would build more than so many kilowatts.
 pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> Option<cost::DamSite> {
     if a_mwh <= 0.0 { return None; }
-    let a_kw = a_mwh * calendar::DAYS_IN_YEAR as f64 * 24.0 / 1000.0 * look.given(&USE);
+    let a_kw = a_mwh * rate::YEAR * 24.0 / 1000.0 * look.given(&USE);
     cost::best_dam(look, town, at, look.given(&VALLEY_WITHIN), None, cost::DamFor::Power { a_kw, most_kw, plant: station(look, town)? }, Party::Nobody)
 }
 
@@ -66,7 +66,7 @@ pub fn valley(look: &Look, town: TownId, at: Spot, a_mwh: f64, most_kw: f64) -> 
 fn station(look: &Look, town: TownId) -> Option<cost::Plant> {
     let (build, r) = look.facts.recipes.iter().find_map(|(id, r)| Some((r.plant.filter(|b| is_dam(look, id, *b))?, r)))?;
     let bill = |size: f64| cost::build(look, town, build, size).map(|b| b.coin);
-    Some(cost::Plant::of(r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0), bill(1.0)?, bill(0.1)?))
+    Some(cost::Plant::of(r.runs_a_year * r.makes[0].1 * 1000.0 / (rate::YEAR * 24.0), bill(1.0)?, bill(0.1)?))
 }
 
 /// A valley for a power dam as a founder in a town would find it: what it gives, and what all of it costs with the land it drowns.
@@ -87,7 +87,7 @@ pub fn fall_for(look: &Look, town: TownId, recipe: RecipeId, build: BuildId, oth
     let patience = look.given(&cost::WAITING);
     let run_at = |size: f64, only_run: bool| crate::sums::run_of(look, town, recipe, size, r.runs_a_year * size * look.given(&USE), None, None, patience, f64::INFINITY, only_run);
     let d = valley(look, town, at, others - run_at(1.0, true)?.each, f64::INFINITY)?;
-    let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0);
+    let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (rate::YEAR * 24.0);
     // Less than the smallest plant could turn with is a mill and no power station.
     let size = (d.kw / kw_of_one).min(b.sizes[1]);
     if size < b.sizes[0] { return None; }
@@ -108,7 +108,7 @@ pub fn valleys(look: &Look, town: TownId) -> Vec<Valley> {
         for times in [1.0, 3.0] {
             let Some(d) = valley(look, town, at, fetches * times, f64::INFINITY) else { continue };
             if out.iter().any(|v| v.at == d.lake.gate && v.high_m == d.high_m) { continue; }
-            let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0);
+            let kw_of_one = r.runs_a_year * r.makes[0].1 * 1000.0 / (rate::YEAR * 24.0);
             let size = (d.kw / kw_of_one).clamp(look.facts.builds[build].sizes[0], look.facts.builds[build].sizes[1]);
             let beyond = cost::ground(look, town, &d.lake.beyond_the_bill(look, size)).coin;
             let Some(bill) = cost::build(look, town, build, size) else { continue };
@@ -178,7 +178,7 @@ fn wants(w: &Workplace, look: &Look) -> f64 {
             let runs = r.runs_a_year * l.size;
             if is_dam(look, l.recipe, l.build) {
                 // A dam runs day and night.
-                runs * r.makes[0].1 * 1000.0 / (calendar::DAYS_IN_YEAR as f64 * 24.0)
+                runs * r.makes[0].1 * 1000.0 / (rate::YEAR * 24.0)
             } else if matches!(l.sum.power, Power::Water) || l.sum.gross <= 0.0 {
                 runs * r.power_kwh / hours
             } else {

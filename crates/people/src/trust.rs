@@ -23,7 +23,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     let (stuff, stock) = crate::making::in_trade(ctx, g, store);
     let slate = pays_in(ctx, g);
     // What comes in until then, and the part of it that shops count on.
-    let earns = g.net() * slate as f64 / 365.0 * ctx.given(&ON_THE_SLATE);
+    let earns = g.net() * slate as f64 / rate::YEAR * ctx.given(&ON_THE_SLATE);
     let since = if g.holds.trust.since != Day::default() { g.holds.trust.since } else { g.days.since };
     let (line, [owes, _, _, comes]) = cost::stand(look, g.party(), cost::InHand {
         key: g.key,
@@ -46,7 +46,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
 }
 
 /// In an old country everybody has known everybody since they were grown.
-pub(crate) fn since_grown(ctx: &Ctx, g: &Group) -> Day { ctx.look.day - ((g.mean_age(ctx.now) - 18.0).max(0.0) * 365.0) as i32 - 1 }
+pub(crate) fn since_grown(ctx: &Ctx, g: &Group) -> Day { ctx.look.day - ((g.mean_age(ctx.now) - 18.0).max(0.0) * rate::YEAR) as i32 - 1 }
 
 /// Days until a family has coin again: a month, for whoever is paid by the week and has rent to find; and for whoever lives from the
 /// land until most of the corn is threshed. In the weeks before the harvest that is soon, and in October it is a long time.
@@ -62,7 +62,7 @@ fn pays_in(ctx: &Ctx, g: &Group) -> i32 {
     // Six weeks after its first day.
     let months = (month + 12 - look.day.date().month.0 as usize) % 12;
     let days = (months as f64 - look.day.through_month()) * 30.4 + 45.0;
-    (if days < MONTH as f64 { days + 365.0 } else { days }) as i32
+    (if days < MONTH as f64 { days + rate::YEAR } else { days }) as i32
 }
 
 /// What stuff its benches have bought in a usual month, on the evening on which a country is laid out: for whoever writes down whom it owes.

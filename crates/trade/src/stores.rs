@@ -9,7 +9,7 @@
 //! This is about surprises. What he sells until the next cart is here, what he lays in before the ice, and
 //! what lies there from one harvest to the next stands in [`crate::sack`].
 
-use crate::common::{Common, WEEKS_IN_YEAR};
+use crate::common::Common;
 use crate::house::{House, Shelf};
 use crate::sack::keeping;
 use base::*;
@@ -24,7 +24,7 @@ impl Stands {
     fn of(look: &Look, common: &Common, habit: &Habit, town: TownId, good: GoodId, lacks: Lacks, [fetches, costs]: [f64; 2]) -> Option<Stands> {
         if fetches <= 0.0 || costs <= 0.0 { return None; }
         let waits = habit.patience.max(0.0);
-        let wastes = (keeping(look, habit, town, good, fetches) * WEEKS_IN_YEAR - waits).max(0.0);
+        let wastes = (keeping(look, habit, town, good, fetches) * rate::WEEKS_IN_YEAR - waits).max(0.0);
         Some(Stands { lacks, hurt: (lacks.dear * fetches / costs).max(1.0), costs: Costs { waits, wastes }, by_plan: common.store_weeks.get(town).copied().unwrap_or(1.0) as f64 })
     }
     /// Weeks of sales against surprises, at a price so many times the usual.

@@ -170,11 +170,11 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
         let benched = g.benched_of(&worked, good, amount.to_f64());
         there += in_time(ctx, town, g, h, (amount.to_f64() - benched).max(0.0)) * much;
     }
-    let a_day = (g.sums.wants[food].plan as f64).max(fill(ctx, g)) / 365.0 * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
+    let a_day = (g.sums.wants[food].plan as f64).max(fill(ctx, g)) / rate::YEAR * town.shelf.aisles.get(food).map_or(1.0, |a| a.season);
     let wait = ctx.given(&NEW_CORN_DAYS);
     let reaps = h.map(|h| h.reaps).filter(|r| *r != u16::MAX);
     let since = reaps.map_or(200.0, |r| (ctx.day.of_year() - r as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64);
-    let days = if since < wait { wait - since } else { calendar::DAYS_IN_YEAR as f64 - since + wait };
+    let days = if since < wait { wait - since } else { rate::YEAR - since + wait };
     // Without fields of their own there is another sack next week.
     let days = if h.is_none_or(|h| h.ha <= 0.0) { 28.0 } else { days };
     let due = h.map_or(0.0, |h| h.due as f64);
@@ -186,13 +186,13 @@ fn in_store(ctx: &Ctx, town: &Town, g: &Group, h: Option<&HoldLine>) -> (f32, f3
 }
 
 /// What does not keep until the next harvest: fruit, greens, eggs.
-fn goes_bad(k: &crate::kit::HomeGood) -> bool { maths::exp(-k.spoils * calendar::DAYS_IN_YEAR as f64) < 0.5 }
+fn goes_bad(k: &crate::kit::HomeGood) -> bool { maths::exp(-k.spoils * rate::YEAR) < 0.5 }
 
 /// Measures of a thing that those of a group eat in a day while it lies in the larder: all that they mean to have of what it is bought for, and no more than fills a part of them, for nobody
 /// lives on apples alone ([`OF_ONE_THING`]).
 pub(crate) fn eats_a_day(ctx: &Ctx, town: &Town, g: &Group, h: usize) -> f64 {
     let k = &ctx.kit.goods[h];
-    let of = |want: usize, gives: f64, share: f64| g.sums.wants[want].plan as f64 / 365.0 * share / gives.max(1e-12);
+    let of = |want: usize, gives: f64, share: f64| g.sums.wants[want].plan as f64 / rate::YEAR * share / gives.max(1e-12);
     let fills = k.serves.iter().find(|s| Some(s.0) == ctx.kit.food).map_or(f64::INFINITY, |s| of(s.0, s.1, ctx.given(&OF_ONE_THING)));
     let likes = town.shelf.main(ctx.kit, h).filter(|m| Some(m.0) != ctx.kit.food).map_or(f64::INFINITY, |(w, gives)| of(w, gives, 1.0));
     let eats = fills.min(likes);
@@ -233,7 +233,7 @@ pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mu
         let there = lying.has(n, k.good);
         if there <= 0.0 { continue; }
         // As much of a day's food as people like to have of one thing.
-        let takes = (there * 0.98).min(g.sums.wants[food].plan as f64 / 365.0 * ctx.given(&OF_ONE_THING) / much);
+        let takes = (there * 0.98).min(g.sums.wants[food].plan as f64 / rate::YEAR * ctx.given(&OF_ONE_THING) / much);
         let much = Amount::from_f64(takes);
         if much.is_none() { continue; }
         enjoy(ctx.kit, g, h, much.to_f64(), 1.0);

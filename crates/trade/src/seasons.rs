@@ -5,7 +5,7 @@
 //! Until they have seen a whole year they know of what only the fields give when it is reaped, and
 //! think of everything else that the months to come will be like those that were.
 
-use crate::common::{MONTH, WEEKS_IN_YEAR, line};
+use crate::common::{MONTH, line};
 use crate::given::*;
 use base::*;
 use board::Look;
@@ -113,11 +113,11 @@ fn weeks_ahead(made: &[f32; 12], month: usize, gone: f32) -> f32 {
     if year <= 0.0 {
         return 0.0;
     }
-    let use_a_month = WEEKS_IN_YEAR as f32 / 12.0;
+    let use_a_month = rate::WEEKS_IN_YEAR as f32 / 12.0;
     let (mut behind, mut most) = (0.0f32, 0.0f32);
     for step in 0..12 {
         let part = if step == 0 { 1.0 - gone } else { 1.0 };
-        let comes = made[(month + step) % 12] / year * WEEKS_IN_YEAR as f32;
+        let comes = made[(month + step) % 12] / year * rate::WEEKS_IN_YEAR as f32;
         behind += part * (use_a_month - comes);
         most = most.max(behind);
     }

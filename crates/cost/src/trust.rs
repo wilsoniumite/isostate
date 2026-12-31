@@ -114,7 +114,7 @@ impl Buyer {
         let by_trade = whole * maths::lerp(seller.first, 1.0, believed) - has - others;
         let most = by_trade.min(by_worth).min(gives.lets.to_f64());
         if most <= 0.0 { return None; }
-        let adds = gives.asks as f64 * days as f64 / 365.0 + seller.loses(look, self.who) * (1.5 - believed);
+        let adds = gives.asks as f64 * days as f64 / rate::YEAR + seller.loses(look, self.who) * (1.5 - believed);
         Some(OnTrust { most: Coin::from_f64(most), adds, days })
     }
 }
@@ -219,7 +219,7 @@ fn takes_word_of(look: &Look, taker: Party, deal: DealId, names: &mut Names) -> 
         Some(l) => (l.asks as f64, risk(look, taker, d.from, l)),
         None => (look.given(&WAITING), in_trade(look, d.from).map_or(look.given(&BAD_DEBTS), |l| said(l.town))),
     };
-    let year = (d.until.map_or(30, |u| (u - look.day).max(1)) as f64 / 365.0).max(1.0 / 365.0);
+    let year = (d.until.map_or(30, |u| (u - look.day).max(1)) as f64 / rate::YEAR).max(1.0 / rate::YEAR);
     Some(if d.from == taker { 0.0 } else { asks + lost * (1.5 - best) / year })
 }
 
@@ -275,7 +275,7 @@ pub struct InHand {
 }
 
 /// Since when a shop or a house has stood that is there on the evening on which an old country is laid out, in whatever year.
-pub fn stood_since(look: &Look, key: Key) -> Day { look.day - (look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * 365.0) as i32 }
+pub fn stood_since(look: &Look, key: Key) -> Day { look.day - (look.chance.who(key).why("how long it has stood").between(0.0, 30.0) * rate::YEAR) as i32 }
 
 /// How somebody stands in trade, once a week: what he says on the board, and what he owes and is owed ([`both_ways`]). One sum for
 /// all who sell on trust.
@@ -358,7 +358,7 @@ pub fn pays_late(look: &Look, who: Party, mut spares: f64) -> Vec<books::BookAct
         for p in has.iter_mut().filter(|p| p.2 > 0.0) {
             if lacks < 0.01 { break; }
             let Some(asks) = takes_word_of(look, to, p.1, &mut names) else { continue };
-            let worth = (1.0 - asks * (p.0 - look.day).max(0) as f64 / 365.0).clamp(0.0, 1.0);
+            let worth = (1.0 - asks * (p.0 - look.day).max(0) as f64 / rate::YEAR).clamp(0.0, 1.0);
             acts.push(books::BookAct::PayWith { debt: deal, with: p.1, worth: Price::from_f64(worth) });
             let takes = p.2.min(lacks / worth.max(1e-6));
             p.2 -= takes;
@@ -385,7 +385,7 @@ pub fn turns_to_coin(look: &Look, who: Party, town: TownId, purse: PurseId, lack
             // What is paid next week is not worth the walk.
             if d.to_purse != purse || d.behind.is_some() || until - look.day < 14 { return None; }
             takes_word_of(look, lender, id, &mut names)?;
-            let brings = owed.to_f64() * (1.0 - asks * (until - look.day) as f64 / 365.0);
+            let brings = owed.to_f64() * (1.0 - asks * (until - look.day) as f64 / rate::YEAR);
             (brings >= least).then_some((id, brings.min(lacks.max(least))))
         })
         .max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)))

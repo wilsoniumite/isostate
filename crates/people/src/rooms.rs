@@ -174,7 +174,7 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
             // fortnight would look for rooms in one fortnight again, every other year.
             let differ = ctx.given(&LEASES_DIFFER);
             let years = ctx.given(&LEASE_YEARS) * ctx.luck(g.key, "how long a lease").between(1.0 - differ, 1.0 + differ);
-            let days = (365.0 * years).max(30.0) as i32;
+            let days = (rate::YEAR * years).max(30.0) as i32;
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps, spend, days, pledge: None });
         }
     }

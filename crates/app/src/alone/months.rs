@@ -260,11 +260,11 @@ fn month(world: &World, food: &[f64], account: &mut BTreeMap<TownId, [f64; HEADS
     for (id, t) in board.towns_alive() {
         let Some((f, purses)) = folk.get(&id) else { continue };
         let heads: f64 = f[0].iter().sum();
-        let needs = heads * 0.6 / 365.0;
+        let needs = heads * 0.6 / rate::YEAR;
         let b = bread(world, food, needs, id);
         let m = moves(world, food, id, needs);
         let lowest = b.here.iter().map(|h| h.1).chain(b.brought.iter().map(|b| b.3)).fold(f64::INFINITY, f64::min);
-        let penniless: f64 = if lowest.is_finite() { purses.iter().filter(|(n, coin)| *coin < n * 0.6 * 7.0 / 365.0 * lowest).map(|p| p.0).sum() } else { 0.0 };
+        let penniless: f64 = if lowest.is_finite() { purses.iter().filter(|(n, coin)| *coin < n * 0.6 * 7.0 / rate::YEAR * lowest).map(|p| p.0).sum() } else { 0.0 };
         let c = coins.get(&id).copied().unwrap_or_default();
         let farms = Party::Farms(id);
         let of: BTreeMap<String, f64> = world.thinks(farms).into_iter().collect();

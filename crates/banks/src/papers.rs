@@ -37,7 +37,7 @@ fn hope(look: &Look, line: &ProjectLine, then: Option<ByMonth<f64>>, patience: f
         a_year: worth::brings(look, line, then),
         grows: 0.0,
         years: worth::life_of(look, line),
-        wait: (line.ready - look.day).max(0) as f64 / 365.0,
+        wait: (line.ready - look.day).max(0) as f64 / rate::YEAR,
         scrap: 0.0,
         patience,
     }
@@ -163,7 +163,7 @@ impl Bank {
             // Otherwise a few pence would stand in the ledger for years as one more loan.
             let nights = (look.day - deal.since).max(0) + 1;
             tray.book(who, 0, BookAct::End { deal: id });
-            tray.book(who, 0, BookAct::WriteOff { deal: id, coin: Coin::from_f64(owed.to_f64() * rate.to_f64() * nights as f64 / 365.0) + Coin(1) });
+            tray.book(who, 0, BookAct::WriteOff { deal: id, coin: Coin::from_f64(owed.to_f64() * rate.to_f64() * nights as f64 / rate::YEAR) + Coin(1) });
             return;
         }
         if back.is_some() {

@@ -224,7 +224,7 @@ impl<'a> Seen<'a> {
         let board = self.last.board();
         for w in self.facts.wares.ids() {
             let month: f64 = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|(t, _)| { let l = &board.wares[(t, w)]; if key == "made" { l.made } else { l.sold }.to_f64().0 }).sum();
-            if month > 0.0 { out[w.index()].entry(self.years[1]).or_insert(month * 365.0 / 30.0); }
+            if month > 0.0 { out[w.index()].entry(self.years[1]).or_insert(month * rate::YEAR / 30.0); }
         }
         out
     }

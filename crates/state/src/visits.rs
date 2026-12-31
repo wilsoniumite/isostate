@@ -186,7 +186,7 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let seen = s.seen_to();
     let mut pot = s.pot.to_f64();
     let left = crate::treasury::for_everybody(s, look, force);
-    let months = calendar::DAYS_IN_YEAR as f64 / MONTH as f64;
+    let months = rate::YEAR / MONTH as f64;
     for id in today {
         let g = &look.board.groups[id];
         let Some(slot) = towns.get_mut(g.town.index()) else { continue };
@@ -233,7 +233,7 @@ pub(crate) fn pays_from(look: &Look, firm: FirmId) -> Option<PurseId> {
 /// the rate of the town it lies in.
 fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let all = look.board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, f)| (id, f.key));
-    let quarter = QUARTER as f64 / calendar::DAYS_IN_YEAR as f64;
+    let quarter = QUARTER as f64 / rate::YEAR;
     let left = crate::treasury::for_everybody(s, look, force);
     for id in s.firms.today(look, QUARTER, "tax day", all) {
         let f = &look.board.firms[id];

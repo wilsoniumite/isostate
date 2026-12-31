@@ -51,7 +51,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray) {
     // Whose clerks and constables look after a market without a council: the nearest town's that has one.
     for (t, line) in look.board.towns_alive() {
         if !look.turn(line.key, crate::sums::MONTH, "what its people count on") { continue; }
-        let moves = (crate::sums::MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
+        let moves = (crate::sums::MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * rate::YEAR)).min(1.0);
         let there = nearest(s, look, t).map_or([0.0; 2], |n| {
             let hall = &s.councils[n].hall;
             [hall.share_of(Doing::Clerks), hall.share_of(Doing::Watch)]

@@ -37,7 +37,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         // Trust in a court comes and goes more slowly than its judges, and goes too where there is
         // no government left to pay them.
         let sits = if s.stands { chores::met(look, &s.hall, "court", force, &reach(s, look, force)) } else { 0.0 };
-        s.court += (sits - s.court) * (MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * calendar::DAYS_IN_YEAR as f64)).min(1.0);
+        s.court += (sits - s.court) * (MONTH as f64 / (look.given(&COURT_YEARS).max(0.1) * rate::YEAR)).min(1.0);
     }
     s.would_take.clear();
     if !s.stands { return; }
@@ -311,7 +311,7 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
     // that never came.
     let mut idle = idle.min(s.hall.coin(look));
     let had = idle;
-    let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
+    let days = (look.given(&PAYS_BACK) * rate::YEAR) as i32;
     // What it pays itself on what it owes, or what a public body asks for waiting.
     let pays = s.hall.loans(look.books).into_iter().filter_map(|d| match look.books.deal(d).terms { Terms::Loan { rate, .. } => Some(rate.to_f64()), _ => None }).fold(cost::in_coin(look, look.given(&cost::PUBLIC_WAITS)), f64::max);
     // And no more than the law lets anybody take, whatever its own old loans cost it.
@@ -386,7 +386,7 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         store: None,
         steps: market::steps(Price::from_f64(cost::in_coin(look, look.given(&cost::PUBLIC_WAITS))), Amount::from_f64(lacks), 1.0),
         spend: Coin::from_f64(lacks),
-        days: (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32,
+        days: (look.given(&PAYS_BACK) * rate::YEAR) as i32,
         pledge: Some(Pledge::Taxes),
     });
 }

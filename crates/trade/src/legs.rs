@@ -1,7 +1,7 @@
 //! How far it is. Routes over the whole net are looked for town by town, each on a day of
 //! its own; what a merchant keeps of them is a short list of towns worth thinking about.
 
-use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, wage};
+use crate::common::{Common, alive, heads, wage};
 use crate::fares::{Fare, NOBODY, NO_WAY, from_elsewhere};
 use crate::given::*;
 use base::*;
@@ -155,7 +155,7 @@ impl Common {
     fn by_worth(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> [Option<Way>; 3] {
         let g = &look.facts.goods[good];
         // What a measure loses in a week on the way or at the inn: whoever has silk there wants it gone sooner than whoever has bricks.
-        let loses = worth.max(0.0) * (look.given(&cost::WAITING) / WEEKS_IN_YEAR + 7.0 * g.spoils_a_day);
+        let loses = worth.max(0.0) * (look.given(&cost::WAITING) / rate::WEEKS_IN_YEAR + 7.0 * g.spoils_a_day);
         let rush = look.given(&RUSH);
         let mut all = match self.asked(from, to).filter(|a| !a.pipe && !matches!(g.travels, Travels::Never | Travels::Wire | Travels::Signal | Travels::Pipe)) {
             Some(asked) => {

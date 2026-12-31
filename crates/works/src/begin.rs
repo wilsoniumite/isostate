@@ -706,7 +706,7 @@ impl Works {
 /// What nobody takes out of a works that somebody has just founded or bought: what it takes to run full for the first weeks, and to live on while its buyers come round. By what it lays out while it runs a
 /// tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
 fn first_coin(p: &Prospect, since: Option<Day>, look: &Look) -> Lean {
-    let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
+    let first = p.each * p.makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
     Lean { coin: p.lean + first, years: look.given(if p.waits > 0.0 { &FILLS } else { &GIVEN_TIME }), since }
 }
 

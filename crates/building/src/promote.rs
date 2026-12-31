@@ -736,10 +736,10 @@ impl Building {
             // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
             let mut dry: Option<Loads> = None;
             if k.medium == Medium::Canal {
-                match water::feeder(look, town, &line, tonnes / 365.0) {
+                match water::feeder(look, town, &line, tonnes / rate::YEAR) {
                     Feeds::NotNeeded => {}
                     Feeds::Lake(dam) => also.push(*dam),
-                    Feeds::Dry => dry = Some(loads.no_more_than(look.ways.water_for(&line).unwrap_or(0.0) * 365.0)),
+                    Feeds::Dry => dry = Some(loads.no_more_than(look.ways.water_for(&line).unwrap_or(0.0) * rate::YEAR)),
                 }
             }
             // A road is laid only where there is none as good. The rest of the journey goes over
@@ -933,7 +933,7 @@ pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Op
     let new = as_laid(look, p.town, k, &rate, line, *spots, ends, case.hour, rest_of_the_way(look, k, line, *spots));
     let km = line.length_m / 1000.0;
     let water = if p.also.iter().any(|a| a.lake.is_some()) { None } else { look.ways.water_for(line) };
-    let t = traffic::takings(look, &case, new, km, &loads.no_more_than(water.map_or(f64::INFINITY, |t| t * 365.0)));
+    let t = traffic::takings(look, &case, new, km, &loads.no_more_than(water.map_or(f64::INFINITY, |t| t * rate::YEAR)));
     let left = |i: usize| (case.now[i] - new.pays[i] - t.toll[i] * km).max(0.0);
     Some((t.tolls, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
 }
@@ -1051,8 +1051,8 @@ fn ends_of(look: &Look, kind: &WayKind, tonnes: f64, people: f64) -> Vec<(BuildI
         // A tram stops in the street.
         Medium::Rail if !roads::holds_ground(kind) => {}
         Medium::Rail => {
-            if people > 0.0 || tonnes <= 0.0 { add(named.station, people / 365.0 / look.given(&given::STATION_DAY), SiteUse::Station); }
-            if tonnes > 0.0 { add(named.goods_yard, tonnes / 365.0 / look.given(&given::GOODS_DAY), SiteUse::Station); }
+            if people > 0.0 || tonnes <= 0.0 { add(named.station, people / rate::YEAR / look.given(&given::STATION_DAY), SiteUse::Station); }
+            if tonnes > 0.0 { add(named.goods_yard, tonnes / rate::YEAR / look.given(&given::GOODS_DAY), SiteUse::Station); }
         }
         Medium::Canal => add(named.wharf.or(named.quay), tonnes / look.given(&given::QUAY_T), SiteUse::Harbour),
         Medium::Air => add(named.airfield, people / 1_000_000.0, SiteUse::Station),

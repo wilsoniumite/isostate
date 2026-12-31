@@ -205,7 +205,7 @@ fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i
             println!("          in weeks of the least of the town, a week: sold {:.2}; offered at up to 2, 5, 10, 20 pounds a Mkcal and above: {}. Those who starve laid out {:.0} pounds on {:.0} Mkcal and {:.0} on other things ({})", m.sold * per, m.unsold.map(|x| format!("{:.2}", x * per)).join(" "), m.on_food, m.got, m.on_else, on.iter().take(5).map(|(g, x)| format!("{} {x:.0}", facts.goods[**g].name)).collect::<Vec<_>>().join(", "));
         }
         if let Some([days, lacks, fed, gave]) = parish.get(id) {
-            println!("          the overseers found {:.0} without bread and fed {:.0}, on the mean of the time, for {:.3} pounds a head of the town and year; the rate is {:.1} in 100", lacks / days, fed / days, gave / days * 365.0 / row.heads.max(1.0), board.councils[*id].poor.rate * 100.0);
+            println!("          the overseers found {:.0} without bread and fed {:.0}, on the mean of the time, for {:.3} pounds a head of the town and year; the rate is {:.1} in 100", lacks / days, fed / days, gave / days * rate::YEAR / row.heads.max(1.0), board.councils[*id].poor.rate * 100.0);
         }
         println!("          {whose}\n          pounds a Mkcal (weeks of all food sold in a week): {}", dear.iter().filter(|d| d.2 > 0.001).take(16).map(|d| format!("{} {:.2} ({:.2})", d.1, d.0, d.2)).collect::<Vec<_>>().join(", "));
     }

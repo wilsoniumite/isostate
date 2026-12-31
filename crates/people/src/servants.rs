@@ -63,7 +63,7 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
             let (most, usual) = cost::hiring::names(&ctx.look, town.id, &cost::hiring::Lacks { trade, hours: want - have, worth: most }, cost::hiring::Names::List);
             // Not more than can be paid for some months out of what lies in the purse.
             let spend = Coin::from_f64((g.sums.last_coin.to_f64() / 90.0).min(g.net() / cost::WORK_DAYS * ctx.given(&SERVANTS_COST)));
-            let days = ctx.luck(g.key, "how long a servant stays").between(0.7, 1.3) * calendar::DAYS_IN_YEAR as f64;
+            let days = ctx.luck(g.key, "how long a servant stays").between(0.7, 1.3) * rate::YEAR;
             tray.bid(town.id, ware, Bid { who: g.party(), purse, store: None, steps: market::steps(Price::from_f64(usual), Amount::from_f64(want - have), 1.0).map(|(price, much)| (price.min(Price::from_f64(most)), much)), spend, days: days as i32, pledge: None });
         } else if have > want * 1.2 + 1.0 {
             let mut over = have - want;
@@ -76,7 +76,7 @@ pub(crate) fn hire(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray
 /// On the evening on which an old country is laid out: as many as the plan gives it.
 pub(crate) fn as_ever(ctx: &Ctx, town: TownId, g: &Group, hours: f64, tray: &mut Tray) {
     let (Some(trade), Some(purse)) = (ctx.kit.serves, g.purse) else { return };
-    cost::hiring::as_ever(&ctx.look, tray, (g.party(), purse, town), trade, hours, calendar::DAYS_IN_YEAR as f64);
+    cost::hiring::as_ever(&ctx.look, tray, (g.party(), purse, town), trade, hours, rate::YEAR);
 }
 
 /// The part of those who work for hire in this group who sleep in the house of whom they serve.

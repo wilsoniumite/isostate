@@ -336,7 +336,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Whoever has a roof looks once a year at all there is, what a mason would build among it.
     const GIVEN_UP: i32 = 3 * 365;
     if g.sums.roofs.ordered.is_some_and(|d| ctx.day - d > GIVEN_UP) { g.sums.roofs.ordered = None; }
-    if holds && lack <= 0.05 && ctx.luck(g.key, "a house of one's own").happens(7.0 / 365.0) {
+    if holds && lack <= 0.05 && ctx.luck(g.key, "a house of one's own").happens(7.0 / rate::YEAR) {
         g.sums.roofs.wants = chosen.map_or(0.0, |c| wishes(ctx, town, g, c, homes)) as f32;
         g.sums.roofs.of_masons = masons(ctx, town, g, cabins, chosen, homes);
     }
@@ -389,7 +389,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     g.sums.roofs.lodged = (over * town.farms.lodging as f64) as f32;
     g.sums.roofs.out = (over as f32 - g.sums.roofs.lodged).max(0.0);
     // The dead are counted once in two months, and by then most have a roof again. What the nights did stays.
-    g.means.froze += (freezes(ctx, town, g) * 7.0 / calendar::DAYS_IN_YEAR as f64) as f32;
+    g.means.froze += (freezes(ctx, town, g) * 7.0 / rate::YEAR) as f32;
     if g.sums.roofs.out < 1.0 { (g.sums.roofs.out, g.sums.roofs.since) = (0.0, None); } else if g.sums.roofs.since.is_none() { g.sums.roofs.since = Some(ctx.day); }
 
     is_put_out(ctx, town, g, tray);
@@ -475,7 +475,7 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     let theirs = ((hold.owned + hold.stakes) / hold.all_ha()).clamp(0.0, 1.0) as f64;
     let rent = town.shelf.rents[ON_THE_LAND].a_year().0 * (1.0 + ctx.given(&OWN_MASTER));
     let usual = homes * ctx.given(&HOUSE_ROOMS);
-    let sweeping = g.sums.able.house as f64 * calendar::DAYS_IN_YEAR as f64 / (g.sums.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.sums.own.hour as f64).max(0.0);
+    let sweeping = g.sums.able.house as f64 * rate::YEAR / (g.sums.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.sums.own.hour as f64).max(0.0);
     let would = |a_year: f64| {
         let a_year = a_year.max(1.0e-6);
         let (least, more) = units(&ctx.kit.wants[room], &g.sums.wants[room], g.habits.ln_worth, false, town.shelf.needs(ctx.kit, room, a_year), a_year, maths::ln(a_year));
@@ -535,7 +535,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
         return;
     }
     leaves_his_house(ctx, town.id, g, homes, tray);
-    if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.means.hungry_months > 0.5 || g.habits.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
+    if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.means.hungry_months > 0.5 || g.habits.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / rate::YEAR) { return; }
     let let_to_them = (g.sums.rooms - g.sums.roofs.rooms()).max(0.0) as f64;
     if let_to_them < 1.0 { return; }
     let rent = town.shelf.rents.map(|r| r.a_year().0 * (1.0 + ctx.given(&OWN_MASTER)));
@@ -570,7 +570,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(plot) });
     let left_on_it = Coin::from_f64(price - pays);
     if left_on_it.to_f64() >= ctx.given(&cost::LEAST_LOAN) {
-        let days = (on.years * calendar::DAYS_IN_YEAR as f64) as i32;
+        let days = (on.years * rate::YEAR) as i32;
         let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: left_on_it, owed: left_on_it, rate: Price::from_f64(on.rate), days, against: Pledge::Houses(h.street) };
         let key = g.key.and(key_of("a house").0).and(h.street.0 as u64).and(ctx.day.0 as i64 as u64);
         tray.book(g.party(), TAG_ROOMS, BookAct::Agree(Deal { key, from: g.party(), from_purse: purse, to: h.row.owner, to_purse: h.purse, terms, since: ctx.day, until: Some(ctx.day + days), every: 30, behind: Coin::NONE, missed: 0, ended: None }));
@@ -646,7 +646,7 @@ pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mu
             store: None,
             steps: [step(2.0, 0.4), step(1.5, 0.3), step(1.0, 0.2), step(0.7, 0.1)],
             spend: Coin::from_f64(lacks),
-            days: (on.years * calendar::DAYS_IN_YEAR as f64) as i32,
+            days: (on.years * rate::YEAR) as i32,
             pledge: Some(Pledge::Houses(street)),
         });
     }

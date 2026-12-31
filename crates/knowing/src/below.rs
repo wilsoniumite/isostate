@@ -257,7 +257,7 @@ const NOTICED_EVERY: i32 = 180;
 /// How much is known of a bed grows as it is dug.
 fn left(k: &mut Knowing, look: &Look, bed: BedId) {
     let now = tonnes(look.land, bed);
-    let month = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
+    let month = ROUND as f64 / rate::YEAR;
     let shows = 1.0 - maths::exp(-look.given(&KNOWN_BY_DIGGING) * month);
     let v = &mut k.below.beds[bed];
     let dug = (v.left_t - now).max(0.0);
@@ -292,7 +292,7 @@ fn notice(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId) {
         eyes += line.people as f64 * maths::exp(-km / stroll) * look.given(&PASSER);
         if km < near.0 { near = (km, Some(t)); }
     }
-    let likely = 1.0 - maths::exp(-look.given(&NOTICES) * eyes * NOTICED_EVERY as f64 / calendar::DAYS_IN_YEAR as f64);
+    let likely = 1.0 - maths::exp(-look.given(&NOTICES) * eyes * NOTICED_EVERY as f64 / rate::YEAR);
     if !look.luck(lode.bed.key, "is seen for what it is").happens(likely) { return; }
     let because = Said::new(if most.1.is_some() { "knowing.because.shows" } else { "knowing.because.passed" });
     find(k, look, tray, bed, most.1.or(near.1), None, because);
@@ -302,7 +302,7 @@ fn notice(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId) {
 /// lies round about, as long as somebody works in them.
 fn mines(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let at = look.day.0.rem_euclid(ROUND) as usize;
-    let likely = 1.0 - maths::exp(-look.given(&SHAFT_FINDS) * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
+    let likely = 1.0 - maths::exp(-look.given(&SHAFT_FINDS) * ROUND as f64 / rate::YEAR);
     for w in look.board.works.rows().iter().skip(at).step_by(ROUND as usize) {
         let Some(bed) = w.lode else { continue };
         let gate = w.site.and_then(|s| look.land.sites.get(s)).map(|s| s.gate);

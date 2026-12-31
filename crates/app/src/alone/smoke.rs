@@ -110,7 +110,7 @@ fn a_yard() -> Result<String, String> {
     live(&mut world, SEASON, &setup)?;
     let (lies, orders) = yard(&world, town);
     if orders < 0.8 * usual { return Err(format!("the yard of {} has {lies:.0} pounds, and takes orders for {orders:.0} a year where it took {usual:.0}", world.board().towns[town].name)); }
-    if lies > lay - 0.3 * usual * SEASON as f64 / 365.0 { return Err(format!("of {lay:.0} pounds in the yard of {} there are {lies:.0} after {SEASON} days, though it takes orders for {orders:.0} a year", world.board().towns[town].name)); }
+    if lies > lay - 0.3 * usual * SEASON as f64 / rate::YEAR { return Err(format!("of {lay:.0} pounds in the yard of {} there are {lies:.0} after {SEASON} days, though it takes orders for {orders:.0} a year", world.board().towns[town].name)); }
     Ok(format!("{lay:.0} pounds in the yard of {}, and {lies:.0} after {SEASON} days; orders for {usual:.0} a year before and {orders:.0} then", world.board().towns[town].name))
 }
 
@@ -1676,7 +1676,7 @@ fn settled_for_a_year(world: &World, setup: &Setup) -> Result<(), String> {
     }
     if farm < 0.6 * all { return Err(format!("only {farm:.0} of {all:.0} settlers live from the land")); }
     if owned < 0.1 * farm { return Err(format!("{farm:.0} settlers have {owned:.0} hectares of their own")); }
-    if food < 0.05 * farm { return Err(format!("{farm:.0} settlers have bread for {:.0} days", food / farm * 365.0)); }
+    if food < 0.05 * farm { return Err(format!("{farm:.0} settlers have bread for {:.0} days", food / farm * rate::YEAR)); }
     if world.board().works.iter().next().is_some() { return Err("a works stands where everybody landed last summer".to_string()); }
     Ok(())
 }

@@ -166,7 +166,7 @@ impl House {
     /// How many new things it can take in hand in a month: so many for each family that lives by it.
     pub fn starts(&self, look: &Look, common: &Common) -> usize {
         let living = crate::common::wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()).0;
-        let brings: f64 = self.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * self.habit.margin.max(0.0) * crate::common::WEEKS_IN_YEAR;
+        let brings: f64 = self.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * self.habit.margin.max(0.0) * rate::WEEKS_IN_YEAR;
         (look.given(&STARTS) * (brings / living.max(1e-9)).max(1.0)) as usize
     }
 

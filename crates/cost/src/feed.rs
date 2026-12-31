@@ -60,7 +60,7 @@ pub fn scraps(all: &Catalogue, givens: &Givens) -> Vec<(GoodId, f64)> {
     let mut kinds: Vec<f64> = corn.iter().map(|(g, dry)| food[g.index()] / dry).filter(|n| *n > 0.0).collect();
     kinds.sort_by(f64::total_cmp);
     let Some(middle) = kinds.get(kinds.len() / 2).copied() else { return Vec::new() };
-    let year = calendar::DAYS_IN_YEAR as f64;
+    let year = rate::YEAR;
     let rots = |id: GoodId, g: &facts::Good| food[id.index()] > 0.0 && g.travels != facts::Travels::OnFoot && maths::exp(-g.spoils_a_day * year) < 0.5;
     all.goods.iter().filter(|(id, g)| rots(*id, g)).map(|(id, _)| (id, corn.iter().find(|c| c.0 == id).map_or(food[id.index()] / middle, |c| c.1))).collect()
 }
@@ -116,7 +116,7 @@ pub fn pullers(all: &Catalogue) -> Vec<Puller> {
     herds.iter().map(|(h, d)| Puller {
         good: h.good,
         from: h.broken_from,
-        eats: h.eats_t / 365.0,
+        eats: h.eats_t / rate::YEAR,
         many: best.pull / d.pull.max(1e-6),
         pace: d.pace / best.pace.max(1e-6),
         hours: d.hours / best.hours.max(1e-6),

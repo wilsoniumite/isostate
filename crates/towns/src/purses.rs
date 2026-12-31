@@ -308,7 +308,7 @@ impl Towns {
             // Not those who want their savings for bread.
             if coin < 1.0 || l.hungry_months >= 1.0 || !week.is(l.key) { continue; }
             let homes = homes.round().max(1.0);
-            let think = look.luck(l.key, "whose day it is to think of houses").how_many(homes as u64, every / 365.0) as f64;
+            let think = look.luck(l.key, "whose day it is to think of houses").how_many(homes as u64, every / rate::YEAR) as f64;
             if think + waits(who) <= 0.0 { continue; }
             if let Some(b) = as_builder(look, today, town, who, coin) { all.push(b.has(look, (b.spare * think / homes + waits(who)).min(b.spare))); }
         }

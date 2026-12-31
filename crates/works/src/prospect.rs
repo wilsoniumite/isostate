@@ -353,7 +353,7 @@ pub fn weighed(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, buil
     let (lo, mut hi) = (b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
     if b.kind == BuildKind::Water && look.facts.goods[r.main()].is_current() {
         // No more current than the river has fall for.
-        let kw_of_one = one * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
+        let kw_of_one = one * 1000.0 / (rate::YEAR * 24.0);
         hi = hi.min(place.river_kw / kw_of_one.max(1e-9));
         if hi < lo { return Err(Not::River); }
     }
@@ -524,7 +524,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
             Some(way) => {
                 let (_, step) = way.plant(eye, place, m.good, m.each * could)?;
                 let run = way.run(eye, place, m.good, step.size, m.each * could, true)?;
-                own.push(Before { stock: if step.lode.is_some() { run.each * m.each * could / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step });
+                own.push(Before { stock: if step.lode.is_some() { run.each * m.each * could / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step });
                 (run.each + way.way).max(within_reach(look, place, m.good, m.had).fetches(ByYear::of(m.each * could).a_month()))
             }
             None => m.full,
@@ -549,7 +549,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
     // Bought once. In town that is what its rent is worth to somebody as patient.
     let rent = look.board.towns[place.town].ground[1].to_f64().0;
     let ground = if place.lode.is_some() { 0.0 } else { m2 * rent / eye.mind.patience.max(0.01) };
-    let year = day_hours(look, place.town) * DAYS * WEEKS_IN_YEAR;
+    let year = day_hours(look, place.town) * DAYS * rate::WEEKS_IN_YEAR;
     let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * makes / out / year + own.iter().map(|b| b.hands).sum::<f64>();
     let near = place.lode.map_or(f64::INFINITY, |l| ore_near(look, &l));
     let years = look.given(&HORIZON).min(near / (makes * mine::tonnes(look, r.main())).max(1e-9));
@@ -583,7 +583,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         ground,
         rooms,
         // With the machines that help its hands: they are bought when the walls stand.
-        stock: each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out, &eye.unheard),
+        stock: each * makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + machine::outlay(look, place.town, recipe, &run, makes / out, &eye.unheard),
         lean: 0.0,
         waits: 0.0,
         upkeep: bill.upkeep.0,
@@ -721,7 +721,7 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     let way = cost::carriage(look, step.town, place.town, good)?;
     // What is sold here, though not enough of it, may have been cheaper than he can make it.
     p.earns += (had - one.each - way) * a_year;
-    let step = Before { stock: if step.lode.is_some() { one.each * a_year / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step };
+    let step = Before { stock: if step.lode.is_some() { one.each * a_year / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK) } else { 0.0 }, ..step };
     let next = Step { town: step.town, recipe: step.recipe, size: step.size, runs, deep };
     p.before.push(step);
     Some(next)
@@ -798,7 +798,7 @@ impl Way {
         let run = self.run(eye, place, good, size, a_year, false)?;
         let bill = cost::build_by(look, self.town, self.build, size, eye.mind.patience)?;
         let shaft = cost::shaft(look, self.town, self.build, size, self.lode.map_or(0.0, |l| l.depth_m as f64))?;
-        let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, self.town) * DAYS * WEEKS_IN_YEAR);
+        let hands = run.hands.iter().map(|h| h.1).sum::<f64>() * a_year / r.makes[0].1 / (day_hours(look, self.town) * DAYS * rate::WEEKS_IN_YEAR);
         Some((run.each + self.way, Before { good, recipe: self.recipe, build: self.build, size, bill: bill.coin + shaft.coin, hands, lode: self.lode, stock: 0.0, town: self.town, at: self.at, along: false }))
     }
 }
@@ -864,7 +864,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     }
     if makes < could * 0.2 { return None; }
     let bill = cost::build_by(look, w.town, line.build, line.size, eye.mind.patience)?;
-    let year = day_hours(look, w.town) * DAYS * WEEKS_IN_YEAR;
+    let year = day_hours(look, w.town) * DAYS * rate::WEEKS_IN_YEAR;
     let mut p = Prospect {
         town: w.town,
         at: w.at,
@@ -892,7 +892,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         bill: costs + mending + machine::still_to_buy(look, w.town, line, &sum.helps)?,
         ground: 0.0,
         rooms: 0.0,
-        stock: sum.each * makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
+        stock: sum.each * makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
         lean: 0.0,
         waits: 0.0,
         upkeep: bill.upkeep.0,
@@ -925,7 +925,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     if p.buys.is_none() && crate::water::is_dam(look, p.recipe, p.build) {
         // For as much as he has thought of, and no less.
         let r = &facts.recipes[p.recipe];
-        let kw = p.size * r.runs_a_year * r.makes[0].1 * 1000.0 / (base::calendar::DAYS_IN_YEAR as f64 * 24.0);
+        let kw = p.size * r.runs_a_year * r.makes[0].1 * 1000.0 / (rate::YEAR * 24.0);
         let Some(d) = crate::water::valley(look, p.town, near, p.price_left, kw).filter(|d| d.kw >= kw * 0.8) else { return false };
         let work = land::GroundWork { clears: look.land.clears(&d.lake.dam), level_m: d.lake.level_m, ..Default::default() };
         let Some(tract) = look.land.tract_at(d.lake.gate) else { return false };

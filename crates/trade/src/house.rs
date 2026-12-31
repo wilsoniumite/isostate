@@ -395,7 +395,7 @@ impl House {
             let Some(price) = crate::common::line(look, desk.town, ware).price else { continue };
             // What is bought here for a shelf at home is sold there.
             let a_week = if s.buys { self.of(s.good).map(|i| self.shelves[i].sells as f64).sum::<f64>() } else { s.sells as f64 };
-            let amount = Amount::from_f64(a_week * crate::common::WEEKS_IN_MONTH);
+            let amount = Amount::from_f64(a_week * rate::WEEKS_IN_MONTH);
             if !amount.is_some() { continue; }
             if s.buys {
                 tray.bid(desk.town, ware, market::Bid { who: self.party(), purse, store: Some(store), steps: [(price, amount), none, none, none], spend: price.of(amount), days: market::TRUST_FIRST, pledge: None });

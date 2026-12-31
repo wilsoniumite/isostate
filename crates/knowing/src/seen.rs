@@ -100,7 +100,7 @@ impl Seen {
     }
 
     pub fn in_use(&self, look: &Look, g: GoodId) -> bool {
-        let days = look.given(&STILL_AT_HAND) * calendar::DAYS_IN_YEAR as f64;
+        let days = look.given(&STILL_AT_HAND) * rate::YEAR;
         self.last.get(g).copied().flatten().is_some_and(|d| ((look.day - d) as f64) < days)
     }
     pub fn makes(&self, t: TownId, g: GoodId) -> f64 {

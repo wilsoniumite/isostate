@@ -101,7 +101,7 @@ impl Drains {
         for (id, t) in land.in_use().filter(|(id, _)| id.index() < n && of[id.index()] != u32::MAX) {
             let r = of[id.index()] as usize;
             km2[r] += (t.area_m2 as f64 / 1e6) as f32;
-            usual[r] += t.area_m2 as f64 * lay.place[id.index()].rain_year as f64 / calendar::DAYS_IN_YEAR as f64 * runs;
+            usual[r] += t.area_m2 as f64 * lay.place[id.index()].rain_year as f64 / rate::YEAR * runs;
             // Month by month, with the snow of a winter before.
             let mut snow = 0.0f32;
             for m in 0..24 {

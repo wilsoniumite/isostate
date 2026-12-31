@@ -202,7 +202,7 @@ pub struct DamSite {
 }
 
 /// Cubic metres that a year brings down a stretch.
-fn a_year_m3(r: &land::Reach) -> f64 { r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0 * 86_400.0 * calendar::DAYS_IN_YEAR as f64 }
+fn a_year_m3(r: &land::Reach) -> f64 { r.flow.iter().map(|f| *f as f64).sum::<f64>() / 12.0 * 86_400.0 * rate::YEAR }
 
 /// Kilowatts at the shaft of all the water of a stretch falling so far, day and night, if the
 /// lake is large enough to even it out; else of what the dry months bring.

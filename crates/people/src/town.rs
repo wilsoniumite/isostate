@@ -89,7 +89,7 @@ impl<'a> Ctx<'a> {
 }
 
 pub(crate) fn year_of(day: Day) -> f64 {
-    calendar::FIRST_YEAR as f64 + day.0 as f64 / calendar::DAYS_IN_YEAR as f64
+    calendar::FIRST_YEAR as f64 + day.0 as f64 / rate::YEAR
 }
 
 /// In which of the twenty steps of five years somebody stands on the board ([`LivingLine::ages`]).
@@ -363,7 +363,7 @@ impl Counted {
     /// the pace of its first months.
     fn in_a_year(&self, day: Day) -> [f32; COUNTS] {
         let Some((since, then)) = self.marks.front() else { return [0.0; COUNTS] };
-        let part = calendar::DAYS_IN_YEAR as f64 / (day - *since).max(7) as f64;
+        let part = rate::YEAR / (day - *since).max(7) as f64;
         std::array::from_fn(|n| ((self.all[n] - then[n]) * part) as f32)
     }
 }
@@ -740,7 +740,7 @@ impl Town {
     /// The counts of a month run out evenly, a thirtieth each day.
     fn fade(&mut self, ctx: &Ctx) {
         let keep = 1.0 - 1.0 / 30.0;
-        let kin = 1.0 - 1.0 / (365.0 * ctx.given(&KIN_YEARS));
+        let kin = 1.0 - 1.0 / (rate::YEAR * ctx.given(&KIN_YEARS));
         for x in &mut self.counted.month {
             *x *= keep;
         }
@@ -750,14 +750,14 @@ impl Town {
         for (_, n) in self.kin.iter_mut().chain(&mut self.roots) {
             *n *= kin;
         }
-        for n in &mut self.weddings { *n *= 1.0 - 1.0 / 365.0; }
+        for n in &mut self.weddings { *n *= 1.0 - 1.0 / rate::YEAR; }
     }
 
     /// What everybody in the town knows is added up once a week.
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
         self.custom = crate::hours::custom(ctx, self, groups);
-        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * 365.0 / 7.0);
+        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * rate::YEAR / 7.0);
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
@@ -771,7 +771,7 @@ impl Town {
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
         let over = line.built_m2 as f64 / 1e6;
-        let a_year = std::mem::take(&mut self.burnt) * calendar::DAYS_IN_YEAR as f64 / 7.0;
+        let a_year = std::mem::take(&mut self.burnt) * rate::YEAR / 7.0;
         // What a winter burns has blown away by the next; a sick lung has not.
         if over > 0.0 { self.smoke += (a_year / over - self.smoke) / 52.0; }
         for (t, safe) in self.safe.iter_mut().enumerate() { *safe = board.effects.times(Some(self.id), "deaths.work", Some(&ctx.look.facts.trades[TradeId::new(t)].name)); }
@@ -910,7 +910,7 @@ impl Town {
             to_sea,
             ages,
             lives_to: dying::lives_to(ctx, self.risk) as f32,
-            real_wage: self.living.buys(common * self.times.day_hours * calendar::DAYS_IN_YEAR as f64, 1.0).unwrap_or(0.0) as f32,
+            real_wage: self.living.buys(common * self.times.day_hours * rate::YEAR, 1.0).unwrap_or(0.0) as f32,
             hers: if wages > 0.0 { (hers / wages) as f32 } else { 0.0 },
             her_pay: crate::hours::let_do(ctx, self, 30.0) as f32,
             good_life: if mean > 0.0 { (life / mean) as f32 } else { 1.0 },

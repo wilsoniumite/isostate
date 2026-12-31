@@ -36,7 +36,7 @@ pub(crate) const AT_THE_GATE_M: f64 = 60.0;
 /// Pounds a year of tolls and fares, by what passed in the last year.
 pub fn income(look: &Look, link: LinkId) -> f64 {
     let Some(l) = look.ways.links.get(link).filter(|l| l.closed.is_none()) else { return 0.0 };
-    let km = l.length_m / 1000.0 * 365.0;
+    let km = l.length_m / 1000.0 * rate::YEAR;
     let [tonnes, people] = l.a_day();
     (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * km
 }
@@ -133,7 +133,7 @@ pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
 pub(crate) fn pieces_of(look: &Look, owner: Party) -> Vec<LinkId> { look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == owner).map(|l| l.0).collect() }
 
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
-    let [tonnes, people] = l.a_day().map(|x| x * 365.0);
+    let [tonnes, people] = l.a_day().map(|x| x * rate::YEAR);
     Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
 
@@ -470,7 +470,7 @@ impl Building {
             via: Vec::new(),
             guess: 0.0,
         };
-        let why = Said::new("building.line.bridge").with(Arg::WayKind(l.kind)).with(Arg::Number(case.people / 365.0, Unit::Count)).with(Arg::Number(case.tonnes, Unit::Tonnes));
+        let why = Said::new("building.line.bridge").with(Arg::WayKind(l.kind)).with(Arg::Number(case.people / rate::YEAR, Unit::Count)).with(Arg::Number(case.tonnes, Unit::Tonnes));
         self.pay_for_road(look, tray, town, line, l.lanes, [a, b], saves, Some(id), l.owner, l.toll, why)
     }
 
@@ -545,8 +545,8 @@ impl Building {
         let full = mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes, rate.carrier));
         let slow = ways::Ways::slowed(full);
         let case = Case {
-            tonnes: mean(&|_, l| l.a_day()[0]) * 365.0,
-            people: mean(&|_, l| l.a_day()[1]) * 365.0,
+            tonnes: mean(&|_, l| l.a_day()[0]) * rate::YEAR,
+            people: mean(&|_, l| l.a_day()[1]) * rate::YEAR,
             worth_t: now[0] * 4.0,
             now: [0, 1].map(|i| (now[i] * slow + held[i]).min(beside[i].max(now[i] + held[i]))),
             hours: rate.hours_km * km * slow + held_hours,

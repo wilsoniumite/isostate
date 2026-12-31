@@ -10,7 +10,7 @@
 //! whoever sends: the load takes longer and costs more, so fewer are sent, while the
 //! carriers hire more. The two pull against each other and meet.
 
-use crate::common::{Common, WEEKS_IN_YEAR, alive, heads, line, price_of, wage};
+use crate::common::{Common, alive, heads, line, price_of, wage};
 use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Out, RUN, SEATS};
@@ -447,7 +447,7 @@ impl Carrier {
     fn first_yard(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
         // Not before the ways out of the town have been looked for. There may be none.
         if look.board.routes.get(self.town).is_none_or(|r| r.loads.is_empty()) { return; }
-        let [between, round] = std::mem::take(&mut self.always).map(|km| km / calendar::DAYS_IN_YEAR as f64);
+        let [between, round] = std::mem::take(&mut self.always).map(|km| km / rate::YEAR);
         let legs: Vec<(&Leg, f64)> = common.legs.get(self.town).into_iter().flatten().filter(|l| !l.pipe && l.km > 0.0).map(|l| (l, heads(look, TownId(l.to)) / (l.tonne as f64).max(1e-6))).collect();
         let whole: f64 = legs.iter().map(|(l, pull)| pull * l.km as f64).sum();
         for (leg, pull) in legs.into_iter().filter(|_| whole > 0.0) {
@@ -713,7 +713,7 @@ impl Carrier {
             // each names a price for his own.
             let goes = l.used.max(l.use_usual).a_week_b();
             let lies = Lies { weeks: if goes.is_some() { over.to_f64() / goes.0 } else { f64::INFINITY }, grows: 1.0, ..Lies::default() };
-            let waits = self.habit.patience.max(0.0) + self.eats(look, common, *good, 365.0) / ahead.usual.max(1e-9);
+            let waits = self.habit.patience.max(0.0) + self.eats(look, common, *good, rate::YEAR) / ahead.usual.max(1e-9);
             let least = Price::from_f64(cost::if_kept(look, self.town, *good, ahead, waits, lies)).max(Price(1));
             out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: over, least, each: None, what: None });
         }
@@ -781,7 +781,7 @@ impl Carrier {
             let work = self.eats(look, common, b.good, days) + look.given(&YOKE_HOURS) * wage(look, common, self.town, common.labourer);
             let (as_good, many) = self.as_good_as_others(look, common, b.good);
             let ox = self.saves(look, common, b.good).min(if many >= lacks { as_good } else { f64::INFINITY });
-            let most = ox * maths::exp(-self.habit.patience.max(0.0) * days / 365.0) - work;
+            let most = ox * maths::exp(-self.habit.patience.max(0.0) * days / rate::YEAR) - work;
             if most <= 0.0 { continue; }
             let quarter = Amount::from_f64(lacks / b.does().max(1e-6) / 4.0);
             let steps = [1.0, 0.75, 0.5, 0.25].map(|part| (Price::from_f64((costs + earns * b.does() * part).min(most)), quarter));
@@ -1038,7 +1038,7 @@ impl Carrier {
             }
         }
         // What the freight has in it for whoever owns the carts, beside the waiting.
-        let gains = a_week * WEEKS_IN_YEAR * look.given(&KEEPS);
+        let gains = a_week * rate::WEEKS_IN_YEAR * look.given(&KEEPS);
         let asks = Partners { me, key: self.key, town: self.town, purse, since: self.since, wants: keeps, gains };
         seek_owners(look, common, &asks, &mut self.asked, out);
     }
@@ -1121,7 +1121,7 @@ impl Needs {
         }
         for (good, n) in &c.burns {
             // Oats are used up. A horse stands in the yard and grows old there.
-            let stands = cost::works_years(look, *good).map_or(0.0, |years| goes * n * 365.0 * years);
+            let stands = cost::works_years(look, *good).map_or(0.0, |years| goes * n * rate::YEAR * years);
             // Beasts are counted in the days' work of a horse, whichever they are.
             match (manger.beast(*good), manger.beasts.first()) {
                 (Some(b), Some(horse)) => self.good(horse.good, km * n * b.does(), stands * b.does()),

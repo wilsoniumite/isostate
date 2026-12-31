@@ -307,8 +307,8 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let mut found: Vec<(Prospect, bool)> = Vec::new();
 
     let mine_now = w.lode;
-    let could: f64 = lines.iter().filter(|l| l.main(facts) == w.good).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * WEEKS_IN_YEAR;
-    let makes: f64 = w.makes_a_week(w.good, facts) * WEEKS_IN_YEAR;
+    let could: f64 = lines.iter().filter(|l| l.main(facts) == w.good).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * rate::WEEKS_IN_YEAR;
+    let makes: f64 = w.makes_a_week(w.good, facts) * rate::WEEKS_IN_YEAR;
     let mut ways = taking::ways_here(look, w);
     // Only what it has taken to, and what it stands in already.
     ways.retain(|(r, b)| w.takes_to(look, &taking::ideas_of(look, *r, Some(*b))) > 0.0 || w.lines.iter().any(|l| l.recipe == *r));
@@ -327,7 +327,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     if let Some(old) = lines.iter().filter(|l| l.main(facts) == w.good).max_by(|a, b| a.sum.each.total_cmp(&b.sum.each)) {
         // Of small ones that are counted together some have gone over to a new way and some
         // have not: it is built for those who mean to and have not got it yet.
-        let by = |recipe: RecipeId| w.lines.iter().filter(|l| l.recipe == recipe).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * WEEKS_IN_YEAR;
+        let by = |recipe: RecipeId| w.lines.iter().filter(|l| l.recipe == recipe).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * rate::WEEKS_IN_YEAR;
         let meant = |recipe: RecipeId, build: BuildId| w.takes_to(look, &taking::ideas_of(look, recipe, Some(build)));
         let have = |recipe: RecipeId, build: BuildId| if w.small { by(recipe) >= meant(recipe, build) * could * 0.9 } else { by(recipe) > 0.0 };
         let month = ByWeek::of(old.runs * old.out(facts)).a_twelfth();
@@ -488,7 +488,7 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     // part is worth, for as long as the shortest of them lasts.
     let could = l.full(look.facts);
     // One that is worn out does nothing now, and that is no measure of what it would do.
-    let pace = if l.cold.is_some() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * WEEKS_IN_YEAR };
+    let pace = if l.cold.is_some() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * rate::WEEKS_IN_YEAR };
     let a_year = (brings(l, w, look) - l.sum.gross) * pace;
     let years = due.iter().map(|a| a.2.years * a.1).fold(f64::INFINITY, f64::min).min(look.given(&HORIZON));
     let worth = a_year * maths::annuity(w.mind.patience.max(0.01), years.max(1.0));

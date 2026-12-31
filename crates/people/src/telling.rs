@@ -219,7 +219,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
     blocks.push(Block::Heading(Word::new("people.card.year")));
     blocks.push(number("people.card.worked_day", year.hours as f64, Unit::Hours));
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.year_hours"), value: Value::Number(year.all().0, Unit::Hours), parts: Vec::new(), measure: Some(Word::new("work_hours")) }));
-    let sundays = calendar::DAYS_IN_YEAR as f64 - cost::WORK_DAYS;
+    let sundays = rate::YEAR - cost::WORK_DAYS;
     let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
     blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w).with(Arg::Number(n.round(), Unit::Count)), n)).collect() });
     blocks.extend(getting_about(town));
@@ -242,7 +242,7 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     // at home.
     let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
     let (sold, lacking) = line.map_or((ByMonth::NONE, ByMonth::NONE), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
-    let should = ByMonth::of(town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0);
+    let should = ByMonth::of(town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / rate::YEAR);
     let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {
         let small = |k: &&crate::group::Kid| (from..high).contains(&ctx.age(k.born));

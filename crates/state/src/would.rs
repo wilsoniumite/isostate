@@ -341,7 +341,7 @@ fn tolls(look: &Look) -> f64 {
         .filter(|(_, l)| ours(l))
         .map(|(_, l)| {
             let [tonnes, people] = l.a_day();
-            (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * l.length_m / 1000.0 * calendar::DAYS_IN_YEAR as f64
+            (tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64()) * l.length_m / 1000.0 * rate::YEAR
         })
         .sum()
 }

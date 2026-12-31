@@ -258,7 +258,7 @@ fn of_a_plant(look: &Look, w: &Workplace, line: &Line, recipe: RecipeId, build: 
     let r = &facts.recipes[recipe];
     let b = &facts.builds[build];
     let n = line.count.max(1) as f64;
-    let a_year = line.wished.max(line.runs).max(line.most(facts) * 0.25) * WEEKS_IN_YEAR * line.out(facts) / n;
+    let a_year = line.wished.max(line.runs).max(line.most(facts) * 0.25) * rate::WEEKS_IN_YEAR * line.out(facts) / n;
     let size = (a_year / (r.runs_a_year * r.makes[0].1 * look.given(&USE)).max(1e-9)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
     let kw = w.river.map_or(0.0, |r| r.1 as f64) / n;
     let runs = a_year / r.makes[0].1;
@@ -277,7 +277,7 @@ fn of_machines(look: &Look, w: &Workplace, line: &Line, idea: IdeaId, by: &By, s
     let facts = look.facts;
     let out = line.out(facts);
     let n = line.count.max(1) as f64;
-    let a_year = line.wished.max(line.runs).max(line.most(facts) * 0.25) * WEEKS_IN_YEAR;
+    let a_year = line.wished.max(line.runs).max(line.most(facts) * 0.25) * rate::WEEKS_IN_YEAR;
     // Where hands are not good at it yet a machine does less in an hour. How it would be if
     // they were is asked of the machine alone.
     if let Some(skill) = skill {

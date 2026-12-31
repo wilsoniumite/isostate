@@ -116,7 +116,7 @@ impl Knowing {
             for t in (0..opening.towns.len()).map(TownId::new) {
                 let Some(years) = cost::had_for(look, id, t) else { continue };
                 let skill = skill::of_old(look.givens, years) as f32;
-                let since = look.day - (years * calendar::DAYS_IN_YEAR as f64) as i32;
+                let since = look.day - (years * rate::YEAR) as i32;
                 k.set(look.day, t, id, Known { skill, since, ..Known::default() });
                 k.used[(t, id)] = cost::share_after(look.givens, cost::first_pace(look, idea), years) as f32;
             }

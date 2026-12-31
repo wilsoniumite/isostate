@@ -75,7 +75,7 @@ fn buy(look: &Look, tray: &mut Tray, chest: PurseId, seat: TownId, id: FirmId, f
     let safe = crate::ware(look, seat, look.facts.ware(Ware::Loan(LoanKind::Safe))).and_then(|w| w.price.or(w.slow));
     let rate = safe.unwrap_or(Price::from_f64(look.given(&cost::PUBLIC_WAITS)));
     let rate = cost::interest_most(look).map_or(rate, |most| rate.min(Price::from_f64(most)));
-    let days = (look.given(&PAYS_BACK) * calendar::DAYS_IN_YEAR as f64) as i32;
+    let days = (look.given(&PAYS_BACK) * rate::YEAR) as i32;
     let key = f.key.and(look.day.0 as i64 as u64);
     let paper = |n: u64, [from, to]: [(Party, PurseId); 2], terms: Terms, until: Option<Day>| Deal {
         key: key.and(n),

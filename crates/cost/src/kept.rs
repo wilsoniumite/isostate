@@ -73,5 +73,5 @@ pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
     let g = &look.facts.goods[good];
     let m3 = g.under_a_roof_m3();
     let room = if m3 <= 0.0 { 0.0 } else { a_room(look, town).unwrap_or_default().a_year().0 * m3 / look.given(&ROOM_M3) };
-    calendar::DAYS_IN_YEAR as f64 * g.spoils_a_day + room / worth.max(1e-9)
+    rate::YEAR * g.spoils_a_day + room / worth.max(1e-9)
 }

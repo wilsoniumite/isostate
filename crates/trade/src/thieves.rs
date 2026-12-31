@@ -8,7 +8,7 @@
 //! What is taken is not gone. It lies in the house of whoever took it, and those who have not
 //! enough to eat take more than others. What no household has a use for is sold out of the region.
 
-use crate::common::{Common, WEEKS_IN_YEAR};
+use crate::common::Common;
 use crate::given::*;
 use crate::house::{House, Out};
 use base::*;
@@ -50,7 +50,7 @@ pub(crate) fn week(house: &House, look: &Look, common: &Common, out: &mut Out) {
         let whole: f64 = worths.iter().sum();
         let Some(i) = luck.pick(&worths) else { continue };
         let (good, there, _) = lies[i];
-        let much = there * (whole * take(look, desk.town) / WEEKS_IN_YEAR / worths[i]).min(1.0);
+        let much = there * (whole * take(look, desk.town) / rate::WEEKS_IN_YEAR / worths[i]).min(1.0);
         let much = Amount::from_f64(much);
         if !much.is_some() { continue; }
         let useful = !look.facts.goods[good].serves.is_empty();

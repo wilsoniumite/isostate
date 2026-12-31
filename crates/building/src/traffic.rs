@@ -143,7 +143,7 @@ pub fn case(look: &Look, traffic: &Traffic, a: TownId, b: TownId) -> Option<Case
     let least = |links: &[(LinkId, bool)], of: fn(&ways::Link) -> f32| {
         links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(of).fold(f32::INFINITY, f32::min)
     };
-    let turns = look.given(&given::WOULD_TURN) * 365.0;
+    let turns = look.given(&given::WOULD_TURN) * rate::YEAR;
     let passes = |r: Option<&ways::Route>, of: fn(&ways::Link) -> f32| match r {
         Some(r) if !r.links.is_empty() => least(&r.links, of) as f64 * turns,
         _ => 0.0,

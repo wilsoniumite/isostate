@@ -1163,7 +1163,7 @@ pub struct YearOfWork {
 impl YearOfWork {
     pub fn off(&self) -> f64 { (self.church + self.mondays + self.saturdays + self.holidays) as f64 }
     /// Days that are worked.
-    pub fn days(&self) -> f64 { (books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0 - self.off()).max(0.0) }
+    pub fn days(&self) -> f64 { (books::WORKING_DAYS as f64 * rate::YEAR / 7.0 - self.off()).max(0.0) }
     /// Hours of the whole of it.
     pub fn all(&self) -> ByYear<f64> { ByYear::of(self.days() * self.hours as f64) }
 }

@@ -49,8 +49,6 @@ base::givens! { pub GIVENS:
     HEAPED = 3.0, "t/m2", Chosen, "two metres high, loose";
 }
 
-/// Of a year.
-const MONTH: f64 = 1.0 / 12.0;
 
 /// Places other than goods and heaps, which are counted by themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -349,7 +347,7 @@ impl Ledger {
     }
 
     /// A month goes by for what is counted by the year.
-    fn fades(&mut self) { for sum in self.won.iter_mut().map(|w| &mut w[0]).chain(&mut self.dug) { *sum *= 1.0 - MONTH; if *sum < 1e-9 { *sum = 0.0; } } }
+    fn fades(&mut self) { for sum in self.won.iter_mut().map(|w| &mut w[0]).chain(&mut self.dug) { *sum *= 1.0 - rate::MONTH_IN_YEARS; if *sum < 1e-9 { *sum = 0.0; } } }
 }
 
 /// What was dug today: which bed, and how many tonnes really came of it.
@@ -780,7 +778,7 @@ impl World {
         let stuffs = std::sync::Arc::clone(&self.board.stuffs);
         let t = &*stuffs;
         let whole = |g: GoodId| t.lies_years(g);
-        let half = |years: f64| 1.0 - maths::exp(-maths::ln(2.0) * MONTH / years);
+        let half = |years: f64| 1.0 - maths::exp(-maths::ln(2.0) * rate::MONTH_IN_YEARS / years);
         for id in self.land.heaps.ids() {
             let h = &mut self.land.heaps[id];
             let place = h.place;

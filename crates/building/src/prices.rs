@@ -1,6 +1,7 @@
 //! What things and hands cost in a town, as somebody who builds there sees them; and a few
 //! looks at the board that every page of this part needs.
 
+use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{Look, WareLine};
 use books::Books;
@@ -80,4 +81,3 @@ pub fn visited(look: &Look, why: &str, len: usize) -> impl Iterator<Item = usize
     (first as usize..len.max(first as usize)).step_by(every as usize)
 }
 
-const DAYS_IN_YEAR: i32 = base::calendar::DAYS_IN_YEAR;

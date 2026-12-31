@@ -26,7 +26,6 @@ use base::*;
 /// The level of the first month, and for what is made of the first year.
 const FIRST: f64 = 100.0;
 /// Rents are told by the month, and what is bought by the year.
-const MONTHS: f64 = 12.0;
 
 /// One figure for every ware in the whole region, nought where there is none, and behind them one for the rooms that people live in.
 type Wares = Vec<f64>;
@@ -50,7 +49,7 @@ impl Lists {
         let mut many = wares("bought_many");
         let mut each = wares(price);
         if price != "price" { for (p, q) in each.iter_mut().zip(&many) { *p = if *q > 0.0 { *p / *q } else { 0.0 }; } }
-        many[self.many] = one("rooms_let").unwrap_or(0.0) * MONTHS;
+        many[self.many] = one("rooms_let").unwrap_or(0.0) * rate::MONTHS_IN_YEAR;
         each[self.many] = one("rent_paid").unwrap_or(0.0);
         [many, each]
     }
@@ -96,7 +95,7 @@ pub(crate) fn fill(r: &Record, s: &Sight, all: &mut [Figures]) {
         None => Some(FIRST),
         Some(year) => {
             let (mut made, mut adds) = (lists.now(all, "made"), lists.now(all, "adds"));
-            for p in r.months.iter().rev().take(MONTHS as usize - 1) {
+            for p in r.months.iter().rev().take(rate::MONTHS_IN_YEAR as usize - 1) {
                 for (sum, key) in [(&mut made, "made"), (&mut adds, "adds")] { for (to, v) in sum.iter_mut().zip(lists.on(r, p, key)) { *to += v; } }
             }
             let (made_then, adds_then) = (lists.on(r, year, "made"), lists.on(r, year, "adds"));

@@ -152,7 +152,7 @@ pub(crate) fn leases(me: &Towns, look: &Look, today: &Today, id: TownId, tray: &
     const NOTICE_DAYS: i32 = 100;
     let t = &me.towns[id];
     let winds = look.given(&WINDS);
-    let term = (look.given(&LEASE_YEARS) * 365.0) as i32;
+    let term = (look.given(&LEASE_YEARS) * rate::YEAR) as i32;
     let landlords: Vec<(Party, f64)> = today
         .groups_of(id)
         .map(|g| (g, &look.board.groups[g]))
@@ -344,7 +344,7 @@ impl Towns {
         let Some(now) = carried_today(look) else { return };
         // In a country that begins in a later year people have gone by the carriers of that year for long.
         let mean = self.fares.get_or_insert_with(|| { let w = if look.day.year() <= calendar::FIRST_YEAR { first() } else { now }; [w.km, w.load] });
-        for (m, n) in mean.iter_mut().zip([now.km, now.load]) { *m += (n - *m) * EVERY as f64 / (YEARS * calendar::DAYS_IN_YEAR as f64); }
+        for (m, n) in mean.iter_mut().zip([now.km, now.load]) { *m += (n - *m) * EVERY as f64 / (YEARS * rate::YEAR); }
     }
 }
 

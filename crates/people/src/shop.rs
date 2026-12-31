@@ -33,7 +33,6 @@ use std::collections::BTreeMap;
 
 /// Working days in a week, and weeks in a year.
 const DAYS: f64 = books::WORKING_DAYS as f64;
-const WEEKS: f64 = 365.0 / 7.0;
 
 /// Shops of one kind that belong to families of one group.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -70,7 +69,7 @@ impl Group {
     /// Of its homes, those that live by a shop of their own.
     pub fn masters(&self) -> f64 { self.holds.shops.iter().map(|s| s.masters as f64).sum() }
     /// Pounds a year that these have brought home of late.
-    pub fn from_shops(&self) -> f64 { self.holds.shops.iter().map(|s| s.brings as f64).sum::<f64>().max(0.0) * WEEKS }
+    pub fn from_shops(&self) -> f64 { self.holds.shops.iter().map(|s| s.brings as f64).sum::<f64>().max(0.0) * rate::WEEKS_IN_YEAR }
 }
 
 impl Shop {
@@ -233,7 +232,7 @@ fn sits(ctx: &Ctx, town: &Town, g: &Group, s: &mut Shop, line: &OwnShop) {
     // Whoever does it every day knows it in the end.
     if s.knows < 1.0 && let Some(t) = s.trade {
         let day = s.masters as f64 * town.times.day_hours;
-        s.knows += (((gives[0] + gives[1]) / day.max(1e-9)).min(1.0) * (1.0 - s.knows as f64) / (ctx.kit.trade(t).work.max(0.1) * WEEKS)) as f32;
+        s.knows += (((gives[0] + gives[1]) / day.max(1e-9)).min(1.0) * (1.0 - s.knows as f64) / (ctx.kit.trade(t).work.max(0.1) * rate::WEEKS_IN_YEAR)) as f32;
     }
 }
 
@@ -243,7 +242,7 @@ fn sits(ctx: &Ctx, town: &Town, g: &Group, s: &mut Shop, line: &OwnShop) {
 fn puts_in(ctx: &Ctx, g: &mut Group, s: &mut Shop, line: &OwnShop, tray: &mut Tray) {
     let lacks = line.lacks as f64 * s.part as f64;
     let Some(purse) = g.purse.filter(|_| lacks > 0.0) else { return };
-    let part = (s.masters as f64 / g.homes().max(1e-9)).max(s.brings as f64 * WEEKS / g.yearly().max(1e-9)).min(1.0);
+    let part = (s.masters as f64 / g.homes().max(1e-9)).max(s.brings as f64 * rate::WEEKS_IN_YEAR / g.yearly().max(1e-9)).min(1.0);
     let has = g.sums.last_coin.to_f64().max(0.0) * part * EATS_FIRST;
     let pays = Coin::from_f64(lacks.min(has)).min(ctx.look.books.can_pay(purse));
     let Some(to) = ctx.look.books.purses_of(Party::Works(s.works)).first().copied().filter(|_| pays.is_some()) else { return };
@@ -260,11 +259,11 @@ pub(crate) const EATS_FIRST: f64 = 0.5;
 fn weigh(g: &Group, s: &mut Shop, line: &OwnShop) {
     let (came, put) = (std::mem::take(&mut s.came), std::mem::take(&mut s.put));
     let hours = (s.own + s.other + s.kitchen) as f64 * DAYS;
-    let instead = hours * g.sums.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
+    let instead = hours * g.sums.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / rate::WEEKS_IN_YEAR;
     // Over a year, and not over some months as at a bench: flax is laid in after the harvest and pigs are killed in November, and whoever judged his shop by the
     // last quarter gave it up in the very weeks in which he had paid for his stuff. Bread for the journeyman and the boy is none for the family.
-    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table.to_f64().0 * s.part as f64 / WEEKS, WEEKS);
-    Group::glide(&mut s.instead, instead, WEEKS);
+    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table.to_f64().0 * s.part as f64 / rate::WEEKS_IN_YEAR, rate::WEEKS_IN_YEAR);
+    Group::glide(&mut s.instead, instead, rate::WEEKS_IN_YEAR);
 }
 
 /// A few times a year, each on a day of his own, a master asks himself whether he would not live better without the shop, by what the last year has brought. Those give up first
@@ -301,7 +300,7 @@ pub(crate) fn card(ctx: &Ctx, g: &Group) -> Vec<Block> {
     for s in shops {
         let Some(good) = ctx.look.board.works.get(s.works).and_then(|w| w.makes.first()).map(|m| ctx.look.facts.recipes[m.recipe].main()) else { continue };
         // Pounds a year for each of them.
-        let each = |a_week: f32| a_week as f64 * WEEKS / (s.masters as f64).max(0.1);
+        let each = |a_week: f32| a_week as f64 * rate::WEEKS_IN_YEAR / (s.masters as f64).max(0.1);
         out.push(Block::Fact(Fact {
             term: Word::new("people.card.shop"),
             value: Value::Said(Said::new("people.shop.of").with(Arg::Number((s.masters as f64).max(0.1), Unit::Count)).with(Arg::Good(good))),

@@ -32,7 +32,7 @@ fn whose(look: &Look, who: Party) -> Option<usize> {
 
 impl Passed {
     pub fn hear(&mut self, look: &Look, done: &Done) {
-        let fades = 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
+        let fades = 1.0 - 1.0 / rate::YEAR;
         for list in [&mut self.called, &mut self.called_to, &mut self.lost, &mut self.cleared] { list.iter_mut().for_each(|x| *x *= fades); }
         for r in &done.received {
             let pounds = r.coin.to_f64();

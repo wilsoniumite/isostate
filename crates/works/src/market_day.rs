@@ -344,9 +344,9 @@ pub fn sends(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
 /// costs an hour, and what lies on the shelf costs the waiting. This is where the two meet.
 pub(crate) fn at_a_time(w: &Workplace, a_week: f64, look: &Look) -> f64 {
     let trip = look.given(&TO_MARKET) * w.posts.first().map_or(look.given(&FIRST_WAGE), |p| p.usual.max(1e-6));
-    let lot = maths::sqrt(2.0 * trip * WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week.max(1e-9)));
+    let lot = maths::sqrt(2.0 * trip * rate::WEEKS_IN_YEAR / (w.mind.patience.max(0.01) * a_week.max(1e-9)));
     // Nobody buys further ahead than a year, and the market meets once a week.
-    1.0 + (lot * WEEKS_IN_YEAR) / (lot + WEEKS_IN_YEAR)
+    1.0 + (lot * rate::WEEKS_IN_YEAR) / (lot + rate::WEEKS_IN_YEAR)
 }
 
 /// Prices beside what it reckons with for later at which a works asks itself how much ought to lie there, and up to where the answer to each
@@ -361,7 +361,7 @@ fn laid_in(w: &Workplace, good: GoodId, usual: f64, look: &Look) -> f64 {
     let Some(l) = look.board.dear_ahead(w.town, good) else { return 0.0 };
     // As much dearer as the part of the town's supply is that has to come another way.
     let by_month = l.by_month.map(|m| m * l.part);
-    cost::lays_in(look, &by_month, (l.today * l.part) as f64, usual, w.mind.patience.max(0.0) / WEEKS_IN_YEAR + lost_in_a_week(&look.facts.goods[good]))
+    cost::lays_in(look, &by_month, (l.today * l.part) as f64, usual, w.mind.patience.max(0.0) / rate::WEEKS_IN_YEAR + lost_in_a_week(&look.facts.goods[good]))
 }
 
 /// Of the work it would like to do in a week, the part for which it has hands in its pay, or coin to hire them ([`hands`]).
@@ -372,7 +372,7 @@ fn manned(w: &Workplace, look: &Look) -> f64 {
     let wage = |trade: TradeId| w.posts.iter().find(|p| p.trade == trade).map_or(0.0, |p| p.usual);
     let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
     if asks <= 0.0 { return 1.0; }
-    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / WEEKS_IN_MONTH;
+    let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / rate::WEEKS_IN_TWELFTH;
     // What a master does himself is done, coin or no coin.
     let own: f64 = w.posts.iter().map(|p| (p.own + p.boys) * p.usual).sum::<f64>() * DAYS;
     ((w.wages() + own + more) / asks).min(1.0)
@@ -454,7 +454,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         let most = most.min(cost::hiring::others(look, w.town, trade, w.posts.iter().map(|x| x.trade), look.given(&WRONG_HAND)));
         // Nobody is hired who cannot be paid: a month's wages lie ready for whoever comes.
         let free = w.spare(look) - 2.0 * w.wages();
-        let spend = Coin::from_f64(free / (DAYS * WEEKS_IN_MONTH));
+        let spend = Coin::from_f64(free / (DAYS * rate::WEEKS_IN_TWELFTH));
         if most <= 0.0 || usual <= 0.0 || !spend.is_some() { return; }
         let lacks = cost::hiring::Lacks { trade, hours: gap, worth: most };
         let (most, usual) = cost::hiring::names(look, w.town, &lacks, cost::hiring::Names::List);
@@ -495,7 +495,7 @@ pub fn trades(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     for s in &w.shelves {
         let price = Price::from_f64(if s.made { ware_line(look.board, w.town, s.ware).price.map_or(s.usual, Price::to_f64) } else { s.usual });
         let makes: f64 = w.lines.iter().map(|l| l.wished * of(&look.facts.recipes[l.recipe].makes, s.good)).sum();
-        let amount = Amount::from_f64(if s.made { makes } else { s.need } * WEEKS_IN_MONTH);
+        let amount = Amount::from_f64(if s.made { makes } else { s.need } * rate::WEEKS_IN_TWELFTH);
         if !amount.is_some() || price.0 <= 0 { continue; }
         if s.made {
             tray.ask(w.town, s.ware, Ask { who, purse, store: Some(store), amount, least: price, each: None, what: None });

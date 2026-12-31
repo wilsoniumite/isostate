@@ -85,7 +85,7 @@ pub(crate) fn would_ride(look: &Look, km: f64) -> f64 { maths::ease(look.given(&
 
 /// Who would ride: of those near the line, the more the further out they live.
 fn rides(look: &Look, lives: &[Lives], line: &Line, long_m: f64, from_first: bool, heads: f64) -> Rides {
-    let (walks_to, a_day) = (look.given(&given::TRAM_NEAR_M), 2.0 * look.given(&given::TOWN_TRIPS) / calendar::DAYS_IN_YEAR as f64);
+    let (walks_to, a_day) = (look.given(&given::TRAM_NEAR_M), 2.0 * look.given(&given::TOWN_TRIPS) / rate::YEAR);
     let mut out = Rides::default();
     for l in lives {
         let Some((_, along, _)) = line.nearest_within(l.at, walks_to) else { continue };
@@ -199,16 +199,16 @@ impl Building {
         let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
         let first = rides(look, &homes, &straight, straight.length_m(), true, heads);
         let fare = saves * look.given(&given::TRAM_FARE);
-        let worth = first.km * fare * calendar::DAYS_IN_YEAR as f64 * years;
+        let worth = first.km * fare * rate::YEAR * years;
         let seen = cost::Prices::new(*look, town);
         // With the pencil first.
-        sum = TramSum { a_day: first.a_day, takes: first.km * fare * calendar::DAYS_IN_YEAR as f64, cost: straight.length_m() * ways::LinePrices::metre(&seen, kind), ..sum };
+        sum = TramSum { a_day: first.a_day, takes: first.km * fare * rate::YEAR, cost: straight.length_m() * ways::LinePrices::metre(&seen, kind), ..sum };
         if worth < sum.cost { return Err((NoTram::NotWorthIt, sum)); }
-        let ask = LineAsk { rough: false, shuns: Vec::new(), kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * 365.0 * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
+        let ask = LineAsk { rough: false, shuns: Vec::new(), kind, from: here.middle, to: end, via: Vec::new(), use_km: first.a_day * rate::YEAR * saves * years, use_m_up: 0.0, reuse: true, most: worth, known: roads::known_builds(look, town) };
         let Some(line) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return Err((NoTram::NotWorthIt, sum)) };
         let from_first = line.line.0.first().is_some_and(|s| s.far(here.middle) <= line.line.0.last().map_or(f64::INFINITY, |l| l.far(here.middle)));
         let r = rides(look, &homes, &line.line, line.length_m, from_first, heads);
-        let takes = r.km * fare * calendar::DAYS_IN_YEAR as f64;
+        let takes = r.km * fare * rate::YEAR;
         let why = Said::new("building.tram.saves").with(Arg::Number(r.a_day, Unit::Count)).with(Arg::Number(line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Coin(Coin::from_f64(takes)));
         let ends = [here.middle, end];
         let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends }, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why };

@@ -83,7 +83,7 @@ impl Building {
             if on.len() == before { break; }
         }
 
-        let a_day = 2.0 * look.given(&given::TOWN_TRIPS) / calendar::DAYS_IN_YEAR as f64;
+        let a_day = 2.0 * look.given(&given::TOWN_TRIPS) / rate::YEAR;
         let mut by_road: BTreeMap<LinkId, Rides> = BTreeMap::new();
         for h in &homes {
             let Some((id, _)) = on.iter().filter_map(|(id, i)| Some((*id, roads[*i].1.line.nearest_within(h.at, near)?.2))).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))) else { continue };

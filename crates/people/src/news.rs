@@ -43,7 +43,7 @@ impl Told {
         self.weeks = self.weeks.saturating_add(1);
         let part = 1.0 / (self.weeks as f64).min(WEEKS);
         for (year, week) in self.a_year.iter_mut().zip(&mut self.this_week) {
-            for (y, w) in year.iter_mut().zip(week) { *y += ((std::mem::take(w) as f64 * 365.0 / 7.0 - *y as f64) * part) as f32; }
+            for (y, w) in year.iter_mut().zip(week) { *y += ((std::mem::take(w) as f64 * rate::YEAR / 7.0 - *y as f64) * part) as f32; }
         }
         let mut hours = self.a_year.clone();
         for g in groups {

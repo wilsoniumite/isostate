@@ -52,8 +52,6 @@ pub(crate) struct PutIn { pub with: Party, pub coin: Coin, pub day: Day }
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct AtBank { pub deal: DealId, pub key: Key, pub given_up: Coin }
 
-/// A group looks at what it has out once a week.
-const WEEK: f64 = 7.0 / calendar::DAYS_IN_YEAR as f64;
 /// Shares that have not come by then never will: the list was closed, or nothing came of it.
 const COMES: i32 = 60;
 
@@ -203,7 +201,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group) {
 
     let (mut risked, mut lost) = ([0.0; judging::ON.len()], [0.0; judging::ON.len()]);
     (risked[On::Bank as usize], lost[On::Bank as usize]) = at_bank(ctx, g);
-    for p in &now { risked[p.on as usize] += p.coin.to_f64() * WEEK; }
+    for p in &now { risked[p.on as usize] += p.coin.to_f64() * rate::WEEK_IN_YEARS; }
     for p in was.iter().filter(|p| now.binary_search_by_key(&p.deal, |n| n.deal).is_err()) {
         let Some(deal) = look.books.get_deal(p.deal).filter(|d| d.key == p.key && d.to == who && d.ended.is_some()) else { continue };
         lost[p.on as usize] += match deal.terms {
@@ -257,7 +255,7 @@ fn at_bank(ctx: &Ctx, g: &mut Group) -> (f64, f64) {
     for (_, given_up, owed) in behind { lost -= (given_up - owed).at_least_none(); }
     if let Some(p) = g.purse.and_then(|p| look.books.get_purse(p)) { risked += p.paper.iter().map(|n| n.1).sum::<Coin>(); }
     g.holds.at_bank = now;
-    (risked.to_f64() * WEEK, lost.to_f64())
+    (risked.to_f64() * rate::WEEK_IN_YEARS, lost.to_f64())
 }
 
 /// Days between two looks.

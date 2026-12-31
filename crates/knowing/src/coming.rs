@@ -78,7 +78,7 @@ pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     for (id, idea) in look.facts.ideas.iter() {
         if !look.turn(idea.key, ROUND, "an idea may come") || k.ideas[id].towns > 0 && look.board.towns_alive().all(|(t, _)| k.skill(t, id) > 0.0) { continue; }
         let Some(odds) = odds(k, look, id) else { continue };
-        let likely = 1.0 - maths::exp(-how_often(k, look, &idea.branch) * odds * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
+        let likely = 1.0 - maths::exp(-how_often(k, look, &idea.branch) * odds * ROUND as f64 / rate::YEAR);
         let luck = look.luck(idea.key, "an idea comes");
         if !luck.happens(likely) { continue; }
         let Some((town, because)) = where_to(k, look, id, luck.nth(1)) else { continue };

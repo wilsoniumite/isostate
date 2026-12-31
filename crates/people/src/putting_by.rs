@@ -27,7 +27,7 @@ pub(crate) fn ways(all: &facts::Catalogue, givens: &Givens, crafts: &[RecipeId],
         let weight = |t: &(GoodId, f64)| all.goods[t.0].weight_t * t.1;
         let main = r.takes.iter().max_by(|a, b| weight(a).total_cmp(&weight(b)).then(b.0.cmp(&a.0)))?.0;
         let (from, to) = (&all.goods[main], &all.goods[r.makes.first()?.0]);
-        let bad = maths::exp(-from.spoils_a_day * calendar::DAYS_IN_YEAR as f64) < 0.5;
+        let bad = maths::exp(-from.spoils_a_day * rate::YEAR) < 0.5;
         let eaten = to.serves.iter().any(|s| Some(s.0) == all.want("food") && s.1 > 0.0);
         (grown[main.index()] && from.travels != facts::Travels::OnFoot && bad && eaten && from.spoils_a_day > to.spoils_a_day * givens.get(&KEEPS_LONGER)).then_some((*id, main))
     }).collect()

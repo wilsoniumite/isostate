@@ -418,7 +418,7 @@ fn holds(world: &World, setup: &Setup, days: i32, all: bool) {
     let mut rows: Vec<(f64, String)> = Vec::new();
     let (mut kept, mut whole) = (0.0, 0.0);
     for g in facts.goods.ids() {
-        let of = |list: &[(GoodId, f64)]| list.iter().filter(|x| x.0 == g).map(|x| x.1).sum::<f64>() * 30.0 / 365.0;
+        let of = |list: &[(GoodId, f64)]| list.iter().filter(|x| x.0 == g).map(|x| x.1).sum::<f64>() * 30.0 / rate::YEAR;
         let ware = facts.ware(Ware::Good(g));
         let (mut plan, mut now, mut price) = ([0.0; 2], [0.0; 2], 0.0);
         for (t, y) in years.iter().enumerate() {

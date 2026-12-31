@@ -19,7 +19,7 @@ use board::LivesOn;
 /// Counts a group's people again: who died, who was born, who has learnt what, who left.
 /// Each group on days of its own, about once in two months.
 pub(crate) fn count(ctx: &Ctx, town: &mut Town, g: &mut Group, out: &mut Out) {
-    let years = (ctx.day - g.days.counted).max(1) as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = (ctx.day - g.days.counted).max(1) as f64 / rate::YEAR;
     g.days.counted = ctx.day;
     let before = g.grown_ups();
     let all = g.heads();

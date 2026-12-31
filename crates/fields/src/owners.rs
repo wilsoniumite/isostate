@@ -137,7 +137,7 @@ impl Notary {
             let years = look.given(&LEASE_YEARS) * look.chance.who(key).why("let for").between(0.7, 1.3);
             let (rent, until) = was.unwrap_or((tf.land_rent as f64 / 10_000.0, None));
             let lease = deal(key, who, purse, to, to_purse, estates::terms(tract, m2, rent), 91, look.day);
-            out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: until.or(Some(look.day + (years * 365.0) as i32)), ..lease }));
+            out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: until.or(Some(look.day + (years * rate::YEAR) as i32)), ..lease }));
         }
     }
 }
@@ -180,9 +180,9 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     }
 
     // What the month has really left, as a year of such months, gliding over a year.
-    let a_year = (std::mem::take(&mut tf.took) as f64 - wages * 4.0) * 365.0 / 28.0;
+    let a_year = (std::mem::take(&mut tf.took) as f64 - wages * 4.0) * rate::YEAR / 28.0;
     let hoped = (tf.rent * pays_ha(tf)) as f64;
-    tf.left = if tf.left == 0.0 { hoped as f32 } else { tf.left + ((a_year - tf.left as f64) * 28.0 / 365.0) as f32 };
+    tf.left = if tf.left == 0.0 { hoped as f32 } else { tf.left + ((a_year - tf.left as f64) * 28.0 / rate::YEAR) as f32 };
 
     // A tenant who has not in his purse what it takes to come to the next harvest goes to his
     // landlord, and pays from now on what the ground leaves. In the bad years from 1730 to 1750
@@ -272,7 +272,7 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
         let lease = deal(key, who, purse, Party::Group(*group), *to_purse, Terms::Lease { what: Leased::Farm { tract, m2 }, a_month }, 91, look.day);
         // They were not all let in one year, so they do not all run out in one.
         let still = look.given(&LEASE_YEARS) * look.chance.who(key).why("how long the lease still runs").between(0.1, 1.0);
-        out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: Some(look.day + (still * 365.0) as i32), ..lease }));
+        out.book(who, TAG_DEAL, BookAct::Agree(Deal { until: Some(look.day + (still * rate::YEAR) as i32), ..lease }));
     }
 }
 
@@ -331,7 +331,7 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
         steps: BIDS.map(|(rent, share)| (Price::from_f64(fair * rent), Amount::from_f64(whole * share))),
         // It is paid by the quarter, out of what the ground brings.
         spend: Coin::from_f64(fair * whole * 1.1),
-        days: (years * 365.0) as i32,
+        days: (years * rate::YEAR) as i32,
         pledge: None,
     });
 }
@@ -380,7 +380,7 @@ pub fn home_tract(look: &Look, town: TownId) -> Option<TractId> { look.land.trac
 /// everything that is built, and new ground needs new ones.
 fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId, coin: f64, out: &mut Tray) {
     let Some(build) = lay.ids.farmyard.filter(|b| prices::knows(look, town, &look.facts.builds[*b].knows)) else { return };
-    tf.barns *= 1.0 - (28.0 / 365.0 / look.given(&BARN_YEARS)) as f32;
+    tf.barns *= 1.0 - (28.0 / rate::YEAR / look.given(&BARN_YEARS)) as f32;
     let needs = tf.farmed_ha / look.given(&BARN_HA) as f32;
     let lacks = (needs - tf.barns).min(tf.barns * 0.1 + 2.0);
     if tf.barns_rising || lacks < 0.5 || lacks < needs * 0.02 { return; }

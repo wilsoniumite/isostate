@@ -48,7 +48,7 @@ impl Minders {
 fn carriage(look: &Look, l: &Link, kind: WayKindId) -> f64 {
     let Some(r) = look.board.rates.by_kind.get(kind) else { return 0.0 };
     let [tonnes, people] = l.a_day();
-    (tonnes * r.tonne_km + people * r.person_km) * l.length_m / 1000.0 * calendar::DAYS_IN_YEAR as f64
+    (tonnes * r.tonne_km + people * r.person_km) * l.length_m / 1000.0 * rate::YEAR
 }
 
 /// Hours of each trade in a metre of a way when it is new.

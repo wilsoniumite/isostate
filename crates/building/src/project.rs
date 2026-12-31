@@ -554,7 +554,7 @@ impl Project {
         let seen = self.habit.expects(&look.board.seen(self.town, ware), others.map(Price::from_f64)).map(Price::to_f64);
         // Where nobody lends and nobody ever did, what people ask for waiting.
         let usual = seen.into_iter().chain(others).reduce(f64::min).unwrap_or_else(|| cost::in_coin(look, self.patience()));
-        let years = (days as f64 / 365.0).max(1.0);
+        let years = (days as f64 / rate::YEAR).max(1.0);
         usual * (1.0 + look.given(&given::HAGGLES)) + self.week_lost() / (coin.max(1.0) * years)
     }
 
@@ -563,7 +563,7 @@ impl Project {
     fn pays_back_in(&self, rest: f64) -> i32 {
         let brings = self.brings() * 2.0 / 3.0;
         let years = if brings > 0.0 { rest / brings } else { self.years / 2.0 };
-        ((self.weeks_left() / 52.0 + years.min(self.years)) * 365.0) as i32
+        ((self.weeks_left() / 52.0 + years.min(self.years)) * rate::YEAR) as i32
     }
 
     fn buyer(&self) -> Option<Buyer<'_>> {

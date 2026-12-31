@@ -143,7 +143,7 @@ impl Sums {
         for (g, row) in o.rows { for (a, b) in self.rows.entry(g).or_default().iter_mut().zip(row) { *a += b; } }
     }
     fn table(&self, world: &World, facts: &Catalogue, food: &[f64], all: bool) {
-        let by = 365.0 / self.heads.max(1.0);
+        let by = rate::YEAR / self.heads.max(1.0);
         let people = f64::from(heads(world)).max(1.0);
         // The plan: eaten, and made by whom.
         let mut plan: BTreeMap<GoodId, [f64; MANY]> = BTreeMap::new();
@@ -290,7 +290,7 @@ impl Hours {
         }
     }
     fn tell(&self, world: &World) {
-        let by = 365.0 / self.days.max(1.0) / f64::from(heads(world)).max(1.0);
+        let by = rate::YEAR / self.days.max(1.0) / f64::from(heads(world)).max(1.0);
         let of_plan = |job: &str| board::LAND_JOBS.iter().position(|n| *n == job).map_or(0.0, |n| world.planned().iter().map(|y| y.lies.jobs[n]).sum::<f64>() / f64::from(heads(world)).max(1.0));
         let mut all = [0.0f64; 5];
         let mut parts = Vec::new();

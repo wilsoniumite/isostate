@@ -163,7 +163,7 @@ impl Counting {
         let days = world.today() - self.since;
         let seconds = now.zip(self.worked).filter(|_| days > 0).map(|(b, a)| (b - a - aside).max(0.0) / f64::from(days));
         let by_the_clock = Some(self.clock / f64::from(days.max(1))).filter(|s| *s > 0.0);
-        let homes: Vec<f64> = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * 365.0 / f64::from(days.max(1))).collect();
+        let homes: Vec<f64> = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * rate::YEAR / f64::from(days.max(1))).collect();
         let people = || world.board().groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| f64::from(g.women + g.men + g.children)).sum();
         let homes_first = self.first.take().unwrap_or_else(|| (homes.clone(), people(), world.today().year()));
         let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);

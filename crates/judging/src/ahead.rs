@@ -38,7 +38,6 @@ use base::*;
 use market::{Habit, Seen};
 use serde::{Deserialize, Serialize};
 
-const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 7.0;
 
 /// What somebody goes by who thinks of a later day: pounds that a thing fetches these weeks, as he sees it, and pounds that
 /// it has cost for as long as he remembers.
@@ -82,19 +81,19 @@ impl Ahead {
     /// for beside the usual price of the season says whether the times are dear or cheap.
     pub fn to_keep(&self, givens: &Givens, costs: Costs, lies: Lies) -> f64 {
         let kept_for = |years: f64| maths::exp(-(costs.waits + costs.wastes).max(0.0) * years);
-        let (until, years) = (lies.until.max(0.0) / WEEKS, lies.sold_in() / WEEKS);
+        let (until, years) = (lies.until.max(0.0) / rate::WEEKS_IN_YEAR, lies.sold_in() / rate::WEEKS_IN_YEAR);
         if !years.is_finite() { return 0.0; }
         let in_season = kept_for(until);
         // What spoils before there is more has no season.
         if in_season < 1e-3 { return self.now * kept_for(years); }
         // What it costs on the day before there is more.
-        let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / WEEKS);
+        let last = self.usual / kept_for(0.5 * lies.every.max(0.0) / rate::WEEKS_IN_YEAR);
         // Of what people live on everybody sees how much there is.
         let then = if lies.lacks > 0.0 { last * maths::pow(lies.lacks, 1.0 / givens.get(&crate::DO_WITHOUT).max(0.05)) } else { Ahead { now: self.now / in_season, usual: last }.in_years(givens, years) };
         let season = then * kept_for(years);
         // Or he keeps it for the next year, in the middle of which it fetches the usual price, and more where he sees that his neighbours have sown less
         // than is used.
-        let next = until + 0.5 * lies.every.max(0.0) / WEEKS;
+        let next = until + 0.5 * lies.every.max(0.0) / rate::WEEKS_IN_YEAR;
         let after = if lies.every > 0.0 && lies.grows > 0.0 { self.in_years(givens, next) / lies.grows * kept_for(next) } else { 0.0 };
         season.max(after)
     }

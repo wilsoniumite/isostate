@@ -184,7 +184,7 @@ impl Trade {
     /// year in which so many times as much went from town to town.
     pub fn usual_passing(&mut self, look: &Look, year: &[board::TownYear], scale: f64) -> Vec<(LinkId, [f32; 2], [f32; 2])> {
         let mut out: BTreeMap<LinkId, ([f32; 2], [f32; 2])> = Default::default();
-        let days = base::calendar::DAYS_IN_YEAR as f64;
+        let days = rate::YEAR;
         self.travels = Table::filled(look.board.towns.len(), Vec::new());
         let route = |a: TownId, b: TownId, loads: bool| look.board.routes.get(a).and_then(|r| if loads { r.loads.get(b) } else { r.people.get(b) }).and_then(|r| r.as_ref());
         for (t, y) in year.iter().enumerate() {

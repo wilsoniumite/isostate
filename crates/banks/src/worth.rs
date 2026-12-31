@@ -222,7 +222,7 @@ pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: O
         a_year: brings(look, line, then),
         grows: 0.0,
         years,
-        wait: (line.ready - look.day).max(0) as f64 / 365.0,
+        wait: (line.ready - look.day).max(0) as f64 / rate::YEAR,
         scrap: 0.0,
         patience,
     };
@@ -361,7 +361,7 @@ fn way(look: &Look, link: LinkId) -> f64 {
     let [tonnes, people] = l.a_day();
     let tolls = tonnes * l.toll[0].to_f64() + people * l.toll[1].to_f64();
     let years = look.facts.way_kinds.get(l.kind).and_then(|k| k.metre.first()).map_or(1.0, |m| life(look, m.0, &[], None));
-    by_rent(look, tolls * l.length_m / 1000.0 * 365.0 * (1.0 - look.given(&given::KEEP_UP_ROAD)), years)
+    by_rent(look, tolls * l.length_m / 1000.0 * rate::YEAR * (1.0 - look.given(&given::KEEP_UP_ROAD)), years)
 }
 
 /// Somebody's houses in one street, by what their rooms let for.

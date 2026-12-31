@@ -122,7 +122,6 @@ impl Trade {
     fn all_mut(&mut self) -> [&mut f64; 14] { [&mut self.shops, &mut self.could, &mut self.wishes, &mut self.does, &mut self.hired, &mut self.needed, &mut self.idle, &mut self.stuff, &mut self.coin, &mut self.hands, &mut self.poor, &mut self.buyers, &mut self.towns, &mut self.cold] }
 }
 
-const YEAR: f64 = 365.0;
 
 impl Sums {
     fn new(facts: &Catalogue) -> Sums { Sums { gave: vec![[0.0; MANY]; facts.goods.len()], took: vec![[0.0; MANY]; facts.goods.len()], spoiled: vec![0.0; facts.goods.len()], paid: vec![[0.0; 4]; facts.goods.len()], ..Sums::default() } }
@@ -193,7 +192,7 @@ impl Sums {
                 for (a, b) in row.iter_mut().zip([p.to_f64() * l.sold.to_f64().0, l.sold.to_f64().0, p.to_f64(), 1.0]) { *a += b; }
             }
         }
-        let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
+        let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
         let mut put = |what: &'static str, n: f64| *self.hours.entry(what).or_default() += n * days;
         for (id, _) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
             let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
@@ -294,7 +293,7 @@ struct Most { goods: usize, ways: usize, works: usize }
 
 fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Most) {
     let (board, facts) = (world.board(), world.facts());
-    let years = s.days / YEAR;
+    let years = s.days / rate::YEAR;
     let heads = s.heads / s.days.max(1.0);
     // Pounds a head and year.
     let a_head = |x: f64| x / years / heads;
@@ -333,7 +332,7 @@ fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Mo
     for (k, x) in parts { table.put(format!("made: {k}"), a_head(x)); }
     let kcal = world.eaten_at_home();
     let eaten: f64 = goods.clone().map(|g| s.took[g][HOMES] * kcal[g]).sum();
-    table.put("homes use: food, thousand kilocalories a head and day".into(), 1e3 * a_head(eaten) / YEAR);
+    table.put("homes use: food, thousand kilocalories a head and day".into(), 1e3 * a_head(eaten) / rate::YEAR);
     let mint: f64 = goods.clone().filter(|g| silver(*g)).map(|g| (0..MANY).map(|w| s.gave[g][w]).sum::<f64>() * first[g]).sum();
     table.put("made: silver and gold beside it".into(), a_head(mint));
     table.put("made: taken by builders".into(), a_head(-net(BUILDERS)));
@@ -361,7 +360,7 @@ fn column(table: &mut Columns, s: &Sums, world: &World, first: &[f64], most: &Mo
     let all: f64 = s.hours.iter().filter(|h| *h.0 != "left over").map(|h| h.1).sum::<f64>() / s.months.max(1.0);
     table.put("hours a head: all that are worked".into(), all / heads);
     let home = |what: &str| s.home.get(what).copied().unwrap_or(0.0) / s.months.max(1.0);
-    table.put("hours a head: housework, with children and the old".into(), (home("house") + home("small") + home("old")) * YEAR / heads);
+    table.put("hours a head: housework, with children and the old".into(), (home("house") + home("small") + home("old")) * rate::YEAR / heads);
     table.put("house: hours a day for a hearth, beside children and the old".into(), home("house") / home("hearths").max(1e-9));
     table.put("house: heads round a hearth".into(), heads / home("hearths").max(1e-9));
     for (name, k) in [("house: how well kept, 1 being as well as can be", "kept"), ("people: hours of the year of work by custom", "year"), ("people: how ready to marry", "ready"), ("people: children to a woman", "born"), ("people: years a newborn would live", "lives")] { table.put(name.into(), home(k) / heads); }
@@ -491,7 +490,7 @@ fn at_home(world: &World) -> BTreeMap<&'static str, f64> {
 fn hours_now(world: &World) {
     let board = world.board();
     let people: f64 = board.towns_alive().map(|t| f64::from(t.1.everybody())).sum();
-    let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
+    let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
     println!("{}: {people:.0} people", written(world.today()));
     let of = |f: &dyn Fn(&board::LivingLine) -> f64| board.towns_alive().filter_map(|(t, line)| board.living.get(t).map(|l| f(l) * f64::from(line.everybody()))).sum::<f64>() / people;
     println!("  the year of work by custom, hours {:.0}: {:.2} a day on {:.0} days, off for the church {:.1}, on Mondays {:.1}, Saturdays {:.1}, holidays {:.1}; as it is {:.0} hours", of(&|l| l.year.all().0), of(&|l| l.year.hours as f64), of(&|l| l.year.days()),
@@ -526,7 +525,7 @@ fn homes_now(world: &World) {
     let of = |k: &str| home.get(k).copied().unwrap_or(0.0);
     let hearths = of("hearths").max(1e-9);
     println!("  housework, hours a day for a hearth of {:.2} heads and {:.2} rooms: {:.2} for the house, {:.2} for small children, {:.2} for the old; {:.0} hours a head and year in all; houses are kept {:.2} as well as can be",
-        people / hearths, of("rooms") / hearths, of("house") / hearths, of("small") / hearths, of("old") / hearths, (of("house") + of("small") + of("old")) * YEAR / people, of("kept") / people);
+        people / hearths, of("rooms") / hearths, of("house") / hearths, of("small") / hearths, of("old") / hearths, (of("house") + of("small") + of("old")) * rate::YEAR / people, of("kept") / people);
     println!("  ready to marry {:.2} (on the mean of all: {:.2} by what a home has, {:.2} by hope, {:.2} by free land), {:.2} children to a woman, a newborn would live {:.1} years; an ordinary home has {:.2} bare livings here, and people live on {:.2}",
         of("ready") / people, of("ready.home") / people, of("ready.hope") / people, of("ready.land") / people, of("born") / people, of("lives") / people, world.board().measure.home, of("lives_well") / people);
 }
@@ -552,7 +551,7 @@ fn farms_now(world: &World) {
         for (k, x) in has.iter().filter(|k| k.0.starts_with("fields.") && k.0.matches('.').count() == 1 || k.0.starts_with("ground.ploughed") || k.0.starts_with("grass.") || k.0.starts_with("heads.") && k.0.matches('.').count() == 1 || ["small.ha", "small.common", "small.hands"].contains(&k.0.as_str())) { *rest.entry(k.clone()).or_default() += x; }
     }
     println!("  on the land, hours a head and year at the pace of today: asked by the great farms and by families, and got; of all that is asked: meant for teams, and done by teams of what is meant");
-    for (job, r) in jobs { let all = (r[0] + r[1]).max(1e-9); println!("    {job:<10}{:>9.1}{:>9.1} |{:>9.1}{:>9.1} |{:>7.2}{:>7.2}   {}", r[0] * YEAR / people, r[1] * YEAR / people, r[2] * YEAR / people, r[3] * YEAR / people, r[5] / all, r[4] / all,
+    for (job, r) in jobs { let all = (r[0] + r[1]).max(1e-9); println!("    {job:<10}{:>9.1}{:>9.1} |{:>9.1}{:>9.1} |{:>7.2}{:>7.2}   {}", r[0] * rate::YEAR / people, r[1] * rate::YEAR / people, r[2] * rate::YEAR / people, r[3] * rate::YEAR / people, r[5] / all, r[4] / all,
         tools.iter().filter(|t| t.0.starts_with(&format!("{job}."))).map(|(k, x)| format!("{} {:.2}", k.split('.').nth(1).unwrap_or(""), x / all)).collect::<Vec<_>>().join(", ")); }
     println!("    {}", rest.iter().map(|(k, x)| format!("{k} {x:.0}")).collect::<Vec<_>>().join(", "));
     for name in ["horses", "oxen", "plough", "cart", "seed_drill", "tools"] {
@@ -631,7 +630,7 @@ fn sites_now(world: &World) {
     let mut rows: Vec<_> = rows.into_iter().collect();
     rows.sort_by(|a, b| b.1[1].total_cmp(&a.1[1]));
     println!("  coin with whoever builds: what, how many purses, pounds in them, pounds of work still to be done, years since it began, weighed by the coin");
-    for (k, r) in rows.iter().take(16) { println!("    {k:<48}{:>8.0}{:>12.0}{:>12.0}{:>8.1}", r[0], r[1], r[2], r[3] / r[1].max(1e-9) / YEAR); }
+    for (k, r) in rows.iter().take(16) { println!("    {k:<48}{:>8.0}{:>12.0}{:>12.0}{:>8.1}", r[0], r[1], r[2], r[3] / r[1].max(1e-9) / rate::YEAR); }
 }
 
 /// How it stands with some goods in every town that has a market for them.

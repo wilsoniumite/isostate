@@ -188,7 +188,7 @@ impl Works {
         let Some(purse) = w.purse.filter(|_| w.has_masters() && w.stands()) else { return };
         // What the journeyman and the boy have eaten this week their house has paid.
         let (hands, boys) = at_table(w, look);
-        let table = (hands + boys) * w.keep / WEEKS_IN_YEAR / w.sits.len().max(1) as f64;
+        let table = (hands + boys) * w.keep / rate::WEEKS_IN_YEAR / w.sits.len().max(1) as f64;
         for s in &mut w.sits {
             let week = s.hours * DAYS * s.worth;
             s.due += week + table;
@@ -287,7 +287,7 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
     let paid: f64 = w.posts.iter().map(|p| p.want * p.usual).sum();
     let usual = if wants > 1e-9 { paid / wants } else { w.posts.iter().map(|p| p.usual).fold(0.0, f64::max) };
     // A year that has only begun says as much of the whole as has passed of it.
-    let months = ((look.day - w.founded.max(Day::FIRST)) as f64 / 365.0 * 12.0).max(1.0);
+    let months = ((look.day - w.founded.max(Day::FIRST)) as f64 / rate::YEAR * 12.0).max(1.0);
     let of_a_year = 1.0 - maths::pow(11.0 / 12.0, months);
     let lacks = if w.outlay() > 0.0 { (w.keeps() - w.spare(look)).max(0.0) + unpaid(look, Party::Works(id)) } else { 0.0 };
     let (hands, boys) = at_table(w, look);

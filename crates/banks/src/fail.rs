@@ -134,7 +134,7 @@ fn pays_now(look: &Look, family: &[Party], court: Party, first: f64, tray: &mut 
     let behind = |id: DealId| {
         let d = look.books.deal(id);
         let rate = match d.terms { Terms::Loan { rate, .. } => rate.to_f64(), Terms::Trust { .. } => 0.0, _ => return None };
-        d.behind.is_some().then(|| Coin::from_f64(d.behind.to_f64() * (1.0 + rate * d.every as f64 / 365.0)) + Coin(1))
+        d.behind.is_some().then(|| Coin::from_f64(d.behind.to_f64() * (1.0 + rate * d.every as f64 / rate::YEAR)) + Coin(1))
     };
     let due: Vec<(DealId, Party, Coin)> = family.iter().flat_map(|p| look.books.owes(*p).into_iter().filter_map(move |id| Some((id, *p, behind(id)?)))).collect();
     let mut purses: Vec<(Party, PurseId, Coin)> = family.iter().flat_map(|p| look.books.purses_of(*p).into_iter().map(move |x| (*p, x, look.books.can_pay(x)))).collect();

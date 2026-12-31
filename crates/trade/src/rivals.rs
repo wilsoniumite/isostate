@@ -19,7 +19,7 @@
 //! who put their coin into it see what is lost, and ask for more the next time ([`cost::partners_ask`]).
 
 use crate::Trade;
-use crate::common::{WEEKS_IN_YEAR, wage};
+use crate::common::wage;
 use crate::gaps::neighbours;
 use crate::given::*;
 use crate::house::{Founder, House, Venture, told};
@@ -55,7 +55,7 @@ impl Trade {
         let best = found.first()?;
         let (good, from, to) = (best.good, best.from, best.to);
         // A gap is not as wide any more when he has brought his part of what closes it.
-        let brings: f64 = found.iter().map(|g| g.gains).sum::<f64>() * (1.0 - look.given(&ENTRY)) * WEEKS_IN_YEAR;
+        let brings: f64 = found.iter().map(|g| g.gains).sum::<f64>() * (1.0 - look.given(&ENTRY)) * rate::WEEKS_IN_YEAR;
         let living = wage(look, common, town, common.labourer) * cost::year_hours(look, town).0;
         // Some weeks of stock, as many as any merchant begins with, and a quarter of a year in which he lives on his savings.
         let weeks = |g: &crate::looking::Gap| 2.0 + new.safe_new(look, common, g.to, g.good, g.fetches, g.lands_at);

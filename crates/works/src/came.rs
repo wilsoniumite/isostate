@@ -33,9 +33,8 @@
 
 use crate::Works;
 use crate::given::*;
-use crate::memory::{Firm, WEEKS_IN_YEAR, Workplace};
+use crate::memory::{Firm, Workplace};
 use crate::prospect::Prospect;
-use base::calendar::DAYS_IN_YEAR;
 use base::*;
 use board::{LivesOn, Look};
 use judging::{Lived, Temper};
@@ -73,9 +72,9 @@ impl Promised {
     pub fn of(p: &Prospect, look: &Look, plant: f64) -> Promised {
         let hopes = if p.hopes > 0.0 { p.hopes } else { 1.0 };
         let takes = p.price_left / hopes * p.makes;
-        let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + p.lean + p.before.iter().map(|b| b.stock).sum::<f64>();
+        let first = p.each * p.makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + p.lean + p.before.iter().map(|b| b.stock).sum::<f64>();
         Promised {
-            from: look.day + (p.months / 12.0 * DAYS_IN_YEAR as f64).ceil() as i32,
+            from: look.day + (p.months / 12.0 * rate::YEAR).ceil() as i32,
             plant,
             outlay: p.outlay(),
             earns: (p.earns - (p.price_left * p.makes - takes)).max(0.0),
@@ -113,7 +112,7 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
     for j in &come { p.and(j); }
     let m = &w.accounts.month;
     let kept = m.sales - m.goods - m.wages - m.own - m.table - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
-    let years = (look.day - p.seen).max(0) as f64 / DAYS_IN_YEAR as f64;
+    let years = (look.day - p.seen).max(0) as f64 / rate::YEAR;
     // What a thing brings in rises with all prices, and nobody has done better for that. So the promise is kept in what coin buys (treaty 209).
     let dearer = 1.0 + cost::dearer(look) * years;
     (p.earns, p.takes) = (p.earns * dearer, p.takes * dearer);

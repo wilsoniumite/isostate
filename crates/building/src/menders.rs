@@ -220,7 +220,6 @@ pub struct Menders {
 }
 
 const FIRST_ORDER: u32 = 100_000;
-const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
 
 impl Menders {
     pub(crate) fn party(&self) -> Party { Party::Project(self.id) }
@@ -233,7 +232,7 @@ impl Menders {
     }
 
     /// Pounds that a yard with so much work a year has to have in hand: hands are paid on Saturday, and the owner when the week's work is done.
-    fn in_hand(look: &Look, a_year: f64) -> f64 { a_year * look.given(&given::MENDERS_FLOAT) / WEEKS_IN_YEAR }
+    fn in_hand(look: &Look, a_year: f64) -> f64 { a_year * look.given(&given::MENDERS_FLOAT) / rate::WEEKS_IN_YEAR }
     /// Pounds that belong to those who ordered, and are for stuff that has not been bought yet.
     pub fn held(&self) -> f64 { self.orders.held() }
     /// Pounds that the masters have in it themselves.
@@ -437,8 +436,8 @@ impl Menders {
         let me = self.party();
         if self.is_weekday(look.day) {
             self.jobs.as_agreed(look.books, me, look.day);
-            for x in [&mut self.a_year, &mut self.home].into_iter().chain(&mut self.closed) { *x *= 1.0 - 1.0 / WEEKS_IN_YEAR; }
-            self.crafts.iter_mut().for_each(|c| c.1 *= 1.0 - 1.0 / WEEKS_IN_YEAR);
+            for x in [&mut self.a_year, &mut self.home].into_iter().chain(&mut self.closed) { *x *= 1.0 - 1.0 / rate::WEEKS_IN_YEAR; }
+            self.crafts.iter_mut().for_each(|c| c.1 *= 1.0 - 1.0 / rate::WEEKS_IN_YEAR);
             self.closes(look, tray, purse);
             if !self.crafts.is_empty() && look.books.owners(me).is_empty() { self.whose(look, tray); }
             self.takes_home(look, tray);

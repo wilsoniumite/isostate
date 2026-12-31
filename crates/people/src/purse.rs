@@ -25,7 +25,6 @@ use board::{LivesOn, Tray};
 use books::{BookAct, Leased, Terms, Why};
 use std::collections::BTreeSet;
 
-const WEEKS: f64 = 365.0 / 7.0;
 
 /// Once a week a group reads in the books what it has been promised and what it owes: its
 /// jobs, its rooms, what the bank keeps for it, what it owns, and how much coin it has.
@@ -106,7 +105,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     // The carrier comes round once a week, and is paid for what he brought and took.
     let carried = std::mem::take(&mut g.sums.carried_t) as f64;
     let round = ctx.look.board.carters.get(g.kind.town).and_then(|c| Some((c.purse?, Coin::from_f64(carried * c.tonne as f64))));
-    Group::glide(&mut g.sums.freight, round.map_or(0.0, |r| r.1.to_f64()) * WEEKS, ctx.given(&INCOME_WEEKS));
+    Group::glide(&mut g.sums.freight, round.map_or(0.0, |r| r.1.to_f64()) * rate::WEEKS_IN_YEAR, ctx.given(&INCOME_WEEKS));
     if let Some((to, freight)) = round.filter(|r| r.1.is_some()) { tray.book(who, TAG_KIN, BookAct::Pay { from: purse, to, most: freight, why: Why::Freight }); }
     // Not theirs is what they owe for stuff that is worked up and sold, nor what new stuff costs for it.
     g.sums.last_coin = (books.coin(purse) + g.holds.saved - Coin::from_f64(g.holds.bound.max(g.holds.turns) as f64)).at_least_none();
@@ -133,18 +132,18 @@ pub(crate) fn paid_in_corn(ctx: &Ctx, g: &Group) -> f64 { g.holds.jobs.iter().ma
 pub(crate) fn accounts(ctx: &Ctx, g: &mut Group) {
     let slow = ctx.given(&INCOME_WEEKS);
     let mut week = std::mem::take(&mut g.sums.week);
-    week.came[SHARES] += Coin::from_f64(g.holds.lends as f64 / WEEKS);
+    week.came[SHARES] += Coin::from_f64(g.holds.lends as f64 / rate::WEEKS_IN_YEAR);
     // Counted whole, what makers take would be a quarter more than all of them have, and they would lay out as
     // much, and pay taxes on their yarn.
     week.came[SALES] = week.came[SALES] - week.stuff;
     for (year, came) in g.sums.income.iter_mut().zip(week.came) {
-        Group::glide(year, came.to_f64() * WEEKS, slow);
+        Group::glide(year, came.to_f64() * rate::WEEKS_IN_YEAR, slow);
     }
     // Who has laid in more than he sold this quarter has earned nothing by it yet.
     g.sums.income[SALES] = g.sums.income[SALES].max(0.0);
     // What falls due on a loan is laid by whether it was paid this month or not.
-    Group::glide(&mut g.sums.taken, week.gave.to_f64() * WEEKS + g.sums.roofs.pays_off as f64, slow);
-    Group::glide(&mut g.sums.rent, week.rent.to_f64() * WEEKS, slow);
+    Group::glide(&mut g.sums.taken, week.gave.to_f64() * rate::WEEKS_IN_YEAR + g.sums.roofs.pays_off as f64, slow);
+    Group::glide(&mut g.sums.rent, week.rent.to_f64() * rate::WEEKS_IN_YEAR, slow);
     // What an hour at its benches has brought, by the hours that went into each.
     g.sums.benches.iter_mut().for_each(|b| b.weigh(ctx.given(&BENCH_WEEKS)));
     let hours: f64 = g.at_benches();
@@ -487,7 +486,7 @@ fn stops(g: &Group) -> f64 { (1.0 - g.unearned() / g.yearly().max(1e-9)).clamp(0
 fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     let Some(purse) = g.purse else { return };
     let coin = ctx.look.books.coin(purse).to_f64();
-    let wish = coming.max(g.sums.spends as f64) * ctx.given(&RECKONS_DAYS) / calendar::DAYS_IN_YEAR as f64;
+    let wish = coming.max(g.sums.spends as f64) * ctx.given(&RECKONS_DAYS) / rate::YEAR;
     if coin < 0.5 * wish {
         let mut short = Coin::from_f64(wish - coin);
         for &deal in &g.holds.savings {
@@ -532,7 +531,7 @@ pub(crate) fn bread_for_kin(ctx: &Ctx, groups: &[Group], tray: &mut Tray) {
     // What each has beyond its own needs, as it goes down.
     let mut spare: Vec<f64> = groups.iter().map(|g| if g.kind.lives == LivesOn::Land { (g.sums.own.beyond as f64).min(lies(g)).max(0.0) } else { 0.0 }).collect();
     if spare.iter().all(|s| *s <= 0.0) { return; }
-    let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let weeks = rate::WEEKS_IN_YEAR;
     let born: Vec<[i32; 2]> = groups.iter().map(|g| born_between(&g.grown)).collect();
     for (i, g) in groups.iter().enumerate().filter(|(_, g)| g.means.body < 1.0 && g.kind.lives != LivesOn::Study) {
         let Some(to) = g.store else { continue };
@@ -576,7 +575,7 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
             let needs = bare * mouths(g);
             let short = needs - g.net() + g.sums.income[RELIEF] as f64 * 0.5;
             // Only when the purse is down to a few weeks.
-            if g.purse.is_none() || short <= 0.0 || g.sums.last_coin.to_f64() > needs / 10.0 { 0.0 } else { short / WEEKS }
+            if g.purse.is_none() || short <= 0.0 || g.sums.last_coin.to_f64() > needs / 10.0 { 0.0 } else { short / rate::WEEKS_IN_YEAR }
         };
         if need <= 0.0 {
             continue;

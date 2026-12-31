@@ -217,7 +217,7 @@ impl Ways {
 /// alone they grow over. What was built wears whether it is used or not, faster when it is
 /// full, and is mended by its owner or falls in.
 fn weather(w: &mut Ways, days: i32, day: Day) {
-    let years = days.max(0) as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = days.max(0) as f64 / rate::YEAR;
     if years <= 0.0 { return; }
     for i in 0..w.links.len() {
         let id = LinkId::new(i);

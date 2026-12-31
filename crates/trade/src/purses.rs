@@ -10,7 +10,7 @@
 //! one. One that has lost its owners later asks for partners, who pay for their shares
 //! ([`board::Call::Stake`]), and trades on with what it has until they come.
 
-use crate::common::{Common, WEEKS_IN_YEAR, line, wage};
+use crate::common::{Common, line, wage};
 use crate::given::*;
 use crate::house::{Event, House, LOANS, Out, ROOMS, days};
 use crate::seasons::lasting;
@@ -101,7 +101,7 @@ impl House {
         (self.owes, self.owed) = (owes_for_goods as f32, owed as f32);
         let gained = worth - self.worth as f64 + self.paid_out as f64;
         if self.worth != 0.0 {
-            self.gains += ((gained * WEEKS_IN_YEAR - self.gains as f64) / WEEKS_IN_YEAR) as f32;
+            self.gains += ((gained * rate::WEEKS_IN_YEAR - self.gains as f64) / rate::WEEKS_IN_YEAR) as f32;
         }
         self.worth = worth as f32;
         self.paid_out = 0.0;
@@ -135,7 +135,7 @@ impl House {
             .map(|s| {
                 let each = if s.paid > 0.0 { s.paid } else { s.worth };
                 let flows: f64 = if s.buys && s.desk == 0 { self.of(s.good).map(|i| self.shelves[i].sells as f64).sum() } else { s.sells as f64 };
-                let season = if s.buys { lasting(look, common.seasons.peak(s.good), self.habit.patience.max(0.0) / WEEKS_IN_YEAR + 7.0 * look.facts.goods[s.good].spoils_a_day) } else { 0.0 };
+                let season = if s.buys { lasting(look, common.seasons.peak(s.good), self.habit.patience.max(0.0) / rate::WEEKS_IN_YEAR + 7.0 * look.facts.goods[s.good].spoils_a_day) } else { 0.0 };
                 // What is laid in for a winter comes in autumn, and the coin for it has to be there by then.
                 let held = (s.want as f64).max(flows * season).max(s.sells as f64 * s.comes.map_or(0.0, |from| crate::ice::shut_weeks(common, from, self.desks[s.desk as usize].town)));
                 // For a cargo that nobody can bring to where he buys it no coin has to lie ready, only what he has of it counts.
@@ -292,7 +292,7 @@ impl House {
         let steps = market::steps(Price::from_f64(rent.0), Amount::from_f64(lacks), look.given(&PUTS_OFF));
         let spend = look.books.can_pay(purse).share(look.given(&FOR_SERVICES));
         // For about a year, and for each room a time of its own.
-        let long = 365.0 * look.luck(self.key, "rented for").nth(d as i64).between(0.7, 1.3);
+        let long = rate::YEAR * look.luck(self.key, "rented for").nth(d as i64).between(0.7, 1.3);
         out.tray.bid(desk.town, ware, Bid { who: self.party(), purse, store: Some(store), steps, spend, days: long as i32, pledge: None });
     }
 }

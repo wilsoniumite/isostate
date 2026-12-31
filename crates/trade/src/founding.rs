@@ -11,7 +11,7 @@
 
 use crate::Trade;
 use crate::carrier::Carrier;
-use crate::common::{Common, WEEKS_IN_YEAR, alive, wage};
+use crate::common::{Common, alive, wage};
 use crate::fares::{self, first_rounds};
 use crate::given::*;
 use crate::house::{Desk, Event, House, Out, Seat, Shelf, days, told};
@@ -64,7 +64,7 @@ impl Trade {
         let to = TownId::new(at);
         self.common.crowd.grow_to(opening.towns.len());
         for (good, from, a_year) in &opening.year[at].comes {
-            let (good, from, a_week) = (*good, *from, a_year / WEEKS_IN_YEAR);
+            let (good, from, a_week) = (*good, *from, a_year / rate::WEEKS_IN_YEAR);
             let price = |t: TownId| look.board.wares.row(t)[look.facts.ware(facts::Ware::Good(good)).index()].price.map_or(0.0, Price::to_f64);
             let (fetches, costs) = (price(to), price(from));
             let Some(family) = self.common.families.iter().position(|f| f.goods.contains(&good)) else { continue };
@@ -523,7 +523,7 @@ impl House {
         // houses with four pounds in the purse and nothing in the store thought for fifteen years that they brought in the living of thirty families. What
         // has come in stands in the books ([`House::reckon`]), and each shelf has its part of that.
         let margin = self.habit.margin.max(0.0);
-        let hopes = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * WEEKS_IN_YEAR;
+        let hopes = |s: &Shelf| s.sells as f64 * s.worth as f64 * margin * rate::WEEKS_IN_YEAR;
         let all_hopes: f64 = self.shelves.iter().map(hopes).sum();
         let came = if all_hopes > 0.0 { self.gains.max(0.0) as f64 / all_hopes } else { 0.0 };
         let brings = |s: &Shelf| hopes(s) * came;

@@ -138,7 +138,7 @@ pub(crate) enum Wished {
 pub(crate) struct Ledger(pub Vec<(Why, f64)>);
 
 /// Of what stands in a ledger for the last year, what is left of it a day later.
-pub(crate) const STAYS: f64 = 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
+pub(crate) const STAYS: f64 = 1.0 - 1.0 / rate::YEAR;
 
 impl Ledger {
     pub fn add(&mut self, why: Why, pounds: f64) {
@@ -158,8 +158,6 @@ impl Ledger {
     pub fn a_month(&self) -> Vec<(Why, ByMonth<Coin>)> { self.0.iter().map(|l| (l.0, ByYear::of(l.1).a_month().kept())).collect() }
 }
 
-/// Weeks in a month of a twelfth of a year.
-pub(crate) const WEEKS: f64 = calendar::DAYS_IN_YEAR as f64 / 12.0 / 7.0;
 
 /// The weekday on which a ware meets its buyers in a town.
 pub(crate) fn market_day(look: &Look, town: TownId, ware: WareId) -> i32 {
@@ -295,7 +293,7 @@ impl Hall {
         self.reckon_wants(look);
         let chest = (self.need + self.mending(look)) / 12.0 * look.given(&IN_HAND);
         tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Coin { purse, coin: Coin::from_f64(chest) });
-        let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / WEEKS * 2.0))).filter(|g| g.1.is_some()).collect();
+        let gives: Vec<(GoodId, Amount)> = self.goods.iter().map(|g| (g.good, Amount::from_f64(g.month / rate::WEEKS_IN_TWELFTH * 2.0))).filter(|g| g.1.is_some()).collect();
         if let (Some(store), false) = (self.store, gives.is_empty()) { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
         let mut wages = 0.0;
         for want in &self.hands {
@@ -366,7 +364,7 @@ impl Hall {
         let mut spend = coin / 4.0;
         for want in self.goods.iter().filter(|g| g.on == today && g.month > 0.0) {
             // Two weeks' use on the shelf, bought back every week.
-            let gap = want.month / WEEKS * 2.0 - look.books.has(store, want.good).to_f64() - self.had.iter().find(|h| h.0 == want.good).map_or(0.0, |h| h.1);
+            let gap = want.month / rate::WEEKS_IN_TWELFTH * 2.0 - look.books.has(store, want.good).to_f64() - self.had.iter().find(|h| h.0 == want.good).map_or(0.0, |h| h.1);
             if gap <= 0.0 { continue; }
             let Some(p) = price(look, town, want.good) else { continue };
             tray.bid(town, look.facts.find.good_ware[want.good], Bid {
@@ -412,13 +410,13 @@ impl Hall {
             let does = c.needs.iter().map(|t| self.filled(*t)).fold(1.0, f64::min);
             let minding = c.hands.iter().filter(|h| !c.needs.contains(&h.0)).fold((0.0, 0.0), |(all, filled), (t, h)| (all + h, filled + h * self.filled(*t)));
             let hands = does * if minding.0 > 0.0 { 0.5 + 0.5 * minding.1 / minding.0 } else { 1.0 };
-            let week = |month: f64| month / WEEKS * hands;
+            let week = |month: f64| month / rate::WEEKS_IN_TWELFTH * hands;
             let lies = |g: GoodId| self.store.map_or(0.0, |s| look.books.has(s, g).to_f64()) + self.had.iter().find(|h| h.0 == g).map_or(0.0, |h| h.1);
             // What only does the work of hands over a line, a program for whoever writes the lists, is done by hands where there is none.
             let recipe = self.places.iter().find(|p| c.what == Doing::Place(p.site)).and_then(|p| p.recipe);
             let helps = |g: GoodId| recipe.is_some_and(|r| cost::helps(look.facts, r, g));
             let missing: f64 = c.goods.iter().filter(|g| helps(g.0) && hands > 0.0).map(|(g, m)| cost::stands_in_for(look, town, *g, (week(*m) - lies(*g)).max(0.0))).sum();
-            let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / WEEKS;
+            let there: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() * hands * cost::WORK_DAYS / 12.0 / rate::WEEKS_IN_TWELFTH;
             let hands = if missing > 0.0 { hands * there / (there + missing) } else { hands };
             // Nor does anybody wait for what only wears out: a pump that wants a new pipe goes on lifting for a while.
             let waits = |g: GoodId| recipe.is_none_or(|r| cost::needed(look.facts, r, g));
@@ -431,7 +429,7 @@ impl Hall {
                 let takes: Vec<(GoodId, Amount)> =
                     c.goods.iter().map(|(g, m)| (*g, Amount::from_f64(week(*m).min(look.books.has(store, *g).to_f64())))).filter(|t| t.1.is_some()).collect();
                 for (g, m) in &c.goods { if let Some(h) = self.had.iter_mut().find(|h| h.0 == *g) { h.1 = (h.1 - week(*m)).max(0.0); } }
-                let made = c.gives.map(|(g, m, least)| (g, Amount::from_f64(m / WEEKS * share), least)).filter(|m| m.1.is_some());
+                let made = c.gives.map(|(g, m, least)| (g, Amount::from_f64(m / rate::WEEKS_IN_TWELFTH * share), least)).filter(|m| m.1.is_some());
                 let gives: Vec<(GoodId, Amount)> = made.iter().map(|m| (m.0, m.1)).collect();
                 if !takes.is_empty() || !gives.is_empty() {
                     let why = if gives.is_empty() { Why::UsedUp } else { Why::Made };
@@ -443,7 +441,7 @@ impl Hall {
                 }
             }
             if c.what == Doing::Roads {
-                for (link, by) in roads { tray.way(self.who, crate::slips::NO_ANSWER, ways::WayAct::Mend { link: *link, by: (by / WEEKS * share) as f32 }); }
+                for (link, by) in roads { tray.way(self.who, crate::slips::NO_ANSWER, ways::WayAct::Mend { link: *link, by: (by / rate::WEEKS_IN_TWELFTH * share) as f32 }); }
             }
             let c = &mut self.chores[i];
             // Some four weeks until a change has fully worked through.
@@ -522,8 +520,8 @@ impl Hall {
     pub fn fade(&mut self) {
         self.took.fade();
         self.spent.fade();
-        self.asks *= 1.0 - 1.0 / calendar::DAYS_IN_YEAR as f64;
+        self.asks *= 1.0 - 1.0 / rate::YEAR;
         // The last month, gliding.
-        self.sold.iter_mut().for_each(|s| s.1 *= 1.0 - 12.0 / calendar::DAYS_IN_YEAR as f64);
+        self.sold.iter_mut().for_each(|s| s.1 *= 1.0 - 12.0 / rate::YEAR);
     }
 }

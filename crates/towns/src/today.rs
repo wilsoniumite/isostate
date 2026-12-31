@@ -62,7 +62,7 @@ pub(crate) struct Today {
 #[derive(Clone, Copy)]
 pub(crate) struct Begun { pub project: ProjectId, pub build: BuildId, pub storeys: u8, pub count: u32, pub left: f64, pub who: Party, pub costs: f64, pub lane: bool }
 
-pub(crate) fn months(days: i32) -> f64 { days as f64 * 12.0 / 365.0 }
+pub(crate) fn months(days: i32) -> f64 { days as f64 * 12.0 / rate::YEAR }
 
 #[derive(Clone, Copy)]
 pub(crate) struct Sited { pub town: TownId, pub works: WorksId, pub tract: TractId, pub gate: Spot, pub hands: f32 }

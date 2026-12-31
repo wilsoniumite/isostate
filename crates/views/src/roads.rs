@@ -236,7 +236,7 @@ pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
     let natural = asked.sight.ways.is_natural(id);
     let said = Said::new(if natural { "view.says.water_way" } else { "view.says.way" })
         .with(Arg::WayKind(kind))
-        .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * calendar::DAYS_IN_YEAR as f64, Unit::Tonnes))
+        .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * rate::YEAR, Unit::Tonnes))
         .with(Arg::Number(full, Unit::Share));
     Some(if natural { said } else { said.with(Arg::Year(l.kind_since(asked.day).year())) })
 }

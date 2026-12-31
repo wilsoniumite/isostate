@@ -93,7 +93,7 @@ pub(crate) fn forget(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, i
 /// are badly run close (`works::year`).
 pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let at = look.day.0.rem_euclid(ROUND) as usize;
-    let years = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = ROUND as f64 / rate::YEAR;
     let hands_a_step = look.given(&LEARNT_BY_HANDS).max(1e-6);
     for w in look.board.works.rows().iter().skip(at).step_by(ROUND as usize) {
         if !matches!(w.state, WorksState::Running | WorksState::Slack) || w.town.index() >= k.known.rows() { continue; }
@@ -132,7 +132,7 @@ pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
 /// does is slowly lost.
 pub(crate) fn month(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId) {
     if t.index() >= k.known.rows() { return; }
-    let years = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = ROUND as f64 / rate::YEAR;
     let grows = 1.0 - maths::exp(-years / look.given(&LEARNT_BY_YEARS).max(1e-6));
     let fades = 1.0 - maths::exp(-years / look.given(&FADES).max(1e-6));
     let read = look.board.living.get(t).map_or(0.0, |l| l.schooled as f64).clamp(0.0, 1.0);

@@ -23,7 +23,7 @@ use base::*;
 use board::{Board, Look, YearOfWork};
 
 /// Days on which people could work in a year: all but the Sundays.
-pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0;
+pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
 
 /// The year of an old country in which nobody has asked himself anything yet.
 pub fn usual_year(givens: &Givens) -> YearOfWork {
@@ -73,7 +73,7 @@ pub fn by_daylight(look: &Look) -> f64 {
     const TILT: f64 = 23.44;
     const EQUINOX: f64 = 80.0;
     let lat = (look.land.region.middle.lat as f64).clamp(-65.0, 65.0).to_radians();
-    let sun = TILT.to_radians() * maths::sin(maths::TAU * (look.day.of_year() as f64 - EQUINOX) / calendar::DAYS_IN_YEAR as f64);
+    let sun = TILT.to_radians() * maths::sin(maths::TAU * (look.day.of_year() as f64 - EQUINOX) / rate::YEAR);
     let tan = |x: f64| maths::sin(x) / maths::cos(x);
     // The part of the day beyond half of it that the sun is up. The arc of a half day by its sine, which
     // is as good as exact for all but the last degrees of the pole.

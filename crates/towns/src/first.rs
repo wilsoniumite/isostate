@@ -33,7 +33,7 @@ pub(crate) fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Towns {
         let key = key_of_town(look.land, f.at);
         // Nobody remembers when the old ones began; their market charters say so.
         let age = look.chance.who(key).why("how old a town is").between(250.0, 900.0);
-        let founded = if new_land { look.day } else { look.day - (age * 365.0) as i32 };
+        let founded = if new_land { look.day } else { look.day - (age * rate::YEAR) as i32 };
         let tract = look.land.tract_at(f.at).or(f.tracts.first().copied()).unwrap_or(TractId(0));
         let village = me.villages.add(Village {
             key: key_of_village(look.land.tracts[tract].key, f.at),

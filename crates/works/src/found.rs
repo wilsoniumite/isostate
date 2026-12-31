@@ -79,7 +79,7 @@ impl Founder {
 /// thrifty and the rich more often; and firms with coin to spare, each on a day of its own.
 pub fn who_looks(all: &Works, look: &Look) -> Vec<Founder> {
     let mut out = Vec::new();
-    let rate = look.given(&LOOKS) / 1000.0 / base::calendar::DAYS_IN_YEAR as f64;
+    let rate = look.given(&LOOKS) / 1000.0 / rate::YEAR;
     let mut living: Vec<Vec<(GroupId, f64)>> = Vec::new();
     for (town, line) in look.board.towns_alive() {
         let luck = look.luck(line.key, "somebody looks about");

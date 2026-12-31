@@ -12,10 +12,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 use ways::Rates;
 
-pub(crate) const WEEKS_IN_YEAR: f64 = 365.0 / 7.0;
 pub(crate) const MONTH: i32 = 30;
-/// The board counts the last thirty days as a month.
-pub(crate) const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
 pub(crate) const NO_FAMILY: u8 = u8::MAX;
 
 /// Goods that one merchant deals in together: a family of design page 7.

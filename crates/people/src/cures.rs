@@ -23,7 +23,6 @@ use crate::town::{Ctx, Town};
 use base::*;
 use board::{WISH_STEPS, WishLine, WishStep};
 
-const WEEK: f64 = 7.0 / 365.0;
 
 /// The young, the grown, the old, births, and mothers in childbed: what is left of each when all of a
 /// cure is had.
@@ -176,12 +175,12 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, stock: &[f64], taken: &mut [f64]) {
                 *had = (stock[h] / people) as f32;
                 continue;
             }
-            let used = stock[h].min(c.a_head * heads * WEEK);
+            let used = stock[h].min(c.a_head * heads * rate::WEEK_IN_YEARS);
             taken[h] += used;
             *bought += used as f32;
         }
-        let now = std::mem::take(bought) as f64 / people / WEEK;
-        Group::glide(had, now, keeps / WEEK);
+        let now = std::mem::take(bought) as f64 / people / rate::WEEK_IN_YEARS;
+        Group::glide(had, now, keeps / rate::WEEK_IN_YEARS);
     }
 }
 

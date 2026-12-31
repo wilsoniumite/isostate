@@ -41,7 +41,7 @@ impl Saver {
     /// pounds there, and whoever has some years' income there does.
     pub fn trusts(&self, look: &Look, bank: BankId, coin: Coin) -> bool {
         let pays = look.board.banks.get(bank).map_or(0.0, |b| b.pays as f64);
-        (self.fears - pays) * coin.to_f64() * self.days / calendar::DAYS_IN_YEAR as f64 <= look.given(&TO_THE_BANK) * self.hour
+        (self.fears - pays) * coin.to_f64() * self.days / rate::YEAR <= look.given(&TO_THE_BANK) * self.hour
     }
 
     /// Takes so much there that he has over, if he trusts it. `has` is what he has at the bank already, `least` for how much one opens a book.

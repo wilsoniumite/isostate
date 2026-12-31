@@ -27,7 +27,6 @@ use market::Bid;
 use serde::{Deserialize, Serialize};
 use ways::WayAct;
 
-const WEEK: f64 = 7.0 / 365.0;
 
 /// The town to which people here go for such things.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -138,7 +137,7 @@ pub(crate) fn stalls(ctx: &Ctx, town: &Town) -> Vec<Stall> {
     let Some(fair) = town.fair.as_ref().filter(|f| f.town.index() < ctx.look.board.towns.len()) else { return Vec::new() };
     let one = |f: &Far| {
         let h = f.h as usize;
-        let every = town.shelf.offers[h].every as f64 * WEEK;
+        let every = town.shelf.offers[h].every as f64 * rate::WEEK_IN_YEARS;
         let round = crate::taking::comes_round(ctx, town.id, h, every).unwrap_or((every / ctx.given(&COMES_ROUND_YEARS)).min(1.0));
         Stall { steps: town.shelf.steps_at(ctx, h, f.price + f.way, RUNGS), round, day: ctx.look.market_day(fair.town, ctx.kit.goods[h].ware) }
     };
@@ -193,7 +192,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let coin = Coin::from_f64(takes.min((books.can_pay(home) + books.coin(purse)).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
-    let people = (g.hearths() * g.habits.goes as f64 * WEEK) as f32;
+    let people = (g.hearths() * g.habits.goes as f64 * rate::WEEK_IN_YEARS) as f32;
     if let Some(Some(r)) = ctx.look.board.routes.get(town.id).and_then(|r| r.people.get(fair.town)) {
         for (link, forth) in &r.links {
             tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: *forth, tonnes: 0.0, people, near: false });

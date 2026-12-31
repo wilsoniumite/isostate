@@ -56,7 +56,7 @@ fn listen(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, talks: &[Ear
         let draws = cost::draws(look.givens, k.known[(t, id)].pays.map(f64::from));
         if draws <= 0.0 { continue; }
         let a_year = look.given(&PASSES) * draws * sum * ready * alike * spread * maths::pow(look.given(&UNFOUNDED), unheard as f64);
-        let likely = 1.0 - maths::exp(-a_year * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
+        let likely = 1.0 - maths::exp(-a_year * ROUND as f64 / rate::YEAR);
         let luck = luck.who(idea.key);
         if !luck.happens(likely) { continue; }
         let Some(source) = luck.nth(1).pick(&heard).map(|i| talks[i]) else { continue };

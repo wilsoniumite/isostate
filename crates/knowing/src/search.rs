@@ -45,7 +45,7 @@ pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     if k.below.wanted.is_empty() || all == 0 { return; }
     // Drawn afresh each day, so nobody has a place in a row.
     let luck = look.chance.on(look.day).why("who thinks of what lies below");
-    let a_day = 1.0 / (look.given(&THINKS_OF_IT) * calendar::DAYS_IN_YEAR as f64).max(1.0);
+    let a_day = 1.0 / (look.given(&THINKS_OF_IT) * rate::YEAR).max(1.0);
     let mut metres: Vec<(TownId, Option<f64>)> = Vec::new();
     for i in 0..luck.how_many(all, a_day) {
         let tract = TractId::new(luck.why("which piece").nth(i as i64).below(all) as usize);

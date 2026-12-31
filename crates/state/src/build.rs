@@ -86,7 +86,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         let lifts = cost::lifts_m3_s(look, build, hall.has(n));
         let drinks = if lifts > 0.0 { cost::town_drinks(look, town).counts_on() } else { f64::INFINITY };
         if drinks < lifts * 0.95 && let Some(l) = cost::town_lake(look, town, hall.who, lifts - drinks) {
-            let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64;
+            let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / rate::YEAR;
             let times = worth / (by_the_year(look, l.coin) + l.upkeep.0).max(1e-9);
             let what = Wished::Lake { service: n as u8, build: l.build, reach: l.site.reach, along_m: l.site.along_m, high_m: l.site.high_m, main_m: l.main_m, has: drinks / lifts };
             if times > 1.0 && !at_a_lake { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }

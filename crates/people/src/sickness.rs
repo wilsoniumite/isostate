@@ -48,7 +48,7 @@ impl Fever {
     fn meets(&mut self, about: f64) { self.immune = (self.immune + 0.12 * self.now * about.max(0.2) * (1.0 - self.held)).min(1.0); }
     /// What is left of it after a week, where nobody starves.
     fn burns_out(&self) -> f64 { 1.0 - (1.0 - self.open()) * 0.6 }
-    fn wears_off(&mut self, safe_years: f64) { self.immune *= 1.0 - 7.0 / (365.0 * safe_years.max(0.1)); }
+    fn wears_off(&mut self, safe_years: f64) { self.immune *= 1.0 - 7.0 / (rate::YEAR * safe_years.max(0.1)); }
 }
 
 /// How often in a year it begins by itself where nobody has had it.
@@ -64,7 +64,7 @@ fn lived_through(ctx: &Ctx, town: &Town, people: f64, crowd: f64, had: &[f64]) -
         let mut f = Fever { held: if holds(ctx, town, s) { s.held_by.and_then(|g| cures::place(ctx.kit, g)).map_or(0.0, |n| had[n]) } else { 0.0 }, ..Fever::default() };
         for week in 0..(3.0 * s.safe_years * 52.0) as i64 {
             f.wears_off(s.safe_years);
-            if f.now <= 0.0 && luck.why("begins").nth(week).happens(by_itself(ctx, s, people, crowd, about) * f.open() * 7.0 / 365.0) { f.now = luck.why("how bad").nth(week).between(0.3, 1.0); }
+            if f.now <= 0.0 && luck.why("begins").nth(week).happens(by_itself(ctx, s, people, crowd, about) * f.open() * 7.0 / rate::YEAR) { f.now = luck.why("how bad").nth(week).between(0.3, 1.0); }
             if f.now <= 0.0 { continue; }
             f.meets(about);
             f.now *= f.burns_out();
@@ -134,7 +134,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, groups: &[Group], out: &mut Out) 
             // A fever of the hungry begins among the hungry, wherever they live.
             let starve = town.face.hungry * town.face.people / 1000.0;
             let a_year = (by_itself(ctx, s, people, crowd, about) + ctx.given(&HUNGER_BREEDS) * s.often * starve * s.by_hunger) * f.open();
-            if luck.why("begins").happens(a_year * 7.0 / 365.0) { f.now = luck.why("how bad").between(0.3, 1.0); }
+            if luck.why("begins").happens(a_year * 7.0 / rate::YEAR) { f.now = luck.why("how bad").between(0.3, 1.0); }
         }
         if f.now > 0.0 {
             if !f.told && f.news.is_none_or(|d| ctx.day - d > calendar::DAYS_IN_YEAR) {
@@ -228,7 +228,7 @@ fn why_hungry(ctx: &Ctx, town: &Town, groups: &[Group], food: usize) -> Option<S
     let need: f64 = groups.iter().map(|g| g.sums.wants[food].least as f64).sum();
     let fills = cost::eaten_at_home(ctx.look.facts);
     let stored: f64 = ctx.look.facts.goods.ids().map(|g| line(g).stored.to_f64() * fills[g.index()]).sum();
-    let weeks = stored * calendar::DAYS_IN_YEAR as f64 / 7.0 / need.max(1e-9);
+    let weeks = stored * rate::YEAR / 7.0 / need.max(1e-9);
     if weeks < ctx.given(&STORES_BARE) { return Some(Said::new("people.hunger.stores").with(Arg::Number(weeks, Unit::Weeks))); }
     // Of all that fills here, what most of it came of.
     let mostly = ctx.kit.wants[food].goods.iter().filter_map(|h| {

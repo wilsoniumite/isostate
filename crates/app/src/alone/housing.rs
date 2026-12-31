@@ -141,7 +141,7 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     println!("  a room lets for {:.2} pounds a year ({:.2} on the mean of three years); a new one at the edge has to bring {:.2}. It costs {:.2} to build in {:.1} months and {:.2} a year to keep, is {:.2} a year better than the usual one, and is worth {:.2} to its builder", mean(|x| x.rent), mean(|x| x.slow), mean(|x| x.pays_from), mean(|x| x.costs), mean(|x| x.months), mean(|x| x.keep), mean(|x| x.better), mean(|x| x.worth));
     println!("  rooms that are being built: {:.0} go forward, {:.0} are at a stand, {:.0} are planned, {:.0} were given up half built; builders count with {:.0}", all(|x| x.rising), all(|x| x.still), all(|x| x.waiting), all(|x| x.given_up), all(|x| x.counted));
     let stand: u32 = world.land().streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| &s.houses).map(|h| h.count).sum();
-    let years = was.day.map_or(1.0, |d| (world.today() - d).max(1) as f64 / 365.0);
+    let years = was.day.map_or(1.0, |d| (world.today() - d).max(1) as f64 / rate::YEAR);
     let a_year = |n: u32| 100.0 * n as f64 / years / f64::from(stand.max(1));
     let (begun, finished, given_up) = (now.begun - was.begun, now.finished - was.finished, now.given_up - was.given_up);
     println!("  houses since the last count: {begun} begun, {finished} finished, {given_up} given up; in a year and for 100 of the {stand} that stand {:.1}, {:.1} and {:.1}", a_year(begun), a_year(finished), a_year(given_up));

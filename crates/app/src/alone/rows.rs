@@ -97,7 +97,7 @@ pub(crate) fn idle(world: &World) {
         for key in [what, "ALL".to_string()] {
             let e = by.entry(key).or_default();
             (e.0, e.1) = (e.0 + 1, e.1 + n);
-            if n < 0.2 { e.2 += 1; e.3[w.state as usize] += 1; e.4 += f64::from(board.day - w.since) / 365.0; e.5 += (w.own.shops > 0.0) as usize; }
+            if n < 0.2 { e.2 += 1; e.3[w.state as usize] += 1; e.4 += f64::from(board.day - w.since) / rate::YEAR; e.5 += (w.own.shops > 0.0) as usize; }
         }
     }
     let mut all: Vec<_> = by.into_iter().collect();

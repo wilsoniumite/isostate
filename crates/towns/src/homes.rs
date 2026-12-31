@@ -69,7 +69,7 @@ impl Sky {
     /// Gigajoules a year that keep a room warm, and degrees too hot, added up over the
     /// months.
     pub fn asks(&self, leaks: f64, weighs_t_m2: f64, g: &Givens) -> (f64, f64) {
-        const MONTH_S: f64 = 365.0 * 86_400.0 / 12.0;
+        const MONTH_S: f64 = rate::YEAR * 86_400.0 / rate::MONTHS_IN_YEAR;
         let holds = weighs_t_m2 / (weighs_t_m2 + g.get(&HOLDS_T_M2));
         let airy = leaks / (leaks + 1.0);
         let (mut gj, mut hot) = (0.0, 0.0);

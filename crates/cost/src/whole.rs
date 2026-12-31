@@ -358,7 +358,7 @@ impl<'c> Closing<'c> {
             sum += turn.times(flat.kwh - flat.pumps);
             sum += pump.times(flat.pumps);
         }
-        sum.waiting += sum.paid() * town.waiting.rate * lies / calendar::DAYS_IN_YEAR as f64;
+        sum.waiting += sum.paid() * town.waiting.rate * lies / rate::YEAR;
         sum += plant;
         Some(sum)
     }

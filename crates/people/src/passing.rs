@@ -816,7 +816,6 @@ impl People {
     /// of the steamers. The others stay where they are and grow roots there. Nobody comes back to a town
     /// where people starve.
     fn home_from_sea(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
-        const WEEK: f64 = 7.0 / 365.0;
         self.sea.gone.resize(self.towns.len(), 0.0);
         for t in 0..self.towns.len() {
             let away = self.sea.gone[t];
@@ -824,8 +823,8 @@ impl People {
             let f = &self.faces[t];
             let fed = (1.0 - look.given(&SHUNS_HUNGER) * f.hungry).max(0.0);
             let luck = look.luck(self.towns[t].key, "home from over the sea");
-            let n = if self.towns[t].gone || !f.alive { 0 } else { whole(away * look.given(&SEA_BACK) * fed * WEEK, luck) };
-            self.sea.gone[t] = (away * (1.0 - WEEK / look.given(&SEA_ROOTS)) - n as f64).max(0.0);
+            let n = if self.towns[t].gone || !f.alive { 0 } else { whole(away * look.given(&SEA_BACK) * fed * rate::WEEK_IN_YEARS, luck) };
+            self.sea.gone[t] = (away * (1.0 - rate::WEEK_IN_YEARS / look.given(&SEA_ROOTS)) - n as f64).max(0.0);
             if n == 0 { continue; }
             let coin = (f.bare + f.room * 0.3) * look.given(&SETTLER_MONTHS) / 12.0;
             let town = TownId::new(t);
@@ -852,7 +851,7 @@ impl People {
             heads += f.people;
         }
         let news = if heads > 0.0 { (hungry / heads * 10.0).min(1.0) } else { 0.0 };
-        self.sea.news = f64::max(self.sea.news * (1.0 - 7.0 / (365.0 * look.given(&NEWS_YEARS))), news);
+        self.sea.news = f64::max(self.sea.news * (1.0 - 7.0 / (rate::YEAR * look.given(&NEWS_YEARS))), news);
         let abroad = abroad(look, crate::town::year_of(look.day));
         for t in 0..self.towns.len() {
             let f = &self.faces[t];
@@ -865,8 +864,8 @@ impl People {
             let a_year = (look.given(&SEA_FEW) + look.given(&SEA_KIN) * kin) * pull / (1.0 + pull) * (1.0 - self.sea.news);
             let town = TownId::new(t);
             let luck = look.luck(self.towns[t].key, "settlers");
-            let n = crate::group::whole(a_year * crate::roofs::sails(look, &self.towns[t], f.empty) * 7.0 / 365.0, luck);
-            self.sea.came[t] = kin * (1.0 - 7.0 / (365.0 * 20.0)) + n as f64;
+            let n = crate::group::whole(a_year * crate::roofs::sails(look, &self.towns[t], f.empty) * 7.0 / rate::YEAR, luck);
+            self.sea.came[t] = kin * (1.0 - 7.0 / (rate::YEAR * 20.0)) + n as f64;
             if n == 0 {
                 continue;
             }

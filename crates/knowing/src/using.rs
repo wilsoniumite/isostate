@@ -21,7 +21,7 @@ pub(crate) fn share(k: &Knowing, look: &Look, t: TownId, id: IdeaId) -> f64 {
 /// A town's month.
 pub(crate) fn month(k: &mut Knowing, look: &Look, t: TownId) {
     if t.index() >= k.known.rows() { return; }
-    let years = ROUND as f64 / calendar::DAYS_IN_YEAR as f64;
+    let years = ROUND as f64 / rate::YEAR;
     let people = look.board.towns[t].everybody() as f64;
     let mut lines = Vec::new();
     for (id, idea) in look.facts.ideas.iter() {

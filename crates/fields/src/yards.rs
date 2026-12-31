@@ -285,7 +285,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
             && matches!(&p.what, ProjectWhat::Plant { build, .. } if *build == yard.build)
     });
     if rising > 0.0 || on_board { return; }
-    let lacks = wants * 365.0 / runs_a_year.max(1e-6) - size;
+    let lacks = wants * rate::YEAR / runs_a_year.max(1e-6) - size;
     let new = lacks.min(build.sizes[1]);
     if new < build.sizes[0].max(0.02) || new < size * 0.15 { return; }
     let Some(c) = cost::run(look, &ask(false, new)) else { return };

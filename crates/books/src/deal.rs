@@ -64,7 +64,7 @@ pub(crate) fn level(owed: i64, rate: Price, every: i32, left: i32) -> i64 {
     if left <= 1 || owed <= 0 {
         return owed.max(0);
     }
-    let r = rate.to_f64() * every as f64 / DAYS_IN_YEAR as f64;
+    let r = rate.to_f64() * every as f64 / rate::YEAR;
     let share = if r < 1e-9 { 1.0 / left as f64 } else { r / ((1.0 + r) * (1.0 - maths::discount(r, left as f64))) };
     Coin(owed).share(share).0
 }

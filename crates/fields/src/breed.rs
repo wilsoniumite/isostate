@@ -118,7 +118,7 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
 
 /// Pounds for an ox that a farmer makes himself: a steer, the winter in which he learns it, and the hours beside him.
 pub fn breaking(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, herd: &crate::lay::HerdLay) -> f64 {
-    prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / 365.0) + look.given(&YOKE_HOURS) * tf.wage as f64
+    prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / rate::YEAR) + look.given(&YOKE_HOURS) * tf.wage as f64
 }
 
 /// Grown beasts of a kind that the farms of a town part with in a year: all that grow up where the grass is full, and else as many as are sold though there is grass for more. Of these they put

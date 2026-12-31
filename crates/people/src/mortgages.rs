@@ -29,7 +29,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
         let (Some(purse), Some(h)) = (g.purse, ctx.look.board.holds(g.id)) else { continue };
         if h.owned <= 0.0 || g.sums.roofs.street[1] >= 1.0 { continue; }
         // Until there is new corn, or for half a year where nobody can say when that is.
-        let left = if h.reaps == u16::MAX { 0.5 } else { (h.reaps as i32 - ctx.day.of_year() as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 / calendar::DAYS_IN_YEAR as f64 };
+        let left = if h.reaps == u16::MAX { 0.5 } else { (h.reaps as i32 - ctx.day.of_year() as i32).rem_euclid(calendar::DAYS_IN_YEAR) as f64 / rate::YEAR };
         let needs = town.shelf.bare * crate::purse::mouths(g) * left;
         // What lies in the loft and in the purse, and the wages of those of them who go out to work. What the field brings comes
         // when it is reaped.
@@ -49,7 +49,7 @@ pub(crate) fn on_a_field(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tr
             steps: [step(2.0, 0.5), step(1.5, 0.3), step(1.0, 0.2), (Price::default(), Amount::NONE)],
             spend: Coin::from_f64(lacks),
             // Until some weeks after the corn is in, when it is threshed and sold.
-            days: ((left * calendar::DAYS_IN_YEAR as f64) as i32 + ctx.given(&THRESHES_DAYS) as i32).max(90),
+            days: ((left * rate::YEAR) as i32 + ctx.given(&THRESHES_DAYS) as i32).max(90),
             pledge: Some(Pledge::Ground(tract)),
         });
     }

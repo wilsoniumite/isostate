@@ -50,7 +50,7 @@ pub fn town_drinks(look: &Look, town: TownId) -> Drinks {
 /// Nought for a hall that lifts none.
 pub fn lifts_m3_s(look: &Look, build: BuildId, size: f64) -> f64 {
     let a_year = look.facts.recipes.iter().filter(|(_, r)| r.plant == Some(build)).map(|(_, r)| r.water_m3 * r.runs_a_year).fold(0.0, f64::max);
-    a_year * size / (calendar::DAYS_IN_YEAR as f64 * 86_400.0)
+    a_year * size / (rate::YEAR * 86_400.0)
 }
 
 /// A lake that would make up for what a town's river lacks, and the pipe from there.

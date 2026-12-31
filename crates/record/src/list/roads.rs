@@ -6,16 +6,14 @@ use facts::Medium;
 use std::collections::BTreeMap;
 use ways::Link;
 
-const DAYS: f64 = DAYS_IN_YEAR as f64;
-
 pub(super) const LIST: &[Measure] = &[
     // Tonnes a year, both ways together and each by itself, from the first end of the way
     // to the second and back. Over the region: past the mean kilometre.
-    Measure::new("traffic", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.tonnes[0] + l.tonnes[1]) as f64 * DAYS)),
-    Measure::new("traffic_forth", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[0] as f64 * DAYS)),
-    Measure::new("traffic_back", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[1] as f64 * DAYS)),
+    Measure::new("traffic", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.tonnes[0] + l.tonnes[1]) as f64 * rate::YEAR)),
+    Measure::new("traffic_forth", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[0] as f64 * rate::YEAR)),
+    Measure::new("traffic_back", Unit::Tonnes, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| l.tonnes[1] as f64 * rate::YEAR)),
     // Travellers a year, both ways.
-    Measure::new("travellers", Unit::Count, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.people[0] + l.people[1]) as f64 * DAYS)),
+    Measure::new("travellers", Unit::Count, Links, Scale::Ratio, Mean, WeighedBy("way_km"), |s, put| links(s, put, |l| (l.people[0] + l.people[1]) as f64 * rate::YEAR)),
     // Load beside what it can carry: 1 is full.
     Measure::new("full", Unit::Share, Links, Scale::Even, Mean, WeighedBy("traffic"), |s, put| {
         for (id, _) in standing(s) { put(At::Link(id), s.ways.full_by(id, &s.board.rates) as f32); }
@@ -111,7 +109,7 @@ fn laid(s: &Sight, put: Put, counts: impl Fn(Medium, bool) -> bool) {
 fn over_links(s: &Sight, put: Put, counts: impl Fn(Medium) -> bool, passes: impl Fn(&Link) -> f64) {
     let mut sum = 0.0;
     for (_, l) in standing(s) {
-        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += passes(l) * l.to_go_m() / 1000.0 * DAYS; }
+        if s.facts.way_kinds.get(l.kind).is_some_and(|k| counts(k.medium)) { sum += passes(l) * l.to_go_m() / 1000.0 * rate::YEAR; }
     }
     put(At::Region, sum as f32);
 }

@@ -13,8 +13,6 @@ use judging::{Lived, On, Short, Temper};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
-pub const WEEKS_IN_YEAR: f64 = DAYS_IN_YEAR as f64 / 7.0;
-pub const WEEKS_IN_MONTH: f64 = WEEKS_IN_YEAR / 12.0;
 /// Working days in a week: a job is for so many hours on each of them.
 pub const DAYS: f64 = books::WORKING_DAYS as f64;
 /// Days without a single sale after which a maker reckons that nobody wants it: half a year.
@@ -609,7 +607,7 @@ impl Line {
     /// Runs in a year of all of it, while it is new and nothing is lacking.
     pub fn full(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].runs_a_year * self.size * self.sky }
     /// Runs in a week when nothing is lacking.
-    pub fn most(&self, facts: &Catalogue) -> f64 { self.full(facts) / WEEKS_IN_YEAR * self.fit() }
+    pub fn most(&self, facts: &Catalogue) -> f64 { self.full(facts) / rate::WEEKS_IN_YEAR * self.fit() }
     /// What wear has left of it. A part past its life still serves, worse every month,
     /// and by half a life more it is done for.
     pub fn fit(&self) -> f64 {
@@ -626,7 +624,7 @@ impl Line {
     pub fn wear(&mut self, busy: f64, idle: f64) {
         let use_ = idle + (1.0 - idle) * busy.clamp(0.0, 1.0);
         for (worn, years) in self.worn.iter_mut().zip(&self.lasts) {
-            if *years > 0.0 { *worn += (use_ / WEEKS_IN_YEAR) as f32 / years; }
+            if *years > 0.0 { *worn += (use_ / rate::WEEKS_IN_YEAR) as f32 / years; }
         }
     }
 }
@@ -669,7 +667,7 @@ impl Workplace {
         for l in &self.lines {
             let hours: f64 = facts.recipes[l.recipe].hours.iter().map(|h| h.hours).sum::<f64>().max(1e-6);
             done += l.runs * hours;
-            could += l.full(facts) / WEEKS_IN_YEAR * hours;
+            could += l.full(facts) / rate::WEEKS_IN_YEAR * hours;
         }
         if could > 0.0 { (done / could).min(1.0) } else { 0.0 }
     }

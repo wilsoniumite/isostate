@@ -90,7 +90,7 @@ pub(crate) fn movers(all: &Catalogue, givens: &Givens) -> Vec<Mover> {
         kw: t.kw,
         life: t.life_hours.max(1.0),
         year: t.year_hours.max(1.0),
-        blows: if t.by == TurnsBy::Wind { (t.year_hours / (24.0 * calendar::DAYS_IN_YEAR as f64)).clamp(0.01, 1.0) } else { 1.0 },
+        blows: if t.by == TurnsBy::Wind { (t.year_hours / (24.0 * rate::YEAR)).clamp(0.01, 1.0) } else { 1.0 },
         only_pumps: t.only_pumps,
         minding: t.minding.max(0.0),
         upkeep: t.upkeep_share.max(0.0),

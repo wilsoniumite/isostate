@@ -212,7 +212,6 @@ impl People {
     /// Once a week for each family with somebody away: what it sends, what was learnt, and who has
     /// finished or comes home without.
     pub(crate) fn study(&mut self, look: &Look, kit: &Kit, tray: &mut Tray) {
-        const WEEK: f64 = 7.0 / 365.0;
         let mut all = std::mem::take(&mut self.studies.under_way);
         let mut done = Vec::new();
         // Months that each group has paid for, and what is left of them once those who came before
@@ -233,12 +232,12 @@ impl People {
             let n = paid_for.iter().position(|p| p.0 == s.group).unwrap_or(paid_for.len());
             if n == paid_for.len() { paid_for.push((s.group, there.sums.places as f64)); }
             let left = &mut paid_for[n].1;
-            let wants = s.heads() as f64 * look.given(&SCHOOL_MONTHS) * WEEK;
+            let wants = s.heads() as f64 * look.given(&SCHOOL_MONTHS) * rate::WEEK_IN_YEARS;
             let has = left.min(wants);
             *left -= has;
             s.place = (has / wants) as f32;
-            s.had += (WEEK * has / wants) as f32;
-            s.waited = if s.place > 0.5 { 0.0 } else { s.waited + WEEK as f32 };
+            s.had += (rate::WEEK_IN_YEARS * has / wants) as f32;
+            s.waited = if s.place > 0.5 { 0.0 } else { s.waited + rate::WEEK_IN_YEARS as f32 };
             let years = look.day.years_since(s.since);
             let home = self.group(s.home);
             let want = home.is_none_or(|h| h.habits.poor || h.means.body < 1.0);
@@ -262,7 +261,7 @@ impl People {
                     let short = there.sums.last_coin.to_f64() < living * there.grown_ups() as f64 / 12.0;
                     s.each = (fees + living * if short { 1.0 } else { 1.0 - grant }) as f32;
                 }
-                let most = Coin::from_f64(s.each as f64 * s.heads() as f64 * WEEK);
+                let most = Coin::from_f64(s.each as f64 * s.heads() as f64 * rate::WEEK_IN_YEARS);
                 if from != to && most.is_some() { tray.book(Party::Group(s.home), TAG_KIN, BookAct::Pay { from, to, most, why: Why::Relief }); }
             }
         }
@@ -271,7 +270,7 @@ impl People {
         for (id, left) in paid_for {
             // A place that nobody comes for is over. What they paid for a day or two early is not.
             let Some(g) = self.group_mut(id) else { continue };
-            g.sums.places = left.min(months_wanted(look, g) * WEEK) as f32;
+            g.sums.places = left.min(months_wanted(look, g) * rate::WEEK_IN_YEARS) as f32;
         }
         for (s, learnt) in done { self.leaves_university(look, kit, s, learnt, tray); }
     }

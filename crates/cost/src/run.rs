@@ -115,7 +115,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, crew_apa
         sum.waiting = 0.0;
     } else {
         let lies = r.days + if r.plant.is_some() { town.look.given(&LIES) } else { 0.0 };
-        sum.waiting += sum.paid() * by.patience.rate * lies / calendar::DAYS_IN_YEAR as f64;
+        sum.waiting += sum.paid() * by.patience.rate * lies / rate::YEAR;
         if let Some(plant) = r.plant {
             let build = &facts.builds[plant];
             let own;
