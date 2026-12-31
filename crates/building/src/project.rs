@@ -950,16 +950,23 @@ impl Project {
         }
         // At a stand: draw the rest up again at today's prices, once a quarter.
         if (still / 7) % 13 == 9 { self.draw_again(look); }
-        if self.phase != Phase::Rising { return; }
         let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
-        let why = if coin < self.takes(look, 2.0) {
+        let lacks = self.short_of(look).or_else(|| Some(self.yard_allows(look, 1.5)).filter(|a| a.0.iter().all(|w| *w <= LEAST_WEEKS)).and_then(|a| a.1));
+        // What stands still for want of doors goes on waiting for them, however little lies in its purse meanwhile.
+        let waits = self.phase == Phase::Stopped && lacks.is_some() && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_good"));
+        let why = if !waits && coin < self.takes(look, 2.0) {
             Said::new("building.stopped.no_coin")
-        } else if let Some(g) = self.short_of(look).or_else(|| Some(self.yard_allows(look, 1.5)).filter(|a| a.0.iter().all(|w| *w <= LEAST_WEEKS)).and_then(|a| a.1)) {
+        } else if let Some(g) = lacks {
             Said::new("building.stopped.no_good").with(Arg::Good(g))
         } else {
             Said::new("building.stopped.no_hands")
         };
-        self.stop(look, tray, why);
+        if self.phase == Phase::Rising { return self.stop(look, tray, why); }
+        // It stands still already, and by now perhaps for another reason: the coin has come and the doors have not, or the other way round.
+        if self.why.as_ref() != Some(&why) {
+            self.why = Some(why);
+            self.fresh = true;
+        }
     }
 
     /// The good that holds up the work: the one of which least is there.
