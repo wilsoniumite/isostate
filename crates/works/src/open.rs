@@ -14,6 +14,7 @@ use crate::edit::{stand_up, take_free_ground};
 use crate::found::temper;
 use crate::given::*;
 use crate::memory::*;
+use crate::sums::in_one_plant;
 use crate::{mine, roofs};
 use base::*;
 use board::{Look, Opening, Tray, WorkPlace, WorkYear};
@@ -117,14 +118,13 @@ pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Works {
 fn one_way(look: &Look, opening: &Opening, work: &[WorkYear]) -> Vec<WorkYear> {
     if !opening.beginning.is_later() { return work.to_vec(); }
     let facts = look.facts;
-    let craft = |r: &facts::Recipe| r.hours.iter().map(|h| h.trade).collect::<Vec<_>>();
     let mut out: Vec<WorkYear> = Vec::new();
     for w in work {
         let r = &facts.recipes[w.recipe];
         let WorkPlace::Plant { build, size } = w.place else { out.push(w.clone()); continue };
         let same = |o: &&mut WorkYear| {
             let x = &facts.recipes[o.recipe];
-            matches!(o.place, WorkPlace::Plant { build: b, .. } if b == build) && x.main() == r.main() && x.makes[0].1 == r.makes[0].1 && x.fuels == r.fuels && craft(x) == craft(r) && x.runs_a_year == r.runs_a_year
+            matches!(o.place, WorkPlace::Plant { build: b, .. } if b == build) && in_one_plant(x, r) && x.makes[0].1 == r.makes[0].1 && x.runs_a_year == r.runs_a_year
         };
         let Some(o) = out.iter_mut().find(same) else { out.push(w.clone()); continue };
         let WorkPlace::Plant { size: has, .. } = o.place else { continue };

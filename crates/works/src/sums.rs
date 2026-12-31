@@ -10,7 +10,7 @@ use base::*;
 use board::{Board, LivesOn, Look, WareLine};
 pub use cost::day_hours;
 use cost::{RunAsk, RunCost};
-use facts::{BuildKind, Catalogue, Task, Travels, TurnsBy};
+use facts::{BuildKind, Catalogue, Recipe, Task, Travels, TurnsBy};
 use market::Habit;
 
 // ---------------------------------------------------------------- the board
@@ -115,6 +115,9 @@ pub fn plant_in(facts: &Catalogue, recipe: RecipeId) -> Option<BuildId> {
     );
     ours.then_some(plant)
 }
+
+/// Do two recipes make one thing in one plant, over the same fires and by the same trades? Then the one may be the other written out for another stuff, as with mines for several depths.
+pub fn in_one_plant(a: &Recipe, b: &Recipe) -> bool { a.main() == b.main() && a.plant == b.plant && a.fuels == b.fuels && a.hours.iter().map(|h| h.trade).eq(b.hours.iter().map(|h| h.trade)) }
 
 // ---------------------------------------------------------------- one run
 
