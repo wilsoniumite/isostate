@@ -229,17 +229,15 @@ fn way(me: &Towns, look: &Look, today: &Today, id: TownId) -> Option<(f32, f32)>
     (heads > 0.0).then(|| ((far / heads) as f32, (trips / heads) as f32))
 }
 
-/// Houses whose owners have died out and left them to nobody go to those of the town who
+/// Houses whose owners are no more are those of whoever goes on in their place. Where they have died out and left them to nobody they go to those of the town who
 /// live from property; else to whoever has most; else to the council.
 fn heirs(look: &Look, today: &Today, id: TownId, owners: &BTreeSet<Party>, tray: &mut Tray) {
-    let lost = |p: &Party| match p {
-        Party::Nobody => false,
-        Party::Group(g) => look.board.groups.get(*g).is_some_and(|l| l.gone.is_some()),
-        Party::Firm(f) => look.board.firms.get(*f).is_some_and(|f| f.gone.is_some()),
-        Party::Bank(b) => look.board.banks.get(*b).is_some_and(|b| b.gone.is_some()),
-        _ => false,
-    };
-    let lost: Vec<Party> = owners.iter().copied().filter(|p| lost(p)).collect();
+    let mut lost: Vec<Party> = owners.iter().copied().filter(|p| matches!(p, Party::Group(_) | Party::Firm(_) | Party::Bank(_)) && look.board.gone_since(*p).is_some()).collect();
+    lost.retain(|from| {
+        let Some(to) = look.who_now(*from) else { return true };
+        tray.ground(to, NO_ANSWER, land::GroundAct::PassOn { from: *from, to });
+        false
+    });
     if lost.is_empty() { return; }
     let rich = |only: bool| {
         today

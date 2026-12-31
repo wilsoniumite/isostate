@@ -63,8 +63,8 @@ impl Towns {
             if let Some(saves) = from.and_then(|p| t.offers.iter().find(|o| o.0 == p)).map(|o| o.1) { t.offers.push((id, saves)); }
             put_in(&mut t.tracts, id);
         }
-        if self.belongs.len() < land.tracts.len() { for (_, t) in self.towns.iter_mut() { t.offers.retain(|o| land.tracts[o.0].into.is_empty()); } }
         if self.belongs.len() < land.tracts.len() {
+            for (_, t) in self.towns.iter_mut() { t.offers.retain(|o| land.tracts[o.0].into.is_empty()); }
             let mut rows = self.belongs.rows().to_vec();
             for i in rows.len()..land.tracts.len() {
                 // Each piece of what was cut in two belongs where the whole did.
