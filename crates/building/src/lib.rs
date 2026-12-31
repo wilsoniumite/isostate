@@ -532,6 +532,7 @@ impl Part for Building {
             ("live.plan.plot", "the plot as it was walked over"),
             ("live.also.plot", "the same"),
             ("live.plan.what.Way.line.work", "the line as it was walked over"),
+            ("live.plan.what.Farmhouse.tract", "the land itself puts the house on the piece that has most of the fields"),
         ]
     }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }

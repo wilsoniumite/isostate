@@ -46,7 +46,7 @@ impl Building {
                 let Some(largest) = look.land.largest_piece(*tract) else { return };
                 // Which piece of ground it is wakes nobody.
                 for p in &mut self.live {
-                    if let ProjectWhat::Ground { tract: t, .. } | ProjectWhat::Farmhouse { tract: t, .. } = &mut p.plan.what { if t == tract { *t = largest; } }
+                    if let ProjectWhat::Ground { tract: t, .. } = &mut p.plan.what { if t == tract { *t = largest; } }
                 }
             }
             // The settlers' carts have come from somewhere, and worn a track.
