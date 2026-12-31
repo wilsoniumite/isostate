@@ -227,6 +227,11 @@ fn dug_from(look: &Look, town: TownId, plan: &Plan, bed: BedId, at: Spot) -> Opt
     if digs { cost::shaft(look, town, *build, *size as f64, deep).map(|b| b.coin) } else { None }
 }
 
+/// A plan has got its plot, and its shaft goes down to where the bed lies there.
+fn dig_there(look: &Look, plan: &mut Plan) {
+    if let (ProjectWhat::Plant { lode: Some(bed), deep_m, .. }, Some(plot)) = (&mut plan.what, &plan.plot) && let Some(top) = look.land.lode_top_m(*bed, plot.gate) { *deep_m = top as f32; }
+}
+
 /// Outlines, lakes and everybody who stands there.
 type LaidOut = (Vec<Stake>, Vec<(u32, Ring, f32)>, Vec<GroundWork>);
 
@@ -317,8 +322,7 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
     if plan.plot.is_none() && !under_a_roof && !on_the_farms && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
         plan.plot = seek(look, town, &plan, key, 0);
         if plan.plot.is_none() { return Err(Said::new("building.why.no_ground")); }
-        // And the shaft goes down to where the bed lies there.
-        if let (ProjectWhat::Plant { lode: Some(bed), deep_m, .. }, Some(plot)) = (&mut plan.what, &plan.plot) && let Some(top) = look.land.lode_top_m(*bed, plot.gate) { *deep_m = top as f32; }
+        dig_there(look, &mut plan);
     }
     let (stakes, floods, works) = lay_out(look, &plan, &extra.also).ok_or_else(|| Said::new("building.why.no_ground"))?;
     let drawn = draw(look, town, &plan, &extra.also).ok_or_else(|| Said::new("building.why.not_known"))?;
@@ -495,6 +499,7 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
         ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
             let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
             p.plan.plot = Some(plot);
+            dig_there(look, &mut p.plan);
         }
         ProjectWhat::Homes { street: None, .. } => {
             // Without the plot it goes on from the edge of the town.
