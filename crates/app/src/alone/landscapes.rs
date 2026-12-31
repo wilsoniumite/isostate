@@ -65,7 +65,7 @@ pub(crate) static LANDSCAPES: [(&str, Trial); 13] = [
     ("a yard in the way", yard),
     ("a town on a hill", town_on_hill),
     ("a pit on a hill, up which wagons go on a rope", pit_on_hill),
-    ("a railway that is given up, and laid again", dead_line),
+    ("a road and a railway that are given up, and rails laid again", dead_line),
 ];
 
 /// Lays a landscape out and looks for its lines. Where none is found, that is a fault too.
@@ -237,38 +237,45 @@ fn pit_on_hill(g: &mut Ground) -> Result<(), String> {
 }
 
 /// People walk along a dead line for as long as there are any, and rails lie on its bed again when somebody
-/// lays them.
+/// lays them. Along a dead road they walk too, and carts go there as they did before anybody made it.
 fn dead_line(g: &mut Ground) -> Result<(), String> {
     g.lie(&|x, y| 20.0 + 25.0 * bump(x, y, 1500.0));
     let (from, to) = ((-4000.0, 0.0), (4000.0, 0.0));
-    let p = g.line("a railway", "railway", from, to, BUSY, 1.3)?;
-    let bed = p.line.clone();
-    g.open(p, from, to)?;
-    let rails: Vec<LinkId> = g.ways.links.ids().collect();
-    for link in &rails { g.ways.act(WayAct::Leave { link: *link }, LONG_AGO + 1).map_err(|e| format!("it could not be left: {e:?}"))?; }
-    let paths = |g: &Ground| -> Vec<LinkId> { g.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|l| l.0).collect() };
-    let path = paths(g);
-    let long: f64 = path.iter().map(|l| g.ways.links[*l].length_m).sum();
-    g.told.push(format!("{long:.0} m of path are left of it"));
-    g.want(rails.iter().all(|l| g.ways.links[*l].closed.is_some()), "it is still a railway");
-    g.want((long - bed.length_m()).abs() < 50.0 && path.iter().all(|l| g.facts.way_kinds[g.ways.links[*l].kind].worn), "no path lies where it was");
-    // Twenty people a day keep it open for ten years, and in another ten without them it grows over.
     let mut day = LONG_AGO + 1;
-    for walks in [true, false] {
-        for _ in 0..520 {
-            day = day + 7;
-            if walks { for l in &path { let _ = g.ways.act(WayAct::Pass { link: *l, forth: true, tonnes: 0.0, people: 140.0, near: true }, day); } }
-            let _ = g.ways.act(WayAct::Weather { days: 7 }, day);
-        }
-        let stands = paths(g).len();
-        g.want((stands > 0) == walks, if walks { "a path on which people walk has grown over" } else { "a path on which nobody walks is still there" });
-    }
+    left_alone(g, &mut day, "a made road", ["gravel_road", "dirt_road"], from, to)?;
+    let bed = left_alone(g, &mut day, "a railway", ["railway", "path"], from, to)?;
     let ask = g.ask("railway", from, to, BUSY, true)?;
     let again = g.look_for("a railway again", &ask, 1.3)?;
     let on: f64 = again.line.0.windows(2).filter(|w| bed.nearest(w[0]).is_some_and(|n| n.2 <= 12.0)).map(|w| w[0].far(w[1])).sum();
     g.told.push(format!("{:.0} in a hundred of it lie on the old bed", 100.0 * on / again.length_m));
     g.want(on >= 0.8 * again.length_m, "it does not use the old bed");
     Ok(())
+}
+
+/// Lays such a line and gives it up. What it leaves behind has to be there while somebody goes on it, and no longer. Gives its course.
+fn left_alone(g: &mut Ground, day: &mut Day, name: &str, [kind, leaves]: [&str; 2], from: (f64, f64), to: (f64, f64)) -> Result<Line, String> {
+    let p = g.line(name, kind, from, to, BUSY, 1.3)?;
+    let bed = p.line.clone();
+    let first = g.ways.links.len();
+    g.open(p, from, to)?;
+    let of_it: Vec<LinkId> = g.ways.links.ids().skip(first).collect();
+    for link in &of_it { g.ways.act(WayAct::Leave { link: *link }, *day).map_err(|e| format!("{name} could not be left: {e:?}"))?; }
+    let standing = |g: &Ground| -> Vec<LinkId> { g.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|l| l.0).collect() };
+    let track = standing(g);
+    let long: f64 = track.iter().map(|l| g.ways.links[*l].length_m).sum();
+    g.told.push(format!("{long:.0} m of {leaves} are left of it"));
+    g.want(of_it.iter().all(|l| g.ways.links[*l].closed.is_some()), &format!("it is still {name}"));
+    g.want((long - bed.length_m()).abs() < 50.0 && track.iter().all(|l| g.facts.find.way_kind.get(leaves) == Some(&g.ways.links[*l].kind)), &format!("no {leaves} lies where {name} was"));
+    // Twenty people a day keep it open for ten years, and in another twenty without them it grows over.
+    for (walks, weeks) in [(true, 520), (false, 1040)] {
+        for _ in 0..weeks {
+            *day = *day + 7;
+            if walks { for l in &track { let _ = g.ways.act(WayAct::Pass { link: *l, forth: true, tonnes: 0.0, people: 140.0, near: true }, *day); } }
+            let _ = g.ways.act(WayAct::Weather { days: 7 }, *day);
+        }
+        g.want(standing(g).is_empty() != walks, &format!("{leaves}: {}", if walks { "people walk on it and it has grown over" } else { "nobody walks on it and it is still there" }));
+    }
+    Ok(bed)
 }
 
 // ---------------------------------------------------------------- made-up ground

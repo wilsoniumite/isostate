@@ -253,6 +253,9 @@ fn weather(w: &mut Ways, days: i32, day: Day) {
 /// whoever wants to lay rails on them again.
 fn leave(w: &mut Ways, id: LinkId, day: Day) {
     let l = w.links[id].clone();
+    // From now on nobody falls in with it. As long as it stood until its track was laid, the track of a made road lay on something better, so none was laid, and the
+    // road was gone the next moment and all that led to it. Its ends go with [`Ways::shut`], when the track has them.
+    w.links[id].closed = Some(day);
     let what = w.kinds.get(l.kind).filter(|k| k.bed).cloned();
     // The least that feet wear, or the best that carts do.
     let is_road = what.as_ref().is_some_and(|k| k.medium == Medium::Road);
