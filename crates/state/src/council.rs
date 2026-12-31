@@ -225,13 +225,11 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
 
     let reach = reach(s, look, t, c, force);
     let roads = roads::mending(&s.roads, look, t);
-    // What is taken over the counter counts beside the rate. What the law asks for is paid
-    // by all and does not have to be found here.
-    let sold: f64 = c.hall.sold.iter().map(|x| x.1 * 12.0 * hall::price(look, t, x.0).unwrap_or(0.0)).sum();
-    // Roofs come before anything that is done under them.
+    // Roofs come before anything that is done under them. What the law asks for is paid by all and does not have to be found here, and
+    // what is taken over the counter is off the cost of each chore already.
     let of_law = c.hall.mending_of_law(look, force);
     let mending = c.hall.mending(look) - of_law;
-    let means = could + sold - mending;
+    let means = could - mending;
     chores::plan(&mut c.hall, look, force, &reach, &roads, means);
     c.roads = roads.links;
     c.lamp = c.hall.places.iter().find(|p| services::SERVICES[p.service as usize].key == "lamps").and_then(|p| chores::lamp_light(look, t, p.size)).map(|l| l.0);
