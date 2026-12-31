@@ -31,6 +31,10 @@ With coin a head held, in thousand pounds:
 
 In 1830 the tills held 71 to 201 of 385 to 573, and 47 to 133 were lent. All coin went round 9 to 11 times a year in 1810 and 1 to 2 times in 1880. So prices fall a second time, though there is coin enough, and works stand still at some 15,000 of 410,000 people. That is what the paper side of `day-29-dec/falling-prices-investigators.md` saw in the coal country from 1755 to 1775 (the bank takes coin in and lends less and less of it; silver in the till beside notes and savings 95 to 98 in 100, where English country banks had 11 to 22). No judge has read it.
 
+## 3. A second cause, found the same evening and mended
+
+The least share of a partner (5 pounds), the least loan (5), the least savings book (10), the usual loan (100) and what a good must be worth to count as in use (5 a month) were pounds of 1750 for ever. Where an hour's pay had fallen five hundredfold, five pounds were the pay of some 200 years: hardly anybody could be a partner or borrow. They are so many hours of common work now (`cost::of_today`). Without a pound more of coin the new lands of lucks 1 to 4 have in 1850 some 1,280 works running where they had 101 to 151, and 11,000 to 12,000 hands in works where they had 2,000 to 2,900 (`worth-hard.md`). So a good part of what section 1 lays on the want of coin was laid on it by these five numbers. How much is left, and whether the tills still fill, is being lived (`hard-as-N` and `hard-enough-N` in the same folder).
+
 ## What to be careful with
 
 * The index `price_level` runs off further than prices do: with the coin held it falls from 144 to 8 in luck 1, while what was sold went from 2.3 to 0.52 times its first price and an hour from 5.9 to 1.1 thousandths of a pound.

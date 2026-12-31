@@ -82,13 +82,13 @@ Ground: `field_drains`(a hectare) `irrigation_ditch`(a hectare) `terrace_wall`(a
 
 ## Ideas, by craft (design page 13 has the years)
 
-power `pumping_engine` `rotary_engine` `high_pressure_engine` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `flue_gas_washing` `long_running_reactor` `hot_gas_turbine`
+power `pumping_engine` `rotary_engine` `high_pressure_engine` `iron_water_wheel` `water_turbine` `gas_engine` `power_station` `steam_turbine` `transformer` `induction_motor` `large_dam` `diesel_engine` `gas_turbine` `solar_cell` `nuclear_power` `large_wind_turbine` `tall_wind_turbine` `wide_wind_turbine` `lithium_battery` `great_battery_works` `sodium_battery` `thin_solar_cell` `layered_solar_cell` `flue_gas_washing` `long_running_reactor` `hot_gas_turbine`
 metal `coke_iron` `crucible_steel` `puddling` `rolling_mill` `hot_blast` `cheap_steel` `basic_steel` `aluminium_electric` `high_speed_steel` `arc_furnace` `stainless_steel` `cemented_carbide` `neodymium_magnet` `zinc_condenser` `electric_refining` `hydrogen_iron`
 cloth `spinning_jenny` `water_frame` `spinning_mill` `spinning_mule` `cotton_gin` `power_loom` `iron_power_loom` `sewing_machine` `nylon` `polyester`
 making `screw_lathe` `machine_shop` `steam_hammer` `moving_line` `numbered_tools` `industrial_robot` `computer_works` `general_robot`
 chemistry `alkali_works` `ammonia_soda` `lead_chamber_acid` `contact_acid` `gasworks` `coal_tar_dyes` `oil_still` `ammonia_from_air` `oil_from_coal` `plastics` `oil_cracking` `synthetic_rubber` `vulcanising` `dynamite` `photography`
 glass_stone `cement` `sheet_glass` `float_glass` `glass_wool` `paper_machine` `wood_pulp` `plywood`
-fields `clover_turnips` `seed_drill` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
+fields `clover_turnips` `seed_drill` `iron_plough` `threshing_machine` `reaper` `tractor` `milking_machine` `bred_seed` `combine` `driving_combine` `satellite_steering` `artificial_fertiliser` `field_drains`
 mines `steam_winder` `safety_lamp` `steam_shovel` `deep_boring` `rock_drill` `ore_tables` `coal_cutter` `face_conveyor` `hydraulic_digger` `powered_supports` `strata_reasoning` `seismic_sounding`
 ways `gravel_roads` `steam_railway` `steamer` `iron_screw_steamer` `safety_bicycle` `electric_tram` `motor_vehicle` `electric_locomotive` `lorry` `aeroplane` `motor_ship` `diesel_lorry` `airliner` `jet_airliner` `container` `high_speed_train` `electric_car` `air_tyres` `driverless`
 building `steel_frame` `reinforced_concrete` `lift` `prefabrication`

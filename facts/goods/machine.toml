@@ -58,6 +58,7 @@ source = "from memory: a millwright and two men for a season"
 key = "water_wheel.iron"
 makes = { water_wheel = 1 }
 takes = { cast_iron = 2.6, wrought_iron = 1.1, sawn_timber = 1.4 }
+knows = ["iron_water_wheel"]
 asks = { shaft_mill = 1 }
 hours = { tending = 1000, judging = 86 }
 craft = "fitter"
@@ -882,6 +883,7 @@ source = "from memory: a wooden plough with iron share, coulter and plates. It c
 key = "plough.iron"
 makes = { plough = 1 }
 takes = { cast_iron = 0.065, wrought_iron = 0.02, sawn_timber = 0.02 }
+knows = ["iron_plough"]
 hours = { tending = 50 }
 craft = "smith"
 heat_mj = 250

@@ -41,6 +41,17 @@ mark = "chosen"
 source = "From memory: Bakewell at Dishley, about 1760. Effect a guess: beasts at market grew by about a quarter in two generations. Milk, wool and meat were bred apart, in different beasts: a cow gave 1,590 litres in England about 1865 where she had given 1,250 about 1690, and a fleece grew little, for the new sheep were made for mutton (comparison/reading/herds.md)."
 
 [[idea]]
+key = "iron_plough"
+branch = "fields"
+year = 1780
+after = ["coke_iron"]
+in_use = [["cast_iron"]]
+craft = "farm_machines"
+wikipedia = "James Small (inventor)"
+mark = "unchecked"
+source = "James Small's swing plough with a mouldboard of cast iron, made at Carron, 1779 to 1780; other works give 1763, when he began to try shapes of board, and 1784. Robert Ransome's patent for tempering shares of cast iron is of 18 March 1785, that for chilled ones of 1803 (Wikipedia, 'James Small (inventor)'; Science Museum Group; Dunse History Society; as a search quoted them on 31 December 2026)"
+
+[[idea]]
 key = "threshing_machine"
 branch = "fields"
 year = 1786

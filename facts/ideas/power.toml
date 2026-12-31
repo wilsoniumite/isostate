@@ -70,6 +70,17 @@ mark = "unchecked"
 source = "From memory: Volta's pile, 1800. Nothing is sold because of it; the telegraph and the dynamo grow from it."
 
 [[idea]]
+key = "iron_water_wheel"
+branch = "power"
+year = 1769
+after = ["coke_iron"]
+in_use = [["cast_iron"]]
+craft = "water_power"
+wikipedia = "Water wheel"
+mark = "unchecked"
+source = "John Smeaton advised a shaft of cast iron for a wheel at Carron when the wooden one broke in 1769 (National Archives, catalogue; Grace's Guide, 'John Smeaton'; as a search quoted them on 31 December 2026). From memory: rims and arms of iron came later, with Hewes from about 1800"
+
+[[idea]]
 key = "water_turbine"
 branch = "power"
 year = 1827
