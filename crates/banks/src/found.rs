@@ -215,6 +215,8 @@ impl Banks {
             if b.gone.is_some() || b.door != Door::Open || b.counted.day <= b.since + 7 { continue; }
             let own = b.counted.own().at_least_none();
             if own.to_f64() < b.put_in.to_f64() * look.given(&given::LOST_MUCH) { b.put_in = own; }
+            // It has all that it asked for. When it needs some again people are asked first again, and other banks after them.
+            if b.put_in >= b.wants { b.asks_until = None; }
         }
         let seeking: Vec<BankId> = self
             .banks
