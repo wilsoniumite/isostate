@@ -503,8 +503,7 @@ impl Works {
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
         if month { base::timed!("act/works/each by itself/the month", month::look_again(id, w, dug, look, tray)); }
-        // Where the ground was bought from under a house of flats it ends on the day on which that is seen (`year::look`). Its day for large decisions and its day with the books fall together once in thirty years.
-        (month, w.has_homes() && w.site.is_none() || look.turn(w.key, 365, "large decisions"))
+        (month, look.turn(w.key, 365, "large decisions"))
     }
 }
 
@@ -559,7 +558,10 @@ impl Part for Works {
             years.extend(y);
         }
         self.dug = dug;
-        base::timed!("act/works/handed up", for id in months { self.hand_up(id, look, tray); });
+        base::timed!("act/works/handed up", for id in months {
+            if month::ground_is_gone(&self.works[id], look) { self.loses_ground(id, look, tray); }
+            self.hand_up(id, look, tray);
+        });
         let today = look.day.of_week() as u64;
         let shops: Vec<WorksId> = self.works.iter().filter(|(_, w)| w.has_masters() && w.key.0 % 7 == today).map(|(id, _)| id).collect();
         base::timed!("act/works/masters take home", for id in shops { self.takes_home(id, look, tray); });

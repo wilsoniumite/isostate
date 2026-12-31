@@ -32,9 +32,9 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         tray.book(who, tag::of(tag::OPEN, 0), BookAct::Open { owner: who, town: w.town });
         return;
     }
-    if w.site.is_some_and(|s| look.land.sites.get(s).is_none_or(|x| x.gone.is_some())) {
-        // Somebody bought the ground from under it, or the law did. What a mine has dug there is gone all the same ([`mine::Workings`]).
-        w.loses_ground(look.day);
+    if ground_is_gone(w, look) {
+        // Its ground is somebody else's now, and it ends today ([`Works::loses_ground`]).
+        return;
     }
     talk_over_wages(id, w, look, tray);
     masters::who_lives_in(id, w, look, tray);
@@ -61,6 +61,9 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     w.goes_as(id, busy, look, tray);
     w.nothing_more_comes(look.day);
 }
+
+/// Has somebody bought the ground on which it stood, or the law taken it?
+pub(crate) fn ground_is_gone(w: &Workplace, look: &Look) -> bool { w.site.is_some_and(|s| look.land.sites.get(s).is_none_or(|x| x.gone.is_some())) }
 
 /// Are two ways of making those of one plant, so that whoever has it can go from either to the other as it stands? `outfit` says which of them does its work with things that are bought for it ([`machine::kept`]).
 ///

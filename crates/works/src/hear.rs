@@ -500,6 +500,8 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     let Some(at) = at else { return };
     let gone = w.coming.remove(at);
     w.rents = (w.rents - gone.rooms).max(0.0);
+    // The ground that the builders had staked for it was never its own, and goes back with them.
+    if w.site.is_some_and(|s| look.board.projects.get(project).is_some_and(|p| p.site == Some(s)) && look.land.sites.get(s).is_none_or(|x| x.holder != Party::Works(id))) { w.site = None; }
     // Steps that were to share its ground will never have any, and no builder has been called for them: charcoal for a furnace that nobody puts up. Each stands on the list
     // of what is coming as well, and a works that waited for one of them was never folded up.
     if w.site.is_none() && w.has_ground() {

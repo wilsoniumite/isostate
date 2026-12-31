@@ -9,9 +9,8 @@
 //! |---|---|---|
 //! | (nothing) | rising | [`Works::new_works`] |
 //! | rising | running | [`Works::opens`]: its first plant stands |
-//! | | cold | [`Workplace::loses_ground`] |
 //! | running, slack | the other of the two | [`Workplace::goes_as`], once a month, by how much it makes |
-//! | | cold | [`Works::close`], [`Works::shut`], [`Workplace::loses_ground`] |
+//! | | cold | [`Works::close`], [`Works::shut`], [`Works::loses_ground`] while something else is being built for it |
 //! | cold, derelict | running | [`Works::light`], [`Works::buy_old`], [`Works::opens`] (a new plant), and what was shut by hand only by [`Works::unshut`] |
 //! | | rising | [`Works::refit`]: something else is put into its walls |
 //! | | homes | [`Works::walls_taken`]: flats are |
@@ -90,7 +89,7 @@ impl How {
 fn may_follow(was: WorksState, then: WorksState) -> bool {
     use WorksState::*;
     was == then || match was {
-        Rising => matches!(then, Running | Cold | Gone),
+        Rising => matches!(then, Running | Gone),
         Running => matches!(then, Slack | Cold | Gone),
         Slack => matches!(then, Running | Cold | Gone),
         Cold => matches!(then, Running | Rising | Homes | Derelict | Gone),
@@ -226,15 +225,6 @@ impl Workplace {
             How::Slack if busy > look.given(&SLACK) * 1.4 => { self.step(How::Running, look.day); }
             _ => {}
         }
-    }
-
-    /// Somebody has bought the ground from under it, or the law did. Its plants are gone with what was being mended of them, and nobody can buy it. What a mine has dug there is gone all the same
-    /// ([`crate::mine::Workings`]). Of old walls with flats in them nothing is left either, and that is seen on the same day ([`crate::year::look`]).
-    pub(crate) fn loses_ground(&mut self, day: Day) {
-        self.site = None;
-        self.lines.clear();
-        self.mends.clear();
-        if !self.has_homes() { self.step(How::Cold(if self.is_shut() { Empty::Shut } else { Empty::Kept }), day); }
     }
 }
 
@@ -561,6 +551,35 @@ impl Works {
         let w = &self.works[id];
         let buyers = || self.begun.iter().filter(|b| b.works == id && b.prospect.buys.is_some());
         !w.later.is_empty() || self.begun.iter().any(|b| b.works == id && b.prospect.buys.is_none()) || w.coming.iter().any(|c| c.project.is_some() || !buyers().any(|b| b.since == c.since))
+    }
+
+    /// Somebody has bought the ground from under it, or the law did, and paid for all that stood there. The walls are down: what they were of lies there for whoever wants it, everybody goes home, and it is no more. Where something is still being put
+    /// up for it, on other ground, it waits for that. What a mine has dug there is gone all the same ([`crate::mine::Workings`]).
+    pub(crate) fn loses_ground(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
+        let w = &mut self.works[id];
+        w.site = None;
+        w.touched = look.day;
+        if w.stand.how == How::Rising { return; }
+        for line in std::mem::take(&mut w.lines) { mend::take_down(id, w, &line, false, look, tray); }
+        w.mends.clear();
+        w.lean = None;
+        crate::market_day::let_all_go(id, w, tray);
+        let (small, homes) = (w.small, w.has_homes());
+        if !small && !homes {
+            tray.tell(Happening {
+                day: look.day,
+                what: What::WorksClosed,
+                of: vec![Thing::Works(id), Thing::Firm(w.firm), Thing::Town(w.town), Thing::Good(w.good)],
+                at: Some(w.at),
+                said: Said::new("works.pulled_down").with(Arg::Works(id)).with(Arg::Town(w.town)),
+                because: Some(Said::new("works.why.ground_bought")),
+                weight: 1.0,
+            });
+        }
+        if homes || !self.is_built_on(id) { return self.fold(id, None, look, tray); }
+        let w = &mut self.works[id];
+        w.step(How::Cold(if w.is_shut() { Empty::Shut } else { Empty::Kept }), look.day);
+        week::set_out(w, look);
     }
 
     /// The last shutters of a row are closed, or the last plant of a works has been pulled down or will not be built after all. What still lies there goes to whoever had it, and it is no more; unless something is
