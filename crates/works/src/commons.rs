@@ -228,6 +228,15 @@ impl Works {
     /// Four times a year each town, on a day of its own, sees where its people dig; and once a
     /// year a hole that has become large is fenced, or its fence moved.
     pub(crate) fn fence_commons(&mut self, look: &Look, tray: &mut Tray) {
+        // Where they dig is looked at anew once a quarter, and meanwhile whoever has the ground may have moved in with others, finished what he built there or sold it: he is paid for what
+        // is dug, and a purse that is closed takes nothing. Of a place that they have left nobody has anything.
+        if look.day.of_week() == 4 {
+            for c in &mut self.commons {
+                if c.left { c.owner = Party::Nobody; }
+                if look.board.gone_since(c.owner).is_some() { c.owner = look.who_now(c.owner).unwrap_or_else(|| look.last_of(whose(look, c.bed, c.at))); }
+                if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.site = None; }
+            }
+        }
         let due = |every: i32, why: &str| -> Vec<TownId> { look.board.towns_alive().filter(|(_, t)| look.turn(t.key, every, why)).map(|t| t.0).collect() };
         // What lies in heaps is weighed once a month, and is sooner gone than a bed.
         let (all, only_heaps) = (due(91, "where the villages dig"), due(30, "what lies in the heaps"));
