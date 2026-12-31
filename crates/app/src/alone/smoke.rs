@@ -991,15 +991,18 @@ fn a_new_market() -> Result<String, String> {
     let slept = world.board().live.clone();
     // Everybody of the country, and what would come of it in a day if somebody stood on two lines or on none.
     let heads = |w: &World| -> f64 { w.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(_, g)| f64::from(g.women + g.men + g.children)).sum() };
-    let by_hand = |world: &mut World, what: EditWhat| -> Result<(), String> {
+    let by_hand = |world: &mut World, what: EditWhat, mut comes: u32| -> Result<(), String> {
         let edit = Edit { day: world.today() + 1, what, off: false };
         let mut was = heads(world);
         for n in 0..10 {
             if n == 0 { world.day(std::slice::from_ref(&edit)).map_err(|why| why_stopped(&why, &setup, world.board()))?; } else { live(world, 1, &setup)?; }
             let is = heads(world);
+            // Those whom the player asked for come once, all of them on one day.
+            if comes > 0 && (is - was - f64::from(comes)).abs() <= 0.002 * was && is - was > 0.002 * was { (was, comes) = (is, 0); continue; }
             if (is - was).abs() > 0.002 * was { return Err(format!("on the evening of day {} {is:.0} people stand on the board, and {was:.0} the evening before", n + 1)); }
             was = is;
         }
+        if comes > 0 { return Err(format!("{comes} people were to come to the new town, and nobody came")); }
         Ok(())
     };
     // Rooms in the streets, in the lanes and on the farms of a town for each of its people.
@@ -1007,7 +1010,7 @@ fn a_new_market() -> Result<String, String> {
         let (t, farms) = (&w.board().towns[town], w.board().farm_homes.get(town).map_or(0.0, |h| h.rooms as f64));
         (t.rooms as f64 + farms) / f64::from(t.everybody()).max(1.0)
     };
-    by_hand(&mut world, EditWhat::FoundTown { at, people: 0 })?;
+    by_hand(&mut world, EditWhat::FoundTown { at, people: 0 }, 0)?;
     let new = TownId::new(world.board().towns.len() - 1);
     let name = world.board().towns[new].name.clone();
     if world.board().towns[new].founded + 12 < world.today() { return Err("no market was begun".to_string()); }
@@ -1046,12 +1049,15 @@ fn a_new_market() -> Result<String, String> {
     let stalls = world.books().stores().filter(|(_, s)| s.town == new && matches!(s.owner, Party::Merchant(_))).count();
     if stalls < 2 { return Err(format!("nobody but the carrier keeps a store in {name}")); }
     let all = of(&world, None);
-    by_hand(&mut world, EditWhat::Close { thing: board::Thing::Town(new) })?;
+    by_hand(&mut world, EditWhat::Close { thing: board::Thing::Town(new) }, 0)?;
     let lost: u32 = world.board().groups.rows().iter().filter(|g| g.gone.is_none() && g.town == new).map(|g| g.women + g.men + g.children).sum();
     if lost > 0 { return Err(format!("{lost} people live in {name}, which is no more")); }
     let last = of(&world, None);
     if (1..4).any(|n| last[n] < 0.8 * all[n]) { return Err(format!("with {name} the whole country had {}, and without it {}", said(all), said(last))); }
-    Ok(format!("{name} began with {}, {has:.2} rooms a head where the old town has {had:.2}, and {stalls} merchants", said(after)))
+    // Begun once more, and people are asked for with it. They never came: on the day on which it is founded a town is not on the board yet.
+    let comes = 500;
+    by_hand(&mut world, EditWhat::FoundTown { at, people: comes }, comes)?;
+    Ok(format!("{name} began with {}, {has:.2} rooms a head where the old town has {had:.2}, and {stalls} merchants; {comes} people came when it was begun again", said(after)))
 }
 
 /// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits. And what a works lacks

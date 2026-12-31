@@ -41,6 +41,8 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
     for &(id, day) in &me.gone {
         let l = &mut board.groups[id];
         l.gone = Some(day);
+        // The dead have their heirs, and those have theirs: whoever comes after the heir is for the heir's line to say.
+        l.heir = me.places[id].into;
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.at_work, l.looking) = (0, 0, 0, 0, 0);
         (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
@@ -52,10 +54,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         let has_fields = |id: GroupId| holdings.binary_search_by_key(&id, |h| h.group).is_ok();
         for (_, l) in groups.iter_mut().filter(|(id, l)| l.gone.is_some_and(|d| board::is_long_gone(d, night.day)) && !has_fields(*id)) { l.now.end(); }
     }
-    // The dead have their heirs, and those have theirs. Told once a month, on the last day, and once for each: whoever comes after the heir is for the heir's line to say.
-    if night.day.is_month_end() {
-        for (id, p) in me.places.iter().filter(|(_, p)| p.into.is_some()) { board.groups[id].heir = p.into; }
-    }
+
     board.dearer = me.dearer.a_year as f32;
     board.measure.home = me.ordinary.home();
     board.living.grow_to(me.towns.len(), LivingLine::default());

@@ -237,7 +237,7 @@ const ONE_MARKET: f64 = 7.0 / 30.0;
 /// What those want who would have paid the price of the day at the last market and went home without.
 fn in_line(l: &WareLine) -> f64 { l.bare.to_f64() * ONE_MARKET }
 /// What was brought to it and found no buyer.
-pub(crate) fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
+pub fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
 /// Would the cheapest of that go for so many pounds? All that can be had at any price counts as offered (`TREATIES.md`, *What a price says, and who sells*), the horse among
 /// it that a carter parts with for ten times what one costs.
 fn goes_for(l: &WareLine, pounds: f64) -> bool { l.next.is_none_or(|p| p.to_f64() <= pounds) }

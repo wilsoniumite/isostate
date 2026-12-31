@@ -364,7 +364,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
             // The nails and the door that they could buy go into it.
             if let Some(store) = g.store {
                 let used: Vec<(GoodId, Amount)> = c.buys.iter().map(|(good, m)| (*good, Amount::from_f64((*m * n) as f64).min(ctx.look.books.has(store, *good)))).filter(|x| x.1.is_some()).collect();
-                if !used.is_empty() { tray.book(g.party(), TAG_ROOMS, BookAct::Run { store, takes: used, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Stands }); }
+                if !used.is_empty() { tray.book(g.party(), TAG_ROOMS, BookAct::Run { store, takes: used, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands }); }
             }
         }
         g.sums.roofs.builds = Some(c.build);

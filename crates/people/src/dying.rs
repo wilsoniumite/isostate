@@ -166,6 +166,11 @@ pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     let mut danger = dangers(ctx, town, g);
     // Of the nights without a roof all are counted, and not those of today alone.
     danger.freezing = std::mem::take(&mut g.means.froze) as f64 / years.max(1.0e-6);
+    // The town's usual dangers, for the length of a life here.
+    let usual = danger.usual();
+    // Whoever has too little to burn dies of it when it is cold: as much in each season as that season asks for fire, and over the year what the sum says.
+    let season = ctx.kit.warmth.and_then(|w| town.shelf.aisles.get(w)).map_or(1.0, |a| a.season);
+    for (_, add) in ADDS.iter().zip(&mut danger.adds).filter(|(of, _)| matches!(of, Cause::Cold)) { *add = add.map(|x| x * season); }
     let luck = ctx.luck(g.key, "death");
     let mut of = [0.0; Cause::ALL];
     // How many of so many of one age and sex die.
@@ -191,9 +196,8 @@ pub(crate) fn deaths(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64) {
     widow(g, men, husbands, luck.why("whose husband"));
     if of.iter().sum::<f64>() > 0.0 { base::toll::note("dead", g.id.0, || [g.means.body as f64].into_iter().chain(of).collect()); }
     for (n, cause) in of.into_iter().zip(Cause::EACH) { town.dies(cause, n, g.means.inside as f64, ctx.given(&COUNTRY_MEETS)); }
-    // The town's usual dangers, for the length of a life here.
     let weight = (g.heads() as f64 / town.face.people.max(1.0)).min(1.0);
-    for (r, d) in town.risk.iter_mut().zip(danger.usual()) { *r += (d - *r) * weight * 0.5; }
+    for (r, d) in town.risk.iter_mut().zip(usual) { *r += (d - *r) * weight * 0.5; }
 }
 
 /// So many of the men of a group have died, and as many of them as were married leave a widow.

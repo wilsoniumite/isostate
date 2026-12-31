@@ -22,7 +22,7 @@ use crate::group::Group;
 use crate::placed::sort_of;
 use crate::town::{Ctx, Town};
 use base::*;
-use board::Tray;
+use board::{LivesOn, Tray};
 use facts::{LoanKind, Ware};
 use market::Ask;
 
@@ -33,7 +33,8 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
         let ware = look.facts.ware(Ware::Loan(kind));
         if !look.meets(town.id, ware) { continue; }
         let pays = town.bank.and_then(|b| look.board.banks.get(b.0)).map_or(0.0, |b| b.pays as f64);
-        for g in groups {
+        // Students have the bread and the fees of the term in their purse.
+        for g in groups.iter().filter(|g| g.kind.lives != LivesOn::Study) {
             let Some(purse) = g.purse else { continue };
             // Nobody goes to the attorney every week, and nobody lends on both sorts of paper on one day.
             let luck = ctx.luck(g.key, "goes to the attorney");

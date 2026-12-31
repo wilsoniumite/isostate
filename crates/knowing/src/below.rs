@@ -8,7 +8,7 @@
 use crate::{Knowing, given::*, seen::ROUND};
 use base::geo::Bounds;
 use base::*;
-use board::{Board, Call, Happening, LodeLine, Look, Night, Opening, ProjectWhat, Start, Thing, Tray, What};
+use board::{Board, Call, Happening, LodeLine, Look, Night, Opening, ProjectWhat, Start, Thing, Tray, What, WorksState};
 use land::Land;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -299,7 +299,7 @@ fn notice(k: &mut Knowing, look: &Look, tray: &mut Tray, bed: BedId) {
 }
 
 /// A thirtieth of all mines each day: what they dig is known, and their headings show what
-/// lies round about.
+/// lies round about, as long as somebody works in them.
 fn mines(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let at = look.day.0.rem_euclid(ROUND) as usize;
     let likely = 1.0 - maths::exp(-look.given(&SHAFT_FINDS) * ROUND as f64 / calendar::DAYS_IN_YEAR as f64);
@@ -307,7 +307,7 @@ fn mines(k: &mut Knowing, look: &Look, tray: &mut Tray) {
         let Some(bed) = w.lode else { continue };
         let gate = w.site.and_then(|s| look.land.sites.get(s)).map(|s| s.gate);
         if !k.below.is_known(bed) { find(k, look, tray, bed, Some(w.town), gate, Said::new("knowing.because.dug").with(Arg::Town(w.town))); }
-        let Some(gate) = gate else { continue };
+        let Some(gate) = gate.filter(|_| matches!(w.state, WorksState::Running | WorksState::Slack)) else { continue };
         for other in k.below.hidden_near(look.land, gate, look.given(&SHAFT_SEES_M)) {
             let Some(top) = look.land.lode_top_m(other, gate) else { continue };
             if top > w.depth_m as f64 { continue; }

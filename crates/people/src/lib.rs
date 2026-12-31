@@ -177,7 +177,7 @@ pub struct People {
     /// Those of them who have brought their benches to others today: who, to whom, and behind how many of theirs. Nobody asks for it after the evening.
     #[serde(skip)]
     brought: Vec<(GroupId, GroupId, usize)>,
-    /// People a player wants in a town that does not stand yet.
+    /// People a player wants in a town that he has put on the map this morning, and which nobody has on the board before tonight. They come tomorrow.
     awaited: Vec<(Spot, u32)>,
     /// Land that came under a town which a player founded this morning, and which nobody has
     /// on the board before tonight. Its people come along tomorrow.
@@ -276,6 +276,19 @@ impl People {
         self.faces.resize_with(self.towns.len(), Face::default);
     }
 
+    /// Whoever a player asked for when he put a town on the map comes on the first morning on which it stands on the board: when it is called out nobody can say yet where
+    /// it is. `known` were there before.
+    fn come_as_asked(&mut self, look: &Look, kit: &Kit, known: usize, tray: &mut Tray) {
+        for town in (known..self.towns.len()).map(TownId::new) {
+            let Some(at) = look.board.towns.get(town).map(|t| t.middle) else { continue };
+            // The market was given to the nearest village, so it need not stand on the very spot.
+            let far = |n: &usize| self.awaited[*n].0.far(at);
+            let Some(n) = (0..self.awaited.len()).filter(|n| far(n) < 5000.0).min_by(|a, b| far(a).total_cmp(&far(b))) else { continue };
+            let (_, people) = self.awaited.remove(n);
+            self.newcomers(look, kit, town, people, None, look.given(&given::FIRST_COIN), tray);
+        }
+    }
+
     /// What households were paid and paid today beside what they bought, by who it was. The
     /// books say of every coin who paid it and why. Coin that somebody moves between purses of
     /// their own is no payment.
@@ -362,6 +375,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         let gives = step.gives.iter().map(|&(g, n)| (g, Amount::from_f64(n * step.pending))).filter(|x| x.1.is_some()).collect();
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug, rest: books::Rest::Usual });
         making::wears(*who, store, step, step.pending, &mut tray);
+        making::burns(*who, store, step, step.pending, &mut tray);
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
@@ -520,7 +534,9 @@ impl Part for People {
         self.gone.clear();
         self.brought.clear();
         self.laid_out = false;
+        let known = self.towns.len();
         self.meet_new_towns(look, &kit, &ages);
+        self.come_as_asked(look, &kit, known, tray);
         self.hand_over(look, tray);
         self.free.day(look, &kit, &self.towns);
         self.studies.look_about(look, &kit, &self.faces);
@@ -689,21 +705,14 @@ impl Part for People {
                         t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, whose: None, heard: look.day, until: *until });
                     }
                 }
-                Call::TownFounded { town } => {
-                    // The people a player asked for when the town was put on the map.
-                    let Some(at) = look.board.towns.get(*town).map(|t| t.middle) else { continue };
-                    if let Some(n) = self.awaited.iter().position(|a| a.0.far(at) < 5000.0) {
-                        let (_, people) = self.awaited.remove(n);
-                        let coin = look.given(&given::FIRST_COIN);
-                        self.newcomers(look, &kit, *town, people, None, coin, tray);
-                    }
-                }
                 _ => {}
             }
         }
+        // Where no town is on its way there was no ground for it, and nobody waits for one that begins there some day by itself.
+        let known = self.towns.len();
+        if !done.calls.iter().any(|c| matches!(c, Call::TownFounded { town } if town.index() >= known)) { self.awaited.clear(); }
         // Where the town itself goes all that is left of it goes at once.
         moved.retain(|m| !ended.contains(&(m.from, Some(m.to))));
-        let known = self.towns.len();
         self.later = moved.extract_if(.., |m| m.to.index() >= known).collect();
         if !moved.is_empty() {
             self.districts(look, &kit, &moved, tray);
@@ -725,7 +734,7 @@ impl Part for People {
                 true
             }
             EditWhat::FoundTown { at, people } => {
-                // `towns` founds it; who is to live there is kept until it stands.
+                // `towns` founds it; who is to live there is kept until it stands on the board.
                 if *people > 0 {
                     self.awaited.push((*at, *people));
                 }

@@ -38,7 +38,8 @@ pub(crate) fn learn(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId, id
     let skill = look.given(&BEGINS) + look.given(&FROM_CRAFT) * of_craft + look.given(&FROM_TEACHER) * of_teacher;
     // Three shares that a player can change; together no more than all there is to know.
     let skill = limit::hold("knowing.begins", skill, 0.0, 1.0);
-    let first = k.ideas[idea].first.is_none();
+    // What some towns had of old was never new here, whoever hears of it now.
+    let first = k.ideas[idea].first.is_none() && k.ideas[idea].towns == 0;
     k.set(look.day, t, idea, Known { skill: skill as f32, since: look.day, from: heard.from, ..k.known[(t, idea)] });
     k.done[(t, idea)] = look.day;
     if first { k.ideas[idea].first = Some((look.day, t)); }

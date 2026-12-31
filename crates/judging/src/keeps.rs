@@ -99,10 +99,12 @@ pub struct Short {
 
 impl Short {
     fn fades(&mut self, day: Day, years: f64) {
-        let left = maths::exp(-day.years_since(self.day).max(0.0) / years.max(0.1)) as f32;
-        for x in [&mut self.years, &mut self.times, &mut self.weeks, &mut self.paid, &mut self.worst] { *x *= left; }
+        self.dims(maths::exp(-day.years_since(self.day).max(0.0) / years.max(0.1)));
         self.day = day;
     }
+
+    /// So much of it is left. A shortage that goes on today goes on.
+    pub(crate) fn dims(&mut self, left: f64) { for x in [&mut self.years, &mut self.times, &mut self.weeks, &mut self.paid, &mut self.worst] { *x *= left as f32; } }
 
     /// One more week has gone by. `had` is the part of what he needed that the market alone would have given him for
     /// the coin he usually has for it, and `dear` how many times the usual it cost there: at three times the price the same

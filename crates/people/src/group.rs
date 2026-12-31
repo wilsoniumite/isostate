@@ -36,6 +36,15 @@ pub(crate) fn decade(year: i16) -> i16 {
     year.div_euclid(BORN_WITHIN) * BORN_WITHIN
 }
 
+/// When some people were born on the mean. None where there is nobody.
+pub(crate) fn mean_birth<'a>(of: impl Iterator<Item = &'a Cell>) -> Option<f64> {
+    let (all, born) = of.fold((0.0, 0.0), |(all, born), c| { let n = (c.n[WOMEN] + c.n[MEN]) as f64; (all + n, born + n * (c.born as f64 + 0.5)) });
+    (all > 0.0).then(|| born / all)
+}
+
+/// The ten years by which these people are called: those in which they were born on the mean.
+pub(crate) fn called(of: &[Cell]) -> Option<i16> { mean_birth(of.iter()).map(|b| decade(b as i16)) }
+
 /// Grown people born in one year: women, men. Of the women, how many live with a man, and how many
 /// have outlived theirs and are alone. The rest never had one. Whether a couple has been to church
 /// is not asked: what counts is that two live on two people's work and have children.
@@ -86,7 +95,7 @@ pub(crate) struct WantNow {
     pub base: f32,
     /// The least of it for all of them, whether they can pay for it or not.
     pub least: f32,
-    /// What it really had, a slow mean over some weeks.
+    /// What it really had, a slow mean over some weeks. Warmth beside what the season asks for, so that all year round it stands beside `plan`.
     pub had: f32,
     /// Units that were bought and enjoyed on the spot since the last week was added up.
     pub fresh: f32,
@@ -427,18 +436,14 @@ impl Group {
         gates.iter().fold(1.0, |open, g| f64::min(open, self.habits.gates[*g as usize] as f64))
     }
     /// The mean age of its grown people. By its name alone, as long as it has none.
-    pub fn mean_age(&self, now: f64) -> f64 { now - self.mean_birth().unwrap_or(self.kind.born as f64 + BORN_WITHIN as f64 / 2.0) }
-    fn mean_birth(&self) -> Option<f64> {
-        let (all, born) = self.grown.iter().fold((0.0, 0.0), |(all, born), c| { let n = (c.n[WOMEN] + c.n[MEN]) as f64; (all + n, born + n * (c.born as f64 + 0.5)) });
-        (all > 0.0).then(|| born / all)
-    }
+    pub fn mean_age(&self, now: f64) -> f64 { now - mean_birth(self.grown.iter()).unwrap_or(self.kind.born as f64 + BORN_WITHIN as f64 / 2.0) }
     /// The part of its grown people who were born in these years or later.
     pub fn born_from(&self, year: i16) -> f64 {
         let n = |c: &Cell| (c.n[WOMEN] + c.n[MEN]) as f64;
         self.grown.iter().filter(|c| c.born >= year).map(n).sum::<f64>() / self.grown.iter().map(n).sum::<f64>().max(1.0)
     }
-    /// The ten years by which it ought to be called: those in which its people were born on the mean.
-    pub fn should_be_called(&self) -> i16 { self.mean_birth().map_or(self.kind.born, |b| decade(b as i16)) }
+    /// The ten years by which it ought to be called.
+    pub fn should_be_called(&self) -> i16 { called(&self.grown).unwrap_or(self.kind.born) }
     /// Drops lines with nobody in them and joins children who are alike.
     pub fn tidy(&mut self) {
         self.grown.retain(|c| c.n != [0, 0]);
@@ -473,10 +478,12 @@ impl Group {
         }
     }
     /// Takes some of its grown people out, `share` saying which part of each age goes, and
-    /// with them as large a part of the children.
+    /// with them their children: of each year of birth as large a part as of those who could have them. In a small trade old and young have one purse,
+    /// and whoever goes to rest at seventy takes nobody's infants along.
     pub fn take(&mut self, now: f64, share: impl Fn(f64) -> f64, with_kids: bool, luck: Chance) -> (Vec<Cell>, Vec<Kid>) {
         self.recount = true;
-        let before = self.grown_ups();
+        let of_each = |cells: &[Cell]| -> Vec<(i16, u32)> { cells.iter().map(|c| (c.born, c.n[WOMEN] + c.n[MEN])).collect() };
+        let before = of_each(&self.grown);
         let (mut cells, mut kids, mut went) = (Vec::new(), Vec::new(), 0);
         for (i, c) in self.grown.iter_mut().enumerate() {
             let part = share(now - c.born as f64 - 0.5).clamp(0.0, 1.0);
@@ -490,8 +497,13 @@ impl Group {
             }
         }
         if with_kids && went > 0 {
-            let part = went as f64 / before.max(1) as f64;
+            let gone = of_each(&cells);
+            let all = |of: &[(i16, u32)]| of.iter().map(|x| x.1 as f64).sum::<f64>();
+            let parents = |of: &[(i16, u32)], kid: i16| of.iter().filter(|x| PARENTS.contains(&(kid - x.0))).map(|x| x.1 as f64).sum::<f64>();
             for (i, k) in self.kids.iter_mut().enumerate() {
+                // A child whose parents are both gone goes with anybody.
+                let theirs = parents(&before, k.born);
+                let part = if theirs > 0.0 { parents(&gone, k.born) / theirs } else { all(&gone) / all(&before) };
                 let mut n = [0u32; 2];
                 for sex in [WOMEN, MEN] {
                     n[sex] = whole(k.n[sex] as f64 * part, luck.nth(1000 + 2 * i as i64 + sex as i64)).min(k.n[sex]);
@@ -528,6 +540,9 @@ impl Worked {
     pub fn puts(&mut self, good: GoodId) { self.0[good.index() / 64 % GOODS_64] |= 1 << (good.index() % 64); }
     pub fn has(&self, good: GoodId) -> bool { self.0[good.index() / 64 % GOODS_64] >> (good.index() % 64) & 1 == 1 }
 }
+
+/// How old somebody is in the years in which his children are born.
+const PARENTS: std::ops::Range<i16> = 15..50;
 
 /// Those who live alone, to a home. Of women over eighteen some six in ten have a man; with this
 /// there are then 1.8 grown people to a home, as there were before couples were counted.

@@ -158,7 +158,7 @@ impl OldYear {
         // custom, which has moved as well ([`OldYear::customs`]). So both are asked again, and how many are at rest at such ages.
         self.folk.par_iter_mut().enumerate().for_each(|(t, folk)| {
             let id = TownId::new(t);
-            let [at_rest, _] = asks.folk.at_rest(look, id);
+            let at_rest = asks.folk.at_rest(look, id)[0] * (1.0 - folk.iter().filter(|w| w.owns()).map(|w| w.share).sum::<f64>());
             for w in folk {
                 w.hours = asks.folk.hours(look, id, w.lives, w.trade, w.school);
                 if w.lives == LivesOn::Savings { w.share = at_rest; }

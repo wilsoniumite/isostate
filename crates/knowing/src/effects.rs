@@ -2,12 +2,13 @@
 //!
 //! An effect holds in the towns that know the idea, as far as they can do it. Once nine in
 //! ten of the region live where it is known it is common knowledge, and is posted once for
-//! everybody.
+//! everybody. What sets something is posted so only when the region as a whole can do it as well
+//! as a town has to: until then the first towns, which have done it for years, keep it on their own pages.
 
 use crate::{Knowing, seen::ROUND};
 use base::*;
 use board::{Board, Change, Look, Night};
-use facts::Idea;
+use facts::{Effect, Idea};
 use serde::{Deserialize, Serialize};
 
 type Line = (String, Option<String>, Change);
@@ -31,23 +32,25 @@ const COMMON_TO: f64 = 0.8;
 const OF_LAWS: &str = "law.";
 
 /// The effects of one idea at some skill, in the hands of that share of all who go by it. A multiplier
-/// works as far as people can do it and as many as do; a setting holds once half of that is there. Of
-/// what comes in a good it is for whoever buys it to have it or not.
+/// works as far as people can do it and as many as do; a setting holds once half of that is there ([`SETS_FROM`]).
 fn lines(look: &Look, idea: &Idea, skill: f64, used: f64, out: &mut Vec<Line>) {
     for e in &idea.effects {
-        // In steps of a fiftieth, so that the page is not written anew for every grain of skill.
-        let skill = in_steps(if cost::comes_in_a_good(look.facts, idea, e) { skill } else { skill * used });
+        let skill = works(look, idea, e, skill, used);
         if skill <= 0.0 { continue; }
         if let Some(times) = e.times {
             out.push((e.what.clone(), e.of.clone(), Change::Times(1.0 + (times - 1.0) * skill)));
         }
-        if let Some(to) = e.to.filter(|_| skill >= 0.5) {
+        if let Some(to) = e.to.filter(|_| skill >= SETS_FROM) {
             out.push((e.what.clone(), e.of.clone(), Change::To(to)));
         }
     }
 }
 
-fn in_steps(x: f64) -> f64 { (x * 50.0).round() / 50.0 }
+const SETS_FROM: f64 = 0.5;
+
+/// How far an effect works at some skill, in the hands of that share of all. Of what comes in a good it is for whoever buys it to have it or not. In steps of a
+/// fiftieth, so that the page is not written anew for every grain of skill.
+fn works(look: &Look, idea: &Idea, e: &Effect, skill: f64, used: f64) -> f64 { ((if cost::comes_in_a_good(look.facts, idea, e) { skill } else { skill * used }) * 50.0).round() / 50.0 }
 
 impl Posted {
     pub fn grow(&mut self, towns: usize, ideas: usize, day: Day) {
@@ -121,7 +124,9 @@ pub(crate) fn region(k: &mut Knowing, look: &Look, now: bool) {
             }
         }
         let share = know / people;
-        let common = if k.said.common[id] { share >= COMMON_TO } else { share >= COMMON_FROM };
+        let known = if k.said.common[id] { share >= COMMON_TO } else { share >= COMMON_FROM };
+        // Nobody forgets how to bore since the last villages have heard of it.
+        let common = known && idea.effects.iter().all(|e| e.to.is_none() || works(look, idea, e, can / know, do_it / can) >= SETS_FROM);
         moved |= common != k.said.common[id];
         k.said.common[id] = common;
         if common { lines(look, idea, can / know, do_it / can, &mut out); }

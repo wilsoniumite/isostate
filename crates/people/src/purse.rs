@@ -13,8 +13,9 @@
 //! so nothing has to be corrected by hand and no error adds up.
 
 use crate::given::*;
-use crate::group::{Group, Held, RELIEF, SALES, SHARES, WAGES, WantNow};
+use crate::group::{Cell, Group, Held, RELIEF, SALES, SHARES, WAGES, WantNow};
 use crate::kit::{LEVELS, WantKit};
+use crate::passing::HAS_HEIRS;
 use crate::town::{Ctx, Town};
 use crate::working;
 use crate::{TAG_BANK, TAG_KIN};
@@ -52,11 +53,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             // Over: only old wages are still to come, and the books see to them.
             Terms::Job { hours_a_day, .. } if hours_a_day.is_none() => {}
             Terms::Job { trade, hours_a_day, wage } => {
-                // A part of it may be paid in corn, and lies in the larder already.
+                // A part of it may be paid in corn, and lies in the larder already ([`paid_in_corn`]).
                 let corn = ctx.look.board.in_corn(id);
                 // And one who lives with his master has bed and board, which is no coin but worth as much.
                 let table = ctx.look.board.at_table(id).0;
-                g.sums.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
                 g.holds.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn + table) as f32 });
             }
             // Behind doors that are shut lies nothing that anybody could spend. What comes of it comes as coin.
@@ -90,6 +90,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
     }
     g.holds.puts_right(books, ctx.day);
+    g.sums.week.came[WAGES] += Coin::from_f64(paid_in_corn(ctx, g));
     crate::shop::reads(ctx, g, &firms);
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
@@ -118,6 +119,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
     }
 }
+
+/// Pounds that a week's wages in corn are worth to a family.
+pub(crate) fn paid_in_corn(ctx: &Ctx, g: &Group) -> f64 { g.holds.jobs.iter().map(|j| ctx.look.board.in_corn(j.deal) * j.hours as f64).sum::<f64>() * books::WORKING_DAYS as f64 }
 
 /// Adds up a week: what came in, by where it came from, and what went without anything bought
 /// for it. The books say of every coin who paid it and why (`Done::received`), so nothing here
@@ -503,8 +507,21 @@ fn bank(ctx: &Ctx, town: &Town, g: &mut Group, coming: f64, tray: &mut Tray) {
     }
 }
 
-/// May people born in the ten years from the one and from the other be parents and children, or grandchildren?
-fn are_kin(a: i16, b: i16) -> bool { (20..=60).contains(&(a as i32 - b as i32).abs()) }
+/// The years between which the grown people of a group were born, but for the few at either end ([`HAS_HEIRS`]). In a small trade old and young have one purse, and its name
+/// says only when they were born on the mean: by that no trade of a small town had any kin.
+fn born_between(grown: &[Cell]) -> [i32; 2] {
+    let mut born: Vec<(i16, u32)> = grown.iter().map(|c| (c.born, c.n[0] + c.n[1])).collect();
+    born.sort_unstable();
+    let few = HAS_HEIRS * born.iter().map(|x| x.1 as f64).sum::<f64>();
+    // The first of whom more than those few were born by then, or from then on.
+    fn first<'a>(mut years: impl Iterator<Item = &'a (i16, u32)>, few: f64) -> i32 {
+        let mut n = 0.0;
+        years.find(|x| { n += x.1 as f64; n > few }).map_or(i16::MIN, |x| x.0) as i32
+    }
+    [first(born.iter(), few), first(born.iter().rev(), few)]
+}
+/// May some of the ones be parents and children of some of the others, or grandchildren? So many years lie between these.
+fn are_kin([a, b]: [i32; 2], [c, d]: [i32; 2]) -> bool { (b - c).max(d - a) >= 20 && (c - b).max(a - d) <= 60 }
 
 /// Bread for kin out of one's own barn: whoever has less than keeps him alive, and next to nothing in the house, has some for the week from
 /// parents or children who farm here and have more than they need until there is new corn. No coin passes, and no price is asked.
@@ -516,12 +533,13 @@ pub(crate) fn bread_for_kin(ctx: &Ctx, groups: &[Group], tray: &mut Tray) {
     let mut spare: Vec<f64> = groups.iter().map(|g| if g.kind.lives == LivesOn::Land { (g.sums.own.beyond as f64).min(lies(g)).max(0.0) } else { 0.0 }).collect();
     if spare.iter().all(|s| *s <= 0.0) { return; }
     let weeks = calendar::DAYS_IN_YEAR as f64 / 7.0;
+    let born: Vec<[i32; 2]> = groups.iter().map(|g| born_between(&g.grown)).collect();
     for (i, g) in groups.iter().enumerate().filter(|(_, g)| g.means.body < 1.0 && g.kind.lives != LivesOn::Study) {
         let Some(to) = g.store else { continue };
         let a_week = ctx.kit.wants[food].least * mouths(g) / weeks;
         let mut lacks = a_week - lies(g);
         if lacks <= 0.0 { continue; }
-        for (n, giver) in groups.iter().enumerate().filter(|(n, x)| *n != i && are_kin(x.kind.born, g.kind.born)) {
+        for (n, giver) in groups.iter().enumerate().filter(|(n, _)| *n != i && are_kin(born[*n], born[i])) {
             let (Some(from), has) = (giver.store, spare[n]) else { continue };
             if has <= 0.0 || lacks <= 0.0 { continue; }
             let gives = lacks.min(has);
@@ -551,6 +569,7 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
     // for each of them anew, a farmer of new land gave up to six tenths of his purse in a week. Hunger is weighed by today's bread, on both sides.
     let has = |g: &Group| if g.kind.lives == LivesOn::Study || g.net() < from * bare * mouths(g) { 0.0 } else { g.sums.last_coin.to_f64().max(0.0) * gives };
     let mut left: Vec<f64> = groups.iter().map(has).collect();
+    let born: Vec<[i32; 2]> = groups.iter().map(|g| born_between(&g.grown)).collect();
     for i in 0..groups.len() {
         let need = {
             let g = &groups[i];
@@ -562,10 +581,9 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
         if need <= 0.0 {
             continue;
         }
-        let (born, to) = (groups[i].kind.born, groups[i].purse);
-        let Some(to) = to else { continue };
+        let Some(to) = groups[i].purse else { continue };
         // Parents, children and grandchildren who stayed in the town, those with the most to spare first.
-        let kin = |n: &usize| *n != i && are_kin(groups[*n].kind.born, born);
+        let kin = |n: &usize| *n != i && are_kin(born[*n], born[i]);
         let all: f64 = (0..groups.len()).filter(kin).map(|n| left[n]).sum();
         if all <= 0.0 {
             continue;
@@ -578,6 +596,24 @@ pub(crate) fn kin_help(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray
             if most.is_some() {
                 tray.book(g.party(), TAG_KIN, BookAct::Pay { from, to, most, why: Why::Relief });
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Of a small town in which each trade is one group of old and young all are kin, though all have the same name; and of the generations of a large trade those who
+    /// lie twenty to sixty years apart, as before.
+    #[test]
+    fn who_is_kin() {
+        let born = |from: i16, to: i16| born_between(&(from..to).map(|born| Cell { born, n: [3, 3], ..Cell::default() }).collect::<Vec<_>>());
+        let (weavers, farmers) = (born(1690, 1732), born(1688, 1734));
+        assert!(are_kin(weavers, farmers) && are_kin(farmers, weavers));
+        let ten = |from: i16| born(from, from + 10);
+        for (years, kin) in [(0, false), (10, false), (20, true), (40, true), (60, true), (70, false)] {
+            assert_eq!([are_kin(ten(1700), ten(1700 + years)), are_kin(ten(1700 + years), ten(1700))], [kin; 2], "{years} years");
         }
     }
 }
