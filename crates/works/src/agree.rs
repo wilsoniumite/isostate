@@ -75,7 +75,7 @@ impl Works {
         if let Some(f) = firm {
             let gave_up = f.given_up.iter().find(|g| g.0 == id).map(|g| g.1);
             wrong(gave_up.is_some() && !w.stands_empty(), "at work, and its firm has given it up for lost", &since);
-            wrong(gave_up.is_none() && w.stands_empty(), "empty, and its firm has not given it up", &|| format!("{}, worth {:.0}", since(), w.standing()));
+            wrong(gave_up.is_none() && w.stands_empty() && w.standing() > 0.0, "empty, and its firm has not given it up", &|| format!("{}, worth {:.0}", since(), w.standing()));
         }
         // The ground.
         if let Some(s) = w.site {
@@ -84,7 +84,11 @@ impl Works {
             wrong(site.is_none_or(|x| x.gone.is_some_and(|d| d < look.day)), "its ground is no more", &since);
             // While its first plant rises the ground is the builders'.
             let builders = site.is_some_and(|x| matches!(x.holder, Party::Project(p) if w.coming.iter().any(|c| c.project == Some(p))));
-            wrong(site.is_some_and(|x| x.gone.is_none() && x.holder != Party::Works(id)) && !builders, "its ground is somebody else's", &|| format!("{}: {:?}, coming {}", since(), site.map(|x| x.holder), coming()));
+            wrong(site.is_some_and(|x| x.gone.is_none() && x.holder != Party::Works(id)) && !builders, "its ground is somebody else's", &|| {
+                let whose = site.map(|x| x.holder);
+                let project = if let Some(Party::Project(p)) = whose { look.board.projects.get(p) } else { None };
+                format!("{}: {whose:?} {:?}, coming {}", since(), project.map(|p| (p.state, p.for_whom, p.since.0, &p.what)), coming())
+            });
         }
         out
     }

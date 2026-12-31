@@ -607,8 +607,11 @@ impl Works {
     }
 
     /// The last shutters of a row are closed, or the last plant of a works has been pulled down or will not be built after all. What still lies there goes to whoever had it, and it is no more; unless something is
-    /// being built there, for then it waits for that. Of a works in which people live the walls are enough.
-    pub(crate) fn ends_with_its_last(&mut self, id: WorksId, look: &Look, tray: &mut Tray) { if !self.works[id].has_homes() && !self.is_built_on(id) { self.fold(id, None, look, tray); } }
+    /// being built there, for then it stands cold until that is ready. Of a works in which people live the walls are enough.
+    pub(crate) fn ends_with_its_last(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
+        if self.works[id].has_homes() { return; }
+        if self.is_built_on(id) { self.closes_with_its_last_fire(id, None, look, tray) } else { self.fold(id, None, look, tray) }
+    }
 
     /// The end of a works: whoever builds for it is called off, the ground is given back, what
     /// is in its store and its purse and what it owes goes to its firm, and a firm without any

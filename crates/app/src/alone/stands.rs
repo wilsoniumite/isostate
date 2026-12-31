@@ -1,4 +1,4 @@
-//! Does all agree that is written down of each works: how it stands, its plants, its firm's books, the landlords' list, the ground and the board?
+//! Does all agree that is written down of each works: how it stands, its plants, its firm's books, the ground and the board?
 
 use super::Command;
 use super::args::Args;
@@ -12,11 +12,11 @@ use world::World;
 
 pub(crate) const STANDS: Command = Command {
     name: "stands",
-    short: "whether how each works stands goes with its plants, its firm, the landlords' list and the ground",
+    short: "whether how each works stands goes with its plants, its firm, the ground and the board",
     help: concat!(
         "
 iso-run stands: begins a region or takes up a world, lives for some days, and prints what is written down of a works and does
-not go with something else that is: one that is cold and at work, one that is for sale and not on the landlords' list, a loss that its
+not go with something else that is: one that is cold and at work, one that stands otherwise on the board, a loss that its
 firm has forgotten. It has to come out nought.
 
   iso-run stands --quick --number 7 --cut 120,160 --days 2000
@@ -44,6 +44,11 @@ pub(crate) fn asks(world: &World, seen: &mut BTreeMap<&'static str, Seen>) {
         s.works.insert(a.works);
         *s.longest.entry(a.works).or_default() += 1;
     }
+}
+
+/// What was seen, two lines for each kind.
+pub(crate) fn told(seen: &BTreeMap<&'static str, Seen>) -> Vec<String> {
+    seen.iter().map(|(what, s)| format!("{:>9}{:>8}{:>9}  {what}\n{:28}{}", s.evenings, s.works.len(), s.longest.values().max().unwrap_or(&0), "", s.first)).collect()
 }
 
 /// So many works are closed by the player's hand each month.
@@ -83,6 +88,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (days, each, hand): (i32, bool, bool) = (args.number("days", 0)?, args.flag("each"), args.flag("by-hand"));
     args.done()?;
     let mut world = begin(&setup)?;
+    // The check at the end of the month asks the same and would stop there. Here it is counted.
+    world.goes_on();
     let (mut seen, mut closed) = (BTreeMap::new(), Vec::new());
     asks(&world, &mut seen);
     for day in 0..days {
@@ -92,9 +99,8 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
     let states = world.board().works.rows().iter().fold(BTreeMap::<String, usize>::new(), |mut n, w| { *n.entry(format!("{:?}", w.state)).or_default() += 1; n });
     println!("\nWorks on {}: {}", written(world.today()), states.iter().map(|(s, n)| format!("{n} {s}")).collect::<Vec<_>>().join(", "));
-    if seen.is_empty() { println!("All agrees, on every evening of {}.", days + 1); }
-    println!("{:>9}{:>8}{:>9}  what does not go together, and the first of it", "evenings", "works", "longest");
-    for (what, s) in &seen { println!("{:>9}{:>8}{:>9}  {what}\n{:28}{}", s.evenings, s.works.len(), s.longest.values().max().unwrap_or(&0), "", s.first); }
+    if seen.is_empty() { println!("All agrees, on every one of {} evenings.", days + 1); } else { println!("{:>9}{:>8}{:>9}  what does not go together, and the first of it", "evenings", "works", "longest"); }
+    for line in told(&seen) { println!("{line}"); }
     if each { for a in world.works_apart() { println!("works {:>6}  {}: {}", a.works.0, a.what, a.more); } }
     Ok(())
 }

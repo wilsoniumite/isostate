@@ -628,9 +628,9 @@ impl Part for Works {
 
     fn check(&self, look: &Look) -> Vec<String> {
         let mut wrong = doors::refused();
+        wrong.extend(self.apart(look).into_iter().map(|a| format!("works {}: {}: {}", a.works.0, a.what, a.more)));
         for (id, w) in self.works.iter() {
             if w.is_gone() { continue; }
-            if self.firms.get(w.firm).is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)) { wrong.push(format!("works {} stands in no firm's list", id.0)); }
             for l in &w.lines {
                 let sound = [l.size, l.wished, l.runs, l.able, l.fed].iter().all(|x| x.is_finite() && *x >= 0.0);
                 if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week and does {}, able to {:e} and fed for {:e} of them", id.0, l.size, l.wished, l.runs, l.able, l.fed)); }
