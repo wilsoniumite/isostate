@@ -421,8 +421,10 @@ impl Trade {
         // Nobody asks the way to a market that is no more, nor what a cart from there would take.
         for row in self.common.legs.rows_mut() { row.retain(|l| l.to != town.0); }
         if let Some(row) = self.common.legs.get_mut(town) { row.clear(); }
-        for row in [&mut self.common.always, &mut self.travels] { if let Some(row) = row.get_mut(town) { row.clear(); } }
-        for (_, row) in self.travels.iter_mut() { row.retain(|t| t.0 != town); }
+        for table in [&mut self.common.always, &mut self.travels] {
+            if let Some(row) = table.get_mut(town) { row.clear(); }
+            for row in table.rows_mut() { row.retain(|t| t.0 != town); }
+        }
         let to = into.or_else(|| look.board.next_town(town, |_| true));
         let Some(to) = to else { return };
         for at in 0..self.houses.len() {

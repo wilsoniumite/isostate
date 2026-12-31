@@ -367,7 +367,7 @@ impl House {
             from: None,
             venture: None,
             set_up: None,
-            trust: TrustLine { since: look.day, ..TrustLine::default() },
+            trust: TrustLine { since: look.day, town: home, ..TrustLine::default() },
             owes: 0.0,
             owed: 0.0,
             borrows: 0.0,

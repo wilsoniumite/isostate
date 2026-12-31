@@ -717,6 +717,8 @@ impl People {
                 match list.iter_mut().find(|k| k.0 == next) { Some(k) => k.1 += n, None => list.push((next, n)) }
             }
         }
+        // And whoever studies elsewhere comes home to where his people live by then.
+        for s in self.studies.under_way.iter_mut().filter(|s| s.from == town) { s.from = next; }
         let groups = std::mem::take(&mut self.towns[town.index()].groups);
         let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
         self.towns[town.index()].groups = groups;

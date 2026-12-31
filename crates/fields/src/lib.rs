@@ -330,6 +330,8 @@ impl Fields {
         }
         old.alive = false;
         old.first = None;
+        // Nor is it the next best market of anybody.
+        for farm in self.farms.iter_mut().filter(|f| f.beside.is_some_and(|b| b.0 == town)) { farm.beside = None; }
         let (in_corn, yards) = (std::mem::take(&mut old.in_corn), std::mem::take(&mut old.yards));
         self.towns[town.index()] = old;
         // Nobody farms for a town that is not there, not even until tomorrow. `towns` names the land
