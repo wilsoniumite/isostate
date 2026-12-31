@@ -320,6 +320,18 @@ impl Works {
             }
         }
         self.pits_go_to(town, into, look);
+        // What somebody has in mind for this town he will sell in the next one. The plans of works that are given up with it are off already.
+        if let Some(to) = into {
+            let here = |t: &mut TownId| if *t == town { *t = to; };
+            for b in &mut self.begun {
+                for p in std::iter::once(&mut b.prospect).chain(&mut b.next) {
+                    here(&mut p.town);
+                    p.before.iter_mut().for_each(|s| here(&mut s.town));
+                }
+                b.mines.iter_mut().for_each(|m| here(&mut m.1.town));
+            }
+            for w in self.works.rows_mut() { w.later.iter_mut().for_each(|l| here(&mut l.step.town)); }
+        }
         for (id, f) in self.firms.iter_mut() {
             if f.home != town || f.gone.is_some() { continue; }
             if let Some(to) = into {
