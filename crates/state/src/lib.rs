@@ -385,14 +385,15 @@ impl State {
         }
     }
 
-    /// Everything a town's council had goes to the town that takes it in, or to the one whose council looks after that market.
+    /// Everything a town's council had goes to the town that takes it in, or where that has no council to the nearest that has one, however far:
+    /// whatever comes to it later goes there too (`world/over.rs`), and the government has no use for the lamps of a village.
     fn town_ends(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
         let Some(c) = self.councils.get_mut(town) else { return };
         let mut c = std::mem::take(c);
         let from = Party::Council(town);
         c.hall.posts.all_go(|act| tray.book(from, NO_ANSWER, act));
-        // Where no council does, the government does.
-        let (to, home) = match (into.and_then(|i| order::nearest(self, look, i)), self.hall.town) {
+        // Where there is no council at all, the government has it.
+        let (to, home) = match (into.and_then(|i| order::next_council(self, look, i, f64::INFINITY)), self.hall.town) {
             (Some(into), _) => (Party::Council(into), into),
             (None, Some(seat)) if self.hall.purse.is_some() => (Party::State, seat),
             _ => return,
