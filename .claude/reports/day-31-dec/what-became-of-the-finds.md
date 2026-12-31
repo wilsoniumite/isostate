@@ -6,6 +6,20 @@ Written by the manager on 31 December 2026 from what eleven menders and eleven s
 
 **Found while weighing them:** in one of ten lives on new land the colony died out (325 of some 5,000 left; 0.18.34 lost 28 in 100 there). Not a mend was to blame: farms mark down what their town will not take, but where nobody took any of it each reckoned with the full price, and the colony planted more mulberries than maize. Mended in `fields/week.rs`, `crowds`. Deaths in five years, mean of ten lives: 712 in 0.18.34, 1,068 with the mends, 634 with this one.
 
+**What they do to a country** (planet 5, 120 by 160 km, four kinds of luck, 0.18.34 beside the mends without the one on silk; all 61 smoke tests pass on the last program). In brackets, in how many of the four it was higher:
+
+| | 1769, begun in 1750 | 1849, begun in 1840 |
+|---|---|---|
+| People | 380,300 > 381,700 (3) | 593,100 > 593,600 (2) |
+| Hands in works | 14,660 > 17,930 (4) | 27,530 > 29,320 (4) |
+| Of the people, in towns | 18.7 > 21.3 in 100 (3) | 35.6 > 36.0 (1) |
+| Hectares under the plough | 210,500 > 200,800 (0) | 309,600 > 277,000 (0) |
+| Each at work on the land feeds | 2.29 > 2.37 (3) | 2.80 > 2.93 (4) |
+| Works that stand, and that run | 3,288 and 3,104 > 3,271 and 3,116 | 3,597 and 3,188 > 3,549 and 3,273 |
+| What an hour makes, pounds of its own year | 0.0073 > 0.0064 (1) | 0.0044 > 0.0044 (2) |
+
+More idle works, which one reader saw in small countries of seven years, are not to be seen here. The hour that makes a tenth less by 1769 is not explained: look at it in the long lives.
+
 ## works-years
 
 | Find | What | What was done |
