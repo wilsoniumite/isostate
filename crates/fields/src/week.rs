@@ -639,13 +639,13 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     let ahead = crate::feed::for_beasts(look, lay, town, tf, bears[1]) as f32 * 7.0 / 30.4;
     fodder(tf, &lay.corn, corn, ahead.min(months.max(1.0)), bears[1]);
 
-    // What teams and machines burn at today's pace in the week that comes, and in those for which it is kept.
+    // What teams and machines burn at today's pace in the week that comes, and in those for which it is kept: on the families' fields as on those of the farm, for they go to both.
     let mut burns = Load::default();
     // What a measure of each saves in hands.
     let mut saved = vec![0.0f32; lay.goods.len()];
     for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
-        let hours = tf.level[job].max(tf.need[job] * 0.3) * part * h.share / tool.does * 7.0;
+        let hours = (tf.level[job] + tf.small.level[job]).max((tf.need[job] + tf.small.need[job]) * 0.3) * part * h.share / tool.does * 7.0;
         // A team's oats go to somebody else only for more than the hands' work it saves.
         let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
         let bill: f32 = h.burns.iter().copied().chain(turns).map(|(g, n)| lay.good(g).map_or(0.0, |k| tf.prices[k as usize]) * n).sum();
@@ -737,7 +737,7 @@ fn machines(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, w: &Work) -> Ve
     let day_hours = cost::day_hours(look, town) as f32;
     let mut months = vec![[0.0f32; 12]; lay.tool_goods.len()];
     let mut worth = vec![0.0f32; lay.tool_goods.len()];
-    let steady = [(BEASTS, tf.need[BEASTS]), (CARTING, tf.need[CARTING]), (FELLING, tf.need[FELLING]), (OTHER, tf.need[OTHER])];
+    let steady = [BEASTS, CARTING, FELLING, OTHER].map(|job| (job, tf.need[job] + tf.small.need[job]));
     for (job, (tool, part)) in (0..JOBS).flat_map(|job| tf.using(job).map(move |t| (job, t))).collect::<Vec<_>>() {
         let Some(h) = lay.helpers.get(tool.helper as usize) else { continue };
         let all_year = steady.iter().find(|s| s.0 == job).map_or(0.0, |s| s.1 * 30.4);
