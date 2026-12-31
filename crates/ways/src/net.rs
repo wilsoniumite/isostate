@@ -324,7 +324,7 @@ impl Ways {
         let climb = share_climb(self.links[id].climb_m, &[&first, &second]);
         let mut new = self.links[id].clone();
         let far_end = new.ends[1];
-        new.key = new.key.and(at.x as i64 as u64).and(at.y as i64 as u64);
+        new.key = key_of_second(new.key, at);
         new.ends = [node, far_end];
         let part = |from: f64, to: f64| -> Vec<[f32; 2]> {
             let cut = |p: &[f32; 2]| [(p[0] as f64).max(from) - from, (p[1] as f64).min(to) - from];
@@ -343,6 +343,13 @@ impl Ways {
         let new = self.add_link(new);
         self.note_feeling(id);
         (new, node)
+    }
+
+    /// The link that this one was cut off from ([`Ways::cut`]), which may be closed by now. None for one that was laid as it is.
+    pub fn cut_from(&self, id: LinkId) -> Option<LinkId> {
+        let l = self.links.get(id)?;
+        let at = self.nodes[l.ends[0]].at;
+        self.links.iter().take(id.index()).find(|(_, o)| key_of_second(o.key, at) == l.key).map(|o| o.0)
     }
 
     /// Closes a link. A junction at which nothing is left is one no longer.
@@ -426,3 +433,25 @@ impl Ways {
     }
 }
 
+/// What the second half of a link is known by for good that was cut at this spot.
+fn key_of_second(first: Key, at: Spot) -> Key { first.and(at.x as i64 as u64).and(at.y as i64 as u64) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Whoever cuts a line, and cuts it again on either side of that, leaves pieces that all lead back to the first.
+    #[test]
+    fn a_piece_knows_what_it_was_cut_from() {
+        let mut w = Ways::new();
+        let spots = [0, 100_000, 200_000, 300_000].map(|x| Spot { x, y: 0 });
+        let ends = [spots[0], spots[3]].map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+        let strip = Strip { line: spots.to_vec(), level: vec![0.0; 4], pieces: Vec::new() };
+        let link = w.new_link(WayKindId(0), ends, strip, [0.0; 2], Party::State, 1, Day(0));
+        let first = w.add_link(link);
+        let (second, _) = w.cut(first, 1500.0, None, Day(1));
+        let (between, _) = w.cut(first, 700.0, None, Day(2));
+        let (last, _) = w.cut(second, 700.0, None, Day(3));
+        assert_eq!([first, second, between, last].map(|l| w.cut_from(l)), [None, Some(first), Some(first), Some(second)]);
+    }
+}

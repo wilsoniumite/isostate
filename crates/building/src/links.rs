@@ -212,24 +212,14 @@ impl Building {
     }
 
     /// Whoever joins a line cuts it in two there, and the second half has a number of its own that nobody has written down. It leads between the same
-    /// two towns as what it was cut off from, and the same builders laid it: it hangs on that, or on another piece of it, has the same owner and was opened on
-    /// the same day (`ways`, `cut`).
+    /// two towns as what it was cut off from, and the same builders laid it.
     pub(crate) fn enter_piece(&mut self, look: &Look, id: LinkId) {
         if self.of_link.contains_key(&id) { return; }
-        let links = &look.ways.links;
-        let Some(l) = links.get(id) else { return };
-        let (mut line, mut n) = (vec![id], 0);
-        while let Some(at) = line.get(n).copied() {
-            if let Some(project) = self.of_link.get(&at).copied() {
-                self.of_link.insert(id, project);
-                if let Some(towns) = self.link_towns.get(&at).copied() { self.link_towns.insert(id, towns); }
-                return;
-            }
-            let next = links[at].ends.iter().flat_map(|e| &look.ways.nodes[*e].links);
-            let more: Vec<LinkId> = next.filter(|x| { let o = &links[**x]; o.closed.is_none() && o.owner == l.owner && o.opened == l.opened }).copied().collect();
-            for x in more { if !line.contains(&x) { line.push(x); } }
-            n += 1;
-        }
+        let Some(whole) = look.ways.cut_from(id) else { return };
+        // And that may have been cut off another before.
+        self.enter_piece(look, whole);
+        if let Some(project) = self.of_link.get(&whole).copied() { self.of_link.insert(id, project); }
+        if let Some(towns) = self.link_towns.get(&whole).copied() { self.link_towns.insert(id, towns); }
     }
 
     /// Moves the toll of a line a step, and counts the years in which it did not pay for the upkeep.
