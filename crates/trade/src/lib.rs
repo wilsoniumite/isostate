@@ -862,7 +862,14 @@ impl Part for Trade {
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
     fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { card::thinks(self, look, who) }
     fn check(&self, look: &Look) -> Vec<String> { check::check(self, look) }
-    fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) {
+        base::leaves::names(self, each);
+        // Two lists hold towns by bare numbers, which say nothing of what they are: where a cart from each town goes, and to which each carrier has some on the way.
+        #[derive(serde::Serialize)]
+        struct ByNumber { legs: Table<TownId, Vec<TownId>>, homes: Vec<TownId> }
+        let legs = Table::from_vec(self.common.legs.rows().iter().map(|row| row.iter().map(|l| TownId(l.to)).collect()).collect());
+        base::leaves::names(&ByNumber { legs, homes: self.carriers.iter().flat_map(|c| c.homes.iter().map(|h| TownId(h.town))).collect() }, each);
+    }
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
             ("common.loads", "a load is on the road and heard of, whatever has become of him who sent it"),

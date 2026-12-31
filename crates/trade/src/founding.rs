@@ -418,7 +418,8 @@ impl Trade {
 
     /// A town is no more. Its merchants wind up, its carters move on with all they have.
     pub(crate) fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
-        // Nobody asks the way to a market that is no more, nor what a cart from there would take.
+        // Nobody asks the way to a market that is no more, nor what a cart from there would take, and no cart comes home from there.
+        for c in &mut self.carriers { c.homes.retain(|h| h.town != town.0); }
         for row in self.common.legs.rows_mut() { row.retain(|l| l.to != town.0); }
         if let Some(row) = self.common.legs.get_mut(town) { row.clear(); }
         for table in [&mut self.common.always, &mut self.travels] {

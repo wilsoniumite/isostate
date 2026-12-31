@@ -571,9 +571,9 @@ impl Part for Fields {
         base::leaves::names(self, each);
         // These lists hold towns and land by bare numbers, which say nothing of what they are.
         #[derive(Serialize)]
-        struct ByNumber { town_of: Table<TractId, TownId>, led: Vec<TractId>, thirst: Vec<TractId>, again: Vec<TractId>, breaks: Vec<TractId> }
+        struct ByNumber { town_of: Table<TractId, TownId>, follows: Vec<TownId>, led: Vec<TractId>, thirst: Vec<TractId>, again: Vec<TractId>, breaks: Vec<TractId> }
         let tracts = |of: &mut dyn Iterator<Item = &u32>| of.map(|t| TractId(*t)).collect();
-        let by = ByNumber { town_of: Table::from_vec(self.town_of.iter().map(|t| TownId(*t)).collect()), led: tracts(&mut self.led.keys()), thirst: tracts(&mut self.thirst.keys()), again: tracts(&mut self.again.iter()), breaks: tracts(&mut self.breaks.keys()) };
+        let by = ByNumber { town_of: Table::from_vec(self.town_of.iter().map(|t| TownId(*t)).collect()), follows: self.towns.iter().flat_map(|t| t.follows.iter().map(|x| TownId(x.0))).collect(), led: tracts(&mut self.led.keys()), thirst: tracts(&mut self.thirst.keys()), again: tracts(&mut self.again.iter()), breaks: tracts(&mut self.breaks.keys()) };
         base::leaves::names(&by, each);
     }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
