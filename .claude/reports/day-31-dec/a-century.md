@@ -18,4 +18,17 @@ The first planet, luck 1, half settled, lived from 1750 with 0.18.32 to the end 
 
 What changed in between: buyers and by-products (0.18.21, 22), coin for the first weeks (23), works that sell out (24), the government (25 to 28), the road of a founder's carts (29), idle pits (30), carters (32). Not yet in it: ideas without locks and what was never made (33), lists in other towns and stations (34).
 
-What to look at next in it: steam and works stand still from 1837 to 1850, while people and fields go on; and no more is used in homes from 1825 on.
+**Does it stand still from 1837 on?** People in works (65,000) and steam do, and the price level goes from 32 in 1825 to 59 in 1850, with 8 in 100 of the land still wild. The first suspicion was that the good land is taken and dear food eats up the rest. It is not so (`iso-run coin` for 1800 and for 1851, taken up from this century):
+
+| a head and year, at the prices of the first day | 1800 | 1851 |
+|---|---|---|
+| made in all | 7.6 | 9.3 |
+| made by works | 1.15 | **3.45** |
+| used at home | 5.8 | 7.8 |
+| of that food | 2.69 | 2.64 |
+| hours hired in works, a day | 0.40 | 0.52 |
+| price of food, times the first day's | 0.61 | 1.12 |
+| wage, pounds in a thousand hours | 2.6 | 6.9 |
+| coin and notes, million pounds | 2.8 | **12.3** |
+
+An hour buys 1.4 times as much food as in 1800, and an hour in the works makes more than twice as much. So the same hands make more, and the prices rise because the mint has struck so much silver. Not looked into: why people leave the country as fast as they are born from 1845 on (1.24 million, with 40,000 births and 30,000 deaths a year), and whether so much silver is right.
