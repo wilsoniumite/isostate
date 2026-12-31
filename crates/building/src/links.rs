@@ -325,7 +325,7 @@ impl Building {
         if km <= 0.0 { return none; }
         let climb = all.iter().map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
         // The rest of the journey may go over the rails of others.
-        let stops = [a, b].map(|t| self.stops.iter().filter(|s| s.town == t && s.medium == k.medium && !s.at_works).min_by(|x, y| x.spot.far(l.line.0[0]).total_cmp(&y.spot.far(l.line.0[0]))).map(|s| s.spot));
+        let stops = [a, b].map(|t| self.stops_in(t, k.medium).min_by(|x, y| x.spot.far(l.line.0[0]).total_cmp(&y.spot.far(l.line.0[0]))).map(|s| s.spot));
         let (rest, tolls) = match (stops, by_line) {
             ([Some(x), Some(y)], false) => { let end = |t: Spot| all.iter().flat_map(|l| [l.line.0.first(), l.line.0.last()]).flatten().copied().min_by(|p, q| p.far(t).total_cmp(&q.far(t))).unwrap_or(t); promote::rest_from([end(x), end(y)], look, k, [x, y]) }
             _ => (0.0, [0.0; 2]),
@@ -370,7 +370,7 @@ impl Building {
         if comes { return if l.toll[0].0 == 0 { [Some(Price::from_f64(rate.tonne_km * 0.5)), None] } else { none }; }
         let km = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| l.length_m).sum::<f64>() / 1000.0;
         let climb = line.iter().filter_map(|x| look.ways.links.get(*x)).map(|l| (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0).sum::<f64>();
-        let stop = self.stops.iter().filter(|s| s.town == w.town && s.medium == k.medium && !s.at_works).map(|s| s.spot).min_by(|x, y| x.far(gate).total_cmp(&y.far(gate)));
+        let stop = self.stops_in(w.town, k.medium).map(|s| s.spot).min_by(|x, y| x.far(gate).total_cmp(&y.far(gate)));
         let (rest, tolls) = match stop {
             Some(s) => { let end = ends.iter().copied().min_by(|p, q| p.far(s).total_cmp(&q.far(s))).unwrap_or(s); promote::rest_from([gate, end], look, k, [gate, s]) }
             None => (0.0, [0.0; 2]),

@@ -298,7 +298,7 @@ impl Building {
                 let known = self.looked.get(&looking(here, to, *id)).filter(|l| look.day.years_since(l.asked.day) < look.given(&given::LOOKS_AGAIN)).and_then(|l| l.costs(&seen, *id));
                 let metres = known.unwrap_or_else(|| km * 1000.0 * (bare + self.beside_it(look, &seen, *id, here.spot, to.spot) * ways::LinePrices::fill(&seen)));
                 let metre = metres / (km * 1000.0);
-                let ends = self.rough_ends(look, town, k, &t);
+                let ends = self.rough_ends(look, town, k, &t, [here, to]);
                 let cost = metres + ends;
                 let score = if cost > 0.0 { brings * years / cost } else { 0.0 };
                 (thought.now, thought.new, thought.brings, thought.cost, thought.end) = (case.now, new, brings, cost, EndOfIt::BringsTooLittle);
@@ -388,7 +388,10 @@ impl Building {
             let key: Looking = looking(here, idea.to, idea.kind);
             let metre = ways::LinePrices::metre(&seen, idea.kind).max(1e-9);
             let (cost, metres) = legs.iter().fold((0.0, 0.0), |(c, m), l| (c + l.cost, m + l.line.length_m));
-            let (all, long) = learnt.iter().fold((cost, metres), |(c, m), l| (c + l.0, m + l.1));
+            // What stands at its ends is no part of what a metre comes to: with the pencil that is reckoned by itself.
+            let built_in = |l: &Leg| if matches!(payer, Payer::Company) { company::builds_in(look, l.towns) } else { town };
+            let at_ends: f64 = legs.iter().map(|l| begin::at_its_ends(look, built_in(l), &l.also)).sum();
+            let (all, long) = learnt.iter().fold((cost - at_ends, metres), |(c, m), l| (c + l.0, m + l.1));
             let cubes = if long > 0.0 { ((all / long - metre) / ways::LinePrices::fill(&seen).max(1e-9)).max(0.0) } else { 0.0 };
             let keeps = legs.iter().map(|l| l.upkeep).sum::<f64>() / cost.max(1.0);
             found.looked.push((key, Looked { asked: Answered { day: look.day, hoped: idea.score as f32 }, end: stuck.unwrap_or(EndOfIt::NotWorthIt), steep: steepness(look, here.spot, idea.to.spot), cubes: cubes as f32, long_m: long as f32, keeps: keeps as f32 }));
@@ -589,14 +592,18 @@ impl Building {
             .collect()
     }
 
-    /// Stations or basins at both ends, by the pencil.
-    fn rough_ends(&self, look: &Look, town: TownId, kind: &WayKind, t: &Takings) -> f64 {
+    /// Stations or basins at both ends, by the pencil. None at an end where there is one already, nor at the gate of a works ([`Building::stop`]).
+    fn rough_ends(&self, look: &Look, town: TownId, kind: &WayKind, t: &Takings, ends: [End; 2]) -> f64 {
+        let new = ends.iter().filter(|e| e.works.is_none() && self.stops_in(e.town, kind.medium).next().is_none()).count() as f64;
         ends_of(look, kind, t.tonnes, t.people)
             .into_iter()
             .filter_map(|(b, size, _)| cost::build(look, town, b, size))
-            .map(|b| b.coin * 2.0)
+            .map(|b| b.coin * new)
             .sum()
     }
+
+    /// The stations or basins of a town, at which any line of that sort may stop.
+    pub(crate) fn stops_in(&self, town: TownId, medium: Medium) -> impl Iterator<Item = &company::Stop> { self.stops.iter().filter(move |s| s.town == town && s.medium == medium && !s.at_works) }
 
     /// One piece of a line, walked and drawn up: its stops, its course, its bill, its toll.
     /// `bears` is the most that whoever pays could pay for it.
@@ -801,7 +808,7 @@ impl Building {
         if end.works.is_some() { return Some((end.spot, Vec::new())); }
         // A road behind a fence comes to the edge of a town and not to its market place.
         if matches!(kind.medium, Medium::Pipe | Medium::Wire) || roads::is_fenced(kind) { return Some((beside_town(look, end, toward), Vec::new())); }
-        if let Some(s) = self.stops.iter().filter(|s| s.town == end.town && s.medium == kind.medium && !s.at_works).min_by(|a, b| a.spot.far(toward).total_cmp(&b.spot.far(toward)).then(a.spot.cmp(&b.spot))) {
+        if let Some(s) = self.stops_in(end.town, kind.medium).min_by(|a, b| a.spot.far(toward).total_cmp(&b.spot.far(toward)).then(a.spot.cmp(&b.spot))) {
             return Some((s.spot, Vec::new()));
         }
         let cart = roads::cart_kind(look).and_then(|k| roads::rate(look, end.town, k)).unwrap_or_default();
@@ -994,7 +1001,7 @@ impl Building {
             let t = traffic::takings(look, &case, new, km, &loads);
             let brings = if matches!(payer, Payer::State) { t.saves } else { t.tolls };
             let seen = cost::Prices::new(*look, towns[0]).unasked();
-            let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t);
+            let cost = km * 1000.0 * (ways::LinePrices::metre(&seen, kind) + supposed(look, &seen, kind) * ways::LinePrices::fill(&seen)) + self.rough_ends(look, towns[0], k, &t, ends);
             Some(brings * maths::annuity(look.given(&cost::WAITING), look.given(&given::RECKONS)) / cost.max(1e-9))
         };
         sum().filter(|s| s.is_finite()).unwrap_or(0.0)
