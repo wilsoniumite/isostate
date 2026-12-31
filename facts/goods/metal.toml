@@ -429,7 +429,29 @@ travels = "loose"
 common = 1830
 wikipedia = "Rail profile"
 mark = "unchecked"
-source = "a single line takes 80 t a kilometre at 40 kg a metre"
+source = "rolled of wrought iron; a single line takes 80 t a kilometre at 40 kg a metre"
+
+[[good]]
+key = "cast_rails"
+family = "metal"
+weight_kg = 1000
+bulk_m3 = 0.3
+travels = "loose"
+common = 1790
+wikipedia = "Plateway"
+mark = "unchecked"
+source = "short bars of cast iron for wagons that horses draw; under an engine they break. A good of its own, since no number of them does what a rolled one does"
+
+[[good]]
+key = "steel_rails"
+family = "metal"
+weight_kg = 1000
+bulk_m3 = 0.3
+travels = "loose"
+common = 1875
+wikipedia = "Rail profile"
+mark = "unchecked"
+source = "they carry what iron ones carry and lie three times as long, which whoever lays a line reckons with (facts/builds/ways.toml)"
 
 [[good]]
 key = "steel_beams"
@@ -3305,8 +3327,8 @@ source = "aluminium.electric_large seen from the other side: some 40 grams lie i
 # ================================================================ rails, beams, sheet
 
 [[recipe]]
-key = "rails.cast"
-makes = { rails = 1.0, scrap_iron = 0.04 }
+key = "cast_rails.sand"
+makes = { cast_rails = 1.0, scrap_iron = 0.04 }
 takes = { cast_iron = 1.06 }
 hours = { hauling = 6.0, tending = 18.0, judging = 0.6 }
 moves = [{ tonnes = 2.5, along_m = 40, up_m = 1 }]
@@ -3341,8 +3363,8 @@ mark = "unchecked"
 source = "bars bundled, welded and rolled at one heat to five metres and more, 1820"
 
 [[recipe]]
-key = "rails.steel"
-makes = { rails = 1.0, scrap_iron = 0.06 }
+key = "steel_rails.rolled"
+makes = { steel_rails = 1.0, scrap_iron = 0.06 }
 takes = { steel = 1.07 }
 hours = { hauling = 0.9, tending = 3.2, judging = 0.2 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 1 }]
@@ -3360,8 +3382,8 @@ mark = "unchecked"
 source = "blooms reheated and rolled in long passes; they lie five to ten times as long as iron ones"
 
 [[recipe]]
-key = "rails.steel_long"
-makes = { rails = 1.0, scrap_iron = 0.04 }
+key = "steel_rails.long"
+makes = { steel_rails = 1.0, scrap_iron = 0.04 }
 takes = { steel = 1.045 }
 hours = { hauling = 0.05, tending = 0.6, judging = 0.08 }
 moves = [{ tonnes = 2.1, along_m = 150, up_m = 1 }]

@@ -182,7 +182,7 @@ source = "farmyard manure is a fifth dry and holds 5 kilograms of nitrogen a ton
 [[stuff]]
 key = "iron"
 holds = { Fe = 0.97 }
-goods = { cast_iron = 1.0, cast_iron_clean = 1.0, wrought_iron = 1.0, steel = 1.0, tool_steel = 1.0, magnet_steel = 1.0, rails = 1.0, steel_beams = 1.0, nails_screws = 1.0, iron_wire = 1.0, scrap_iron = 1.0 }
+goods = { cast_iron = 1.0, cast_iron_clean = 1.0, wrought_iron = 1.0, steel = 1.0, tool_steel = 1.0, magnet_steel = 1.0, rails = 1.0, cast_rails = 1.0, steel_rails = 1.0, steel_beams = 1.0, nails_screws = 1.0, iron_wire = 1.0, scrap_iron = 1.0 }
 kind = "solid"
 back = "scrap_iron"
 whole = 0.9

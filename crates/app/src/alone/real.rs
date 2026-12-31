@@ -274,7 +274,7 @@ fn sold_for(b: &Bench) {
         good("Rye, 1750", "rye", 6.0, ReadBefore, corn),
         good("Coal at the pit, 1750", "black_coal", 0.128, ReadBefore, "2.6 shillings a ton (G. Clark and D. Jacks 2006, table 1)"),
         hours("Bricks at the kiln, 1778", "bricks", 1800, 28.0, "13 shillings a thousand at Stroud (comparison/reading/ways.md); the weight of a brick is assumed"),
-        hours("Steel rails at the works, 1902", "rails", 1900, 230.0, "5.44 pounds a ton in the north of England (Hansard 1903, in comparison/reading/ways.md)"),
+        hours("Steel rails at the works, 1902", "steel_rails", 1900, 230.0, "5.44 pounds a ton in the north of England (Hansard 1903, in comparison/reading/ways.md)"),
         good("Bar iron, 1750", "wrought_iron", 17.0, Unchecked, "about 17 pounds a ton"),
         good("Meat, 1750", "meat", 33.0, Unchecked, "some threepence halfpenny a pound"),
         t("A thousand lumen hours in 1800", "hours of work", b.light(1800), 5.4, Unchecked, "W. Nordhaus 1996", "the cheapest candle or lamp, with what it burns"),
