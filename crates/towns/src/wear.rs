@@ -60,7 +60,7 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
         }
 
         let (Some(rent), true) = (rent, h.owner != Party::Nobody) else { continue };
-        let Some(home) = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build)) else { continue };
+        let Some(home) = homes::standing(look, a.town, t, h.build, h.storeys, a.village.is_some()) else { continue };
         if home.keep <= 0.0 { continue; }
         // The bill is for the usual height, and the same house higher has more to mend.
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);

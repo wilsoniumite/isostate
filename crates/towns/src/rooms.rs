@@ -164,8 +164,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     // A town has thousands of rows of houses and a handful of kinds: rooms in one, and for each
     // room what it takes to keep, to warm and to pay for.
     let kind_of = |h: &Houses, lane: bool| {
-        let home = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build));
-        let each = home.map_or([0.0, if lane { t.lane_warm } else { t.usual_warm } as f64, 0.0], |x| {
+        let each = homes::standing(look, id, t, h.build, h.storeys, lane).map_or([0.0, if lane { t.lane_warm } else { t.usual_warm } as f64, 0.0], |x| {
             let n = (x.rooms as f64).max(1e-6);
             [x.keep as f64 / n, x.warm as f64, x.a_year(rate) - x.warm as f64]
         });

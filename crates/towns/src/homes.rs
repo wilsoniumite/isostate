@@ -9,6 +9,7 @@
 
 use crate::carting;
 use crate::given::*;
+use crate::memory::Town;
 use base::*;
 use board::Look;
 use facts::{Build, BuildKind, Catalogue};
@@ -218,6 +219,26 @@ pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> V
         at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, &sought, sky, comfort, true, look.givens);
     }
     out
+}
+
+/// A flat put into walls that were made for something else, as it stands and as somebody reckons with it who thinks of one: with what it takes to keep up, and as warm as the
+/// usual room. For the plots in a street it is none (`known`), and it takes no metre of its front.
+pub(crate) fn flat(look: &Look, build: BuildId, bill: &cost::Bill, usual_warm: f32) -> Home {
+    let b = &look.facts.builds[build];
+    Home {
+        build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep as f32, warm: usual_warm,
+        years: look.given(&OLD_WALLS) as f32, months: b.months as f32, steepest: 0.0, wall: None, front_m: 1.0,
+    }
+}
+
+/// What a house that stands in a street or a lane of a town takes and is worth to those who live in it: that of its kind and height which its builders would put up today, or the
+/// nearest to it that they know; and for flats in old walls, which nobody puts on a plot, those flats. None for a kind that is built here no more, and for a hut that a family put up for itself.
+pub(crate) fn standing(look: &Look, town: TownId, t: &Town, build: BuildId, storeys: u8, lane: bool) -> Option<Home> {
+    let known = t.homes.iter().find(|x| x.build == build && x.storeys == storeys).or_else(|| t.homes.iter().find(|x| x.build == build));
+    known.copied().or_else(|| {
+        look.facts.builds.get(build).filter(|b| b.within)?;
+        Some(flat(look, build, &cost::build(look, town, build, 1.0)?, if lane { t.lane_warm } else { t.usual_warm }))
+    })
 }
 
 /// A town founded today has no line on the board of what is known yet.

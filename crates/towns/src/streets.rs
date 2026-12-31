@@ -355,7 +355,8 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
     for h in s.houses.iter().filter(|h| h.own == 0) {
         let age = look.day.year() - h.built;
         if guarded.is_some_and(|years| age as f64 >= years) { continue; }
-        let Some(b) = look.facts.builds.get(h.build) else { continue };
+        // Flats in old walls have no plot in the street on which anything else could stand.
+        let Some(b) = look.facts.builds.get(h.build).filter(|b| !b.within) else { continue };
         let old = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys);
         let plot = (b.floor_m2 + b.yard_m2).max(1.0);
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);

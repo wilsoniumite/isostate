@@ -63,11 +63,8 @@ impl Towns {
         let next_door = look.given(&NEXT_DOOR_M);
         let round = look.land.streets_in(&Bounds::of(&[site.gate]).grown(next_door), look.day);
         let (street, _) = round.into_iter().filter(of_the_town).filter_map(|s| Some((s, near(&s)?))).filter(|s| s.1 < next_door).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))?;
-        // A room there is let as the usual one, and each flat takes a metre of a front that is as long as there are flats.
-        let flat = Home {
-            build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep as f32, warm: t.usual_warm,
-            years: look.given(&OLD_WALLS) as f32, months: b.months as f32, steepest: 0.0, wall: None, front_m: 1.0,
-        };
+        // Each flat takes a metre of a front that is as long as there are flats.
+        let flat = homes::flat(look, build, bill, t.usual_warm);
         let ground = Ground { slope: 0.0, digs: 0.0, saves: t.usual_saves as f64, shops: 0.0, free_m: fits, deep_m: f64::INFINITY, price_m2: 0.0, clears: 0.0, lane: false };
         Some(OldWalls { works: id, firm: w.firm, asked, street, flat, ground })
     }

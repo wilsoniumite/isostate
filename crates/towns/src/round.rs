@@ -158,22 +158,23 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     }
 
     // What the usual room is like
-    let (mut warm, mut saved, mut counted) = ([0.0; 2], 0.0, [0.0; 2]);
+    let (mut warm, mut saved, mut warmed) = ([0.0; 2], 0.0, [0.0; 2]);
     for s in &streets {
         let Some(street) = land.streets.get(s.id) else { continue };
         let v = if s.country { 0.0 } else { saves(s.middle) };
         for h in &street.houses {
             let n = homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
-            let w = homes.iter().find(|x| x.build == h.build).map_or(0.0, |x| x.warm as f64);
-            warm[s.country as usize] += w * n;
             saved += v * n;
-            counted[s.country as usize] += n;
+            // Flats in old walls and huts pass for as warm as the usual room, so they do not say how warm that is.
+            let Some(home) = homes.iter().find(|x| x.build == h.build) else { continue };
+            warm[s.country as usize] += home.warm as f64 * n;
+            warmed[s.country as usize] += n;
         }
     }
     // Where nobody lives yet it is like whatever costs least.
     let cheapest = || homes.iter().min_by(|a, b| a.a_year(0.1).total_cmp(&b.a_year(0.1))).map_or(0.0, |h| h.warm as f64);
-    let [usual_warm, lane_warm] = [0, 1].map(|n| if counted[n] > 0.0 { warm[n] / counted[n] } else { cheapest() });
-    let usual_saves = if counted[0] > 0.0 { saved / counted[0] } else { 0.0 };
+    let [usual_warm, lane_warm] = [0, 1].map(|n| if warmed[n] > 0.0 { warm[n] / warmed[n] } else { cheapest() });
+    let usual_saves = if rooms_in_town > 0.0 { saved / rooms_in_town } else { 0.0 };
 
     // Ground near by that somebody could ask for
     const OFFERS: usize = 24;

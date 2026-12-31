@@ -118,7 +118,7 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
             if count == 0 || !matches!(h.owner, Party::Group(_) | Party::Firm(_) | Party::Council(_)) { continue; }
             let luck = look.chance.who(s.key).why("would he sell").nth(i as i64).nth(quarter);
             if !luck.happens(look.given(&SELLS_A_QUARTER)) { continue; }
-            let Some(home) = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys).or_else(|| t.homes.iter().find(|x| x.build == h.build)) else { continue };
+            let Some(home) = homes::standing(look, id, t, h.build, h.storeys, lane) else { continue };
             let Some(purse) = today::purse_in(look, h.owner, id) else { continue };
             let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
             let keep = home.keep as f64 * rooms / (home.rooms as f64).max(0.1);
