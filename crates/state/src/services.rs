@@ -115,8 +115,6 @@ pub(crate) const ROOM: &str = "room";
 /// What a street lamp gives, whatever burns in it.
 pub(crate) const LIGHT: &str = "light";
 pub(crate) const CARE: &str = "care";
-/// A place at a university.
-pub(crate) const STUDY: &str = "study";
 /// What the menders sell (`building`).
 pub(crate) const REPAIR: &str = "repair";
 /// What coin is made of (design page 11).

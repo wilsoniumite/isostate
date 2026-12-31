@@ -121,21 +121,16 @@ fn new_rounds(s: &mut State, look: &Look) {
     }
 }
 
-/// The places each town needs at a university. Where there are students that is counted: those who
-/// live there, and those who asked for a place in vain. Beside them stands what a town would have if
+/// The places each town needs at a university. Where there are students that is counted: all who
+/// live there, for whoever asks for a place in vain is one of them. Beside them stands what a town would have if
 /// it had a university: as many as replace, in a working life, those who work or are wanted in the
 /// learned trades. What is too little for a university anywhere else goes to the town with most
 /// learned people.
 fn students(s: &State, look: &Look) -> Table<TownId, f64> {
     let towns = look.board.towns.len();
     let mut out = Table::filled(towns, 0.0);
-    let place = look.facts.good(crate::services::STUDY).map(|g| look.facts.find.good_ware[g]);
     for g in look.board.groups_alive().map(|g| g.1).filter(|g| g.gone.is_none() && g.lives_on == board::LivesOn::Study) {
         if let Some(n) = out.get_mut(g.town) { *n += (g.women + g.men) as f64; }
-    }
-    if let Some(ware) = place {
-        // Ten months make a year of study.
-        for (t, n) in out.iter_mut() { *n += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64().0); }
     }
     let learned: f64 = s.sums.towns.rows().iter().map(|t| t.learned).sum();
     if learned <= 0.0 { return out; }
