@@ -636,7 +636,7 @@ mod tests {
     /// A mine is pumped for all the rock that it breaks, and in lean ore that is much for a tonne of what is wanted.
     #[test]
     fn lean_ore_brings_its_water() {
-        let file = facts::load::load(std::path::Path::new("../../facts")).unwrap_or_else(|t| panic!("{} troubles in the facts", t.len()));
+        let file = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len())).facts;
         let mut lean = 0;
         for ore in file.ore.iter().filter(|o| in_ground(o) && !is_old(o)) {
             let Some(good) = file.good.iter().find(|g| g.key == ore.good) else { continue };
