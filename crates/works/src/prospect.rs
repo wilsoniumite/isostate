@@ -446,7 +446,7 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     // For the card, the whole cost taken apart, the plant and the waiting in it.
     let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
-    p.parts.goods += dearer(look, place, &whole, p.makes / out, made) as f32;
+    p.parts.goods += (dearer(look, place, &whole, p.makes / out, made) / out) as f32;
     for m in made {
         // Soap for the felts of a paper mill is wear, as it was when it was bought.
         let part = if r.takes.iter().any(|t| t.0 == m.good) {
