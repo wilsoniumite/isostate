@@ -57,6 +57,7 @@
 //! * **All closing in one bad year.** A plant goes cold only after many poor weeks, small ones
 //!   give up a part at a time, and a cold one is lit again before a new one pays.
 
+mod agree;
 mod begin;
 mod came;
 mod card;
@@ -100,6 +101,7 @@ mod water;
 mod week;
 mod year;
 
+pub use agree::Apart;
 pub use given::GIVENS;
 /// A founder's judgement, for whoever lives a country of his own with it (`iso-run together`).
 pub use {demand::{Buyers, Outlet}, found::joins, given::{FIRST_STOCK, HORIZON, OTHERS_BEND, PROMISED, SEES_FAR, USE}};

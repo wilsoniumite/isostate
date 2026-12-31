@@ -36,6 +36,9 @@ impl Towns {
         self.old_works.retain(|id, _| look.board.works.get(*id).is_some_and(|w| matches!(w.state, WorksState::Cold | WorksState::Derelict)));
     }
 
+    /// The walls that landlords know to be for sale, and what is asked for them.
+    pub fn walls_offered(&self) -> &std::collections::BTreeMap<WorksId, Coin> { &self.old_works }
+
     /// Old works that stand empty in a town and are for sale.
     pub(crate) fn old_walls(&self, look: &Look, town: TownId) -> Vec<OldWalls> {
         let left = |id: WorksId| { let w = &look.board.works[id]; w.town == town && look.day.years_since(w.since) >= look.given(&LEFT_COLD) };
