@@ -1223,7 +1223,7 @@ source = "German works of 1937: lime and coke melted together in an arc furnace,
 [[recipe]]
 key = "synthetic_rubber.spirit"
 makes = { synthetic_rubber = 1.0 }
-takes = { spirits = 2.4, coal_tar = 0.3 }
+takes = { spirits = 7.2, coal_tar = 0.3 }
 hours = { hauling = 1.0, tending = 14.0, judging = 1.5 }
 craft = "chemist"
 heat_mj = 40000
@@ -1238,7 +1238,7 @@ knows = ["synthetic_rubber"]
 joins = true
 instead = { stainless_steel = { takes = { steel = 0.004, glass = 0.0003 } } }
 mark = "unchecked"
-source = "from alcohol of grain or potatoes, Russia 1932. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
+source = "from alcohol of grain or potatoes, Russia 1932. The 2.4 t that stood here were tonnes of pure alcohol; this good is at 40 in 100 by volume, about a third alcohol by weight, so it takes 7.2 of it. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
 
 # ================================================================ plastics
 
@@ -1328,7 +1328,7 @@ source = "light oil split in hot pipes; what is written as petrol is the rest th
 [[recipe]]
 key = "ethylene.spirit"
 makes = { ethylene = 1.0 }
-takes = { spirits = 1.8 }
+takes = { spirits = 5.5 }
 hours = { tending = 2.5, judging = 0.3 }
 craft = "chemist"
 heat_mj = 9000
@@ -1340,7 +1340,7 @@ water_m3 = 6
 knows = ["plastics"]
 joins = true
 mark = "unchecked"
-source = "from alcohol, for a region without oil or gas; the rest leaves as water"
+source = "from alcohol, for a region without oil or gas; the rest leaves as water. Theory asks 1.64 t of pure alcohol, which is 5.5 t of this good at 40 in 100 by volume, about a third alcohol by weight"
 
 [[recipe]]
 key = "polyethylene.pressed"

@@ -717,7 +717,7 @@ source = "Fischer and Tropsch's way with gas in place of coal; three fifths of t
 
 [[recipe]]
 key = "petrol.spirit"
-makes = { petrol = 1.0 }
+makes = { petrol = 0.2 }
 takes = { spirits = 1.02 }
 hours = { tending = 1.0, judging = 0.1 }
 craft = "chemist"
@@ -726,8 +726,8 @@ heat_c = 100
 plant = "oil_still"
 runs_a_year = 3000
 knows = ["motor_vehicle"]
-mark = "unchecked"
-source = "grain spirit freed from its last water. It drives a motor three fifths as far by weight, which is not counted here"
+mark = "worked_out"
+source = "grain spirit freed from its last water. The good `spirits` is at 40 in 100 by volume, which is about a third alcohol by weight, so 1.02 t of it hold 0.34 t of alcohol; and alcohol drives a motor three fifths as far by weight as petrol does, as this way's note said all along without counting it. 0.34 times 0.6 is the 0.2 that comes out"
 
 [[recipe]]
 key = "diesel.vegetable"
