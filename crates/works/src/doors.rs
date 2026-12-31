@@ -145,7 +145,7 @@ impl Line {
     pub fn cold_since(&self) -> Option<Day> { self.fire.0 }
 
     /// Its fire goes out and its hands go home: it means to make nothing, and makes nothing.
-    pub(crate) fn goes_out(&mut self, day: Day) {
+    fn goes_out(&mut self, day: Day) {
         self.fire.0.get_or_insert(day);
         self.runs = 0.0;
         self.wished = 0.0;
@@ -196,7 +196,8 @@ impl Workplace {
         if let Some(s) = self.shelf(main) { self.shelves[s].last = look.day; }
     }
 
-    /// One plant is let go cold, whatever becomes of the others. What was being mended of it is left.
+    /// One plant is let go cold, whatever becomes of the others: on the day for large decisions, or because its ore has gone deeper than it can follow. Nothing is made there from today, its hands go home when the hours are counted again
+    /// ([`crate::week::set_out`]), and what was being mended of it is left.
     pub(crate) fn lets_go(&mut self, n: usize, day: Day) {
         self.lines[n].goes_out(day);
         self.mends.retain(|m| m.line != n);

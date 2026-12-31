@@ -166,16 +166,17 @@ pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
     let Some(old) = w.lode else { return };
     let ore = look.land.beds[old.bed].bed.ore;
     let Some(now) = next_ore(look, old.bed, w.at, dug.near(look, old.bed, w.at)) else {
-        for l in w.lines.iter_mut().filter(|l| look.facts.recipes[l.recipe].digs == Some(ore)) { l.goes_out(look.day); }
+        for n in 0..w.lines.len() { if look.facts.recipes[w.lines[n].recipe].digs == Some(ore) { w.lets_go(n, look.day); } }
         return;
     };
     let now = Working { dug_t: old.dug_t, hole_m3: old.hole_m3, tip_m3: old.tip_m3, open: old.open, ..now };
     w.lode = Some(now);
-    for line in &mut w.lines {
+    let mut stops = Vec::new();
+    for (n, line) in w.lines.iter_mut().enumerate() {
         let r = &look.facts.recipes[line.recipe];
         if r.digs != Some(ore) { continue; }
         if !cost::winds_on(look, w.town, line.build, old.depth_m as f64, now.depth_m as f64) {
-            line.goes_out(look.day);
+            stops.push(n);
             continue;
         }
         if suits(r, now.depth_m as f64, now.grade as f64) { continue; }
@@ -192,9 +193,10 @@ pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
             // guess than none: a run that costs nothing would always seem to pay.
             line.recipe = next;
         } else {
-            line.goes_out(look.day);
+            stops.push(n);
         }
     }
+    for n in stops { w.lets_go(n, look.day); }
 }
 
 /// Is there ore within reach of a mine, though none that its plant could win?

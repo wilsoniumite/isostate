@@ -453,7 +453,8 @@ pub fn done(w: &mut Workplace, n: usize, runs: f64, look: &Look) {
     let could = (line.full(facts) / rate::WEEKS_IN_YEAR).max(1e-9);
     let busy = (runs / could).min(1.0);
     line.asked = 0.0;
-    line.runs += (runs - line.runs) * look.given(&NOTICE);
+    // What was begun in the morning is still made though its fire was put out at noon. It makes nothing of late all the same: a plant that went cold on the day of its week's making was said to make something for as long as it stood there.
+    if line.is_lit() { line.runs += (runs - line.runs) * look.given(&NOTICE); }
     line.wear(busy, look.given(&IDLE_WEAR));
     machine::wear(line, runs);
     // Learning by doing: what is still to be learnt shrinks with every week at work. But one works
