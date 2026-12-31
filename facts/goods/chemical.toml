@@ -995,6 +995,17 @@ mark = "unchecked"
 source = "a tonne covers some 6,000 square metres once; a room taken as half a thing of daily use a year"
 
 [[good]]
+key = "limewash"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.8
+travels = "boxed"
+serves = { home_things = 10 }
+wikipedia = "Whitewash"
+mark = "chosen"
+source = "slaked lime with chalk and a little fat: it is for a wall and for nothing else. It keeps no iron from rusting, no ship from the worm and no joinery from the weather, so it is no paint. On a wall it takes two coats and is done again every year, where paint lasts some six; that is a twelfth of what a tonne of paint gives a home, and 10 is rounded up from it. The years are from memory"
+
+[[good]]
 key = "carbon_electrodes"
 family = "chemical"
 weight_kg = 1000
@@ -1027,8 +1038,8 @@ mark = "unchecked"
 source = "white lead grown on sheets of lead in dung heaps, ground in linseed oil on a stone. The lead takes up a quarter of its weight in air; it poisoned those who made it"
 
 [[recipe]]
-key = "paint.limewash"
-makes = { paint = 1.0 }
+key = "limewash.hand"
+makes = { limewash = 1.0 }
 takes = { lime = 0.55, limestone = 0.4, tallow = 0.03, clay = 0.04 }
 hours = { hauling = 1.0, tending = 9.0 }
 at_home = true
