@@ -332,8 +332,8 @@ impl Kit {
                     first = n;
                 }
             }
-            // A loaf from the baker gives hours back as well.
-            let eaten = g.serves.iter().any(|s| Some(s.0) == all.want("food"));
+            // Corn that a family grinds at home is eaten like any other. A loaf from the baker gives hours back as well.
+            let eaten = by_hand > 0.0 || g.serves.iter().any(|s| Some(s.0) == all.want("food"));
             let always = g.bought_for.and_then(|w| serves.iter().position(|s| s.0 == w.index()));
             if let Some(n) = always { first = n; }
             let runs = !g.uses.is_empty() || eaten || matches!(g.travels, Travels::Never | Travels::Pipe);
