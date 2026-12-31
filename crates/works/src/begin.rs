@@ -101,6 +101,8 @@ impl Works {
         let Found { founder, temper, mut best, next } = found;
         best.by = match founder.whose { Whose::Group(id) => Party::Group(id), Whose::Firm(id) => Party::Firm(id) };
         if self.begun.iter().any(|b| b.since == look.day && b.prospect.good == best.good && b.prospect.town == best.town) { return; }
+        // He saw it for sale this morning, and since then its owner has broken it up or lit it again: nobody gathers coin for weeks to buy what is not to be had.
+        if best.buys.is_some_and(|id| self.works[id].asks().is_none()) { return; }
         let needs = best.own(look).max(if best.buys.is_some() { best.outlay() } else { 0.0 });
         // Two plans of one firm on one day would count the same coin. What people would put in
         // was weighed with the plan.
