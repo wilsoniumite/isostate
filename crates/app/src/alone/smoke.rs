@@ -45,6 +45,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "a region begins in 1900 and lives", run: later },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
+    Smoke { name: "whoever is no more stands in nobody's list a month later but where the dead belong", run: the_dead },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
     Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
@@ -1058,6 +1059,46 @@ fn a_new_market() -> Result<String, String> {
     let comes = 500;
     by_hand(&mut world, EditWhat::FoundTown { at, people: comes }, comes)?;
     Ok(format!("{name} began with {}, {has:.2} rooms a head where the old town has {had:.2}, and {stalls} merchants; {comes} people came when it was begun again", said(after)))
+}
+
+/// A country in which families move in with one another, building sites are finished and ground is cut anyhow, and in which somebody shuts a bank, a market, some works and firms, and has
+/// roads taken up. A month and more later none of their names stands in any list of any part that is for the living ([`world::World::named`]): within a week whoever kept one goes by the name of
+/// today or has struck it out, and ground, houses and ways have gone over within ten days and a month (`world/over.rs`), which only the land itself has to wait for. And whoever went, the part to
+/// which he belonged and the board say the same of who goes on in his place.
+fn the_dead() -> Result<String, String> {
+    const MOST: i32 = 31;
+    let setup = common()?.starting(Start::HalfSettled);
+    let mut world = begun(&setup)?;
+    let board = world.board();
+    let far = |v: &board::VillageLine| v.town.and_then(|t| board.towns.get(t)).map_or(0.0, |t| t.middle.far(v.at));
+    let at = board.villages_alive().filter(|(_, v)| v.people > 100 && v.market.is_none()).max_by(|a, b| far(a.1).total_cmp(&far(b.1)).then(b.0.cmp(&a.0))).map(|(_, v)| v.at).ok_or("there is no village")?;
+    let by_hand = |world: &mut World, all: Vec<EditWhat>| -> Result<(), String> {
+        let day = world.today() + 1;
+        let edits: Vec<Edit> = all.into_iter().map(|what| Edit { day, what, off: false }).collect();
+        world.day(&edits).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()))
+    };
+    by_hand(&mut world, vec![EditWhat::FoundTown { at, people: 0 }])?;
+    live(&mut world, 100, &setup)?;
+    let board = world.board();
+    let new = TownId::new(board.towns.len() - 1);
+    let shut = |thing| EditWhat::Close { thing };
+    let mut ends = vec![shut(board::Thing::Town(new))];
+    ends.extend(board.banks.iter().filter(|(_, b)| b.gone.is_none()).map(|(id, _)| shut(board::Thing::Bank(id))).take(1));
+    ends.extend(board.works.iter().filter(|(_, w)| w.state == board::WorksState::Running).map(|(id, _)| shut(board::Thing::Works(id))).step_by(40).take(5));
+    ends.extend(board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, _)| shut(board::Thing::Firm(id))).skip(20).step_by(40).take(5));
+    ends.extend(world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Public(_))).map(|(id, _)| shut(board::Thing::Site(id))).take(2));
+    ends.extend(world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && l.water.is_none()).map(|(id, _)| shut(board::Thing::Link(id))).step_by(25).take(10));
+    by_hand(&mut world, ends)?;
+    live(&mut world, MOST + 10, &setup)?;
+    let dead: Vec<String> = world.named(MOST).into_iter().filter(|l| l.gone > 0 && l.why.is_none()).map(|l| {
+        let first = l.first.map_or(String::new(), |(row, name, since)| format!(", first {name:?} since {} at {row}", written(since)));
+        format!("{}: {} of {} names in {}{first}", l.part, l.gone, l.names, l.list)
+    }).collect();
+    if !dead.is_empty() { return Err(format!("on {} there are still names of those who have been gone for more than {MOST} days (`iso-run dead`; `Part::remembers` says where they may stand)\n{}", written(world.today()), dead.join("\n"))); }
+    if let Some((part, name, own, by)) = world.of_two_minds().into_iter().next() { return Err(format!("{part} says that {name:?} is {own:?} now, and the board that it is {by:?}")); }
+    let ended = world.ended(MOST);
+    if let Some(lacks) = ["families", "works", "firms", "banks", "projects", "farms", "towns", "land", "sites", "ways"].iter().find(|kind| !ended.contains_key(*kind)) { return Err(format!("nothing was tried of {lacks}: none has ended")); }
+    Ok(format!("gone for more than {MOST} days: {}", ended.iter().map(|(kind, n)| format!("{n} {kind}")).collect::<Vec<_>>().join(", ")))
 }
 
 /// Debts for goods stand on the first evening; new ones are made, some old ones are paid, and somebody in trade says on the board how long he waits. And what a works lacks
