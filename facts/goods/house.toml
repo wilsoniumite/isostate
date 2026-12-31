@@ -120,7 +120,7 @@ source = "from memory: a small range or closed stove; it cooks, and coke or coal
 
 [[recipe]]
 key = "stove.tiled"
-makes = { stove = 1 }
+makes = { stove = 0.5 }
 takes = { clay = 0.12, bricks = 0.08, wrought_iron = 0.012 }
 hours = { tending = 30 }
 craft = "mason"
@@ -130,7 +130,7 @@ fuels = ["firewood", "peat", "charcoal", "coal"]
 days = 14
 at_home = true
 mark = "unchecked"
-source = "from memory: a stove of tiles or of clay with an iron door, as east of the Rhine"
+source = "from memory: a stove of tiles or of clay with an iron door, as east of the Rhine. It is no range: one pot stands on it and nothing bakes in it, so it is counted as half of the stove that the good is reckoned as. The half is a guess"
 
 [[recipe]]
 key = "stove.cast"
@@ -705,7 +705,7 @@ source = "from memory"
 
 [[recipe]]
 key = "pots_cutlery.plain_steel"
-makes = { pots_cutlery = 1 }
+makes = { pots_cutlery = 0.5 }
 takes = { sheet_tinplate = 0.6, steel = 0.4, tin = 0.01, timber = 0.06 }
 hours = { tending = 140, judging = 1 }
 craft = "machine_hand"
@@ -717,7 +717,7 @@ runs_a_year = 710
 wears = { tools = 0.0006 }
 knows = ["machine_shop", "cheap_steel"]
 mark = "unchecked"
-source = "from memory: enamelled and tinned ware, where chromium is lacking"
+source = "from memory: enamelled and tinned ware, where chromium is lacking. Enamel chips and tinplate rusts, and stainless steel lasts two or three times as long, so a tonne of it is half a tonne of the ware that the good is reckoned as; the half is from memory"
 
 [[good]]
 key = "clocks_watches"

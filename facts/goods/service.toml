@@ -385,11 +385,11 @@ source = "one pupil for a month; ten make a year"
 
 [[recipe]]
 key = "schooling.dame"
-makes = { schooling = 1 }
+makes = { schooling = 0.4 }
 hours = { being_there = 9 }
 at_home = true
 mark = "unchecked"
-source = "from memory: a widow's kitchen with a dozen children, five hours a day. She could read and often no more, so it is no teacher's craft: that is how a country without a single school had readers"
+source = "from memory: a widow's kitchen with a dozen children, five hours a day. She could read and often no more, so it is no teacher's craft: that is how a country without a single school had readers. A month of it is counted as 0.4 of a month at school, a guess, so a child takes two and a half times as long to learn what it teaches; at 22.5 hours for a month of schooling it is dearer than a class at 18.7, and it stands where there is no school and no teacher"
 
 [[recipe]]
 key = "schooling.class"

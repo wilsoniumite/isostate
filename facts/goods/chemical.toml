@@ -439,7 +439,7 @@ source = "some five million in their boxes: fire at hand for four thousand peopl
 
 [[recipe]]
 key = "soap.home"
-makes = { soap = 1.0 }
+makes = { soap = 0.67 }
 takes = { tallow = 0.45, soda_potash = 0.1, lime = 0.07 }
 hours = { hauling = 5.0, tending = 60.0 }
 heat_mj = 6000
@@ -449,7 +449,7 @@ water_m3 = 0.5
 days = 6
 instead = { soda_potash = { hours = { hauling = 20.0, tending = 30.0 } } }
 mark = "unchecked"
-source = "soft soap of the farm kitchen: fat boiled with lye until it thickens, less fat in a tonne than hard soap has. Where no potash is bought, the ashes of the neighbours' hearths are begged, sifted and leached. From memory"
+source = "soft soap of the farm kitchen: fat boiled with lye until it thickens, less fat in a tonne than hard soap has: 0.45 t of tallow where hard soap takes 0.667, which is the 0.67 that a run makes. Where no potash is bought, the ashes of the neighbours' hearths are begged, sifted and leached. From memory"
 
 [[recipe]]
 key = "soap.pan"
