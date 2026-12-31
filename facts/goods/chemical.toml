@@ -5,9 +5,12 @@
 # living/crops.toml), oil, and coal with lime. Bound nitrogen comes from coke ovens and
 # from the air, with gas, coal or falling water behind it.
 #
-#   fertiliser   mixed so that a tonne holds about 200 kg of nitrogen, phosphoric acid and
-#                potash together. Stronger ones are cut with limestone here, so that a tonne
-#                means the same in 1850 and in 2000.
+#   fertiliser   the four sacks (mixed, phosphate, nitrogen, potash) each hold about 200 kg of
+#                plant food in a tonne, as the trade counted it: nitrogen, phosphoric acid and
+#                potash. Stronger ones are cut with limestone here, so that a tonne means the
+#                same in 1850 and in 2000. What each holds of the three stands with the good,
+#                as the element itself (44 in 100 of phosphoric acid is phosphorus, 83 in 100
+#                of potash is potassium), for a field can only use what is in the sack.
 #   ammonia      as the pure gas, pressed liquid.
 #
 # WHAT A TONNE IS of the heavy chemicals. Each is counted as the stuff itself and not as
@@ -249,7 +252,7 @@ source = "CaF2 + H2SO4 at about 265 degrees (Wikipedia, 'Hydrofluoric acid', rea
 
 [[recipe]]
 key = "hydrofluoric_acid.phosphate_rock"
-makes = { hydrofluoric_acid = 1.0, fertiliser = 85.0 }
+makes = { hydrofluoric_acid = 1.0, phosphate_fertiliser = 85.0 }
 takes = { phosphorite = 51.0, sulphuric_acid = 34.5 }
 hours = { hauling = 255.0, tending = 395.0, judging = 28.0 }
 moves = [{ tonnes = 215, along_m = 60, up_m = 4 }]
@@ -265,7 +268,7 @@ days = 30
 knows = ["artificial_fertiliser", "contact_acid"]
 joins = true
 mark = "unchecked"
-source = "for a land without fluorspar: rock phosphate holds 3 to 4 in 100 of fluorine, and half of it goes up the chimney of a superphosphate works until somebody catches it in water. All of that work is in the sum, as 85 runs of fertiliser.superphosphate; what is added is the catching and one more boiling with acid. From memory"
+source = "for a land without fluorspar: rock phosphate holds 3 to 4 in 100 of fluorine, and half of it goes up the chimney of a superphosphate works until somebody catches it in water. All of that work is in the sum, as 85 runs of phosphate_fertiliser.superphosphate; what is added is the catching and one more boiling with acid. From memory"
 
 # ================================================================ soda, potash and chlorine
 
@@ -758,10 +761,47 @@ family = "chemical"
 weight_kg = 1000
 bulk_m3 = 1.0
 travels = "sacks"
+plant_food = { nitrogen = 74, phosphorus = 35, potassium = 55 }
+common = 1930
+wikipedia = "Compound fertilizer"
+mark = "worked_out"
+source = "one grain that holds all three, as the ways of making it put in: 74 kg of nitrogen, 79 of phosphoric acid and 67 of potash in a tonne"
+
+[[good]]
+key = "phosphate_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { phosphorus = 87 }
 common = 1850
-wikipedia = "Fertilizer"
-mark = "chosen"
-source = "a mixture with 200 kg of plant food in a tonne, about what superphosphate held"
+wikipedia = "Superphosphate"
+mark = "worked_out"
+source = "200 kg of phosphoric acid in a tonne, which is 87 of phosphorus. It feeds nothing else: a field that lacks nitrogen is no better for it"
+
+[[good]]
+key = "nitrogen_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { nitrogen = 200 }
+common = 1880
+wikipedia = "Ammonium sulfate"
+mark = "worked_out"
+source = "sulphate of ammonia, nitrate of soda or urea, cut to 200 kg of nitrogen in a tonne"
+
+[[good]]
+key = "potash_fertiliser"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 0.9
+travels = "sacks"
+plant_food = { potassium = 166 }
+common = 1861
+wikipedia = "Potash"
+mark = "worked_out"
+source = "200 kg of potash in a tonne, which is 166 of potassium"
 
 [[good]]
 key = "ammonia"
@@ -786,19 +826,19 @@ mark = "unchecked"
 source = "as spread or sprayed"
 
 [[recipe]]
-key = "fertiliser.ground_rock"
-makes = { fertiliser = 1.0 }
+key = "phosphate_fertiliser.ground_rock"
+makes = { phosphate_fertiliser = 0.3 }
 takes = { phosphorite = 0.85, manure = 1.2 }
 hours = { hauling = 8.0, tending = 14.0 }
 moves = [{ tonnes = 3, along_m = 60, up_m = 1 }]
 at_home = true
 days = 120
-mark = "unchecked"
-source = "rock pounded to flour and rotted with dung; works slowly, and best on sour soil"
+mark = "chosen"
+source = "rock pounded to flour and rotted with dung. The 0.85 t of rock hold 280 kg of phosphoric acid, nearly a sack and a half; but raw rock gives it up over many years and only on sour ground, so what a field has of it within the time a farmer reckons with is counted as 0.3 of a sack. The share is a guess; that it is well under one is sure"
 
 [[recipe]]
-key = "fertiliser.superphosphate"
-makes = { fertiliser = 1.0 }
+key = "phosphate_fertiliser.superphosphate"
+makes = { phosphate_fertiliser = 1.0 }
 takes = { phosphorite = 0.6, sulphuric_acid = 0.37 }
 hours = { hauling = 3.0, tending = 4.5, judging = 0.3 }
 moves = [{ tonnes = 2.5, along_m = 60, up_m = 4 }]
@@ -836,8 +876,8 @@ mark = "unchecked"
 source = "nitrogen, phosphorus and potash in one grain, 1930 on"
 
 [[recipe]]
-key = "fertiliser.oven_ammonia"
-makes = { fertiliser = 1.0 }
+key = "nitrogen_fertiliser.oven_ammonia"
+makes = { nitrogen_fertiliser = 1.0 }
 takes = { ammonia = 0.24, sulphuric_acid = 0.71, limestone = 0.06 }
 hours = { hauling = 0.8, tending = 2.5, judging = 0.1 }
 craft = "machine_hand"
@@ -852,8 +892,8 @@ mark = "unchecked"
 source = "the sulphate made beside gasworks and coke ovens from about 1880"
 
 [[recipe]]
-key = "fertiliser.potash"
-makes = { fertiliser = 1.0 }
+key = "potash_fertiliser.potash"
+makes = { potash_fertiliser = 1.0 }
 takes = { sylvite = 0.36, limestone = 0.66 }
 hours = { hauling = 0.6, tending = 0.8 }
 craft = "machine_hand"

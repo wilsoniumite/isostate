@@ -93,7 +93,7 @@ craft = "soil"
 effects = [{ what = "soil.rest", times = 0.35 }]
 wikipedia = "Fertilizer"
 mark = "chosen"
-source = "From memory: Lawes's superphosphate, 1842. Effect a guess: about one field in twenty-five lay fallow in England by 1870. What the fertiliser itself gives comes with the good."
+source = "From memory: Lawes's superphosphate, 1842. Effect a guess: about one field in twenty-five lay fallow in England by 1870. What each sack gives comes with the good."
 
 [[idea]]
 key = "field_drains"
@@ -229,7 +229,7 @@ key = "short_straw_grain"
 branch = "fields"
 year = 1961
 after = ["bred_seed"]
-in_use = [["fertiliser"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
+in_use = [["fertiliser", "phosphate_fertiliser", "nitrogen_fertiliser", "potash_fertiliser"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
 craft = "breeding"
 effects = [
   { what = "crop.yield", of = "wheat", times = 1.35 },
@@ -269,7 +269,7 @@ key = "gene_editing"
 branch = "fields"
 year = 2015
 after = ["bred_seed", "web"]
-in_use = [["fertiliser"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
+in_use = [["fertiliser", "phosphate_fertiliser", "nitrogen_fertiliser", "potash_fertiliser"], ["wheat", "barley", "oats", "rye", "maize", "rice", "millet"]]
 craft = "breeding"
 effects = [
   { what = "crop.yield", times = 1.08 },

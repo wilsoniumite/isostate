@@ -106,11 +106,15 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     let mut gone = Vec::new();
     let each = first / cohorts.heads();
     // Fertiliser enough for a whole country: made in works, and not of what is left of its beasts, of which
-    // there is no more than there are beasts. Bones broken with a sledge feed a garden.
+    // there is no more than there are beasts. Bones broken with a sledge feed a garden. Whichever plant food
+    // the sack holds, for a country that has one of them has the fields to go with it.
     let left_over = |g: GoodId| !facts.find.made_by[g].is_empty() && facts.find.made_by[g].iter().all(|r| facts.recipes[*r].main() != g);
-    let in_works: Vec<&facts::Recipe> = facts.good("fertiliser").map_or(Vec::new(), |g| {
-        facts.find.made_by[g].iter().map(|r| &facts.recipes[*r]).filter(|r| r.main() == g && !r.at_home && !r.knows.is_empty() && !r.takes.iter().any(|t| left_over(t.0))).collect()
-    });
+    let sacks = facts.goods.iter().filter(|(_, g)| g.plant_food.is_some()).map(|(id, _)| id);
+    let in_works: Vec<&facts::Recipe> = sacks
+        .flat_map(|g| facts.find.made_by[g].iter().map(move |r| (g, &facts.recipes[*r])))
+        .filter(|(g, r)| r.main() == *g && !r.at_home && !r.knows.is_empty() && !r.takes.iter().any(|t| left_over(t.0)))
+        .map(|(_, r)| r)
+        .collect();
     let mut fed_since = None;
     let mut last = Harvest::of_old(facts);
     let mut fed = towns::fed(land, facts, &last, &opening.old_country);

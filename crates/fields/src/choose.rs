@@ -114,9 +114,7 @@ pub struct Verdict {
     pub rows: Option<u16>,
     pub herds: [(u16, f32); BEASTS_KEPT],
     pub pays: u32,
-    pub feeds: [f32; 3],
-    /// Pounds that a tonne of each is worth to him in his town, less the way home and the spreading.
-    pub feeds_worth: [f32; 3],
+    pub feeds: [Dressing; DRESSINGS_KEPT],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
     /// Hours to dig it and spread it.
@@ -166,12 +164,13 @@ pub(crate) struct Eye<'a> {
 struct Gate<'a> {
     tf: &'a TownFarm,
     town: TownId,
-    road: Road,
     /// What a measure leaves after the road, and what the road took.
     sells: Vec<f64>,
     way: Vec<f64>,
     /// Pounds for an hour's worth of each job here.
     hour: [f64; JOBS],
+    /// In the order of [`Lay::dressings`]: what the way and the spreading of a tonne cost, and that with the price.
+    brought: Vec<Option<(f64, f64)>>,
     hay_t: f64,
     corn_t: f64,
 }
@@ -490,7 +489,14 @@ impl Eye<'_> {
         let least = |list: &[(u16, f32)]| list.iter().map(|(k, dry)| costs(*k) / *dry as f64).filter(|p| *p > 0.0).fold(f64::INFINITY, f64::min);
         let or = |p: f64, hours: f64| if p.is_finite() { p } else { hours * wage };
         let (hay_t, corn_t) = (or(least(&lay.rough), 40.0), or(crate::feed::last_of_it(lay, tf, costs), 200.0));
-        Gate { tf, town: id, road, sells, way, hour, hay_t, corn_t }
+        // Only what is really sold there. A price somebody might ask one day feeds no field.
+        let brought = lay.dressings.iter().map(|d| {
+            let price = prices::line(self.look, id, self.look.facts.ware(facts::Ware::Good(d.good)))?.price?.to_f64();
+            let way = (road.tonne as f64 + self.look.given(&SPREAD_HOURS) * hour[OTHER]) * self.look.facts.goods[d.good].weight_t;
+            Some((way, price + way))
+        });
+        let brought = brought.collect();
+        Gate { tf, town: id, sells, way, hour, brought, hay_t, corn_t }
     }
 
     /// What a hectare under a crop brings and costs, before the food it takes.
@@ -587,24 +593,13 @@ impl Eye<'_> {
             }
             worth[j] = adds / (self.patience + self.rules.lost[j] + taken / pool[j]);
         }
-        if let Some((_, pounds)) = self.sack(gate) {
-            let held = soil::holds(self.look)[1];
-            let of_sack: f64 = (0..3).map(|j| worth[j] * held[j]).sum();
-            if of_sack > pounds { worth = worth.map(|w| w * pounds / of_sack); }
+        for (d, brought) in self.f.lay.dressings.iter().zip(&gate.brought).filter(|(d, _)| d.does == Dresses::Feeds) {
+            let Some((_, pounds)) = brought else { continue };
+            let of_sack: f64 = (0..3).map(|j| worth[j] * d.holds[j] as f64).sum();
+            // A sack of phosphate makes no nitrogen cheaper.
+            if of_sack > *pounds { for j in (0..3).filter(|j| d.holds[*j] > 0.0) { worth[j] *= pounds / of_sack; } }
         }
         worth
-    }
-
-    /// A tonne of fertiliser on the field, as [`Self::brought`] says.
-    fn sack(&self, gate: &Gate) -> Option<(f64, f64)> { self.brought(gate, self.f.lay.ids.fertiliser?) }
-    /// What the way and the spreading cost, and that with the price.
-    fn brought(&self, gate: &Gate, good: GoodId) -> Option<(f64, f64)> {
-        let ware = self.look.facts.ware(facts::Ware::Good(good));
-        // Only what is really sold there. A price somebody might ask one day feeds no field.
-        let price = prices::line(self.look, gate.town, ware)?.price?.to_f64();
-        let weight = self.look.facts.goods[good].weight_t;
-        let way = (gate.road.tonne as f64 + self.look.given(&SPREAD_HOURS) * gate.hour[OTHER]) * weight;
-        Some((way, price + way))
     }
 
     /// Everything this market would make of the tract.
@@ -724,7 +719,7 @@ impl Eye<'_> {
     fn graze(&self, gate: &Gate, r: &mut Reckon) {
         let lay = &self.f.lay;
         let p = self.p;
-        let mut dung = soil::holds(self.look)[2];
+        let mut dung = soil::dung(self.look);
         dung[0] *= soil::dung_counts(&self.rules, self.patience);
         let on_fields = tilled(self.ground) > 0.5;
         let dung_t: f64 = if on_fields { (0..3).map(|j| r.food[j] * dung[j]).sum::<f64>() * self.look.given(&DUNG_KEPT) } else { 0.0 };
@@ -1150,55 +1145,68 @@ impl Eye<'_> {
         let sour = 1.0 - self.soil.sweet as f64;
         let gains = r.uses[PLOUGH].gross * g_(&SOUR_COSTS) * sour * sour;
         let lasts = maths::annuity(self.patience, g_(&SOURS_YEARS)) * 0.7;
-        let kiln = lay.ids.lime.and_then(|l| self.brought(gate, l));
+        let kiln_at = lay.dressings.iter().position(|d| d.does == Dresses::Sweetens);
+        let kiln = kiln_at.and_then(|n| gate.brought[n]);
         let lime = kiln.map_or(f64::INFINITY, |(_, pounds)| pounds * g_(&LIME_T) * sour);
         let marl = g_(&MARL_HOURS) * sour * gate.hour[OTHER];
         if gains * lasts > lime.min(marl) {
             if lime <= marl {
-                v.feeds[0] = (g_(&LIME_T) * sour * fields) as f32;
-                // Before he gives more than the marl costs he digs marl.
-                v.feeds_worth[0] = ((gains * lasts).min(marl) / (g_(&LIME_T) * sour) - kiln.map_or(0.0, |k| k.0)).max(0.0) as f32;
+                v.feeds[0] = Dressing {
+                    what: kiln_at.map_or(NONE, |n| n as u16),
+                    tonnes: (g_(&LIME_T) * sour * fields) as f32,
+                    // Before he gives more than the marl costs he digs marl.
+                    worth: ((gains * lasts).min(marl) / (g_(&LIME_T) * sour) - kiln.map_or(0.0, |k| k.0)).max(0.0) as f32,
+                };
             } else {
                 v.marl = 1.0 / g_(&COURSE_YEARS) as f32;
                 v.marl_hours = (g_(&MARL_HOURS) * sour * fields) as f32 * v.marl;
             }
         }
 
-        // Food out of a sack or from the town's stables, a little at a time until a little
-        // more would not pay.
-        let mut holds = soil::holds(self.look);
-        // Dung out of the town's stables is as slow as his own.
-        holds[2][0] *= soil::dung_counts(&self.rules, self.patience);
+        // Food out of sacks or from the town's stables, a little at a time of whatever brings most for its
+        // price, until nothing brings back what it costs. Of a sack that holds only what the field has enough of he buys none.
+        struct Source { what: usize, holds: [f64; 3], way: f64, pounds: f64, dose: f64, spread: f64, gained: f64 }
+        let mut sources: Vec<Source> = Vec::new();
+        for (what, (d, brought)) in lay.dressings.iter().zip(&gate.brought).enumerate().filter(|(_, (d, _))| d.does != Dresses::Sweetens) {
+            let Some((way, pounds)) = *brought else { continue };
+            let mut holds = d.holds.map(|x| x as f64);
+            // Dung out of the town's stables is as slow as his own.
+            if d.does == Dresses::Dungs { holds[0] *= soil::dung_counts(&self.rules, self.patience); }
+            let held: f64 = holds.iter().sum();
+            if held > 0.0 && pounds > 0.0 { sources.push(Source { what, holds, way, pounds, dose: g_(&DOSE_KG) / held, spread: 0.0, gained: 0.0 }); }
+        }
+        if sources.is_empty() { return; }
         let works = self.farm.works(tilled(self.ground));
         let mut pool = self.soil.food.map(|x| x as f64);
-        let sources = [(1, self.sack(gate)), (2, lay.ids.manure.and_then(|k| self.brought(gate, lay.goods[k as usize])))];
-        for (n, source) in sources {
-            let Some((way, pounds)) = source else { continue };
-            let held: f64 = holds[n].iter().sum();
-            if held <= 0.0 { continue; }
-            let dose = g_(&DOSE_KG) / held;
-            let (mut spread, mut gained) = (0.0, 0.0);
-            for _ in 0..12 {
-                let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
-                let mut gain = 0.0;
+        // It ends by itself, for each dose is worth less than the one before. The number only keeps a slip in the facts from going on for ever.
+        for _ in 0..200 {
+            let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
+            let (mut adds, mut taken) = ([0.0; 3], [0.0; 3]);
+            for (c, s) in &r.plan {
+                let c = *c as usize;
+                let b = soil::bears(&self.rules, lay, self.i, works, &soil, c, gate.tf.yields[c] as f64);
+                let tonne: f64 = lay.crops[c].gives.iter().map(|(k, a)| gate.sells[*k as usize] * *a as f64).sum();
                 for j in 0..3 {
-                    let (mut adds, mut taken) = (0.0, 0.0);
-                    for (c, s) in &r.plan {
-                        let c = *c as usize;
-                        let b = soil::bears(&self.rules, lay, self.i, works, &soil, c, gate.tf.yields[c] as f64);
-                        let tonne: f64 = lay.crops[c].gives.iter().map(|(k, a)| gate.sells[*k as usize] * *a as f64).sum();
-                        adds += s * b.more[j] * tonne;
-                        taken += s * (lay.crops[c].npk[j] as f64).max(0.0) * b.tonnes;
-                    }
-                    gain += adds / (self.patience + self.rules.lost[j] + taken / pool[j].max(1.0)) * holds[n][j];
+                    adds[j] += s * b.more[j] * tonne;
+                    taken[j] += s * (lay.crops[c].npk[j] as f64).max(0.0) * b.tonnes;
                 }
-                if gain <= pounds { break; }
-                spread += dose;
-                gained += gain * dose;
-                for j in 0..3 { pool[j] += dose * holds[n][j]; }
             }
-            v.feeds[n] = (spread * fields) as f32;
-            if spread > 0.0 { v.feeds_worth[n] = (gained / spread - way).max(0.0) as f32; }
+            // What one kilogram more of each is worth to him, over the years in which it is there.
+            let worth: [f64; 3] = std::array::from_fn(|j| adds[j] / (self.patience + self.rules.lost[j] + taken[j] / pool[j].max(1.0)));
+            let gain = |s: &Source| (0..3).map(|j| worth[j] * s.holds[j]).sum::<f64>();
+            let sacks = sources.iter().filter(|s| s.spread > 0.0 && lay.dressings[s.what].does == Dresses::Feeds).count();
+            let room = |s: &Source| s.spread > 0.0 || lay.dressings[s.what].does == Dresses::Dungs || sacks < DRESSINGS_KEPT - 2;
+            let best = (0..sources.len()).filter(|n| room(&sources[*n])).map(|n| (gain(&sources[n]) / sources[n].pounds, n)).filter(|b| b.0 > 1.0).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
+            let Some((times, n)) = best else { break };
+            let s = &mut sources[n];
+            s.spread += s.dose;
+            s.gained += times * s.pounds * s.dose;
+            for j in 0..3 { pool[j] += s.dose * s.holds[j]; }
+        }
+        let mut next = 2;
+        for s in sources.iter().filter(|s| s.spread > 0.0) {
+            let slot = if lay.dressings[s.what].does == Dresses::Dungs { 1 } else { next += 1; next - 1 };
+            v.feeds[slot] = Dressing { what: s.what as u16, tonnes: (s.spread * fields) as f32, worth: (s.gained / s.spread - s.way).max(0.0) as f32 };
         }
     }
 

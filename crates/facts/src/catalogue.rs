@@ -4,7 +4,7 @@
 
 pub use crate::load::Lies;
 pub use crate::raw::{
-    BuildKind, Does, Draught, Effect, FarmWork, FieldWork, Fodder, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantShape, Strays, Task, Tells, Travels,
+    BuildKind, Does, Draught, Effect, FarmWork, FieldWork, Fodder, Formed, Grows, Limits, Measure, Medium, Mine, Origin, PlantFood, PlantShape, Strays, Task, Tells, Travels,
     TurnsBy, Upholds, Worked,
 };
 use base::*;
@@ -159,6 +159,8 @@ pub struct Good {
     pub turns: Option<Turns>,
     /// Hay, straw, cake: what it counts for in a manger.
     pub fodder: Option<Fodder>,
+    /// What a field has of it, if it is spread on one.
+    pub plant_food: Option<PlantFood>,
     /// For scrap, rags and old paper: of which stuffs it is what is left, and what share by
     /// weight is picked up. What a thing leaves follows from it (`matter::leavings`).
     pub left_of: Option<(Vec<GoodId>, f64)>,

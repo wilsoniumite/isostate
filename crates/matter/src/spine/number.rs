@@ -262,6 +262,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
             only_pumps: t.only_pumps,
         }),
         fodder: g.fodder,
+        plant_food: g.plant_food,
         left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
         cure: g.cure.as_ref().map(|c| Cure { a_head: c.a_head, by: c.by.as_ref().and_then(|key| Some((*keys.goods.get(key)?, c.by_a_head))), keeps_years: c.keeps_years }),
         tells: g.tells,
@@ -475,7 +476,6 @@ fn helpers(file: &raw::File, keys: &mut Keys, hands: &Hands, all: &Catalogue) ->
                 None => recipes.extend(work_called(at, &h.key, keys, all)),
             }
         }
-        // It helps nowhere if nothing of what it is for is there.
         let of: BTreeSet<RecipeId> = h.of.iter().flat_map(|of| work_called(of, &h.key, keys, all)).collect();
         if !h.of.is_empty() && of.is_empty() { trades.clear(); }
         // Two empty lists mean any work, and that is not what somebody meant who named a

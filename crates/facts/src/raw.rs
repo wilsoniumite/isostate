@@ -579,6 +579,8 @@ pub struct Good {
     pub turns: Option<Turns>,
     /// For hay, straw and cake: what a beast has of it. What people eat too needs no word here (`cost::feed`).
     pub fodder: Option<Fodder>,
+    /// For what is spread on a field so that something grows: what is in it.
+    pub plant_food: Option<PlantFood>,
     /// For what is picked up when other things are worn out: of what, and how much of it.
     pub left_of: Option<LeftOf>,
     /// For what heals, or keeps somebody from falling ill, and is no hour of anybody's.
@@ -597,6 +599,18 @@ pub struct Good {
     /// several goes by the way to it: `"takes.charcoal"`, `"formed.0.grade.1"`.
     pub marks: BTreeMap<String, Mark>,
     pub source: String,
+}
+
+/// A sack for a field. What a farmer pays for it goes by what his ground lacks, so a sack of phosphate is of no use
+/// to whoever is short of nitrogen. One more fertiliser is one more good with this line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct PlantFood {
+    /// Kilograms in one measure that roots can reach, as the element itself: of a hundred kilograms of phosphoric acid
+    /// 44 are phosphorus, of a hundred of potash 83 are potassium.
+    pub nitrogen: f64,
+    pub phosphorus: f64,
+    pub potassium: f64,
 }
 
 /// Scrap, rags, old paper. Whatever is made of these stuffs, however many steps ago, leaves so
