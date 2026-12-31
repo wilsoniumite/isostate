@@ -708,6 +708,15 @@ impl People {
         });
         // The last town of a region stays on the books as long as anybody lives there.
         let Some(next) = next else { return };
+        // Whoever has kin there has them in the next town from now on, for that is where they live; and whoever would go home goes there.
+        for t in self.towns.iter_mut().filter(|t| t.id != town) {
+            for list in [&mut t.kin, &mut t.roots] {
+                let Some(at) = list.iter().position(|k| k.0 == town) else { continue };
+                let (_, n) = list.remove(at);
+                if t.id == next { continue; }
+                match list.iter_mut().find(|k| k.0 == next) { Some(k) => k.1 += n, None => list.push((next, n)) }
+            }
+        }
         let groups = std::mem::take(&mut self.towns[town.index()].groups);
         let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
         self.towns[town.index()].groups = groups;
