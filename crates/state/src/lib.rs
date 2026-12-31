@@ -182,13 +182,13 @@ pub use chores::Pumps;
 
 impl State {
     /// What the government paid out in the last month, for the board. Everybody's part of the rent of the ground is no relief: a lord gets the same.
-    fn spent_a_month(&self) -> Vec<(Why, Coin)> {
+    fn spent_a_month(&self) -> Vec<(Why, ByMonth<Coin>)> {
         let mut all = self.hall.spent.a_month();
-        let shared = Coin::from_f64(self.shared_out / 12.0);
+        let shared: ByMonth<Coin> = ByYear::of(self.shared_out).a_month().kept();
         if shared.is_some() && let Some(relief) = all.iter_mut().find(|l| l.0 == Why::Relief) {
             relief.1 = (relief.1 - shared).at_least_none();
             all.push((Why::Dividend, shared));
-            all.retain(|l| l.1.to_f64() >= 0.01);
+            all.retain(|l| l.1.to_f64().0 >= 0.01);
         }
         all
     }

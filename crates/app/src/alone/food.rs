@@ -260,7 +260,7 @@ fn stalls(world: &World, facts: &facts::Catalogue, food: &[f64]) -> String {
             heads += n;
             if g.hungry_months > 0.0 { hungry += n; }
         }
-        let a_head = |a: Amount, g: GoodId| a.to_f64() * food[g.index()] * 12.0 / heads.max(1.0);
+        let a_head = |a: ByMonth<Amount>, g: GoodId| a.a_year().0 * food[g.index()] / heads.max(1.0);
         let mut rows: Vec<(f64, String)> = facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.serves.iter().any(|s| Some(s.0) == want)).filter_map(|(g, x)| {
             let l = &world.board().wares[(t, facts.ware(Ware::Good(g)))];
             let p = l.price?.to_f64() / food[g.index()];

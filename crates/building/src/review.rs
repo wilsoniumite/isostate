@@ -112,7 +112,7 @@ impl Project {
 
     /// So many times what was meant to be laid by for it a year, if that is more.
     pub(crate) fn sets_aside(&mut self, times: f64) {
-        if times > 1.0 && times.is_finite() { self.plan.a_year = Coin::from_f64(self.plan.a_year.to_f64() * times).max(self.plan.a_year); }
+        if times > 1.0 && times.is_finite() { self.plan.a_year = (self.plan.a_year.to_f64() * times).kept().max(self.plan.a_year); }
     }
 
     /// Somebody who has a say wants it stopped, or taken up again, or given up. What they

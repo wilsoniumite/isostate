@@ -13,23 +13,23 @@ use board::{Look, WareLine};
 
 /// Prices, each lower than the one before, and how many measures a month would be bought at each.
 #[derive(Clone, Debug, Default, PartialEq)]
-pub struct Curve(pub Vec<(f64, f64)>);
+pub struct Curve(pub Vec<(f64, ByMonth<f64>)>);
 
 impl Curve {
-    /// Measures a month at a price. Between two steps on a straight line; nothing above the first
+    /// Measures at a price. Between two steps on a straight line; nothing above the first
     /// step, and below the last no more than there.
-    pub fn at(&self, price: f64) -> f64 {
-        let Some(n) = self.0.iter().position(|s| s.0 <= price) else { return self.0.last().map_or(0.0, |s| s.1) };
-        if n == 0 { return if self.0[0].0 >= price { self.0[0].1 } else { 0.0 }; }
+    pub fn at(&self, price: f64) -> ByMonth<f64> {
+        let Some(n) = self.0.iter().position(|s| s.0 <= price) else { return self.0.last().map_or(ByMonth::NONE, |s| s.1) };
+        if n == 0 { return if self.0[0].0 >= price { self.0[0].1 } else { ByMonth::NONE }; }
         let ((dear, few), (cheap, many)) = (self.0[n - 1], self.0[n]);
-        maths::lerp(few, many, ((dear - price) / (dear - cheap).max(1e-12)).clamp(0.0, 1.0))
+        ByMonth::of(maths::lerp(few.0, many.0, ((dear - price) / (dear - cheap).max(1e-12)).clamp(0.0, 1.0)))
     }
     /// The step at which most coin comes in.
-    pub fn best(&self) -> (f64, f64) { self.0.iter().copied().fold((0.0, 0.0), |best, s| if s.0 * s.1 > best.0 * best.1 { s } else { best }) }
-    pub fn coin(&self) -> f64 { let (price, month) = self.best(); price * month }
+    pub fn best(&self) -> (f64, ByMonth<f64>) { self.0.iter().copied().fold((0.0, ByMonth::NONE), |best, s| if s.0 * s.1 > best.0 * best.1 { s } else { best }) }
+    pub fn coin(&self) -> ByMonth<f64> { let (price, month) = self.best(); price * month }
 }
 
-/// Measures a month that another maker could sell, for years, because they were lacking, at the price at which the board counts them.
+/// How much another maker could sell, for years, because they were lacking, at the price at which the board counts them.
 ///
 /// What is eaten or used up is wanted again every week. What lasts is wanted once: somebody
 /// who waits for fifteen looms asks for the same fifteen every week, and an order that was
@@ -45,7 +45,7 @@ impl Curve {
 /// again as above: when that part counted everywhere, homes in an old country had a hundredth less in every one of twelve years. Without that nothing could begin that has to begin large: on new land nine hundred tonnes of
 /// cast iron a month were asked for in vain, by some at thirty times what it costs to make, and in a hundred and sixty-eight years nobody built the smallest furnace, for he reckoned with five tonnes. So there was no
 /// steam engine either, no rail and no current.
-pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> f64 {
+pub fn lacking(look: &Look, line: &WareLine, good: GoodId) -> ByMonth<f64> {
     // What merchants would carry off is wanted in another town, and is counted there.
     let once = line.once_a_year(line.lacking_here());
     let needed = line.needed_for_years();
@@ -72,23 +72,23 @@ fn lasts(look: &Look, good: GoodId) -> Option<f64> {
 pub fn without(look: &Look, line: &WareLine, good: GoodId) -> Option<Curve> { asked(line, lacking(look, line, good)) }
 
 /// The same, if there are so many of them.
-pub fn asked(line: &WareLine, much: f64) -> Option<Curve> {
+pub fn asked(line: &WareLine, much: ByMonth<f64>) -> Option<Curve> {
     let (at, most) = (line.short_at.map(Price::to_f64), line.keenest());
     let (Some(least), Some(most)) = (at.or(most), most.or(at)) else { return None };
-    (much > 0.0).then(|| Curve(falls(least, most).map(|p| (p, much * line.would_buy(p))).to_vec()))
+    much.is_some().then(|| Curve(falls(least, most).map(|p| (p, much * line.would_buy(p))).to_vec()))
 }
 
 /// Four prices from the highest down to the least, each by the same ratio below the last.
 fn falls(least: f64, most: f64) -> [f64; 4] { std::array::from_fn(|n| most.max(least) * maths::pow((least / most.max(least)).max(1e-9), n as f64 / 3.0)) }
 
-/// One good in one town, for whoever thinks of bringing some there or of taking some away. Amounts by the month.
+/// One good in one town, for whoever thinks of bringing some there or of taking some away.
 #[derive(Clone, Debug, Default)]
 pub struct Market {
     /// What one goes for. Nought where nobody has any.
     pub price: f64,
     /// Bought to be used there, and brought to be sold.
-    pub used: f64,
-    pub comes: f64,
+    pub used: ByMonth<f64>,
+    pub comes: ByMonth<f64>,
     /// Those who would have it and have none.
     pub without: Vec<Curve>,
     bends: f64,
@@ -96,28 +96,28 @@ pub struct Market {
 }
 
 impl Market {
-    pub fn new(look: &Look, price: f64, used: f64, comes: f64, without: Vec<Curve>) -> Market { Market { price, used, comes, without, bends: look.given(&BENDS), others: look.given(&OTHERS_BEND) } }
+    pub fn new(look: &Look, price: f64, used: ByMonth<f64>, comes: ByMonth<f64>, without: Vec<Curve>) -> Market { Market { price, used, comes, without, bends: look.given(&BENDS), others: look.given(&OTHERS_BEND) } }
 
     /// As it stands on the board. None where the town has no such line.
     pub fn at(look: &Look, town: TownId, good: GoodId) -> Option<Market> {
         if town.index() >= look.board.wares.rows() { return None; }
         let line = &look.board.wares[(town, look.facts.ware(facts::Ware::Good(good)))];
         let price = line.went_for().or(line.next).map_or(0.0, Price::to_f64);
-        Some(Market::new(look, price, (line.sold - line.went).to_f64().max(0.0), line.sold.to_f64().max(0.0), without(look, line, good).into_iter().collect()))
+        Some(Market::new(look, price, (line.sold - line.went).to_f64().at_least_none(), line.sold.to_f64().at_least_none(), without(look, line, good).into_iter().collect()))
     }
 
-    /// Measures a month that would be bought of somebody new if one cost so much: more is bought because it is cheaper, others bring less, and those who had none take theirs.
-    pub fn room(&self, at: f64) -> f64 {
+    /// How much would be bought of somebody new if one cost so much: more is bought because it is cheaper, others bring less, and those who had none take theirs.
+    pub fn room(&self, at: f64) -> ByMonth<f64> {
         let at = at.max(1e-9);
-        let here = if self.price > 0.0 && at < self.price { self.used * maths::pow(at / self.price, -self.bends) - self.used * maths::pow(at / self.price, self.others) } else { 0.0 };
-        here + self.without.iter().map(|c| c.at(at)).sum::<f64>()
+        let here = if self.price > 0.0 && at < self.price { self.used * maths::pow(at / self.price, -self.bends) - self.used * maths::pow(at / self.price, self.others) } else { ByMonth::NONE };
+        here + self.without.iter().map(|c| c.at(at)).sum()
     }
 
     /// The most that anybody would give for one.
     pub fn best(&self) -> f64 { self.without.iter().filter_map(|c| c.0.first()).map(|s| s.0).fold(self.price, f64::max) }
 
     /// What one would fetch if somebody came with so many more of them each month.
-    pub fn fetches(&self, more: f64) -> f64 {
+    pub fn fetches(&self, more: ByMonth<f64>) -> f64 {
         let best = self.best();
         if best <= 0.0 || self.room(best) >= more { return best; }
         let (mut lo, mut hi) = (0.0, best);
@@ -128,16 +128,16 @@ impl Market {
         lo
     }
 
-    /// Measures a month that somebody could carry off from here if he paid so much for one: whoever makes it makes more, and those who use it here use less.
-    pub fn spares(&self, at: f64) -> f64 {
-        if self.price <= 0.0 || at <= self.price { return 0.0; }
+    /// How much somebody could carry off from here if he paid so much for one: whoever makes it makes more, and those who use it here use less.
+    pub fn spares(&self, at: f64) -> ByMonth<f64> {
+        if self.price <= 0.0 || at <= self.price { return ByMonth::NONE; }
         let by = at / self.price;
         self.comes.max(self.used) * (maths::pow(by, self.others) - 1.0) + self.used * (1.0 - maths::pow(by, -self.bends))
     }
 
     /// By what the price goes up for somebody who wants so many more of them each month than are bought now.
-    pub fn dearer(&self, more: f64) -> f64 {
-        if self.price <= 0.0 || more <= 0.0 || self.comes.max(self.used) <= 0.0 { return 1.0; }
+    pub fn dearer(&self, more: ByMonth<f64>) -> f64 {
+        if self.price <= 0.0 || !more.is_some() || !self.comes.max(self.used).is_some() { return 1.0; }
         let (mut lo, mut hi) = (1.0f64, 1.0e4f64);
         if self.spares(self.price * hi) < more { return hi; }
         for _ in 0..24 {

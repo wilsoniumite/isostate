@@ -409,7 +409,7 @@ fn notes_go_round() -> Result<String, String> {
     let mut deals: Vec<DealId> = Vec::new();
     // Everybody has a purse in two towns and owes something to the next one every few days, and many fetch it from their bank.
     for (n, ((from, from_purse), (to, to_purse))) in people.iter().zip(people.iter().cycle().skip(1)).enumerate() {
-        let terms = Terms::Dues { a_month: Coin((40 + 9 * n as i64) * ONE + 1), why: Why::Relief };
+        let terms = Terms::Dues { a_month: ByMonth::of(Coin((40 + 9 * n as i64) * ONE + 1)), why: Why::Relief };
         b.act(BookAct::Agree(Deal { key: Key(n as u64), from: *from, from_purse: *from_purse, to: *to, to_purse: *to_purse, terms, since: day(0), until: None, every: 5 + n as i32 % 3, behind: Coin::NONE, missed: 0, ended: None }), day(0));
     }
     for round in 1..=ROUNDS {
@@ -474,7 +474,7 @@ fn fields_let_again() -> Result<String, String> {
     let farms = Party::Farms(TownId(0));
     let pays = b.open_purse(farms, TownId(0));
     let lords: Vec<(Party, PurseId)> = (0..5u32).map(|n| (Party::Group(GroupId(n)), b.open_purse(Party::Group(GroupId(n)), TownId(0)))).collect();
-    let new = |(to, to_purse): (Party, PurseId), m2: i64, a_m2: f64, today: Day, days: i32| Deal { key: Key(today.0 as u64), from: farms, from_purse: pays, to, to_purse, terms: Terms::Lease { what: Leased::Farm { tract: TractId(0), m2 }, a_month: Coin::from_f64(m2 as f64 * a_m2) }, since: today, until: Some(today + days), every: 91, behind: Coin::NONE, missed: 0, ended: None };
+    let new = |(to, to_purse): (Party, PurseId), m2: i64, a_m2: f64, today: Day, days: i32| Deal { key: Key(today.0 as u64), from: farms, from_purse: pays, to, to_purse, terms: Terms::Lease { what: Leased::Farm { tract: TractId(0), m2 }, a_month: ByMonth::of(m2 as f64 * a_m2).kept() }, since: today, until: Some(today + days), every: 91, behind: Coin::NONE, missed: 0, ended: None };
     for (n, l) in lords.iter().enumerate() { b.act(BookAct::Agree(new(*l, 1_000_000 * (n as i64 + 1), 1e-5, Day(0), 900 + 400 * n as i32)), Day(0)); }
     let all = |b: &Books| -> Vec<(DealId, Party, i64, Option<Day>)> { b.owes(farms).into_iter().filter_map(|id| match b.deal(id).terms { Terms::Lease { what: Leased::Farm { m2, .. }, .. } => Some((id, b.deal(id).to, m2, b.deal(id).until)), _ => None }).collect() };
     let whole: i64 = all(&b).iter().map(|l| l.2).sum();
@@ -484,13 +484,13 @@ fn fields_let_again() -> Result<String, String> {
         // In some years the farms have coin and in others none.
         if d / 1000 % 2 == 0 && d % 30 == 0 { b.act(BookAct::Coin { purse: pays, coin: Coin(200 * ONE) }, today); }
         for deal in b.fall_due(today).into_iter().map(|k| b.deal(k.deal)) {
-            if let Terms::Lease { a_month, .. } = deal.terms && deal.behind.0 > a_month.0 * RENT_STANDS { return Err(format!("on day {d} {:.2} pounds are behind on a rent of {:.2} a month", deal.behind.to_f64(), a_month.to_f64())); }
+            if let Terms::Lease { a_month, .. } = deal.terms && deal.behind.0 > a_month.0.0 * RENT_STANDS { return Err(format!("on day {d} {:.2} pounds are behind on a rent of {:.2} a month", deal.behind.to_f64(), a_month.to_f64().0)); }
         }
         let of = |b: &Books, lord: Party| { let mut his: Vec<_> = all(b).into_iter().filter(|l| l.1 == lord).collect(); his.sort_by_key(|l| (l.3, l.0)); his };
         for lord in lords.iter().filter(|_| d % 7 == 0) {
             let Some((id, _, m2, Some(until))) = of(&b, lord.0).first().copied().filter(|l| l.3.is_some_and(|u| u - today < 120)) else { continue };
             if until - today < 14 {
-                b.act(BookAct::Fields { deal: id, m2: 0, a_month: Coin::NONE, until: Some(today + 365) }, today);
+                b.act(BookAct::Fields { deal: id, m2: 0, a_month: ByMonth::NONE, until: Some(today + 365) }, today);
                 continue;
             }
             // As on a market with several prices: in two lots, and not all of it.
@@ -499,8 +499,8 @@ fn fields_let_again() -> Result<String, String> {
         let lord = lords[luck.why("who").below(5) as usize];
         let his = of(&b, lord.0);
         if luck.why("sells").below(300) == 0 && let (Some((id, _, m2, _)), Some(other)) = (his.last().copied(), lords.iter().find(|l| l.0 != lord.0)) {
-            let rent = match b.deal(id).terms { Terms::Lease { a_month, .. } => a_month, _ => Coin::NONE };
-            b.act(BookAct::Fields { deal: id, m2: -(m2 / 10), a_month: Coin(-(rent.0 / 10)), until: None }, today);
+            let rent = match b.deal(id).terms { Terms::Lease { a_month, .. } => a_month, _ => ByMonth::NONE };
+            b.act(BookAct::Fields { deal: id, m2: -(m2 / 10), a_month: ByMonth::of(Coin(-(rent.0.0 / 10))), until: None }, today);
             b.act(BookAct::Agree(new(*other, m2 / 10, 1e-5, today, 3000)), today);
         } else if d % 9000 == 0 && let Some(other) = lords.iter().find(|l| l.0 != lord.0) {
             // He leaves everything to another, and somebody new comes to land.
@@ -599,7 +599,7 @@ fn over_and_gone() -> Result<String, String> {
     // One without a penny ends who owes two landlords rent, and a neighbour more than that, and whose two customers have still to pay. The landlords come first, and each has one of the two.
     let mut b = Books::new(facts);
     let purse: Vec<PurseId> = (0..6u32).map(|n| b.open_purse(house(n), TownId(0))).collect();
-    let rent = |a_month: Coin| Terms::Lease { what: world::books::Leased::Rooms { street: StreetId(0), rooms: 1 }, a_month };
+    let rent = |a_month: Coin| Terms::Lease { what: world::books::Leased::Rooms { street: StreetId(0), rooms: 1 }, a_month: ByMonth::of(a_month) };
     let bill = |owed: Coin| Terms::Trust { owed, good: GoodId(0), backs: Vec::new() };
     for (n, terms) in [(1, rent(Coin(15 * ONE))), (2, rent(Coin(15 * ONE))), (3, bill(Coin(100 * ONE)))] { b.act(BookAct::Agree(deal(n, house(0), purse[0], house(n as u32), purse[n as usize], terms, None)), Day(0)); }
     for n in [4, 5] { b.act(BookAct::Agree(deal(n, house(n as u32), purse[n as usize], house(0), purse[0], bill(Coin(20 * ONE)), Some(Day(300)))), Day(0)); }
@@ -1084,7 +1084,7 @@ fn on_trust() -> Result<String, String> {
     if fetched == 0 || freight <= 0.0 { return Err(format!("{} orders are under way, {fetched} times something was bought for a works in another town, and {freight:.2} pounds were paid for the way", world.board().orders.len())); }
     let books = world.books();
     let new = books.deals().filter(|(_, d)| matches!(d.terms, Terms::Trust { .. }) && d.since > day).count();
-    let paid = world.board().paid.iter().filter(|p| p.why == world::books::Why::OnTrust).map(|p| p.coin.to_f64()).sum::<f64>();
+    let paid = world.board().paid.iter().filter(|p| p.why == world::books::Why::OnTrust).map(|p| p.coin.to_f64().0).sum::<f64>();
     let lets = world.board().trust.iter().filter(|l| l.1.lets.is_some()).count();
     if new == 0 { return Err("nobody had anything on trust".to_string()); }
     if paid <= 0.0 { return Err("nobody paid what he had on trust".to_string()); }
@@ -1145,7 +1145,7 @@ fn masters() -> Result<String, String> {
     if first[1] < 0.8 * first[0] { return Err(format!("in {:.0} of {:.0} small shops somebody sits whose own they are", first[1], first[0])); }
     live(&mut world, DAYS, &setup)?;
     let last = small(&world);
-    let home = world.board().paid.iter().filter(|p| p.why == world::books::Why::OwnShop).map(|p| p.coin.to_f64()).sum::<f64>();
+    let home = world.board().paid.iter().filter(|p| p.why == world::books::Why::OwnShop).map(|p| p.coin.to_f64().0).sum::<f64>();
     if home <= 0.0 { return Err("no master took anything home".to_string()); }
     if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
     // Closed by hand they open again by hand, and those very ones: they have no ground by which they could be found, only their town and what they do. Where a town
@@ -1207,7 +1207,7 @@ fn a_heap() -> Result<String, String> {
     let facts = world.facts().clone();
     let good = facts.good("rye").ok_or("nobody knows rye")?;
     let (town, name) = world.board().towns_alive().max_by_key(|t| t.1.everybody()).map(|t| (t.0, t.1.name.clone())).ok_or("there is no town")?;
-    let sent = |w: &World| w.board().flows.iter().filter(|f| f.good == good && f.from == town).map(|f| f.a_month.to_f64()).sum::<f64>();
+    let sent = |w: &World| w.board().flows.iter().filter(|f| f.good == good && f.from == town).map(|f| f.a_month.to_f64().0).sum::<f64>();
     let edit = Edit { day: world.today() + 1, what: EditWhat::GiveGoods { town, good, amount: Amount::from_f64(5000.0) }, off: false };
     world.day(&[edit]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
     let mut most: f64 = 0.0;
@@ -1398,9 +1398,9 @@ fn homes() -> Result<String, String> {
     of_every_year(&world)?;
     let on_lease = let_once(&world)?;
     let lines: Vec<&board::LivingLine> = world.board().living.rows().iter().filter(|l| l.ages.iter().flatten().any(|n| *n > 0)).collect();
-    let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n] as f64).sum::<f64>();
+    let turn = |n: usize| lines.iter().map(|l| l.in_a_year[n].to_f64().0).sum::<f64>();
     let (born, died, wed) = (turn(0), turn(1), turn(8));
-    let of: f64 = lines.iter().flat_map(|l| l.dead_of).map(f64::from).sum();
+    let of: f64 = lines.iter().flat_map(|l| l.dead_of).map(|n| n.to_f64().0).sum();
     if born <= 0.0 || died <= 0.0 || wed <= 0.0 { return Err(format!("in a year {born:.0} are born, {died:.0} die and {wed:.0} couples set up a home")); }
     if (of - died).abs() > 0.001 * died + 1.0 { return Err(format!("{died:.0} died, and of the causes {of:.0}")); }
     // A town adds up its people once a week, so the two are a few births and deaths apart.
@@ -1410,7 +1410,7 @@ fn homes() -> Result<String, String> {
     if let Some((id, g)) = world.board().groups.iter().find(|(_, g)| g.ages.iter().sum::<u32>() != g.women + g.men) { return Err(format!("group {} has {} grown people, and by age it has {}", id.0, g.women + g.men, g.ages.iter().sum::<u32>())); }
     if (on_lines - in_groups).abs() > 0.01 * in_groups { return Err(format!("the towns count {on_lines:.0} people, and there are {in_groups:.0}")); }
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
-    let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
+    let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n].is_some())).count();
     Ok(format!("{measure}; in a year {wed:.0} couples, {born:.0} births, and {died:.0} deaths of {causes} causes; at the most {:.0} in 100 of a town's fields are on lease", 100.0 * on_lease))
 }
 
@@ -1699,7 +1699,7 @@ fn later() -> Result<String, String> {
     let laid = world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && !setup.facts.way_kinds[l.kind].worn && matches!(setup.facts.way_kinds[l.kind].medium, facts::Medium::Road | facts::Medium::Rail | facts::Medium::Canal)).count();
     let ideas = known(&world);
     // The plan has reckoned with the hours that people then work, and with those who have stopped working.
-    let hours = |world: &World| { let towns: Vec<f64> = world.board().towns_alive().map(|(t, _)| cost::year_on(&setup.givens, world.board(), t).all()).collect(); towns.iter().sum::<f64>() / towns.len().max(1) as f64 };
+    let hours = |world: &World| { let towns: Vec<f64> = world.board().towns_alive().map(|(t, _)| cost::year_on(&setup.givens, world.board(), t).all().0).collect(); towns.iter().sum::<f64>() / towns.len().max(1) as f64 };
     let of = |world: &World, all: bool| world.board().groups_alive().filter(|(_, g)| all || g.lives_on == board::LivesOn::Savings).map(|(_, g)| (g.women + g.men + g.children) as f64).sum::<f64>();
     let (first, rest) = (hours(&world), of(&world, false) / of(&world, true).max(1.0));
     if rest < 0.01 { return Err(format!("{:.2} in 100 people of {YEAR} are at rest", 100.0 * rest)); }
@@ -1941,7 +1941,7 @@ fn own_roofs() -> Result<String, String> {
     let line = &board.towns[town];
     let out: u32 = board.villages.iter().filter(|(_, v)| v.stands() && v.town == Some(town)).map(|(_, v)| v.people + v.on_farms + v.roofless).sum();
     if (line.people + out).abs_diff(all) > all / 8 + 50 { return Err(format!("{} live in the town and {out} in its country, and there are {all}", line.people)); }
-    let died: f32 = board.living[town].dead_of[board::DIES_OF.iter().position(|d| *d == "no_roof").ok_or("nobody can die of that")?];
+    let died = board.living[town].dead_of[board::DIES_OF.iter().position(|d| *d == "no_roof").ok_or("nobody can die of that")?];
     Ok(format!("{at_first:.0} people had no roof in April and {at_last:.0} in July; {} houses put up by hand; {died:.0} died of the want of one", after - before))
 }
 
@@ -2042,7 +2042,7 @@ fn a_tram() -> Result<String, String> {
     }
     let link = lies.ok_or("no rails lie in any street")?;
     live(&mut world, 45, &setup)?;
-    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km);
+    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km.0);
     let l = &world.ways().links[link];
     let rides = l.people[0] + l.people[1];
     if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
@@ -2148,8 +2148,8 @@ fn a_law_needs_somebody() -> Result<String, String> {
     let (mut with, mut without) = (0, Vec::new());
     for (id, l) in setup.facts.laws.iter() {
         let line = &world.board().laws[id];
-        if line.would.iter().flatten().chain(&line.moves).any(|x| !x.is_finite()) { return Err(format!("the sum of the law {} is no number", l.name)); }
-        if line.moves.iter().any(|m| *m > 0.0) { with += 1 } else { without.push(l.name.as_str()) }
+        if line.would.iter().flatten().chain(&line.moves).any(|x| !x.0.is_finite()) { return Err(format!("the sum of the law {} is no number", l.name)); }
+        if line.moves.iter().any(|m| m.is_some()) { with += 1 } else { without.push(l.name.as_str()) }
     }
     if with < setup.facts.laws.len() / 2 { return Err(format!("only {with} questions of law have a sum; none have {}", without.join(", "))); }
 
@@ -2235,7 +2235,7 @@ fn old_waters() -> Result<String, String> {
     let wells = board.wells.as_ref().ok_or("nobody has looked for wells")?.len();
     if wells == 0 && !villages.is_empty() { return Err(format!("{} old villages, and none has a well", villages.len())); }
     let fish = setup.facts.good("fish").map(|g| setup.facts.ware(facts::Ware::Good(g))).ok_or("there is no fish")?;
-    let sold: Vec<(TownId, f64)> = board.towns_alive().map(|(t, _)| (t, &board.wares[(t, fish)])).filter(|l| l.1.going.is_some()).map(|(t, l)| (t, l.sold.to_f64())).filter(|l| l.1 > 0.0).collect();
+    let sold: Vec<(TownId, f64)> = board.towns_alive().map(|(t, _)| (t, &board.wares[(t, fish)])).filter(|l| l.1.going.is_some()).map(|(t, l)| (t, l.sold.to_f64().0)).filter(|l| l.1 > 0.0).collect();
     if sold.is_empty() { return Err("no fish is sold in any town".to_string()); }
     Ok(format!("{dry:.0} ha drained and {wet:.0} watered; {wells} wells for {} villages; {:.0} t of fish sold in a month in {} towns", villages.len(), sold.iter().map(|s| s.1).sum::<f64>(), sold.len()))
 }

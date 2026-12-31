@@ -2,7 +2,6 @@
 //! its price taken apart, the ways of making it that are known here and what it would cost
 //! by each, and what it is made from and goes into, one step at a time.
 
-use super::goods::MONTHS;
 use super::timeline::{Wanted, graph, since};
 use super::{Ctx, cards, pictured, tips};
 use crate::act::Act;
@@ -65,7 +64,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
         let mut here = 0.0;
         for o in &w.makes {
             let Some(r) = f.recipes.get(o.recipe) else { continue };
-            let a_year = f64::from(o.a_month) * MONTHS;
+            let a_year = o.a_month.a_year().0;
             if r.main() == good { here += a_year; *ways.entry(o.recipe).or_default() += a_year; }
             if let Some((_, n)) = r.takes.iter().find(|x| x.0 == good) { *into.entry(r.main()).or_default() += a_year / r.makes[0].1.max(1e-9) * n; }
         }
@@ -149,8 +148,8 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
     // Matter stays: some of it was a ruin, a rag or an old kettle.
     let m = &c.board().matter;
     if let Some(old) = m.old.get(good.index()).filter(|x| **x >= 0.001) {
-        let [year, ever] = m.won.get(good.index()).copied().unwrap_or_default();
-        let about = tip("world.old_share").part("world.won_back", f64::from(year), Unit::OfGoodAYear).part("world.won_ever", f64::from(ever), Unit::OfGood);
+        let (year, ever) = m.won.get(good.index()).copied().unwrap_or_default();
+        let about = tip("world.old_share").part("world.won_back", year.to_f64().0, Unit::OfGoodAYear).part("world.won_ever", f64::from(ever), Unit::OfGood);
         out.push(pair(term(c.w("world.old_share"), TextLook::Body, about), El::Text { text: c.num(f64::from(*old), Unit::Share), look: TextLook::Number }));
     }
     let list: Vec<views::ViewId> = (0..views::views().len()).map(|n| views::ViewId(n as u16)).filter(|v| v.view().fold == Fold::Good).take(3).collect();

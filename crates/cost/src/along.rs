@@ -17,7 +17,7 @@ use serde::{Deserialize, Serialize};
 
 /// Pounds a year.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Along { pub land: f64, pub trade: f64 }
+pub struct Along { pub land: ByYear<f64>, pub trade: ByYear<f64> }
 
 /// Everything that comes off fields and beasts.
 fn grown(look: &Look) -> Vec<GoodId> {
@@ -48,13 +48,13 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
     // month of droves the farmers of a town would have put six thousand pounds a year into a canal.
     let both = [town.min(other), town.max(other)];
     let from = look.board.goes_between.partition_point(|g| g.towns < both);
-    let goes: Vec<(GoodId, bool, f64)> = look.board.goes_between[from..]
+    let goes: Vec<(GoodId, bool, ByYear<f64>)> = look.board.goes_between[from..]
         .iter()
         .take_while(|g| g.towns == both)
-        .map(|g| (g.good, paid(g.good).is_none_or(|(low, high)| low <= high), g.tonnes.max(0.0) as f64))
+        .map(|g| (g.good, paid(g.good).is_none_or(|(low, high)| low <= high), g.tonnes.at_least_none().to_f64()))
         .collect();
-    let does = |good: GoodId| goes.binary_search_by_key(&good, |g| g.0).ok().map(|at| goes[at]).filter(|g| g.2 > 0.0);
-    let mut land = 0.0;
+    let does = |good: GoodId| goes.binary_search_by_key(&good, |g| g.0).ok().map(|at| goes[at]).filter(|g| g.2.is_some());
+    let mut land = ByYear::NONE;
     for g in grown(look) {
         let each = look.facts.goods[g].weight_t;
         if each <= 0.0 { continue; }
@@ -64,7 +64,7 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
         let gap = (high - low) / each;
         // The price moves on the smaller market by most of what is saved, and hardly on the larger.
         let (own, theirs) = (here.use_usual.to_f64(), there.use_usual.to_f64());
-        if own + theirs <= 0.0 { continue; }
+        if !(own + theirs).is_some() { continue; }
         let share = theirs / (own + theirs);
         let pays = (gains.was - gains.tonne).max(0.0);
         let went = does(g);
@@ -77,12 +77,12 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
             0.0
         };
         // What is sold here in a year: in twelve usual months, and what is sent there.
-        let sold = own * each * 12.0 + went.filter(|w| w.1).map_or(0.0, |w| w.2);
+        let sold = (own * each).a_year() + went.filter(|w| w.1).map_or(ByYear::NONE, |w| w.2);
         land += dearer * share * sold;
     }
-    let all: f64 = goes.iter().map(|g| g.2).sum();
+    let all: ByYear<f64> = goes.iter().map(|g| g.2).sum();
     // Half of a load is the merchant's at one end, and half is the other's.
-    Along { land: land.max(0.0), trade: all * gains.tonne * look.given(&MERCHANTS_KEEP) / 2.0 }
+    Along { land: land.at_least_none(), trade: all * gains.tonne * look.given(&MERCHANTS_KEEP) / 2.0 }
 }
 
 /// Who holds the fields of a town: families their own, and those who own the great farm their share of
@@ -116,8 +116,8 @@ impl Ground {
 /// The most that somebody puts into a venture for whose sake he gains so much a year beside his share:
 /// so much that both together are what he asks for waiting. What it earns by itself he gets as
 /// anybody does.
-pub fn would_put_in(a_year: f64, earns: f64, asks: f64) -> f64 {
-    if a_year <= 0.0 { return 0.0; }
+pub fn would_put_in(a_year: ByYear<f64>, earns: f64, asks: f64) -> f64 {
+    if !a_year.is_some() { return 0.0; }
     // A share that brings nothing is lost by and by, and not in one year.
-    a_year / (asks - earns.max(0.0)).max(asks * 0.05)
+    a_year.0 / (asks - earns.max(0.0)).max(asks * 0.05)
 }

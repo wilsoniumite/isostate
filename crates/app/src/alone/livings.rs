@@ -204,9 +204,9 @@ fn holds(world: &World) {
         for (id, g) in board.groups_in(t) {
             if g.lives_on != LivesOn::Land { continue; }
             let (homes, h) = ((g.women + g.men) as f64 / 2.0, board.holds(id));
-            let (ha, owned, brings) = h.map_or((0.0, 0.0, 0.0), |h| (h.ha as f64, h.owned as f64, h.brings as f64));
+            let (ha, owned, brings) = h.map_or((0.0, 0.0, 0.0), |h| (h.ha as f64, h.owned as f64, h.brings.to_f64().0));
             let heads = (g.women + g.men + g.children) as f64;
-            for (a, b) in rows[g.trade.is_some() as usize].iter_mut().zip([homes, ha, owned, brings, g.income.iter().map(|x| *x as f64).sum::<f64>() * heads]) { *a += b; }
+            for (a, b) in rows[g.trade.is_some() as usize].iter_mut().zip([homes, ha, owned, brings, g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads]) { *a += b; }
             homes_by.push((ha / homes.max(0.1), homes, owned / homes.max(0.1)));
         }
         let great = of("farmed_ha") - of("small.ha");
@@ -252,12 +252,12 @@ fn pairs(world: &World) {
         let of = |k: &str| has.get(k).copied().unwrap_or(0.0);
         let heads = (g.women + g.men + g.children) as f64;
         let hold = board.holds(id);
-        let pays: f64 = books.owes(Party::Group(id)).into_iter().map(|d| books.deal(d)).filter(|d| matches!(d.terms, books::Terms::Lease { what: books::Leased::Farm { .. }, .. })).map(|d| d.a_year()).sum();
+        let pays: f64 = books.owes(Party::Group(id)).into_iter().map(|d| books.deal(d)).filter(|d| matches!(d.terms, books::Terms::Lease { what: books::Leased::Farm { .. }, .. })).map(|d| d.a_year().0).sum();
         let age = (year - g.born as i32 - 5) / 10 * 10;
         for key in [(world::livings::living(g.lives_on, g.trade), age), (world::livings::living(g.lives_on, g.trade), 999)] {
             let row = rows.entry(key).or_default();
-            let i = g.income.map(|x| x as f64 * heads);
-            for (a, b) in row.iter_mut().zip([(g.women + g.men) as f64 / 2.0, g.children as f64, i[0], i[1], i[2] + i[3], i[4], hold.map_or(0.0, |h| h.brings as f64), pays, hold.map_or(0.0, |h| h.ha as f64), of("own.hours"), of("hours.own") + of("hours.other"), of("bench.hours") / books::WORKING_DAYS as f64, of("own.idle"), of("life") * heads, heads, g.coin.to_f64()]) { *a += b; }
+            let i = g.income.map(|x| x.to_f64().0 * heads);
+            for (a, b) in row.iter_mut().zip([(g.women + g.men) as f64 / 2.0, g.children as f64, i[0], i[1], i[2] + i[3], i[4], hold.map_or(0.0, |h| h.brings.to_f64().0), pays, hold.map_or(0.0, |h| h.ha as f64), of("own.hours"), of("hours.own") + of("hours.other"), of("bench.hours") / books::WORKING_DAYS as f64, of("own.idle"), of("life") * heads, heads, g.coin.to_f64()]) { *a += b; }
         }
     }
     println!("  each pair of grown people: living and age, pairs | children | pounds a year: wages, sold and grown, rents and shares, relief | of what is grown on its ground, rent for that | ha | hours a working day: own ground, hire, bench, idle | how well they live | pounds in hand");
@@ -305,7 +305,7 @@ fn trades(world: &World, most: usize) {
         for (_, g) in board.groups_in(t) {
             let row = had.entry(world::livings::living(g.lives_on, g.trade)).or_default();
             let heads = (g.women + g.men + g.children) as f64;
-            (row[0], row[1]) = (row[0] + (g.women + g.men) as f64 / 2.0, row[1] + g.income.iter().map(|x| *x as f64).sum::<f64>() * heads);
+            (row[0], row[1]) = (row[0] + (g.women + g.men) as f64 / 2.0, row[1] + g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads);
         }
         println!("    pounds a year of a home as it was: {}", had.iter().map(|(k, x)| format!("{k} {:.2}", x[1] / x[0].max(0.1))).collect::<Vec<_>>().join(", "));
     }

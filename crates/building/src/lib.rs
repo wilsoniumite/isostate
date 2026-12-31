@@ -288,7 +288,7 @@ impl Building {
                 project: c.under_way,
                 standing: c.standing,
                 list: c.raising.as_ref().map(|r| (r.wants, r.least, r.came.iter().map(|x| x.1.to_f64()).sum())),
-                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64(), p.beside, p.worth_to_owners()]),
+                brings: p.map_or([0.0; 3], |p| [p.plan.a_year.to_f64().0, p.beside, p.worth_to_owners()]),
                 bill: p.map_or(c.next.as_ref().map_or(0.0, |l| l.cost), |p| p.bill),
                 spent: p.map_or(0.0, |p| p.spent.to_f64()),
                 done: p.map_or(0.0, |p| p.share_done()),
@@ -372,7 +372,7 @@ impl Building {
                 let own = Coin::from_f64(leg.cost).min(prices::may_spend(look, Party::State, purse).share(look.given(&given::COUNTY_ROAD)));
                 if own.to_f64() < leg.cost * look.given(&given::COUNTY_LEAST) { return false; }
                 let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
-                let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
+                let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: ByYear::of(leg.a_year).kept(), own, why: venture.why };
                 let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) else { return false };
                 self.leg_towns.insert(id, leg.towns);
                 true

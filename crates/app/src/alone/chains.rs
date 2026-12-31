@@ -243,11 +243,11 @@ fn chain(world: &World, facts: &Catalogue, good: GoodId, first: f64) {
     let (mut sold, mut short, mut offered, mut worth, mut stored) = (0.0f64, 0.0f64, 0.0f64, 0.0f64, 0.0f64);
     for (t, _) in board.towns_alive() {
         let l = &board.wares[(t, ware)];
-        sold += l.sold.to_f64();
-        short += l.lacking().to_f64();
-        offered += l.offered.to_f64();
+        sold += l.sold.to_f64().0;
+        short += l.lacking().to_f64().0;
+        offered += l.offered.to_f64().0;
         stored += l.stored.to_f64();
-        worth += l.sold.to_f64() * l.price.or(l.slow).map_or(0.0, Price::to_f64);
+        worth += l.sold.to_f64().0 * l.price.or(l.slow).map_or(0.0, Price::to_f64);
     }
     let m = most.max(1e-9);
     println!(

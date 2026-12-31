@@ -200,7 +200,7 @@ impl Works {
     fn waited_for(&self, id: FirmId, look: &Look) -> f64 {
         let hands: f64 = self.firms[id].works.iter().map(|w| unpaid(look, Party::Works(*w))).sum();
         let works: f64 = self.firms[id].works.iter().flat_map(|w| self.works[*w].loans.iter()).map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64()).sum();
-        let own: f64 = self.loans_of(id, look).into_iter().map(|d| look.books.deal(d)).map(|d| d.behind.to_f64() + d.a_year() / 4.0).sum();
+        let own: f64 = self.loans_of(id, look).into_iter().map(|d| look.books.deal(d)).map(|d| d.behind.to_f64() + d.a_year().0 / 4.0).sum();
         hands + works + own
     }
 
@@ -250,7 +250,7 @@ impl Works {
             let w = &self.works[*w];
             let stands = w.standing();
             let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
-            let hope = Hope { a_year: w.accounts.earns(), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
+            let hope = Hope { a_year: ByYear::of(w.accounts.earns()), grows: 0.0, years: look.given(&HORIZON), wait: 0.0, scrap: 0.0, patience: f.temper.patience() };
             let worn = if paid > 0.0 { 1.0 - stands / paid } else { 0.0 };
             worth += cost::pledge_worth(paid, paid, worn, &hope).max(0.0) + w.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) + w.tab.stock + w.tab.owed;
             owes += w.loans.iter().map(|d| owed(look, *d)).sum::<f64>() + w.tab.owes;

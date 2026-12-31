@@ -15,8 +15,8 @@ pub(super) const LIST: &[Measure] = &[
         for (id, l) in s.land.beds.iter() { put(At::Bed(id), l.left.iter().copied().sum::<Amount>().to_f64() as f32); }
     }),
     // Dug in the last year.
-    Measure::new("ore_dug", Unit::Tonnes, Beds, Scale::Ratio, Last, Add, |s, put| {
-        for (id, l) in s.board.lodes.iter().filter(|(_, l)| l.dug_t > 0.0) { put(At::Bed(id), l.dug_t as f32); }
+    Measure::passes("ore_dug", Unit::Tonnes, Beds, Scale::Ratio, Last, Add, |s, put| {
+        for (id, l) in s.board.lodes.iter().filter(|(_, l)| l.dug_t.is_some()) { put(At::Bed(id), l.dug_t.kept()); }
     })
     .nought(),
     Measure::new("years_left", Unit::Years, Beds, Scale::Ratio, Last, WeighedBy("ore_dug"), |s, put| {
@@ -72,10 +72,10 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
     Measure::new("state_owes", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.owes.to_f64() as f32)),
     // Taxes alone, and everything that went out, by the year; but for the silver of the mint, which is coin again two days later.
-    Measure::new("taxes", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+    Measure::passes("taxes", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| {
         put(At::Region, coin(&s.board.treasury.took, |w| w == Why::Tax));
     }),
-    Measure::new("state_spends", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| {
+    Measure::passes("state_spends", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| {
         let silver = silver(&s.board.treasury, &s.facts);
         put(At::Region, coin(&s.board.treasury.spent, |w| Some(w) != silver));
     }),
@@ -140,6 +140,6 @@ fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
 /// Why the government pays for silver.
 pub(crate) fn silver(t: &board::TreasuryLine, all: &facts::Catalogue) -> Option<Why> { t.mint.map(|m| Why::Bought(all.find.good_ware[m.0])) }
 
-fn coin(lines: &[(Why, Coin)], counts: impl Fn(Why) -> bool) -> f32 {
-    (lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<f64>() * MONTHS_A_YEAR) as f32
+fn coin(lines: &[(Why, ByMonth<Coin>)], counts: impl Fn(Why) -> bool) -> ByYear<f32> {
+    lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<ByMonth<f64>>().a_year_b().kept()
 }

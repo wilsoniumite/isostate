@@ -56,7 +56,7 @@ pub(crate) fn work_out(c: &Ctx) -> Vec<WorksRow> {
             // The record counts each step under one roof, and here only what leaves it is meant.
             let leaves = if g.worth_of_all > 0.0 { g.pounds() / g.worth_of_all } else { 1.0 };
             let makes = of_year.get(&id).copied().unwrap_or(0.0) * leaves;
-            let earns = f64::from(w.earns);
+            let earns = w.earns.to_f64().0;
             // One that has not run for a year yet has earned for a few months only.
             let year = c.day() - w.since >= calendar::DAYS_IN_YEAR;
             // What is made fades and never comes to nothing, and one that sells off what it made long ago keeps more than it makes: neither has a margin.

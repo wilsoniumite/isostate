@@ -94,5 +94,5 @@ pub fn runs_short(line: &WareLine, usual: f64) -> (f64, f64) {
 /// and one buyer for the week went without was one on which there had been nothing at all.)
 pub fn part_had(line: &WareLine) -> f64 {
     let (sold, lacks) = (line.sold.to_f64(), line.unmet.to_f64());
-    if sold > 0.0 { sold / (sold + lacks) } else if lacks > 0.0 || line.price.is_none() { 0.0 } else { 1.0 }
+    if sold.is_some() { sold / (sold + lacks) } else if lacks.is_some() || line.price.is_none() { 0.0 } else { 1.0 }
 }

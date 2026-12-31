@@ -93,7 +93,7 @@ impl House {
             coin: whole,
             stock,
             plant: 0.0,
-            a_month: self.desks.iter().map(|d| d.outlay as f64).sum::<f64>() * WEEKS_IN_YEAR / 12.0,
+            a_month: ByWeek::of(self.desks.iter().map(|d| d.outlay as f64).sum::<f64>()).a_year().a_month(),
             keeps: (needs - bound) / 2.0,
             patience: self.habit.patience,
             slate: 0,
@@ -289,7 +289,7 @@ impl House {
         if lacks < 1.0 {
             return;
         }
-        let steps = market::steps(Price::from_f64(rent), Amount::from_f64(lacks), look.given(&PUTS_OFF));
+        let steps = market::steps(Price::from_f64(rent.0), Amount::from_f64(lacks), look.given(&PUTS_OFF));
         let spend = look.books.can_pay(purse).share(look.given(&FOR_SERVICES));
         // For about a year, and for each room a time of its own.
         let long = 365.0 * look.luck(self.key, "rented for").nth(d as i64).between(0.7, 1.3);
@@ -375,7 +375,7 @@ pub(crate) struct List { pub by: Party, pub purse: PurseId, pub town: TownId, pu
 /// trade of his town, though its tolls may never pay him anything.
 pub(crate) fn for_a_road(houses: &mut [House], look: &Look, list: &List, gains: &board::Gains, tray: &mut Tray) {
     let along = cost::along(look, gains, list.town);
-    if along.trade <= 0.0 { return; }
+    if !along.trade.is_some() { return; }
     let at_home = |h: &&House| h.gone.is_none() && h.desks.first().is_some_and(|d| d.town == list.town && d.purse.is_some());
     let all: f64 = houses.iter().filter(at_home).map(|h| h.worth.max(0.0) as f64).sum();
     if all <= 0.0 { return; }

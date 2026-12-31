@@ -106,8 +106,8 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
         let row = trades.entry(t.name.clone()).or_default();
         for (town, _) in board.towns_alive() {
             let l = &board.wares[(town, ware)];
-            row.open += l.lacking().to_f64() * 7.0 / 30.0 / day;
-            row.offered += l.offered.to_f64() * 7.0 / 30.0 / day;
+            row.open += l.lacking().to_f64().0 * 7.0 / 30.0 / day;
+            row.offered += l.offered.to_f64().0 * 7.0 / 30.0 / day;
             if let (Some(now), Some(then)) = (l.price, first.price.get(town.index()).map(|p| p[ware.index()]).filter(|p| *p > 0.0)) {
                 row.ratio.0 += maths::ln(now.to_f64().max(1e-9) / then);
                 row.ratio.1 += 1.0;
@@ -155,7 +155,7 @@ fn tell(world: &World, setup: &Setup, first: &First, all: bool) {
             let l = &board.wares[(town, ware)];
             let then = first.price.get(town.index()).map_or(0.0, |p| p[ware.index()]);
             if then <= 0.0 { continue; }
-            let (vain, sold) = (l.lacking().to_f64() * then, l.sold.to_f64() * then);
+            let (vain, sold) = (l.lacking().to_f64().0 * then, l.sold.to_f64().0 * then);
             g.vain += vain;
             g.sold += sold;
             if vain + sold <= 0.0 { continue; }
@@ -358,7 +358,7 @@ fn concern(world: &World, setup: &Setup, first: &First) {
         match &d.terms {
             books::Terms::Job { hours_a_day, .. } => row[0] += hours_a_day.to_f64(),
             books::Terms::Loan { owed, .. } => row[3] += owed.to_f64(),
-            books::Terms::Lease { a_month, .. } => row[4] += a_month.to_f64() * 12.0,
+            books::Terms::Lease { a_month, .. } => row[4] += a_month.to_f64().0 * 12.0,
             _ => {}
         }
     }
@@ -400,7 +400,7 @@ fn concern(world: &World, setup: &Setup, first: &First) {
         let name = if g.lives_on == board::LivesOn::Land { if g.trade.is_some() { "land, for hire" } else { "land, a farm" }.to_string() } else { format!("{:?}", g.lives_on).to_lowercase() };
         let heads = f64::from(g.women + g.men + g.children);
         let row = lives.entry(name).or_default();
-        for (a, x) in row.0.iter_mut().zip(g.income) { *a += f64::from(x) * heads; }
+        for (a, x) in row.0.iter_mut().zip(g.income) { *a += x.to_f64().0 * heads; }
         row.1 += heads;
         row.2 += f64::from(g.rooms);
         *coin.entry(if g.lives_on == board::LivesOn::Land && g.trade.is_none() { "land, a farm".to_string() } else { format!("{:?}", g.lives_on).to_lowercase() }).or_default() += g.coin.to_f64();
@@ -425,7 +425,7 @@ fn holds(world: &World, setup: &Setup, days: i32, all: bool) {
             let l = &board.wares[(TownId::new(t), ware)];
             let (makes, uses) = (of(&y.makes), of(&y.uses));
             plan = [plan[0] + makes, plan[1] + uses.min(makes + of(&y.comes.iter().map(|c| (c.0, c.2)).collect::<Vec<_>>()))];
-            now = [now[0] + l.made.to_f64(), now[1] + l.used.to_f64()];
+            now = [now[0] + l.made.to_f64().0, now[1] + l.used.to_f64().0];
             price += uses * l.slow.map_or(0.0, Price::to_f64);
         }
         // Less than anybody could buy is no use that a month could be held against.

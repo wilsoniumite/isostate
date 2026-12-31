@@ -124,7 +124,7 @@ impl Rows {
         put("villages", board.villages.len(), board.villages.rows().iter().filter(|v| v.stands()).map(|v| f64::from(v.everybody())).collect(), "people", &["act/towns/villages day"]);
         let stalls: Vec<f64> = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).flat_map(|(t, _)| facts.goods.ids().map(move |g| (t, g))).filter_map(|(t, g)| {
             let l = &board.wares[(t, facts.ware(facts::Ware::Good(g)))];
-            (l.sold.is_some() || l.offered.is_some() || l.lacking().is_some()).then(|| l.sold.to_f64() * l.price.or(l.slow).map_or(0.0, Price::to_f64))
+            (l.sold.is_some() || l.offered.is_some() || l.lacking().is_some()).then(|| l.sold.to_f64().0 * l.price.or(l.slow).map_or(0.0, Price::to_f64))
         }).collect();
         put("stalls", board.wares.rows() * facts.goods.len(), stalls, "pounds of a good sold a month", &["markets"]);
         put("streets", land.streets.len(), land.streets.rows().iter().filter(|s| s.gone.is_none()).map(|s| s.houses.iter().map(|h| f64::from(h.count)).sum()).collect(), "houses", &["act/towns/streets day"]);
@@ -145,7 +145,7 @@ impl Rows {
         let yards = world.yards();
         put("carriers' lines", yards.len(), yards.iter().map(|y| y.km).collect(), "tonne-kilometres a day", &["act/trade/carriers"]);
         let mut goes: BTreeMap<(TownId, TownId), f64> = board.towns_alive().flat_map(|a| board.towns_alive().map(move |b| ((a.0, b.0), 0.0))).filter(|(k, _)| k.0 != k.1).collect();
-        for f in &board.flows { if let Some(x) = goes.get_mut(&(f.from, f.to)) { *x += f.coin.to_f64(); } }
+        for f in &board.flows { if let Some(x) = goes.get_mut(&(f.from, f.to)) { *x += f.coin.to_f64().0; } }
         put("pairs of markets", board.routes.len() * board.routes.len(), goes.into_values().collect(), "pounds of goods sent a month", &["act/trade/routes to all towns"]);
 
         let tracts = || land.tracts.rows().iter().filter(|t| t.into.is_empty());
@@ -170,12 +170,12 @@ impl Rows {
             let (kind, much) = match &d.terms {
                 Terms::Job { hours_a_day, .. } => (0, hours_a_day.to_f64() / day),
                 Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } => (1, f64::from(*rooms)),
-                Terms::Lease { a_month, .. } => (2, a_month.to_f64() * 12.0),
+                Terms::Lease { a_month, .. } => (2, a_month.to_f64().0 * 12.0),
                 Terms::Loan { owed, .. } => (3, owed.to_f64()),
                 Terms::Savings { owed } => (4, owed.to_f64()),
                 Terms::Trust { owed, .. } => (5, owed.to_f64()),
                 Terms::Owned { parts, .. } => (6, f64::from(*parts) / 10.0),
-                Terms::Supply { .. } | Terms::Dues { .. } => (7, d.a_year()),
+                Terms::Supply { .. } | Terms::Dues { .. } => (7, d.a_year().0),
             };
             by[kind].push(much);
         }

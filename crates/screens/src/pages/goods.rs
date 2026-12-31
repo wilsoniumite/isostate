@@ -21,7 +21,6 @@ use views::Count;
 use ui::{El, Head, Table, TableRow, TextLook};
 
 /// The board counts by the month.
-pub(crate) const MONTHS: f64 = 12.0;
 
 /// A good in the region or in one town, as the last month left it.
 #[derive(Clone, Debug)]
@@ -149,7 +148,7 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<GoodRow> {
             let w = &b.wares[(*t, ware)];
             // What is on sale and has not been sold yet has a price as well: the lowest asked.
             if let Some(p) = w.went_for().or(w.next) {
-                let n = w.sold.to_f64();
+                let n = w.sold.to_f64().0;
                 sold += n;
                 coin += p.to_f64() * n;
                 quoted.push(p.to_f64());
@@ -170,7 +169,7 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<GoodRow> {
             good,
             made,
             used,
-            inside: (inside.get(&good).copied().unwrap_or(0.0) * MONTHS).min(made),
+            inside: inside.get(&good).copied().unwrap_or_default().a_year().0.min(made),
             price,
             was,
             demand,
@@ -200,18 +199,18 @@ fn once(c: &Ctx, good: GoodId, town: Option<TownId>) -> bool {
 }
 
 /// A works with two ways of making under one roof feeds one with the other.
-fn inside_walls(c: &Ctx, town: Option<TownId>) -> BTreeMap<GoodId, f64> {
+fn inside_walls(c: &Ctx, town: Option<TownId>) -> BTreeMap<GoodId, ByMonth<f64>> {
     let f = c.facts();
-    let mut out: BTreeMap<GoodId, f64> = BTreeMap::new();
+    let mut out: BTreeMap<GoodId, ByMonth<f64>> = BTreeMap::new();
     for w in c.board().works.rows().iter().filter(|w| w.makes.len() > 1 && town.is_none_or(|t| w.town == t)) {
-        let mut made: BTreeMap<GoodId, f64> = BTreeMap::new();
-        for o in &w.makes { if let Some(r) = f.recipes.get(o.recipe) { *made.entry(r.main()).or_default() += f64::from(o.a_month); } }
+        let mut made: BTreeMap<GoodId, ByMonth<f64>> = BTreeMap::new();
+        for o in &w.makes { if let Some(r) = f.recipes.get(o.recipe) { *made.entry(r.main()).or_default() += o.a_month.to_f64(); } }
         for o in &w.makes {
             let Some(r) = f.recipes.get(o.recipe) else { continue };
-            let runs = f64::from(o.a_month) / r.makes[0].1.max(1e-9);
+            let runs = o.a_month.to_f64() / r.makes[0].1.max(1e-9);
             for (g, n) in &r.takes {
                 if let Some(m) = made.get_mut(g) {
-                    let eaten = (runs * n).min(*m);
+                    let eaten = (runs * *n).min(*m);
                     *m -= eaten;
                     *out.entry(*g).or_default() += eaten;
                 }

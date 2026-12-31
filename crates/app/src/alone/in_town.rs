@@ -81,7 +81,7 @@ impl Turns {
             let y = l.in_a_year;
             let before = n.checked_sub(YEAR + 1).and_then(|n| self.days[n].get(&t).copied()).unwrap_or_default();
             let part = (n.min(YEAR) as f64 / YEAR as f64).max(7.0 / YEAR as f64);
-            now.insert(t, std::array::from_fn(|k| before[k] + y[[2, 3, 7, 6, 5, 0, 1][k]] as f64 * part));
+            now.insert(t, std::array::from_fn(|k| before[k] + y[[2, 3, 7, 6, 5, 0, 1][k]].to_f64().0 * part));
         }
         self.days.push(now);
     }
@@ -159,7 +159,7 @@ impl Count {
                     let Some(l) = groups.get_mut(&g) else { continue };
                     if lane { l.lane += n } else { l.street += n }
                     let r = &mut rents[lane as usize];
-                    *r = [r[0] + a_month.to_f64(), r[1] + n];
+                    *r = [r[0] + a_month.to_f64().0, r[1] + n];
                 }
                 _ if !lane => *shops.entry(s.town).or_insert(0.0) += n,
                 _ => {}
@@ -235,9 +235,9 @@ impl Count {
             rising[street.and_then(|s| board.lane_of.get(s).copied().flatten()).is_some() as usize] += cost::rooms_in(world.facts(), build, storeys) * count as f64;
         }
         println!("  rooms in houses of this game: {:.0} in the streets and {:.0} in the lanes; rising or waiting: {:.0} and {:.0}", new[0], new[1], rising[0], rising[1]);
-        let year = |t: Option<TownId>| board.towns_alive().filter(|x| t.is_none_or(|t| t == x.0)).filter_map(|x| Some((board.living.get(x.0)?.in_streets, x.1.people as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let year = |t: Option<TownId>| board.towns_alive().filter(|x| t.is_none_or(|t| t == x.0)).filter_map(|x| Some((board.living.get(x.0)?.in_streets, x.1.people as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0].to_f64().0, s[1] + n[1].to_f64().0, s[2] + p]);
         let say = |[born, died, people]: [f64; 3]| format!("{:.0} born and {:.0} dead", 1000.0 * born / people.max(1.0), 1000.0 * died / people.max(1.0));
-        let whole = board.towns_alive().filter_map(|x| Some((board.living.get(x.0)?.in_a_year, x.1.everybody() as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0] as f64, s[1] + n[1] as f64, s[2] + p]);
+        let whole = board.towns_alive().filter_map(|x| Some((board.living.get(x.0)?.in_a_year, x.1.everybody() as f64))).fold([0.0; 3], |s, (n, p)| [s[0] + n[0].to_f64().0, s[1] + n[1].to_f64().0, s[2] + p]);
         let mine = year(None);
         println!("  of a thousand in the streets in a year {}; out on the land {}", say(mine), say([whole[0] - mine[0], whole[1] - mine[1], whole[2] - mine[2]]));
         if towns { println!("    {}", board.towns_alive().map(|(id, t)| format!("{}: {}", t.name, say(year(Some(id))))).collect::<Vec<_>>().join("; ")); }
@@ -310,7 +310,7 @@ fn made(world: &World, n: usize) {
             all.into_iter().take(n).map(|(v, g)| format!("{} {v:.0}", facts.goods[g].name)).collect::<Vec<_>>().join(", ")
         };
         println!("  {:<16} hours: {}", t.name, best(&|g| hours.get(&(id, g)).copied().unwrap_or(0.0)));
-        println!("  {:<16} worth: {}", "", best(&|g| line(g).made.to_f64() * price(g)));
-        println!("  {:<16} sends: {}", "", best(&|g| (line(g).went - line(g).came).to_f64() * price(g)));
+        println!("  {:<16} worth: {}", "", best(&|g| line(g).made.to_f64().0 * price(g)));
+        println!("  {:<16} sends: {}", "", best(&|g| (line(g).went - line(g).came).to_f64().0 * price(g)));
     }
 }

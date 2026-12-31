@@ -40,7 +40,7 @@ impl Beside {
         let mut out = Cross::new(towns, self.all.len());
         for (town, _) in look.board.towns_alive().filter(|t| t.0.index() < towns) {
             for (want, goods) in self.all.iter() {
-                out[(town, want)] = goods.iter().map(|g| { let l = line(look, town, look.facts.ware(Ware::Good(*g))); l.used.max(l.sold - l.carried).to_f64().max(0.0) * self.of[*g].map_or(0.0, |x| x.1 as f64) }).sum::<f64>() as f32;
+                out[(town, want)] = goods.iter().map(|g| { let l = line(look, town, look.facts.ware(Ware::Good(*g))); l.used.max(l.sold - l.carried).to_f64().at_least_none().0 * self.of[*g].map_or(0.0, |x| x.1 as f64) }).sum::<f64>() as f32;
             }
         }
         out
@@ -56,12 +56,12 @@ impl Beside {
 impl Common {
     /// How much more of a good is bought in a town for each part by which it grows cheaper there. People leave the others for it, the more of
     /// them the less of the want it serves by now; and all together that serves the want grows cheaper by no more than this one weighs in it, and a
-    /// little more of that is bought ([`BEND`]). `uses` is what goes of it in a month.
-    pub fn bends(&self, look: &Look, town: TownId, good: GoodId, uses: f64) -> f64 {
+    /// little more of that is bought ([`BEND`]). `uses` is what goes of it.
+    pub fn bends(&self, look: &Look, town: TownId, good: GoodId, uses: ByMonth<f64>) -> f64 {
         let bend = look.given(&BEND);
         let Some((want, much, swaps)) = self.beside.of.get(good).copied().flatten() else { return bend };
         let all = if town.index() < self.used.rows() { self.used[(town, want)] as f64 } else { 0.0 };
         if all <= 0.0 { return bend; }
-        maths::lerp(swaps as f64, bend, (uses * much as f64 / all).clamp(0.0, 1.0))
+        maths::lerp(swaps as f64, bend, (uses.0 * much as f64 / all).clamp(0.0, 1.0))
     }
 }

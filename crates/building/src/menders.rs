@@ -363,7 +363,7 @@ impl Menders {
         let is_one = |g: GroupId| look.board.groups.get(g).is_some_and(|g| g.gone.is_none() && g.town == self.town && g.trade.is_some_and(|t| self.crafts.iter().any(|c| c.0 == t)));
         let hours: f64 = self.crafts.iter().map(|c| c.1).sum();
         // One master to so many hands.
-        let masters = (hours / cost::year_hours(look, self.town).max(1.0) / look.given(&given::HANDS_A_MASTER)).ceil().max(1.0) as u32;
+        let masters = (hours / cost::year_hours(look, self.town).0.max(1.0) / look.given(&given::HANDS_A_MASTER)).ceil().max(1.0) as u32;
         let crafts: Vec<(TradeId, f64)> = self.crafts.iter().map(|c| (c.0, c.1 / hours.max(1e-9))).collect();
         let now = cost::masters::could_be(look, self.town, &crafts, masters, look.luck(self.key, "whose the yard is"));
         if now.is_empty() { return; }

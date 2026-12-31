@@ -61,8 +61,8 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
             people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of);
             // Those who came hungry and on foot sit round the cross with their bags, until they have
             // found something: a month or so. One is drawn for a family.
-            let came = sight.board.living.get(id).map_or(0.0, |l| l.in_a_year[board::BY_ROAD]) / 12.0;
-            let families = (came / 5.0).round().clamp(0.0, 14.0) as usize;
+            let came = sight.board.living.get(id).map_or(ByYear::NONE, |l| l.in_a_year[board::BY_ROAD]).a_month();
+            let families = (came.0 as f32 / 5.0).round().clamp(0.0, 14.0) as usize;
             if families > 0 { people::about(b, at, 3.6, 5.4, families, PersonState::Sitting, t.key.and(9), None, of); }
         }
     }

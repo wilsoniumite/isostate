@@ -267,7 +267,7 @@ impl Lands {
             if all < 0.5 { continue; }
             println!("  {}: {:.0} in 100 of what is farmed is held by families for themselves; {hands:.0} hands at work there. Hectares: {}. Beasts: {}", self.name(n), 100.0 * own / all, most(crops, 10), most(herds, 6));
             let mut sent: BTreeMap<&str, f64> = BTreeMap::new();
-            for f in board.flows.iter().filter(|f| town_on[f.from.index()] == n && town_on[f.to.index()] != n) { *sent.entry(&facts.goods[f.good].name).or_default() += f.coin.to_f64() * 12.0; }
+            for f in board.flows.iter().filter(|f| town_on[f.from.index()] == n && town_on[f.to.index()] != n) { *sent.entry(&facts.goods[f.good].name).or_default() += f.coin.to_f64().0 * 12.0; }
             println!("    sent over the sea to other markets, pounds a year at last month's pace: {}", most(sent, 8));
         }
     }
@@ -298,7 +298,7 @@ impl Lands {
             add(n, "fed", f);
             if let Some(l) = board.live.get(id) { add(n, "country", (l[0] + l[1]) as f64); }
             let Some(line) = board.tracts.get(id) else { continue };
-            add(n, "rent", line.rent as f64 * farmed);
+            add(n, "rent", line.rent.to_f64().0 * farmed);
             if let Some(m) = line.market && town_on[m.index()] != n { add(town_on[m.index()], "ha_over", farmed); }
         }
         // Days of the shortest way from each land to another.
@@ -310,9 +310,9 @@ impl Lands {
             add(n, "streets", t.people as f64);
             add(n, "heads", heads);
             let Some(l) = board.living.get(id) else { continue };
-            for (what, x) in [("hungry", l.hungry as f64), ("roofless", l.roofless as f64), ("real_wage", l.real_wage as f64 * heads), ("born", l.in_a_year[0] as f64), ("died", l.in_a_year[1] as f64)] { add(n, what, x); }
+            for (what, x) in [("hungry", l.hungry as f64), ("roofless", l.roofless as f64), ("real_wage", l.real_wage as f64 * heads), ("born", l.in_a_year[0].to_f64().0), ("died", l.in_a_year[1].to_f64().0)] { add(n, what, x); }
             for (to, k) in &l.kin { if town_on[to.index()] != n { add(n, "kin_over", *k as f64); } }
-            for (to, k) in &l.moved_to { if town_on[to.index()] != n { add(n, "went_over", *k as f64); } }
+            for (to, k) in &l.moved_to { if town_on[to.index()] != n { add(n, "went_over", k.to_f64().0); } }
             if let Some(line) = labourer.and_then(|w| (id.index() < board.wares.rows()).then(|| &board.wares[(id, w)])) && let Some(p) = line.price.or(line.going).or(line.slow) { add(n, "wage", p.to_f64() * 240.0 * heads); add(n, "waged", heads); }
             for (to, r) in board.routes.get(id).into_iter().flat_map(|r| r.people.iter()).filter_map(|(to, r)| Some((to, r.as_ref()?))) {
                 if town_on[to.index()] != n && board.towns.get(to).is_some_and(|t| t.gone.is_none()) { sails[n] = sails[n].min(r.hours as f64 / 24.0); }
@@ -321,7 +321,7 @@ impl Lands {
         for (id, g) in board.groups.iter().filter(|g| g.1.gone.is_none()) {
             let n = town_on[g.town.index()];
             let heads = (g.women + g.men + g.children) as f64;
-            let has = g.income.iter().sum::<f32>() as f64 * heads;
+            let has = g.income.iter().map(|x| x.0).sum::<f32>() as f64 * heads;
             add(n, "lives", heads);
             add(n, "grown", (g.women + g.men) as f64);
             add(n, "spare", g.spare_hours as f64);
@@ -336,7 +336,7 @@ impl Lands {
         }
         for g in &board.goes_between {
             let [a, b] = g.towns.map(|t| town_on[t.index()]);
-            if a != b { for n in [a, b] { add(n, "goods_over", g.tonnes as f64); add(n, "coin_over", g.coin as f64); } }
+            if a != b { for n in [a, b] { add(n, "goods_over", g.tonnes.to_f64().0); add(n, "coin_over", g.coin.to_f64().0); } }
         }
         // By idea and land: how much of the work it could do is done by it.
         for (id, _) in facts.ideas.iter().filter(|(_, i)| i.year >= calendar::FIRST_YEAR) {

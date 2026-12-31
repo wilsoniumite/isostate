@@ -147,7 +147,7 @@ impl Bank {
                         _ => 1.0,
                     };
                 }
-                Terms::Job { .. } => now.wages += deal.a_year(),
+                Terms::Job { .. } => now.wages += deal.a_year().0,
                 _ => {}
             }
         }
@@ -428,7 +428,7 @@ impl Bank {
             weights.push(gains * nearness * gap);
         }
 
-        let idle = self.counted.free().to_f64() - 2.0 * self.restless() - self.lent_in_a_month(look);
+        let idle = self.counted.free().to_f64() - 2.0 * self.restless() - self.lent_there(look).0;
         if idle > 0.0
             && let Some(at) = look.luck(self.key, "whom to send coin").pick(&weights)
         {
@@ -526,8 +526,8 @@ impl Bank {
         if lacks.is_some() { self.fetch(look, me, lacks, tray); }
     }
 
-    /// Pounds of loans agreed in this town in the last month.
-    fn lent_in_a_month(&self, look: &Look) -> f64 {
+    /// Pounds of loans agreed in this town.
+    fn lent_there(&self, look: &Look) -> ByMonth<f64> {
         Ware::LOANS.iter().filter_map(|kind| line(look, self.town, look.facts.ware(Ware::Loan(*kind)))).map(|l| l.sold.to_f64()).sum()
     }
 
@@ -537,7 +537,7 @@ impl Bank {
     /// is paid by what is left over, and so many for each saver and each loan.
     fn ledgers(&self, look: &Look) -> f64 {
         let c = &self.counted;
-        (cost::year_hours(look, self.town)
+        (cost::year_hours(look, self.town).0
             + c.heads * look.given(&given::HOURS_A_SAVER)
             + c.loans[0] as f64 * look.given(&given::HOURS_SAFE)
             + c.loans[1] as f64 * look.given(&given::HOURS_VENTURE))

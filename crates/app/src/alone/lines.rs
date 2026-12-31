@@ -51,7 +51,7 @@ impl Lines {
                 let a = |x: Amount| format!("{:.5e}", x.to_f64());
                 // Whoever wants the figures finds a sheet that ends early, and nobody stops a country for it.
                 let _ = writeln!(out, "{},{},{},{},{raw},{whole:.5e},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{},{recipe}", today.0, town.0, ware.0, super::names::ware_name(facts, ware),
-                    p(l.price), a(l.sold), a(l.offered), a(l.unmet), a(l.stored), a(l.made), a(l.used), a(l.to_use), p(l.going), p(l.told), p(l.slow), p(l.long), p(l.year_ago), a(l.lately), p(l.next), p(l.turned_away),
+                    p(l.price), a(l.sold.0), a(l.offered.0), a(l.unmet.0), a(l.stored), a(l.made.0), a(l.used.0), a(l.to_use.0), p(l.going), p(l.told), p(l.slow), p(l.long), p(l.year_ago), a(l.lately), p(l.next), p(l.turned_away),
                     p(c.and_then(|c| c.cost)), p(c.and_then(|c| c.earnest)));
             }
         }

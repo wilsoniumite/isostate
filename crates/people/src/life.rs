@@ -68,7 +68,7 @@ fn wears(ctx: &Ctx, g: &mut Group, years: f64) {
 /// rooms are dear. Whoever marries goes to set up a home. They join whoever lives by the same work
 /// and is of their age, here or in the town that promises them more.
 fn leave_home(ctx: &Ctx, town: &mut Town, g: &mut Group, years: f64, out: &mut Out) {
-    let alone = (town.bare_goods(ctx) * ctx.given(&PLAIN_LIVING) + town.shelf.rent * 12.0).max(1e-9);
+    let alone = (town.bare_goods(ctx) * ctx.given(&PLAIN_LIVING) + town.shelf.rent.a_year().0).max(1e-9);
     let luck = ctx.luck(g.key, "leave home");
     let grown = g.grown_ups();
     let heads = g.heads().max(1);

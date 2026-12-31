@@ -72,11 +72,11 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Folk {
         k.heads += heads;
         k.at_work += f64::from(g.at_work);
         k.looking += f64::from(g.looking);
-        k.income += f64::from(g.income.iter().sum::<f32>()) * heads;
+        k.income += f64::from(g.income.iter().map(|x| x.0).sum::<f32>()) * heads;
         k.coin += g.coin.to_f64();
         k.school += f64::from(g.school_years) * heads;
         k.groups.push((id, heads));
-        for (n, x) in from.iter_mut().zip(g.income) { *n += f64::from(x) * heads; }
+        for (n, x) in from.iter_mut().zip(g.income) { *n += x.to_f64().0 * heads; }
         let l = g.lives_on as usize;
         lives[l] += heads;
         for (m, w) in met.iter_mut().zip(&g.met) { m[l] += f64::from(*w).min(1.5) * heads; }
@@ -269,8 +269,8 @@ fn lives(c: &Ctx) -> El<Act> {
     for (_, l) in c.board().living.iter().filter(|(t, _)| town.is_none_or(|x| x == *t)) {
         let n: f64 = l.ages.iter().flatten().map(|n| f64::from(*n)).sum();
         people += n;
-        for (all, x) in turns.iter_mut().zip(l.in_a_year) { *all += f64::from(x); }
-        for (all, x) in dead.iter_mut().zip(l.dead_of) { *all += f64::from(x); }
+        for (all, x) in turns.iter_mut().zip(l.in_a_year) { *all += x.to_f64().0; }
+        for (all, x) in dead.iter_mut().zip(l.dead_of) { *all += x.to_f64().0; }
         let h = l.homes;
         for (all, x) in homes.iter_mut().zip([h.wed, h.widows, h.wed_at, h.born, h.wish, h.child_costs, h.plans]) { *all += f64::from(x) * n; }
     }

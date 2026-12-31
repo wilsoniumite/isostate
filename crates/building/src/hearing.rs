@@ -479,7 +479,7 @@ impl Building {
                 if Named::of(look.facts).is_harbour(*build) { self.shut_quays.retain(|t| *t != town); }
                 if b.kind == facts::BuildKind::WayPiece && !crate::names::of_ways(look.facts, *build) {
                     // Pipes and wires by the metre, along the streets next to where they lie already.
-                    let plan = Plan { for_whom: self.whose_net(look, town, *build), purse: PurseId(0), town, what: ProjectWhat::Net { build: *build, km: *size / 1000.0, streets: Vec::new() }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+                    let plan = Plan { for_whom: self.whose_net(look, town, *build), purse: PurseId(0), town, what: ProjectWhat::Net { build: *build, km: *size / 1000.0, streets: Vec::new() }, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
                     let plan = self.find_streets(look, plan);
                     if matches!(&plan.what, ProjectWhat::Net { streets, .. } if streets.is_empty()) { return false; }
                     self.put_there(look, tray, town, plan.for_whom, plan.what, None, Vec::new());
@@ -542,7 +542,7 @@ impl Building {
 
     #[allow(clippy::too_many_arguments)]
     fn put_there(&mut self, look: &Look, tray: &mut Tray, town: TownId, for_whom: Party, what: ProjectWhat, plot: Option<Plot>, also: Vec<Also>) -> ProjectId {
-        let plan = Plan { for_whom, purse: PurseId(0), town, what, plot, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+        let plan = Plan { for_whom, purse: PurseId(0), town, what, plot, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
         let id = self.new_id();
         let key = begin::key_of_plan(look, &plan).and(key_of("by hand").0);
         let mut p = begin::by_hand(look, id, key, plan, also);

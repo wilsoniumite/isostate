@@ -121,7 +121,7 @@ impl World {
         let mut heads = [0.0f64; 2];
         for (id, t) in board.towns_alive() {
             if let Some(l) = board.living.get(id) {
-                let [streets, all] = [l.in_streets[1], l.in_a_year[1]].map(f64::from);
+                let [streets, all] = [l.in_streets[1], l.in_a_year[1]].map(|n| n.to_f64().0);
                 (d.died, heads) = ([d.died[0] + streets, d.died[1] + (all - streets).max(0.0)], [heads[0] + f64::from(t.people), heads[1] + f64::from(t.country)]);
             }
             d.largest = d.largest.max(f64::from(t.people));

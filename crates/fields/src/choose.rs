@@ -137,7 +137,7 @@ pub struct Verdict {
     pub own: f32,
     pub would: f32,
     /// Hectares that would be watered if the river had the water, and pounds a year they would bear.
-    pub thirsts: Option<(f32, f32)>,
+    pub thirsts: Option<(f32, ByYear<f32>)>,
 }
 
 /// One farmer, looking.
@@ -251,7 +251,7 @@ pub(crate) fn errands(f: &Fields, look: &Look, i: usize, town: TownId, km: f64) 
     let (Some(line), Some(tf)) = (look.board.towns.get(town), f.towns.get(town.index())) else { return 0.0 };
     if heads <= 0.0 || tf.wage <= 0.0 || line.country == 0 { return 0.0; }
     // Journeys a year for each of them, there and back, by what an hour is worth to them now.
-    let goes = (line.journeys / line.country as f32) as f64;
+    let goes = (line.journeys / line.country as f32).to_f64().0;
     heads * goes * 2.0 * km * cost::about_km(look, town, tf.wage as f64)
 }
 
@@ -1215,7 +1215,7 @@ impl Eye<'_> {
         let base = r.uses[PLOUGH].leaves().max(r.uses[PASTURE].leaves()).max(0.0);
         /// What he would order: pounds over the cost, the build, hectares or metres of it, the bill and what it
         /// brings in a year, and the water it takes.
-        struct Order { over: f64, build: BuildId, m2: f64, says: f64, coin: f64, a_year: f64, why: &'static str, takes: f64 }
+        struct Order { over: f64, build: BuildId, m2: f64, says: f64, coin: f64, a_year: ByYear<f64>, why: &'static str, takes: f64 }
         let mut best: Option<Order> = None;
         let mut gained = [None; 3];
         for (n, build) in digs::ways(&self.f.lay, p) {
@@ -1242,8 +1242,8 @@ impl Eye<'_> {
                 if there < ha {
                     // What the river cannot give is told to whoever might build a dam.
                     let whole = open.min(area * 0.5);
-                    let a_year = cost::build(look, gate.town, build, whole).map_or(0.0, |b| (gains - (b.coin / maths::annuity(self.patience, 40.0) + b.upkeep) / whole) * whole);
-                    if a_year > 0.0 && main <= 0.0 { v.thirsts = Some((whole as f32, a_year as f32)); }
+                    let a_year = cost::build(look, gate.town, build, whole).map_or(ByYear::NONE, |b| ByYear::of((gains - (b.coin / maths::annuity(self.patience, 40.0) + b.upkeep.0) / whole) * whole));
+                    if a_year.is_some() && main <= 0.0 { v.thirsts = Some((whole as f32, a_year.kept())); }
                     ha = there;
                 }
                 // Whoever has to dig a mile first digs it for all of his fields.
@@ -1251,7 +1251,7 @@ impl Eye<'_> {
             }
             if ha < 0.5 { continue; }
             let Some(bill) = cost::build(look, gate.town, build, ha) else { continue };
-            let mut order = Order { over: 0.0, build, m2: ha * 10_000.0, says: ha, coin: bill.coin, a_year: gains * ha - bill.upkeep, why: match n { digs::DRY if p.low => "fields.digs.low", digs::DRY => "fields.digs.drains", digs::WET => "fields.digs.water", _ => "fields.digs.terraces" }, takes: if n == digs::WET { ha * litres } else { 0.0 } };
+            let mut order = Order { over: 0.0, build, m2: ha * 10_000.0, says: ha, coin: bill.coin, a_year: ByYear::of(gains * ha) - bill.upkeep, why: match n { digs::DRY if p.low => "fields.digs.low", digs::DRY => "fields.digs.drains", digs::WET => "fields.digs.water", _ => "fields.digs.terraces" }, takes: if n == digs::WET { ha * litres } else { 0.0 } };
             let mut coin = bill.coin;
             if main > 0.0 {
                 let Some((ditch, costs)) = ids.main_ditch.filter(|b| knows(*b)).and_then(|b| Some((b, cost::build(look, gate.town, b, main)?))) else { continue };
@@ -1276,7 +1276,7 @@ impl Eye<'_> {
             what: ProjectWhat::Ground { build: b.build, tract: TractId(self.i as u32), m2: (b.m2 + 0.5) as i64 },
             plot: None,
             cost: Coin::from_f64(b.coin),
-            a_year: Coin::from_f64(b.a_year),
+            a_year: b.a_year.kept(),
             own: Coin::from_f64(own.min(b.coin)),
             why: Said::new(b.why).with(Arg::Tract(TractId(self.i as u32))).with(Arg::Number(b.says, Unit::Hectares)),
         }));

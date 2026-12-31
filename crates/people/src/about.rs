@@ -37,7 +37,7 @@ pub(crate) fn of(ctx: &Ctx, town: &Town, groups: &[Group], ages: &[[u32; 2]; 20]
     let across = 0.9 * town_km * ctx.given(&STREETS_WIND);
     let hands: f64 = groups.iter().map(|g| g.sums.able.hands as f64).sum();
     let to_work = 2.0 * cost::WORK_DAYS * hands * own * across;
-    let to_market = 2.0 * (line.journeys * line.way_km) as f64 + 2.0 * ctx.given(&SHOPS_A_YEAR) * line.people as f64 * across;
+    let to_market = 2.0 * (line.journeys * line.way_km).to_f64().0 + 2.0 * ctx.given(&SHOPS_A_YEAR) * line.people as f64 * across;
     // Those of five to fifteen, as far as they go.
     let pupils = ages[1..3].iter().map(|a| (a[0] + a[1]) as f64).sum::<f64>() * town.line.schooled as f64;
     let to_school = 2.0 * ctx.given(&SCHOOL_DAYS) * pupils * across.max(ctx.given(&VILLAGE_SCHOOL_KM));
@@ -50,7 +50,7 @@ pub(crate) fn of(ctx: &Ctx, town: &Town, groups: &[Group], ages: &[[u32; 2]; 20]
         kmh: kmh as f32,
         rides: (rides / hours) as f32,
         pays: (further / 1000.0 * aisle.more / km) as f32,
-        km: (km / heads) as f32,
+        km: ByYear::of(km / heads).kept(),
         owns: owns(ctx, groups, heads),
         goes: [goes[0] as f32, goes[1] as f32, goes[2] as f32, (1.0 - goes.iter().sum::<f64>()).max(0.0) as f32],
     }

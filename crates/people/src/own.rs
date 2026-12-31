@@ -154,7 +154,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         // Whoever has not half of what a home lives from goes as soon as he can, and does not wait for a day on which he thinks of it.
         && (hold.map_or(0.0, |h| h.all_ha() as f64) < 0.5 * ctx.given(&FARM_HA) * g.homes() || ctx.luck(g.key, "ground to clear").happens(7.0 / ctx.given(&LOOKS_ROUND_DAYS)))
     {
-        tray.call(Call::Claim { by: g.id, town: town.id, hours: (free_for_it * cost::WORK_DAYS * fed) as f32 });
+        tray.call(Call::Claim { by: g.id, town: town.id, hours: ByYear::of(free_for_it * cost::WORK_DAYS * fed).kept() });
     }
 }
 

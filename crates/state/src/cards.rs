@@ -33,7 +33,7 @@ pub(crate) fn law(s: &State, look: &Look, id: LawId) -> Option<Card> {
         let people: f64 = look.board.towns_alive().map(|t| t.1.everybody() as f64).sum();
         blocks.push(number("state.law.poor.lacks", lines().map(|p| p.lacks as f64).sum(), Unit::Count));
         blocks.push(number("state.law.poor.fed", lines().map(|p| p.fed as f64).sum(), Unit::Count));
-        blocks.push(number("state.law.poor.gives", lines().map(|p| p.gives.to_f64()).sum::<f64>() * 52.0 / people.max(1.0), Unit::PoundsAYear));
+        blocks.push(number("state.law.poor.gives", lines().map(|p| p.gives.to_f64().0).sum::<f64>() * 52.0 / people.max(1.0), Unit::PoundsAYear));
     }
     let heads = s.sums.heads();
     for (a, would) in line.would.iter().enumerate() {
@@ -100,7 +100,7 @@ pub(crate) fn thinks(s: &State, look: &Look, who: Party) -> Vec<(String, f64)> {
         Party::Council(t) => {
             let Some(c) = s.councils.get(t).filter(|c| c.stands) else { return Vec::new() };
             let p = s.poor.get(t).map(|p| p.line).unwrap_or_default();
-            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("base.farms", s.sums.farms.get(t).copied().unwrap_or(0.0)), ("base.works", s.works_ground.get(t).copied().unwrap_or(0.0)), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64()), ("poor.bread", p.bread as f64)])
+            (&c.hall, vec![("rate", c.rate), ("base", c.base), ("base.farms", s.sums.farms.get(t).copied().unwrap_or(0.0)), ("base.works", s.works_ground.get(t).copied().unwrap_or(0.0)), ("grant", c.grant), ("claim", c.claim), ("unpaid", c.unpaid), ("poor.rate", p.rate as f64), ("poor.lacks", p.lacks as f64), ("poor.fed", p.fed as f64), ("poor.gives", p.gives.to_f64().0), ("poor.bread", p.bread as f64)])
         }
         _ => return Vec::new(),
     };

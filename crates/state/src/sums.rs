@@ -109,11 +109,11 @@ impl Sums {
         let k = &mut self.kinds[g.lives_on as usize];
         k.heads += heads;
         k.children += g.children as f64;
-        let wages = g.income[0].max(0.0) as f64 * heads;
+        let wages = g.income[0].at_least_none().to_f64().0 * heads;
         k.wages += wages;
         k.taxed_wages += due.taxed_wages;
-        k.rents += g.income[2].max(0.0) as f64 * heads;
-        k.shares += g.income[3].max(0.0) as f64 * heads;
+        k.rents += g.income[2].at_least_none().to_f64().0 * heads;
+        k.shares += g.income[3].at_least_none().to_f64().0 * heads;
         k.bought += bought_year[0];
         k.care += bought_year[1];
         for (all, n) in k.ages.iter_mut().zip(g.ages) { *all += n as f64; }
@@ -127,7 +127,7 @@ impl Sums {
         }
         let Some(t) = self.towns.get_mut(g.town) else { return };
         t.heads += heads;
-        t.income += g.income.iter().map(|i| i.max(0.0) as f64).sum::<f64>() * heads;
+        t.income += g.income.iter().map(|i| i.at_least_none().to_f64().0).sum::<f64>() * heads;
         for (sum, n) in t.rooms.iter_mut().zip(rooms_at(g)) { *sum += n; }
         if g.hungry_months > 0.0 { t.hungry += heads; }
         if g.trade.and_then(|x| look.facts.trades.get(x)).is_some_and(|x| x.school_years >= look.given(&LEARNED_YEARS)) {
@@ -233,11 +233,11 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
     let hungry = g.hungry_months > 0.0;
     // Pay is taxed above a bare living, by whoever earns it for however many.
-    out.taxed_wages = (g.income[0].max(0.0) as f64 - there.bare).max(0.0) * heads;
+    out.taxed_wages = (g.income[0].at_least_none().to_f64().0 - there.bare).max(0.0) * heads;
 
     // The collector passes by a door behind which people starve.
     if !hungry {
-        let rents = g.income[2].max(0.0) as f64 * heads * wide.ground;
+        let rents = g.income[2].at_least_none().to_f64().0 * heads * wide.ground;
         let by_all = rents * force.rent_to_all.clamp(0.0, 1.0);
         let taxes = brings(look, force.tax_pay * level) * out.taxed_wages + (force.tax_rent * level).clamp(0.0, 1.0) * (rents - by_all);
         out.for_all = by_all * month;
@@ -260,7 +260,7 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
 /// room than the least, so that is taken out of `bare` first, as his family does.
 fn student_lives(look: &Look, bare: f64, room: f64) -> f64 {
     let least = look.facts.want(crate::services::ROOM).map_or(0.0, |w| look.facts.wants[w].least);
-    cost::student_lives(look, (bare - least * room).max(0.0), room)
+    cost::student_lives(look, ByYear::of((bare - least * room).max(0.0)), ByYear::of(room)).0
 }
 
 /// What a grown person needs to live in a town for a year, in its cheapest form: the least
@@ -291,10 +291,10 @@ pub(crate) fn bare_living(look: &Look, t: TownId) -> Option<f64> {
 }
 
 /// What the usual room of a town and its villages costs for a year.
-pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> { look.board.rent(look.facts, t, |w| w.price.or(w.slow)).map(|p| p * 12.0) }
+pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> { look.board.rent(look.facts, t, |w| w.price.or(w.slow)).map(|p| p.a_year().0) }
 
 /// The same in its streets and in its villages. Nobody pays a rate on more than his own rooms are let for.
-pub(crate) fn rents(look: &Look, t: TownId) -> [f64; 2] { look.board.rents(look.facts, t, |w| w.price.or(w.slow)).map_or([0.0; 2], |r| r.map(|p| p * 12.0)) }
+pub(crate) fn rents(look: &Look, t: TownId) -> [f64; 2] { look.board.rents(look.facts, t, |w| w.price.or(w.slow)).map_or([0.0; 2], |r| r.map(|p| p.a_year().0)) }
 
 pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wide) -> Wide {
     let (mut people, mut wages, mut living, mut lets) = (0.0, 0.0, 0.0, 0.0);
@@ -310,7 +310,7 @@ pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wi
         }
         rooms += room * line.rooms.saturating_sub(line.rooms_empty) as f64;
         // Ground under houses is let at some mean of the middle and the edge.
-        ground += line.built_m2 as f64 * (line.ground[0].to_f64() + line.ground[1].to_f64()) / 2.0;
+        ground += line.built_m2 as f64 * (line.ground[0].to_f64() + line.ground[1].to_f64()).0 / 2.0;
         ground += sums.farms.get(t).copied().unwrap_or(0.0);
     }
     let farms: f64 = sums.farms.rows().iter().sum();

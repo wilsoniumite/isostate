@@ -87,7 +87,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
         let drinks = if lifts > 0.0 { cost::town_drinks(look, town).counts_on() } else { f64::INFINITY };
         if drinks < lifts * 0.95 && let Some(l) = cost::town_lake(look, town, hall.who, lifts - drinks) {
             let worth = whole_worth * (1.0 - drinks / lifts) * look.given(&cost::given::DRY_DAYS) / calendar::DAYS_IN_YEAR as f64;
-            let times = worth / (by_the_year(look, l.coin) + l.upkeep).max(1e-9);
+            let times = worth / (by_the_year(look, l.coin) + l.upkeep.0).max(1e-9);
             let what = Wished::Lake { service: n as u8, build: l.build, reach: l.site.reach, along_m: l.site.along_m, high_m: l.site.high_m, main_m: l.main_m, has: drinks / lifts };
             if times > 1.0 && !at_a_lake { offer(times, Wish { what, cost: l.coin, paid, since: look.day }); }
         }
@@ -100,7 +100,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             if feeds > lies + 0.1 {
                 let metres = (feeds - lies) * reach.streets_m;
                 if let Some(bill) = bill(look, town, p, metres) {
-                    let times = whole_worth * (feeds - lies) / (by_the_year(look, bill.coin) + bill.upkeep).max(1e-9);
+                    let times = whole_worth * (feeds - lies) / (by_the_year(look, bill.coin) + bill.upkeep.0).max(1e-9);
                     if times > 1.0 {
                         offer(times, Wish { what: Wished::Net { service: n as u8, build: p, metres }, cost: bill.coin, paid, since: look.day });
                     }
@@ -116,9 +116,9 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             let Some(house) = bill(look, town, build, size) else { break };
             // The pipes for its share of the streets are on the same bill in the mind of
             // whoever decides, though they are laid afterwards.
-            let net = pipes.and_then(|p| bill(look, town, p, reach.streets_m * size / enough)).map_or(0.0, |b| by_the_year(look, b.coin) + b.upkeep);
+            let net = pipes.and_then(|p| bill(look, town, p, reach.streets_m * size / enough)).map_or(0.0, |b| by_the_year(look, b.coin) + b.upkeep.0);
             // Whoever minds the house is in its upkeep ([`cost::Bill::upkeep`]).
-            let a_year = by_the_year(look, house.coin) + house.upkeep + net;
+            let a_year = by_the_year(look, house.coin) + house.upkeep.0 + net;
             let times = whole_worth * size / enough / a_year.max(1e-9);
             if paid > 0.0 {
                 // The law does not ask whether it pays. The larger need goes first.
@@ -131,7 +131,7 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
     // What whoever builds has drawn up for the town and nobody has the coin for: by the same measure as everything else.
     if hall.who == Party::Council(town) {
         for w in look.board.town_works.iter().filter(|w| w.town == town) {
-            let times = w.gains.to_f64() / by_the_year(look, w.cost.to_f64()).max(1e-9);
+            let times = w.gains.to_f64().0 / by_the_year(look, w.cost.to_f64()).max(1e-9);
             if times > 1.0 { offer(times, Wish { what: Wished::Work { what: w.what }, cost: w.cost.to_f64(), paid: 0.0, since: look.day }); }
         }
     }
@@ -172,7 +172,7 @@ pub(crate) fn start_its_own(hall: &mut Hall, look: &Look, tray: &mut Tray) {
         Wished::Lake { build, reach, along_m, high_m, main_m, has, .. } => {
             let what = ProjectWhat::Dam { build, reach, along_m: along_m as f32, high_m: high_m as f32, main_m: main_m as f32 };
             let why = Said::new("state.why.lake").with(Arg::Build(build)).with(Arg::Number(has, Unit::Share));
-            tray.call(Call::Build(Box::new(Plan { for_whom: hall.who, purse, town, what, plot: None, cost: Coin::from_f64(w.cost), a_year: Coin::from_f64(by_the_year(look, w.cost)), own: Coin::from_f64(laid.min(w.cost)), why })));
+            tray.call(Call::Build(Box::new(Plan { for_whom: hall.who, purse, town, what, plot: None, cost: Coin::from_f64(w.cost), a_year: ByYear::of(by_the_year(look, w.cost)).kept(), own: Coin::from_f64(laid.min(w.cost)), why })));
         }
         _ => {}
     }
@@ -279,7 +279,7 @@ pub(crate) fn start(hall: &mut Hall, look: &Look, tray: &mut Tray, force: &InFor
         cost: Coin::from_f64(cost),
         // What the rate, or the law, sets aside for it each year from now on. The law pays its teachers too, so
         // to those who wrote it a week without the house is worth a week of all of that.
-        a_year: Coin::from_f64(by_the_year(look, cost) + runs),
+        a_year: ByYear::of(by_the_year(look, cost) + runs).kept(),
         own: Coin::from_f64(own),
         why,
     })));
@@ -392,7 +392,7 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
     if town.index() >= look.board.wares.rows() || town.index() >= look.board.known.rows() { return; }
     if let Some(bill) = bill(look, town, p.build, p.size) {
         // Whoever minds it the hall hires itself, among its chores.
-        p.upkeep = bill.upkeep - bill.minding;
+        p.upkeep = (bill.upkeep - bill.minding).0;
         if p.cost <= 0.0 { p.cost = bill.coin; }
     }
     // Somebody may sell this year what nobody had in the last.

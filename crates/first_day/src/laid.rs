@@ -85,7 +85,7 @@ impl Eve<'_> {
             for (good, from, much) in &year.comes {
                 let g = &self.facts.goods[*good];
                 let (tonnes, coin) = (much * g.weight_t, much * self.board.wares[(to, self.facts.find.good_ware[*good])].price.map_or(0.0, Price::to_f64));
-                went.push(Went { a: to.min(*from), b: to.max(*from), good: *good, tonnes: tonnes as f32, coin: coin as f32 });
+                went.push(Went { a: to.min(*from), b: to.max(*from), good: *good, tonnes: ByYear::of(tonnes as f32), coin: ByYear::of(coin as f32) });
             }
         }
         let last = opening.past.people.last().copied().unwrap_or(1.0).max(1.0);

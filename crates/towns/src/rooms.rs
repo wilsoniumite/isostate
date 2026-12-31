@@ -49,7 +49,7 @@ pub(crate) struct Letting {
     /// Rooms in the lanes and those of them that stand empty; what one costs in ways to market; and the part from which one
     /// can go to work in the town.
     pub lanes: ([f32; 2], f32, f32),
-    pub on_lease: [f32; 2],
+    pub on_lease: (f32, ByMonth<f32>),
     pub called: Vec<Called>,
     /// Who lives in the town and who in its villages.
     pub housed: Option<Housed>,
@@ -132,28 +132,28 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
     let pays = |l: Let| {
         let deal = look.books.deal(l.deal);
         let (false, Party::Group(_), Terms::Lease { a_month, .. }) = (l.shop, deal.from, &deal.terms) else { return None };
-        (look.day - deal.since > deal.every).then(|| if deal.missed == 0 { a_month.to_f64() } else { 0.0 })
+        (look.day - deal.since > deal.every).then(|| if deal.missed == 0 { a_month.to_f64() } else { ByMonth::NONE })
     };
     // A town has ten thousand of them, and each lies somewhere else in the books. So they are read side by side and added up in their own order.
-    let read: Vec<(Let, Option<f64>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
+    let read: Vec<(Let, Option<ByMonth<f64>>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
     let mut taken = vec![0.0f64; me.streets.len()];
-    let mut on_lease = [0.0f64; 2];
+    let mut on_lease = (0.0f64, ByMonth::<f64>::NONE);
     let mut lets: Vec<Let> = Vec::with_capacity(read.len());
     for (l, pays) in read {
         if let Some(all) = taken.get_mut(l.street.index()) { *all += l.rooms as f64; }
-        if let Some(coin) = pays { on_lease = [on_lease[0] + l.rooms as f64, on_lease[1] + coin]; }
+        if let Some(coin) = pays { on_lease = (on_lease.0 + l.rooms as f64, on_lease.1 + coin); }
         lets.push(l);
     }
-    out.on_lease = on_lease.map(|x| x as f32);
+    out.on_lease = (on_lease.0 as f32, on_lease.1.kept());
 
     let Some(hour) = today.hour(look, id) else { return out };
     let rate = today.rate(look, id);
     let seen_shop = today::seen(look, id, today.wares.shop);
     let slow_to_go = |ware: WareId, lane: bool| -> f64 {
         // Weeks until the rooms that stand empty are let, at the pace of the last month.
-        let sold = if today::posted(look, id) { look.board.wares[(id, ware)].sold.to_f64() * 7.0 / 30.0 } else { 0.0 };
+        let sold = if today::posted(look, id) { look.board.wares[(id, ware)].sold.a_week() } else { ByWeek::NONE };
         let empty = t.stock(lane)[1] as f64;
-        if empty <= 0.0 { 0.0 } else if sold <= 0.0 { 52.0 } else { (empty / sold).min(52.0) }
+        if empty <= 0.0 { 0.0 } else if !sold.is_some() { 52.0 } else { (empty / sold.0).min(52.0) }
     };
     let shop_weeks = slow_to_go(today.wares.shop, false);
     // Of the streets, and of the lanes.

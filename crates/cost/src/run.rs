@@ -129,9 +129,9 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, crew_apa
             sum.wear += wear / runs;
             sum.waiting += waiting / runs;
             let [floor, yard] = stands_on(build, &size);
-            sum.ground += ask.ground.unwrap_or((floor + yard) * town.rent(ground_for(build.kind))) / runs;
+            sum.ground += ask.ground.map_or((floor + yard) * town.rent(ground_for(build.kind)), |g| g.0) / runs;
         } else {
-            sum.ground += ask.ground.unwrap_or(0.0) / runs;
+            sum.ground += ask.ground.unwrap_or_default().0 / runs;
         }
     }
 

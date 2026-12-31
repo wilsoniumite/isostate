@@ -117,10 +117,10 @@ fn count(world: &World, facts: &facts::Catalogue, since_year: i32, towns: bool, 
     }
     println!("\n{}  {}", written(world.today()), all.line());
     if let Some(d) = since { println!("    some have had none since {}", written(d)); }
-    let died = |id: TownId, what: &str| board.living.get(id).map_or(0.0, |l| l.dead_of[DIES_OF.iter().position(|d| *d == what).unwrap_or(0)] as f64);
+    let died = |id: TownId, what: &str| board.living.get(id).map_or(0.0, |l| l.dead_of[DIES_OF.iter().position(|d| *d == what).unwrap_or(0)].to_f64().0);
     let dead: f64 = board.towns_alive().map(|(t, _)| died(t, "no_roof")).sum();
     let cold: f64 = board.towns_alive().map(|(t, _)| died(t, "cold")).sum();
-    let all: f64 = board.towns_alive().filter_map(|(t, _)| board.living.get(t)).map(|l| l.dead_of.iter().map(|n| *n as f64).sum::<f64>()).sum();
+    let all: f64 = board.towns_alive().filter_map(|(t, _)| board.living.get(t)).map(|l| l.dead_of.iter().map(|n| n.to_f64().0).sum::<f64>()).sum();
     println!("    died within a year for want of a roof {dead:.0}, of cold {cold:.0}, of everything {all:.0}");
     // What stands on houses that somebody bought to live in, and how it is paid off.
     let books = world.books();

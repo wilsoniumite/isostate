@@ -466,7 +466,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
         lode: None,
         now: base::Life::new(board::WorksNow {
             how_many: 1,
-            makes: vec![Output { recipe: w.recipe, a_month: (w.runs_a_month * r.makes[0].1) as f32, sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry }, skill: 1.0 }],
+            makes: vec![Output { recipe: w.recipe, a_month: ByMonth::of((w.runs_a_month * r.makes[0].1) as f32), sent: match year { ..1920 => SentBy::Cart, _ => SentBy::Lorry }, skill: 1.0 }],
             plant: Some(w.build),
             size: w.size as f32,
             parts,
@@ -480,7 +480,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
             dug_t: 0.0,
             hole_m3: 0.0,
             tip_m3: 0.0,
-            earns: 0.0,
+            earns: ByYear::NONE,
             broke: Default::default(),
             own: Default::default(),
         }),

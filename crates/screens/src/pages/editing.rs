@@ -160,7 +160,7 @@ fn goods_list(c: &Ctx, t: &Tool) -> Vec<(String, Pick, bool)> {
             let (Thing::Town(at), b) = (t.thing, c.board()) else { return 0.0 };
             if at.index() >= b.wares.rows() { return 0.0; }
             let w = &b.wares[(at, c.facts().find.good_ware[g])];
-            (w.used.to_f64() + w.users_lack().to_f64()) * w.went_for().or(w.next).map_or(0.0, Price::to_f64)
+            (w.used.to_f64() + w.users_lack().to_f64()).0 * w.went_for().or(w.next).map_or(0.0, Price::to_f64)
         };
         let mut rest: Vec<(f64, GoodId)> = tradable(c.facts()).filter(|g| Some(*g) != c.run.choice.good).map(|g| (worth(g), g)).collect();
         rest.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
@@ -211,7 +211,7 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
             let mut kids = vec![picker(c, t, "tool.good", goods_list(c, t))];
             if let (Some(g), Some(at)) = (t.good, town.filter(|x| x.index() < b.wares.rows())) {
                 let w = &b.wares[(at, f.find.good_ware[g])];
-                let month = w.used.to_f64().max(w.sold.to_f64());
+                let month = w.used.to_f64().max(w.sold.to_f64()).0;
                 let month = if month > 0.0 { month } else { f64::from(b.towns[at].people) * 0.01 };
                 kids.push(faint(c.say(&Said::new("tool.goods.now").with(Arg::Amount(g, w.stored)).with(Arg::Amount(g, Amount::from_f64(month))))));
                 kids.push(meant(c, t, vec![("amount.month", month), ("amount.year", month * 12.0), ("amount.take_stores", -w.stored.to_f64())], c.names.amount(g, month)));

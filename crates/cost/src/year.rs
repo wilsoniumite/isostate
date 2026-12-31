@@ -57,13 +57,13 @@ pub fn year_on(givens: &Givens, board: &Board, town: TownId) -> YearOfWork {
 /// The year of work in a town, by its custom and the law that is in force there.
 pub fn year(look: &Look, town: TownId) -> YearOfWork { year_on(look.givens, look.board, town) }
 
-/// Hours that somebody in full work is at it in a year in a town. So many a machine runs, in one shift.
-pub fn year_hours(look: &Look, town: TownId) -> f64 { year(look, town).all().max(1.0) }
+/// Hours that somebody in full work is at it in a town. So many a machine runs, in one shift.
+pub fn year_hours(look: &Look, town: TownId) -> ByYear<f64> { year(look, town).all().max(ByYear::of(1.0)) }
 
 /// Hours of a full day in a town: those of the year over all days but Sundays, so that days on which
 /// nobody works are in it. The books pay by it.
-pub fn day_hours(look: &Look, town: TownId) -> f64 { year(look, town).all() / WORK_DAYS }
-pub fn day_hours_on(givens: &Givens, board: &Board, town: TownId) -> f64 { year_on(givens, board, town).all() / WORK_DAYS }
+pub fn day_hours(look: &Look, town: TownId) -> f64 { year(look, town).all().0 / WORK_DAYS }
+pub fn day_hours_on(givens: &Givens, board: &Board, town: TownId) -> f64 { year_on(givens, board, town).all().0 / WORK_DAYS }
 
 /// How much longer than on the mean of the year a day is for whoever works by daylight, on this day in
 /// this land: about eleven hours in an English summer and nine in winter, where the mean is ten.
@@ -89,5 +89,5 @@ pub fn usual_day(givens: &Givens, board: &Board) -> f64 {
         hours += day_hours_on(givens, board, id) * n;
         people += n;
     }
-    if people > 0.0 { hours / people } else { usual_year(givens).all() / WORK_DAYS }
+    if people > 0.0 { hours / people } else { usual_year(givens).all().0 / WORK_DAYS }
 }

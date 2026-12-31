@@ -64,7 +64,7 @@ impl Trade {
                 sells,
                 adds: sells * h.habit.margin.max(0.0),
                 gains: h.gains as f64,
-                living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()),
+                living: wage(look, &self.common, h.home(), self.common.labourer) * cost::year_hours(look, h.home()).0,
                 least: h.has_to_gain(look, &self.common),
                 coin: h.coin(look).to_f64(),
                 keeps: h.desks.iter().map(|d| (d.outlay * h.purse_weeks + d.bound) as f64).sum(),

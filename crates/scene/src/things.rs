@@ -304,7 +304,7 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
             }
             for m in &w.makes {
                 n.put(m.recipe.0 as u64 | (m.sent as u64) << 32);
-                n.steps(m.a_month as f64);
+                n.steps(m.a_month.to_f64().0);
             }
             for (g, amount) in &w.heap {
                 n.id(*g);

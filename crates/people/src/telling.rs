@@ -45,7 +45,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         l.heir = me.places[id].into;
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [0.0; 5], 0.0, 0.0, 0.0, [0.0; 2]);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, ByYear::NONE, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     if night.day.of_year() == 0 {
@@ -104,7 +104,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             roofless_since: g.sums.roofs.since,
             serves: crate::servants::sleeps_there(night.books, serves, g) as f32,
             works_at: g.means.near,
-            income: g.sums.income.map(|x| x / heads),
+            income: g.sums.income.map(|x| ByYear::of(x / heads)),
             coin: coin + g.holds.saved,
             met: g.sums.wants.iter().zip(enough).map(|(w, e)| if w.heads > 0.0 { (w.had as f64 / (w.heads as f64 * e)) as f32 } else { 0.0 }).collect(),
             hungry_months: g.means.hungry_months,
@@ -118,7 +118,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             rest: crate::working::rest(rest, g) as f32,
             to_spare: crate::stakes::spares(night.givens, g),
             stakes: crate::stakes::at_most(night.givens, g, least) as f32,
-            lays_by: if g.kind.lives == LivesOn::Study { 0.0 } else { g.sums.lays_by },
+            lays_by: if g.kind.lives == LivesOn::Study { ByYear::NONE } else { ByYear::of(g.sums.lays_by) },
             one_home: crate::stakes::one_home(night.givens, g) as f32,
             single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,
             loses: judging::ON.map(|on| g.fears(night.givens, night.day, on) as f32),
@@ -200,7 +200,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
         idle += g.idle();
         shop += g.in_shops().iter().sum::<f32>() as f64;
         // What their ground has brought stands among what they sold.
-        let brings = ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings as f64).min(g.sums.income[SALES] as f64);
+        let brings = ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings.to_f64().0).min(g.sums.income[SALES] as f64);
         wages += g.sums.income[WAGES] as f64;
         fields += brings;
         // So does what masters take home.
@@ -218,7 +218,7 @@ fn town_card(me: &People, ctx: &Ctx, id: TownId) -> Option<Vec<Block>> {
     let year = cost::year(&ctx.look, id);
     blocks.push(Block::Heading(Word::new("people.card.year")));
     blocks.push(number("people.card.worked_day", year.hours as f64, Unit::Hours));
-    blocks.push(Block::Fact(Fact { term: Word::new("people.card.year_hours"), value: Value::Number(year.all(), Unit::Hours), parts: Vec::new(), measure: Some(Word::new("work_hours")) }));
+    blocks.push(Block::Fact(Fact { term: Word::new("people.card.year_hours"), value: Value::Number(year.all().0, Unit::Hours), parts: Vec::new(), measure: Some(Word::new("work_hours")) }));
     let sundays = calendar::DAYS_IN_YEAR as f64 - cost::WORK_DAYS;
     let days = [("people.year.worked", year.days()), ("people.year.sundays", sundays), ("people.year.church", year.church as f64), ("people.year.mondays", year.mondays as f64), ("people.year.saturdays", year.saturdays as f64), ("people.year.holidays", year.holidays as f64)];
     blocks.push(Block::Shares { term: Word::new("people.card.days"), parts: days.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w).with(Arg::Number(n.round(), Unit::Count)), n)).collect() });
@@ -241,8 +241,8 @@ fn school(ctx: &Ctx, town: &Town) -> Vec<Block> {
     // bread of the next weeks in his purse, does not ask, and it is not for want of a dame that his children stay
     // at home.
     let line = ctx.kit.schools[FIRST].map(|h| &ctx.look.board.wares[(town.id, ctx.kit.goods[h as usize].ware)]);
-    let (sold, lacking) = line.map_or((0.0, 0.0), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
-    let should = town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0;
+    let (sold, lacking) = line.map_or((ByMonth::NONE, ByMonth::NONE), |l| (l.sold.to_f64(), l.users_lack().to_f64()));
+    let should = ByMonth::of(town.groups.iter().map(|g| g.sums.school_need[FIRST] as f64).sum::<f64>() * 30.0 / 365.0);
     let asks = if should > sold { (lacking / (should - sold)).min(1.0) } else { 1.0 };
     for g in &town.groups {
         let small = |k: &&crate::group::Kid| (from..high).contains(&ctx.age(k.born));
@@ -284,7 +284,7 @@ fn getting_about(town: &Town) -> Vec<Block> {
     let to = ["people.about.work", "people.about.market", "people.about.school", "people.about.kin"];
     vec![
         Block::Heading(Word::new("people.card.about")),
-        number("people.card.about_km", a.km as f64, Unit::Kilometres),
+        number("people.card.about_km", a.km.to_f64().0, Unit::Kilometres),
         number("people.card.about_pace", a.kmh as f64, Unit::Kilometres),
         number("people.card.about_rides", a.rides as f64, Unit::Share),
         Block::Shares { term: Word::new("people.card.about_hours"), parts: to.into_iter().zip(a.goes).filter(|p| p.1 > 0.0).map(|(w, n)| (Said::new(w), n as f64)).collect() },
@@ -341,7 +341,7 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
             measure: None,
         }));
         blocks.push(number("people.card.ground_worth", h.worth as f64 / homes, Unit::Pounds));
-        blocks.push(number("people.card.ground_brings", h.brings as f64 / heads, Unit::PoundsAYear));
+        blocks.push(number("people.card.ground_brings", h.brings.to_f64().0 / heads, Unit::PoundsAYear));
         blocks.push(number("people.card.ground_feeds", g.sums.own.food as f64, Unit::Share));
         blocks.push(number("people.card.ground_kept", h.care as f64, Unit::Share));
     }
@@ -504,7 +504,7 @@ fn homes(ctx: &Ctx, town: &Town) -> Vec<Block> {
     if h.wed <= 0.0 { return Vec::new(); }
     let share = |term: &'static str, n: f32| number(term, n as f64, Unit::Share);
     let mut blocks = vec![Block::Heading(Word::new("people.card.homes")), share("people.card.wed", h.wed)];
-    if town.line.in_a_year[8] > 0.0 { blocks.push(number("people.card.wed_at", h.wed_at as f64, Unit::Years)); }
+    if town.line.in_a_year[8].is_some() { blocks.push(number("people.card.wed_at", h.wed_at as f64, Unit::Years)); }
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.why_wed"), value: Value::Said(why_wed(h)), parts: Vec::new(), measure: None }));
     if h.widows > 0.005 { blocks.push(share("people.card.widows", h.widows)); }
     blocks.push(Block::Fact(Fact { term: Word::new("people.card.born"), value: Value::Number(h.born as f64, Unit::Ratio), parts: vec![(Word::new("people.card.wish"), h.wish as f64)], measure: Some(Word::new("born_to")) }));
@@ -541,16 +541,16 @@ fn why_born(ctx: &Ctx, h: &board::HomesLine, known: bool) -> Said {
 /// What people die of here, by cause, and how many of a thousand a year.
 fn deaths(town: &Town) -> Vec<Block> {
     let l = &town.line;
-    let (all, people) = (l.dead_of.iter().map(|n| *n as f64).sum::<f64>(), l.ages.iter().flatten().map(|n| *n as f64).sum::<f64>());
+    let (all, people) = (l.dead_of.iter().map(|n| n.to_f64().0).sum::<f64>(), l.ages.iter().flatten().map(|n| *n as f64).sum::<f64>());
     if all < 1.0 || people <= 0.0 { return Vec::new(); }
-    let mut of: Vec<(Said, f64)> = board::DIES_OF.iter().zip(l.dead_of).filter(|(_, n)| *n > 0.0).map(|(d, n)| (Said::new(Word::from(format!("dies_of.{d}"))), n as f64)).collect();
+    let mut of: Vec<(Said, f64)> = board::DIES_OF.iter().zip(l.dead_of).filter(|(_, n)| n.is_some()).map(|(d, n)| (Said::new(Word::from(format!("dies_of.{d}"))), n.to_f64().0)).collect();
     of.sort_by(|a, b| b.1.total_cmp(&a.1));
     let mut blocks = vec![
         Block::Heading(Word::new("people.card.deaths")),
         Block::Fact(Fact { term: Word::new("people.card.died"), value: Value::Number(all / people, Unit::ShareAYear), parts: Vec::new(), measure: Some(Word::new("deaths")) }),
         Block::Shares { term: Word::new("people.card.dies_of"), parts: of },
     ];
-    let [born, died] = l.in_streets.map(|n| n as f64);
+    let [born, died] = l.in_streets.map(|n| n.to_f64().0);
     if born + died >= 1.0 { blocks.push(Block::Fact(Fact { term: Word::new("people.card.streets"), value: Value::Said(Said::new("people.card.streets.of").with(Arg::Number(born.round(), Unit::Count)).with(Arg::Number(died.round(), Unit::Count))), parts: Vec::new(), measure: None })); }
     if town.smoke > 50.0 { blocks.push(number("people.card.smoke", town.smoke, Unit::Tonnes)); }
     blocks
@@ -558,7 +558,7 @@ fn deaths(town: &Town) -> Vec<Block> {
 
 /// Who came in the last year, from where and why, and who went.
 fn comings(town: &Town) -> Vec<Block> {
-    let [_, _, came, left, landed, sailed, back, by_road, _] = town.line.in_a_year;
+    let [_, _, came, left, landed, sailed, back, by_road, _] = town.line.in_a_year.map(|n| n.0);
     if came + left + landed < 1.0 { return Vec::new(); }
     let some = |parts: Vec<(&'static str, f32)>| parts.into_iter().filter(|p| p.1 >= 0.5).map(|(w, n)| (Said::new(w), n as f64)).collect::<Vec<_>>();
     let mut blocks = vec![Block::Heading(Word::new("people.card.comings"))];
@@ -736,7 +736,7 @@ pub(crate) fn thinks(me: &People, look: &Look, who: Party) -> Vec<(String, f64)>
         ("own.owned".into(), look.board.holds(g.id).map_or(0.0, |h| h.owned as f64)),
         ("own.beasts".into(), look.board.holds(g.id).map_or(0.0, |h| h.beasts as f64)),
         ("own.care".into(), look.board.holds(g.id).map_or(0.0, |h| h.care as f64)),
-        ("own.brings".into(), look.board.holds(g.id).map_or(0.0, |h| h.brings as f64)),
+        ("own.brings".into(), look.board.holds(g.id).map_or(0.0, |h| h.brings.to_f64().0)),
         ("own.asks".into(), look.board.holds(g.id).map_or(0.0, |h| h.asks() as f64)),
         ("own.due".into(), look.board.holds(g.id).map_or(0.0, |h| h.due as f64)),
         ("patience".into(), g.temper.patience()),

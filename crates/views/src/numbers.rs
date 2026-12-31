@@ -94,7 +94,7 @@ pub(crate) fn fetch(sight: &Sight, record: &Record, id: MeasureId, of: At, day: 
     let measure = id.measure();
     let mut all = record.everywhere(id, of, day);
     if record.last().is_none() {
-        (measure.read)(sight, &mut |at, v| all.push((at, v)));
+        measure.read(sight, &mut |at, v| all.push((at, v)));
     }
     all.retain(|(at, v)| v.is_finite() && of_kind(measure.over, *at) && same_thing(of, *at));
     all.sort_unstable_by_key(|a| a.0);

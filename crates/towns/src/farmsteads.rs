@@ -120,21 +120,21 @@ fn on_tract(look: &Look, town: TownId, tract: TractId, id: BuildId, b: &Build, c
     if of_turf && sky.rain.iter().sum::<f64>() < DRY_MM { return None; }
     // What went into it once goes into it again, piece by piece, as long as somebody lives there.
     keep += b.hours.iter().map(|h| h.hours).sum::<f64>() / years * 0.5;
-    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, g); gj * comfort.gj + hot * comfort.hot };
+    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, g); ByYear::of(gj * comfort.gj + hot * comfort.hot) };
     Some(CabinLine {
         build: id,
         material,
         tract,
         rooms: b.rooms as f32,
         hours: hours as f32,
-        keep: keep as f32,
+        keep: ByYear::of(keep).kept(),
         buys,
-        warm: warm(b.leaks_warmth, b.weighs_t_m2) as f32,
-        colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
+        warm: warm(b.leaks_warmth, b.weighs_t_m2).kept(),
+        colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])).kept(),
         years: years as f32,
         of_earth: of_earth || of_turf,
         coin: 0.0,
-        keep_coin: 0.0,
+        keep_coin: ByYear::NONE,
         storeys: b.storeys[0].clamp(1, 255) as u8,
         far_homes: 0.0,
         far_km: 0.0,
@@ -209,22 +209,22 @@ fn could_build(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<CabinL
     let Some((_, tract)) = lacks(me, look, id).into_iter().max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1))) else { return Vec::new() };
     let comfort = homes::comfort(look, id, hour);
     let rate = look.given(&cost::WAITING);
-    let a_room = |c: &CabinLine| (c.hours as f64 / maths::annuity(rate, c.years as f64) + c.keep as f64) * hour / c.rooms as f64 + c.colder as f64;
+    let a_room = |c: &CabinLine| (c.hours as f64 / maths::annuity(rate, c.years as f64) + c.keep.to_f64().0) * hour / c.rooms as f64 + c.colder.to_f64().0;
     let mut out: Vec<CabinLine> = look.facts.builds.iter().filter(|(_, b)| b.own_hands && b.kind == BuildKind::Home && b.rooms > 0.0).filter_map(|(x, b)| on_tract(look, id, tract, x, b, comfort)).collect();
     out.sort_by(|a, b| a_room(a).total_cmp(&a_room(b)).then(a.build.cmp(&b.build)));
     out.truncate(KINDS);
     // And what a mason and a joiner would put there: the best of the smaller houses and of the larger ones
     // that have ground about them.
     let sky = Sky::of(&look.land.tracts[tract]);
-    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, look.givens); gj * comfort.gj + hot * comfort.hot };
+    let warm = |leaks: f64, weighs: f64| { let (gj, hot) = sky.asks(leaks, weighs, look.givens); ByYear::of(gj * comfort.gj + hot * comfort.hot) };
     for rooms in [2.0..=4.0f32, 5.0..=9.0] {
         let fits = |h: &&Home| rooms.contains(&h.rooms) && look.facts.builds[h.build].yard_m2 >= 200.0;
         let Some(h) = me.towns[id].homes.iter().filter(fits).min_by(|a, b| a.a_year(rate).total_cmp(&b.a_year(rate)).then(a.build.cmp(&b.build))) else { continue };
         let b = &look.facts.builds[h.build];
         out.push(CabinLine {
-            build: h.build, material: h.wall, tract, rooms: h.rooms, hours: 0.0, keep: 0.0, buys: Vec::new(),
-            warm: warm(b.leaks_warmth, b.weighs_t_m2) as f32, colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])) as f32,
-            years: h.years, of_earth: false, coin: h.cost, keep_coin: h.keep, storeys: h.storeys, far_homes: 0.0, far_km: 0.0,
+            build: h.build, material: h.wall, tract, rooms: h.rooms, hours: 0.0, keep: ByYear::NONE, buys: Vec::new(),
+            warm: warm(b.leaks_warmth, b.weighs_t_m2).kept(), colder: (warm(b.leaks_warmth, b.weighs_t_m2) - warm(COTTAGE[0], COTTAGE[1])).kept(),
+            years: h.years, of_earth: false, coin: h.cost, keep_coin: ByYear::of(h.keep), storeys: h.storeys, far_homes: 0.0, far_km: 0.0,
         });
     }
     if let Some(u) = me.no_bed.get(id) { for c in &mut out { (c.far_homes, c.far_km) = (u.homes.iter().map(|h| h.1).sum(), u.km); } }

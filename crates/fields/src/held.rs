@@ -878,7 +878,7 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
         let Some(from_purse) = look.books.purse_at(who, town) else { continue };
         let m2 = ((h.ha - h.owned).max(0.0) as f64 * 10_000.0) as i64;
         let lease = look.books.owes(who).into_iter().map(|id| (id, look.books.deal(id))).find(|(_, d)| d.to == to && matches!(d.terms, Terms::Lease { what: Leased::Farm { .. }, .. }));
-        let terms = |a_m2: f64| Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(a_m2 * m2 as f64 / 12.0) };
+        let terms = |a_m2: f64| Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: ByYear::of(a_m2 * m2 as f64).a_month().kept() };
         let Some((id, d)) = lease else {
             if m2 < 500 { continue; }
             let key = tf.key.and(key_of("holds").0).and(h.group.0 as u64).and(look.day.0 as i64 as u64);
@@ -891,9 +891,9 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
             out.book(who, TAG_DEAL, BookAct::End { deal: id });
             continue;
         }
-        let each = a_month.to_f64() * 12.0 / had.max(1) as f64;
+        let each = a_month.a_year().0 / had.max(1) as f64;
         let turn = look.chance.who(d.key).why("rent day").below(13) as i32 == look.day.0.div_euclid(28).rem_euclid(13);
-        let short = d.missed > 0 || look.books.can_pay(from_purse) < a_month.times(3.0);
+        let short = d.missed > 0 || look.books.can_pay(from_purse) < a_month.0.times(3.0);
         let next = if turn || (short && each > fair) { fair } else { each };
         if next != each || (had - m2).abs() * 20 > had { out.book(who, TAG_DEAL, BookAct::Alter { deal: id, terms: terms(next), until: None }); }
         // Behind with it, and with nothing left to sell: the farm has the ground back.
@@ -1091,7 +1091,8 @@ pub(crate) fn badly_kept(h: &Held) -> f32 { (WELL_KEPT - h.care).max(0.0) * h.ha
 /// Families who mean to live from ground that nobody uses. They look for the place where an hour
 /// of work feeds them best, not the one from which most could be sold, and rather near a farm or
 /// a road than far from everybody. What they clear is theirs.
-pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: f32, tray: &mut Tray) {
+pub(crate) fn claim(f: &mut Fields, look: &Look, by: GroupId, town: TownId, hours: ByYear<f32>, tray: &mut Tray) {
+    let hours = hours.0;
     let Some(tf) = f.towns.get(town.index()).filter(|t| t.alive && t.small.shared) else { return };
     // As much as those hours would keep, and no more than they can clear in the first year beside
     // it: nobody is fed for longer. Primack's settlers never cleared more than two hectares.
@@ -1340,7 +1341,7 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
             work[..5].copy_from_slice(&s.work);
             for w in &mut work[..4] { w.1 *= h.ha / ha; }
             work[4].1 *= h.beasts;
-            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, stakes: h.claims, beasts: h.beasts, worth: crate::takes::worth(s, h, ground), work, care: h.care, brings: h.brings, reaps: s.reaps, due: ricks * h.ricks / kept, threshed: ricks * a_week * h.ricks / kept }
+            HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, stakes: h.claims, beasts: h.beasts, worth: crate::takes::worth(s, h, ground), work, care: h.care, brings: ByYear::of(h.brings), reaps: s.reaps, due: ricks * h.ricks / kept, threshed: ByWeek::of(ricks * a_week * h.ricks / kept) }
         }));
     }
     board.board_wages.clear();

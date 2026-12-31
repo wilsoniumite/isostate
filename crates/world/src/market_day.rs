@@ -499,14 +499,14 @@ fn deal_of(p: &Promised, ware: WareId, day: Day, board: &Board) -> Option<Deal> 
         Ware::Hours(trade) => (WEEK, Terms::Job { trade, hours_a_day: p.amount, wage: p.price }),
         Ware::Room(_) => {
             let Some(Leased::Rooms { street, .. }) = p.ask.what else { return None };
-            (MONTH, Terms::Lease { what: Leased::Rooms { street, rooms: (p.amount.0 / ONE) as u32 }, a_month: p.price.of(p.amount) })
+            (MONTH, Terms::Lease { what: Leased::Rooms { street, rooms: (p.amount.0 / ONE) as u32 }, a_month: ByMonth::of(p.price.of(p.amount)) })
         }
         Ware::Ground(_) => {
             let what = match p.ask.what? {
                 Leased::Farm { tract, .. } => Leased::Farm { tract, m2: p.amount.0 / ONE },
                 other => other,
             };
-            (QUARTER, Terms::Lease { what, a_month: Coin(p.price.of(p.amount).0 / 12) })
+            (QUARTER, Terms::Lease { what, a_month: ByMonth::of(Coin(p.price.of(p.amount).0 / 12)) })
         }
         Ware::Loan(kind) => {
             let against = p.bid.pledge?;

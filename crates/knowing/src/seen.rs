@@ -22,7 +22,7 @@ pub(crate) struct Seen {
     all: Table<GoodId, f64>,
     /// When it was last more than a little.
     last: Table<GoodId, Option<Day>>,
-    turnover: Table<TownId, f32>,
+    turnover: Table<TownId, ByMonth<f32>>,
     /// People whose trade is study, and people who need no trade. Counted in rounds.
     heads: Table<TownId, Heads>,
     counting: Table<TownId, Heads>,
@@ -36,7 +36,7 @@ impl Seen {
         self.making.grow_to(towns);
         self.all.grow_to(goods, 0.0);
         self.last.grow_to(goods, None);
-        self.turnover.grow_to(towns, 0.0);
+        self.turnover.grow_to(towns, ByMonth::NONE);
         self.study.grow_to(towns, 0.0);
     }
 
@@ -47,7 +47,7 @@ impl Seen {
         if !wares.is_empty() {
             let costs = row(&look.board.costs, t);
             let little = look.given(&A_LITTLE);
-            let mut turnover = 0.0;
+            let mut turnover = ByMonth::NONE;
             for g in look.facts.goods.ids() {
                 let Some(w) = wares.get(look.facts.find.good_ware[g].index()) else { continue };
                 let price = costs_here(w, costs.get(g.index()));
@@ -55,12 +55,12 @@ impl Seen {
                 // Where it has neither price nor cost somebody makes it all the same: that
                 // counts as a little.
                 let much = w.made.max(w.used).to_f64();
-                let worth = if much > 0.0 { price.map_or(little, |p| much * p) as f32 } else { 0.0 };
+                let worth = if much.is_some() { price.map_or(little, |p| much.0 * p) as f32 } else { 0.0 };
                 let old = std::mem::replace(&mut self.making[(t, g)], worth);
                 self.all[g] = (self.all[g] + worth as f64 - old as f64).max(0.0);
                 if self.all[g] >= little { self.last[g] = Some(look.day); }
             }
-            self.turnover[t] = turnover as f32;
+            self.turnover[t] = turnover.kept();
         }
         self.study[t] = self.who_studies(look, t).iter().sum::<f64>() as f32;
     }
@@ -95,7 +95,7 @@ impl Seen {
             let old = std::mem::take(&mut self.making[(t, g)]);
             self.all[g] = (self.all[g] - old as f64).max(0.0);
         }
-        self.turnover[t] = 0.0;
+        self.turnover[t] = ByMonth::NONE;
         self.study[t] = 0.0;
     }
 
@@ -111,8 +111,8 @@ impl Seen {
         let all = self.all.get(g).copied().unwrap_or(0.0);
         if all > 0.0 { (self.makes(t, g) / all).min(1.0) } else { 0.0 }
     }
-    /// Pounds' worth sold in a town in a month.
-    pub fn turnover(&self, t: TownId) -> f64 { self.turnover.get(t).copied().unwrap_or(0.0) as f64 }
+    /// Pounds' worth sold in a town.
+    pub fn turnover(&self, t: TownId) -> ByMonth<f64> { self.turnover.get(t).copied().unwrap_or_default().to_f64() }
     pub fn study(&self, t: TownId) -> f64 { self.study.get(t).copied().unwrap_or(0.0) as f64 }
     pub fn study_in_all(&self) -> f64 { self.study.rows().iter().map(|s| *s as f64).sum() }
 }
@@ -127,7 +127,7 @@ pub(crate) fn price(look: &Look, g: GoodId) -> Option<f64> {
     for (t, _) in look.board.towns_alive() {
         let Some(w) = row(&look.board.wares, t).get(ware) else { continue };
         let Some(p) = costs_here(w, row(&look.board.costs, t).get(g.index())) else { continue };
-        let much = w.sold.to_f64();
+        let much = w.sold.to_f64().0;
         sold = [sold[0] + much, sold[1] + much * p];
         each = [each[0] + 1.0, each[1] + p];
     }
@@ -141,7 +141,7 @@ fn spare_time(look: &Look, t: TownId) -> f64 {
     let Some(l) = look.board.living.get(t) else { return 0.0 };
     // From about fifteen years on.
     let grown: f64 = l.ages.iter().skip(3).flatten().map(|n| *n as f64).sum();
-    let free = (look.given(&AWAKE) - cost::year_hours(look, t)).max(0.0);
+    let free = (look.given(&AWAKE) - cost::year_hours(look, t).0).max(0.0);
     grown * l.schooled as f64 * free * look.given(&SPARE_STUDY) / look.given(&SCHOLARS_YEAR)
 }
 

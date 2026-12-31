@@ -70,7 +70,7 @@ pub(crate) fn goods(look: &Look, store: StoreId) -> Has {
     let days = look.given(&given::SELLING_DAYS);
     for (good, amount) in &s.goods {
         let line = look.facts.find.good_ware.get(*good).and_then(|w| line(look, s.town, *w));
-        let takes = line.map_or(0.0, |l| l.sold.to_f64()) * 12.0 * look.given(&given::TAKES_YEARS);
+        let takes = line.map_or(ByYear::NONE, |l| l.sold.a_year()).0 * look.given(&given::TAKES_YEARS);
         let keeps = maths::pow((1.0 - look.facts.goods[*good].spoils_a_day).clamp(0.0, 1.0), days);
         all.add(amount.to_f64().min(takes) * price(look, s.town, *good) * keeps, haste_on(look, *good));
     }
@@ -154,26 +154,26 @@ pub(crate) fn life_of(look: &Look, line: &ProjectLine) -> f64 {
     }
 }
 
-/// Pounds a month for which a room in a street is let, in the town or in a village on its land.
-fn lets_for(look: &Look, town: TownId, street: Option<StreetId>) -> Option<f64> {
+/// Pounds for which a room in a street is let, in the town or in a village on its land.
+fn lets_for(look: &Look, town: TownId, street: Option<StreetId>) -> Option<ByMonth<f64>> {
     let [streets, lanes] = look.board.rents(look.facts, town, |l| l.slow.or(l.price))?;
     Some(if street.is_some_and(|s| look.board.rooms_of(s) == RoomKind::Lane) { lanes } else { streets })
 }
 
-/// Pounds a year that the usual room in such a street brings its landlord: what rooms are let for there, and as
+/// Pounds that the usual room in such a street brings its landlord: what rooms are let for there, and as
 /// many of them as are let. Where every second one stands empty, half.
-fn rent_of_a_room(look: &Look, town: TownId, street: Option<StreetId>) -> Option<f64> {
-    let rent = lets_for(look, town, street)? * 12.0;
+fn rent_of_a_room(look: &Look, town: TownId, street: Option<StreetId>) -> Option<ByYear<f64>> {
+    let rent = lets_for(look, town, street)?.a_year();
     let t = look.board.towns.get(town)?;
     let lane = street.is_some_and(|s| look.board.rooms_of(s) == RoomKind::Lane);
     let [all, lived_in] = if lane { [t.lane_rooms as f64, t.lived_in()[1]] } else { [t.rooms.saturating_sub(t.lane_rooms) as f64, t.lived_in()[0]] };
     Some(rent * if all > 0.0 { (lived_in / all).min(1.0) } else { 1.0 })
 }
 
-/// How good custom is for what a plan would build: of a mill how much is sold in a month, in all
+/// How good custom is for what a plan would build: of a mill how much is sold, in all
 /// towns together, of what it is to make. None where nobody can say, as with a thing that was never
 /// sold before.
-pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
+pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<ByMonth<f64>> {
     match &line.what {
         ProjectWhat::Plant { recipes, .. } => {
             let makes = look.facts.recipes.get(*recipes.first()?)?.main();
@@ -192,14 +192,14 @@ pub(crate) fn custom(look: &Look, line: &ProjectLine) -> Option<f64> {
 /// What a mill will earn its owner knows better than any bank, as long as things stay as they are;
 /// but whether anybody still buys flour can be seen as well, and less is expected in the measure in
 /// which custom has fallen off since the papers were read.
-pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 {
+pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<ByMonth<f64>>) -> ByYear<f64> {
     let said = line.a_year.to_f64();
     if let ProjectWhat::Homes { build, count, storeys, street, .. } = &line.what {
         let rooms = cost::rooms_in(look.facts, *build, *storeys) * *count as f64;
         return rent_of_a_room(look, line.town, *street).map_or(said, |rent| said.min(rent * rooms * (1.0 - look.given(&given::KEEP_UP))));
     }
     match then {
-        Some(then) if then > 0.0 => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
+        Some(then) if then.is_some() => said * (custom(look, line).unwrap_or(then) / then).min(1.0),
         _ => said,
     }
 }
@@ -210,7 +210,7 @@ pub(crate) fn brings(look: &Look, line: &ProjectLine, then: Option<f64>) -> f64 
 /// for it. Where nobody would finish it, it is worth its bricks. And in no case more than was paid
 /// for them: when nails have become a hundred times as dear, the walls that stand have not. `years` is
 /// how long the finished thing would last (`life_of`).
-pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<f64>, years: f64, patience: f64) -> f64 {
+pub(crate) fn half_built(look: &Look, id: ProjectId, line: &ProjectLine, then: Option<ByMonth<f64>>, years: f64, patience: f64) -> f64 {
     let who = Party::Project(id);
     let coin: f64 = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p).to_f64()).sum();
     let mut yard = Has::default();
@@ -259,7 +259,7 @@ pub(crate) fn works(look: &Look, id: WorksId, paid: Option<f64>, patience: f64) 
     let worn = (age / life).clamp(0.0, 1.0);
     let again = bill.map(|b| b.coin * many);
     let hope = Hope {
-        a_year: w.earns as f64,
+        a_year: w.earns.to_f64(),
         grows: 0.0,
         years: (life - age).max(1.0),
         wait: 0.0,
@@ -273,7 +273,7 @@ pub(crate) fn works(look: &Look, id: WorksId, paid: Option<f64>, patience: f64) 
 
 /// Something that brings a rent, bought by its rent.
 fn by_rent(look: &Look, a_year: f64, years: f64) -> f64 {
-    Hope { a_year, grows: 0.0, years, wait: 0.0, scrap: 0.0, patience: look.given(&given::GROUND_AT) }.worth().max(0.0)
+    Hope { a_year: ByYear::of(a_year), grows: 0.0, years, wait: 0.0, scrap: 0.0, patience: look.given(&given::GROUND_AT) }.worth().max(0.0)
 }
 
 /// Land does not wear out. A century is as good as for ever at any rate that is paid.
@@ -294,7 +294,7 @@ fn ground_rent(look: &Look, tract: TractId, who: Party) -> f64 {
         _ => 0.0,
     };
     let m2: f64 = land.held.iter().filter(|h| h.holder == who).map(|h| h.m2 as f64 * in_use(h.what)).sum();
-    line.rent.max(0.0) as f64 * m2 / 10_000.0
+    line.rent.at_least_none().to_f64().0 * m2 / 10_000.0
 }
 
 /// What somebody holds of a tract, at what it lets for.
@@ -311,7 +311,7 @@ fn a_hectare(look: &Look, town: TownId) -> f64 {
     let (mut rent, mut ha) = (0.0, 0.0);
     for t in look.board.tracts_in(town).map(|t| t.1) {
         let here: f64 = t.crops.iter().map(|c| c.1.max(0.0) as f64).sum();
-        (rent, ha) = (rent + here * t.rent.max(0.0) as f64, ha + here);
+        (rent, ha) = (rent + here * t.rent.at_least_none().to_f64().0, ha + here);
     }
     if ha > 0.0 { rent / ha * tilled(look, town) } else { 0.0 }
 }
@@ -335,24 +335,24 @@ fn tilled(look: &Look, town: TownId) -> f64 {
 fn farms(look: &Look, town: TownId) -> f64 {
     let who = Party::Farms(town);
     let bears: f64 = look.board.tracts_in(town).map(|(id, _)| ground_rent(look, id, who)).sum();
-    let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year()).sum();
+    let lets: f64 = look.books.owes(who).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Lease { .. })).map(|d| d.a_year().0).sum();
     // Nor more than there are buyers for. At the price of a famine every field looks like a gold
     // mine, and those who are left could not buy a hundredth of what it would bear.
-    let bears = (bears * tilled(look, town)).min(harvest_sold(look, town) * look.given(&given::RENT_OF_HARVEST));
+    let bears = (bears * tilled(look, town)).min(harvest_sold(look, town).0 * look.given(&given::RENT_OF_HARVEST));
     by_rent(look, (bears - lets).max(0.0), FOR_EVER)
 }
 
-/// Pounds a year that a town pays at its market for what fields, herds and woods give, at the pace
+/// Pounds that a town pays at its market for what fields, herds and woods give, at the pace
 /// of the last month.
-fn harvest_sold(look: &Look, town: TownId) -> f64 {
+fn harvest_sold(look: &Look, town: TownId) -> ByYear<f64> {
     let facts = look.facts;
     let mut goods: Vec<GoodId> = facts.crops.rows().iter().flat_map(|c| &c.gives).chain(facts.herds.rows().iter().flat_map(|h| h.gives.iter().chain(&h.killed))).map(|g| g.0).collect();
     goods.extend(facts.herds.rows().iter().map(|h| h.good));
     goods.extend(facts.good(facts::load::TIMBER));
     goods.sort_unstable();
     goods.dedup();
-    let sold = |g: &GoodId| look.facts.find.good_ware.get(*g).and_then(|w| line(look, town, *w)).map_or(0.0, |l| l.sold.to_f64());
-    goods.iter().map(|g| sold(g) * 12.0 * price(look, town, *g)).sum()
+    let sold = |g: &GoodId| look.facts.find.good_ware.get(*g).and_then(|w| line(look, town, *w)).map_or(ByYear::NONE, |l| l.sold.a_year());
+    goods.iter().map(|g| sold(g) * price(look, town, *g)).sum()
 }
 
 /// A way, by its tolls.
@@ -370,7 +370,7 @@ fn houses(look: &Look, street: StreetId, who: Party) -> f64 { houses_like(look, 
 /// The same for several streets of one town, which are built of the same: `kinds` is empty at first.
 fn houses_like(look: &Look, street: StreetId, who: Party, kinds: &mut BTreeMap<BuildId, MadeOf>) -> f64 {
     let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { return 0.0 };
-    let rent = lets_for(look, s.town, Some(street)).unwrap_or(0.0);
+    let rent = lets_for(look, s.town, Some(street)).unwrap_or_default();
     // Every row says of what its walls are. The rest of a house is taken to be of what it would be
     // built of today, which is one answer for all rows of a kind.
     s.houses
@@ -382,7 +382,7 @@ fn houses_like(look: &Look, street: StreetId, who: Party, kinds: &mut BTreeMap<B
             let left = life(look, h.build, rest, h.material) - (look.day.year() - h.built).max(0) as f64;
             // Of a house that nobody mended there are fewer years left.
             let left = left * (1.0 - (h.worn[0] as f64 / 1000.0).min(1.0));
-            by_rent(look, rooms * rent * 12.0 * (1.0 - look.given(&given::KEEP_UP)), left.max(1.0))
+            by_rent(look, (rooms * rent).a_year().0 * (1.0 - look.given(&given::KEEP_UP)), left.max(1.0))
         })
         .sum()
 }
@@ -394,9 +394,9 @@ pub(crate) fn taxes(look: &Look, who: Party) -> f64 {
     let a_year = match who {
         Party::State => {
             let took = look.board.treasury.took.iter().filter(|t| matches!(t.0, Why::Tax | Why::Toll | Why::Rent | Why::Interest));
-            took.map(|t| t.1.to_f64()).sum::<f64>() * 12.0
+            took.map(|t| t.1.to_f64()).sum::<ByMonth<f64>>().a_year().0
         }
-        Party::Council(town) => look.board.councils.get(town).map_or(0.0, |c| c.brings.to_f64()),
+        Party::Council(town) => look.board.councils.get(town).map_or(0.0, |c| c.brings.to_f64().0),
         _ => 0.0,
     };
     a_year * look.given(&given::TAX_YEARS)

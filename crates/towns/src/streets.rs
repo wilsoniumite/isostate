@@ -108,7 +108,7 @@ pub(crate) fn call(look: &Look, town: TownId, street: StreetId, plan: StreetPlan
         what: ProjectWhat::Homes { build: w.build, street: Some(street), plan, count: w.count, storeys: w.storeys },
         plot: None,
         cost: Coin::from_f64(w.cost),
-        a_year: Coin::from_f64(w.a_year),
+        a_year: ByYear::of(w.a_year).kept(),
         own: Coin::from_f64(w.own),
         why: w.why.clone(),
     };
@@ -259,11 +259,10 @@ fn yards(look: &Look, s: &land::Street) -> f64 {
 
 /// Rooms that were lacking at the old rents. Once a rent has climbed the last who go
 /// without are few, so it is not they who are counted (treaty 4); where nobody lets any
-/// they are all there is. Orders that were not filled are given again every week, so a month
-/// counts them four times.
+/// they are all there is. As many as at one market: orders that were not filled are given again every week.
 pub(crate) fn lacking(look: &Look, town: TownId, today: &Today, lane: bool) -> f64 {
     let line = &look.board.wares[(town, today.wares.rooms(lane))];
-    line.lacking().to_f64() * 7.0 / 30.0
+    line.lacking().a_week().0
 }
 
 // ---------------------------------------------------------------- what to build
@@ -283,7 +282,7 @@ pub(crate) fn rooms_after(look: &Look, today: &Today, town: TownId, t: &Town, la
 pub(crate) fn hope(g: &Givens, h: &Home, months: f64, room: f64, shops: f64, price_m2: f64, patience: f64) -> Hope {
     let plot = h.plot_m2 as f64;
     Hope {
-        a_year: room * h.rooms as f64 * (1.0 - g.get(&EMPTY_USUAL)) + shops * plot - h.keep as f64,
+        a_year: ByYear::of(room * h.rooms as f64 * (1.0 - g.get(&EMPTY_USUAL)) + shops * plot - h.keep as f64),
         grows: 0.0,
         years: h.years as f64,
         wait: months / 12.0,
@@ -367,7 +366,7 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, fe
         // ground.
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
         let left = ((homes::walls_last(look.facts, b, h.material) - age as f64) * (1.0 - gone.min(1.0))).max(5.0);
-        let stands = Hope { a_year: (rent + better) * rooms * let_out + ground.shops * plot - keep, grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
+        let stands = Hope { a_year: ByYear::of((rent + better) * rooms * let_out + ground.shops * plot - keep), grows: 0.0, years: left, wait: 0.0, scrap: ground.price_m2 * plot, patience: typical }.worth().max(0.0);
         let owner = owners.iter().position(|o| o.0 == h.owner).unwrap_or_else(|| {
             let purse = today::purse_in(look, h.owner, a.town);
             let who = purse.and_then(|p| as_builder(look, today, a.town, h.owner, look.books.can_pay(p).to_f64() * look.given(&PUTS_AGAIN)));
@@ -517,7 +516,7 @@ pub(crate) fn through_a_field(me: &Towns, look: &Look, today: &Today, town: Town
     let line = fitted.line;
     let (middle, _) = line.at(line.length_m() / 2.0)?;
     let (saves, typical) = (t.saves(middle, winds), today.rate(look, town));
-    let field = land.tract_at(middle).and_then(|x| look.board.tracts.get(x)).map_or(0.0, |x| x.rent.max(0.0) as f64 / 10_000.0);
+    let field = land.tract_at(middle).and_then(|x| look.board.tracts.get(x)).map_or(0.0, |x| x.rent.at_least_none().to_f64().0 / 10_000.0);
     let price_m2 = t.curve.ground(saves).max(field) / typical;
     let there = Ground { slope: 0.0, digs: 0.0, saves, shops: shops_at(t, saves), free_m: fitted.front_m, deep_m, price_m2, clears: 0.0, lane: false }.on(look, town, middle)?;
     let p = he.best(o, &there, rent, &[], elsewhere)?;
@@ -579,7 +578,7 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     // lives in.
     let walked = 2.0 * cost::WORK_DAYS * r.near_m / 1000.0 * g.get(&WINDS) * cost::about_km(look, town, hour) * r.walk / rooms;
     let who = &he.who;
-    let fields = look.board.tracts[tract].rent.max(0.0) as f64 / 10_000.0 / today.rate(look, town);
+    let fields = look.board.tracts[tract].rent.at_least_none().to_f64().0 / 10_000.0 / today.rate(look, town);
     // As far from the market place as any room can be, which is how its landlord will reckon with it from the day it
     // stands (`NewStreet::saves` below, `rooms.rs`).
     let ground = Ground { slope: 0.0, digs: 0.0, saves: walked, shops: 0.0, free_m: 2.0 * g.get(&STREET_MOST_M), deep_m: 75.0, price_m2: fields, clears: 0.0, lane: true }.on(look, town, at)?;

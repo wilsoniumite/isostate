@@ -103,8 +103,8 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
     let quarter = look.day.0.div_euclid(91) as i64;
     // How likely an empty house here is let within the year.
     let chances = [false, true].map(|lane| {
-        let (sold, empty) = (look.board.wares[(id, today.wares.rooms(lane))].sold.to_f64() * 365.0 / 30.0, t.stock(lane)[1]);
-        if empty > 1.0 { (sold / empty as f64).min(1.0) } else { 1.0 }
+        let (sold, empty) = (look.board.wares[(id, today.wares.rooms(lane))].sold.a_year_of_thirties(), t.stock(lane)[1]);
+        if empty > 1.0 { (sold.0 / empty as f64).min(1.0) } else { 1.0 }
     });
     let mut out: Vec<(f64, HouseLine)> = Vec::new();
     for sid in &t.streets {
@@ -129,7 +129,7 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
             // less than its stones and beams are worth.
             const STONES: f64 = 0.05;
             let price = (brings * maths::annuity(today::temper(look, h.owner).patience(), 60.0)).max(STONES * home.cost as f64 * rooms / (home.rooms as f64).max(0.1));
-            out.push((price / rooms, HouseLine { street: *sid, row: h.row(), count, empty, price: price as f32, rooms: rooms as f32, keep: keep as f32, better: better as f32, purse }));
+            out.push((price / rooms, HouseLine { street: *sid, row: h.row(), count, empty, price: price as f32, rooms: rooms as f32, keep: ByYear::of(keep).kept(), better: ByYear::of(better).kept(), purse }));
         }
     }
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.street.cmp(&b.1.street)).then(a.1.row.built.cmp(&b.1.row.built)));

@@ -135,7 +135,7 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     let homes = homes::known(look, id, &sky, homes::comfort(look, id, hour));
     let (mut rent, mut rented) = (0.0, 0.0);
     for x in t.tracts.iter().filter_map(|x| look.board.tracts.get(*x)) {
-        if x.rent > 0.0 { rent += x.rent as f64; rented += 1.0; }
+        if x.rent.is_some() { rent += x.rent.to_f64().0; rented += 1.0; }
     }
     let field = if rented > 0.0 { rent / rented / 10_000.0 } else { 0.0 };
     let mut curve = Curve::of(&homes, today.rate(look, id), far, field, g);

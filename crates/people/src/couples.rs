@@ -160,7 +160,7 @@ pub(crate) fn child_costs(ctx: &Ctx, town: &Town, g: &Group, school_to: f64) -> 
     // less of that than the poor can: what a child costs grew with the root of what its parents had.
     let near = if town.face.life > 0.0 && g.means.life > 0.0 { maths::sqrt((town.face.life / g.means.life as f64).clamp(0.1, 10.0)) } else { 1.0 };
     let keep = g.net() / crate::purse::mouths(g) * ctx.given(&CHILD_LIVES) * near;
-    let bed = shelf.rent * 12.0 * ctx.kit.room.map_or(0.0, |w| ctx.kit.wants[w].young * ctx.given(&CHILD_ROOM));
+    let bed = shelf.rent.a_year().0 * ctx.kit.room.map_or(0.0, |w| ctx.kit.wants[w].young * ctx.given(&CHILD_ROOM));
     let (from, high) = (ctx.given(&SCHOOL_FROM), ctx.given(&HIGH_FROM));
     // Months of each school, and of those the ones that somebody else pays for.
     let fees: f64 = [(FIRST, from, high), (HIGH_SCHOOL, high, GROWN)]

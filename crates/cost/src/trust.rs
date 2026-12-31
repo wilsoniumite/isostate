@@ -54,7 +54,7 @@ pub fn in_trade<'a>(look: &Look<'a>, who: Party) -> Option<&'a TrustLine> {
 /// None of somebody whom nobody trusts: he has no trade that anybody could see, or he is behind with somebody.
 pub fn buyer(look: &Look, who: Party) -> Option<Buyer> {
     let line = *in_trade(look, who)?;
-    let a_month = line.a_month.to_f64();
+    let a_month = line.a_month.to_f64().0;
     if a_month <= 0.0 { return None; }
     let (mut owes, mut all): (Vec<(Party, f64)>, f64) = (Vec::new(), 0.0);
     for id in look.books.on_trust(who)[0] {
@@ -107,7 +107,7 @@ impl Buyer {
         // judge makes him hand it over, and less where none sits. Then people sell on trust to those whom they know.
         let by_worth = self.line.worth.to_f64() * seller.court - has - others;
         if by_worth <= 0.0 { return None; }
-        let whole = self.line.a_month.to_f64() * days as f64 / 30.0;
+        let whole = self.line.a_month.over(days as f64);
         if whole * seller.first.max(1.0) * (1.0 + 1e-9) - has - others <= 0.0 { return None; }
         let known = seller.knows.binary_search_by_key(&self.who, |k| k.0).map_or(books::Known::default(), |at| seller.knows[at].1);
         let believed = self.believed(look, known, Some(gives), [talk, seller.new_face]);
@@ -180,7 +180,7 @@ fn risk(look: &Look, seller: Party, buyer: Party, line: &TrustLine) -> f64 {
 }
 
 /// What weighs as much as all that others say: so many pounds of his own trade.
-fn a_years_trade(look: &Look, line: &TrustLine) -> f64 { line.a_month.to_f64() * 12.0 * look.given(&LEARNT_IN) }
+fn a_years_trade(look: &Look, line: &TrustLine) -> f64 { line.a_month.a_year().0 * look.given(&LEARNT_IN) }
 
 /// What somebody has let others have on trust in the last years and has not seen again, for whoever hears him; and by how many
 /// pounds it is to be measured, in the way in which other losses are measured by what somebody owns ([`judging::Told`]).
@@ -265,8 +265,8 @@ pub struct InHand {
     pub stock: f64,
     /// What else he has that everybody can see, as far as it would bring anything: benches, tools, a herd.
     pub plant: f64,
-    /// What goods he buys in a usual month.
-    pub a_month: f64,
+    /// What goods he usually buys.
+    pub a_month: ByMonth<f64>,
     /// What he likes to have in the purse beside what he has promised to pay within the month.
     pub keeps: f64,
     pub patience: f64,
@@ -293,11 +293,11 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
             Terms::Savings { .. } | Terms::Owned { .. } => {}
             Terms::Loan { owed, .. } => {
                 debts += owed.to_f64();
-                month += deal.behind.to_f64() + deal.a_year() / 12.0;
+                month += deal.behind.to_f64() + deal.a_year().a_month().0;
             }
             _ => {
                 debts += deal.behind.to_f64();
-                month += deal.behind.to_f64() + deal.a_year() / 12.0;
+                month += deal.behind.to_f64() + deal.a_year().a_month().0;
             }
         }
     }
@@ -311,7 +311,7 @@ pub fn stand(look: &Look, who: Party, has: InHand) -> (TrustLine, [f64; 4]) {
         owes: Coin::from_f64(owes),
         late,
         owed: Coin::from_f64(owed),
-        a_month: Coin::from_f64(has.a_month.max(0.0)),
+        a_month: has.a_month.at_least_none().kept(),
         worth: Coin::from_f64((all + has.plant - owes - debts).max(0.0)),
         slate: has.slate,
         days,

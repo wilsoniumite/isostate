@@ -59,7 +59,7 @@ pub(crate) fn gather(s: &Sight) -> Vec<Figures> {
 fn read(m: &Measure, s: &Sight) -> Figures {
     let mut out = Figures::default();
     if is_pairs(m, Level::Place) {
-        (m.read)(s, &mut |at, v| {
+        m.read(s, &mut |at, v| {
             let At::Between(from, to, ware) = at else { return };
             if let Some(key) = pairs::key(from, to, ware).filter(|_| v.is_finite() && v != 0.0) { out.pairs.push((key, v)); }
         });
@@ -70,7 +70,7 @@ fn read(m: &Measure, s: &Sight) -> Figures {
     }
     let (rows, cols) = place::size(m.over, Level::Place, s);
     out.places = vec![f32::NAN; rows * cols];
-    (m.read)(s, &mut |at, v| {
+    m.read(s, &mut |at, v| {
         if !v.is_finite() { return; }
         let Some(cell) = place::find(m.over, at) else { return };
         match cell.level {

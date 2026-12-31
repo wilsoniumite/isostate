@@ -65,7 +65,7 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
     // had lost a third of it within two years, and its savers' coin with it. What a month asks for is told once a week.
     for (town, _) in look.board.towns_alive().filter(|t| !look.board.banks.iter().any(|(_, b)| b.town == t.0 && b.serves())) {
         for kind in [LoanKind::Safe] {
-            let wants = crate::worth::line(look, town, look.facts.ware(Ware::Loan(kind))).map_or(0.0, |l| l.lacking().to_f64()) * 7.0 / 30.0;
+            let wants = crate::worth::line(look, town, look.facts.ware(Ware::Loan(kind))).map_or(ByMonth::NONE, |l| l.lacking().to_f64()).a_week().0;
             if wants < look.given(&cost::LEAST_LOAN) { continue; }
             match out.iter_mut().find(|l| l.town == town && l.kind == kind) {
                 Some(l) => l.wants += wants,

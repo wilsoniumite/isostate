@@ -72,7 +72,7 @@ impl Seen {
         for (_, g) in look.board.groups_alive().filter(|(_, g)| g.gone.is_none()) {
             let k = g.lives_on as usize;
             out.rents[k] += sums::worth_of(sums::rooms_at(g), sums::rents(look, g.town));
-            let wages = g.income[0].max(0.0) as f64 * sums::heads(g);
+            let wages = g.income[0].at_least_none().to_f64().0 * sums::heads(g);
             if let Some(l) = look.board.living.get(g.town) {
                 let hers = wages * l.hers.clamp(0.0, 1.0) as f64;
                 out.hers[k] += hers;
@@ -83,7 +83,7 @@ impl Seen {
             let Some(common) = hauls.map(|h| cost::wage(look, g.town, h)) else { continue };
             let fair = common * maths::pow(1.0 + look.given(&cost::LEARNING), t.1.school_years + t.1.work_years - least);
             let paid = cost::wage(look, g.town, t.0);
-            if paid > fair { out.closed[k] += (wages + g.income[1].max(0.0) as f64 * sums::heads(g)) * (1.0 - fair / paid); }
+            if paid > fair { out.closed[k] += (wages + g.income[1].at_least_none().to_f64().0 * sums::heads(g)) * (1.0 - fair / paid); }
         }
         // The farms and the works pay rates as well as the homes do.
         let farms: f64 = s.sums.farms.rows().iter().sum();
@@ -208,7 +208,7 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
         let hours = |day: Option<f64>, free: f64| cost::under_law(custom, day, Some(free)).all();
         let now = s.book.in_force(look.facts);
         let without = if about("law.day_hours") { hours(None, then.free_days) } else { hours(then.day_hours, 0.0) };
-        let lost = (without - hours(then.day_hours, then.free_days)) / hours(now.day_hours, now.free_days).max(1e-9);
+        let lost = (without - hours(then.day_hours, then.free_days)) / hours(now.day_hours, now.free_days).max(ByYear::of(1e-9));
         for i in 0..KINDS {
             pays[i] -= kinds[i].wages * lost;
             moves += kinds[i].wages * lost.abs();
@@ -308,7 +308,7 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
     if about("law.rival") && sets("law.rival") >= 1.0 {
         // What a firm without a rival earned beyond a fair return on what it is worth.
         let firms = || look.board.firms.rows().iter().filter(|f| f.gone.is_none() && crate::firms::alone(look, f));
-        let more: f64 = firms().map(|f| (f.earned.to_f64() - f.worth.to_f64() * look.given(&cost::WAITING)).max(0.0)).sum();
+        let more: f64 = firms().map(|f| (f.earned.to_f64().0 - f.worth.to_f64() * look.given(&cost::WAITING)).max(0.0)).sum();
         // Where its price is set those who buy have it. Where the state buys the firm it saves everybody taxes.
         moves += pass(&mut pays, more, &seen.owns, if sets("law.rival") >= 2.0 { bears } else { &seen.buys });
     }
@@ -320,7 +320,7 @@ fn between(s: &State, look: &Look, seen: &Seen, about: &dyn Fn(&str) -> bool, se
 fn a_hectare_lets_for(look: &Look) -> f64 {
     let (mut rent, mut ha) = (0.0, 0.0);
     for (_, d) in look.books.deals() {
-        if let Terms::Lease { what: books::Leased::Farm { m2, .. }, a_month } = &d.terms { (rent, ha) = (rent + a_month.to_f64() * 12.0, ha + *m2 as f64 / 10_000.0); }
+        if let Terms::Lease { what: books::Leased::Farm { m2, .. }, a_month } = &d.terms { (rent, ha) = (rent + a_month.a_year().0, ha + *m2 as f64 / 10_000.0); }
     }
     if ha > 0.0 { rent / ha } else { 0.0 }
 }
@@ -358,7 +358,7 @@ fn old_houses(look: &Look, from: f64) -> f64 {
         let room = sums::room(look, s.town).unwrap_or(0.0);
         for h in s.houses.iter().filter(|h| old(h)) {
             let Some(b) = look.facts.builds.get(h.build) else { continue };
-            let new = (b.floor_m2 + b.yard_m2) * t.ground[0].to_f64();
+            let new = (b.floor_m2 + b.yard_m2) * t.ground[0].to_f64().0;
             // What such a house is let for, less what keeping it up takes: about the half.
             let brings = cost::rooms_in(look.facts, h.build, h.storeys) * room * 0.5;
             sum += (new - brings).max(0.0) * h.count.saturating_sub(h.empty) as f64;
@@ -423,8 +423,8 @@ fn taken(look: &Look, kept: &[&str]) -> Taken {
     let (mut gets, mut less, mut costs, mut misses) = ([0.0; KINDS], [0.0; KINDS], 0.0, 0.0);
     let keeps = |t: TradeId, task: Option<Task>| kept.iter().any(|k| *k == look.facts.trades[t].name || task.is_some_and(|x| x.name() == *k));
     // Mills that do without the trade altogether.
-    for (_, w) in look.board.works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.a_month > 0.0)) {
-        for m in w.makes.iter().filter(|m| m.a_month > 0.0) {
+    for (_, w) in look.board.works.iter().filter(|(_, w)| w.makes.iter().any(|m| m.a_month.is_some())) {
+        for m in w.makes.iter().filter(|m| m.a_month.is_some()) {
             let Some(r) = look.facts.recipes.get(m.recipe).filter(|r| r.spares.iter().any(|t| keeps(*t, None))) else { continue };
             // By hand it takes as long as the quickest way that has such a trade in it.
             let by_hand = look.facts.recipes.rows().iter().filter(|h| !h.makes.is_empty() && h.main() == r.main() && !h.forbidden).filter_map(|h| {
@@ -433,7 +433,7 @@ fn taken(look: &Look, kept: &[&str]) -> Taken {
                 (hours > 0.0).then_some((hours / h.makes[0].1, trade))
             });
             let Some((hours, trade)) = by_hand.min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))) else { continue };
-            let made = m.a_month as f64 * 12.0;
+            let made = m.a_month.a_year().0;
             let who = lives_by(look, trade);
             let minds: f64 = r.hours.iter().map(|h| made / r.makes[0].1 * h.hours * cost::wage(look, w.town, h.trade)).sum();
             // What is paid for the work of it: the price without the wool.
@@ -458,7 +458,7 @@ fn taken(look: &Look, kept: &[&str]) -> Taken {
                 let at_work: f64 = look.board.groups_in(town).filter(|(_, g)| g.trade == Some(t)).map(|(_, g)| g.at_work as f64).sum();
                 let wage = cost::wage(look, town, t);
                 // So much work is done, in hours of bare hands.
-                let work = at_work * cost::year_hours(look, town) / hour.hands;
+                let work = at_work * cost::year_hours(look, town).0 / hour.hands;
                 let helper = (hour.cost - hour.hands * wage).max(0.0);
                 let (pays, without) = done_by_hand(work * (hour.hands * wage + helper), work * wage);
                 let who = lives_by(look, t);

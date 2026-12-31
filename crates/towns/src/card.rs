@@ -305,9 +305,9 @@ fn plan_word(plan: StreetPlan) -> &'static str {
 fn tenants(me: &Towns, look: &Look, id: StreetId, a: &Along, t: &Town) -> Vec<Block> {
     let groups = &look.board.groups;
     let heads = |g: &board::GroupLine| f64::from(g.women + g.men + g.children);
-    let income = |g: &board::GroupLine| g.income.iter().map(|x| f64::from(*x)).sum::<f64>();
-    // Rooms and pounds a month, street by street, and who has those of this one.
-    let mut paid: BTreeMap<StreetId, (f64, f64)> = BTreeMap::new();
+    let income = |g: &board::GroupLine| g.income.iter().map(|x| x.to_f64().0).sum::<f64>();
+    // Rooms and pounds, street by street, and who has those of this one.
+    let mut paid: BTreeMap<StreetId, (f64, ByMonth<f64>)> = BTreeMap::new();
     let mut here: BTreeMap<Party, f64> = BTreeMap::new();
     for l in &t.lets {
         let deal = look.books.deal(l.deal);
@@ -329,10 +329,10 @@ fn tenants(me: &Towns, look: &Look, id: StreetId, a: &Along, t: &Town) -> Vec<Bl
     let mut out = vec![Block::Heading("towns.card.who".into()), number("towns.card.tenants", people.round(), Unit::Count)];
     out.push(Block::Fact(Fact { term: "towns.card.tenants_have".into(), value: Value::Number(mine, Unit::PoundsAYear), parts: vec![("towns.card.tenants_have.town".into(), all)], measure: None }));
     // What a room really costs those who have one, beside the other streets of the town, or the other lanes.
-    let each = |p: &(f64, f64)| p.1 / p.0.max(1e-6);
-    let like: Vec<(StreetId, f64)> = paid.iter().filter(|(s, _)| me.streets.get(**s).and_then(|x| x.as_ref()).is_some_and(|x| x.village.is_some() == a.village.is_some())).map(|(s, p)| (*s, each(p))).collect();
+    let each = |p: &(f64, ByMonth<f64>)| p.1 / p.0.max(1e-6);
+    let like: Vec<(StreetId, ByMonth<f64>)> = paid.iter().filter(|(s, _)| me.streets.get(**s).and_then(|x| x.as_ref()).is_some_and(|x| x.village.is_some() == a.village.is_some())).map(|(s, p)| (*s, each(p))).collect();
     if let Some(rent) = paid.get(&id).map(each) {
-        out.push(number("towns.card.rent_paid", rent * 12.0, Unit::PoundsAYear));
+        out.push(number("towns.card.rent_paid", rent.a_year().0, Unit::PoundsAYear));
         let place = 1 + like.iter().filter(|(s, r)| *r > rent || (*r == rent && *s < id)).count();
         out.push(fact("towns.card.rank", Value::Said(Said::new("towns.card.rank_of").with(Arg::Number(place as f64, Unit::Count)).with(Arg::Number(like.len() as f64, Unit::Count)))));
     }

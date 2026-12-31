@@ -124,14 +124,14 @@ fn month(world: &World, facts: &Catalogue, y: &mut Year) {
     for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
         for good in facts.goods.ids() {
             let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
-            let sold = l.sold.to_f64();
+            let sold = l.sold.to_f64().0;
             y.sold[good.index()][0] += sold;
             y.sold[good.index()][1] += sold * l.going.or(l.price).or(l.slow).map_or(0.0, Price::to_f64);
         }
     }
     for p in &board.paid {
         let why = match p.why { Why::Bought(w) => match facts.wares[w] { Ware::Good(_) => "goods".to_string(), other => format!("{other:?}").chars().take_while(|c| c.is_alphabetic()).collect::<String>().to_lowercase() }, other => format!("{other:?}").to_lowercase() };
-        *y.paid.entry(why).or_default() += p.coin.to_f64();
+        *y.paid.entry(why).or_default() += p.coin.to_f64().0;
     }
     let mut people = 0.0;
     for (_, g) in board.groups_alive() {
@@ -152,7 +152,7 @@ fn month(world: &World, facts: &Catalogue, y: &mut Year) {
     if let (Some((silver, _)), Some(seat)) = (board.treasury.mint, board.treasury.seat) {
         let l = &board.wares[(seat, facts.ware(Ware::Good(silver)))];
         let all: f64 = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|t| board.wares[(t.0, facts.ware(Ware::Good(silver)))].stored.to_f64()).sum();
-        for (sum, x) in y.silver.iter_mut().zip([l.sold.to_f64(), l.offered.to_f64(), l.lacking().to_f64(), all, board.costs[(seat, silver)].cost.map_or(0.0, Price::to_f64)]) { *sum += x; }
+        for (sum, x) in y.silver.iter_mut().zip([l.sold.to_f64().0, l.offered.to_f64().0, l.lacking().to_f64().0, all, board.costs[(seat, silver)].cost.map_or(0.0, Price::to_f64)]) { *sum += x; }
     }
 }
 
@@ -308,7 +308,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let (mut stakes, mut bare, mut over) = (0.0, 0.0, 0.0);
         for (_, g) in board.groups_alive() {
             let n = (g.women + g.men + g.children) as f64;
-            let earns = g.income.iter().map(|x| x.max(0.0) as f64).sum::<f64>() * n;
+            let earns = g.income.iter().map(|x| x.at_least_none().to_f64().0).sum::<f64>() * n;
             stakes += g.stakes as f64;
             if g.coin.to_f64() < earns / 12.0 { bare += n; }
             over += (g.coin.to_f64() - earns / 2.0).max(0.0);
@@ -328,15 +328,15 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
                     (owed, rate) = (owed + o, rate + o * r.to_f64());
                     left += o * d.until.map_or(0.0, |u| u.years_since(day).max(0.0));
                     if day.years_since(d.since) > 5.0 { old += o; }
-                    due_a_year += d.a_year();
+                    due_a_year += d.a_year().0;
                 }
                 Terms::Trust { owed, .. } => { trust += owed.to_f64(); if d.until.is_some_and(|u| u < day) { late += owed.to_f64(); } }
                 Terms::Lease { what, .. } => {
-                    leases += d.a_year();
+                    leases += d.a_year().0;
                     let (n, many) = match what { world::books::Leased::Rooms { rooms, .. } => (0, *rooms as f64), world::books::Leased::Site(_) => (1, 1.0), world::books::Leased::Farm { m2, .. } => (2, *m2 as f64 / 1e4) };
-                    (by[n][0], by[n][1], by[n][2]) = (by[n][0] + d.a_year(), by[n][1] + many, by[n][2] + d.behind.to_f64());
+                    (by[n][0], by[n][1], by[n][2]) = (by[n][0] + d.a_year().0, by[n][1] + many, by[n][2] + d.behind.to_f64());
                 }
-                Terms::Dues { .. } => dues += d.a_year(),
+                Terms::Dues { .. } => dues += d.a_year().0,
                 _ => {}
             }
         }
@@ -410,12 +410,12 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
             _ => continue,
         };
         let row = let_.entry((what, d.since.year() / 5 * 5)).or_default();
-        for (sum, x) in row.iter_mut().zip([many, d.a_year(), d.behind.to_f64(), many * d.until.map_or(0.0, |u| u.years_since(today))]) { *sum += x; }
+        for (sum, x) in row.iter_mut().zip([many, d.a_year().0, d.behind.to_f64(), many * d.until.map_or(0.0, |u| u.years_since(today))]) { *sum += x; }
     }
     println!("\nWhat is let, lent and hired, by the five years in which it was agreed: how much, pounds a year for one, pounds behind, years to run");
     for ((what, since), r) in &let_ { println!("  {what:<16}{since:>6}{:>12.0}{:>10.4}{:>10.0}{:>8.1}", r[0], r[1] / r[0].max(1e-9), r[2], r[3] / r[0].max(1e-9)); }
     let mut dear: Vec<(f64, f64, f64, TownId, TractId, Party, Day, i32)> = world.books().deals().filter(|(_, d)| d.ended.is_none()).filter_map(|(_, d)| match (&d.terms, d.from) {
-        (Terms::Lease { what: world::books::Leased::Farm { tract, m2 }, .. }, Party::Farms(town)) => Some((d.a_year() / (*m2 as f64 / 1e4).max(1e-9), *m2 as f64 / 1e4, d.behind.to_f64(), town, *tract, d.to, d.since, d.missed as i32)),
+        (Terms::Lease { what: world::books::Leased::Farm { tract, m2 }, .. }, Party::Farms(town)) => Some((d.a_year().0 / (*m2 as f64 / 1e4).max(1e-9), *m2 as f64 / 1e4, d.behind.to_f64(), town, *tract, d.to, d.since, d.missed as i32)),
         _ => None,
     }).collect();
     dear.sort_by(|a, b| (b.0 * b.1).total_cmp(&(a.0 * a.1)));

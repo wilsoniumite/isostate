@@ -104,7 +104,7 @@ fn line(world: &World, setup: &Setup, town: TownId, on: i32, new: bool) {
         r[5] += g.looking as f64;
         r[6] += board.holds(id).map_or(0.0, |h| h.ha as f64);
         r[7] += g.own_hours as f64;
-        r[8] += g.income.iter().map(|x| *x as f64).sum::<f64>() * heads;
+        r[8] += g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads;
     }
     let of = |r: &[f64; 9]| {
         let heads = r[0].max(1.0);
@@ -115,7 +115,7 @@ fn line(world: &World, setup: &Setup, town: TownId, on: i32, new: bool) {
     let hands = world.thinks(farms).into_iter().find(|(k, _)| k == "hands").map_or(0.0, |x| x.1);
     let living = board.living.get(town);
     let all = rows.iter().map(|r| r[0]).sum::<f64>().max(1.0);
-    println!("{} {:>3}  {:<16} {:>6.0} people, hungry {}, died {} in a month; farms have {} pounds, {:.1} weeks for all, {} hands", if new { "NEW" } else { "old" }, on, board.towns[town].name, all, living.map_or(0, |l| l.hungry), living.map_or(0.0, |l| l.died.round()), n(coin), barn / all / least, n(hands));
+    println!("{} {:>3}  {:<16} {:>6.0} people, hungry {}, died {} in a month; farms have {} pounds, {:.1} weeks for all, {} hands", if new { "NEW" } else { "old" }, on, board.towns[town].name, all, living.map_or(0, |l| l.hungry), living.map_or(0.0, |l| l.died.0.round()), n(coin), barn / all / least, n(hands));
     for (who, r) in ["land", "bench", "owners"].iter().zip(&rows) { if r[0] > 0.0 { println!("         {who:<7}{}", of(r)); } }
     // What there is to eat at the market, and what was asked for in vain.
     let (mut sold, mut lacks, mut offered, mut kinds, mut others) = (0.0, 0.0, 0.0, 0, 0);
@@ -126,9 +126,9 @@ fn line(world: &World, setup: &Setup, town: TownId, on: i32, new: bool) {
             continue;
         }
         kinds += (l.offered.is_some()) as usize;
-        sold += l.sold.to_f64() * on_table[g.index()];
-        lacks += l.lacking().to_f64() * on_table[g.index()];
-        offered += l.offered.to_f64() * on_table[g.index()];
+        sold += l.sold.to_f64().0 * on_table[g.index()];
+        lacks += l.lacking().to_f64().0 * on_table[g.index()];
+        offered += l.offered.to_f64().0 * on_table[g.index()];
     }
     let weeks = |x: f64| x / all / least;
     let carter = board.carters.get(town).is_some_and(|c| c.purse.is_some());

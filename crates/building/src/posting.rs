@@ -77,7 +77,7 @@ fn blank() -> ProjectLine {
         share_done: 1.0,
         bill: Coin::NONE,
         spent: Coin::NONE,
-        a_year: Coin::NONE,
+        a_year: ByYear::NONE,
         hands: 0.0,
         state: ProjectState::Finished,
     }
@@ -121,7 +121,7 @@ fn of_company(c: &Company) -> ProjectLine {
         share_done: if c.standing == Standing::Raising { 0.0 } else { 1.0 },
         bill: Coin::from_f64(c.laid_out.max(c.next.as_ref().map_or(0.0, |l| l.cost))),
         spent: Coin::from_f64(c.laid_out),
-        a_year: Coin::NONE,
+        a_year: ByYear::NONE,
         hands: 0.0,
         state: match c.standing {
             Standing::Raising => ProjectState::Waiting,

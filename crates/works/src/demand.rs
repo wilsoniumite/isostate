@@ -59,25 +59,25 @@ pub struct Outlet {
     /// What it fetches there, and what it costs to bring a measure there.
     pub price: f64,
     pub way: f64,
-    /// Measures a month that are used there now, and the price at which.
-    pub wants: f64,
+    /// Measures that are used there now, and the price at which.
+    pub wants: ByMonth<f64>,
     pub at: f64,
     /// Where nobody sells it there are no more of those at any price.
-    pub all: f64,
+    pub all: ByMonth<f64>,
     /// Works there, and those on the way: pounds a run costs them for a measure, and
-    /// measures a month they could make.
-    pub makers: Vec<(f64, f64)>,
-    /// Measures a month from kitchens, fields and far away.
-    pub others: f64,
+    /// what they could make.
+    pub makers: Vec<(f64, ByMonth<f64>)>,
+    /// What comes from kitchens, fields and far away.
+    pub others: ByMonth<f64>,
     /// What would be bought beside that: by those who go without today, from what it costs to make up to what the keenest of them would give, and by whoever cannot have it yet.
     pub wishes: Vec<Curve>,
 }
 
 impl Outlet {
-    /// Measures a month that would be bought if one cost so much there.
-    fn wanted(&self, there: f64, bends: f64) -> f64 {
-        let now = if self.wants > 0.0 { self.wants * maths::pow(there / self.at.max(1e-9), -bends) } else { 0.0 };
-        now.min(self.all) + self.wishes.iter().map(|c| c.at(there)).sum::<f64>()
+    /// What would be bought if one cost so much there.
+    fn wanted(&self, there: f64, bends: f64) -> ByMonth<f64> {
+        let now = if self.wants.is_some() { self.wants * maths::pow(there / self.at.max(1e-9), -bends) } else { ByMonth::NONE };
+        now.min(self.all) + self.wishes.iter().map(|c| c.at(there)).sum()
     }
 }
 
@@ -129,34 +129,34 @@ impl Buyers {
     /// Everybody who buys at these outlets, for a trial without a board.
     pub fn of(givens: &Givens, outlets: Vec<Outlet>) -> Buyers { Buyers { outlets, bends: givens.get(&BENDS), others_bend: givens.get(&OTHERS_BEND), ..Buyers::default() } }
 
-    /// Buyers who are not there yet, and who will come when it is to be had for less: so many measures a month in one town
+    /// Buyers who are not there yet, and who will come when it is to be had for less: so many measures in one town
     /// at a price. They come one after another, as to anything new.
-    pub fn waits_for(&mut self, town: TownId, price: f64, way: f64, month: f64, givens: &Givens) {
-        let coin: f64 = self.outlets.iter().map(|o| o.at * o.wants).sum();
-        self.waits = givens.get(&FILLS) * 12.0 / 2.0 * price * month / (price * month + coin).max(1e-12);
+    pub fn waits_for(&mut self, town: TownId, price: f64, way: f64, month: ByMonth<f64>, givens: &Givens) {
+        let coin: ByMonth<f64> = self.outlets.iter().map(|o| o.at * o.wants).sum();
+        self.waits = givens.get(&FILLS) * 12.0 / 2.0 * price * month / (price * month + coin).max(ByMonth::of(1e-12));
         match self.outlets.iter_mut().find(|o| o.town == town) {
             Some(o) => {
                 o.price = o.price.max(price);
                 o.wishes.push(Curve(vec![(price, month)]));
             }
-            None => self.outlets.push(Outlet { town, price, way, wants: 0.0, at: price, all: 0.0, makers: Vec::new(), others: 0.0, wishes: vec![Curve(vec![(price, month)])] }),
+            None => self.outlets.push(Outlet { town, price, way, wants: ByMonth::NONE, at: price, all: ByMonth::NONE, makers: Vec::new(), others: ByMonth::NONE, wishes: vec![Curve(vec![(price, month)])] }),
         }
     }
     pub fn hopes(&self) -> f64 { if self.seen > 0.0 { self.seen } else { 1.0 } }
 
     /// The best that is paid now, less the way there.
     pub fn best(&self) -> f64 {
-        self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price - o.way).fold(0.0, f64::max)
+        self.outlets.iter().filter(|o| o.wants.is_some() || !o.wishes.is_empty()).map(|o| o.price - o.way).fold(0.0, f64::max)
     }
 
     /// The same as it really is, whatever the one who looks hopes.
     pub fn best_today(&self) -> f64 {
-        self.outlets.iter().filter(|o| o.wants > 0.0 || !o.wishes.is_empty()).map(|o| o.price / self.hopes() - o.way).fold(0.0, f64::max)
+        self.outlets.iter().filter(|o| o.wants.is_some() || !o.wishes.is_empty()).map(|o| o.price / self.hopes() - o.way).fold(0.0, f64::max)
     }
 
-    /// Measures a month that nobody would bring to market if a measure cost so much here.
-    pub fn room(&self, at: f64) -> f64 {
-        let mut room = 0.0;
+    /// What nobody would bring to market if a measure cost so much here.
+    pub fn room(&self, at: f64) -> ByMonth<f64> {
+        let mut room = ByMonth::NONE;
         for (n, o) in self.outlets.iter().enumerate() {
             if o.price <= 0.0 { continue; }
             let there = (at + o.way).max(1e-9);
@@ -164,21 +164,21 @@ impl Buyers {
             if n > 0 && there >= o.price { continue; }
             let wants = o.wanted(there, self.bends);
             let others = o.others * maths::pow(there / o.price, self.others_bend);
-            let makers: f64 = o
+            let makers: ByMonth<f64> = o
                 .makers
                 .iter()
-                .map(|(cost, most)| if *cost <= 0.0 { *most } else { most * maths::ease(cost * 0.97, cost * 1.03, there) })
+                .map(|(cost, most)| if *cost <= 0.0 { *most } else { *most * maths::ease(cost * 0.97, cost * 1.03, there) })
                 .sum();
             let left = wants - others - makers;
             // What the makers at home have too much goes the same ways.
-            room += if n == 0 { left } else { left.max(0.0) };
+            room += if n == 0 { left } else { left.at_least_none() };
         }
         room
     }
 
-    /// What a measure would still fetch here if so many more came each month. Never more
+    /// What a measure would still fetch here if so many more came. Never more
     /// than now: nobody counts on a price rising.
-    pub fn left(&self, more: f64) -> f64 {
+    pub fn left(&self, more: ByMonth<f64>) -> f64 {
         let now = self.best();
         if now <= 0.0 || self.room(now) >= more { return now; }
         let (mut lo, mut hi) = (0.0, now);
@@ -229,10 +229,10 @@ pub fn buyers(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Go
 fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, but: Option<WorksId>, with: Option<GoodId>) -> Buyers {
     let mut out = Buyers { outlets: Vec::with_capacity(towns.len()), bends: look.given(&BENDS), others_bend: look.given(&OTHERS_BEND), ..Buyers::default() };
     let home = towns[0];
-    // Coin a month from those who have never had it, and from everybody else; what goes with it;
+    // Coin from those who have never had it, and from everybody else; what goes with it;
     // and for the sake of what, in how many homes.
-    let (mut new_coin, mut coin, mut goes_with) = (0.0, 0.0, (0.0, 0.0));
-    let mut sakes: Vec<(GoodId, f64, f64)> = Vec::new();
+    let (mut new_coin, mut coin, mut goes_with) = (ByMonth::NONE, ByMonth::NONE, (ByMonth::NONE, ByMonth::NONE));
+    let mut sakes: Vec<(GoodId, ByMonth<f64>, f64)> = Vec::new();
     for (n, town) in hears(look, towns, good).iter().enumerate() {
         let line = heard_line(look, home, *town, good);
         let lacking = lacking(look, &line, good);
@@ -243,7 +243,7 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
             Some(p) if line.price.is_some() => p,
             // Nobody sells it, but somebody stood there and asked for it. Not all of them would give what the
             // keenest offered.
-            _ if lacking > 0.0 => line.would_pay().unwrap_or(0.0),
+            _ if lacking.is_some() => line.would_pay().unwrap_or(0.0),
             _ => 0.0,
         };
         let mut wishes: Vec<Curve> = Vec::new();
@@ -268,16 +268,16 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         let way = if n == 0 { 0.0 } else { cost::carriage(look, home, *town, good).unwrap_or(f64::INFINITY) };
         let makers = makers(all, look, home, *town, good, but);
         if n > 0 && (price <= 0.0 || !way.is_finite() || way >= price) { continue; }
-        let made: f64 = made_there(all, look, home, *town, good);
-        let from_home = if n == 0 { 0.0 } else { sent(look, good, home, *town) };
-        let used = (line.sold - line.went).to_f64().max(0.0);
+        let made = made_there(all, look, home, *town, good);
+        let from_home = if n == 0 { ByMonth::NONE } else { sent(look, good, home, *town) };
+        let used = (line.sold - line.went).to_f64().at_least_none();
         coin += asked * (used + lacking * line.would_buy(asked));
-        let all = if line.price.is_some() { f64::INFINITY } else { used };
-        out.outlets.push(Outlet { town: *town, price, way, wants: used, at: asked, all, makers, others: (used - made - from_home).max(0.0), wishes });
+        let all = if line.price.is_some() { ByMonth::of(f64::INFINITY) } else { used };
+        out.outlets.push(Outlet { town: *town, price, way, wants: used, at: asked, all, makers, others: (used - made - from_home).at_least_none(), wishes });
     }
-    if new_coin > 0.0 { out.waits = look.given(&FILLS) * 12.0 / 2.0 * new_coin / (new_coin + coin); }
+    if new_coin.is_some() { out.waits = look.given(&FILLS) * 12.0 / 2.0 * new_coin / (new_coin + coin); }
     out.for_the_sake = sakes.into_iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|s| (s.0, s.2));
-    out.with = with.filter(|_| goes_with.1 > 0.0).map(|good| (good, goes_with.0 / goes_with.1));
+    out.with = with.filter(|_| goes_with.1.is_some()).map(|good| (good, goes_with.0 / goes_with.1));
     out
 }
 
@@ -351,15 +351,15 @@ fn all_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: To
             match g.uses.iter().find(|u| u.0 == p) { Some(u) => (u.1, u.1), None => opener(step, p) }
         };
         let mut curve = Curve::default();
-        let mut best = (0.0, 0.0);
+        let mut best = (ByMonth::NONE, 0.0);
         for step in wish.steps.iter().filter(|s| s.many > 0.0) {
             let rest: f64 = costs.iter().map(|(p, _)| takes(step, *p).0 * price_of(*p)).sum();
             let (share, flow) = takes(step, good);
             let left = (step.pounds as f64 - rest) / share.max(1e-12);
             if left <= 0.0 { break; }
-            let month = step.many as f64 * flow / 12.0;
+            let month = ByYear::of(step.many as f64 * flow).a_month();
             // Nobody buys less of it because it is cheaper.
-            let month = curve.0.last().map_or(month, |l| f64::max(l.1, month));
+            let month = curve.0.last().map_or(month, |l| l.1.max(month));
             if left * month > best.0 { best = (left * month, step.homes as f64); }
             curve.0.push((left, month));
         }
@@ -384,36 +384,36 @@ fn all_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: To
     out
 }
 
-/// Kilowatt hours a month at the shaft that the works of a town turn by something else than water
+/// Kilowatt hours at the shaft that the works of a town turn by something else than water
 /// or a wire. Those by the river would not change.
-fn shafts(all: &Works, look: &Look, town: TownId) -> f64 {
+fn shafts(all: &Works, look: &Look, town: TownId) -> ByMonth<f64> {
     let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines);
     let turned = lines.filter(|l| l.cold.is_none() && !matches!(l.sum.power, board::Power::Water | board::Power::Wire));
-    turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>() * WEEKS_IN_MONTH
+    ByWeek::of(turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>()).a_twelfth()
 }
 
 /// What the works of a town would give for a fuel that nobody sells there yet, where their fires could burn it: as much as the heat costs
 /// them now. Nobody lays a grate for what is not to be had (`cost::run`), so nobody asks for it either, and whoever thinks of the
-/// first gas works or the first oil well has to see for himself whose chimneys smoke. In pounds for a measure, and measures a month at
+/// first gas works or the first oil well has to see for himself whose chimneys smoke. In pounds for a measure, and how much at
 /// that or less.
 fn fire_curve(all: &Works, look: &Look, town: TownId, good: GoodId) -> Curve {
     let facts = look.facts;
     let Some(mj) = facts.goods[good].burns.as_ref().map(|b| b.mj).filter(|mj| *mj > 0.0 && facts.goods[good].travels != facts::Travels::Wire) else { return Curve::default() };
     let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none());
-    let mut would: Vec<(f64, f64)> = lines
+    let mut would: Vec<(f64, ByMonth<f64>)> = lines
         .filter_map(|l| {
             let now = l.fuel.filter(|f| *f != good && facts.recipes[l.recipe].fuels.contains(&good))?;
             let heat = of(&l.sum.takes, now) * facts.goods[now].burns.as_ref()?.mj;
             let each = of(&l.sum.at, now) / facts.goods[now].burns.as_ref()?.mj;
             // Nobody has his grate torn out to pay the same.
             let gives = each * mj * (1.0 - look.given(&EITHER_WAY));
-            let month = l.wished.max(l.runs) * WEEKS_IN_MONTH * heat / mj;
-            (gives > 0.0 && month > 0.0).then_some((gives, month))
+            let month = ByWeek::of(l.wished.max(l.runs)).a_twelfth() * heat / mj;
+            (gives > 0.0 && month.is_some()).then_some((gives, month))
         })
         .collect();
     would.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
-    let mut sum = 0.0;
-    let mut steps: Vec<(f64, f64)> = Vec::new();
+    let mut sum = ByMonth::NONE;
+    let mut steps: Vec<(f64, ByMonth<f64>)> = Vec::new();
     for (gives, month) in would {
         sum += month;
         match steps.last_mut().filter(|s| s.0 <= gives) { Some(s) => s.1 = sum, None => steps.push((gives, sum)) }
@@ -443,7 +443,7 @@ fn power_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: 
             continue;
         };
         let kwh = shafts(all, look, town);
-        let Some((_, now)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) else { continue };
+        let Some((_, now)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh.is_some()) else { continue };
         // For a kilowatt hour: the part of an engine that it wears out, and the waiting for it;
         // and the current, in megawatt hours.
         let (life, year) = (turns.life_hours.max(1.0) * turns.kw, turns.year_hours.max(1.0) * turns.kw);
@@ -463,7 +463,7 @@ fn power_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: 
         // They do not all pay the same for their power, nor all change in one year.
         let either = look.given(&EITHER_WAY);
         let month = kwh * flow;
-        let curve = Curve([(1.0 + either, 0.2), (1.0, 0.5), (1.0 - either, 0.8), (1.0 - 2.0 * either, 1.0)].iter().map(|(p, n)| (worth * p, month * n)).collect());
+        let curve = Curve([(1.0 + either, 0.2), (1.0, 0.5), (1.0 - either, 0.8), (1.0 - 2.0 * either, 1.0)].iter().map(|(p, n)| (worth * p, month * *n)).collect());
         out.push(Whole { want: None, thing: engine, curve, homes: 0.0, lacks: lacks.then_some((other, its / flow)) });
     }
     out
@@ -481,8 +481,8 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
         let g = &facts.goods[wish.good];
         for part in std::iter::once(wish.good).chain(g.uses.iter().map(|u| u.0)).chain(g.needs_at_home.iter().copied()) { put(&mut out, part, coin); }
     }
-    for m in look.board.would_have.get(town).into_iter().flatten() { put(&mut out, m.good, a_year_of(look, town, m) * m.pounds as f64); }
-    let kwh = shafts(all, look, town) * 12.0;
+    for m in look.board.would_have.get(town).into_iter().flatten() { put(&mut out, m.good, a_year_of(look, town, m).0 * m.pounds as f64); }
+    let kwh = shafts(all, look, town).a_year().0;
     if let Some((_, each)) = cost::power(look, town, false, 0.0, mind.patience).filter(|_| kwh > 0.0) {
         let by_wire = facts.goods.iter().filter(|(_, g)| g.travels == facts::Travels::Wire || g.turns.as_ref().is_some_and(|t| t.by == facts::TurnsBy::Wire));
         for (id, _) in by_wire { put(&mut out, id, kwh * each); }
@@ -509,8 +509,8 @@ pub fn is_coming(all: &Works, look: &Look, towns: &[TownId], good: GoodId) -> bo
 }
 
 /// Works in a town that make a good, and plants on their way, as far as anybody has heard of them `here`: what
-/// a run costs them, and measures a month beyond what they use themselves.
-fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, but: Option<WorksId>) -> Vec<(f64, f64)> {
+/// a run costs them, and measures beyond what they use themselves.
+fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, but: Option<WorksId>) -> Vec<(f64, ByMonth<f64>)> {
     let facts = look.facts;
     let mut out = Vec::new();
     let use_ = look.given(&USE);
@@ -520,22 +520,22 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
         let w = &all.works[*id];
         if w.founded > until { continue; }
         // What of it they need themselves. Looked up where somebody makes it: that is one works in fifty.
-        let mut inside: Option<f64> = None;
+        let mut inside: Option<ByMonth<f64>> = None;
         for l in &w.lines {
             let amount = of(&facts.recipes[l.recipe].makes, good);
             if amount <= 0.0 { continue; }
             // Not its size, but what its inputs, its hands and its coin have let it do of late.
-            let most = l.most(facts) * amount * WEEKS_IN_MONTH * use_ * l.able * lit_again(look, w, l, until);
-            let inside = inside.get_or_insert_with(|| w.shelf(good).map_or(0.0, |s| w.shelves[s].need) * WEEKS_IN_MONTH);
+            let most = ByWeek::of(l.most(facts) * amount).a_twelfth() * use_ * l.able * lit_again(look, w, l, until);
+            let inside = inside.get_or_insert_with(|| ByWeek::of(w.shelf(good).map_or(0.0, |s| w.shelves[s].need)).a_twelfth());
             let own = inside.min(most);
             *inside -= own;
             // Whoever makes it beside something else makes it whatever it fetches, but no
             // more of it than of the other.
             let main = l.main(facts) == good;
-            let could = if main { most - own } else { l.runs * amount * WEEKS_IN_MONTH };
+            let could = if main { most - own } else { ByWeek::of(l.runs * amount).a_twelfth() };
             // A plant that stands cold is lit again a little later than another stops.
             let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some_and(|d| d <= until) { look.given(&LIGHT_AGAIN) } else { 1.0 } };
-            if could > 0.0 { out.push((cost, could)); }
+            if could.is_some() { out.push((cost, could)); }
         }
         for c in w.coming.iter().filter(|c| c.since <= until) {
             let r = &facts.recipes[c.recipe];
@@ -548,14 +548,14 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
                     in_a_year(left)
                 }
             };
-            out.push((0.0, of(&r.makes, good) * r.runs_a_year * c.size / 12.0 * use_ * comes));
+            out.push((0.0, ByYear::of(of(&r.makes, good) * r.runs_a_year * c.size).a_month() * use_ * comes));
         }
     }
     for o in all.others_rising.iter().filter(|o| o.town == town && o.since <= until) {
         let r = &facts.recipes[o.recipe];
-        out.push((0.0, of(&r.makes, good) * r.runs_a_year * o.size / 12.0 * use_));
+        out.push((0.0, ByYear::of(of(&r.makes, good) * r.runs_a_year * o.size).a_month() * use_));
     }
-    out.retain(|m| m.1 > 0.0);
+    out.retain(|m| m.1.is_some());
     out
 }
 
@@ -586,10 +586,11 @@ pub fn within_a_year(look: &Look, project: ProjectId) -> f64 {
 /// Of something that will be ready in so many days, the part that is done within a year.
 fn in_a_year(days: f64) -> f64 { (DAYS_IN_YEAR as f64 / days.max(1.0)).min(1.0) }
 
-/// Measures a month that the works of a town really make of a good, as far as anybody has heard of them `here`.
-fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId) -> f64 {
+/// What the works of a town really make of a good, as far as anybody has heard of them `here`.
+fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId) -> ByMonth<f64> {
     let until = if here == town { look.day } else { heard_until(look, here, town) };
-    all.makers_in(town, good)
+    let a_week = all
+        .makers_in(town, good)
         .iter()
         .map(|id| &all.works[*id])
         .filter(|w| w.founded <= until)
@@ -599,15 +600,15 @@ fn made_there(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId
             let need = w.shelf(good).map_or(0.0, |s| w.shelves[s].need);
             (makes - need).max(0.0)
         })
-        .sum::<f64>()
-        * WEEKS_IN_MONTH
+        .sum::<f64>();
+    ByWeek::of(a_week).a_twelfth()
 }
 
-/// Measures a month that go from one town to another now.
-fn sent(look: &Look, good: GoodId, from: TownId, to: TownId) -> f64 {
+/// What goes from one town to another now.
+fn sent(look: &Look, good: GoodId, from: TownId, to: TownId) -> ByMonth<f64> {
     let flows = &look.board.flows;
     let at = flows.partition_point(|f| (f.good, f.from, f.to) < (good, from, to));
-    flows.get(at).filter(|f| f.good == good && f.from == from && f.to == to).map_or(0.0, |f| f.a_month.to_f64())
+    flows.get(at).filter(|f| f.good == good && f.from == from && f.to == to).map_or(ByMonth::NONE, |f| f.a_month.to_f64())
 }
 
 /// Is a good to be had by somebody who works here: for sale in the town, or in one that
@@ -623,23 +624,23 @@ pub fn to_be_had(look: &Look, towns: &[TownId], good: GoodId) -> bool {
 
 /// Is as much of a good sold in a year in one of these towns, or in all of them together, as somebody would want who works in the first? What
 /// is only to be had by the cartload has a price for a cartload.
-pub fn is_enough(look: &Look, towns: &[TownId], good: GoodId, a_year: f64) -> bool {
-    hears(look, towns, good).iter().map(|t| heard_line(look, towns[0], *t, good).sold.to_f64()).sum::<f64>() * 12.0 >= a_year
+pub fn is_enough(look: &Look, towns: &[TownId], good: GoodId, a_year: ByYear<f64>) -> bool {
+    hears(look, towns, good).iter().map(|t| heard_line(look, towns[0], *t, good).sold.to_f64()).sum::<ByMonth<f64>>().a_year() >= a_year
 }
 
 /// What a good that nobody sells yet might fetch as something that goes into other things, and how
-/// much of it in a month: what a run could pay for it that would use it.
+/// much of it: what a run could pay for it that would use it.
 ///
 /// Nobody can ask buyers about something they have never seen. A founder looks at what works do now
 /// without it, and supposes that a small part of them will try it (design page 10, "How a new good
 /// begins"). What homes would give for it they say themselves (`Board::wishes`).
-fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, f64)> {
+fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, ByMonth<f64>)> {
     let facts = look.facts;
     let town = towns[0];
     let share = look.given(&NEW_SHARE);
-    let mut best: Option<(f64, f64)> = None;
-    let mut better = |price: f64, month: f64| {
-        if price > 0.0 && month > 0.0 && best.is_none_or(|b| price * month > b.0 * b.1) { best = Some((price, month)); }
+    let mut best: Option<(f64, ByMonth<f64>)> = None;
+    let mut better = |price: f64, month: ByMonth<f64>| {
+        if price > 0.0 && month.is_some() && best.is_none_or(|b| price * month > b.0 * b.1) { best = Some((price, month)); }
     };
     // A dozen things that it goes into, one after another by name. Of each way of making them that
     // is written with this and without that only the first that can be reckoned.
@@ -655,7 +656,7 @@ fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Goo
         if amount <= 0.0 { continue; }
         let main = r.main();
         let (price, month) = match expects(look, mind, town, main, None) {
-            Some(p) => (p, towns.iter().map(|t| heard_line(look, town, *t, main).sold.to_f64()).sum::<f64>() * share),
+            Some(p) => (p, towns.iter().map(|t| heard_line(look, town, *t, main).sold.to_f64()).sum::<ByMonth<f64>>() * share),
             None => match instead_of(all, look, mind, towns, main, deep) {
                 Some(x) => x,
                 None => continue,
@@ -670,12 +671,12 @@ fn goes_into(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: Goo
     best
 }
 
-/// What a good that nobody sells yet might fetch, and how much of it in a month: in the homes, or
+/// What a good that nobody sells yet might fetch, and how much of it: in the homes, or
 /// as something that goes into other things.
-fn instead_of(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, f64)> {
-    let homes = wholes(all, look, mind, towns, towns[0], good, None).into_iter().map(|w| w.curve.best()).fold((0.0, 0.0), |a: (f64, f64), b| if b.0 * b.1 > a.0 * a.1 { b } else { a });
+fn instead_of(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: GoodId, deep: u8) -> Option<(f64, ByMonth<f64>)> {
+    let homes = wholes(all, look, mind, towns, towns[0], good, None).into_iter().map(|w| w.curve.best()).fold((0.0, ByMonth::NONE), |a: (f64, ByMonth<f64>), b| if b.0 * b.1 > a.0 * a.1 { b } else { a });
     let works = if deep > 0 { goes_into(all, look, mind, towns, good, deep - 1) } else { None };
-    std::iter::once(homes).chain(works).filter(|x| x.0 * x.1 > 0.0).max_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
+    std::iter::once(homes).chain(works).filter(|x| (x.0 * x.1).is_some()).max_by(|a, b| (a.0 * a.1).total_cmp(&(b.0 * b.1)))
 }
 
 /// Buyers of a good that nobody here sells yet, for somebody who thinks of being the first: homes
@@ -688,15 +689,15 @@ pub fn who_would(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good:
     out
 }
 
-/// How many of a machine those who would have it would buy in a year, for whoever is the first to
+/// How many of a machine those who would have it would buy, for whoever is the first to
 /// sell it. They have not seen one yet, and come to it one after another (`cost::share_after`); so he
 /// counts on those of the first years, and on what has been asked for in vain.
-fn a_year_of(look: &Look, town: TownId, m: &board::WouldHave) -> f64 {
+fn a_year_of(look: &Look, town: TownId, m: &board::WouldHave) -> ByYear<f64> {
     let facts = look.facts;
     let idea = facts.helpers.iter().filter(|h| h.good == m.good && known(look, town, &h.knows)).filter_map(|h| cost::newest(facts, &h.knows)).next();
-    let Some(idea) = idea else { return 0.0 };
+    let Some(idea) = idea else { return ByYear::NONE };
     let years = look.given(&FILLS).max(1.0);
-    m.many as f64 * cost::share_after(look.givens, cost::usual_pace(look, Some(town), &facts.ideas[idea].branch), years) / years
+    ByYear::of(m.many as f64 * cost::share_after(look.givens, cost::usual_pace(look, Some(town), &facts.ideas[idea].branch), years) / years)
 }
 
 /// Works and farms that would have a machine which takes work from hands, in every town within
@@ -709,16 +710,16 @@ fn takes_work(look: &Look, towns: &[TownId], good: GoodId) -> Option<Buyers> {
         if many <= 0.0 { continue; }
         let price = lines().map(|m| m.many as f64 * m.pounds as f64).sum::<f64>() / many;
         let way = if n == 0 { 0.0 } else { let Some(way) = cost::carriage(look, towns[0], *t, good) else { continue }; way };
-        let month = lines().map(|m| a_year_of(look, *t, m)).sum::<f64>() / 12.0 + { let l = heard_line(look, towns[0], *t, good); lacking(look, &l, good) * l.would_buy(price) };
-        if price > way && month > 0.0 { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, all: f64::INFINITY, makers: Vec::new(), others: 0.0, wishes: Vec::new() }); }
+        let month = lines().map(|m| a_year_of(look, *t, m)).sum::<ByYear<f64>>().a_month() + { let l = heard_line(look, towns[0], *t, good); lacking(look, &l, good) * l.would_buy(price) };
+        if price > way && month.is_some() { out.outlets.push(Outlet { town: *t, price, way, wants: month, at: price, all: ByMonth::of(f64::INFINITY), makers: Vec::new(), others: ByMonth::NONE, wishes: Vec::new() }); }
     }
     (!out.outlets.is_empty()).then_some(out)
 }
 
-/// Buyers by a guess of one's own: so many measures a month at a price.
-pub fn new_buyers(look: &Look, town: TownId, price: f64, month: f64) -> Buyers {
+/// Buyers by a guess of one's own: so many measures at a price.
+pub fn new_buyers(look: &Look, town: TownId, price: f64, month: ByMonth<f64>) -> Buyers {
     Buyers {
-        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, all: f64::INFINITY, makers: Vec::new(), others: 0.0, wishes: Vec::new() }],
+        outlets: vec![Outlet { town, price, way: 0.0, wants: month, at: price, all: ByMonth::of(f64::INFINITY), makers: Vec::new(), others: ByMonth::NONE, wishes: Vec::new() }],
         bends: look.given(&BENDS),
         others_bend: look.given(&OTHERS_BEND),
         ..Buyers::default()

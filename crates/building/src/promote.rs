@@ -483,7 +483,7 @@ impl Building {
         let lent = if asks.is_empty() { own } else { asks.iter().sum::<f64>() / asks.len() as f64 - cost::dearer(look) };
         let part = look.given(&given::OWNERS_PUT);
         cost::Hope {
-            a_year,
+            a_year: ByYear::of(a_year),
             grows: luck.nth(1).between(0.0, look.given(&given::HOPEFUL)),
             years: look.given(&given::RECKONS),
             wait: weeks / 52.0,
@@ -698,7 +698,7 @@ impl Building {
                 what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends: spots },
                 plot: None,
                 cost: Coin::NONE,
-                a_year: Coin::NONE,
+                a_year: ByYear::NONE,
                 own: Coin::NONE,
                 why: Said::new("building.line.between"),
             };
@@ -880,8 +880,8 @@ pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
     for o in &w.makes {
         let r = &look.facts.recipes[o.recipe];
         let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
-        tonnes += one * o.a_month as f64 * 12.0;
-        coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month as f64 * 12.0;
+        tonnes += (one * o.a_month.to_f64()).a_year().0;
+        coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month.to_f64().0 * 12.0;
     }
     (tonnes > 0.0).then_some([tonnes, coin])
 }

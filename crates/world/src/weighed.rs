@@ -942,7 +942,7 @@ impl World {
             elements: places.iter().map(|p| t.bare(p).map(|x| x as f32).to_vec()).collect(),
             stuffs: places.iter().map(|p| p[..t.all.len()].iter().map(|x| *x as f32).collect()).collect(),
             old,
-            won: self.ledger.won.iter().map(|w| w.map(|x| x as f32)).collect(),
+            won: self.ledger.won.iter().map(|w| (ByYear::of(w[0] as f32), w[1] as f32)).collect(),
         }
     }
 

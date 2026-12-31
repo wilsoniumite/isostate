@@ -61,7 +61,7 @@ impl Survey {
                 let line = lines.get(at)?;
                 let town = line.market?.index();
                 // What is spent stands below nought.
-                let [sales, work, road, bought] = line.rent_parts.map(f64::from);
+                let [sales, work, road, bought] = line.rent_parts.map(|p| p.to_f64().0);
                 if sales <= 0.0 || work >= 0.0 {
                     return None;
                 }

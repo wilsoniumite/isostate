@@ -43,7 +43,7 @@ pub(super) fn outward(ask: &Asking) -> Plotted {
         let (t, l) = (&sight.land.tracts[*id], &sight.board.tracts[*id]);
         let ring = &mut rings[((km / wide) as usize).min(RINGS - 1)];
         let m2 = t.area_m2 as f64;
-        ring.0 += l.rent as f64 * m2;
+        ring.0 += l.rent.to_f64().0 * m2;
         ring.1 += m2;
         for h in t.held.iter().filter(|h| h.what != Use::Water) { *ring.2.entry(h.what).or_default() += h.m2 as f64; }
         let mut put = |what: Grown, ha: f32| if ha > 0.0 { kinds.entry(what).or_default().spots.push((*km, l.reach, ha)); };
@@ -56,8 +56,8 @@ pub(super) fn outward(ask: &Asking) -> Plotted {
         for h in &l.herds { if all > 0.0 { put(Grown::Herd(h.0), grass * eats(h) / all); } }
         put(Grown::Wood, (t.m2_of(Use::Wood) + t.m2_of(Use::Planted)) as f32 / 1e4);
         // A dot for each tract that pays rent: how far its rent strays from that of its ring.
-        if l.rent > 0.0 {
-            out.dots.push((named(Arg::Tract(*id)), *km, l.rent, (m2 / 1e4) as f32));
+        if l.rent.is_some() {
+            out.dots.push((named(Arg::Tract(*id)), *km, l.rent.0, (m2 / 1e4) as f32));
             out.dot_of.push(Some(Thing::Tract(*id)));
         }
     }

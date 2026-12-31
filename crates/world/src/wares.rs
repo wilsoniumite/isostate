@@ -201,8 +201,8 @@ impl Cell {
         let [had, ln] = self.uses[1].map(|x| x as f64);
         (had > 1e-9).then(|| (ln / had, had * maths::exp(ln / had)))
     }
-    /// What those who use it buy in a month, on the mean of the last year.
-    fn usually_used(&self) -> Amount { Amount::from_f64(self.uses[1][0] as f64 * 30.0 / 7.0 / A_YEAR) }
+    /// What those who use it buy, on the mean of the last year.
+    fn usually_used(&self) -> ByMonth<Amount> { (ByWeek::of(self.uses[1][0] as f64).a_month() / A_YEAR).kept() }
     /// On the first day: so much has been bought in every week for years, at one price.
     fn has_used(&mut self, a_week: f64, price: Price) {
         let ln = maths::ln(price.to_f64().max(1e-9));
@@ -211,7 +211,8 @@ impl Cell {
 }
 
 /// A figure by the month after one more market.
-fn glide(stood: &mut Amount, new: i64, quiet: &mut u8) {
+fn glide(stood: &mut ByMonth<Amount>, new: i64, quiet: &mut u8) {
+    let stood = &mut stood.0;
     *quiet = if new > 0 { 0 } else { quiet.saturating_add(1) };
     // More than can be counted counts as the most that can: a merchant who values his shelf at
     // famine prices wishes for a loan of more pounds than there are numbers for.
@@ -251,7 +252,7 @@ impl Remembers for Figures {
     /// when every market of it was like `m`. The price is remembered from a quarter of a year of them, but for whoever
     /// thinks of years: people have lived all of those that they `remember` at it.
     fn stands(&mut self, line: &mut WareLine, town: TownId, ware: WareId, m: &Week, day: Day, remember: f64) {
-        let a_month = |x: Amount| Amount((x.0 as i128 * 30 / 7) as i64);
+        let a_month = |x: Amount| ByMonth::of(Amount((x.0 as i128 * 30 / 7) as i64));
         (line.sold, line.unmet, line.short, line.offered) = (a_month(m.sold), a_month(m.unmet), a_month(m.short), a_month(m.offered));
         (line.price, line.slow, line.short_at, line.met) = (m.price, m.price, m.price, day);
         let Some(price) = m.price else { return };
@@ -260,14 +261,14 @@ impl Remembers for Figures {
         (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, m.sold.to_f64() as f32, remember as f32);
         line.long = Some(price);
         line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
-        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        cell.month = (line.sold.to_f64() * price.to_f64()).0 as f32;
         (line.going, line.told) = (line.sold.is_some().then_some(price), Some(price));
     }
 
     /// The same for a good: what is sold of it in a usual week, and made, used, brought and sent away.
     fn stands_good(&mut self, line: &mut WareLine, town: TownId, ware: WareId, sold: f64, [made, used, came, went]: [f64; 4], day: Day, remember: f64) {
         let Some(price) = line.price else { return };
-        let a_month = |x: f64| Amount::from_f64(x * 30.0 / 7.0);
+        let a_month = |a_week: f64| ByWeek::of(a_week).a_month().kept();
         (line.sold, line.offered) = (a_month(sold), a_month(sold.max(made + came - went)));
         (line.made, line.used, line.came, line.went) = (a_month(made), a_month(used), a_month(came), a_month(went));
         line.met = day;
@@ -276,7 +277,7 @@ impl Remembers for Figures {
         (cell.markets, cell.silent, cell.usual, cell.years) = (PLANNED, 0, sold as f32, remember as f32);
         line.long = Some(price);
         line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
-        cell.month = (line.sold.to_f64() * price.to_f64()) as f32;
+        cell.month = (line.sold.to_f64() * price.to_f64()).0 as f32;
         cell.has_used(sold.min(used), price);
         (line.to_use, line.use_usual) = (a_month(sold.min(used)), a_month(sold.min(used)));
         line.use_paid = line.to_use.is_some().then_some(price);
@@ -401,7 +402,7 @@ impl Figures {
                     let line = &mut row[all.find.good_ware[GoodId::new(good)].index()];
                     line.stored = Amount(amount);
                     memory.since[good][4] = 0;
-                    memory.trade += line.sold.to_f64() * line.went_for().map_or(0.0, Price::to_f64);
+                    memory.trade += line.sold.to_f64().0 * line.went_for().map_or(0.0, Price::to_f64);
                     memory.used += memory.cells[all.find.good_ware[GoodId::new(good)].index()].of_the_year().map_or(0.0, |y| y.1);
                 }
             });
@@ -449,18 +450,18 @@ impl OfTown {
         line.lately = Amount::from_f64(cell.usual as f64 * cell.markets as f64);
 
         // The coin of the month glides as the amounts do, and is gone when they are.
-        let (sold, now) = (line.sold.to_f64(), m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
+        let (sold, now) = (line.sold.to_f64().0, m.price.map_or(0.0, |p| p.to_f64() * m.sold.to_f64()));
         cell.month = if line.sold.is_some() { cell.month * (1.0 - 7.0 / 30.0) + now as f32 } else { 0.0 };
         let was = cell.of_the_year();
         line.use_paid = if good.is_some() { cell.used(m.to_use.to_f64(), m.use_ln) } else { None };
         if let (Some(was), Some(now)) = (was, cell.of_the_year()) && self.used > 0.0 { self.level += (now.0 - was.0) * (now.1 / self.used).min(1.0); }
         line.long = cell.long(self.level);
-        line.to_use = if good.is_some() { Amount::from_f64(cell.uses[0][0] as f64) } else { Amount::NONE };
-        line.use_usual = if good.is_some() { cell.usually_used() } else { Amount::NONE };
+        line.to_use = if good.is_some() { ByMonth::of(cell.uses[0][0]).kept() } else { ByMonth::NONE };
+        line.use_usual = if good.is_some() { cell.usually_used() } else { ByMonth::NONE };
         line.going = line.sold.is_some().then(|| {
             let slow = line.slow.map_or(0.0, Price::to_f64);
             // Of this market's own size there was nothing to compare with the first time.
-            let missing = if slow > 0.0 { ((cell.usual as f64).max(least) * 30.0 / 7.0 - sold).max(0.0) } else { 0.0 };
+            let missing = if slow > 0.0 { (ByWeek::of((cell.usual as f64).max(least)).a_month().0 - sold).max(0.0) } else { 0.0 };
             Price::from_f64((cell.month as f64 + slow * missing) / (sold + missing)).max(Price(1))
         });
         line.told = m.price.map(|p| {
@@ -495,7 +496,7 @@ impl OfTown {
             cell.ran = times > 1.0 + (ran - 1.0) / 4.0;
             return false;
         }
-        cell.ran = times >= ran && line.sold.to_f64() * usual.to_f64() >= matters * self.trade;
+        cell.ran = times >= ran && line.sold.to_f64().0 * usual.to_f64() >= matters * self.trade;
         cell.ran
     }
 }
@@ -506,7 +507,7 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
     // How much was lacking is known here. Why it was lacking is for others to tell.
     // Dealers who would carry it off ask for much more of it than anybody there goes without.
     let (users, all) = (line.users_lack(), line.all_lack());
-    let because = if users.is_some() { Some(Said::new("world.because.short").with(Arg::Amount(good, users))) } else { all.is_some().then(|| Said::new("world.because.dealers").with(Arg::Amount(good, all))) };
+    let because = if users.is_some() { Some(Said::new("world.because.short").with(Arg::Amount(good, users.0))) } else { all.is_some().then(|| Said::new("world.because.dealers").with(Arg::Amount(good, all.0))) };
     Happening {
         day,
         what: What::PriceRan,

@@ -319,8 +319,8 @@ impl Bank {
             if kind == LoanKind::Venture {
                 // Merchants come before new plans: what they will want until next week stays.
                 let safe = line(look, self.town, look.facts.ware(Ware::Loan(LoanKind::Safe)));
-                let week = safe.map_or(0.0, |l| l.sold.to_f64() * 7.0 / 30.0);
-                free = (free - Coin::from_f64(week)).at_least_none();
+                let week = safe.map_or(ByWeek::NONE, |l| l.sold.a_week());
+                free = (free - Coin::from_f64(week.0)).at_least_none();
             }
             let room = look.books.paper(me).map_or(0, |p| p.room());
             free = free.min(Coin::from_f64(self.lends_at_all(look, kind, free.to_f64(), Coin(room).to_f64(), most)));

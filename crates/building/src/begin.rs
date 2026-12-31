@@ -495,7 +495,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
 
     if let ProjectWhat::Way { line, lanes, ends } = &p.plan.what {
         let ends = [gates[0].unwrap_or(ends[0]), gates[1].unwrap_or(ends[1])];
-        let brings = p.plan.a_year.to_f64() * maths::annuity(p.patience(), look.given(&given::RECKONS));
+        let brings = p.plan.a_year.to_f64().0 * maths::annuity(p.patience(), look.given(&given::RECKONS));
         let km = (line.length_m / 1000.0).max(0.1);
         // A road that was to keep clear of the houses does so wherever else it lies.
         let clear = medium == Some(Medium::Road) && roads::houses_along(look, &line.line, line.length_m).is_empty();

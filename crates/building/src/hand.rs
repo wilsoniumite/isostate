@@ -210,7 +210,7 @@ fn plan_of(town: TownId, line: LinePlan, ends: [Spot; 2]) -> Plan {
         what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends },
         plot: None,
         cost: Coin::NONE,
-        a_year: Coin::NONE,
+        a_year: ByYear::NONE,
         own: Coin::NONE,
         why: Said::new("building.why.by_hand"),
     }

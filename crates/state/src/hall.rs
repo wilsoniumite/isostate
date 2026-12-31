@@ -154,8 +154,8 @@ impl Ledger {
     }
     pub fn of(&self, why: Why) -> f64 { self.0.iter().find(|l| l.0 == why).map_or(0.0, |l| l.1) }
     pub fn sum(&self) -> f64 { self.0.iter().map(|l| l.1).sum() }
-    /// For the board, where coin is told by the month.
-    pub fn a_month(&self) -> Vec<(Why, Coin)> { self.0.iter().map(|l| (l.0, Coin::from_f64(l.1 / 12.0))).collect() }
+    /// For the board.
+    pub fn a_month(&self) -> Vec<(Why, ByMonth<Coin>)> { self.0.iter().map(|l| (l.0, ByYear::of(l.1).a_month().kept())).collect() }
 }
 
 /// Weeks in a month of a twelfth of a year.
@@ -168,7 +168,7 @@ pub(crate) fn market_day(look: &Look, town: TownId, ware: WareId) -> i32 {
 
 /// What a year of somebody's work costs in a town, for whoever usually does a task.
 pub(crate) fn a_year_of(look: &Look, town: TownId, task: Task) -> Option<f64> {
-    crate::services::usual(look.facts, task).map(|who| usual_wage(look, town, who) * cost::year_hours(look, town))
+    crate::services::usual(look.facts, task).map(|who| usual_wage(look, town, who) * cost::year_hours(look, town).0)
 }
 
 /// What a hall reckons with for an hour of somebody, a year's work or one post: what hands of the trade come for here ([`cost::hiring::comes_for`]), and not what
@@ -224,7 +224,7 @@ impl Hall {
         all
     }
     /// Pounds a year that it pays on them, as they were agreed.
-    pub fn debts(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| books.deal(d).a_year()).sum() }
+    pub fn debts(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| books.deal(d).a_year().0).sum() }
 
     /// Of a pound that is asked for in taxes or rates, the part that has come in lately. Whoever sets a rate counts on that,
     /// or he sets it for years as if everybody paid and has an empty chest.

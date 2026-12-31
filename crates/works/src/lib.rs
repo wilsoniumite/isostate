@@ -425,7 +425,7 @@ impl Works {
                 // Whoever began it because he hopes more of such things than others goes on hoping.
                 let f = &self.firms[w.firm];
                 let hopes = self.hopes_of(look, &f.temper, f.home, board::LivesOn::Business, Some(w.firm), key_of(&look.facts.goods[r.main()].family));
-                let price = buyers.left(if stands { a_year * r.makes[0].1 / 12.0 } else { 0.0 }) * hopes;
+                let price = buyers.left(if stands { ByYear::of(a_year * r.makes[0].1).a_month() } else { ByMonth::NONE }) * hopes;
                 // What has stood half built for years, and is still not worth going on with, is given up: the stones are sold, and what coin is left goes home.
                 let mut gives_up = || if stands && look.day.years_since(c.since) > look.given(&given::HALF_BUILT) {
                     let why = Said::new("works.why.no_longer_pays").with(Arg::Good(r.main())).with(Arg::Price(Price::from_f64(price))).with(Arg::Price(Price::from_f64(run.each)));

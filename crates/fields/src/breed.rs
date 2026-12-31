@@ -106,10 +106,10 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
         // For themselves the farms buy a part of what they lack each week, but it is all of it that is wanted by the end of the winter.
         let has = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
         let own = tf.wants.iter().find(|w| w.good == good && w.worth as f64 > takes).map_or(0.0, |w| (w.amount as f64 - has) / crate::teams::TEAMS_A_WEEK as f64);
-        let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short, price)].map(|n| n * 7.0 / 30.0);
-        let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([0.0; 2], |l| a_week(&l));
+        let a_week = |l: &board::WareLine| [l.sold.to_f64(), l.lacking_at(l.short, price)].map(|n| n.a_week());
+        let [sells, lacks] = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).filter(|_| price > takes).map_or([ByWeek::NONE; 2], |l| a_week(&l));
         let unsold = (has - tf.hold[herd.good as usize] as f64).max(0.0);
-        let sold = (sells * look.given(&YOKE_DAYS) / 7.0 + lacks - unsold).max(0.0);
+        let sold = (sells.over(look.given(&YOKE_DAYS)) + lacks.0 - unsold).max(0.0);
         let at = tf.yokes.iter().position(|y| y.into == herd.good).unwrap_or_else(|| { tf.yokes.push(Yoke { from: herd.broken, into: herd.good, ..Yoke::default() }); tf.yokes.len() - 1 });
         let y = &mut tf.yokes[at];
         y.wants = ((own + sold) as f32 - y.learns).max(0.0);

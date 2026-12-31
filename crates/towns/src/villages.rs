@@ -64,7 +64,7 @@ pub(crate) fn reckon(me: &Towns, look: &Look, today: &Today, id: VillageId) -> O
     ground::reach(look, v.tract)?;
     let town = me.sells.get(v.tract).copied().flatten()?;
     let draws = ground::draws(me, look, today, v.tract);
-    let keep = |m| markets::keep_hours(m, ground::full_hands(look, town), draws.at_the_door, cost::year_hours(look, town), look.givens);
+    let keep = |m| markets::keep_hours(m, ground::full_hands(look, town), draws.at_the_door, cost::year_hours(look, town).0, look.givens);
     // A full one if it would pay, and else whatever is enough here.
     let least = markets::least(draws.next_km, look.givens);
     let what = if draws.saved >= keep(Market::Town) { Market::Town } else { least };
@@ -80,7 +80,7 @@ pub(crate) fn still_pays(me: &Towns, look: &Look, today: &Today, id: VillageId) 
     if !r.pays() && r.draws.next_km > look.given(&FAR_KM) * look.given(&GIVES_WAY) {
         let town = me.sells.get(me.villages[id].tract).copied().flatten()?;
         r.what = Market::Post;
-        r.keep = markets::keep_hours(Market::Post, ground::full_hands(look, town), r.draws.at_the_door, cost::year_hours(look, town), look.givens);
+        r.keep = markets::keep_hours(Market::Post, ground::full_hands(look, town), r.draws.at_the_door, cost::year_hours(look, town).0, look.givens);
     }
     Some(r).filter(Reckoned::pays)
 }

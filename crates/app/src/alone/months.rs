@@ -277,13 +277,13 @@ fn month(world: &World, food: &[f64], account: &mut BTreeMap<TownId, [f64; HEADS
         let _ = write!(sheet, "{},{},{},{},{},{},{:.2},{:?},{},{},{:.0},{}", today.0, date.year, date.month.0 + 1, id.0, t.name, t.founded.0, today.years_since(t.founded), t.what, t.people, t.country, t.area_km2, t.villages);
         for row in f { for x in row { let _ = write!(sheet, ",{x:.1}"); } }
         let _ = write!(sheet, ",{penniless:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.0},{:.3},{:.1},{:.3},{:.3},{:.0},{barn:.1}", c[0], c[1], c[2], c[3], c[4], c[5], says("farmed_ha"), plough.get(&id).copied().unwrap_or(0.0), says("hands"), says("kept"), says("outlay"), says("rent"), says("land_rent"), says("let_ha"));
-        let _ = write!(sheet, ",{:.0},{:.0},{:.5}", hand(&|h| h.sold.to_f64()), hand(&|h| h.unmet.to_f64()), hand(&|h| h.price.or(h.slow).map_or(0.0, |p| p.to_f64())));
+        let _ = write!(sheet, ",{:.0},{:.0},{:.5}", hand(&|h| h.sold.to_f64().0), hand(&|h| h.unmet.to_f64().0), hand(&|h| h.price.or(h.slow).map_or(0.0, |p| p.to_f64())));
         let _ = write!(sheet, ",{},{},{}", b.here.map_or(String::new(), |h| format!("{:.3}", h.1)), b.brought.map_or(String::new(), |b| format!("{:.3}", b.3)), b.brought.map_or("", |b| &board.towns[b.1].name));
-        let _ = write!(sheet, ",{:.2},{:.2},{:.1},{:.0},{:.0},{:.0},{:.4}", m[0], m[1], m[2], living.map_or(0.0, |l| l.died), living.map_or(0.0, |l| l.came), living.map_or(0.0, |l| l.left), living.map_or(0.0, |l| l.good_life));
+        let _ = write!(sheet, ",{:.2},{:.2},{:.1},{:.0},{:.0},{:.0},{:.4}", m[0], m[1], m[2], living.map_or(0.0, |l| l.died.0), living.map_or(0.0, |l| l.came.0), living.map_or(0.0, |l| l.left.0), living.map_or(0.0, |l| l.good_life));
         let room = |k: facts::RoomKind| &board.wares[(id, facts.ware(Ware::Room(k)))];
         let price = |l: &board::WareLine| l.price.or(l.slow).map_or(0.0, |p| p.to_f64());
         let (street, lane) = (room(facts::RoomKind::Home), room(facts::RoomKind::Lane));
-        let _ = write!(sheet, ",{},{},{},{},{:.0},{:.1},{:.4},{:.4},{:.0},{:.0},{:.3}", t.rooms, t.rooms_empty, t.lane_rooms, t.lane_rooms_empty, t.on_lease[0], t.on_lease[1], price(street), price(lane), lane.sold.to_f64(), lane.unmet.to_f64(), 0.0);
+        let _ = write!(sheet, ",{},{},{},{},{:.0},{:.1},{:.4},{:.4},{:.0},{:.0},{:.3}", t.rooms, t.rooms_empty, t.lane_rooms, t.lane_rooms_empty, t.on_lease.0, t.on_lease.1, price(street), price(lane), lane.sold.to_f64().0, lane.unmet.to_f64().0, 0.0);
         // Counted since the first day, in million kilocalories: what was cut, what came of the beasts, what was sown and what the families' beasts had.
         let sum = |first: &str| of.iter().filter(|(k, _)| k.starts_with(first)).map(|x| *x.1).sum::<f64>();
         let kcal = |first: &str| of.iter().filter_map(|(k, x)| Some(on_table[facts.good(k.strip_prefix(first)?)?.index()] * x)).sum::<f64>();

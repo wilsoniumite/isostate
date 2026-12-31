@@ -67,7 +67,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)).filter(|w| turns.get(w.town.index()) == Some(&true)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
             let Some(purse) = crate::visits::pays_from(look, id) else { continue };
-            let (here, worth) = (&mut works[w.town.index()], site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64());
+            let (here, worth) = (&mut works[w.town.index()], site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64().0);
             // For all that a firm has in this town it has one purse, and what lies there is counted once.
             match here.last_mut().filter(|p| p.purse == purse) { Some(p) => p.worth += worth, None => here.push(Pays { purse, worth, spare: look.books.can_pay(purse).to_f64() }) }
         }
@@ -111,7 +111,7 @@ fn goes_round(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce, t: T
         for l in &list { s.slips.pay(tray, look.day, me, [chest, l.purse], l.pounds * l.given * share, Why::Relief, 0.0); }
         line.rate = sums::brings(look, rate) as f32;
         line.fed = list.iter().map(|l| l.heads * l.given * share).sum::<f64>() as f32;
-        line.gives = Coin::from_f64(need * share);
+        line.gives = ByWeek::of(need * share).kept();
     }
     let asks: f64 = list.iter().map(|l| l.heads * l.given).sum();
     tells(&mut s.poor[t], look, tray, force.relief_to, chest.is_some(), t, line, [asks, town]);
@@ -138,7 +138,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
         let law = if hungry && matches!(force.relief_to, 1 | 2) { force.relief * there.bare * mouths / WEEKS } else { 0.0 };
         let needs = (eats * bread).max(law);
         // Whoever is well has his wages at the end of the week. On whoever is not they have been too little.
-        let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.max(0.0) as f64).sum::<f64>() * sums::heads(g) / WEEKS };
+        let comes = if hungry { 0.0 } else { g.income[..RELIEF].iter().map(|i| i.at_least_none().to_f64().0).sum::<f64>() * sums::heads(g) / WEEKS };
         // An overseer who finds a family thin orders the week's bread. What they have in the house and in the purse has not kept them
         // fed, whatever it comes to on paper, unless it is a month's bread and more: that is nobody whom his neighbours feed.
         let thin = hungry && coin < eats * bread * look.given(&LEFT_WEEKS);
@@ -160,7 +160,7 @@ fn asks(look: &Look, force: &InForce, t: TownId, groups: &[GroupId], there: &sum
 /// Pounds that somebody has to pay within the week for his roof, and for what he has eaten on the slate.
 fn soon_gone(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     look.books.owes(Party::Group(id)).into_iter().map(|d| look.books.deal(d)).map(|d| match &d.terms {
-        Terms::Lease { .. } => d.behind.to_f64() + d.a_year() / WEEKS,
+        Terms::Lease { .. } => d.behind.to_f64() + d.a_year().0 / WEEKS,
         Terms::Trust { owed, good, .. } if on_table[good.index()] > 0.0 && (d.missed > 0 || d.until.is_some_and(|u| u - look.day <= WEEK)) => owed.to_f64(),
         _ => 0.0,
     }).sum()
@@ -186,7 +186,7 @@ fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
 /// flails go all winter: whoever had a week's bread in his rick and nothing in the house was once passed by week after week, and starved.
 fn larder(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     let there: f64 = look.books.stores_of(Party::Group(id)).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(g, a)| a.to_f64() * on_table[g.index()]).sum();
-    there + look.board.holds(id).map_or(0.0, |h| h.threshed.max(0.0) as f64)
+    there + look.board.holds(id).map_or(0.0, |h| h.threshed.at_least_none().to_f64().0)
 }
 
 /// What there was to eat at the last market of a town that somebody can live on who has nothing but a fire: pounds for a million
@@ -195,7 +195,7 @@ fn offered(look: &Look, t: TownId, on_table: &[f64]) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = look.facts.goods.iter().filter(|(g, good)| on_table[g.index()] > 0.0 && good.needs_at_home.is_empty() && good.at_most >= 1.0).filter_map(|(g, _)| {
         let line = crate::ware(look, t, look.facts.ware(Ware::Good(g)))?;
         let price = line.price.or(line.next).filter(|p| p.0 > 0)?.to_f64() / on_table[g.index()];
-        Some((price, line.offered.to_f64() * cost::ONE_MARKET * on_table[g.index()])).filter(|x| x.1 > 0.0)
+        Some((price, line.offered.a_week_c().0 * on_table[g.index()])).filter(|x| x.1 > 0.0)
     }).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out

@@ -99,7 +99,7 @@ impl Group {
     /// What they think of banks, by the rule by which everybody does who has a purse ([`cost::saving`]): by what they have been through and heard themselves, and an errand
     /// takes them of the time in which they earn what they earn.
     pub fn saver(&self, look: &Look, purse: PurseId) -> Saver {
-        let hour = self.yearly() / cost::year_hours(look, self.kind.town).max(1.0);
+        let hour = self.yearly() / cost::year_hours(look, self.kind.town).0.max(1.0);
         Saver { who: self.party(), key: self.key, town: self.kind.town, purse, fears: self.fears(look.givens, look.day, On::Bank), hour, days: look.given(&RECKONS_DAYS) }
     }
 

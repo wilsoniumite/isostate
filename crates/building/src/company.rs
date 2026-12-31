@@ -161,7 +161,7 @@ fn least_own(look: &Look, leg: &Leg) -> f64 {
     let years = look.given(&given::RECKONS);
     let metre = look.facts.way_kinds.get(leg.line.kind).and_then(|k| k.metre.first());
     let lender = cost::Hope {
-        a_year: leg.a_year,
+        a_year: ByYear::of(leg.a_year),
         grows: 0.0,
         years: metre.and_then(|m| bill::life(look, m.0, &[], years)).unwrap_or(years),
         // As many weeks as the line takes, and the quarter of a year before the first spade that
@@ -206,7 +206,7 @@ pub fn savings(look: &Look, earns: f64, years: f64) -> BTreeMap<TownId, f64> {
         let part = (once / g.coin.to_f64().max(1e-9)).clamp(0.0, 1.0);
         let all = if part > 1e-9 { once * (1.0 - maths::pow(1.0 - part, times as f64)) / part } else { 0.0 };
         let one = (look.given(&cost::given::INTO_ONE) * g.temper.bold).min(1.0) * (1.0 - asks / sees);
-        let later = g.lays_by as f64 * years.max(0.0) * (1.0 - maths::pow(1.0 - one, times as f64));
+        let later = g.lays_by.to_f64().0 * years.max(0.0) * (1.0 - maths::pow(1.0 - one, times as f64));
         *out.entry(g.town).or_default() += all + later;
     }
     out
@@ -225,7 +225,7 @@ pub fn whoever_hears(look: &Look, along: &[TownId]) -> Vec<TownId> {
 }
 
 /// What a group can spare, and lays by in so many years to come.
-fn to_spare(g: &board::GroupLine, years: f64) -> f64 { g.to_spare[0] as f64 + g.lays_by as f64 * years.max(0.0) }
+fn to_spare(g: &board::GroupLine, years: f64) -> f64 { g.to_spare[0] as f64 + g.lays_by.to_f64().0 * years.max(0.0) }
 
 /// What those who hold the ground of a town and its merchants would put into a line for what it saves
 /// them, as a promoter guesses it who knows them all by name: each so much that he has for it, with
@@ -233,10 +233,10 @@ fn to_spare(g: &board::GroupLine, years: f64) -> f64 { g.to_spare[0] as f64 + g.
 /// and no more than he can have to spare. It is mostly not the landed who have the coin.
 fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64, years: f64) -> f64 {
     let a = cost::along(look, gains, town);
-    if a.land + a.trade <= 0.0 { return 0.0; }
+    if !(a.land + a.trade).is_some() { return 0.0; }
     let asks = look.given(&cost::WAITING);
     let merchants = cost::would_put_in(a.trade, earns, asks).min(wants * a.trade / (a.land + a.trade));
-    if a.land <= 0.0 { return merchants; }
+    if !a.land.is_some() { return merchants; }
     let ground = cost::Ground::of(look, town);
     let landed = look.board.groups_in(town).map(|(id, g)| {
         let part = ground.part(look, id);
@@ -247,7 +247,7 @@ fn along(look: &Look, gains: &Gains, town: TownId, earns: f64, wants: f64, years
 
 /// What everybody who lives along a line gains by it in a year, beside what it takes in.
 pub fn beside(look: &Look, gains: &Option<Gains>) -> f64 {
-    gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| { let a = cost::along(look, g, *t); a.land + a.trade }).sum())
+    gains.as_ref().map_or(0.0, |g| g.towns.iter().map(|t| { let a = cost::along(look, g, *t); (a.land + a.trade).0 }).sum())
 }
 
 /// Coin that would come in for a line while its list lies open, and in so many years after that: from anybody who hears of it, as far as a share earns more than
@@ -348,7 +348,7 @@ impl Company {
 
     /// Pounds a year that its loans take.
     fn debts(&self, look: &Look) -> f64 {
-        look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Loan { .. })).map(|d| d.a_year()).sum()
+        look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Loan { .. })).map(|d| d.a_year().0).sum()
     }
 
     /// Pounds that it owes to lenders.
@@ -445,7 +445,7 @@ impl Building {
         // Where a lender asks more for a pound than the line will earn on it, each pound that is lent
         // is paid for out of the owners' part. Then they put up all of it, or leave it.
         let hope = cost::Hope {
-            a_year: v.leg.a_year,
+            a_year: ByYear::of(v.leg.a_year),
             grows: v.leg.reckons.grows,
             years: look.given(&given::RECKONS),
             wait: 1.0,
@@ -710,7 +710,7 @@ impl Building {
         let years = 1.0 + look.day.years_since(p.since).floor().max(1.0);
         let on = |was: f64, now: f64| was + (now - was) / years;
         // Whatever it is, it is not nothing: a plan without a yearly sum is one of which nobody can say what it brings.
-        (p.plan.a_year, p.beside, p.toll, p.fresh) = (Coin::from_f64(on(p.plan.a_year.to_f64(), tolls - upkeep).max(1.0)), on(p.beside, beside), toll, true);
+        (p.plan.a_year, p.beside, p.toll, p.fresh) = (ByYear::of(on(p.plan.a_year.to_f64().0, tolls - upkeep).max(1.0)).kept(), on(p.beside, beside), toll, true);
     }
 
     /// Begins the next piece, with all the coin there is for it.
@@ -735,7 +735,7 @@ impl Building {
             what: ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends },
             plot: None,
             cost: Coin::from_f64(leg.cost),
-            a_year: Coin::from_f64(leg.a_year),
+            a_year: ByYear::of(leg.a_year).kept(),
             // With what was asked for beyond the bill, because the last ones came to more. It is for this
             // piece that people gave it.
             own: Coin::from_f64(own.min(put)),

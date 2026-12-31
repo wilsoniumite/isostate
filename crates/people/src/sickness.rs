@@ -236,7 +236,7 @@ fn why_hungry(ctx: &Ctx, town: &Town, groups: &[Group], food: usize) -> Option<S
         let l = line(k.good);
         // By what the last market says, and not by a crumb that went at a mad price.
         let (now, slow) = (l.told.or(l.price)?.to_f64(), l.slow?.to_f64());
-        let ate = l.sold.to_f64() * k.serves.iter().find(|s| s.0 == food).map_or(0.0, |s| s.1);
+        let ate = l.sold.to_f64().0 * k.serves.iter().find(|s| s.0 == food).map_or(0.0, |s| s.1);
         (slow > 0.0 && ate > 0.0).then_some((k.ware, now / slow, ate))
     });
     let Some((ware, times, _)) = mostly.max_by(|a, b| a.2.total_cmp(&b.2)) else { return Some(Said::new("people.hunger.no_food")) };

@@ -29,30 +29,36 @@ use board::TownLine;
 
 pub(crate) const PARTS: [&[Measure]; 7] = [goods::LIST, ground::LIST, folk::LIST, money::LIST, roads::LIST, others::LIST, country::LIST];
 
-/// The board says what passed in the last thirty days; the record tells it by the year.
-pub(crate) const MONTHS_A_YEAR: f64 = DAYS_IN_YEAR as f64 / 30.0;
 /// Square metres in a hectare: rents are told by the hectare.
 pub(crate) const HECTARE: f64 = 10_000.0;
 
-type Put<'a> = &'a mut dyn FnMut(At, f32);
+type Put<'a, V = f32> = &'a mut dyn FnMut(At, V);
+
+/// What the helpers here take: a figure that stands, or one that passes, by the year.
+trait Told: Copy + Default + std::iter::Sum + std::ops::Add<Output = Self> + std::ops::Div<f64, Output = Self> {
+    type Kept;
+    fn told(self) -> Self::Kept;
+}
+impl Told for f64 { type Kept = f32; fn told(self) -> f32 { self as f32 } }
+impl Told for ByYear<f64> { type Kept = ByYear<f32>; fn told(self) -> ByYear<f32> { self.kept() } }
 
 /// Every town that stands.
-fn towns(s: &Sight, put: Put, of: impl Fn(TownId, &TownLine) -> Option<f64>) {
+fn towns<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(TownId, &TownLine) -> Option<T>) {
     for (t, line) in s.board.towns_alive() {
-        if let Some(v) = of(t, line) { put(At::Town(t), v as f32); }
+        if let Some(v) = of(t, line) { put(At::Town(t), v.told()); }
     }
 }
 
 /// So much for each town that stands, from a list with a place for every town; and all of it for the region. Where a
 /// market is given up it is two evenings until its people and works are another's, and a country of 350,000 does not
 /// lose 23,000 of them for that time.
-fn by_town(s: &Sight, put: Put, sums: &[f64]) {
-    put(At::Region, sums.iter().sum::<f64>() as f32);
+fn by_town<T: Told>(s: &Sight, put: Put<T::Kept>, sums: &[T]) {
+    put(At::Region, sums.iter().copied().sum::<T>().told());
     towns(s, put, |t, _| sums.get(t.index()).copied());
 }
 
 /// A mean for each town, from sums and what they were weighed by.
-fn mean_by_town(s: &Sight, put: Put, sums: &[(f64, f64)]) {
+fn mean_by_town<T: Told>(s: &Sight, put: Put<T::Kept>, sums: &[(T, f64)]) {
     towns(s, put, |t, _| sums.get(t.index()).filter(|v| v.1 > 0.0).map(|v| v.0 / v.1));
 }
 

@@ -56,7 +56,7 @@ impl Trade {
         let (good, from, to) = (best.good, best.from, best.to);
         // A gap is not as wide any more when he has brought his part of what closes it.
         let brings: f64 = found.iter().map(|g| g.gains).sum::<f64>() * (1.0 - look.given(&ENTRY)) * WEEKS_IN_YEAR;
-        let living = wage(look, common, town, common.labourer) * cost::year_hours(look, town);
+        let living = wage(look, common, town, common.labourer) * cost::year_hours(look, town).0;
         // Some weeks of stock, as many as any merchant begins with, and a quarter of a year in which he lives on his savings.
         let weeks = |g: &crate::looking::Gap| 2.0 + new.safe_new(look, common, g.to, g.good, g.fetches, g.lands_at);
         let coin = found.iter().map(|g| g.a_week * g.lands_at * weeks(g)).sum::<f64>() + living / 4.0;

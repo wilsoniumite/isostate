@@ -67,7 +67,7 @@ impl Flows {
     pub fn page(&self) -> Vec<Flow> {
         self.rows
             .iter()
-            .map(|r| Flow { good: r.good, from: r.from, to: r.to, a_month: Amount::from_f64(r.a_month), coin: Coin::from_f64(r.coin) })
+            .map(|r| Flow { good: r.good, from: r.from, to: r.to, a_month: ByMonth::of(r.a_month).kept(), coin: ByMonth::of(r.coin).kept() })
             .collect()
     }
 

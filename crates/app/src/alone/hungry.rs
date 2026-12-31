@@ -115,7 +115,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         for (t, _) in world.board().towns_alive() {
             let Some(p) = world.board().councils.get(t).map(|c| c.poor) else { continue };
             let sum = parish.entry(t).or_default();
-            for (a, b) in sum.iter_mut().zip([1.0, p.lacks as f64, p.fed as f64, p.gives.to_f64() / 7.0]) { *a += b; }
+            for (a, b) in sum.iter_mut().zip([1.0, p.lacks as f64, p.fed as f64, p.gives.to_f64().0 / 7.0]) { *a += b; }
         }
         since += 1;
         if world.today().is_year_end() {
@@ -195,7 +195,7 @@ fn tell(world: &World, setup: &Setup, dead: &BTreeMap<u32, (f64, f64)>, worst: i
         // The cheapest things there, by what fills.
         let mut dear: Vec<(f64, &str, f64)> = facts.goods.iter().filter(|(g, _)| as_it_is(*g)).filter_map(|(g, good)| {
             let l = &board.wares[(*id, facts.ware(Ware::Good(g)))];
-            Some((l.price.or(l.next)?.to_f64() / on_table[g.index()].max(1e-9), good.name.as_str(), l.sold.to_f64() * on_table[g.index()] / week * 7.0 / 30.0))
+            Some((l.price.or(l.next)?.to_f64() / on_table[g.index()].max(1e-9), good.name.as_str(), l.sold.to_f64().0 * on_table[g.index()] / week * 7.0 / 30.0))
         }).filter(|x| x.0.is_finite()).collect();
         dear.sort_by(|a, b| a.0.total_cmp(&b.0));
         if let Some(m) = markets.get(id) {

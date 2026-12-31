@@ -109,7 +109,7 @@ fn tell(world: &World, runs: &[RecipeId], top: usize) {
     for (good, g) in facts.goods.iter().filter(|(_, g)| g.turns.is_some()) {
         let ware = facts.ware(Ware::Good(good));
         let lines: Vec<(TownId, &board::WareLine)> = towns.iter().map(|t| (t.0, line(t.0, ware))).collect();
-        let sum = |f: &dyn Fn(&board::WareLine) -> Amount| lines.iter().map(|l| f(l.1).to_f64()).sum::<f64>();
+        let sum = |f: &dyn Fn(&board::WareLine) -> ByMonth<Amount>| lines.iter().map(|l| f(l.1).to_f64().0).sum::<f64>();
         let (made, sold, lacks) = (sum(&|l| l.made), sum(&|l| l.sold), sum(&|l| l.lacking()));
         if made + sold + lacks <= 0.0 { continue; }
         println!("{}: {made:.2} made, {sold:.2} sold and {lacks:.2} asked for in vain in thirty days", g.name);
@@ -124,7 +124,7 @@ fn tell(world: &World, runs: &[RecipeId], top: usize) {
         for (town, _) in &towns { let (wage, whence) = world.paid_from(*town, trade); pays.push(wage); *from.entry(whence).or_default() += 1; }
         pays.sort_by(f64::total_cmp);
         let w = facts.ware(Ware::Hours(trade));
-        let (sold, offered) = towns.iter().fold((0.0, 0.0), |s, t| (s.0 + line(t.0, w).sold.to_f64(), s.1 + line(t.0, w).offered.to_f64()));
+        let (sold, offered) = towns.iter().fold((0.0, 0.0), |s, t| (s.0 + line(t.0, w).sold.to_f64().0, s.1 + line(t.0, w).offered.to_f64().0));
         println!("  {:<14}{:>8.4} to {:>8.4}  sold {sold:>8.0} of {offered:>9.0} hours; {}", t.name, pays.get(pays.len() / 2).copied().unwrap_or(0.0), pays.last().copied().unwrap_or(0.0), from.iter().map(|(k, n)| format!("{k} {n}")).collect::<Vec<_>>().join(", "));
     }
 }

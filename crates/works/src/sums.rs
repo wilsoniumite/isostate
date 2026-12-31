@@ -347,7 +347,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let years = look.given(&HORIZON);
     let crew_costs = if hired > 0.0 { wages / hired } else { 1.0 };
     // The crew of the plant, at what its hours cost here: never more than all wages of a run.
-    let crew = (cost::crew(look, w.town, line.build, line.size / n) * n * crew_costs).min(wages * pace);
+    let crew = (cost::crew(look, w.town, line.build, line.size / n).0 * n * crew_costs).min(wages * pace);
     // What it asks for its goods goes by what they cost when the plant does what it was built for. By the pace of the day a works with few buyers
     // put its price up, for its crew stood about, and lost the rest of them.
     let usual = crew * (1.0 / pace.max(could * look.given(&USE)) - 1.0 / pace) / out;

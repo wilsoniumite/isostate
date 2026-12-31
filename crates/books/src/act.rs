@@ -28,7 +28,7 @@ pub(crate) fn act(b: &mut Books, act: BookAct, day: Day) -> BookDone {
         BookAct::Run { store, takes, gives, why: _, .. } => run(b, store, &takes, &gives),
         BookAct::Agree(deal) => agree(b, deal, day),
         BookAct::Alter { deal, terms, until } => alter(b, deal, terms, until),
-        BookAct::Fields { deal, m2, a_month, until } => crate::acres::grows(b, deal, [m2, a_month.0], until, day),
+        BookAct::Fields { deal, m2, a_month, until } => crate::acres::grows(b, deal, [m2, a_month.0.0], until, day),
         BookAct::LetAnew(deal) => crate::acres::let_anew(b, deal, day),
         BookAct::End { deal } => end(b, deal, day),
         BookAct::Settle { deal, coin } => settle(b, deal, coin, day),

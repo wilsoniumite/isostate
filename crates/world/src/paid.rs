@@ -126,7 +126,7 @@ impl Passed {
         for (at, sum) in self.month.iter().enumerate().filter(|(_, sum)| **sum > 0) {
             let (pair, reason) = (at % (KINDS * KINDS), at / (KINDS * KINDS));
             let why = WHY.get(reason).copied().unwrap_or_else(|| Why::Bought(WareId::new(reason - WHY.len())));
-            out.push(PaidLine { from: WHO[pair / KINDS], to: WHO[pair % KINDS], why, coin: Coin(*sum) });
+            out.push(PaidLine { from: WHO[pair / KINDS], to: WHO[pair % KINDS], why, coin: ByMonth::of(Coin(*sum)) });
         }
     }
 }

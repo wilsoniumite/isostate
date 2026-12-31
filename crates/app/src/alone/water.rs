@@ -188,7 +188,7 @@ fn say_month(world: &World) {
         .iter()
         .filter_map(|l| {
             let w = board.wares[(l.town, facts.ware(facts::Ware::Good(l.good)))];
-            let uses = w.used.to_f64().max(w.sold.to_f64()) * 7.0 / 30.0;
+            let uses = w.used.to_f64().0.max(w.sold.to_f64().0) * 7.0 / 30.0;
             let price = w.price?.to_f64();
             let most = l.by_month.iter().copied().fold(0.0, f32::max);
             (uses > 0.0).then(|| ((most - l.today).max(0.0) as f64 * l.part as f64 * uses, format!("{} in {}: to bring it costs {:.0}% of its price today and {:.0}% in the worst month; {:.0}% of it comes so; {:.1} weeks lie there", facts.goods[l.good].name, board.towns[l.town].name, 100.0 * l.today as f64 / price, 100.0 * most as f64 / price, l.part * 100.0, w.stored.to_f64() / uses)))
@@ -238,7 +238,7 @@ fn say_boats(world: &World, months: &BTreeMap<LinkId, [[f32; 2]; 12]>) {
 
 fn nets(world: &World) {
     let (board, facts) = (world.board(), world.facts());
-    let thirst = board.thirst.iter().fold((0.0, 0.0), |s, t| (s.0 + t.ha, s.1 + t.a_year));
+    let thirst = board.thirst.iter().fold((0.0, ByYear::NONE), |s, t| (s.0 + t.ha, s.1 + t.a_year));
     println!("\nFarmers would water {:.0} ha more along {} stretches of river that have no water for it in summer, and gain {:.0} pounds a year; {} lakes let water down to fields", thirst.0, board.thirst.len(), thirst.1, board.dams.len());
     let power = board.mills.iter().fold((0.0, 0.0), |s, (_, m)| (s.0 + m.kw, s.1 + m.taken_kw));
     println!("Mills share {:.0} kW of falling water and use {:.0} of it", power.0, power.1);
@@ -261,7 +261,7 @@ fn nets(world: &World) {
     println!("Bridges: {}", bridges.iter().map(|(name, (n, long, at))| format!("{n} {name}, the longest of {long:.0} m at {}", place(*at))).collect::<Vec<_>>().join("; "));
     for (what, lines) in [("trams", &board.trams), ("buses", &board.buses)] {
         let mut by_town: BTreeMap<TownId, (usize, f64)> = BTreeMap::new();
-        for l in lines { let t = by_town.entry(l.town).or_default(); (t.0, t.1) = (t.0 + 1, t.1 + f64::from(l.km)); }
+        for l in lines { let t = by_town.entry(l.town).or_default(); (t.0, t.1) = (t.0 + 1, t.1 + l.km.to_f64().0); }
         println!("By {what}: {}", if by_town.is_empty() { "nobody".to_string() } else { by_town.iter().map(|(t, (n, km))| format!("{} {km:.0} km a day on {n} ways", board.towns[*t].name)).collect::<Vec<_>>().join(", ") });
     }
     // What comes out of the taps, and what the pails cost beside it.
@@ -274,7 +274,7 @@ fn nets(world: &World) {
         let burns: Vec<String> = p.goods.iter().map(|(g, m, lies)| format!("{} {m:.2} a month, {lies:.2} there at {}", facts.goods[*g].name, price(board.wares[(p.town, facts.ware(facts::Ware::Good(*g)))].price))).collect();
         println!(
             "  {name:<18} of {:.2} by {}: could {:.1}, means {:.1}, sold {:.1} at {:.2} or more, {:.0} in 100 of it done; the market {} for {:.1} used, {:.1} in vain; takes {}",
-            p.size, p.recipe.map_or("nothing", |r| facts.recipes[r].name.as_str()), p.could, p.means, p.sold, p.least, p.share * 100.0, price(ware.and_then(|w| w.price)), ware.map_or(0.0, |w| w.used.to_f64()), ware.map_or(0.0, |w| w.lacking().to_f64()), burns.join("; ")
+            p.size, p.recipe.map_or("nothing", |r| facts.recipes[r].name.as_str()), p.could, p.means, p.sold, p.least, p.share * 100.0, price(ware.and_then(|w| w.price)), ware.map_or(0.0, |w| w.used.to_f64().0), ware.map_or(0.0, |w| w.lacking().to_f64().0), burns.join("; ")
         );
     }
     println!("\nWhat lies in the streets");

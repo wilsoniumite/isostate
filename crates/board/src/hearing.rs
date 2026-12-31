@@ -125,7 +125,7 @@ pub struct Quote {
 impl Quote {
     fn of(l: &WareLine) -> Quote {
         let p = |p: Option<Price>| p.map_or(0.0, |p| p.to_f64() as f32);
-        let a = |a: Amount| a.to_f64() as f32;
+        let a = |a: ByMonth<Amount>| a.0.to_f64() as f32;
         Quote {
             price: p(l.price),
             going: p(l.going),
@@ -154,7 +154,7 @@ impl Quote {
     /// The line as they have it: what nobody tells of (what lies in the stores, last year's price) is not there.
     fn line(&self, day: Day) -> WareLine {
         let p = |x: f32| (x > 0.0).then(|| Price::from_f64(x as f64));
-        let a = |x: f32| Amount::from_f64(x as f64);
+        let a = |x: f32| ByMonth::of(x).kept();
         WareLine {
             price: p(self.price),
             going: p(self.going),

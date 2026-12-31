@@ -49,7 +49,7 @@ pub(crate) fn who_makes(asked: &Asked) -> Laid {
                 let r = ware.recipes.get(o.recipe)?;
                 let main = r.makes.first()?;
                 let mine = r.makes.iter().find(|m| m.0 == good)?;
-                Some(o.a_month as f64 * mine.1 / main.1.max(1e-12))
+                Some(o.a_month.to_f64().0 * mine.1 / main.1.max(1e-12))
             };
             w.makes.iter().filter_map(of).sum::<f64>() as f32
         };

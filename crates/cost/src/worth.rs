@@ -14,7 +14,7 @@ impl Hope {
         // Income that grows is the same as income that waits less.
         let grows = self.grows.max(-0.99);
         let less = (1.0 + rate) / (1.0 + grows) - 1.0;
-        let income = self.a_year / (1.0 + grows) * maths::annuity(less, self.years.max(0.0));
+        let income = self.a_year.0 / (1.0 + grows) * maths::annuity(less, self.years.max(0.0));
         let wait = self.wait.max(0.0);
         let scrap = if self.scrap == 0.0 { 0.0 } else { self.scrap * maths::discount(rate, wait + self.years.max(0.0)) };
         income * maths::discount(rate, wait) + scrap
@@ -26,7 +26,7 @@ impl Hope {
 
     /// The patience at which it would just be worth what was laid out.
     pub(crate) fn returns(&self, outlay: f64) -> f64 {
-        if self.a_year <= 0.0 && self.scrap <= 0.0 {
+        if !self.a_year.is_some() && self.scrap <= 0.0 {
             return -1.0;
         }
         let outlay = outlay.max(1.0 / ONE as f64);

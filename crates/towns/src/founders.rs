@@ -170,7 +170,7 @@ impl Towns {
         let ground = cost::ground(look, town, &plot.work).coin + cost::clearing_for(look, town, &plot.work, who, false)?;
         let cost = Coin::from_f64(bill.coin + ground);
         let why = Said::new("towns.why.hall").with(Arg::Village(village));
-        Some((Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost, a_year: Coin::NONE, own: cost, why }, who))
+        Some((Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost, a_year: ByYear::NONE, own: cost, why }, who))
     }
 
     /// How far the halls have come that are being built for markets.

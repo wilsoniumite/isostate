@@ -258,7 +258,7 @@ pub(crate) fn last_week(ctx: &Ctx, town: &Town, year: &TownYear, g: &mut Group, 
     if let Some(folk) = year.folk.iter().find(|f| f.lives == g.kind.lives && f.trade == g.kind.trade) {
         let rents = folk.rooms * g.heads() as f64 * crate::roofs::tenants(g);
         g.sums.rooms = g.sums.roofs.rooms() + rents as f32;
-        g.sums.rent = (rents * town.shelf.rent * 12.0) as f32;
+        g.sums.rent = (rents * town.shelf.rent.a_year().0) as f32;
     }
     crate::purse::heads(ctx, town, g);
     crate::purse::reckon(ctx, town, g, tray);
@@ -320,7 +320,7 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
         far += n * v.at.far(t.middle) / 1000.0;
     }
     // Nobody has counted the way to market yet, nor the dead.
-    let usual = crate::usual::first_rent(ctx, town.id) * 12.0;
+    let usual = crate::usual::first_rent(ctx, town.id).a_year().0;
     let way = crate::near::Way::of(ctx, town, far / rooms[ON_THE_LAND].max(1.0) * ctx.given(&STREETS_WIND), usual / ctx.given(&TAKES_IN));
     let near = by_foot / rooms[ON_THE_LAND].max(1.0);
     let choice = |g: &Group, rooms: f64| crate::near::Choice { near, way: way.pounds * g.sums.able.hands as f64 / rooms.max(1.0), ..Default::default() };
@@ -342,7 +342,7 @@ pub(crate) fn roofs(ctx: &Ctx, town: &mut Town, year: &TownYear, tray: &mut Tray
     let [a, b] = wanted(beside);
     let by = usual * (a + b) / (beside[0] * a + beside[1] * b).max(1e-9);
     let rents = beside.map(|r| r * by);
-    town.shelf.rents = rents.map(|r| r / 12.0);
+    town.shelf.rents = rents.map(|r| ByYear::of(r).a_month());
     let days = (ctx.given(&LEASE_YEARS) * calendar::DAYS_IN_YEAR as f64) as i32;
     for (g, n) in line {
         let Some(purse) = g.purse else { continue };

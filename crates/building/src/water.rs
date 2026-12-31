@@ -126,16 +126,16 @@ impl crate::Building {
             let m3 = t.m3_s as f64 * look.given(&given::DRY_DAYS) * 86_400.0;
             let Some(d) = cost::best_dam(look, town, middle, look.given(&given::LAKE_WITHIN_M), Some(t.reach), DamFor::Water { m3 }, who) else { continue };
             let what = board::ProjectWhat::Dam { build, reach: d.reach, along_m: d.along_m as f32, high_m: d.high_m as f32, main_m: 0.0 };
-            let why = Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year as f64)));
-            let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
+            let why = Said::new("building.dam.fields").with(Arg::Number(t.ha as f64, Unit::Hectares)).with(Arg::Coin(Coin::from_f64(t.a_year.to_f64().0)));
+            let mut plan = board::Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why };
             // By the same bill as the builders will go by.
             let Some((costs, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { continue };
             let years = maths::annuity(cost::patience_of(look, who), look.given(&given::RECKONS));
-            let a_year = t.a_year as f64 - upkeep;
+            let a_year = t.a_year.to_f64().0 - upkeep;
             if a_year * years < costs { continue; }
             let own = look.books.can_pay(purse).to_f64() * look.given(&given::WALL_PUTS);
             if own < costs * look.given(&given::WALL_LEAST) { continue; }
-            (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(costs), Coin::from_f64(a_year), Coin::from_f64(own.min(costs)));
+            (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(costs), ByYear::of(a_year).kept(), Coin::from_f64(own.min(costs)));
             let Some(project) = self.begin(look, plan, begin::Extra::default(), tray) else { continue };
             self.dams.push(FieldDam { project, reach: d.reach, m3: d.lake.m3, stands: false, site: None });
         }

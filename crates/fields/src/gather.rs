@@ -50,14 +50,14 @@ pub fn nearest_first(sources: &mut [Source], price: f64, want: f64) -> Vec<(usiz
 
 /// How much of a good a town would take in a day beyond what comes in by itself: what it
 /// bought and what it lacked, and enough to keep some weeks' worth lying ready.
-pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, price: f64) -> f64 {
+pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, price: f64) -> ByDay<f64> {
     let days = look.given(&STOCK_DAYS);
     let there = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-    let Some(l) = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))) else { return 0.0 };
+    let Some(l) = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))) else { return ByDay::NONE };
     // What was lacking, as far as it would still be bought at what it costs by now ([`board::WareLine::lacking_at`]).
     let lacks = l.lacking_at(l.short, price);
-    let sales = (l.sold.to_f64() + lacks) / 30.0;
-    (sales + (sales * days - there) / days).max(0.0)
+    let sales = (l.sold.to_f64() + lacks).a_day();
+    (sales + ByDay::of((sales.over(days) - there) / days)).at_least_none()
 }
 
 pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], changes: &mut Vec<Change>) {
@@ -72,7 +72,7 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     // What is felled this week is sold next week, so he goes by what is paid now as much as by what it has cost for years. By the second alone nobody
     // took an axe to a wood while timber fetched thirty times what it used to, for he waited three years to believe it.
     let price = prices::now(look, lay, town, tf, timber);
-    let want = wanted_a_day(look, town, tf, good, price) * 7.0;
+    let want = wanted_a_day(look, town, tf, good, price).a_week().0;
     if want <= 0.0 && lay.ids.firewood.is_none() { return; }
 
     // The village fetches its own from the nearest wood.
@@ -122,7 +122,7 @@ pub fn woods(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
     tf.fell_pays = an_hour(pays);
     let Some(fire) = lay.ids.firewood else { return };
     let price = prices::now(look, lay, town, tf, fire);
-    let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize], price) - tf.felling as f64 * look.given(&BRANCHES_T)).max(0.0) * 7.0;
+    let want = (wanted_a_day(look, town, tf, lay.goods[fire as usize], price) - ByDay::of(tf.felling as f64 * look.given(&BRANCHES_T))).at_least_none().a_week().0;
     if want <= 0.0 { return; }
     let goes = 1.0 - tf.stays(fire as usize);
     // Hours to a tonne, of small trees and of grown ones.
@@ -232,7 +232,7 @@ pub fn game(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
         let there = rows.farms[k].area_ha as f64 / 100.0 * look.given(&GAME_T_KM2) * (wild - left);
         herds.push(Source { cost: look_for / wild + road, tract: *i, there, part: 0 });
     }
-    let want = wanted_a_day(look, town, tf, rows.lay.goods[meat as usize], tf.price(meat)) * 7.0;
+    let want = wanted_a_day(look, town, tf, rows.lay.goods[meat as usize], tf.price(meat)).a_week().0;
     let done = if tf.small.shared { tf.small.got[OTHER] } else { tf.got[OTHER] }.clamp(0.05, 1.0) as f64;
     let mut got = 0.0;
     for (n, takes) in nearest_first(&mut herds, price, want) {

@@ -273,7 +273,7 @@ pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Opt
                     // to its height.
                     let kw = dam_kw(look, r, TRIED_M, a_year_m3(r) * 0.15);
                     let far = (TRIED_M / (r.fall_m as f64 / long.max(1.0)).max(1.0e-4)).min(10_000.0);
-                    let field = land.tract_at(spot).and_then(|t| look.board.tracts.get(t)).map_or(0.0, |t| t.rent.max(0.0) as f64 / 10_000.0) / waits;
+                    let field = land.tract_at(spot).and_then(|t| look.board.tracts.get(t)).map_or(0.0, |t| t.rent.at_least_none().to_f64().0 / 10_000.0) / waits;
                     kw * a_kw / waits - plant.costs(kw) - wide * TRIED_M * TRIED_M * 1.2 * bank - wide * far / 2.0 * field
                 }
             };

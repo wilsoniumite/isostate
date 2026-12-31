@@ -736,7 +736,7 @@ impl Making<'_, '_, '_> {
             let Some(first) = w.makes.iter().max_by(|a, b| a.a_month.total_cmp(&b.a_month)) else { continue };
             let Some(recipe) = all.recipes.get(first.recipe) else { continue };
             let good = &all.goods[recipe.main()];
-            let tonnes = seen::steps(first.a_month as f64) * good.weight_t;
+            let tonnes = seen::steps(first.a_month.to_f64().0) * good.weight_t;
             let load = inks::load(all, recipe.main(), year);
             let (what, carries) = match first.sent {
                 // What a works sends in small lots goes out by the van.

@@ -40,7 +40,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         if deal.until.is_none_or(|u| u > soon) {
             lasting[place] += rooms as f64;
         }
-        let each = a_month.to_f64() / rooms.max(1) as f64;
+        let each = a_month.to_f64().0 / rooms.max(1) as f64;
         if dearest[place].is_none_or(|d| each > d.1) {
             dearest[place] = Some((id, each, rooms));
         }
@@ -80,7 +80,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     } else if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = deal.terms {
         // Some of the families go, and the others stay for the rent that they have agreed on.
         let stays = rooms - less;
-        tray.book(g.party(), TAG_ROOMS, BookAct::Alter { deal: id, terms: Terms::Lease { what: Leased::Rooms { street, rooms: stays }, a_month: Coin::from_f64(each * stays as f64) }, until: deal.until });
+        tray.book(g.party(), TAG_ROOMS, BookAct::Alter { deal: id, terms: Terms::Lease { what: Leased::Rooms { street, rooms: stays }, a_month: ByMonth::of(each * stays as f64).kept() }, until: deal.until });
     }
     let less = less as f32;
     (g.sums.rooms, g.sums.lasting, g.sums.leased[place]) = ((g.sums.rooms - less).max(0.0), (g.sums.lasting - less).max(0.0), (g.sums.leased[place] - less).max(0.0));
@@ -97,8 +97,8 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
     let (kit, shelf) = (ctx.kit, &town.shelf);
     let Some(room) = kit.room else { return };
     // Before anybody has ever let a room here, people bid by what they could spare for one.
-    let first = || ctx.given(&FIRST_ROOM_HOURS) * working::common_hour(ctx, town) / 12.0;
-    let rents = ctx.look.board.rents(ctx.look.facts, town.id, near::asked).unwrap_or_else(|| [first(); 2]);
+    let first = || ByYear::of(ctx.given(&FIRST_ROOM_HOURS) * working::common_hour(ctx, town)).a_month();
+    let rents = ctx.look.board.rents(ctx.look.facts, town.id, near::asked).unwrap_or_else(|| [first(); 2]).map(|r| r.0);
     let want = &kit.wants[room];
     // Is there any room to let in the other of the two?
     let other_full = ctx.look.board.towns.get(town.id).is_some_and(|t| if place == IN_TOWN { t.lane_rooms_empty } else { t.rooms_empty.saturating_sub(t.lane_rooms_empty) } == 0);

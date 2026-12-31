@@ -101,8 +101,13 @@ pub struct Two {
     pub with: fn(Option<f32>, Option<f32>) -> Option<f32>,
 }
 
-/// Hands over a figure for each place that has one.
-pub type Read = fn(&Sight, &mut dyn FnMut(At, f32));
+/// Hands over a figure for each place that has one: as it stands on that day, or what passes, and that by the year. What the board tells by the
+/// week or the month does not get in here before somebody has turned it, and the unit that is shown follows from which of the two it is.
+#[derive(Clone, Copy)]
+pub enum Read {
+    Stands(fn(&Sight, &mut dyn FnMut(At, f32))),
+    Passes(fn(&Sight, &mut dyn FnMut(At, ByYear<f32>))),
+}
 
 #[derive(Clone, Copy)]
 pub struct Measure {
@@ -113,16 +118,24 @@ pub struct Measure {
     pub scale: Scale,
     pub months: Sum,
     pub places: Sum,
-    /// Reads it from a sight, once for every place that has it.
-    pub read: Read,
+    read: Read,
     pub grain: Grain,
     pub empty: Empty,
     pub two: Option<Two>,
 }
 
 impl Measure {
-    pub(crate) const fn new(key: &'static str, unit: Unit, over: Over, scale: Scale, months: Sum, places: Sum, read: Read) -> Measure {
-        Measure { key, unit, over, scale, months, places, read, grain: Grain::Ratio, empty: Empty::Gap, two: None }
+    /// Something that is so on the day.
+    pub(crate) const fn new(key: &'static str, unit: Unit, over: Over, scale: Scale, months: Sum, places: Sum, read: fn(&Sight, &mut dyn FnMut(At, f32))) -> Measure {
+        Measure { key, unit, over, scale, months, places, read: Read::Stands(read), grain: Grain::Ratio, empty: Empty::Gap, two: None }
+    }
+    /// Something that passes: so many pounds, tonnes or people a year.
+    pub(crate) const fn passes(key: &'static str, unit: Unit, over: Over, scale: Scale, months: Sum, places: Sum, read: fn(&Sight, &mut dyn FnMut(At, ByYear<f32>))) -> Measure {
+        Measure { key, unit: unit.a_year(), over, scale, months, places, read: Read::Passes(read), grain: Grain::Ratio, empty: Empty::Gap, two: None }
+    }
+    /// Reads it from a sight, once for every place that has it.
+    pub fn read(&self, s: &Sight, put: &mut dyn FnMut(At, f32)) {
+        match self.read { Read::Stands(read) => read(s, put), Read::Passes(read) => read(s, &mut |at, v| put(at, v.0)) }
     }
     pub(crate) const fn grain(mut self, grain: Grain) -> Measure { self.grain = grain; self }
     pub(crate) const fn nought(mut self) -> Measure { self.empty = Empty::Nought; self }

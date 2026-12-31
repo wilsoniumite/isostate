@@ -32,7 +32,7 @@ use cost::Hope;
 use facts::LoanKind;
 
 /// What somebody hopes a plan will bring, seen by a lender.
-fn hope(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> Hope {
+fn hope(look: &Look, line: &ProjectLine, then: Option<ByMonth<f64>>, patience: f64) -> Hope {
     Hope {
         a_year: worth::brings(look, line, then),
         grows: 0.0,
@@ -48,7 +48,7 @@ fn hope(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> Ho
 fn for_itself(line: &ProjectLine) -> bool { !line.a_year.is_some() && matches!(line.for_whom, Party::Council(_) | Party::State) }
 
 /// What a finished plant will be worth: no more than its bill, and no more than it earns.
-pub(crate) fn plan_worth(look: &Look, line: &ProjectLine, then: Option<f64>, patience: f64) -> f64 {
+pub(crate) fn plan_worth(look: &Look, line: &ProjectLine, then: Option<ByMonth<f64>>, patience: f64) -> f64 {
     let bill = line.bill.to_f64();
     if for_itself(line) {
         return bill;
@@ -394,7 +394,7 @@ fn best_waiting(look: &Look, town: TownId, waiting: &Waiting) -> Option<(Party, 
             let has: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p)).sum();
             line.for_whom != who && has < line.bill
         })
-        .map(|(_, line)| (line.for_whom, (line.a_year.to_f64() / line.bill.to_f64()) as f32))
+        .map(|(_, line)| (line.for_whom, (line.a_year.to_f64().0 / line.bill.to_f64()) as f32))
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
 }
 

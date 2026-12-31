@@ -60,7 +60,7 @@ pub(crate) fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Br
     let line = |t: TownId, g: GoodId| &board.wares[(t, facts.ware(Ware::Good(g)))];
     let lasting = || facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).map(|(g, _)| g);
     // A day's food of a twentieth of the town in a week.
-    let some = |t: TownId, g: GoodId| line(t, g).sold.to_f64() * food[g.index()] * 7.0 / 30.0 > needs * 0.05;
+    let some = |t: TownId, g: GoodId| line(t, g).sold.to_f64().0 * food[g.index()] * 7.0 / 30.0 > needs * 0.05;
     let here = lasting().filter(|g| some(town, *g)).filter_map(|g| Some((g, line(town, g).price?.to_f64() / food[g.index()]))).min_by(|a, b| a.1.total_cmp(&b.1));
     let mut brought: Option<(GoodId, TownId, f64, f64, f64)> = None;
     for g in lasting() {
@@ -68,7 +68,7 @@ pub(crate) fn bread(world: &World, food: &[f64], needs: f64, town: TownId) -> Br
             // Half a day's food a week has to be for sale there, and at the price of the last market if that is higher: what a crumb went for
             // that is gone feeds nobody.
             let l = line(from, g);
-            if l.offered.to_f64() * food[g.index()] * 7.0 / 30.0 < needs * 0.5 { continue; }
+            if l.offered.to_f64().0 * food[g.index()] * 7.0 / 30.0 < needs * 0.5 { continue; }
             let Some(b) = world.gap_between(g, from, town) else { continue };
             let f = food[g.index()];
             let costs = l.price.map_or(b.here, |p| p.to_f64().max(b.here));
@@ -113,11 +113,11 @@ pub(crate) fn moves(world: &World, food: &[f64], town: TownId, needs: f64) -> [f
     for (g, _) in world.facts().goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01) {
         let l = &world.board().wares[(town, world.facts().ware(Ware::Good(g)))];
         // Without what merchants bought: that is on its way to somebody.
-        (sold, kept) = (sold + (l.sold - l.carried).at_least_none().to_f64() * food[g.index()], kept + (l.kept - l.carried).at_least_none().to_f64() * food[g.index()]);
+        (sold, kept) = (sold + (l.sold - l.carried).at_least_none().to_f64().0 * food[g.index()], kept + (l.kept - l.carried).at_least_none().to_f64().0 * food[g.index()]);
     }
     out[5] = 100.0 * kept / f64::max(sold, 1e-9);
     for f in &world.board().flows {
-        let much = f.a_month.to_f64() * food[f.good.index()] / needs.max(1e-9);
+        let much = f.a_month.to_f64().0 * food[f.good.index()] / needs.max(1e-9);
         if f.to == town { out[0] += much; } else if f.from == town { out[1] += much; }
     }
     for (_, s) in world.books().stores().filter(|(_, s)| s.town == town) {
@@ -159,7 +159,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         let folk = folk(&world);
         let hungry: f64 = folk.values().map(|f| f.hungry).sum();
         if hungry > worst.0 { worst = (hungry, today); }
-        sent += world.board().flows.iter().map(|f| f.a_month.to_f64() * food[f.good.index()]).sum::<f64>();
+        sent += world.board().flows.iter().map(|f| f.a_month.to_f64().0 * food[f.good.index()]).sum::<f64>();
         // How dear bread is for everybody, and by how much dearer than if somebody brought it.
         for (t, f) in &folk {
             let b = bread(&world, &food, f.needs, *t);
@@ -184,7 +184,7 @@ fn run(args: &mut Args) -> Result<(), String> {
         }
         // A thing that goes both ways between two towns in one month was carried for nothing.
         let flows = &world.board().flows;
-        both += flows.iter().filter(|f| f.from < f.to).filter_map(|f| { let back = flows.iter().find(|b| (b.good, b.from, b.to) == (f.good, f.to, f.from))?; Some(2.0 * f.a_month.to_f64().min(back.a_month.to_f64()) * food[f.good.index()]) }).sum::<f64>();
+        both += flows.iter().filter(|f| f.from < f.to).filter_map(|f| { let back = flows.iter().find(|b| (b.good, b.from, b.to) == (f.good, f.to, f.from))?; Some(2.0 * f.a_month.to_f64().0.min(back.a_month.to_f64().0) * food[f.good.index()]) }).sum::<f64>();
         if today.is_year_end() {
             // How much coin lies with merchants, and with such as leave alone whatever would bring them less than a quarter on it.
             let mut lies = [0.0f64; 2];
@@ -221,8 +221,8 @@ fn carts(world: &World, food: &[f64], town: TownId) {
     let needs = folk(world).get(&town).map_or(1.0, |f| f.needs).max(1e-9);
     for (what, there) in [("came", true), ("went", false)] {
         let mut rows: Vec<(f64, String)> = world.board().flows.iter().filter(|f| food[f.good.index()] > 0.0 && if there { f.to == town } else { f.from == town }).map(|f| {
-            let much = f.a_month.to_f64() * food[f.good.index()] / needs;
-            (much, format!("{} {much:.1} {} {} at {:.2}", world.facts().goods[f.good].name, if there { "from" } else { "to" }, world.board().towns[if there { f.from } else { f.to }].name, f.coin.to_f64() / (f.a_month.to_f64() * food[f.good.index()]).max(1e-9)))
+            let much = f.a_month.to_f64().0 * food[f.good.index()] / needs;
+            (much, format!("{} {much:.1} {} {} at {:.2}", world.facts().goods[f.good].name, if there { "from" } else { "to" }, world.board().towns[if there { f.from } else { f.to }].name, f.coin.to_f64().0 / (f.a_month.to_f64().0 * food[f.good.index()]).max(1e-9)))
         }).collect();
         rows.sort_by(|a, b| b.0.total_cmp(&a.0));
         println!("      {what} in the month, days' food of the town, and pounds a Mkcal that it had cost: {}", rows.iter().take(8).map(|r| r.1.as_str()).collect::<Vec<_>>().join("; "));
@@ -234,7 +234,7 @@ fn carts(world: &World, food: &[f64], town: TownId) {
 fn one_day(world: &World, food: &[f64], town: TownId) {
     let (board, facts) = (world.board(), world.facts());
     let folk = folk(world).get(&town).copied().unwrap_or_default();
-    let per = |a: Amount, g: GoodId| a.to_f64() * food[g.index()] * 7.0 / 30.0 / folk.needs.max(1e-9);
+    let per = |a: ByMonth<Amount>, g: GoodId| a.a_week().0 * food[g.index()] / folk.needs.max(1e-9);
     let mut rows: Vec<(f64, String)> = facts.goods.iter().filter(|(g, x)| food[g.index()] > 0.0 && x.spoils_a_day < 0.01).filter_map(|(g, x)| {
         let l = &board.wares[(town, facts.ware(Ware::Good(g)))];
         let p = l.price?.to_f64() / food[g.index()];

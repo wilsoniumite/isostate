@@ -40,7 +40,7 @@ pub(crate) fn stands(world: &World, facts: &Catalogue, first: &[f64]) -> Vec<Sta
         for line in towns.iter().map(|t| &board.wares[(*t, facts.ware(Ware::Good(good)))]) {
             lies += line.stored.to_f64();
             let Some(each) = line.going.map(Price::to_f64) else { continue };
-            (sold, paid, most) = (sold + line.sold.to_f64(), paid + line.sold.to_f64() * each, most.max(each));
+            (sold, paid, most) = (sold + line.sold.to_f64().0, paid + line.sold.to_f64().0 * each, most.max(each));
         }
         if sold > 0.0 && costs > 0.0 { out.push(Stands { good, sold, each: paid / sold, most, costs, lies }); }
     }
@@ -73,7 +73,7 @@ impl Alarm {
             for town in &towns {
                 let line = &board.wares[(*town, facts.ware(Ware::Good(good)))];
                 let Some(each) = line.going.map(Price::to_f64).filter(|p| *p > MAD * costs) else { continue };
-                if line.sold.to_f64() >= cost::a_whole_one(facts, world.givens(), good).max(0.01 * line.stored.to_f64()) { continue; }
+                if line.sold.to_f64().0 >= cost::a_whole_one(facts, world.givens(), good).max(0.01 * line.stored.to_f64()) { continue; }
                 let n = was.get(&(*town, good)).map_or(1, |n| n + 1);
                 self.months.insert((*town, good), n);
                 match self.longest.iter_mut().find(|l| l.1 == *town && l.2 == good) {

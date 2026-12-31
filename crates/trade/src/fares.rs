@@ -261,7 +261,7 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
 /// waited for years beside a new canal.
 fn to_be_had_for(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     let has = cost::to_have(look, town, good).filter(|p| *p > 0.0);
-    if look.facts.goods[good].measure != facts::Measure::Piece || line(look, town, look.facts.ware(Ware::Good(good))).sold.to_f64() >= 1.0 { return has; }
+    if look.facts.goods[good].measure != facts::Measure::Piece || line(look, town, look.facts.ware(Ware::Good(good))).sold.to_f64().0 >= 1.0 { return has; }
     let made = if town.index() < look.board.costs.rows() { look.board.costs[(town, good)].cost.map(Price::to_f64) } else { None };
     has.into_iter().chain(made).reduce(f64::max)
 }

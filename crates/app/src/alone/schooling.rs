@@ -109,9 +109,9 @@ impl Row {
             let Some(good) = facts.good(name) else { continue };
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
                 let line = &board.wares[(town, facts.ware(Ware::Good(good)))];
-                let sold = line.sold.to_f64();
+                let sold = line.sold.to_f64().0;
                 r.lessons[n][0] += sold;
-                r.lessons[n][1] += line.lacking().to_f64();
+                r.lessons[n][1] += line.lacking().to_f64().0;
                 r.lessons[n][2] += sold * line.going.or(line.slow).map_or(0.0, |p| p.to_f64());
             }
         }
@@ -168,7 +168,7 @@ fn who(world: &World, trade: TradeId) {
         let makes = thinks.iter().find_map(|x| x.0.strip_prefix("makes.")).unwrap_or("nothing");
         println!(
             "    {} G{} in {}, born {}: {} grown and {} children, {} at work and {} looking, {:.1} years of school, skill {:.2}; at the bench {makes}, {:.0} h at {:.5}; the trade pays {:.5}; {:.2} pounds a head",
-            written(world.today()), id.0, board.towns.get(g.town).map_or("", |t| t.name.as_str()), g.born, g.women + g.men, g.children, g.at_work, g.looking, g.school_years, g.skill, of("bench.hours"), of("bench.an_hour"), of("hour"), g.income.iter().sum::<f32>()
+            written(world.today()), id.0, board.towns.get(g.town).map_or("", |t| t.name.as_str()), g.born, g.women + g.men, g.children, g.at_work, g.looking, g.school_years, g.skill, of("bench.hours"), of("bench.an_hour"), of("hour"), g.income.iter().map(|x| x.0).sum::<f32>()
         );
     }
 }
@@ -179,7 +179,7 @@ fn by_town(world: &World, facts: &Catalogue) {
     println!("\nTowns: lessons of the first kind sold and asked for in vain in thirty days, the part that can read, and who gives them (how many people, hours a week)");
     for (town, line) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
         let ware = facts.good(LEVELS[0]).map(|g| &board.wares[(town, facts.ware(Ware::Good(g)))]);
-        let (sold, vain) = ware.map_or((0.0, 0.0), |w| (w.sold.to_f64(), w.lacking().to_f64()));
+        let (sold, vain) = ware.map_or((0.0, 0.0), |w| (w.sold.to_f64().0, w.lacking().to_f64().0));
         print!("  {:<16}{:>7} people {:>7.0} sold {:>7.0} in vain {:>5.1}% read", line.name, line.everybody(), sold, vain, 100.0 * board.living.get(town).map_or(0.0, |l| l.schooled as f64));
         for (id, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none() && g.town == town) {
             for (_, hours) in world.thinks(Party::Group(id)).into_iter().filter(|x| x.0 == "makes.schooling") {

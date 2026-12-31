@@ -690,9 +690,9 @@ impl Part for People {
                         && coin.is_some()
                         && *parts > 0
                     {
-                        let along = gains.as_ref().map_or(0.0, |g| cost::along(look, g, *town).land);
+                        let along = gains.as_ref().map_or(ByYear::NONE, |g| cost::along(look, g, *town).land);
                         // Whose the ground is goes through all the land, so it is asked once for all of them.
-                        if along > 0.0 { t.ground = cost::Ground::of(look, *town); }
+                        if along.is_some() { t.ground = cost::Ground::of(look, *town); }
                         t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: *earns, along, parts: *parts, m2: 0, whose, heard: look.day, until: *until });
                     }
                 }
@@ -702,7 +702,7 @@ impl Part for People {
                     if let Some(t) = self.towns.get_mut(town.index())
                         && coin.is_some()
                     {
-                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64() / coin.to_f64(), along: 0.0, parts, m2: *m2, whose: None, heard: look.day, until: *until });
+                        t.askers.push(Asker { by: *by, purse: *purse, coin: *coin, lacks: *coin, earns: a_year.to_f64().0 / coin.to_f64(), along: ByYear::NONE, parts, m2: *m2, whose: None, heard: look.day, until: *until });
                     }
                 }
                 _ => {}

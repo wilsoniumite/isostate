@@ -156,7 +156,7 @@ impl Below {
                 found: v.found,
                 by: v.by,
                 known_t,
-                dug_t: v.dug_t,
+                dug_t: ByYear::of(v.dug_t),
                 years_left: (v.dug_t > 0.0 && v.found.is_some()).then(|| (known_t / v.dug_t) as f32),
             };
         }

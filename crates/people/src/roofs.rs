@@ -243,7 +243,7 @@ fn frozen(town: &Town, month: usize) -> bool { town.warmth[month] <= 0.0 }
 pub(crate) fn none_to_let(ctx: &Ctx, town: &Town, g: &Group, lack: f64) -> bool {
     let all_lack = ctx.look.board.living.get(town.id).map_or(0.0, |l| l.roofless as f64) / ctx.given(&LIE_IN_A_ROOM);
     let in_vain = g.sums.roofs.since.is_some_and(|d| (ctx.day - d) as f64 > ctx.given(&LOOKS_AHEAD_DAYS));
-    let too_dear = town.shelf.rents[ON_THE_LAND].min(town.shelf.rents[IN_TOWN]) * 12.0 > ctx.given(&RENT_AT_MOST) * g.yearly() / homes(ctx, g).max(1.0);
+    let too_dear = town.shelf.rents[ON_THE_LAND].min(town.shelf.rents[IN_TOWN]).a_year().0 > ctx.given(&RENT_AT_MOST) * g.yearly() / homes(ctx, g).max(1.0);
     in_vain || too_dear || ctx.look.board.towns.get(town.id).is_some_and(|t| (t.rooms_empty as f64) < all_lack.max(lack))
 }
 
@@ -265,13 +265,13 @@ fn a_room_at(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, years: f64, hour:
     let coin: f64 = c.buys.iter().map(|(good, n)| *n as f64 * asked(ctx, town.id, *good).unwrap_or(0.0)).sum();
     let coin = coin + c.coin as f64;
     let whole = c.hours as f64 * hour + coin;
-    ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep as f64 * hour + c.keep_coin as f64) / c.rooms.max(0.1) as f64 + c.colder as f64, coin)
+    ((whole / maths::annuity(g.temper.patience().max(0.01), years.min(c.years as f64)) + c.keep.to_f64().0 * hour + c.keep_coin.to_f64().0) / c.rooms.max(0.1) as f64 + c.colder.to_f64().0, coin)
 }
 
 /// Pounds a year by which a room of logs or clay with a hole for the smoke is worse to live in than one with
 /// boards, a pane and a chimney, beside the fire that it takes.
 fn worse(ctx: &Ctx, town: &Town, c: &CabinLine) -> f64 {
-    if ctx.look.facts.builds[c.build].for_oneself { town.shelf.rents[ON_THE_LAND] * 12.0 * ctx.given(&CABINS_ARE_WORSE) } else { 0.0 }
+    if ctx.look.facts.builds[c.build].for_oneself { town.shelf.rents[ON_THE_LAND].a_year().0 * ctx.given(&CABINS_ARE_WORSE) } else { 0.0 }
 }
 
 /// What a good sells for here, if it has been sold lately.
@@ -380,7 +380,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         if lack <= 0.0 && g.sums.roofs.wants <= 0.0 { g.sums.roofs.put_in = 0.0; }
     }
     // What is their own they keep up by themselves, in the weeks that nobody needs.
-    let keep = cabins.first().map_or(ctx.given(&KEEPS_UP), |c| c.keep as f64);
+    let keep = cabins.first().map_or(ctx.given(&KEEPS_UP), |c| c.keep.to_f64().0);
     g.sums.roofs.mends = ((g.sums.roofs.farm[1] as f64 * keep / cost::WORK_DAYS).min(g.idle() * 0.5)) as f32;
     g.sums.roofs.raises += g.sums.roofs.mends;
 
@@ -411,7 +411,7 @@ fn masons(ctx: &Ctx, town: &Town, g: &Group, cabins: &[CabinLine], by_hand: Opti
 /// room, and pounds that they can lay out.
 fn of_a_mason<'a>(ctx: &Ctx, town: &Town, g: &Group, cabins: &'a [CabinLine], by_hand: Option<&CabinLine>) -> Option<(&'a CabinLine, f64)> {
     let spare = (g.sums.last_coin.to_f64() - g.sums.drawer as f64).max(0.0).min(ctx.look.books.can_pay(g.purse?).to_f64());
-    let rent = town.shelf.rents[ON_THE_LAND] * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
+    let rent = town.shelf.rents[ON_THE_LAND].a_year().0 * (1.0 + ctx.given(&OWN_MASTER));
     let hand = by_hand.map_or(f64::INFINITY, |c| a_room(ctx, town, g, c, c.years as f64).0 + worse(ctx, town, c));
     let of = |c: &CabinLine| a_room(ctx, town, g, c, c.years as f64).0;
     let can = cabins.iter().filter(|c| c.coin > 0.0 && c.coin as f64 * MASONS_ASK <= spare && of(c) < hand.min(rent));
@@ -429,7 +429,7 @@ fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: 
     if n < 1.0 { return; }
     // What it brings in a year is the rent of as many rooms, less what keeps it up: so anybody would reckon who
     // is asked for a loan on it.
-    let brings = (town.shelf.rents[ON_THE_LAND] * 12.0 * c.rooms as f64 - c.keep_coin as f64).max(0.0) * n;
+    let brings = (town.shelf.rents[ON_THE_LAND].a_year() * c.rooms as f64 - c.keep_coin.to_f64()).at_least_none() * n;
     tray.call(Call::Build(Box::new(board::Plan {
         for_whom: g.party(),
         purse,
@@ -437,7 +437,7 @@ fn orders(ctx: &Ctx, town: &Town, g: &mut Group, cabins: &[CabinLine], by_hand: 
         what: board::ProjectWhat::Farmhouse { build: c.build, tract: c.tract, count: n as u32, storeys: c.storeys },
         plot: None,
         cost: Coin::from_f64(n * c.coin as f64),
-        a_year: Coin::from_f64(brings),
+        a_year: brings.kept(),
         own: Coin::from_f64(n * each),
         why: Said::new("people.builds.farmhouse"),
     })));
@@ -473,7 +473,7 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     let Some(room) = ctx.kit.room else { return 0.0 };
     let Some(hold) = ctx.look.board.holds(g.id).filter(|h| h.all_ha() > 0.0) else { return 0.0 };
     let theirs = ((hold.owned + hold.stakes) / hold.all_ha()).clamp(0.0, 1.0) as f64;
-    let rent = town.shelf.rents[ON_THE_LAND] * 12.0 * (1.0 + ctx.given(&OWN_MASTER));
+    let rent = town.shelf.rents[ON_THE_LAND].a_year().0 * (1.0 + ctx.given(&OWN_MASTER));
     let usual = homes * ctx.given(&HOUSE_ROOMS);
     let sweeping = g.sums.able.house as f64 * calendar::DAYS_IN_YEAR as f64 / (g.sums.rooms as f64).max(usual).max(1e-6) * ctx.given(&HOME_HOUR) * (g.sums.own.hour as f64).max(0.0);
     let would = |a_year: f64| {
@@ -486,8 +486,9 @@ fn wishes(ctx: &Ctx, town: &Town, g: &Group, c: &CabinLine, homes: f64) -> f64 {
     for (part, years) in [(theirs, c.years as f64), (1.0 - theirs, ctx.given(&LEASE_LEFT))] {
         if part <= 0.0 { continue; }
         let own = a_room(ctx, town, g, c, years).0 + worse(ctx, town, c);
-        let all = would(own + c.warm as f64);
-        let all = if all > usual { would(own + c.warm as f64 + sweeping).max(usual) } else { all };
+        let warm = c.warm.to_f64().0;
+        let all = would(own + warm);
+        let all = if all > usual { would(own + warm + sweeping).max(usual) } else { all };
         let has = g.sums.roofs.rooms() as f64 + if rent <= own { let_to_them } else { 0.0 };
         out += part * (all - has).max(0.0);
     }
@@ -537,7 +538,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     if matches!(g.kind.lives, LivesOn::Property | LivesOn::Study) || g.means.hungry_months > 0.5 || g.habits.poor || !ctx.luck(g.key, "buys a house").happens(7.0 / 365.0) { return; }
     let let_to_them = (g.sums.rooms - g.sums.roofs.rooms()).max(0.0) as f64;
     if let_to_them < 1.0 { return; }
-    let rent = town.shelf.rents.map(|r| r * 12.0 * (1.0 + ctx.given(&OWN_MASTER)));
+    let rent = town.shelf.rents.map(|r| r.a_year().0 * (1.0 + ctx.given(&OWN_MASTER)));
     // Nobody buys a house where he cannot live for his work.
     let place = |h: &HouseLine| crate::near::place_of(&ctx.look, h.street);
     let could_live = |h: &HouseLine| g.means.near[1 - place(h)] < 0.5;
@@ -546,12 +547,12 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let on = Mortgage::of(ctx, town);
     let own = on.down * g.temper.patience().max(0.01) + (1.0 - on.down) * on.rate;
     // For one room and one year: what it costs beside the rent of the usual one.
-    let a_year = |h: &HouseLine| (h.price as f64 / maths::annuity(own, 60.0) + h.keep as f64) / h.rooms.max(0.1) as f64 - h.better as f64;
+    let a_year = |h: &HouseLine| (h.price as f64 / maths::annuity(own, 60.0) + h.keep.to_f64().0) / h.rooms.max(0.1) as f64 - h.better.to_f64().0;
     // What is kept for bad weeks is not put into walls, and nobody takes on more than he can pay out of a
     // usual year.
     let spare = (g.sums.last_coin.to_f64() - g.sums.drawer as f64).max(0.0).min(ctx.look.books.can_pay(purse).to_f64());
     let bears = (g.net() * ctx.given(&RENT_AT_MOST) - g.sums.rent as f64 * 0.5).max(0.0);
-    let instalment = |h: &HouseLine| h.price as f64 * (1.0 - on.down) / maths::annuity(on.rate, on.years) + h.keep as f64;
+    let instalment = |h: &HouseLine| h.price as f64 * (1.0 - on.down) / maths::annuity(on.rate, on.years) + h.keep.to_f64().0;
     let lines = ctx.look.board.houses_for_sale.get(town.id).map_or(&[][..], |l| l);
     let mine = |h: &HouseLine| streets.iter().any(|s| s.1 == h.street);
     // The list is a week old, and somebody may have been quicker.
@@ -669,7 +670,7 @@ fn is_put_out(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         for h in s.houses.iter().filter(|h| h.owner == me && h.own > 0) {
             if left <= 0.0 { break; }
             let rooms = cost::rooms_in(ctx.look.facts, h.build, h.storeys);
-            let each = (town.shelf.rents[crate::near::place_of(&ctx.look, street)] * 12.0 * rooms * maths::annuity(waits, 60.0)).max(1e-6);
+            let each = (town.shelf.rents[crate::near::place_of(&ctx.look, street)].a_year().0 * rooms * maths::annuity(waits, 60.0)).max(1e-6);
             let n = ((left / each).ceil().max(1.0) as u32).min(h.own);
             left -= n as f64 * each;
             any = true;

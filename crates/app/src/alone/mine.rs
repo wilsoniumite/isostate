@@ -120,7 +120,7 @@ fn year_of(w: &WorksLine, board: &Board, setup: &Setup, year: i32) -> Year {
         format!("{} in {}", facts::load::plain_name(&r.name), r.plant.map_or("", |p| facts.builds[p].name.as_str()))
     });
     let price = good.and_then(|g| board.wares[(w.town, facts.find.good_ware[g])].price).map(|p| p.to_f64());
-    Year { year, state: w.state, good, way, hands: w.hands, depth_m: w.depth_m, grade: w.grade, dug_t: w.dug_t, hole_m3: w.hole_m3, tip_m3: w.tip_m3, price, earns: w.earns }
+    Year { year, state: w.state, good, way, hands: w.hands, depth_m: w.depth_m, grade: w.grade, dug_t: w.dug_t, hole_m3: w.hole_m3, tip_m3: w.tip_m3, price, earns: w.earns.0 }
 }
 
 /// Kilometres east and north of the middle, as `iso-run view --at` takes them.

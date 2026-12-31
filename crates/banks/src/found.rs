@@ -110,7 +110,7 @@ impl Banks {
             }).sum();
             let Some(l) = line(look, b.town, look.facts.ware(Ware::Loan(*kind))) else { continue };
             // And what was asked for in vain: a month of that, for every month a loan runs on the mean.
-            let much = minded + l.lacking().to_f64();
+            let much = minded + l.lacking().to_f64().0;
             let rate = l.going.or(l.price).or(l.slow).or(l.turned_away).map_or(0.0, Price::to_f64);
             let rate = cost::interest_most(look).map_or(rate, |most| rate.min(most));
             lent += much;
@@ -124,7 +124,7 @@ impl Banks {
         let (notes, savers) = look.board.banks.iter().filter(|(_, b)| b.serves()).fold((0.0, 0.0), |s, (_, b)| (s.0 + b.notes.to_f64(), s.1 + b.owes_savers.to_f64()));
         let paper = if notes + savers > 0.0 { notes / (notes + savers) } else { look.given(&given::IN_NOTES) };
         let savers_ask = judging::asks(look.given(&given::SAVERS_ASK), crate::till::savers_fear(look, b.town));
-        let costs = savers_ask * (lent - own).max(0.0) * (1.0 - paper) + cost::year_hours(look, b.town) * cost::wage(look, b.town, clerk);
+        let costs = savers_ask * (lent - own).max(0.0) * (1.0 - paper) + cost::year_hours(look, b.town).0 * cost::wage(look, b.town, clerk);
         Some((Coin::from_f64(own), (earns - costs) / own))
     }
 

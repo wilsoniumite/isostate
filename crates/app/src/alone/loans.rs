@@ -156,7 +156,7 @@ fn run(args: &mut Args) -> Result<(), String> {
 
         let mut all = Sums::default();
         for row in &rows { all.add(row); }
-        let paid = |who: &dyn Fn(&board::PaidLine) -> bool| board.paid.iter().filter(|p| who(p)).map(|p| p.coin.to_f64()).sum::<f64>();
+        let paid = |who: &dyn Fn(&board::PaidLine) -> bool| board.paid.iter().filter(|p| who(p)).map(|p| p.coin.to_f64().0).sum::<f64>();
         // A line begins as a project, and so does a house that a family builds for itself: the two cannot be told apart here.
         let into = |w: Who| matches!(w, Who::Works | Who::Banks | Who::Merchants);
         let whole = [

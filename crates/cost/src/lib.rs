@@ -207,10 +207,10 @@ pub fn weary(givens: &Givens) -> f64 { givens.get(&given::HOUR_WALKING) / givens
 /// going through a town.
 pub fn slower_among(givens: &Givens, km_an_hour: f64) -> f64 { (1.0 / givens.get(&given::STREET_KMH).max(0.1) - 1.0 / km_an_hour.max(0.1)).max(0.0) }
 
-/// Hours a year for which people are out of the house on the way to somewhere, by whatever they go: to work,
+/// Hours for which people are out of the house on the way to somewhere, by whatever they go: to work,
 /// to market, to school, to their kin and for pleasure. When ways become faster they go further, and are
 /// not home any sooner. The number stands with the other wants in the facts.
-pub fn hours_out(all: &Catalogue) -> f64 { all.wants.iter().map(|(_, w)| w.hours).fold(0.0, f64::max) }
+pub fn hours_out(all: &Catalogue) -> ByYear<f64> { ByYear::of(all.wants.iter().map(|(_, w)| w.hours).fold(0.0, f64::max)) }
 
 /// Pounds that a kilometre costs whoever goes about in a town and its country, to somebody who earns
 /// so much in an hour: his time and what he gives for it, as people there really go, some on foot and
@@ -273,7 +273,7 @@ pub fn paid_from(look: &Look, town: TownId, trade: TradeId) -> (f64, &'static st
     let hand = page::of(look).hand;
     let seen = town::line(look, town, look.facts.find.trade_ware[trade]);
     let whence = match seen {
-        Some(l) if l.sold.to_f64() >= hand => "taken on",
+        Some(l) if l.sold.0.to_f64() >= hand => "taken on",
         Some(l) if l.next.is_some() && town::left_over(l) >= hand => "standing there",
         Some(l) if town::hired_in_earnest(l, hand) => "the last years",
         _ if page::of(look).payers(look, trade).is_empty() => "learning",
@@ -366,8 +366,8 @@ pub struct RunAsk<'a> {
     pub but: &'a [IdeaId],
     pub patience: f64,
     pub river_kw: f64,
-    /// Ground rent a year, if it is known for this very plot.
-    pub ground: Option<f64>,
+    /// Ground rent, if it is known for this very plot.
+    pub ground: Option<ByYear<f64>>,
     /// Leave out the plant, the ground and the waiting: what a run costs whoever has the
     /// plant already.
     pub only_run: bool,
@@ -414,11 +414,11 @@ pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
 pub fn run_in_house(look: &Look, ask: &RunAsk) -> Option<RunCost> {
     with(look, ask.town, |t| run::run(t, ask, None, true))
 }
-/// Pounds a year for those who mind a plant whatever it makes, and however little.
-pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
-    let Some(b) = look.facts.builds.get(build) else { return 0.0 };
+/// Pounds for those who mind a plant whatever it makes, and however little.
+pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> ByYear<f64> {
+    let Some(b) = look.facts.builds.get(build) else { return ByYear::NONE };
     let grows = bill::crew_grows(b.kind, &sum::Size::new(size));
-    wages(look, town, |wage| b.crew.iter().map(|h| h.hours * wage(h.trade)).sum::<f64>()) * grows
+    ByYear::of(wages(look, town, |wage| b.crew.iter().map(|h| h.hours * wage(h.trade)).sum::<f64>()) * grows)
 }
 /// Every fuel that a run of a recipe could be fired with in a town, in a plant of that size: measures of it for one run, and pounds for those.
 pub fn fires(look: &Look, town: TownId, recipe: RecipeId, size: f64) -> Vec<(GoodId, f64, f64)> { with(look, town, |t| run::fires(t, recipe, size)) }
@@ -454,11 +454,11 @@ pub struct Bill {
     pub coin: f64,
     pub parts: CostParts,
     pub months: f64,
-    /// Pounds a year to keep it up: each part anew when it is worn out, and for roads,
+    /// Pounds to keep it up: each part anew when it is worn out, and for roads,
     /// houses and public buildings whoever minds them. The crew of a plant is in [`run`].
-    pub upkeep: f64,
+    pub upkeep: ByYear<f64>,
     /// What of that is for whoever minds it. The owner of a public house hires those himself, and the menders ask for the rest.
-    pub minding: f64,
+    pub minding: ByYear<f64>,
     /// Which material each part is made of, for the picture and the card.
     pub made_of: Vec<(String, Option<MaterialId>)>,
     /// What some parts would rather have been made of: good, how much, and the pounds for
@@ -702,7 +702,7 @@ pub fn fear_for(look: &Look, bank: BankId) -> f64 {
     let Some(b) = look.board.banks.get(bank).filter(|b| b.gone.is_none() && b.door == board::Door::Open && (b.owes_savers + b.notes).is_some()) else { return 0.0 };
     if !b.own.is_some() { return 1.0; }
     let queue = if b.stopped { look.given(&given::QUEUES) } else { 0.0 };
-    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64() / b.own.to_f64()).max(queue)
+    maths::ease(look.given(&given::FEARS_FROM), 1.0, b.lost.to_f64().0 / b.own.to_f64()).max(queue)
 }
 
 /// Whoever has a bank's notes in his purse, and hears bad things of that bank, takes them there and wants
@@ -715,7 +715,7 @@ pub fn wants_coin<'a>(look: &'a Look, who: Key, purse: PurseId) -> impl Iterator
 /// digs. Nought where nobody can say.
 pub fn years_work(look: &Look, town: TownId, coin: f64) -> f64 {
     let common = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
-    let year = common.map_or(0.0, |t| wage(look, town, t)) * year_hours(look, town);
+    let year = common.map_or(0.0, |t| wage(look, town, t)) * year_hours(look, town).0;
     if year > 0.0 { coin / year } else { 0.0 }
 }
 /// Years of one pair of hands from which a mill or a hall is a large one, whose bill can go far wrong for
@@ -761,10 +761,10 @@ pub fn way(look: &Look, town: TownId, plan: &ways::LinePlan) -> Option<Bill> {
     with(look, town, |t| line::way(t, plan))
 }
 
-/// Pounds a year on which a student lives in a town where the least of everything costs `bare`
-/// and a room `room` in a year. Whoever pays for it, his family (`people`) or the law (`state`),
+/// Pounds on which a student lives in a town where the least of everything costs `bare`
+/// and a room `room`. Whoever pays for it, his family (`people`) or the law (`state`),
 /// reckons with this.
-pub fn student_lives(look: &Look, bare: f64, room: f64) -> f64 { (bare + room * look.given(&given::STUDENTS_ROOM)) * look.given(&given::STUDENT_LIVES) }
+pub fn student_lives(look: &Look, bare: ByYear<f64>, room: ByYear<f64>) -> ByYear<f64> { (bare + room * look.given(&given::STUDENTS_ROOM)) * look.given(&given::STUDENT_LIVES) }
 
 /// To bring one measure of a good from one town to another, in pounds.
 ///
@@ -832,8 +832,8 @@ pub fn in_coin(look: &Look, asks: f64) -> f64 { asks + dearer(look) }
 /// own.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Hope {
-    /// Pounds a year once it runs, after everything it takes but before waiting, at the prices of today.
-    pub a_year: f64,
+    /// Pounds once it runs, after everything it takes but before waiting, at the prices of today.
+    pub a_year: ByYear<f64>,
     /// How that changes from year to year beside all other prices, as a share: more traffic, or less ore.
     pub grows: f64,
     pub years: f64,
@@ -854,17 +854,17 @@ impl Hope {
     /// even to whoever asks that rate.
     pub fn earns_or(&self, outlay: f64, rate: f64) -> f64 {
         let hope = Hope { patience: rate * (1.0 + 1.0e-6), ..*self };
-        if rate > 0.0 && rate < 1.0e8 && self.a_year > 0.0 && self.scrap >= 0.0 && hope.worth() > outlay.max(1.0) * (1.0 + 1.0e-9) { rate } else { self.returns(outlay).min(rate) }
+        if rate > 0.0 && rate < 1.0e8 && self.a_year.is_some() && self.scrap >= 0.0 && hope.worth() > outlay.max(1.0) * (1.0 + 1.0e-9) { rate } else { self.returns(outlay).min(rate) }
     }
 }
 /// What a thing is worth to a lender: the least of what was paid, what it would cost to
 /// build again as worn as it is, and what it will earn.
 pub fn pledge_worth(paid: f64, again: f64, worn: f64, hope: &Hope) -> f64 { worth::pledge(paid, again, worn, hope) }
 
-/// Of homes that live on so much a year, the share that would give so much a year for being joined
+/// Of homes that live on so much, the share that would give so much for being joined
 /// to a pipe or a wire: half of them where it takes the part of an income that is given.
-pub fn would_join(look: &Look, income: f64, charge: f64) -> f64 {
-    if charge <= 0.0 { return 1.0; }
-    let bears = income.max(0.0) * look.given(&given::JOINED_FOR);
+pub fn would_join(look: &Look, income: ByYear<f64>, charge: ByYear<f64>) -> f64 {
+    if !charge.is_some() { return 1.0; }
+    let (bears, charge) = (income.0.max(0.0) * look.given(&given::JOINED_FOR), charge.0);
     bears * bears / (bears * bears + charge * charge)
 }

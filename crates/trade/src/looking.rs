@@ -18,7 +18,7 @@
 //! How much one house can take in hand in a month goes by how many live from it. The few houses with which a
 //! country begins stand for all the merchants of a town in one kind of goods.
 
-use crate::common::{Common, WEEKS_IN_MONTH, goes_for, heard, line, price_of};
+use crate::common::{Common, goes_for, heard, line, price_of};
 use crate::gaps::{Says, neighbours};
 use crate::given::*;
 use crate::house::{Desk, House, Out};
@@ -42,18 +42,19 @@ pub(crate) struct Gap {
     pub weeks: f64,
 }
 
-/// How much more a week would close a gap. Each more sold there lowers the price there and raises it
+/// How much more would close a gap. Each more sold there lowers the price there and raises it
 /// here. So much makes a sack worth the same in both.
 ///
-/// `there` and `here` are what is used and what is lacking in a month ([`Common::wanted`]), `offered` what is for sale here.
+/// `there` and `here` are what is used and what is lacking ([`Common::wanted`]), `offered` what is for sale here.
 ///
 /// `bends` says for both towns how much more is bought there when it grows cheaper ([`Common::bends`]).
-pub(crate) fn closes(gap: f64, fetches: f64, there: [f64; 2], costs: f64, here: [f64; 2], offered: Amount, bends: [f64; 2]) -> f64 {
-    let use_of = |l: [f64; 2]| (l[0] + l[1]) / WEEKS_IN_MONTH;
-    let slope = |price: f64, uses: f64, bend: f64| price / (bend * uses.max(1e-9));
-    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.to_f64() / WEEKS_IN_MONTH), bends[1]));
+pub(crate) fn closes(gap: f64, fetches: f64, there: [ByMonth<f64>; 2], costs: f64, here: [ByMonth<f64>; 2], offered: ByMonth<Amount>, bends: [f64; 2]) -> ByWeek<f64> {
+    let use_of = |l: [ByMonth<f64>; 2]| (l[0] + l[1]).a_week_b();
+    // So many pounds for each more that goes in a week.
+    let slope = |price: f64, uses: ByWeek<f64>, bend: f64| price / (bend * uses.0.max(1e-9));
+    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.a_week_b()), bends[1]));
     // And what was lacking there before the price climbed is missing beside that.
-    closes + there[1] / WEEKS_IN_MONTH
+    ByWeek::of(closes) + there[1].a_week_b()
 }
 
 impl House {
@@ -154,7 +155,7 @@ impl House {
         let closes = closes(gap, fetches, wants, costs, uses, here.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])]);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
-        let closes = closes.min(here.offered.to_f64() / WEEKS_IN_MONTH);
+        let closes = closes.min(here.offered.a_week_b()).0;
         // What is on its way there beyond the usual, as far as he has heard, fills it already; and he shares the rest with those of whom he has heard.
         let coming = common.coming(look, self.home(), self.id, to, good, way.weeks);
         let a_week = look.given(&ENTRY) * (closes - coming.more) * coming.part;
@@ -164,7 +165,7 @@ impl House {
 
     /// How many new things it can take in hand in a month: so many for each family that lives by it.
     pub fn starts(&self, look: &Look, common: &Common) -> usize {
-        let living = crate::common::wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home());
+        let living = crate::common::wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()).0;
         let brings: f64 = self.shelves.iter().map(|s| s.sells as f64 * s.worth as f64).sum::<f64>() * self.habit.margin.max(0.0) * crate::common::WEEKS_IN_YEAR;
         (look.given(&STARTS) * (brings / living.max(1e-9)).max(1.0)) as usize
     }
@@ -172,7 +173,7 @@ impl House {
     /// Pounds that it can lay out on something new: its coin, and what others would let it have on trust.
     pub fn lays_out(&self, look: &Look) -> f64 {
         let t = &self.trust;
-        let trusted = (t.a_month.to_f64() * t.days as f64 / 30.0).min(t.worth.to_f64()) - self.owes as f64;
+        let trusted = t.a_month.over(t.days as f64).min(t.worth.to_f64()) - self.owes as f64;
         self.coin(look).to_f64() + trusted.max(0.0)
     }
 
@@ -226,15 +227,15 @@ impl House {
         let Some(price) = l.price else { return };
         // A season is what lasts longer than any shelf would.
         if common.seasons.peak(good) <= 2.0 * (2.0 + self.safe_new(look, common, home, good, price.to_f64(), price.to_f64())) { return; }
-        let uses = l.used.to_f64().max(l.sold.to_f64()) / WEEKS_IN_MONTH;
-        if uses <= 0.0 {
+        let uses = l.used.to_f64().max(l.sold.to_f64()).a_week_b();
+        if !uses.is_some() {
             return;
         }
         let share = look.given(&ENTRY) / (common.crowd(home, good).shelves as f64 + 1.0);
         let at = self.shelf_for(look, good, 0, &mut out.events);
         let s = &mut self.shelves[at];
         s.buys = true;
-        s.sells = (uses * share) as f32;
+        s.sells = (uses.0 * share) as f32;
         s.worth = crate::mouths::as_far_as_used(&l, price.to_f64()) as f32;
     }
 

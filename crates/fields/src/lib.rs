@@ -168,7 +168,7 @@ pub struct Fields {
     pub(crate) river_frost: Vec<Option<ways::Cold>>,
     /// By tract: hectares and pounds a year that are lost for want of water in summer.
     #[serde(default)]
-    pub(crate) thirst: std::collections::BTreeMap<u32, (f32, f32)>,
+    pub(crate) thirst: std::collections::BTreeMap<u32, (f32, ByYear<f32>)>,
     #[serde(default)]
     pub(crate) floods: Vec<board::FloodLine>,
     /// Tracts to be held against the land's book tomorrow, because a turn was refused.

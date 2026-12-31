@@ -49,9 +49,9 @@ fn pays(ctx: &Ctx, town: &Town, line: &ToFarm) -> f64 {
     let (now, asks, ha) = (&town.trades[field.index()], ctx.kit.trade(field).strength, ctx.given(&FARM_HA));
     // Hours of a year that two people have for it, as work of a whole hand.
     let hours = crate::working::year(town) * (effect(ctx, town, MEN, asks) + ctx.given(&HER_YEAR) * effect(ctx, town, WOMEN, asks));
-    let ground = (line.brings as f64 - line.rent as f64) * ha;
+    let ground = (line.brings.to_f64() - line.rent.to_f64()).0 * ha;
     let hire = |hours: f64| hours * now.hour * now.place.min(1.0);
-    let takes = (ha * line.hours as f64).min(hours);
+    let takes = (ha * line.hours.to_f64().0).min(hours);
     // Of those who ask for ground some find none, and have what a farm hand has.
     let place = line.place as f64;
     place * ground.max(0.0) + (1.0 - place) * hire(takes) + hire(hours - takes)

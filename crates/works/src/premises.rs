@@ -38,8 +38,8 @@ pub fn to_hire(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<(
     let rooms = rooms_for(look, build, size)?;
     let line = ware_line(look.board, town, look.facts.ware(Ware::Room(RoomKind::Shop)));
     let rent = cost::a_room(look, town)?;
-    // The board counts what was offered in a month of markets, and a room that stands empty is offered at each of them.
-    (line.offered.to_f64() / WEEKS_IN_MONTH >= rooms).then_some((rooms, rooms * rent * 12.0))
+    // A room that stands empty is offered at each market.
+    (line.offered.a_week_of_a_twelfth().0 >= rooms).then_some((rooms, (rooms * rent).a_year().0))
 }
 
 /// Does an agreement run on for more than a month? For rooms that will soon be gone others are looked for.
@@ -84,7 +84,7 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let who = Party::Works(id);
     if lasting >= w.rents + 1.0 {
         // The dearest that is wholly too much goes first. What runs out by itself is not counted, or the room that was hired to follow the old one would be given back for it.
-        let each = |d: &DealId| if let Terms::Lease { what: Leased::Rooms { rooms, .. }, a_month } = look.books.deal(*d).terms { (rooms as f64, a_month.to_f64() / rooms.max(1) as f64) } else { (0.0, 0.0) };
+        let each = |d: &DealId| if let Terms::Lease { what: Leased::Rooms { rooms, .. }, a_month } = look.books.deal(*d).terms { (rooms as f64, a_month.to_f64().0 / rooms.max(1) as f64) } else { (0.0, 0.0) };
         let gone = w.leases.iter().copied().filter(|d| lasts(look.books.deal(*d), look.day) && each(d).0 <= lasting - w.rents).max_by(|a, b| each(a).1.total_cmp(&each(b).1).then(b.cmp(a)));
         if let Some(d) = gone {
             tray.book(who, 0, BookAct::End { deal: d });
@@ -93,7 +93,7 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         return;
     }
     let lacks = (w.rents - lasting).round();
-    let Some(rent) = cost::room_comes_for(look, w.town).filter(|_| lacks >= 1.0) else { return };
+    let Some(rent) = cost::room_comes_for(look, w.town).filter(|_| lacks >= 1.0).map(|r| r.0) else { return };
     // Without a room the whole outfit stands in the street, so he goes up to what a run bears; and that is far more than a rent.
     let steps = list(look, rent * 2.0, rent, lacks);
     let spend = Coin::from_f64(rent * 2.0 * lacks).min(look.books.can_pay(purse));

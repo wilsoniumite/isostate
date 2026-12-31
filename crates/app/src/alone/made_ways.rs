@@ -172,7 +172,7 @@ fn loads(world: &World, setup: &Setup) {
     for (a, from) in board.towns_alive() {
         for (b, to) in board.towns_alive().filter(|t| t.0 != a) {
             let Some(route) = board.routes.get(a).and_then(|r| r.loads.get(b)).and_then(Option::as_ref) else { continue };
-            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64() * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
+            let tonnes: f64 = board.flows.iter().filter(|f| f.from == a && f.to == b).map(|f| f.a_month.to_f64().0 * setup.facts.goods[f.good].weight_t).sum::<f64>().max(0.0);
             let by = |route: &ways::Route| {
                 let mut by: Vec<(WayKindId, f64)> = Vec::new();
                 for l in route.links.iter().filter_map(|l| world.ways().links.get(l.0)) {
@@ -183,7 +183,7 @@ fn loads(world: &World, setup: &Setup) {
                 if by.is_empty() { "open ground".to_string() } else { by.join(", ") }
             };
             // Those who set out from the one for the other. They come home by the same way.
-            let people: f32 = board.travels.iter().filter(|t| t.from == a && t.to == b).map(|t| t.a_month).sum();
+            let people: ByMonth<f32> = board.travels.iter().filter(|t| t.from == a && t.to == b).map(|t| t.a_month).sum();
             let goes = board.routes.get(a).and_then(|r| r.people.get(b)).and_then(Option::as_ref);
             println!("{:<16}{:<16}{tonnes:>12.2}{:>9.3}{:>8.0}  {:<58}{people:>10.1}{:>9.3}  {}", from.name, to.name, route.tonne, route.km, by(route), goes.map_or(0.0, |r| r.tonne), goes.map_or(String::new(), by));
         }
@@ -255,7 +255,7 @@ fn ground(world: &World, setup: &Setup) {
     let (board, facts) = (world.board(), &setup.facts);
     println!("  What a hectare leaves its farmers in a year on {} (the mean by the hectares, and the dearest tenth), and what farmland lets for; the crops with most of that", written(world.today()));
     for (town, line) in board.towns_alive() {
-        let mut tracts: Vec<(f64, f64, &board::TractLine)> = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| (t.rent as f64, t.crops.iter().map(|c| c.1 as f64).sum::<f64>(), t)).filter(|t| t.1 > 0.0).collect();
+        let mut tracts: Vec<(f64, f64, &board::TractLine)> = board.tracts.iter().filter(|(_, t)| t.market == Some(town)).map(|(_, t)| (t.rent.to_f64().0, t.crops.iter().map(|c| c.1 as f64).sum::<f64>(), t)).filter(|t| t.1 > 0.0).collect();
         let all: f64 = tracts.iter().map(|t| t.1).sum();
         if all <= 0.0 { continue; }
         tracts.sort_by(|a, b| b.0.total_cmp(&a.0));
@@ -273,7 +273,7 @@ fn ground(world: &World, setup: &Setup) {
             format!("{} {ha:.0} ha{}", facts.crops[*c].name, sells.map(|(g, p)| format!(" at {p:.3} a {}", facts.goods[g].name)).unwrap_or_default())
         }).collect();
         // Of the dearest: sales, work, carriage and the rest.
-        let parts = tracts.first().map_or([0.0; 4], |t| t.2.rent_parts);
+        let parts = tracts.first().map_or([ByYear::NONE; 4], |t| t.2.rent_parts);
         let on_it = tracts.first().map_or(String::new(), |t| t.2.crops.iter().map(|(c, ha)| format!("{ha:.1} ha {}", facts.crops[*c].name)).chain(t.2.herds.iter().map(|(h, n)| format!("{n:.0} {}", facts.herds[*h].name))).collect::<Vec<_>>().join(", "));
         println!("    {:<16} {mean:>10.2} {:>10.2} {lets:>10.2}  {}; the dearest {parts:.2?} with {on_it}", line.name, dearest.0 / f64::max(dearest.1, 1e-9), crops.join(", "));
     }
@@ -400,7 +400,7 @@ impl Trial {
             for (town, people) in &towns {
                 // To those who have most already. They put coin into ventures; in everybody's hands it
                 // would only drive up what a field and a loaf cost.
-                let rich = board.groups.iter().filter(|(_, g)| g.town == *town && g.gone.is_none()).max_by(|a, b| a.1.income.iter().sum::<f32>().total_cmp(&b.1.income.iter().sum::<f32>()).then(b.0.cmp(&a.0))).map(|g| g.0);
+                let rich = board.groups.iter().filter(|(_, g)| g.town == *town && g.gone.is_none()).max_by(|a, b| a.1.income.iter().map(|x| x.0).sum::<f32>().total_cmp(&b.1.income.iter().map(|x| x.0).sum::<f32>()).then(b.0.cmp(&a.0))).map(|g| g.0);
                 if let Some(rich) = rich { put(EditWhat::GiveCoin { to: Party::Group(rich), coin: Coin::from_f64(people * each) }); }
                 put(EditWhat::GiveCoin { to: Party::Council(*town), coin: Coin::from_f64(people * COIN_COUNCIL) });
             }
@@ -751,8 +751,8 @@ fn founded(world: &World, setup: &Setup) {
         let mut went: Vec<_> = world.board().goes_between.iter().filter(|g| Some(g.towns) == both).collect();
         went.sort_by(|a, b| b.tonnes.total_cmp(&a.tonnes).then(a.good.cmp(&b.good)));
         if !went.is_empty() {
-            let goods: Vec<String> = went.iter().take(9).map(|g| format!("{} {}", n(g.tonnes as f64), facts.goods[g.good].name)).collect();
-            println!("      between the two went {} t in the last year: {}", n(went.iter().map(|g| g.tonnes as f64).sum()), goods.join(", "));
+            let goods: Vec<String> = went.iter().take(9).map(|g| format!("{} {}", n(g.tonnes.to_f64().0), facts.goods[g.good].name)).collect();
+            println!("      between the two went {} t in the last year: {}", n(went.iter().map(|g| g.tonnes.to_f64().0).sum()), goods.join(", "));
         }
         let Some((id, (parts, _, first))) = c.project.and_then(|p| Some((p, world.bill_of(p)?))) else { continue };
         let goods: Vec<String> = parts.goods.iter().take(8).map(|(g, much, coin)| format!("{} {} for {}", n(*much), facts.goods[*g].name, n(*coin))).collect();
@@ -769,7 +769,7 @@ fn fires(world: &World, setup: &Setup) {
         println!("  {:<16} {} people in it, {} round it", line.name, line.people, line.country);
         for (id, g) in facts.goods.iter().filter(|(_, g)| g.burns.is_some() && g.weight_t > 0.0) {
             let l = &board.wares[(town, facts.ware(facts::Ware::Good(id)))];
-            let (used, bought) = (l.used.to_f64() * g.weight_t * 12.0, l.use_usual.to_f64() * g.weight_t * 12.0);
+            let (used, bought) = (l.used.to_f64().0 * g.weight_t * 12.0, l.use_usual.to_f64().0 * g.weight_t * 12.0);
             if used + bought < 20.0 { continue; }
             let price = l.going.or(l.slow).map(|p| p.to_f64() / g.weight_t);
             let mj = g.burns.as_ref().map_or(1.0, |b| b.mj) / g.weight_t;

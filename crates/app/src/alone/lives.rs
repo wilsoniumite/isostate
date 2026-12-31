@@ -77,8 +77,8 @@ impl Year {
         for l in lines_of(world, town) {
             let n: f64 = l.ages.iter().flatten().map(|n| *n as f64).sum();
             y.people += n;
-            for (all, x) in y.turns.iter_mut().zip(l.in_a_year) { *all += x as f64; }
-            for (all, x) in y.dead_of.iter_mut().zip(l.dead_of) { *all += x as f64; }
+            for (all, x) in y.turns.iter_mut().zip(l.in_a_year) { *all += x.to_f64().0; }
+            for (all, x) in y.dead_of.iter_mut().zip(l.dead_of) { *all += x.to_f64().0; }
             let h = l.homes;
             for (all, x) in y.homes.iter_mut().zip([h.wed, h.widows, h.wed_at, h.ready, h.born, h.wish, h.child_costs, h.plans, h.put_off]) { *all += x as f64 * n; }
             y.lives_to += l.lives_to as f64 * n;

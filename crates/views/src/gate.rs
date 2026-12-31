@@ -7,8 +7,6 @@ use facts::raw::Travels;
 use facts::{Catalogue, Recipe};
 use std::collections::BTreeMap;
 
-const MONTHS: f64 = 12.0;
-
 /// Tonnes and pounds a year.
 #[derive(Clone, Debug, Default)]
 pub struct Gate {
@@ -56,7 +54,7 @@ pub fn gate(all: &Catalogue, board: &Board, w: &WorksLine) -> Gate {
     let mut takes: BTreeMap<GoodId, f64> = BTreeMap::new();
     for o in &w.makes {
         let Some(r) = all.recipes.get(o.recipe).filter(|r| !r.makes.is_empty()) else { continue };
-        let runs = f64::from(o.a_month) * MONTHS / r.makes[0].1.max(1e-9);
+        let runs = o.a_month.a_year().0 / r.makes[0].1.max(1e-9);
         for (g, n) in &r.makes { *out.makes.entry(*g).or_default() += runs * n; }
         for (g, n) in &r.takes { *takes.entry(*g).or_default() += runs * n; }
         if r.heat_mj > 0.0 && let Some((g, n)) = fired(all, board, w.town, r, runs * r.heat_mj) {

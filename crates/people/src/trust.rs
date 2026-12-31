@@ -32,7 +32,7 @@ pub(crate) fn week(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         coin: look.books.can_pay(purse).to_f64(),
         stock,
         plant: earns,
-        a_month: stuff + g.net() / 12.0 * ctx.given(&ON_THE_SLATE),
+        a_month: ByMonth::of(stuff) + ByYear::of(g.net()).a_month() * ctx.given(&ON_THE_SLATE),
         keeps: 0.0,
         patience: look.given(&cost::WAITING),
         slate,

@@ -86,7 +86,7 @@ pub(crate) fn first_prices(world: &World, facts: &Catalogue) -> Vec<f64> {
         let (mut coin, mut sold, mut costs) = (0.0, 0.0, Vec::new());
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
             let l = &board.wares[(town, ware)];
-            if let Some(p) = l.price.or(l.slow) { (coin, sold) = (coin + p.to_f64() * (l.sold.to_f64() + 1e-9), sold + l.sold.to_f64() + 1e-9); }
+            if let Some(p) = l.price.or(l.slow) { (coin, sold) = (coin + p.to_f64() * (l.sold.to_f64().0 + 1e-9), sold + l.sold.to_f64().0 + 1e-9); }
             if town.index() < board.costs.rows() && let Some(c) = board.costs[(town, g)].cost { costs.push(c.to_f64()); }
         }
         costs.sort_by(f64::total_cmp);
@@ -99,8 +99,8 @@ pub(crate) fn first_prices(world: &World, facts: &Catalogue) -> Vec<f64> {
 fn vain(world: &World, town: TownId, good: GoodId, first: &[f64]) -> (f64, f64, f64) {
     let (board, facts) = (world.board(), world.facts());
     let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
-    let bought = l.sold.to_f64() * l.going.or(l.price).or(l.slow).map_or(0.0, Price::to_f64);
-    let lacks = l.lacking().to_f64();
+    let bought = l.sold.to_f64().0 * l.going.or(l.price).or(l.slow).map_or(0.0, Price::to_f64);
+    let lacks = l.lacking().to_f64().0;
     if lacks <= 0.0 { return (bought, 0.0, 0.0); }
     let cost = board.costs[(town, good)].cost.map_or(first[good.index()], Price::to_f64);
     let part = if cost > 0.0 { l.would_buy(cost) } else { 0.0 };
@@ -123,11 +123,11 @@ impl Row {
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
             for good in facts.goods.ids() {
                 let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
-                let made = l.made.to_f64() * first[good.index()];
+                let made = l.made.to_f64().0 * first[good.index()];
                 if l.raw { r.land += made } else { r.made += made }
                 let (bought, vain, lacks) = vain(world, town, good, first);
                 (r.bought, r.vain, r.lacks) = (r.bought + bought, r.vain + vain, r.lacks + lacks);
-                if facts.goods[good].name != "silver" { r.but_silver += vain; r.sold += l.sold.to_f64() * first[good.index()]; if !l.raw { r.goods += made; } }
+                if facts.goods[good].name != "silver" { r.but_silver += vain; r.sold += l.sold.to_f64().0 * first[good.index()]; if !l.raw { r.goods += made; } }
             }
         }
         r.coin = world.books().purses().map(|(_, p)| p.coin.to_f64()).sum();
@@ -218,8 +218,8 @@ fn by_good(world: &World, first: &[f64], most: usize) {
             let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
             let (bought, vain, _) = vain(world, town, good, first);
             let row = rows.entry(good).or_default();
-            let lacks = l.lacking().to_f64();
-            for (sum, x) in row.iter_mut().zip([vain, bought, l.sold.to_f64(), lacks, l.made.to_f64(), lacks * l.turned_away.map_or(0.0, Price::to_f64), lacks * board.costs[(town, good)].cost.map_or(first[good.index()], Price::to_f64)]) { *sum += x; }
+            let lacks = l.lacking().to_f64().0;
+            for (sum, x) in row.iter_mut().zip([vain, bought, l.sold.to_f64().0, lacks, l.made.to_f64().0, lacks * l.turned_away.map_or(0.0, Price::to_f64), lacks * board.costs[(town, good)].cost.map_or(first[good.index()], Price::to_f64)]) { *sum += x; }
         }
     }
     let mut rows: Vec<_> = rows.into_iter().filter(|r| r.1[0] > 0.0).collect();
@@ -241,7 +241,7 @@ fn by_hands(world: &World) {
         let row = rows.entry((g.lives_on as usize, g.trade)).or_default();
         for (sum, x) in row.iter_mut().zip([
             (g.women + g.men) as f64, (g.at_work + g.looking) as f64, g.looking as f64, of("own.idle"), of("hours.own") + of("hours.other"), of("own.hours"),
-            of("bench.hours") / books::WORKING_DAYS as f64, seats / books::WORKING_DAYS as f64, g.income.iter().map(|x| *x as f64).sum::<f64>() * (g.women + g.men + g.children) as f64,
+            of("bench.hours") / books::WORKING_DAYS as f64, seats / books::WORKING_DAYS as f64, g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * (g.women + g.men + g.children) as f64,
         ]) { *sum += x; }
     }
     let mut rows: Vec<_> = rows.into_iter().collect();
@@ -261,7 +261,7 @@ fn for_hire(world: &World) {
         let mut r = [0.0; 9];
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
             let l = &board.wares[(town, facts.ware(Ware::Hours(t)))];
-            let (o, s, v) = (l.offered.to_f64(), l.sold.to_f64(), l.lacking().to_f64());
+            let (o, s, v) = (l.offered.to_f64().0, l.sold.to_f64().0, l.lacking().to_f64().0);
             for (sum, x) in r.iter_mut().zip([o, s, v]) { *sum += x; }
             for (n, p, w) in [(3, l.price.or(l.slow), o), (5, l.next, o), (7, l.turned_away.filter(|_| v > 0.0), v)] { if let Some(p) = p { (r[n], r[n + 1]) = (r[n] + p.to_f64() * w, r[n + 1] + w); } }
         }

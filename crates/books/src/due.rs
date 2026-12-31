@@ -276,7 +276,7 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
         }
         // Whoever lets something could have it back from a tenant who was half a year behind. If he leaves him there all the same nobody
         // else would pay more for it, and what is older than that he gives up for lost.
-        Terms::Lease { a_month, .. } => deal.behind = Coin((o.due - paid).min(a_month.0.max(0).saturating_mul(crate::RENT_STANDS))),
+        Terms::Lease { a_month, .. } => deal.behind = Coin((o.due - paid).min(a_month.0.0.max(0).saturating_mul(crate::RENT_STANDS))),
         _ => deal.behind = Coin(o.due - paid),
     }
     deal.missed = if paid < o.due { deal.missed.saturating_add(1) } else { 0 };

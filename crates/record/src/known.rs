@@ -41,14 +41,14 @@ pub(crate) fn known_for(r: &Record, s: &Sight, town: TownId) -> Option<GoodId> {
     if r.months.is_empty() {
         for (_, w) in goods() {
             let l = &b.wares[(town, *w)];
-            sent[w.index()] = (l.went - l.came).to_f64();
-            went[w.index()] = [l.went.to_f64(), b.towns_alive().map(|(t, _)| b.wares[(t, *w)].went.to_f64()).sum()];
+            sent[w.index()] = (l.went - l.came).to_f64().0;
+            went[w.index()] = [l.went.to_f64().0, b.towns_alive().map(|(t, _)| b.wares[(t, *w)].went.to_f64().0).sum()];
         }
     }
     let part = |w: WareId| { let [here, all] = went[w.index()]; if all > 0.0 { (here / all).min(1.0) } else { 0.0 } };
     if let Some(g) = most(&|w| worth(town, w, sent[w.index()]) * part(w)) { return Some(g); }
     // Of all that the towns make, the part that is this good, and what this town would make of it if it were like the others.
-    let made = |t: TownId, w: WareId| worth(t, w, b.wares[(t, w)].made.to_f64());
+    let made = |t: TownId, w: WareId| worth(t, w, b.wares[(t, w)].made.to_f64().0);
     let all = |w: WareId| b.towns_alive().map(|(t, _)| made(t, w)).sum::<f64>();
     let (here, everywhere) = goods().fold((0.0, 0.0), |n, (_, w)| (n.0 + made(town, *w), n.1 + all(*w)));
     most(&|w| made(town, w) - here * all(w) / everywhere.max(1e-9))

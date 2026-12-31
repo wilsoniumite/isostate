@@ -94,7 +94,7 @@ fn falls_kw(asked: &Asked, r: &Reach) -> f32 {
 fn wheel_kw(asked: &Asked, w: &board::WorksLine) -> f32 {
     let of = |o: &board::Output| {
         let r = asked.sight.facts.recipes.get(o.recipe)?;
-        Some(o.a_month as f64 / r.makes.first()?.1.max(1e-12) * r.power_kwh)
+        Some(o.a_month.to_f64().0 / r.makes.first()?.1.max(1e-12) * r.power_kwh)
     };
     (w.makes.iter().filter_map(of).sum::<f64>() / 730.0) as f32
 }
@@ -249,7 +249,7 @@ pub(crate) fn ground_cost(asked: &Asked, _: Day) -> Numbers {
         // Without any lending at all people still ask something for waiting.
         let rate = rates.get(town).copied().flatten().unwrap_or(0.05).max(0.005);
         let built = crate::ground::town_share(t) as f64;
-        let farm = line.rent.max(0.0) as f64;
+        let farm = line.rent.at_least_none().to_f64().0;
         let rent = farm * (1.0 - built) + grounds.get(town).copied().flatten().map_or(farm, |g| g * PLOT_M * PLOT_M) * built;
         let timber = line.timber_m3.max(0.0) as f64 / (t.area_m2 as f64 / 1e4).max(1e-3);
         let dig = all.rocks.get(t.rock).map_or(1.0, |r| r.dig_hours_m3);

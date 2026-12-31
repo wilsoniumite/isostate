@@ -156,10 +156,10 @@ fn month(world: &World, facts: &Catalogue, b: &mut Books) {
         let (mut made, mut coin, mut sold) = (0.0, 0.0, 0.0);
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
             let l = &board.wares[(town, ware)];
-            made += l.made.to_f64();
-            if let Some(p) = l.going { (coin, sold) = (coin + p.to_f64() * l.sold.to_f64(), sold + l.sold.to_f64()); }
+            made += l.made.to_f64().0;
+            if let Some(p) = l.going { (coin, sold) = (coin + p.to_f64() * l.sold.to_f64().0, sold + l.sold.to_f64().0); }
             let s = b.towns.entry((town, good)).or_default();
-            s.made.resize(b.month, 0.0); s.made.push(l.made.to_f64());
+            s.made.resize(b.month, 0.0); s.made.push(l.made.to_f64().0);
             s.price.resize(b.month, 0.0); s.price.push(l.going.or(l.turned_away.filter(|_| l.lacking().is_some())).map_or(0.0, Price::to_f64));
         }
         let s = &mut b.stories[good.index()];
@@ -205,7 +205,7 @@ fn list(world: &World, b: &Books, top: usize, months: std::ops::Range<usize>, by
         let who: Vec<String> = in_vain::KINDS.iter().zip(r.by).filter(|x| x.1 > 0.05 * r.all()).map(|(k, x)| format!("{k} {:.0}%", 100.0 * x / r.all().max(1e-9))).collect();
         println!(
             "  {:<22}{:<16}{:>9.0}{:>8.0}{:>8.0}{:>6}{:>6}{:>7.1}x{:>9}{:>9}{:>9}  {}",
-            facts.goods[good].name, board.towns[town].name, pounds, r.new, r.had, r.weeks, r.longest, r.times.0 / r.times.1.max(1.0), short(r.cost.0 / r.cost.1.max(1.0)), l.going.map_or("-".into(), |p| short(p.to_f64())), short(l.made.to_f64()), who.join(", ")
+            facts.goods[good].name, board.towns[town].name, pounds, r.new, r.had, r.weeks, r.longest, r.times.0 / r.times.1.max(1.0), short(r.cost.0 / r.cost.1.max(1.0)), l.going.map_or("-".into(), |p| short(p.to_f64())), short(l.made.to_f64().0), who.join(", ")
         );
         if by_month {
             println!("      by month {}", r.months.iter().map(|x| short(*x)).collect::<Vec<_>>().join(" "));
@@ -248,7 +248,7 @@ fn everywhere(world: &World, good: GoodId) {
     let (board, facts) = (world.board(), world.facts());
     for (town, t) in board.towns_alive() {
         let l = &board.wares[(town, facts.ware(Ware::Good(good)))];
-        println!("  {} in {}: sold {} lacking {} offered {} made {} at {}; costs {}", facts.goods[good].name, t.name, short(l.sold.to_f64()), short(l.lacking().to_f64()), short(l.offered.to_f64()), short(l.made.to_f64()), l.price.map_or("-".into(), |p| short(p.to_f64())), short(cost_of(world, town, good)));
+        println!("  {} in {}: sold {} lacking {} offered {} made {} at {}; costs {}", facts.goods[good].name, t.name, short(l.sold.to_f64().0), short(l.lacking().to_f64().0), short(l.offered.to_f64().0), short(l.made.to_f64().0), l.price.map_or("-".into(), |p| short(p.to_f64())), short(cost_of(world, town, good)));
         ways(world, town, good, "    ");
     }
 }

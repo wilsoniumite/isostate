@@ -119,7 +119,7 @@ impl World {
             }
         }
         let below = |l: &WareLine| {
-            [l.sold, l.unmet, l.short, l.offered, l.stored, l.made, l.used, l.came, l.went].iter().any(|a| a.0 < 0)
+            l.stored.0 < 0 || [l.sold, l.unmet, l.short, l.offered, l.made, l.used, l.came, l.went].iter().any(|a| *a < ByMonth::NONE)
                 || [l.price, l.slow, l.year_ago, l.next, l.turned_away].iter().flatten().any(|p| p.0 < 0)
         };
         let wide = b.wares.columns().max(1);

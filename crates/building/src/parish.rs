@@ -27,7 +27,7 @@ impl Building {
 
     /// Something would pay for a town and its council has not the coin: it goes on the list from which councils wish (`Board::town_works`),
     /// with its bill and what it brings everybody in a year. None takes it off.
-    pub(crate) fn would_have(&mut self, look: &Look, town: TownId, what: TownWorkWhat, sum: Option<(f64, Coin)>) {
+    pub(crate) fn would_have(&mut self, look: &Look, town: TownId, what: TownWorkWhat, sum: Option<(f64, ByYear<Coin>)>) {
         // Its farmers speak for a town that has no council, and they wait for the coin in their own purse.
         let council = matches!(parish(look, town), Some((Party::Council(_), _)));
         let since = self.town_works.iter().find(|w| (w.town, w.what) == (town, what)).map_or(look.day, |w| w.since);
@@ -126,7 +126,7 @@ impl Building {
         let lands = || look.board.towns.get(town).map_or(Vec::new(), |t| self.landed(look, t.middle, within).into_iter().map(|l| (l.at, l.tonnes, l.quay)).collect());
         let thought = |tonnes, gains, cost, end| QuayThought { town, tonnes, gains, cost, bears, end, lands: lands() };
         match self.quay_for(look, town) {
-            Ok(q) => thought(q.tonnes, q.plan.a_year.to_f64(), q.cost, if bears < q.cost { NoQuay::NoPurse } else { NoQuay::Wanted }),
+            Ok(q) => thought(q.tonnes, q.plan.a_year.to_f64().0, q.cost, if bears < q.cost { NoQuay::NoPurse } else { NoQuay::Wanted }),
             Err((end, [tonnes, gains, cost])) => thought(tonnes, gains, cost, end),
         }
     }
@@ -184,8 +184,8 @@ impl Building {
             let gains = open_bank * (bare * saves + over_a_quay * (saves - there).max(0.0));
             if gains <= 0.0 { continue; }
             let Some(bill) = cost::build(look, town, id, size) else { continue };
-            let net = (gains - bill.upkeep) * years - bill.coin;
-            if net > nearly.0 { nearly = (net, [tonnes, gains - bill.upkeep, bill.coin]); }
+            let net = (gains - bill.upkeep.0) * years - bill.coin;
+            if net > nearly.0 { nearly = (net, [tonnes, gains - bill.upkeep.0, bill.coin]); }
             if net > 0.0 { worth.push((net, id, size, gains)); }
         }
         let nearly = nearly.1;
@@ -229,10 +229,10 @@ impl Building {
             }
         }
         let why = Said::new("building.quay.saves").with(Arg::Number(tonnes, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(gains)));
-        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
+        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: ByYear::of(gains).kept(), own: Coin::NONE, why };
         let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &also) else { return Err((NoQuay::NotToBeHad, nearly)) };
         if (gains - upkeep) * years < cost { return Err((NoQuay::NotWorthIt, [tonnes, gains - upkeep, cost])); }
-        plan.a_year = Coin::from_f64(gains - upkeep);
+        plan.a_year = ByYear::of(gains - upkeep).kept();
         Ok(Quay { plan, also, cost, tonnes })
     }
 

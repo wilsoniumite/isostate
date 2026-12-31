@@ -20,25 +20,25 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("cost", Unit::PoundsEach, TownWares, Ratio, Mean, WeighedBy("made"), |s, put| {
         costs(s, |t, w, l| if let Some(c) = l.cost { put(At::TownWare(t, w), c.to_f64() as f32); });
     }),
-    Measure::new("made", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.made)).nought(),
-    Measure::new("used", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.used)).nought(),
-    Measure::new("sold", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
+    Measure::passes("made", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.made)).nought(),
+    Measure::passes("used", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.used)).nought(),
+    Measure::passes("sold", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
     // Wanted and not to be had, by whomever: users, dealers who would carry it off or lay it by, and people who only fill a
     // store. For whoever makes it they are customers alike. What people went without is `unmet`.
-    Measure::new("short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.all_lack())).nought(),
+    Measure::passes("short", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.all_lack())).nought(),
     // What those went without who would have used it here: neither merchants who would carry it off, whose customers are counted
     // in the other town, nor whoever only wants to fill a store and asks for the same again each week.
-    Measure::new("unmet", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.users_lack())).nought(),
+    Measure::passes("unmet", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.users_lack())).nought(),
     // And all the rest of what was wanted in vain: orders of dealers, and stores that somebody would fill.
-    Measure::new("dealers_short", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |_, _| {}).two("short", "unmet", beyond).nought(),
+    Measure::passes("dealers_short", Unit::OfGood, TownWares, Ratio, Mean, Add, |_, _| {}).two("short", "unmet", beyond).nought(),
     // All that was wanted here for use. A song and a haircut are used as they are sold, and nobody writes that down a second time.
-    Measure::new("demand", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| {
+    Measure::passes("demand", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| {
         wares(s, |t, w, l| if let Some(v) = a_year(used_up(s, w, l) + l.users_lack()) { put(At::TownWare(t, w), v); });
     })
     .nought(),
     // Brought from other towns and sent to them.
-    Measure::new("came", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.came)).nought(),
-    Measure::new("went", Unit::OfGoodAYear, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.went)).nought(),
+    Measure::passes("came", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.came)).nought(),
+    Measure::passes("went", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.went)).nought(),
     Measure::new("stored", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| {
         wares(s, |t, w, l| if l.stored.is_some() { put(At::TownWare(t, w), l.stored.to_f64() as f32); });
     })
@@ -54,31 +54,31 @@ pub(super) const LIST: &[Measure] = &[
         });
     })
     .two("price", "cost", over),
-    Measure::new("surplus", Unit::OfGoodAYear, TownWares, Sides, Mean, Add, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = less(a_year(l.made), a_year(l.used)) { put(At::TownWare(t, w), v); });
+    Measure::passes("surplus", Unit::OfGood, TownWares, Sides, Mean, Add, |s, put| {
+        wares(s, |t, w, l| if let Some(v) = less(bare(l.made), bare(l.used)) { put(At::TownWare(t, w), ByYear::of(v)); });
     })
     .two("made", "used", less),
-    Measure::new("balance", Unit::OfGoodAYear, TownWares, Sides, Mean, Add, |_, _| {}).two("made", "demand", less),
+    Measure::passes("balance", Unit::OfGood, TownWares, Sides, Mean, Add, |_, _| {}).two("made", "demand", less),
     // Of all that was wanted for use, the share that was not to be had.
     Measure::new("want", Unit::Share, TownWares, Even, Mean, Mean, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = share(a_year(l.users_lack()), a_year(used_up(s, w, l))) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = share(bare(l.users_lack()), bare(used_up(s, w, l))) { put(At::TownWare(t, w), v); });
     })
     .two("unmet", "demand", |unmet, all| share(unmet, less(all, unmet))),
     // How long the stores would last.
     Measure::new("stores", Unit::Weeks, TownWares, Ratio, Mean, Mean, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), a_year(l.used)) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), bare(l.used)) { put(At::TownWare(t, w), v); });
     })
     .two("stored", "used", weeks),
     // For each head of all who live in the town and round it.
-    Measure::new("use_a_head", Unit::OfGoodAYear, TownWares, Ratio, Mean, Mean, |s, put| {
+    Measure::passes("use_a_head", Unit::OfGood, TownWares, Ratio, Mean, Mean, |s, put| {
         let mut all = vec![0.0f32; s.board.towns.len()];
         for (_, g) in s.board.groups_alive() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
-        wares(s, |t, w, l| if let Some(v) = a_head(a_year(l.used), Some(all[t.index()])) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = a_head(bare(l.used), Some(all[t.index()])) { put(At::TownWare(t, w), ByYear::of(v)); });
     })
     .two("used", "all_people", a_head),
-    Measure::new("made_value", Unit::PoundsAYear, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.made)).two("made", "price", times).nought(),
-    Measure::new("used_value", Unit::PoundsAYear, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.used)).two("used", "price", times).nought(),
-    Measure::new("sold_value", Unit::PoundsAYear, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.sold)).two("sold", "price", times).nought(),
+    Measure::passes("made_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.made)).two("made", "price", times).nought(),
+    Measure::passes("used_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.used)).two("used", "price", times).nought(),
+    Measure::passes("sold_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |l| l.sold)).two("sold", "price", times).nought(),
     // ------------------------------------------------------------ the whole region
     // In how many towns somebody makes it.
     Measure::new("towns_making", Unit::Count, Wares, Even, Last, Last, |s, put| {
@@ -99,11 +99,11 @@ pub(super) const LIST: &[Measure] = &[
     // glass or bread, whatever a pound was worth.
     Measure::new("hours_in", Unit::HoursOfWork, Wares, Ratio, Mean, Last, |s, put| mean_of_makers(s, put, |l| Some(l.hours as f64))),
     // Who uses it up: coin spent on it by the year, by who paid.
-    Measure::new("bought_by_people", Unit::PoundsAYear, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| matches!(w, Who::People(_)))).nought(),
-    Measure::new("bought_by_works", Unit::PoundsAYear, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Works)).nought(),
-    Measure::new("bought_by_builders", Unit::PoundsAYear, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Projects)).nought(),
-    Measure::new("bought_by_merchants", Unit::PoundsAYear, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Merchants)).nought(),
-    Measure::new("bought_by_public", Unit::PoundsAYear, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| matches!(w, Who::Councils | Who::State))).nought(),
+    Measure::passes("bought_by_people", Unit::Pounds, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| matches!(w, Who::People(_)))).nought(),
+    Measure::passes("bought_by_works", Unit::Pounds, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Works)).nought(),
+    Measure::passes("bought_by_builders", Unit::Pounds, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Projects)).nought(),
+    Measure::passes("bought_by_merchants", Unit::Pounds, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| w == Who::Merchants)).nought(),
+    Measure::passes("bought_by_public", Unit::Pounds, Wares, Ratio, Mean, Last, |s, put| bought(s, put, |w| matches!(w, Who::Councils | Who::State))).nought(),
 ];
 
 // ---------------------------------------------------------------- two into one
@@ -133,11 +133,13 @@ fn times(amount: Option<f32>, price: Option<f32>) -> Option<f32> { both(amount, 
 
 // ---------------------------------------------------------------- reading the board
 
-fn a_year(month: Amount) -> Option<f32> { month.is_some().then(|| (month.to_f64() * MONTHS_A_YEAR) as f32) }
+fn a_year(much: ByMonth<Amount>) -> Option<ByYear<f32>> { much.is_some().then(|| much.a_year_b().kept()) }
+/// The same for whoever makes one figure of two, as they are made of two that are kept ([`Measure::two`]).
+fn bare(much: ByMonth<Amount>) -> Option<f32> { a_year(much).map(|x| x.0) }
 
 /// A song and a haircut are used as they are sold, and nobody writes that down a second time. Nor does anybody write down what hours, rooms and
 /// loans are used for: they are used by whoever has bought them.
-fn used_up(s: &Sight, w: WareId, l: &WareLine) -> Amount {
+fn used_up(s: &Sight, w: WareId, l: &WareLine) -> ByMonth<Amount> {
     match s.facts.wares[w] { Ware::Good(g) if s.facts.goods[g].spoils_a_day <= 0.99 => l.used, _ => l.used.max(l.sold) }
 }
 
@@ -160,12 +162,12 @@ fn costs(s: &Sight, mut each: impl FnMut(TownId, WareId, &board::Shown)) {
     }
 }
 
-fn amounts(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
+fn amounts(s: &Sight, put: Put<ByYear<f32>>, of: impl Fn(&WareLine) -> ByMonth<Amount>) {
     wares(s, |t, w, l| if let Some(v) = a_year(of(l)) { put(At::TownWare(t, w), v); });
 }
 
-fn worth(s: &Sight, put: Put, of: impl Fn(&WareLine) -> Amount) {
-    wares(s, |t, w, l| if let Some(v) = times(a_year(of(l)), l.went_for().map(|p| p.to_f64() as f32)) { put(At::TownWare(t, w), v); });
+fn worth(s: &Sight, put: Put<ByYear<f32>>, of: impl Fn(&WareLine) -> ByMonth<Amount>) {
+    wares(s, |t, w, l| if let Some((v, price)) = a_year(of(l)).zip(l.went_for()) { put(At::TownWare(t, w), v * price.to_f64() as f32); });
 }
 
 fn workers(s: &Sight, put: Put) {
@@ -187,7 +189,7 @@ fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::Shown) -> Option<f64>
     let mut sums = vec![[0.0f64; 4]; s.facts.wares.len()];
     costs(s, |t, w, l| {
         let Some(v) = of(l) else { return };
-        let made = s.board.wares[(t, w)].made.to_f64().max(0.0);
+        let made = s.board.wares[(t, w)].made.to_f64().0.max(0.0);
         let sum = &mut sums[w.index()];
         sum[0] += v * made;
         sum[1] += made;
@@ -202,10 +204,10 @@ fn mean_of_makers(s: &Sight, put: Put, of: impl Fn(&board::Shown) -> Option<f64>
 
 fn part(s: &Sight, put: Put, of: impl Fn(&CostParts) -> f32) { mean_of_makers(s, put, |l| Some(of(&l.parts) as f64)); }
 
-fn bought(s: &Sight, put: Put, by: impl Fn(Who) -> bool) {
-    let mut sums = vec![Coin::NONE; s.facts.wares.len()];
+fn bought(s: &Sight, put: Put<ByYear<f32>>, by: impl Fn(Who) -> bool) {
+    let mut sums = vec![ByMonth::<Coin>::NONE; s.facts.wares.len()];
     for line in s.board.paid.iter().filter(|l| by(l.from)) {
         if let Why::Bought(w) = line.why && let Some(sum) = sums.get_mut(w.index()) { *sum += line.coin; }
     }
-    for (w, coin) in sums.iter().enumerate().filter(|c| c.1.is_some()) { put(At::Ware(WareId::new(w)), (coin.to_f64() * MONTHS_A_YEAR) as f32); }
+    for (w, coin) in sums.iter().enumerate().filter(|c| c.1.is_some()) { put(At::Ware(WareId::new(w)), coin.a_year_b().kept()); }
 }

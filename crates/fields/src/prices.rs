@@ -65,7 +65,7 @@ fn like(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
             // What it goes for these weeks and not the last mark: the last basket of last year's apples was sold for thousands a tonne.
             let (Some(price), Some((_, gives))) = (l.going.or(l.price), o.serves.iter().find(|s| s.0 == *want)) else { continue };
             // A little of what has only just come to market counts as well.
-            let sold = l.sold.to_f64() + 1e-6;
+            let sold = l.sold.to_f64().0 + 1e-6;
             paid += price.to_f64() * sold;
             units += gives * sold;
         }
@@ -127,9 +127,9 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         let price = price.or(in_vain).or_else(|| like(look, town, good)).unwrap_or(work);
         // What lies unsold beside him tells a farmer more than last week's price.
         let free = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64()) - tf.hold[k] as f64;
-        let sold = here.map_or(0.0, |l| l.sold.to_f64()) / 30.0 / known_for;
+        let sold = here.map_or(ByMonth::NONE, |l| l.sold.to_f64()).a_day() / known_for;
         let Lasts { all: stock, days } = lasts(look, lay, tf, k, free.max(0.0));
-        let full = if stock > 0.0 && known { (stock / (sold * days + 0.02 * stock)).max(1.0) } else { 1.0 };
+        let full = if stock > 0.0 && known { (stock / (sold.over(days) + 0.02 * stock)).max(1.0) } else { 1.0 };
         // What it is worth to keep it, by what it has cost for years and by all that lies in the town and not in his barn alone.
         let lies = Lies { lacks: if is_bread(lay, tf, k) { bread } else { 0.0 }, ..in_the_town(look, lay, tf, k, here).0 };
         let ahead = Ahead { now: price, usual: Ahead::of(&habit, &what, None).map_or(price, |a| a.usual) };
@@ -158,7 +158,7 @@ pub fn look_round(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, month
         // saves there, and so can a merchant's horse for twice the price. As long as those were counted, one in a hundred of them was sold, and nineteen foals in twenty were
         // killed for the hide in a country that had no horses left and gave a hundred pounds for one.
         let k = herd.good as usize;
-        let sold = line(look, town, all.ware(Ware::Good(lay.goods[k]))).map_or(0.0, |l| l.sold.to_f64());
+        let sold = line(look, town, all.ware(Ware::Good(lay.goods[k]))).map_or(0.0, |l| l.sold.to_f64().0);
         let unsold = (tf.store.map_or(0.0, |s| look.books.has(s, lay.goods[k]).to_f64()) - tf.hold[k] as f64).max(0.0);
         let goes = if unsold > 0.0 { sold / (sold + unsold) } else { 1.0 };
         let few = look.given(&A_FEW_GO);

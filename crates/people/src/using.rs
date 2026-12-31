@@ -273,7 +273,7 @@ fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)>
     let Some(led) = ctx.look.board.led(town.id, build) else { return Some((0.0, 0.0)) };
     let out = 1.0 - g.means.inside as f64;
     let reach = led.reach[0] as f64 * (1.0 - out) + led.reach[1] as f64 * out;
-    Some((reach.min(1.0), cost::would_join(&ctx.look, g.yearly() / g.hearths().max(1e-6), led.charge as f64)))
+    Some((reach.min(1.0), cost::would_join(&ctx.look, ByYear::of(g.yearly() / g.hearths().max(1e-6)), led.charge.to_f64())))
 }
 
 /// What a group pays this week for being joined: by the home and by the pipe, to whoever owns it.
@@ -284,12 +284,12 @@ fn pay_for_pipes(ctx: &Ctx, town: &Town, g: &Group, homes: f64, tray: &mut Tray)
         let Gate::Joined(h) = *gate else { continue };
         let Some(build) = ctx.look.facts.goods[ctx.kit.goods[h as usize].good].laid_as else { continue };
         if g.habits.gates[n] <= 0.0 || paid.contains(&build) { continue; }
-        let Some(led) = ctx.look.board.led(town.id, build).filter(|l| l.charge > 0.0) else { continue };
+        let Some(led) = ctx.look.board.led(town.id, build).filter(|l| l.charge.is_some()) else { continue };
         // The home is joined once to a pipe, whatever comes through it.
         paid.push(build);
         let books = ctx.look.books;
         let to = books.purses_of(led.owner).into_iter().filter(|p| !books.purse(*p).closed).max_by_key(|p| (books.purse(*p).home == town.id, std::cmp::Reverse(*p)));
-        let coin = Coin::from_f64(homes * g.habits.gates[n] as f64 * led.charge as f64 * WEEK);
+        let coin = Coin::from_f64(homes * g.habits.gates[n] as f64 * led.charge.to_f64().0 * WEEK);
         if let Some(to) = to && coin.is_some() { tray.book(g.party(), TAG_USE, BookAct::Pay { from, to, most: coin, why: Why::Toll }); }
     }
 }

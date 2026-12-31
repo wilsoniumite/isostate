@@ -100,7 +100,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let facts = setup.facts.clone();
     let last = Day::of(to, Month(0), 1);
     let first = super::unmade::first_prices(&world, &facts);
-    let made = |world: &World| -> Vec<f64> { facts.goods.ids().map(|g| world.board().towns_alive().filter(|t| t.0.index() < world.board().wares.rows()).map(|(t, _)| world.board().wares[(t, facts.ware(Ware::Good(g)))].made.to_f64()).sum()).collect() };
+    let made = |world: &World| -> Vec<f64> { facts.goods.ids().map(|g| world.board().towns_alive().filter(|t| t.0.index() < world.board().wares.rows()).map(|(t, _)| world.board().wares[(t, facts.ware(Ware::Good(g)))].made.to_f64().0).sum()).collect() };
     let mut months: Vec<Vec<f64>> = vec![made(&world)];
     let mut n = 0;
     let mut worked: Vec<(Day, BTreeMap<GoodId, [f64; 2]>)> = Vec::new();

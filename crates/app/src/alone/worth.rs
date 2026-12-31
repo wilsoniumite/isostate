@@ -190,7 +190,7 @@ impl Sums {
                 let l = &board.wares[(town, facts.ware(Ware::Good(g)))];
                 let Some(p) = l.going.or(l.slow) else { continue };
                 let row = &mut self.paid[g.index()];
-                for (a, b) in row.iter_mut().zip([p.to_f64() * l.sold.to_f64(), l.sold.to_f64(), p.to_f64(), 1.0]) { *a += b; }
+                for (a, b) in row.iter_mut().zip([p.to_f64() * l.sold.to_f64().0, l.sold.to_f64().0, p.to_f64(), 1.0]) { *a += b; }
             }
         }
         let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
@@ -482,7 +482,7 @@ fn at_home(world: &World) -> BTreeMap<&'static str, f64> {
     }
     for (t, line) in board.towns_alive() {
         let Some(l) = board.living.get(t) else { continue };
-        for (what, x) in [("year", l.year.all()), ("ready", l.homes.ready as f64), ("born", l.homes.born as f64), ("lives", l.lives_to as f64)] { put(what, x * f64::from(line.everybody())); }
+        for (what, x) in [("year", l.year.all().0), ("ready", l.homes.ready as f64), ("born", l.homes.born as f64), ("lives", l.lives_to as f64)] { put(what, x * f64::from(line.everybody())); }
     }
     out
 }
@@ -494,8 +494,8 @@ fn hours_now(world: &World) {
     let days = books::WORKING_DAYS as f64 * YEAR / 7.0;
     println!("{}: {people:.0} people", written(world.today()));
     let of = |f: &dyn Fn(&board::LivingLine) -> f64| board.towns_alive().filter_map(|(t, line)| board.living.get(t).map(|l| f(l) * f64::from(line.everybody()))).sum::<f64>() / people;
-    println!("  the year of work by custom, hours {:.0}: {:.2} a day on {:.0} days, off for the church {:.1}, on Mondays {:.1}, Saturdays {:.1}, holidays {:.1}; as it is {:.0} hours", of(&|l| l.year.all()), of(&|l| l.year.hours as f64), of(&|l| l.year.days()),
-        of(&|l| l.year.church as f64), of(&|l| l.year.mondays as f64), of(&|l| l.year.saturdays as f64), of(&|l| l.year.holidays as f64), of(&|l| l.works.all()));
+    println!("  the year of work by custom, hours {:.0}: {:.2} a day on {:.0} days, off for the church {:.1}, on Mondays {:.1}, Saturdays {:.1}, holidays {:.1}; as it is {:.0} hours", of(&|l| l.year.all().0), of(&|l| l.year.hours as f64), of(&|l| l.year.days()),
+        of(&|l| l.year.church as f64), of(&|l| l.year.mondays as f64), of(&|l| l.year.saturdays as f64), of(&|l| l.year.holidays as f64), of(&|l| l.works.all().0));
     let ages: Vec<f64> = (0..20).map(|k| board.towns_alive().filter_map(|(t, _)| board.living.get(t)).map(|l| (l.ages[k][0] + l.ages[k][1]) as f64).sum::<f64>()).collect();
     println!("  by age, in 100: {}", ages.iter().enumerate().take(17).map(|(k, n)| format!("{} {:.1}", k * 5, 100.0 * n / people)).collect::<Vec<_>>().join(", "));
     const WHAT: [&str; 14] = ["able.hands", "able.own", "able.other", "kitchen", "able.house", "hours.own", "hours.other", "own.hours", "bench.hours", "own.idle", "rests", "rest", "own.hour", "bench.an_hour"];

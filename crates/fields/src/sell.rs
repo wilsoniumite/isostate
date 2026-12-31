@@ -67,7 +67,7 @@ pub(crate) fn trades(f: &Fields, look: &Look, opening: &board::Opening, tray: &m
 pub(crate) fn buy(look: &Look, tf: &mut TownFarm, coin: f64) {
     let since = tf.began.unwrap_or(look.day).max(look.board.hearing.began()).min(look.day);
     let was = tf.trust.a_month.to_f64();
-    tf.trust.a_month = Coin::from_f64(was + (coin * 30.0 - was) / f64::from((look.day - since + 30).min(calendar::DAYS_IN_YEAR)));
+    tf.trust.a_month = (was + (ByDay::of(coin).a_month() - was) / f64::from((look.day - since + 30).min(calendar::DAYS_IN_YEAR))).kept();
 }
 
 /// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they have bought in a usual month ([`buy`]). They let the

@@ -213,7 +213,7 @@ fn firms(c: &Ctx) -> El<Act> {
         .map(|(id, f)| {
             let v = match by.0 {
                 0 => f64::from(f.founded.0),
-                2 => f.earned.to_f64(),
+                2 => f.earned.to_f64().0,
                 3 => f.owes.to_f64(),
                 4 => f.works.len() as f64,
                 _ => f.worth.to_f64(),
@@ -241,7 +241,7 @@ fn firms(c: &Ctx) -> El<Act> {
                 // With a town chosen all of them are at home there.
                 if town.is_some() { body(c.thing(Thing::Firm(id))) } else { column(0.0, vec![body(c.thing(Thing::Firm(id))), faint(c.thing(Thing::Town(f.home)))]) },
                 body(short(f.worth)),
-                El::Text { text: short(f.earned), look: if f.earned.0 >= 0 { TextLook::Small } else { TextLook::Bad } },
+                El::Text { text: short(f.earned.0), look: if f.earned >= ByYear::NONE { TextLook::Small } else { TextLook::Bad } },
                 small(short(f.owes)),
                 small(f.works.len().to_string()),
             ],

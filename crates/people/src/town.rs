@@ -218,7 +218,7 @@ impl Times {
             planned: ctx.kit.plans.iter().any(|i| town.index() < ctx.look.board.known.rows() && ctx.look.board.knows(town, *i)),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),
-            rest: crate::hours::rest_worth(ctx, cost::year_hours(&ctx.look, town)),
+            rest: crate::hours::rest_worth(ctx, cost::year_hours(&ctx.look, town).0),
             work_from: law("law.work_from_age").unwrap_or(0.0),
             school_to: law("law.school_to_age").unwrap_or(0.0),
             trade_open: law("law.trade_open").unwrap_or(0.0) > 0.5,
@@ -885,7 +885,7 @@ impl Town {
         let common = ctx.kit.common.map_or(0.0, |t| self.trades[t.index()].hour);
         self.counted.mark(ctx.day);
         let month = self.counted.month.map(|n| n as f32);
-        let [born, died, came, left, from_sea, to_sea] = std::array::from_fn(|n| month[n]);
+        let [born, died, came, left, from_sea, to_sea] = std::array::from_fn(|n| ByMonth::of(month[n]));
         let year = self.counted.in_a_year(ctx.day);
         let homes = couples::told(ctx, self, groups);
         // Of those who have rooms, the part of them that is of one kind, by heads.
@@ -895,7 +895,7 @@ impl Town {
         };
         self.line = LivingLine {
             bound: crate::shop::who_is_bound(ctx, self, groups),
-            keep: crate::shop::keep(ctx, self, groups) as f32,
+            keep: ByYear::of(crate::shop::keep(ctx, self, groups)).kept(),
             year: self.custom,
             works: cost::year(&ctx.look, self.id),
             born,
@@ -903,9 +903,9 @@ impl Town {
             came,
             left,
             from_sea,
-            in_a_year: std::array::from_fn(|n| year[n]),
-            dead_of: std::array::from_fn(|n| year[TURNS + n]),
-            in_streets: [year[STREETS], year[STREETS + 1]],
+            in_a_year: std::array::from_fn(|n| ByYear::of(year[n])),
+            dead_of: std::array::from_fn(|n| ByYear::of(year[TURNS + n])),
+            in_streets: [year[STREETS], year[STREETS + 1]].map(ByYear::of),
             homes,
             to_sea,
             ages,
@@ -925,7 +925,7 @@ impl Town {
             moved_to: {
                 self.went_to.retain(|(_, n)| *n >= 0.5);
                 self.went_to.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-                self.went_to.iter().map(|&(t, n)| (t, n as f32)).collect()
+                self.went_to.iter().map(|&(t, n)| (t, ByMonth::of(n).kept())).collect()
             },
             kin: crate::news::kin(self),
             lives,
@@ -939,7 +939,7 @@ impl Town {
         };
         self.kin.retain(|(_, n)| *n >= 1.0);
         self.roots.retain(|(_, n)| *n >= 1.0);
-        let room = self.shelf.rent * 12.0;
+        let room = self.shelf.rent.a_year().0;
         let least_room: f64 = ctx.kit.room.map_or(0.0, |r| self.shelf.least_costs(ctx.kit, r));
         self.face = Face {
             alive: town.gone.is_none(),
@@ -958,7 +958,7 @@ impl Town {
                 let of = |all: u32, empty: u32| if all > 0 { empty as f64 / all as f64 } else { 0.0 };
                 [of(town.rooms.saturating_sub(town.lane_rooms), town.rooms_empty.saturating_sub(town.lane_rooms_empty)), of(town.lane_rooms, town.lane_rooms_empty)]
             },
-            rooms: self.shelf.rents.map(|r| r * 12.0),
+            rooms: self.shelf.rents.map(|r| r.a_year().0),
             hungry: if heads > 0.0 { hungry as f64 / heads } else { 0.0 },
             life,
             fever: self.fevers.iter().map(|f| f.now).fold(0.0, f64::max),

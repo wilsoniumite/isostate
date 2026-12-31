@@ -118,7 +118,7 @@ impl Year {
         for ((good, _), b) in &month { self.by.entry(*good).or_default().add(b); }
         let board = world.board();
         for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
-            for good in facts.goods.ids() { *self.used.entry(good).or_default() += board.wares[(town, facts.ware(Ware::Good(good)))].used.to_f64(); }
+            for good in facts.goods.ids() { *self.used.entry(good).or_default() += board.wares[(town, facts.ware(Ware::Good(good)))].used.to_f64().0; }
         }
         month
     }
@@ -179,7 +179,7 @@ fn of_the_month(world: &World, facts: &Catalogue, good: GoodId, month: &Bills) {
         let b = month.get(&(good, town)).copied().unwrap_or_default();
         let who: Vec<String> = KINDS.iter().zip(b.by).filter(|x| x.1[0] > 0.0).map(|(k, x)| format!("{k} {} at {}", short(some(x[0])), short(some(x[1] / x[0])))).collect();
         let sown = if b.sown[0] > 0.0 { format!(", to sow {} at {}", short(some(b.sown[0])), short(some(b.sown[1] / b.sown[0]))) } else { String::new() };
-        println!("{}  {:<12} {:<14} price {:>8} users paid {:>8} offer {:>8} worth {:>8} fetches {:>8} | used {:>7} lies {:>7} | {}{}{sown}", written(world.today()), facts.goods[good].name, t.name, price(l.price), price(l.use_paid), price(l.or_sown), price(l.worth), price(l.fetches), short(some(l.used.to_f64())), short(some(l.stored.to_f64())), who.join(", "),
+        println!("{}  {:<12} {:<14} price {:>8} users paid {:>8} offer {:>8} worth {:>8} fetches {:>8} | used {:>7} lies {:>7} | {}{}{sown}", written(world.today()), facts.goods[good].name, t.name, price(l.price), price(l.use_paid), price(l.or_sown), price(l.worth), price(l.fetches), short(some(l.used.to_f64().0)), short(some(l.stored.to_f64())), who.join(", "),
             if b.passed[0] > 0.0 { format!(" (of dealers {})", short(some(b.passed[0]))) } else { String::new() });
     }
 }

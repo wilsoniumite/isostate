@@ -482,11 +482,11 @@ impl Project {
 }
 
 /// Rent of a square metre for a year at the edge of a town.
-pub fn ground_price(look: &Look, town: TownId) -> f64 { look.board.towns.get(town).map_or(0.0, |t| t.ground[1].to_f64()) }
+pub fn ground_price(look: &Look, town: TownId) -> f64 { look.board.towns.get(town).map_or(0.0, |t| t.ground[1].to_f64().0) }
 
 /// What so much of a tract is worth to whoever farms it.
 fn field_worth(look: &Look, town: TownId, tract: TractId, m2: i64) -> f64 {
-    let rent = look.board.tracts.get(tract).map_or(0.0, |t| t.rent as f64 / 10_000.0);
+    let rent = look.board.tracts.get(tract).map_or(0.0, |t| t.rent.to_f64().0 / 10_000.0);
     m2 as f64 * rent.max(ground_price(look, town) * 0.1).max(1e-6) / look.given(&cost::WAITING)
 }
 

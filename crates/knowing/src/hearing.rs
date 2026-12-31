@@ -66,10 +66,10 @@ impl Made {
         for w in look.board.works.rows() {
             for m in &w.makes {
                 let r = &look.facts.recipes[m.recipe];
-                let Some(tells) = r.tells.or(look.facts.goods[r.main()].tells).filter(|_| m.a_month > 0.0) else { continue };
+                let Some(tells) = r.tells.or(look.facts.goods[r.main()].tells).filter(|_| m.a_month.is_some()) else { continue };
                 match all.iter_mut().find(|a| a.0 == r.main() && a.1 == w.town && a.2 == tells) {
-                    Some(a) => a.3 += m.a_month as f64,
-                    None => all.push((r.main(), w.town, tells, m.a_month as f64)),
+                    Some(a) => a.3 += m.a_month.to_f64().0,
+                    None => all.push((r.main(), w.town, tells, m.a_month.to_f64().0)),
                 }
             }
         }
@@ -83,7 +83,7 @@ impl Made {
         let Some(usual) = g.tells else { return Vec::new() };
         let here = |t: TownId| t == town || g.travels != facts::Travels::Never;
         let ware = look.facts.find.good_ware[good];
-        let made: f64 = look.board.towns_alive().filter(|t| here(t.0)).filter_map(|(t, _)| crate::row(&look.board.wares, t).get(ware.index())).map(|w| w.made.to_f64()).sum();
+        let made: f64 = look.board.towns_alive().filter(|t| here(t.0)).filter_map(|(t, _)| crate::row(&look.board.wares, t).get(ware.index())).map(|w| w.made.to_f64().0).sum();
         let mut out: Vec<Way> = Vec::new();
         for (_, _, tells, much) in self.0.iter().filter(|m| m.0 == good && here(m.1)) {
             match out.iter_mut().find(|w| w.tells == *tells) { Some(w) => w.share += much, None => out.push(Way { good, tells: *tells, share: *much }) }
@@ -163,7 +163,7 @@ fn trade_with(k: &mut Knowing, look: &Look, towns: &[TownId]) -> Vec<Vec<f64>> {
         if slot[b] != usize::MAX { out[slot[b]][a] += pounds; }
         if slot[a] != usize::MAX { out[slot[a]][b] += pounds; }
     };
-    for f in &look.board.flows { goes(f.from, f.to, f.coin.to_f64()); }
+    for f in &look.board.flows { goes(f.from, f.to, f.coin.to_f64().0); }
     let before = 1.0 - look.board.hearing.began.map_or(0.0, |d| (look.day - d) as f64 / ROUND as f64);
     if before <= 0.0 { k.went.clear(); }
     for (from, to, good, much) in &k.went {
@@ -179,7 +179,7 @@ fn pairs(k: &Knowing, look: &Look, t: TownId, trade: &[f64]) -> Vec<Pair> {
     // Whoever settles brings what he can do, to the town or to a farm that sells there.
     let people = look.board.towns[t].everybody().max(1) as f64;
     // Everything it sells and everything it buys from elsewhere.
-    let turnover = (k.seen.turnover(t) + trade.iter().sum::<f64>()).max(1e-9);
+    let turnover = (k.seen.turnover(t).0 + trade.iter().sum::<f64>()).max(1e-9);
     let kin = look.board.living.get(t).map_or(&[][..], |l| &l.kin);
     let day = look.given(&DAY_ON_THE_ROAD).max(1e-6);
     let mut out: Vec<Pair> = Vec::new();
@@ -226,7 +226,7 @@ fn gets_about(look: &Look, lives: LivesOn) -> f64 {
 fn have_one(look: &Look, t: TownId, good: GoodId) -> f64 {
     let Some(l) = look.board.living.get(t) else { return 0.0 };
     let Some(hours) = l.news.iter().find(|n| n.0 == good) else { return 0.0 };
-    let mean: f64 = heads(look, t).iter().zip(&hours.1).map(|(h, x)| h * *x as f64).sum();
+    let mean: f64 = heads(look, t).iter().zip(&hours.1).map(|(h, x)| h * x.to_f64().0).sum();
     let each: f64 = look.facts.goods[good].serves.iter().filter(|s| Some(s.0) == look.facts.want(NEWS)).map(|s| s.1 * HOURS_IN_NEWS).sum();
     if each > 0.0 { (mean * look.given(&AROUND_A_SET) / each).min(1.0) } else { 0.0 }
 }
@@ -239,7 +239,7 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
     let (hours_of_one, at_home) = (look.given(&TALK_HOURS).max(1e-6), look.given(&TALK_HOME).max(1e-6));
     let none = Vec::new();
     let news = look.board.living.get(t).map_or(&none, |l| &l.news);
-    let ways: Vec<(&[f32; LIVES], Way)> = news.iter().flat_map(|(good, hours)| made.ways(look, t, *good).into_iter().map(move |w| (hours, w))).collect();
+    let ways: Vec<(&[ByYear<f32>; LIVES], Way)> = news.iter().flat_map(|(good, hours)| made.ways(look, t, *good).into_iter().map(move |w| (hours, w))).collect();
     // Of what goes by each way, the part that is about each town, or comes from there.
     let part = |w: &Way, p: &Pair| -> f64 {
         let split = if w.tells.to_all { p.is_told_of } else { p.writes };
@@ -261,14 +261,14 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
         let about = gets_about(look, lives) / mean;
         let mut talk: Vec<f64> = pairs.iter().map(|p| p.meeting() * about).collect();
         for ((hours, _), parts) in ways.iter().zip(&parts) {
-            for (talk, part) in talk.iter_mut().zip(parts) { *talk += hours[l] as f64 * part / hours_of_one; }
+            for (talk, part) in talk.iter_mut().zip(parts) { *talk += hours[l].to_f64().0 * part / hours_of_one; }
         }
         // Attention is one whole.
         let whole = at_home + talk.iter().sum::<f64>();
         for (n, p) in pairs.iter().enumerate() {
             ears[n].share[l] = (talk[n] / whole) as f32;
             ears[n].talk += (heads[l] * talk[n] / whole * at_home) as f32;
-            for (w, (hours, _)) in ways.iter().enumerate() { brings[n][3 + w] += heads[l] * hours[l] as f64 * parts[w][n] / hours_of_one; }
+            for (w, (hours, _)) in ways.iter().enumerate() { brings[n][3 + w] += heads[l] * hours[l].to_f64().0 * parts[w][n] / hours_of_one; }
             // By word of mouth, from whoever comes by.
             let met = p.meeting() * about;
             let mut days = p.way.filter(|_| met > 0.0).map_or(f64::INFINITY, |way| way + look.given(&TOLD_WITHIN) / met);
@@ -278,7 +278,7 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
             for ((hours, w), parts) in ways.iter().zip(&parts) {
                 // The paper has it from others itself: see `from_market_to_market`.
                 if w.tells.to_all && !w.tells.by_wire { continue; }
-                let much = hours[l] as f64 * parts[n];
+                let much = hours[l].to_f64().0 * parts[n];
                 let way = if w.tells.by_wire { 0.0 } else { match p.way { Some(way) => way, None => continue } };
                 if much > 0.0 { read.push((way + w.tells.waits_days, 1.0 - maths::exp(-much / look.given(&HEARS_IT).max(1e-9)), if w.tells.by_wire { By::Wire(w.good) } else { By::Told(w.good) })); }
             }
@@ -297,11 +297,11 @@ fn whom(look: &Look, t: TownId, pairs: &[Pair], made: &Made) -> (HearLine, Vec<V
         ear.by = match most { 0 => By::Road, 1 => By::Trade, 2 => By::Movers, n => { let w = &ways[n - 3].1; if w.tells.by_wire { By::Wire(w.good) } else { By::Told(w.good) } } };
     }
     let beyond = look.given(&BEYOND_THE_DOOR).max(1e-6);
-    let bought: f64 = news.iter().map(|(_, hours)| hours.iter().zip(&heads).map(|(x, h)| *x as f64 * h).sum::<f64>()).sum();
+    let bought: f64 = news.iter().map(|(_, hours)| hours.iter().zip(&heads).map(|(x, h)| x.to_f64().0 * h).sum::<f64>()).sum();
     // The same thing heard twice is no news, so it goes by the root.
     let word = maths::sqrt((beyond + bought) / beyond) as f32;
     let had = look.board.hearing.towns.get(t).and_then(|l| l.wired);
-    let comes = ways.iter().zip(&parts).any(|((hours, w), parts)| w.tells.by_wire && !w.tells.to_all && hours.iter().any(|h| *h > 0.0) && parts.iter().any(|p| *p > 0.0));
+    let comes = ways.iter().zip(&parts).any(|((hours, w), parts)| w.tells.by_wire && !w.tells.to_all && hours.iter().any(|h| h.is_some()) && parts.iter().any(|p| *p > 0.0));
     (HearLine { day: Some(look.day), from: ears, wired: had.or(comes.then_some(look.day)), word, knew: knew(look, t) }, late)
 }
 
@@ -331,13 +331,13 @@ fn from_market_to_market(k: &Knowing, look: &Look, t: TownId, late: &[Vec<f32>],
     }
     let first: Vec<f32> = (0..size).map(|s| all.iter().map(|d| d[s]).fold(f32::INFINITY, f32::min)).collect();
     let news = look.board.living.get(t).map_or(&[][..], |l| &l.news);
-    let papers: Vec<(f64, &[f32; LIVES])> = news
+    let papers: Vec<(f64, &[ByYear<f32>; LIVES])> = news
         .iter()
         .filter(|(good, _)| look.facts.goods[*good].tells.is_some_and(|x| x.to_all && !x.by_wire))
         .map(|(good, hours)| (made.ways(look, t, *good).iter().map(|w| w.share * w.tells.waits_days).sum(), hours))
         .collect();
     let paper = |l: usize| {
-        let of = papers.iter().map(|(waits, hours)| (*waits as f32, (1.0 - maths::exp(-hours[l] as f64 / look.given(&READS_A_PAPER).max(1e-9))) as f32));
+        let of = papers.iter().map(|(waits, hours)| (*waits as f32, (1.0 - maths::exp(-hours[l].to_f64().0 / look.given(&READS_A_PAPER).max(1e-9))) as f32));
         of.max_by(|a, b| a.1.total_cmp(&b.1))
     };
     let market = look.given(&ROUND_THE_TOWN) as f32;

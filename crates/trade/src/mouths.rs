@@ -31,7 +31,6 @@ use std::collections::BinaryHeap;
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Far { pub to: TownId, pub tonne: f32, pub days: f32 }
 
-const WEEKS_IN_MONTH: f64 = 30.0 / 7.0;
 
 impl Common {
     /// Every morning, when it is known what carriers ask: from a seventh of the towns, and from every one that is new, the way to all others.
@@ -80,7 +79,7 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
         // would give six hundred pounds for the valve of a pump made everybody send pumps there, a hundred and fifty of which lay unsold in the shops.
         Some(paid) => {
             let (lacks, had) = (l.lacking_at(l.lacking_here(), paid), l.to_use.max(l.use_usual).to_f64());
-            let share = if lacks > 0.0 { lacks / (lacks + had) } else { 0.0 };
+            let share = if lacks.is_some() { lacks / (lacks + had) } else { 0.0 };
             paid * maths::pow(judging::would_pay(offers, Some(paid))? / paid, share)
         }
         None => judging::would_pay(Some(offers?), pounds(l.short_at))?,
@@ -91,9 +90,9 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
     // What lies there, for how many weeks that is, and when there is more. What stands in shops is sold when it is sold.
     let (lies, until) = match board.off_land(town, good) {
         Some(x) => (x.lies as f64, x.until as f64),
-        None => (l.offered.to_f64() / WEEKS_IN_MONTH + common.crowd(town, good).road, 1.0),
+        None => (l.offered.a_week_b().0 + common.crowd(town, good).road, 1.0),
     };
-    let a_week = l.used.max(l.to_use).max(l.use_usual).to_f64() / WEEKS_IN_MONTH;
+    let a_week = l.used.max(l.to_use).max(l.use_usual).a_week_b().0;
     let over = if lies <= 0.0 { 0.0 } else { (lies / a_week.max(1e-12) - until).max(0.0) };
     let loses = night.givens.get(&cost::WAITING) + calendar::DAYS_IN_YEAR as f64 * night.facts.goods[good].spoils_a_day;
     Some(pays * maths::exp(-(loses * over / WEEKS_IN_YEAR).min(100.0)))

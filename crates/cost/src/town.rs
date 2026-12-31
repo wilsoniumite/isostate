@@ -101,7 +101,7 @@ pub(crate) fn price(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
 }
 
 /// Was a whole one of it sold in the last month ([`crate::a_whole_one`])?
-fn by_the_load(look: &Look, good: GoodId, line: &WareLine) -> bool { line.sold.to_f64() >= crate::a_whole_one(look.facts, look.givens, good) }
+fn by_the_load(look: &Look, good: GoodId, line: &WareLine) -> bool { line.sold.0.to_f64() >= crate::a_whole_one(look.facts, look.givens, good) }
 
 /// The price of a thing of which a whole one was sold here in the last month: that is what it goes for, wherever else it is to be had.
 pub(crate) fn in_earnest(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
@@ -112,7 +112,7 @@ pub(crate) fn in_earnest(look: &Look, town: TownId, good: GoodId) -> Option<f64>
 /// Is what was paid here for an hour of a trade its wage? It is where at least one hand was taken on in the last month, or in the years that people remember.
 pub(crate) fn hired_in_earnest(line: &WareLine, hand: f64) -> bool {
     // Before the first market everybody goes by the plan.
-    line.sold.to_f64() >= hand || line.lately.to_f64() >= hand || line.price.is_some() && line.lately.is_none()
+    line.sold.0.to_f64() >= hand || line.lately.to_f64() >= hand || line.price.is_some() && line.lately.is_none()
 }
 
 /// What an hour of a trade costs whoever wants a hand here, and None where the town itself cannot say.
@@ -125,7 +125,7 @@ pub(crate) fn hired_in_earnest(line: &WareLine, hand: f64) -> bool {
 /// because three thousand boreholes of one summer had paid them forty times what a labourer has.
 pub(crate) fn paid(look: &Look, town: TownId, hand: f64, trade: TradeId) -> Option<f64> {
     let line = line(look, town, look.facts.find.trade_ware[trade])?;
-    let wage = if line.sold.to_f64() >= hand {
+    let wage = if line.sold.0.to_f64() >= hand {
         line.going.or(line.price)
     } else if line.next.is_some() && left_over(line) >= hand {
         line.next
@@ -200,10 +200,10 @@ impl Sheet {
         let farm = ground(GroundKind::Farm).unwrap_or_else(|| {
             // What the fields round the town bring in. Nobody's land costs nothing.
             let middle = look.board.towns.get(town).and_then(|t| look.land.tract_at(t.middle));
-            let rent = middle.and_then(|t| look.board.tracts.get(t)).map_or(0.0, |t| t.rent as f64);
+            let rent = middle.and_then(|t| look.board.tracts.get(t)).map_or(0.0, |t| t.rent.to_f64().0);
             rent.max(0.0) / HECTARE_M2
         });
-        let edge = look.board.towns.get(town).map(|t| t.ground[1].to_f64()).filter(|p| *p > 0.0).unwrap_or(farm);
+        let edge = look.board.towns.get(town).map(|t| t.ground[1].to_f64().0).filter(|p| *p > 0.0).unwrap_or(farm);
         let rents = Ware::GROUNDS.map(|kind| match kind {
             GroundKind::Farm => farm,
             GroundKind::Town | GroundKind::Works => ground(kind).unwrap_or(edge),
@@ -235,9 +235,9 @@ pub(crate) const HECTARE_M2: f64 = 10_000.0;
 /// them again. So much of such a figure is what one market saw.
 pub const ONE_MARKET: f64 = 7.0 / 30.0;
 /// What those want who would have paid the price of the day at the last market and went home without.
-fn in_line(l: &WareLine) -> f64 { l.bare.to_f64() * ONE_MARKET }
+fn in_line(l: &WareLine) -> f64 { l.bare.to_f64().0 * ONE_MARKET }
 /// What was brought to it and found no buyer.
-pub fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).max(0.0) * ONE_MARKET }
+pub fn left_over(l: &WareLine) -> f64 { (l.offered.to_f64() - l.sold.to_f64()).at_least_none().0 * ONE_MARKET }
 /// Would the cheapest of that go for so many pounds? All that can be had at any price counts as offered (`TREATIES.md`, *What a price says, and who sells*), the horse among
 /// it that a carter parts with for ten times what one costs.
 fn goes_for(l: &WareLine, pounds: f64) -> bool { l.next.is_none_or(|p| p.to_f64() <= pounds) }
@@ -258,7 +258,7 @@ impl<'t> Town<'t> {
             packed: &page.packed,
             sheet: page.sheet(look, id),
             waiting: Patience::new(look.given(&WAITING)),
-            year: crate::year_hours(look, id),
+            year: crate::year_hours(look, id).0,
             wares: row(&board.wares, id),
             costs: row(&board.costs, id),
             known: row(&board.known, id),
@@ -483,8 +483,8 @@ impl<'t> Town<'t> {
         if short <= 0.0 { return 0.0; }
         let pace = line.sold.to_f64();
         // Nobody has sold or wanted any for a month, and nobody can say how quickly it would be made.
-        if pace <= 0.0 && !line.bare.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
-        short / pace.max(1.0e-9)
+        if !pace.is_some() && !line.bare.is_some() { return if self.sold_or_made(good) { 0.0 } else { NEVER }; }
+        short / pace.0.max(1.0e-9)
     }
 
     /// The most that lies unsold in another town from which it can be fetched.
@@ -504,7 +504,7 @@ impl<'t> Town<'t> {
     pub fn for_sale(&self, good: GoodId, months: f64, pounds: f64, own: f64) -> [f64; 2] {
         let Some(line) = self.wares.get(self.facts().find.good_ware[good].index()) else { return [0.0; 2] };
         let left = if line.next.is_some() && goes_for(line, pounds) { (left_over(line) - own).max(0.0) } else { 0.0 };
-        [left + months * line.sold.to_f64(), self.left_elsewhere_for(good, pounds)]
+        [left + months * line.sold.to_f64().0, self.left_elsewhere_for(good, pounds)]
     }
 
     fn is_there(&self, good: GoodId) -> bool {

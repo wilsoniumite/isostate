@@ -123,7 +123,7 @@ impl Eve<'_> {
             Ware::Hours(trade) => (WEEK, Terms::Job { trade, hours_a_day: one.much, wage: one.price }),
             Ware::Room(_) => {
                 let Some(Leased::Rooms { street, .. }) = one.ask.what else { return None };
-                (MONTH, Terms::Lease { what: Leased::Rooms { street, rooms: (one.much.0 / ONE) as u32 }, a_month: one.price.of(one.much) })
+                (MONTH, Terms::Lease { what: Leased::Rooms { street, rooms: (one.much.0 / ONE) as u32 }, a_month: ByMonth::of(one.price.of(one.much)) })
             }
             _ => return None,
         };

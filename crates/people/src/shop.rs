@@ -263,7 +263,7 @@ fn weigh(g: &Group, s: &mut Shop, line: &OwnShop) {
     let instead = hours * g.sums.own.hour as f64 + line.fetches as f64 * s.part as f64 * g.temper.patience() / WEEKS;
     // Over a year, and not over some months as at a bench: flax is laid in after the harvest and pigs are killed in November, and whoever judged his shop by the
     // last quarter gave it up in the very weeks in which he had paid for his stuff. Bread for the journeyman and the boy is none for the family.
-    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table as f64 * s.part as f64 / WEEKS, WEEKS);
+    Group::glide(&mut s.brings, came.to_f64() - put.to_f64() - line.table.to_f64().0 * s.part as f64 / WEEKS, WEEKS);
     Group::glide(&mut s.instead, instead, WEEKS);
 }
 
@@ -351,7 +351,7 @@ impl crate::People {
             let own = line.own;
             // What an hour in it has left in the last year to those who work there without a wage. Not beside the hours of this week: in one without leather nobody
             // sits there, and the worst shop would look like a gold mine.
-            let an_hour = if own.gave > 0.0 { own.leaves as f64 / own.gave as f64 } else { 0.0 };
+            let an_hour = if own.gave.is_some() { own.leaves.to_f64() / own.gave.to_f64() } else { 0.0 };
             let old = self.group(h.from).map_or(0, |g| g.kind.born);
             let price = own.fetches as f64 / own.shops.max(1.0) as f64 * h.shops as f64;
             let year = crate::town::year_of(look.day);

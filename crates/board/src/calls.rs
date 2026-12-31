@@ -35,7 +35,7 @@ pub enum Call {
     /// has it is paid so much rent a year by the farms there. Each group of the town decides for
     /// itself. Whoever buys pays into `purse` and says so with [`Call::GroundSold`] on the same day;
     /// what nobody wants stays with `by`.
-    GroundForSale { by: Party, purse: PurseId, town: TownId, m2: i64, coin: Coin, a_year: Coin, until: Day, why: Said },
+    GroundForSale { by: Party, purse: PurseId, town: TownId, m2: i64, coin: Coin, a_year: ByYear<Coin>, until: Day, why: Said },
     /// So much of it has been bought and paid for. `fields` writes the rent in the new owner's name.
     GroundSold { by: Party, to: Party, to_purse: PurseId, town: TownId, m2: i64, coin: Coin },
     /// A lender whose loan stood on farmland and was not paid has the land for so much of the debt.
@@ -114,8 +114,8 @@ pub enum Call {
     /// ([`crate::HouseLine`]).
     HouseBought { by: GroupId, street: StreetId, row: land::Row, count: u32 },
     /// Families with idle hands mean to clear free ground and live from it: as much as so many
-    /// hours a year can keep. `fields` finds the place, in the country round this town.
-    Claim { by: GroupId, town: TownId, hours: f32 },
+    /// hours can keep. `fields` finds the place, in the country round this town.
+    Claim { by: GroupId, town: TownId, hours: ByYear<f32> },
 
     /// Those of a group who have a small shop of their own will be in it for so many hours of each working day until they say something
     /// else, hours of somebody who knows the trade; and for less than so many pounds they would sooner do something else in an hour.
@@ -178,7 +178,7 @@ pub struct Plan {
     /// What it was reckoned to cost, all of it, and what it should bring in a year when
     /// it runs. Both by the asker's own lights; the lender reads them.
     pub cost: Coin,
-    pub a_year: Coin,
+    pub a_year: ByYear<Coin>,
     /// What the asker puts up. The rest is to be borrowed.
     pub own: Coin,
     pub why: Said,

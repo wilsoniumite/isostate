@@ -61,7 +61,7 @@ impl Net {
             streets: self.streets.clone(),
             reach: self.reach,
             homes: self.homes,
-            charge: self.charge,
+            charge: ByYear::of(self.charge),
         }
     }
 }
@@ -198,7 +198,7 @@ fn next(fronts: &[Front], Tree { lain, order, hangs }: &Tree, most_m: f64, worth
 /// whoever brings the thing to half of the town; so it is the least at which that many streets
 /// pay, and if it never comes to that many, whatever leaves the owner most.
 fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m: f64, metre: &Metre, everybody: f64) -> Option<(Wave, f64, f64)> {
-    let income: f64 = look.board.groups_in(town).map(|(_, g)| g.income.iter().map(|i| *i as f64).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
+    let income: f64 = look.board.groups_in(town).map(|(_, g)| g.income.iter().map(|i| i.to_f64().0).sum::<f64>() * (g.women + g.men + g.children) as f64).sum();
     let half = fronts.iter().filter(|f| !f.lane).map(|f| f.homes).sum::<f64>() / 2.0;
     let guess = look.given(&given::NET_JOIN);
     let tree = tree(fronts, &[], gate);
@@ -207,7 +207,7 @@ fn first_charge(look: &Look, town: TownId, fronts: &[Front], gate: Spot, most_m:
     let mut best: Option<(f64, (Wave, f64, f64))> = None;
     let mut charge = metre.asks * 5.0;
     for _ in 0..STEPS {
-        let joins = guess * cost::would_join(look, income / everybody, charge);
+        let joins = guess * cost::would_join(look, ByYear::of(income / everybody), ByYear::of(charge));
         if let Some(w) = next(fronts, &tree, most_m, Worth { metre: metre.costs, home: joins * charge }) {
             if w.homes >= half { return Some((w, joins, charge)); }
             let leaves = w.homes * joins * charge - w.metres * metre.costs;
@@ -331,9 +331,9 @@ impl Building {
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return };
         // A works that cannot fill the pipes it has lays no more of them.
         let ware = |g: &GoodId| prices::line(look, town, look.facts.find.good_ware[*g]);
-        let (sold, short) = goods.iter().filter_map(ware).fold((0.0, 0.0), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.unmet.to_f64()));
+        let (sold, short) = goods.iter().filter_map(ware).fold((ByMonth::NONE, ByMonth::NONE), |s, w| (s.0 + w.sold.to_f64(), s.1 + w.unmet.to_f64()));
         let lain = there.map(|i| &self.nets[i]).filter(|n| n.metres > 0.0);
-        if lain.is_some() && sold > 0.0 && short > sold * look.given(&given::NET_SHORT) { return; }
+        if lain.is_some() && sold.is_some() && short > sold * look.given(&given::NET_SHORT) { return; }
         let Some(metre) = metre_a_year(look, town, build, owner) else { return };
         // As far as the owner's purse and a lender go.
         let own = look.books.can_pay(purse).to_f64() * look.given(&given::NET_PUTS);
@@ -379,7 +379,7 @@ impl Building {
             what: ProjectWhat::Net { build, km: (wave.metres / 1000.0) as f32, streets: wave.streets },
             plot: None,
             cost: Coin::from_f64(cost),
-            a_year: Coin::from_f64(brings),
+            a_year: ByYear::of(brings).kept(),
             own: Coin::from_f64(own.min(cost)),
             why,
         };
@@ -519,7 +519,7 @@ fn metre_a_year(look: &Look, town: TownId, build: BuildId, owner: Party) -> Opti
     // A gang digs a hundred metres and not one.
     const STRETCH_M: f64 = 100.0;
     let bill = cost::build_by(look, town, build, STRETCH_M, cost::patience_of(look, owner))?;
-    let (coin, keeps) = (bill.coin / STRETCH_M, bill.upkeep / STRETCH_M);
+    let (coin, keeps) = (bill.coin / STRETCH_M, bill.upkeep.0 / STRETCH_M);
     let waits = by_waiting(look, build, owner);
     (coin > 0.0).then(|| Metre { coin, keeps, costs: coin * waits + keeps, asks: (coin * waits + keeps) * (1.0 + look.given(&given::NET_GAINS)) })
 }

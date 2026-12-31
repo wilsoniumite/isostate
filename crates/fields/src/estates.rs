@@ -96,9 +96,9 @@ fn who_sells(look: &Look, town: TownId, tf: &TownFarm, leases: &[Lease]) -> Opti
     let poor = |l: &Lease| -> Option<f64> {
         let Party::Group(g) = l.to else { return None };
         let g = look.board.groups.get(g).filter(|g| g.gone.is_none())?;
-        let a_year = (g.income.iter().sum::<f32>() * (g.women + g.men + g.children) as f32) as f64;
-        let months = g.coin.to_f64() / a_year.max(1e-6) * 12.0;
-        (a_year > 0.0 && months < look.given(&SELLS_BELOW_MONTHS)).then_some(months)
+        let a_year = (g.income.iter().copied().sum::<ByYear<f32>>() * (g.women + g.men + g.children) as f32).to_f64();
+        let months = g.coin.to_f64() / a_year.0.max(1e-6) * 12.0;
+        (a_year.is_some() && months < look.given(&SELLS_BELOW_MONTHS)).then_some(months)
     };
     let (l, _) = leases.iter().filter_map(|l| Some((l, poor(l)?))).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.id.cmp(&b.0.id)))?;
     let m2 = (l.m2 as f64 * look.given(&SELLS_AT_ONCE)).max(SMALLEST_M2.min(l.m2 as f64));
@@ -129,7 +129,7 @@ pub(crate) fn month(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
     let coin = Coin::from_f64(price * m2 as f64);
     if coin.is_none() { return; }
     tf.sale = Some(Sale { by, why, m2, left: m2, since: look.day });
-    let a_year = Coin::from_f64(tf.land_rent as f64 / 10_000.0 * m2 as f64);
+    let a_year = ByYear::of(tf.land_rent as f64 / 10_000.0 * m2 as f64).kept();
     out.call(Call::GroundForSale { by, purse, town, m2, coin, a_year, until: look.day + 21, why: Said::new(why.word()).with(Arg::Town(town)) });
 }
 
@@ -243,7 +243,7 @@ impl TownFarm {
 }
 
 /// What a lease comes to for so many square metres at the rent of today.
-pub(crate) fn terms(tract: TractId, m2: i64, a_m2: f64) -> Terms { Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: Coin::from_f64(a_m2 * m2 as f64 / 12.0) } }
+pub(crate) fn terms(tract: TractId, m2: i64, a_m2: f64) -> Terms { Terms::Lease { what: Leased::Farm { tract, m2 }, a_month: ByYear::of(a_m2 * m2 as f64).a_month().kept() } }
 
 /// Ends a deal of the farms.
 pub(crate) fn ends(who: Party, deal: DealId, out: &mut Tray) { out.book(who, TAG_DEAL, BookAct::End { deal }); }

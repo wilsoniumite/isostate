@@ -39,7 +39,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         let line = &mut *line.now;
         line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { !matches!(w.state, WorksState::Gone | WorksState::Homes) as u32 };
         line.makes.clear();
-        line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: (l.makes(facts) * WEEKS_IN_MONTH) as f32, sent: w.sent, skill: w.skill_of(l) as f32 }));
+        line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: ByWeek::of(l.makes(facts)).a_twelfth().kept(), sent: w.sent, skill: w.skill_of(l) as f32 }));
         // The plant that most of it is made in gives the place its look.
         let main = w.lines.iter().filter(|l| l.cold.is_none()).max_by(|a, b| a.paid.total_cmp(&b.paid)).or(w.lines.first());
         line.plant = main.map(|l| l.build);
@@ -59,7 +59,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         line.dug_t = w.lode.map_or(0.0, |l| l.dug_t);
         line.hole_m3 = w.lode.map_or(0.0, |l| if l.open { l.hole_m3 as f32 } else { 0.0 });
         line.tip_m3 = w.lode.map_or(0.0, |l| l.tip_m3 as f32);
-        line.earns = w.accounts.earns() as f32;
+        line.earns = ByYear::of(w.accounts.earns()).kept();
         line.broke = w.broke;
         line.own = w.told_own;
     }
@@ -94,7 +94,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
             coin: f.purse.map_or(Coin::NONE, |p| night.books.can_pay(p)),
             owes: Coin::from_f64(f.owes),
             worth: Coin::from_f64(f.worth),
-            earned: Coin::from_f64(f.earned),
+            earned: ByYear::of(f.earned).kept(),
             owners: f.owners.clone(),
         });
         let line = FirmLine {

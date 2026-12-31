@@ -118,8 +118,8 @@ fn can_spare(look: &Look, who: Party) -> Option<(PurseId, Coin)> {
             // The board says it by the head.
             let g = look.board.groups.get(g)?;
             let heads = (g.women + g.men + g.children) as f64;
-            let a_year = g.income.iter().map(|i| *i as f64).sum::<f64>() * heads;
-            has - Coin::from_f64(a_year * look.given(&given::LEFT_TO_LIVE) / 12.0)
+            let a_year = g.income.iter().map(|i| i.to_f64()).sum::<ByYear<f64>>() * heads;
+            has - Coin::from_f64((a_year * look.given(&given::LEFT_TO_LIVE)).a_month().0)
         }
         Party::Bank(b) => look.board.banks.get(b).map_or(Coin::NONE, |b| b.own).min(look.books.coin(purse)),
         _ => has,

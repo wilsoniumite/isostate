@@ -55,7 +55,7 @@ pub fn keeps(w: &Workplace, look: &Look) -> Option<(TradeId, f64)> {
         // It is some years until that has been learnt, and the pay begins today.
         * maths::discount(w.mind.patience, look.given(&LEARN_YEARS));
     let reached = reached(w, look);
-    let pay = cost::wage(look, w.town, trade) * cost::year_hours(look, w.town);
+    let pay = cost::wage(look, w.town, trade) * cost::year_hours(look, w.town).0;
     if saves <= 0.0 || reached <= 0.0 || pay <= 0.0 { return None; }
     // With `n` of them it has n / (n + reached) of the saving: the last one just pays for himself.
     let n = maths::sqrt(saves * reached / pay) - reached;

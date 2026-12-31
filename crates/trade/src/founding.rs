@@ -512,13 +512,13 @@ impl House {
     /// Has it stood long enough to be asked what it lives on?
     pub fn is_tried(&self, look: &Look) -> bool { look.day.years_since(self.since) >= look.given(&TRIED_YEARS) }
     /// Pounds a year without which it is given up where others deal in the same.
-    pub fn has_to_gain(&self, look: &Look, common: &Common) -> f64 { wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()) * look.given(&LIVES_ON) }
+    pub fn has_to_gain(&self, look: &Look, common: &Common) -> f64 { wage(look, common, self.home(), common.labourer) * cost::year_hours(look, self.home()).0 * look.given(&LIVES_ON) }
 
     /// Once a year, each on its own day: does everything it does still belong together, and
     /// does it live by it?
     pub fn stock_taking(&self, look: &Look, common: &Common, out: &mut Out) {
         // What feeds one family for a year at common work.
-        let living = |town: TownId| wage(look, common, town, common.labourer) * cost::year_hours(look, town);
+        let living = |town: TownId| wage(look, common, town, common.labourer) * cost::year_hours(look, town).0;
         // What he adds to all that his shelves mean to sell is a hope. An empty shelf goes on meaning to sell what it cannot get, and
         // houses with four pounds in the purse and nothing in the store thought for fifteen years that they brought in the living of thirty families. What
         // has come in stands in the books ([`House::reckon`]), and each shelf has its part of that.

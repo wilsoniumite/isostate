@@ -568,7 +568,7 @@ impl People {
                 let mut new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
                 match &mut new.terms {
                     Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if part < 1.0 => {
-                        (*m2, *a_month) = ((*m2 as f64 * part as f64) as i64, a_month.share(part as f64));
+                        (*m2, *a_month) = ((*m2 as f64 * part as f64) as i64, ByMonth::of(a_month.0.share(part as f64)));
                         if *m2 <= 0 { continue; }
                         tray.book(Party::Group(w.from), TAG_PASS, BookAct::Fields { deal: id, m2: -*m2, a_month: -*a_month, until: None });
                     }

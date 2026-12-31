@@ -18,27 +18,27 @@ pub(super) const LIST: &[Measure] = &[
     // Gained or lost in a year, beside all who live there. This and the counts after it are those
     // of the last 365 days, head by head, and not the pace of one month: a year's page says how
     // many were born in the year.
-    Measure::new("growth", Unit::ShareAYear, Towns, Scale::Sides, Last, WeighedBy("all_people"), |s, put| {
+    Measure::passes("growth", Unit::Share, Towns, Scale::Sides, Last, WeighedBy("all_people"), |s, put| {
         let all = sum_groups(s, |g| heads(g));
         living(s, put, |t, l| {
             let people = all[t.index()];
             let [born, died, came, left, from_sea, ..] = l.in_a_year;
-            (people > 0.0).then(|| (born + came + from_sea - died - left) as f64 / people)
+            (people > 0.0).then(|| (born + came + from_sea - died - left).to_f64() / people)
         });
     }),
-    Measure::new("births", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[0] as f64))),
-    Measure::new("deaths", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[1] as f64))),
+    Measure::passes("births", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[0].to_f64()))),
+    Measure::passes("deaths", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[1].to_f64()))),
     // People who move from town to town, and those who come by sea.
-    Measure::new("arrivals", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[2] as f64))),
-    Measure::new("departures", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[3] as f64))),
-    Measure::new("settlers", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[4] as f64))),
+    Measure::passes("arrivals", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[2].to_f64()))),
+    Measure::passes("departures", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[3].to_f64()))),
+    Measure::passes("settlers", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[4].to_f64()))),
     // Those among the departures who left the region by ship for want of a living.
-    Measure::new("emigrants", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[5] as f64))),
+    Measure::passes("emigrants", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[5].to_f64()))),
     // Among those who came: back to the town they or their parents had left, and hungry and on foot.
-    Measure::new("came_home", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[6] as f64))),
-    Measure::new("by_road", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[7] as f64))),
+    Measure::passes("came_home", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[6].to_f64()))),
+    Measure::passes("by_road", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[7].to_f64()))),
     // Couples who set up a home.
-    Measure::new("weddings", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[8] as f64))),
+    Measure::passes("weddings", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| Some(l.in_a_year[8].to_f64()))),
     // Of the women from twenty to forty-five, those who live with a man, and the age at which they
     // set up a home with him. Children to a woman if every year were like the last.
     Measure::new("couples", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.homes.wed))),
@@ -47,9 +47,9 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("families_planned", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.homes.plans as f64))).nought(),
     // What people died of in the last year: want of food, what goes about, and the town itself with
     // its crowds, its water and its smoke.
-    Measure::new("died_hungry", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["thin", "hunger", "cold"]))),
-    Measure::new("died_of_fever", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["fever"]))),
-    Measure::new("died_of_town", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["crowd", "water", "smoke"]))),
+    Measure::passes("died_hungry", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["thin", "hunger", "cold"]))),
+    Measure::passes("died_of_fever", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["fever"]))),
+    Measure::passes("died_of_town", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| living(s, put, |_, l| died_of(l, &["crowd", "water", "smoke"]))),
     // Under fifteen, and sixty-five or more.
     Measure::new("children", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 0, 3))),
     Measure::new("old", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| ages(l, 13, 20))),
@@ -57,7 +57,7 @@ pub(super) const LIST: &[Measure] = &[
     // What a labourer's day buys.
     Measure::new("real_wage", Unit::Ratio, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.real_wage))),
     // The year of work: its hours, and what its days are.
-    Measure::new("work_hours", Unit::Hours, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.works.all() as f32))),
+    Measure::passes("work_hours", Unit::Hours, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| Some(l.works.all()).filter(|h| h.is_some()))),
     Measure::new("worked_days", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| some(l.works.days() as f32))),
     Measure::new("holy_days", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.church as f64))),
     Measure::new("mondays_off", Unit::Count, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| living(s, put, |_, l| (l.works.hours > 0.0).then_some(l.works.mondays as f64))),
@@ -116,7 +116,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     // ------------------------------------------------------------ groups
     // Pounds a head a year, everything counted.
-    Measure::new("income", Unit::PoundsAYear, Groups, Scale::Ratio, Mean, WeighedBy("group_people"), |s, put| groups(s, put, |g| Some(g.income.iter().map(|x| *x as f64).sum()))),
+    Measure::passes("income", Unit::Pounds, Groups, Scale::Ratio, Mean, WeighedBy("group_people"), |s, put| groups(s, put, |g| Some(g.income.iter().map(|x| x.to_f64()).sum::<ByYear<f64>>()))),
     Measure::new("group_people", Unit::Count, Groups, Scale::Ratio, Last, Add, |s, put| groups(s, put, |g| Some(heads(g)))).grain(Fine),
     // Coin in the purse and at the bank.
     Measure::new("group_coin", Unit::Pounds, Groups, Scale::Ratio, Last, Add, |s, put| groups(s, put, |g| Some(g.coin.to_f64()))),
@@ -130,19 +130,19 @@ pub(super) const LIST: &[Measure] = &[
     })
     .grain(Steps(0.05)),
     // Pounds a head a year, by where they came from.
-    Measure::new("income_wages", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 0)),
-    Measure::new("income_business", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 1)),
-    Measure::new("income_rent", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 2)),
-    Measure::new("income_shares", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 3)),
+    Measure::passes("income_wages", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 0)),
+    Measure::passes("income_business", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 1)),
+    Measure::passes("income_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 2)),
+    Measure::passes("income_shares", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| from(s, put, 3)),
     // Pensions, relief and what kin give, without everybody's part of the rent of the ground where a law shares that out: a lord gets as much of it as a
     // widow, so it is a line of its own and the same for each head everywhere.
-    Measure::new("income_relief", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+    Measure::passes("income_relief", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
         let shared = dividend(s);
-        from(s, &mut |at, v| put(at, (v - shared).max(0.0)), 4);
+        from(s, &mut |at, v| put(at, (v - shared).at_least_none()), 4);
     }),
-    Measure::new("income_dividend", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
+    Measure::passes("income_dividend", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("all_people"), |s, put| {
         let shared = dividend(s);
-        if shared > 0.0 { towns(s, put, |_, _| Some(f64::from(shared))); }
+        if shared.is_some() { towns(s, put, |_, _| Some(shared.to_f64())); }
     })
     .nought(),
     // ------------------------------------------------------------ by what they live on
@@ -156,16 +156,16 @@ pub(super) const LIST: &[Measure] = &[
         }, |g| (heads(g), 0.0));
     })
     .two("living_people", "all_people", of_all),
-    Measure::new("living_income", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, WeighedBy("living_people"), |s, put| {
-        kinds(s, put, |g| (g.income.iter().map(|x| *x as f64).sum::<f64>() * heads(g), heads(g)));
+    Measure::passes("living_income", Unit::Pounds, Livings, Scale::Ratio, Mean, WeighedBy("living_people"), |s, put| {
+        kinds(s, put, |g| (g.income.iter().map(|x| x.to_f64()).sum::<ByYear<f64>>() * heads(g), heads(g)));
     }),
     Measure::new("living_coin", Unit::Pounds, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (g.coin.to_f64(), 0.0))).nought(),
     // What each kind of living pays in taxes and gets back as relief and pensions, over the
     // whole region: the board does not say it by town.
-    Measure::new("living_pays", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
+    Measure::passes("living_pays", Unit::Pounds, Livings, Scale::Ratio, Mean, Add, |s, put| {
         public(s, put, |l| matches!(l.to, Who::State | Who::Councils) && l.why == Why::Tax, |l| l.from);
     }),
-    Measure::new("living_gets", Unit::PoundsAYear, Livings, Scale::Ratio, Mean, Add, |s, put| {
+    Measure::passes("living_gets", Unit::Pounds, Livings, Scale::Ratio, Mean, Add, |s, put| {
         public(s, put, |l| matches!(l.why, Why::Relief | Why::Dividend | Why::Pension), |l| l.to);
     }),
 ];
@@ -178,8 +178,8 @@ fn alive(s: &Sight) -> impl Iterator<Item = (GroupId, &GroupLine)> + '_ {
     s.board.groups_alive().filter(|(_, g)| g.women + g.men + g.children > 0)
 }
 
-fn groups(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> Option<f64>) {
-    for (id, g) in alive(s) { if let Some(v) = of(g) { put(At::Group(id), v as f32); } }
+fn groups<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(&GroupLine) -> Option<T>) {
+    for (id, g) in alive(s) { if let Some(v) = of(g) { put(At::Group(id), v.told()); } }
 }
 
 /// Added up over the groups of each town, one place for every town.
@@ -190,31 +190,31 @@ fn sum_groups(s: &Sight, of: impl Fn(&GroupLine) -> f64) -> Vec<f64> {
 }
 
 /// Pounds a head from one of the five sources, over all who live in a town and round it.
-fn from(s: &Sight, put: Put, source: usize) {
-    let mut sums = vec![(0.0, 0.0); s.board.towns.len()];
+fn from(s: &Sight, put: Put<ByYear<f32>>, source: usize) {
+    let mut sums = vec![(ByYear::NONE, 0.0); s.board.towns.len()];
     for (_, g) in alive(s) {
         if let Some(sum) = sums.get_mut(g.town.index()) {
-            sum.0 += g.income[source] as f64 * heads(g);
+            sum.0 += g.income[source].to_f64() * heads(g);
             sum.1 += heads(g);
         }
     }
     mean_by_town(s, put, &sums);
 }
 
-/// Pounds a year that everybody has got as his part of the rent of the ground.
-fn dividend(s: &Sight) -> f32 {
-    let coin: f64 = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
+/// Pounds that everybody has got as his part of the rent of the ground.
+fn dividend(s: &Sight) -> ByYear<f32> {
+    let coin: ByMonth<f64> = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
     let all: f64 = alive(s).map(|(_, g)| heads(g)).sum();
-    if all > 0.0 { (coin * MONTHS_A_YEAR / all) as f32 } else { 0.0 }
+    if all > 0.0 { (coin.a_year_b() / all).kept() } else { ByYear::NONE }
 }
 
-fn living(s: &Sight, put: Put, of: impl Fn(TownId, &LivingLine) -> Option<f64>) {
+fn living<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(TownId, &LivingLine) -> Option<T>) {
     towns(s, put, |t, _| s.board.living.get(t).and_then(|l| of(t, l)));
 }
 
 /// The share of people between two of the twenty steps of five years.
 /// How many died of some of [`board::DIES_OF`] in the last year.
-fn died_of(l: &LivingLine, of: &[&str]) -> Option<f64> { Some(board::DIES_OF.iter().zip(l.dead_of).filter(|(d, _)| of.contains(d)).map(|(_, n)| n as f64).sum()) }
+fn died_of(l: &LivingLine, of: &[&str]) -> Option<ByYear<f64>> { Some(board::DIES_OF.iter().zip(l.dead_of).filter(|(d, _)| of.contains(d)).map(|(_, n)| n.to_f64()).sum()) }
 
 fn ages(l: &LivingLine, from: usize, to: usize) -> Option<f64> {
     let of = |steps: &[[u32; 2]]| steps.iter().map(|n| (n[0] + n[1]) as f64).sum::<f64>();
@@ -231,25 +231,25 @@ fn idle(looking: Option<f32>, at_work: Option<f32>) -> Option<f32> {
 
 /// Sums over the groups of a town that live on the same: `of` gives an amount and what it
 /// is to be divided by, or nought if it is a sum.
-fn kinds(s: &Sight, put: Put, of: impl Fn(&GroupLine) -> (f64, f64)) {
+fn kinds<T: Told>(s: &Sight, put: Put<T::Kept>, of: impl Fn(&GroupLine) -> (T, f64)) {
     const KINDS: usize = board::LIVINGS.len();
-    let mut sums = vec![(0.0, 0.0, false); s.board.towns.len() * KINDS];
+    let mut sums = vec![(T::default(), 0.0, false); s.board.towns.len() * KINDS];
     for (_, g) in alive(s) {
         let Some(sum) = sums.get_mut(g.town.index() * KINDS + g.lives_on as usize) else { continue };
         let (v, by) = of(g);
         *sum = (sum.0 + v, sum.1 + by, true);
     }
     for (i, (v, by, _)) in sums.into_iter().enumerate().filter(|x| x.1.2) {
-        put(At::Living(TownId::new(i / KINDS), (i % KINDS) as u8), (if by > 0.0 { v / by } else { v }) as f32);
+        put(At::Living(TownId::new(i / KINDS), (i % KINDS) as u8), (if by > 0.0 { v / by } else { v }).told());
     }
 }
 
-fn public(s: &Sight, put: Put, counts: impl Fn(&board::PaidLine) -> bool, whose: impl Fn(&board::PaidLine) -> Who) {
-    let mut sums = [0.0f64; board::LIVINGS.len()];
+fn public(s: &Sight, put: Put<ByYear<f32>>, counts: impl Fn(&board::PaidLine) -> bool, whose: impl Fn(&board::PaidLine) -> Who) {
+    let mut sums = [ByYear::NONE; board::LIVINGS.len()];
     for l in s.board.paid.iter().filter(|l| counts(l)) {
-        if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.to_f64() * MONTHS_A_YEAR; }
+        if let Who::People(k) = whose(l) { sums[k as usize] += l.coin.a_year_b(); }
     }
     for k in board::LIVINGS {
-        put(At::Living(WHOLE, k as u8), sums[k as usize] as f32);
+        put(At::Living(WHOLE, k as u8), sums[k as usize].kept());
     }
 }

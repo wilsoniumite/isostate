@@ -361,7 +361,7 @@ impl Building {
         let home = leg.towns[0];
         begin::choose_bridges(look, home, &mut leg.line);
         let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
-        let plan = Plan { for_whom: owner, purse: PurseId(0), town: home, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(leg.a_year), own: Coin::NONE, why };
+        let plan = Plan { for_whom: owner, purse: PurseId(0), town: home, what, plot: None, cost: Coin::NONE, a_year: ByYear::of(leg.a_year).kept(), own: Coin::NONE, why };
         let id = self.new_id();
         let key = begin::key_of_plan(look, &plan).and(id.0 as u64);
         let also: Vec<Also> = leg.also;

@@ -341,20 +341,20 @@ fn catches_the_eye(eye: &Eye, home: &Place, knows: &[GoodId]) -> Vec<GoodId> {
             let hopes = eye.hopes(good);
             let gain = |town: TownId, way: f64| {
                 let w = heard_line(look, home.town, town, good);
-                let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return 0.0 };
+                let Some(cost) = own_cost.or(w.slow.map(Price::to_f64)) else { return ByMonth::NONE };
                 // What was lacking at a penny is not lacking at a pound: that part of it which would still be bought (treaty 142).
-                let Some(price) = w.price.and(w.going).or(w.price).map(Price::to_f64).or_else(|| w.would_pay()) else { return 0.0 };
+                let Some(price) = w.price.and(w.going).or(w.price).map(Price::to_f64).or_else(|| w.would_pay()) else { return ByMonth::NONE };
                 (price * hopes - way - cost).max(0.0) * (w.sold.to_f64() + lacking(look, &w, good) * w.would_buy(price))
             };
             let mut coin = gain(home.town, 0.0);
             if let Some(other) = other
                 && g.travels != facts::Travels::Never
-                && coin <= 0.0
+                && !coin.is_some()
             {
-                coin = cost::carriage(look, home.town, other, good).map_or(0.0, |way| gain(other, way)) * 0.5;
+                coin = cost::carriage(look, home.town, other, good).map_or(ByMonth::NONE, |way| gain(other, way)) * 0.5;
             }
             let near = if knows.contains(&good) { 3.0 } else { 1.0 };
-            maths::sqrt(coin) * near
+            maths::sqrt(coin.0) * near
         })
         .collect();
     let mut out = Vec::with_capacity(few);
@@ -432,14 +432,14 @@ fn first_look(eye: &Eye, place: Place, buyers: Buyers, good: GoodId, out: &mut V
     for (recipe, build) in ways {
         let r = &look.facts.recipes[recipe];
         let b = &look.facts.builds[build];
-        let room = buyers.room(best * 0.9).max(0.0) * 12.0;
-        let size = (room / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
+        let room = buyers.room(best * 0.9).at_least_none().a_year();
+        let size = (room.0 / (r.runs_a_year * r.makes[0].1)).clamp(b.sizes[0].max(1e-6), b.sizes[1].max(b.sizes[0]).max(1e-6));
         let Some(run) = run_but(look, &eye.unheard, place.town, recipe, size, r.runs_a_year * size * look.given(&USE), eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]) else {
             unmade::note(look, place.town, good, Some(recipe), "stuff or plant not to be had", [0.0; 2]);
             continue;
         };
         let each = run.each + place.cart * load_each(look, place.town, place.at, recipe) - saves(eye, place.town, recipe, &run);
-        let gain = (best - each) * room.min(r.runs_a_year * r.makes[0].1 * size);
+        let gain = (best - each) * room.0.min(r.runs_a_year * r.makes[0].1 * size);
         if gain > 0.0 { out.push((gain, place.clone(), buyers.clone(), recipe, build)); } else { unmade::note(look, place.town, good, Some(recipe), if best <= each { "costs more than it fetches" } else { "others make enough" }, [each, best]); }
     }
 }
@@ -467,8 +467,8 @@ pub struct Gap {
     pub price: f64,
     pub today: f64,
     pub earnest: f64,
-    /// Measures of it that are bought in a month.
-    pub month: f64,
+    /// Measures of it that are bought.
+    pub month: ByMonth<f64>,
 }
 
 /// Every such gap that somebody in a town could see, by the page of costs. It costs nothing to look.
@@ -493,7 +493,7 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
     let made = |g: GoodId| facts.find.made_by[g].iter().any(|r| facts.recipes[*r].main() == g && plant_for(look, town, *r).is_some());
     let (wants, each, _) = r.takes.iter().copied().chain(heat).filter_map(cheaper).filter(|x| x.2 > 0.0 && made(x.0)).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0)))?;
     let month = w.sold.to_f64() + lacking(look, &w, good) * w.would_buy(price);
-    (month > 0.0).then_some(Gap { makes: good, recipe, wants, each, price, today, earnest, month })
+    month.is_some().then_some(Gap { makes: good, recipe, wants, each, price, today, earnest, month })
 }
 
 /// What somebody comes to who does not take the prices of today as given: he picks one of the gaps of his town and thinks of both ends of it.
@@ -502,7 +502,7 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
 fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
     let look = eye.look;
     let gaps = gaps(look, home.town);
-    let weights: Vec<f64> = gaps.iter().map(|g| maths::sqrt((g.price - g.earnest) * g.month)).collect();
+    let weights: Vec<f64> = gaps.iter().map(|g| maths::sqrt((g.price - g.earnest) * g.month.0)).collect();
     let Some(gap) = eye.luck.why("which gap").pick(&weights).map(|n| gaps[n]) else { return Vec::new() };
     let mut out = Vec::new();
     let one = |eye: &Eye, place: &Place, buyers: &Buyers, good: GoodId, out: &mut Vec<Prospect>| {

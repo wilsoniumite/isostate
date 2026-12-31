@@ -89,7 +89,7 @@ fn dear(world: &World, food: &[f64]) -> Option<f64> {
             let line = &world.board().wares[(town, world.facts().ware(facts::Ware::Good(good)))];
             let (Some(now), Some(slow)) = (line.price, line.slow) else { continue };
             if now.0 <= 0 || slow.0 <= 0 { continue; }
-            let much = line.sold.to_f64() * slow.to_f64();
+            let much = line.sold.to_f64().0 * slow.to_f64();
             sum += much * (now.to_f64() / slow.to_f64()).ln();
             sold += much;
         }

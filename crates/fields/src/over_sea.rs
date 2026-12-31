@@ -88,7 +88,7 @@ pub(crate) fn crossings(f: &mut Fields, look: &Look, by: GroupId, town: TownId) 
     let each = look.books.purse_at(Party::Group(by), town).map_or(0.0, |p| look.books.can_pay(p).to_f64()) / heads;
     let wage = f.towns.get(town.index()).map(|t| t.wage as f64).filter(|w| *w > 0.0).unwrap_or(look.given(&cost::given::FIRST_WAGE));
     let hour = cost::travel_hour(look, wage);
-    let a_year = wage * cost::year_hours(look, town);
+    let a_year = wage * cost::year_hours(look, town).0;
     for c in out.iter_mut().filter(|c| c.km.is_finite()) {
         c.fare = c.km as f64 * rate.person(hour) + rate.hours_load * hour;
         // Families of one group differ: where the mean could just pay, half of them can.
@@ -111,7 +111,7 @@ pub(crate) fn to<'a>(f: &Fields, over: &'a [Crossing], tract: usize) -> Option<(
 pub(crate) fn sail(look: &Look, c: &Crossing, by: GroupId, town: TownId, hours: f64, tray: &mut Tray) {
     let Some(g) = look.board.groups.get(by) else { return };
     let grown = (g.women + g.men).max(1) as f64;
-    let heads = (g.women + g.men + g.children) as f64 * (hours / (grown * cost::year_hours(look, town))).min(1.0);
+    let heads = (g.women + g.men + g.children) as f64 * (hours / (grown * cost::year_hours(look, town).0)).min(1.0);
     let (from, to) = (look.books.purse_at(Party::Group(by), town), look.board.carters.get(town).and_then(|c| c.purse));
     // Where nobody carries for others they go in a boat of their own.
     let (Some(from), Some(to)) = (from, to) else { return };

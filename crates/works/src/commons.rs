@@ -89,7 +89,7 @@ pub fn owner(look: &Look, at: Spot) -> Party {
 /// Pounds a year for a square metre at a spot: what the town asks in its middle, less and less towards its edge, and beyond that what its edge costs.
 fn rent_at(look: &Look, town: TownId, at: Spot) -> f64 {
     let Some(t) = look.board.towns.get(town) else { return 0.0 };
-    let [middle, edge] = t.ground.map(|p| p.to_f64().max(1.0e-9));
+    let [middle, edge] = t.ground.map(|p| p.to_f64().0.max(1.0e-9));
     let far = t.middle.far(at) / maths::sqrt(t.built_m2.max(1) as f64 / maths::PI);
     if middle <= edge { edge } else { middle * maths::pow(edge / middle, far.min(1.0)) }
 }

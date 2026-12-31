@@ -148,7 +148,7 @@ pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f6
 
 /// Machines wanted by one plant that runs one of them so many hours in a year. They are
 /// bought whole.
-pub fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_hours(look, town) - 1e-9).ceil().max(1.0) }
+pub fn many(look: &Look, town: TownId, hours: f64) -> f64 { (hours / cost::year_hours(look, town).0 - 1e-9).ceil().max(1.0) }
 
 /// How many of a kind a plant wants for all that they do there: horses for the gin of a pit and others for its roadways.
 pub fn wants_of(helps: &[Help], good: GoodId) -> f64 { helps.iter().filter(|h| h.good == good).map(|h| h.wants).sum() }
@@ -211,7 +211,7 @@ pub fn allows(line: &Line, town: TownId, look: &Look, wish: f64) -> Option<(f64,
     let could = |h: &Help, a_run: f64| at_work(line, h.good, look) / (a_run * WEEKS_IN_YEAR).max(1e-12);
     let must = || line.sum.helps.iter().filter(|h| h.must && h.wear > 0.0);
     let things = must().filter(|h| !is_engine(h)).map(|h| (could(h, h.wear * look.facts.goods[h.good].lasts_years * look.given(&USE).max(0.1)), h.good));
-    let year = cost::year_hours(look, town);
+    let year = cost::year_hours(look, town).0;
     let turned = [false, true].into_iter().filter_map(|lifts| {
         let lacks = must().filter(|h| is_engine(h) && h.lifts == lifts).map(|h| (h.part * (wish - could(h, h.hours / year)).max(0.0), h.good));
         let (all, most) = lacks.fold((0.0, None::<(f64, GoodId)>), |(all, most), one| (all + one.0, if most.is_none_or(|m| one.0 > m.0) { Some(one) } else { most }));

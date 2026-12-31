@@ -115,7 +115,7 @@ pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray
     let who = Party::Works(id);
     let town = look.board.living.get(w.town);
     let day = crate::sums::day_hours(look, w.town).max(1.0);
-    w.keep = town.map_or(0.0, |t| t.keep as f64);
+    w.keep = town.map_or(0.0, |t| t.keep.to_f64().0);
     let at_home = w.has_masters() && !w.is_cold() && w.keep > 0.0;
     let an_hour = w.keep / (day * cost::WORK_DAYS);
     for job in w.jobs.iter_mut() {
@@ -295,16 +295,16 @@ pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
         shops: shops as f32,
         boards: hands as f32,
         boys: boys as f32,
-        table: ((hands + boys) * w.keep) as f32,
+        table: ByYear::of((hands + boys) * w.keep).kept(),
         wants: wants as f32,
         saves: usual as f32,
         sits: w.posts.iter().map(|p| p.own).sum::<f64>() as f32,
         hired: w.hours() as f32,
         lacks: lacks as f32,
         fetches: (w.standing() * look.given(&PLANT_SEEN)) as f32,
-        leaves: ((w.accounts.year.home + w.accounts.month.home - w.accounts.year.table - w.accounts.month.table) / of_a_year) as f32,
-        gave: ((w.accounts.year.gave + w.accounts.month.gave) / of_a_year) as f32,
-        elsewhere: ((w.accounts.year.own + w.accounts.month.own) / of_a_year) as f32,
+        leaves: ByYear::of((w.accounts.year.home + w.accounts.month.home - w.accounts.year.table - w.accounts.month.table) / of_a_year).kept(),
+        gave: ByYear::of((w.accounts.year.gave + w.accounts.month.gave) / of_a_year).kept(),
+        elsewhere: ByYear::of((w.accounts.year.own + w.accounts.month.own) / of_a_year).kept(),
     }
 }
 
@@ -336,7 +336,7 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
     if !parts.is_empty() { out.push(Block::Shares { term: Word::new("works.own.work"), parts }); }
     if own.boards > 0.05 { out.push(fact("works.own.boards", own.boards as f64, Unit::Count, Vec::new())); }
     if own.boys > 0.05 { out.push(fact("works.own.boys", own.boys as f64, Unit::Count, Vec::new())); }
-    out.push(fact("works.own.leaves", own.leaves as f64 / shops, Unit::PoundsAYear, vec![(Word::new("works.own.hours_worth"), own.elsewhere as f64 / shops), (Word::new("works.own.table"), own.table as f64 / shops)]));
+    out.push(fact("works.own.leaves", own.leaves.to_f64().0 / shops, Unit::PoundsAYear, vec![(Word::new("works.own.hours_worth"), own.elsewhere.to_f64().0 / shops), (Word::new("works.own.table"), own.table.to_f64().0 / shops)]));
     out
 }
 
@@ -355,14 +355,14 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
         with.len(), own / all, sum(&|w| w.hours()), worth / own.max(1e-9), paid / own.max(1e-9)
     ));
     let year = |f: &dyn Fn(&OwnShop) -> f32| sum(&|w| f(&w.told_own) as f64);
-    out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
+    out.push(format!("   a shop leaves {:.1} pounds a year to its master, its benches would fetch {:.1}; {:.0} pounds are lacking in all of them; without anybody who sits there: {}", year(&|o| o.leaves.0) / all, year(&|o| o.fetches) / all, year(&|o| o.lacks), there.len() - with.len()));
     let of = |f: &dyn Fn(&Flows) -> f64| sum(&|w| f(&w.accounts.year));
     out.push(format!(
         "   in the last year they sold for {:.0} and paid {:.0} for goods, {:.0} in wages, {:.0} in rents and dues, {:.0} for mending and {:.0} to lenders; {:.0} went home and not back, {:.0} were eaten at the table, and the hours of the masters were worth {:.0} elsewhere",
         of(&|a| a.sales), of(&|a| a.goods), of(&|a| a.wages), of(&|a| a.dues), of(&|a| a.mending), of(&|a| a.lenders), of(&|a| a.home), of(&|a| a.table), of(&|a| a.own)
     ));
     out.push(format!("   one more at the table costs {:.2} pounds a year, a journeyman's hours of a year {:.2}", sum(&|w| w.keep) / with.len().max(1) as f64, paid / own.max(1e-9) * 2800.0));
-    out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.in_kind).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
+    out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table.0), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.in_kind).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
     // Those in which hired hands do what others do at home, and those in rooms that are hired.
     let mut bench: Vec<(&str, u32)> = Vec::new();
     for l in there.iter().flat_map(|w| &w.lines).filter(|l| l.cold.is_none()) {

@@ -87,7 +87,7 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
             for (good, part) in &sold_as {
                 let Some(w) = row.get(look.facts.find.good_ware[*good].index()) else { continue };
                 let Some(pounds) = w.would_pay() else { continue };
-                let tonnes = w.needed_for_years() * w.would_buy(pounds) * part * 12.0 * weight;
+                let tonnes = (w.needed_for_years() * w.would_buy(pounds) * *part).a_year().0 * weight;
                 lacking += tonnes;
                 worth = [worth[0] + tonnes, worth[1] + tonnes * pounds / (part * weight).max(1e-9)];
             }
@@ -132,16 +132,16 @@ fn by_its_fire(look: &Look, good: GoodId) -> Option<(f64, f64)> {
         let Some(heat) = mj(sold_as) else { continue };
         let serves = |g: GoodId| goods[g].serves.iter().any(|a| goods[sold_as].serves.iter().any(|b| a.0 == b.0));
         let burnt: Vec<(WareId, f64)> = goods.ids().filter(|g| *g != sold_as && serves(*g)).filter_map(|g| Some((look.facts.find.good_ware[g], mj(g)?))).collect();
-        let (mut coin, mut all) = (0.0, 0.0);
+        let (mut coin, mut all) = (ByMonth::NONE, ByMonth::NONE);
         for (t, _) in look.board.towns_alive() {
             let row = crate::row(&look.board.wares, t);
-            let fires = burnt.iter().filter_map(|(ware, mj)| { let w = row.get(ware.index())?; Some((w.used.to_f64() * mj, w.going.or(w.slow)?.to_f64() / mj)) });
-            let (used, least) = fires.filter(|f| f.0 > 0.0).fold((0.0, f64::INFINITY), |(used, least), (n, each)| (used + n, f64::min(least, each)));
-            if used > 0.0 { (coin, all) = (coin + used * least, all + used); }
+            let fires = burnt.iter().filter_map(|(ware, mj)| { let w = row.get(ware.index())?; Some((w.used.to_f64() * *mj, w.going.or(w.slow)?.to_f64() / mj)) });
+            let (used, least) = fires.filter(|f| f.0.is_some()).fold((ByMonth::NONE, f64::INFINITY), |(used, least), (n, each)| (used + n, f64::min(least, each)));
+            if used.is_some() { (coin, all) = (coin + used * least, all + used); }
         }
-        if all <= 0.0 { continue; }
+        if !all.is_some() { continue; }
         let tonne = heat / (goods[good].weight_t * part).max(1e-9);
-        let one = (coin / all * tonne, all * 12.0 / tonne);
+        let one = (coin / all * tonne, all.a_year().0 / tonne);
         if best.is_none_or(|b| one.0 > b.0) { best = Some(one); }
     }
     best
@@ -281,7 +281,7 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         what: ProjectWhat::Bore { at, deep_m: h.deep as f32 },
         plot: None,
         cost,
-        a_year: Coin::from_f64(h.likely * h.a_year),
+        a_year: ByYear::of(h.likely * h.a_year).kept(),
         own: cost,
         why: Said::new("knowing.bore.why").with(Arg::Ore(h.ore)).with(Arg::Number(h.likely, Unit::Share)),
     };

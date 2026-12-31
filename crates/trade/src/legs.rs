@@ -560,15 +560,14 @@ pub(crate) fn person_toll(look: &Look, common: &Common, town: TownId) -> f64 {
 /// times its cost, timber stayed in the woods because of it, and without timber nobody made a cart.
 pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reaching>>, Vec<Carted>) {
     let towns: Vec<(TownId, NodeId)> = look.board.towns_alive().map(|(id, t)| (id, t.node)).collect();
-    let year = base::calendar::DAYS_IN_YEAR as f64;
     // For each who lives in its villages: tonnes brought out and journeys to market, in a day.
     let each: Vec<[f64; 2]> = look
         .board
         .towns
         .iter()
         .map(|(id, t)| {
-            let round = look.board.carters.get(id).map_or(0.0, |c| c.a_month as f64 / 30.0);
-            [round, t.journeys as f64 / year].map(|x| x / t.country.max(1) as f64)
+            let round = look.board.carters.get(id).map_or(ByDay::NONE, |c| c.a_month.a_day());
+            [round.0, t.journeys.a_day().0].map(|x| x / t.country.max(1) as f64)
         })
         .collect();
     let sends = |tract: TractId| {
@@ -576,7 +575,7 @@ pub(crate) fn sweep(look: &Look, common: &Common) -> (Arc<Table<TractId, Reachin
         let town = line.market.filter(|t| look.board.towns.get(*t).is_some_and(|t| t.gone.is_none()))?;
         let live = look.board.live.get(tract).map_or(0.0, |l| (l[0] + l[1]) as f64);
         let [brought, walk] = each[town.index()].map(|x| x * live);
-        Some((town, [line.carts as f64 / year, brought, walk]))
+        Some((town, [line.carts.a_day().0, brought, walk]))
     };
     let (reach, carted) = look.ways.reaching(look.land, &towns, &common.costs, look.facts, &sends);
     (Arc::new(reach), carted)

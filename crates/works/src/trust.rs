@@ -51,7 +51,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let costs = |s: &Shelf| w.lines.iter().filter(|l| l.main(look.facts) == s.good).map(|l| l.sum.each).reduce(f64::max).unwrap_or(f64::INFINITY);
     let each = |s: &Shelf| if s.made { costs(s).min(s.ask.to_f64()).min(cost::fetches(look, w.town, s.good)) } else { s.usual };
     let stock: f64 = w.shelves.iter().map(|s| lies(s) * each(s)).sum();
-    let a_month = w.shelves.iter().filter(|s| !s.made).map(|s| s.need * s.usual).sum::<f64>() * WEEKS_IN_MONTH;
+    let a_month = ByWeek::of(w.shelves.iter().filter(|s| !s.made).map(|s| s.need * s.usual).sum::<f64>()).a_twelfth();
     let (line, [owes, owed, soon, comes]) = cost::stand(look, Party::Works(id), cost::InHand {
         key: w.key,
         since: w.tab.line.since,
@@ -59,7 +59,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         coin: w.free(look),
         stock,
         plant: w.standing() * look.given(&PLANT_SEEN),
-        a_month: if w.stands() && !w.shut { a_month } else { 0.0 },
+        a_month: if w.stands() && !w.shut { a_month } else { ByMonth::NONE },
         keeps: 0.0,
         patience: w.mind.patience,
         slate: 0,

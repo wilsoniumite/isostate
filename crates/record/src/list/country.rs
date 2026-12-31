@@ -21,10 +21,10 @@ pub(super) const LIST: &[Measure] = &[
     // The same for everything that is made, less the materials and the fuel in it, over twelve months; 100 in the first year.
     Measure::new("deflator", Unit::OfGood, Region, Scale::Ratio, Last, Last, nothing).grain(Fine),
     // What both of them stand on. How much of each ware families buy: their coin for it at the mean price of the month.
-    Measure::new("bought_many", Unit::OfGoodAYear, Wares, Scale::Ratio, Mean, Last, |s, put| {
-        let mut coin = vec![0.0f64; s.facts.wares.len()];
-        for l in s.board.paid.iter().filter(|l| folk(l.from)) { if let Why::Bought(w) = l.why && let Some(sum) = coin.get_mut(w.index()) { *sum += l.coin.to_f64() * MONTHS_A_YEAR; } }
-        for (w, coin) in coin.iter().enumerate().filter(|c| *c.1 > 0.0) {
+    Measure::passes("bought_many", Unit::OfGood, Wares, Scale::Ratio, Mean, Last, |s, put| {
+        let mut coin = vec![ByYear::NONE; s.facts.wares.len()];
+        for l in s.board.paid.iter().filter(|l| folk(l.from)) { if let Why::Bought(w) = l.why && let Some(sum) = coin.get_mut(w.index()) { *sum += l.coin.a_year_b(); } }
+        for (w, coin) in coin.into_iter().enumerate().filter(|c| c.1.is_some()) {
             let w = WareId::new(w);
             if !matches!(s.facts.wares[w], Ware::Good(_) | Ware::Hours(_)) { continue; }
             // As the price of the region is a mean, by how much was sold. For what was paid (`Board::paid`) a month runs out slowly: long after the last of it was sold some coin still stands
@@ -34,30 +34,30 @@ pub(super) const LIST: &[Measure] = &[
             for (t, _) in s.board.towns_alive().filter(|(t, _)| t.index() < s.board.wares.rows()) {
                 let line = &s.board.wares[(t, w)];
                 let Some(p) = line.went_for().or(line.slow).map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
-                let much = line.sold.to_f64();
+                let much = line.sold.to_f64().0;
                 sold = [sold[0] + much, sold[1] + much * p];
                 each = [each[0] + 1.0, each[1] + p];
             }
-            if let Some([much, pounds]) = [sold, each].into_iter().find(|x| x[0] > 0.0) { put(At::Ware(w), (coin * much / pounds) as f32); }
+            if let Some([much, pounds]) = [sold, each].into_iter().find(|x| x[0] > 0.0) { put(At::Ware(w), (coin * much / pounds).kept()); }
         }
     })
     .nought(),
     // And what making each good adds, in the whole country: all of them together are `output`.
-    Measure::new("adds", Unit::PoundsAYear, Wares, Scale::Sides, Mean, Last, |s, put| {
+    Measure::passes("adds", Unit::Pounds, Wares, Scale::Sides, Mean, Last, |s, put| {
         let mut sums = vec![None; s.facts.goods.len()];
-        super::money::added(s, |_, g, v| *sums[g.index()].get_or_insert(0.0) += v);
-        for (g, v) in sums.iter().enumerate() { if let Some(v) = v { put(At::Ware(s.facts.find.good_ware[GoodId::new(g)]), *v as f32); } }
+        super::money::added(s, |_, g, v| *sums[g.index()].get_or_insert(ByYear::NONE) += v);
+        for (g, v) in sums.iter().enumerate() { if let Some(v) = v { put(At::Ware(s.facts.find.good_ware[GoodId::new(g)]), v.kept()); } }
     })
     .nought(),
     // ------------------------------------------------------------ output
     // Output in pounds of the first day; for each head; and for each hour of work.
-    Measure::new("output_steady", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, Add, nothing).two("output", "deflator", steady),
-    Measure::new("output_head_steady", Unit::PoundsAYear, Towns, Scale::Ratio, Mean, Mean, nothing).two("output_head", "deflator", steady),
+    Measure::passes("output_steady", Unit::Pounds, Towns, Scale::Ratio, Mean, Add, nothing).two("output", "deflator", steady),
+    Measure::passes("output_head_steady", Unit::Pounds, Towns, Scale::Ratio, Mean, Mean, nothing).two("output_head", "deflator", steady),
     Measure::new("output_hour", Unit::PoundsAnHour, Towns, Scale::Ratio, Mean, Mean, nothing).two("output_steady", "hours_worked", beside),
     // By everybody at work, on their own ground and for others, in a year as it is worked in their town.
-    Measure::new("hours_worked", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
+    Measure::passes("hours_worked", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
         let at_work = by_place(s, |g| g.at_work as f64);
-        towns(s, put, |t, _| s.board.living.get(t).map(|l| at_work[t.index()] * l.works.all()).filter(|h| *h > 0.0));
+        towns(s, put, |t, _| s.board.living.get(t).map(|l| at_work[t.index()] * l.works.all()).filter(|h| h.is_some()));
     }),
     Measure::new("wages_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("income_wages", "income", beside),
     // Of what the plants could make that stand ready, the part that they do; and of what all could make that stand, the part that is shut:
@@ -72,7 +72,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("money_ready", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| if counted(s) { put(At::Region, ready(s) as f32) }),
     Measure::new("money_all", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| if counted(s) { put(At::Region, ready(s) as f32) }),
     // Pounds a year that went from one owner to another, for whatever reason.
-    Measure::new("paid_all", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, changes_hands))),
+    Measure::passes("paid_all", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, changes_hands))),
     Measure::new("turns_output", Unit::Ratio, Region, Scale::Even, Mean, Last, nothing).two("output", "money_ready", beside),
     Measure::new("turns_paid", Unit::Ratio, Region, Scale::Even, Mean, Last, nothing).two("paid_all", "money_ready", beside),
     // Of all the coin and paper there is, what nobody has paid with for a year, families and banks among them.
@@ -91,13 +91,13 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("state_debt_share", Unit::Share, Region, Scale::Even, Last, Last, nothing).two("state_owes", "output", beside),
     // ------------------------------------------------------------ saving and building
     // Coin that families got for their work, their goods, their rooms and their ground, and as relief, less taxes.
-    Measure::new("families_get", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, gets) - paid(s, taxed))),
+    Measure::passes("families_get", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, gets) - paid(s, taxed))),
     // And what of that they did not spend.
-    Measure::new("saving", Unit::PoundsAYear, Region, Scale::Sides, Mean, Last, |s, put| put(At::Region, paid(s, gets) - paid(s, taxed) - paid(s, spends))),
+    Measure::passes("saving", Unit::Pounds, Region, Scale::Sides, Mean, Last, |s, put| put(At::Region, paid(s, gets) - paid(s, taxed) - paid(s, spends))),
     Measure::new("saving_rate", Unit::Share, Region, Scale::Sides, Mean, Last, nothing).two("saving", "families_get", beside),
     Measure::new("saving_share", Unit::Share, Region, Scale::Sides, Mean, Last, nothing).two("saving", "output", beside),
     // What went out of the purses of all that is being built and mended: for materials, hands and carts.
-    Measure::new("investment", Unit::PoundsAYear, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, builds))),
+    Measure::passes("investment", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, paid(s, builds))),
     Measure::new("investment_share", Unit::Share, Region, Scale::Even, Mean, Last, nothing).two("investment", "output", beside),
     // Houses on which work began in the last 365 days, in streets and among the fields.
     Measure::new("homes_begun", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| {
@@ -124,9 +124,9 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("land_people_share", Unit::Share, Towns, Scale::Even, Last, Mean, nothing).two("land_people", "all_people", beside),
     // Of the hours that everybody works, those that go to fields, beasts and woods, for oneself or for hire. A count of those who live off the land counts names: they
     // spin and weave too, and who is called a farmer may be at the bench for half of the year.
-    Measure::new("land_hours", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
+    Measure::passes("land_hours", Unit::Hours, Towns, Scale::Ratio, Mean, Add, |s, put| {
         let at_work = by_place(s, |g| g.at_work as f64);
-        towns(s, put, |t, _| s.board.living.get(t).filter(|l| l.works.all() > 0.0).map(|l| at_work[t.index()] * l.works.all() * l.on_the_land as f64));
+        towns(s, put, |t, _| s.board.living.get(t).filter(|l| l.works.all().is_some()).map(|l| at_work[t.index()] * l.works.all() * l.on_the_land as f64));
     }),
     Measure::new("land_hours_share", Unit::Share, Towns, Scale::Even, Mean, Mean, nothing).two("land_hours", "hours_worked", beside),
     // All who live here for each of those whose work is on the land, by hours, himself among them: one where all work is farm work.
@@ -139,7 +139,7 @@ pub(super) const LIST: &[Measure] = &[
     // Nought where all have the same, one where a single house has everything. Between groups, a head counted a head:
     // what goes on within a group nobody writes down.
     Measure::new("unequal_income", Unit::Ratio, Towns, Scale::Even, Mean, WeighedBy("all_people"), |s, put| {
-        unequal(s, put, |_, g| g.income.iter().map(|x| *x as f64).sum::<f64>() * heads(g));
+        unequal(s, put, |_, g| g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads(g));
     }),
     // Coin, savings and shares of firms. What ground and houses would fetch is on nobody's list.
     Measure::new("unequal_wealth", Unit::Ratio, Towns, Scale::Even, Last, WeighedBy("all_people"), |s, put| {
@@ -155,7 +155,7 @@ pub(super) const LIST: &[Measure] = &[
 ];
 
 /// Of a figure that is made of two others, or that is worked out with the year before, a sight by itself says nothing.
-fn nothing(_: &Sight, _: Put) {}
+fn nothing<V>(_: &Sight, _: Put<V>) {}
 
 /// Pounds of the day as pounds of the first day.
 fn steady(pounds: Option<f32>, level: Option<f32>) -> Option<f32> { both(pounds, level).filter(|v| v.1 > 0.0).map(|(p, l)| p / l * 100.0) }
@@ -194,8 +194,8 @@ fn paper(s: &Sight) -> f64 { s.board.banks.rows().iter().map(|b| b.notes.to_f64(
 
 fn ready(s: &Sight) -> f64 { Whose::ALL.iter().filter(|w| **w != Whose::Banks).map(|w| s.board.lies[*w]).map(|l| l.coin.to_f64() + l.at_bank.to_f64()).sum() }
 
-/// Added up over what was paid in the last thirty days, by the year.
-fn paid(s: &Sight, counts: impl Fn(&PaidLine) -> bool) -> f32 { (s.board.paid.iter().filter(|l| counts(l)).map(|l| l.coin.to_f64()).sum::<f64>() * MONTHS_A_YEAR) as f32 }
+/// Added up over what was paid.
+fn paid(s: &Sight, counts: impl Fn(&PaidLine) -> bool) -> ByYear<f32> { s.board.paid.iter().filter(|l| counts(l)).map(|l| l.coin.to_f64()).sum::<ByMonth<f64>>().a_year_b().kept() }
 
 /// Is it another's after that? What somebody takes to the bank and fetches there stays his own, and so does what a bank lends and gets
 /// back: it is no money before it goes out and none when it is in.

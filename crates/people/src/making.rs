@@ -580,8 +580,7 @@ pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         let trade = whose(r);
         if one_run(ctx, id, &digs, [an_hour, an_hour], &|g| cheapest(&rungs[0], g)).is_none() { continue; }
         let line = &board.wares[(town.id, all.ware(facts::Ware::Good(good)))];
-        // The board counts by the month.
-        let a_week = |much: Amount, hours: f64| much.to_f64() * 7.0 / 30.0 * hours / r.makes[0].1;
+        let a_week = |much: ByMonth<Amount>, hours: f64| much.a_week().0 * hours / r.makes[0].1;
         let beside: f64 = r.makes[1..].iter().map(|&(g, n)| n * prices[g.index()].unwrap_or(0.0)).sum();
         let vain = asked_in_vain(line);
         if prices[good.index()].is_none() {

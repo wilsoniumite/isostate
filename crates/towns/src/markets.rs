@@ -256,7 +256,7 @@ pub(crate) fn choose(land: &Land, all: &Catalogue, tracts: &[TractId], people: &
         w
     };
     // What kind of market a place could have, if any.
-    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[tracts[i].index()] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, cost::usual_year(g).all(), g));
+    let holds = |i: usize, w: &Would, now: &[f32]| [Market::Town, least(now[tracts[i].index()] as f64, g)].into_iter().find(|m| w.saved > 0.0 && w.saved >= keep_hours(*m, full, w.at_the_door, cost::usual_year(g).all().0, g));
 
     // First a glance at each: hardly any road is straighter than this.
     const STRAIGHT: f64 = 1.1;

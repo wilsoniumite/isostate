@@ -195,8 +195,8 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
     if w.small || law < 1.0 { return None; }
     if law >= 2.0 && !look.books.owners(Party::Firm(w.firm)).iter().any(|o| o.1 == Party::State) { return None; }
     let line = good_line(look, w.town, w.good);
-    let ours = w.makes_a_week(w.good, look.facts) * WEEKS_IN_MONTH;
-    let alone = ours > look.given(&ALONE) * line.sold.to_f64().max(1e-9);
+    let ours = ByWeek::of(w.makes_a_week(w.good, look.facts)).a_twelfth();
+    let alone = ours > look.given(&ALONE) * line.sold.to_f64().max(ByMonth::of(1e-9));
     let full = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).map(|l| l.sum.full).fold(0.0, f64::max);
     (alone && full > 0.0).then(|| Price::from_f64(full))
 }
@@ -247,7 +247,7 @@ impl Works {
             // The walls stand there and earn nothing, and what is owed on them falls due all
             // the same. With too little for both the wages would take what was meant for the
             // lenders, so it is sent for both.
-            let loans: f64 = w.loans.iter().map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64() + d.a_year() / 12.0).sum::<f64>() + w.tab.soon;
+            let loans: f64 = w.loans.iter().map(|d| look.books.deal(*d)).filter(|d| d.ended.is_none()).map(|d| d.behind.to_f64() + d.a_year().a_month().0).sum::<f64>() + w.tab.soon;
             let lacks = (first + loans - free).min(has);
             if lacks > 0.0 {
                 tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from: up, to: purse, most: Coin::from_f64(lacks), why: Why::Moved });

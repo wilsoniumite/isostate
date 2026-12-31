@@ -114,7 +114,7 @@ impl Studies {
             for (n, f) in faces.iter().enumerate().filter(|(n, f)| f.alive && f.bare > 0.0 && *n < look.board.wares.rows()) {
                 let line = &look.board.wares[(TownId::new(n), ware)];
                 let Some(p) = line.price.or(line.next).filter(|p| p.0 > 0) else { continue };
-                let living = cost::student_lives(look, f.bare, f.room);
+                let living = cost::student_lives(look, ByYear::of(f.bare), ByYear::of(f.room)).0;
                 self.universities.push(University { town: TownId::new(n), fees: p.to_f64() * look.given(&SCHOOL_MONTHS), living, grant, waiting: 0.0 });
             }
         }
@@ -255,7 +255,7 @@ impl People {
                 // What a year costs there by now, and not what it cost when he went. And what the law has promised and has not paid: he writes home when
                 // he has less than a month to live on.
                 if let Some(f) = self.faces.get(s.at.index()).filter(|f| f.bare > 0.0) {
-                    let living = cost::student_lives(look, f.bare, f.room);
+                    let living = cost::student_lives(look, ByYear::of(f.bare), ByYear::of(f.room)).0;
                     // Nobody pays for a place where none is to be had, and nobody more than his family can spare.
                     let spares = home.map_or(0.0, |h| crate::learning::can_spare(&ctx, h) / s.heads() as f64);
                     let fees = self.studies.universities.iter().find(|u| u.town == s.at).map_or(0.0, |u| u.fees.min(spares));
@@ -337,7 +337,7 @@ fn settles(ctx: &Ctx, s: &Study) -> TownId {
         let reached = t == s.at || routes.is_some_and(|r| matches!(r.people.get(t), Some(Some(_))));
         let Some(f) = ctx.heard(s.at, LivesOn::Study, t).filter(|f| f.bare > 0.0 && reached) else { return 0.0 };
         let pay = f.pay.get(s.trade.index()).map_or(0.0, |p| p[MEN]);
-        let lives = pay / cost::student_lives(&ctx.look, f.bare, f.room).max(1e-9);
+        let lives = pay / cost::student_lives(&ctx.look, ByYear::of(f.bare), ByYear::of(f.room)).0.max(1e-9);
         lives * if t == s.at || t == s.from { 1.0 + ctx.given(&KNOWS_PEOPLE) } else { 1.0 }
     };
     let worths: Vec<f64> = (0..ctx.faces.len()).map(TownId::new).map(worth).collect();

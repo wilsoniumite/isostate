@@ -203,7 +203,7 @@ pub(crate) fn would_give(ctx: &Ctx, g: &Group, level: usize) -> f64 {
     if level == STUDY {
         let months = g.sums.school_need[STUDY] as f64;
         let Some(f) = ctx.faces.get(g.kind.town.index()).filter(|_| months > 0.0) else { return 0.0 };
-        let living = cost::student_lives(&ctx.look, f.bare, f.room) * g.grown_ups() as f64;
+        let living = cost::student_lives(&ctx.look, ByYear::of(f.bare), ByYear::of(f.room)).0 * g.grown_ups() as f64;
         let has = g.sums.income.iter().map(|x| *x as f64).sum::<f64>() + g.sums.last_coin.to_f64();
         // A month's living stays in the purse. And some pence for ink he always has.
         return (has - living * 13.0 / 12.0).max(living * 0.02) / months;

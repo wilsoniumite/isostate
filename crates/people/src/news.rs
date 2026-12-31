@@ -36,7 +36,7 @@ impl Told {
 
     /// Closes a week, and says what everybody hears by now, an hour a head in a year. Of what lasts as much
     /// is heard as stands in the houses and has its current or its line.
-    pub fn week(&mut self, ctx: &Ctx, groups: &[Group], heads: &[f32; LIVES]) -> Vec<(GoodId, [f32; LIVES])> {
+    pub fn week(&mut self, ctx: &Ctx, groups: &[Group], heads: &[f32; LIVES]) -> Vec<(GoodId, [ByYear<f32>; LIVES])> {
         let kit = ctx.kit;
         self.this_week.resize(kit.tells.len(), [0.0; LIVES]);
         self.a_year.resize(kit.tells.len(), [0.0; LIVES]);
@@ -57,8 +57,8 @@ impl Told {
                 hours[n][g.kind.lives as usize] += (has * each * runs) as f32;
             }
         }
-        let by_head = |all: &[f32; LIVES]| std::array::from_fn(|l| if heads[l] > 0.0 { all[l] / heads[l] } else { 0.0 });
-        let mut out: Vec<(GoodId, [f32; LIVES])> = kit.tells.iter().zip(&hours).filter(|(_, all)| all.iter().any(|x| *x > 0.0)).map(|(t, all)| (kit.goods[t.0 as usize].good, by_head(all))).collect();
+        let by_head = |all: &[f32; LIVES]| std::array::from_fn(|l| ByYear::of(if heads[l] > 0.0 { all[l] / heads[l] } else { 0.0 }));
+        let mut out: Vec<(GoodId, [ByYear<f32>; LIVES])> = kit.tells.iter().zip(&hours).filter(|(_, all)| all.iter().any(|x| *x > 0.0)).map(|(t, all)| (kit.goods[t.0 as usize].good, by_head(all))).collect();
         out.sort_by_key(|n| n.0);
         out
     }

@@ -272,10 +272,10 @@ pub(crate) fn to_farm(tf: &TownFarm) -> board::ToFarm {
     let still = (s.wish - s.open[0]).max(0.0);
     board::ToFarm {
         stock: s.worth[0] / s.ha + s.seeds,
-        brings: s.held.iter().map(|h| h.brings).sum::<f32>() / holds,
-        rent: (crate::owners::leaves_m2(tf) * 10_000.0) as f32,
+        brings: ByYear::of(s.held.iter().map(|h| h.brings).sum::<f32>() / holds),
+        rent: ByYear::of(crate::owners::leaves_m2(tf) * 10_000.0).kept(),
         // As many as they have given it for that. Few come to all that it asks for.
-        hours: s.a_hectare * s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / holds,
+        hours: ByYear::of(s.a_hectare * s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / holds),
         place: if s.given > 0.0 { s.given / (s.given + still) } else { 0.0 },
     }
 }

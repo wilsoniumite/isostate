@@ -281,7 +281,7 @@ pub(crate) fn hands(ctx: &Ctx, town: &Town, g: &mut Group) {
 pub(crate) fn tends(ctx: &Ctx, town: TownId, groups: &[Group]) -> f64 {
     let frail = |age: f64| ctx.given(&FRAIL) * maths::ease(70.0, 90.0, age);
     let old: f64 = groups.iter().flat_map(|g| &g.grown).map(|c| (c.n[0] + c.n[1]) as f64 * frail(ctx.age(c.born))).sum();
-    let paid = ctx.look.facts.good("care").map_or(0.0, |g| ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[g])].sold.to_f64());
+    let paid = ctx.look.facts.good("care").map_or(0.0, |g| ctx.look.board.wares[(town, ctx.look.facts.find.good_ware[g])].sold.to_f64().0);
     let hearths: f64 = groups.iter().filter(|g| g.kind.lives != LivesOn::Study).map(|g| g.hearths()).sum();
     if hearths > 0.0 { (old - paid).max(0.0) * ctx.given(&TENDED_HOURS) / hearths } else { 0.0 }
 }
@@ -369,7 +369,8 @@ pub(crate) fn by_then(ctx: &Ctx, town: &Town, wish: f64) -> YearOfWork {
     let weeks = |years: f64| (years.max(0.0) * calendar::DAYS_IN_YEAR as f64 / 7.0) as i64;
     let agreed = if town.times.union >= 1.0 { weeks(for_years(ctx, "law.union", town.times.union)) } else { 0 };
     let (all, mut year) = (weeks(ctx.now - calendar::FIRST_YEAR as f64), cost::usual_year(ctx.look.givens));
-    let (usual, by) = (year.all(), maths::ln((wish / year.all()).max(0.05)) / all.max(1) as f64);
+    let usual = year.all().0;
+    let by = maths::ln((wish / usual).max(0.05)) / all.max(1) as f64;
     for n in 0..all { moves(ctx, &mut year, usual * maths::exp(by * n as f64), all - n <= agreed); }
     year
 }
@@ -381,7 +382,7 @@ fn moves(ctx: &Ctx, year: &mut YearOfWork, wish: f64, agree: bool) {
     // The length of the day. Whoever may agree with others asks for a shorter one, as long as he does not
     // want more hours than he has; and nobody needs to ask to be kept longer.
     let short = ctx.given(&SHORT_DAY).min(year.hours as f64);
-    if wish < year.all() && agree {
+    if wish < year.all().0 && agree {
         year.hours += ((short - year.hours as f64) * week / ctx.given(&AGREES_YEARS)) as f32;
     } else if wish > cost::WORK_DAYS * year.hours as f64 {
         year.hours += ((wish / cost::WORK_DAYS - year.hours as f64) * week / ctx.given(&CUSTOM_YEARS)) as f32;

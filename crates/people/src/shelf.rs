@@ -294,8 +294,8 @@ pub(crate) struct Shelf {
     /// The goods of a home that meet on each day, the most needed first.
     pub meets: [Vec<u16>; 7],
     /// Pounds for a room for a month, over all in which somebody lives; and in the streets of the town and in the lanes of its villages.
-    pub rent: f64,
-    pub rents: [f64; 2],
+    pub rent: ByMonth<f64>,
+    pub rents: [ByMonth<f64>; 2],
     /// What an hour at home is reckoned at, for corn that has to be ground there.
     pub hour: f64,
     /// Pounds a year for the least a grown person can live on here, room and all.
@@ -386,7 +386,7 @@ impl Shelf {
 
     /// The shops of an old town before any market has met: whatever stands on the board can be
     /// had, and a room for a month is `rent`. `year` says how what was reaped keeps ([`keeps`]).
-    pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: f64, year: &[Keeps]) {
+    pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: ByMonth<f64>, year: &[Keeps]) {
         let kit = ctx.kit;
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
         self.fetched = vec![[0.0; 2]; kit.goods.len()];
@@ -650,7 +650,7 @@ impl Shelf {
             }
             (a.pull, a.units, a.cost, a.pull_least) = (sum.pull, sum.units, sum.cost, sum.pull_least);
             (a.more, a.least) = if Some(w) == kit.room {
-                (self.rent * MONTHS, self.rent * MONTHS)
+                (self.rent.a_year().0, self.rent.a_year().0)
             } else if liked.units > 0.0 && plain.units > 0.0 {
                 (liked.cost / liked.units, plain.cost / plain.units)
             } else {
@@ -974,7 +974,6 @@ fn would_open(kit: &Kit, g: &Group, k: &HomeGood) -> f64 {
     })
 }
 
-const MONTHS: f64 = 12.0;
 /// Half a year between two trips for what is bought least often: a round for the reckoning,
 /// longer than any season of a want.
 const SELDOM: f64 = 26.0;

@@ -339,8 +339,8 @@ pub(crate) fn bill(town: &Town, id: BuildId, size: f64, piers: f64, patience: &P
     let mut bill = heap.settle(town)?;
     // Twice as long, wide and high takes twice as long to finish: more hands find room.
     bill.months = build.months * size.edge;
-    bill.upkeep = upkeep + minding;
-    bill.minding = minding;
+    bill.upkeep = ByYear::of(upkeep + minding);
+    bill.minding = ByYear::of(minding);
     bill.made_of = made_of;
     bill.rather = raised.rather.iter().flat_map(|(stood, worth)| {
         let much = size.at(stood.part.grows) * if stood.part.pier { piers } else { 1.0 };

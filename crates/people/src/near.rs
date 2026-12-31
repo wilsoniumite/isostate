@@ -134,7 +134,7 @@ impl Way {
 
     /// Between the town and the usual village on its land.
     pub fn out_there(ctx: &Ctx, town: &Town) -> Way {
-        let bed = town.shelf.rents[IN_TOWN] * 12.0 / ctx.given(&TAKES_IN);
+        let bed = town.shelf.rents[IN_TOWN].a_year().0 / ctx.given(&TAKES_IN);
         ctx.look.board.towns.get(town.id).map_or(Way::default(), |t| Way::of(ctx, town, t.way_km as f64, bed))
     }
 }
@@ -166,7 +166,7 @@ impl Choice {
         let Some(t) = ctx.look.board.towns.get(town.id) else { return Choice::default() };
         let rooms = rooms.max(1.0);
         Choice {
-            lanes: t.walk as f64 + carrier,
+            lanes: t.walk.to_f64().0 + carrier,
             streets: dies_sooner(&ctx.look, town.id) * ctx.given(&DEATHS_SHUNNED) * g.yearly() / rooms,
             near: t.near.clamp(0.0, 1.0) as f64,
             way: Way::out_there(ctx, town).pounds * g.sums.able.hands as f64 / rooms,
@@ -197,7 +197,7 @@ impl Choice {
 /// knows of which parish they were.
 fn dies_sooner(look: &Look, town: TownId) -> f64 {
     let (Some(l), Some(t)) = (look.board.living.get(town), look.board.towns.get(town)) else { return 0.0 };
-    let (streets, all) = (l.in_streets[1] as f64, l.in_a_year[1] as f64);
+    let (streets, all) = (l.in_streets[1].to_f64().0, l.in_a_year[1].to_f64().0);
     // Of a handful of houses nobody can say.
     const SOME: f64 = 20.0;
     if streets < SOME || t.people == 0 || t.country == 0 { return 0.0; }

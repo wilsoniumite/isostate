@@ -314,12 +314,12 @@ impl Common {
         let knows = |t: TownId| hears_until(look, home, t);
         self.loads.iter().filter(|l| l.to == to && l.good == good && l.comes > look.day).fold([0.0; 2], |s, l| [s[0] + if l.sent <= knows(l.from) { l.much as f64 } else { 0.0 }, s[1] + l.much as f64])
     }
-    /// What those who live in a town use of a good in a month, or buy where nobody knows that, and what they went
+    /// What those who live in a town use of a good, or buy where nobody knows that, and what they went
     /// without and would buy at so many pounds. A merchant is no customer to another merchant: if each took the bids of all others for people who go
     /// without, a hundred of them would buy up a heap of dung from one another that nobody has a field for. And who wanted a sack of
     /// something at a penny is no customer for it at a pound: everybody reads that on the board alike ([`WareLine::lacking_at`]).
-    pub fn wanted(&self, l: &WareLine, at: f64) -> [f64; 2] {
-        [l.used.to_f64().max((l.sold - l.carried).to_f64()).max(0.0), l.lacking_at(l.lacking_here(), at)]
+    pub fn wanted(&self, l: &WareLine, at: f64) -> [ByMonth<f64>; 2] {
+        [l.used.to_f64().max((l.sold - l.carried).to_f64()).at_least_none(), l.lacking_at(l.lacking_here(), at)]
     }
     pub fn crowd_mut(&mut self, town: TownId, good: GoodId) -> &mut Crowd {
         self.crowd.grow_to(town.index() + 1);

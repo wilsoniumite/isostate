@@ -127,7 +127,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
 fn moved(c: &Ctx) -> El<Act> {
     let mut n = [0.0f64; board::TURNS];
     for l in c.board().living.rows() {
-        for (n, v) in n.iter_mut().zip(l.in_a_year) { *n += f64::from(v); }
+        for (n, v) in n.iter_mut().zip(l.in_a_year) { *n += v.to_f64().0; }
     }
     let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
     let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];

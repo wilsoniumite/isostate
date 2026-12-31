@@ -69,25 +69,25 @@ pub(super) const LIST: &[Measure] = &[
         });
     }),
     // So much of a good a year, and what it is worth.
-    Measure::new("sent", Unit::OfGoodAYear, Pairs, Scale::Ratio, Mean, Add, |s, put| {
-        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), (f.a_month.to_f64() * MONTHS_A_YEAR) as f32); }
+    Measure::passes("sent", Unit::OfGood, Pairs, Scale::Ratio, Mean, Add, |s, put| {
+        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.a_month.a_year_b().kept()); }
     })
     .nought(),
-    Measure::new("sent_value", Unit::PoundsAYear, Pairs, Scale::Ratio, Mean, Add, |s, put| {
-        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), (f.coin.to_f64() * MONTHS_A_YEAR) as f32); }
+    Measure::passes("sent_value", Unit::Pounds, Pairs, Scale::Ratio, Mean, Add, |s, put| {
+        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.coin.a_year_b().kept()); }
     })
     .nought(),
     // All goods together, by value.
-    Measure::new("trade", Unit::PoundsAYear, Pairs, Scale::Ratio, Mean, Add, |s, put| {
-        let mut sums: BTreeMap<(TownId, TownId), f64> = BTreeMap::new();
-        for f in &s.board.flows { *sums.entry((f.from, f.to)).or_default() += f.coin.to_f64() * MONTHS_A_YEAR; }
-        for ((from, to), v) in sums { put(At::Between(from, to, ALL), v as f32); }
+    Measure::passes("trade", Unit::Pounds, Pairs, Scale::Ratio, Mean, Add, |s, put| {
+        let mut sums: BTreeMap<(TownId, TownId), ByYear<f64>> = BTreeMap::new();
+        for f in &s.board.flows { *sums.entry((f.from, f.to)).or_default() += f.coin.a_year_b(); }
+        for ((from, to), v) in sums { put(At::Between(from, to, ALL), v.kept()); }
     })
     .nought(),
     // People who move, by the year.
-    Measure::new("moved", Unit::Count, Pairs, Scale::Ratio, Mean, Add, |s, put| {
+    Measure::passes("moved", Unit::Count, Pairs, Scale::Ratio, Mean, Add, |s, put| {
         for (t, line) in s.board.living.iter() {
-            for (to, n) in line.moved_to.iter().filter(|m| m.1 > 0.0) { put(At::Between(t, *to, ALL), (*n as f64 * MONTHS_A_YEAR) as f32); }
+            for (to, n) in line.moved_to.iter().filter(|m| m.1.is_some()) { put(At::Between(t, *to, ALL), n.a_year_b().kept()); }
         }
     })
     .nought(),

@@ -12,19 +12,19 @@ use board::{Look, WareLine};
 use facts::{RoomKind, Ware};
 use judging::{Ahead, Costs, Lies};
 
-/// Pounds a month for which a room at the front of a house comes, for goods, a bench or a counter: what families pay for one in the same town, since whoever lets it could let it
+/// Pounds for which a room at the front of a house comes, for goods, a bench or a counter: what families pay for one in the same town, since whoever lets it could let it
 /// to them. Whoever hires one begins with that, as whoever hires a hand begins with what hands come for ([`crate::hiring::comes_for`]), and never with what the last one was let
 /// for: that was perhaps his own bid. While all began there and asked for more rooms than there were, a room for which a family gave a tenth of a pound a month cost a merchant
 /// eighteen. None where nobody has let one yet.
-pub fn room_comes_for(look: &Look, town: TownId) -> Option<f64> {
+pub fn room_comes_for(look: &Look, town: TownId) -> Option<ByMonth<f64>> {
     let l = line(look, town, look.facts.ware(Ware::Room(RoomKind::Home)))?;
-    l.slow.or(l.price).map(Price::to_f64).filter(|p| *p > 0.0)
+    l.slow.or(l.price).map(|p| ByMonth::of(p.to_f64())).filter(|p| p.is_some())
 }
 
-/// Pounds a month for such a room by whoever adds up what it costs him to have one: what they were let for in this month, and where none was, what one comes for.
-pub fn a_room(look: &Look, town: TownId) -> Option<f64> {
-    let let_for = line(look, town, look.facts.ware(Ware::Room(RoomKind::Shop)))?.going.map(Price::to_f64);
-    let_for.filter(|p| *p > 0.0).or_else(|| room_comes_for(look, town))
+/// Pounds for such a room by whoever adds up what it costs him to have one: what they were let for in this month, and where none was, what one comes for.
+pub fn a_room(look: &Look, town: TownId) -> Option<ByMonth<f64>> {
+    let let_for = line(look, town, look.facts.ware(Ware::Room(RoomKind::Shop)))?.going.map(|p| ByMonth::of(p.to_f64()));
+    let_for.filter(|p| p.is_some()).or_else(|| room_comes_for(look, town))
 }
 
 /// How much of a thing is for sale in a town, in weeks until it is gone, and when there is more. Of what comes off the land the farms count every barn ([`board::OffLand`]). Of all else it is
@@ -39,7 +39,7 @@ pub fn lies(look: &Look, town: TownId, good: GoodId) -> Lies {
         // Of a month each, and offered once a week: what goes at its first market has not waited, and what stands there for the tenth time has waited nine weeks.
         let goes = (l.to_use.max(l.use_usual) + l.carried).to_f64();
         let left = l.offered.to_f64() - goes;
-        if left <= 0.0 { 0.0 } else if goes > 0.0 { left / goes } else { f64::INFINITY }
+        if !left.is_some() { 0.0 } else if goes.is_some() { left / goes } else { f64::INFINITY }
     };
     Lies { weeks: line(look, town, look.facts.ware(Ware::Good(good))).map_or(0.0, on_the_stalls), until: 0.0, every: 0.0, grows: 1.0, lacks: 0.0 }
 }
@@ -72,6 +72,6 @@ pub fn if_kept(look: &Look, town: TownId, good: GoodId, ahead: Ahead, waits: f64
 pub fn wastes(look: &Look, town: TownId, good: GoodId, worth: f64) -> f64 {
     let g = &look.facts.goods[good];
     let m3 = g.under_a_roof_m3();
-    let room = if m3 <= 0.0 { 0.0 } else { a_room(look, town).unwrap_or(0.0) * 12.0 * m3 / look.given(&ROOM_M3) };
+    let room = if m3 <= 0.0 { 0.0 } else { a_room(look, town).unwrap_or_default().a_year().0 * m3 / look.given(&ROOM_M3) };
     calendar::DAYS_IN_YEAR as f64 * g.spoils_a_day + room / worth.max(1e-9)
 }

@@ -97,10 +97,10 @@ pub(crate) fn practise(k: &mut Knowing, look: &Look, tray: &mut Tray) {
     let hands_a_step = look.given(&LEARNT_BY_HANDS).max(1e-6);
     for w in look.board.works.rows().iter().skip(at).step_by(ROUND as usize) {
         if !matches!(w.state, WorksState::Running | WorksState::Slack) || w.town.index() >= k.known.rows() { continue; }
-        let going = w.makes.iter().filter(|m| m.a_month > 0.0).count();
+        let going = w.makes.iter().filter(|m| m.a_month.is_some()).count();
         if going == 0 { continue; }
         let closes = 1.0 - maths::exp(-(w.hands.max(0.0) as f64 * years / going as f64) / hands_a_step);
-        for m in w.makes.iter().filter(|m| m.a_month > 0.0) {
+        for m in w.makes.iter().filter(|m| m.a_month.is_some()) {
             let Some(recipe) = look.facts.recipes.get(m.recipe) else { continue };
             let plant = recipe.plant.or(w.plant).and_then(|b| look.facts.builds.get(b));
             let of_plant: &[IdeaId] = match plant {

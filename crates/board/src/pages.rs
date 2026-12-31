@@ -1,8 +1,7 @@
 //! The pages of the board. Each says which part writes it; all may read it.
 //!
-//! Amounts are by the month (the last thirty days, gliding) unless the field says
-//! otherwise, so that no figure jumps when a month turns. Three are by the year:
-//! [`FirmLine::earned`], [`WorksLine::earns`] and [`GroupLine::income`].
+//! What passes in a time says by its type in which ([`base::rate`]): what was sold, made and paid by the month, which is what went by in the
+//! last thirty days, gliding, so that no figure jumps when a month turns; what somebody earns and owes by the year.
 
 use base::*;
 use books::Why;
@@ -296,16 +295,16 @@ impl Board {
     /// As what the rooms of a street are let to live in: those of the town itself as one ware, and those in the lanes of its villages as another
     /// with a rent of its own. Whoever says what a house brings or is worth asks for this one.
     pub fn rooms_of(&self, street: StreetId) -> RoomKind { if self.lane_of.get(street).copied().flatten().is_some() { RoomKind::Lane } else { RoomKind::Home } }
-    /// Pounds that a room is let for a month in the streets of a town and in the lanes on its land, by the price that is read off the line of each.
+    /// Pounds that a room is let for in the streets of a town and in the lanes on its land, by the price that is read off the line of each.
     /// Where nobody lets any in one of the two it is as in the other.
-    pub fn rents(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<[f64; 2]> {
+    pub fn rents(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<[ByMonth<f64>; 2]> {
         // Of a town that was founded today nobody has written down anything yet.
         if town.index() >= self.wares.rows() { return None; }
-        let [streets, lanes] = [RoomKind::Home, RoomKind::Lane].map(|k| read(&self.wares[(town, facts.ware(Ware::Room(k)))]).filter(|p| p.0 > 0).map(|p| p.to_f64()));
+        let [streets, lanes] = [RoomKind::Home, RoomKind::Lane].map(|k| read(&self.wares[(town, facts.ware(Ware::Room(k)))]).filter(|p| p.0 > 0).map(|p| ByMonth::of(p.to_f64())));
         Some([streets.or(lanes)?, lanes.or(streets)?])
     }
     /// The same for the usual room of the two, by how many somebody lives in.
-    pub fn rent(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<f64> {
+    pub fn rent(&self, facts: &facts::Catalogue, town: TownId, read: impl Fn(&WareLine) -> Option<Price>) -> Option<ByMonth<f64>> {
         let [streets, lanes] = self.rents(facts, town, read)?;
         let [a, b] = self.towns.get(town).map_or([0.0; 2], |t| t.lived_in());
         Some(if a + b > 0.0 { (streets * a + lanes * b) / (a + b) } else { streets })
@@ -424,9 +423,9 @@ pub struct TownLine {
     /// are in those villages.
     pub out: [f32; LIVINGS.len()],
     /// Kilometres by road from its villages to its market, over all who live there, and how
-    /// many journeys there they make in a year, all together.
+    /// many journeys there they make, all together.
     pub way_km: f32,
-    pub journeys: f32,
+    pub journeys: ByYear<f32>,
     /// How many times as far as on foot its people come in an hour, all their ways together ([`About`]), as
     /// `towns` last looked at it. 1 where everybody walks.
     pub reach: f32,
@@ -435,19 +434,19 @@ pub struct TownLine {
     pub built_m2: i64,
     /// Metres of streets in the town itself, without the lanes of its villages.
     pub streets_m: f32,
-    /// Rent of a square metre of ground for a year, in the middle and at the edge.
-    pub ground: [Price; 2],
+    /// Rent of a square metre of ground, in the middle and at the edge.
+    pub ground: [ByYear<Price>; 2],
     pub rooms: u32,
     pub rooms_empty: u32,
     /// Of these, the ones in the lanes of its villages.
     pub lane_rooms: u32,
     pub lane_rooms_empty: u32,
-    /// Rooms that families have had on a lease for a month and more, and pounds a month that they pay for all of them together: whoever is behind
+    /// Rooms that families have had on a lease for a month and more, and pounds that they pay for all of them together: whoever is behind
     /// with his rent pays none. What one pays who moves in today is the price of a room on the board; what people pay who live here is this.
-    pub on_lease: [f32; 2],
-    /// Pounds a year that a room out there costs its people more than one in the streets beside its rent, in ways to market and to keep warm, less what its garden gives; and the part of
+    pub on_lease: (f32, ByMonth<f32>),
+    /// Pounds that a room out there costs its people more than one in the streets beside its rent, in ways to market and to keep warm, less what its garden gives; and the part of
     /// them from which one gets to work in the town and home again in a day.
-    pub walk: f32,
+    pub walk: ByYear<f32>,
     pub near: f32,
     /// Villages on its land in which somebody lives.
     pub villages: u32,
@@ -499,10 +498,10 @@ pub struct VillageLine {
     pub roofless: u32,
     pub began: Day,
     pub gone: Option<Day>,
-    /// What a market here would save everybody round about in a year, and what it would take to
+    /// What a market here would save everybody round about, and what it would take to
     /// keep one, in hours of common work, when it was last asked. Nought before that.
-    pub saves: f32,
-    pub keep: f32,
+    pub saves: ByYear<f32>,
+    pub keep: ByYear<f32>,
 }
 
 impl VillageLine {
@@ -536,37 +535,37 @@ pub struct WareLine {
     /// How much was sold in all the markets of the last three years that `slow` is made of. None where nobody has sold any yet, and the price is one of the plan,
     /// or was brought along from the town whose ground this one stands on. What a trade is paid is known only where it comes to a hand for a month (`cost::wage`).
     pub lately: Amount,
-    pub sold: Amount,
+    pub sold: ByMonth<Amount>,
     /// What was needed in the week of each market, would have been bought at what the thing went for on that day, and was not to be had: by those who use it or sow it, and not by
     /// whoever would only have laid it in or sold it again. For whoever asks whether a thing has run short.
-    pub unmet: Amount,
+    pub unmet: ByMonth<Amount>,
     /// The same with those who would have laid it in or sold it again: all who stood before bare shelves that day. For whoever asks whether he would get any ([`WareLine::to_be_had`]).
-    pub bare: Amount,
+    pub bare: ByMonth<Amount>,
     /// How much more would have been bought at the price `short_at`, beyond what was, by everybody who has the coin: of what is made at what it costs to make here, whether or not
     /// somebody still has a dear one on his shelf, and of what has a price of the day at what was asked before that climbed and sent people home. How much another
     /// maker could sell: he, founders and merchants go by this one, each at his own price ([`WareLine::lacking_at`]).
-    pub short: Amount,
+    pub short: ByMonth<Amount>,
     pub short_at: Option<Price>,
-    pub offered: Amount,
+    pub offered: ByMonth<Amount>,
     /// In the town's stores, all together.
     pub stored: Amount,
-    pub made: Amount,
-    pub used: Amount,
-    pub came: Amount,
-    pub went: Amount,
+    pub made: ByMonth<Amount>,
+    pub used: ByMonth<Amount>,
+    pub came: ByMonth<Amount>,
+    pub went: ByMonth<Amount>,
     /// Of what was sold and of `short`, the part that merchants bought or asked for to sell it again, mostly in another town.
-    pub carried: Amount,
-    pub to_carry: Amount,
+    pub carried: ByMonth<Amount>,
+    pub to_carry: ByMonth<Amount>,
     /// Of what was sold, the part that was only to lie somewhere: in a larder, in the yard of a works, on a
     /// merchant's shelf (`market::TO_KEEP`). And of `short`, what those would have laid in who use it themselves, and what builders want once (`market::ONCE`).
-    pub kept: Amount,
-    pub to_keep: Amount,
+    pub kept: ByMonth<Amount>,
+    pub to_keep: ByMonth<Amount>,
     /// Of what was sold, the part that went to somebody who uses it himself: homes, farms, works, sites, halls and carters, and neither a merchant who
     /// means to sell it again nor a farmer who sows it (`market::Bid::is_to_use`). What those paid at the last market, and where they bought less of it there than they are used to, what they paid in the last
     /// month and the last year for the rest: the mean by ratio, so that a crumb at a mad price says next to nothing.
-    pub to_use: Amount,
+    pub to_use: ByMonth<Amount>,
     /// As much of that as in a usual month of the last year: a loom is bought once in a winter, and is no less wanted for it.
-    pub use_usual: Amount,
+    pub use_usual: ByMonth<Amount>,
     pub use_paid: Option<Price>,
     /// What another load of it is worth to those who use it here: what they pay, less the waiting and the rot until all that lies here already and is on its
     /// way is used up. And what it can bring here at the most, to them or to those who use it in another town, less the way there, as far as
@@ -602,18 +601,18 @@ impl WareLine {
     ///
     /// Merchants who would carry it away are among them: for whoever makes it here they are customers like others. Whoever
     /// looks at several towns together asks [`WareLine::lacking_here`], for he sees in the other town what they want it for.
-    pub fn lacking(&self) -> Amount { self.short }
+    pub fn lacking(&self) -> ByMonth<Amount> { self.short }
     /// What those went without who would have used it here.
-    pub fn lacking_here(&self) -> Amount { (self.short - self.to_carry).at_least_none() }
+    pub fn lacking_here(&self) -> ByMonth<Amount> { (self.short - self.to_carry).at_least_none() }
     /// And of those, what was needed in the week, and will be again in the next.
-    pub fn needed(&self) -> Amount { (self.lacking_here() - self.to_keep).at_least_none() }
+    pub fn needed(&self) -> ByMonth<Amount> { (self.lacking_here() - self.to_keep).at_least_none() }
     /// How much more a month those would take on the mean of a year, for whoever founds, plants or sows for years: what was needed in the week in every week again, and what was only to lie in a
     /// larder or a yard, or in one roof, once: whoever did not get that asks for the same again at every market until it has come.
-    pub fn needed_for_years(&self) -> f64 { self.needed().to_f64() + self.once_a_year(self.lacking_here() - self.needed()) }
+    pub fn needed_for_years(&self) -> ByMonth<f64> { self.needed().to_f64() + self.once_a_year(self.lacking_here() - self.needed()) }
     /// What is asked for at each market of a month and is one order, in the measure of a month: a twelfth of what one market would have had to bring.
-    pub fn once_a_year(&self, much: Amount) -> f64 { much.to_f64() * 7.0 / 30.0 / 12.0 }
+    pub fn once_a_year(&self, much: ByMonth<Amount>) -> ByMonth<f64> { ByYear::of(much.a_week().0).a_month() }
     /// What users went without at what the thing went for, or for what has a price of the day before that climbed. So it is shown to people.
-    pub fn users_lack(&self) -> Amount { if self.raw { self.needed().max(self.unmet) } else { self.unmet } }
+    pub fn users_lack(&self) -> ByMonth<Amount> { if self.raw { self.needed().max(self.unmet) } else { self.unmet } }
 
     /// The part of those who go without that would still buy if it cost so many pounds: all of them at the price at which they were counted, a
     /// tenth at what the keenest offered, and nobody above that. Between the two on a straight line by ratio. What was lacking at a penny is not lacking at a pound.
@@ -625,12 +624,12 @@ impl WareLine {
         at.map_or(market::IN_EARNEST, |at| maths::lerp(1.0, market::IN_EARNEST, maths::ln(pounds / at) / maths::ln(most / at).max(1e-9)))
     }
     /// How much of `lacking` would still be bought at so many pounds.
-    pub fn lacking_at(&self, lacking: Amount, pounds: f64) -> f64 { lacking.to_f64() * self.would_buy(pounds) }
+    pub fn lacking_at<D>(&self, lacking: Per<D, Amount>, pounds: f64) -> Per<D, f64> { lacking.to_f64() * self.would_buy(pounds) }
     /// Of all who need it and come for it at what it goes for, the part that goes home without: whether whoever has it may ask more. That more
     /// would be bought if it were cheaper is another question ([`WareLine::lacking`]).
-    pub fn in_vain(&self) -> f64 { let lacks = self.users_lack().to_f64(); lacks / (self.sold.to_f64() + lacks).max(1e-9) }
+    pub fn in_vain(&self) -> f64 { let lacks = self.users_lack().to_f64(); lacks / (self.sold.to_f64() + lacks).max(ByMonth::of(1e-9)) }
     /// What all of them together went home without at what the thing went for, dealers and larders among them. So it is written down.
-    pub fn all_lack(&self) -> Amount { if self.raw { self.short } else { self.bare } }
+    pub fn all_lack(&self) -> ByMonth<Amount> { if self.raw { self.short } else { self.bare } }
     /// Of all who come for it, for the week or for their stores, the part that gets it. Whoever sits down to sew stands at the door for cloth among all of them.
     pub fn to_be_had(&self) -> f64 {
         let lacks = self.all_lack();
@@ -864,7 +863,7 @@ pub struct LodeLine {
     pub by: Option<TownId>,
     /// Tonnes of clean ore known of, and dug in the last year.
     pub known_t: f64,
-    pub dug_t: f64,
+    pub dug_t: ByYear<f64>,
     pub years_left: Option<f32>,
 }
 
@@ -880,7 +879,7 @@ pub struct MatterPage {
     /// Of each good that lies somewhere, the part that had been something else before: out of ruins and tips, or of rags and scrap.
     pub old: Vec<f32>,
     /// Measures of each good that were won out of heaps, in the last year and ever since.
-    pub won: Vec<[f32; 2]>,
+    pub won: Vec<(ByYear<f32>, f32)>,
 }
 
 impl MatterPage {
@@ -952,9 +951,9 @@ pub struct GroupNow {
     /// The part of them whose work is in the streets of the town, and the part whose work is out on its land. The rest can
     /// do theirs in one as well as in the other.
     pub works_at: [f32; 2],
-    /// Pounds a head a year, children counted among the heads, by where it came from: wages,
+    /// Pounds a head, children counted among the heads, by where it came from: wages,
     /// business, rent, shares, relief.
-    pub income: [f32; 5],
+    pub income: [ByYear<f32>; 5],
     pub coin: Coin,
     /// How well each want is met, 1 being enough, in the order of the wants.
     pub met: Vec<f32>,
@@ -976,8 +975,8 @@ pub struct GroupNow {
     /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
-    /// Pounds a year that it means to lay by. Whoever asks for coin over some years, as a canal does while it is dug, goes by this for the years to come.
-    pub lays_by: f32,
+    /// Pounds that it means to lay by. Whoever asks for coin over some years, as a canal does while it is dug, goes by this for the years to come.
+    pub lays_by: ByYear<f32>,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
     pub one_home: f32,
     /// Of its grown people, the part that lives with neither man nor wife and can sleep where they work.
@@ -1010,23 +1009,23 @@ pub struct CabinLine {
     pub material: Option<MaterialId>,
     pub tract: TractId,
     pub rooms: f32,
-    /// Hours to win the stuff and to put it up, and those that keep it up for a year.
+    /// Hours to win the stuff and to put it up, and those that keep it up.
     pub hours: f32,
-    pub keep: f32,
+    pub keep: ByYear<f32>,
     /// What of it is made in a shop. Whoever cannot buy it does without.
     pub buys: Vec<(GoodId, f32)>,
-    /// Pounds a year that it costs to keep a room of it warm in winter and bearable in summer, and what that
+    /// Pounds that it costs to keep a room of it warm in winter and bearable in summer, and what that
     /// is more than in a cottage.
-    pub warm: f32,
-    pub colder: f32,
+    pub warm: ByYear<f32>,
+    pub colder: ByYear<f32>,
     /// Years that it stands if it is kept up.
     pub years: f32,
     /// It is laid of earth, which nobody digs in a frost.
     pub of_earth: bool,
-    /// Pounds for one that is had from a mason and a joiner, and those that keep it up for a year. Nought for
+    /// Pounds for one that is had from a mason and a joiner, and those that keep it up. Nought for
     /// what a family puts up by itself: that costs it hours.
     pub coin: f32,
-    pub keep_coin: f32,
+    pub keep_coin: ByYear<f32>,
     pub storeys: u8,
     /// How many households have their work out there where there is no bed for them, and how many kilometres they have to go every morning.
     pub far_homes: f32,
@@ -1051,12 +1050,12 @@ pub struct HouseLine {
     /// Those of them that stand empty. The others only their tenant buys.
     pub count: u32,
     pub empty: u32,
-    /// Pounds for one of them, its rooms, and pounds a year that it takes to keep one up.
+    /// Pounds for one of them, its rooms, and pounds that it takes to keep one up.
     pub price: f32,
     pub rooms: f32,
-    pub keep: f32,
-    /// Pounds a year that one of its rooms is better to live in than the usual one.
-    pub better: f32,
+    pub keep: ByYear<f32>,
+    /// Pounds that one of its rooms is better to live in than the usual one.
+    pub better: ByYear<f32>,
     /// Where its owner is paid.
     pub purse: PurseId,
 }
@@ -1084,14 +1083,14 @@ pub struct HoldLine {
     pub work: [(f32, f32); HOLD_WORK],
     /// How much of what its ground asked for it has done lately, 0 to 1.
     pub care: f32,
-    /// Pounds a year that have come from it into the larder lately, at the prices of the town.
-    pub brings: f32,
+    /// Pounds that have come from it into the larder lately, at the prices of the town.
+    pub brings: ByYear<f32>,
     /// The day of the year on which most of its food comes in ([`u16::MAX`]: nobody knows), and
     /// million kilocalories that lie in its ricks and are not threshed yet.
     pub reaps: u16,
     pub due: f32,
-    /// Of that, as many as come out of the ricks in a week as the flails go now. Nobody can eat the rest this week.
-    pub threshed: f32,
+    /// Of that, as many as come out of the ricks as the flails go now. Nobody can eat the rest this week.
+    pub threshed: ByWeek<f32>,
 }
 
 /// A farm in a town as somebody sees it who thinks of beginning on one, by the hectare: what stands and grazes there has an owner, who is paid for it.
@@ -1099,10 +1098,10 @@ pub struct HoldLine {
 pub struct ToFarm {
     /// Pounds for the beasts and the seed that belong to a hectare of what families hold here.
     pub stock: f32,
-    /// Pounds a year that a hectare has brought them lately, those for its rent, and the hours of hands that they have given it for that.
-    pub brings: f32,
-    pub rent: f32,
-    pub hours: f32,
+    /// Pounds that a hectare has brought them lately, those for its rent, and the hours of hands that they have given it for that.
+    pub brings: ByYear<f32>,
+    pub rent: ByYear<f32>,
+    pub hours: ByYear<f32>,
     /// Of all who would have had more of such ground within the last year, the part that found some, 0 to 1.
     pub place: f32,
 }
@@ -1165,8 +1164,8 @@ impl YearOfWork {
     pub fn off(&self) -> f64 { (self.church + self.mondays + self.saturdays + self.holidays) as f64 }
     /// Days that are worked.
     pub fn days(&self) -> f64 { (books::WORKING_DAYS as f64 * calendar::DAYS_IN_YEAR as f64 / 7.0 - self.off()).max(0.0) }
-    /// Hours of the whole year.
-    pub fn all(&self) -> f64 { self.days() * self.hours as f64 }
+    /// Hours of the whole of it.
+    pub fn all(&self) -> ByYear<f64> { ByYear::of(self.days() * self.hours as f64) }
 }
 
 /// How many figures [`LivingLine::in_a_year`] has.
@@ -1210,30 +1209,30 @@ pub struct HomesLine {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct LivingLine {
     /// Boys and girls who learn a trade that is not their parents' own and for which one goes to a master: the trade, how many, and hours of a working day that each of
-    /// them does of somebody who knows it. And pounds a year that one more at the table costs a house.
+    /// them does of somebody who knows it. And pounds that one more at the table costs a house.
     pub bound: Vec<(TradeId, f32, f32)>,
-    pub keep: f32,
+    pub keep: ByYear<f32>,
     /// Their year of work, by custom; and as it is with the law on top.
     pub year: YearOfWork,
     pub works: YearOfWork,
-    pub born: f32,
-    pub died: f32,
-    pub came: f32,
-    pub left: f32,
-    pub from_sea: f32,
+    pub born: ByMonth<f32>,
+    pub died: ByMonth<f32>,
+    pub came: ByMonth<f32>,
+    pub left: ByMonth<f32>,
+    pub from_sea: ByMonth<f32>,
     /// Those who left the region by ship because there was nothing to live on. They are among
     /// those who left.
-    pub to_sea: f32,
+    pub to_sea: ByMonth<f32>,
     /// The same six over the last 365 days, counted head by head; and behind them those who came home
     /// again, those who came hungry and on foot, and couples who married. Those who came back are among
     /// those who came or landed, and those from the road among those who came. Of a town that is younger,
-    /// what it comes to in a year at the pace so far.
-    pub in_a_year: [f32; TURNS],
+    /// what it comes to at the pace so far.
+    pub in_a_year: [ByYear<f32>; TURNS],
     /// Of those who died in that year, how many of what, in the order of [`DIES_OF`].
-    pub dead_of: [f32; DIES_OF.len()],
+    pub dead_of: [ByYear<f32>; DIES_OF.len()],
     /// Of those born and of those who died in that year, how many were in the streets of the town itself. An old town buried more than it
     /// bore, and lived by those who came.
-    pub in_streets: [f32; 2],
+    pub in_streets: [ByYear<f32>; 2],
     pub homes: HomesLine,
     /// By age, in steps of five years, women and men.
     pub ages: [[u32; 2]; 20],
@@ -1263,7 +1262,7 @@ pub struct LivingLine {
     pub students: u32,
     pub away: u32,
     /// Where people went, most first.
-    pub moved_to: Vec<(TownId, f32)>,
+    pub moved_to: Vec<(TownId, ByMonth<f32>)>,
     /// People of this town who live in another, and those from there who live here, within a generation: whoever
     /// writes to somebody writes to them.
     pub kin: Vec<(TownId, f32)>,
@@ -1272,9 +1271,9 @@ pub struct LivingLine {
     /// Of all hours that they work, for hire, at a bench or in a shop of their own and on ground of their own, the part that goes to fields, beasts and woods,
     /// whoever's these are. Who lives off the land says nothing of it: he may weave half of the year, and a weaver has a cow.
     pub on_the_land: f32,
-    /// Hours in a year that somebody of each of them hears others' voices by what he has bought: letters, papers,
+    /// Hours in which somebody of each of them hears others' voices by what he has bought: letters, papers,
     /// a set. By the good, in the order of their ids.
-    pub news: Vec<(GoodId, [f32; LIVINGS.len()])>,
+    pub news: Vec<(GoodId, [ByYear<f32>; LIVINGS.len()])>,
     /// The town to which people go from here for what is bought once a year or once in a life, and from
     /// which part of the homes somebody does.
     pub goes_to: Option<(TownId, f32)>,
@@ -1313,8 +1312,8 @@ pub struct About {
     pub rides: f32,
     /// Pounds for a kilometre, over all of them: seats, and what a horse or a car takes.
     pub pays: f32,
-    /// Kilometres a head in a year.
-    pub km: f32,
+    /// Kilometres a head.
+    pub km: ByYear<f32>,
     /// Of the hours, those to work, to market, to school, and to kin and for pleasure.
     pub goes: [f32; 4],
     /// What stands before their doors, for each head: motor cars, and coaches and carriages behind horses. Counted in
@@ -1429,8 +1428,8 @@ pub struct WorksNow {
     pub dug_t: f64,
     pub hole_m3: f32,
     pub tip_m3: f32,
-    /// Pounds a year: sales, less everything it took.
-    pub earns: f32,
+    /// Pounds: sales, less everything it took.
+    pub earns: ByYear<f32>,
     /// How often it had no coin for what it meant to do.
     pub broke: judging::Short,
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
@@ -1460,19 +1459,19 @@ pub struct OwnShop {
     /// Of these hours, those that the masters and their families give, and those of hands who are paid.
     pub sits: f32,
     pub hired: f32,
-    /// Hands who live in their masters' houses, and boys who are bound to them; and pounds a year that these cost there in bread and candles.
+    /// Hands who live in their masters' houses, and boys who are bound to them; and pounds that these cost there in bread and candles.
     pub boards: f32,
     pub boys: f32,
-    pub table: f32,
+    pub table: ByYear<f32>,
     /// Pounds that are lacking for the stuff and the hired hands of the weeks that come.
     pub lacks: f32,
     /// Pounds that all of the benches and tools in them would fetch if they were sold.
     pub fetches: f32,
     /// Pounds that it has left to its masters in the last year: what they have taken home, less what they have brought from there and what hands and boys have
     /// eaten at their table. The hours that they gave for it, and pounds that these would have brought them elsewhere.
-    pub leaves: f32,
-    pub gave: f32,
-    pub elsewhere: f32,
+    pub leaves: ByYear<f32>,
+    pub gave: ByYear<f32>,
+    pub elsewhere: ByYear<f32>,
 }
 
 impl WorksLine {
@@ -1490,7 +1489,7 @@ pub fn indoors_m2(b: &facts::Build, size: f64) -> f64 { b.floor_m2 * size * (b.s
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Output {
     pub recipe: RecipeId,
-    pub a_month: f32,
+    pub a_month: ByMonth<f32>,
     pub sent: SentBy,
     /// How well it is done there, 1 being as well as the recipe says. A few do it better.
     pub skill: f32,
@@ -1527,8 +1526,8 @@ pub struct FirmNow {
     pub coin: Coin,
     pub owes: Coin,
     pub worth: Coin,
-    /// In the last year, all its works together.
-    pub earned: Coin,
+    /// All its works together.
+    pub earned: ByYear<Coin>,
     pub owners: Vec<(Party, u32)>,
 }
 base::nobody!(FirmNow);
@@ -1564,10 +1563,10 @@ pub struct ProjectLine {
     /// What has been paid out for it so far: ground, wages, and goods, those in its yard among them.
     /// The bill goes up and down with today's prices, and this does not.
     pub spent: Coin,
-    /// What the asker reckons will come in for it in a year once it runs, after everything it
+    /// What the asker reckons will come in for it once it runs, after everything it
     /// takes: what a works or a railway earns, or what a council sets aside. Lenders value it
     /// by this. Nought where nothing comes in, and it is wanted for itself.
-    pub a_year: Coin,
+    pub a_year: ByYear<Coin>,
     pub hands: f32,
     pub state: ProjectState,
 }
@@ -1613,8 +1612,8 @@ pub struct NetLine {
     pub reach: [f32; 2],
     /// How many homes those are.
     pub homes: f32,
-    /// Pounds a year that a home pays for being joined. Nought where all pay for it by their rates.
-    pub charge: f32,
+    /// Pounds that a home pays for being joined. Nought where all pay for it by their rates.
+    pub charge: ByYear<f32>,
 }
 
 /// Rails along the streets of a town, and how much is ridden on them. `building` has laid them for
@@ -1623,13 +1622,13 @@ pub struct NetLine {
 pub struct TramLine {
     pub town: TownId,
     pub link: LinkId,
-    /// Kilometres that all who ride on it in a day go together.
-    pub km: f32,
+    /// Kilometres that all who ride on it go together.
+    pub km: ByDay<f32>,
 }
 
 /// All nets of one kind in one town, as a home there sees them.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Led { pub reach: [f32; 2], pub charge: f32, pub owner: Party }
+pub struct Led { pub reach: [f32; 2], pub charge: ByYear<f32>, pub owner: Party }
 
 /// Something that comes to a town by a river, a canal or the sea, and will have to come another way or not
 /// at all for some weeks, as in every usual year: whoever needs it then lays it in before.
@@ -1672,9 +1671,9 @@ impl FloodLine {
 pub struct DamLine { pub reach: ReachId, pub site: SiteId, pub m3: f32 }
 
 /// Along one stretch of river: hectares that would pay for a ditch and have no water for one, what
-/// they would bear more in a year, in pounds, and the cubic metres a second that would take.
+/// they would bear more, in pounds, and the cubic metres a second that would take.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct ThirstLine { pub reach: ReachId, pub ha: f32, pub a_year: f32, pub m3_s: f32 }
+pub struct ThirstLine { pub reach: ReachId, pub ha: f32, pub a_year: ByYear<f32>, pub m3_s: f32 }
 
 /// A bank of earth along a stretch of river that keeps its floods out up to a height.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -1719,9 +1718,9 @@ pub struct TractLine {
     pub wild: f32,
     pub fish: f32,
     pub hands: f32,
-    /// Pounds a hectare a year, and what it is made of: sales, work, carriage, else.
-    pub rent: f32,
-    pub rent_parts: [f32; 4],
+    /// Pounds a hectare, and what it is made of: sales, work, carriage, else.
+    pub rent: ByYear<f32>,
+    pub rent_parts: [ByYear<f32>; 4],
     /// The part of its farmed ground that families hold and work for themselves. The rest is the
     /// farm's that hires.
     pub own: f32,
@@ -1729,8 +1728,8 @@ pub struct TractLine {
     /// it. How much is tilled is the sum of `crops`.
     pub field_ha: f32,
     pub machines: f32,
-    /// Tonnes a year that go from here to town on the farms' own carts.
-    pub carts: f32,
+    /// Tonnes that go from here to town on the farms' own carts.
+    pub carts: ByYear<f32>,
     /// Growing now, for the picture: the crop's own time from sown (0) to reaped (1).
     pub season: f32,
     pub snow: f32,
@@ -1741,18 +1740,18 @@ pub struct Flow {
     pub good: GoodId,
     pub from: TownId,
     pub to: TownId,
-    pub a_month: Amount,
-    pub coin: Coin,
+    pub a_month: ByMonth<Amount>,
+    pub coin: ByMonth<Coin>,
 }
 
 /// What went of one good between two towns in the last year, both ways together, the lower number first: tonnes and pounds. Sorted by the towns and the good.
 /// Whoever lays something that stands for forty years goes by this, and not by [`Flow`], which is the last month alone.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct GoesBetween { pub towns: [TownId; 2], pub good: GoodId, pub tonnes: f32, pub coin: f32 }
+pub struct GoesBetween { pub towns: [TownId; 2], pub good: GoodId, pub tonnes: ByYear<f32>, pub coin: ByYear<f32> }
 
-/// Journeys from one town to another in a month. Whoever goes comes home again, by the same way.
+/// Journeys from one town to another. Whoever goes comes home again, by the same way.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct Travel { pub from: TownId, pub to: TownId, pub a_month: f32 }
+pub struct Travel { pub from: TownId, pub to: TownId, pub a_month: ByMonth<f32> }
 
 /// The weekly round of a town's carriers through its villages (treaty 59).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -1762,8 +1761,8 @@ pub struct CarterLine {
     pub purse: Option<PurseId>,
     /// Pounds for a tonne between the town and its villages, over the mean of the way.
     pub tonne: f32,
-    /// Tonnes that villagers had brought out to them or taken to town in the last thirty days.
-    pub a_month: f32,
+    /// Tonnes that villagers had brought out to them or taken to town.
+    pub a_month: ByMonth<f32>,
     /// Kilometres in an hour that somebody comes who buys a seat in the town, from door to door.
     /// Nought where there is none that is faster than one's feet.
     pub seat_kmh: f32,
@@ -1809,8 +1808,7 @@ pub struct BankLine {
     pub lends: [f32; 2],
     /// The smallest loan of each kind for which it writes papers, in pounds.
     pub least: [f32; 2],
-    /// In the last thirty days.
-    pub lost: Coin,
+    pub lost: ByMonth<Coin>,
     /// The best plan it had no coin for.
     pub refused: Option<(Party, f32)>,
     pub stopped: bool,
@@ -1840,8 +1838,8 @@ pub struct TrustLine {
     pub owes: Coin,
     pub late: Coin,
     pub owed: Coin,
-    /// Pounds of goods that it buys in a usual month, to work them up or to sell them on.
-    pub a_month: Coin,
+    /// Pounds of goods that it usually buys, to work them up or to sell them on.
+    pub a_month: ByMonth<Coin>,
     /// What it has beside what it owes: coin, stock, claims, and what its plant would fetch; of a family, what it earns until it pays.
     pub worth: Coin,
     /// A family pays when it has coin again, on pay day or after the harvest: so many days from now. Nought for a trade, which
@@ -1855,7 +1853,7 @@ pub struct TrustLine {
 
 impl Default for TrustLine {
     /// Of somebody in no trade. He buys nothing, lets nobody have anything, and is trusted by nobody.
-    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: Coin::NONE, worth: Coin::NONE, slate: 0, days: 0, asks: 0.0, lets: Coin::NONE } }
+    fn default() -> Self { TrustLine { since: Day::default(), town: TownId(0), owes: Coin::NONE, late: Coin::NONE, owed: Coin::NONE, a_month: ByMonth::NONE, worth: Coin::NONE, slate: 0, days: 0, asks: 0.0, lets: Coin::NONE } }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -1866,10 +1864,10 @@ pub struct LawLine {
     pub by_hand: bool,
     /// For every answer, what each kind of living would have paid (below nought) or got
     /// last year, a head. The order is that of [`LivesOn`].
-    pub would: Vec<[f32; LIVINGS.len()]>,
+    pub would: Vec<[ByYear<f32>; LIVINGS.len()]>,
     /// For every answer, the pounds that would have changed hands by it last year, also between two who
     /// live in one way.
-    pub moves: Vec<f32>,
+    pub moves: Vec<ByYear<f32>>,
     /// The part of the people among whom it is kept: a law goes as far as somebody is paid to uphold it. And
     /// the towns in which nobody does.
     pub kept: f32,
@@ -1888,8 +1886,8 @@ pub struct TreasuryLine {
     /// lays by or has borrowed for the towns. Whoever builds in its name spends out of this.
     pub free: Coin,
     pub owes: Coin,
-    pub took: Vec<(Why, Coin)>,
-    pub spent: Vec<(Why, Coin)>,
+    pub took: Vec<(Why, ByMonth<Coin>)>,
+    pub spent: Vec<(Why, ByMonth<Coin>)>,
     pub seat: Option<TownId>,
     pub hands: f32,
     /// How far people can count on a court to make somebody pay or hand over: 1 where there are
@@ -1910,8 +1908,8 @@ pub struct CouncilLine {
     pub coin: Coin,
     /// Of what rooms, farmland and the ground of works are worth in rent, for all that it does but feeding the poor.
     pub rate: f32,
-    /// Pounds that this brings in a year, by what of it comes in. Whoever lends to the town goes by it.
-    pub brings: Coin,
+    /// Pounds that this brings, by what of it comes in. Whoever lends to the town goes by it.
+    pub brings: ByYear<Coin>,
     pub poor: PoorLine,
     pub water: f32,
     pub drains: f32,
@@ -1936,10 +1934,10 @@ pub struct CouncilLine {
 }
 
 /// Something that would be worth more to a town than it costs, as whoever builds has drawn it up, and for which its council has
-/// not the coin today: pounds for all of it, and pounds a year that everybody together has of it, less its upkeep. The council holds it against whatever
+/// not the coin today: pounds for all of it, and pounds that everybody together has of it, less its upkeep. The council holds it against whatever
 /// else it could wish for, and lays by for the best ([`crate::Call::GoAhead`]).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct TownWork { pub town: TownId, pub what: TownWorkWhat, pub cost: Coin, pub gains: Coin, pub since: Day }
+pub struct TownWork { pub town: TownId, pub what: TownWorkWhat, pub cost: Coin, pub gains: ByYear<Coin>, pub since: Day }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum TownWorkWhat {
@@ -1956,15 +1954,15 @@ pub struct PoorLine {
     /// People who have neither the bread in the house nor the coin for it, and how many of them are given it.
     pub lacks: f32,
     pub fed: f32,
-    /// What they are given in this week, and the rate for it, on the same as the other.
-    pub gives: Coin,
+    /// What they are given, and the rate for it, on the same as the other.
+    pub gives: ByWeek<Coin>,
     pub rate: f32,
     /// What a million kilocalories of the cheapest food cost of which there is enough for them.
     pub bread: f32,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: Coin }
+pub struct PaidLine { pub from: Who, pub to: Who, pub why: Why, pub coin: ByMonth<Coin> }
 
 /// Which ware was paid for, where coin went for one.
 pub fn bought(why: &Why) -> Option<WareId> { if let Why::Bought(ware) = why { Some(*ware) } else { None } }

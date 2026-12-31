@@ -184,7 +184,7 @@ impl Building {
             return;
         }
         if f.ha < 1.0 && houses == 0 && bridges == 0 { return; }
-        let year = prices::common(look, town).map_or(0.0, |c| c.1) * cost::year_hours(look, town);
+        let year = prices::common(look, town).map_or(0.0, |c| c.1) * cost::year_hours(look, town).0;
         let all = built + f.lost as f64;
         tray.tell(Happening {
             day: look.day,
@@ -282,7 +282,7 @@ impl Building {
         let Some(bill) = cost::build_by(look, at, build, size, patience) else { return };
         let years = look.given(&given::RECKONS);
         let lasts = bill::life(look, build, &[], years).unwrap_or(years);
-        let a_year = bill.coin / maths::annuity(patience, lasts).max(1e-6) + bill.upkeep;
+        let a_year = bill.coin / maths::annuity(patience, lasts).max(1e-6) + bill.upkeep.0;
         if r.a_year <= a_year { return; }
         let own = look.books.can_pay(purse).to_f64() * look.given(&given::WALL_PUTS);
         if own < bill.coin * look.given(&given::WALL_LEAST) { return; }
@@ -297,7 +297,7 @@ impl Building {
             what: ProjectWhat::Ground { build, tract, m2: (size * wide) as i64 },
             plot: None,
             cost: Coin::from_f64(bill.coin),
-            a_year: Coin::from_f64(r.a_year - bill.upkeep),
+            a_year: ByYear::of(r.a_year - bill.upkeep.0).kept(),
             own: Coin::from_f64(own.min(bill.coin)),
             why,
         };

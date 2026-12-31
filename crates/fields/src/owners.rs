@@ -35,7 +35,7 @@ pub(crate) struct Lease {
     pub to_purse: PurseId,
     pub tract: TractId,
     pub m2: i64,
-    pub a_month: Coin,
+    pub a_month: ByMonth<Coin>,
     pub until: Option<Day>,
 }
 
@@ -109,7 +109,7 @@ impl Notary {
         let weights: Vec<f64> = leases.iter().map(|(l, share)| l.m2 as f64 * *share as f64).collect();
         for ((l, _), n) in leases.into_iter().zip(share_out(m2, &weights)) {
             if n <= 0 || l.m2 <= 0 { continue; }
-            let rent = l.a_month.to_f64() * 12.0 / l.m2 as f64;
+            let rent = l.a_month.a_year().0 / l.m2 as f64;
             self.new.entry(l.to).or_insert((l.to_purse, 0, Some((rent, l.until)))).1 += n;
         }
     }
@@ -127,9 +127,9 @@ impl Notary {
                 estates::ends(who, id, out);
                 continue;
             }
-            let had = m.rent.unwrap_or(l.a_month.to_f64() * 12.0 / l.m2.max(1) as f64);
+            let had = m.rent.unwrap_or(l.a_month.a_year().0 / l.m2.max(1) as f64);
             let a_year = had * left as f64 + tf.land_rent as f64 / 10_000.0 * m.comes as f64;
-            out.book(who, TAG_DEAL, BookAct::Fields { deal: id, m2: left + m.comes - l.m2, a_month: Coin::from_f64(a_year / 12.0) - l.a_month, until: None });
+            out.book(who, TAG_DEAL, BookAct::Fields { deal: id, m2: left + m.comes - l.m2, a_month: ByYear::of(a_year).a_month().kept() - l.a_month, until: None });
         }
         let (Some(purse), Some(tract)) = (tf.purse, home_tract(look, self.town)) else { return };
         for (to, (to_purse, m2, was)) in self.new {
@@ -151,7 +151,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     let mut hands = Roll::of(books, who);
     let a_week = |p: &Place| p.hours * p.wage * books::WORKING_DAYS as f64;
     let wages: f64 = hands.iter().map(a_week).sum();
-    let mut rents = 0.0;
+    let mut rents = ByMonth::NONE;
     let (mut leases, mut loans, mut owners) = (Vec::new(), Vec::new(), Vec::new());
     for id in books.owes(who) {
         let d = books.deal(id);
@@ -167,7 +167,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     }
     // For goods what they have bought, and not what they would like to: by the wants of the week, with all that stood in the yard already, a town that lacked one horse kept coin back for the
     // whole team, and by what was lacking alone for tractors that nobody had for sale. Its owners and landlords went without.
-    let outlay = wages + (rents + tf.trust.a_month.to_f64()) / 4.35;
+    let outlay = wages + (rents + tf.trust.a_month.to_f64()).0 / 4.35;
     tf.outlay = if tf.outlay <= 0.0 { outlay as f32 } else { tf.outlay + (outlay as f32 - tf.outlay) * 0.3 };
     // What is due for goods that were had on trust is not theirs to share out.
     let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64;
@@ -191,7 +191,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     let fair = leaves_m2(tf);
     if coin < reserve {
         // One that goes on for another year today has this rent already, and what is written are amounts: it would come down twice.
-        for l in leases.iter().filter(|l| l.a_month.to_f64() * 12.0 > fair * l.m2 as f64 * 1.02 && !goes_on(look, town, l)) {
+        for l in leases.iter().filter(|l| l.a_month.a_year().0 > fair * l.m2 as f64 * 1.02 && !goes_on(look, town, l)) {
             notary.by_deal.entry(l.id).or_default().rent = Some(fair);
         }
     }
@@ -267,7 +267,7 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
     let weights: Vec<f64> = lords.iter().map(|l| l.2).collect();
     for ((group, to_purse, _), m2) in lords.iter().zip(share_out(m2, &weights)) {
         if m2 <= 0 { continue; }
-        let a_month = Coin::from_f64(leaves_m2(tf) * m2 as f64 / 12.0);
+        let a_month = ByYear::of(leaves_m2(tf) * m2 as f64).a_month().kept();
         let key = tf.key.and(key_of("lease").0).and(group.0 as u64);
         let lease = deal(key, who, purse, Party::Group(*group), *to_purse, Terms::Lease { what: Leased::Farm { tract, m2 }, a_month }, 91, look.day);
         // They were not all let in one year, so they do not all run out in one.
@@ -303,12 +303,12 @@ pub fn let_ground(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, out:
         if goes_on(look, town, &l) {
             // Nobody has come for it, or it is worth next to nothing. It goes on for another
             // year at what it leaves.
-            let a_month = Coin::from_f64(fair * l.m2 as f64 / 12.0) - l.a_month;
+            let a_month = ByYear::of(fair * l.m2 as f64).a_month().kept() - l.a_month;
             out.book(who, TAG_DEAL, BookAct::Fields { deal: l.id, m2: 0, a_month, until: Some(look.day + 365) });
             continue;
         }
         if l.m2 <= 0 || asked.contains(&l.to) { continue; }
-        let had = l.a_month.to_f64() * 12.0 / l.m2 as f64;
+        let had = l.a_month.a_year().0 / l.m2 as f64;
         let low = fair * BIDS[BIDS.len() - 1].0;
         let least = maths::lerp(low, had.max(fair), (left - last) / (notice - last));
         asked.push(l.to);
@@ -386,7 +386,7 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
     if tf.barns_rising || lacks < 0.5 || lacks < needs * 0.02 { return; }
     let Some(bill) = cost::build(look, town, build, lacks as f64) else { return };
     // Without a roof over it a harvest is worth a good part less, and the roof has to be kept.
-    let a_year = tf.rent.max(0.0) as f64 * look.given(&BARN_HA) * lacks as f64 * 0.5 - bill.upkeep;
+    let a_year = tf.rent.max(0.0) as f64 * look.given(&BARN_HA) * lacks as f64 * 0.5 - bill.upkeep.0;
     if a_year < bill.coin * prices::patience(look, tf.key) * 0.5 || coin * 0.3 < bill.coin * 0.2 { return; }
     tf.barns_rising = true;
     out.call(Call::Build(Box::new(Plan {
@@ -396,7 +396,7 @@ fn barns(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, purse: PurseId
         what: ProjectWhat::Plant { build, size: lacks, recipes: Vec::new(), lode: None, deep_m: 0.0, onto: None, rooms: false },
         plot: None,
         cost: Coin::from_f64(bill.coin),
-        a_year: Coin::from_f64(a_year),
+        a_year: ByYear::of(a_year).kept(),
         own: Coin::from_f64((coin * 0.3).min(bill.coin)),
         why: Said::new("fields.builds.barn").with(Arg::Town(town)),
     })));

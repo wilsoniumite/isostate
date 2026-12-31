@@ -127,7 +127,7 @@ pub(crate) fn offer(me: &Towns, look: &Look, id: TownId, works: bool, ware: Ware
         let Some(l) = look.land.tracts.get(*tract).filter(|l| l.into.is_empty()) else { continue };
         if works && l.slope as f64 > level * 1.5 { continue; }
         let worth = t.curve.ground(*saves as f64);
-        let field = look.board.tracts.get(*tract).map_or(0.0, |x| x.rent.max(0.0) as f64 / 10_000.0);
+        let field = look.board.tracts.get(*tract).map_or(0.0, |x| x.rent.at_least_none().to_f64().0 / 10_000.0);
         for h in &l.held {
             if h.holder == Party::Nobody || rank(h.what, h.holder).is_none() || h.m2 < 200 { continue; }
             // Idle ground earns nothing while it waits, and its owner takes what a field
@@ -164,7 +164,7 @@ pub(crate) fn leases(me: &Towns, look: &Look, today: &Today, id: TownId, tray: &
         let Some((sid, s)) = look.board.works.get(w.works).and_then(|l| l.site).and_then(|s| Some((s, look.land.sites.get(s)?))) else { continue };
         if s.what != SiteUse::Works || matches!(s.holder, Party::Nobody | Party::Hand) { continue; }
         let m2: i64 = s.on.iter().map(|o| o.1).sum();
-        let a_month = Coin::from_f64(t.ground_at(s.gate, winds).max(t.curve.edge()) * m2 as f64 / 12.0);
+        let a_month: ByMonth<Coin> = ByYear::of(t.ground_at(s.gate, winds).max(t.curve.edge()) * m2 as f64).a_month().kept();
         if !a_month.is_some() { continue; }
         let terms = Terms::Lease { what: Leased::Site(sid), a_month };
         let old = look.books.owes(s.holder).into_iter().find(|d| {

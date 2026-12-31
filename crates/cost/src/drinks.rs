@@ -59,9 +59,9 @@ pub struct TownLake {
     pub build: BuildId,
     pub site: DamSite,
     pub main_m: f64,
-    /// Pounds for all of it, with the valley and whoever lives there, and pounds a year to keep it up.
+    /// Pounds for all of it, with the valley and whoever lives there, and pounds to keep it up.
     pub coin: f64,
-    pub upkeep: f64,
+    pub upkeep: ByYear<f64>,
 }
 
 /// The best valley for so many cubic metres a second more in the dry months. None where there is none.

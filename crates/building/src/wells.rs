@@ -62,11 +62,11 @@ impl Building {
         let Some(place) = [40.0, 80.0, 150.0, 300.0].into_iter().map(near).find(|p| !p.is_empty()) else { return };
         let Some((_, plot)) = place.into_iter().min_by(|a, b| a.1.gate.far(v.at).total_cmp(&b.1.gate.far(v.at)).then(a.1.gate.cmp(&b.1.gate))) else { return };
         let why = Said::new("building.well.saves").with(Arg::Village(id)).with(Arg::Number(homes, Unit::Count));
-        let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
+        let mut plan = Plan { for_whom: who, purse, town, what: ProjectWhat::Public { build, size: size as f32 }, plot: Some(plot), cost: Coin::NONE, a_year: ByYear::of(gains).kept(), own: Coin::NONE, why };
         let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { return };
         let has = look.books.can_pay(purse).to_f64() * look.given(&given::PARISH_PUTS);
         if (gains - upkeep) * years < cost || has < cost { return; }
-        (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(cost), Coin::from_f64(gains - upkeep), Coin::from_f64(cost));
+        (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(cost), ByYear::of(gains - upkeep).kept(), Coin::from_f64(cost));
         if let Some(p) = self.begin(look, plan, begin::Extra::default(), tray) { self.wells.sinking.insert(p, id); }
     }
 

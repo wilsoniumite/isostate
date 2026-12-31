@@ -214,7 +214,7 @@ pub(crate) fn field(town: &Town, tract: TractId, what: Use, forced: bool) -> Opt
     if !forced && will_not(town, owner, &FIELD_WILL_NOT) {
         return None;
     }
-    let earns = look.board.tracts.get(tract).map_or(0.0, |t| t.rent as f64) / HECTARE_M2;
+    let earns = look.board.tracts.get(tract).map_or(0.0, |t| t.rent.to_f64().0) / HECTARE_M2;
     // What fields let for where this one lies. A line goes through the country of many towns, and
     // what is asked at the gate of the one that builds it is nothing to those sixty kilometres off.
     let market = look.board.tracts.get(tract).and_then(|t| t.market).unwrap_or(town.id);
@@ -243,7 +243,7 @@ pub(crate) fn houses(town: &Town, street: StreetId, count: f64, forced: bool) ->
         let share = h.count as f64 / all as f64 * count;
         let Some(build) = look.facts.builds.get(h.build) else { continue };
         let age = (look.day.year() - h.built).max(0) as f64;
-        let let_for = room.map_or(0.0, |r| r.to_f64() * 12.0 * build.rooms * (1.0 - h.empty as f64 / h.count.max(1) as f64));
+        let let_for = room.map_or(0.0, |r| ByMonth::of(r.to_f64()).a_year().0 * build.rooms * (1.0 - h.empty as f64 / h.count.max(1) as f64));
         // What cannot be built any more has no walls to be paid for, only its rent.
         let house = match town.raised(h.build) {
             None => let_for * for_ever(town),
@@ -295,7 +295,7 @@ pub(crate) fn site(town: &Town, id: SiteId, forced: bool) -> Option<f64> {
                         again += raised.coin(&Size::new(*size as f64)) * (1.0 - raised.worn(age));
                         left = left.max(raised.longest - age);
                     }
-                    again.max((w.earns as f64).max(0.0) * maths::annuity(town.waiting.rate, left))
+                    again.max(w.earns.to_f64().at_least_none().0 * maths::annuity(town.waiting.rate, left))
                 }
                 // Cold walls. Their owner is glad of anybody.
                 None => {

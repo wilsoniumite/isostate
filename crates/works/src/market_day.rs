@@ -107,7 +107,7 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
     let shelf = &w.shelves[s];
     // A row of small shops is as many sellers.
     let shops = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.count).sum::<u32>().max(1) as f64;
-    let sold = ware_line(look.board, w.town, shelf.ware).sold.to_f64() / WEEKS_IN_MONTH;
+    let sold = ware_line(look.board, w.town, shelf.ware).sold.a_week_of_a_twelfth().0;
     let part = if sold > 0.0 { (shelf.flow / sold).min(1.0) / shops } else { 1.0 / shops };
     market::adds_alone(look.givens, part)
 }
@@ -140,8 +140,8 @@ fn could_sell_more(w: &Workplace, s: usize, look: &Look) -> f64 {
     let could: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let Some(costs) = warm().map(|l| l.sum.each).reduce(f64::min).filter(|_| could > shelf.sold) else { return 0.0 };
     let Some(market) = cost::more::Market::at(look, w.town, shelf.good) else { return 0.0 };
-    let others = (ware_line(look.board, w.town, shelf.ware).offered.to_f64() / WEEKS_IN_MONTH - shelf.offered).max(0.0);
-    (market.room(costs * (1.0 + look.given(&EITHER_WAY))) / WEEKS_IN_MONTH * could / (others + could)).min(could - shelf.sold)
+    let others = (ware_line(look.board, w.town, shelf.ware).offered.a_week_of_a_twelfth().0 - shelf.offered).max(0.0);
+    (market.room(costs * (1.0 + look.given(&EITHER_WAY))).a_week_of_a_twelfth().0 * could / (others + could)).min(could - shelf.sold)
 }
 
 /// After the market: what the sales say about the usual week, and what to ask next time.
@@ -156,8 +156,9 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     // Sold out: more would have gone. How much more at what it costs him, the board says for the whole town, and
     // a maker takes the part of it that belongs to somebody of their size.
     let orders = if gone {
-        let share = shelf.offered * WEEKS_IN_MONTH / line.offered.to_f64().max(shelf.offered * WEEKS_IN_MONTH);
-        let missed = line.lacking_at(line.lacking(), fair) / WEEKS_IN_MONTH * share;
+        let ours = ByWeek::of(shelf.offered).a_twelfth();
+        let share = ours / line.offered.to_f64().max(ours);
+        let missed = line.lacking_at(line.lacking(), fair).a_week_of_a_twelfth().0 * share;
         shelf.sold + missed.max(shelf.sold * look.given(&HOPE_MORE)).max(could_sell_more(w, s, look))
     } else {
         shelf.sold

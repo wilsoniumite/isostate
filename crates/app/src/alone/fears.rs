@@ -140,14 +140,14 @@ fn towns(world: &World) -> Vec<(TownId, [f64; COLUMNS.len()])> {
         let (mut now, mut usual) = (0.0, 0.0);
         for (g, _) in facts.goods.iter().filter(|(g, _)| corn(*g) && facts.find.raw[*g]) {
             let l = ware(g);
-            if let (Some(price), Some(slow)) = (l.price, l.slow) { let much = l.sold.to_f64() * slow.to_f64(); (now, usual) = (now + much * (price.to_f64() / slow.to_f64().max(1e-9)).ln(), usual + much); }
+            if let (Some(price), Some(slow)) = (l.price, l.slow) { let much = l.sold.to_f64().0 * slow.to_f64(); (now, usual) = (now + much * (price.to_f64() / slow.to_f64().max(1e-9)).ln(), usual + much); }
         }
         // Of all that was wanted in vain, at what it usually costs, the part that was only to lie somewhere.
         let mut vain = [0.0; 2];
         for (g, _) in facts.goods.iter() {
             let l = ware(g);
             let each = l.slow.map_or(0.0, Price::to_f64);
-            (vain[0], vain[1]) = (vain[0] + l.to_keep.to_f64() * each, vain[1] + l.unmet.to_f64() * each);
+            (vain[0], vain[1]) = (vain[0] + l.to_keep.to_f64().0 * each, vain[1] + l.unmet.to_f64().0 * each);
         }
         // What a banker or a merchant believes here who has lost nothing yet.
         let said = |on: On, old: &'static Given| board.first_lost(world.givens(), t, LivesOn::Business, on, world.givens().get(old), Default::default());

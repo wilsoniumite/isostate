@@ -93,8 +93,8 @@ fn write(f: &Fields, lay: &Lay, (night, day): (&Night, f64), rules: &SoilRules, 
     line.timber_m3 = timber(f, lay, i) as f32;
     line.wild = live.wild;
     line.fish = live.fish;
-    line.rent = farm.rent;
-    line.rent_parts = farm.parts;
+    line.rent = ByYear::of(farm.rent);
+    line.rent_parts = farm.parts.map(ByYear::of);
     line.own = if farmed(g) > 0.05 { farm.own } else { 0.0 };
     // Hands at work here if they were spread over the year.
     let year: f32 = f.slots[i].iter().filter(|s| !s.is_free()).map(|s| lay.crops[s.crop as usize].hours.iter().sum::<f32>() * s.ha).sum::<f32>()
@@ -103,7 +103,7 @@ fn write(f: &Fields, lay: &Lay, (night, day): (&Night, f64), rules: &SoilRules, 
     let by_machine = tf.map_or(0.0, |t| machines_do(lay, t, p.level));
     line.hands = year * (1.0 - by_machine * 0.8) / (day * cost::WORK_DAYS) as f32;
     line.machines = by_machine;
-    line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(0.0, |t| t.carted * DAYS as f32 * farmed(g) / t.farmed_ha);
+    line.carts = tf.filter(|t| t.farmed_ha > 0.05).map_or(ByYear::NONE, |t| ByYear::of(t.carted * DAYS as f32 * farmed(g) / t.farmed_ha));
     let wants = if farmed(g) > 0.05 { one_field(lay, given.get(&FIELD_DAYS) * day, &f.slots[i], tf, p) as f32 } else { 0.0 };
     // Hedges are older than the machines that work between them.
     line.field_ha = if line.field_ha <= 0.0 || wants <= 0.0 { wants } else { line.field_ha + (wants - line.field_ha) * (7.0 / DAYS as f64 / given.get(&FIELD_YEARS).max(1.0)) as f32 };
@@ -217,7 +217,7 @@ fn barns(lay: &Lay, look: &Look, id: TownId, tf: &TownFarm) -> Option<Block> {
     let mut there: Vec<(f64, usize)> = lay.corn.iter().map(|(k, _)| *k as usize).filter(|k| bread(*k)).filter_map(|k| {
         let line = look.board.wares.row(id).get(look.facts.ware(facts::Ware::Good(lay.goods[k])).index())?;
         let lies = tf.lies.get(k).filter(|l| l.every > 0.0 && l.weeks >= 1.0 && l.weeks.is_finite())?;
-        Some((lies.weeks * line.used.to_f64() * tf.keeps[k] as f64, k)).filter(|x| x.0 > 0.0)
+        Some((lies.weeks * line.used.to_f64().0 * tf.keeps[k] as f64, k)).filter(|x| x.0 > 0.0)
     }).collect();
     there.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let to: Vec<(Thing, Option<Said>)> = there.into_iter().take(4).map(|(_, k)| {
@@ -531,7 +531,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
-    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("over", s.over), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("sown", s.held.iter().map(|h| h.stands).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6)), ("sown_least", s.held.iter().filter(|h| h.ha > 1.0).map(|h| h.stands / h.ha).fold(1.0, f32::min)), ("worth.beasts", s.worth[0]), ("worth.ricks", s.worth[1]), ("worth.fields", s.worth[2]), ("worth.loft", s.worth[3]), ("turned", s.turned), ("given", s.given), ("stock_ha", s.stock_ha()), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("fed_door", s.fed[2]), ("lacks", s.lacks), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("breaks", tf.breaks[1]), ("claims", tf.breaks[2]), ("broke", tf.broke[1]), ("could", tf.could[1]), ("idle", s.idle), ("over_at", s.over_at), ("keeps", s.keeps), ("fresh", s.fresh), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year() as f32).sum())] {
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("over", s.over), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("sown", s.held.iter().map(|h| h.stands).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6)), ("sown_least", s.held.iter().filter(|h| h.ha > 1.0).map(|h| h.stands / h.ha).fold(1.0, f32::min)), ("worth.beasts", s.worth[0]), ("worth.ricks", s.worth[1]), ("worth.fields", s.worth[2]), ("worth.loft", s.worth[3]), ("turned", s.turned), ("given", s.given), ("stock_ha", s.stock_ha()), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("fed_door", s.fed[2]), ("lacks", s.lacks), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("breaks", tf.breaks[1]), ("claims", tf.breaks[2]), ("broke", tf.broke[1]), ("could", tf.could[1]), ("idle", s.idle), ("over_at", s.over_at), ("keeps", s.keeps), ("fresh", s.fresh), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year().0 as f32).sum())] {
         out.push((format!("small.{n}"), x as f64));
     }
     // Which part of its corn each kind is worth, and dry tonnes that all of the great farm's beasts want in a day.

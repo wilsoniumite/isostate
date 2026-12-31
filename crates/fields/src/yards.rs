@@ -189,7 +189,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
             lacks: &[],
         };
         let brings: f64 = yard.gives.iter().map(|(k, n)| tf.price(*k) * *n as f64).sum();
-        let wants = wanted_a_day(look, town, tf, good, tf.price(main.0)) / main.1.max(1e-6) as f64;
+        let wants = wanted_a_day(look, town, tf, good, tf.price(main.0)).0 / main.1.max(1e-6) as f64;
 
         if let Some(n) = has.filter(|n| tf.yards[*n].size > 0.0) {
             let cost = cost::run(look, &ask(true, size));
@@ -293,7 +293,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     if brings <= whole { return; }
     let Some(bill) = cost::build(look, town, yard.build, new) else { return };
     let Some(run) = cost::run(look, &ask(true, new)) else { return };
-    let a_year = (brings - (run.whole + run.beside) * harder) * new * runs_a_year;
+    let a_year = ByYear::of((brings - (run.whole + run.beside) * harder) * new * runs_a_year);
     let hope = cost::Hope { a_year, grows: 0.0, years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
     if hope.worth() <= bill.coin { return; }
     let Some(purse) = tf.purse else { return };
@@ -306,7 +306,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
         what: ProjectWhat::Plant { build: yard.build, size: new as f32, recipes: vec![yard.recipe], lode: None, deep_m: 0.0, onto: None, rooms: false },
         plot: None,
         cost: Coin::from_f64(bill.coin),
-        a_year: Coin::from_f64(a_year),
+        a_year: a_year.kept(),
         own: Coin::from_f64(own),
         why: Said::new("fields.builds.yard").with(Arg::Build(yard.build)).with(Arg::Town(town)),
     })));

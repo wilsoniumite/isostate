@@ -574,10 +574,10 @@ impl Part for Towns {
                     if line.name != v.name { line.name = v.name.clone(); }
                     (line.tract, line.town, line.market, line.people, line.gone) = (v.tract, town, v.market, v.people, v.gone);
                     (line.on_farms, line.roofless) = (v.on_farms, v.roofless);
-                    (line.saves, line.keep) = (v.saves, v.keep);
+                    (line.saves, line.keep) = (ByYear::of(v.saves), ByYear::of(v.keep));
                 }
                 None => {
-                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, on_farms: v.on_farms, roofless: v.roofless, began: v.began, gone: v.gone, saves: v.saves, keep: v.keep });
+                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, on_farms: v.on_farms, roofless: v.roofless, began: v.began, gone: v.gone, saves: ByYear::of(v.saves), keep: ByYear::of(v.keep) });
                 }
             }
         }
@@ -598,18 +598,18 @@ impl Part for Towns {
                     country: 0,
                     out: [0.0; board::LIVINGS.len()],
                     way_km: 0.0,
-                    journeys: 0.0,
+                    journeys: ByYear::NONE,
                     reach: 1.0,
                     area_km2: 0.0,
                     built_m2: 0,
                     streets_m: 0.0,
-                    ground: [Price::default(); 2],
+                    ground: [ByYear::NONE; 2],
                     rooms: 0,
                     rooms_empty: 0,
                     lane_rooms: 0,
                     lane_rooms_empty: 0,
-                    on_lease: [0.0; 2],
-                    walk: 0.0,
+                    on_lease: (0.0, ByMonth::NONE),
+                    walk: ByYear::NONE,
                     near: 0.0,
                     villages: 0,
                     harbour: t.harbour,
@@ -625,17 +625,17 @@ impl Part for Towns {
             // Those in the town itself, and those on the land that sells here (treaty 45).
             (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
             line.out = t.out;
-            (line.way_km, line.journeys) = (t.way_km, t.trips * line.country as f32);
+            (line.way_km, line.journeys) = (t.way_km, ByYear::of(t.trips * line.country as f32));
             line.reach = t.reach;
             line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
             line.built_m2 = t.built_m2;
             line.streets_m = t.streets_m;
-            line.ground = [Price::from_f64(t.curve.middle()), Price::from_f64(t.curve.edge())];
+            line.ground = [t.curve.middle(), t.curve.edge()].map(|rent| ByYear::of(rent).kept());
             line.rooms = t.rooms.max(0.0) as u32;
             line.rooms_empty = t.empty.max(0.0) as u32;
             (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
             line.on_lease = t.on_lease;
-            (line.walk, line.near, line.villages) = (t.walk + t.lane_warm - t.usual_warm, t.near, villages[id.index()]);
+            (line.walk, line.near, line.villages) = (ByYear::of(t.walk + t.lane_warm - t.usual_warm), t.near, villages[id.index()]);
             line.harbour = t.harbour;
             line.seat = seat;
         }
@@ -740,18 +740,18 @@ pub fn lines(land: &land::Land, opening: &Opening) -> Vec<TownLine> {
         country: f.country_people,
         out: [0.0; board::LIVINGS.len()],
         way_km: 0.0,
-        journeys: 0.0,
+        journeys: ByYear::NONE,
         reach: 1.0,
         area_km2: 0.0,
         built_m2: 0,
         streets_m: 0.0,
-        ground: [Price::default(); 2],
+        ground: [ByYear::NONE; 2],
         rooms: 0,
         rooms_empty: 0,
         lane_rooms: 0,
         lane_rooms_empty: 0,
-        on_lease: [0.0; 2],
-        walk: 0.0,
+        on_lease: (0.0, ByMonth::NONE),
+        walk: ByYear::NONE,
         near: 0.0,
         villages: 0,
         harbour: place::has_landing(land, f.at),

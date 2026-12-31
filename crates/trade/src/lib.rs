@@ -197,7 +197,7 @@ impl Trade {
             // On foot as ever, and of what they buy of seats a part goes further than the last tram.
             let rides = y.uses.iter().find(|u| Some(u.0) == self.common.journeys).map_or(0.0, |u| u.1) * look.given(&given::RIDES_OUT);
             let free = look.board.living.get(to).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
-            let hours = common::heads(look, to) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART);
+            let hours = common::heads(look, to) * cost::hours_out(look.facts).0 * free * look.given(&given::FAR_PART);
             let km = hours * look.given(&cost::WALKS_KMH) + rides;
             for (there, a_km) in legs::journeys(look, &self.common, to) {
                 let Some(r) = route(to, there, false) else { continue };
@@ -585,7 +585,7 @@ impl Trade {
             let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
             // It is the hours that are given to it. Whoever has spent them in a coach has been further, and
             // does not go again on foot.
-            let hours = (common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART) * 7.0 / base::calendar::DAYS_IN_YEAR as f64 - ridden).max(0.0);
+            let hours = ((common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART)).a_week_c().0 - ridden).max(0.0);
             let km = hours * look.given(&cost::WALKS_KMH);
             let sold = rides.iter().filter(|r| r.0 == town).map(|r| r.2).sum::<f64>();
             self.travels[town].clear();
@@ -797,7 +797,7 @@ impl Part for Trade {
         }
         board.flows = self.flows.page();
         mouths::post(&self.common, night, board);
-        board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: *a_month })).collect();
+        board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: ByMonth::of(*a_month) })).collect();
         board.travels.sort_by_key(|t| (t.from, t.to));
         board.carters.grow_to(board.towns.len(), CarterLine::default());
         board.carters.rows_mut().fill(CarterLine::default());
@@ -805,7 +805,7 @@ impl Part for Trade {
             // Nobody waits longer than from one round to the next. While the carriers are further
             // behind than that, villagers go with a cart of their own.
             let comes = c.round_waits <= 7.0;
-            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: c.rounds[0] * 30.0, seat_kmh: c.pace, rides: c.purse }; }
+            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: ByMonth::of(c.rounds[0] * 30.0), seat_kmh: c.pace, rides: c.purse }; }
         }
     }
 

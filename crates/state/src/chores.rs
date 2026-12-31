@@ -153,18 +153,18 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     let sold = hall.sold.iter().find(|x| x.0 == good).map_or(0.0, |x| x.1);
     // What people go without who would have it at what the hall asks.
     let ware = crate::ware(look, town, look.facts.find.good_ware[good]);
-    let lacking = ware.map_or(0.0, |w| w.lacking_at(w.lacking(), each));
+    let lacking = ware.map_or(ByMonth::NONE, |w| w.lacking_at(w.lacking(), each));
     // And what they buy of others for more than the hall would have for it: whoever pays a carrier for ten pails takes it from the tap. But
     // only so many as have a main before the door. A hall that looked at nothing but its own sales went on for years giving a twentieth of what it could,
     // while a town of 35,000 bought its water by the pail at five times the price.
-    let from_others = ware.filter(|w| w.price.is_some_and(|p| p.to_f64() > each)).map_or(0.0, |w| (w.used.to_f64() - sold).max(0.0));
+    let from_others = ware.filter(|w| w.price.is_some_and(|p| p.to_f64() > each)).map_or(ByMonth::NONE, |w| (w.used.to_f64() - ByMonth::of(sold)).at_least_none());
     let before = s.net.and_then(|b| look.facts.build(b)).map_or(1.0, |pipes| crate::build::lies_before(look, town, pipes));
     let from_others = from_others * before.clamp(0.0, 1.0);
     /// It offers a little more than it sold, and never less than a twentieth of what it
     /// could, so that somebody may find out.
     const MORE: f64 = 1.15;
     const LEAST: f64 = 0.05;
-    ((sold * MORE + from_others + lacking) / a_month).clamp(LEAST, 1.0)
+    ((ByMonth::of(sold * MORE) + from_others + lacking).0 / a_month).clamp(LEAST, 1.0)
 }
 
 /// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
@@ -419,7 +419,7 @@ pub(crate) fn learned_wanted(look: &Look) -> f64 {
     let mut hours = 0.0;
     for (id, _) in look.facts.trades.iter().filter(|(_, t)| t.school_years >= years) {
         let ware = look.facts.find.trade_ware[id];
-        for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64()); }
+        for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64().0); }
     }
     hours / cost::usual_day(look.givens, look.board)
 }

@@ -86,8 +86,8 @@ pub struct Founding {
 pub struct Later {
     pub step: Before,
     pub own: Coin,
-    /// Its part of what the whole plan earns in a year.
-    pub a_year: Coin,
+    /// Its part of what the whole plan earns.
+    pub a_year: ByYear<Coin>,
 }
 
 /// So many of those who opened a shop in a row does its card remember.
@@ -401,7 +401,7 @@ impl Works {
             let what = ProjectWhat::Plant { build: step.build, size: step.size as f32, recipes: vec![step.recipe], lode: lode.map(|l| l.bed), deep_m: lode.map_or(0.0, |l| l.depth_m), onto, rooms: false };
             let why = Said::new("works.why.for_itself").with(Arg::Good(step.good)).with(Arg::Good(p.good));
             // The works that wants the ore pays for the pit, and adds to it when it comes out dearer.
-            let plan = Plan { for_whom: Party::Works(*id), purse, town: step.town, what, plot, cost: Coin::from_f64(step.bill), a_year: Coin::from_f64(p.earns * step.bill / bill.max(1e-9)), own, why };
+            let plan = Plan { for_whom: Party::Works(*id), purse, town: step.town, what, plot, cost: Coin::from_f64(step.bill), a_year: ByYear::of(p.earns * step.bill / bill.max(1e-9)).kept(), own, why };
             tray.call(Call::Build(Box::new(plan)));
         }
         tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: purse, most: rest, why: Why::Moved });
@@ -417,7 +417,7 @@ impl Works {
         let w = &self.works[b.works];
         let pays = Place::town(look, p.town).is_some_and(|place| {
             let buyers = buyers(self, look, &w.mind, &place.towns, p.good, Some(b.works));
-            buyers.best() <= 0.0 || buyers.left(p.makes / 12.0) > p.each
+            buyers.best() <= 0.0 || buyers.left(ByYear::of(p.makes).a_month()) > p.each
         });
         let has = w.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
         if !pays || w.purse.is_none() { return self.abandon(b, look, tray); }
@@ -445,7 +445,7 @@ impl Works {
         let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), deep_m: p.lode.map_or(0.0, |l| l.depth_m), onto, rooms: p.rooms > 0.0 };
         // Every part of it is worth its share of what the whole earns. A lender who was told all of
         // it for each would lend twice on the same coin.
-        let earns = |cost: f64| Coin::from_f64(p.earns * cost / bill.max(1e-9));
+        let earns = |cost: f64| -> ByYear<Coin> { ByYear::of(p.earns * cost / bill.max(1e-9)).kept() };
         let plan = Plan { for_whom: Party::Works(b.works), purse, town: p.town, what, plot: p.plot.clone(), cost: Coin::from_f64(main), a_year: earns(main), own, why };
         tray.call(Call::Build(Box::new(plan)));
         w.later.extend(p.before.iter().map(|s| Later { step: s.clone(), own: Coin::from_f64(own.to_f64() * s.bill / main.max(1e-9)), a_year: earns(s.bill) }));

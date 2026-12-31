@@ -54,8 +54,8 @@ impl Seasons {
         if look.day.is_month_end() && look.day - begun >= FIRST_DAYS {
             for good in look.facts.goods.ids() {
                 let ware = look.facts.ware(Ware::Good(good));
-                let now: f64 = look.board.towns.ids().map(|t| line(look, t, ware).made.to_f64()).sum();
-                if let Some(row) = self.made.get_mut(good) { note(row, month, now as f32); }
+                let now: ByMonth<f64> = look.board.towns.ids().map(|t| line(look, t, ware).made.to_f64()).sum();
+                if let Some(row) = self.made.get_mut(good) { note(row, month, now.0 as f32); }
                 self.peak[good] = highest(&self.year(good));
             }
         }

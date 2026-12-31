@@ -355,7 +355,7 @@ pub(crate) fn stall(world: &World, setup: &Setup, town: TownId, ware: WareId) {
         let e = moved.entry((kind(t.seller), kind(t.buyer))).or_default();
         *e = (e.0 + t.amount.to_f64(), e.1 + t.coin.to_f64());
     }
-    println!("{}  [{}] price {} (slow {}, next {})  this month sold {} short {} offered {}  stored {} made {} used {}", written(world.today()), ware_name(&setup.facts, ware), price(l.price), price(l.slow), price(l.next), n(l.sold.to_f64()), n(l.lacking().to_f64()), n(l.offered.to_f64()), n(l.stored.to_f64()), n(l.made.to_f64()), n(l.used.to_f64()));
+    println!("{}  [{}] price {} (slow {}, next {})  this month sold {} short {} offered {}  stored {} made {} used {}", written(world.today()), ware_name(&setup.facts, ware), price(l.price), price(l.slow), price(l.next), n(l.sold.to_f64().0), n(l.lacking().to_f64().0), n(l.offered.to_f64().0), n(l.stored.to_f64()), n(l.made.to_f64().0), n(l.used.to_f64().0));
     if !asks.is_empty() { println!("      asks: {}", joined(asks.iter().map(|(k, e)| format!("{k} {} @{}..{}", n(e.0), n(e.1), n(e.2))))); }
     if !bids.is_empty() { println!("      bids: {}", joined(bids.iter().map(|(k, e)| format!("{k} {} up to {} with {} coin", n(e.0), n(e.1), n(e.2))))); }
     if !moved.is_empty() { println!("      sold: {}", joined(moved.iter().map(|((a, b), e)| format!("{a} to {b} {} for {}", n(e.0), n(e.1))))); }
@@ -412,7 +412,7 @@ fn hungry(world: &World, setup: &Setup) {
         row[0] += heads;
         if g.hungry_months <= 0.0 { continue; }
         row[1] += heads;
-        row[2] += g.income.iter().map(|x| *x as f64).sum::<f64>() * heads;
+        row[2] += g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * heads;
         row[3] += g.at_work as f64;
         let weeks = g.coin.to_f64() / (heads * least * 0.85 * meals[g.town.index()] / 52.0).max(1e-9);
         row[if weeks < 1.0 { 4 } else if weeks < 8.0 { 5 } else { 6 }] += heads;
@@ -424,7 +424,7 @@ fn hungry(world: &World, setup: &Setup) {
             let row = works.entry(facts.recipes[o.recipe].name.clone()).or_default();
             row.0 += 1;
             row.1 += w.busy as f64;
-            row.2 += o.a_month as f64;
+            row.2 += o.a_month.to_f64().0;
         }
     }
     println!("      works running (busy): {}", joined(works.iter().map(|(name, w)| format!("{name} {} ({:.2})", w.0, w.1 / w.0 as f64))));
@@ -437,7 +437,7 @@ fn hungry(world: &World, setup: &Setup) {
             let row = dear.entry(g).or_default();
             row.0 += p.to_f64().max(1e-9).ln();
             row.1 += 1.0;
-            row.2 += l.lacking().to_f64();
+            row.2 += l.lacking().to_f64().0;
         }
     }
     let first = world.first_worth();
@@ -457,7 +457,7 @@ fn hungry(world: &World, setup: &Setup) {
         coin.entry(who).or_default().0 += p.coin.to_f64();
     }
     for (_, g) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
-        coin.entry(format!("people on {:?}", g.lives_on).to_lowercase()).or_default().1 += g.income.iter().map(|x| *x as f64).sum::<f64>() * (g.women + g.men + g.children) as f64;
+        coin.entry(format!("people on {:?}", g.lives_on).to_lowercase()).or_default().1 += g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * (g.women + g.men + g.children) as f64;
     }
     let mut coin: Vec<_> = coin.into_iter().collect();
     coin.sort_by(|a, b| b.1.0.total_cmp(&a.1.0));
@@ -512,7 +512,7 @@ fn country(world: &World, setup: &Setup) {
         coin += g.coin.to_f64();
     }
     let sum = |f: &dyn Fn(&board::LivingLine) -> f32| board.living.iter().map(|(_, l)| f(l) as f64).sum::<f64>();
-    println!("{}  THE REGION  {heads} people, hungry {}, born {} died {} in a month; at work {work}, looking {looking}; coin of households {}", written(world.today()), n(sum(&|l| l.hungry as f32)), n(sum(&|l| l.born)), n(sum(&|l| l.died)), n(coin));
+    println!("{}  THE REGION  {heads} people, hungry {}, born {} died {} in a month; at work {work}, looking {looking}; coin of households {}", written(world.today()), n(sum(&|l| l.hungry as f32)), n(sum(&|l| l.born.0)), n(sum(&|l| l.died.0)), n(coin));
     let Some(food) = facts.want("food") else { return };
     let mut there: BTreeMap<GoodId, BTreeMap<&str, f64>> = BTreeMap::new();
     for (_, s) in books.stores() {
@@ -559,7 +559,7 @@ fn country(world: &World, setup: &Setup) {
     println!("      farm work, hours a day (part done): {}; hands hired {}, beasts lacking {}", joined(work.iter().map(|(job, w)| format!("{job} {} ({:.2})", n(w[0]), w[1] / w[0].max(1e-9)))), n(hands), n(lacks));
     // What merchants took from town to town.
     let mut carried: BTreeMap<GoodId, f64> = BTreeMap::new();
-    for f in &board.flows { *carried.entry(f.good).or_default() += f.a_month.to_f64(); }
+    for f in &board.flows { *carried.entry(f.good).or_default() += f.a_month.to_f64().0; }
     let mut carried: Vec<_> = carried.into_iter().map(|(g, a)| (a * facts.goods[g].weight_t.max(0.0), g, a)).collect();
     carried.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     println!("      between towns in a month: {}", joined(carried.iter().take(16).map(|(_, g, a)| format!("{} {}", facts.goods[*g].name, n(*a)))));
@@ -570,9 +570,9 @@ fn country(world: &World, setup: &Setup) {
         let (mut sold, mut short, mut coin) = (0.0, 0.0, 0.0);
         for (t, _) in board.towns_alive() {
             let l = &board.wares[(t, ware)];
-            sold += l.sold.to_f64();
-            short += l.lacking().to_f64();
-            coin += l.sold.to_f64() * l.price.or(l.slow).map_or(0.0, Price::to_f64);
+            sold += l.sold.to_f64().0;
+            short += l.lacking().to_f64().0;
+            coin += l.sold.to_f64().0 * l.price.or(l.slow).map_or(0.0, Price::to_f64);
         }
         if sold > 0.0 || short > 0.0 { sales.push((coin, format!("{} {} short {} at {}", facts.goods[*g].name, n(sold), n(short), n(coin / sold.max(1e-9))))); }
     }

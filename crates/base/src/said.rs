@@ -85,6 +85,20 @@ pub enum Unit {
     PoundsASquareKm,
 }
 
+impl Unit {
+    /// So much of it in a year. What is no more than a count is written like any other count, and rent of land is always by the year.
+    pub const fn a_year(self) -> Unit {
+        match self {
+            Unit::Pounds => Unit::PoundsAYear,
+            Unit::Share => Unit::ShareAYear,
+            Unit::OfGood => Unit::OfGoodAYear,
+            Unit::Tonnes => Unit::TonnesAYear,
+            Unit::CubicMetres => Unit::CubicMetresAYear,
+            other => other,
+        }
+    }
+}
+
 /// What goes into a phrase. Things are named by id, so that the reader's language
 /// and a thing's present name are found when it is read, and it can be clicked.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

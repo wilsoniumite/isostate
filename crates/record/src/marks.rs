@@ -372,8 +372,8 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     // How many hunger took in the last twelve months, and how many the fevers that went about, of so
     // many people.
     let took = |l: &board::LivingLine| {
-        let of = |cause: &str| board::DIES_OF.iter().position(|d| *d == cause).map_or(0.0, |n| l.dead_of[n]);
-        [of("hunger"), of("fever"), l.ages.iter().flatten().map(|n| *n as f32).sum(), l.died]
+        let of = |cause: &str| board::DIES_OF.iter().position(|d| *d == cause).map_or(0.0, |n| l.dead_of[n].0);
+        [of("hunger"), of("fever"), l.ages.iter().flatten().map(|n| *n as f32).sum(), l.died.0]
     };
     // Each of the two by itself: a hungry year is a year of fevers as well, and a history that names only the worse of them
     // leaves out half of its dead.
@@ -509,7 +509,7 @@ fn left(s: &Sight, new: &mut Vec<Happening>) {
     let (mut all, mut by_ship) = (0.0, 0.0);
     for (t, line) in s.board.towns_alive() {
         let Some(l) = s.board.living.get(t) else { continue };
-        let [_, _, came, went, from_sea, ship, ..] = l.in_a_year.map(f64::from);
+        let [_, _, came, went, from_sea, ship, ..] = l.in_a_year.map(|n| n.to_f64().0);
         let people = f64::from(line.everybody());
         (all, by_ship) = (all + people, by_ship + ship);
         let gone = went - came - from_sea;

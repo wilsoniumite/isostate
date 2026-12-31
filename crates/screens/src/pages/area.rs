@@ -3,7 +3,6 @@
 
 use super::Ctx;
 use super::cards::thing_link;
-use super::goods::MONTHS;
 use super::timeline::graph;
 use crate::act::Act;
 use crate::area::{Area, SUMS};
@@ -105,7 +104,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         for o in &w.makes {
             let Some(good) = c.facts().recipes.get(o.recipe).map(|r| r.main()) else { continue };
             let price = (w.town.index() < b.wares.rows()).then(|| b.went_for(w.town, c.facts().find.good_ware[good])).flatten().map_or(0.0, |p| p.to_f64());
-            *made.entry(good).or_default() += f64::from(o.a_month) * MONTHS * price;
+            *made.entry(good).or_default() += o.a_month.a_year().0 * price;
         }
     }
     if !works.is_empty() {

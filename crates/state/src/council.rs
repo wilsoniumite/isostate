@@ -84,7 +84,7 @@ impl Council {
             // Filled in by whoever has the books at hand, and the poor by those who went round (`relief`).
             coin: Coin::NONE,
             rate: self.rate as f32,
-            brings: if self.stands { Coin::from_f64(sums::comes_in(givens, self.rate) * self.base) } else { Coin::NONE },
+            brings: if self.stands { ByYear::of(sums::comes_in(givens, self.rate) * self.base).kept() } else { ByYear::NONE },
             poor: board::PoorLine::default(),
             water: self.shown.water,
             drains: self.shown.drains,

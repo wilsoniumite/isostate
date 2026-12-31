@@ -152,7 +152,7 @@ pub(crate) fn bed(k: &Knowing, look: &Look, id: BedId) -> Option<Card> {
             if let Some(t) = line.by { said = said.with(Arg::Town(t)); }
             blocks.push(fact("knowing.bed.found", Value::Said(said)));
             blocks.push(number("knowing.bed.known", line.known_t, Unit::Tonnes));
-            blocks.push(number("knowing.bed.dug", line.dug_t, Unit::Tonnes));
+            blocks.push(number("knowing.bed.dug", line.dug_t.0, Unit::Tonnes));
             if let Some(years) = line.years_left { blocks.push(number("knowing.bed.lasts", years as f64, Unit::Years)); }
         }
         // The land is never hidden from the player.

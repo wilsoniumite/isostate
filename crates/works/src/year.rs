@@ -208,7 +208,7 @@ fn broken_up(w: &Workplace, look: &Look) -> f64 {
     let town = &look.board.towns[w.town];
     let wanted = town.middle.far(w.at) <= crate::prospect::hands_come_from(look, w.town);
     let m2 = w.site.filter(|_| wanted).and_then(|s| look.land.sites.get(s)).map_or(0.0, |s| s.edge.area_m2());
-    machines * look.given(&judging::IN_A_HURRY) + m2 * town.ground[1].to_f64() / w.mind.patience.max(0.01)
+    machines * look.given(&judging::IN_A_HURRY) + m2 * town.ground[1].to_f64().0 / w.mind.patience.max(0.01)
 }
 
 /// One plan at a time.
@@ -258,8 +258,8 @@ pub(crate) fn for_nobody(w: &Workplace, l: &Line, look: &Look, all: &Works, id: 
     let good = l.main(look.facts);
     let towns = reach(look, w.town);
     let buyers = buyers(all, look, &w.mind, &towns, good, Some(id));
-    let own: f64 = w.lines.iter().filter(|x| x.cold.is_none() && x.main(look.facts) == good).map(|x| x.most(look.facts) * x.out(look.facts)).sum::<f64>() * WEEKS_IN_MONTH;
-    let least = l.most(look.facts) * l.out(look.facts) * WEEKS_IN_MONTH * 0.3;
+    let own = ByWeek::of(w.lines.iter().filter(|x| x.cold.is_none() && x.main(look.facts) == good).map(|x| x.most(look.facts) * x.out(look.facts)).sum::<f64>()).a_twelfth();
+    let least = ByWeek::of(l.most(look.facts) * l.out(look.facts)).a_twelfth() * 0.3;
     buyers.room(l.sum.each * look.given(&LIGHT_AGAIN)) < own + least
 }
 
@@ -273,7 +273,7 @@ fn ground_too_dear(w: &Workplace, look: &Look, id: WorksId) -> Option<Said> {
         .owes(Party::Works(id))
         .into_iter()
         .filter_map(|d| match look.books.deal(d).terms {
-            books::Terms::Lease { what: books::Leased::Site(s), a_month } if s == site => Some(a_month.to_f64() * 12.0),
+            books::Terms::Lease { what: books::Leased::Site(s), a_month } if s == site => Some(a_month.a_year().0),
             _ => None,
         })
         .sum();
@@ -330,8 +330,8 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
         let by = |recipe: RecipeId| w.lines.iter().filter(|l| l.recipe == recipe).map(|l| l.most(facts) * l.out(facts)).sum::<f64>() * WEEKS_IN_YEAR;
         let meant = |recipe: RecipeId, build: BuildId| w.takes_to(look, &taking::ideas_of(look, recipe, Some(build)));
         let have = |recipe: RecipeId, build: BuildId| if w.small { by(recipe) >= meant(recipe, build) * could * 0.9 } else { by(recipe) > 0.0 };
-        let month = old.runs * old.out(facts) * WEEKS_IN_MONTH;
-        if month > 0.0 {
+        let month = ByWeek::of(old.runs * old.out(facts)).a_twelfth();
+        if month.is_some() {
             // To its owner a measure is worth what it costs now.
             let price = old.sum.each.min(expects(look, &w.mind, w.town, w.good, None).unwrap_or(old.sum.each));
             for (recipe, build) in some_ways(look, &luck.nth(2), &ways, w) {
@@ -346,14 +346,14 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
     let other_trade: Vec<IdeaId> = taking::not_thought_of(look, w.town, look.chance.who(w.key)).into_iter().filter(|i| !w.took.iter().any(|t| t.idea == *i && t.share > 0.0)).collect();
     // Make or buy: the step before, for what weighs most in its bill.
     if let Some((good, need, usual)) = heaviest_input(w, &luck, look) {
-        let saves = new_buyers(look, w.town, usual, need * WEEKS_IN_MONTH / look.given(&USE));
+        let saves = new_buyers(look, w.town, usual, ByWeek::of(need).a_twelfth() / look.given(&USE));
         let inside = Place { lode: None, ..place.clone() };
         let mut ways: Vec<(RecipeId, BuildId)> = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].joins && facts.recipes[**r].digs.is_none() && facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, w.town, *r).map(|b| (*r, b))).collect();
         taking::in_mind(look, w.town, &mut ways, &other_trade);
         for (r, build) in ways.into_iter().take(4) {
             if let Some(p) = weigh(&eye, &inside, &saves, r, build) { found.push((p, false)); }
         }
-        found.extend(pit_of_its_own(&eye, &place, good, need * WEEKS_IN_MONTH, usual).map(|p| (p, false)));
+        found.extend(pit_of_its_own(&eye, &place, good, ByWeek::of(need).a_twelfth(), usual).map(|p| (p, false)));
     }
     // The step after: whoever makes yarn looks at what cloth fetches.
     if let Some(p) = step_after(&eye, &place, w, &luck, &other_trade) { found.push((p, false)); }
@@ -366,7 +366,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
 
 /// What it buys much of may lie in the ground near by, dear because so little of it is dug. Then its owner thinks of a pit, as a founder
 /// does who has not begun yet (`prospect::otherwise`): so large as the works needs it, and paid by what it lays out for the stuff today.
-fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: f64, usual: f64) -> Option<Prospect> {
+fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: ByMonth<f64>, usual: f64) -> Option<Prospect> {
     let look = eye.look;
     // One that the firm has already, or is having dug, was made as large as it needs. Whether to dig more there, or to go on where it
     // stands cold, is for that pit to think about.

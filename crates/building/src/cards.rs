@@ -95,7 +95,7 @@ impl Building {
         out.extend(thought_and_true(p.unforeseen.thought, p.spent.to_f64() + p.still_to_pay(look), &p.unforeseen.came_out));
         out.extend([
             number("building.card.coin", coin, Unit::Pounds),
-            number("building.card.brings", p.plan.a_year.to_f64(), Unit::PoundsAYear),
+            number("building.card.brings", p.plan.a_year.to_f64().0, Unit::PoundsAYear),
             number("building.card.return_on_rest", p.return_on_rest(look), Unit::ShareAYear),
         ]);
         if let Some(w) = &p.why { out.push(said("building.card.waits_for", w)); }

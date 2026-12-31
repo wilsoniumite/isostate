@@ -87,7 +87,7 @@ fn farmed(look: &Look, id: TractId, t: &board::TractLine) -> f64 {
 }
 
 /// Pounds a year that they are worth in rent.
-fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 { t.rent.max(0.0) as f64 * farmed(look, id, t) }
+fn worth(look: &Look, id: TractId, t: &board::TractLine) -> f64 { t.rent.at_least_none().to_f64().0 * farmed(look, id, t) }
 
 /// Hectares of a tract that are everybody's grass.
 fn common(look: &Look, id: TractId) -> f64 { look.land.tracts.get(id).map_or(0, |l| l.m2_of(Use::Common)) as f64 / HECTARE_M2 }
@@ -134,8 +134,8 @@ fn students(s: &State, look: &Look) -> Table<TownId, f64> {
         if let Some(n) = out.get_mut(g.town) { *n += (g.women + g.men) as f64; }
     }
     if let Some(ware) = place {
-        // Ten months make a year of study, and the board counts by the month.
-        for (t, n) in out.iter_mut() { *n += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64()); }
+        // Ten months make a year of study.
+        for (t, n) in out.iter_mut() { *n += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64().0); }
     }
     let learned: f64 = s.sums.towns.rows().iter().map(|t| t.learned).sum();
     if learned <= 0.0 { return out; }
@@ -237,7 +237,7 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let left = crate::treasury::for_everybody(s, look, force);
     for id in s.firms.today(look, QUARTER, "tax day", all) {
         let f = &look.board.firms[id];
-        let earned = f.earned.to_f64().max(0.0);
+        let earned = f.earned.to_f64().0.max(0.0);
         s.quarter.earned += earned;
         let purse = pays_from(look, id);
         if let (Some(purse), Some(chest), true) = (purse, s.hall.purse, s.stands) {
@@ -248,7 +248,7 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
             let Some(town) = look.board.towns.get(w.town) else { continue };
-            let worth = site.edge.area_m2() * town.ground[1].to_f64();
+            let worth = site.edge.area_m2() * town.ground[1].to_f64().0;
             if let Some(sum) = s.quarter.works_ground.get_mut(w.town) { *sum += worth; }
             let Some(c) = s.councils.get_mut(w.town).filter(|c| c.stands) else { continue };
             if let (Some(purse), Some(chest)) = (purse, c.hall.purse) {

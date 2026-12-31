@@ -213,7 +213,7 @@ pub(crate) fn sets(sight: &Sight) -> Vec<Set> {
     // What each good was sold for from town to town, all together.
     let mut worth: Table<GoodId, f64> = Table::filled(all.goods.len(), 0.0);
     for f in &sight.board.flows {
-        if let Some(w) = worth.get_mut(f.good) { *w += f.coin.to_f64(); }
+        if let Some(w) = worth.get_mut(f.good) { *w += f.coin.to_f64().0; }
     }
     let most = |fits: &dyn Fn(GoodId) -> bool| {
         worth.iter().filter(|(g, w)| **w > 0.0 && fits(*g)).max_by(|a, b| a.1.total_cmp(b.1).then(b.0.cmp(&a.0))).map(|w| w.0)

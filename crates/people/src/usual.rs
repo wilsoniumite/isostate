@@ -93,11 +93,11 @@ pub struct Folk {
     new_land: bool,
 }
 
-/// Pounds a month that a room lets for on the first day: what the plan has put on the board for a later year, where it was asked what a
+/// Pounds that a room lets for on the first day: what the plan has put on the board for a later year, where it was asked what a
 /// house costs there (`towns::rooms_bring`), or else as many hours of common work as a room of 1750.
-pub(crate) fn first_rent(ctx: &Ctx, town: TownId) -> f64 {
+pub(crate) fn first_rent(ctx: &Ctx, town: TownId) -> ByMonth<f64> {
     let line = ctx.look.board.wares.cells().get(town.index() * ctx.look.board.wares.columns() + ctx.kit.rooms.index());
-    line.and_then(|l| l.price).map_or_else(|| ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0, Price::to_f64)
+    line.and_then(|l| l.price).map_or_else(|| ByYear::of(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE)).a_month(), |p| ByMonth::of(p.to_f64()))
 }
 
 impl Folk {
@@ -135,7 +135,7 @@ impl Folk {
         let ages = Ages::new(look.givens);
         let towns: Vec<Town> = {
             let ctx = Ctx::new(*look, &kit, &[], &[], &ages);
-            let first = ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE) / 12.0;
+            let first = ByYear::of(ctx.given(&FIRST_ROOM_HOURS) * ctx.given(&cost::given::FIRST_WAGE)).a_month();
             look.board.towns.ids().map(|id| {
                 let mut town = Town::new(&ctx, id);
                 let warmth = town.warmth;
@@ -337,7 +337,7 @@ impl Folk {
             out.costs += much * shelf.price(h).unwrap_or(0.0) / n;
         }
         out.rooms = rooms / n;
-        out.rent = out.rooms * shelf.rent * 12.0 * rents;
+        out.rent = (out.rooms * shelf.rent).a_year().0 * rents;
         out.costs += out.rent;
         out
     }
@@ -431,7 +431,7 @@ impl Households for Folk {
         }
         if rest <= 0.0 { return [0.0; 2]; }
         // A pension is so large a part of what a labourer has; and nobody lets his mother have less than a plain living.
-        let pension = look.board.effects.to(None, "law.pension", None).unwrap_or(0.0) * self.kit.common.map_or(0.0, |t| cost::wage(look, town.id, t)) * cost::year_hours(look, town.id);
+        let pension = look.board.effects.to(None, "law.pension", None).unwrap_or(0.0) * self.kit.common.map_or(0.0, |t| cost::wage(look, town.id, t)) * cost::year_hours(look, town.id).0;
         [rest / all, (pension * pensioned / rest).max(town.plain_living())]
     }
     fn owners(&self, look: &Look, country: f64) -> [f64; 2] {

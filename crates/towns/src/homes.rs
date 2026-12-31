@@ -216,7 +216,7 @@ pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> V
         let Some(bill) = cost::build(look, town, id, 1.0) else { continue };
         if bill.coin <= 0.0 { continue; }
         let wall = bill.made_of.iter().find_map(|m| m.1);
-        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep, wall, &sought, sky, comfort, true, look.givens);
+        at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep.0, wall, &sought, sky, comfort, true, look.givens);
     }
     out
 }
@@ -226,7 +226,7 @@ pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> V
 pub(crate) fn flat(look: &Look, build: BuildId, bill: &cost::Bill, usual_warm: f32) -> Home {
     let b = &look.facts.builds[build];
     Home {
-        build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep as f32, warm: usual_warm,
+        build, storeys: b.storeys[0].max(1) as u8, rooms: b.rooms as f32, plot_m2: 0.0, floor_m2: b.floor_m2 as f32, cost: bill.coin as f32, keep: bill.upkeep.0 as f32, warm: usual_warm,
         years: look.given(&OLD_WALLS) as f32, months: b.months as f32, steepest: 0.0, wall: None, front_m: 1.0,
     }
 }

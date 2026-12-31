@@ -252,8 +252,8 @@ impl Country<'_> {
     /// Buyers of a thing as a founder sees them.
     fn buyers(&self, g: usize) -> Buyers {
         let made: f64 = self.used[g] - self.from_afar[g];
-        let makers = self.plants.iter().filter(|p| p.of == g).map(|p| (if p.opens <= self.year { self.run_of(p) } else { 0.0 }, p.could / 12.0)).collect();
-        Buyers::of(self.givens, vec![Outlet { town: TownId(0), price: self.price[g], way: 0.0, wants: self.used[g] / 12.0, at: self.price[g], all: f64::INFINITY, makers, others: (self.used[g] - made).max(0.0) / 12.0, wishes: Vec::new() }])
+        let makers = self.plants.iter().filter(|p| p.of == g).map(|p| (if p.opens <= self.year { self.run_of(p) } else { 0.0 }, ByYear::of(p.could).a_month())).collect();
+        Buyers::of(self.givens, vec![Outlet { town: TownId(0), price: self.price[g], way: 0.0, wants: ByYear::of(self.used[g]).a_month(), at: self.price[g], all: ByMonth::of(f64::INFINITY), makers, others: ByYear::of((self.used[g] - made).max(0.0)).a_month(), wishes: Vec::new() }])
     }
 
     /// The founder's sum, at a few sizes: `prospect::at_size` without a place. `own` are the pits he digs for himself, `far` says that he
@@ -265,20 +265,20 @@ impl Country<'_> {
         let costs = |i: usize| if own.contains(&i) { RUN[i] } else if far { earnest(i).min(self.price[i]) } else { self.price[i] };
         let run = if g == IRON { self.beside + (0..2).map(|i| TAKES[i] * (costs(i) + WAY[i])).sum::<f64>() } else { RUN[g] };
         let mut best: Option<Plan> = None;
-        let fit = buyers.room((run + buyers.best()) / 2.0).max(buyers.room(run) * 0.7) * 12.0 / (LEAST[g] * use_);
+        let fit = buyers.room((run + buyers.best()) / 2.0).max(buyers.room(run) * 0.7).a_year().0 / (LEAST[g] * use_);
         let mut sizes = vec![fit.max(1.0), (fit * 0.6).max(1.0), (fit * 0.35).max(1.0), 1.0];
         sizes.dedup();
         for size in sizes {
             let grows = |bill: f64, size: f64| bill * maths::pow(size, 0.7);
             let could = LEAST[g] * size * use_;
-            let (mut makes, mut left) = (could, buyers.left(could / 12.0));
-            if left < run * 1.02 { (makes, left) = ((buyers.room(run * 1.02) * 12.0).clamp(0.0, could), run * 1.02); }
+            let (mut makes, mut left) = (could, buyers.left(ByYear::of(could).a_month()));
+            if left < run * 1.02 { (makes, left) = (buyers.room(run * 1.02).a_year().0.clamp(0.0, could), run * 1.02); }
             if makes <= 0.0 { continue; }
             let pits: Vec<(usize, f64)> = own.iter().map(|i| (*i, (could * TAKES[*i] / (LEAST[*i] * use_)).max(1.0))).collect();
             let bill = grows(BILL[g], size) + pits.iter().map(|(i, s)| grows(BILL[*i], *s)).sum::<f64>();
             let stock = run * makes / 52.0 * given(&works::FIRST_STOCK);
             let earns = (left - run) * makes;
-            let hope = cost::Hope { a_year: earns, grows: 0.0, years, wait: BUILT_IN as f64 + buyers.waits / 12.0, scrap: 0.0, patience };
+            let hope = cost::Hope { a_year: ByYear::of(earns), grows: 0.0, years, wait: BUILT_IN as f64 + buyers.waits / 12.0, scrap: 0.0, patience };
             let (worth, back) = (hope.worth() - bill - stock, hope.earns_on(bill + stock));
             let pays = bill * (1.0 - LOAN.0) + stock <= raise(back);
             if worth > 0.0 && pays && best.as_ref().is_none_or(|b| worth > b.worth) { best = Some(Plan { of: g, size, own: pits, worth, back, bill, stock, plain: worth, run, makes, left, hopes: 1.0, waits: buyers.waits / 12.0 }); }
@@ -328,7 +328,7 @@ impl Country<'_> {
             if far && g != IRON && !self.plants.iter().any(|p| p.of == IRON) {
                 let use_ = self.givens.get(&works::USE);
                 let rest: f64 = self.beside + BILL[IRON] * a_year(self.givens) / (LEAST[IRON] * use_) + TAKES[1 - g] * (RUN[1 - g] + BILL[1 - g] * a_year(self.givens) / (LEAST[1 - g] * use_) + WAY[1 - g]);
-                b.waits_for(TownId(0), ((self.price[IRON] - rest) / TAKES[g] - WAY[g]).min(self.price[g]), 0.0, IRON_USED * TAKES[g] / 12.0, self.givens);
+                b.waits_for(TownId(0), ((self.price[IRON] - rest) / TAKES[g] - WAY[g]).min(self.price[g]), 0.0, ByYear::of(IRON_USED * TAKES[g]).a_month(), self.givens);
             }
             b.hoped(hopes)
         };

@@ -65,7 +65,7 @@ pub(crate) fn join(b: &mut Books, into: DealId, id: DealId) {
 pub(crate) fn grows(b: &mut Books, id: DealId, [by, rent]: [i64; 2], until: Option<Day>, day: Day) -> BookDone {
     if !deal_stands(b, id) || fields(&b.deals[id]).is_none() { return BookDone::Refused; }
     let Terms::Lease { what: Leased::Farm { m2, .. }, a_month } = &mut b.deals[id].terms else { return BookDone::Refused };
-    (*m2, a_month.0) = ((*m2 + by).max(0), (a_month.0 + rent).max(0));
+    (*m2, a_month.0.0) = ((*m2 + by).max(0), (a_month.0.0 + rent).max(0));
     let none_left = *m2 == 0;
     if until.is_some() {
         b.deals[id].until = until;
@@ -91,7 +91,7 @@ pub(crate) fn let_anew(b: &mut Books, mut deal: Deal, day: Day) -> BookDone {
     // Nobody lets more than he has.
     if left > 0 && let Terms::Lease { what: Leased::Farm { m2, .. }, a_month } = &mut deal.terms {
         *m2 = wants - left;
-        a_month.0 = part(a_month.0, *m2, wants);
+        a_month.0.0 = part(a_month.0.0, *m2, wants);
     }
     // It is paid for from the day on which the old one was last paid.
     (deal.every, deal.since) = (b.deals[first].every, b.deals[first].fell_due(day));
@@ -104,7 +104,7 @@ pub(crate) fn let_anew(b: &mut Books, mut deal: Deal, day: Day) -> BookDone {
         let behind = Coin(part(old.behind.0, *n, *m2));
         (deal.behind, old.behind) = (deal.behind + behind, old.behind - behind);
         deal.missed = deal.missed.max(old.missed);
-        (a_month.0, *m2) = (part(a_month.0, *m2 - n, *m2), *m2 - n);
+        (a_month.0.0, *m2) = (part(a_month.0.0, *m2 - n, *m2), *m2 - n);
         if *m2 > 0 { continue; }
         // Where nothing else of his runs there the lease itself is renewed.
         if runs.is_none() && *id == first { continue; }

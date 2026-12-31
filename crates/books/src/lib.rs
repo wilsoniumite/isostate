@@ -238,7 +238,7 @@ pub enum Terms {
     /// With no hours it is over, and only wages that were not paid are still to come.
     Job { trade: TradeId, hours_a_day: Amount, wage: Price },
     /// Rooms, or ground under a works or a farm.
-    Lease { what: Leased, a_month: Coin },
+    Lease { what: Leased, a_month: ByMonth<Coin> },
     /// `lent` is coin that was paid out and has not come back early; `owed` is all of it, with
     /// the interest.
     Loan { kind: facts::LoanKind, lent: Coin, owed: Coin, rate: Price, days: i32, against: Pledge },
@@ -256,7 +256,7 @@ pub enum Terms {
     /// runs the thing works out what is left and pays each owner by [`BookAct::Settle`].
     Owned { of: Party, parts: u32 },
     /// Owed by law: a pension, relief, a rate on ground.
-    Dues { a_month: Coin, why: Why },
+    Dues { a_month: ByMonth<Coin>, why: Why },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -284,9 +284,9 @@ impl Terms {
 }
 
 impl Deal {
-    /// Pounds a payer has to find for it in a year of 365 days, as the terms stand. Nought
+    /// Pounds a payer has to find for it, as the terms stand. Nought
     /// for savings and shares, which nobody can foresee.
-    pub fn a_year(&self) -> f64 { deal::a_year(self) }
+    pub fn a_year(&self) -> ByYear<f64> { ByYear::of(deal::a_year(self)) }
 }
 
 /// What came of a promise on the day it fell due. For a job without hours: wages of days long
@@ -354,7 +354,7 @@ pub enum BookAct {
     /// So many square metres more on a lease of fields, and so much more rent a month for it; less of both below nought.
     /// As amounts to add, and not as new terms, so that what somebody else wrote on the same day is not undone. And another
     /// last day, where one is said.
-    Fields { deal: DealId, m2: i64, a_month: Coin, until: Option<Day> },
+    Fields { deal: DealId, m2: i64, a_month: ByMonth<Coin>, until: Option<Day> },
     /// Fields of a landlord are let afresh to the farms that have them already: so much of what he has let, at a new rent
     /// and for new years. The lease that runs out first is less by as much in the same stroke, so no field is ever let
     /// twice, and what is let anew is put to what else he has let there. Refused where he has nothing let to them.

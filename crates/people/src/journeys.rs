@@ -87,7 +87,7 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
             let (home, own) = (&town.shelf.offers[h], &board.wares[(town.id, k.ware)]);
             // Measures a year that a home here would have from there, and pounds that it saves by all of them.
             let (many, saves, instead) = if home.sure > 0.0 {
-                let many = own.sold.to_f64() * 12.0 / homes;
+                let many = own.sold.a_year().0 / homes;
                 (many, many * (home.price - price - way), None)
             } else {
                 // Not to be had here at any price: worth what homes would give for it, less what it comes to.
@@ -102,7 +102,7 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
                 (before / k.lasts / homes, worth / homes, Some(town.wishes[n].want))
             };
             // One loom on a stall is no reason for a whole town to go, though it stands there at every market until it is sold.
-            let there_a_year = line.sold.to_f64() * 12.0 + cost::left_over(&line);
+            let there_a_year = line.sold.a_year().0 + cost::left_over(&line);
             let saves = saves * (there_a_year / buyers / many.max(1e-12)).min(1.0);
             if saves <= 0.0 { continue; }
             match instead.map(|w| (w, lacks.iter().position(|l| l.0 == w))) {

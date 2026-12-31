@@ -24,10 +24,10 @@ fn heads(c: &Ctx) -> [f64; LIVINGS.len()] {
 
 /// The shares of all people who would have gained, and lost, by an answer last year. A penny
 /// moves nobody.
-fn sides(would: &[f32; LIVINGS.len()], heads: &[f64; LIVINGS.len()]) -> [f64; 2] {
+fn sides(would: &[ByYear<f32>; LIVINGS.len()], heads: &[f64; LIVINGS.len()]) -> [f64; 2] {
     const A_PENNY: f32 = 1.0 / 240.0;
     let all: f64 = heads.iter().sum::<f64>().max(1.0);
-    let sum = |sign: f32| would.iter().zip(heads).filter(|(w, _)| **w * sign > A_PENNY).map(|(_, h)| h).sum::<f64>() / all;
+    let sum = |sign: f32| would.iter().zip(heads).filter(|(w, _)| w.0 * sign > A_PENNY).map(|(_, h)| h).sum::<f64>() / all;
     [sum(1.0), sum(-1.0)]
 }
 
@@ -90,8 +90,8 @@ fn balance(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
     if t.seat.is_none() { return El::Nothing; }
     // What is borrowed has not been taken in.
-    let took = t.took.iter().filter(|x| why(&x.0) != "lent").map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
-    let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<f64>() * super::goods::MONTHS;
+    let took = t.took.iter().filter(|x| why(&x.0) != "lent").map(|x| x.1.to_f64()).sum::<ByMonth<f64>>().a_year().0;
+    let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<ByMonth<f64>>().a_year().0;
     let one = |word: &'static str, much: f64, look: TextLook| column(0.0, vec![term(c.w(word), TextLook::Faint, tip(word)), El::Text { text: c.num(much, Unit::PoundsAYear), look }]);
     let left = took - spent;
     let sums = row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < 0.0 { TextLook::Bad } else { TextLook::Good }))]);
@@ -117,7 +117,7 @@ fn by_buttons(c: &Ctx, id: LawId, l: &facts::Law, heads: &[f64; LIVINGS.len()]) 
     const A_THOUSANDTH: f64 = 0.001;
     let name = format!("law {}", l.name);
     // Each button says what it would come to: a tax what it would take of a pound, all others what would change hands in a year, if that is not the same for all.
-    let moves = |n: usize| f64::from(line.moves.get(n).copied().unwrap_or(0.0));
+    let moves = |n: usize| line.moves.get(n).map_or(0.0, |m| m.to_f64().0);
     let differ = (0..l.answers.len()).any(|n| (moves(n) - moves(0)).abs() >= 1.0);
     let comes_to = |n: usize| if is_mix {
         c.board().effects.to(None, &board::would_take(&l.name, &l.answers[n].name), None).filter(|x| *x > 0.0).map(|x| if x < A_THOUSANDTH { c.w("laws.under") } else { c.num(x, Unit::Share) })
@@ -178,7 +178,7 @@ fn forced(c: &Ctx) -> El<Act> {
 fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> El<Act> {
     let l = &c.facts().laws[id];
     let mut out = Vec::new();
-    let most = line.would.iter().flatten().map(|x| x.abs()).fold(1e-6, f32::max);
+    let most = line.would.iter().flatten().map(|x| x.0.abs()).fold(1e-6, f32::max);
     for (n, a) in l.answers.iter().enumerate() {
         let on = n == line.answer as usize;
         let word = answer_word(c, id, n);
@@ -188,23 +188,23 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
             fill(term(c.w(&word.0), if on { TextLook::Good } else { TextLook::Body }, about)),
             if on { small(c.w(if line.by_hand { "law.by_hand" } else { "law.in_force" })) } else { tipped(c.w("law.set"), Act::Edit(EditWhat::Law { law: id, answer: n as u8 }), tip("law.set")) },
         ])];
-        if let Some(w) = line.would.get(n).filter(|w| w.iter().any(|x| x.abs() > 0.004)) {
+        if let Some(w) = line.would.get(n).filter(|w| w.iter().any(|x| x.0.abs() > 0.004)) {
             let [gain, lose] = sides(w, heads);
             // Who gains from the left, who loses from the right, and in between those to
             // whom it is the same.
             kids.push(El::Bar { parts: vec![(gain as f32, inks::rises(), Some(tip("law.gain").number(gain, Unit::Share))), ((1.0 - gain - lose).max(0.0) as f32, inks::pale(), Some(tip("law.same"))), (lose as f32, inks::falls(), Some(tip("law.lose").number(lose, Unit::Share)))], high: 9.0 });
-            if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) { kids.push(faint(c.say(&Said::new("law.moves").with(Arg::Coin(Coin::from_f64(f64::from(*m))))))); }
-            for (l, x) in LIVINGS.iter().zip(w) {
-                let look = if x.abs() < 0.004 { TextLook::Faint } else if *x > 0.0 { TextLook::Good } else { TextLook::Bad };
+            if let Some(m) = line.moves.get(n).map(|m| m.to_f64().0).filter(|m| *m >= 1.0) { kids.push(faint(c.say(&Said::new("law.moves").with(Arg::Coin(Coin::from_f64(m)))))); }
+            for (l, x) in LIVINGS.iter().zip(w.map(|x| x.0)) {
+                let look = if x.abs() < 0.004 { TextLook::Faint } else if x > 0.0 { TextLook::Good } else { TextLook::Bad };
                 let half = |s: f32| El::Bar { parts: if s >= 0.0 { vec![(0.5, inks::NONE, None), (s * 0.5, inks::rises(), None), (0.5 - s * 0.5, inks::NONE, None)] } else { vec![(0.5 + s * 0.5, inks::NONE, None), (-s * 0.5, inks::falls(), None), (0.5, inks::NONE, None)] }, high: 6.0 };
                 kids.push(row(8.0, vec![
                     wide(130.0, term(c.w(lives_on(*l)), TextLook::Small, tip(lives_on(*l)))),
                     fill(half((x / most).clamp(-1.0, 1.0))),
-                    wide(84.0, row(0.0, vec![spring(), El::Text { text: c.st.words.change(f64::from(*x), Unit::Pounds), look }])),
+                    wide(84.0, row(0.0, vec![spring(), El::Text { text: c.st.words.change(f64::from(x), Unit::Pounds), look }])),
                 ]));
             }
-        } else if let Some(m) = line.moves.get(n).filter(|m| **m >= 1.0) {
-            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(f64::from(*m))))), TextLook::Faint, tip("law.within")));
+        } else if let Some(m) = line.moves.get(n).map(|m| m.to_f64().0).filter(|m| *m >= 1.0) {
+            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(m)))), TextLook::Faint, tip("law.within")));
         } else if !on {
             kids.push(faint(c.w("law.no_sum")));
         }
@@ -248,7 +248,7 @@ pub(crate) fn law(c: &Ctx, id: LawId) -> El<Act> {
 fn the_poor(c: &Ctx) -> El<Act> {
     let b = c.board();
     let people: f64 = b.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
-    let sum = b.councils.rows().iter().fold([0.0f64; 3], |s, x| [s[0] + f64::from(x.poor.lacks), s[1] + f64::from(x.poor.fed), s[2] + x.poor.gives.to_f64()]);
+    let sum = b.councils.rows().iter().fold([0.0f64; 3], |s, x| [s[0] + f64::from(x.poor.lacks), s[1] + f64::from(x.poor.fed), s[2] + x.poor.gives.to_f64().0]);
     let line = |word: &'static str, much: String| pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: much, look: TextLook::Number });
     column(3.0, vec![
         line("state.law.poor.lacks", c.num(sum[0], Unit::Count)),
@@ -272,8 +272,8 @@ fn coin(c: &Ctx) -> El<Act> {
         out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(name(&x.0))]), small(c.num(x.1, Unit::PoundsAYear)))));
         column(3.0, out)
     };
-    let took: Vec<((String, Option<WareId>), f64)> = t.took.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
-    let spent: Vec<((String, Option<WareId>), f64)> = t.spent.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64() * super::goods::MONTHS)).filter(|x| x.1 > 0.0).collect();
+    let took: Vec<((String, Option<WareId>), f64)> = t.took.iter().map(|(w, n)| ((why(w), board::bought(w)), n.a_year().0)).filter(|x| x.1 > 0.0).collect();
+    let spent: Vec<((String, Option<WareId>), f64)> = t.spent.iter().map(|(w, n)| ((why(w), board::bought(w)), n.a_year().0)).filter(|x| x.1 > 0.0).collect();
     let mut out = vec![
         pair(term(c.w("government.coin"), TextLook::Body, tip("government.coin").figure(c.figure(figures::TREASURY, At::Region))), El::Text { text: c.num(t.coin.to_f64(), Unit::Pounds), look: TextLook::Number }),
         pair(term(c.w("government.owes"), TextLook::Body, tip("government.owes")), body(c.num(t.owes.to_f64(), Unit::Pounds))),

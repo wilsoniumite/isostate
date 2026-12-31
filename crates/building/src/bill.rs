@@ -178,7 +178,7 @@ fn way_of<'a>(part: &'a BuildPart, bill: &Bill) -> Option<&'a PartWay> {
 pub fn earth(look: &Look, town: TownId, work: &GroundWork) -> Drawn {
     let bill = cost::ground(look, town, work);
     let stage = Stage::of(look, town, "earth", &bill, bill.months * WEEKS_A_MONTH, |g| is_stuff(look, g));
-    Drawn { coin: bill.coin, upkeep: bill.upkeep, made_of: Vec::new(), rather: bill.rather, stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
+    Drawn { coin: bill.coin, upkeep: bill.upkeep.0, made_of: Vec::new(), rather: bill.rather, stages: if stage.is_empty() { Vec::new() } else { vec![stage] } }
 }
 
 /// Something built, without its ground. None when it is not known how, or something it
@@ -188,7 +188,7 @@ pub fn built(look: &Look, town: TownId, build: BuildId, size: f64, patience: f64
     let bill = cost::build_by(look, town, build, size, patience)?;
     let months = if bill.months > 0.0 { bill.months } else { b.months * maths::cbrt(size) };
     let weeks = months * WEEKS_A_MONTH;
-    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep, made_of: bill.made_of, rather: bill.rather })
+    Some(Drawn { stages: in_order(look, town, b, &bill, size, weeks), coin: bill.coin, upkeep: bill.upkeep.0, made_of: bill.made_of, rather: bill.rather })
 }
 
 /// The metres of a mine's shaft that the bill of its plant does not know. They come first.
@@ -281,7 +281,7 @@ pub fn way(look: &Look, town: TownId, plan: &LinePlan, lanes: u8, had: Option<Wa
     stages.retain(|s| !s.is_empty());
     // The bill of a way has its land in it. Whoever stands there is asked and paid apart.
     let coin = (whole.coin - whole.parts.ground as f64 - there.coin).max(0.0) + more.coin;
-    Some(Drawn { stages, coin, upkeep: whole.upkeep + more.upkeep, made_of: whole.made_of, rather: whole.rather })
+    Some(Drawn { stages, coin, upkeep: (whole.upkeep + more.upkeep).0, made_of: whole.made_of, rather: whole.rather })
 }
 
 fn less(a: &Bill, b: &Bill) -> Bill {

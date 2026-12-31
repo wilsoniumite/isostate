@@ -98,7 +98,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
     g.sums.roofs.pays_off = 0.0;
     for id in books.owes(who) {
         let deal = books.deal(id);
-        if deal.ended.is_none() && matches!(deal.terms, Terms::Loan { .. }) { g.sums.roofs.pays_off += (deal.a_year() + deal.behind.to_f64()) as f32; }
+        if deal.ended.is_none() && matches!(deal.terms, Terms::Loan { .. }) { g.sums.roofs.pays_off += (deal.a_year().0 + deal.behind.to_f64()) as f32; }
         if deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { .. }, .. }) {
             g.holds.leases.push(id);
         }

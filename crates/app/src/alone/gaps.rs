@@ -186,10 +186,10 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
     for (t, _) in board.towns_alive() {
         for (g, _) in facts.goods.iter().filter(|(_, g)| !matches!(g.travels, facts::Travels::Never | facts::Travels::Wire | facts::Travels::Signal | facts::Travels::Pipe)) {
             let l = &board.wares[(t, facts.ware(Ware::Good(g)))];
-            sum.sold += l.sold.to_f64() * l.going.map_or(0.0, Price::to_f64) * 7.0 / 30.0;
+            sum.sold += l.sold.to_f64().0 * l.going.map_or(0.0, Price::to_f64) * 7.0 / 30.0;
         }
     }
-    sum.sent += board.flows.iter().map(|f| f.coin.to_f64()).sum::<f64>() * 7.0 / 30.0;
+    sum.sent += board.flows.iter().map(|f| f.coin.to_f64().0).sum::<f64>() * 7.0 / 30.0;
     let mut seen: Vec<TownId> = Vec::new();
     for y in world.yards() {
         let row = sum.yards.entry((y.town, y.way)).or_default();
@@ -206,7 +206,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
             let row = sum.watched.entry((*g, t)).or_default();
             if let Some(p) = l.going { (row[0], row[1]) = (row[0] + 1.0, row[1] + p.to_f64()); }
             // The board counts by the month of thirty days.
-            for (sum, x) in row[2..].iter_mut().zip([l.made, l.offered, l.sold, l.lacking_here()]) { *sum += x.to_f64() * 7.0 / 30.0; }
+            for (sum, x) in row[2..].iter_mut().zip([l.made, l.offered, l.sold, l.lacking_here()]) { *sum += x.a_week().0; }
         }
     }
     for g in spread_of(world, asked) {
@@ -229,7 +229,7 @@ fn spread_of(world: &World, asked: &Asked) -> Vec<GoodId> {
 fn apart(board: &Board, facts: &facts::Catalogue, good: GoodId) -> Option<(f64, f64)> {
     let ware = facts.ware(Ware::Good(good));
     // A crumb at a mad price is no price.
-    let sold = |l: &board::WareLine| l.sold.to_f64() * facts.goods[good].weight_t >= 0.5 || l.sold.to_f64() * l.going.map_or(0.0, Price::to_f64) >= 5.0;
+    let sold = |l: &board::WareLine| l.sold.to_f64().0 * facts.goods[good].weight_t >= 0.5 || l.sold.to_f64().0 * l.going.map_or(0.0, Price::to_f64) >= 5.0;
     let paid: Vec<f64> = board.towns_alive().map(|(t, _)| &board.wares[(t, ware)]).filter(|l| sold(l)).filter_map(|l| l.going).map(|p| p.to_f64().ln()).collect();
     if paid.len() < 3 { return None; }
     let (low, high) = paid.iter().fold((f64::MAX, f64::MIN), |s, p| (s.0.min(*p), s.1.max(*p)));
@@ -302,8 +302,8 @@ fn sent(world: &World) {
     let mut pairs: BTreeMap<(TownId, TownId), f64> = BTreeMap::new();
     for f in &board.flows {
         let line = |t: TownId| board.wares[(t, facts.ware(Ware::Good(f.good)))].going.map(Price::to_f64);
-        *pairs.entry((f.from.min(f.to), f.from.max(f.to))).or_default() += f.a_month.to_f64() * facts.goods[f.good].weight_t;
-        if let (Some(a), Some(b)) = (line(f.from), line(f.to)) { (here, there) = (here + a * f.a_month.to_f64(), there + b * f.a_month.to_f64()); }
+        *pairs.entry((f.from.min(f.to), f.from.max(f.to))).or_default() += f.a_month.to_f64().0 * facts.goods[f.good].weight_t;
+        if let (Some(a), Some(b)) = (line(f.from), line(f.to)) { (here, there) = (here + a * f.a_month.to_f64().0, there + b * f.a_month.to_f64().0); }
     }
     // Tonnes over the people at both ends against the way, by ratio.
     let points: Vec<(f64, f64)> = pairs.iter().filter_map(|((a, b), tonnes)| {

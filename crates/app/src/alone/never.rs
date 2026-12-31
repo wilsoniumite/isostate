@@ -223,7 +223,7 @@ impl<'a> Seen<'a> {
         // And what stands on the board tonight, as if the last thirty days were a year.
         let board = self.last.board();
         for w in self.facts.wares.ids() {
-            let month: f64 = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|(t, _)| { let l = &board.wares[(t, w)]; if key == "made" { l.made } else { l.sold }.to_f64() }).sum();
+            let month: f64 = board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|(t, _)| { let l = &board.wares[(t, w)]; if key == "made" { l.made } else { l.sold }.to_f64().0 }).sum();
             if month > 0.0 { out[w.index()].entry(self.years[1]).or_insert(month * 365.0 / 30.0); }
         }
         out
@@ -394,7 +394,7 @@ impl<'a> Seen<'a> {
         let (board, w) = (self.last.board(), self.facts.ware(Ware::Good(good)));
         board.towns_alive().filter(|t| t.0.index() < board.wares.rows()).map(|(t, _)| {
             let l = &board.wares[(t, w)];
-            let lacking = l.lacking().to_f64();
+            let lacking = l.lacking().to_f64().0;
             let (mut most, mut many) = (if lacking > 0.0 { l.keenest().unwrap_or(0.0) } else { 0.0 }, lacking);
             for x in board.would_have.get(t).into_iter().flatten().filter(|x| x.good == good) { most = most.max(f64::from(x.pounds)); many += f64::from(x.many); }
             for s in board.wishes(t).iter().filter(|x| x.good == good).flat_map(|x| &x.steps).filter(|s| s.many > 0.0) { most = most.max(f64::from(s.pounds)); many += f64::from(s.many); }
@@ -720,7 +720,7 @@ impl<'a> Seen<'a> {
             let (mut offered, mut taken, mut lacking, mut asks, mut gives) = (0.0, 0.0, 0.0, f64::INFINITY, 0.0f64);
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
                 let l = &board.wares[(town, facts.ware(Ware::Hours(id)))];
-                (offered, taken, lacking) = (offered + l.offered.to_f64(), taken + l.sold.to_f64(), lacking + l.lacking().to_f64());
+                (offered, taken, lacking) = (offered + l.offered.to_f64().0, taken + l.sold.to_f64().0, lacking + l.lacking().to_f64().0);
                 asks = asks.min(l.next.or(l.price).map_or(f64::INFINITY, Price::to_f64));
                 gives = gives.max(l.keenest().unwrap_or(0.0));
             }

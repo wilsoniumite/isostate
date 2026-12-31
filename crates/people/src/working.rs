@@ -227,7 +227,7 @@ impl Holds {
         // where hardly any of them was hired they came down to a hundredth of a penny. But where bread is dear beyond all reason they take what the trade pays.
         let floor = floor.max((town.shelf.bare / year(town).max(1.0)).min(going));
         // Of all hours of the trade those that have a place, beside those that stood here at one market.
-        let stood = ctx.look.board.wares[(town.id, ware)].offered.to_f64() * 7.0 / 30.0;
+        let stood = ctx.look.board.wares[(town.id, ware)].offered.a_week().0;
         let hired = if stood > 0.0 { now.hired / (now.hired + stood) } else { 1.0 };
         // Members of a union hold out together: they give way more slowly, and while there is
         // work for all of them they ask for a little more each time.
@@ -350,7 +350,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let seen = |t: usize| -> Option<f64> {
         let line = &ctx.look.board.wares[(town.id, kit.trades[t].ware)];
         // What a crumb of it fetched is no wage. Where nobody has been taken on this month it is what those would come for who stand there, or what the last ones were promised.
-        if line.sold.to_f64() < hand { return cost::is_hired(&ctx.look, town.id, TradeId::new(t)).then(|| cost::wage(&ctx.look, town.id, TradeId::new(t))); }
+        if line.sold.0.to_f64() < hand { return cost::is_hired(&ctx.look, town.id, TradeId::new(t)).then(|| cost::wage(&ctx.look, town.id, TradeId::new(t))); }
         let paid = match (line.price.map(Price::to_f64), line.slow.map(Price::to_f64)) {
             (Some(a), Some(b)) => Some(0.5 * (a + b)),
             (a, b) => a.or(b),
@@ -365,9 +365,8 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
         n.seen = paid.is_some();
         // What nobody has been paid here yet is asked where everybody asks it.
         n.hour = paid.unwrap_or_else(|| cost::wage(&ctx.look, town.id, TradeId::new(t)));
-        // Hours lacking at the old wage: once it has climbed, `unmet` no longer shows them. The
-        // board counts the market days of thirty days.
-        n.short = line.lacking().to_f64() * 7.0 / 30.0;
+        // Hours lacking at the old wage: once it has climbed, `unmet` no longer shows them. At one market, for they are asked for at each again.
+        n.short = line.lacking().a_week().0;
         n.learners += crate::studies::will_come(ctx, t, groups.iter().map(|g| g.heads() as f64).sum()) * day;
         let there = stays[t] + n.learners;
         let places = n.jobs + n.short;
@@ -411,7 +410,7 @@ pub(crate) fn town_trades(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
             // Bread from one's own field is worth what it costs in the shop this week, to whoever
             // cannot buy any there.
             let eats = kit.food.map_or(0.0, |w| g.sums.own.food as f64 * g.sums.wants[w].plan as f64 * town.shelf.aisles.get(w).map_or(0.0, |a| a.least));
-            brings += ctx.look.board.holds(g.id).map_or(0.0, |h| (h.brings as f64).max(eats));
+            brings += ctx.look.board.holds(g.id).map_or(0.0, |h| h.brings.to_f64().0.max(eats));
         }
         let own = if hands > 0.0 { brings / hands * town.land.place } else { 0.0 };
         let works = [WOMEN, MEN].map(|sex| own * effect(ctx, town, sex, kit.trade(t).strength));

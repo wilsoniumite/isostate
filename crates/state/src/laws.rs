@@ -246,7 +246,7 @@ impl Book {
     pub fn lines(&self, kept: impl Fn(LawId) -> (f32, Vec<TownId>)) -> Table<LawId, LawLine> {
         let line = |(id, s): (LawId, &Standing)| {
             let (kept, loose) = kept(id);
-            LawLine { answer: s.answer, since: s.since, by_hand: s.by_hand, would: s.would.clone(), moves: s.moves.clone(), kept, loose }
+            LawLine { answer: s.answer, since: s.since, by_hand: s.by_hand, would: s.would.iter().map(|w| w.map(ByYear::of)).collect(), moves: s.moves.iter().copied().map(ByYear::of).collect(), kept, loose }
         };
         Table::from_vec(self.lines.iter().map(line).collect())
     }

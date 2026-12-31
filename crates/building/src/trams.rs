@@ -211,11 +211,11 @@ impl Building {
         let takes = r.km * fare * calendar::DAYS_IN_YEAR as f64;
         let why = Said::new("building.tram.saves").with(Arg::Number(r.a_day, Unit::Count)).with(Arg::Number(line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Coin(Coin::from_f64(takes)));
         let ends = [here.middle, end];
-        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends }, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why };
+        let mut plan = Plan { for_whom: who, purse: PurseId(0), town, what: ProjectWhat::Way { line: Box::new(line), lanes: 1, ends }, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why };
         let Some((cost, upkeep, _)) = begin::whole_cost(look, &plan, &[]) else { return Err((NoTram::NotToBeHad, sum)) };
         sum = TramSum { a_day: r.a_day, takes: takes - upkeep, cost, km: straight.length_m() / 1000.0 };
         if (takes - upkeep) * years < cost { return Err((NoTram::NotWorthIt, sum)); }
-        (plan.cost, plan.a_year) = (Coin::from_f64(cost), Coin::from_f64(takes - upkeep));
+        (plan.cost, plan.a_year) = (Coin::from_f64(cost), ByYear::of(takes - upkeep).kept());
         Ok(TramPlan { plan, toll: [Price(0), Price::from_f64(fare)], cost, sum })
     }
 
@@ -245,7 +245,7 @@ impl Building {
         trams.iter().flat_map(move |t| {
             let lies = |id: &LinkId| ways.links.get(*id).filter(|l| l.closed.is_none()).map(|l| (*id, l.length_m));
             let long: f64 = t.links.iter().filter_map(lies).map(|l| l.1).sum::<f64>().max(1.0);
-            t.links.iter().filter_map(lies).map(move |(link, m)| board::TramLine { town: t.town, link, km: (t.km as f64 * m / long) as f32 })
+            t.links.iter().filter_map(lies).map(move |(link, m)| board::TramLine { town: t.town, link, km: ByDay::of(t.km as f64 * m / long).kept() })
         })
     }
 

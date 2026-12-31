@@ -46,7 +46,7 @@ pub(crate) struct Asker {
     /// What a pound in it should earn in a year.
     pub earns: f64,
     /// Pounds a year that it would bring all who hold the ground of this town together, beside that.
-    pub along: f64,
+    pub along: ByYear<f64>,
     /// Parts in the thing for all that coin.
     pub parts: u32,
     /// Square metres of farmland, if that is what is for sale.
@@ -145,7 +145,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     let Spare { coin: mut spare, homes, most } = to_spare(ctx.look.givens, g);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
-    let ground = if town.askers.iter().any(|a| a.along > 0.0) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
+    let ground = if town.askers.iter().any(|a| a.along.is_some()) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
     let hopes = if g.temper.hopes > 0.0 { g.temper.hopes } else { 1.0 };
     for (n, a) in town.askers.iter_mut().enumerate() {
         if spare <= 0.0 || !has.is_some() {
@@ -160,7 +160,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         // Whoever means to have a shop of his own asks nobody but himself. He puts in all that he has.
         if a.whose.is_some_and(|w| w != g.id) { continue; }
         let his = a.whose.is_some();
-        if !theirs || a.parts == 0 || a.by == g.party() || (earns <= asks && ground * a.along <= 0.0) {
+        if !theirs || a.parts == 0 || a.by == g.party() || (earns <= asks && !(ground * a.along).is_some()) {
             continue;
         }
         // People weigh a plan differently. Not everybody likes the look of it.
@@ -170,7 +170,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         // that has less keeps out; land it may buy by the acre.
         let least = ctx.look.board.effects.to(Some(town.id), "share.least", None).unwrap_or(ctx.given(&SHARE_LEAST));
         let for_its_shares = if a.m2 <= 0 && !his && for_its_shares < least * homes { 0.0 } else { for_its_shares };
-        let for_its_road = if ground * a.along > 0.0 {
+        let for_its_road = if (ground * a.along).is_some() {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
             let gave = has as f64 * a.coin.to_f64() / a.parts as f64;

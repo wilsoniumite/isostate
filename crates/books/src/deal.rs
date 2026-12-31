@@ -124,7 +124,7 @@ impl Deal {
                 wage.of(Amount(hours as i64)).0
             }
             Terms::Lease { a_month, .. } | Terms::Dues { a_month, .. } => {
-                (a_month.0.max(0) as i128 * 12 * days / DAYS_IN_YEAR as i128) as i64
+                (a_month.0.0.max(0) as i128 * 12 * days / DAYS_IN_YEAR as i128) as i64
             }
             Terms::Supply { price, .. } => price.of(self.brings(days as i32)).0,
             Terms::Loan { .. } | Terms::Savings { .. } | Terms::Owned { .. } | Terms::Trust { .. } => 0,

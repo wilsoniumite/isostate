@@ -219,7 +219,7 @@ fn where_they_are(world: &World, was: &[Venture], from: Day, reasons: &Reasons) 
 fn all_hopes(world: &World) {
     let (mut all, mut owners, mut n, mut coin) = (0.0, 0.0, 0.0, 0.0);
     for (_, g) in world.board().groups_alive().filter(|(_, g)| g.gone.is_none() && g.temper.hopes > 0.0) {
-        let (h, heads, shares) = (maths::ln(g.temper.hopes), (g.women + g.men) as f64, g.income[3].max(0.0) as f64 * (g.women + g.men) as f64);
+        let (h, heads, shares) = (maths::ln(g.temper.hopes), (g.women + g.men) as f64, g.income[3].at_least_none().to_f64().0 * (g.women + g.men) as f64);
         (all, n) = (all + h * heads, n + heads);
         (owners, coin) = (owners + h * shares, coin + shares);
     }

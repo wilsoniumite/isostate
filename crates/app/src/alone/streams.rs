@@ -124,7 +124,7 @@ pub(super) fn between(world: &World, setup: &Setup, first: &[Vec<f64>]) {
     for (t, y) in world.planned().iter().enumerate() {
         for (g, _, much) in &y.comes { rows.entry(*g).or_default()[0] += much * price(t, *g) / heads; }
     }
-    for f in &world.board().flows { rows.entry(f.good).or_default()[1] += f.a_month.to_f64() * 12.0 * price(f.to.index(), f.good) / heads; }
+    for f in &world.board().flows { rows.entry(f.good).or_default()[1] += f.a_month.to_f64().0 * 12.0 * price(f.to.index(), f.good) / heads; }
     let mut rows: Vec<(GoodId, [f64; 2])> = rows.into_iter().collect();
     rows.sort_by(|a, b| b.1[0].max(b.1[1]).total_cmp(&a.1[0].max(a.1[1])).then(a.0.cmp(&b.0)));
     let sum = |n: usize| rows.iter().map(|r| r.1[n]).sum::<f64>();
@@ -184,7 +184,7 @@ pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
         for (_, g) in world.board().groups.iter().filter(|(_, g)| g.gone.is_none() && g.lives_on == who) {
             let n = f64::from(g.women + g.men + g.children);
             people[1] += n;
-            rows.entry("all that comes in".into()).or_default()[1] += g.income.iter().map(|x| f64::from(*x)).sum::<f64>() * n;
+            rows.entry("all that comes in".into()).or_default()[1] += g.income.iter().map(|x| x.to_f64().0).sum::<f64>() * n;
         }
         for p in world.board().paid.iter().filter(|p| p.from == board::Who::People(who)) {
             let name = match p.why {
@@ -192,7 +192,7 @@ pub(super) fn purses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
                 books::Why::Wages => "servants".into(),
                 why => format!("({why:?})").to_lowercase(),
             };
-            rows.entry(name).or_default()[1] += p.coin.to_f64() * DAYS / 30.0;
+            rows.entry(name).or_default()[1] += p.coin.to_f64().0 * DAYS / 30.0;
         }
         let mut rows: Vec<(String, f64, f64)> = rows.into_iter().map(|(k, [a, b])| (k, a / people[0].max(1.0), b / people[1].max(1.0))).collect();
         rows.sort_by(|a, b| b.1.max(b.2).total_cmp(&a.1.max(a.2)).then(a.0.cmp(&b.0)));

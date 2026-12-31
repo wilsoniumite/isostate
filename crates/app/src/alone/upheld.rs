@@ -138,8 +138,8 @@ struct Row { coin: [f64; HOLDERS.len()], bare: f64, dearer: f64, day: Day, peopl
 impl Row {
     fn of(world: &World, goods: &[GoodId]) -> Row {
         let (board, t) = (world.board(), &world.board().treasury);
-        let month = |l: &[(books::Why, Coin)]| l.iter().map(|x| x.1.to_f64()).sum::<f64>();
-        let taxes = t.took.iter().filter(|x| x.0 == books::Why::Tax).map(|x| x.1.to_f64()).sum::<f64>();
+        let month = |l: &[(books::Why, ByMonth<Coin>)]| l.iter().map(|x| x.1.to_f64().0).sum::<f64>();
+        let taxes = t.took.iter().filter(|x| x.0 == books::Why::Tax).map(|x| x.1.to_f64().0).sum::<f64>();
         let mut r = Row { coin: [0.0; HOLDERS.len()], bare: 0.0, dearer: board.dearer as f64, day: world.today(), people: 0.0, state: [f64::from(u8::from(t.seat.is_some())), t.clerks as f64, t.court as f64, t.hands as f64, t.coin.to_f64(), t.owes.to_f64(), taxes, month(&t.spent)], councils: 0, watch: 0.0, order: 0.0, chests: 0.0, hungry: 0.0, offices: Vec::new() };
         for (id, line) in board.towns_alive() {
             let n = line.everybody() as f64;
@@ -159,16 +159,16 @@ impl Row {
             let n = (g.women + g.men + g.children) as f64;
             let has: f64 = world.books().purses_of(Party::Group(id)).into_iter().map(|p| world.books().coin(p).to_f64()).sum();
             all += n;
-            if has < g.income.iter().map(|x| x.max(0.0) as f64).sum::<f64>() * n / 12.0 { poor += n; }
+            if has < g.income.iter().map(|x| x.at_least_none().to_f64().0).sum::<f64>() * n / 12.0 { poor += n; }
         }
         r.bare = poor / f64::max(all, 1.0);
         for g in goods {
             let mut o = [0.0; 3];
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
                 let line = &board.wares[(town, world.facts().find.good_ware[*g])];
-                o[0] += line.sold.to_f64();
-                o[1] += line.lacking().to_f64();
-                o[2] += line.sold.to_f64() * line.going.or(line.slow).map_or(0.0, |p| p.to_f64());
+                o[0] += line.sold.to_f64().0;
+                o[1] += line.lacking().to_f64().0;
+                o[2] += line.sold.to_f64().0 * line.going.or(line.slow).map_or(0.0, |p| p.to_f64());
             }
             if o[0] > 0.0 { o[2] /= o[0]; }
             r.offices.push(o);
@@ -180,8 +180,8 @@ impl Row {
 /// What came into the public chests in a month and went out of them, by reason.
 fn ledgers(world: &World) {
     let t = &world.board().treasury;
-    let say = |l: &[(books::Why, Coin)]| {
-        let mut l: Vec<(String, f64)> = l.iter().map(|x| (format!("{:?}", x.0), x.1.to_f64())).collect();
+    let say = |l: &[(books::Why, ByMonth<Coin>)]| {
+        let mut l: Vec<(String, f64)> = l.iter().map(|x| (format!("{:?}", x.0), x.1.to_f64().0)).collect();
         l.sort_by(|a, b| b.1.total_cmp(&a.1));
         l.iter().take(8).map(|x| format!("{} {:.0}", x.0, x.1)).collect::<Vec<_>>().join(", ")
     };
@@ -198,7 +198,7 @@ fn laws(world: &World, setup: &Setup) {
         println!("{:<20}{:<28}{:>5.2}  {}", l.name, l.answers.get(line.answer as usize).map_or("", |a| a.name.as_str()), line.kept, towns.join(", "));
         for (n, a) in l.answers.iter().enumerate() {
             let heads = line.would.get(n).map_or(String::new(), |w| w.iter().map(|x| format!("{x:>9.4}")).collect::<String>());
-            println!("    {:<28}{:>12.0} {heads}", a.name, line.moves.get(n).copied().unwrap_or(0.0));
+            println!("    {:<28}{:>12.0} {heads}", a.name, line.moves.get(n).copied().unwrap_or_default());
         }
     }
 }

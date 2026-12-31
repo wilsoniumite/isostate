@@ -227,7 +227,7 @@ impl Net {
             let ware = sq.facts.find.good_ware[good];
             for (town, _) in &self.towns {
                 let line = &sq.board.wares[(*town, ware)];
-                tonnes += (line.sold - line.went).at_least_none().to_f64() * weighs(sq.facts, good) / 30.0;
+                tonnes += ((line.sold - line.went).at_least_none().to_f64() * weighs(sq.facts, good)).a_day().0;
             }
         }
         if tonnes > 0.0 { a_day / tonnes } else { 0.0 }

@@ -3,7 +3,6 @@
 //! taken if it were not there. What is to be said of the one stretch that was clicked stands at the foot.
 
 use super::cards::{head, thing_link};
-use super::goods::MONTHS;
 use super::{Ctx, tips};
 use crate::act::Act;
 use crate::figures;
@@ -183,7 +182,7 @@ fn loads(c: &Ctx, t: &Through) -> El<Act> {
     for f in &b.flows {
         let Some(route) = b.load_goes(f.from, f.to) else { continue };
         let along: f64 = route.links.iter().filter_map(|l| on.get(&l.0)).sum();
-        if along > 0.0 { *goods.entry(f.good).or_default() += f.a_month.to_f64() * MONTHS * c.facts().goods[f.good].weight_t * along; }
+        if along > 0.0 { *goods.entry(f.good).or_default() += f.a_month.a_year().0 * c.facts().goods[f.good].weight_t * along; }
     }
     let whole: f64 = goods.values().sum();
     if whole <= 0.0 { return El::Nothing; }

@@ -351,17 +351,17 @@ impl Project {
     }
 
     fn hope(&self) -> cost::Hope {
-        cost::Hope { a_year: self.brings(), grows: self.grows, years: self.years, wait: self.weeks_left() / 52.0, scrap: 0.0, patience: self.patience() }
+        cost::Hope { a_year: ByYear::of(self.brings()), grows: self.grows, years: self.years, wait: self.weeks_left() / 52.0, scrap: 0.0, patience: self.patience() }
     }
 
     /// What it should bring in a year, by what the asker reckoned.
-    fn brings(&self) -> f64 { self.plan.a_year.to_f64() }
+    fn brings(&self) -> f64 { self.plan.a_year.to_f64().0 }
 
     /// The same to those who own it and live along it. They finish what would be dropped by anybody
     /// who has nothing of it but the tolls.
     pub fn worth_to_owners(&self) -> f64 {
         if self.beside <= 0.0 || self.plan.a_year.is_none() { return self.worth(); }
-        cost::Hope { a_year: self.brings() + self.beside, ..self.hope() }.worth()
+        cost::Hope { a_year: ByYear::of(self.brings() + self.beside), ..self.hope() }.worth()
     }
 
     /// What it is worth to whoever pays, once done.
@@ -599,7 +599,7 @@ impl Project {
             .map(|d| look.books.deal(d))
             // While it rises its lender adds the interest to the debt and asks for nothing.
             .filter(|d| matches!(d.terms, Terms::Loan { .. }) && d.until.is_some())
-            .map(|d| d.a_year() / 52.0)
+            .map(|d| d.a_year().0 / 52.0)
             .sum()
     }
 

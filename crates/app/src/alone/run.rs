@@ -447,7 +447,7 @@ fn books(world: &World, setup: &Setup) {
 
     println!("\n  The largest payments of the last thirty days, in pounds");
     let mut paid: BTreeMap<String, f64> = BTreeMap::new();
-    for p in &world.board().paid { *paid.entry(format!("{:?} to {:?}, {}", p.from, p.to, why_of(&format!("{:?}", p.why)))).or_default() += p.coin.to_f64(); }
+    for p in &world.board().paid { *paid.entry(format!("{:?} to {:?}, {}", p.from, p.to, why_of(&format!("{:?}", p.why)))).or_default() += p.coin.to_f64().0; }
     let mut paid: Vec<(String, f64)> = paid.into_iter().collect();
     paid.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
     for (what, coin) in paid.iter().take(48) { println!("    {coin:>14.2}  {what}"); }

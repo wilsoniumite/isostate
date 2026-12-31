@@ -42,19 +42,19 @@ pub(crate) fn today(s: &State, look: &Look, tray: &mut Tray, force: &InForce) {
 /// Everything else can be fetched from a rival somewhere in the region.
 pub(crate) fn alone(look: &Look, f: &FirmLine) -> bool {
     let at_work = |w: &&WorksId| look.board.works.get(**w).is_some_and(|w| w.site.is_some() && matches!(w.state, WorksState::Running | WorksState::Slack));
-    let mut ours: Vec<(GoodId, Option<TownId>, f64)> = Vec::new();
+    let mut ours: Vec<(GoodId, Option<TownId>, ByMonth<f64>)> = Vec::new();
     for w in f.works.iter().filter(at_work).map(|w| &look.board.works[*w]) {
-        for m in w.makes.iter().filter(|m| m.a_month > 0.0) {
+        for m in w.makes.iter().filter(|m| m.a_month.is_some()) {
             let Some((good, _)) = look.facts.recipes.get(m.recipe).and_then(|r| r.makes.first()).copied() else { continue };
             let here = matches!(look.facts.goods[good].travels, Travels::Pipe | Travels::Wire | Travels::Never).then_some(w.town);
             match ours.iter_mut().find(|o| (o.0, o.1) == (good, here)) {
-                Some(o) => o.2 += m.a_month as f64,
-                None => ours.push((good, here, m.a_month as f64)),
+                Some(o) => o.2 += m.a_month.to_f64(),
+                None => ours.push((good, here, m.a_month.to_f64())),
             }
         }
     }
     ours.into_iter().any(|(good, here, much)| {
-        let made = |t: TownId| crate::ware(look, t, look.facts.find.good_ware[good]).map_or(0.0, |w| w.made.to_f64());
+        let made = |t: TownId| crate::ware(look, t, look.facts.find.good_ware[good]).map_or(ByMonth::NONE, |w| w.made.to_f64());
         let all = match here {
             Some(town) => made(town),
             None => look.board.towns_alive().map(|(t, _)| made(t)).sum(),

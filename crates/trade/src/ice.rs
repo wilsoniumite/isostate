@@ -6,7 +6,7 @@
 //! winter costs a few looks and not one for every day.
 
 use crate::Trade;
-use crate::common::{Common, WEEKS_IN_MONTH, WEEKS_IN_YEAR};
+use crate::common::{Common, WEEKS_IN_YEAR};
 use base::*;
 use board::{AheadLine, Board, Look, Tray, What};
 use facts::Ware;
@@ -80,7 +80,7 @@ pub(crate) fn ahead(trade: &Trade, board: &Board, facts: &facts::Catalogue) -> V
     all.into_iter()
         .map(|((town, good), row)| {
             let sells = row[0];
-            let sold = if town.index() < board.wares.rows() { board.wares[(town, facts.ware(Ware::Good(good)))].sold.to_f64() / WEEKS_IN_MONTH } else { 0.0 };
+            let sold = if town.index() < board.wares.rows() { board.wares[(town, facts.ware(Ware::Good(good)))].sold.a_week_b().0 } else { 0.0 };
             AheadLine { town, good, by_month: std::array::from_fn(|m| (row[2 + m] / sells) as f32), today: (row[1] / sells) as f32, part: if sold > 0.0 { (sells / sold).min(1.0) as f32 } else { 1.0 } }
         })
         .collect()

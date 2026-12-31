@@ -133,7 +133,7 @@ fn knots(ask: &Asking, town: Option<TownId>) -> (Vec<Named>, BTreeMap<WorksId, u
         .filter(|(_, w)| w.town == town && runs(w))
         .filter_map(|(id, w)| {
             let good = main(w)?;
-            Some((id, good, w.makes.iter().map(|o| o.a_month as f64).sum::<f64>() * worth(ask, town, good)))
+            Some((id, good, w.makes.iter().map(|o| o.a_month.to_f64().0).sum::<f64>() * worth(ask, town, good)))
         })
         .collect();
     let mut by_good: BTreeMap<GoodId, f64> = BTreeMap::new();
@@ -160,7 +160,6 @@ fn worth(ask: &Asking, town: TownId, good: GoodId) -> f64 {
 fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) -> Vec<Sums> {
     let (board, all) = (&ask.sight.board, &ask.sight.facts);
     let mut goods = vec![Sums::default(); all.goods.len()];
-    let months = calendar::DAYS_IN_YEAR as f64 / 30.0;
     // What grows. A good that no recipe makes can come from nowhere else.
     let mut grown: BTreeSet<GoodId> = all.crops.iter().flat_map(|c| c.1.gives.iter().map(|g| g.0)).collect();
     grown.extend(all.herds.iter().flat_map(|h| h.1.leaves().chain([h.1.good])));
@@ -174,7 +173,7 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
         for o in &w.makes {
             let Some(r) = all.recipes.get(o.recipe) else { continue };
             let Some(main) = r.makes.first() else { continue };
-            let runs = o.a_month as f64 * months / main.1.max(1e-12);
+            let runs = o.a_month.a_year_b().0 / main.1.max(1e-12);
             for (g, n) in &r.makes {
                 let v = runs * n * worth(ask, w.town, *g);
                 *by_works.entry((w.town, *g)).or_default() += v;
@@ -193,13 +192,13 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
         for g in all.goods.ids() {
             let line = &board.wares[(t, all.ware(Ware::Good(g)))];
             if !(line.made.is_some() || line.used.is_some() || line.came.is_some() || line.went.is_some()) { continue; }
-            let each = worth(ask, t, g) * months;
+            let each = worth(ask, t, g);
             let s = &mut goods[g.index()];
-            let rest = (line.made.to_f64() * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
+            let rest = (line.made.a_year_b().0 * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
             if from_land(g) { s.land += rest; } else { s.home += rest; }
-            s.used += line.used.to_f64() * each;
-            s.came += line.came.to_f64() * each;
-            s.went += line.went.to_f64() * each;
+            s.used += line.used.a_year_b().0 * each;
+            s.came += line.came.a_year_b().0 * each;
+            s.went += line.went.a_year_b().0 * each;
         }
     }
     goods

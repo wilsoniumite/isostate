@@ -126,9 +126,9 @@ fn rent(ask: &Asking) -> Vec<(Said, Vec<f32>)> {
             (None, Some(t)) => line.market == Some(t),
             (None, None) => line.market.is_some(),
         };
-        if !mine || line.rent <= 0.0 { continue; }
+        if !mine || !line.rent.is_some() { continue; }
         let m2 = sight.land.tracts.get(id).map_or(0.0, |t| t.area_m2 as f64);
-        for (s, v) in sums.iter_mut().zip(line.rent_parts) { *s += v as f64 * m2; }
+        for (s, v) in sums.iter_mut().zip(line.rent_parts) { *s += v.to_f64().0 * m2; }
         sums[4] += m2;
     }
     if sums[4] <= 0.0 { return Vec::new(); }
@@ -143,11 +143,10 @@ fn works(ask: &Asking) -> Vec<(Said, Vec<f32>)> {
     let (board, all) = (&ask.sight.board, &ask.sight.facts);
     let Some(w) = ask.of.iter().find_map(|f| if let At::Works(w) = f.at { board.works.get(w) } else { None }) else { return Vec::new() };
     if w.town.index() >= board.costs.rows() || w.town.index() >= board.wares.rows() { return Vec::new(); }
-    let months = calendar::DAYS_IN_YEAR as f64 / 30.0;
     let (mut sales, mut parts) = (0.0f64, [0.0f64; 7]);
     for o in &w.makes {
         let Some(good) = all.recipes.get(o.recipe).and_then(|r| r.makes.first()).map(|m| m.0) else { continue };
-        let a_year = o.a_month as f64 * months;
+        let a_year = o.a_month.a_year_b().0;
         let line = &board.wares[(w.town, all.ware(facts::Ware::Good(good)))];
         sales += a_year * line.went_for().or(line.slow).map_or(0.0, |p| p.to_f64());
         let p = board.costs[(w.town, good)].shown.parts;

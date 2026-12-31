@@ -493,7 +493,7 @@ impl Building {
         let toll_road = kind.medium == Medium::Road && roads::law(look, town) == 1;
         let towns = self.link_towns.get(&id).copied().unwrap_or([town, town]);
         let reckons = Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] };
-        let worth = |a_year: f64| cost::Hope { a_year, grows: 0.0, years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
+        let worth = |a_year: f64| cost::Hope { a_year: ByYear::of(a_year), grows: 0.0, years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
         if kind.medium != Medium::Road || (toll_road && matches!(l.owner, Party::Project(_))) {
             // Its own owner's business, and its own tolls': what comes in beyond what the line
             // leaves them now.
@@ -555,7 +555,7 @@ impl Building {
         let waits = look.given(&cost::WAITING);
         let patience = self.patience_of(look, town, l);
         let is_owners = matches!(l.owner, Party::Project(_) | Party::Firm(_) | Party::Works(_));
-        let hope = |a_year: f64| cost::Hope { a_year, grows: 0.0, years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
+        let hope = |a_year: f64| cost::Hope { a_year: ByYear::of(a_year), grows: 0.0, years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
         // What a metre of a kind takes in a year, whatever it lies on.
         let keeps = |k: &WayKind| k.metre.iter().filter_map(|(b, n)| bill::wear(look, town, *b, 1.0, true, waits).map(|w| price_of(look, town, &w) * n)).sum::<f64>() * metres;
         let old = look.facts.way_kinds.get(l.kind)?;
@@ -604,7 +604,7 @@ impl Building {
             // lenders has ten plans and no road.
             if self.live.iter().any(|p| p.plan.for_whom == who && p.wants_coin()) { continue; }
             let what = ProjectWhat::Way { line: Box::new(line.clone()), lanes, ends };
-            let mut plan = Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: why.clone() };
+            let mut plan = Plan { for_whom: who, purse, town, what, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why: why.clone() };
             // Whose fields it takes is found by walking all of it. What the work alone comes to is known
             // at once, and mostly that is more than there is.
             let (part, least) = puts(look, who);
@@ -617,7 +617,7 @@ impl Building {
             plan.cost = Coin::from_f64(cost);
             plan.own = own;
             // Nobody takes it in, but everybody saves it, and the payer speaks for all.
-            plan.a_year = Coin::from_f64(saves);
+            plan.a_year = ByYear::of(saves).kept();
             self.begin(look, plan, begin::Extra { instead_of, ..begin::Extra::default() }, tray);
             return true;
         }
@@ -635,7 +635,7 @@ impl Building {
         if gains <= 0.0 { return false; }
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return false };
         let what = ProjectWhat::Way { line: Box::new(line), lanes, ends };
-        let mut plan = Plan { for_whom: owner, purse, town, what, plot: None, cost: Coin::NONE, a_year: Coin::from_f64(gains), own: Coin::NONE, why };
+        let mut plan = Plan { for_whom: owner, purse, town, what, plot: None, cost: Coin::NONE, a_year: ByYear::of(gains).kept(), own: Coin::NONE, why };
         let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
         let own = Coin::from_f64(cost).min(look.books.can_pay(purse).share(look.given(&given::LINE_PUTS)));
         if own.to_f64() < cost * look.given(&given::OWNERS_PUT) { return false; }
@@ -649,7 +649,7 @@ impl Building {
 /// to lay it.
 pub fn whole_cost(look: &Look, town: TownId, line: &LinePlan, lanes: u8, ends: [Spot; 2]) -> Option<(f64, f64, f64)> {
     let what = ProjectWhat::Way { line: Box::new(line.clone()), lanes, ends };
-    let plan = Plan { for_whom: Party::Nobody, purse: PurseId(0), town, what, plot: None, cost: Coin::NONE, a_year: Coin::NONE, own: Coin::NONE, why: Said::new("building.line.better") };
+    let plan = Plan { for_whom: Party::Nobody, purse: PurseId(0), town, what, plot: None, cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why: Said::new("building.line.better") };
     begin::whole_cost(look, &plan, &[])
 }
 

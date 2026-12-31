@@ -29,7 +29,7 @@ pub(super) const LIST: &[Measure] = &[
     // Dry land and rivers in it. Added up over a town, its market area.
     Measure::new("area", Unit::SquareKm, Tracts, Scale::Even, Last, Add, |s, put| tracts(s, |id, t| put(At::Tract(id), (t.area_m2 as f64 / 1.0e6) as f32))),
     // Pounds a hectare a year.
-    Measure::new("rent", Unit::PoundsAHectare, Tracts, Scale::Ratio, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| Some(l.rent))),
+    Measure::passes("rent", Unit::PoundsAHectare, Tracts, Scale::Ratio, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| Some(l.rent))),
     Measure::new("soil", Unit::Share, Tracts, Scale::Even, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| (l.soil > 0.0).then_some(l.soil))).grain(SHARE),
     // Beside a usual year, which is 1. Some garden in a good year bears five times as much.
     Measure::new("harvest", Unit::Ratio, Tracts, Scale::Sides, Mean, WeighedBy("field_land"), |s, put| {
@@ -111,20 +111,20 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("snow", Unit::Share, Tracts, Scale::Even, Mean, WeighedBy("area"), |s, put| farmed(s, put, |l| (l.snow > 0.0).then_some(l.snow))).grain(SHARE).nought(),
     // ------------------------------------------------------------ under towns
     // Pounds a hectare a year, in the middle of a town and at its edge.
-    Measure::new("town_rent", Unit::PoundsAHectare, Towns, Scale::Ratio, Mean, WeighedBy("built_land"), |s, put| {
-        towns(s, put, |_, l| (l.ground[0].0 > 0).then(|| l.ground[0].to_f64() * HECTARE));
+    Measure::passes("town_rent", Unit::PoundsAHectare, Towns, Scale::Ratio, Mean, WeighedBy("built_land"), |s, put| {
+        towns(s, put, |_, l| l.ground[0].is_some().then(|| l.ground[0].to_f64() * HECTARE));
     }),
-    Measure::new("town_rent_edge", Unit::PoundsAHectare, Towns, Scale::Ratio, Mean, WeighedBy("built_land"), |s, put| {
-        towns(s, put, |_, l| (l.ground[1].0 > 0).then(|| l.ground[1].to_f64() * HECTARE));
+    Measure::passes("town_rent_edge", Unit::PoundsAHectare, Towns, Scale::Ratio, Mean, WeighedBy("built_land"), |s, put| {
+        towns(s, put, |_, l| l.ground[1].is_some().then(|| l.ground[1].to_f64() * HECTARE));
     }),
     Measure::new("built_land", Unit::Hectares, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.built_m2 as f64 / HECTARE))),
     Measure::new("market_area", Unit::SquareKm, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.area_km2 as f64))),
     Measure::new("rooms", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms as f64))).grain(Fine),
     Measure::new("rooms_empty", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.rooms_empty as f64))).grain(Fine),
     // Rooms that families have on a lease, and what they really pay a month for one of them, whoever is behind paying none.
-    Measure::new("rooms_let", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.on_lease[0] as f64))),
+    Measure::new("rooms_let", Unit::Count, Towns, Scale::Ratio, Last, Add, |s, put| towns(s, put, |_, l| Some(l.on_lease.0 as f64))),
     Measure::new("rent_paid", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms_let"), |s, put| {
-        towns(s, put, |_, l| (l.on_lease[0] > 0.0).then(|| l.on_lease[1] as f64 / l.on_lease[0] as f64));
+        towns(s, put, |_, l| (l.on_lease.0 > 0.0).then(|| l.on_lease.1.to_f64().0 / l.on_lease.0 as f64));
     }),
     // What one asks for a room today of whoever moves in: pounds a month in the streets of a town, and in the lanes of its villages.
     Measure::new("room_rent", Unit::Pounds, Towns, Scale::Ratio, Mean, WeighedBy("rooms"), |s, put| rents(s, put, facts::RoomKind::Home)),
@@ -141,7 +141,7 @@ fn tracts(s: &Sight, mut each: impl FnMut(TractId, &Tract)) {
     for (id, t) in s.land.in_use().filter(|(_, t)| !t.is_water()) { each(id, t); }
 }
 
-fn farmed(s: &Sight, put: Put, of: impl Fn(&TractLine) -> Option<f32>) {
+fn farmed<V>(s: &Sight, put: Put<V>, of: impl Fn(&TractLine) -> Option<V>) {
     tracts(s, |id, _| if let Some(v) = s.board.tracts.get(id).and_then(&of) { put(At::Tract(id), v); });
 }
 
