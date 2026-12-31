@@ -53,7 +53,7 @@ pub struct Side {
     /// new flock today.
     pub heads: Vec<f32>,
     pub off: Vec<f32>,
-    /// Of those that grew up, what is for sale and not for the neighbours; and beasts of work that are past it.
+    /// Of those that grew up, what is for sale and not for the neighbours; and those that have lived out their years.
     pub sale: Vec<f32>,
     pub aged: Vec<f32>,
     pub short: Vec<f32>,
@@ -658,12 +658,12 @@ fn beasts(r: &Rules, lay: &Lay, p: &Place, g: &Ground, both: &Both, soil: &mut S
         // A farmer who wants fewer lets them go over some months and not on one day, and
         // over some weeks where they eat more than they are worth.
         let spare = (h.heads - want).max(0.0) / if pays < 1.0 { r.killed_off } else { 120.0 };
-        // An old cow goes to the butcher from any market. Nobody breeds from an old horse again, nor puts it before a cart.
-        let aged = if lay.draws[kind] { old } else { 0.0 };
-        let off = old - aged + young - sale - keep + spare + unfed;
-        h.heads = (h.heads + born - lost - (off + sale + aged).min(h.heads + born) + bought).max(0.0);
+        // Those that have lived out their years go to the butcher ([`crate::breed::past_it`]) and never to another flock. Among the young ones in the pens nobody could tell them apart, and
+        // an old cow began a whole life anew: wherever there was grass for more, herds grew by all that were born and nothing was ever slaughtered of age.
+        let off = young - sale - keep + spare + unfed;
+        h.heads = (h.heads + born - lost - (off + sale + old).min(h.heads + born) + bought).max(0.0);
         sum.part(cows, sale, |x| &mut x.sale[kind]);
-        sum.part(cows, aged, |x| &mut x.aged[kind]);
+        sum.part(cows, old, |x| &mut x.aged[kind]);
         sum.part(cows, h.heads, |x| &mut x.heads[kind]);
         sum.part(cows, off, |x| &mut x.off[kind]);
         sum.part(cows, lacks, |x| &mut x.short[kind]);

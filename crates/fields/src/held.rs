@@ -410,9 +410,10 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         let sold = (s.pens[h] - d.short[h]).max(0.0) * 0.2;
         s.pens[h] -= sold;
         // Better bred they count for more, as those of the great farm on the same grass do.
-        let sold = (sold + d.sale[h]) * tf.meat[h];
+        let [walks, killed] = crate::breed::past_it(lay, tf, h, d.aged[h], tf.short[h] > tf.pens[h] && tf.breed[h].buys());
+        let sold = (sold + d.sale[h]) * tf.meat[h] + walks;
         from[1][herd.good as usize] += sold * tf.on_foot[h];
-        let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
+        let killed = sold * (1.0 - tf.on_foot[h]) + killed;
         if killed > 0.0 {
             work(&mut s, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { from[1][*k as usize] += killed * n; }

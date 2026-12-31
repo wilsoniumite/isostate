@@ -131,6 +131,13 @@ pub fn steers(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
     }).sum()
 }
 
+/// Of so many beasts of a kind that have lived out their years, those that walk to market with the others and those that go under the knife at home, both in beasts of 1750. At a fair nobody
+/// can tell the age of a beast: so none goes there that has drawn a plough, and none while the farms of the town look for more to breed from (`looks`), or they would have it back.
+pub fn past_it(lay: &Lay, tf: &TownFarm, h: usize, old: f32, looks: bool) -> [f32; 2] {
+    let old = old * tf.meat[h];
+    if looks || lay.draws[h] { [0.0, old] } else { [old, 0.0] }
+}
+
 /// What is made of a live beast at home: the farmer's own knife. For less than that nobody sells one.
 pub fn under_the_knife(look: &Look, lay: &Lay, tf: &TownFarm, k: u16) -> f64 {
     let killed = |h: &crate::lay::HerdLay| h.killed.iter().map(|(g, n)| tf.price(*g) * *n as f64).sum::<f64>() - h.weight as f64 * look.given(&KILL_HOURS) * tf.wage as f64;
