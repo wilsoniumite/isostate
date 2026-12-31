@@ -205,6 +205,7 @@ impl Building {
     pub(crate) fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
         for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
+        for m in &mut self.menders { m.follow_owners(look, tray); }
         for n in 0..self.live.len() {
             let plan = &self.live[n].plan;
             if !look.books.get_purse(plan.purse).is_some_and(|p| p.closed) { continue; }

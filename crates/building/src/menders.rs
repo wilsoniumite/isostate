@@ -289,6 +289,33 @@ impl Menders {
         self.offers.push(o);
     }
 
+    /// Once a week: what somebody had ordered who has moved in with others since is for those from now on, for they have his houses and his coin. As long as the order kept his name
+    /// it asked a purse that was closed, nobody went on with it, what was over went back to nobody, and houses that were mended all the same were looked for among his and
+    /// stayed as they were. Where nobody goes on in his place nobody wants it any more.
+    pub fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
+        let gone = |o: &Order| look.board.gone_since(o.owner).is_some();
+        let Some(purse) = self.purse.filter(|_| self.orders.iter().any(gone)) else { return };
+        let town = self.town;
+        let mut over = Vec::new();
+        self.orders.change().retain_mut(|o| {
+            if !gone(o) { return true; }
+            let was = o.owner;
+            let Some((to, from)) = look.who_now(was).and_then(|to| Some((to, prices::purse_of(look.books, to, town)?))) else {
+                over.push(o.clone());
+                return false;
+            };
+            (o.owner, o.from) = (to, from);
+            if let Minded::Houses(_, whose) = &mut o.what { if *whose == was { *whose = to; } }
+            for r in o.rows.iter_mut().filter(|r| r.row.owner == was) { r.row.owner = to; }
+            true
+        });
+        for o in &over {
+            self.a_year = (self.a_year - o.costs * (1.0 - o.done / o.whole.max(1e-9))).max(0.0);
+            self.gives_back(o, purse, tray);
+            self.counts(o);
+        }
+    }
+
     fn takes_on(&mut self, o: Order) {
         self.a_year += o.costs;
         for h in &o.hours { put(&mut self.crafts, h.of, h.left); }
