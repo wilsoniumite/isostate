@@ -353,14 +353,19 @@ impl Bench {
         let Some(step) = self.steps.get_mut(at) else { return };
         let runs = std::mem::take(&mut step.pending) * part;
         self.spent += runs * step.hours;
-        // Only what the first step makes is for sale; the rest goes into it.
-        if at > 0 { return; }
-        self.used += runs * self.in_a_run;
-        for (good, much) in &step.gives {
-            let Some(o) = self.outs.iter_mut().find(|o| o.good == *good) else { continue };
+        if at == 0 { self.used += runs * self.in_a_run; }
+        // For sale is what the first step makes, and of the others only what falls off beside them and goes into none: the hide of the pig whose meat is cooked for guests. What it is
+        // to cost he thinks of when he next clears his bench ([`clear`]).
+        let steps = &self.steps;
+        for &(good, much) in &steps[at].gives {
+            if at > 0 && steps.iter().any(|s| s.takes.iter().chain(&s.wears).any(|t| t.0 == good)) { continue; }
             let made = Amount::from_f64(much * runs * 0.999);
+            if !made.is_some() { continue; }
+            let n = self.outs.iter().position(|o| o.good == good).unwrap_or(self.outs.len());
+            if n == self.outs.len() { self.outs.push(Made { good, stock: Amount::NONE, ready: Amount::NONE, ask: Price::default(), floor: 0.0, pace: 0.0, sold: Amount::NONE }); }
+            let o = &mut self.outs[n];
             o.stock += made;
-            if gone_by_morning(all, *good) { o.ready += made; }
+            if gone_by_morning(all, good) { o.ready += made; }
         }
     }
     /// Adds up a week: the hours that were worked, and what was sold less the stuff that was worked up.
