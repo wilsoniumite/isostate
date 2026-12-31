@@ -43,3 +43,4 @@ What is wrong or missing in `fields` and in the ground itself: fields, crops, he
 * **The harvest on a tract's card counts only what still stands: a last patch of millet read as 236 in 100** | `fields/show.rs`, `harvest` | small | card of a tract | harvests
 * **The oxen on sale in a town are its farms' own teams, at what one saves them, so carriers get few** | `fields/open.rs` | small | `iso-run gaps --watch`, 24 December; not seen since mad_prices | carts_and_horses
 * **Boats that stay in keep their hands as long as they are hired, and pay them for nothing** | `fields/yards.rs`, `goes_out` | small | read in the code | water_rest
+* **What goes in a year is learnt from the first day's plan for a whole year, and was meant to for a month: `began` is set a year before the first day. How long corn has to last hangs on it** | `fields/week.rs`, `crowds`; `first_day/open.rs` | broken | read in the code, 31 Dec | what-became-of-the-finds, fields

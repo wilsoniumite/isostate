@@ -42,3 +42,5 @@ What families earn, eat, buy, learn at the bench, fall ill of; who marries and w
 * **Rich and poor have the same hours on the way and differ only in what they ride** | `people/about.rs`, `of` | small | read in the code | true_bills
 * **The stores that a hungry town is said to have for so many weeks count the seed corn in** | `people/sickness.rs`, `why_hungry` | small | read in the code | first_evening
 * **Settlers from over the sea may go: "I kind of want to remove settlers generally" (Stella, 24 December). First see whether empty land fills by its own children; then nobody sails away either** | `people/passing.rs`, `people/roofs.rs` | wish | 35 births, 29 deaths in 1,000 | lives
+* **Rents and shares are counted as income in the new town, though they stay behind** | `people/moving.rs` | broken | read in the code, 31 Dec | what-became-of-the-finds, people
+* **Three places guess age from the ten years in a group's name, though the ages are known now (`GroupNow::ages`)** | `cost/masters.rs`, `fields/held.rs`, pensions | broken | read in the code, 31 Dec | what-became-of-the-finds, state, people

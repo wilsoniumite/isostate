@@ -31,3 +31,5 @@ Laws, taxes, relief, halls, lessons and the learned trades (`state`, `knowing`).
 * **Councils count the cars in the stores themselves; `About::owns` has the figure** | `state/council.rs`, `cars` | small | read in the code | water_rest
 * **The law that keeps driving for people misses a lorry without a driver in a pit and such a tractor** | `facts/laws.toml`, `named_tasks` | small | read in the facts | begins_together
 * **No council lays out a playing field for itself** | `state/council.rs`; `scene/things/play.rs` | wish | one pitch in eight towns of 2015 | drawn_rest
+* **Churches and courts are weighed without those who serve there: a parson is 2,400 hours a year and the crew 1,200** | `state/build.rs`, `think`; `later.rs` | broken | read in the code, 31 Dec | what-became-of-the-finds, state
+* **Typewriters save the council's own clerks work and not those of a house's crew** | `state/chores.rs`, `crew` | broken | read in the code, 31 Dec | what-became-of-the-finds, state

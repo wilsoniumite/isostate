@@ -32,3 +32,4 @@ Who builds where, who lives where, what a room lets for, what holds a building u
 * **A works made into flats stands for ever, even where the flats are given up or fall** | `works/refit.rs`, `walls_taken` | small | read in the code | later_life
 * **Nobody asks whether old walls suit what goes in: only the floor is counted** | `works/refit.rs`, `empty_walls`, `weigh` | small | a charcoal furnace moved into a coach works | later_life
 * **Nobody can order doors: who hears that the line is long goes away, and the joiner never learns of him** | `towns/streets.rs`, `would_come` | wish | orders without a day were tried and built fewer | houses_finished
+* **Huts that families who do not farm put up in a street are mended by nobody** | `towns` | broken | read in the code, 31 Dec | what-became-of-the-finds, towns
