@@ -22,7 +22,7 @@ use crate::{
     slips::Asked,
 };
 use base::*;
-use board::{Call, Look, Plan, ProjectWhat, Tray};
+use board::{Call, Look, Plan, ProjectState, ProjectWhat, Tray};
 use land::{GroundAct, Plot, PlotWant, SiteUse};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -210,7 +210,7 @@ pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
     let Wished::House { build, .. } = wish.what else { return None };
     let ours = |p: &board::ProjectLine| {
         p.for_whom == hall.who
-            && matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped)
+            && matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)
             && matches!(p.what, ProjectWhat::Public { build: b, .. } if b == build)
     };
     let (id, line) = look.board.projects.iter().find(|p| ours(p.1))?;
@@ -367,8 +367,10 @@ pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64,
 }
 
 /// Houses that somebody else had built and has given to the hall: the market hall of the founders of a
-/// town. The churches of its villages (`parish`) are on a list of their own.
+/// town. The churches of its villages (`parish`) are on a list of their own. Walls that were given up half built are the hall's too, and
+/// no house: it goes on wishing for one, and whoever builds it goes on from them.
 pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i16)]) {
+    let only_walls = |site: SiteId| look.board.projects.iter().rev().find(|(_, p)| p.site == Some(site)).is_some_and(|(_, p)| p.state == ProjectState::GivenUp);
     let given: Vec<(BuildId, f64, SiteId, i16)> = look
         .land
         .sites
@@ -376,6 +378,7 @@ pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i1
         .filter(|(id, s)| s.gone.is_none() && s.holder == hall.who && !hall.places.iter().any(|p| p.site == *id) && !parish.iter().any(|p| p.1 == *id))
         .filter_map(|(id, s)| {
             let SiteUse::Public(build) = s.what else { return None };
+            if only_walls(id) { return None; }
             let b = &look.facts.builds[build];
             Some((build, (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]), id, s.since.year() as i16))
         })
