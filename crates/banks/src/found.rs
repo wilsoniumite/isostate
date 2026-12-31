@@ -109,8 +109,8 @@ impl Banks {
                 _ => 0.0,
             }).sum();
             let Some(l) = line(look, b.town, look.facts.ware(Ware::Loan(*kind))) else { continue };
-            // And what was asked for in vain: a month of that, for every month a loan runs on the mean.
-            let much = minded + l.lacking().to_f64().0;
+            // And what was asked for in vain, at one market: whoever goes home without asks for the same pounds again at the next.
+            let much = minded + l.lacking().a_week().0;
             let rate = l.going.or(l.price).or(l.slow).or(l.turned_away).map_or(0.0, Price::to_f64);
             let rate = cost::interest_most(look).map_or(rate, |most| rate.min(most));
             lent += much;
