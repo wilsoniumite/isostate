@@ -431,8 +431,11 @@ impl Building {
         if let Party::Project(owner) = p.plan.for_whom {
             if let Some(i) = self.companies.iter().position(|c| c.id == owner) {
                 let c = &mut self.companies[i];
-                if c.under_way == Some(p.id) { c.under_way = None; }
-                c.later.clear();
+                if c.under_way == Some(p.id) {
+                    c.under_way = None;
+                    // What was to follow would join nothing. A second track that came to nothing takes nothing from the plan.
+                    if !matches!(&p.plan.what, ProjectWhat::Way { line, .. } if line.in_place) { c.later.clear(); }
+                }
                 // Its coin comes back tonight. What to do with it is for another day.
                 c.asked = look.day;
             }
