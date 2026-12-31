@@ -6048,7 +6048,8 @@ parts = [
   { key = "shafts and roadways", goods = { bricks = 600, lime = 45, timber = 190, building_stone = 200 }, grows = "edge", years = 80 },
   { key = "headgear", goods = { timber = 32, wrought_iron = 3 }, grows = "volume", years = 25 },
   { key = "winding rope", asks = { rope_winding = 2 }, grows = "volume", years = 2 },
-  { key = "pump, fan and rails", goods = { pumps = 10, cast_iron = 35, wrought_iron = 24, machinery = 12 }, grows = "volume", years = 18 },
+  { key = "pump and fan", goods = { pumps = 10, cast_iron = 20, wrought_iron = 24, machinery = 12 }, grows = "volume", years = 18 },
+  { key = "rails of the roadways", goods = { cast_rails = 15 }, instead = { cast_rails = { takes = { timber = 20 }, years = 3 } }, grows = "volume", years = 15 },
   { key = "engine house and sheds", asks = { wall_mill = 420, roof_hall = 420 }, grows = "skin", years = 70 },
 ]
 hours = { hauling = 42000, tending = 16000, judging = 2200 }
@@ -6061,7 +6062,7 @@ months = 26
 sizes = [0.1, 150]
 crew = { tending = 9000, judging = 3500 }
 mark = "unchecked"
-source = "from memory: sinking two metres a week for each shaft. Winding, pumping and hauling machines come as helpers or under power; deeper beds cost more than this bill knows"
+source = "from memory: sinking two metres a week for each shaft. The tubs run on short cast rails, some 700 m of them, or on wooden ones that are through in three years. Winding, pumping and hauling machines come as helpers or under power; deeper beds cost more than this bill knows"
 
 [[build]]
 key = "open_pit"

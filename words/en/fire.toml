@@ -167,7 +167,7 @@
 "good.rails" = "Iron rails"
 "tip.good.rails" = "Rolled of wrought iron. A kilometre of single line takes about 80 tonnes, and they last some 15 years where steel rails last 45."
 "good.cast_rails" = "Cast iron rails"
-"tip.good.cast_rails" = "Short and brittle. They carried the first engines and often broke, so they last only about 5 years on a railway."
+"tip.good.cast_rails" = "Short and brittle. Tubs in mines run on them. A railway needs iron or steel, since these break under an engine."
 "good.steel_rails" = "Steel rails"
 "tip.good.steel_rails" = "They last about three times as long as iron rails. A kilometre of single line takes about 80 tonnes."
 "good.steel_beams" = "Beams"
