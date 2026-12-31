@@ -155,6 +155,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::pay_the_state(look, rows, town, tf, list, &mut out);
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
+    crate::spades::week(look, rows.lay, town, tf);
     hands::pays(look, rows.lay, town, tf, &mut out);
     let mut notary = owners::Notary::of(town);
     held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut notary, &mut out);

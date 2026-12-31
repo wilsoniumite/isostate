@@ -2597,7 +2597,7 @@ parts = [
   { key = "walls", asks = { wall_cottage = 380 }, grows = "skin", years = 80 },
   { key = "roof", asks = { roof_house = 460 }, goods = { straw = 16.1 }, grows = "volume", years = 40 },
   { key = "threshing floor and stalls", goods = { sawn_timber = 7, building_stone = 40 }, grows = "volume", years = 40 },
-  { key = "gates, troughs and hand tools", goods = { timber = 5, tools = 0.25 }, grows = "volume", years = 12 },
+  { key = "gates and troughs", goods = { timber = 5 }, grows = "volume", years = 12 },
 ]
 hours = { tending = 1600, hauling = 500 }
 craft = "carpenter"
