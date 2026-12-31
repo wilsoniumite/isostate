@@ -100,23 +100,19 @@ impl Deal {
         }
     }
 
-    /// The last day up to `day` on which it fell due, or the one on which it was agreed.
+    /// The last day up to `day` on which it fell due, or the one on which it was agreed. Its own last day is one of them, for a loan that was
+    /// not paid off on it and stands on.
     pub(crate) fn fell_due(&self, day: Day) -> Day {
         let every = self.every.max(1);
-        self.since + (day - self.since).max(0) / every * every
+        let regular = self.since + (day - self.since).max(0) / every * every;
+        self.until.filter(|u| *u <= day).map_or(regular, |u| u.max(regular))
     }
 
     /// How many days a payment on a day it falls due is for.
-    pub(crate) fn days_to(&self, day: Day) -> i32 {
-        let every = self.every.max(1);
-        let before = (day - self.since - 1).max(0) / every * every;
-        (day - self.since - before).max(0)
-    }
+    pub(crate) fn days_to(&self, day: Day) -> i32 { (day - self.fell_due(day - 1)).max(0) }
 
     /// How many days have run since it last fell due, for whoever ends it early.
-    pub(crate) fn days_run(&self, day: Day) -> i32 {
-        (day - self.since).max(0) % self.every.max(1)
-    }
+    pub(crate) fn days_run(&self, day: Day) -> i32 { (day - self.fell_due(day)).max(0) }
 
     /// What so many days of it come to, for promises that ask the same every day. A
     /// supply asks for all it was agreed for.
@@ -141,5 +137,22 @@ impl Deal {
             Terms::Supply { a_week, .. } => Amount((a_week.0.max(0) as i128 * days.max(0) as i128 / 7) as i64),
             _ => Amount::NONE,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Deal, Pledge, Terms};
+    use base::*;
+
+    /// Two hundred days are no whole number of months, and he does not pay on the last of them.
+    #[test]
+    fn no_day_of_a_loan_is_paid_for_twice() {
+        let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(ONE), owed: Coin(ONE), rate: Price(0), days: 200, against: Pledge::Taxes };
+        let loan = Deal { key: Key(0), from: Party::State, from_purse: PurseId(0), to: Party::State, to_purse: PurseId(0), terms, since: Day(0), until: Some(Day(200)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+        let mut falls_due = Vec::new();
+        while let Some(day) = loan.when(falls_due.last().copied().unwrap_or(Day(0))).filter(|d| d.0 <= 240) { falls_due.push(day); }
+        assert_eq!(falls_due.iter().map(|d| (d.0, loan.days_to(*d))).collect::<Vec<_>>(), [(30, 30), (60, 30), (90, 30), (120, 30), (150, 30), (180, 30), (200, 20), (210, 10), (240, 30)]);
+        for (day, runs) in [(199, 19), (200, 0), (205, 5), (210, 0), (211, 1)] { assert_eq!((loan.days_run(Day(day)), loan.fell_due(Day(day))), (runs, Day(day - runs))); }
     }
 }
