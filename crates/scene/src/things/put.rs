@@ -74,7 +74,8 @@ impl Item {
     pub fn sized(mut self, size: [f64; 3]) -> Item { self.size = size.map(|s| s as f32); self }
     pub fn risen(mut self, share: f32) -> Item { self.risen = share.clamp(0.0, 1.0); self }
     pub fn put(self, b: &mut Bench) {
-        if !b.mine(self.at) { return; }
+        // Cut off at the ground a house would still be there as its roof, flat on the grass.
+        if self.risen <= 0.0 || !b.mine(self.at) { return; }
         let (spot, larger) = b.moved.map_or((self.at, 1.0), |m| (m.of(self.at), m.larger as f32));
         let at = match self.level {
             Some(z) if b.moved.is_none() => at_level(b, spot, z + self.up),

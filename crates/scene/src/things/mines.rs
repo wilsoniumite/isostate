@@ -6,7 +6,7 @@
 //! as deep as the ore it has come to, as far as that leaves it a floor. Beside either lies
 //! what was thrown out.
 
-use super::index::Here;
+use super::index::{Here, Rise};
 use super::put::*;
 use super::yard::Yard;
 use super::{given, inks, people, scaffolds, seen, works};
@@ -39,7 +39,7 @@ fn way_of(here: &Here, build: BuildId, good: Option<GoodId>, what: SiteUse) -> W
     }
 }
 
-struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<f32>, of: Thing, runs: bool, hole_m3: f64, thrown_m3: f64 }
+struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<Rise>, of: Thing, runs: bool, hole_m3: f64, thrown_m3: f64 }
 
 fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let sight = here.sight;
@@ -66,7 +66,7 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let p = &sight.board.projects[*pid];
     let ProjectWhat::Plant { build, size, recipes, .. } = &p.what else { return None };
     let good = recipes.first().and_then(|r| all.recipes.get(*r)).map(|r| r.main());
-    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(seen::done(p.share_done)), of: Thing::Project(*pid), runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
+    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
 }
 
 /// Pits where the villages round about dig for themselves.
@@ -167,9 +167,9 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
                 continue;
             }
             if matches!(what, PieceWhat::Mine(MinePart::Dredge)) { b.taken.push((Ring((0..12).map(|k| { let a = maths::TAU * k as f64 / 12.0; frame.spot(u + maths::cos(a) * o.wide() * 0.7, v + maths::sin(a) * o.deep() * 0.62) }).collect()), GroundInk::Lake)); }
-            Item::new(what.clone(), frame.spot(u, v), faces, m.of).turn(turn_of(luck)).scaled(fit).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
+            Item::new(what.clone(), frame.spot(u, v), faces, m.of).turn(turn_of(luck)).scaled(fit).level(level).risen(m.rising.map_or(1.0, |r| r.done)).put(b);
             if m.runs && matches!(what, PieceWhat::Mine(MinePart::EngineHouse)) { smoke(b, frame.spot(u, v), level, 10.6 * fit, Ink::Smoke, 0.5); }
-            if let Some(done) = m.rising { scaffolds::round(b, frame.spot(u, v), faces, [wide * fit / LARGE, long * fit / LARGE, 14.0], level, done, year, m.of); }
+            if let Some(r) = m.rising.filter(|r| r.scaffold) { scaffolds::round(b, frame.spot(u, v), faces, [wide * fit / LARGE, long * fit / LARGE, 14.0], level, r.done, year, m.of); }
         }
     }
 
@@ -178,7 +178,7 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
         let (o, turned) = yard.take_either(size[0] * LARGE, size[1] * LARGE, near, 1.4)?;
         let [u, v] = o.middle();
         let part = PlantPart { what, decade: decade(m.year), wide: dm(size[0], 0.5), deep: dm(size[1], 0.5), tall: dm(size[2], 0.5), wall, state: m.state };
-        Item::new(PieceWhat::Plant(part), frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, m.of).turn(turn_of(own)).level(level).risen(m.rising.unwrap_or(1.0)).put(b);
+        Item::new(PieceWhat::Plant(part), frame.spot(u, v), frame.angle - QUARTER + if turned { QUARTER } else { 0.0 }, m.of).turn(turn_of(own)).level(level).risen(m.rising.map_or(1.0, |r| r.done)).put(b);
         Some(frame.spot(u, v))
     };
     let brick = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
@@ -390,7 +390,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     let mouth_middle = site.gate.toward(middle, 1.18);
     let rim = mouth(&site.edge, mouth_middle, luck(site.key, "the edge of the hole"));
     let half = rim.iter().map(|s| s.far(mouth_middle)).fold(f64::INFINITY, f64::min);
-    let done = m.rising.unwrap_or(1.0) as f64;
+    let done = m.rising.map_or(1.0, |r| r.done) as f64;
     // As deep as the ore it digs, as far as the hole is wide enough for steps down there.
     let wants = m.works.map_or(8.0, |w| seen::steps(w.depth_m as f64)).max(5.0) * done;
     let step_m = if m.way == Way::OpenPit { given::STEP_M.value * 1.4 } else { given::STEP_M.value * 0.55 };

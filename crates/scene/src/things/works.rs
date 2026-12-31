@@ -13,7 +13,7 @@
 //! * **Nothing leaves the outline** and nothing stands on anything else: every building asks
 //!   [`Yard`] for its ground.
 
-use super::index::Here;
+use super::index::{Here, Rise};
 use super::put::*;
 use super::steps::{self, Much, Step};
 use super::yard::Yard;
@@ -33,10 +33,16 @@ struct Wing<'a> {
     year: i32,
     state: State,
     recipes: Vec<RecipeId>,
-    /// Still going up: how far.
-    rising: Option<f32>,
+    /// Not up yet: how far, and whether in a scaffold.
+    rising: Option<Rise>,
     works: Option<&'a WorksLine>,
     of: Thing,
+}
+
+impl Wing<'_> {
+    fn risen(&self) -> f32 { self.rising.map_or(1.0, |r| r.done) }
+    /// How far it has come, where a scaffold stands round it.
+    fn in_scaffold(&self) -> Option<f32> { self.rising.filter(|r| r.scaffold).map(|r| r.done) }
 }
 
 /// Something that stands, for whoever has to stand beside it.
@@ -72,7 +78,7 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
         let p = &sight.board.projects[*pid];
         if out.iter().any(|w| w.works.is_some_and(|w| !w.walls.is_empty())) { continue; }
         if let ProjectWhat::Plant { build, size, recipes, .. } = &p.what {
-            out.push(Wing { build: *build, size: *size as f64, year: p.ready.year(), state: State::InUse, recipes: recipes.clone(), rising: Some(seen::done(p.share_done)), works: None, of: Thing::Project(*pid) });
+            out.push(Wing { build: *build, size: *size as f64, year: p.ready.year(), state: State::InUse, recipes: recipes.clone(), rising: Some(Rise::of(p)), works: None, of: Thing::Project(*pid) });
         }
     }
     out.retain(|w| w.size > 0.0 && all.builds.get(w.build).is_some());
@@ -120,8 +126,7 @@ pub(super) fn from_afar(b: &mut Bench, first: usize, smoke: usize, larger: f64, 
 
 /// Waterworks and the like, which belong to a council and stand on no works' list.
 pub(super) fn vessels(b: &mut Bench, here: &Here, id: SiteId, site: &Site, build: BuildId, size: f64, year: i32) {
-    let rising = here.ix.rising_on.get(&id).and_then(|p| p.first()).map(|p| seen::done(here.sight.board.projects[*p].share_done));
-    lay_out(b, here, id, site, vec![Wing { build, size, year, state: State::InUse, recipes: Vec::new(), rising, works: None, of: Thing::Site(id) }]);
+    lay_out(b, here, id, site, vec![Wing { build, size, year, state: State::InUse, recipes: Vec::new(), rising: here.rise(id), works: None, of: Thing::Site(id) }]);
 }
 
 /// The making of one yard, for the parts of it to work on together.
@@ -156,8 +161,8 @@ fn premises(b: &mut Bench, here: &Here, site: &Site, w: &Wing) {
     let state = w.state;
     let size_of_store = takes(b, &PieceWhat::Public(Public::DepartmentStore { decade: decade(w.year) }));
     let mut stand = |what: PieceWhat, u: f64, v: f64, fit: f64, size: [f64; 3]| {
-        Item::new(what, frame.spot(u, v), faces, w.of).turn(turn_of(own.nth((u * 10.0) as i64))).scaled(fit).level(level).risen(w.rising.unwrap_or(1.0)).put(b);
-        if let Some(done) = w.rising {
+        Item::new(what, frame.spot(u, v), faces, w.of).turn(turn_of(own.nth((u * 10.0) as i64))).scaled(fit).level(level).risen(w.risen()).put(b);
+        if let Some(done) = w.in_scaffold() {
             scaffolds::round(b, frame.spot(u, v), faces, size, level, done, here.year, w.of);
         }
     };
@@ -313,9 +318,9 @@ impl Making<'_, '_, '_> {
         let Some(o) = self.yard.take(wide * fit, deep * fit, [(self.whole.u0 + self.whole.u1) / 2.0, back], 1.0) else { return false };
         let [u, v] = o.middle();
         let (at, faces, level) = (self.yard.frame.spot(u, v), self.yard.frame.angle - QUARTER, self.level());
-        Item::new(what, at, faces, w.of).turn(turn_of(luck(self.site.key, "a great shop"))).scaled(fit).level(level).risen(w.rising.unwrap_or(1.0)).put(self.b);
+        Item::new(what, at, faces, w.of).turn(turn_of(luck(self.site.key, "a great shop"))).scaled(fit).level(level).risen(w.risen()).put(self.b);
         self.stood.push(Stood { block: o, what: PlantWhat::Shed, turned: false });
-        if let Some(done) = w.rising { self.scaffold(o, false, [wide * fit / LARGE, deep * fit / LARGE, 11.0], done, w.of, true); }
+        if let Some(done) = w.in_scaffold() { self.scaffold(o, false, [wide * fit / LARGE, deep * fit / LARGE, 11.0], done, w.of, true); }
         true
     }
 
@@ -378,8 +383,8 @@ impl Making<'_, '_, '_> {
             };
             let Some((block, turned)) = found else { return };
             let what = PieceWhat::Plant(PlantPart { what: step.what, decade: decade(w.year), wide: dm(wide, 0.5), deep: dm(narrow, 0.5), tall: dm(step.tall, 0.5), wall, state: w.state });
-            self.piece(what, block, turned, w.of, turn_of(luck.nth(i as i64)), w.rising.unwrap_or(1.0));
-            if let Some(done) = w.rising { self.scaffold(block, turned, [wide, narrow, step.tall + 2.0], done, w.of, i == 0); }
+            self.piece(what, block, turned, w.of, turn_of(luck.nth(i as i64)), w.risen());
+            if let Some(done) = w.in_scaffold() { self.scaffold(block, turned, [wide, narrow, step.tall + 2.0], done, w.of, i == 0); }
             self.stood.push(Stood { block, what: step.what, turned });
             if step.burns && w.rising.is_none() { self.smokes(w, block, step.tall + 3.0, 0.35); }
         }
@@ -449,7 +454,7 @@ impl Making<'_, '_, '_> {
             let turned = if step.what == PlantWhat::Slipway { false } else { turned };
             self.stood.push(Stood { block, what: step.what, turned });
             if !seen { continue; }
-            if step.what == PlantWhat::Slipway { self.slip(what.clone(), block, w); } else { self.piece(what.clone(), block, turned, w.of, turn_of(luck.nth(i as i64)), w.rising.unwrap_or(1.0)); }
+            if step.what == PlantWhat::Slipway { self.slip(what.clone(), block, w); } else { self.piece(what.clone(), block, turned, w.of, turn_of(luck.nth(i as i64)), w.risen()); }
             if w.rising.is_some() { continue; }
             match step.what {
                 PlantWhat::CoolingTower => self.steams(w, block, tall),
@@ -457,7 +462,7 @@ impl Making<'_, '_, '_> {
                 _ => {}
             }
         }
-        if let Some(done) = w.rising {
+        if let Some(done) = w.in_scaffold() {
             if let Some(block) = self.stood.last().map(|s| s.block) { self.scaffold(block, false, [wide, deep, tall.min(24.0)], done, w.of, false); }
         }
     }
@@ -468,7 +473,7 @@ impl Making<'_, '_, '_> {
         let to = self.water_side().map_or(self.yard.frame.angle + QUARTER, |p| toward(at, self.yard.frame.spot(p[0], p[1])));
         // Square to the yard, on whichever side the water is.
         let turns = (off(to, self.yard.frame.angle) / QUARTER).round();
-        Item::new(what, at, self.yard.frame.angle + turns * QUARTER, w.of).level(self.level()).risen(w.rising.unwrap_or(1.0)).put(self.b);
+        Item::new(what, at, self.yard.frame.angle + turns * QUARTER, w.of).level(self.level()).risen(w.risen()).put(self.b);
     }
 
     fn scaffold(&mut self, block: Oblong, turned: bool, size: [f64; 3], done: f32, of: Thing, crane: bool) {
