@@ -244,6 +244,7 @@ impl Towns {
                 d
             })
             .collect();
+        let mut asks = Vec::new();
         for (id, d) in ids.iter().copied().zip(days) {
             tray.join(d.tray);
             if let Some(l) = d.letting { self.enter_letting(look, id, l, tray); }
@@ -251,8 +252,11 @@ impl Towns {
                 self.enter_round(look, id, r, tray);
                 self.overtakes(look, id, tray);
             }
-            if d.asks_itself && self.towns[id].stands() { self.stays(look, today, id, tray); }
+            if d.asks_itself { asks.push(id); }
         }
+        // Only when all that was reckoned by this morning's lists is entered: a market that ends hands on its streets with their leases, and whoever gets them may have
+        // let rooms today.
+        for id in asks { if self.towns[id].stands() { self.stays(look, today, id, tray); } }
     }
 
     fn streets_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
@@ -356,7 +360,7 @@ impl Towns {
                     if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
                     let count = cost::river_takes(look, s, h, falls);
                     if count == 0 { continue; }
-                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, build: h.build, built: h.built, count });
+                    tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, row: h.row(), count });
                     let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
                     fell.entry(s.town).or_insert((0, at)).0 += count;
                 }
@@ -510,7 +514,7 @@ impl Part for Towns {
                 Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
                 Call::WorksClosed { works, firm, town, .. } => {
-                    // If it is for sale that is called after this. One that the player closes is not, though it may have been.
+                    // One that is for sale says so after this. What the player closes is not, though it may have stood cold and been offered for years.
                     self.old_works.remove(works);
                     self.out_of_the_cottages(look, *firm, *works, *town, tray);
                 }

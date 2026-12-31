@@ -24,7 +24,7 @@ const FIRST_TOWNS: usize = 12;
 fn put_in<T: Ord>(list: &mut Vec<T>, what: T) {
     if let Err(i) = list.binary_search(&what) { list.insert(i, what); }
 }
-fn take_out<T: Ord>(list: &mut Vec<T>, what: &T) {
+pub(crate) fn take_out<T: Ord>(list: &mut Vec<T>, what: &T) {
     if let Ok(i) = list.binary_search(what) { list.remove(i); }
 }
 

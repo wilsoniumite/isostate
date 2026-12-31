@@ -440,9 +440,9 @@ impl Project {
                         }
                     }
                     Clears::Houses { street, count } => {
-                        for (owner, build, built, n) in worst_houses(look, *street, *count) {
-                            dues.push((owner, n as f64 * house_worth(look, self.town, *street, build)));
-                            tray.ground(me, tag::OTHER, GroundAct::Unhouse { street: *street, build, built, count: n });
+                        for (row, n) in worst_houses(look, *street, *count) {
+                            dues.push((row.owner, n as f64 * house_worth(look, self.town, *street, row.build)));
+                            tray.ground(me, tag::OTHER, GroundAct::Unhouse { street: *street, row, count: n });
                         }
                     }
                     Clears::Site(id) => {
@@ -512,7 +512,7 @@ pub fn house_worth(look: &Look, town: TownId, street: StreetId, build: BuildId) 
 
 /// The oldest houses of a street, so many of them: they stand nearest the middle, where the
 /// new thing goes.
-fn worst_houses(look: &Look, street: StreetId, count: u32) -> Vec<(Party, BuildId, i32, u32)> {
+fn worst_houses(look: &Look, street: StreetId, count: u32) -> Vec<(land::Row, u32)> {
     let Some(s) = look.land.streets.get(street) else { return Vec::new() };
     let mut rows: Vec<_> = s.houses.iter().collect();
     rows.sort_by_key(|h| (h.built, h.build, h.owner));
@@ -520,7 +520,7 @@ fn worst_houses(look: &Look, street: StreetId, count: u32) -> Vec<(Party, BuildI
     let mut out = Vec::new();
     for h in rows {
         let n = left.min(h.count);
-        if n > 0 { out.push((h.owner, h.build, h.built, n)); }
+        if n > 0 { out.push((h.row(), n)); }
         left -= n;
     }
     out

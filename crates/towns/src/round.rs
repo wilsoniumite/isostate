@@ -6,6 +6,7 @@ use crate::Towns;
 use crate::given::*;
 use crate::ground;
 use crate::homes::{self, Home, Sky};
+use crate::life::take_out;
 use crate::markets;
 use crate::memory::*;
 use crate::today::Today;
@@ -69,12 +70,10 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         }
         streets.push(Seen { id: *sid, middle, long_m: s.line.length_m(), country: a.village.is_some(), rooms, plots, front_rooms: front });
     }
-    let all_rooms: f64 = streets.iter().map(|s| s.rooms).sum();
     let extent_m = streets.iter().filter(|s| !s.country).map(|s| s.middle.far(t.at)).fold(300.0, f64::max);
 
     // Where they go every day: the largest works each to its own gate, the rest, shops and
     // workshops and offices, to the middle.
-    let heads = today.heads.get(id.index()).copied().unwrap_or_default();
     let hands = (t.own() as f64 / g.get(&HEADS_A_HAND)).max(1.0);
     // Whoever works in a pit two hours away lives there, in a village.
     let mut sited: Vec<(f32, Spot)> = today.sited_in(id).iter().filter(|s| !t.is_out(s.gate)).map(|s| (s.hands, s.gate)).collect();
@@ -110,7 +109,9 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
             *p = p.min(beside);
         }
     }
-    let heads_a_room = if all_rooms > 1.0 { base::limit::hold("towns: heads to a room", heads as f64 / all_rooms, 0.05, 12.0) } else { 1.0 / g.get(&ROOMS_A_HEAD) };
+    // Of those who live in its own streets, by the rooms there. Whoever lives on its land has other ways, and his house on a farm is in no street.
+    let rooms_in_town: f64 = streets.iter().filter(|s| !s.country).map(|s| s.rooms).sum();
+    let heads_a_room = if rooms_in_town > 1.0 && t.own() > 0 { base::limit::hold("towns: heads to a room", t.own() as f64 / rooms_in_town, 0.05, 12.0) } else { 1.0 / g.get(&ROOMS_A_HEAD) };
     let a_km = heads_a_room * g.get(&TOWN_TRIPS) * 2.0 * walk;
 
     // How much dearer it is to live at the edge than in the middle. The edge is where nine
@@ -118,7 +119,6 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     let journeys = |at: Spot| a_km * worth::walks_km(at, t.at, &poles, &pace, winds);
     let mut out: Vec<(f64, f64)> = streets.iter().filter(|s| !s.country && s.rooms > 0.0).map(|s| (journeys(s.middle), s.rooms)).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    let rooms_in_town: f64 = out.iter().map(|o| o.1).sum();
     let mut edge = 0.0;
     let mut sum = 0.0;
     for (j, r) in &out {
@@ -159,22 +159,23 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     }
 
     // What the usual room is like
-    let (mut warm, mut saved, mut counted) = ([0.0; 2], 0.0, [0.0; 2]);
+    let (mut warm, mut saved, mut warmed) = ([0.0; 2], 0.0, [0.0; 2]);
     for s in &streets {
         let Some(street) = land.streets.get(s.id) else { continue };
         let v = if s.country { 0.0 } else { saves(s.middle) };
         for h in &street.houses {
             let n = homes::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
-            let w = homes.iter().find(|x| x.build == h.build).map_or(0.0, |x| x.warm as f64);
-            warm[s.country as usize] += w * n;
             saved += v * n;
-            counted[s.country as usize] += n;
+            // Flats in old walls and huts pass for as warm as the usual room, so they do not say how warm that is.
+            let Some(home) = homes.iter().find(|x| x.build == h.build) else { continue };
+            warm[s.country as usize] += home.warm as f64 * n;
+            warmed[s.country as usize] += n;
         }
     }
     // Where nobody lives yet it is like whatever costs least.
     let cheapest = || homes.iter().min_by(|a, b| a.a_year(0.1).total_cmp(&b.a_year(0.1))).map_or(0.0, |h| h.warm as f64);
-    let [usual_warm, lane_warm] = [0, 1].map(|n| if counted[n] > 0.0 { warm[n] / counted[n] } else { cheapest() });
-    let usual_saves = if counted[0] > 0.0 { saved / counted[0] } else { 0.0 };
+    let [usual_warm, lane_warm] = [0, 1].map(|n| if warmed[n] > 0.0 { warm[n] / warmed[n] } else { cheapest() });
+    let usual_saves = if rooms_in_town > 0.0 { saved / rooms_in_town } else { 0.0 };
 
     // Ground near by that somebody could ask for
     const OFFERS: usize = 24;
@@ -257,6 +258,11 @@ impl Towns {
         tray.join(r.tray);
         for (s, v) in &r.saves {
             if let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) { a.saves = *v; }
+        }
+        // What has grown over is no street of the town any more, and no lane of its village: one that has neither lanes nor people is given up (`villages::turn`).
+        for s in &r.gone {
+            let village = self.streets.get(*s).and_then(|a| a.as_ref()).and_then(|a| a.village).and_then(|v| self.villages.get_mut(v));
+            if let Some(v) = village { take_out(&mut v.streets, s); }
         }
         let Some(t) = self.towns.get_mut(id) else { return };
         t.streets.retain(|s| !r.gone.contains(s));

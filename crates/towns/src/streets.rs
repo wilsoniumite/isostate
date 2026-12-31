@@ -123,7 +123,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let Some(s) = look.land.streets.get(sid) else { return deed };
     if s.gone.is_some() { return deed; }
     let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t, a.village.is_some())).flatten();
-    wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
+    let fell = wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
     if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() || a.clearing.is_some() { return deed; }
     let Some(hour) = today.hour(look, a.town) else { return deed };
     let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
@@ -135,7 +135,7 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     }
     // Nobody pulls a house down for the sake of its plot while there is one beside it.
     let Some(ground) = plots(me, look, today, sid, &Ordered::default()).filter(|g| g.free_m < least_front(t)) else { return deed };
-    if let Some(rent) = lets { deed.clearing = replace(look, today, t, a, s, &ground, rent, hour, today.rate(look, a.town)); }
+    if let Some(rent) = lets { deed.clearing = replace(look, today, t, a, s, &fell, &ground, rent, hour, today.rate(look, a.town)); }
     deed
 }
 
@@ -343,24 +343,26 @@ fn buy_plots(look: &Look, s: &land::Street, who: &Builder, m2: f64, price_m2: f6
 
 /// Is some row of houses worth less than what could stand in its place? The owner reckons
 /// it for their own houses: what the new ones are worth less all they cost, pulling down
-/// and all, against what the old ones will still bring.
+/// and all, against what the old ones will still bring. So many of each row fall today by themselves.
 #[allow(clippy::too_many_arguments)]
-fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, ground: &Ground, rent: f64, hour: f64, typical: f64) -> Option<Clearing> {
+fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, fell: &[u32], ground: &Ground, rent: f64, hour: f64, typical: f64) -> Option<Clearing> {
     let guarded = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0);
     let let_out = 1.0 - look.given(&EMPTY_USUAL);
     let mut best_one: Option<(f64, Clearing)> = None;
     // Many a landlord has several rows in a street, and the joiner says the same to all of them.
     let (told, mut owners): (Ordered, Vec<(Party, Option<Reckons>)>) = Default::default();
     // Nobody pulls the house down in which its owner lives.
-    for h in s.houses.iter().filter(|h| h.own == 0) {
+    for (h, fell) in s.houses.iter().zip(fell).filter(|(h, _)| h.own == 0) {
         let age = look.day.year() - h.built;
         if guarded.is_some_and(|years| age as f64 >= years) { continue; }
-        let Some(b) = look.facts.builds.get(h.build) else { continue };
-        let old = t.homes.iter().find(|x| x.build == h.build && x.storeys == h.storeys);
+        // Flats in old walls have no plot in the street on which anything else could stand.
+        let Some(b) = look.facts.builds.get(h.build).filter(|b| !b.within) else { continue };
         let plot = (b.floor_m2 + b.yard_m2).max(1.0);
         let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
-        let (keep, warm) = old.map_or((0.0, t.usual_warm as f64), |x| (x.keep as f64, x.warm as f64));
-        let better = t.better(a.village.is_some(), warm, a.saves as f64);
+        let lane = a.village.is_some();
+        let old = homes::standing(look, a.town, t, h.build, h.storeys, lane);
+        let (keep, warm) = old.map_or((0.0, if lane { t.lane_warm } else { t.usual_warm }), |x| (x.keep as f64 * rooms / (x.rooms as f64).max(0.1), x.warm));
+        let better = t.better(lane, warm as f64, a.saves as f64);
         // Its walls have so many years left, fewer where nobody has mended it; then it is worth its
         // ground.
         let gone = (h.worn[0] as f64 * (h.count - h.empty.min(h.count)) as f64 + h.worn[1] as f64 * h.empty as f64) / 1000.0 / h.count.max(1) as f64;
@@ -388,7 +390,9 @@ fn replace(look: &Look, today: &Today, t: &Town, a: &Along, s: &land::Street, gr
         let more = p.home.rooms as f64 * p.count as f64 > rooms * clears;
         let why = Said::new(if more { "towns.build.ground_dearer" } else { "towns.build.old_worn" }).with(Arg::Build(h.build)).with(Arg::Year(h.built));
         let w = wish(&he.who, &p, ground.price_m2 * new_m2, false, why);
-        best_one = Some((gain, Clearing { build: h.build, built: h.built, count: clears as u32, rooms_each: rooms as f32, since: look.day, then: w }));
+        // What falls today leaves its plot free, and nobody has to pull it down.
+        let count = (clears as u32).min(h.count.saturating_sub(*fell));
+        best_one = Some((gain, Clearing { build: h.build, built: h.built, count, rooms_each: rooms as f32, since: look.day, then: w }));
     }
     best_one.map(|b| b.1)
 }
