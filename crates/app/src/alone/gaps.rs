@@ -205,7 +205,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
             let l = &board.wares[(t, facts.ware(Ware::Good(*g)))];
             let row = sum.watched.entry((*g, t)).or_default();
             if let Some(p) = l.going { (row[0], row[1]) = (row[0] + 1.0, row[1] + p.to_f64()); }
-            // The board counts by the month of thirty days.
+            // The board counts by the month.
             for (sum, x) in row[2..].iter_mut().zip([l.made, l.offered, l.sold, l.lacking_here()]) { *sum += x.a_week().0; }
         }
     }
