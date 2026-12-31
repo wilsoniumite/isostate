@@ -64,6 +64,14 @@ enum To { Of(Account), Heap(HeapPlace) }
 struct Kind { measures: f64, row: Vec<f64>, /// Tonnes of it that had been something else before.
     old: f64 }
 
+impl Kind {
+    /// Of so many measures, where `in_all` are taken before the ledger is written again: which part of all that lay there goes with them, and how many measures are beyond that.
+    fn shares(&self, measures: f64, in_all: f64) -> (f64, f64) {
+        let in_all = in_all.max(measures).max(self.measures);
+        (measures / in_all, measures * (1.0 - self.measures / in_all))
+    }
+}
+
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Ledger {
     /// Days lived, until it began.
@@ -168,15 +176,20 @@ impl<'a> Scales<'a> {
         }
     }
 
-    /// What so many measures of a good are made of, and how many tonnes of that were something else before.
-    fn made_of(&self, good: GoodId, measures: f64) -> (Row, f64) {
+    /// What so many measures of a good are made of, and how many tonnes of that were something else before. `in_all` is what is taken of it by everybody before the ledger is written again.
+    ///
+    /// A good that is made and used up on one day leaves a few crumbs in the evening, and thousands of times as much is taken the next day. Of what lay there everybody gets his share, once, and whatever is beyond
+    /// that came in since and is as such a thing usually is. It was reckoned as crumbs a thousand times over, and with them whatever was wrong about the crumbs: from some grams of soap in 1763 came a heap of
+    /// waste heavier than the planet, and nobody who looked for a pit beside it ever came to an end.
+    fn made_of(&self, good: GoodId, measures: f64, in_all: f64) -> (Row, f64) {
         let mut row = NOTHING;
         let Some(k) = self.ledger.kinds.get(good.index()).filter(|k| k.measures > 1e-6) else {
             self.board.stuffs.add(&mut row, good, measures);
             return (row, 0.0);
         };
-        let part = measures / k.measures;
-        for (a, b) in row.iter_mut().zip(&k.row) { *a = b * part; }
+        let (part, beyond) = k.shares(measures, in_all);
+        if beyond > 0.0 { self.board.stuffs.add(&mut row, good, beyond); }
+        for (a, b) in row.iter_mut().zip(&k.row) { *a += b * part; }
         (row, k.old * part)
     }
 
@@ -212,11 +225,13 @@ impl<'a> Scales<'a> {
     /// Weighs what was noted down on a day.
     pub fn weigh(&self, lots: &Lots) -> Slip {
         let mut slip = Slip::default();
-        for l in lots.by.values() { self.lot(l, &mut slip); }
+        let mut taken = vec![0.0; self.facts.goods.len()];
+        for (g, n) in lots.by.values().flat_map(|l| l.takes.iter().chain(&l.of)) { taken[g.index()] += n.max(0.0); }
+        for l in lots.by.values() { self.lot(l, &taken, &mut slip); }
         slip
     }
 
-    fn lot(&self, l: &Lot, slip: &mut Slip) {
+    fn lot(&self, l: &Lot, taken: &[f64], slip: &mut Slip) {
         let Lot { who, town, why, rest, takes, gives, of } = l;
         let (who, town, why) = (*who, *town, *why);
         let t = &*self.board.stuffs;
@@ -226,7 +241,7 @@ impl<'a> Scales<'a> {
         for (g, a) in takes.iter().filter(|x| weighs(&x.0)) {
             let n = *a;
             if n <= 0.0 { continue; }
-            let (row, was_old) = self.made_of(*g, n);
+            let (row, was_old) = self.made_of(*g, n, taken[g.index()]);
             slip.good(*g, -n, -was_old, &row.map(|x| -x));
             let into = if why == Why::UsedUp && self.facts.goods[*g].burns.is_some() { &mut burnt } else { &mut left };
             for (a, b) in into.iter_mut().zip(&row) { *a += b; }
@@ -243,7 +258,7 @@ impl<'a> Scales<'a> {
             Rest::Coined => return slip.put(To::Of(Account::Coin), &left, 1.0),
             Rest::OutOf(_) => {
                 for (g, a) in of.iter().filter(|x| weighs(&x.0)) {
-                    let (row, was_old) = self.made_of(*g, *a);
+                    let (row, was_old) = self.made_of(*g, *a, taken[g.index()]);
                     slip.put(To::Of(Account::InHand), &row, -1.0);
                     for (a, b) in left.iter_mut().zip(&row) { *a += b; }
                     old += was_old;
@@ -759,7 +774,7 @@ impl World {
             for ((g, now), was) in self.books.tally().goods.iter().zip(went) {
                 let n = (now.went.0 - was) as f64 / ONE as f64;
                 if n <= 0.0 || facts.goods[g].weight_t <= 0.0 { continue; }
-                let (row, old) = scales.made_of(g, n);
+                let (row, old) = scales.made_of(g, n, n);
                 slip.good(g, -n, -old, &row.map(|x| -x));
                 let falls = facts.stuffs.falls(&row, How::Eaten);
                 slip.put(To::Of(Account::Soil), &falls.soil, 1.0);
@@ -1023,8 +1038,19 @@ impl Weighed {
 
 #[cfg(test)]
 mod tests {
-    use super::Ledger;
+    use super::{Kind, Ledger};
     use base::*;
+
+    /// Ten grams lay there, and a hundred families take a tonne each: together they have the ten grams once, and the rest came in since.
+    #[test]
+    fn a_crumb_is_shared_once_however_much_is_taken() {
+        let crumb = Kind { measures: 1e-5, ..Kind::default() };
+        let taken: Vec<(f64, f64)> = (0..100).map(|_| crumb.shares(1.0, 100.0)).collect();
+        assert!((taken.iter().map(|t| t.0).sum::<f64>() - 1.0).abs() < 1e-9);
+        assert!((taken.iter().map(|t| t.1).sum::<f64>() - (100.0 - 1e-5)).abs() < 1e-6);
+        let plenty = Kind { measures: 200.0, ..Kind::default() };
+        assert_eq!(plenty.shares(1.0, 100.0), (0.005, 0.0));
+    }
 
     #[test]
     fn one_load_out_of_a_heap_makes_no_quarry_old() {
