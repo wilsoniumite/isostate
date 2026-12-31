@@ -249,3 +249,22 @@ fn stuff_of(good: &raw::Good) -> Stuff {
     let is_gas = weight_t > 0.0 && good.bulk_m3 / weight_t > 100.0;
     Stuff { weight_t, goes_up: lived || is_gas || burning::burns(good).is_some() }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Steel rails, else iron ones, else cast ones: three ways and three lives, and no fourth of nothing.
+    #[test]
+    fn what_stands_in_may_be_done_without_as_well() {
+        let one = |good: &str, years: f64| raw::Instead { takes: raw::Bill::from([(good.to_string(), 0.09)]), years, ..Default::default() };
+        let track = raw::Part {
+            goods: raw::Bill::from([("steel_rails".to_string(), 0.09)]),
+            instead: BTreeMap::from([("steel_rails".to_string(), one("rails", 15.0)), ("rails".to_string(), one("cast_rails", 5.0))]),
+            years: 45.0,
+            ..Default::default()
+        };
+        let ways: Vec<(String, f64)> = told_out(&track, |p| &p.instead, raw::Part::without).into_iter().map(|(p, _)| (p.goods.keys().cloned().collect::<Vec<_>>().join("+"), p.years)).collect();
+        assert_eq!(ways, [("steel_rails".to_string(), 45.0), ("rails".to_string(), 15.0), ("cast_rails".to_string(), 5.0)]);
+    }
+}
