@@ -71,7 +71,10 @@ impl House {
         crate::stores::paid_for(look, &mut self.broke, (whole - bound).max(0.0), a_week);
         let needs: f64 = a_week * weeks + bound;
         let stock = self.stock(look);
-        let owes = self.debts(look, left - keeps, out);
+        let (owes, paid_back) = self.debts(look, left - keeps, out);
+        // What goes to the lender is no longer his, and no owner gets it a second time.
+        left -= paid_back;
+        whole -= paid_back;
         // With less coin than he has use for, he looks at what each thing would bring him, and leaves alone what brings
         // least; and comes back to it when coin lies idle. Without that whatever meets on a Monday would have his coin, and
         // the cattle on Friday that sell for ten times as much in the next town would find an empty purse.
@@ -143,16 +146,15 @@ impl House {
             .sum()
     }
 
-    /// What it owes, all together. Pays back what it can spare.
-    fn debts(&mut self, look: &Look, spare: f64, out: &mut Out) -> f64 {
+    /// Pays back what it can spare: what it owes after that, all together, and what it has paid.
+    fn debts(&mut self, look: &Look, spare: f64, out: &mut Out) -> (f64, f64) {
         // The place of a promise that has ended is given to another after a while.
         let me = self.party();
         self.loans.retain(|d| {
             let deal = look.books.deal(*d);
             deal.ended.is_none() && deal.from == me && matches!(deal.terms, Terms::Loan { .. })
         });
-        let mut spare = spare;
-        let mut owes = 0.0;
+        let (mut spare, mut owes, mut paid) = (spare, 0.0, 0.0);
         for d in &self.loans {
             let Terms::Loan { owed, .. } = look.books.deal(*d).terms else { continue };
             let owed = owed.to_f64();
@@ -161,9 +163,10 @@ impl House {
                 out.tray.book(me, 0, BookAct::Settle { deal: *d, coin: Coin::from_f64(back) });
             }
             spare -= back;
+            paid += back;
             owes += owed - back;
         }
-        owes
+        (owes, paid)
     }
 
     /// A desk whose purse has come into other hands, or was closed because nothing had gone over it for a year, is asked for anew when there is something to do there. And it is looked up
