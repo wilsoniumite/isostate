@@ -762,6 +762,12 @@ impl Part for People {
         Some(self.group(last).map(|_| Name::Party(Party::Group(last))))
     }
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn remembers(&self) -> &'static [(&'static str, &'static str)] {
+        &[
+            ("towns.groups.holds.placed", "a claim on somebody who has ended stands in the books until those are closed, within a year and a day"),
+            ("towns.groups.holds.put_in", "what was put in waits sixty days for the share that it buys, and is forgotten then"),
+        ]
+    }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }

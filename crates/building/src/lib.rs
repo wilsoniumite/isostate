@@ -508,6 +508,24 @@ impl Part for Building {
     fn check(&self, look: &Look) -> Vec<String> { self.faults(look) }
 
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn remembers(&self) -> &'static [(&'static str, &'static str)] {
+        &[
+            ("past", "what was built, for whom and why"),
+            ("live.plan.why", "why it was begun"),
+            ("companies.first", "what a company was founded for"),
+            ("of_link", "which project laid a way: the way into the chronicle"),
+            ("of_site", "which project built what stands there: the same"),
+            ("leg_towns", "which towns a project joined"),
+            ("link_towns", "which towns a way was laid to join"),
+            ("ruins.project", "what was built there"),
+            ("wells.have", "a well stays when its village goes"),
+            ("live.ground.before", "who had the ground before the stakes: whose it is now is asked when it is given back"),
+            ("live.ground.works.clears", "what the surveyor found: who has it now is asked when it is paid for"),
+            ("live.plan.plot", "the plot as it was walked over"),
+            ("live.also.plot", "the same"),
+            ("live.plan.what.Way.line.work", "the line as it was walked over"),
+        ]
+    }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }

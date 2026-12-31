@@ -330,16 +330,6 @@ pub(crate) fn layers(land: &Land, at: Spot) -> Vec<Layer> {
     out
 }
 
-pub(crate) fn pieces(land: &Land, tract: TractId) -> Vec<TractId> {
-    let (mut out, mut open) = (Vec::new(), vec![tract]);
-    while let Some(t) = open.pop() {
-        let Some(x) = land.tracts.get(t) else { continue };
-        if x.into.is_empty() { out.push(t); } else { open.extend(x.into.iter().copied()); }
-    }
-    out.sort_unstable();
-    out
-}
-
 /// Tracts between which one can go over dry ground have the same number, and what is no ground has none. As long as a landing was judged by all the
 /// land that lies round it as the crow flies an islet of two hectares was as good as the shore across the water, and with one kind of luck in six
 /// four thousand people went ashore on one (planet 7, 120 by 160 km), had not a single field, and starved.

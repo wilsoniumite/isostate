@@ -632,6 +632,14 @@ impl Part for Works {
         wrong
     }
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn remembers(&self) -> &'static [(&'static str, &'static str)] {
+        &[
+            ("works.rows.origin", "who founded it"),
+            ("works.rows.joined", "who opened the last shops of the row"),
+            ("works.rows.promised.with", "the furnace for which a pit was sunk: without it the pit goes on by itself"),
+            ("firms.rows.given_up", "what a firm lost with works of its own that are gone"),
+        ]
+    }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> {
         *self = base::keep::from_bytes(bytes)?;

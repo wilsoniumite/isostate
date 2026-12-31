@@ -30,7 +30,9 @@ impl World {
         let look = look!(self);
         let merchants = self.gone();
         // Of a merchant who was struck off the list nobody knows any more when he ended.
-        let since = |name: Name| look.gone_since(name).or_else(|| matches!(name, Name::Party(who @ Party::Merchant(_)) if merchants(who)).then_some(Day(0)));
+        // And a council that can pay for nobody while its town stands may sit again next year.
+        let rests = |name: Name| matches!(name, Name::Party(Party::Council(town)) if look.gone_since(Name::Town(town)).is_none());
+        let since = |name: Name| look.gone_since(name).filter(|_| !rests(name)).or_else(|| matches!(name, Name::Party(who @ Party::Merchant(_)) if merchants(who)).then_some(Day(0)));
         let mut out = Vec::new();
         for part in self.parts.all() {
             let mut lists: BTreeMap<(String, &'static str), Named> = BTreeMap::new();
@@ -41,10 +43,10 @@ impl World {
                     Named { part: part.name(), list: format!("{list}: {kind}"), why, ..Named::default() }
                 });
                 of.names += 1;
-                let Some(since) = since(name).filter(|since| self.day - *since > longer_than) else { return };
-                if place.whose().iter().any(|who| look.gone_since(*who).is_some()) { of.among_the_gone += 1; return; }
+                let Some(went) = since(name).filter(|went| self.day - *went > longer_than) else { return };
+                if place.whose().iter().any(|who| since(*who).is_some()) { of.among_the_gone += 1; return; }
                 of.gone += 1;
-                if of.first.as_ref().is_none_or(|f| since < f.2) { of.first = Some((place.row(), name, since)); }
+                if of.first.as_ref().is_none_or(|f| went < f.2) { of.first = Some((place.row(), name, went)); }
             });
             out.extend(lists.into_values());
         }
