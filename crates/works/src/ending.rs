@@ -319,6 +319,8 @@ impl Works {
                 None => self.fold(id, None, look, tray),
             }
         }
+        // Where its villages dug the hole and the fence stay. The next town may come back to them, and until then they fill up like any that are left.
+        for c in self.commons.iter_mut().filter(|c| c.town == town) { (c.town, c.left) = (into.unwrap_or(town), true); }
         for (id, f) in self.firms.iter_mut() {
             if f.home != town || f.gone.is_some() { continue; }
             if let Some(to) = into {
