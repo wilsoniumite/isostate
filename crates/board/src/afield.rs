@@ -76,7 +76,7 @@ pub struct AfieldLine {
     /// The last harvest of each part of the ploughland.
     pub left: Vec<Stubble>,
     /// Hectares of wood that were felled for timber and for the hearth, and hectares of it that were
-    /// cleared for fields and grass, in the last thirty days, gliding.
+    /// cleared for fields and grass, in the last month, gliding.
     pub felled: ByMonth<f32>,
     pub cleared: ByMonth<f32>,
     /// Hours that the stumps on its new ground will still take somebody.
@@ -104,6 +104,6 @@ pub struct YardLine {
     /// Hectares under the plough, and all that the farms of the town work.
     pub tilled_ha: f32,
     pub farmed_ha: f32,
-    /// Hectares felled on all tracts of the town in the last thirty days ([`AfieldLine::felled`]).
+    /// Hectares felled on all tracts of the town in the last month ([`AfieldLine::felled`]).
     pub felled_ha: ByMonth<f32>,
 }

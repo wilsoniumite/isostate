@@ -47,7 +47,7 @@ pub(crate) struct Hall {
     /// Pounds in the chest that others have paid for something that it has done for them, and that is not done yet
     /// ([`crate::deeds`]).
     pub held: f64,
-    /// What it sold in the last thirty days, gliding.
+    /// What it sold in the last month, gliding.
     pub sold: Vec<(GoodId, f64)>,
     /// What was paid into its purse and out of it, by whom and why as the world noted it.
     pub took: Ledger,

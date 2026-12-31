@@ -249,8 +249,8 @@ impl Bank {
             }
             let rest = line.bill.to_f64() * (1.0 - line.share_done as f64).clamp(0.0, 1.0);
             // A month at the least: whoever is nearly done still has everybody to pay.
-            let days = (line.ready - look.day).max(30) as f64;
-            let month = rest * 30.0 / days;
+            let days = f64::from(line.ready - look.day).max(rate::MONTH);
+            let month = rest * rate::MONTH / days;
             let has = look.books.can_pay(deal.from_purse).to_f64();
             // What stands still although there is coin for a month waits for something else.
             let waits = line.state == ProjectState::Stopped && has >= month;

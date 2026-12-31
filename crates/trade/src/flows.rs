@@ -10,7 +10,7 @@ struct Row {
     good: GoodId,
     from: TownId,
     to: TownId,
-    /// In the last thirty days, gliding.
+    /// In the last month, gliding.
     a_month: f64,
     coin: f64,
 }

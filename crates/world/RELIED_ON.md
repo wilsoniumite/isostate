@@ -19,7 +19,7 @@ Said by their builders on 22 December 2026. `TREATIES.md` decides where two of t
 - world: the board is not rewritten between act and hear, or if it is, the ware lines change with it. look.day and board.day advance as their comments say.
 - world: a World read back from bytes gets a fresh Arc for board.reach. The sheets tell worlds apart by it.
 - world: an edit changes only how much a recipe takes and whether it is forbidden. If an edit ever changes hours, plants, helpers or builds in place, the packed lists go stale.
-- world: WareLine.sold is the last thirty days and slow the mean of three years, both kept when price is None.
+- world: WareLine.sold is the last month and slow the mean of three years, both kept when price is None.
 
 ## people
 - world: a market with asks and no bids must still post the cheapest ask as WareLine.next. People bid only for goods with a price or a next, so without it nobody ever buys the first of anything.

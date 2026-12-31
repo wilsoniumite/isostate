@@ -75,7 +75,7 @@ base::givens! { pub GIVENS:
 
     // Traffic
     /// Days over which what passes is smoothed.
-    GLIDE_DAYS = 30.0, "days", Chosen, "the board's month";
+    GLIDE_DAYS = 30.0, "days", Chosen, "about a month, as on the board";
     /// How much slower a way is that is just full. Beyond that it grows with the fourth
     /// power, and so do the queues.
     CROWDS = 0.15, "share", Unchecked, "United States Bureau of Public Roads, 1964";

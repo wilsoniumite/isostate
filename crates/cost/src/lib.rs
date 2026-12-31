@@ -693,7 +693,7 @@ pub fn least_loan(look: &Look, town: TownId, kind: facts::LoanKind) -> f64 {
 }
 
 /// How many of those who have savings at a bank, or its notes, would come for them this week, from what
-/// everybody can see: what it lost in the last thirty days, against what it has left of its
+/// everybody can see: what it lost in the last month, against what it has left of its
 /// own. If the next month were like the last, would it come out of the savings? Nought for a
 /// bank that has lost little, 1 for one that owns nothing any more.
 ///

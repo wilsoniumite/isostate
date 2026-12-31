@@ -737,7 +737,7 @@ impl Town {
         g.days.touched = ctx.day;
     }
 
-    /// The counts of a month run out evenly, a thirtieth each day.
+    /// The counts of a month run out evenly, a day of it each day.
     fn fade(&mut self, ctx: &Ctx) {
         let keep = 1.0 - 1.0 / rate::MONTH;
         let kin = 1.0 - 1.0 / (rate::YEAR * ctx.given(&KIN_YEARS));

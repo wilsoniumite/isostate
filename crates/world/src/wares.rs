@@ -7,16 +7,16 @@
 //!
 //! # What the figures are
 //!
-//! * **By the month.** Thirty days are four markets and two sevenths. Each market lets go of
-//!   7/30 of what stood and puts its own in. The same trade every week then stands at
-//!   exactly thirty days of it, and never hops between four weeks and five. What did not
-//!   happen at all for longer than thirty days is nought.
+//! * **By the month.** A month ([`rate::MONTH`]) is four markets and a good third. Each market lets go of
+//!   a week of what stood and puts its own in. The same trade every week then stands at
+//!   exactly a month of it, and never hops between four weeks and five. What did not
+//!   happen at all for longer than a month is nought.
 //! * **The slow price** is the mean of the markets of the last three years, each weighed by
 //!   what was sold there, so that a crumb at a mad price hardly moves what everybody
 //!   remembers (`TREATIES.md`, 32); of as many as there were, while there are fewer. It
 //!   outlasts weeks without a sale. After three years without one there is nothing left to be
 //!   the mean of, and it is gone.
-//! * **The going price** is the mean of the markets of the last thirty days, each weighed by what
+//! * **The going price** is the mean of the markets of the last month, each weighed by what
 //!   was sold there. Where less was sold in them than is usual, or than one whole thing (one horse, a sack of corn), what is missing counts at the slow
 //!   price. The last mark alone would do for whoever buys a loaf today; whoever adds up what a mill will cost
 //!   goes by this one.
@@ -52,7 +52,7 @@ const GUESS_HOLDS: u8 = 26;
 /// held to for as long, and whoever builds would refuse clay at what it costs.
 const PLANNED: u8 = 13;
 /// Markets in a row without any after which a figure by the month is nought: the fifth is
-/// more than thirty days from the last one that counted.
+/// more than a month from the last one that counted.
 const QUIET: u8 = 5;
 /// Figures by the month on one line.
 const MONTHLY: usize = 13;

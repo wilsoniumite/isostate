@@ -309,7 +309,7 @@ impl<'t> Town<'t> {
     }
 
     /// What it is usually sold for here, if it only happens to be sold out: somebody sold some
-    /// within the last thirty days, and nobody had any on the last market day. Without this
+    /// within the last month, and nobody had any on the last market day. Without this
     /// a sum would jump to the cost by hand and back whenever a shelf was empty for a week.
     pub fn lately(&self, good: GoodId) -> Option<f64> {
         let line = self.wares.get(self.facts().find.good_ware[good].index())?;

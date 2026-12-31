@@ -148,7 +148,7 @@ fn first_wire(look: &Look, tray: &mut Tray, t: TownId, line: &HearLine) {
 }
 
 /// Pounds' worth of goods a month between each of these towns and every other, both ways:
-/// whoever sells in a strange town looks about there too. The board counts what went in the last thirty days. In
+/// whoever sells in a strange town looks about there too. The board counts what went in the last month. In
 /// the first month of a game the rest of those days lies before it, and is told by the plan of the first day.
 fn trade_with(k: &mut Knowing, look: &Look, towns: &[TownId]) -> Vec<Vec<f64>> {
     let all = look.board.towns.len();

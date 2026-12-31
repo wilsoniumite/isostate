@@ -463,7 +463,7 @@ pub struct Pumps {
     pub size: f64,
     pub recipe: Option<RecipeId>,
     pub could: f64,
-    /// Measures that it means to lift in a month, for how little a measure, and what it sold in the last thirty days.
+    /// Measures that it means to lift in a month, for how little a measure, and what it sold in the last month.
     pub means: f64,
     pub least: f64,
     pub sold: f64,

@@ -82,7 +82,7 @@ fn like(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
 pub fn known_for(look: &Look, tf: &TownFarm) -> f64 {
     let began = tf.began.unwrap_or(look.day);
     if began <= look.board.hearing.began() { return 1.0; }
-    (1.0 - maths::exp(-(look.day - began) as f64 / 30.0)).max(0.1)
+    (1.0 - maths::exp(-(look.day - began) as f64 / rate::MONTH)).max(0.1)
 }
 
 /// Looks at everything once a week, and at what is known and what the law says once a month.

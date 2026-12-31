@@ -2,8 +2,8 @@
 //!
 //! Every coin that moves passes one of three places (promises kept in the morning, acts,
 //! trades), and each of them enters it here by the kind of payer, the kind of payee and the
-//! reason. What stands for a month is let go by a thirtieth a day, so a payment made every
-//! day at the same height stands at thirty of them, and no figure jumps when an old one
+//! reason. What stands for a month ([`rate::MONTH`]) lets go of a day of it every day, so a payment made every
+//! day at the same height stands at a month of them, and no figure jumps when an old one
 //! falls out.
 
 use base::*;
@@ -94,7 +94,7 @@ impl Crowd {
     }
 }
 
-/// Coin of the last thirty days, by reason, payer and payee.
+/// Coin of the last month, by reason, payer and payee.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Passed { month: Vec<i64> }
 

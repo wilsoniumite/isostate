@@ -81,7 +81,7 @@ pub(crate) struct Bank {
     pub lived: Lived,
     /// Pounds lost since the month was last closed, by kind, and at other banks. What comes back of
     /// a debt that was given up for lost is taken off, so it can be below nothing. And pounds
-    /// lost in the last thirty days, gliding.
+    /// lost in the last month, gliding.
     pub lost: [f64; 2],
     pub lost_there: f64,
     pub lost_month: f64,

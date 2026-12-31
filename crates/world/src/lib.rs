@@ -142,7 +142,7 @@ pub struct World {
     pub(crate) changed: Vec<edits::Changed>,
     /// What is remembered of every ware in every town beside its line on the board.
     pub(crate) figures: wares::Figures,
-    /// Who paid whom and why, in the last thirty days.
+    /// Who paid whom and why, in the last month.
     pub(crate) coin: paid::Passed,
     /// Where scrap and rags lie that nobody deals in.
     pub(crate) heaps: leavings::Heaps,
