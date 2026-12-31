@@ -27,7 +27,7 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
         GroundAct::Split { tract, along } => split::split(land, tract, &along, day).map(GroundDone::Split),
         GroundAct::LayStreet { town, line, plan, half_m, deep_m } => lay_street(land, town, line, plan, [half_m, deep_m], day),
         GroundAct::House { street, houses } => house(land, street, houses),
-        GroundAct::Unhouse { street, build, built, count } => unhouse(land, street, build, built, count),
+        GroundAct::Unhouse { street, row, count } => unhouse(land, street, row, count),
         GroundAct::Wear { street, row, by } => wear(land, street, row, by),
         GroundAct::Fall { street, row, count } => fall(land, street, row, count, day),
         GroundAct::Empty { street, row, empty } => empty_houses(land, street, row, empty),
@@ -619,20 +619,16 @@ fn street_to(land: &mut Land, street: StreetId, town: TownId) -> Answer {
     Ok(GroundDone::Done)
 }
 
-fn unhouse(land: &mut Land, street: StreetId, build: BuildId, built: i32, count: u32) -> Answer {
+fn unhouse(land: &mut Land, street: StreetId, of: Row, count: u32) -> Answer {
     let s = standing(land, street)?;
-    let mut left = count;
-    for h in s.houses.iter_mut().filter(|h| h.build == build && h.built == built) {
-        let n = left.min(h.count);
-        h.count -= n;
-        // The empty ones come down first.
-        h.empty = h.empty.saturating_sub(n).min(h.count);
-        h.own = h.own.min(h.count - h.empty);
-        left -= n;
-    }
-    if left == count && count > 0 { return Err(Refused::NotHeld); }
+    let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
+    let n = count.min(h.count);
+    h.count -= n;
+    // The empty ones come down first.
+    h.empty = h.empty.saturating_sub(n).min(h.count);
+    h.own = h.own.min(h.count - h.empty);
     s.houses.retain(|h| h.count > 0);
-    s.built_m = (s.built_m - (count - left) as f32 * s.plan.front_m()).max(0.0);
+    s.built_m = (s.built_m - n as f32 * s.plan.front_m()).max(0.0);
     Ok(GroundDone::Done)
 }
 
@@ -722,4 +718,28 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
     Arc::make_mut(&mut land.near.ponds).put(&edge.bounds(), id);
     land.lakes.add(Pond { key: key.and(key_of("lake").0), edge, level_m, salt: false, dam: Some(dam), since: day });
     Ok(GroundDone::Lake(id))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two landlords built the same kind of house in one street in one year. When the second pulls his down for something better, those of the first stand, and so does
+    /// the one in which the first lives himself.
+    #[test]
+    fn whoever_pulls_down_his_houses_leaves_those_of_his_neighbour() {
+        let (first, second) = (Party::Group(GroupId(0)), Party::Group(GroupId(1)));
+        let of = |owner, count, own| Houses { build: BuildId(0), material: None, built: 1750, storeys: 1, count, empty: 2, own, owner, worn: [0; 2] };
+        let mut land = Land::default();
+        let street = land.streets.add(Street {
+            key: Key::default(), town: TownId(0), line: Line::default(), plan: StreetPlan::Row, half_m: 5.0, deep_m: 20.0, laid: Day(0), gone: None, front_m: 200.0, built_m: 100.0,
+            houses: vec![of(first, 5, 1), of(second, 6, 0)], fallen: Vec::new(),
+        });
+        let row = of(second, 6, 0).row();
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 4 }, Day(1)).is_ok());
+        assert_eq!(land.streets[street].houses, [of(first, 5, 1), Houses { count: 2, empty: 0, ..of(second, 6, 0) }]);
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 9 }, Day(2)).is_ok());
+        assert_eq!(land.streets[street].houses, [of(first, 5, 1)]);
+        assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 1 }, Day(3)).is_err());
+    }
 }

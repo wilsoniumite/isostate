@@ -376,9 +376,9 @@ pub(crate) fn comes_down(world: &World, trays: &[Tray]) -> Walls {
             GroundAct::House { houses: h, .. } | GroundAct::OnFarm { what: OnFarm::Put(h), .. } if facts.builds.get(h.build).is_some_and(|b| b.own_hands) => {
                 for d in built_of(facts, worth, h.build, h.material, h.count as f64, 0.0) { if facts.find.raw[d.good] { world.board.stuffs.add(&mut fetched, d.good, d.measures); } }
             }
-            GroundAct::Unhouse { street, build, built, count } => {
+            GroundAct::Unhouse { street, row, count } => {
                 let Some(s) = land.streets.get(*street) else { continue };
-                let Some(h) = s.houses.iter().find(|h| h.build == *build && h.built == *built) else { continue };
+                let Some(h) = s.houses.iter().find(|h| h.row() == *row) else { continue };
                 out.push(Fell { place: HeapPlace::Town(s.town), at: Spot::default(), town: Some(s.town), owner: if *who == Party::Nobody { h.owner } else { *who }, goods: houses(h, *count) });
             }
             GroundAct::Fall { street, row, count } => {
