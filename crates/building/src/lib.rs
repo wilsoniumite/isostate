@@ -511,6 +511,7 @@ impl Part for Building {
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
             ("past", "what was built, for whom and why"),
+            ("ended", "companies and yards of menders that have ended, as long as their books are open"),
             ("live.plan.why", "why it was begun"),
             ("companies.first", "what a company was founded for"),
             ("of_link", "which project laid a way: the way into the chronicle"),

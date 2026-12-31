@@ -203,6 +203,10 @@ impl Building {
     /// Once a week: what is built for a family that has moved in with another is built for those from now on, and a purse from which somebody paid and that is closed by
     /// now is not asked any more, but the one he has. Else a site took its owner's coin home into a purse of nobody's and never had any again.
     pub(crate) fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
+        // On its last evening a town may be asked for something once more, when it has been seen off already: a landlord sends for its menders, and somebody has a plan for it.
+        let late: std::collections::BTreeSet<TownId> = self.live.iter().map(|p| p.town).chain(self.menders.iter().map(|m| m.town)).chain(self.wears.keys().map(|w| w.0)).filter(|t| !prices::stands(look, *t)).collect();
+        for town in late { self.town_gone(look, tray, town, look.town_now(town)); }
+        self.walls_follow(look);
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
         for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
         // And what is built for one who is no more and in whose place nobody goes on is given up. So is what was to be added to a works that has been torn down. A council that can

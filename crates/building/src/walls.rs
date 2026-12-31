@@ -69,6 +69,16 @@ impl Wall {
     fn place(&self) -> Place { (self.reach, self.before) }
 }
 
+impl Streets {
+    /// Those of a town that has ended are the lanes of the village that it has become, and belong to the town where that sells, as those of its other villages do.
+    fn now(self, look: &Look) -> Streets {
+        let Some(old) = look.board.towns.get(self.town).filter(|t| t.gone.is_some()) else { return self };
+        let village = self.village.or_else(|| look.board.villages.iter().find(|(_, v)| v.at == old.middle).map(|v| v.0));
+        let sells = village.and_then(|v| look.board.villages.get(v)?.town).filter(|t| prices::stands(look, *t));
+        Streets { town: sells.or_else(|| look.town_now(self.town)).unwrap_or(self.town), village, ..self }
+    }
+}
+
 /// Metres high for which the bill of a metre of bank is written.
 const WRITTEN_HIGH_M: f64 = 3.0;
 
@@ -228,6 +238,21 @@ impl Building {
     }
 
     // ------------------------------------------------------------ is a wall worth it?
+
+    /// Once a week: what is remembered of the floods in a town that has ended, and the walls before it, are those of the village that it is now. Nobody had put up a wall there again, nor
+    /// mended the one that stood.
+    pub(crate) fn walls_follow(&mut self, look: &Look) {
+        let gone: Vec<Place> = self.rivers.keys().filter(|p| p.1.is_some_and(|s| !prices::stands(look, s.town))).copied().collect();
+        for place in gone {
+            let (Some(old), Some(streets)) = (self.rivers.remove(&place), place.1) else { continue };
+            let both = |r: &mut Remembered| *r = Remembered { a_year: r.a_year + old.a_year, most_m: r.most_m.max(old.most_m), last: r.last.max(old.last), floods: r.floods.max(old.floods) };
+            self.rivers.entry((place.0, Some(streets.now(look)))).and_modify(both).or_insert(old);
+        }
+        for w in self.walls.iter_mut().chain(self.walling.iter_mut().map(|w| &mut w.1)) {
+            w.before = w.before.map(|s| s.now(look));
+            (w.at, w.holder) = (look.town_now(w.at).unwrap_or(w.at), look.last_of(w.holder));
+        }
+    }
 
     pub(crate) fn mind_rivers(&mut self, look: &Look, tray: &mut Tray) {
         let key = |p: &Place| look.land.reaches.get(p.0).map_or(key_of("river"), |r| r.key).and(p.1.map_or(0, |s| (s.town.0 as u64 + 1) * 2 + s.left as u64)).and(p.1.and_then(|s| s.village).map_or(0, |v| v.0 as u64 + 1));
