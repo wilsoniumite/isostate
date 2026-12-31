@@ -4,6 +4,8 @@ Written by the manager on 31 December 2026 from what eleven menders and eleven s
 
 **Settled at the merge:** village pits by the mend of works-weeks; answers for plants that were pulled down by that of works-years alone (both together lose a machine); split ground keeps both. **Added:** a bank holds to one name also when it reads a plan again (`banks/papers.rs`, `left_for_him`), which a reader had found beside the list.
 
+**Found while weighing them:** in one of ten lives on new land the colony died out (325 of some 5,000 left; 0.18.34 lost 28 in 100 there). Not a mend was to blame: farms mark down what their town will not take, but where nobody took any of it each reckoned with the full price, and the colony planted more mulberries than maize. Mended in `fields/week.rs`, `crowds`. Deaths in five years, mean of ten lives: 712 in 0.18.34, 1,068 with the mends, 634 with this one.
+
 ## works-years
 
 | Find | What | What was done |
