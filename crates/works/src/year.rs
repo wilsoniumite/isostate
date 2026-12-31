@@ -571,10 +571,24 @@ impl Works {
         }
         // From the last to the first, so that the places of the others stay right.
         gone.sort_unstable();
-        for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
+        for line in gone.into_iter().rev() {
+            self.scrap(id, line, look, tray);
+            self.pulled_down.push((id, line));
+        }
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
         w.touched = look.day;
+    }
+
+    /// Runs and machines are asked for in the morning by the place of their plant in the list, and answered in the evening. Where that plant stands by then, if an older one was pulled down in between: an engine that
+    /// came for the second plant on such a day was gone, and the plant waited for it for good. None if it is gone itself.
+    pub(crate) fn stands_now(&self, id: WorksId, line: usize) -> Option<usize> {
+        let mut before = 0;
+        for (_, gone) in self.pulled_down.iter().filter(|p| p.0 == id) {
+            if *gone == line { return None; }
+            before += usize::from(*gone < line);
+        }
+        Some(line - before)
     }
 
     pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
@@ -809,5 +823,20 @@ impl Works {
         if w.small || w.for_sale.is_none() { return; }
         w.for_sale = Some(coin.max(Coin(ONE)));
         tray.call(Call::ForSale { works: id, least: coin });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The second and the fourth of five plants are pulled down between the morning and the evening of a day.
+    #[test]
+    fn an_answer_finds_its_plant() {
+        let (id, other) = (WorksId(3), WorksId(4));
+        let all = Works { pulled_down: vec![(id, 3), (id, 1)], ..Works::default() };
+        let now: Vec<Option<usize>> = (0..5).map(|n| all.stands_now(id, n)).collect();
+        assert_eq!(now, [Some(0), None, Some(1), None, Some(2)]);
+        assert_eq!(all.stands_now(other, 3), Some(3));
     }
 }

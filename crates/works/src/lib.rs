@@ -195,6 +195,9 @@ pub struct Works {
     pub(crate) overview: Option<std::sync::Arc<overview::Overview>>,
     #[serde(skip)]
     pub(crate) outcrops: overview::Outcrops,
+    /// Plants that were pulled down today, by their places in the list this morning, until the evening ([`Works::stands_now`]).
+    #[serde(skip)]
+    pub(crate) pulled_down: Vec<(WorksId, usize)>,
     /// Stretches of river with a mill on them, and how much of their power is taken.
     #[serde(skip)]
     pub(crate) mills: Vec<(ReachId, board::MillLine)>,
