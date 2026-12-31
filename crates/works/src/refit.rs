@@ -105,13 +105,14 @@ fn clear_out(id: WorksId, w: &mut Workplace, walls: Vec<Walls>, look: &Look, tra
 impl Works {
     /// Somebody has bought the walls to let rooms in them ([`board::Call::TakeWalls`]).
     pub(crate) fn walls_taken(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
-        let Some(w) = self.works.get_mut(id).filter(|w| w.for_sale.is_some() && matches!(w.state, WorksState::Cold | WorksState::Derelict)) else { return };
-        w.for_sale = None;
+        let Some(w) = self.works.get_mut(id).filter(|w| matches!(w.state, WorksState::Cold | WorksState::Derelict)) else { return };
+        let Some(asked) = w.for_sale.take() else { return };
         let walls = walls_of(w, look);
         clear_out(id, w, walls, look, tray);
         w.homes = true;
         w.change(WorksState::Homes, look.day);
         w.touched = look.day;
+        let firm = w.firm;
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
@@ -121,6 +122,7 @@ impl Works {
             because: Some(Said::new("works.why.lived_in").with(Arg::Good(w.good))),
             weight: 1.0,
         });
+        self.has_back(firm, id, asked, look);
     }
 
     /// The old works is bought. Its machines go to whoever melts them, the walls stay, and the
@@ -135,6 +137,7 @@ impl Works {
         w.good = b.prospect.good;
         // Of the old works only the walls are left, and what was hoped of it is no concern of the new one.
         w.origin = Some(b.prospect.origin(look.day));
+        w.accounts = Accounts::default();
         w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;

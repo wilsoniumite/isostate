@@ -88,8 +88,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         WorksState::Slack if busy > look.given(&SLACK) * 1.4 => w.change(WorksState::Running, look.day),
         _ => {}
     }
-    // Where nothing is being built nothing is spoken for.
-    if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+    w.nothing_more_comes(look.day);
 }
 
 /// Is there a fire in it, though its card says that there is none?

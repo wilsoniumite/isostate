@@ -232,8 +232,11 @@ impl Works {
         if b.means.asks.is_some() {
             let p = &b.prospect;
             let home = self.firms[firm].home;
-            // A shop for one family is offered to that family.
-            let lists = if b.means.whose.is_some() { vec![(home, b.means.asks.to_f64())] } else { crate::found::where_from(look, home, b.means.asks.to_f64(), p.back) };
+            // A shop for one family is offered to that family, where it lives. The firm of the row that it joins may sit in another town, and there nobody would tell it.
+            let lists = match b.means.whose {
+                Some(by) => vec![(look.board.groups[by].town, b.means.asks.to_f64())],
+                None => crate::found::where_from(look, home, b.means.asks.to_f64(), p.back),
+            };
             for (town, coin) in lists {
                 let of_them = (parts as f64 * coin / others.to_f64().max(1e-9)).max(1.0) as u32;
                 tray.call(Call::Stake {
@@ -436,10 +439,8 @@ impl Works {
         let onto = (!w.has_ground() || w.site.is_some()).then_some(b.works);
         // All of its coin is spoken for until the builders have drawn their part and the plant is
         // there to need the rest.
-        // With what it takes to run full for the first weeks: by what it lays out while it runs a
-        // tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
-        let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
-        if p.waits > 0.0 || b.new_works { w.lean = Some(Lean { coin: p.lean + first, years: look.given(if p.waits > 0.0 { &FILLS } else { &GIVEN_TIME }), since: None }); }
+        // Something new in old walls is as new as any.
+        if p.waits > 0.0 || b.new_works || p.refits { w.lean = Some(first_coin(p, None, look)); }
         let why = p.why(if b.change { "works.why.better_way" } else if b.new_works { "works.why.founded" } else { "works.why.grows" });
         let what = ProjectWhat::Plant { build: p.build, size: p.size as f32, recipes: vec![p.recipe], lode: p.lode.map(|l| l.bed), deep_m: p.lode.map_or(0.0, |l| l.depth_m), onto, rooms: p.rooms > 0.0 };
         // Every part of it is worth its share of what the whole earns. A lender who was told all of
@@ -482,6 +483,7 @@ impl Works {
         }
         if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
         w.change(WorksState::Running, look.day);
+        w.lean = Some(first_coin(&b.prospect, Some(look.day), look));
         crate::year::mend_what_is_due(w, look);
         crate::week::set_out(w, look);
         let hands = b.prospect.hands;
@@ -521,7 +523,7 @@ impl Works {
             // Its coin has gone into the works and the mines, and the owners have their parts for it. What was to stand above is left; the mines go on by themselves.
             let w = &mut self.works[b.works];
             w.coming.retain(|c| c.since != b.since || c.project.is_some());
-            if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+            w.nothing_more_comes(look.day);
             if b.new_works { self.fold(b.works, None, look, tray); }
             return;
         }
@@ -699,6 +701,13 @@ impl Works {
             w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == lies.map(|l| l.0) && lies.is_none_or(|l| w.at.far(l.1) <= l.2)
         })
     }
+}
+
+/// What nobody takes out of a works that somebody has just founded or bought: what it takes to run full for the first weeks, and to live on while its buyers come round. By what it lays out while it runs a
+/// tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
+fn first_coin(p: &Prospect, since: Option<Day>, look: &Look) -> Lean {
+    let first = p.each * p.makes / WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
+    Lean { coin: p.lean + first, years: look.given(if p.waits > 0.0 { &FILLS } else { &GIVEN_TIME }), since }
 }
 
 /// So many parts of a firm.

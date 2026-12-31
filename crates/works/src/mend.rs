@@ -112,6 +112,12 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     }
 }
 
+/// Which mending is done, if the one that was at this place this morning is there no more: with a plant that is let go or pulled down its mendings leave the list, and one part is put in at a time.
+pub fn done_now(w: &Workplace, n: usize) -> Option<usize> {
+    let done = |m: &Mend| m.done >= 1.0;
+    if w.mends.get(n).is_some_and(done) { Some(n) } else { w.mends.iter().position(done) }
+}
+
 /// The new part is in. The old one is sold for what is in it.
 pub fn finished(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
     if n >= w.mends.len() || w.mends[n].done < 1.0 { return; }

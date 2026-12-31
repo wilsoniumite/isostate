@@ -71,6 +71,8 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
     let at = dam.as_ref().map_or(at, |d| d.lake.gate);
     let key = key_of("by hand").and(look.day.0 as i64 as u64).and(at.x as u32 as u64).and(at.y as u32 as u64);
     let temper = crate::found::temper(look, key);
+    // The list of what is gone is made anew when everybody acts, and changes by hand come before that: in a game that has just been opened it was empty, and a mine could be put where all ore had been dug.
+    if r.digs.is_some() { all.dug = mine::Workings::of(all, look.land); }
     let lode = r.digs.and_then(|ore| {
         look.land.beds.iter().filter(|(_, l)| l.bed.ore == ore && l.edge.holds(at)).find_map(|(id, _)| mine::next_ore(look, id, at, all.dug.near(look, id, at))).map(|l| Working { open: mine::from_above(look, build), ..l })
     });

@@ -11,6 +11,8 @@
 
 use crate::given::*;
 use crate::memory::*;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::Line;
 use crate::sums::{list, ware_line};
 use base::*;
 use board::{Look, Tray};
@@ -62,6 +64,14 @@ pub fn roofed(id: WorksId, w: &mut Workplace, look: &Look) -> f64 {
     1.0 - hired * (1.0 - (has(id, w, look).0 / w.rents).min(1.0))
 }
 
+/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more. Those for a bench that is still being built are on the list already, and stay there.
+pub fn wants_less(w: &mut Workplace, line: usize, part: f64) {
+    let of = |l: &Line| l.size * l.hired as f64;
+    let all: f64 = w.lines.iter().map(of).sum();
+    let to_come: f64 = w.coming.iter().map(|c| c.rooms).sum();
+    if all > 0.0 { w.rents = (w.rents - (w.rents - to_come).max(0.0) * of(&w.lines[line]) * part / all).max(0.0); }
+}
+
 /// On the day on which shop rooms are let: hires what is lacking, and gives back what no shop is in any more.
 pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let ware = look.facts.ware(Ware::Room(RoomKind::Shop));
@@ -88,8 +98,10 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if spend.is_some() { tray.bid(w.town, ware, Bid { who, purse, store: None, steps, spend, days: days as i32, pledge: None }); }
 }
 
-/// The last shutters are closed: the keys go back.
-pub fn gives_back(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
+/// The last shutters are closed: the keys go back, and with them the ground under a larger one, which `towns` had let to it for a term of years. Its firm went on paying for that to the end of the term, for a yard on which somebody else had built.
+pub fn gives_back(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+    let who = Party::Works(id);
     w.rents = 0.0;
-    for d in w.leases.drain(..) { tray.book(Party::Works(id), 0, BookAct::End { deal: d }); }
+    w.leases.clear();
+    for deal in look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Lease { .. })) { tray.book(who, 0, BookAct::End { deal }); }
 }

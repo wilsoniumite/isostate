@@ -3,7 +3,8 @@
 use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
-use crate::memory::WEEKS_IN_YEAR;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::{Lean, Line, WEEKS_IN_YEAR};
 use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
@@ -33,7 +34,7 @@ impl Works {
         self.call_off(id, &Said::new("works.why.gone"), look, tray);
         let w = &mut self.works[id];
         crate::market_day::let_all_go(id, w, tray);
-        crate::premises::gives_back(id, w, tray);
+        crate::premises::gives_back(id, w, look, tray);
         crate::mend::sell_worn(id, w, look, tray);
         for line in std::mem::take(&mut w.lines) {
             crate::mend::take_down(id, w, &line, false, look, tray);
@@ -197,7 +198,7 @@ impl Works {
         let asks = f.purse.filter(|_| needs >= 1.0 && earns > 0.0 && (!small || whose.is_some()));
         if let Some(purse) = asks {
             let why = Said::new("works.stake.taken_over").with(Arg::Firm(id));
-            tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: f.home, coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
+            tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: self.where_it_sits(id), coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
         }
         self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day } });
     }
@@ -207,7 +208,7 @@ impl Works {
         let f = &self.firms[id];
         let craft = crate::masters::craft_of(&self.works[*f.works.first()?], look)?;
         let had: Vec<Party> = f.owners.iter().map(|o| o.0).collect();
-        let some: Vec<(GroupId, f64)> = look.board.groups_in(f.home).filter(|(id, g)| g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
+        let some: Vec<(GroupId, f64)> = look.board.groups_in(self.where_it_sits(id)).filter(|(id, g)| g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
         look.luck(f.key, "who takes the shop over").pick(&some.iter().map(|s| s.1).collect::<Vec<_>>()).map(|n| some[n].0)
     }
 
@@ -225,9 +226,14 @@ impl Works {
             let came = !look.books.owners(who).is_empty();
             if came && has >= a.needs * look.given(&PROMISED) * 0.5 {
                 let to: Vec<PurseId> = ids.iter().filter_map(|w| self.works[*w].purse).collect();
-                if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(has / to.len() as f64), why: Why::Moved }); } }
-                // Whoever has it now begins with a clear head.
-                for w in &ids { for l in &mut self.works[*w].lines { (l.poor, l.fed, l.able) = (0, 1.0, 1.0); } }
+                let each = has / to.len().max(1) as f64;
+                if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(each), why: Why::Moved }); } }
+                // Whoever has it now begins with a clear head, and keeps what he has brought for the first years as with a new one.
+                for w in &ids {
+                    let w = &mut self.works[*w];
+                    w.lines.iter_mut().for_each(Line::clear_head);
+                    if w.stands() && !w.is_cold() { w.lean = Some(Lean { coin: each, years: look.given(&GIVEN_TIME), since: Some(look.day) }); }
+                }
                 continue;
             }
             if !came { self.owned_by.push((a.firm, a.to)); }
@@ -241,7 +247,7 @@ impl Works {
     fn could_begin_again(&self, id: WorksId, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
         if !w.stands() || w.homes || w.shut || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
-        let pays = |l: &crate::memory::Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
+        let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
         // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
         let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(l.cold.is_some() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
@@ -280,7 +286,7 @@ impl Works {
             let w = &mut self.works[works];
             let Some(to) = w.purse else { continue };
             tray.book(Party::Firm(id), 0, BookAct::Pay { from, to, most: Coin::from_f64(gets), why: Why::Moved });
-            w.lean = Some(crate::memory::Lean { coin: gets, years: look.given(&GIVEN_TIME), since: Some(look.day) });
+            w.lean = Some(Lean { coin: gets, years: look.given(&GIVEN_TIME), since: Some(look.day) });
             // By the one rule by which any fire is lit again. As long as only the plant was warmed here, the works went on being called cold and stood for sale while it ran: founders bought it, landlords made flats of it, and it was cleared away as a ruin.
             self.light(works, line, look, tray);
         }
@@ -313,6 +319,8 @@ impl Works {
                 None => self.fold(id, None, look, tray),
             }
         }
+        // Where its villages dug the hole and the fence stay. The next town may come back to them, and until then they fill up like any that are left.
+        for c in self.commons.iter_mut().filter(|c| c.town == town) { (c.town, c.left) = (into.unwrap_or(town), true); }
         for (id, f) in self.firms.iter_mut() {
             if f.home != town || f.gone.is_some() { continue; }
             if let Some(to) = into {

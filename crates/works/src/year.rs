@@ -96,7 +96,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // it is only seen that a kiln has fallen in.
             // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
             // And nobody keeps a plant that hardly turns and costs him more in a year than it brings, once he has given it time.
-            None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && look.day.years_since(w.founded) > look.given(&GIVEN_TIME)) => {
+            None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && w.had_its_time(look)) => {
                 let why = match w.lacks { Some(g) => Said::new("works.closed.lacks").with(Arg::Good(l.main(facts))).with(Arg::Good(g)), None => Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
                 steps.push(Step::Cold { line: n, why });
             }
@@ -278,7 +278,7 @@ fn ground_too_dear(w: &Workplace, look: &Look, id: WorksId) -> Option<Said> {
         })
         .sum();
     let earns = w.accounts.earns();
-    (rent > 0.0 && earns < 0.0 && earns + rent > 0.0 && look.day.years_since(w.founded) > 2.0).then(|| Said::new("works.closed.ground").with(Arg::Town(w.town)))
+    (rent > 0.0 && earns < 0.0 && earns + rent > 0.0 && w.had_its_time(look)).then(|| Said::new("works.closed.ground").with(Arg::Town(w.town)))
 }
 
 // ---------------------------------------------------------------- plans
@@ -516,9 +516,7 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
 pub fn warm(w: &mut Workplace, n: usize, look: &Look) {
     let l = &mut w.lines[n];
     l.cold = None;
-    l.poor = 0;
-    l.able = 1.0;
-    l.fed = 1.0;
+    l.clear_head();
     l.wished = look.given(&FIRST_SALES) * l.most(look.facts);
     let main = l.main(look.facts);
     if let Some(s) = w.shelf(main) { w.shelves[s].last = look.day; }
@@ -573,10 +571,24 @@ impl Works {
         }
         // From the last to the first, so that the places of the others stay right.
         gone.sort_unstable();
-        for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
+        for line in gone.into_iter().rev() {
+            self.scrap(id, line, look, tray);
+            self.pulled_down.push((id, line));
+        }
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
         w.touched = look.day;
+    }
+
+    /// Runs and machines are asked for in the morning by the place of their plant in the list, and answered in the evening. Where that plant stands by then, if an older one was pulled down in between: an engine that
+    /// came for the second plant on such a day was gone, and the plant waited for it for good. None if it is gone itself.
+    pub(crate) fn stands_now(&self, id: WorksId, line: usize) -> Option<usize> {
+        let mut before = 0;
+        for (_, gone) in self.pulled_down.iter().filter(|p| p.0 == id) {
+            if *gone == line { return None; }
+            before += usize::from(*gone < line);
+        }
+        Some(line - before)
     }
 
     pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
@@ -603,6 +615,8 @@ impl Works {
             }
         }
         mend_what_is_due(w, look);
+        // A cold plant wants nothing and nobody. Without this a works that a new coin had lit had no shelf for its stuff and no post for its hands until it next sat down with its books, and what it does not know that it lacks holds up no run: it made its cloth out of nothing for some weeks.
+        week::set_out(w, look);
     }
 
     /// Some of the small ones shut their doors, and what stood in them is sold for scrap.
@@ -650,8 +664,7 @@ impl Works {
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
         // Those who had hired theirs are no likelier to go than those who own them.
-        let rooms = if w.rents > 0.0 { let all: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum(); w.rents * w.lines[line].size * w.lines[line].hired as f64 * part / all.max(1e-9) } else { 0.0 };
-        w.rents = (w.rents - rooms).max(0.0);
+        crate::premises::wants_less(w, line, part);
         let l = &mut w.lines[line];
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };
         for (theirs, ours) in old.machines.iter_mut().zip(&mut l.machines) {
@@ -676,6 +689,7 @@ impl Works {
     fn scrap(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         if line >= w.lines.len() { return; }
+        crate::premises::wants_less(w, line, 1.0);
         let l = w.lines.remove(line);
         if l.count > 0 {
             let goods = mend::all_of(look, w.town, &l, w.mind.patience);
@@ -744,6 +758,8 @@ impl Works {
             l.runs = 0.0;
         }
         w.mends.clear();
+        // Its first coin was there to begin with. Now it is for its lenders and its owners, and whoever lights it again brings his own.
+        w.lean = None;
         crate::market_day::let_all_go(id, w, tray);
         w.change(WorksState::Cold, look.day);
         let shut = w.shut;
@@ -769,9 +785,9 @@ impl Works {
     }
 
     /// Closed by the player's hand. It stays closed, so nothing more is built for it and
-    /// nobody may buy it. False where there is nothing to close.
+    /// nobody may buy it. False where there is nothing to close: also in a mill in which people live, for no fire burns there.
     pub(crate) fn shut(&mut self, id: WorksId, look: &Look, tray: &mut Tray) -> bool {
-        let Some(w) = self.works.get_mut(id).filter(|w| w.state != WorksState::Gone && !w.shut) else { return false };
+        let Some(w) = self.works.get_mut(id).filter(|w| w.state != WorksState::Gone && !w.shut && !w.homes) else { return false };
         w.shut = true;
         w.for_sale = None;
         w.touched = look.day;
@@ -809,5 +825,20 @@ impl Works {
         if w.small || w.for_sale.is_none() { return; }
         w.for_sale = Some(coin.max(Coin(ONE)));
         tray.call(Call::ForSale { works: id, least: coin });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The second and the fourth of five plants are pulled down between the morning and the evening of a day.
+    #[test]
+    fn an_answer_finds_its_plant() {
+        let (id, other) = (WorksId(3), WorksId(4));
+        let all = Works { pulled_down: vec![(id, 3), (id, 1)], ..Works::default() };
+        let now: Vec<Option<usize>> = (0..5).map(|n| all.stands_now(id, n)).collect();
+        assert_eq!(now, [Some(0), None, Some(1), None, Some(2)]);
+        assert_eq!(all.stands_now(other, 3), Some(3));
     }
 }

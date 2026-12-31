@@ -106,7 +106,8 @@ impl Promised {
 /// Once a month, before the books are closed for it.
 pub(crate) fn month(w: &mut Workplace, look: &Look) {
     let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
-    let Some(p) = &mut w.promised else { return };
+    // A mill in which people live is held to nothing any more. Else it would be told every quarter for good how badly such works do.
+    let Some(p) = w.promised.as_mut().filter(|_| !w.homes) else { return };
     let (come, joins): (Vec<Promised>, Vec<Promised>) = std::mem::take(&mut p.joins).into_iter().partition(|j| j.from < look.day);
     p.joins = joins;
     for j in &come { p.and(j); }

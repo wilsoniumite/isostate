@@ -241,10 +241,10 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
             unmade::note(look, place.town, good, None, "nobody seems to want it", [0.0; 2]);
             return (sums, rough);
         }
-        // An old works that somebody wants to be rid of may be the cheapest way in.
+        // An old works that somebody wants to be rid of may be the cheapest way in. Nobody buys his own: a firm lights that again without a price (`year`, `ending`).
         for id in all.works_in(place.town) {
             let w = &all.works[*id];
-            if w.good == good && w.for_sale.is_some() { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
+            if w.good == good && w.for_sale.is_some() && founder.whose != Whose::Firm(w.firm) { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
         }
         first_look(&eye, place, buyers, good, &mut rough);
         (sums, rough)
@@ -273,14 +273,16 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     rough.truncate(look.given(&WAYS_SEEN) as usize);
     // Walls that stand empty may do as well as new ones.
     let alone = Eye { coin: own_coin(look, &founder), asks: None, alone: true, ..eye.clone() };
+    let family = matches!(founder.whose, Whose::Group(_));
+    // Four hands who are left to themselves do little for people who live elsewhere, be that a firm or a family of another town. What a firm needs for its own works it builds there (`year`).
+    let nobody_sits = |p: &Prospect| p.is_small(look) && p.lode.is_none() && !(family && p.town == founder.town);
     let sum = |place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
         let mut said = weighed(&eye, place, buyers, recipe, build);
-        // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
-        if matches!(founder.whose, Whose::Group(_)) && said.as_ref().is_ok_and(|p| p.is_small(look)) {
-            said = if lets_in(all, look, &founder, place.town, recipe) { weighed(&alone, place, buyers, recipe, build) } else { Err(Not::Closed) };
-        } else if place.lode.is_none() && said.as_ref().is_ok_and(|p| p.is_small(look)) {
-            // Four hands who are left to themselves do little for people who live elsewhere. What a firm needs for its own works it builds there (`year`).
+        if said.as_ref().is_ok_and(|p| nobody_sits(p)) {
             said = Err(Not::Small);
+        } else if family && said.as_ref().is_ok_and(|p| p.is_small(look)) {
+            // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
+            said = if lets_in(all, look, &founder, place.town, recipe) { weighed(&alone, place, buyers, recipe, build) } else { Err(Not::Closed) };
         }
         let good = look.facts.recipes[recipe].main();
         match &said {
@@ -295,7 +297,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         sums.extend(new);
         sums.extend(old);
     }
-    if far { sums.extend(in_earnest(Eye { far: true, ..eye.clone() }, &home)); }
+    if far { sums.extend(in_earnest(Eye { far: true, ..eye.clone() }, &home).into_iter().filter(|p| !nobody_sits(p))); }
     sums.sort_by(|a, b| b.worth.total_cmp(&a.worth).then(a.recipe.cmp(&b.recipe)).then(a.town.cmp(&b.town)));
 
     let mut sums = sums.into_iter();

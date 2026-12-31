@@ -125,6 +125,13 @@ impl Works {
     /// How a works reckons when more coin is to go into it: it has to earn back what its firm has seen lost by such plans as well.
     pub(crate) fn wary(&self, w: &Workplace, look: &Look) -> Habit { Habit { patience: judging::asks(w.mind.patience, self.firms[w.firm].fears(look)), ..w.mind } }
 
+    /// The town in which its owners are looked for. Whoever has a small shop sits in it, so that is where the shop stands: a pit that somebody of one town has dug under the next, or whose ground sells there now, has a firm that is at home elsewhere.
+    pub(crate) fn where_it_sits(&self, id: FirmId) -> TownId {
+        let f = &self.firms[id];
+        let mut works = f.works.iter().map(|w| &self.works[*w]);
+        works.next().filter(|w| w.small && works.all(|o| o.small)).map_or(f.home, |w| w.town)
+    }
+
     /// Once a year a keeper of a small shop may want to be out of it: he is old, or has seen a better living.
     /// The shop stays and he goes. His part is offered to whoever in the town has the coin, at what the firm
     /// is worth by its books, and whoever takes some of it pays him. What nobody wants he keeps.
@@ -145,7 +152,7 @@ impl Works {
             if coin < Coin(ONE) { continue; }
             let until = look.day + look.given(&LIST_OPEN) as i32;
             let why = Said::new("works.stake.handed_on").with(Arg::Firm(id));
-            tray.call(board::Call::Stake { by: who, purse, town: f.home, coin, earns: f.earned / worth, parts, until, why, gains: None, whose: None });
+            tray.call(board::Call::Stake { by: who, purse, town: self.where_it_sits(id), coin, earns: f.earned / worth, parts, until, why, gains: None, whose: None });
             self.firms[id].sells = Some(Sells { deal, to, whole, until });
         }
     }
@@ -204,7 +211,7 @@ impl Works {
         let Some(purse) = f.purse else { return };
         let mut here: Vec<(GroupId, f64)> = look
             .board
-            .groups_in(f.home)
+            .groups_in(self.where_it_sits(id))
             .filter(|(_, g)| g.women + g.men > 0)
             .map(|(id, g)| {
                 let near = match g.lives_on {

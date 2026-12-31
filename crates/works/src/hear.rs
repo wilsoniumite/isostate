@@ -52,6 +52,12 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
 fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for (who, asked, what) in &done.book {
         let (kind, n) = tag::split(*asked);
+        // What is gone has its place behind the last, where nothing is found.
+        let n = match (*who, kind) {
+            (Party::Works(id), tag::RUN | tag::FIT) => all.stands_now(id, n).unwrap_or(usize::MAX),
+            (Party::Works(id), tag::MEND) => all.works.get(id).and_then(|w| mend::done_now(w, n)).unwrap_or(usize::MAX),
+            _ => n,
+        };
         match (*who, what) {
             (Party::Works(id), BookDone::Opened(purse, store)) if kind == tag::OPEN => opened(all, id, *purse, *store, look, tray),
             (Party::Firm(id), BookDone::Opened(purse, _)) if kind == tag::OPEN => {
@@ -98,6 +104,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         let (kind, n) = tag::split(*asked);
         if *who == Party::Nobody && kind == tag::COMMON { all.fenced(n, what); }
         let Party::Works(id) = *who else { continue };
+        let n = all.stands_now(id, n).unwrap_or(usize::MAX);
         let Some(w) = all.works.get_mut(id) else { continue };
         if let (tag::GROUND, Ok(GroundDone::Site(site))) = (kind, what) {
             w.site = Some(*site);
@@ -121,6 +128,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             week::done(w, n, 0.0, look);
         }
     }
+    all.pulled_down.clear();
 }
 
 fn opened(all: &mut Works, id: WorksId, purse: PurseId, store: StoreId, look: &Look, tray: &mut Tray) {
@@ -367,12 +375,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let at = w.coming.iter().position(|c| c.project == Some(project)).or_else(|| w.coming.iter().position(|c| c.recipe == recipe));
     let change = at.is_some_and(|n| w.coming.remove(n).change);
     if was == WorksState::Gone { return; }
-    // The builders have drawn what was theirs. What is left of it is the plant's first stock.
-    if w.coming.is_empty() && w.later.is_empty() {
-        w.pledged = Coin::NONE;
-        // From today people can come round to it.
-        if let Some(l) = &mut w.lean { l.since = l.since.or(Some(look.day)); }
-    }
+    w.nothing_more_comes(look.day);
     if let Some(site) = site {
         if !w.has_ground() {
             // Small ones are houses among houses: their ground is the town's kind of ground.
@@ -507,7 +510,7 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
         w.later.clear();
         w.coming.retain(|c| c.project.is_some() || all.begun.iter().any(|b| b.works == id && b.since == c.since));
     }
-    if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+    w.nothing_more_comes(look.day);
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);
     if !small {
