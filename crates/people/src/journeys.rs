@@ -101,8 +101,9 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
                 // So many would stand in the homes. In a year as many are bought as wear out.
                 (before / k.lasts / homes, worth / homes, Some(town.wishes[n].want))
             };
-            // One loom on a stall is no reason for a whole town to go.
-            let saves = saves * (line.offered.to_f64() * 12.0 / buyers / many.max(1e-12)).min(1.0);
+            // One loom on a stall is no reason for a whole town to go, though it stands there at every market until it is sold.
+            let there_a_year = line.sold.to_f64() * 12.0 + cost::left_over(&line);
+            let saves = saves * (there_a_year / buyers / many.max(1e-12)).min(1.0);
             if saves <= 0.0 { continue; }
             match instead.map(|w| (w, lacks.iter().position(|l| l.0 == w))) {
                 None => fair.saves += saves,
@@ -175,9 +176,10 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     let freight = Coin::from_f64(freight);
     if let Some(to) = ctx.look.board.carters.get(town.id).and_then(|c| c.purse).filter(|_| freight.is_some()) { tray.book(who, TAG_USE, BookAct::Pay { from: home, to, most: freight, why: Why::Freight }); }
-    // What this week may take. What is left of it is sent home with the next (`purse::promises`).
+    // What this week may take. What is left of it is sent home with the next (`purse::promises`), on this morning and before the market of today: so that is paid for
+    // anew, and the same day in a week too, or they would not see then that they have anything there ([`buy`]).
     let mut takes = 0.0;
-    for ahead in 1..=7 {
+    for ahead in 0..=7 {
         let day = ctx.day + ahead;
         for (f, stall) in fair.goods.iter().zip(&town.stalls) {
             let k = &ctx.kit.goods[f.h as usize];
@@ -188,7 +190,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     }
     // Some weeks of bread and rent stay at home, and what the bench has to pay for its stuff.
     let keep = crate::buying::keeps_back(ctx, town, g);
-    let coin = Coin::from_f64(takes.min(books.can_pay(home).to_f64() - keep));
+    let coin = Coin::from_f64(takes.min((books.can_pay(home) + books.coin(purse)).to_f64() - keep));
     if coin.0 > 0 { tray.book(who, TAG_USE, BookAct::Pay { from: home, to: purse, most: coin, why: Why::Moved }); }
     // A fiftieth of those who go in a year is on the road this week, there and back.
     let people = (g.hearths() * g.habits.goes as f64 * WEEK) as f32;
