@@ -124,6 +124,9 @@ pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
     out
 }
 
+/// All ways of an owner that lie open, by their numbers.
+pub(crate) fn pieces_of(look: &Look, owner: Party) -> Vec<LinkId> { look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == owner).map(|l| l.0).collect() }
+
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     let [tonnes, people] = l.a_day().map(|x| x * 365.0);
     Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
@@ -153,6 +156,7 @@ impl Building {
         let Some(middle) = l.line.at(l.length_m / 2.0).map(|a| a.0) else { return };
         let Some(town) = town_near(look, middle) else { return };
 
+        if l.owner != Party::Nobody { self.enter_piece(look, id); }
         let costs = if l.owner == Party::Nobody { 0.0 } else { self.keep_up_link(look, tray, town, id, l, kind) };
         let public = matches!(l.owner, Party::Nobody | Party::Council(_) | Party::State | Party::Farms(_));
         if !public && self.judge_tolls(look, tray, town, id, l, costs) { return; }
@@ -205,33 +209,54 @@ impl Building {
         all
     }
 
-    /// Moves the toll a step, and counts the years in which it did not pay for the upkeep.
+    /// Whoever joins a line cuts it in two there, and the second half has a number of its own that nobody has written down. It leads between the same
+    /// two towns as what it was cut off from, and the same builders laid it: it hangs on that, or on another piece of it, has the same owner and was opened on
+    /// the same day (`ways`, `cut`).
+    pub(crate) fn enter_piece(&mut self, look: &Look, id: LinkId) {
+        if self.of_link.contains_key(&id) { return; }
+        let links = &look.ways.links;
+        let Some(l) = links.get(id) else { return };
+        let (mut line, mut n) = (vec![id], 0);
+        while let Some(at) = line.get(n).copied() {
+            if let Some(project) = self.of_link.get(&at).copied() {
+                self.of_link.insert(id, project);
+                if let Some(towns) = self.link_towns.get(&at).copied() { self.link_towns.insert(id, towns); }
+                return;
+            }
+            let next = links[at].ends.iter().flat_map(|e| &look.ways.nodes[*e].links);
+            let more: Vec<LinkId> = next.filter(|x| { let o = &links[**x]; o.closed.is_none() && o.owner == l.owner && o.opened == l.opened }).copied().collect();
+            for x in more { if !line.contains(&x) { line.push(x); } }
+            n += 1;
+        }
+    }
+
+    /// Moves the toll of a line a step, and counts the years in which it did not pay for the upkeep.
     /// True when the line was closed or passed on.
+    ///
+    /// A line is one thing, however many gates and crossings have cut it into links: it is looked at on
+    /// the day of its first piece, by what all of them bring and take, and is given up as a whole.
     fn judge_tolls(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, costs: f64) -> bool {
-        let brings = income(look, id);
-        let asks = self.asks_anew(look, town, id, l);
+        let line = line_of(look, id);
+        if line.iter().min() != Some(&id) { return false; }
+        for x in &line { self.enter_piece(look, *x); }
+        let asks: Vec<(LinkId, [Option<Price>; 2])> = line.iter().map(|x| (*x, self.asks_anew(look, town, *x, &look.ways.links[*x]))).collect();
         // A line has to be known before it can be judged.
         if look.day.years_since(l.opened) < look.given(&given::KNOWN_AFTER) {
-            self.set_toll(tray, id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i])));
+            for (x, asks) in asks { let l = &look.ways.links[x]; self.set_toll(tray, x, l, best_toll(asks, l)); }
             return false;
         }
+        let brings: f64 = line.iter().map(|l| income(look, *l)).sum();
+        let costs: f64 = line.iter().map(|x| self.costs_a_year.get(x).map_or(costs * look.ways.links[*x].length_m / l.length_m.max(1.0), |c| *c as f64)).sum();
         let t = self.tolling.entry(id).or_default();
         let step = look.given(&given::TOLL_STEP);
         if brings < t.brought as f64 * 0.99 { t.down = !t.down; }
         t.brought = brings as f32;
         let mut times = if t.down { 1.0 - step } else { 1.0 + step };
-        if prices::setting(look, town, "law.rival", 0.0) >= 1.0 && brings > 0.0 {
-            // By law no more than it costs to keep, and a return on what was laid out.
-            let laid = self.of_link.get(&id).and_then(|p| self.past.get(p)).map_or(0.0, |a| a.cost.to_f64());
+        // By law no more than it costs to keep, and a return on what was laid out.
+        if prices::setting(look, town, "law.rival", 0.0) >= 1.0 && brings > 0.0 && let Some(laid) = self.laid_out_on(look, l.owner, &line) {
             times = times.min((costs + laid * look.given(&cost::WAITING)) / brings);
         }
-        self.set_toll(tray, id, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i].times(times))));
-        // A line is one thing, however many gates and crossings have cut it into links: it is looked at on
-        // the day of its first piece, and is given up as a whole.
-        let line = line_of(look, id);
-        if line.iter().min() != Some(&id) { return false; }
-        let brings: f64 = line.iter().map(|l| income(look, *l)).sum();
-        let costs: f64 = line.iter().map(|x| self.costs_a_year.get(x).map_or(costs * look.ways.links[*x].length_m / l.length_m.max(1.0), |c| *c as f64)).sum();
+        for (x, asks) in asks { let l = &look.ways.links[x]; self.set_toll(tray, x, l, [0, 1].map(|i| asks[i].unwrap_or(l.toll[i].times(times)))); }
         let t = self.tolling.entry(id).or_default();
         t.lean = if brings < costs { t.lean.saturating_add(1) } else { 0 };
         if (t.lean as f64) < look.given(&given::LEAN_YEARS) { return false; }
@@ -264,6 +289,13 @@ impl Building {
         }
         self.close_line(look, tray, &line, Said::new("building.closed.no_traffic").with(Arg::Coin(Coin::from_f64(brings))).with(Arg::Coin(Coin::from_f64(costs))), true);
         true
+    }
+
+    /// Pounds that a company has laid out on one of its lines, first track and second: of all that it has laid out the part that this line is of all its ways, by their length.
+    fn laid_out_on(&self, look: &Look, owner: Party, line: &[LinkId]) -> Option<f64> {
+        let c = self.companies.iter().find(|c| c.party() == owner)?;
+        let long = |of: &[LinkId]| of.iter().map(|x| look.ways.links[*x].length_m).sum::<f64>();
+        Some(c.laid_out * long(line) / long(&pieces_of(look, owner)).max(1.0))
     }
 
     fn set_toll(&self, tray: &mut Tray, link: LinkId, l: &Link, toll: [Price; 2]) {

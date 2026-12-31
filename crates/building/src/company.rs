@@ -742,8 +742,9 @@ impl Building {
             return;
         }
         // Its lines may have been cut in two where others joined them.
-        let me = self.companies[i].party();
-        self.companies[i].links = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == me).map(|l| l.0).collect();
+        let links = links::pieces_of(look, self.companies[i].party());
+        for x in &links { self.enter_piece(look, *x); }
+        self.companies[i].links = links;
         let c = &self.companies[i];
         // While a piece is being raised or built, its coin is not the owners' to take. But where the work stands because it is not worth its rest they have back what
         // has not been laid out.
