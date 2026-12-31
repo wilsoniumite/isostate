@@ -29,9 +29,6 @@ pub(crate) struct Told {
 }
 
 impl Told {
-    /// A new height that nobody needs to be told of: that of the first day.
-    pub fn first(at: f64, day: Day, parts: Parts) -> Told { Told { at, on: Some(day), parts, ..Told::default() } }
-
     /// Tells that a tax or a rate has risen or fallen, if it has gone far enough. `town` is None for the government; `brings` is what it brings
     /// in a year now.
     pub fn moved(&mut self, look: &Look, tray: &mut Tray, town: Option<TownId>, at: f64, brings: f64, parts: Parts) {
