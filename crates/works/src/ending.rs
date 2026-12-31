@@ -197,7 +197,7 @@ impl Works {
         let asks = f.purse.filter(|_| needs >= 1.0 && earns > 0.0 && (!small || whose.is_some()));
         if let Some(purse) = asks {
             let why = Said::new("works.stake.taken_over").with(Arg::Firm(id));
-            tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: f.home, coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
+            tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: self.where_it_sits(id), coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
         }
         self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day } });
     }
@@ -207,7 +207,7 @@ impl Works {
         let f = &self.firms[id];
         let craft = crate::masters::craft_of(&self.works[*f.works.first()?], look)?;
         let had: Vec<Party> = f.owners.iter().map(|o| o.0).collect();
-        let some: Vec<(GroupId, f64)> = look.board.groups_in(f.home).filter(|(id, g)| g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
+        let some: Vec<(GroupId, f64)> = look.board.groups_in(self.where_it_sits(id)).filter(|(id, g)| g.trade == Some(craft) && g.one_home as f64 >= needs && !had.contains(&Party::Group(*id))).map(|(id, g)| (id, (g.women + g.men) as f64)).collect();
         look.luck(f.key, "who takes the shop over").pick(&some.iter().map(|s| s.1).collect::<Vec<_>>()).map(|n| some[n].0)
     }
 

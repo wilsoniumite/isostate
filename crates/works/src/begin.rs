@@ -232,8 +232,11 @@ impl Works {
         if b.means.asks.is_some() {
             let p = &b.prospect;
             let home = self.firms[firm].home;
-            // A shop for one family is offered to that family.
-            let lists = if b.means.whose.is_some() { vec![(home, b.means.asks.to_f64())] } else { crate::found::where_from(look, home, b.means.asks.to_f64(), p.back) };
+            // A shop for one family is offered to that family, where it lives. The firm of the row that it joins may sit in another town, and there nobody would tell it.
+            let lists = match b.means.whose {
+                Some(by) => vec![(look.board.groups[by].town, b.means.asks.to_f64())],
+                None => crate::found::where_from(look, home, b.means.asks.to_f64(), p.back),
+            };
             for (town, coin) in lists {
                 let of_them = (parts as f64 * coin / others.to_f64().max(1e-9)).max(1.0) as u32;
                 tray.call(Call::Stake {

@@ -306,7 +306,7 @@ pub enum Not {
     Makers,
     /// Those of the trade let nobody else in.
     Closed,
-    /// So few hands would work there that somebody has to sit among them whose own it is, and a firm cannot.
+    /// So few hands would work there that somebody has to sit among them whose own it is, and a firm cannot, nor a family that lives in another town.
     Small,
 }
 

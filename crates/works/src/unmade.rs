@@ -53,7 +53,7 @@ impl Not {
             Not::Step => "a step before it cannot be made",
             Not::Makers => "nobody makes the machines",
             Not::Closed => "the trade lets nobody in",
-            Not::Small => "a shop for one family and not for a firm",
+            Not::Small => "a shop for a family that lives there",
         }
     }
 }
