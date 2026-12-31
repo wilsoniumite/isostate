@@ -53,10 +53,11 @@ pub fn ways(lay: &Lay, p: &Place) -> Vec<(usize, BuildId)> {
 const WET_FROM: f32 = 0.45;
 const STEEP_ENOUGH: f32 = 0.12;
 
-/// Does the ground lie so low beside its river, its lake or the sea that no ditch empties into it?
+/// Does the ground lie so low beside its river, its lake or the sea that no ditch empties into it? By the bank as it was before anybody levelled a yard on it: this is reckoned again whenever a
+/// game is taken up, and a fen must not turn into another kind of fen by that.
 pub fn lies_low(look: &Look, t: &land::Tract) -> bool {
     if t.wet < 0.6 { return false; }
-    let river = t.river.and_then(|r| look.land.reaches.get(r)).and_then(|r| r.line.nearest(t.middle).map(|n| look.land.height(cost::bank_of(r, n.0, t.middle)) as f64));
+    let river = t.river.and_then(|r| look.land.reaches.get(r)).and_then(|r| r.line.nearest(t.middle).map(|n| look.land.terrain.height_at(cost::bank_of(r, n.0, t.middle)).unwrap_or(0.0)));
     let water = river.map_or(0.0, |r| r - look.given(&BANK_OVER_M));
     let over = t.height_m as f64 - if t.by_sea { water.max(0.0) } else { water };
     (river.is_some() || t.by_sea || t.height_m < 2.0) && over < look.given(&FALLS_AWAY_M)
