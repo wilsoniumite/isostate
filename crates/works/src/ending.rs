@@ -34,7 +34,7 @@ impl Works {
         self.call_off(id, &Said::new("works.why.gone"), look, tray);
         let w = &mut self.works[id];
         crate::market_day::let_all_go(id, w, tray);
-        crate::premises::gives_back(id, w, tray);
+        crate::premises::gives_back(id, w, look, tray);
         crate::mend::sell_worn(id, w, look, tray);
         for line in std::mem::take(&mut w.lines) {
             crate::mend::take_down(id, w, &line, false, look, tray);

@@ -88,8 +88,10 @@ pub fn rents(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if spend.is_some() { tray.bid(w.town, ware, Bid { who, purse, store: None, steps, spend, days: days as i32, pledge: None }); }
 }
 
-/// The last shutters are closed: the keys go back.
-pub fn gives_back(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
+/// The last shutters are closed: the keys go back, and with them the ground under a larger one, which `towns` had let to it for a term of years. Its firm went on paying for that to the end of the term, for a yard on which somebody else had built.
+pub fn gives_back(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
+    let who = Party::Works(id);
     w.rents = 0.0;
-    for d in w.leases.drain(..) { tray.book(Party::Works(id), 0, BookAct::End { deal: d }); }
+    w.leases.clear();
+    for deal in look.books.owes(who).into_iter().filter(|d| matches!(look.books.deal(*d).terms, Terms::Lease { .. })) { tray.book(who, 0, BookAct::End { deal }); }
 }
