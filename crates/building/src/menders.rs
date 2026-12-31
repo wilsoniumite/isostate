@@ -154,7 +154,7 @@ impl Orders {
         o
     }
     /// Every morning all of it is added up afresh, so that nobody can tell a country that was put away in the evening from one that went on.
-    fn forget_the_sum(&mut self) { (self.left, self.held) = (OnceLock::new(), OnceLock::new()); }
+    pub(crate) fn forget_the_sum(&mut self) { (self.left, self.held) = (OnceLock::new(), OnceLock::new()); }
     fn held(&self) -> f64 { *self.held.get_or_init(|| self.all.iter().map(Order::his).sum()) }
     /// Where the order of somebody for something stands.
     fn of(&self, what: Minded, owner: Party) -> Option<usize> { self.in_short().iter().position(|w| (w.0, w.1) == (what, owner)) }
@@ -422,7 +422,6 @@ impl Menders {
 
     /// A day at the yard. Tells what was finished that took no goods.
     pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
-        self.orders.forget_the_sum();
         let mut done = Vec::new();
         if !prices::stands(look, self.town) { return done; }
         // Every offer had its answer on the evening of the day it was made, or of the next if it
