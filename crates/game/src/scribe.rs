@@ -88,7 +88,7 @@ fn write(inside: &Inside, mut record: Record, from: Receiver<Leaf>) {
                 if leaf.month_end { record.take(&s); } else { record.take_so_far(&s); }
                 sight = Some(s);
             }
-            if let Some(c) = leaf.counted { inside.cellar.give(Job::Counts(Year::of(&record, &inside.game().facts, &c))); }
+            if let Some(c) = leaf.counted { inside.cellar.give(Job::Counts(leaf.history.id, Year::of(&record, &inside.game().facts, &c))); }
             answers.extend(leaf.answer);
             last = Some((leaf.history, leaf.day));
             next = from.try_recv().ok();

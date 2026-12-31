@@ -108,8 +108,8 @@ pub(crate) enum Job {
     Ground(Arc<Ground>),
     Planet(Arc<Planet>),
     Facts(Arc<Catalogue>),
-    /// A line for `vitals.csv`.
-    Counts(crate::vitals::Year),
+    /// A line for `vitals.csv`, and the history it tells of.
+    Counts(HistoryId, crate::vitals::Year),
     /// The game as it is now. What it has no more use for is cleared away after it.
     Sheet { front: Front, sheet: Box<Sheet>, root: u64 },
     /// Says when everything given before has been written.
@@ -273,7 +273,7 @@ pub(crate) fn mind(cellar: Arc<Cellar>, jobs: Receiver<Job>) {
             Job::Ground(ground) => paper::write(&cellar.folder.join("ground"), Kind::Ground, &(), &ground.keep()).map(|_| ()),
             Job::Planet(planet) => keep_planet(&cellar.folder, &planet).map(|mark| cellar.planet_mark.store(mark, Ordering::Relaxed)),
             Job::Facts(all) => paper::write(&cellar.folder.join("facts"), Kind::Facts, &(), &to_bytes(&*all)).map(|_| ()),
-            Job::Counts(year) => crate::vitals::put(&cellar.folder.join(crate::vitals::FILE), &year),
+            Job::Counts(history, year) => crate::vitals::put(&cellar.folder.join(crate::vitals::FILE), history, &year),
             Job::Sheet { mut front, sheet, root } => {
                 // The planet is written before the first sheet, and only then is its mark known.
                 front.planet_mark = cellar.planet_mark();

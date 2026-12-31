@@ -80,7 +80,7 @@ impl Pace {
             .iter()
             .flat_map(|g| {
                 let years = vitals::days(&g.path.join(vitals::FILE));
-                let first = years.first().map_or(0, |y| y.0);
+                let first = years.iter().map(|y| y.0).min().unwrap_or(0);
                 years.into_iter().map(move |(year, people, day_s)| Lived { people, years: f64::from(year - first), seconds: day_s * f64::from(calendar::DAYS_IN_YEAR) })
             })
             .filter(|l| l.people > 0.0 && l.seconds > 0.0)

@@ -3,11 +3,13 @@
 //!
 //! A game lasts a hundred years and more, and what goes wrong in it takes decades: a price that runs away, a year that takes six times as long
 //! as the first, books full of the purses of the dead. All of these figures were there and none stood where somebody looked. So they stand together in one short
-//! file, `vitals.csv`, beside whatever was lived: in the folder of a game, and beside the sheet of `iso-run run`.
+//! file, `vitals.csv`, beside whatever was lived: in the folder of a game, and beside the sheet of `iso-run run`. That of a game says of each line which
+//! history it tells of. A history that parted from another has no lines of its own for the years before.
 //!
 //! The goals come first and hunger is one figure among others: people take in the land, new ways are used as they come, works are built and run, people
 //! are drawn out of the fields. Nothing in the game goes by any of it, and no figure is a target.
 
+use crate::HistoryId;
 use base::*;
 use facts::{Catalogue, Ware};
 use record::{At, Figure, MeasureId, Record, WHOLE};
@@ -76,7 +78,8 @@ pub static LIST: &[Vital] = &[
     v("town_ploughs", Of::OutOfTheFields, Per::Itself),
     v("largest_town", Of::OutOfTheFields, Per::Itself),
     v("all_people", Of::Guard, Per::Itself),
-    // Pounds a head and year at the prices of the first year: all that families ate, burnt, wore out and had done for them, their own bread too.
+    // Pounds a head and year at the prices of the first year: all that families ate, burnt, wore out and had done for them, their own bread too. Empty for the years since a
+    // kept game was opened, for what was used in the first year is not kept.
     v("homes_use", Of::Guard, Per::Itself),
     v("hungry", Of::Guard, Per::Head),
     v("deaths", Of::Guard, Per::Head),
@@ -130,8 +133,8 @@ pub struct Counted {
     pub counts: Counts,
     /// Measures of each good that families used at home, by the year.
     pub homes: Vec<f64>,
-    /// The same in the first year that was counted, and how many people there were at its end.
-    pub homes_first: (Vec<f64>, f64),
+    /// The same in the first year that was counted, how many people there were at its end, and which year that was.
+    pub homes_first: (Vec<f64>, f64, i32),
     pub dwelling: Dwelling,
     pub works_run: f64,
     /// What a kept state weighs, where one was written.
@@ -144,7 +147,7 @@ pub struct Counted {
 
 /// Counts from one year's end to the next.
 #[derive(Clone, Debug)]
-pub struct Counting { since: Day, worked: Option<f64>, clock: f64, homes: Vec<f64>, first: Option<(Vec<f64>, f64)> }
+pub struct Counting { since: Day, worked: Option<f64>, clock: f64, homes: Vec<f64>, first: Option<(Vec<f64>, f64, i32)> }
 
 impl Counting {
     /// From the evening on which a world is there to be lived on. Like [`Counting::year`] it is called on the threads that the world works on.
@@ -162,7 +165,7 @@ impl Counting {
         let by_the_clock = Some(self.clock / f64::from(days.max(1))).filter(|s| *s > 0.0);
         let homes: Vec<f64> = world.used_at_home().iter().zip(&self.homes).map(|(now, then)| (now - then) * 365.0 / f64::from(days.max(1))).collect();
         let people = || world.board().groups.rows().iter().filter(|g| g.gone.is_none()).map(|g| f64::from(g.women + g.men + g.children)).sum();
-        let homes_first = self.first.take().unwrap_or_else(|| (homes.clone(), people()));
+        let homes_first = self.first.take().unwrap_or_else(|| (homes.clone(), people(), world.today().year()));
         let works_run = world.board().works.rows().iter().filter(|w| matches!(w.state, Running | Slack)).map(|w| f64::from(w.how_many)).fold(0.0, |a, b| a + b);
         let counted = Counted { day: world.today(), counts: world.counts(), homes, homes_first: homes_first.clone(), dwelling: world.dwelling(), works_run, bytes, seconds, by_the_clock };
         // Counting itself is no part of the next year.
@@ -190,7 +193,9 @@ impl Year {
         let dearest = dearest(record, facts, day);
         // How much more a head uses than in the first year: once by the prices of that year, once by those of now, and the middle of the two (Fisher's index), in pounds of the first
         // year. By the old prices alone, with sugar at 400 pounds and books at 1,800, a head of 1775 used 3.7 times as much as in 1750, and by the new ones once and a fifth.
-        let homes = record.first().zip(people).filter(|p| p.1 > 0.0).map(|(first, people)| {
+        // The old prices are those of the first year, and so have to be the amounts. Where the counting began later they are those of another year, and held against them a head of 1801
+        // used what the old prices alone say.
+        let homes = record.first().zip(people).filter(|(first, people)| *people > 0.0 && c.homes_first.2 == first.year()).map(|(first, people)| {
             let rise = prices(record, day).zip(prices(record, first)).map_or(1.0, |(now, then)| now / then);
             let (then, now) = (by_ware(record, "price", first), by_ware(record, "price", day));
             let (was, were) = (&c.homes_first.0, c.homes_first.1.max(1.0));
@@ -290,15 +295,21 @@ fn head() -> String { format!("year,{},dearest_good\n", LIST.iter().map(|v| v.ke
 /// A whole life as it stands in the file.
 pub fn sheet(years: &[Year]) -> String { head() + &years.iter().map(Year::line).collect::<String>() }
 
-/// One year more behind those that are there. Whoever goes back and lives on otherwise writes over what is no more.
-pub fn put(path: &Path, year: &Year) -> io::Result<()> {
+/// One year more of a history behind those that are there. What it had lived of that year and later is no more; the years of another history stay, since it can be
+/// taken up again where it was left.
+pub fn put(path: &Path, history: HistoryId, year: &Year) -> io::Result<()> {
     let there = std::fs::read_to_string(path).unwrap_or_default();
-    let mut text = head();
+    let mut text = format!("history,{}", head());
     // Another version may have had other columns, and those of today are not theirs.
     if let Some(rows) = there.strip_prefix(&text) {
-        for l in rows.lines().filter(|l| l.split(',').next().and_then(|y| y.parse::<i32>().ok()).is_some_and(|y| y < year.year)) { text.extend([l, "\n"]); }
+        let is_no_more = |l: &str| {
+            let mut cells = l.split(',').map(|n| n.parse::<i64>().ok());
+            let (of, y) = (cells.next().flatten(), cells.next().flatten());
+            of.zip(y).is_none_or(|(of, y)| of == i64::from(history.0) && y >= i64::from(year.year))
+        };
+        for l in rows.lines().filter(|l| !is_no_more(l)) { text.extend([l, "\n"]); }
     }
-    std::fs::write(path, text + &year.line())
+    std::fs::write(path, text + &format!("{},{}", history.0, year.line()))
 }
 
 /// The years that a file tells of: which, how many people there were, and the seconds by the clock that a day took them.
@@ -383,3 +394,28 @@ fn of_this_thread() -> Option<f64> {
 
 #[cfg(not(any(target_os = "windows", target_os = "linux")))]
 fn of_this_thread() -> Option<f64> { None }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A history is left for another and taken up again. The other one has written over none of its lines.
+    #[test]
+    fn each_history_keeps_its_lines() {
+        let path = std::env::temp_dir().join(format!("isostate counts of {}.csv", std::process::id()));
+        let _ = std::fs::remove_file(&path);
+        let write = |history: u32, year: i32| {
+            // People and seconds, so that they are read back.
+            let values = LIST.iter().map(|v| Some(if v.key == "all_people" { f64::from(history * 10_000 + year as u32) } else { 1.0 })).collect();
+            put(&path, HistoryId(history), &Year { year, values, dearest: "tea".to_string() }).unwrap();
+        };
+        for year in 1750..1755 { write(0, year); }
+        for year in 1752..1754 { write(1, year); }
+        write(0, 1755);
+        // And one that is lived again itself loses what it had lived of these years.
+        write(1, 1753);
+        let there: Vec<(i32, f64)> = days(&path).into_iter().map(|d| (d.0, d.1)).collect();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(there, [(1750, 1750.0), (1751, 1751.0), (1752, 1752.0), (1753, 1753.0), (1754, 1754.0), (1752, 11752.0), (1755, 1755.0), (1753, 11753.0)]);
+    }
+}
