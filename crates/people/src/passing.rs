@@ -205,7 +205,7 @@ pub(crate) fn some_houses(ctx: &Ctx, g: &Group, [part, lived_in]: [f64; 2], luck
 const GENERATION_DECADES: i16 = 30;
 
 /// What those are like who come from another group: for the group that takes them in, or begins with them.
-struct Like { heads: f32, since: Day, means: Means, habits: Habits, wants: Vec<WantNow>, drawer: f32, lived: judging::Lived }
+struct Like { heads: f32, since: Day, known_since: Day, means: Means, habits: Habits, wants: Vec<WantNow>, drawer: f32, lived: judging::Lived }
 
 impl Like {
     fn of(look: &Look, g: &Group, why: PassWhy) -> Like {
@@ -220,8 +220,8 @@ impl Like {
             temper: _, key: _, phase: _, believes: _,
             // What became of children who have left home is told where they left it.
             sent: _,
-            // What they own of it comes after them, when both purses are open.
-            purse: _, store: _, holds: _, coming: _,
+            // What they own of it comes after them, when both purses are open. How long they have been good for what they owe is known of them already.
+            purse: _, store: _, holds, coming: _,
             recount: _,
         } = g;
         // They leave the house, and with it their rooms, the bench and the ground, and what the house does and needs. What they are used to live on
@@ -235,6 +235,7 @@ impl Like {
         let mut like = Like {
             heads,
             since: *since,
+            known_since: if holds.trust.since != Day::default() { holds.trust.since } else { *since },
             means: means.clone(),
             habits: habits.clone(),
             wants: wants.clone(),
@@ -348,7 +349,7 @@ impl People {
         let first = old <= 0.0;
         // Of whoever comes over the sea no more is known than the pass says, so he is taken for one of those who are here.
         let (mut theirs, rest) = match like {
-            Some(Like { heads, since, means, habits, wants, drawer, lived }) => (means, Some((heads, since, habits, wants, drawer, lived))),
+            Some(Like { heads, since, known_since, means, habits, wants, drawer, lived }) => (means, Some((heads, since, known_since, habits, wants, drawer, lived))),
             None => (g.means.clone(), None),
         };
         (theirs.skill, theirs.learnt, theirs.school, theirs.childhood, theirs.fresh) = (p.skill, p.learnt, p.school, p.childhood, fresh);
@@ -362,11 +363,14 @@ impl People {
         // Only couples put off children.
         if wives <= 0.0 { theirs.put_off = 0.0; }
         if first { g.means = theirs; } else { g.means.joins(&theirs, part, of_wives, look.given(&HUNGRY_UNDER) as f32); }
-        if let Some((heads, since, habits, wants, drawer, lived)) = rest {
+        if let Some((heads, since, known_since, habits, wants, drawer, lived)) = rest {
             g.lived.hears(&lived, part as f64);
             if first {
                 g.habits.begins_as(habits);
-                g.days.since = since;
+                g.holds.trust.since = known_since;
+                // They begin here today, and look for a room by the work that they find and not by a quarter of a year without any (`near::week`). Only the first people
+                // of a region, whose childhood is not known before they have lived there for a year, go on with that year.
+                if !g.habits.grew { g.days.since = since; }
             }
             // It goes on wanting what it had at home, each for their share, until it has
             // reckoned for itself. With his land somebody brings all that he has (`along`).
