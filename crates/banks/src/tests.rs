@@ -4,7 +4,7 @@ use crate::Banks;
 use crate::memory::{Bank, Called, Note};
 use base::*;
 use board::{Board, Done, Look, Received};
-use books::{Books, Why};
+use books::{BookAct, BookDone, Books, Deal, Kept, Pledge, Terms, Why};
 use facts::Catalogue;
 use land::Land;
 use ways::Ways;
@@ -40,6 +40,24 @@ fn the_till_of_a_house_that_went_over_is_not_earned() {
     assert_eq!(banks.banks[BankId(2)].earned, 0.0);
     banks.paid_in(&small.look(2), &Done { received: vec![to(0, Why::Interest)], ..Done::default() });
     assert_eq!(banks.banks[BankId(2)].earned, 100.0);
+}
+
+#[test]
+fn whoever_pays_a_neighbour_in_full_has_shown_that_he_can() {
+    let mut small = Small::default();
+    let [who, lender] = [0, 1].map(|n| Party::Group(GroupId(n)));
+    let [from_purse, to_purse] = [who, lender].map(|p| small.books.open_purse(p, TownId(0)));
+    let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(ONE), owed: Coin(ONE), rate: Price(0), days: 365, against: Pledge::Taxes };
+    let deal = Deal { key: Key(7), from: who, from_purse, to: lender, to_purse, terms, since: Day(0), until: Some(Day(365)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    let BookDone::Agreed(id) = small.books.act(BookAct::Agree(deal), Day(0)) else { panic!("the books refuse a loan") };
+    let mut banks = houses(&[0, 1]);
+    banks.banks[BankId(1)].loans.insert(id, Note { key: Key(7), minded: true, waits: true, ..Note::default() });
+    let mut pays = |paid: i64| {
+        banks.kept(&small.look(30), &Done { kept: vec![Kept { deal: id, due: Coin(10), paid: Coin(paid) }], ..Done::default() });
+        banks.banks[BankId(1)].loans[&id].waits
+    };
+    assert!(pays(9), "a part of it shows nothing");
+    assert!(!pays(10));
 }
 
 #[test]

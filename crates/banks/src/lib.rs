@@ -83,10 +83,12 @@ impl Banks {
     fn kept(&mut self, look: &Look, done: &Done) {
         for k in done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due) {
             let deal = look.books.deal(k.deal);
-            if let (books::Terms::Loan { .. }, Party::Bank(lender)) = (&deal.terms, deal.to)
-                && let Some(note) = self.banks.get_mut(lender).and_then(|b| b.loans.get_mut(&k.deal))
-            {
-                note.waits = false;
+            if !matches!(deal.terms, books::Terms::Loan { .. }) { continue; }
+            let shown = |b: &mut Bank| if let Some(note) = b.loans.get_mut(&k.deal).filter(|n| n.key == deal.key) { note.waits = false; };
+            match deal.to {
+                Party::Bank(lender) => if let Some(b) = self.banks.get_mut(lender) { shown(b); },
+                // One neighbour has paid another, and some house minds their papers.
+                _ => self.banks.rows_mut().iter_mut().for_each(shown),
             }
         }
     }
