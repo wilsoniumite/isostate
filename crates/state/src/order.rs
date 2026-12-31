@@ -103,9 +103,10 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, opening: &board::Opening) {
     }
 }
 
-/// New land: nobody upholds anything yet.
+/// New land: nobody upholds anything yet. Of the judges that is said for the region, and they take it back there. What clerks and constables
+/// uphold is said town by town, as everywhere, so that it holds in a town from the day on which its people count on theirs.
 pub(crate) fn none_yet(s: &mut State, all: &Catalogue) {
-    s.book.loosen_all(all);
+    for (id, _) in all.laws.iter().filter(|(_, l)| l.upheld_by == Some(Upholds::Court)) { s.book.loosen(id, true); }
     for c in s.councils.rows_mut() { c.order = Order::none(all); }
 }
 

@@ -2151,6 +2151,8 @@ fn a_law_needs_somebody() -> Result<String, String> {
     if t.seat.is_some() { return Err("new land has a government after a month and a half".to_string()); }
     let settled = new.board().towns_alive().next().map(|t| t.0).ok_or("nobody lives on new land")?;
     if says(&new, settled) < 0.5 { return Err("on new land only those learn a trade whom its members admit".to_string()); }
+    // Each town says so for itself. Said for the region as well it would hold for ever, whoever keeps constables by then.
+    if new.board().effects.to(None, "law.trade_open", None).is_none_or(|open| open > 0.5) { return Err("on new land the whole region is without the laws that each town upholds for itself".to_string()); }
     if cost_interest(&new).is_some() { return Err("on new land the law caps interest, and there is no judge".to_string()); }
     // Unless the player has them hold in any case.
     let day = new.today() + 1;
