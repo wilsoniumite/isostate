@@ -3647,7 +3647,7 @@ source = "elm trunks bored with a long auger by hand, about four metres an hour 
 
 [[recipe]]
 key = "pipes.lead"
-makes = { pipes = 1.0 }
+makes = { pipes = 0.35 }
 takes = { lead = 1.03, tin = 0.005 }
 hours = { hauling = 3.0, tending = 38.0, judging = 1.0 }
 craft = "founder"
@@ -3656,7 +3656,7 @@ heat_c = 380
 at_home = true
 days = 1
 mark = "unchecked"
-source = "sheet cast on sand, rolled round a rod and soldered; drawn by machine later"
+source = "sheet cast on sand, rolled round a rod and soldered; drawn by machine later. A tonne of it reaches about a third as far as one of iron: an inch of bore weighs some 7 kg a metre in lead and 2.5 in iron, from memory of the trade's tables"
 
 [[recipe]]
 key = "pipes.cast"
