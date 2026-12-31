@@ -232,8 +232,8 @@ impl Sheet {
 pub(crate) const HECTARE_M2: f64 = 10_000.0;
 
 /// The figures of a month hold some four markets, and whoever got nothing or sold nothing stands at each of
-/// them again.
-const ONE_MARKET: f64 = 7.0 / 30.0;
+/// them again. So much of such a figure is what one market saw.
+pub const ONE_MARKET: f64 = 7.0 / 30.0;
 /// What those want who would have paid the price of the day at the last market and went home without.
 fn in_line(l: &WareLine) -> f64 { l.bare.to_f64() * ONE_MARKET }
 /// What was brought to it and found no buyer.

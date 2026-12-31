@@ -187,13 +187,13 @@ fn larder(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     there + look.board.holds(id).map_or(0.0, |h| h.threshed.max(0.0) as f64)
 }
 
-/// What there was to eat at the last markets of a town that somebody can live on who has nothing but a fire: pounds for a million
+/// What there was to eat at the last market of a town that somebody can live on who has nothing but a fire: pounds for a million
 /// kilocalories and how many of them, the cheapest first.
 fn offered(look: &Look, t: TownId, on_table: &[f64]) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = look.facts.goods.iter().filter(|(g, good)| on_table[g.index()] > 0.0 && good.needs_at_home.is_empty() && good.at_most >= 1.0).filter_map(|(g, _)| {
         let line = crate::ware(look, t, look.facts.ware(Ware::Good(g)))?;
         let price = line.price.or(line.next).filter(|p| p.0 > 0)?.to_f64() / on_table[g.index()];
-        Some((price, line.offered.to_f64() * on_table[g.index()])).filter(|x| x.1 > 0.0)
+        Some((price, line.offered.to_f64() * cost::ONE_MARKET * on_table[g.index()])).filter(|x| x.1 > 0.0)
     }).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out
