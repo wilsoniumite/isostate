@@ -3,6 +3,7 @@
 For each FOLDER (a life; several of one country with other luck are taken together, and the figures are their means):
   who holds the coin, in thousand pounds, and for how many weeks of what they pay out each kind of owner has some
   money + turns = prices + goods sold, in 100 a year between the years asked for
+  how often a pound goes round, and how often one that does not lie in the government's chest (on new land that has two fifths to four fifths of all coin after 1840)
   whether the price level tells the fall truly: the record's beside a chain over all years and beside the two ends held against each other straight, by
   what homes use and by all that is sold. A chain drifts down where people buy most of what happens to be cheap in a year
   what a head uses at home, by the prices of the first year, by those of the last, and by the middle of both: a country looks three times as rich by the
@@ -16,10 +17,11 @@ METAL = ('silver', 'gold')
 PAID = {'goods', 'wages', 'rent', 'ontrust', 'room', 'tax', 'share', 'freight', 'interest', 'relief', 'ground', 'pension', 'publicpay', 'toll', 'ownshop'}
 HOLDS = [('families, in purses', ['coin of farmhands and farmers', 'coin of crafts and offices', 'coin of business', 'coin of property', 'coin of savings']), ('  at banks', ['at a bank: families']),
          ('great farms, in chests', ['coin of farm chests']), ('  at banks', ['at a bank: farms']), ('works and firms', ['coin of works and firms']), ('  at banks', ['at a bank: works']),
-         ('merchants', ['coin of merchants']), ('banks, in the till', ['coin of banks']), ('all purses', ['coin and notes']), ('  of it notes', ['notes out']), ('owed to savers', ["savers' coin in banks"]),
+         ('merchants', ['coin of merchants']), ('the government, chest and bank', ['chest of the state']), ('banks, in the till', ['coin of banks']), ('all purses', ['coin and notes']), ('  of it notes', ['notes out']), ('owed to savers', ["savers' coin in banks"]),
          ('goods had on trust', ['owed for goods on trust']), ('loans', ['owed on loans'])]
 OWNERS = [('great farms, people of the land', ['coin of farm chests', 'coin of farmhands and farmers', 'at a bank: farms'], ['people land']), ('crafts and offices', ['coin of crafts and offices'], ['people shopwork', 'people office']),
-          ('business and property', ['coin of business', 'coin of property'], ['people business', 'people property']), ('works and firms', ['coin of works and firms', 'at a bank: works'], ['works']), ('merchants', ['coin of merchants', 'at a bank: merchants'], ['merchants'])]
+          ('business and property', ['coin of business', 'coin of property'], ['people business', 'people property']), ('works and firms', ['coin of works and firms', 'at a bank: works'], ['works']), ('merchants', ['coin of merchants', 'at a bank: merchants'], ['merchants']),
+          ('what is being built', ['coin of what is being built', 'at a bank: building'], ['projects']), ('the government', ['chest of the state'], ['state'])]
 
 
 def rows(folder, name):
@@ -64,6 +66,7 @@ def account(lives, years):
     for name, keys in HOLDS: line(name, mean(lambda l, y: sum(l.year[y][k] for k in keys) / 1000))
     line('paid out for goods, work and rent', mean(lambda l, y: l.year[y]['paid in the year for goods; work; rent'] / 1000))
     line('  so often each pound', mean(lambda l, y: l.year[y]['  times all coin']), '9.2f')
+    line('  so often each that is not the government\'s', mean(lambda l, y: l.year[y]['paid in the year for goods; work; rent'] / max(l.year[y]['coin and notes'] - l.year[y]['chest of the state'], 1)), '9.2f')
     if all(l.paid for l in lives):
         print('  Weeks of what they pay out, in the purse and at the bank')
         for name, has, who in OWNERS: line(name, mean(lambda l, y: 52 * sum(l.year[y][k] for k in has) / max(sum(l.paid[y].get(w, 0) for w in who), 1)))
