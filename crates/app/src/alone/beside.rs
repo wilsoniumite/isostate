@@ -10,9 +10,8 @@ use std::collections::BTreeMap;
 pub(super) const YEARS: [i32; 5] = [1750, 1800, 1850, 1900, 1950];
 
 /// Words by which the note of an entry says that what it makes is worth less than its neighbour, or more.
-const ADMITS: [&str; 17] = [
-    "sooner", "weaker", "weak", "coarser", "coarse", "less", "poor", "poorer", "worse", "break", "breaks", "rot", "fades", "half", "not counted", "does not show", "to a proper one",
-];
+const ADMITS: [&str; 14] =
+    ["sooner", "weaker", "weak", "coarser", "coarse", "less", "poor", "poorer", "worse", "break", "breaks", "fades", "not counted", "does not show"];
 
 /// A way as it is written in the facts, with all that `matter` made of it.
 struct Way<'a> {
