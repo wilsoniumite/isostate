@@ -94,7 +94,8 @@ fn land(look: &Look, tray: &mut Tray) {
     pass_on(look, who.into_iter().filter_map(|from| Some((from, after(look, from)?))).collect(), tray);
 }
 
-/// All that the land and the ways have in the name of each of these goes to whoever has what he leaves.
+/// All that the land and the ways have in the name of each of these goes to whoever goes on in his place. Where nobody does it is the council's or the government's,
+/// whoever had parts in him: that is who keeps up a station on whose line nobody runs any more.
 fn pass_on(look: &Look, gone: Vec<(Party, After)>, tray: &mut Tray) {
     if gone.is_empty() { return; }
     let ways: BTreeSet<Party> = look.ways.links.iter().filter(|(_, l)| l.closed.is_none()).map(|(_, l)| l.owner).collect();
