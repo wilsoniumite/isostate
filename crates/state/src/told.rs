@@ -61,7 +61,7 @@ impl Told {
 
     /// Tells once a year that a purse which asks for nothing any more gives back so many pounds a year, if that is more than it lays out in a month.
     pub fn gives_back(&mut self, look: &Look, tray: &mut Tray, town: Option<TownId>, back: f64, lays_out: f64) {
-        if back <= lays_out / 12.0 || back < 1.0 || self.back_on.is_some_and(|d| look.day - d < calendar::DAYS_IN_YEAR) { return; }
+        if back <= lays_out / 12.0 || !Coin::from_f64(back).is_some() || self.back_on.is_some_and(|d| look.day - d < calendar::DAYS_IN_YEAR) { return; }
         self.back_on = Some(look.day);
         let mut said = Said::new(if town.is_some() { "state.gives_back.town" } else { "state.gives_back" }).with(Arg::Coin(Coin::from_f64(back)));
         if let Some(t) = town { said = said.with(Arg::Town(t)); }

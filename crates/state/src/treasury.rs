@@ -345,7 +345,7 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
         let lacks = wish.cost - c.hall.laid_by;
         let could = sums::most(look, &[sums::Laid::new(c.base, 1.0)]);
         let free = could - (c.hall.need - c.hall.of_law) - c.hall.mending(look) - c.hall.debts(look.books);
-        if lacks < 1.0 || build::by_the_year(look, lacks) > free / 2.0 { continue; }
+        if lacks < cost::least_deed(look) || build::by_the_year(look, lacks) > free / 2.0 { continue; }
         // All of it or nothing: half a loan builds no waterworks.
         if lacks > idle { s.to_lend += lacks; continue; }
         // A council that meets today does so over the books of this morning. It would not find the coin there, forget what it was for, and be
@@ -389,7 +389,8 @@ fn borrow(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     if month <= 0.0 || !look.meets(town, ware) { return; }
     // What brings the chest back to where it should be, and what towns ask for that is not there. It takes less when it is dear.
     let lacks = if coin > month { 0.0 } else { month * hand - coin } + for_towns;
-    if lacks < 1.0 { return; }
+    // For less than that nobody writes a deed.
+    if lacks < cost::least_deed(look) { return; }
     tray.bid(town, ware, Bid {
         who: Party::State,
         purse,
