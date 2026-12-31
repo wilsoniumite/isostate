@@ -23,6 +23,7 @@ if __name__ == '__main__':
     if len(sys.argv) < 5: sys.exit(__doc__)
     place, lucks, before, *rest = sys.argv[1:]
     countries = [Country(f'{place}:{l}') for l in lucks.split(',')]
-    planets(program(before), countries); queue = Queue()
+    for n in (before, *rest): planets(program(n), countries)  # each for itself: a newer program may not read the planets of an older one
+    queue = Queue()
     was, now = lived(queue, before, countries), [lived(queue, n, countries) for n in rest]; queue.wait()
     for n, rows in zip(rest, now): weigh(list(zip(was(), rows())), f'{place}: {before} before, {n} now, lucks {lucks}, {countries[0].years} years')
