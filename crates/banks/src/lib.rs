@@ -97,7 +97,9 @@ impl Banks {
         let first = done.received.partition_point(|r| r.to < Party::Bank(BankId(0)));
         for r in &done.received[first..] {
             let Party::Bank(id) = r.to else { break };
-            let Some(bank) = self.banks.get_mut(id) else { continue };
+            // The till of a house that went over to this one. What it owed its savers came along, so nothing of it is earned.
+            let came_over = r.why == Why::WoundUp && matches!(r.from, Party::Bank(old) if self.heir(old) == Some(id));
+            let Some(bank) = self.banks.get_mut(id).filter(|_| !came_over) else { continue };
             match r.why {
                 Why::Interest | Why::Share | Why::WoundUp => bank.earned += r.coin.to_f64(),
                 // The first coin of the old country comes from nobody. It was written down when

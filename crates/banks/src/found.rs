@@ -402,7 +402,7 @@ impl Banks {
 
     /// Whoever holds today what a bank held that is gone. A bank only ever goes to one that
     /// still stood, so the way ends.
-    fn heir(&self, mut id: BankId) -> Option<BankId> {
+    pub(crate) fn heir(&self, mut id: BankId) -> Option<BankId> {
         while self.banks[id].gone.is_some() {
             id = self.banks[id].into?;
         }
