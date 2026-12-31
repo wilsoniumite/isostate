@@ -186,10 +186,11 @@ impl Part for Banks {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         base::timed!("act/banks/move in", self.move_in(look, tray));
+        // First, so that what a house that is gone had minded finds somebody in its town.
+        base::timed!("act/banks/fill places", self.fill_places(look, tray));
         base::timed!("act/banks/follow gone", self.follow_gone(look));
         base::timed!("act/banks/find founders", self.find_founders(look, tray));
         base::timed!("act/banks/become banks", self.become_banks(look, tray));
-        base::timed!("act/banks/fill places", self.fill_places(look, tray));
         base::timed!("act/banks/follow plans", papers::follow_plans(look, &mut self.waiting));
         // Whoever would take over the debtors of a house that is wound up.
         let buyers: Vec<Option<(BankId, PurseId)>> = self.banks.rows().iter().map(|b| if b.door == Door::Shut && b.gone.is_none() { self.buyer_for(look, b) } else { None }).collect();
