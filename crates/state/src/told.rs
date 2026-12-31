@@ -38,7 +38,7 @@ impl Told {
         /// It has to be higher by a half, or lower by a third, and to bring in something at all.
         const FAR: f64 = 1.5;
         const LEAST: f64 = 10.0;
-        let Some(on) = self.on else { *self = Told::first(at, look.day, parts); return };
+        let Some(on) = self.on else { *self = Told { at, on: Some(look.day), parts, ..*self }; return };
         if look.day.years_since(on) < 0.5 || brings.max(self.parts.iter().sum::<f64>()) < LEAST { return; }
         let (up, down) = (at > self.at * FAR && at > 1e-6, at * FAR < self.at);
         if !up && !down { return; }
@@ -71,7 +71,7 @@ impl Told {
             of: vec![town.map_or(Thing::Region, Thing::Town)],
             at: town.and_then(|t| look.board.towns.get(t)).map(|l| l.middle),
             said,
-            because: Some(Said::new("state.because.too_full").with(Arg::Coin(Coin::from_f64(lays_out)))),
+            because: Some(if Coin::from_f64(lays_out).is_some() { Said::new("state.because.too_full").with(Arg::Coin(Coin::from_f64(lays_out))) } else { Said::new("state.because.spends_nothing") }),
             weight: if town.is_some() { 0.4 } else { 2.0 },
         });
     }

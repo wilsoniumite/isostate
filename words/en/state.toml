@@ -121,6 +121,7 @@
 "state.because.saves_long" = "Out of its rate the town would have saved for it for {0}"
 "state.gives_back" = "The government pays {0} a year back to its people, the same to each"
 "state.gives_back.town" = "{1} pays {0} a year back to its people, the same to each"
+"state.because.spends_nothing" = "It asks for no tax, and has nothing to spend yet"
 "state.because.too_full" = "It asks for no tax, and has more than the {0} that it spends in a year"
 "state.drops" = "The government gives up its plan: {1}"
 "state.drops.town" = "{0} gives up its plan: {1}"
