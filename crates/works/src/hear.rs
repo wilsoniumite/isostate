@@ -18,7 +18,6 @@ use rayon::prelude::*;
 
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/answers", answers(all, look, done, tray));
-    base::timed!("hear/works/unused", unused(all, look));
     base::timed!("hear/works/trades", trades(all, look, done, tray));
     errands(all, done);
     base::timed!("hear/works/paid", paid(all, look, done, tray));
@@ -156,14 +155,6 @@ fn first_time(all: &mut Works, id: WorksId, good: GoodId, look: &Look, tray: &mu
 
 // ---------------------------------------------------------------- the markets
 
-/// Services and current that were bought for a week are over when those for the next come in, whether anybody had a use for them or not. A pit has taken what its run of today wants (`answers`).
-fn unused(all: &mut Works, look: &Look) {
-    let today = look.day.of_week() as u8;
-    all.works.rows_mut().par_iter_mut().filter(|w| w.state != WorksState::Gone).for_each(|w| {
-        for s in w.shelves.iter_mut().filter(|s| s.weekday == today && s.drawn > 0.0 && fleeting(&look.facts.goods[s.good])) { s.drawn = 0.0; }
-    });
-}
-
 fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for t in &done.trades {
         if let Party::Works(id) = t.seller
@@ -204,7 +195,7 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                 }
                 let g = &look.facts.goods[good];
                 if fleeting(g) {
-                    // An hour's service is used as it is given.
+                    // Current and hours of service lie in no store. His plants use them as they run, and what none of them used he does not buy again, as by a meter.
                     shelf.drawn += amount;
                 } else if quick(g) && shelf.need > 0.0
                     && let Some(store) = w.store
