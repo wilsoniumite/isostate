@@ -6,6 +6,7 @@ use crate::Towns;
 use crate::given::*;
 use crate::ground;
 use crate::homes::{self, Home, Sky};
+use crate::life::take_out;
 use crate::markets;
 use crate::memory::*;
 use crate::today::Today;
@@ -257,6 +258,11 @@ impl Towns {
         tray.join(r.tray);
         for (s, v) in &r.saves {
             if let Some(a) = self.streets.get_mut(*s).and_then(|a| a.as_mut()) { a.saves = *v; }
+        }
+        // What has grown over is no street of the town any more, and no lane of its village: one that has neither lanes nor people is given up (`villages::turn`).
+        for s in &r.gone {
+            let village = self.streets.get(*s).and_then(|a| a.as_ref()).and_then(|a| a.village).and_then(|v| self.villages.get_mut(v));
+            if let Some(v) = village { take_out(&mut v.streets, s); }
         }
         let Some(t) = self.towns.get_mut(id) else { return };
         t.streets.retain(|s| !r.gone.contains(s));
