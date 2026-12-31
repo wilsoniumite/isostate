@@ -1490,8 +1490,21 @@ fn hands_for_all() -> Result<String, String> {
     if !undrawn.is_empty() { return Err(format!("{} small pictures are missing or broken:\n{}", undrawn.len(), undrawn[..undrawn.len().min(12)].join("\n"))); }
     let count = super::who::count(&facts);
     if count.nobody() > 0 { return Err(format!("{} recipes belong to nobody; iso-run matter --who names them", count.nobody())); }
+    if let Some(wrong) = kit_is_worn(&facts) { return Err(wrong); }
     let unused = super::never::unused(&facts);
     Ok(format!("{} recipes{}", facts.recipes.len(), if unused.is_empty() { String::new() } else { format!("; nothing uses {}", unused.join(", ")) }))
+}
+
+/// Whoever forges, digs or builds uses up what he has in his hands, and the first tool of all is made without one, of what is gathered without one: or else a land that has
+/// lost its last could never have any again.
+fn kit_is_worn(facts: &facts::Catalogue) -> Option<String> {
+    let Some(kit) = facts.find.kit else { return Some("nobody has written what people have in their hands".to_string()) };
+    let bare = |r: &facts::Recipe| !r.wears.iter().any(|w| facts.is_kit(w.0));
+    let gathered = |g: GoodId| facts.find.made_by[g].is_empty() || facts.find.made_by[g].iter().any(|r| { let r = &facts.recipes[*r]; r.at_home && r.takes.is_empty() && bare(r) });
+    if !facts.find.made_by[kit].iter().any(|r| { let r = &facts.recipes[*r]; r.at_home && r.knows.is_empty() && bare(r) && r.takes.iter().all(|t| gathered(t.0)) }) { return Some("no tool can be made without a tool".to_string()); }
+    let digs = facts.recipes.rows().iter().filter(|r| r.digs.is_some_and(|o| !facts.ores[o].is_old()) && r.hours.iter().map(|h| h.hours).sum::<f64>() > 0.0);
+    let (all, without) = digs.fold((0, 0), |n, r| (n.0 + 1, n.1 + usize::from(bare(r))));
+    (without * 10 > all).then(|| format!("{without} of {all} ways of digging wear no pick"))
 }
 
 /// How long food keeps is worked out, and so is how it is made to (`matter::keeping`): a slip there shows as food that keeps for ever or not at all, or as a good that nobody can make.
