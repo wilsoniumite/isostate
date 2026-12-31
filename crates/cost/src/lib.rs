@@ -400,12 +400,17 @@ pub struct RunCost {
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None))
+    with(look, ask.town, |t| run::run(t, ask, None, false))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel), false))
+}
+/// The same in a house whose crew is hired apart, whatever is done in it and however little: a school has its caretaker, and a run is
+/// what teachers do there. Whoever oversees them all is in it, as far as nobody of the crew does that.
+pub fn run_in_house(look: &Look, ask: &RunAsk) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, None, true))
 }
 /// Pounds a year for those who mind a plant whatever it makes, and however little.
 pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {

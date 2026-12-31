@@ -115,6 +115,7 @@ fn asks_in_vain(look: &Look, hall: &Hall, p: &Place) -> Vec<GoodId> {
     c.goods.iter().filter(|(g, m)| *m > 0.0 && !p.without.contains(g) && cost::needed(look.facts, now, *g) && lies(*g) < m * 0.02).map(|g| g.0).collect()
 }
 
+/// One run of what is done in a public house. Whoever minds the house is not in it ([`crew`]).
 pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> { run_without(look, town, recipe, &[]) }
 
 fn run_without(look: &Look, town: TownId, recipe: RecipeId, without: &[GoodId]) -> Option<cost::RunCost> {
@@ -131,7 +132,7 @@ fn run_without(look: &Look, town: TownId, recipe: RecipeId, without: &[GoodId]) 
         has: &[],
         lacks: without,
     };
-    cost::run(look, &ask)
+    cost::run_in_house(look, &ask)
 }
 
 /// Of the water that the works of a town could lift, the part that there is: all works drink of one river.
@@ -210,7 +211,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
         // Where the only fuel to be had costs more than all who work there, children keep their coats on. One town paid 340,000
         // pounds a year for the lessons of a thousand when somebody asked 1,289 for a tonne of coal.
-        let paid: f64 = run.hands.iter().map(|(t, h)| h * runs * 12.0 * hall::usual_wage(look, town, *t)).sum();
+        let paid: f64 = hands.iter().map(|(t, h)| h * days * hall::usual_wage(look, town, *t)).sum();
         let too_dear = |g: GoodId, a: f64| r.heat_mj > 0.0 && r.heat_c < 100.0 && !takes_itself(r, g) && a * runs * 12.0 * hall::price(look, town, g).unwrap_or(0.0) > paid;
         for (g, a) in run.takes.iter().filter(|(g, a)| !too_dear(*g, *a)) { add(&mut goods, *g, a * runs); }
         if sells && runs > 0.0 {
