@@ -195,13 +195,13 @@ const GRATE_PART: usize = usize::MAX;
 /// baker with cold ovens and coal at his door, in a country that had run out of the gas he was built for.
 fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mut Tray) {
     let line = &w.lines[n];
-    let (Some(was), Some(store)) = (line.fuel, w.store) else { return };
+    let Some(was) = line.fuel.filter(|_| w.store.is_some()) else { return };
     // Not while the last one is still being built: its hands had half their work or less for want of the old fuel, and nobody has had the time to fetch any of the
     // new. A bath house of 1950 laid seven grates in four months, one in a week, and had not once been to market for what they burned.
     if w.mends.iter().any(|m| m.line == n && m.part == GRATE_PART) { return; }
     let Some(k) = w.shelf(was) else { return };
     let vain = w.shelves[k].vain;
-    let there = look.books.has(store, was).to_f64() + w.shelves[k].drawn;
+    let there = w.lies(k, look) + w.shelves[k].in_vat();
     // None of it for some weeks, or so little that the works has done half of its work or less.
     let starved = vain as f64 >= look.given(&GRATE_WEEKS) || line.fed < 0.5;
     if !starved || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
@@ -314,7 +314,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         if only_drives(look, line.recipe, *good) {
             // Further down, when it is known for how much there is everything else.
         } else if needed(look, line.recipe, *good) {
-            let at_hand = shelf.drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+            let at_hand = shelf.in_vat() + w.lies(k, look);
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
             if at_hand < amount * runs {
                 runs = (at_hand / amount).max(0.0);
@@ -340,7 +340,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     for (good, amount) in &line.sum.takes {
         if *amount <= 0.0 || amount * runs * (ONE as f64) < 1.0 || !only_drives(look, line.recipe, *good) { continue; }
         let Some(k) = w.shelf(*good) else { continue };
-        let there = w.shelves[k].drawn + look.books.has(store, *good).to_f64() * if fleeting(&facts.goods[*good]) { 0.0 } else { 1.0 };
+        let there = w.shelves[k].in_vat() + w.lies(k, look);
         let short = 1.0 - there / (amount * runs);
         if short <= 0.0 { continue; }
         by_hands += by_hand(look, w.town, line, *good, short);
@@ -410,13 +410,13 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
         let (good, amount) = w.lines[n].sum.takes[t];
         let Some(k) = w.shelf(good) else { continue };
         let wants = amount * runs;
-        let has = look.books.has(store, good).to_f64();
+        let has = w.lies(k, look);
         let hard = needed(look, w.lines[n].recipe, good);
         let drives = only_drives(look, w.lines[n].recipe, good);
         let shelf = &mut w.shelves[k];
-        // What was drawn on the day it was bought has left the store already.
-        let from_vat = wants.min(shelf.drawn);
-        shelf.drawn = if fleeting(&facts.goods[good]) { 0.0 } else { shelf.drawn - from_vat };
+        // What was drawn on the day it was bought has left the store already. The rest of it is there for the next plant, current as well as milk.
+        let from_vat = wants.min(shelf.in_vat());
+        shelf.drawn -= from_vat;
         let rest = wants - from_vat;
         if from_vat > 0.0 { vat.push((good, Amount::from_f64(from_vat))); }
         let take = if drives {
@@ -433,7 +433,10 @@ pub fn start(id: WorksId, w: &mut Workplace, n: usize, runs: f64, why: Why, look
             now
         };
         let take = Amount::from_f64(take);
-        if take.is_some() { takes.push((good, take)); }
+        if take.is_some() {
+            shelf.asks_for(take.to_f64());
+            takes.push((good, take));
+        }
     }
     let rest = if recipe.days >= 7.0 { books::Rest::InHand } else if vat.is_empty() { books::Rest::Usual } else { books::Rest::OutOf(vat) };
     let gives = if recipe.days >= 7.0 { Vec::new() } else { times(&recipe.makes, runs) };

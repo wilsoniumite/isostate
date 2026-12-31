@@ -253,8 +253,8 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, lies: f64, own: f64, once: f64,
     let later = expects_in_a_year(look, &w.mind, w.town, good).unwrap_or(usual);
     // For the week that comes, and beyond that at each of four prices beside what it will cost later.
     let (now, store) = if fleeting(&facts.goods[good]) {
-        // It has to serve for the one week that comes.
-        ((need * (1.0 + look.given(&SPARE)) - shelf.drawn).max(0.0), [0.0; 4])
+        // It has to serve for the one week that comes, and nothing of the last one is left by then.
+        (need * (1.0 + look.given(&SPARE)), [0.0; 4])
     } else {
         let keeps = !quick(&facts.goods[good]);
         let how = stands(w, s, later, look);

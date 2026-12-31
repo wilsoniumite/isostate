@@ -18,6 +18,7 @@ use rayon::prelude::*;
 
 pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     base::timed!("hear/works/answers", answers(all, look, done, tray));
+    base::timed!("hear/works/unused", unused(all, look));
     base::timed!("hear/works/trades", trades(all, look, done, tray));
     errands(all, done);
     base::timed!("hear/works/paid", paid(all, look, done, tray));
@@ -57,13 +58,14 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
             (Party::Firm(id), BookDone::Opened(purse, _)) if kind == tag::OPEN => {
                 if let Some(f) = all.firms.get_mut(id) { f.purse = Some(*purse); }
             }
-            (Party::Works(id), BookDone::Refused) if kind == tag::FIT => {
-                if let Some(l) = all.works.get_mut(id).and_then(|w| w.lines.get_mut(n)) { l.fitting = None; }
-            }
-            (Party::Works(id), BookDone::Ran(share)) => {
+            (Party::Works(id), BookDone::Ran(_) | BookDone::Refused) => {
                 let Some(w) = all.works.get_mut(id) else { continue };
+                // Of what the books refuse nothing was done.
+                let share = &if let BookDone::Ran(share) = what { *share } else { 0.0 };
                 match kind {
                     tag::RUN => {
+                        // All that was asked for today is out of the store.
+                        for s in &mut w.shelves { s.is_out(1.0); }
                         let Some(line) = w.lines.get(n) else { continue };
                         let runs = line.asked * share;
                         let good = line.main(look.facts);
@@ -83,10 +85,7 @@ fn answers(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     }
                     tag::FIT => machine::stands(id, w, n, *share, look, tray),
                     tag::DRAW => {
-                        if let Some(s) = w.shelves.get_mut(n) {
-                            s.drawn += s.drawing * share;
-                            s.drawing = 0.0;
-                        }
+                        if let Some(s) = w.shelves.get_mut(n) { s.is_out(*share); }
                     }
                     _ => {}
                 }
@@ -156,6 +155,14 @@ fn first_time(all: &mut Works, id: WorksId, good: GoodId, look: &Look, tray: &mu
 }
 
 // ---------------------------------------------------------------- the markets
+
+/// Services and current that were bought for a week are over when those for the next come in, whether anybody had a use for them or not. A pit has taken what its run of today wants (`answers`).
+fn unused(all: &mut Works, look: &Look) {
+    let today = look.day.of_week() as u8;
+    all.works.rows_mut().par_iter_mut().filter(|w| w.state != WorksState::Gone).for_each(|w| {
+        for s in w.shelves.iter_mut().filter(|s| s.weekday == today && s.drawn > 0.0 && fleeting(&look.facts.goods[s.good])) { s.drawn = 0.0; }
+    });
+}
 
 fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     for t in &done.trades {
