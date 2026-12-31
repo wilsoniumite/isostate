@@ -532,7 +532,7 @@ pub(super) fn harbour(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             w *= 0.7;
         }
     }
-    if b.detail == Detail::Near { people::about(b, site.gate.toward(site.edge.middle(), 0.4), 2.0, 9.0, (tonnes / 40.0).clamp(2.0, 9.0) as usize, PersonState::Carrying, site.key, Some(level), of); }
+    if b.detail == Detail::Near && rising.is_none() { people::about(b, site.gate.toward(site.edge.middle(), 0.4), 2.0, 9.0, (tonnes / 40.0).clamp(2.0, 9.0) as usize, PersonState::Carrying, site.key, Some(level), of); }
 }
 
 /// Ships alongside, as many as a harbour with so much trade has in it, and no longer than

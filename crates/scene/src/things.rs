@@ -121,6 +121,8 @@ pub(crate) fn put_up(bench: &mut Bench) {
 /// Whatever stands on a piece of ground with an outline of its own.
 fn yard(b: &mut Bench, here: &Here, id: SiteId) {
     let site = &here.sight.land.sites[id];
+    // Ground that is only staked lies there as it did. No wall runs round it yet, and no pit is begun.
+    if here.rise(id).is_some_and(|r| r.is_paper()) { return; }
     match here.looks(id) {
         SiteUse::Works => works::put(b, here, id, site),
         SiteUse::Mine | SiteUse::Pit | SiteUse::Tip => mines::put(b, here, id, site),

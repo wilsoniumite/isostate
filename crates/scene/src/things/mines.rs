@@ -466,7 +466,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         let shed = PlantPart { what: PlantWhat::Workshop, decade: decade(m.year), wide: 60, deep: 45, tall: 35, wall: Ink::DarkTimber, state: m.state };
         if let Some(o) = yard.take(6.0 * LARGE, 4.5 * LARGE, [whole.u0 * 0.3, whole.v0 + 10.0], 1.0) {
             let [u, v] = o.middle();
-            Item::new(PieceWhat::Plant(shed), yard.frame.spot(u, v), yard.frame.angle - QUARTER, m.of).level(level).put(b);
+            Item::new(PieceWhat::Plant(shed), yard.frame.spot(u, v), yard.frame.angle - QUARTER, m.of).level(level).risen(done as f32).put(b);
         }
         tips(b, here, &mut yard, site, m);
         if let Some(id) = m.works.and_then(|w| w.site) { out_of_the_gate(b, here, id, site, &mut yard, m); }

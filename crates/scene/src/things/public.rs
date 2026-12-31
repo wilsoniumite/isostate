@@ -278,6 +278,8 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     let of = Thing::Site(id);
     let middle = site.edge.middle();
     let n = site.edge.0.len();
+    let rising = here.rise(id);
+    let done = rising.map_or(1.0, |r| r.done);
     b.taken.push((site.edge.clone(), GroundInk::Grass));
     let paths = 4.min(n);
     let mut paths: Vec<[Spot; 3]> = (0..paths).map(|i| {
@@ -296,7 +298,7 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         if let Some((rest, p)) = (0..paths.len()).map(without).find_map(|rest| play::room(here, site, &|at| open(&rest, at)).filter(|p| p.is_a_clubs()).map(|p| (rest, p))) { (paths, pitch) = (rest, Some(p)); }
     }
     let lawn = |at: Spot| open(&paths, at);
-    if let Some(p) = &pitch { play::put(b, here, p, site.key, of); }
+    if let Some(p) = pitch.as_ref().filter(|_| rising.is_none()) { play::put(b, here, p, site.key, of); }
     // Planted in clumps and along its edge, with lawns between. From afar they are fewer and larger,
     // and the last thing of a park that is seen.
     let larger = match b.size { 0..=2 => 1.0, 3 => 1.5, 4 => 2.4, 5 => 4.0, _ => 6.5 };
@@ -305,7 +307,8 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
     {
         let around = site.edge.bounds();
         let many = ((site.edge.area_m2() * b.moved.map_or(1.0, |m| m.apart * m.apart) / (260.0 * larger * larger)) as i64).clamp(3, 700);
-        for i in 0..many {
+        // One after the other, as the work goes on.
+        for i in 0..(many as f32 * done) as i64 {
             let own = luck(site.key, "a tree in a park").nth(i);
             let at = Spot::new(around.lo.x + ((around.hi.x - around.lo.x) as f64 * own.why("east").unit()) as i32, around.lo.y + ((around.hi.y - around.lo.y) as f64 * own.why("north").unit()) as i32);
             let edge = (0..n).map(|k| super::around::off_stretch(site.edge.0[k], site.edge.0[(k + 1) % n], at)).fold(f64::INFINITY, f64::min);
@@ -317,14 +320,14 @@ pub(super) fn park(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
         }
     }
     for p in &paths { b.taken.push((Line(p.to_vec()).strip(3.6), GroundInk::Gravel)); }
-    if let Some(p) = pitch.as_ref().filter(|_| b.detail != Detail::Far) { play::pavilion(b, here, site, p, &lawn, of); }
+    if let Some(p) = pitch.as_ref().filter(|_| b.detail != Detail::Far && rising.is_none()) { play::pavilion(b, here, site, p, &lawn, of); }
     let round = 9.0f64.min(site.edge.area_m2().sqrt() / 5.0);
     b.taken.push((Ring((0..8).map(|i| middle.step(maths::TAU * i as f64 / 8.0, round)).collect()), GroundInk::Gravel));
     let built = year_of(here, id, site);
     let what = if (1840..1930).contains(&built) { Public::Bandstand } else { Public::Fountain };
     let fit = (round * 1.6 / takes(b, &PieceWhat::Public(what.clone()))[0]).min(1.0);
-    Item::new(PieceWhat::Public(what), middle, toward(middle, site.gate), of).scaled(fit).put(b);
-    if b.detail == Detail::Near { people::about(b, middle, round * 0.7, round * 1.5, (site.edge.area_m2() / 2500.0).clamp(1.0, 8.0) as usize, PersonState::Walking, site.key, None, of); }
+    Item::new(PieceWhat::Public(what), middle, toward(middle, site.gate), of).scaled(fit).risen(done).put(b);
+    if b.detail == Detail::Near && rising.is_none() { people::about(b, middle, round * 0.7, round * 1.5, (site.edge.area_m2() / 2500.0).clamp(1.0, 8.0) as usize, PersonState::Walking, site.key, None, of); }
 }
 
 /// A dam across its valley, from bank to bank.

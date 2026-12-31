@@ -198,6 +198,8 @@ pub(super) struct Rise { pub done: f32, pub scaffold: bool }
 
 impl Rise {
     pub fn of(p: &ProjectLine) -> Rise { Rise { done: seen::done(p.share_done), scaffold: matches!(p.state, ProjectState::Rising | ProjectState::Stopped) } }
+    /// Nothing of it stands, and nobody is at it.
+    pub fn is_paper(&self) -> bool { self.done <= 0.0 && !self.scaffold }
 }
 
 impl<'a> Here<'a> {
