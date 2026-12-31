@@ -296,8 +296,9 @@ fn head() -> String { format!("year,{},dearest_good\n", LIST.iter().map(|v| v.ke
 pub fn sheet(years: &[Year]) -> String { head() + &years.iter().map(Year::line).collect::<String>() }
 
 /// One year more of a history behind those that are there. What it had lived of that year and later is no more; the years of another history stay, since it can be
-/// taken up again where it was left.
-pub fn put(path: &Path, history: HistoryId, year: &Year) -> io::Result<()> {
+/// taken up again where it was left. `own` is the first year of this one that it did not share with another: what stands there before that under its number was lived by
+/// one that the player has dropped, whose number was given again.
+pub fn put(path: &Path, history: HistoryId, own: i32, year: &Year) -> io::Result<()> {
     let there = std::fs::read_to_string(path).unwrap_or_default();
     let mut text = format!("history,{}", head());
     // Another version may have had other columns, and those of today are not theirs.
@@ -305,7 +306,7 @@ pub fn put(path: &Path, history: HistoryId, year: &Year) -> io::Result<()> {
         let is_no_more = |l: &str| {
             let mut cells = l.split(',').map(|n| n.parse::<i64>().ok());
             let (of, y) = (cells.next().flatten(), cells.next().flatten());
-            of.zip(y).is_none_or(|(of, y)| of == i64::from(history.0) && y >= i64::from(year.year))
+            of.zip(y).is_none_or(|(of, y)| of == i64::from(history.0) && !(i64::from(own)..i64::from(year.year)).contains(&y))
         };
         for l in rows.lines().filter(|l| !is_no_more(l)) { text.extend([l, "\n"]); }
     }
@@ -404,18 +405,23 @@ mod tests {
     fn each_history_keeps_its_lines() {
         let path = std::env::temp_dir().join(format!("isostate counts of {}.csv", std::process::id()));
         let _ = std::fs::remove_file(&path);
-        let write = |history: u32, year: i32| {
+        let write = |history: u32, own: i32, year: i32| {
             // People and seconds, so that they are read back.
             let values = LIST.iter().map(|v| Some(if v.key == "all_people" { f64::from(history * 10_000 + year as u32) } else { 1.0 })).collect();
-            put(&path, HistoryId(history), &Year { year, values, dearest: "tea".to_string() }).unwrap();
+            put(&path, HistoryId(history), own, &Year { year, values, dearest: "tea".to_string() }).unwrap();
         };
-        for year in 1750..1755 { write(0, year); }
-        for year in 1752..1754 { write(1, year); }
-        write(0, 1755);
+        let there = || days(&path).into_iter().map(|d| (d.0, d.1)).collect::<Vec<(i32, f64)>>();
+        for year in 1750..1755 { write(0, i32::MIN, year); }
+        for year in 1752..1754 { write(1, 1752, year); }
+        write(0, i32::MIN, 1755);
         // And one that is lived again itself loses what it had lived of these years.
-        write(1, 1753);
-        let there: Vec<(i32, f64)> = days(&path).into_iter().map(|d| (d.0, d.1)).collect();
+        write(1, 1752, 1753);
+        let first = there();
+        // It is dropped, and the next one that parts has its number.
+        write(1, 1754, 1754);
+        let then = there();
         let _ = std::fs::remove_file(&path);
-        assert_eq!(there, [(1750, 1750.0), (1751, 1751.0), (1752, 1752.0), (1753, 1753.0), (1754, 1754.0), (1752, 11752.0), (1755, 1755.0), (1753, 11753.0)]);
+        assert_eq!(first, [(1750, 1750.0), (1751, 1751.0), (1752, 1752.0), (1753, 1753.0), (1754, 1754.0), (1752, 11752.0), (1755, 1755.0), (1753, 11753.0)]);
+        assert_eq!(then, [(1750, 1750.0), (1751, 1751.0), (1752, 1752.0), (1753, 1753.0), (1754, 1754.0), (1755, 1755.0), (1754, 11754.0)]);
     }
 }
