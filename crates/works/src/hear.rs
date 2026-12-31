@@ -225,11 +225,12 @@ fn trades(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
                     w.posts[p].vain = 0;
                 }
                 // The gate was shut on the morning of the day on which they were hired. They stood in its pay until it next sat down with its books, for up to 38 days.
-                if w.is_cold() && w.stands() { market_day::let_all_go(id, w, tray); }
+                if w.is_cold() { market_day::let_all_go(id, w, tray); }
             }
             // For a promise of others that he passed on he owes nothing.
             Ware::Loan(_) => w.loans.extend(t.deal.filter(|d| matches!(look.books.deal(*d).terms, Terms::Loan { .. }))),
-            Ware::Room(_) => w.leases.extend(t.deal),
+            // Of rooms that a row hired on the day on which it ended the books see to what was agreed (`world::over`).
+            Ware::Room(_) => if !w.is_gone() { w.leases.extend(t.deal) },
             Ware::Ground(_) => {}
         }
     }
@@ -380,7 +381,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let facts = look.facts;
     let at = w.coming.iter().position(|c| c.project == Some(project)).or_else(|| w.coming.iter().position(|c| c.recipe == recipe));
     let change = at.is_some_and(|n| w.coming.remove(n).change);
-    if w.is_gone() { return; }
+    if w.is_gone() || w.has_homes() { return; }
     w.nothing_more_comes(look.day);
     if let Some(site) = site {
         if !w.has_ground() {

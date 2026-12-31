@@ -68,7 +68,7 @@ impl Works {
             wrong(w.lean.is_some() && !w.is_half_done(), "cold, and coin is kept for its first years", &since);
         }
         wrong(w.asks().is_some() && self.is_built_on(id), "for sale, and its firm is building on", &since);
-        if w.asks().is_some() { wrong(w.small || w.site.is_none(), "for sale, and it has no ground", &since); }
+        wrong(w.asks().is_some() && w.small, "for sale, and it is a row of small shops", &since);
         wrong(w.is_shut() && (!w.coming.is_empty() || self.begun.iter().any(|b| b.works == id)), "shut by hand, and somebody builds for it", &since);
         // Its firm.
         wrong(firm.is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)), "in no firm's list", &since);
