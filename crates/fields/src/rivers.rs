@@ -284,13 +284,7 @@ impl Fields {
             let (was, now) = (under(p, area, was), under(p, area, now));
             let new = ((now - was) / (1.0 - was).max(0.01)).clamp(0.0, 1.0);
             if new <= 0.0 { continue; }
-            let mut bare = 0.0;
-            for s in self.slots[i].iter_mut().filter(|s| !s.is_free()) {
-                let stood = s.stands;
-                s.stands *= 1.0 - new * drowns;
-                s.todo = s.todo.min(s.ha);
-                bare += stood - s.stands;
-            }
+            let bare: f32 = self.slots[i].iter_mut().filter(|s| !s.is_free()).map(|s| drowned(s, new * drowns)).sum();
             for h in &mut self.lives[i].herds { h.heads *= 1.0 - new * beasts; }
             // Mud, as on the Nile: some of what was washed off the hills above.
             for food in &mut self.soils[i].food { *food += silt * new; }
@@ -320,6 +314,15 @@ impl Fields {
     }
 }
 
+/// So large a part of what stands on a field drowns. Tells how many hectares that is: of a ripe one what is reaped already lies in the rick, and of the rest so much less will be.
+fn drowned(s: &mut Slot, part: f32) -> f32 {
+    let ripe = s.stage == Stage::Ripe;
+    let stood = if ripe { s.todo } else { s.stands };
+    s.stands *= 1.0 - part;
+    if ripe { s.todo *= 1.0 - part; }
+    stood * part
+}
+
 /// What the lakes above let down to each stretch in summer, as it stands on the board.
 pub fn let_down(f: &mut Fields, look: &Look) {
     f.lay.kept_m3_s.clear();
@@ -346,4 +349,18 @@ pub fn thirst(f: &Fields, givens: &Givens) -> Vec<board::ThirstLine> {
     }
     let litres = givens.get(&WATER_L_S_HA) as f32 / 1000.0;
     by.into_iter().map(|(reach, (ha, a_year))| board::ThirstLine { reach, ha, a_year, m3_s: ha * litres }).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A flood over a field that is being reaped takes of what still stands there, and leaves what is to be sown elsewhere alone.
+    #[test]
+    fn ripe_corn_drowns() {
+        let mut ripe = Slot { stage: Stage::Ripe, ha: 10.0, stands: 10.0, todo: 4.0, ..Slot::default() };
+        assert_eq!((drowned(&mut ripe, 0.5), ripe.todo), (2.0, 2.0));
+        let mut sown = Slot { stage: Stage::Sowing, ha: 10.0, stands: 6.0, todo: 4.0, ..Slot::default() };
+        assert_eq!((drowned(&mut sown, 0.5), sown.stands, sown.todo), (3.0, 3.0, 4.0));
+    }
 }
