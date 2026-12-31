@@ -472,11 +472,14 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             ..old
         };
         if let Some(river) = f.led.get(&(i as u32)).copied() { f.led.insert(k as u32, river); }
+        if let Some((ha, a_year)) = f.thirst.get(&(i as u32)).copied() { f.thirst.insert(k as u32, (ha * part, a_year * part)); }
         f.due[k] = next_turn(look, t.key, 365, "farm year");
         // The halves were unlike, so the book may have each of them otherwise.
         in_line(f, look, k);
     }
     crate::breaks::split(f, i, &parts);
+    f.led.remove(&(i as u32));
+    f.thirst.remove(&(i as u32));
     f.farms[i].gone = true;
     f.ground[i] = [0.0; COVERS];
     f.slots[i] = [Slot::default(); SLOTS];
