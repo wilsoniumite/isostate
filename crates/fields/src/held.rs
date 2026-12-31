@@ -402,14 +402,15 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             if d.calves[h] > 0.0 {
                 let tonnes: f32 = herd.calf.iter().map(|(k, n)| n * look.facts.goods[lay.goods[*k as usize]].weight_t as f32).sum();
                 work(&mut s, BEASTS, d.calves[h] * tonnes * DEAD_WEIGHT as f32 * look.given(&KILL_HOURS) as f32, 0.0);
-                for (k, n) in &herd.calf { from[1][*k as usize] += d.calves[h] * n; }
+                for (k, n) in &herd.calf { from[1][*k as usize] += d.calves[h] * n * tf.meat[h]; }
             }
         }
         s.pens[h] = (s.pens[h] + d.off[h] - d.placed[h]).max(0.0);
         s.restock[h] = if d.short[h] > 0.0 { s.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (s.pens[h] - d.short[h]).max(0.0) * 0.2;
         s.pens[h] -= sold;
-        let sold = sold + d.sale[h];
+        // Better bred they count for more, as those of the great farm on the same grass do.
+        let sold = (sold + d.sale[h]) * tf.meat[h];
         from[1][herd.good as usize] += sold * tf.on_foot[h];
         let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
         if killed > 0.0 {
@@ -611,7 +612,7 @@ pub(crate) fn week(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &mut
     // The beasts want somebody every day. They are worth what all of them give.
     let (mut worth, mut hours) = (0.0f64, 0.0f64);
     for (h, herd) in lay.herds.iter().enumerate().filter(|(h, _)| s.heads[*h] > 0.0) {
-        let gives: f64 = herd.gives.iter().map(|(k, n)| *n as f64 * tf.gives[h] as f64 * tf.price(*k)).sum::<f64>() + (herd.young * look.given(&YOUNG_LIVE) as f32) as f64 * tf.price(herd.good);
+        let gives: f64 = herd.gives.iter().map(|(k, n)| *n as f64 * tf.gives[h] as f64 * tf.price(*k)).sum::<f64>() + (herd.young * look.given(&YOUNG_LIVE) as f32 * tf.meat[h]) as f64 * tf.price(herd.good);
         worth += gives * s.heads[h] as f64;
         hours += (s.heads[h] * herd.hours) as f64;
     }
