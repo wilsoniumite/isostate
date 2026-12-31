@@ -396,8 +396,10 @@ impl Part for Fields {
         for r in done.received.iter().filter(|r| r.why == Why::Rent) {
             if let (Party::Group(_), Party::Farms(town)) = (r.from, r.to) && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += r.coin.to_f64() as f32; }
         }
+        let mut bought = vec![0.0f64; self.towns.len()];
         for t in &done.trades {
             let Some(Ware::Good(good)) = look.facts.wares.get(t.ware).copied() else { continue };
+            if let Party::Farms(town) = t.buyer && let Some(sum) = bought.get_mut(town.index()) { *sum += t.coin.to_f64(); }
             for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
                 if let Party::Farms(town) = who && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += (sign * t.coin.to_f64()) as f32; }
             }
@@ -406,6 +408,7 @@ impl Part for Fields {
                 tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
+        for (tf, coin) in self.towns.iter_mut().zip(bought).filter(|x| x.0.alive) { sell::buy(look, tf, coin); }
         drop(step);
         let step = base::watch!("hear/fields/hired");
         // What becomes of the leases of each town tonight.

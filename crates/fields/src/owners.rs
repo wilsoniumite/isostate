@@ -142,9 +142,7 @@ impl Notary {
     }
 }
 
-/// Once a month. `bought` is what they send for this week, in pounds ([`TownFarm::sends_for`]): when all that stood in the yards already was counted with it, a town that lacked one horse
-/// kept coin back for the whole team, and its owners and landlords went without.
-pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bought: f64, notary: &mut Notary, out: &mut Tray) {
+pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &mut Notary, out: &mut Tray) {
     let Some(purse) = tf.purse else { return };
     let who = Party::Farms(town);
     let books = look.books;
@@ -167,7 +165,9 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, bought: f6
             _ => {}
         }
     }
-    let outlay = wages + rents / 4.35 + bought.min(wages);
+    // For goods what they have bought, and not what they would like to: by the wants of the week, with all that stood in the yard already, a town that lacked one horse kept coin back for the
+    // whole team, and by what was lacking alone for tractors that nobody had for sale. Its owners and landlords went without.
+    let outlay = wages + (rents + tf.trust.a_month.to_f64()) / 4.35;
     tf.outlay = if tf.outlay <= 0.0 { outlay as f32 } else { tf.outlay + (outlay as f32 - tf.outlay) * 0.3 };
     // What is due for goods that were had on trust is not theirs to share out.
     let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64;

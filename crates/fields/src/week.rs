@@ -161,17 +161,12 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     hire(look, rows, town, tf, work);
     for w in &mut tf.wants { w.day = prices::market_day(look, town, look.facts.ware(facts::Ware::Good(w.good))); }
     tf.wants.sort_by_key(|w| w.good);
-    // What they buy in a usual month is the mean of a year, or of the weeks that there have been: corn is sown in two seasons, and hay runs out in one.
-    let sends_for = tf.sends_for(look, town);
-    let weeks = tf.began.map_or(0.0, |b| (look.day - b) as f64 / 7.0);
-    let (was, now) = (tf.trust.a_month.to_f64(), sends_for * 30.0 / 7.0);
-    tf.trust.a_month = Coin::from_f64(if was <= 0.0 { now } else { was + (now - was) / (weeks + 4.0).min(DAYS as f64 / 7.0) });
     crate::sell::least(look, rows.lay, tf);
     tell(look, rows, town, tf, list, &mut out);
     winter::tell(look, town, tf, &mut out);
     if monthly {
         owners::law_of_commons(look, rows, town, tf, list);
-        owners::month(look, rows.lay, town, tf, sends_for, &mut notary, &mut out);
+        owners::month(look, rows.lay, town, tf, &mut notary, &mut out);
     }
     // Families let ground to the farms in any week, and it is off their own by now: with the paper of the month alone three in four of them had neither ground nor rent.
     notary.write(look, tf, &mut out);

@@ -62,7 +62,15 @@ pub(crate) fn trades(f: &Fields, look: &Look, opening: &board::Opening, tray: &m
     }
 }
 
-/// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they buy in a usual month (which `week` keeps on the same line). They let the
+/// What the farms of a town buy in a usual month is what they have bought: `coin` today, and the mean of the last year or, where it is not so long since the country was laid out or the town
+/// founded, of the days that there have been and a month. Corn is sown in two seasons and hay runs out in one, so a month by itself says little.
+pub(crate) fn buy(look: &Look, tf: &mut TownFarm, coin: f64) {
+    let since = tf.began.unwrap_or(look.day).max(look.board.hearing.began()).min(look.day);
+    let was = tf.trust.a_month.to_f64();
+    tf.trust.a_month = Coin::from_f64(was + (coin * 30.0 - was) / f64::from((look.day - since + 30).min(calendar::DAYS_IN_YEAR)));
+}
+
+/// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they have bought in a usual month ([`buy`]). They let the
 /// tanner have hides and the clothier wool as others do, as long as their own hands and landlords are paid.
 pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
     let Some(purse) = tf.purse else { return };

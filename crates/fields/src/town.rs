@@ -438,13 +438,6 @@ impl TownFarm {
             ..TownFarm::new(key, lay)
         }
     }
-    /// Pounds that they lay out for goods this week, if they get all that they send for: of each what lacks until the barn holds so much ([`Want::amount`]), at what it goes for and for
-    /// no more than they would give.
-    pub fn sends_for(&self, look: &Look, town: TownId) -> f64 {
-        let Some(store) = self.store else { return 0.0 };
-        let goes_for = |good: GoodId| crate::prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).and_then(|l| l.went_for()).map_or(f64::INFINITY, Price::to_f64);
-        self.wants.iter().map(|w| (w.amount as f64 - look.books.has(store, w.good).to_f64()).max(0.0) * goes_for(w.good).min(w.worth as f64)).sum()
-    }
     /// Of what the farms bring in of a good, the share that is eaten, burnt or worked up in the
     /// country itself and not carted to town and back.
     pub fn stays(&self, good: usize) -> f64 {
