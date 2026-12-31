@@ -71,7 +71,8 @@ impl House {
         crate::stores::paid_for(look, &mut self.broke, (whole - bound).max(0.0), a_week);
         let needs: f64 = a_week * weeks + bound;
         let stock = self.stock(look);
-        let (owes, paid_back) = self.debts(look, left - keeps, out);
+        // He pays back what the whole house can spare. By what was over at home alone he asked the bank in the same week for the coin that a desk was short of.
+        let (owes, paid_back) = self.debts(look, (left - keeps).min(whole - needs), out);
         // What goes to the lender is no longer his, and no owner gets it a second time.
         left -= paid_back;
         whole -= paid_back;
