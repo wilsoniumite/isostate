@@ -163,7 +163,6 @@ kind = "water"
 size_is = "one metre of hole"
 parts = [
   { key = "casing", goods = { pipes = 0.012 }, instead = { pipes = { takes = { wooden_pipes = 0.012 }, years = 20 } }, grows = "volume", years = 40 },
-  { key = "tools worn out", goods = { tools = 0.0025 }, grows = "volume", years = 0.5 },
 ]
 hours = { hauling = 5, tending = 7, judging = 0.6 }
 craft = "miner"
@@ -182,7 +181,7 @@ kind = "public"
 size_is = "one well, ten metres deep"
 parts = [
   { key = "lining", asks = { wall_cellar = 35 }, grows = "volume", years = 150 },
-  { key = "windlass and rope", goods = { timber = 0.4, rope = 0.012, tools = 0.005 }, grows = "volume", years = 12 },
+  { key = "windlass and rope", goods = { timber = 0.4, rope = 0.012 }, grows = "volume", years = 12 },
 ]
 hours = { hauling = 260, tending = 40 }
 craft = "mason"

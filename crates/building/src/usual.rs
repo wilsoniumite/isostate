@@ -40,6 +40,8 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 for (g, n) in one.goods { put(&mut out.goods, g, ByYear::of(n)); }
                 for (t, h) in one.hours { put(&mut out.hours, t, ByYear::of(h)); }
             }
+            let hours: Vec<(TradeId, f64)> = out.hours.iter().map(|(t, h)| (*t, h.0)).collect();
+            if let Some((g, n)) = all.kit_worn(&hours) { put(&mut out.goods, g, ByYear::of(n)); }
             out
         })
         .collect()

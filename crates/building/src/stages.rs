@@ -10,6 +10,7 @@
 
 use crate::bill::{self, Stage, UNIT, put};
 use crate::buying::{Need, WEEKS_AHEAD};
+use crate::in_hand;
 use base::*;
 use board::Look;
 use facts::Ware;
@@ -147,7 +148,8 @@ impl Stages {
                 }
             }
             sold.sort_unstable();
-            Days { hired, sells: sold.iter().fold(0, |days, s: &Sold| days | 1 << s.day), sold }
+            let kit = look.facts.find.kit.filter(|_| hired != 0).map_or(0, |kit| 1 << look.market_day(town, look.facts.ware(Ware::Good(kit))));
+            Days { hired, sells: sold.iter().fold(kit, |days, s: &Sold| days | 1 << s.day), sold }
         })
     }
 
@@ -174,10 +176,16 @@ impl Stages {
             for (soon, weeks) in WEEKS_AHEAD.into_iter().enumerate() {
                 for (stage, share) in shares.iter_mut().zip(self.shares(vec![weeks; self.places()])) { stage[soon] = share; }
             }
+            // What the hands use up of spades and trowels goes by the hours of the same weeks.
+            let hours = WEEKS_AHEAD.map(|weeks| self.hours_soon(vec![weeks; self.places()]));
+            let kit = in_hand::needs(look, hours.each_ref().map(Vec::as_slice)).map(|n| (look.market_day(town, look.facts.ware(Ware::Good(n.good))) as u8, n));
             let (mut all, mut from) = (Vec::new(), [0; 8]);
             for day in 0..7 {
                 let at = |day: u8| sold.partition_point(|s| s.day < day);
-                self.needs_of(&sold[at(day)..at(day + 1)], &shares, &mut all);
+                let mut today = Vec::new();
+                self.needs_of(&sold[at(day)..at(day + 1)], &shares, &mut today);
+                if let Some((_, n)) = kit.filter(|k| k.0 == day) { in_hand::beside(&mut today, n); }
+                all.append(&mut today);
                 from[day as usize + 1] = all.len() as u16;
             }
             Needs { from, all }

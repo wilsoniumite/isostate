@@ -148,7 +148,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
         None => (crate::ground::right_of_way(look, town, &works, Party::Nobody), true),
     };
     let coin = |name: &str| -> f64 {
-        let hours = |s: &crate::bill::Stage| s.hours.iter().map(|(t, h)| prices::wage(look, town, *t) * h).sum::<f64>();
+        let hours = |s: &crate::bill::Stage| s.hours.iter().map(|(t, h)| prices::hour(look, town, *t) * h).sum::<f64>();
         let goods = |s: &crate::bill::Stage| s.goods.iter().chain(&s.wear).map(|(g, n)| prices::good(look, town, *g).unwrap_or(0.0) * n).sum::<f64>();
         drawn.stages.iter().filter(|s| s.name == name).map(|s| hours(s) + goods(s)).sum()
     };

@@ -22,7 +22,7 @@ use crate::buying::{self, Buyer};
 use crate::ground::{Ground, Stake};
 use crate::stages::{Stages, Takes};
 use crate::unforeseen::Unforeseen;
-use crate::{given, prices};
+use crate::{given, in_hand, prices};
 use base::*;
 use board::{Look, Plan, ProjectState, ProjectWhat, Tray};
 use cost::roll::{Goes, Roll};
@@ -271,6 +271,7 @@ impl Project {
         let bought: f64 = takes
             .goods
             .iter()
+            .chain(&look.facts.kit_worn(&takes.hours))
             .map(|(g, n)| {
                 let has = self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64());
                 let short = (n - has).max(0.0);
@@ -298,7 +299,8 @@ impl Project {
     /// is as long as it is.
     pub fn bill_in_parts(&self, look: &Look) -> BillParts {
         let takes = self.stages.takes_in(f64::MAX);
-        let goods = takes.goods.iter().filter_map(|(g, n)| {
+        let kit = look.facts.kit_worn(&takes.hours);
+        let goods = takes.goods.iter().chain(&kit).filter_map(|(g, n)| {
             let short = (n - self.yard.map_or(0.0, |y| look.books.has(y, *g).to_f64())).max(0.0);
             (short > 0.0).then(|| (*g, short, prices::good(look, self.town, *g).unwrap_or(0.0) * short))
         });
@@ -879,6 +881,8 @@ impl Project {
         self.pays_off(look, tray);
         let shift = look.given(&given::MAKESHIFT);
         let mut hours = self.rested.clone();
+        in_hand::makes_do(look, yard, &mut hours);
+        let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut left: Vec<(GoodId, f64)> = Vec::new();
         let mut takes: Vec<(GoodId, f64)> = Vec::new();
         // Where the stage at hand is not far enough yet, what follows it there has to wait.
@@ -902,6 +906,7 @@ impl Project {
                 }
                 stage.wear.iter().for_each(|(g, n)| put(&mut takes, *g, n * share * (1.0 - stage.lacks)));
                 spend_hours(&mut hours, &needs, share, shift);
+                needs.iter().for_each(|(t, h)| put(&mut worked, *t, h * share));
                 self.doing.push((i as u32, share));
             }
             waits[stage.place as usize] = stage.done + share < look.given(&given::OVERLAPS);
@@ -910,6 +915,7 @@ impl Project {
         hours.iter_mut().for_each(|h| h.1 *= keeps);
         self.rested = hours;
         if self.doing.is_empty() { return; }
+        in_hand::use_up(look, tray, self.party(), yard, &worked);
         let takes: Vec<(GoodId, Amount)> = takes
             .into_iter()
             .map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g))))

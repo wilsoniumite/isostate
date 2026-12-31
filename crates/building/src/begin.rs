@@ -146,7 +146,7 @@ pub fn whole(look: &Look, plan: &Plan, also: &[Also]) -> Option<Whole> {
     let coin = drawn.coin + pays;
     let takes = crate::stages::Stages::from(drawn.stages).takes_in(look.given(&given::COVERED));
     let goods: f64 = takes.goods.iter().map(|(g, n)| prices::good(look, plan.town, *g).unwrap_or(0.0) * n).sum();
-    let hands: f64 = takes.hours.iter().map(|(t, h)| prices::wage(look, plan.town, *t) * h).sum();
+    let hands: f64 = takes.hours.iter().map(|(t, h)| prices::hour(look, plan.town, *t) * h).sum();
     let first = pays * if court { 1.0 + look.given(&given::COURT_COSTS) } else { 1.0 } + goods + hands;
     Some(Whole { coin, upkeep: drawn.upkeep, weeks, first: first.min(coin) })
 }
