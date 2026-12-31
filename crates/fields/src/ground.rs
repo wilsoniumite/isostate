@@ -582,6 +582,8 @@ pub(crate) fn pass_on(look: &Look, was: TownId, old: &TownFarm, new: &TownFarm, 
 pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::ProjectWhat) {
     use board::ProjectWhat::*;
     match what {
+        // A wall along the river is asked for in the farms' name, and `building` keeps it (`Board::walls`): nobody has drained a field by it.
+        Ground { build, .. } if !crate::could_build(look.facts, *build) => {}
         Ground { build, tract, m2 } => {
             let ids = f.lay.ids;
             // It may have been cut in two while they were digging.
@@ -627,6 +629,7 @@ pub(crate) fn built(f: &mut Fields, look: &Look, town: TownId, what: &board::Pro
 pub(crate) fn given_up(f: &mut Fields, look: &Look, town: TownId, what: &board::ProjectWhat) {
     use board::ProjectWhat::*;
     match what {
+        Ground { build, .. } if !crate::could_build(look.facts, *build) => {}
         Ground { tract, build, m2 } => {
             for i in heirs(look, *tract) { f.farms[i].digging = false; }
             // The river keeps the water that was meant for it.
