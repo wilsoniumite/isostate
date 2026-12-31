@@ -214,6 +214,16 @@ impl Works {
         self.dug = dug;
     }
 
+    /// A town is no more. Its villages go to market in the next one and dig on where they dug, but for what is dug there already: that hole is left, and so is every one where nobody comes after.
+    pub(crate) fn pits_go_to(&mut self, town: TownId, into: Option<TownId>, look: &Look) {
+        let kind = |c: &Common| (c.good, look.land.beds[c.bed].heap.is_some());
+        let has: Vec<(GoodId, bool)> = self.commons.iter().filter(|c| Some(c.town) == into && !c.left).map(kind).collect();
+        for c in self.commons.iter_mut().filter(|c| c.town == town) {
+            c.left |= into.is_none() || has.contains(&kind(c));
+            if let Some(to) = into { (c.town, c.cart) = (to, mine::cart(look, c.at, to)); }
+        }
+    }
+
     /// Four times a year each town, on a day of its own, sees where its people dig; and once a
     /// year a hole that has become large is fenced, or its fence moved.
     pub(crate) fn fence_commons(&mut self, look: &Look, tray: &mut Tray) {

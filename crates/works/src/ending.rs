@@ -313,6 +313,7 @@ impl Works {
                 None => self.fold(id, None, look, tray),
             }
         }
+        self.pits_go_to(town, into, look);
         for (id, f) in self.firms.iter_mut() {
             if f.home != town || f.gone.is_some() { continue; }
             if let Some(to) = into {
