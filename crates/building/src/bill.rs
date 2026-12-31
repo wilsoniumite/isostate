@@ -140,7 +140,7 @@ pub struct Drawn {
     pub stages: Vec<Stage>,
     pub coin: f64,
     pub upkeep: f64,
-    pub made_of: Vec<(String, Option<MaterialId>)>,
+    pub made_of: Vec<(String, facts::Made)>,
     /// What some of it would rather have been of ([`Bill::rather`]).
     pub rather: Vec<(GoodId, f64, f64)>,
 }
@@ -157,11 +157,11 @@ impl Drawn {
 
 /// Years that the parts of a thing last on the whole, as it was drawn up. Nobody reckons
 /// further than `most`, however long a wall stands.
-pub fn life(look: &Look, build: BuildId, made_of: &[(String, Option<MaterialId>)], most: f64) -> Option<f64> {
+pub fn life(look: &Look, build: BuildId, made_of: &[(String, facts::Made)], most: f64) -> Option<f64> {
     let b = look.facts.builds.get(build).filter(|b| !b.parts.is_empty())?;
     let years = |p: &BuildPart| {
         let of = made_of.iter().find(|m| m.0 == p.name).map(|m| m.1);
-        p.ways.iter().find(|w| Some(w.material) == of).or(p.ways.first()).map_or(p.years, |w| cost::lasts(look.facts, p, w))
+        p.made(of).map_or(p.years, |w| cost::lasts(look.facts, p, w))
     };
     Some(b.parts.iter().map(|p| years(p).min(most)).sum::<f64>() / b.parts.len() as f64)
 }
@@ -169,7 +169,7 @@ pub fn life(look: &Look, build: BuildId, made_of: &[(String, Option<MaterialId>)
 /// Which of the ways to make a part the bill was reckoned with.
 fn way_of<'a>(part: &'a BuildPart, bill: &Bill) -> Option<&'a PartWay> {
     let of = bill.made_of.iter().find(|m| m.0 == part.name).map(|m| m.1);
-    part.ways.iter().find(|w| Some(w.material) == of).or_else(|| part.ways.first())
+    part.made(of)
 }
 
 /// Ground made ready on a plot.

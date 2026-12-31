@@ -24,7 +24,7 @@ says what becomes of the entry that names it.
 
 **metal** `cast_iron` `wrought_iron` `steel` `tool_steel` `high_speed_steel` `carbide` `magnet_steel` `stainless_steel` `copper` `tin`
 `lead` `zinc` `antimony` `bronze` `brass` `pewter` `gold` `silver` `platinum` `mercury` `aluminium` `titanium` `manganese` `nickel` `tungsten`
-`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails` `steel_beams` `sheet_tinplate` `pipes` `nails_screws` `iron_wire`
+`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails`(rolled of wrought iron) `cast_rails` `steel_rails` `steel_beams` `sheet_tinplate` `pipes` `wooden_pipes`(family wood) `nails_screws` `iron_wire`
 `copper_wire` `tungsten_wire` `ferrite_magnets` `neodymium_magnets` `scrap_iron` `scrap_copper` `scrap_aluminium`
 (What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 
@@ -39,8 +39,8 @@ says what becomes of the entry that names it.
 `winding_engine` `safety_lamp` `rock_drill` `pit_locomotive` `coal_cutter` `steam_shovel` `bulldozer` `dump_truck` `excavator` `tunnel_borer` `crane`
 `conveyor_forklift` `pumps` `chainsaw`
 
-**vehicle**(piece) `cart` `coach` `barge` `sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
-`steamship` `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
+**vehicle**(piece) `cart` `coach` `barge` `sailing_ship`(of wood) `iron_sailing_ship` `fishing_boat` `steam_locomotive` `railway_wagon` `electric_train` `diesel_locomotive`
+`paddle_steamer`(of wood) `steamship`(iron or steel, with a screw) `motor_ship` `container_ship` `bicycle` `motor_car` `line_built_car` `modern_car` `electric_car` `lorry` `electric_lorry` `bus` `airliner` `jet_airliner`
 
 **house** `doors_windows` `lift`(piece) `stove`(piece) `room_stove`(piece) `tiled_stove`(piece) `narrow_fireplace`(piece) `narrow_hearth`(piece) `gas_cooker`(piece) `radiators` `air_conditioner`(piece) `heat_pump`(piece) `oil_gas_lamp`(piece)
 `filament_lamp`(piece) `tungsten_lamp`(piece) `led_lamp`(piece) `pots_cutlery` `clocks_watches`(piece) `jewellery` `toys_instruments` `electrical_goods`(piece)

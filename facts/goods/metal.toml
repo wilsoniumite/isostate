@@ -429,7 +429,29 @@ travels = "loose"
 common = 1830
 wikipedia = "Rail profile"
 mark = "unchecked"
-source = "a single line takes 80 t a kilometre at 40 kg a metre"
+source = "rolled of wrought iron; a single line takes 80 t a kilometre at 40 kg a metre"
+
+[[good]]
+key = "cast_rails"
+family = "metal"
+weight_kg = 1000
+bulk_m3 = 0.3
+travels = "loose"
+common = 1790
+wikipedia = "Plateway"
+mark = "unchecked"
+source = "short bars of cast iron for wagons that horses draw; under an engine they break. A good of its own, since no number of them does what a rolled one does"
+
+[[good]]
+key = "steel_rails"
+family = "metal"
+weight_kg = 1000
+bulk_m3 = 0.3
+travels = "loose"
+common = 1875
+wikipedia = "Rail profile"
+mark = "unchecked"
+source = "they carry what iron ones carry and lie three times as long, which whoever lays a line reckons with (facts/builds/ways.toml)"
 
 [[good]]
 key = "steel_beams"
@@ -461,6 +483,17 @@ travels = "loose"
 wikipedia = "Pipe (fluid conveyance)"
 mark = "unchecked"
 source = "for water, gas, steam and oil; a metre of 100 mm iron main weighs about 20 kg"
+
+[[good]]
+key = "wooden_pipes"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 1.8
+travels = "loose"
+common = 1600
+wikipedia = "Water pipe"
+mark = "unchecked"
+source = "elm trunks bored through, for water that is not pressed hard; steam, gas and oil want iron. Whoever lays them reckons with how long they last"
 
 [[good]]
 key = "nails_screws"
@@ -1816,7 +1849,7 @@ source = "six parts of tungsten in a hundred, for telephones and meters. Where n
 
 [[recipe]]
 key = "magnet_steel.carbon"
-makes = { magnet_steel = 1.0 }
+makes = { magnet_steel = 0.5 }
 takes = { tool_steel = 1.05 }
 hours = { hauling = 4.0, tending = 110.0, judging = 14.0 }
 craft = "smith"
@@ -1827,7 +1860,7 @@ runs_a_year = 60
 days = 3
 joins = true
 mark = "unchecked"
-source = "hard steel stroked with a lodestone, as compass needles were; weak, and it fades"
+source = "hard steel stroked with a lodestone, as compass needles were; weak, and it fades, so it counts as half of one with tungsten in it: a guess"
 
 [[recipe]]
 key = "magnet_steel.chromium"
@@ -3305,8 +3338,8 @@ source = "aluminium.electric_large seen from the other side: some 40 grams lie i
 # ================================================================ rails, beams, sheet
 
 [[recipe]]
-key = "rails.cast"
-makes = { rails = 1.0, scrap_iron = 0.04 }
+key = "cast_rails.sand"
+makes = { cast_rails = 1.0, scrap_iron = 0.04 }
 takes = { cast_iron = 1.06 }
 hours = { hauling = 6.0, tending = 18.0, judging = 0.6 }
 moves = [{ tonnes = 2.5, along_m = 40, up_m = 1 }]
@@ -3341,8 +3374,8 @@ mark = "unchecked"
 source = "bars bundled, welded and rolled at one heat to five metres and more, 1820"
 
 [[recipe]]
-key = "rails.steel"
-makes = { rails = 1.0, scrap_iron = 0.06 }
+key = "steel_rails.rolled"
+makes = { steel_rails = 1.0, scrap_iron = 0.06 }
 takes = { steel = 1.07 }
 hours = { hauling = 0.9, tending = 3.2, judging = 0.2 }
 moves = [{ tonnes = 2.2, along_m = 80, up_m = 1 }]
@@ -3360,8 +3393,8 @@ mark = "unchecked"
 source = "blooms reheated and rolled in long passes; they lie five to ten times as long as iron ones"
 
 [[recipe]]
-key = "rails.steel_long"
-makes = { rails = 1.0, scrap_iron = 0.04 }
+key = "steel_rails.long"
+makes = { steel_rails = 1.0, scrap_iron = 0.04 }
 takes = { steel = 1.045 }
 hours = { hauling = 0.05, tending = 0.6, judging = 0.08 }
 moves = [{ tonnes = 2.1, along_m = 150, up_m = 1 }]
@@ -3602,8 +3635,8 @@ source = "steel for cans with a breath of chromium in place of tin, Japan 1961"
 # ================================================================ pipes
 
 [[recipe]]
-key = "pipes.wood"
-makes = { pipes = 1.0 }
+key = "wooden_pipes.bored"
+makes = { wooden_pipes = 1.0 }
 takes = { timber = 2.6 }
 hours = { hauling = 6.0, tending = 34.0, judging = 0.5 }
 moves = [{ tonnes = 2.6, along_m = 40, up_m = 1 }]
@@ -3614,7 +3647,7 @@ source = "elm trunks bored with a long auger by hand, about four metres an hour 
 
 [[recipe]]
 key = "pipes.lead"
-makes = { pipes = 1.0 }
+makes = { pipes = 0.35 }
 takes = { lead = 1.03, tin = 0.005 }
 hours = { hauling = 3.0, tending = 38.0, judging = 1.0 }
 craft = "founder"
@@ -3623,7 +3656,7 @@ heat_c = 380
 at_home = true
 days = 1
 mark = "unchecked"
-source = "sheet cast on sand, rolled round a rod and soldered; drawn by machine later"
+source = "sheet cast on sand, rolled round a rod and soldered; drawn by machine later. A tonne of it reaches about a third as far as one of iron: an inch of bore weighs some 7 kg a metre in lead and 2.5 in iron, from memory of the trade's tables"
 
 [[recipe]]
 key = "pipes.cast"
@@ -6015,7 +6048,8 @@ parts = [
   { key = "shafts and roadways", goods = { bricks = 600, lime = 45, timber = 190, building_stone = 200 }, grows = "edge", years = 80 },
   { key = "headgear", goods = { timber = 32, wrought_iron = 3 }, grows = "volume", years = 25 },
   { key = "winding rope", asks = { rope_winding = 2 }, grows = "volume", years = 2 },
-  { key = "pump, fan and rails", goods = { pumps = 10, cast_iron = 35, wrought_iron = 24, machinery = 12 }, grows = "volume", years = 18 },
+  { key = "pump and fan", goods = { pumps = 10, cast_iron = 20, wrought_iron = 24, machinery = 12 }, grows = "volume", years = 18 },
+  { key = "rails of the roadways", goods = { cast_rails = 15 }, instead = { cast_rails = { takes = { timber = 20 }, years = 3 } }, grows = "volume", years = 15 },
   { key = "engine house and sheds", asks = { wall_mill = 420, roof_hall = 420 }, grows = "skin", years = 70 },
 ]
 hours = { hauling = 42000, tending = 16000, judging = 2200 }
@@ -6028,7 +6062,7 @@ months = 26
 sizes = [0.1, 150]
 crew = { tending = 9000, judging = 3500 }
 mark = "unchecked"
-source = "from memory: sinking two metres a week for each shaft. Winding, pumping and hauling machines come as helpers or under power; deeper beds cost more than this bill knows"
+source = "from memory: sinking two metres a week for each shaft. The tubs run on short cast rails, some 700 m of them, or on wooden ones that are through in three years. Winding, pumping and hauling machines come as helpers or under power; deeper beds cost more than this bill knows"
 
 [[build]]
 key = "open_pit"
@@ -6102,7 +6136,7 @@ kind = "mine"
 size_is = "a borehole of 150 m, pump and ponds"
 mine = { worked = "bore", deep_m = 150 }
 parts = [
-  { key = "hole", goods = { pipes = 6, timber = 4, tools = 0.2 }, grows = "volume", years = 25 },
+  { key = "hole", goods = { pipes = 6, timber = 4, tools = 0.2 }, instead = { pipes = { takes = { wooden_pipes = 6 }, years = 20 } }, grows = "volume", years = 25 },
   { key = "pump and ponds", goods = { pumps = 3, clay = 900, timber = 8 }, grows = "volume", years = 15 },
 ]
 hours = { hauling = 2500, tending = 2500, judging = 150 }

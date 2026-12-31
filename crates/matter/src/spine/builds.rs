@@ -24,11 +24,15 @@ impl DraftPart {
     /// which is what the facts say of the part: a wall of mud is gone in twenty years, and a
     /// copper kettle burns through long before rain would eat it. A beam is under a roof in a
     /// house and in the rain in a bridge.
+    ///
+    /// Two ways that take other goods can have two lives (`instead`): each draft brings its own.
     pub fn lasts(&self, way: &Draft, kind: BuildKind) -> f64 {
         let open = matches!(kind, BuildKind::WayPiece | BuildKind::Water);
-        sooner(self.years, sooner(way.lasts, if open { way.lasts_bare } else { 0.0 }))
+        sooner(way.in_use, sooner(way.lasts, if open { way.lasts_bare } else { 0.0 }))
     }
 }
+
+fn years_of(part: &raw::Part) -> f64 { if part.years > 0.0 { part.years } else { UNSAID_YEARS.value } }
 
 pub(crate) struct DraftBuild<'a> {
     pub raw: &'a raw::Build,
@@ -81,6 +85,7 @@ impl Inside<'_> {
             mark: load::honest(build.mark, &build.source),
             ..Default::default()
         };
+        draft.in_use = years_of(part);
         draft.makes.insert(draft.main.clone(), 1.0);
         for (key, amount) in &part.goods {
             add(&mut draft.takes, key, amount * times);
@@ -117,8 +122,7 @@ impl Inside<'_> {
                         None => ways.push(draft),
                     }
                 }
-                let years = if part.years > 0.0 { part.years } else { UNSAID_YEARS.value };
-                whole.parts.push(DraftPart { name: name.clone(), ways, shell: self.is_shell(part), grows, years });
+                whole.parts.push(DraftPart { name: name.clone(), ways, shell: self.is_shell(part), grows, years: years_of(part) });
             }
             for (key, amount) in &part.builds {
                 // No build stands inside itself, or it would have been set aside.

@@ -42,7 +42,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let coin = look.books.coin(purse).to_f64();
             let spare = coin.min(crate::stakes::to_spare(ctx.look.givens, g).coin);
             let some = Coin::from_f64(spare * crate::stakes::into_one(ctx.look.givens, g));
-            if some.to_f64() < ctx.given(&cost::LEAST_LOAN) { continue; }
+            if some.to_f64() < cost::least_deed(&ctx.look) { continue; }
             // Of all they have, what would be out of reach.
             let has = (g.sums.last_coin + g.holds.lent).to_f64().max(1.0);
             let tied = ((g.holds.lent + some).to_f64() / has).clamp(0.0, 1.0);
@@ -50,7 +50,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             // What a bank gives counts for him less what he fears to lose there.
             let easy = cost::in_coin(look, ctx.given(&cost::SAVERS_ASK) * g.temper.patience() / ctx.given(&cost::WAITING)).max(pays - g.fears(look.givens, look.day, judging::On::Bank));
             let asks = judging::asks(maths::lerp(easy, cost::in_coin(look, g.temper.patience()).max(easy), tied), g.fears(look.givens, look.day, sort_of(kind)));
-            tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: Some([Amount::from_f64(ctx.given(&cost::LEAST_LOAN)), Amount(some.0)]), what: None });
+            tray.ask(town.id, ware, Ask { who: g.party(), purse, store: None, amount: Amount(some.0), least: Price::from_f64(asks), each: Some([Amount::from_f64(cost::least_deed(&ctx.look)), Amount(some.0)]), what: None });
         }
     }
 }

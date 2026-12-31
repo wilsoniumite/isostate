@@ -133,7 +133,8 @@ size_is = "one metre"
 parts = [
   { key = "ballast", goods = { sand_gravel = 2.6 }, grows = "volume", years = 30 },
   { key = "sleepers", goods = { sawn_timber = 0.13 }, grows = "volume", years = 18 },
-  { key = "rails and chairs", goods = { rails = 0.09, cast_iron = 0.028, nails_screws = 0.003 }, grows = "volume", years = 28 },
+  { key = "rails", goods = { steel_rails = 0.09 }, instead = { steel_rails = { takes = { rails = 0.09 }, years = 15 } }, grows = "volume", years = 45 },
+  { key = "chairs and spikes", goods = { cast_iron = 0.028, nails_screws = 0.003 }, grows = "volume", years = 28 },
 ]
 hours = { hauling = 4.5, tending = 1.6, judging = 0.15 }
 craft = "labourer"
@@ -146,14 +147,15 @@ sizes = [1, 100000]
 crew = { hauling = 0.35, tending = 0.15 }
 knows = ["steam_railway"]
 mark = "unchecked"
-source = "Design page 6 has 80 tonnes of rail and 1,500 sleepers to a kilometre; 45 kilograms a metre was usual after about 1880, and chairs and ballast are from memory."
+source = "Design page 6 has 80 tonnes of rail and 1,500 sleepers to a kilometre; 45 kilograms a metre was usual after about 1880, and chairs and ballast are from memory. Rails, on a line with little traffic: 15 years for iron and three times as long for steel (reckoned in London for New Zealand, Appendix to the Journals of the House of Representatives, 1877, I-5; another letter there has 13 and 52). On the busy lines of America 3 to 12 years for iron, 7 on the mean, and 9 to 20 for steel, 14 on the mean (returns to the commissioners of Illinois, in the Wairarapa Daily Times, 25 September 1879). Both as a search quoted them on 31 December 2026; the pages would not open. Cast rails are not on the list: at Penydarren they broke under the engine, and at Middleton, from 1812, it was given a rack so that it could be light enough for them (Wikipedia, Middleton Railway), which no train of later years was"
 
 [[build]]
 key = "tram_metre"
 kind = "way_piece"
 size_is = "one metre"
 parts = [
-  { key = "rails", goods = { rails = 0.1, steel = 0.008 }, grows = "volume", years = 22 },
+  { key = "rails", goods = { steel_rails = 0.1 }, instead = { steel_rails = { takes = { rails = 0.1 }, years = 7 } }, grows = "volume", years = 22 },
+  { key = "tie bars", goods = { steel = 0.008 }, grows = "volume", years = 22 },
   { key = "bed and setts", goods = { sand_gravel = 1.1, building_stone = 1, cement = 0.12 }, grows = "volume", years = 35 },
 ]
 hours = { hauling = 5, tending = 4, judging = 0.15 }
@@ -167,7 +169,7 @@ sizes = [1, 100000]
 crew = { hauling = 0.15, tending = 0.15 }
 knows = ["electric_tram", "cement"]
 mark = "unchecked"
-source = "From memory: grooved rails of 50 kilograms a metre on concrete, with setts between."
+source = "From memory: grooved rails of 50 kilograms a metre on concrete, with setts between. Of iron they are gone in a third of the time, as on a railway"
 
 [[build]]
 key = "electric_wires_metre"
@@ -734,7 +736,7 @@ key = "water_main_metre"
 kind = "way_piece"
 size_is = "one metre"
 parts = [
-  { key = "pipe", goods = { pipes = 0.045, lead = 0.0008 }, grows = "volume", years = 80 },
+  { key = "pipe", goods = { pipes = 0.045, lead = 0.0008 }, instead = { pipes = { takes = { wooden_pipes = 0.045 }, years = 20 } }, grows = "volume", years = 80 },
 ]
 hours = { hauling = 3.4, tending = 0.7, judging = 0.05 }
 craft = "fitter"
@@ -745,7 +747,7 @@ weighs_t_m2 = 2
 months = 0.02
 sizes = [1, 100000]
 mark = "unchecked"
-source = "From memory: 15 centimetres of cast iron a metre down, 45 kilograms with its joints. The trench is in the hours."
+source = "From memory: 15 centimetres of cast iron a metre down, 45 kilograms with its joints. The trench is in the hours. A bored trunk weighs as much. How long elm lasts was told in every way: of the New River Company's pipes in London a great part had to be changed every two, three or four years (Essex Field Club, as a search quoted it on 31 December 2026), and what Philadelphia laid of oak, pine and spruce from 1801 to 1832 was taken up until 1858 in a remarkable state of preservation, and then because steam engines drove the water through it (waterhistoryphl.org, Wooden Pipes in Philadelphia): 20 years are between the two"
 
 [[build]]
 key = "gas_main_metre"

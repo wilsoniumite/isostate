@@ -569,7 +569,7 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let plot = ctx.look.facts.ware(facts::Ware::Ground(facts::GroundKind::Town));
     tray.book(g.party(), TAG_ROOMS, BookAct::Pay { from: purse, to: h.purse, most: Coin::from_f64(pays), why: Why::Bought(plot) });
     let left_on_it = Coin::from_f64(price - pays);
-    if left_on_it.to_f64() >= ctx.given(&cost::LEAST_LOAN) {
+    if left_on_it.to_f64() >= cost::least_deed(&ctx.look) {
         let days = (on.years * rate::YEAR) as i32;
         let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: left_on_it, owed: left_on_it, rate: Price::from_f64(on.rate), days, against: Pledge::Houses(h.street) };
         let key = g.key.and(key_of("a house").0).and(h.street.0 as u64).and(ctx.day.0 as i64 as u64);
@@ -633,7 +633,7 @@ pub(crate) fn borrow_on_them(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mu
         let on = Mortgage::of(ctx, town);
         let most = g.net() * ctx.given(&RENT_AT_MOST) * maths::annuity(on.rate, on.years);
         let lacks = lacks.min(most);
-        if lacks < ctx.given(&cost::LEAST_LOAN) { continue; }
+        if lacks < cost::least_deed(&ctx.look) { continue; }
         let owes = ctx.look.books.owes(g.party()).into_iter().any(|d| matches!(ctx.look.books.deal(d).terms, Terms::Loan { .. }));
         if owes { continue; }
         // One deed for one house, or for a row of them.

@@ -46,7 +46,7 @@ source = "From memory: Stewart's in New York, 1846. Year: A. T. Stewart's Marble
 key = "joint_stock"
 branch = "organising"
 year = 1855
-in_use = [["steam_engine", "rails", "cast_iron"]]
+in_use = [["steam_engine", "rails", "steel_rails", "cast_iron"]]
 craft = "companies"
 effects = [{ what = "share.least", to = 0.5 }]
 wikipedia = "Limited liability"

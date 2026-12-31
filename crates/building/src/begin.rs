@@ -340,7 +340,7 @@ pub fn drowned(look: &Look, lake: &Ring) -> GroundWork {
 }
 
 /// Years the parts of a thing last, taken together. Nobody reckons further than a lifetime.
-fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, Option<MaterialId>)]) -> f64 {
+fn life(look: &Look, what: &ProjectWhat, made_of: &[(String, facts::Made)]) -> f64 {
     let years = look.given(&given::RECKONS);
     main_part(look, what).and_then(|(b, _)| bill::life(look, b, made_of, years * 1.5)).unwrap_or(years)
 }

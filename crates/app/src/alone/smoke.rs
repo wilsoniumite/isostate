@@ -1077,7 +1077,13 @@ fn the_dead() -> Result<String, String> {
         let edits: Vec<Edit> = all.into_iter().map(|what| Edit { day, what, off: false }).collect();
         world.day(&edits).map(|_| ()).map_err(|why| why_stopped(&why, &setup, world.board()))
     };
-    by_hand(&mut world, vec![EditWhat::FoundTown { at, people: 0 }])?;
+    // A firm whose works are shut still has them. It is no more when it has none left, their books are closed and what lay there is sold, and that takes its time:
+    // so the works of twenty houses that have only one are cleared away on the first day.
+    let only = |firm: FirmId| board.works.iter().filter(|(_, w)| w.firm == firm && w.state != board::WorksState::Gone).count() == 1;
+    let alone = board.works.iter().filter(|(_, w)| w.state != board::WorksState::Gone && board.firms.get(w.firm).is_some_and(|f| f.gone.is_none()) && only(w.firm)).filter_map(|(_, w)| w.site);
+    let mut first: Vec<EditWhat> = alone.filter_map(|site| Some(EditWhat::Clear { site, what: world.land().sites.get(site)?.what.clone() })).take(20).collect();
+    first.push(EditWhat::FoundTown { at, people: 0 });
+    by_hand(&mut world, first)?;
     live(&mut world, 100, &setup)?;
     let board = world.board();
     let new = TownId::new(board.towns.len() - 1);
@@ -1087,7 +1093,7 @@ fn the_dead() -> Result<String, String> {
     let mut ends = vec![shut(board::Thing::Town(new)), shut(board::Thing::Town(old))];
     ends.extend(board.banks.iter().filter(|(_, b)| b.gone.is_none()).map(|(id, _)| shut(board::Thing::Bank(id))).take(1));
     ends.extend(board.works.iter().filter(|(_, w)| w.state == board::WorksState::Running).map(|(id, _)| shut(board::Thing::Works(id))).step_by(40).take(5));
-    ends.extend(board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, _)| shut(board::Thing::Firm(id))).skip(20).step_by(40).take(5));
+    ends.extend(board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, _)| shut(board::Thing::Firm(id))).step_by(40).take(5));
     ends.extend(world.land().sites.iter().filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Public(_))).map(|(id, _)| shut(board::Thing::Site(id))).take(2));
     ends.extend(world.ways().links.iter().filter(|(_, l)| l.closed.is_none() && l.water.is_none()).map(|(id, _)| shut(board::Thing::Link(id))).step_by(25).take(10));
     by_hand(&mut world, ends)?;

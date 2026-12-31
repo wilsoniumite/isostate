@@ -219,9 +219,22 @@ instead = { hemp = { takes = { rope = 2.2 } } }
 mark = "unchecked"
 source = "from memory: 8 to 12 pounds a ton of burden. In a land without hemp the seams are stopped with bast or coconut fibre"
 
+[[good]]
+key = "iron_sailing_ship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 220000
+bulk_m3 = 1500
+travels = "loose"
+lasts_years = 33
+common = 1868
+wikipedia = "Iron-hulled sailing ship"
+mark = "unchecked"
+source = "a ship of iron as large as the wooden brig. It is a good of its own, since it carries a fifth more and lasts half longer, and whoever sails it has to know that (its carrier in facts/ways.toml, where both are told). Common: from 1868 on more iron than wooden sail was built in Britain (Wikipedia, Iron-hulled sailing ship)"
+
 [[recipe]]
-key = "sailing_ship.iron"
-makes = { sailing_ship = 1 }
+key = "iron_sailing_ship.riveted"
+makes = { iron_sailing_ship = 1 }
 takes = { wrought_iron = 185, timber = 60, iron_wire = 7, canvas = 2.2, rope = 3, paint = 1 }
 hours = { tending = 52000, judging = 2500 }
 craft = "fitter"
@@ -446,21 +459,21 @@ source = "from memory. Bottles of pressed air start it as well as a battery"
 # ================================================================ ships with engines
 
 [[good]]
-key = "steamship"
+key = "paddle_steamer"
 family = "vehicle"
 measure = "piece"
 weight_kg = 1200000
 bulk_m3 = 9000
 travels = "loose"
-lasts_years = 25
-common = 1860
-wikipedia = "Steamship"
+lasts_years = 17
+common = 1838
+wikipedia = "Paddle steamer"
 mark = "unchecked"
-source = "from memory: carries 2,000 tonnes at 9 knots; a tramp of 1910 counts as three"
+source = "from memory: about the size of the Great Western of 1838, of wood, with engines and wheels amidships where a screw steamer has its hold; so it carries 420 t where that carries 1,250 (the carriers in facts/ways.toml). It lasts two thirds as long as one of iron, from memory"
 
 [[recipe]]
-key = "steamship.paddles"
-makes = { steamship = 1 }
+key = "paddle_steamer.oak"
+makes = { paddle_steamer = 1 }
 takes = { timber = 1450, wrought_iron = 160, cast_iron = 130, copper = 22, brass = 6, rope = 12, canvas = 3 }
 asks = { boiler_engine = 40, shaft_engine = 10 }
 hours = { tending = 520000, judging = 18000 }
@@ -473,6 +486,19 @@ days = 500
 knows = ["steamer"]
 mark = "unchecked"
 source = "from memory: about the size of the Great Western of 1838, wood with paddles"
+
+[[good]]
+key = "steamship"
+family = "vehicle"
+measure = "piece"
+weight_kg = 1200000
+bulk_m3 = 9000
+travels = "loose"
+lasts_years = 25
+common = 1860
+wikipedia = "Steamship"
+mark = "unchecked"
+source = "from memory: carries 2,000 tonnes at 9 knots; a tramp of 1910 counts as three"
 
 [[recipe]]
 key = "steamship.iron"

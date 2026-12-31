@@ -13,7 +13,6 @@ What things are made of, what they cost to make, and what the facts have wrong (
 * **By the facts things take 0.28 of the hours that their price once paid, meat 0.10 and light in 1800 0.03** | `facts/` | guess | `iso-run matter --real` | sourced_numbers; look-markets, relative-prices-hold
 * **One number, a quarter, prices tallow, hides, straw, dung and slag, though tallow and hides stood above beef** | `matter/closing.rs`, `BESIDE` | guess | candles of 1800 cost a thirtieth of the real | sourced_numbers
 * **A brick beehive makes charcoal in 14 hours a tonne and asks for no idea, so nobody of 1750 would build a clamp (77)** | `facts/goods/fuel.toml`, `charcoal.kiln` | guess | read in the facts | sourced_numbers
-* **A hearth in the yard makes tools as fast as a smithy and without steel, so no smithy makes any on the first day** | `facts/goods/machine.toml`, `tools.hearth` | guess | small region | sourced_numbers
 * **A tonne of lamp oil gives the light of a kerosene wick; a saucer of rape oil gives perhaps a third** | `facts/goods/fuel.toml`, `lamp_oil` | guess | from memory; a source is wanted | leaves_its_plan
 * **Beer costs a sixth of its true price in work, so drink takes 1 to 3 in 100 of a purse where England gave 11** | `facts/goods/food.toml`; `facts/people/wants.toml` | guess | `iso-run purse` | households
 * **An edit to a recipe made after another edit of the same morning may be reckoned with the old recipe until the evening** | `cost/page.rs`, `is_for` | small | read in the code, not tried | archive/speed-to-0.17.md

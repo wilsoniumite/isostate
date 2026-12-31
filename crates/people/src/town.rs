@@ -181,6 +181,8 @@ pub(crate) struct Times {
     pub care_saves: f64,
     /// How deep people draw the smoke of tobacco: a pipe beside a cigarette.
     pub inhaled: f64,
+    /// The least that somebody puts into a firm, for one home ([`crate::stakes::partner_least`]).
+    pub partner: f64,
     /// Somebody here knows how a family is planned.
     pub planned: bool,
     pub house: f64,
@@ -215,6 +217,7 @@ impl Times {
             childbed: times("deaths.childbed"),
             care_saves: law("care.saves").unwrap_or(ctx.given(&CARE_SAVES)).clamp(0.0, 1.0),
             inhaled: law("smoke.inhaled").unwrap_or(ctx.given(&PIPES_INHALED)),
+            partner: crate::stakes::partner_least(&ctx.look, town),
             planned: ctx.kit.plans.iter().any(|i| town.index() < ctx.look.board.known.rows() && ctx.look.board.knows(town, *i)),
             house: times("home.hours"),
             day_hours: cost::day_hours(&ctx.look, town),

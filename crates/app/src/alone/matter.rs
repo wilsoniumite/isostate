@@ -27,6 +27,9 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
                    there may be more than one: 1750,1800,1850)
   --costs          the hours in every good
   --of NAME,NAME   with --costs, only in these
+  --beside         every good that is made in two ways or more: what each way makes and costs in five years (or those of
+                   --year; only the goods of --of), which is cheapest, and the note of a way that says less, sooner,
+                   weaker or the like; then what is built of either of two goods that do not last alike
   --all            the lists in full, and not only how long they are
   --food           million kilocalories in a measure of each good: in a kitchen with a quern and a fire, and
                    when mills, presses and sugar houses have done their part; and what a hectare of each crop
@@ -79,7 +82,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (hangs_on, who, real, food) = (args.flag("hangs-on"), args.flag("who"), args.flag("real"), args.flag("food"));
     let keeps = args.flag("keeps");
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
-    let made_of = args.flag("made-of");
+    let (made_of, beside) = (args.flag("made-of"), args.flag("beside"));
     args.done()?;
     let facts = &worked.catalogue;
     if made_of {
@@ -123,11 +126,15 @@ fn run(args: &mut Args) -> Result<(), String> {
         too_late(&matter::first_had(facts), late);
         return Ok(());
     }
-    if costs {
+    if costs || beside {
         let of: Vec<GoodId> = match &of {
             None => facts.goods.ids().collect(),
             Some(names) => names.split(',').map(|name| facts.good(name).ok_or_else(|| unknown("good", name, facts.find.good.keys().cloned()))).collect::<Result<_, _>>()?,
         };
+        if beside {
+            super::beside::print(facts, &years.unwrap_or(super::beside::YEARS.to_vec()), &terms(), &of);
+            return Ok(());
+        }
         in_hours(facts, years.unwrap_or(vec![1750, 1800, 1850, 1900, 1950, 2000, 2050]), &of);
         return Ok(());
     }

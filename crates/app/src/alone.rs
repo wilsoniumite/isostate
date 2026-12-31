@@ -8,6 +8,7 @@
 mod a_town;
 mod args;
 mod benches;
+mod beside;
 mod chains;
 mod coin;
 mod compare;

@@ -410,6 +410,8 @@ impl Trade {
             let is_there = |who: MerchantId| match seats.get(who) { Some(Seat::House(at)) => houses[*at as usize].gone.is_none(), Some(Seat::Carrier(_)) => true, _ => false };
             self.meant.retain(|(village, who)| is_there(*who) && look.gone_since(Name::Village(*village)).is_none());
         }
+        // What goes to market is looked up afresh three times a year, and on a way that was taken up nobody drives until then.
+        if look.day.of_week() == 0 { self.common.carted.retain(|c| look.ways.links.get(c.link).is_some_and(|l| l.closed.is_none())); }
         let done = |h: &House| h.gone.is_some_and(|on| look.day - on > base::calendar::DAYS_IN_YEAR) && h.trips.is_empty() && look.books.purses_of(h.party()).is_empty();
         if !self.houses.iter().any(done) { return; }
         for h in self.houses.iter().filter(|h| done(h)) { if let Some(seat) = self.seats.get_mut(h.id) { *seat = Seat::Ended; } }

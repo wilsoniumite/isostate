@@ -46,7 +46,7 @@ impl Seen {
         let wares = row(&look.board.wares, t);
         if !wares.is_empty() {
             let costs = row(&look.board.costs, t);
-            let little = look.given(&A_LITTLE);
+            let little = cost::of_today(look, look.given(&A_LITTLE));
             let mut turnover = ByMonth::NONE;
             for g in look.facts.goods.ids() {
                 let Some(w) = wares.get(look.facts.find.good_ware[g].index()) else { continue };

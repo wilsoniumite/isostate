@@ -38,7 +38,7 @@ base::givens! { pub GIVENS:
     /// What people ask for coin they can have back on any day: the patience of savers.
     SAVERS_ASK = 0.03, "a year", Unchecked, "comparison/reading/banks.md: savings banks paid 3 to 4 before 1861, the Post Office 2.5 after, London bankers nothing on current accounts; three lies in the middle and nothing read is good enough to move it";
     /// For less than this nobody writes a deed.
-    LEAST_LOAN = 5.0, "pounds", Chosen, "a guess: two months of a labourer's pay";
+    LEAST_LOAN = 5.0, "pounds of 1750", Chosen, "a guess: two months of a labourer's pay";
     /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country
     /// bank fell with one good customer.
     ONE_NAME = 0.25, "share", Unchecked, "from memory: the Basel rule on large exposures, a quarter of a bank's own capital; the American act of 1864 had a tenth. comparison/reading/banks.md: Bristol Old Bank lost 0.79 in a hundred a year, and 0.49 without one bad firm (Gent, pp. 233-234)";
@@ -57,7 +57,7 @@ base::givens! { pub GIVENS:
     /// Hours that it takes to go to the bank, stand in line and come home with the coin, out of the time in which they earn.
     TO_THE_BANK = 1.0, "hours", Chosen, "a guess: the bank stands in the town where they come to market, so the way is made already";
     /// The least that a bank opens a book for, for one home, before savings banks.
-    SAVES_LEAST = 10.0, "pounds", Unchecked, "from memory: what banks of the 18th century took at interest";
+    SAVES_LEAST = 10.0, "pounds of 1750", Unchecked, "from memory: what banks of the 18th century took at interest";
 
     // Goods on trust
     /// How long whoever sells to a trade waits for his money, in the middle. Each house has a custom of its own.

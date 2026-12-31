@@ -1432,7 +1432,7 @@ source = "a bath of enamelled iron weighs 120 kg, a basin and a closet 15 to 30:
 
 [[recipe]]
 key = "pottery.home"
-makes = { pottery = 1.0 }
+makes = { pottery = 0.45 }
 takes = { clay = 1.55 }
 hours = { hauling = 20.0, tending = 422.0, judging = 10.0 }
 moves = [{ tonnes = 6, along_m = 40, up_m = 1 }]
@@ -1443,7 +1443,7 @@ water_m3 = 0.6
 days = 30
 mark = "unchecked"
 marks = { hours = "read_before" }
-source = "thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them. Hours: 455 a tonne with the carrying, two people who used 22 short tons of clay in a year of some 3,000 hours each (Oldham at Rising Sun, 1820, in Strezewski, Harmonist Redware Kiln Site, 2013, pp. 153-154). The year is assumed; it is brought in because the oven beside it is now by the same measure"
+source = "A tonne of it counts as less than half of one from the oven, a guess: it is thick and soft, so there are half as many pieces in a tonne, and they chip and soak. Thrown on a wheel, fired in a small wood kiln: about 40 pots a day with everything that belongs to them. Hours: 455 a tonne with the carrying, two people who used 22 short tons of clay in a year of some 3,000 hours each (Oldham at Rising Sun, 1820, in Strezewski, Harmonist Redware Kiln Site, 2013, pp. 153-154). The year is assumed; it is brought in because the oven beside it is now by the same measure"
 
 [[recipe]]
 key = "pottery.bottle_oven"

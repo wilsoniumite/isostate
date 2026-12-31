@@ -104,8 +104,8 @@ pub(crate) fn plan_haste(look: &Look, line: &ProjectLine) -> f64 {
     }
 }
 
-/// Which material each part of a build is of, by the part's name, as a bill says it.
-type MadeOf = Vec<(String, Option<MaterialId>)>;
+/// In which of its ways each part of a build is made, by the part's name, as a bill says it.
+type MadeOf = Vec<(String, facts::Made)>;
 
 /// What whoever is so patient builds a thing of here. Empty where it cannot be built.
 fn made_of(look: &Look, town: TownId, build: BuildId, patience: f64) -> MadeOf {
@@ -116,12 +116,12 @@ fn made_of(look: &Look, town: TownId, build: BuildId, patience: f64) -> MadeOf {
 /// is made of (treaty 40): a wall of mud is gone in twenty years where one of brick stands for
 /// a hundred. `wall` is what its first part is of, where that was written down. Of a part
 /// that nobody can say anything about, the first way to make it is taken, as `building` does.
-fn life(look: &Look, build: BuildId, made_of: &[(String, Option<MaterialId>)], wall: Option<MaterialId>) -> f64 {
+fn life(look: &Look, build: BuildId, made_of: &[(String, facts::Made)], wall: Option<MaterialId>) -> f64 {
     let Some(b) = look.facts.builds.get(build) else { return 1.0 };
     let lasts = |n: usize, part: &BuildPart| {
         let of = |material: Option<MaterialId>| part.ways.iter().find(|w| w.material == material);
         let written = if n == 0 && wall.is_some() { of(wall) } else { None };
-        let way = written.or_else(|| made_of.iter().find(|m| m.0 == part.name).and_then(|m| of(m.1))).or_else(|| part.ways.first());
+        let way = written.or_else(|| part.made(made_of.iter().find(|m| m.0 == part.name).map(|m| m.1)));
         way.map_or(part.years, |w| cost::lasts(look.facts, part, w))
     };
     let years: f64 = b.parts.iter().enumerate().map(|(n, part)| lasts(n, part)).sum();

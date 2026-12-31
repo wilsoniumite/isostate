@@ -56,6 +56,8 @@ pub(crate) struct Draft {
     /// posts and roof frames, which mostly have something over them.
     pub lasts: f64,
     pub lasts_bare: f64,
+    /// Of a part of something built: years until use has worn it out, whatever the weather does.
+    pub in_use: f64,
     pub mark: Mark,
     /// What whoever wrote it says of its numbers.
     pub told: Told,
