@@ -174,6 +174,7 @@ impl Lived {
         }
         // And of what they never had an eye on he knows a little less than before.
         if part >= 1.0 { self.short.retain(|s| other.short_of(s.0).is_some()); }
+        for (_, mine) in self.short.iter_mut().filter(|s| other.short_of(s.0).is_none()) { mine.dims(1.0 - part.clamp(0.0, 1.0)); }
     }
 
     /// So much of what he ran short of is told to his children.
@@ -185,4 +186,24 @@ impl Lived {
 
     /// What he no longer has any use for he forgets.
     pub fn forgets(&mut self, keeps: impl Fn(Of) -> bool) { self.short.retain(|s| keeps(s.0)); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ten people who have run short of yarn and ninety who never had an eye on it are the same hundred, whoever moves in with whom.
+    #[test]
+    fn who_moves_in_with_whom_does_not_matter() {
+        let givens = Givens::default();
+        let (yarn, mut ten) = (Of::Good(GoodId(3)), Lived::default());
+        for week in 0..30 { ten.lives(&givens, Day(7 * week), 10.0, yarn, if week % 10 < 3 { 0.0 } else { 1.0 }, 2.0); }
+        let ninety = Lived::default();
+        let (mut stay, mut come) = (ten.clone(), ninety.clone());
+        stay.hears(&ninety, 0.9);
+        come.hears(&ten, 0.1);
+        let seen = |l: &Lived| l.short_of(yarn).map(|s| s.seen().map(|x| (x * 1e4).round()));
+        assert!(seen(&stay).is_some_and(|s| s[1] > 0.0));
+        assert_eq!(seen(&stay), seen(&come));
+    }
 }
