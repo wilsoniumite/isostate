@@ -98,16 +98,24 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
         })
         .collect();
     // Each river is crossed at the station nearest to it.
+    let nearest = |along: f64| ((along / long * n as f64).round() as usize).min(n);
+    let meets = |s: &mut Station, river: River| if s.river.is_none_or(|x| x.wide < river.wide) { s.river = Some(river); };
     let mut over: Vec<Over> = Vec::new();
     for (k, w) in course.line.windows(2).enumerate() {
         c.relief.rivers(c.land, w[0], w[1], &mut over);
         for o in &over {
             let along = course.along[k] + o.at * (course.along[k + 1] - course.along[k]);
-            let s = &mut out[((along / long * n as f64).round() as usize).min(n)];
+            let s = &mut out[nearest(along)];
             if s.on.is_some_and(|h| h != How::Street) || s.afloat { continue; }
             let r = &c.land.reaches[o.reach];
-            let river = River { along, wide: r.wide_m as f64, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value };
-            if s.river.is_none_or(|x| x.wide < river.wide) { s.river = Some(river); }
+            meets(s, River { along, wide: r.wide_m as f64, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value });
+        }
+    }
+    // And of an old way those over which it has no bridge.
+    for r in &course.ridden {
+        for (part, river) in c.tracks[r.track as usize].rivers_between(r.part[0], r.part[1]) {
+            let along = maths::lerp(r.from, r.to, part);
+            meets(&mut out[nearest(along)], River { along, ..river });
         }
     }
     out

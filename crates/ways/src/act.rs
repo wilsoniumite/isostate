@@ -5,7 +5,7 @@
 use crate::given::*;
 use crate::kinds::is_water;
 use crate::net::{Strip, share_climb};
-use crate::{LinePlan, NodeWhat, PieceWhat, WayAct, WayDone, WayRefused, Ways};
+use crate::{LinePlan, Link, NodeWhat, Piece, PieceWhat, WayAct, WayDone, WayRefused, Ways};
 use base::geo::{Bounds, Boxed};
 use base::*;
 use facts::Medium;
@@ -451,6 +451,12 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
         }
     }
     cross(w, kind, &strip, &on, &mut marks, day);
+    // A dead line has its bridges still.
+    let dead = |l: &LinkId| { let l = &w.links[*l]; l.closed.is_some() && l.became.is_none() && w.kinds.get(l.kind).is_some_and(|k| k.bed) };
+    let on_ground = w.kinds.get(kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail));
+    let beds = if on_ground { w.near().links.meeting(&Bounds::of(&strip.line)) } else { Vec::new() };
+    let olds: Vec<LinkId> = on.iter().filter(|o| !o.stays).map(|o| o.link).chain(beds.into_iter().filter(dead).rev()).collect();
+    for old in olds { takes_over(&w.links[old], &mut strip); }
     if w.kinds.get(kind).is_some_and(|k| k.bed && k.medium != Medium::Road) { off_the_line(w, &strip, day); }
 
     marks.sort_by(|a, b| a.along.total_cmp(&b.along).then(a.node.cmp(&b.node)));
@@ -512,6 +518,24 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
         first = first.or(Some(id));
     }
     first.map(WayDone::Link).ok_or(WayRefused::Same)
+}
+
+/// What carries an old way over a river or through a hill carries the new one too that lies on its course, and where its carts went over a lake on a boat they still do. Whoever
+/// drew the new one took that for given (`line/search.rs`), so it stands in no plan and on no bill: without this a road that was laid along an old one went through the river
+/// as if it were dry land. Not where the plan has something of its own there.
+fn takes_over(old: &Link, strip: &mut Strip) {
+    let over = |what: PieceWhat| matches!(what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ford | PieceWhat::Ferry);
+    if !old.pieces.iter().any(|p| over(p.what)) { return; }
+    let course = Line(strip.line.clone());
+    for p in old.pieces.iter().filter(|p| over(p.what)) {
+        let on_it = |metres: f32| old.line.at(metres as f64).and_then(|s| course.nearest_within(s.0, ON_IT_M)).map(|n| n.1 as f32);
+        let (Some(a), Some(b)) = (on_it(p.from_m), on_it(p.to_m)) else { continue };
+        let (from_m, to_m) = (a.min(b), a.max(b));
+        // Along it, and not across.
+        if to_m - from_m < (p.to_m - p.from_m) / 2.0 { continue; }
+        let own = strip.pieces.iter().any(|q| over(q.what) && (q.from_m as f64) < to_m as f64 + END_M && q.to_m as f64 + END_M > from_m as f64);
+        if !own { strip.lay_over(Piece { from_m, to_m, ..*p }); }
+    }
 }
 
 /// Where rails are laid again on a dead line, or a canal is filled, nobody walks there any more.

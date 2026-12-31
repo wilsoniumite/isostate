@@ -133,6 +133,23 @@ fn river(g: &mut Ground) -> Result<(), String> {
     g.want(p.climb_m[0] < 5.0, "it goes up and down in flat country");
     g.want(over == 1, "it goes over the river more often than it must");
     g.want(built >= 1, "nothing carries it over the river");
+    // Whatever is laid on the course of an old way comes over the river too: where that has a bridge by that bridge, though its line is dead, and else as anything would.
+    for (y, old, has, new, dead) in [(3000.0, "dirt_road", PieceWhat::Ferry, "gravel_road", false), (-3000.0, "dirt_road", PieceWhat::Bridge, "gravel_road", false), (-5000.0, "railway", PieceWhat::Bridge, "railway", true)] {
+        let (from, to) = ((-3000.0, y), (3000.0, y + 700.0));
+        let mut p = g.line("an old way", old, from, to, QUIET, 1.8)?;
+        // A boat goes from bank to bank, and a bridge five metres further on either side.
+        if has == PieceWhat::Ferry { for q in p.pieces.iter_mut().filter(|q| q.what == PieceWhat::Bridge) { (q.what, q.from_m, q.to_m, q.high_m) = (has, q.from_m + 5.0, q.to_m - 5.0, 2.0); } }
+        let first = g.ways.links.len();
+        g.open(p, from, to)?;
+        if dead { for link in g.ways.links.ids().skip(first).collect::<Vec<_>>() { g.ways.act(WayAct::Leave { link }, LONG_AGO).map_err(|e| format!("it could not be left: {e:?}"))?; } }
+        let ask = g.ask(new, from, to, QUIET, true)?;
+        let p = g.look_for("a new one on it", &ask, 1.8)?;
+        let first = g.ways.links.len();
+        g.open(p, from, to)?;
+        let over: Vec<PieceWhat> = g.ways.links.rows()[first..].iter().filter(|l| l.closed.is_none()).flat_map(|l| &l.pieces).map(|q| q.what).filter(|q| matches!(q, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry)).collect();
+        g.told.push(format!("the old {old} had a {has:?} there, and the new {new} has {over:?}"));
+        g.want(over.len() == 1 && (has != PieceWhat::Bridge || over[0] == has), &format!("the {new} that was laid on the old {old} goes through the river as if it were dry land"));
+    }
     Ok(())
 }
 

@@ -2,8 +2,9 @@
 //! better, the beds of dead ones, and the streets of a town.
 
 use super::bill::Bill;
+use super::level::River;
 use crate::net::{Strip, alongs};
-use crate::{LineAsk, Ways};
+use crate::{Link, LineAsk, PieceWhat, Ways};
 use base::geo::Bounds;
 use base::*;
 use facts::{Catalogue, Medium};
@@ -38,6 +39,15 @@ pub(crate) struct Track {
     pub along: Vec<f64>,
     pub link: Option<LinkId>,
     pub how: How,
+    /// The rivers that its own carts wade or cross on a boat. Whoever makes something better of it has to come over them as anywhere; over all others it has a bridge, which
+    /// the new way takes over (`act.rs`, `takes_over`).
+    pub rivers: Vec<River>,
+}
+
+/// Where a way goes through a river. A ferry over a lake or along a coast has no depth.
+fn waded(l: &Link) -> Vec<River> {
+    let through = l.pieces.iter().filter(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry) && p.high_m > 0.0);
+    through.map(|p| River { along: (p.from_m + p.to_m) as f64 / 2.0, wide: (p.to_m - p.from_m) as f64, deep: p.high_m as f64, wades: p.what == PieceWhat::Ford }).collect()
 }
 
 impl Track {
@@ -53,6 +63,11 @@ impl Track {
         (self.line[k - 1].toward(self.line[k], t), level)
     }
 
+    /// Its rivers between one place on it and another, each with how large a part of the way there lies before it.
+    pub fn rivers_between(&self, from: f64, to: f64) -> impl Iterator<Item = (f64, River)> + '_ {
+        self.rivers.iter().filter(move |r| from.min(to) <= r.along && r.along < from.max(to)).map(move |r| ((r.along - from) / (to - from), *r))
+    }
+
     /// The spots from one place on it to another, in the order one passes them.
     pub fn between(&self, from: f64, to: f64) -> Vec<Spot> {
         let strip = Strip { line: self.line.clone(), level: vec![0.0; self.line.len()], pieces: Vec::new() };
@@ -63,7 +78,7 @@ impl Track {
 
     fn of(line: Vec<Spot>, level: Vec<f32>, link: Option<LinkId>, how: How) -> Option<Track> {
         let along = alongs(&line);
-        (line.len() > 1 && along.last().is_some_and(|l| *l > 1.0)).then_some(Track { line, level, along, link, how })
+        (line.len() > 1 && along.last().is_some_and(|l| *l > 1.0)).then_some(Track { line, level, along, link, how, rivers: Vec::new() })
     }
 }
 
@@ -90,7 +105,9 @@ pub(crate) fn near(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, bill: 
                 let serves = l.became.is_none() && !k.worn && ground(k.medium) && ground(bill.kind.medium) && k.steepest <= bill.kind.steepest && k.tightest_m >= bill.kind.tightest_m;
                 if serves { How::Dead } else { continue }
             };
-            out.extend(Track::of(l.line.0.clone(), l.level_m.clone(), Some(id), how));
+            // On a way that serves as it is nobody has to come over anything.
+            let rivers = if how == How::There { Vec::new() } else { waded(l) };
+            out.extend(Track::of(l.line.0.clone(), l.level_m.clone(), Some(id), how).map(|t| Track { rivers, ..t }));
         }
     }
     // Rails and roads can lie in a street if they get round its corners.
