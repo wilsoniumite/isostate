@@ -262,6 +262,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
             only_pumps: t.only_pumps,
         }),
         fodder: g.fodder,
+        plant_food: g.plant_food,
         left_of: g.left_of.as_ref().map(|l| (keys.good_list(&l.of), l.saved.clamp(0.0, 1.0))),
         cure: g.cure.as_ref().map(|c| Cure { a_head: c.a_head, by: c.by.as_ref().and_then(|key| Some((*keys.goods.get(key)?, c.by_a_head))), keeps_years: c.keeps_years }),
         tells: g.tells,
@@ -448,35 +449,35 @@ fn material(m: &raw::Material, keys: &Keys) -> Material {
     }
 }
 
+/// All ways of making that go by a name: of a recipe, a good, a plant or a family of goods.
+fn work_called(name: &str, who: &str, keys: &mut Keys, all: &Catalogue) -> Vec<RecipeId> {
+    let good = keys.goods.get(name).copied();
+    let plant = keys.builds.get(name).copied();
+    let goes_by = |key: &str, id: RecipeId| {
+        let one = &all.recipes[id];
+        load::plain_name(key) == name || Some(one.main()) == good || plant.is_some() && one.plant == plant || all.goods[one.main()].family == name
+    };
+    let found: Vec<RecipeId> = keys.recipes.iter().filter(|(key, id)| goes_by(key, *id)).map(|(_, id)| *id).collect();
+    if found.is_empty() { keys.note(who, format!("helps at \"{name}\", and there is no such work")); }
+    found
+}
+
 /// A machine takes work from those trades and in those recipes that `at` names. It may
 /// name a trade, a recipe, a good (every way of making it), a plant (whatever is done in
-/// it) or a family of goods.
+/// it) or a family of goods. `of` says the same of what those trades make.
 fn helpers(file: &raw::File, keys: &mut Keys, hands: &Hands, all: &Catalogue) -> Vec<Helper> {
     let mut helpers = Vec::with_capacity(file.helper.len());
     for h in in_order(&file.helper, |h| h.key.clone()) {
         let mut trades: BTreeSet<TradeId> = BTreeSet::new();
         let mut recipes: BTreeSet<RecipeId> = BTreeSet::new();
         for at in &h.at {
-            if let Some(trade) = keys.trades.get(at) {
-                trades.insert(*trade);
-                continue;
-            }
-            let before = recipes.len();
-            let good = keys.goods.get(at).copied();
-            let plant = keys.builds.get(at).copied();
-            for (name, id) in &keys.recipes {
-                let one = &all.recipes[*id];
-                let named = load::plain_name(name) == at.as_str();
-                let done_in = plant.is_some() && one.plant == plant;
-                let of_family = all.goods[one.main()].family == *at;
-                if named || Some(one.main()) == good || done_in || of_family {
-                    recipes.insert(*id);
-                }
-            }
-            if recipes.len() == before {
-                keys.note(&h.key, format!("helps at \"{at}\", and there is no such work"));
+            match keys.trades.get(at) {
+                Some(trade) => { trades.insert(*trade); }
+                None => recipes.extend(work_called(at, &h.key, keys, all)),
             }
         }
+        let of: BTreeSet<RecipeId> = h.of.iter().flat_map(|of| work_called(of, &h.key, keys, all)).collect();
+        if !h.of.is_empty() && of.is_empty() { trades.clear(); }
         // Two empty lists mean any work, and that is not what somebody meant who named a
         // place that is not there.
         if !h.at.is_empty() && trades.is_empty() && recipes.is_empty() {
@@ -498,6 +499,7 @@ fn helpers(file: &raw::File, keys: &mut Keys, hands: &Hands, all: &Catalogue) ->
             task: h.task,
             trades: trades.into_iter().collect(),
             recipes: recipes.into_iter().collect(),
+            of: of.into_iter().collect(),
             does: h.does.clone(),
             share: h.share,
             does_hours: h.does_hours,

@@ -136,7 +136,7 @@ fn is_sought(h: &Help) -> bool { !h.must && h.part > 0.0 }
 pub fn work_of(look: &Look, recipe: RecipeId, h: &Helper) -> Option<(TradeId, f64)> {
     let facts = look.facts;
     let r = &facts.recipes[recipe];
-    let takes = |trade: TradeId| h.trades.contains(&trade) || h.recipes.contains(&recipe) || (h.trades.is_empty() && h.recipes.is_empty());
+    let takes = |trade: TradeId| h.helps(trade, Some(recipe)) || h.names(recipe);
     if let Some(x) = r.hours.iter().filter(|x| x.task == h.task && takes(x.trade)).max_by(|a, b| a.hours.total_cmp(&b.hours)) {
         return Some((x.trade, x.hours * h.share * look.given(&cost::given::NOVICE).max(1.0)));
     }

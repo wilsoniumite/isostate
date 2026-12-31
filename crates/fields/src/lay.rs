@@ -70,6 +70,8 @@ pub struct Lay {
     /// corn a measure of it saves in the sty ([`cost::scraps`]).
     pub slops: Vec<(u16, f32)>,
     pub ids: Ids,
+    /// All that is spread on a field: lime, dung, and every good of which the facts say what plant food is in it.
+    pub dressings: Vec<DressingLay>,
     /// The middles of the districts of the sky, its months from last year to the next, and how crops
     /// answer to them.
     pub skies: Vec<Spot>,
@@ -105,6 +107,21 @@ pub struct Lay {
     pub food_hours: Vec<f32>,
 }
 
+/// What a dressing does to the ground.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dresses {
+    /// It feeds nothing. It opens what is there.
+    Sweetens,
+    /// Slowly: most of its nitrogen goes into the mould ([`crate::soil::dungs`]).
+    Dungs,
+    /// At once.
+    Feeds,
+}
+
+/// One thing that is spread, with the kilograms of nitrogen, phosphorus and potassium in a tonne of it.
+#[derive(Clone, Copy, Debug)]
+pub struct DressingLay { pub good: GoodId, pub does: Dresses, pub holds: [f32; 3] }
+
 /// Things the design pages name, looked up once. Any of them may be missing.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Ids {
@@ -119,8 +136,6 @@ pub struct Ids {
     pub meat: Option<u16>,
     pub hides: Option<u16>,
     pub hay: Option<u16>,
-    pub lime: Option<GoodId>,
-    pub fertiliser: Option<GoodId>,
     pub electricity: Option<GoodId>,
     pub drains: Option<BuildId>,
     pub ditch: Option<BuildId>,
@@ -468,8 +483,6 @@ impl Lay {
             meat,
             hides,
             hay,
-            lime: all.good("lime"),
-            fertiliser: all.good("fertiliser"),
             electricity: all.good("electricity"),
             drains: all.build(DRAINS),
             ditch: all.build(DITCH),
@@ -480,6 +493,7 @@ impl Lay {
             main_ditch: all.build(MAIN),
             farmyard: all.build(FARMYARD),
         };
+        self.dressings = crate::soil::dressings(look);
         self.walks = (0..self.goods.len()).map(|k| self.herds.iter().find(|h| h.good as usize == k).map_or(15.0, |h| h.walks_km).max(5.0)).collect();
         self.fodder(look);
         self.first_hours(look);

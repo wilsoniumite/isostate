@@ -982,8 +982,8 @@ fn used_goods(facts: &Catalogue, text: Option<&str>) -> BTreeSet<GoodId> {
     for s in &facts.sicknesses { used.extend(s.held_by); used.extend(s.cured_by); }
     for (id, g) in facts.goods.iter() {
         used.extend(g.needs_at_home.iter().chain(g.uses.iter().map(|u| &u.0)).chain(g.turns.iter().flat_map(|t| &t.feed)));
-        // It serves a want, burns, turns a wheel, is eaten in a stable, heals or brings news.
-        if !g.serves.is_empty() || g.burns.is_some() || g.turns.is_some() || g.fodder.is_some() || g.cure.is_some() || g.tells.is_some() || g.smoked || named(text, &g.name) { used.insert(id); }
+        // It serves a want, burns, turns a wheel, is eaten in a stable, is spread on a field, heals or brings news.
+        if !g.serves.is_empty() || g.burns.is_some() || g.turns.is_some() || g.fodder.is_some() || g.plant_food.is_some() || g.cure.is_some() || g.tells.is_some() || g.smoked || named(text, &g.name) { used.insert(id); }
     }
     used
 }
