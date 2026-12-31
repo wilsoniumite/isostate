@@ -24,7 +24,7 @@ says what becomes of the entry that names it.
 
 **metal** `cast_iron` `wrought_iron` `steel` `tool_steel` `high_speed_steel` `carbide` `magnet_steel` `stainless_steel` `copper` `tin`
 `lead` `zinc` `antimony` `bronze` `brass` `pewter` `gold` `silver` `platinum` `mercury` `aluminium` `titanium` `manganese` `nickel` `tungsten`
-`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails`(rolled of wrought iron) `cast_rails` `steel_rails` `steel_beams` `sheet_tinplate` `pipes` `wooden_pipes`(family wood) `nails_screws` `iron_wire`
+`chromium` `cobalt` `rare_earths` `lithium` `indium` `gallium` `rails`(rolled of wrought iron) `cast_rails` `steel_rails` `steel_beams` `sheet_tinplate` `pipes` `wooden_pipes`(family wood) `nails_screws` `horseshoes` `iron_wire`
 `copper_wire` `tungsten_wire` `ferrite_magnets` `neodymium_magnets` `scrap_iron` `scrap_copper` `scrap_aluminium`
 (What is left of worn things says so itself, with `left_of`: scrap, `worn_cloth`, `waste_paper`.)
 

@@ -62,9 +62,12 @@ impl Manger {
             team.hours_a_day *= b.hours;
             // Days of one beast for each kilometre, beside those of a horse.
             let days = 1.0 / b.does().max(1e-6);
+            team.burns.retain(|x| !look.facts.goods[horse].uses_up.iter().any(|u| u.0 == x.0));
+            let worn = n * days * years(horse) / years(b.good);
+            team.burns.extend(look.facts.goods[b.good].uses_up.iter().map(|(g, much)| (*g, worn * much)));
             for (g, much) in &mut team.burns {
                 if *g == horse {
-                    (*g, *much) = (b.good, n * days * years(horse) / years(b.good));
+                    (*g, *much) = (b.good, worn);
                 } else if self.rough.iter().any(|f| f.0 == *g) {
                     *much *= days * b.rough;
                 } else if self.corn.iter().any(|f| f.0 == *g) {

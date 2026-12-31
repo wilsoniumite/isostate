@@ -145,6 +145,8 @@ struct Keys {
     ways: BTreeMap<String, WayKindId>,
     rocks: BTreeMap<String, RockId>,
     ores: BTreeMap<String, OreId>,
+    /// What one of a good uses up by its work ([`Good::uses_up`]).
+    uses_up: BTreeMap<String, raw::Bill>,
     /// In the order of the keys.
     recipes: Vec<(String, RecipeId)>,
     notes: BTreeSet<(String, String)>,
@@ -171,6 +173,7 @@ impl Keys {
             ways: counted(ways.iter().map(|w| w.key.clone())),
             rocks: counted(file.rock.iter().map(|r| r.key.clone())),
             ores: in_order(&file.ore, |o| ore_order(o)).into_iter().enumerate().map(|(n, o)| (o.key.clone(), OreId::new(n))).collect(),
+            uses_up: goods.iter().filter(|g| !g.uses_up.is_empty()).map(|g| (g.key.clone(), g.uses_up.clone())).collect(),
             recipes: Vec::new(),
             notes,
             told: Default::default(),
@@ -187,6 +190,13 @@ impl Keys {
 
     fn goods(&self, bill: &raw::Bill) -> Vec<(GoodId, f64)> {
         bill.iter().filter(|(_, n)| **n > 0.0).filter_map(|(key, n)| Some((*self.goods.get(key)?, *n))).collect()
+    }
+
+    /// The same with what those of them use up that wear out by it: for so much of a horse so much of its shoes.
+    fn worn(&self, bill: &raw::Bill) -> Vec<(GoodId, f64)> {
+        let mut all = bill.clone();
+        for (key, n) in bill { if let Some(more) = self.uses_up.get(key) { more.iter().filter(|m| !bill.contains_key(m.0)).for_each(|(k, m)| *all.entry(k.clone()).or_default() += n * m); } }
+        self.goods(&all)
     }
 
     fn good_list(&self, list: &[String]) -> Vec<GoodId> {
@@ -246,6 +256,7 @@ fn good(g: &raw::Good, keys: &Keys) -> Good {
         lasts_years: g.lasts_years,
         needs_at_home: keys.good_list(&g.needs_at_home),
         uses: keys.goods(&g.uses),
+        uses_up: keys.goods(&g.uses_up),
         laid_as: g.laid_as.as_ref().and_then(|b| keys.builds.get(b)).copied(),
         novelty: g.novelty,
         km_an_hour: g.km_an_hour,
@@ -321,7 +332,7 @@ fn recipe(
         power_kwh = 0.0;
     }
     // Whoever works at it has something in his hands, and uses it up by the hour (*What hands use up*, `TREATIES.md`).
-    let mut wears = keys.goods(&d.wears);
+    let mut wears = keys.worn(&d.wears);
     let kit = hands.kit(&d.hours, d.craft.as_deref(), d.digs.is_some());
     if let Some(good) = keys.goods.get(load::KIT).copied().filter(|g| !d.kit_told && kit > 0.0 && !wears.iter().any(|w| w.0 == *g)) { wears.push((good, kit)); }
     Some(Recipe {
@@ -508,7 +519,7 @@ fn helpers(file: &raw::File, keys: &mut Keys, hands: &Hands, all: &Catalogue) ->
             minding: keys.crew(&hands.hours(&h.minding, &[], minder)),
             life_hours: h.life_hours,
             power_kwh: h.power_kwh,
-            burns: keys.goods(&h.burns),
+            burns: keys.worn(&h.burns),
             upkeep_share: h.upkeep_share,
             knows: keys.idea_list(&h.knows),
         });
@@ -654,7 +665,7 @@ fn carrier(c: &raw::Carrier, medium: Medium, keys: &Keys, hands: &Hands, here: &
         hours_a_day: c.hours_a_day,
         crew: crew.filter(|_| c.crew > 0.0).map(|t| (t, c.crew)).into_iter().collect(),
         spares: keys.trade_list(&c.spares),
-        burns: keys.goods(&c.burns),
+        burns: keys.worn(&c.burns),
         climb: c.climb,
         load_hours_t: c.load_hours_t * gravity,
         fills_t_day: c.fills_t_day * more,

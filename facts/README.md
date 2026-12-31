@@ -44,7 +44,9 @@ up and with the good how many years it lasts (`lasts_years`); the number of mach
 
 **Leave hand tools out.** Whoever works uses up so many grams of `tools` in an hour, and `kit_g_h` in
 `people/trades.toml` says how many for each trade; `matter` fills that in. Name `tools` under `wears` only where a
-recipe takes clearly more or less than its hours say, and write `tools = 0` where bare hands do.
+recipe takes clearly more or less than its hours say, and write `tools = 0` where bare hands do. The same goes for the
+shoes of horses and oxen: `uses_up` with the beast says how much of them one of it wears out in its life, and wherever a
+bill takes so much of a horse (`burns` of a team or a cart, `wears` of a recipe) it takes so much of its shoes.
 
 ## A second way to the same good
 

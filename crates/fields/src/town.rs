@@ -566,6 +566,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         if hours <= 0.0 { break; }
+                        // Without a shoe it goes all the same.
+                        if look.facts.is_kit(g) { continue; }
                         let has = look.books.has(store, g).to_f64() as f32;
                         if cost::works_years(look, g).is_some() {
                             // With half the beasts half of it gets done.

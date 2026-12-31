@@ -82,9 +82,9 @@ pub(crate) struct Closing<'c> {
     /// And of everything that comes of a run, for whoever shows a cost ([`board::Shown`]).
     shown: Vec<Option<Made>>,
     earnest: bool,
-    /// Nobody sells hand tools here or brings them. Then they stand in no sum, from the first to the last: what the first way cost
-    /// without them and the next one with those that could be made here meanwhile would hang on which was asked first.
-    bare: bool,
+    /// Hand tools and shoes for horses that nobody sells here or brings. Then they stand in no sum, from the first to the last: what the first way
+    /// cost without them and the next one with those that could be made here meanwhile would hang on which was asked first.
+    bare: Vec<GoodId>,
 }
 
 /// A plant of size 1 for a year: its wear, its ground and whoever minds it.
@@ -197,7 +197,7 @@ impl<'c> Closing<'c> {
             fair: vec![None; facts.goods.len()],
             shown: vec![None; facts.goods.len()],
             earnest: false,
-            bare: facts.find.kit.is_some_and(|kit| !had[kit.index()].can()),
+            bare: facts.goods.ids().filter(|g| facts.is_kit(*g) && !had[g.index()].can()).collect(),
             had,
         }
     }
@@ -316,7 +316,7 @@ impl<'c> Closing<'c> {
             sum.carriage += much * practice.takes * had.way;
         }
         for (good, much) in &r.wears {
-            if self.bare && town.facts().is_kit(*good) { continue; }
+            if self.bare.contains(good) { continue; }
             let had = self.had(*good);
             if !had.can() {
                 return None;

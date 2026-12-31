@@ -74,6 +74,12 @@ fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>
         ..Sum::default()
     };
     for (good, amount) in &h.burns {
+        // A horse without shoes goes a little slower, and is no reason to dig.
+        if by.town.facts().is_kit(*good) {
+            let had = by.town.had(*good);
+            if had.can() { cost.wear += amount * had.each / does; }
+            continue;
+        }
         // What runs on current does nothing where none is sold. Whoever counted on it would wait
         // for a wire with the hands standing by (the same rule as for a motor, `power`).
         let by_wire = by.town.facts().goods[*good].travels == facts::Travels::Wire;

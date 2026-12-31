@@ -423,6 +423,8 @@ pub(crate) fn index(all: &mut Catalogue) {
     }
 
     find.kit = all.goods.iter().find(|(_, g)| g.name == KIT).map(|(id, _)| id);
+    find.is_kit = Table::filled(goods, false);
+    for good in find.kit.into_iter().chain(all.goods.rows().iter().flat_map(|g| &g.uses_up).map(|g| g.0)) { find.is_kit[good] = true; }
     find.raw = Table::filled(goods, false);
     for good in all.crops.rows().iter().flat_map(|c| &c.gives).map(|g| g.0) { find.raw[good] = true; }
     for herd in all.herds.rows() {

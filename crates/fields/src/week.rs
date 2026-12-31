@@ -675,7 +675,8 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // thousand tonnes of straw rotted beside it, which the teams ate as soon as the hay was gone.
         let mut lacks = n;
         for (g, times) in &feeds {
-            let Some(k) = lay.good(*g).map(|k| k as usize) else { continue };
+            // What does not grow here, twine and horseshoes, is bought as it is wanted.
+            let Some(k) = lay.good(*g).map(|k| k as usize) else { lacks = (lacks - has(*g) / times).max(0.0); continue };
             let free = (has(*g) - tf.hold[k] - seed::in_barn(lay, tf, k as u16)).max(0.0);
             let keeps = free.min(lacks * times);
             if keeps <= 0.0 { continue; }

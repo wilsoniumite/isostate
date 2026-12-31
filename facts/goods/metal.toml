@@ -3786,6 +3786,32 @@ joins = true
 mark = "unchecked"
 source = "pressed warm from a screw; a tonne reaches four or five times as far as a tonne of iron pipe, which counting by the tonne does not show"
 
+# ================================================================ what a horse has on its feet
+
+[[good]]
+key = "horseshoes"
+family = "metal"
+weight_kg = 1000
+bulk_m3 = 0.5
+travels = "boxed"
+common = 1000
+wikipedia = "Horseshoe"
+mark = "unchecked"
+source = "a thousand shoes of a kilogram with their nails, and the smith who puts them on. A shoe of a carriage horse weighed 0.6 to 0.85 kg, that of an omnibus horse 1.4 to 1.6 (W. Hunting, The Art of Horse-shoeing, Project Gutenberg 49077). How many a horse wears out stands with the horse (`uses_up`, food.toml)"
+
+[[recipe]]
+key = "horseshoes.smith"
+makes = { horseshoes = 1.0 }
+takes = { wrought_iron = 1.1 }
+hours = { tending = 440 }
+craft = "smith"
+heat_mj = 20000
+heat_c = 1100
+fuels = ["charcoal", "coke", "coal"]
+at_home = true
+mark = "unchecked"
+source = "from memory: a smith and his striker need an hour and three quarters between them to make four shoes and put them on a horse, 250 times for a tonne. The fire as for nails, half as much, for the iron is thicker"
+
 # ================================================================ nails and wire
 
 [[recipe]]

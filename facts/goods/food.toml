@@ -674,11 +674,12 @@ serves = { getting_about = 3.0 }
 km_an_hour = 9
 lasts_years = 10
 uses = { hay = 2.6, oats = 1.0, straw = 1.0 }
+uses_up = { horseshoes = 0.15 }
 wikipedia = "Horse"
 turns = { by = "beast", kw = 0.407, life_hours = 24000, year_hours = 2400, minding = 0.15, upkeep_share = 0.1 }
 mark = "unchecked"
 marks = { turns = "read_before" }
-source = "Under the saddle nine kilometres an hour over a day, walk and trot, from memory. Broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
+source = "Under the saddle nine kilometres an hour over a day, walk and trot, from memory. Broken in and at work from four to sixteen years; kept for riding, 3,000 km a year on hay, some oats and a bed of straw. As an engine: 2,400 hours a year for ten years, one boy to several; what it eats stands under `uses`. Shoes: 150 kg in a working life of some 12,000 hours (living/herds.toml), 12 kg a year, a guess: a shoe that is right wears three weeks or a month on the road (W. Hunting, The Art of Horse-shoeing), twice as long on the land, and is put on again once before it is thrown away; that is some three new sets of 4 kg a year. A horse at a mill goes in a ring, and one that is ridden now and then hardly wears any: neither is counted. Its pull is 100 lb at three feet a second round a mill, eight hours a day (W. J. M. Rankine, A Manual of the Steam Engine, 1859, art. 88, table I)"
 
 [[good]]
 key = "oxen"
@@ -687,9 +688,10 @@ measure = "piece"
 weight_kg = 500
 bulk_m3 = 4.0
 travels = "on_foot"
+uses_up = { horseshoes = 0.02 }
 wikipedia = "Ox"
 mark = "unchecked"
-source = "a steer broken to the yoke"
+source = "a steer broken to the yoke. Shoes: eight small plates of 0.2 kg, from memory, put on twice a year where he goes on hard ground and never on soft; over the six years of one ox and with half of all of them unshod some 10 kg, and as an hour of his takes only half of what he loses (living/herds.toml, `ox_team`) twice that for each that is used up"
 
 [[good]]
 key = "camels"

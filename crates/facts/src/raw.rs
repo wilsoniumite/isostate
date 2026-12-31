@@ -568,6 +568,9 @@ pub struct Good {
     pub needs_at_home: Vec<String>,
     /// What using one measure takes: petrol for a car, power for a lamp.
     pub uses: Bill,
+    /// What one of it uses up by its work until it is worn out itself, beside its feed: a horse its shoes. Whatever takes so much of the one by the hour takes
+    /// so much of the other, and nobody has to write it a second time.
+    pub uses_up: Bill,
     /// What has to lie under or over the street before it comes to a house there: the build of
     /// one metre of it. Left out for whatever is carried to the door.
     pub laid_as: Option<String>,

@@ -623,6 +623,8 @@ impl Project {
             let there = s
                 .wear
                 .iter()
+                // No digger stands still because its horses have no shoes.
+                .filter(|w| !look.facts.is_kit(w.0))
                 .map(|(g, n)| {
                     let has = look.books.has(yard, *g);
                     if has.is_none() && !sold(*g) { return 0.0; }
