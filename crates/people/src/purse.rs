@@ -53,11 +53,10 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
             // Over: only old wages are still to come, and the books see to them.
             Terms::Job { hours_a_day, .. } if hours_a_day.is_none() => {}
             Terms::Job { trade, hours_a_day, wage } => {
-                // A part of it may be paid in corn, and lies in the larder already.
+                // A part of it may be paid in corn, and lies in the larder already ([`paid_in_corn`]).
                 let corn = ctx.look.board.in_corn(id);
                 // And one who lives with his master has bed and board, which is no coin but worth as much.
                 let table = ctx.look.board.at_table(id).0;
-                g.sums.week.came[WAGES] += Coin::from_f64(corn * hours_a_day.to_f64() * books::WORKING_DAYS as f64);
                 g.holds.jobs.push(Held { deal: id, trade, hours: hours_a_day.to_f64() as f32, wage: (wage.to_f64() + corn + table) as f32 });
             }
             // Behind doors that are shut lies nothing that anybody could spend. What comes of it comes as coin.
@@ -91,6 +90,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
     }
     g.holds.puts_right(books, ctx.day);
+    g.sums.week.came[WAGES] += Coin::from_f64(paid_in_corn(ctx, g));
     crate::shop::reads(ctx, g, &firms);
     crate::trust::week(ctx, g, tray);
     // Notes in the purse are a promise of the same house.
@@ -119,6 +119,9 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         }
     }
 }
+
+/// Pounds that a week's wages in corn are worth to a family.
+pub(crate) fn paid_in_corn(ctx: &Ctx, g: &Group) -> f64 { g.holds.jobs.iter().map(|j| ctx.look.board.in_corn(j.deal) * j.hours as f64).sum::<f64>() * books::WORKING_DAYS as f64 }
 
 /// Adds up a week: what came in, by where it came from, and what went without anything bought
 /// for it. The books say of every coin who paid it and why (`Done::received`), so nothing here

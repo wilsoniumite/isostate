@@ -237,17 +237,20 @@ pub(crate) fn fresh(ctx: &Ctx, lying: &Lying, n: usize, g: &mut Group, tray: &mu
         let much = Amount::from_f64(takes);
         if much.is_none() { continue; }
         enjoy(ctx.kit, g, h, much.to_f64(), 1.0);
-        eaten(ctx, g, k.good, much.to_f64());
+        eaten(ctx, g, std::iter::once((k.good, much.to_f64())), 0.0);
         tray.book(who, TAG_USE, BookAct::Run { store, takes: vec![(k.good, much)], gives: Vec::new(), why: Why::Eaten, rest: books::Rest::Usual });
     }
 }
 
 /// What a family eats of its own is worth to it what it would have paid for it, and counts among
-/// what it lives on. By the price of some years, so that a dear month makes nobody rich.
-pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, good: GoodId, much: f64) {
-    let line = &ctx.look.board.wares[(g.kind.town, ctx.look.facts.ware(facts::Ware::Good(good)))];
-    let price = line.slow.or(line.price).map_or(0.0, Price::to_f64);
-    g.sums.week.came[SALES] += Coin::from_f64(much * price);
+/// what it lives on. By the price of some years, so that a dear month makes nobody rich. `counted` pounds of it stand among what it lives on already.
+pub(crate) fn eaten(ctx: &Ctx, g: &mut Group, what: impl Iterator<Item = (GoodId, f64)>, counted: f64) {
+    let worth = |(good, much): (GoodId, f64)| {
+        let line = &ctx.look.board.wares[(g.kind.town, ctx.look.facts.ware(facts::Ware::Good(good)))];
+        much * line.slow.or(line.price).map_or(0.0, Price::to_f64)
+    };
+    let all: f64 = what.map(worth).sum();
+    g.sums.week.came[SALES] += Coin::from_f64((all - counted).max(0.0));
 }
 
 /// On the market day of each good: what the ground has borne beyond their own needs.
