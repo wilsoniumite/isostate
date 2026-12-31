@@ -54,13 +54,14 @@ pub(crate) fn weeks(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, hurt
     1.0 + keeps_at(&lacks, hurt * now / usual, costs, now / usual)
 }
 
-/// Dry tonnes of each kind of corn for beasts that there are for the month that comes: in the barn, in the ricks, and on offer in the town.
+/// Dry tonnes of each kind of corn for beasts that there are for the month that comes: in the barn and in the ricks, or for sale in the town in that time. What nobody buys stands at each
+/// of its four markets and is there once ([`cost::for_sale`]): counted each time it fed four times as many beasts on paper, and they looked cheaper to keep than they are.
 pub(crate) fn to_be_had(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> Vec<f32> {
     let has = |g: GoodId| tf.store.map_or(0.0, |s| look.books.has(s, g).to_f64());
     lay.corn.iter().map(|(k, dry)| {
         let good = lay.goods[*k as usize];
-        let offered = prices::line(look, town, look.facts.ware(Ware::Good(good))).map_or(0.0, |l| l.offered.to_f64());
-        ((has(good) + tf.to_come(lay, *k)[0]).max(offered) * *dry as f64) as f32
+        let [for_sale, _] = cost::for_sale(look, town, good, 1.0, f64::INFINITY, 0.0);
+        ((has(good) + tf.to_come(lay, *k)[0]).max(for_sale) * *dry as f64) as f32
     }).collect()
 }
 

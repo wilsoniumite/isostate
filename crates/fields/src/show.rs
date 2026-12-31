@@ -320,7 +320,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
             out.push(number("fields.land_price", tf.land_ha(farm.rent), Unit::PoundsAHectare));
             out.push(number("fields.land_years", tf.land_years as f64, Unit::Years));
         }
-        if let Some((town, rent)) = farm.beside { out.push(Block::Fact(Fact { term: "fields.beside".into(), value: Value::Said(Said::new("fields.beside.at").with(Arg::Town(town)).with(Arg::Number(rent as f64, Unit::PerHectare))), parts: Vec::new(), measure: None })); }
+        if let Some((town, rent)) = farm.beside { out.push(Block::Fact(Fact { term: "fields.beside".into(), value: Value::Said(Said::new("fields.beside.at").with(Arg::Town(town)).with(Arg::Number(rent as f64, Unit::PoundsAHectare))), parts: Vec::new(), measure: None })); }
     }
 
     out.push(Block::Heading("fields.soil".into()));

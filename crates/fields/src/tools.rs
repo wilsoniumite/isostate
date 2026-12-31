@@ -161,10 +161,12 @@ pub fn learn(all: &Catalogue, farmhand: Option<TradeId>, years: &dyn Fn(GoodId) 
     }
     let pullers = cost::pullers(all);
     let Some(horse) = pullers.first().map(|b| b.good) else { return (list, by_job, goods) };
-    for at in 0..list.len() {
+    // Those after them are copies: an ox before the reaper is no reason why none should go before the binder that came after it.
+    let own = list.len();
+    for at in 0..own {
         let Some(wears) = list[at].burns.iter().find(|b| b.0 == horse).map(|b| b.1 as f64) else { continue };
         for b in &pullers[1..] {
-            let jobs: Vec<usize> = (0..JOBS).filter(|job| by_job[*job].contains(&(at as u16)) && !by_job[*job].iter().any(|k| list[*k as usize].burns.iter().any(|x| x.0 == b.good))).collect();
+            let jobs: Vec<usize> = (0..JOBS).filter(|job| by_job[*job].contains(&(at as u16)) && !by_job[*job].iter().filter(|k| (**k as usize) < own).any(|k| list[*k as usize].burns.iter().any(|x| x.0 == b.good))).collect();
             if jobs.is_empty() { continue; }
             let mut team = list[at].clone();
             // It is behind the beasts for as many hours of its own, and gets as much further in one as they go faster.

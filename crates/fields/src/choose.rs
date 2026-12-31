@@ -49,7 +49,7 @@ pub struct Claim {
     pub road: f64,
 }
 impl Claim {
-    fn leaves(&self) -> f64 { self.gross - self.cost }
+    pub(crate) fn leaves(&self) -> f64 { self.gross - self.cost }
     fn add(&mut self, o: &Claim, n: f64, thinner: f64) {
         self.gross += o.gross * n * thinner;
         self.cost += o.cost * n;
@@ -102,15 +102,16 @@ pub struct Verdict {
     pub tract: usize,
     pub town: usize,
     pub road: Road,
-    pub turns: Vec<(usize, usize, f32)>,
+    /// Out of what and into what, so many hectares, and hours for one of them.
+    pub turns: Vec<(usize, usize, f32, f32)>,
     /// New ground that somebody means to break in the year to come, and who ([`crate::breaks`]).
     pub breaks: Vec<Break>,
     pub plan: [(u16, f32); FIELDS_KEPT],
     pub trees: Option<u16>,
     pub coppice: Option<u16>,
     pub hay: Option<u16>,
-    /// Kind and hectares planted in rows, of what goes over to `PLANTED`.
-    pub rows: Option<(u16, f32)>,
+    /// The kind that is planted in rows, if any of it goes over to `PLANTED` for that.
+    pub rows: Option<u16>,
     pub herds: [(u16, f32); BEASTS_KEPT],
     pub pays: u32,
     pub feeds: [f32; 3],
@@ -118,9 +119,8 @@ pub struct Verdict {
     pub feeds_worth: [f32; 3],
     /// Share of the ground sweetened with marl dug near by.
     pub marl: f32,
-    /// Hours to dig it and spread it, and those that the turns of the ground take.
+    /// Hours to dig it and spread it.
     pub marl_hours: f32,
-    pub hours: f32,
     pub rent: f32,
     pub parts: [f32; 4],
     pub keeper: Keeper,
@@ -226,6 +226,19 @@ pub(crate) fn think(f: &Fields, look: &Look, i: usize) -> Option<Verdict> {
         r = eye.reckon(r.town, r.road, farm.works(tilled(&f.ground[i])));
     }
     Some(Verdict { took, dear, ..eye.settle(&r) })
+}
+
+/// What all that is farmed of so much ground brings and costs in a year, when it is used as a market would have it: the rent is what that leaves for a farmed hectare. Of woods and the waste nothing is in it.
+pub(crate) fn of_the_farmed(r: &Reckon, look: &Look, g: &Ground) -> Claim {
+    let (area, spread) = (g.iter().sum::<f32>().max(0.1) as f64, look.given(&GROUND_SPREAD));
+    let mut whole = Claim::default();
+    for u in 0..COVERS {
+        if u == WILD || u == IDLE || u == WOOD { continue; }
+        // A common gives what a pasture gives, to everybody and so to nobody.
+        let claim = if u == COMMON { &r.uses[PASTURE] } else { &r.uses[u] };
+        whole.add(claim, g[u] as f64, 1.0 - spread * g[u] as f64 / area);
+    }
+    whole
 }
 
 /// Pounds a year for all that is sold off a tract in a market, before what it costs.
@@ -826,16 +839,8 @@ impl Eye<'_> {
         (v.keeper, v.fells) = (self.keeper, r.fells);
         self.keeps_a_wood(&gate, &mut v, &g);
 
-        let area = g.iter().sum::<f32>().max(0.1) as f64;
-        let spread = self.look.given(&GROUND_SPREAD);
         let used = farmed(&g) as f64;
-        let mut whole = Claim::default();
-        for u in 0..COVERS {
-            if u == WILD || u == IDLE || u == WOOD { continue; }
-            // A common gives what a pasture gives, to everybody and so to nobody.
-            let claim = if u == COMMON { &r.uses[PASTURE] } else { &r.uses[u] };
-            whole.add(claim, g[u] as f64, 1.0 - spread * g[u] as f64 / area);
-        }
+        let whole = of_the_farmed(r, self.look, &g);
         if used > 0.05 {
             let n = 1.0 / used;
             v.rent = (whole.leaves() * n) as f32;
@@ -1033,7 +1038,7 @@ impl Eye<'_> {
                 (b.hours, b.ha) = (b.hours - ha * hours, b.ha - ha);
                 (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
                 v.breaks.push(piece(b.whose, ha));
-                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
                 continue;
             }
             (p[from], p[to]) = (p[from] - ha as f32, p[to] + ha as f32);
@@ -1041,15 +1046,12 @@ impl Eye<'_> {
                 // Hedges round it, by whoever has it then.
                 let own = self.farm.own as f64;
                 v.breaks.extend([(Whose::Farm, 1.0 - own), (Whose::Families, own)].map(|(whose, part)| piece(whose, ha * part)));
-                if to == PLANTED && let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1))); }
+                if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
                 continue;
             }
             (g[from], g[to]) = (g[from] - ha as f32, g[to] + ha as f32);
-            v.hours += (ha * hours) as f32;
-            if to == PLANTED {
-                if let Some(kind) = r.plant { v.rows = Some((kind, v.rows.map_or(0.0, |o| o.1) + ha as f32)); }
-            }
-            v.turns.push((from, to, ha as f32));
+            if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
+            v.turns.push((from, to, ha as f32, hours as f32));
         }
         // What has lain idle for years is a wood by then, or nobody's.
         let left = g[IDLE] * 0.08;
@@ -1057,7 +1059,7 @@ impl Eye<'_> {
             let to = if self.p.trees > 0.3 && r.stump > 0.0 { WOOD } else { WILD };
             g[IDLE] -= left;
             g[to] += left;
-            v.turns.push((IDLE, to, left));
+            v.turns.push((IDLE, to, left, 0.0));
         }
     }
 
@@ -1115,9 +1117,9 @@ impl Eye<'_> {
     /// Should the state's foresters take a wood of nobody's into keeping? Where they know how, and a
     /// year's timber out of it is worth more than the forester who walks it. That is where people
     /// come to fell already, for farther out the stem is worth nothing. And only until as much grows
-    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm.
+    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm. What somebody has staked out is his.
     fn keeps_a_wood(&self, gate: &Gate, v: &mut Verdict, g: &Ground) {
-        let wild = g[WILD] as f64;
+        let wild = (g[WILD] - crate::breaks::staked(self.f, self.i, None)).max(0.0) as f64;
         let forestry = gate.tf.grows > 1.0;
         if !forestry || self.p.trees < 0.3 || wild < self.look.given(&FOREST_HA) || g[WOOD] + g[PLANTED] > 1.0 { return; }
         if self.look.books.purses_of(Party::State).is_empty() { return; }

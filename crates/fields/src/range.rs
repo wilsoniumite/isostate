@@ -43,12 +43,14 @@ fn feeds(look: &Look, lay: &Lay) -> Vec<f64> {
     lay.herds.iter().map(|h| if h.shed { 0.0 } else { of(&h.gives) + live * (h.young as f64 * of(&h.killed) + (h.born - h.young) as f64 * of(&h.calf)) }).collect()
 }
 
+/// The kind that feeds most for an hour on a tract, of those that would live there and have a place: a tract keeps no more than a few kinds, and one that came to be the fourth was paid for
+/// and stood nowhere.
 fn best(f: &Fields, look: &Look, feeds: &[f64], i: usize) -> Option<Range> {
     let (lay, p) = (&f.lay, &f.lay.place[i]);
     lay.herds
         .iter()
         .enumerate()
-        .filter(|(h, k)| feeds[*h] > 0.0 && !k.shed && crate::choose::suits(p, k))
+        .filter(|(h, k)| feeds[*h] > 0.0 && !k.shed && crate::choose::suits(p, k) && f.lives[i].herds.iter().any(|b| b.kind == NONE || b.kind as usize == *h))
         .map(|(h, k)| {
             // On what grows by itself, and in winter on what is left of it.
             let year = p.grass as f64 * look.given(&GRASS_EATEN) * (1.0 - p.winter as f64 * (1.0 - look.given(&FOGGAGE)));

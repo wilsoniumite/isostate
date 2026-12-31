@@ -3,7 +3,7 @@
 //! A farm with full ricks and an empty purse is a common thing: nobody buys corn who has no wage,
 //! and nobody has a wage because the farm has no coin. In 1750 it paid in kind. A farm servant had
 //! his board, a thresher a sheaf in so many, a reaper his dinner and a sack to take home. So
-//! whoever hires here counts what lies in the barn beyond the beasts' feed among what he can pay
+//! whoever hires here counts what lies in the barn beyond the beasts' feed and the seed among what he can pay
 //! with. The bargain is struck in pounds, like every other. As large a part of the wage as there is
 //! no coin for is then written down in corn, at the price of the day of each week, and carried to
 //! the family's own store.
@@ -17,7 +17,7 @@ use books::{BookAct, Why};
 use cost::roll::Place;
 
 /// Corn that people can eat, the cheapest first: its place, and what a measure is worth. What the
-/// beasts and teams need is left out.
+/// beasts and teams need is left out, and so is the seed: nobody pays this week's wages with next year's field.
 fn corn(look: &Look, lay: &Lay, tf: &TownFarm) -> Vec<(GoodId, f64, f64)> {
     let Some(store) = tf.store else { return Vec::new() };
     let food = cost::eaten_at_home(look.facts);
@@ -27,7 +27,7 @@ fn corn(look: &Look, lay: &Lay, tf: &TownFarm) -> Vec<(GoodId, f64, f64)> {
         .filter_map(|(k, _)| {
             let good = lay.goods[*k as usize];
             let (price, feeds) = (tf.price(*k), food[good.index()]);
-            let there = look.books.has(store, good).to_f64() - tf.hold[*k as usize] as f64;
+            let there = look.books.has(store, good).to_f64() - tf.hold[*k as usize] as f64 - crate::seed::in_barn(lay, tf, *k) as f64;
             (price > 0.0 && feeds > 0.0 && there > 0.0).then_some((good, there, price, price / feeds))
         })
         .collect();

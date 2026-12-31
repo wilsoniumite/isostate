@@ -254,14 +254,14 @@ impl Fields {
 
     /// The purse and the barn of a town's farms are open. The old country brings its coin
     /// and its stores; a new town has only what comes along with its tracts.
-    fn opened(&mut self, look: &Look, town: TownId, purse: PurseId, store: StoreId, leases: &mut BTreeMap<TownId, owners::Notary>, tray: &mut Tray) {
+    fn opened(&mut self, look: &Look, town: TownId, purse: PurseId, store: StoreId, gone: &mut ground::Gone, leases: &mut BTreeMap<TownId, owners::Notary>, tray: &mut Tray) {
         let Some(tf) = self.towns.get_mut(town.index()) else { return };
         (tf.purse, tf.store) = (Some(purse), Some(store));
         let first = tf.first.take();
         let mut lords: Vec<(owners::Lease, f32)> = Vec::new();
         for (was, share) in std::mem::take(&mut tf.follows) {
             let (Some(old), Some(new)) = (self.towns.get(was as usize), self.towns.get(town.index())) else { continue };
-            ground::pass_on(look, TownId(was), old, new, share.min(1.0) as f64, tray);
+            ground::pass_on(look, TownId(was), old, new, share.min(1.0) as f64, gone, tray);
             // Nobody pays twice for one field: what goes along is off the leases of the old farms today.
             let theirs = owners::leases(look, Party::Farms(TownId(was)));
             for l in &theirs { leases.entry(TownId(was)).or_insert_with(|| owners::Notary::of(TownId(was))).less(look, l.to, (l.m2 as f64 * share.min(1.0) as f64) as i64); }
@@ -291,12 +291,12 @@ impl Fields {
     }
 
     /// A tract sells in this town now.
-    fn sells_in(&mut self, look: &Look, tract: TractId, to: TownId, tray: &mut Tray) {
+    fn sells_in(&mut self, look: &Look, tract: TractId, to: TownId, gone: &mut ground::Gone, tray: &mut Tray) {
         let to = self.farms_of(look, tract, to, None, tray);
-        ground::district(self, look, tract, to, tray);
+        ground::district(self, look, tract, to, gone, tray);
     }
 
-    fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, tray: &mut Tray) {
+    fn town_gone(&mut self, look: &Look, town: TownId, into: Option<TownId>, gone: &mut ground::Gone, tray: &mut Tray) {
         if town.index() >= self.towns.len() { return; }
         places::leave(self, look, town);
         // Each tract goes to whatever market is nearest to it now; those that have none in
@@ -325,12 +325,12 @@ impl Fields {
         // Coin, corn and ricks go with the farmers, by what each of them farms. What they had
         // promised and what is over goes to one town.
         let mut old = std::mem::take(&mut self.towns[town.index()]);
-        let whole: f32 = goes.iter().map(|g| g.1).sum();
-        let mut left = whole;
+        let mut left: f32 = goes.iter().map(|g| g.1).sum();
         for (to, ha) in goes.iter().filter(|g| g.1 > 0.0) {
             let Some(new) = self.towns.get_mut(to.index()) else { continue };
-            ground::pass_on(look, town, &old, new, (ha / whole) as f64, tray);
-            ground::hand_over(&mut old, new, [(ha / left).min(1.0); 2], *ha, look.day);
+            let share = (ha / left).min(1.0);
+            ground::pass_on(look, town, &old, new, share as f64, gone, tray);
+            ground::hand_over(&mut old, new, [share; 2], *ha, look.day);
             left -= ha;
         }
         old.alive = false;
@@ -340,7 +340,7 @@ impl Fields {
         // Nobody farms for a town that is not there, not even until tomorrow. `towns` names the land
         // it knew to be the town's, and that comes to the same. But a farmer may have chosen this
         // market on the very day it was given up. Whoever would have it otherwise says so tomorrow.
-        for (tract, to) in moves { ground::district(self, look, tract, to, tray); }
+        for (tract, to) in moves { ground::district(self, look, tract, to, gone, tray); }
         let heir = into.or_else(|| goes.iter().max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0))).map(|g| g.0));
         if let Some(to) = heir {
             if let Some(new) = self.towns.get_mut(to.index()) {
@@ -396,8 +396,10 @@ impl Part for Fields {
         for r in done.received.iter().filter(|r| r.why == Why::Rent) {
             if let (Party::Group(_), Party::Farms(town)) = (r.from, r.to) && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += r.coin.to_f64() as f32; }
         }
+        let mut bought = vec![0.0f64; self.towns.len()];
         for t in &done.trades {
             let Some(Ware::Good(good)) = look.facts.wares.get(t.ware).copied() else { continue };
+            if let Party::Farms(town) = t.buyer && let Some(sum) = bought.get_mut(town.index()) { *sum += t.coin.to_f64(); }
             for (who, sign) in [(t.seller, 1.0), (t.buyer, -1.0)] {
                 if let Party::Farms(town) = who && let Some(tf) = self.towns.get_mut(town.index()) { tf.took += (sign * t.coin.to_f64()) as f32; }
             }
@@ -406,6 +408,7 @@ impl Part for Fields {
                 tf.leaves(k as usize, n as f32, (n * look.board.out_there(t.buyer, look.land)) as f32);
             }
         }
+        for (tf, coin) in self.towns.iter_mut().zip(bought).filter(|x| x.0.alive) { sell::buy(look, tf, coin); }
         drop(step);
         let step = base::watch!("hear/fields/hired");
         // What becomes of the leases of each town tonight.
@@ -434,12 +437,16 @@ impl Part for Fields {
         // Those of yesterday's land first: what comes today belongs to those who will be named tomorrow.
         let along: Vec<held::Goes> = done.calls.iter().filter_map(|c| if let Call::Along { from, to, town, share } = c { Some(held::Goes { from: *from, to: *to, town: *town, share: *share }) } else { None }).collect();
         held::along(self, look, &along);
+        // And a new town has its part of the old purse before anybody else leaves that tonight.
+        let mut gone = ground::Gone::new();
+        for call in &done.calls {
+            if let Call::Opened { owner: Party::Farms(town), purse, store } = call { self.opened(look, *town, *purse, *store, &mut gone, &mut leases, tray); }
+        }
         for call in &done.calls {
             match call {
-                Call::Opened { owner: Party::Farms(town), purse, store } => self.opened(look, *town, *purse, *store, &mut leases, tray),
                 Call::TownFounded { town } => self.new_town(look, *town, tray),
-                Call::TownGone { town, into } => self.town_gone(look, *town, *into, tray),
-                Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, tray),
+                Call::TownGone { town, into } => self.town_gone(look, *town, *into, &mut gone, tray),
+                Call::District { tract, to, .. } => self.sells_in(look, *tract, *to, &mut gone, tray),
                 Call::GroundSold { by, to, to_purse, town, m2, coin } => {
                     if let Some(tf) = self.towns.get_mut(town.index()).filter(|t| t.alive) { estates::sold(look, *town, tf, *by, *to, *to_purse, *m2, *coin, leases.entry(*town).or_insert_with(|| owners::Notary::of(*town)), tray); }
                 }
@@ -451,8 +458,9 @@ impl Part for Fields {
                 Call::Along { from, to, town, share } => places::come(self, look, *from, *to, *town, *share),
                 Call::Came { from: None, to, people, .. } => ground::by_ship(self, look, *to, *people),
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
-                Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
-                Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
+                // For the farms of the town in which it stands now: those who ordered it may be no more.
+                Call::Built { for_whom: Party::Farms(_), town, what, .. } => ground::built(self, look, *town, what),
+                Call::GivenUp { for_whom: Party::Farms(_), town, what, .. } => ground::given_up(self, look, *town, what),
                 _ => {}
             }
         }

@@ -53,10 +53,11 @@ pub fn ways(lay: &Lay, p: &Place) -> Vec<(usize, BuildId)> {
 const WET_FROM: f32 = 0.45;
 const STEEP_ENOUGH: f32 = 0.12;
 
-/// Does the ground lie so low beside its river, its lake or the sea that no ditch empties into it?
+/// Does the ground lie so low beside its river, its lake or the sea that no ditch empties into it? By the bank as it was before anybody levelled a yard on it: this is reckoned again whenever a
+/// game is taken up, and a fen must not turn into another kind of fen by that.
 pub fn lies_low(look: &Look, t: &land::Tract) -> bool {
     if t.wet < 0.6 { return false; }
-    let river = t.river.and_then(|r| look.land.reaches.get(r)).and_then(|r| r.line.nearest(t.middle).map(|n| look.land.height(cost::bank_of(r, n.0, t.middle)) as f64));
+    let river = t.river.and_then(|r| look.land.reaches.get(r)).and_then(|r| r.line.nearest(t.middle).map(|n| look.land.terrain.height_at(cost::bank_of(r, n.0, t.middle)).unwrap_or(0.0)));
     let water = river.map_or(0.0, |r| r - look.given(&BANK_OVER_M));
     let over = t.height_m as f64 - if t.by_sea { water.max(0.0) } else { water };
     (river.is_some() || t.by_sea || t.height_m < 2.0) && over < look.given(&FALLS_AWAY_M)
@@ -224,16 +225,25 @@ pub fn of_old(f: &mut Fields, look: &Look, tracts: &[usize]) {
 }
 
 /// Once the fields of an old country lie where they lie: no more of a tract has been drained or stepped than
-/// is tilled. Water that nobody needs stays in the river.
+/// is tilled.
 pub fn as_ploughed(f: &mut Fields, look: &Look, i: usize) {
     let ha = tilled(&f.ground[i]);
+    dug_is(f, look, i, |dug| dug.min(ha));
+}
+
+/// Streets, a works or a lake have taken so much of the ground of a tract that this part of it is left. What was dug there is gone with it: nobody scours a ditch under a street, and as long as
+/// that was asked for a town that grew over its water meadows took their water out of the river for ever.
+pub fn built_over(f: &mut Fields, look: &Look, i: usize, left: f32) { dug_is(f, look, i, |dug| dug * left); }
+
+/// So much of each kind of digging on a tract is there from now on. Water that nobody needs stays in the river.
+fn dug_is(f: &mut Fields, look: &Look, i: usize, left: impl Fn(f32) -> f32) {
     let farm = &mut f.farms[i];
-    (farm.drained, farm.stepped) = (farm.drained.min(ha), farm.stepped.min(ha));
-    (farm.piped, farm.pumped) = (farm.piped.min(farm.drained), farm.pumped.min(farm.drained));
-    let over = farm.watered - farm.watered.min(ha);
+    for ha in [&mut farm.drained, &mut farm.piped, &mut farm.pumped, &mut farm.stepped] { *ha = left(*ha); }
+    let over = farm.watered - left(farm.watered);
     if over > 0.0 {
         farm.watered -= over;
-        let river = f.led.get(&(i as u32)).copied();
+        let river = f.led.get(&(i as u32)).copied().or_else(|| river_of(f, look, i));
+        let farm = &f.farms[i];
         if farm.watered <= 0.0 { f.led.remove(&(i as u32)); }
         let mut drawn = std::mem::take(&mut f.drawn);
         draw(&mut drawn, look, river, -(over as f64 * look.given(&WATER_L_S_HA) / 1000.0) as f32);

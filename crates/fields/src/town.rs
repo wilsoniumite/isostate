@@ -640,7 +640,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 tf.broke[n] = (wants / crate::breaks::SEASON).min(*left);
                 *left -= tf.broke[n];
             }
-            for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING + on_new }].into_iter().enumerate() {
+            for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING }].into_iter().enumerate() {
                 let row = &mut tf.account.gave[n];
                 (row[0], row[1]) = (row[0] + f64::from(had), row[1] + f64::from(tf.broke[n]));
             }
@@ -788,7 +788,8 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
         // Whoever has grass for more makes up new flocks from what his neighbours part with, and buys where that is not enough: as long as one
         // is worth more to breed from than it costs.
         let lacks = d.short[h] - tf.pens[h];
-        if lacks > 0.0 && tf.breed[h].buys() {
+        let looks = lacks > 0.0 && tf.breed[h].buys();
+        if looks {
             // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
             // the grass the next morning, to be a mare, while the team was sent for again at any price.
             let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
@@ -808,8 +809,10 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             y.wants -= led;
             y.learns += led;
         }
+        let [walks, killed] = crate::breed::past_it(lay, tf, h, d.aged[h], looks);
+        let sold = sold + walks;
         comes[herd.good as usize] += sold * tf.on_foot[h];
-        let killed = sold * (1.0 - tf.on_foot[h]) + d.aged[h];
+        let killed = sold * (1.0 - tf.on_foot[h]) + killed;
         if killed > 0.0 {
             work(tf, BEASTS, killed * herd.weight * look.given(&KILL_HOURS) as f32, 0.0);
             for (k, n) in &herd.killed { comes[*k as usize] += killed * n; }

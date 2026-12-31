@@ -102,11 +102,12 @@ pub fn stands(lay: &Lay, tf: &mut TownFarm, build: BuildId, size: f32, recipes: 
     y.rising = 0.0;
 }
 
-/// The landings and ponds of a town that is no more belong to those farms from tomorrow to which all goes that it leaves.
+/// The landings and ponds of a town that is no more belong to those farms from tomorrow to which all goes that it leaves. What is still being built stands on the board in their town
+/// ([`grow_one`]) and is theirs when it is finished; if it was given up instead, nobody waits for it.
 pub fn joins(tf: &mut TownFarm, theirs: Vec<Yard>) {
-    for Yard { kind, size, rising, takes, hours, owed, runs: _, why: _ } in theirs {
+    for Yard { kind, size, rising: _, takes, hours, owed, runs: _, why: _ } in theirs {
         let y = place(tf, kind);
-        (y.size, y.rising) = (y.size + size, y.rising + rising);
+        y.size += size;
         if y.takes.is_empty() { (y.takes, y.hours) = (takes, hours); }
         for (g, n) in owed { match y.owed.iter_mut().find(|o| o.0 == g) { Some(o) => o.1 += n, None => y.owed.push((g, n)) } }
     }
@@ -279,7 +280,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     // What is on the board already counts, whoever asked for it.
     let on_board = look.board.projects_alive().any(|(_, p)| {
         p.town == town
-            && p.for_whom == Party::Farms(town)
+            && matches!(p.for_whom, Party::Farms(_))
             && matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)
             && matches!(&p.what, ProjectWhat::Plant { build, .. } if *build == yard.build)
     });

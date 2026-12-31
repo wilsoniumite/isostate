@@ -38,7 +38,7 @@ fn is_it(look: &Look, tf: &TownFarm) -> bool {
 }
 
 /// What a village knows of a market when it thinks about where to sell: pounds a year that all its fields would leave there less what the way costs everybody who lives out there, pounds
-/// for which all of it would go, and what each field would leave.
+/// for which all of it would go, and what a farmed hectare of each field would leave, which stands on its card beside the rent.
 struct There { town: usize, leaves: f64, sold: f64, each: Vec<f64> }
 
 /// A village with its fields, or a farm by itself: the tract on which the houses stand, those that are farmed, and what they know of the markets within reach.
@@ -76,9 +76,8 @@ pub(crate) fn evening(f: &mut Fields, look: &Look, tray: &mut Tray) {
     for v in villages {
         let to = v.chooses(f, look, &was, &mut now);
         for (n, i) in v.farmed.iter().enumerate() {
-            let area = f.farms[*i].area_ha.max(0.1) as f64;
             let next = v.knows.iter().filter(|t| t.town != to.index()).max_by(|a, b| a.each[n].total_cmp(&b.each[n]).then(b.town.cmp(&a.town)));
-            f.farms[*i].beside = next.map(|t| (TownId(t.town as u32), (t.each[n] / area) as f32));
+            f.farms[*i].beside = next.map(|t| (TownId(t.town as u32), t.each[n] as f32));
         }
         // Told today and carried out by everybody tomorrow. What nobody farms goes the way of the village itself (`towns`).
         let from = |i: usize| (f.town_of[i] != NOWHERE).then_some(TownId(f.town_of[i]));
@@ -97,7 +96,7 @@ impl Village {
                 let r = Eye::of(f, look, *i).in_ordinary_years(to, road(*i));
                 there.leaves += r.worth;
                 there.sold += choose::sells(&r, &f.ground[*i]);
-                there.each.push(r.worth);
+                there.each.push(choose::of_the_farmed(&r, look, &f.ground[*i]).leaves() / farmed(&f.ground[*i]) as f64);
             }
             for i in &v.fields { there.leaves -= choose::errands(f, look, *i, now, road(*i).km as f64); }
             v.knows.push(there);
