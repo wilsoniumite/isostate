@@ -191,7 +191,8 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
             if thinks { year(s, &mut c, look, force, t); }
             c.hall.to_market(look, tray, &s.sums);
             crate::deeds::week(&c.hall, look, tray);
-            let roads = std::mem::take(&mut c.roads);
+            let mut roads = std::mem::take(&mut c.roads);
+            roads.retain(|(l, _)| look.gone_since(Name::Link(*l)).is_none());
             c.hall.work(look, tray, &roads);
             c.roads = roads;
         }
