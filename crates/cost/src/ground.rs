@@ -86,7 +86,9 @@ pub(crate) fn ready(town: &Town, work: &GroundWork) -> Bill {
     let over_m3 = work.over_t / look.given(&land::FILL_T_M3).max(0.1);
     let used = ((cut + work.fill_m3 - over_m3) / 2.0).clamp(0.0, cut.min(work.fill_m3));
     earth += work.fill_m3 * look.given(&land::FILL_HOURS);
-    earth += used * land::carry_hours(look.givens, work.carried_m);
+    // Whatever is neither from the cutting nor brought from elsewhere is dug as far off as the plan says: all of the earth for a dam.
+    let near = (work.fill_m3 - used - over_m3).max(0.0);
+    earth += (used + near) * land::carry_hours(look.givens, work.carried_m);
     earth += (work.fill_m3 - used) * loosest(town);
     earth += work.over_t * look.given(&OVER_HOURS);
     earth += work.drained_m2 * look.given(&DRAIN_HOURS);
