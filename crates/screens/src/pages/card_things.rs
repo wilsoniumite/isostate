@@ -239,7 +239,7 @@ fn way_kind(c: &Ctx, id: WayKindId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::WayKind(id), Vec::new()));
     let ways = &c.sight.ways;
     // The first may have become something better since, or be gone.
-    let first = ways.links.rows().iter().flat_map(|l| l.kinds()).filter(|k| k.1 == id).map(|k| k.0).min();
+    let first = ways.links.rows().iter().flat_map(|l| l.kinds()).filter(|k| k.1 == id && k.0 <= c.day()).map(|k| k.0).min();
     let (mut km, mut tonne_km) = (0.0, 0.0);
     for l in ways.links.rows().iter().filter(|l| l.kind == id && l.closed.is_none()) {
         km += l.length_m / 1000.0;
