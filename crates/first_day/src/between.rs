@@ -105,15 +105,17 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     let mut cohorts = people::Cohorts::begin(givens, people::USUAL, full);
     let mut gone = Vec::new();
     let each = first / cohorts.heads();
-    // Fertiliser enough for a whole country: made in works, and not of what is left of its beasts, of which
-    // there is no more than there are beasts. Bones broken with a sledge feed a garden. Whichever plant food
-    // the sack holds, for a country that has one of them has the fields to go with it.
-    let left_over = |g: GoodId| !facts.find.made_by[g].is_empty() && facts.find.made_by[g].iter().all(|r| facts.recipes[*r].main() != g);
-    let sacks = facts.goods.iter().filter(|(_, g)| g.plant_food.is_some()).map(|(id, _)| id);
-    let in_works: Vec<&facts::Recipe> = sacks
-        .flat_map(|g| facts.find.made_by[g].iter().map(move |r| (g, &facts.recipes[*r])))
-        .filter(|(g, r)| r.main() == *g && !r.at_home && !r.knows.is_empty() && !r.takes.iter().any(|t| left_over(t.0)))
-        .map(|(_, r)| r)
+    // Fertiliser enough for a whole country: made in works, and not of what is only left of its beasts or of its gas, of which
+    // there is no more than there are beasts and lamps. Bones broken with a sledge feed a garden, and all the ammonia of the gasworks
+    // a parish. A crop bears by what it lacks most, so a country has enough from the year on in which each of the three plant foods
+    // can be had in sacks: one that has phosphate and no nitrogen is hardly better fed than before.
+    let in_works: Vec<([f64; 3], &facts::Recipe)> = facts
+        .goods
+        .iter()
+        .filter_map(|(g, good)| good.plant_food.map(|f| (g, [f.nitrogen, f.phosphorus, f.potassium])))
+        .flat_map(|(g, holds)| facts.find.made_by[g].iter().map(move |r| (g, holds, &facts.recipes[*r])))
+        .filter(|(g, _, r)| r.main() == *g && !r.at_home && !r.knows.is_empty())
+        .map(|(_, holds, r)| (holds, r))
         .collect();
     let mut fed_since = None;
     let mut last = Harvest::of_old(facts);
@@ -121,7 +123,15 @@ pub(crate) fn lived(land: &Land, facts: &Catalogue, givens: &Givens, opening: &m
     for year in calendar::FIRST_YEAR + 1..=until {
         let now = cohorts.heads() * each;
         years.year(year, if new_land { HOME } else { now });
-        if fed_since.is_none() && in_works.iter().any(|r| r.knows.iter().all(|i| years.knew(*i, year)) && r.takes.iter().all(|t| years.had(t.0))) { fed_since = Some(year); }
+        if fed_since.is_none() {
+            let known = |r: &facts::Recipe| r.knows.iter().all(|i| years.knew(*i, year));
+            let left_over = |g: GoodId| {
+                let mut ways = facts.find.made_by[g].iter().map(|r| &facts.recipes[*r]).filter(|r| known(r)).peekable();
+                ways.peek().is_some() && ways.all(|r| r.main() != g)
+            };
+            let enough = |r: &facts::Recipe| known(r) && r.takes.iter().all(|t| years.had(t.0) && !left_over(t.0));
+            if (0..3).all(|j| in_works.iter().any(|(holds, r)| holds[j] > 0.0 && enough(r))) { fed_since = Some(year); }
+        }
         let next = harvest(facts, givens, &years, fed_since, year);
         // Asked anew every few years, and in the last.
         if year % 5 == 0 || year == until {
