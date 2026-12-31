@@ -52,7 +52,6 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         }
         feed_it_with(w, n, look);
     }
-    if w.is_cold() && w.stands() && !w.jobs.is_empty() { crate::market_day::let_all_go(id, w, tray); }
     week::other_days(w, look);
     landlord(id, w, purse, look, tray);
     w.held_to = held_to(w, look);
