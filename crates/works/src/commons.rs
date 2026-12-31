@@ -196,6 +196,7 @@ impl Works {
                     Some(n) => {
                         let c = &mut self.commons[n];
                         c.left = false;
+                        (c.cart, c.owner) = (new.cart, new.owner);
                         c.lode = Working { dug_t: c.lode.dug_t, hole_m3: c.lode.hole_m3, tip_m3: c.lode.tip_m3, ..new.lode };
                     }
                     None => {
@@ -244,9 +245,10 @@ impl Works {
             let wants = mine::takes_m2(&c.lode, look);
             let who = (Party::Nobody, tag::of(tag::COMMON, n));
             if c.left && c.site.is_some() {
-                // The villages dig elsewhere. Some year the hole is full of rubbish, and whoever wants to build may build there.
+                // The villages dig elsewhere. Some year the hole is full of rubbish, and whoever wants to build may build there. The ground is his who holds the yard by then: whoever was paid when they left may have been gone for years.
                 let filled = look.chance.who(key).why("the hole is filled").nth(i64::from(look.day.year())).unit() < 1.0 / look.given(&FILLED_YEARS).max(1.0);
-                if let Some(site) = c.site.filter(|s| filled && look.land.sites.get(*s).is_some_and(|s| s.gone.is_none())) { tray.ground(who.0, who.1, GroundAct::Leave { site, to: (Use::Idle, c.owner) }); }
+                let yard = c.site.and_then(|site| Some((site, look.land.sites.get(site).filter(|s| filled && s.gone.is_none())?)));
+                if let Some((site, s)) = yard { tray.ground(who.0, who.1, GroundAct::Leave { site, to: (Use::Idle, s.holder) }); }
                 continue;
             }
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {
