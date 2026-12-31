@@ -150,6 +150,10 @@ struct Needs {
 
 /// A hair more than anything he bids himself, so that he never buys his own horse.
 const MORE_THAN_BID: f64 = 1.001;
+/// What is carried fades by a part a day and never comes to nothing by itself. Under a metre or a kilogram a day nobody goes there any more. In a country of 1917 a railway on
+/// which nobody drove had 4e-43 kilometres left; weighed by those the mean of all fares came to one pound for a kilometre, a hundred times what a horse asks, and nobody ever laid
+/// another. And the barges of a dead canal lay in the yard for ever, and what a horse would have saved on it was what he gave for horses.
+const NOTHING: f32 = 1.0e-3;
 /// Pounds at which a price is tried to see how much of it there is in a kilometre: more than any butcher gives.
 const FAR_UP: f64 = 1000.0;
 
@@ -377,9 +381,10 @@ impl Carrier {
         for k in 0..self.work.len() {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
-            w.km += (t.km - w.km) / 30.0;
-            w.loads += (t.loads - w.loads) / 30.0;
-            w.people += (t.people - w.people) / 30.0;
+            for (mean, new) in [(&mut w.km, t.km), (&mut w.loads, t.loads), (&mut w.people, t.people)] {
+                *mean += (new - *mean) / 30.0;
+                if new <= 0.0 && *mean < NOTHING { *mean = 0.0; }
+            }
             week.km += t.km;
             week.loads += t.loads;
             // Where ice has shut a part of its ways, only the rest says how much is carried now.

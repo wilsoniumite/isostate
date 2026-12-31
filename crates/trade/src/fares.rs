@@ -21,8 +21,6 @@ pub(crate) const NOBODY: u8 = u8::MAX;
 /// through a town that has never heard of one, the carriers of the other towns go there
 /// ([`from_elsewhere`]).
 pub(crate) const NO_WAY: f64 = 1.0e6;
-/// Kilometres that all carriers of a country together drive on a kind of way, from which on somebody drives there: a metre.
-const SOMEBODY_KM: f64 = 1.0e-3;
 
 /// One town's carriers on one kind of way: whom they would send and what it comes to.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -411,9 +409,7 @@ pub(crate) fn usual(look: &Look, common: &Common, carriers: &[Carrier], at_cost:
     let kinds = (0..look.facts.way_kinds.len())
         .map(|k| {
             let carried: Vec<f64> = there().map(|c| c.work.get(k).map_or(0.0, |w| w.km as f64)).collect();
-            // What is carried fades and never comes to nothing. In a country of 1917 a railway on which nobody drove any more had 4e-43 kilometres left; weighed by those the mean of all fares came to one pound for a kilometre,
-            // a hundred times what a horse asks, and nobody ever laid another.
-            let somebody = carried.iter().sum::<f64>() > SOMEBODY_KM;
+            let somebody = carried.iter().any(|km| *km > 0.0);
             let ask = || ask.iter().zip(&carried).map(|((heads, fares), km)| (if somebody { *km } else { *heads }, fares)).filter(|a| a.0 > 0.0);
             let mut votes: Vec<(u8, bool, f64)> = Vec::new();
             for (w, fares) in ask() {
