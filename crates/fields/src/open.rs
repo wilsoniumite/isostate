@@ -19,7 +19,7 @@ use crate::given::*;
 use crate::ground;
 use crate::plot::*;
 use crate::prices;
-use crate::lay::{CropLay, HerdLay, Lay, Lends, YardLay};
+use crate::lay::{CropLay, Dresses, DressingLay, HerdLay, Lay, Lends, YardLay};
 use crate::soil::{self, SoilRules};
 use crate::tools::{self, CARTING, JOBS, PLOUGHING, THRESHING};
 use crate::town::*;
@@ -510,7 +510,14 @@ impl Country {
             }
             lies.own = v.would as f64 * ha_of(g);
             // And what is bought for the ground out of a sack.
-            for (n, good) in [(0, lay.ids.lime), (1, lay.ids.fertiliser)] { if let Some(good) = good.filter(|_| v.feeds[n] > 0.0) { used.push((good, v.feeds[n] as f64 * if n == 0 { 1.0 / look.given(&SOURS_YEARS) } else { 1.0 })); } }
+            for (d, tonnes) in dressed(lay, v) {
+                match d.does {
+                    Dresses::Sweetens => used.push((d.good, tonnes / look.given(&SOURS_YEARS))),
+                    Dresses::Feeds => used.push((d.good, tonnes)),
+                    // Dung has been counted with the beasts.
+                    Dresses::Dungs => {}
+                }
+            }
             (v.town, gives, hands, used, v.rent.max(0.0) as f64 * farmed(g) as f64, eaten, [ha_of(g), v.would as f64 * ha_of(g)], lies)
         });
         let lay = &self.f.lay;
@@ -719,6 +726,11 @@ const OLD_TURF: f32 = 0.75;
 /// Hectares of a field that a family begins with.
 const SMALL_FIELD: f64 = 1.0;
 
+/// What a farmer means to spread on his tract, in tonnes.
+fn dressed<'a>(lay: &'a Lay, v: &'a choose::Verdict) -> impl Iterator<Item = (&'a DressingLay, f64)> {
+    v.feeds.iter().filter(|d| d.tonnes > 0.0).filter_map(|d| Some((lay.dressings.get(d.what as usize)?, d.tonnes as f64)))
+}
+
 /// Kilograms of plant food in a hectare of fields that have been sown and dunged like this for
 /// centuries: as much as lets every year take out what comes in, from the rock and the air, from
 /// clover and from the byre. Fields that began with more would bear well for a year or two and
@@ -735,15 +747,16 @@ fn old_ground(f: &Fields, look: &Look, rules: &SoilRules, v: &choose::Verdict) -
     let back = f.towns.get(f.town_of[i] as usize).map_or(1.0, |t| t.back as f64);
     let good = 0.35 + 1.1 * lay.place[i].good as f64;
     let dung: f64 = v.herds.iter().filter(|h| h.0 != NONE).map(|(h, heads)| (heads * lay.herds[*h as usize].dung) as f64).sum::<f64>() * look.given(&DUNG_KEPT) / ha;
-    let [_, sack, mut holds] = soil::holds(look);
-    let spread = v.feeds[1] as f64 / ha;
+    let mut holds = soil::dung(look);
+    let mut sacks = [0.0f64; 3];
+    for (d, tonnes) in dressed(lay, v).filter(|(d, _)| d.does == Dresses::Feeds) { for j in 0..3 { sacks[j] += tonnes / ha * d.holds[j] as f64; } }
     let yields = f.towns.get(f.town_of[i] as usize).map(|t| &t.yields);
     // The mould has long held as much as lets it give back in a year what goes into it.
     soil.mould = (dung * holds[0] * (1.0 - rules.quick) / rules.frees.max(1e-3)) as f32;
     holds[0] *= 1.0 - rules.gone;
     let comes = [0, 1, 2].map(|j| {
         let clover = if j == 0 { look.given(&GRASS_FIXES) * g[MEADOW] as f64 / ha } else { 0.0 };
-        rules.back[j] * good * back + clover + dung * holds[j] + spread * sack[j]
+        rules.back[j] * good * back + clover + dung * holds[j] + sacks[j]
     });
     let works = f.farms[i].works(tilled(g));
     let again = look.given(&SAME_AGAIN);
@@ -765,7 +778,8 @@ fn old_ground(f: &Fields, look: &Look, rules: &SoilRules, v: &choose::Verdict) -
     }
     // They have marled or limed for as long as anybody remembers, wherever it pays, and it has washed out again.
     if !lay.place[i].limy {
-        let (gets, loses) = ((v.marl + if v.feeds[0] > 0.0 { 1.0 / look.given(&COURSE_YEARS) as f32 } else { 0.0 }), 1.0 / look.given(&SOURS_YEARS) as f32);
+        let limes = dressed(lay, v).any(|(d, _)| d.does == Dresses::Sweetens);
+        let (gets, loses) = ((v.marl + if limes { 1.0 / look.given(&COURSE_YEARS) as f32 } else { 0.0 }), 1.0 / look.given(&SOURS_YEARS) as f32);
         for _ in 0..4 { soil.sweet += (1.0 - soil.sweet) * gets - soil.sweet * loses; }
     }
     soil

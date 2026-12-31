@@ -388,7 +388,7 @@ impl State {
     /// Everything a town's council had goes to the town that takes it in, or where that has no council to the nearest that has one, however far:
     /// whatever comes to it later goes there too (`world/over.rs`), and the government has no use for the lamps of a village.
     fn town_ends(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
-        self.roads.town_ends(look, town);
+        self.roads.town_ends(town);
         let Some(c) = self.councils.get_mut(town) else { return };
         let mut c = std::mem::take(c);
         let from = Party::Council(town);
@@ -402,7 +402,11 @@ impl State {
         tray.book(from, NO_ANSWER, BookAct::PassOn { from, to, home });
         tray.ground(from, NO_ANSWER, GroundAct::PassOn { from, to });
         tray.way(from, NO_ANSWER, ways::WayAct::PassOn { from, to });
-        if let Some(h) = self.hall_of(to) { h.places.extend(c.hall.places); }
+        if let Some(h) = self.hall_of(to) {
+            h.places.extend(c.hall.places);
+            // Not what has fallen down: the hall that takes them over would ask only on its own day in the year.
+            h.forget_ruins(look);
+        }
     }
 }
 

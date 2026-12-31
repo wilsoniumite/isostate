@@ -81,7 +81,7 @@ fn settle(f: &mut Fields, look: &Look, v: Verdict, tray: &mut Tray) {
     farm.rent = v.rent;
     farm.parts = v.parts;
     farm.own = v.own;
-    (farm.feeds, farm.feeds_worth) = (v.feeds, v.feeds_worth);
+    farm.feeds = v.feeds;
     (farm.took, farm.dear) = (v.took, v.dear);
     if v.marl > 0.0 {
         let s = &mut f.soils[i];
@@ -468,7 +468,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             pumped: old.pumped * ditches,
             stumps: old.stumps * part,
             digging: old.digging && dug == Some(*c),
-            feeds: old.feeds.map(|x| x * part),
+            feeds: old.feeds.map(|d| Dressing { tonnes: d.tonnes * part, ..d }),
             ..old
         };
         if let Some(river) = f.led.get(&(i as u32)).copied() { f.led.insert(k as u32, river); }

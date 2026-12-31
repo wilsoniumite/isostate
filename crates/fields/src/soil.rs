@@ -124,14 +124,21 @@ pub fn feeds(rules: &SoilRules, pool: [f64; 3], need: [f64; 3]) -> (f64, [f64; 3
     (fed, more)
 }
 
-/// Best nitrogen, phosphorus and potassium to be had from a tonne of each thing that is
-/// spread, in the order of `Farm::feeds`. Lime feeds nothing; it opens what is there.
-pub fn holds(look: &Look) -> [[f64; 3]; 3] {
-    [
-        [0.0; 3],
-        [look.given(&FERT_N), look.given(&FERT_P), look.given(&FERT_K)],
-        [look.given(&DUNG_N), look.given(&DUNG_P), look.given(&DUNG_K)],
-    ]
+/// Kilograms of nitrogen, phosphorus and potassium in a tonne of farmyard dung.
+pub fn dung(look: &Look) -> [f64; 3] { [look.given(&DUNG_N), look.given(&DUNG_P), look.given(&DUNG_K)] }
+
+/// All that is spread on fields. What a sack does to a field is what the facts say is in it (`plant_food`), and nothing else: while
+/// all sacks were one good with a little of everything, 80 kg of nitrogen came out of a tonne of ground rock, and no field was ever
+/// short of what nobody could make.
+pub fn dressings(look: &Look) -> Vec<DressingLay> {
+    let all = look.facts;
+    let one = |key: &str, does, holds: [f64; 3]| all.good(key).map(|good| DressingLay { good, does, holds: holds.map(|x| x as f32) });
+    let sacks = all.goods.iter().filter_map(|(good, g)| {
+        let f = g.plant_food?;
+        let a_tonne = g.weight_t.max(1e-6);
+        Some(DressingLay { good, does: Dresses::Feeds, holds: [f.nitrogen, f.phosphorus, f.potassium].map(|x| (x / a_tonne) as f32) })
+    });
+    one("lime", Dresses::Sweetens, [0.0; 3]).into_iter().chain(one("manure", Dresses::Dungs, dung(look))).chain(sacks).collect()
 }
 
 /// What a hectare of a tract would bear of a crop in a usual year, well tended, sown on

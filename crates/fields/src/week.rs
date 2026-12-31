@@ -97,15 +97,15 @@ fn change(f: &mut Fields, rules: &SoilRules, c: Change) {
             let ha = tilled(&f.ground[i]).max(0.1);
             let farm = &mut f.farms[i];
             let s = &mut f.soils[i];
-            let holds = f.holds;
-            for n in 0..3 {
-                let tonnes = farm.feeds[n] * share[n];
-                farm.feeds[n] -= tonnes;
-                if n == 0 {
-                    if tonnes > 0.0 { s.sweet += (1.0 - s.sweet) * share[0]; }
-                } else {
-                    let kg = holds[n].map(|kg| (tonnes * kg / ha) as f64);
-                    if n == 2 { soil::dungs(rules, s, kg); } else { for j in 0..3 { s.food[j] += kg[j] as f32; } }
+            for (d, share) in farm.feeds.iter_mut().zip(share) {
+                let tonnes = d.tonnes * share;
+                d.tonnes -= tonnes;
+                let Some(lay) = f.lay.dressings.get(d.what as usize).filter(|_| tonnes > 0.0) else { continue };
+                let kg = lay.holds.map(|kg| tonnes * kg / ha);
+                match lay.does {
+                    Dresses::Sweetens => s.sweet += (1.0 - s.sweet) * share,
+                    Dresses::Dungs => soil::dungs(rules, s, kg.map(|x| x as f64)),
+                    Dresses::Feeds => for j in 0..3 { s.food[j] += kg[j]; },
                 }
             }
         }
@@ -786,25 +786,25 @@ fn as_ever(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, w: &Work, ou
     if !whole.is_empty() { out.book(Party::Farms(town), TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives: whole, why: Why::ByHand, rest: books::Rest::Usual }); }
 }
 
-/// Lime, fertiliser and dung: what lies in the barn goes out to the tracts that wanted it,
+/// Lime, dung and sacks: what lies in the barn goes out to the tracts that wanted it,
 /// and what is still wanted is sent for, by those to whom it is worth what it costs today.
 fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32], out: &mut Tray, changes: &mut Vec<Change>) {
-    let ids = &rows.lay.ids;
-    let goods = [ids.lime, ids.fertiliser, ids.manure.map(|k| rows.lay.goods[k as usize])];
-    let prices = goods.map(|g| g.and_then(|g| prices::line(look, town, look.facts.ware(facts::Ware::Good(g)))).and_then(|l| l.price).map(|p| p.to_f64() as f32));
-    let takes_it = |farm: &Farm, n: usize| farm.feeds[n] > 0.0 && prices[n].is_none_or(|p| p <= farm.feeds_worth[n]);
-    let (mut wish, mut theirs, mut worth) = ([0.0f32; 3], [0.0f32; 3], [0.0f32; 3]);
+    let all = &rows.lay.dressings;
+    let prices: Vec<Option<f32>> = all.iter().map(|d| prices::line(look, town, look.facts.ware(facts::Ware::Good(d.good)))?.price.map(|p| p.to_f64() as f32)).collect();
+    let takes_it = |d: &Dressing| d.tonnes > 0.0 && prices.get(d.what as usize).is_some_and(|p| p.is_none_or(|p| p <= d.worth));
+    let (mut wish, mut theirs, mut worth) = (vec![0.0f32; all.len()], vec![0.0f32; all.len()], vec![0.0f32; all.len()]);
     for farm in list.iter().map(|i| &rows.farms[*i as usize]) {
-        for n in (0..3).filter(|n| takes_it(farm, *n)) {
-            wish[n] += farm.feeds[n];
-            theirs[n] += farm.feeds[n] * farm.own;
-            worth[n] += farm.feeds[n] * farm.feeds_worth[n];
+        for d in farm.feeds.iter().filter(|d| takes_it(d)) {
+            let n = d.what as usize;
+            wish[n] += d.tonnes;
+            theirs[n] += d.tonnes * farm.own;
+            worth[n] += d.tonnes * d.worth;
         }
     }
-    let mut share = [0.0f32; 3];
+    let mut share = vec![0.0f32; all.len()];
     let mut takes = Load::default();
-    for n in 0..3 {
-        let (Some(good), Some(store)) = (goods[n], tf.store) else { continue };
+    for n in 0..all.len() {
+        let (good, Some(store)) = (all[n].good, tf.store) else { continue };
         if wish[n] <= 1e-3 { continue; }
         let there = look.books.has(store, good).to_f64() as f32;
         share[n] = (there / wish[n]).min(1.0);
@@ -826,7 +826,7 @@ fn spread(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         use_up(&takes, town, store, out);
         for i in list {
             let farm = &rows.farms[*i as usize];
-            let share = [0, 1, 2].map(|n| if takes_it(farm, n) { share[n] } else { 0.0 });
+            let share = farm.feeds.map(|d| if takes_it(&d) { share[d.what as usize] } else { 0.0 });
             if share.iter().any(|x| *x > 0.0) { changes.push(Change::Spread { tract: *i, share }); }
         }
     }
@@ -986,7 +986,3 @@ fn tell(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
         weight: weight as f32,
     });
 }
-
-/// What tonnes of lime, fertiliser and dung hold, read once when a game is opened or a
-/// given is changed.
-pub(crate) fn read_holds(look: &Look) -> [[f32; 3]; 3] { soil::holds(look).map(|h| h.map(|x| x as f32)) }
