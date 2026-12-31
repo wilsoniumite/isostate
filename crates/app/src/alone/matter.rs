@@ -53,6 +53,8 @@ iso-run matter: works the facts out into goods and recipes and says what it foun
   --hangs-on       what a land goes without: whole kinds of land by their weather, two things
                    lacking at once, and each ore and each crop by itself; with --year only
                    by what is known then, where a later way round is no help yet
+  --calculator FOLDER   writes every step, plant and wheel with what it costs from five years to five
+                   years, and the small pictures, for the page in tools/calculator
   --as-if-written  supposes that every good which is named and has no entry lies about for
                    the taking, so that a ring in the facts is not taken for a gap in them
   --strict         fails if a good cannot be made, a recipe is out of balance, or an idea
@@ -80,8 +82,10 @@ fn run(args: &mut Args) -> Result<(), String> {
     let keeps = args.flag("keeps");
     let late = args.text("late")?.map(|y| y.parse::<i32>().map_err(|e| format!("--late {y}: {e}"))).transpose()?;
     let made_of = args.flag("made-of");
+    let calculator = args.text("calculator")?;
     args.done()?;
     let facts = &worked.catalogue;
+    if let Some(folder) = calculator { return super::calculator::write(facts, &words, std::path::Path::new(&folder)); }
     if made_of {
         what_of(facts, &worked.report);
         return Ok(());
@@ -325,11 +329,11 @@ fn too_late(found: &matter::FirstHad, late: i32) {
     }
 }
 
-fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
+pub(crate) fn known_by(facts: &Catalogue, year: i32) -> impl Fn(IdeaId) -> bool + '_ { move |i| facts.ideas.get(i).is_some_and(|i| i.year <= year) }
 
 /// The same waiting, learning and working year as a region is lived by. They stand among the
 /// givens of `cost` and `facts`.
-fn terms() -> Terms {
+pub(crate) fn terms() -> Terms {
     let all = world::all_givens();
     let of = |name: &str, usual: f64| all.iter().find(|g| g.key == name).map_or(usual, |g| g.value);
     let usual = Terms::default();

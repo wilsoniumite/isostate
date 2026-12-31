@@ -169,6 +169,9 @@ ui  views  screens  sound  app
 `facts/` and `words/` are built into the program, so a change to them needs a new build.
 `iso-run matter --facts facts` tries changed facts without one.
 
+`python tools/calculator.py --serve` opens a page on which any good or building is followed down to ore, field and hours
+of work in any year from 1750 to 2040, with every way there is of making it. It needs a built `iso-run`, and it changes nothing.
+
 ## Where to begin reading
 
 1. `isolated-state-design/00-the-systems.md`: the list of what the game is made of. Then `01-the-game.md`

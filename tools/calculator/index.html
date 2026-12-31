@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isolated State calculator</title>
+<meta name="claude:search" content="Production calculator for the economy game Isolated State, in the manner of Factorio and Satisfactory calculators. Pick a good, an amount and a year from 1750 to 2040, and a large zoomable flowchart follows it down to ore, fields and hours of work. Ways of making can be swapped, with timeline, bill, building materials and a full table.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@75..100,400..700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#0f2a2e;--deep:#0a2024;--panel:#163a3f;--line:#2c555a;--ink:#f6efdf;--soft:#a9c0bd;--hot:#ff7a59}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:16px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,"Helvetica Neue",Arial,sans-serif;overflow-x:clip}
+h1,h2,h3{margin:0;line-height:1.08;font-weight:650;font-stretch:88%;text-wrap:balance}
+h1{font-size:clamp(28px,3.4vw,42px)}h2{font-size:clamp(23px,2.4vw,31px)}h3{font-size:17px}
+p{margin:0}a{color:inherit}
+.gut{padding-inline:max(16px,2.4vw)}
+.soft{color:var(--soft)}.small{font-size:14px;line-height:1.4}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+button,input,select{font:inherit;color:inherit}
+button,select{background:var(--panel);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:var(--soft)}
+button[aria-pressed=true]{background:var(--ink);color:var(--deep);border-color:var(--ink)}
+button:disabled{opacity:.4;cursor:default}
+input[type=text],input[type=number],input[type=search]{background:var(--deep);border:1px solid var(--line);border-radius:7px;min-height:44px;padding:0 12px}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+label.tick{display:inline-flex;align-items:center;gap:8px;min-height:44px;cursor:pointer}
+label.tick input{width:19px;height:19px;accent-color:var(--hot);margin:0}
+.pic{display:inline-block;flex:none;background-color:#f1e8d3;border-radius:22%;background-image:url(icons.png);background-repeat:no-repeat}
+
+header{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,2fr);gap:10px 28px;align-items:end;padding-block:16px 12px}
+header p{max-width:62ch}
+#tries{justify-content:end}#tries button{font-size:14px;padding:0 11px}
+@media(max-width:900px){header{grid-template-columns:minmax(0,1fr)}#tries{justify-content:start}}
+#want{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding-bottom:12px}
+.goal{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:9px;padding:4px 4px 4px 10px}
+.goal input{width:88px;min-height:38px}
+.goal b{font-weight:600}
+.goal button{min-height:38px;min-width:38px;padding:0;background:none;border-color:transparent}
+#seek{position:relative;flex:1 1 230px;max-width:340px}
+#seek input{width:100%}
+#found{position:absolute;z-index:9;top:48px;left:0;width:max(100%,300px);max-width:calc(100vw - 32px);max-height:min(420px,60vh);overflow:auto;background:var(--deep);border:1px solid var(--line);border-radius:9px;padding:5px;box-shadow:0 12px 34px #0009}
+#found[hidden]{display:none}
+#found div{display:flex;gap:10px;align-items:center;padding:6px 8px;border-radius:6px;cursor:pointer}
+#found div[aria-selected=true],#found div:hover{background:var(--panel)}
+#found .small{margin-left:auto;text-align:right}
+#tries{display:flex;gap:8px;flex-wrap:wrap}
+
+#stage{display:grid;grid-template-columns:minmax(0,1fr) 356px;background:var(--deep);height:clamp(460px,68vh,860px)}
+#stage:fullscreen{height:100vh}
+#board{position:relative;overflow:hidden}
+#chart{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}
+#chart.over{cursor:pointer}#chart.held{cursor:grabbing}
+#tools{position:absolute;left:12px;top:12px;right:12px;display:flex;flex-wrap:wrap;gap:8px;pointer-events:none}
+#tools>*{pointer-events:auto}#tools button,#tools select{font-size:14px;padding:0 11px}#tools select{max-width:180px}
+.pair{display:flex}.pair button{border-radius:0;margin-left:-1px}.pair button:first-child{border-radius:7px 0 0 7px;margin:0}.pair button:last-child{border-radius:0 7px 7px 0}
+#small{position:absolute;right:12px;bottom:12px;width:190px;height:112px;background:#0f2a2ee0;border:1px solid var(--line);border-radius:7px;cursor:pointer}
+#caption{position:absolute;left:14px;bottom:10px;max-width:calc(100% - 230px);pointer-events:none;text-shadow:0 1px 3px var(--deep)}
+#tip{position:absolute;z-index:4;pointer-events:none;background:var(--ink);color:#16282a;border-radius:7px;padding:8px 11px;max-width:270px;font-size:14px;line-height:1.35}
+#tip[hidden]{display:none}
+#card{overflow:auto;background:var(--panel);padding:16px 18px 24px;overscroll-behavior:contain}
+#card .top{display:flex;gap:12px;align-items:center;margin-bottom:10px}
+#card h3{margin:20px 0 8px}
+#card .does{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;margin:10px 0 0}.facts dt{color:var(--soft)}.facts dd{margin:0;text-align:right}
+.way{display:block;width:100%;text-align:left;min-height:0;padding:9px 11px;margin-bottom:6px;background:var(--bg);line-height:1.3}
+.way[aria-pressed=true]{background:var(--deep);color:var(--ink);border-color:var(--hot);box-shadow:inset 0 0 0 1px var(--hot)}
+.way span{display:flex;justify-content:space-between;gap:12px}
+.track{display:block;height:5px;margin-top:6px;background:none}.track i{display:block;height:100%;background:var(--soft);border-radius:0 3px 3px 0;min-width:2px}
+.part{display:flex;align-items:center;gap:9px;width:100%;min-height:40px;padding:2px 6px;background:none;border:0;text-align:left}
+.part:hover{background:var(--bg)}.part .num{margin-left:auto}
+
+#time{background:var(--panel);padding-block:12px 14px}
+#time .row{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+#year{font-size:38px;font-weight:650;font-stretch:88%;line-height:1;min-width:92px}
+#curve{display:block;width:100%;height:112px;margin-top:2px;touch-action:none;cursor:ew-resize}
+#turns{display:flex;gap:8px;overflow-x:auto;padding:8px 0 2px}
+#turns button{flex:none;width:232px;min-height:0;padding:8px 11px;text-align:left;line-height:1.3;background:var(--bg);white-space:normal;vertical-align:top}
+#turns b{font-size:17px}
+
+.band{padding-block:clamp(26px,3.4vw,48px)}
+.band.dark{background:var(--deep)}
+#sums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px 26px;margin:18px 0 32px}
+#sums b{display:block;font-size:clamp(25px,2.6vw,34px);font-weight:650;font-stretch:88%;line-height:1.1}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:28px 44px;margin-top:18px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:5px 0;font-size:15px}
+.bar .pic{vertical-align:middle;margin-right:8px}
+.bar i{grid-column:1/-1;height:8px;margin-top:3px;border-radius:0 4px 4px 0;min-width:2px}
+.stack-bar{display:flex;gap:2px;height:18px;margin:10px 0}.stack-bar i{min-width:2px}
+.key{display:flex;gap:9px;align-items:center;font-size:15px;padding:2px 0}.key i{width:13px;height:13px;border-radius:3px;flex:none}.key .num{margin-left:auto}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th{font-weight:600;text-align:left;color:var(--soft);white-space:nowrap;padding:0}
+th button{background:none;border:0;padding:0 10px;min-height:44px;color:inherit;font-weight:600;width:100%;text-align:inherit}
+td{padding:5px 10px;border-top:1px solid var(--line)}
+th.r,td.r{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#all tbody tr{cursor:pointer}#all tbody tr:hover{background:var(--panel)}
+#all .pic{vertical-align:middle;margin-right:9px}
+td.name{white-space:nowrap}
+#all td .track{width:90px;display:inline-block;margin:0 0 1px 8px;vertical-align:middle;text-align:left}
+.tablehead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;justify-content:space-between;margin-bottom:12px}
+.notes{columns:2 340px;column-gap:44px;margin-top:14px}.notes p{break-inside:avoid;margin-bottom:12px;max-width:68ch}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;gap:10px;background:var(--deep);z-index:5}
+#loading progress{width:240px;accent-color:var(--hot)}
+#loading[hidden]{display:none}
+@media(max-width:1000px){#stage{grid-template-columns:minmax(0,1fr);height:auto}#board{height:min(66vh,560px)}#stage:fullscreen{overflow:auto}#card{max-height:none}}
+@media(max-width:620px){#small{display:none}#caption{max-width:calc(100% - 28px)}#tools button,#tools select{min-height:44px;padding:0 10px;font-size:14px}#time .row{gap:8px 12px}table{font-size:13px}td{padding:5px 7px}}
+</style>
+</head>
+<body>
+<header class="gut">
+  <div><h1>Down to the ground</h1><p class="soft">What a thing takes, followed back to ore, field and hours of work. <span id="version"></span></p></div>
+  <div id="tries"></div>
+</header>
+<div id="want" class="gut">
+  <div id="goals" style="display:contents"></div>
+  <div id="seek"><input type="search" id="seekfor" placeholder="Add something to make" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="found" aria-label="Add something to make"><div id="found" role="listbox" hidden></div></div>
+  <button id="undo" disabled>Undo</button><button id="fresh" disabled>Cheapest everywhere</button>
+</div>
+
+<section id="stage" aria-label="Flowchart">
+  <div id="board">
+    <canvas id="chart" tabindex="0" role="img" aria-label="Flowchart of everything that goes into what is made. The table further down lists the same."></canvas>
+    <div id="tools">
+      <div class="pair" role="group" aria-label="What the chart shows"><button id="m-chain" aria-pressed="true">This chain</button><button id="m-web" aria-pressed="false">Every good</button></div>
+      <select id="widths" aria-label="What the width of a line shows"><option value="hours">Width: hours of work</option><option value="tonnes">Width: tonnes</option></select>
+      <select id="inks" aria-label="What the colours show"><option value="kind">Colour: kind of good</option><option value="sure">Colour: how sure</option></select>
+      <select id="least" aria-label="How much of the chain is drawn"><option value="0">Show everything</option><option value="0.001">Over 0.1% of the work</option><option value="0.01">Over 1% of the work</option></select>
+      <div class="pair"><button id="in" aria-label="Closer">+</button><button id="out" aria-label="Further away">−</button><button id="fit">Fit</button><button id="full">Full screen</button></div>
+    </div>
+    <p id="caption" class="small soft"></p>
+    <canvas id="small" aria-hidden="true"></canvas>
+    <div id="tip" hidden></div>
+    <div id="loading"><p id="loadword">Fetching what everything is made of</p><progress id="loadbar"></progress></div>
+  </div>
+  <aside id="card" aria-live="polite"></aside>
+</section>
+
+<section id="time" class="gut" aria-label="Year">
+  <div class="row"><output id="year">1850</output><button id="play">Play history</button><p id="yearword" class="small soft" style="flex:1 1 260px"></p></div>
+  <svg id="curve" role="slider" tabindex="0" aria-label="Year" aria-valuemin="1750" aria-valuemax="2040"></svg>
+  <div id="turns" aria-label="What changed on the way"></div>
+</section>
+
+<section class="band gut">
+  <h2 id="billhead"></h2>
+  <div id="sums"></div>
+  <div class="row" style="display:flex;flex-wrap:wrap;gap:4px 24px">
+    <label class="tick"><input type="checkbox" id="o-wear"> Count the wear of tools and engines</label>
+    <label class="tick">Several goods from one run: <select id="joint"><option value="share">each answers for its part</option><option value="left">whole runs, the rest is left over</option><option value="back">whole runs, the rest goes back in</option></select></label>
+    <label class="tick"><input type="checkbox" id="o-noScrap"> Do without scrap where there is a way</label>
+  </div>
+  <div class="cols"><div><h3>Whose work</h3><div id="trades"></div></div><div><h3>Out of the ground</h3><div id="dug"></div></div><div><h3>Left over</h3><div id="over"></div></div><div><h3>How sure the numbers are</h3><div id="sure"></div></div></div>
+</section>
+
+<section class="band dark gut">
+  <h2 id="workshead"></h2>
+  <p class="soft" style="max-width:72ch;margin-top:8px">Each plant is counted by the share of its year that this chain keeps it busy. The materials are that same share of what stands in its walls and machines.</p>
+  <label class="tick" style="margin-top:6px"><input type="checkbox" id="o-works"> Put what the plants wear out into the chain above</label>
+  <div class="cols"><div><h3>The plants</h3><div id="plants"></div></div><div><h3>What stands in them</h3><div id="stands"></div></div></div>
+</section>
+
+<section class="band gut">
+  <div class="tablehead"><div><h2>Every step</h2><p class="soft small" id="tableword"></p></div><div style="display:flex;gap:8px;flex-wrap:wrap"><input type="search" id="sift" placeholder="Find in the table" aria-label="Find in the table"><button id="copy">Copy table</button></div></div>
+  <div class="scroll"><table id="all"><thead></thead><tbody></tbody></table></div>
+</section>
+
+<section class="band dark gut">
+  <h2>How it reckons</h2>
+  <div class="notes">
+    <p>Each step begins on the way that costs fewest hours of common work in that year, by the game's own sums. Those know no places: nothing is carried anywhere, and ore of the commonest richness lies wherever it is wanted.</p>
+    <p>Hours here are hours of hands, added up as they are. The game also weighs them by what a trade takes to learn, lets machines take over a share, and adds waiting and rent, so its own figure for a good, which ranks the ways, is another one.</p>
+    <p>A coke oven gives tar and gas as well. By default each good answers for the part of the run that it is worth, by the game’s own shares, and takes that part of the coal. Counting whole runs keeps the weights whole: all the coal goes in, the wanted good carries all the work, and the rest is left over or goes back into the chain.</p>
+    <p>Scrap, rags and old paper lie about, and cost the hours of picking them up. A few goods are only ever had beside something else, as hides are when cattle are killed. Those never answer for the whole ox, whatever is chosen.</p>
+    <p>All turning, lifting and crushing goes through one wheel, engine or beast: the cheapest of its year, or the one you pick on its card.</p>
+    <p>Widths and sizes in the chart grow with the square root, so that the small ones can still be seen.</p>
+  </div>
+</section>
+<script src="reckon.js"></script>
+<script src="chart.js"></script>
+<script src="page.js"></script>
+</body>
+</html>

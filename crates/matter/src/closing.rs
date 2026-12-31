@@ -36,6 +36,8 @@ use base::*;
 use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Task, TurnsBy, YEAR_HOURS, load};
 use std::collections::BTreeMap;
 
+pub(crate) mod laid;
+
 base::givens! { pub(crate) GIVENS:
     /// Hours to bring in a tonne of what is worn out, scrap or rags or old paper.
     PICKS = 40.0, "hours a tonne", Chosen, "a guess: a man and a barrow from door to door, two or three hundredweight a day and more from a works";
@@ -167,6 +169,8 @@ struct Work {
 #[derive(Default)]
 struct Run {
     recipe: Option<RecipeId>,
+    /// What it is called where it is no recipe: the crop, the herd, the felling. Only for whoever shows it.
+    called: String,
     /// The main product first, for the sake of which it is done, and what share of the cost
     /// each bears before anybody has asked what they are worth. From `first` on the book has what
     /// they bear by now.
@@ -244,6 +248,8 @@ struct Page<'a> {
     machines: Vec<Machine>,
     /// For each kind of work its pay, and the machines that can take a share.
     kinds: Vec<(f64, Vec<usize>)>,
+    /// Whose work each kind is.
+    trades: Vec<TradeId>,
     /// Goods that are electricity, and goods that keep through a winter and feed a beast.
     current: Vec<GoodId>,
     fodder: Vec<(GoodId, f64)>,
@@ -501,13 +507,15 @@ impl<'a> Page<'a> {
         }
 
         let current = all.goods.iter().filter(|(_, g)| g.is_current()).map(|(id, _)| id).collect();
+        let mut trades = vec![TradeId(0); kinds.kinds.len()];
+        for ((trade, _, _), kind) in &kinds.found { trades[*kind] = *trade; }
         let kinds = kinds.kinds;
         let mut said = Table::filled(all.goods.len(), None);
         for (good, hours) in set { said[*good] = Some(*hours); }
         let mut first = 0;
         for run in &mut runs { (run.first, first) = (first, first + run.shares.len()); }
         let picked = Table::from_vec(all.goods.rows().iter().map(|g| g.weight_t * hands::UP.value).collect());
-        Page { all, runs, raised, movers, machines, kinds, current, fodder: fodder(all), set: said, picked }
+        Page { all, runs, raised, movers, machines, kinds, trades, current, fodder: fodder(all), set: said, picked }
     }
 }
 
@@ -929,7 +937,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         let work = crop.hours.iter().map(|(work, much)| kinds.on_farm(farmhand, on_farm(*work, crop, straw), *much)).collect();
         let gives = crop.leaves(crop.yields_t_ha);
         // A vineyard is let and tended for years before it bears.
-        push(gives, Run { work, ground: (1.0, false), waits: terms.patience * crop.waits_years, ..Default::default() });
+        push(gives, Run { called: crop.name.clone(), work, ground: (1.0, false), waits: terms.patience * crop.waits_years, ..Default::default() });
     }
 
     let manure = all.good("manure");
@@ -956,6 +964,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
             }
         }
         let run = Run {
+            called: format!("{}.kept", herd.name),
             work: vec![kinds.on_farm(farmhand, FarmWork::Beasts, herd.hours_a_year)],
             fodder_t: eats * (1.0 - herd.grass),
             ground: (eats * herd.grass / PASTURE.value, true),
@@ -965,7 +974,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
         push(gives, run);
         let meat_t: f64 = herd.killed.iter().map(|(g, n)| n * all.goods[*g].weight_t).sum();
         let killing = kinds.on_farm(farmhand, FarmWork::Other, KILL.value * meat_t);
-        let run = Run { takes: vec![(herd.good, 1.0)], goes_in: 1, work: vec![killing], ..Default::default() };
+        let run = Run { called: format!("{}.killed", herd.name), takes: vec![(herd.good, 1.0)], goes_in: 1, work: vec![killing], ..Default::default() };
         let mut killed = herd.killed.clone();
         heaviest_first(&mut killed);
         push(killed, run);
@@ -978,7 +987,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
     if let Some(hauler) = usual(Task::Hauling) {
         for scrap in picked {
             let work = kinds.on_farm(hauler, FarmWork::Other, PICKS.value * all.goods[scrap].weight_t);
-            push(vec![(scrap, 1.0)], Run { work: vec![work], ..Default::default() });
+            push(vec![(scrap, 1.0)], Run { called: "picked".to_string(), work: vec![work], ..Default::default() });
         }
     }
 
@@ -989,7 +998,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
     let years_m3 = years.get(years.len() / 2).copied().unwrap_or(NEVER);
     if let Some(timber) = all.good(load::TIMBER).filter(|_| years_m3.is_finite()) {
         let felling = kinds.on_farm(farmhand, FarmWork::Fell, FELL.value);
-        let run = Run { work: vec![felling], ground: (years_m3, true), ..Default::default() };
+        let run = Run { called: "felled".to_string(), work: vec![felling], ground: (years_m3, true), ..Default::default() };
         push(vec![(timber, 1.0)], run);
     }
 }

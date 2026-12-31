@@ -86,6 +86,11 @@ pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::
 /// settings, for whoever packs a copy that has them made.
 pub fn ready_planets() -> Vec<(String, planet::Settings)> { globe::READY.iter().map(|p| (format!("planet.ready.{}", p.key), p.settings())).collect() }
 
+/// What a thing of the facts is called on the pages, for whoever writes a page of his own. Its key made readable where nobody has named it.
+pub fn called(words: &ui::Words, facts: &facts::Catalogue, what: &base::Arg) -> String {
+    ui::Named::name(&naming::Names { words, facts: Some(facts), sight: None, given: None }, what).unwrap_or_default()
+}
+
 /// The cut through the land as the screens would lay it for this eye, for pictures by command.
 /// `times` is how many times too deep it is drawn.
 pub fn cut(sight: &record::Sight, eye: &scene::Eye, times: f32, unknown_too: bool) -> scene::SliceFace {

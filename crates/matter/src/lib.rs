@@ -284,6 +284,11 @@ pub fn ways_in_hours(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Te
     closing::close(all, known, terms, &[]).recipes
 }
 
+/// The whole book behind `costs_in_hours`, laid open: every step that is known with all that goes into it, what turns
+/// a wheel, and how each build is put up by whoever owns it cheapest. For a page that follows a good down to the ground.
+pub fn laid_open(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool, terms: &Terms) -> LaidOpen { closing::laid::open(all, known, terms) }
+pub use closing::laid::{Bill, BillPart, LaidOpen, Step, Turner};
+
 /// Hours of common work in putting up a build of size 1, everything in it followed back to land
 /// and hands, by the cheapest known way of each part, or of one stuff wherever that will do. What
 /// it costs to own is another question.
