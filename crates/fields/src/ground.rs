@@ -402,11 +402,11 @@ pub(crate) fn look_again(f: &mut Fields, look: &Look, tray: &mut Tray) {
     }
 }
 
-/// Has a reservoir filled this tract from side to side? Then it is a lake from now on: nothing
+/// Has a reservoir filled this tract, and is no field left above the water? Then it is a lake from now on: nothing
 /// grows on it, and in some years there are fish. Water that has lost a corner to a quay is
 /// still water, so it is never asked the other way round.
 fn drowned(f: &mut Fields, look: &Look, i: usize) -> bool {
-    if f.water[i] || f.farms[i].gone || !look.land.tracts.get(TractId(i as u32)).is_some_and(Tract::is_water) { return false; }
+    if f.water[i] || f.farms[i].gone || !look.land.tracts.get(TractId(i as u32)).is_some_and(|t| t.is_water() && t.farmed_m2() == 0) { return false; }
     f.water[i] = true;
     // Nobody leads water to fields that lie under it, nor asks for a dam to have more.
     digs::built_over(f, look, i, 0.0);

@@ -69,8 +69,8 @@ pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     land.tracts = Table::from_vec(tracts);
     land.reaches = reaches;
     land.lakes = ponds;
-    land.beds = lodes(planet, region);
     land.wake();
+    land.beds = lodes(planet, region, &land.terrain);
     // Whoever begins or loads a game waits a moment for this; whoever looks at one does not.
     land.names();
     land
@@ -95,7 +95,10 @@ fn strata(planet: &Planet, region: &Region) -> Strata {
 }
 
 /// The planet's beds that reach into the region, with the part of their ore that lies in it.
-fn lodes(planet: &Planet, region: &Region) -> Table<BedId, Lode> {
+///
+/// The middle of a bed may lie further beyond the border than the surface goes. How high the ground is there the planet knows, which put the bed so
+/// many metres below it. As long as such ground counted as the level of the sea, coal that comes to the surface in a land 250 metres high lay 250 metres deep.
+fn lodes(planet: &Planet, region: &Region, terrain: &Terrain) -> Table<BedId, Lode> {
     let radius = planet.settings.radius_km;
     let mut out = Table::new();
     for (_, bed) in planet.beds.iter() {
@@ -104,7 +107,8 @@ fn lodes(planet: &Planet, region: &Region) -> Table<BedId, Lode> {
         if share <= 0.001 { continue; }
         // Rounding may not make more of it than there is.
         let share = share.min(1.0);
-        out.add(Lode { left: bed.tonnes.map(|t| Amount::from_f64(t.max(0.0) * share)), bed: bed.clone(), edge, heap: None });
+        let ground = |s: Spot| terrain.height_at(s).unwrap_or_else(|| f64::from(planet.skin.height[planet.net.nearest(bed.middle)]));
+        out.add(Lode::lying(bed.clone(), edge, share, region, radius, ground));
     }
     out
 }
@@ -224,7 +228,7 @@ impl Maker<'_> {
         let under_water = water_of(s, list[0] as usize) > 0;
         // Half the river's width lies on each side of the line between two banks.
         let river_m2: f64 = sides.iter().filter_map(|x| x.1.map(|r| x.2 * self.reaches[r].wide_m as f64 / 2.0)).sum();
-        let water = if under_water { area_m2 } else { (river_m2.round() as i64).clamp(0, area_m2 * 9 / 10) };
+        let water = if under_water { area_m2 } else { (river_m2.round() as i64).clamp(0, Tract::most_river(area_m2)) };
         let mut held = Vec::with_capacity(2);
         for (what, m2) in [(Use::Wild, area_m2 - water), (Use::Water, water)] {
             if m2 > 0 { held.push(Holding { what, m2, holder: Party::Nobody, since: LONG_AGO }); }

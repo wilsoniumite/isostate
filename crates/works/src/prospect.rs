@@ -33,7 +33,7 @@ use board::{CostParts, Look, Power};
 use judging::Temper;
 use cost::Hope;
 use facts::BuildKind;
-use land::{Plot, PlotWant};
+use land::{Plot, PlotWant, Waterside};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
@@ -939,12 +939,22 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();
+    // Whoever counts on a river stands by one that has for his wheels what he reckoned with, and not by the next brook.
+    let turns = (p.power == Power::Water).then(|| {
+        let r = &facts.recipes[p.recipe];
+        let takes = p.size * r.runs_a_year * r.power_kwh / cost::year_hours(look, p.town);
+        river(look, near, hands_come_from(look, p.town)).map_or(0.0, |r| r.1).min(takes as f32)
+    });
+    let on_water = match turns {
+        Some(kw) => Some(Waterside::Rivers(crate::water::rivers_with(look, kw))),
+        None => (b.kind == BuildKind::Water).then_some(Waterside::Any),
+    };
     let want = |within_m: f64| PlotWant {
         floor_m2: floor,
         yard_m2: yard,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water: p.power == Power::Water || b.kind == BuildKind::Water,
+        on_water: on_water.clone(),
         over: p.lode.map(|l| l.bed),
         within_m,
         mine: mine_,
@@ -959,6 +969,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
     let best = plots
         .into_iter()
+        .filter(|plot| turns.is_none_or(|kw| river(look, plot.gate, look.given(&LEAT)).is_some_and(|r| r.1 >= kw)))
         .filter_map(|plot| {
             let found = match p.lode { Some(l) => Some(mine::under(look, p.town, p.build, p.size, p.recipe, l.bed, plot.gate, &eye.all.dug)?), None => None };
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;

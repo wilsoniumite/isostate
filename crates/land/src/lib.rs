@@ -407,6 +407,10 @@ pub struct Pond {
 pub struct Lode {
     pub bed: Bed,
     pub edge: Ring,
+    /// Metres above the sea of its top at its middle, which may lie far beyond the border.
+    pub level_m: f64,
+    /// Tonnes of clean ore that the region had of it before anybody dug here: of a bed that reaches over the border its part of it.
+    pub had_t: f64,
     /// Tonnes of clean ore left: rich, ordinary, lean.
     pub left: [Amount; 3],
     /// It is no bed but what lies in a heap that people left.
@@ -414,6 +418,12 @@ pub struct Lode {
 }
 
 impl Lode {
+    /// A bed of the ground of which so large a share lies in the region. `ground` says how high the land is above its middle.
+    pub(crate) fn lying(bed: Bed, edge: Ring, share: f64, region: &Region, radius_km: f64, ground: impl Fn(Spot) -> f64) -> Lode {
+        let left = bed.tonnes.map(|t| Amount::from_f64(t.max(0.0) * share));
+        let level_m = ground(ask::middle_of(&bed, &edge, region, radius_km)) - bed.top_m as f64;
+        Lode { level_m, had_t: left.iter().map(|a| a.to_f64()).sum(), left, bed, edge, heap: None }
+    }
     /// What whoever digs takes next, the richest part that is left, and the share of clean ore in all the rock that he breaks for it.
     pub fn next(&self) -> Option<(usize, f64)> {
         // The last tonne of a bed is nobody's, and of a heap the last ounce is.
@@ -432,8 +442,7 @@ impl Lode {
     /// How far down it has been dug, on the mean of the bed. What lay above that is gone, and a heap is no deeper for having been dug.
     pub fn dug_to_m(&self, reach_m: f64) -> f64 {
         if self.heap.is_some() { return 0.0; }
-        let was: f64 = self.bed.tonnes.iter().sum();
-        let gone = 1.0 - self.left.iter().map(|a| a.to_f64()).sum::<f64>() / was.max(1e-9);
+        let gone = 1.0 - self.left.iter().map(|a| a.to_f64()).sum::<f64>() / self.had_t.max(1e-9);
         // Most beds nobody has touched, and every town asks all of its own each night.
         if gone < 1e-9 { 0.0 } else { self.span_m(reach_m) * gone.min(1.0) }
     }
@@ -551,13 +560,22 @@ pub struct PlotWant {
     pub yard_m2: f64,
     pub steepest: f64,
     pub weighs_t_m2: f64,
-    pub on_water: bool,
+    pub on_water: Option<Waterside>,
     /// Must lie over this lode.
     pub over: Option<BedId>,
     /// Metres round the starting spot to look in.
     pub within_m: f64,
     /// Sites that count as empty ground because the asker owns them.
     pub mine: Option<Party>,
+}
+
+/// What water a plot has to lie on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Waterside {
+    /// A river, a lake or the sea.
+    Any,
+    /// One of these stretches of river, for whoever has wheels to turn. He knows which of them have power enough.
+    Rivers(Vec<ReachId>),
 }
 
 impl Land {
@@ -621,6 +639,8 @@ impl Land {
     pub fn boats_within(&self, at: Spot, most_m: f64) -> Option<(Wet, f64)> { ask::boats_within(self, at, most_m) }
     /// The nearest river of any size, and metres to it.
     pub fn river_from(&self, at: Spot) -> Option<(ReachId, f64)> { ask::river_from(self, at) }
+    /// The river to whose bank a yard comes down, as one does that was sought there.
+    pub fn river_along(&self, edge: &Ring) -> Option<ReachId> { plots::river_along(self, edge, |_| true) }
 
     /// What it would take to make this outline ready, at the best level.
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {
@@ -653,8 +673,11 @@ impl Tract {
     pub fn m2_of(&self, what: Use) -> i64 { self.held.iter().filter(|h| h.what == what).map(|h| h.m2).sum() }
     /// How much of it is farmed: ploughed, mown, grazed, planted with fruit.
     pub fn farmed_m2(&self) -> i64 { self.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard | Use::Common)).map(|h| h.m2).sum() }
-    /// Sea or lake through and through.
-    pub fn is_water(&self) -> bool { self.held.iter().all(|h| h.what == Use::Water) }
+    /// Sea or lake, whatever quay, yard or road has taken a corner of it. A dry piece never has so much water in it, however wide the river
+    /// that runs past.
+    pub fn is_water(&self) -> bool { self.m2_of(Use::Water) > Tract::most_river(self.area_m2) }
+    /// As much of a dry piece as a river on its border can have.
+    pub(crate) fn most_river(area_m2: i64) -> i64 { area_m2 * 9 / 10 }
 }
 
 /// Something done to the ground.
@@ -706,7 +729,7 @@ pub enum GroundAct {
     /// Ore taken out: rich, ordinary, lean.
     Dig { bed: BedId, tonnes: [Amount; 3] },
     /// By the player's hand.
-    Lay { bed: Box<Lode> },
+    Lay { bed: Box<Bed>, edge: Ring },
     /// Something was taken down or given up, and all of it stays where it stood. The world puts it on the heap.
     Pile { place: HeapPlace, at: Spot, town: Option<TownId>, owner: Party, goods: Vec<Down> },
     /// Somebody goes on building where such a heap lies, and so large a share of what is left of it goes back into the walls.

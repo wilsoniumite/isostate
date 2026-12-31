@@ -189,7 +189,7 @@ fn places_left(world: &World, setup: &Setup) {
     let name = |bed: BedId| &setup.facts.ores[beds[bed].bed.ore].name;
     println!("\nWhere people have dug and left\n{:<16} {:<16} {:>7} {:>10} {:>9} {:>9} {:>10} {:>9}  at", "town", "ore", "metres", "dug, t", "of the bed", "hole m3", "tip m3", "left, t");
     for (town, bed, spot, l) in world.left_places() {
-        let was: f64 = beds[bed].bed.tonnes.iter().sum();
+        let was = beds[bed].had_t;
         println!("{:<16} {:<16} {:>7.0} {:>10} {:>9.2} {:>9.0} {:>10.0} {:>9}  {}", board.towns[town].name, name(bed), l.depth_m, tonnes(l.dug_t), l.dug_t / was.max(1.0), l.hole_m3, l.tip_m3, tonnes(beds[bed].left.iter().map(|a| a.to_f64()).sum()), at(spot));
     }
     println!("\nWhere the next tonne brings more than it costs, because somebody always buys what is made of it\n{:<16} {:<16} {:>7} {:>8} {:>10} {:>10}  at", "town", "ore", "metres", "ore %", "costs, £", "brings, £");

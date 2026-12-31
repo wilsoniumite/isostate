@@ -343,7 +343,7 @@ fn plot_want(b: &facts::Build, size: f64, within_m: f64, who: Party) -> PlotWant
         yard_m2: b.yard_m2 * size,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water: false,
+        on_water: None,
         over: None,
         within_m,
         mine: Some(who),

@@ -204,7 +204,7 @@ impl Building {
         };
         // And no seagoing boat comes up the river: a dock there is one more place at which everything is taken out of one boat and put into another. Ten
         // of them were dug in a hundred years for a town whose ships lie before the beach.
-        let same_water = |gate: Spot| look.ways.water_beside(gate).is_some_and(|l| look.ways.links[l].kind == kind);
+        let same_water = |gate: Spot| begin::water_at(look, gate) == Some(kind);
         // A search tells of a handful of plots, so it is asked for the beach itself, for the shore on both sides of it, and for all there is.
         let luck = look.luck(here.key, "where the quay goes");
         // The best that has a place; where there is no room for a dock a wall of some metres may do.

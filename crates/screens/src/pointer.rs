@@ -279,13 +279,13 @@ impl State {
         let Some(run) = &mut self.run else { return };
         let Some(Placing::Way { kind, points }) = run.placing.take() else { return };
         let Some(sight) = run.sight.clone().filter(|_| points.len() > 1) else { return };
-        let game = run.player.game();
+        let (game, shown) = (run.player.game(), run.standing.shown);
         match &mut run.preview {
             Some(p) if p.kind == kind => {
                 p.done = true;
-                if p.points != points { p.ask(game, &sight, points); }
+                if p.points != points { p.ask(game, shown, &sight, points); }
             }
-            other => *other = Some(Preview::start(game, &sight, kind, points, true)),
+            other => *other = Some(Preview::start(game, shown, &sight, kind, points, true)),
         }
     }
 
@@ -302,13 +302,13 @@ impl State {
         let mut to = points.clone();
         if to.last().is_none_or(|l| l.far(here) > 50.0) { to.push(here); }
         if to.len() < 2 { return; }
-        let (kind, game) = (*kind, run.player.game());
+        let (kind, game, shown) = (*kind, run.player.game(), run.standing.shown);
         match &mut run.preview {
             Some(p) if p.kind == kind => {
                 let near = p.points.len() == to.len() && p.points.iter().zip(&to).all(|(a, b)| a.far(*b) < 0.004 * run.camera.now.far.max(1.0));
-                if !near { p.ask(game, &sight, to); }
+                if !near { p.ask(game, shown, &sight, to); }
             }
-            other => *other = Some(Preview::start(game, &sight, kind, to, false)),
+            other => *other = Some(Preview::start(game, shown, &sight, kind, to, false)),
         }
     }
 

@@ -250,7 +250,7 @@ pub(crate) fn river_from(land: &Land, at: Spot) -> Option<(ReachId, f64)> {
     land.near.reaches.nearest(at, |r| Some(from_bank(land, r, at)))
 }
 
-fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
+pub(crate) fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
     let r = &land.reaches[reach];
     (shapes::off_line_m(&r.line, at) - r.bed_m() as f64 / 2.0).max(0.0)
 }
@@ -279,17 +279,19 @@ pub(crate) fn boats_within(land: &Land, at: Spot, most_m: f64) -> Option<(Wet, f
 
 // ---------------------------------------------------------------- below
 
+/// The spot over the middle of a bed, on the sheet or beyond it.
+pub(crate) fn middle_of(bed: &planet::Bed, edge: &Ring, region: &planet::Region, radius_km: f64) -> Spot { region.to_spot(bed.middle, radius_km).unwrap_or_else(|| edge.middle()) }
+
 pub(crate) fn lode_top_m(land: &Land, bed: BedId, at: Spot) -> Option<f64> {
     let l = land.beds.get(bed)?;
     // A heap lies on whatever ground there is.
     if l.heap.is_some() { return Some(0.0); }
-    let middle = land.region.to_spot(l.bed.middle, land.radius_km).unwrap_or_else(|| l.edge.middle());
+    let middle = middle_of(&l.bed, &l.edge, &land.region, land.radius_km);
     let ((ax, ay), (mx, my)) = (at.km(), middle.km());
     let dips_to = l.bed.dips_to as f64;
     let along_km = (ax - mx) * maths::cos(dips_to) + (ay - my) * maths::sin(dips_to);
     // The bed is a tilted sheet; the hills above it are not.
-    let natural = |s: Spot| land.terrain.height_at(s).unwrap_or(0.0);
-    let top = natural(middle) - l.bed.top_m as f64 - l.bed.dips_m_km as f64 * along_km;
+    let top = l.level_m - l.bed.dips_m_km as f64 * along_km;
     Some((height(land, at) - top).max(0.0))
 }
 

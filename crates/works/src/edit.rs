@@ -206,7 +206,7 @@ pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, rec
         yard_m2: ground,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water: false,
+        on_water: None,
         over: w.lode.map(|l| l.bed),
         within_m,
         mine: None,

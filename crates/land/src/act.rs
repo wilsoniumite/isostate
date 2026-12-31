@@ -69,11 +69,11 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
             }
             Ok(GroundDone::Tonnes(out))
         }
-        GroundAct::Lay { bed } => {
-            let Lode { bed, edge, left, heap } = *bed;
+        GroundAct::Lay { bed, edge } => {
             let edge = shapes::tidy(&edge).ok_or(Refused::OutsideRegion)?;
             if ask::tract_at(land, shapes::inner_spot(&edge)).is_none() { return Err(Refused::OutsideRegion); }
-            Ok(GroundDone::Bed(land.beds.add(Lode { bed, edge, left: left.map(Amount::at_least_none), heap })))
+            let lode = Lode::lying(*bed, edge, 1.0, &land.region, land.radius_km, |s| land.terrain.height_at(s).unwrap_or(0.0));
+            Ok(GroundDone::Bed(land.beds.add(lode)))
         }
         // The land only knows where a heap lies; what is in it, and what a door weighs, the world knows.
         GroundAct::Pile { .. } | GroundAct::TakeUp { .. } => Ok(GroundDone::Done),
@@ -723,6 +723,7 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
 #[cfg(test)]
 mod tests {
     use super::*;
+    use planet::Bed;
 
     /// Two landlords built the same kind of house in one street in one year. When the second pulls his down for something better, those of the first stand, and so does
     /// the one in which the first lives himself.
@@ -741,5 +742,41 @@ mod tests {
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 9 }, Day(2)).is_ok());
         assert_eq!(land.streets[street].houses, [of(first, 5, 1)]);
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 1 }, Day(3)).is_err());
+    }
+
+    /// Two shores with a narrow sea between them. A quay on one of them does not make the sea a land over which one walks to the other.
+    #[test]
+    fn a_quay_joins_no_two_shores() {
+        let mut land = Land::default();
+        let tract = |n: u32, what: Use, beside: &[u32]| {
+            let edge = Ring::rectangle(Spot::from_m(4000.0 * n as f64, 0.0), 4000.0, 4000.0, 0.0);
+            let beside = beside.iter().map(|b| crate::Beside { tract: TractId(*b), border_m: 4000.0, over: None }).collect();
+            let held = vec![Holding { what, m2: 16_000_000, holder: Party::Nobody, since: Day(0) }];
+            Tract {
+                key: Key(n as u64), edge, area_m2: 16_000_000, middle: Spot::default(), beside, rock: RockId(0), soil: 0.0, slope: 0.0, height_m: 0.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12],
+                river: None, by_sea: true, old_land: 0, held, homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+            }
+        };
+        for (n, what, beside) in [(0, Use::Wild, &[1][..]), (1, Use::Water, &[0, 2]), (2, Use::Wild, &[1])] { land.tracts.add(tract(n, what, beside)); }
+        let apart = vec![Some(TractId(0)), None, Some(TractId(2))];
+        assert_eq!(land.lands(), apart);
+        let n = make_room(&mut land.tracts[TractId(1)], 20_000, Party::Nobody);
+        give(&mut land, TractId(1), Use::Site, Party::State, n, Day(1));
+        assert_eq!(land.tracts[TractId(1)].m2_of(Use::Site), 20_000);
+        assert_eq!(land.lands(), apart);
+    }
+
+    /// Of a bed that reaches over the border the part outside was not dug by anybody.
+    #[test]
+    fn a_bed_across_the_border_is_untouched() {
+        let edge = Ring::rectangle(Spot::from_m(0.0, 0.0), 4000.0, 4000.0, 0.0);
+        let bed = Bed { key: Key(1), ore: OreId(0), origin: facts::Origin::LeftByPeople, age: 0, middle: Default::default(), edge: Vec::new(), top_m: 0.0, dips_m_km: 100.0, dips_to: 0.0, thick_m: 2.0, grade: [0.9; 3], tonnes: [0.0, 1.0e6, 0.0], shows: true };
+        let mut land = Land::default();
+        let id = land.beds.add(Lode::lying(bed, edge, 0.4, &land.region, 6371.0, |_| 250.0));
+        assert_eq!((land.beds[id].level_m, land.beds[id].dug_to_m(1500.0)), (250.0, 0.0));
+        let half = Amount::from_f64(0.2e6);
+        assert!(land.act(GroundAct::Dig { bed: id, tonnes: [Amount::NONE, half, Amount::NONE] }, Day(1)).is_ok());
+        let l = &land.beds[id];
+        assert!((l.dug_to_m(1500.0) - l.span_m(1500.0) / 2.0).abs() < 1e-6);
     }
 }

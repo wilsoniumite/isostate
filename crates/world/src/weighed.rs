@@ -910,7 +910,7 @@ impl World {
                         tonnes: [0.0, tonnes, 0.0],
                         shows: true,
                     };
-                    let lode = Lode { bed, edge: ring(), left, heap: Some(id) };
+                    let lode = Lode { bed, edge: ring(), level_m: 0.0, had_t: tonnes, left, heap: Some(id) };
                     // The number of one whose heap is long gone is given again, or a history of cities would fill the list.
                     let bed = match self.ledger.spare.get_mut(&ore_id).and_then(Vec::pop) {
                         Some(bed) => {
@@ -926,7 +926,7 @@ impl World {
             let grown = self.land.beds[bed].edge.area_m2() < 0.5 * maths::PI * wide * wide;
             let edge = grown.then(ring);
             let l = &mut self.land.beds[bed];
-            (l.left, l.bed.grade, l.bed.tonnes) = (left, [grade as f32; 3], [0.0, tonnes, 0.0]);
+            (l.left, l.had_t, l.bed.grade, l.bed.tonnes) = (left, tonnes, [grade as f32; 3], [0.0, tonnes, 0.0]);
             if let Some(edge) = edge { l.edge = edge; }
         }
     }

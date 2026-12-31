@@ -20,8 +20,21 @@ pub(crate) fn work_out(all: &Catalogue, known: &dyn Fn(IdeaId) -> bool) -> Table
         if g.weight_t <= 0.0 { continue; }
         // Old metal and broken glass are as much as is in the thing by its make-up, by which it is weighed as well. Rags are of several
         // stuffs that no scale tells apart, and are followed by themselves.
-        let of: Vec<StuffId> = made.of[scrap].iter().map(|x| x.0).filter(|s| made.all[*s].kind == facts::stuffs::StuffKind::Solid).collect();
-        let within = if of.is_empty() { tonnes_in(all, scrap, stuffs, known) } else { Table::from_vec(made.of.rows().iter().map(|l| l.iter().filter(|x| of.contains(&x.0)).map(|x| x.1).sum()).collect()) };
+        let mut of: Vec<(StuffId, f64)> = made.of[scrap].iter().copied().filter(|x| made.all[x.0].kind == facts::stuffs::StuffKind::Solid).collect();
+        of.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        let within = if let Some(((main, _), others)) = of.split_first() {
+            // It is the scrap of the one stuff that it is nearly all of, and of what was melted into that: the tin of a bell comes back as
+            // old copper, and the tin on a sheet of iron does not. How much goes with it say the goods of which this is the scrap.
+            let has = |good: GoodId, s: StuffId| made.of[good].iter().find(|x| x.0 == s).map_or(0.0, |x| x.1);
+            let goes_with: Vec<(StuffId, f64)> = others.iter().map(|(s, _)| (*s, stuffs.iter().filter(|g| has(**g, *main) > 0.0).map(|g| has(*g, *s) / has(*g, *main)).fold(0.0, f64::max))).collect();
+            let tonnes = |good: GoodId| {
+                let m = has(good, *main);
+                m + goes_with.iter().map(|(s, most)| has(good, *s).min(most * m)).sum::<f64>()
+            };
+            Table::from_vec(all.goods.ids().map(tonnes).collect())
+        } else {
+            tonnes_in(all, scrap, stuffs, known)
+        };
         for (good, tonnes) in within.iter() {
             // Too little to stoop for.
             if good == scrap || *tonnes <= all.goods[good].weight_t * 1.0e-3 { continue; }
@@ -57,4 +70,22 @@ fn tonnes_in(all: &Catalogue, scrap: GoodId, stuffs: &[GoodId], known: &dyn Fn(I
         within = next;
     }
     within
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A sheet of iron with tin on it leaves old iron and no old copper, and bronze leaves its tin with its copper.
+    #[test]
+    fn tin_leaves_no_copper() {
+        let physics = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len()));
+        let all = crate::work_out(&physics, &crate::Here::default()).unwrap_or_else(|t| panic!("{} troubles", t.len())).catalogue;
+        let leaves = work_out(&all, &|i| all.ideas[i].year <= 1750);
+        let id = |name: &str| all.good(name).unwrap_or_else(|| panic!("no {name}"));
+        let of = |good: &str, scrap: &str| leaves[id(good)].iter().filter(|x| x.0 == id(scrap)).map(|x| x.1).sum::<f64>();
+        assert_eq!([of("sheet_tinplate", "scrap_copper"), of("tin", "scrap_copper")], [0.0; 2]);
+        assert!(of("sheet_tinplate", "scrap_iron") > 0.5);
+        assert!(of("bronze", "scrap_copper") > 0.75);
+    }
 }

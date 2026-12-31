@@ -383,7 +383,7 @@ impl<'a> Page<'a> {
         let knows = |ideas: &[IdeaId]| ideas.iter().all(|i| known(*i));
         // A machine or a wall is paid for once and used for years. Each year has to bring
         // back its share with what was asked for waiting.
-        let a_year = |years: f64| 1.0 / maths::annuity(terms.patience, years.max(0.1));
+        let a_year = |years: f64| 1.0 / maths::annuity(terms.patience, years);
         let at_work = terms.year_hours.max(1.0);
 
         // An hour of each trade, in hours of the one that is learnt soonest.
@@ -455,7 +455,7 @@ impl<'a> Page<'a> {
                             goods: w.goods.clone(),
                             work: kinds.work(&w.hours, None),
                             power_kwh: w.power_kwh,
-                            a_year: idle * a_year(w.years),
+                            a_year: idle * a_year(w.years.max(0.1)),
                         };
                         known_ways.map(way).collect()
                     })

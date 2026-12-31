@@ -85,7 +85,10 @@ pub fn ground_of(look: &Look, id: LinkId) -> Vec<SiteId> {
         let (middle, around) = (s.edge.middle(), s.edge.bounds());
         let off = |line: &Line| line.nearest(middle).map_or(f64::INFINITY, |n| n.2);
         // The middle of a bent strip lies a little beside it.
-        off(&l.line) < 10.0 + around.lo.far(around.hi) / 3.0 && (of == id || look.ways.links.get(of).is_none_or(|o| off(&o.line) > off(&l.line)))
+        let on = |line: &Line| off(line) < 10.0 + around.lo.far(around.hi) / 3.0;
+        // On the bed of a way that is closed another may have been laid since. That one keeps its ground when somebody comes by for the old one's.
+        let has = |o: &Link| off(&o.line) <= off(&l.line) || l.closed.is_some() && o.closed.is_none() && on(&o.line);
+        on(&l.line) && (of == id || !look.ways.links.get(of).is_some_and(has))
     };
     look.land.sites_in(&l.line.bounds(), look.day).into_iter().filter(lies_on).collect()
 }

@@ -143,6 +143,12 @@ pub fn river(look: &Look, at: Spot, within_m: f64) -> Option<(ReachId, f32)> {
     Some((reach, one_more(look, reach) as f32)).filter(|r| r.1 > 0.0)
 }
 
+/// The stretches of river on which one more works would have at least so much.
+pub fn rivers_with(look: &Look, kw: f32) -> Vec<ReachId> {
+    let has = |r: &ReachId| one_more(look, *r) as f32;
+    look.land.reaches.ids().filter(|r| has(r) > 0.0 && has(r) >= kw).collect()
+}
+
 /// What so many small mills would have if they were put on the streams of these tracts today: the
 /// best stretch, and the kilowatts of all of them. From tomorrow on they have what
 /// [`Works::share_rivers`] gives them.

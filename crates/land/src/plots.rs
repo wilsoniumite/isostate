@@ -7,7 +7,7 @@
 //! behind the hill, and so do people.
 
 use crate::given::*;
-use crate::{Land, Plot, PlotWant, SiteUse, Wet, ask, shapes, work};
+use crate::{Land, Plot, PlotWant, SiteUse, Waterside, Wet, ask, shapes, work};
 use base::geo::Bounds;
 use base::*;
 use facts::Catalogue;
@@ -18,6 +18,10 @@ use rayon::prelude::*;
 const PLACES: usize = 40;
 const MEASURED: usize = 9;
 const TOLD: usize = 6;
+
+/// Metres from a bank to the yards along it, and how far off a yard is still by the water.
+const FROM_BANK_M: f64 = 4.0;
+const BY_WATER_M: f64 = 3.0 * FROM_BANK_M;
 
 /// A rectangle on the ground: its middle, its sides in metres and how it is turned.
 #[derive(Clone, Copy)]
@@ -33,6 +37,10 @@ impl Stake {
     }
 }
 
+impl Waterside {
+    fn has(&self, river: ReachId) -> bool { match self { Waterside::Any => true, Waterside::Rivers(these) => these.contains(&river) } }
+}
+
 struct Search<'a> { land: &'a Land, want: &'a PlotWant, all: &'a Catalogue, near: Spot, m2: f64, soft_hours: f64 }
 
 pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, chance: Chance) -> Vec<Plot> {
@@ -46,8 +54,8 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     search.cleared(&around, within, &mut stakes);
     if let Some(bed) = want.over {
         search.over(bed, within, chance, &mut stakes);
-    } else if want.on_water {
-        search.by_water(&around, within, chance, &mut stakes);
+    } else if let Some(side) = &want.on_water {
+        search.by_water(side, &around, within, chance, &mut stakes);
     } else {
         search.along_streets(&around, within, chance, &mut stakes);
         search.about(within, chance, &mut stakes);
@@ -89,6 +97,15 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     found.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)));
     found.truncate(TOLD);
     found.into_iter().map(|f| f.1).collect()
+}
+
+/// The corners of a yard and the middles of its sides.
+fn round(edge: &Ring) -> impl Iterator<Item = Spot> + '_ { shapes::sides(edge).flat_map(|(a, b)| [a, shapes::halfway(a, b)]) }
+
+/// The river to whose bank a yard comes down, of those that will do.
+pub(crate) fn river_along(land: &Land, edge: &Ring, will_do: impl Fn(ReachId) -> bool) -> Option<ReachId> {
+    let near = |at: Spot| land.near.reaches.nearest_within(at, BY_WATER_M, |r| will_do(r).then(|| ask::from_bank(land, r, at)));
+    round(edge).filter_map(near).filter(|r| r.1 <= BY_WATER_M).min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0))).map(|r| r.0)
 }
 
 impl Search<'_> {
@@ -135,9 +152,16 @@ impl Search<'_> {
             let middle = shapes::inner_spot(&s.edge);
             if middle.far(self.near) > within { continue; }
             if self.want.over.is_some_and(|bed| !self.land.beds.get(bed).is_some_and(|l| l.edge.holds(middle))) { continue; }
+            if self.want.on_water.as_ref().is_some_and(|side| !self.on_the_bank(side, &s.edge)) { continue; }
             let angle = maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64);
             out.push(Stake { middle, along, across: self.m2 / along, angle });
         }
+    }
+
+    /// Does a yard come down to the water? One that was staked along it does, whatever stood there.
+    fn on_the_bank(&self, side: &Waterside, edge: &Ring) -> bool {
+        let shore = |at: Spot| self.land.near.shore.nearest_within(at, BY_WATER_M, |s| Some(s.far(at))).is_some_and(|s| s.1 <= BY_WATER_M);
+        river_along(self.land, edge, |r| side.has(r)).is_some() || *side == Waterside::Any && round(edge).any(shore)
     }
 
     /// Here and there: spots on a widening turn, each a little off by luck. They lie as
@@ -204,12 +228,11 @@ impl Search<'_> {
         }
     }
 
-    fn by_water(&self, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
+    fn by_water(&self, side: &Waterside, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
         // Long side to the water.
         let along = maths::sqrt(self.m2 * 2.0);
         let across = self.m2 / along;
-        const FROM_BANK_M: f64 = 4.0;
-        for id in self.land.near.reaches.meeting(around) {
+        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(*r)) {
             let r = &self.land.reaches[id];
             let step = (within / 10.0).max(along);
             let mut at = chance.why("along the river").who(r.key).unit() * step;
@@ -226,6 +249,7 @@ impl Search<'_> {
                 at += step;
             }
         }
+        if *side != Waterside::Any { return; }
         let shore: Vec<Spot> = self.land.near.shore.meeting(around).into_iter().filter(|s| s.far(self.near) <= within).collect();
         // Not every corner of a long coast, but some of all of it.
         let every = (shore.len() / PLACES).max(1);
@@ -293,7 +317,7 @@ impl Search<'_> {
     /// Is it better a little to one side? Tried twice, the second time with half the step.
     fn walk_round(&self, j: &mut (f64, Stake)) {
         // Along the water one stays where one is: a step inland and the water is gone.
-        if self.want.on_water { return; }
+        if self.want.on_water.is_some() { return; }
         for far in [0.6, 0.3] {
             let from = *j;
             for k in 0..4 {
@@ -306,5 +330,25 @@ impl Search<'_> {
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{Reach, ReachEnd};
+
+    /// A yard lies on a river when it comes down to its bank, and not when the river can only be seen from it.
+    #[test]
+    fn a_yard_on_the_bank() {
+        let mut land = Land::default();
+        land.region.outline = Ring::rectangle(Spot::from_m(0.0, 0.0), 4000.0, 4000.0, 0.0);
+        let line = Line(vec![Spot::from_m(-2000.0, 0.0), Spot::from_m(2000.0, 0.0)]);
+        let river = land.reaches.add(Reach { key: Key(1), line, down: None, ends: ReachEnd::River, flow: [1.0; 12], wide_m: 20.0, deep_m: 1.0, fall_m: 2.0, tidal: false, salt: false });
+        land.wake();
+        let bank_m = land.reaches[river].bed_m() as f64 / 2.0;
+        let yard = |from_bank: f64| Ring::rectangle(Spot::from_m(300.0, bank_m + from_bank + 25.0), 100.0, 50.0, 0.0);
+        assert_eq!([FROM_BANK_M, 300.0].map(|m| land.river_along(&yard(m))), [Some(river), None]);
+        assert_eq!(river_along(&land, &yard(FROM_BANK_M), |r| r != river), None);
     }
 }
