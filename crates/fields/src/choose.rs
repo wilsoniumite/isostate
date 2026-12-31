@@ -1115,9 +1115,9 @@ impl Eye<'_> {
     /// Should the state's foresters take a wood of nobody's into keeping? Where they know how, and a
     /// year's timber out of it is worth more than the forester who walks it. That is where people
     /// come to fell already, for farther out the stem is worth nothing. And only until as much grows
-    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm.
+    /// in their forests as the town fells: the rest is there for whoever wants to clear a farm. What somebody has staked out is his.
     fn keeps_a_wood(&self, gate: &Gate, v: &mut Verdict, g: &Ground) {
-        let wild = g[WILD] as f64;
+        let wild = (g[WILD] - crate::breaks::staked(self.f, self.i, None)).max(0.0) as f64;
         let forestry = gate.tf.grows > 1.0;
         if !forestry || self.p.trees < 0.3 || wild < self.look.given(&FOREST_HA) || g[WOOD] + g[PLANTED] > 1.0 { return; }
         if self.look.books.purses_of(Party::State).is_empty() { return; }
