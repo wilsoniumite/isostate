@@ -20,18 +20,22 @@ use ways::Link;
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Minders { of: Table<LinkId, Option<TownId>> }
 
+fn nearest(look: &Look, link: LinkId) -> Option<TownId> {
+    let link = &look.ways.links[link];
+    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, |_| true)
+}
+
 impl Minders {
+    /// The roads of a town that has ended are the next one's at once: for up to a year nobody mended them.
+    pub fn town_ends(&mut self, look: &Look, town: TownId) {
+        for (id, of) in self.of.iter_mut().filter(|(_, of)| **of == Some(town)) { *of = nearest(look, id); }
+    }
+
     pub fn today(&mut self, look: &Look) {
-        let nearest = |link: &Link| {
-            let at = link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?;
-            look.board.towns_alive().map(|(t, l)| (l.middle.far(at), t)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|n| n.1)
-        };
-        // Those of a town that has ended since are the next one's at once: for up to a year nobody mended them.
-        for id in self.of.ids() { if self.of[id].is_some_and(|t| look.gone_since(Name::Town(t)).is_some()) { self.of[id] = nearest(&look.ways.links[id]); } }
-        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(&look.ways.links[id])); }
+        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id)); }
         let at = look.day.of_year() as usize;
         for id in (at..self.of.len()).step_by(calendar::DAYS_IN_YEAR as usize).map(LinkId::new) {
-            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(&look.ways.links[id]); }
+            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id); }
         }
     }
 
