@@ -905,6 +905,9 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
     }
 }
 
+/// Hectares: nobody buys less than this.
+const LEAST_SOLD: f64 = 0.05;
+
 /// Families who go hungry sell ground of their own, a part at a time, to whoever in the town lives
 /// from rents or a business and has coin to put into it. They stay on it and pay rent from then on.
 /// Once a month.
@@ -928,22 +931,24 @@ fn sales(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, s: &mut Small,
     for h in s.held.iter_mut().filter(|h| h.owned > 0.1) {
         let Some(g) = look.board.groups.get(h.group).filter(|g| g.hungry_months > 1.0) else { continue };
         let Some(purse) = look.books.purse_at(Party::Group(h.group), town) else { continue };
-        // As much as would feed them for some months.
-        let wants = look.given(&cost::EATS) * (g.women + g.men + g.children) as f64 * 0.25 * bread / price;
-        let Some((spare, lord, from)) = rich.get_mut(next) else { break };
-        let ha = wants.min(h.owned as f64 * 0.25).min(*spare / price);
-        if ha < 0.05 {
-            next += 1;
-            continue;
+        // As much as would feed them for some months, of one buyer after the other until they have it: whoever came to one that had laid out all his coin went home with none.
+        let mut wants = (look.given(&cost::EATS) * (g.women + g.men + g.children) as f64 * 0.25 * bread / price).min(h.owned as f64 * 0.25);
+        while wants >= LEAST_SOLD && let Some((spare, lord, from)) = rich.get_mut(next) {
+            let ha = wants.min(*spare / price);
+            if ha < LEAST_SOLD {
+                next += 1;
+                continue;
+            }
+            wants -= ha;
+            *spare -= ha * price;
+            out.book(Party::Group(*lord), TAG_PAY, BookAct::Pay { from: *from, to: purse, most: Coin::from_f64(ha * price), why: Why::Bought(ware) });
+            h.owned -= ha as f32;
+            // No more than all of it, as where a field is let or sold: hectares change by the week and the share does not. Without this a country stopped
+            // in May 1816, with a share of 1.009.
+            tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
+            // The new landlord has a lease from the farms like the others, for so much more.
+            notary.more(look, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
         }
-        *spare -= ha * price;
-        out.book(Party::Group(*lord), TAG_PAY, BookAct::Pay { from: *from, to: purse, most: Coin::from_f64(ha * price), why: Why::Bought(ware) });
-        h.owned -= ha as f32;
-        // No more than all of it, as where a field is let or sold: hectares change by the week and the share does not. Without this a country stopped
-        // in May 1816, with a share of 1.009.
-        tf.let_share = (tf.let_share + ha as f32 / tf.farmed_ha.max(1.0)).min(1.0);
-        // The new landlord has a lease from the farms like the others, for so much more.
-        notary.more(look, Party::Group(*lord), *from, (ha * 10_000.0) as i64);
     }
 }
 
