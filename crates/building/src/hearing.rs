@@ -213,6 +213,12 @@ impl Building {
             _ => who != Party::Nobody && look.who_now(who).is_none(),
         };
         for n in 0..self.live.len() { if self.live[n].over.is_none() && nobody(self.live[n].plan.for_whom) { self.wake(n).over = Some(Over::GivenUp(Said::new("building.why.owner_gone"))); } }
+        // So is what was rising in a yard that another has bought for his line, and pulled down.
+        for n in 0..self.live.len() {
+            let p = &self.live[n];
+            let lost = |s: &crate::ground::Stake| !s.for_now && s.grows.is_none() && s.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some());
+            if p.over.is_none() && matches!(p.phase, Phase::Rising | Phase::Stopped) && p.stakes.iter().any(lost) { self.wake(n).over = Some(Over::GivenUp(Said::new("building.why.taken"))); }
+        }
         // What is left standing is whose the ground is.
         for r in self.ruins.iter_mut().filter(|r| nobody(r.holder)) { r.holder = r.site.and_then(|s| look.land.sites.get(s)).map_or(Party::Nobody, |s| s.holder); }
         for m in &mut self.menders { m.follow_owners(look, tray); }
