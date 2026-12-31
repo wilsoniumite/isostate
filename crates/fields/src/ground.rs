@@ -513,11 +513,7 @@ pub(crate) fn district(f: &mut Fields, look: &Look, tract: TractId, to: TownId, 
     let (great, all) = (here - theirs, old.farmed_ha - old.small.ha);
     let share = if all > 0.05 { (great / all).clamp(0.0, 1.0) } else { (here / old.farmed_ha).min(1.0) };
     if new.purse.is_some() {
-        // A village comes tract by tract, and each has its share of what those before it have left. When each had it of the whole purse, half of the land took two thirds of the coin along.
-        let gone = gone.entry(was).or_insert(0.0);
-        let goes = share as f64 * (1.0 - *gone);
-        pass_on(look, TownId(was), &old, new, goes, tray);
-        *gone += goes;
+        pass_on(look, TownId(was), &old, new, share as f64, gone, tray);
     } else {
         // A town founded today has no purse before tomorrow. It is sent after them then.
         match new.follows.iter_mut().find(|x| x.0 == was) {
@@ -562,9 +558,13 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, [share, small]: 
     old.farmed_ha = (old.farmed_ha - ha).max(0.0);
 }
 
-/// Hands a share of one town's farm purse and barn to another's.
-pub(crate) fn pass_on(look: &Look, was: TownId, old: &TownFarm, new: &TownFarm, share: f64, tray: &mut Tray) {
+/// Hands a share of what is left of one town's farm purse and barn to another's. A village comes tract by tract, and what those before it take along lies there until tomorrow: when each had
+/// its share of the whole purse, half of the land took two thirds of the coin.
+pub(crate) fn pass_on(look: &Look, was: TownId, old: &TownFarm, new: &TownFarm, share: f64, gone: &mut Gone, tray: &mut Tray) {
     use books::{BookAct, Why};
+    let gone = gone.entry(was.0).or_insert(0.0);
+    let share = share * (1.0 - *gone);
+    *gone += share;
     let who = Party::Farms(was);
     if let (Some(a), Some(b)) = (old.purse, new.purse) {
         let coin = look.books.can_pay(a).share(share);
