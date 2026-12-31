@@ -45,6 +45,22 @@ impl Works {
         }
     }
 
+    /// Once a week: an owner who has moved in with others is written down under their name, and not under his own until the firm looks its owners up on its day of the quarter.
+    pub(crate) fn owners_follow(&mut self, look: &Look) {
+        if look.day.of_week() != 4 { return; }
+        for (_, f) in self.firms.iter_mut().filter(|(_, f)| f.gone.is_none()) {
+            if !f.owners.iter().any(|o| look.board.gone_since(o.0).is_some()) { continue; }
+            let mut now: Vec<(Party, u32)> = Vec::with_capacity(f.owners.len());
+            for (who, parts) in f.owners.drain(..) {
+                let Some(who) = look.who_now(who) else { continue };
+                match now.iter_mut().find(|o| o.0 == who) { Some(o) => o.1 += parts, None => now.push((who, parts)) }
+            }
+            now.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+            f.owners = now;
+            f.touched = look.day;
+        }
+    }
+
     /// Once a quarter, each on its own day: the owners are looked up, a part of what came
     /// in is kept for plans and for lenders who wait, and the rest is shared out. A firm that has nothing more to
     /// run pays off its lenders with what its last things fetch, and then its owners, as everybody does who ends.
