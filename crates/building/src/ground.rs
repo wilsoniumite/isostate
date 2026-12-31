@@ -266,9 +266,14 @@ impl Project {
         }
         let before = std::mem::take(&mut self.ground.before);
         if !any { return; }
+        // Whoever had it may have moved in with others since, who have his fields now and get this back with them, and the land may have been cut in two.
+        let mut theirs: Vec<(TractId, Use, Party, i64)> = Vec::with_capacity(before.len());
         for (tract, what, holder, had) in before {
-            let Some(t) = look.land.tracts.get(tract) else { continue };
-            let has: i64 = t.held.iter().filter(|h| (h.what, h.holder) == (what, holder)).map(|h| h.m2).sum();
+            let holder = look.last_of(holder);
+            match theirs.iter_mut().find(|b| (b.0, b.1, b.2) == (tract, what, holder)) { Some(b) => b.3 += had, None => theirs.push((tract, what, holder, had)) }
+        }
+        for (tract, what, holder, had) in theirs {
+            let has: i64 = look.land.pieces(tract).into_iter().flat_map(|t| &look.land.tracts[t].held).filter(|h| (h.what, h.holder) == (what, holder)).map(|h| h.m2).sum();
             if had > has { tray.ground(me, tag::OTHER, GroundAct::Turn { tract, from: (Use::Idle, Party::Nobody), to: (what, holder), m2: had - has }); }
         }
     }
@@ -434,6 +439,7 @@ impl Project {
             for c in &w.clears {
                 match c {
                     Clears::Field { tract, what, m2, holder } => {
+                        let holder = &look.last_of(*holder);
                         dues.push((*holder, field_worth(look, self.town, *tract, *m2)));
                         if by_measure {
                             tray.ground(me, tag::OTHER, GroundAct::Turn { tract: *tract, from: (*what, *holder), to: (Use::Way, self.plan.for_whom), m2: *m2 });
