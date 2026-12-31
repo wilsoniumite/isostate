@@ -174,10 +174,13 @@ pub(crate) fn keep_up(s: &mut State, look: &Look) {
     }
 }
 
+/// Does the council of a town with this key meet today?
+pub(crate) fn meets(look: &Look, town: Key) -> bool { look.turn(town, MONTH, "the council meets") }
+
 /// The councils whose days it is.
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     for (t, line) in look.board.towns_alive() {
-        let meets = look.turn(line.key, MONTH, "the council meets");
+        let meets = meets(look, line.key);
         let thinks = look.turn(line.key, calendar::DAYS_IN_YEAR, "the council thinks of building");
         // Taken out while it is at work, so that it can look at everything else.
         let mut c = std::mem::take(&mut s.councils[t]);
