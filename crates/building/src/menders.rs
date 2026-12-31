@@ -294,6 +294,8 @@ impl Menders {
     /// stayed as they were. Where nobody goes on in his place nobody wants it any more.
     pub fn follow_owners(&mut self, look: &Look, tray: &mut Tray) {
         let gone = |o: &Order| look.board.gone_since(o.owner).is_some();
+        // What stood paid for on the first evening was nobody's in particular.
+        for o in self.orders.all.iter_mut().filter(|o| o.owner == Party::Nobody) { if let Minded::Houses(_, whose) = &mut o.what { *whose = look.last_of(*whose); } }
         let Some(purse) = self.purse.filter(|_| self.orders.iter().any(gone)) else { return };
         let town = self.town;
         let mut over = Vec::new();

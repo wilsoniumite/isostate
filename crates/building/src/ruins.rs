@@ -161,7 +161,8 @@ impl Building {
                 project: p.id,
                 site,
                 what: p.plan.what.clone(),
-                town: p.town,
+                // What is given up because its town is no more stands on the land of the next one.
+                town: look.town_now(p.town).unwrap_or(p.town),
                 holder: p.plan.for_whom,
                 stages: p.stages.to_vec(),
                 spent: p.spent.to_f64(),
