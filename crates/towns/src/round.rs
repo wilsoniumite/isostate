@@ -69,12 +69,10 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
         }
         streets.push(Seen { id: *sid, middle, long_m: s.line.length_m(), country: a.village.is_some(), rooms, plots, front_rooms: front });
     }
-    let all_rooms: f64 = streets.iter().map(|s| s.rooms).sum();
     let extent_m = streets.iter().filter(|s| !s.country).map(|s| s.middle.far(t.at)).fold(300.0, f64::max);
 
     // Where they go every day: the largest works each to its own gate, the rest, shops and
     // workshops and offices, to the middle.
-    let heads = today.heads.get(id.index()).copied().unwrap_or_default();
     let hands = (t.own() as f64 / g.get(&HEADS_A_HAND)).max(1.0);
     // Whoever works in a pit two hours away lives there, in a village.
     let mut sited: Vec<(f32, Spot)> = today.sited_in(id).iter().filter(|s| !t.is_out(s.gate)).map(|s| (s.hands, s.gate)).collect();
@@ -110,7 +108,9 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
             *p = p.min(beside);
         }
     }
-    let heads_a_room = if all_rooms > 1.0 { base::limit::hold("towns: heads to a room", heads as f64 / all_rooms, 0.05, 12.0) } else { 1.0 / g.get(&ROOMS_A_HEAD) };
+    // Of those who live in its own streets, by the rooms there. Whoever lives on its land has other ways, and his house on a farm is in no street.
+    let rooms_in_town: f64 = streets.iter().filter(|s| !s.country).map(|s| s.rooms).sum();
+    let heads_a_room = if rooms_in_town > 1.0 && t.own() > 0 { base::limit::hold("towns: heads to a room", t.own() as f64 / rooms_in_town, 0.05, 12.0) } else { 1.0 / g.get(&ROOMS_A_HEAD) };
     let a_km = heads_a_room * g.get(&TOWN_TRIPS) * 2.0 * walk;
 
     // How much dearer it is to live at the edge than in the middle. The edge is where nine
@@ -118,7 +118,6 @@ pub(crate) fn look_round(me: &Towns, look: &Look, today: &Today, id: TownId) -> 
     let journeys = |at: Spot| a_km * worth::walks_km(at, t.at, &poles, &pace, winds);
     let mut out: Vec<(f64, f64)> = streets.iter().filter(|s| !s.country && s.rooms > 0.0).map(|s| (journeys(s.middle), s.rooms)).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
-    let rooms_in_town: f64 = out.iter().map(|o| o.1).sum();
     let mut edge = 0.0;
     let mut sum = 0.0;
     for (j, r) in &out {
