@@ -78,7 +78,7 @@ pub fn spots(look: &Look, bed: BedId) -> Vec<Spot> {
 }
 
 /// Whose what is dug there is: whoever owns the heap, or holds the ground over the bed.
-fn whose(look: &Look, bed: BedId, at: Spot) -> Party { look.land.beds.get(bed).and_then(|l| look.land.heaps.get(l.heap?)).map_or_else(|| owner(look, at), |h| h.owner) }
+fn whose(look: &Look, bed: BedId, at: Spot) -> Party { look.last_of(look.land.beds.get(bed).and_then(|l| look.land.heaps.get(l.heap?)).map_or_else(|| owner(look, at), |h| h.owner)) }
 
 /// Whoever holds most of the ground at a spot, and is paid for what is dug from under it.
 pub fn owner(look: &Look, at: Spot) -> Party {
@@ -233,7 +233,7 @@ impl Works {
         if look.day.of_week() == 4 {
             for c in &mut self.commons {
                 if c.left { c.owner = Party::Nobody; }
-                if look.board.gone_since(c.owner).is_some() { c.owner = look.who_now(c.owner).unwrap_or_else(|| look.last_of(whose(look, c.bed, c.at))); }
+                if look.board.gone_since(c.owner).is_some() { c.owner = look.who_now(c.owner).unwrap_or_else(|| whose(look, c.bed, c.at)); }
                 if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.site = None; }
             }
         }
