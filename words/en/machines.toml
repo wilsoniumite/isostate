@@ -151,7 +151,7 @@
 "good.iron_sailing_ship" = "Iron sailing ship"
 "tip.good.iron_sailing_ship" = "Carries a fifth more than a wooden ship of the same size and lasts about half longer."
 "good.paddle_steamer" = "Paddle steamer"
-"tip.good.paddle_steamer" = "A wooden steamer for rivers, lakes and the first crossings by steam. At sea it carries 420 tonnes, a third of what a screw steamer carries."
+"tip.good.paddle_steamer" = "A wooden steamer for rivers, lakes and the first crossings by steam. At sea it carries a third as much as a steamer with a screw."
 "good.steamship" = "Steamship"
 "tip.good.steamship" = "Carries 2,000 tonnes, and arrives on the day it said."
 "good.motor_ship" = "Motor ship"
