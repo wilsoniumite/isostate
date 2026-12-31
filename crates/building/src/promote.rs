@@ -107,7 +107,7 @@ pub enum Payer { Company, State }
 
 pub struct Found {
     pub looked: Vec<(Looking, Looked)>,
-    pub venture: Option<(Venture, Payer, f64)>,
+    pub venture: Option<(Venture, Payer)>,
 }
 
 /// What came of thinking about one line, for whoever asks why there is none: the sum as it was
@@ -435,7 +435,7 @@ impl Building {
                 .with(Arg::Coin(Coin::from_f64(a_year)));
             let later = legs.iter().map(|l| l.towns).collect();
             end(idea, EndOfIt::Begun, None, None);
-            found.venture = Some((Venture { home: town, medium: idea.of.medium, leg: first, later, why, by: None }, payer, cost));
+            found.venture = Some((Venture { home: town, medium: idea.of.medium, leg: first, later, why, by: None }, payer));
             break;
         }
         found

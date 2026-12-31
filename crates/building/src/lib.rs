@@ -354,23 +354,23 @@ impl Building {
                 self.learn_from(look, *town, key.2, &looked);
                 self.looked.insert(key, looked);
             }
-            let Some((venture, payer, cost)) = f.venture else { continue };
-            self.take_up(look, venture, payer, cost, tray);
+            let Some((venture, payer)) = f.venture else { continue };
+            self.take_up(look, venture, payer, tray);
         }
     }
 
     /// A company or the county begins with a line that looks worth its cost. False when they have
     /// not the coin for it, or are not likely to find it.
-    pub(crate) fn take_up(&mut self, look: &Look, venture: company::Venture, payer: Payer, cost: f64, tray: &mut Tray) -> bool {
+    pub(crate) fn take_up(&mut self, look: &Look, venture: company::Venture, payer: Payer, tray: &mut Tray) -> bool {
         match payer {
             Payer::Company => self.undertake(look, venture, tray),
             Payer::State => {
                 let Some(purse) = prices::purse_of(look.books, Party::State, venture.home) else { return false };
                 // The county puts some of its coin into one great road, and borrows the rest
-                // on its taxes.
+                // on its taxes. Of a long one it lays and pays for one piece at a time.
                 let leg = venture.leg;
                 let own = Coin::from_f64(leg.cost).min(prices::may_spend(look, Party::State, purse).share(look.given(&given::COUNTY_ROAD)));
-                if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { return false; }
+                if own.to_f64() < leg.cost * look.given(&given::COUNTY_LEAST) { return false; }
                 let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
                 let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
                 let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) else { return false };

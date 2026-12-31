@@ -454,8 +454,7 @@ impl Building {
                 if *offered {
                     // Whoever would lay it looks at the sum as he always does, and may well leave it.
                     let Some((venture, payer)) = self.propose(look, drawn, [from, to]) else { return false };
-                    let cost = venture.leg.cost;
-                    return self.take_up(look, venture, payer, cost, tray);
+                    return self.take_up(look, venture, payer, tray);
                 }
                 let line = *drawn.line;
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);
