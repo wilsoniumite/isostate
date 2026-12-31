@@ -5,6 +5,9 @@
 //! Houses are taken on with their street. Whoever means to build such houses in that street or in one
 //! next to it goes to where the walls stand, and builds as many as he meant to: the rest of the row waits
 //! for the next.
+//!
+//! Of works it is only what one that stands had begun on a second plot. One that never opened is folded up on the day on which its builders
+//! give up, and gives its yard back with the walls in it (`works`, `fold`): they are stones in the grass from then on.
 
 use crate::bill::Stage;
 use crate::project::{Project, tag};
@@ -63,9 +66,11 @@ impl Building {
     /// beside the walls.
     fn row_for(&self, look: &Look, town: TownId, build: BuildId, storeys: u8, wants: u32, street: StreetId) -> Option<usize> {
         let middle = |s: StreetId| look.land.streets.get(s).filter(|s| s.gone.is_none()).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|m| m.0);
+        // A village that sells elsewhere now has taken its lanes along, with the walls in them.
+        let lies_in = |s: StreetId| look.land.streets.get(s).map(|s| s.town);
         let meant = middle(street)?;
         let rows = self.ruins.iter().enumerate().filter_map(|(n, r)| match r.what {
-            ProjectWhat::Homes { build: b, street: Some(s), storeys: h, count, .. } if r.town == town && b == build && h == storeys && count >= wants => Some((middle(s)?.far(meant), n)),
+            ProjectWhat::Homes { build: b, street: Some(s), storeys: h, count, .. } if lies_in(s) == Some(town) && b == build && h == storeys && count >= wants => Some((middle(s)?.far(meant), n)),
             _ => None,
         });
         rows.filter(|x| x.0 <= NEXT_STREET_M).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|x| x.1)
@@ -147,12 +152,14 @@ impl Building {
             let at = p.site().and_then(|s| look.land.sites.get(s)).map(|s| s.gate).or(along).or_else(|| look.board.towns.get(p.town).map(|t| t.middle)).unwrap_or_default();
             tray.ground(p.party(), tag::OTHER, GroundAct::Pile { place: HeapPlace::Ruin(p.id), at, town: Some(p.town), owner: p.plan.for_whom, goods: used });
         }
-        // Houses have no outline of their own: they stand along their street.
+        // Houses have no outline of their own: they stand along their street. And what was to be put up in the yard of a works that stands
+        // is nobody's to take on: that yard is the works', and once it was handed to the next founder of such a works with everybody in it.
         let row = matches!(p.plan.what, ProjectWhat::Homes { street: Some(_), .. });
-        if stands && (row || p.site().is_some()) {
+        let site = p.stakes.iter().filter(|s| !s.for_now && s.grows.is_none()).find_map(|s| s.site);
+        if stands && (row || site.is_some()) {
             self.ruins.push(Ruin {
                 project: p.id,
-                site: p.site(),
+                site,
                 what: p.plan.what.clone(),
                 town: p.town,
                 holder: p.plan.for_whom,

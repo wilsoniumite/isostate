@@ -214,6 +214,15 @@ pub fn dam_kw(look: &Look, r: &land::Reach, high_m: f64, m3: f64) -> f64 {
     9.81 * look.facts.gravity.max(0.01) * (low + (mean - low).max(0.0) * evens) * high_m * look.given(&TURBINE)
 }
 
+/// Does the water of a stretch come by another, or by itself?
+pub fn runs_past(land: &Land, mut from: ReachId, to: ReachId) -> bool {
+    for _ in 0..land.reaches.len() {
+        if from == to { return true; }
+        match land.reaches.get(from).and_then(|r| r.down) { Some(d) => from = d, None => return false }
+    }
+    false
+}
+
 /// Every so many metres along a river a place is looked at; the likeliest few are measured.
 const EVERY_M: f64 = 300.0;
 const LIKELY: usize = 5;
@@ -227,21 +236,13 @@ const HEIGHTS_M: [f64; 7] = [5.0, 8.0, 12.0, 18.0, 27.0, 40.0, 60.0];
 pub fn best_dam(look: &Look, town: TownId, near: Spot, within_m: f64, above: Option<ReachId>, wants: DamFor, who: Party) -> Option<DamSite> {
     let land = look.land;
     let bank = crate::ground(look, town, &GroundWork { fill_m3: 1.0, carried_m: CARRIED_M, ..GroundWork::default() }).coin.max(1e-6);
-    let runs_past = |mut id: ReachId| {
-        let Some(to) = above else { return true };
-        for _ in 0..land.reaches.len() {
-            if id == to { return true; }
-            match land.reaches.get(id).and_then(|r| r.down) { Some(d) => id = d, None => return false }
-        }
-        false
-    };
     let waits = look.given(&WAITING).max(0.01);
     // How narrow each place is beside the valley behind it, by a wall of a dozen metres.
     let along = |(id, r): (usize, &land::Reach)| {
         let (id, mut likely) = (ReachId::new(id), Vec::<(f64, ReachId, f64)>::new());
         if r.tidal || r.salt || r.line.0.len() < 2 { return likely; }
         let Some((_, _, far)) = r.line.nearest_within(near, within_m) else { return likely };
-        if far > within_m || !runs_past(id) { return likely; }
+        if far > within_m || above.is_some_and(|to| !runs_past(land, id, to)) { return likely; }
         // A stream that would not fill it is no use.
         if let DamFor::Water { m3 } = wants { if a_year_m3(r) * look.given(&LAKE_FILLS) < m3 { return likely; } }
         let long = r.line.length_m();

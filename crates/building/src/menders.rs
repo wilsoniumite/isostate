@@ -420,11 +420,10 @@ impl Menders {
         if own > 0.0 { self.shares_out(look, tray, purse, own); }
     }
 
-    /// A day at the yard. Tells what was finished that took no goods.
-    pub fn act(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
+    /// A day at the yard, but for the work itself ([`Menders::work`]).
+    pub fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.orders.forget_the_sum();
-        let mut done = Vec::new();
-        if !prices::stands(look, self.town) { return done; }
+        if !prices::stands(look, self.town) { return; }
         // Every offer had its answer on the evening of the day it was made, or of the next if it
         // was made in the evening, when somebody had called for the menders.
         self.offers.retain(|o| look.day - o.asked < 2);
@@ -433,25 +432,23 @@ impl Menders {
                 tray.book(self.party(), tag::OPEN, BookAct::Open { owner: self.party(), town: self.town });
                 self.asked = look.day;
             }
-            return done;
+            return;
         };
         let me = self.party();
-        let weekday = look.day.of_week() as u64 == self.key.0 % 7;
-        if weekday {
+        if self.is_weekday(look.day) {
             self.jobs.as_agreed(look.books, me, look.day);
             for x in [&mut self.a_year, &mut self.home].into_iter().chain(&mut self.closed) { *x *= 1.0 - 1.0 / WEEKS_IN_YEAR; }
             self.crafts.iter_mut().for_each(|c| c.1 *= 1.0 - 1.0 / WEEKS_IN_YEAR);
             self.closes(look, tray, purse);
-            done = self.mend(look, tray, yard);
             if !self.crafts.is_empty() && look.books.owners(me).is_empty() { self.whose(look, tray); }
             self.takes_home(look, tray);
         }
         if look.turn(self.key, 365, "whose the menders' yard is") { self.whose(look, tray); }
-        if self.orders.is_empty() { return done; }
+        if self.orders.is_empty() { return; }
         let week = prices::WEEK_DAYS;
         let spoken = 2.0 * week * self.jobs.a_day();
         let free = (look.books.can_pay(purse).to_f64() - spoken).max(0.0);
-        if free <= 0.0 { return done; }
+        if free <= 0.0 { return; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
         let needs: Vec<Need> = self.orders.goods_left().iter().map(|&(g, n)| Need { good: g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: n, weeks_each: 0.0, holds_up: false }).collect();
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
@@ -466,7 +463,14 @@ impl Menders {
             })
             .collect();
         buying::hands(look, tray, &by, &wants, free, 0.0, look.luck(self.key, "how long hired"));
-        done
+    }
+
+    fn is_weekday(&self, day: Day) -> bool { day.of_week() as u64 == self.key.0 % 7 }
+
+    /// The work of a week, on the yard's day. Tells what was finished that took no goods.
+    pub fn work(&mut self, look: &Look, tray: &mut Tray) -> Vec<(Minded, f32)> {
+        let Some(yard) = self.yard.filter(|_| self.purse.is_some() && self.is_weekday(look.day) && prices::stands(look, self.town)) else { return Vec::new() };
+        self.mend(look, tray, yard)
     }
 
     /// The week's mending, the oldest order first. A good that is wanting holds up only itself: the tiler works on

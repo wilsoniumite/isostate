@@ -75,9 +75,7 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
     }
     for (n, a) in also.iter().enumerate() {
         let from = all.stages.len();
-        all.add(bill::earth(look, town, &a.plot.work));
-        all.add(bill::built(look, town, a.build, a.size, patience)?);
-        if let Some(pipe) = main_pipe(look).filter(|_| a.main_m > 0.0) { all.add(bill::built(look, town, pipe, a.main_m, patience)?); }
+        all.add(beside(look, town, a, patience)?);
         // The station rises while the rails are laid, and not when the last of them lies.
         all.stages[from..].iter_mut().for_each(|s| s.place = n as u8 + 1);
     }
@@ -87,6 +85,24 @@ pub fn draw(look: &Look, town: TownId, plan: &Plan, also: &[Also]) -> Option<Dra
     // for years for somebody to lend that.
     all.coin = all.stages.iter().map(|s| s.coin(look, town)).sum();
     Some(all)
+}
+
+/// What stands beside the main thing, with its earth and its pipe.
+fn beside(look: &Look, town: TownId, a: &Also, patience: f64) -> Option<Drawn> {
+    let mut all = bill::earth(look, town, &a.plot.work);
+    all.add(bill::built(look, town, a.build, a.size, patience)?);
+    if let Some(pipe) = main_pipe(look).filter(|_| a.main_m > 0.0) { all.add(bill::built(look, town, pipe, a.main_m, patience)?); }
+    Some(all)
+}
+
+/// Of the pounds that a line comes to ([`whole`]), those for some of the stations, yards and basins at its ends, with their ground.
+pub fn at_its_ends<'a>(look: &Look, town: TownId, also: impl Iterator<Item = &'a Also>) -> f64 {
+    let patience = cost::patience_of(look, Party::Nobody);
+    let one = |a: &Also| {
+        let built: f64 = beside(look, town, a, patience)?.stages.iter().map(|s| s.coin(look, town)).sum();
+        Some(built + ground::price(look, town, std::slice::from_ref(&a.plot.work), Party::Nobody, true)?.0)
+    };
+    also.filter_map(one).sum()
 }
 
 /// The pipe that leads a town its water: what the good that is lifted out of a river is laid as.
@@ -227,6 +243,11 @@ fn dug_from(look: &Look, town: TownId, plan: &Plan, bed: BedId, at: Spot) -> Opt
     if digs { cost::shaft(look, town, *build, *size as f64, deep).map(|b| b.coin) } else { None }
 }
 
+/// A plan has got its plot, and its shaft goes down to where the bed lies there.
+fn dig_there(look: &Look, plan: &mut Plan) {
+    if let (ProjectWhat::Plant { lode: Some(bed), deep_m, .. }, Some(plot)) = (&mut plan.what, &plan.plot) && let Some(top) = look.land.lode_top_m(*bed, plot.gate) { *deep_m = top as f32; }
+}
+
 /// Outlines, lakes and everybody who stands there.
 type LaidOut = (Vec<Stake>, Vec<(u32, Ring, f32)>, Vec<GroundWork>);
 
@@ -317,8 +338,7 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
     if plan.plot.is_none() && !under_a_roof && !on_the_farms && matches!(plan.what, ProjectWhat::Plant { .. } | ProjectWhat::Public { .. }) {
         plan.plot = seek(look, town, &plan, key, 0);
         if plan.plot.is_none() { return Err(Said::new("building.why.no_ground")); }
-        // And the shaft goes down to where the bed lies there.
-        if let (ProjectWhat::Plant { lode: Some(bed), deep_m, .. }, Some(plot)) = (&mut plan.what, &plan.plot) && let Some(top) = look.land.lode_top_m(*bed, plot.gate) { *deep_m = top as f32; }
+        dig_there(look, &mut plan);
     }
     let (stakes, floods, works) = lay_out(look, &plan, &extra.also).ok_or_else(|| Said::new("building.why.no_ground"))?;
     let drawn = draw(look, town, &plan, &extra.also).ok_or_else(|| Said::new("building.why.not_known"))?;
@@ -495,6 +515,7 @@ pub fn find_place_again(look: &Look, p: &mut Project) -> bool {
         ProjectWhat::Plant { .. } | ProjectWhat::Public { .. } => {
             let Some(plot) = seek(look, p.town, &p.plan, p.key, tries) else { return false };
             p.plan.plot = Some(plot);
+            dig_there(look, &mut p.plan);
         }
         ProjectWhat::Homes { street: None, .. } => {
             // Without the plot it goes on from the edge of the town.

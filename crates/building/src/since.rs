@@ -209,13 +209,15 @@ impl Building {
         for ((town, chain, id), b) in busy.into_iter().zip(better) {
             let first = chain[0].0;
             // Another lane is for whoever stands in the jam, and not for a guess.
-            match b.filter(|b| b.to != look.ways.links[id].kind && since.bettered.insert((first, b.to))) {
+            match b.filter(|b| b.to != look.ways.links[id].kind && !since.bettered.contains(&(first, b.to))) {
                 Some(b) => found.push((b.net / b.cost.max(1e-9), town, b, chain)),
                 None => { since.good_enough.insert(first, since.year); }
             }
         }
         found.sort_by(|x, y| y.0.total_cmp(&x.0).then(x.3[0].0.cmp(&y.3[0].0)));
         found.truncate(AT_ONCE);
+        // The others are asked again in the next round.
+        since.bettered.extend(found.iter().map(|(.., b, chain)| (chain[0].0, b.to)));
         found
             .into_iter()
             .filter_map(|(_, town, b, chain)| {

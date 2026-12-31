@@ -354,23 +354,23 @@ impl Building {
                 self.learn_from(look, *town, key.2, &looked);
                 self.looked.insert(key, looked);
             }
-            let Some((venture, payer, cost)) = f.venture else { continue };
-            self.take_up(look, venture, payer, cost, tray);
+            let Some((venture, payer)) = f.venture else { continue };
+            self.take_up(look, venture, payer, tray);
         }
     }
 
     /// A company or the county begins with a line that looks worth its cost. False when they have
     /// not the coin for it, or are not likely to find it.
-    pub(crate) fn take_up(&mut self, look: &Look, venture: company::Venture, payer: Payer, cost: f64, tray: &mut Tray) -> bool {
+    pub(crate) fn take_up(&mut self, look: &Look, venture: company::Venture, payer: Payer, tray: &mut Tray) -> bool {
         match payer {
             Payer::Company => self.undertake(look, venture, tray),
             Payer::State => {
                 let Some(purse) = prices::purse_of(look.books, Party::State, venture.home) else { return false };
                 // The county puts some of its coin into one great road, and borrows the rest
-                // on its taxes.
+                // on its taxes. Of a long one it lays and pays for one piece at a time.
                 let leg = venture.leg;
                 let own = Coin::from_f64(leg.cost).min(prices::may_spend(look, Party::State, purse).share(look.given(&given::COUNTY_ROAD)));
-                if own.to_f64() < cost * look.given(&given::COUNTY_LEAST) { return false; }
+                if own.to_f64() < leg.cost * look.given(&given::COUNTY_LEAST) { return false; }
                 let what = ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends };
                 let plan = Plan { for_whom: Party::State, purse, town: venture.home, what, plot: None, cost: Coin::from_f64(leg.cost), a_year: Coin::from_f64(leg.a_year), own, why: venture.why };
                 let Some(id) = self.begin(look, plan, begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) }, tray) else { return false };
@@ -448,19 +448,8 @@ impl Part for Building {
         trays.into_iter().for_each(|t| tray.join(t));
         base::timed!("act/building/ended", self.close_ended(look, tray));
 
-        let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self
-            .menders
-            .par_iter_mut()
-            .map(|m| {
-                let mut t = Tray::new();
-                let done = m.act(look, &mut t);
-                (t, done)
-            })
-            .collect();
-        for (t, done) in mended {
-            tray.join(t);
-            self.mended(done);
-        }
+        let yards: Vec<Tray> = self.menders.par_iter_mut().map(|m| { let mut t = Tray::new(); m.act(look, &mut t); t }).collect();
+        yards.into_iter().for_each(|t| tray.join(t));
 
         base::timed!("act/building/companies", self.run_companies(look, tray));
         base::timed!("act/building/links minded", self.mind_links(look, tray));
@@ -477,6 +466,13 @@ impl Part for Building {
             self.see_floods(look, tray);
             self.mind_rivers(look, tray);
             self.mind_wells(look, tray);
+        }
+        // When all orders of the day are in: a new one takes the place of an older one for the same thing, and what the menders did today on
+        // that one would be told to nobody.
+        let mended: Vec<(Tray, Vec<(Minded, f32)>)> = self.menders.par_iter_mut().map(|m| { let mut t = Tray::new(); let done = m.work(look, &mut t); (t, done) }).collect();
+        for (t, done) in mended {
+            tray.join(t);
+            self.mended(done);
         }
         {
             let _step = watch!("act/building/what lies in the streets");
@@ -496,8 +492,9 @@ impl Part for Building {
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for call in &done.calls { self.hear_call(look, call, tray); }
-        self.mend_houses(look, tray, &done.calls);
         self.hear_answers(look, done, tray);
+        // After them, for the same reason: what went into a roof today is entered before its landlord orders the next year's mending.
+        self.mend_houses(look, tray, &done.calls);
         self.hear_stakes(look, done, tray);
         self.hear_markets(look, done);
     }

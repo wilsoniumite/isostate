@@ -42,6 +42,7 @@ impl Building {
             Call::Failed { who, to, .. } => self.somebody_failed(look, tray, *who, *to),
             Call::TownGone { town, into } => self.town_gone(look, tray, *town, *into),
             Call::Split { tract, into } => {
+                // `fields` waits for it there too (`ground.rs`, `split`).
                 let Some(largest) = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2)) else { return };
                 // Which piece of ground it is wakes nobody.
                 for p in &mut self.live {
@@ -224,6 +225,9 @@ impl Building {
         // So does a company: its lines, its next piece and its pipes stay in its name, and only
         // those who own it are others.
         if let Some(i) = self.companies.iter().position(|c| c.party() == who && c.standing != Standing::Folded) { return self.new_owner(look, tray, i, to); }
+        // A firm too keeps its works and its mains, and `works` looks for others to own it. Its mains once went to the family that the bank
+        // had picked by luck, and never came back to the gasworks. But its plans are read again.
+        let to = if matches!(who, Party::Firm(_)) { who } else { to };
         for n in 0..self.live.len() {
             if self.live[n].plan.for_whom != who && self.live[n].party() != who { continue; }
             let p = self.wake(n);
@@ -240,6 +244,7 @@ impl Building {
                 p.ask_for_purse(look.day, tray);
             }
         }
+        if who == to { return; }
         for r in self.ruins.iter_mut().filter(|r| r.holder == who) { r.holder = to; }
         for n in self.nets.iter_mut().filter(|n| n.owner == who) { n.owner = to; }
         if !matches!(who, Party::Project(_)) { tray.way(SELF, tag::OTHER, WayAct::PassOn { from: who, to }); }
@@ -254,6 +259,11 @@ impl Building {
                     p.town = t;
                     p.stages.elsewhere();
                     p.plan.town = t;
+                    // A landing or a barn for the farms here is for those that go on in their place, who count on it from today.
+                    if p.plan.for_whom == Party::Farms(town) {
+                        p.plan.for_whom = Party::Farms(t);
+                        if let Some(purse) = prices::purse_of(look.books, Party::Farms(t), t) { p.plan.purse = purse; }
+                    }
                     tray.book(p.party(), tag::OTHER, BookAct::Rehome { owner: p.party(), home: t });
                 }
                 _ => p.over = Some(Over::GivenUp(Said::new("building.why.no_town"))),
@@ -266,6 +276,7 @@ impl Building {
             }
         }
         self.town_works.retain(|w| w.town != town);
+        self.ruins.iter_mut().filter(|r| r.town == town).for_each(|r| if let Some(t) = into { r.town = t });
         self.nets.iter_mut().filter(|n| n.town == town).for_each(|n| if let Some(t) = into { n.town = t });
         if let Some(i) = self.menders.iter().position(|m| m.town == town) {
             // Whoever ordered something has his coin back, the masters have theirs, and the slates go to the menders next door, if there are any.
@@ -426,8 +437,11 @@ impl Building {
         if let Party::Project(owner) = p.plan.for_whom {
             if let Some(i) = self.companies.iter().position(|c| c.id == owner) {
                 let c = &mut self.companies[i];
-                if c.under_way == Some(p.id) { c.under_way = None; }
-                c.later.clear();
+                if c.under_way == Some(p.id) {
+                    c.under_way = None;
+                    // What was to follow would join nothing. A second track that came to nothing takes nothing from the plan.
+                    if !matches!(&p.plan.what, ProjectWhat::Way { line, .. } if c.betters_its_own(look, line)) { c.later.clear(); }
+                }
                 // Its coin comes back tonight. What to do with it is for another day.
                 c.asked = look.day;
             }
@@ -449,8 +463,7 @@ impl Building {
                 if *offered {
                     // Whoever would lay it looks at the sum as he always does, and may well leave it.
                     let Some((venture, payer)) = self.propose(look, drawn, [from, to]) else { return false };
-                    let cost = venture.leg.cost;
-                    return self.take_up(look, venture, payer, cost, tray);
+                    return self.take_up(look, venture, payer, tray);
                 }
                 let line = *drawn.line;
                 let own_line = look.facts.way_kinds.get(*kind).is_some_and(roads::is_own_line);

@@ -115,7 +115,9 @@ impl crate::Building {
         let Some(build) = Named::of(look.facts).reservoir else { return };
         for t in &look.board.thirst {
             let Some(r) = look.land.reaches.get(t.reach) else { continue };
-            if !look.turn(r.key, 365, "water for the fields") || self.dams.iter().any(|d| d.reach == t.reach && !d.stands && d.site.is_none()) { continue; }
+            // A dam that is on its way further up will let its water down past here.
+            let on_its_way = |d: &FieldDam| !d.stands && d.site.is_none() && cost::runs_past(look.land, d.reach, t.reach);
+            if !look.turn(r.key, 365, "water for the fields") || self.dams.iter().any(on_its_way) { continue; }
             let Some(middle) = r.line.at(r.line.length_m() / 2.0).map(|m| m.0) else { continue };
             let Some(town) = crate::links::town_near(look, middle) else { continue };
             let who = Party::Farms(town);

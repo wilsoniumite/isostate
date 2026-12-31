@@ -108,6 +108,7 @@ pub struct Company {
     pub key: Key,
     pub town: TownId,
     pub medium: Medium,
+    /// What it was founded to lay, and since it has taken on a longer line, what the pieces of that are to be ([`Company::later`]).
     pub kind: WayKindId,
     pub since: Day,
     pub purse: Option<PurseId>,
@@ -119,6 +120,7 @@ pub struct Company {
     pub next: Option<Box<Leg>>,
     /// Why the next piece is wanted.
     pub next_why: Said,
+    /// Pieces that are to follow, in their order: of the line that it took on last, and behind them those of an earlier one.
     pub later: Vec<[TownId; 2]>,
     pub under_way: Option<ProjectId>,
     /// What the piece under way will save those who live along it.
@@ -332,6 +334,18 @@ impl Company {
         }
     }
 
+    /// A second track, or a better surface on what is its own already, and no piece of a plan. A toll road is laid where the old road of the parish lies, and that is one.
+    pub(crate) fn betters_its_own(&self, look: &Look, line: &LinePlan) -> bool { line.in_place && line.on.iter().all(|l| look.ways.links.get(*l).is_some_and(|l| l.owner == self.party())) }
+
+    /// Nobody had the coin for this piece. If more of the line lies there already the plan is kept, with this piece at its head: what follows would join nothing without it.
+    /// But not for ever. Neither for a second track nor for a branch into the yard of a works: whoever thinks of such things thinks of them again.
+    fn puts_off(&mut self, look: &Look, leg: &Leg) {
+        if self.links.is_empty() || self.betters_its_own(look, &leg.line) || leg.towns[0] == leg.towns[1] { return; }
+        if look.day.years_since(self.since) > look.given(&given::PLAN_KEPT) { return self.later.clear(); }
+        self.kind = leg.line.kind;
+        self.later.insert(0, leg.towns);
+    }
+
     /// Pounds a year that its loans take.
     fn debts(&self, look: &Look) -> f64 {
         look.books.owes(self.party()).into_iter().map(|d| look.books.deal(d)).filter(|d| matches!(d.terms, Terms::Loan { .. })).map(|d| d.a_year()).sum()
@@ -455,7 +469,8 @@ impl Building {
                 Some(i) => Some(i),
                 None => return false,
             },
-            None => self.companies.iter().position(|c| is_free(c) && c.medium == v.medium && near(c)),
+            // Whoever has pieces of a line still to lay goes on with that, and takes on no other but of the same kind.
+            None => self.companies.iter().position(|c| is_free(c) && c.medium == v.medium && near(c) && (c.later.is_empty() || c.kind == v.leg.line.kind)),
         };
         let mut towns: Vec<TownId> = v.leg.towns.iter().chain(v.later.iter().flatten()).chain([&v.home]).copied().collect();
         let earns = stake_earns(look, v.home, earns, own);
@@ -471,7 +486,8 @@ impl Building {
             // Those who own it hear of it too, wherever its other lines lie.
             towns.extend(c.links.iter().filter_map(|l| self.link_towns.get(l)).flatten());
             let c = &mut self.companies[i];
-            c.later = v.later;
+            if !v.later.is_empty() { c.kind = v.leg.line.kind; }
+            c.later.splice(0..0, v.later);
             c.next = Some(Box::new(v.leg));
             c.next_why = v.why;
             if has < call {
@@ -579,7 +595,7 @@ impl Building {
     fn give_back(&mut self, look: &Look, tray: &mut Tray, i: usize, r: &Raising) {
         let c = &mut self.companies[i];
         let me = c.party();
-        c.next = None;
+        if let Some(leg) = c.next.take() { c.puts_off(look, &leg); }
         let owners = look.books.owners(me);
         let mut each: BTreeMap<Party, Coin> = BTreeMap::new();
         for (who, coin) in &r.came { *each.entry(*who).or_default() += *coin; }
@@ -682,9 +698,10 @@ impl Building {
     /// two thirds dug was given up for what a tonne cost by the road in one spring.
     fn reckons_anew(&mut self, look: &Look, i: usize) {
         let c = &self.companies[i];
-        // Of a longer line only the whole can say what its first piece will bring.
-        if !c.later.is_empty() { return; }
         let Some(p) = c.under_way.and_then(|p| self.project(p)) else { return };
+        // Of a longer line only the whole can say what its first piece will bring. What joins this one is to follow it.
+        let ends = self.leg_towns.get(&p.id).copied().unwrap_or([p.town; 2]);
+        if c.later.iter().flatten().any(|t| ends.contains(t)) { return; }
         let Some((tolls, gains, toll)) = promote::brings_now(self, look, p) else { return };
         let Some(upkeep) = p.draw(look).map(|d| d.upkeep) else { return };
         let (id, beside) = (p.id, beside(look, &Some(gains)));
@@ -705,6 +722,7 @@ impl Building {
         if own < leg.first * 0.99 {
             // What there was for it has gone elsewhere meanwhile. A work that would stop
             // before its end is not begun.
+            c.puts_off(look, &leg);
             c.asked = look.day;
             return;
         }
@@ -724,11 +742,14 @@ impl Building {
             why: c.next_why.clone(),
         };
         c.gains = leg.gains;
+        let is_a_piece = matches!(&plan.what, ProjectWhat::Way { line, .. } if !c.betters_its_own(look, line));
         let extra = begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) };
         let project = self.begin(look, plan, extra, tray);
         let c = &mut self.companies[i];
         c.under_way = project;
         c.asked = look.day;
+        // There is no ground for it. What was to follow would join nothing.
+        if project.is_none() && is_a_piece { c.later.clear(); }
         if let Some(p) = project { self.leg_towns.insert(p, leg.towns); }
     }
 
@@ -742,8 +763,9 @@ impl Building {
             return;
         }
         // Its lines may have been cut in two where others joined them.
-        let me = self.companies[i].party();
-        self.companies[i].links = look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == me).map(|l| l.0).collect();
+        let links = links::pieces_of(look, self.companies[i].party());
+        for x in &links { self.enter_piece(look, *x); }
+        self.companies[i].links = links;
         let c = &self.companies[i];
         // While a piece is being raised or built, its coin is not the owners' to take. But where the work stands because it is not worth its rest they have back what
         // has not been laid out.

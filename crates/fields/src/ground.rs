@@ -436,6 +436,8 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
     let (all, left) = (farmed(&now), left_of(&f.ground[i], &now));
     if left < 1.0 { digs::built_over(f, look, i, left); }
     let mut parts: Vec<(usize, f32)> = Vec::new();
+    // Whoever digs there goes on in the largest of them (`building`, `Call::Split`), and it is that one that waits for him.
+    let dug = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2));
     for (c, book) in into.iter().zip(&books) {
         let k = c.index();
         let Some(t) = look.land.tracts.get(*c).filter(|_| k < f.farms.len()) else { continue };
@@ -465,7 +467,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
             piped: old.piped * ditches,
             pumped: old.pumped * ditches,
             stumps: old.stumps * part,
-            digging: false,
+            digging: old.digging && dug == Some(*c),
             feeds: old.feeds.map(|x| x * part),
             ..old
         };
