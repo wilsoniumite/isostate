@@ -82,8 +82,8 @@ impl Works {
             let site = look.land.sites.get(s);
             // It sees tomorrow morning what was bought today.
             wrong(site.is_none_or(|x| x.gone.is_some_and(|d| d < look.day)), "its ground is no more", &since);
-            // While its first plant rises the ground is the builders'.
-            let builders = site.is_some_and(|x| matches!(x.holder, Party::Project(p) if w.coming.iter().any(|c| c.project == Some(p))));
+            // While its first plant rises the ground is the builders', and until they have heard that they are called off.
+            let builders = site.is_some_and(|x| matches!(x.holder, Party::Project(p) if look.board.projects.get(p).is_some_and(|l| l.for_whom == Party::Works(id) && !l.is_over())));
             wrong(site.is_some_and(|x| x.gone.is_none() && x.holder != Party::Works(id)) && !builders, "its ground is somebody else's", &|| {
                 let whose = site.map(|x| x.holder);
                 let project = if let Some(Party::Project(p)) = whose { look.board.projects.get(p) } else { None };
