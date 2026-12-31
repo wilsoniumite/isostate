@@ -1340,7 +1340,7 @@ water_m3 = 6
 knows = ["plastics"]
 joins = true
 mark = "unchecked"
-source = "from alcohol, for a region without oil or gas; the rest leaves as water. Theory asks 1.64 t of pure alcohol, which is 5.5 t of this good at 40 in 100 by volume, about a third alcohol by weight"
+source = "from alcohol, for a region without oil or gas; the rest leaves as water. Theory asks 1.64 t of pure alcohol and a still that loses a tenth takes 1.8, which is 5.5 t of this good at 40 in 100 by volume, about a third alcohol by weight"
 
 [[recipe]]
 key = "polyethylene.pressed"
