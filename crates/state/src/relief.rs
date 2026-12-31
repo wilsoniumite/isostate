@@ -172,7 +172,7 @@ fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
     match by {
         1 => 1.0,
         2 => {
-            let old = sums::share_older(g.born, look.day.year(), look.given(&OLD_AT));
+            let old = sums::older(g, look.given(&OLD_AT)) / ((g.women + g.men) as f64).max(1.0);
             let goes_in = 1.0 - maths::pow(1.0 - look.given(&ENTERS).clamp(0.0, 1.0), 1.0 + g.hungry_months.max(0.0) as f64);
             old + (1.0 - old) * (1.0 - beds * (1.0 - goes_in))
         }

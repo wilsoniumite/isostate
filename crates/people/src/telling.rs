@@ -7,7 +7,7 @@ use crate::group::{Group, RELIEF, RENTS, SALES, SHARES, WAGES};
 use crate::kit::{FIRST, Kit};
 use crate::learning::pay_gap;
 use crate::purse::{LaidOut, last_and_next, lays_out, mouths};
-use crate::town::{Ages, Ctx, Town};
+use crate::town::{Ages, Ctx, Town, step_of};
 use base::*;
 use board::{Block, Board, Card, Fact, GroupLine, GroupNow, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
 use rayon::prelude::*;
@@ -76,6 +76,8 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
     let hands = g.sums.able.hands.min(heads);
     let looking = if able > 0.0 { (hands * idle / able).round() as u32 } else { 0 };
     let coin = g.purse.map_or(Coin::NONE, |p| night.books.coin(p));
+    let mut ages = [0; 20];
+    for c in &g.grown { ages[step_of(night.day, c.born)] += c.n.iter().sum::<u32>(); }
     GroupLine {
         key: g.key,
         town: g.kind.town,
@@ -90,6 +92,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             women,
             men,
             children,
+            ages,
             at_work: (hands.round() as u32).saturating_sub(looking),
             looking,
             school_years: g.means.school,
