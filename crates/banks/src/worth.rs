@@ -396,10 +396,7 @@ pub(crate) fn taxes(look: &Look, who: Party) -> f64 {
             let took = look.board.treasury.took.iter().filter(|t| matches!(t.0, Why::Tax | Why::Toll | Why::Rent | Why::Interest));
             took.map(|t| t.1.to_f64()).sum::<f64>() * 12.0
         }
-        Party::Council(town) => match (look.board.councils.get(town), look.board.towns.get(town)) {
-            (Some(c), Some(t)) => (t.ground[0].to_f64() + t.ground[1].to_f64()) / 2.0 * t.built_m2 as f64 * c.rate as f64,
-            _ => 0.0,
-        },
+        Party::Council(town) => look.board.councils.get(town).map_or(0.0, |c| c.brings.to_f64()),
         _ => 0.0,
     };
     a_year * look.given(&given::TAX_YEARS)

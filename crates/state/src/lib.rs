@@ -497,7 +497,7 @@ impl Part for State {
         };
         board.councils.grow_to(self.councils.len(), Default::default());
         board.have_ended(|who| matches!(who, Party::Council(_)), self.councils.iter().filter_map(|(t, c)| Some((Party::Council(t), c.ended?))));
-        for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line() }; }
+        for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line(night.givens) }; }
         // The churches of its villages stand on a council's list behind its own houses.
         for (build, site, built) in &self.parish {
             let Some(s) = night.land.sites.get(*site).filter(|s| s.gone.is_none()) else { continue };

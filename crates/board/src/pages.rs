@@ -1901,6 +1901,8 @@ pub struct CouncilLine {
     pub coin: Coin,
     /// Of what rooms, farmland and the ground of works are worth in rent, for all that it does but feeding the poor.
     pub rate: f32,
+    /// Pounds that this brings in a year, by what of it comes in. Whoever lends to the town goes by it.
+    pub brings: Coin,
     pub poor: PoorLine,
     pub water: f32,
     pub drains: f32,
