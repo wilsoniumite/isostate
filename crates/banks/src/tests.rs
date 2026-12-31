@@ -3,7 +3,7 @@
 use crate::Banks;
 use crate::memory::{Bank, Called, Note};
 use base::*;
-use board::{Board, Done, Look, Received};
+use board::{Board, Done, GroupLine, LivesOn, Look, Received, Tray};
 use books::{BookAct, BookDone, Books, Deal, Kept, Pledge, Terms, Why};
 use facts::Catalogue;
 use land::Land;
@@ -58,6 +58,25 @@ fn whoever_pays_a_neighbour_in_full_has_shown_that_he_can() {
     };
     assert!(pays(9), "a part of it shows nothing");
     assert!(!pays(10));
+}
+
+#[test]
+fn whoever_took_a_family_in_answers_for_what_it_owned() {
+    let mut small = Small::default();
+    let line = |heir: Option<GroupId>| GroupLine { key: Key::default(), town: TownId(0), lives_on: LivesOn::Business, trade: None, born: 0, gone: heir.map(|_| Day(1)), heir, temper: Default::default(), inside: 0.0, now: Life::default() };
+    for heir in [Some(GroupId(1)), None, None] { small.board.groups.add(line(heir)); }
+    let [first, second, lender] = [0, 1, 2].map(|n| Party::Group(GroupId(n)));
+    // The first has moved in with the second, and has no purse any more.
+    let [purse, _] = [second, lender].map(|p| small.books.open_purse(p, TownId(0)));
+    small.books.act(BookAct::Coin { purse, coin: Coin(1000 * ONE) }, Day(0));
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.called.push(Called { since: Day(0), left: Coin(90 * ONE), owners: vec![(first, 600, Some(Coin(20 * ONE))), (second, 400, Some(Coin(30 * ONE)))], lenders: vec![(lender, 1.0)] });
+    let mut tray = Tray::new();
+    b.call_in(&small.look(40), BankId(0), &mut tray);
+    let asked: Vec<Coin> = tray.book.iter().map(|(_, _, act)| if let BookAct::Pay { from, most, .. } = act { assert_eq!(*from, purse); *most } else { panic!("{act:?}") }).collect();
+    assert_eq!(asked, vec![Coin(50 * ONE)]);
+    assert_eq!(b.called[0].left, Coin(40 * ONE));
 }
 
 #[test]

@@ -468,9 +468,19 @@ impl Bank {
         let who = Party::Bank(me);
         let years = look.given(&given::WINDS_UP);
         for c in &mut self.called {
-            // What a lender has lost who has moved in with others is theirs. Where nobody goes on in his place his part is asked of nobody any more, and is no other lender's.
+            // What a lender has lost who has moved in with others is theirs, and so is what an owner owed who has. Where nobody goes on in a lender's place his part is asked of
+            // nobody any more, and is no other lender's.
             let gone = |who: Party| look.books.purses_of(who).is_empty();
-            for l in &mut c.lenders { while gone(l.0) && let Some(next) = look.board.goes_on(l.0) { l.0 = next; } }
+            let now = |mut who: Party| { while gone(who) && let Some(next) = look.board.goes_on(who) { who = next; } who };
+            for l in &mut c.lenders { l.0 = now(l.0); }
+            for (owner, part, most) in std::mem::take(&mut c.owners) {
+                let owner = now(owner);
+                // Two that have become one are asked once, for both.
+                match c.owners.iter_mut().find(|o| o.0 == owner) {
+                    Some(o) => (o.1, o.2) = (o.1 + part, o.2.zip(most).map(|(a, b)| a + b)),
+                    None => c.owners.push((owner, part, most)),
+                }
+            }
             let sum = |of: &[(Party, f64)]| of.iter().map(|l| l.1).sum::<f64>();
             let all = sum(&c.lenders);
             c.lenders.retain(|l| !gone(l.0));
