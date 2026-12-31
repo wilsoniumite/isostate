@@ -36,6 +36,10 @@ impl Stake {
     }
 }
 
+impl Waterside {
+    fn has(&self, river: ReachId) -> bool { match self { Waterside::Any => true, Waterside::Rivers(these) => these.contains(&river) } }
+}
+
 struct Search<'a> { land: &'a Land, want: &'a PlotWant, all: &'a Catalogue, near: Spot, m2: f64, soft_hours: f64 }
 
 pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, chance: Chance) -> Vec<Plot> {
@@ -49,7 +53,7 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     search.cleared(&around, within, &mut stakes);
     if let Some(bed) = want.over {
         search.over(bed, within, chance, &mut stakes);
-    } else if let Some(side) = want.on_water {
+    } else if let Some(side) = &want.on_water {
         search.by_water(side, &around, within, chance, &mut stakes);
     } else {
         search.along_streets(&around, within, chance, &mut stakes);
@@ -138,19 +142,19 @@ impl Search<'_> {
             let middle = shapes::inner_spot(&s.edge);
             if middle.far(self.near) > within { continue; }
             if self.want.over.is_some_and(|bed| !self.land.beds.get(bed).is_some_and(|l| l.edge.holds(middle))) { continue; }
-            if self.want.on_water.is_some_and(|side| !self.on_the_bank(side, &s.edge)) { continue; }
+            if self.want.on_water.as_ref().is_some_and(|side| !self.on_the_bank(side, &s.edge)) { continue; }
             let angle = maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64);
             out.push(Stake { middle, along, across: self.m2 / along, angle });
         }
     }
 
     /// Does a yard come down to the water? One that was staked along it does, whatever stood there.
-    fn on_the_bank(&self, side: Waterside, edge: &Ring) -> bool {
+    fn on_the_bank(&self, side: &Waterside, edge: &Ring) -> bool {
         const NEAR_M: f64 = 3.0 * FROM_BANK_M;
         let near = |at: Spot| {
-            let river = self.land.near.reaches.nearest_within(at, NEAR_M, |r| Some(ask::from_bank(self.land, r, at))).map(|r| r.1);
+            let river = self.land.near.reaches.nearest_within(at, NEAR_M, |r| side.has(r).then(|| ask::from_bank(self.land, r, at))).map(|r| r.1);
             let shore = || self.land.near.shore.nearest_within(at, NEAR_M, |s| Some(s.far(at))).map(|s| s.1);
-            river.is_some_and(|far| far <= NEAR_M) || side == Waterside::Any && shore().is_some_and(|far| far <= NEAR_M)
+            river.is_some_and(|far| far <= NEAR_M) || *side == Waterside::Any && shore().is_some_and(|far| far <= NEAR_M)
         };
         shapes::sides(edge).any(|(a, b)| near(a) || near(shapes::halfway(a, b)))
     }
@@ -219,11 +223,11 @@ impl Search<'_> {
         }
     }
 
-    fn by_water(&self, side: Waterside, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
+    fn by_water(&self, side: &Waterside, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
         // Long side to the water.
         let along = maths::sqrt(self.m2 * 2.0);
         let across = self.m2 / along;
-        for id in self.land.near.reaches.meeting(around) {
+        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(*r)) {
             let r = &self.land.reaches[id];
             let step = (within / 10.0).max(along);
             let mut at = chance.why("along the river").who(r.key).unit() * step;
@@ -240,7 +244,7 @@ impl Search<'_> {
                 at += step;
             }
         }
-        if side == Waterside::River { return; }
+        if *side != Waterside::Any { return; }
         let shore: Vec<Spot> = self.land.near.shore.meeting(around).into_iter().filter(|s| s.far(self.near) <= within).collect();
         // Not every corner of a long coast, but some of all of it.
         let every = (shore.len() / PLACES).max(1);

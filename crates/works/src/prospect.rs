@@ -939,12 +939,22 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let inside: Vec<&Before> = p.before.iter().filter(|x| x.lode.is_none()).collect();
     let floor: f64 = b.floor_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].floor_m2 * x.size).sum::<f64>();
     let yard: f64 = b.yard_m2 * p.size + inside.iter().map(|x| facts.builds[x.build].yard_m2 * x.size).sum::<f64>();
+    // Whoever counts on a river stands by one that has for his wheels what he reckoned with, and not by the next brook.
+    let turns = (p.power == Power::Water).then(|| {
+        let r = &facts.recipes[p.recipe];
+        let takes = p.size * r.runs_a_year * r.power_kwh / cost::year_hours(look, p.town);
+        river(look, near, hands_come_from(look, p.town)).map_or(0.0, |r| r.1).min(takes as f32)
+    });
+    let on_water = match turns {
+        Some(kw) => Some(Waterside::Rivers(crate::water::rivers_with(look, kw))),
+        None => (b.kind == BuildKind::Water).then_some(Waterside::Any),
+    };
     let want = |within_m: f64| PlotWant {
         floor_m2: floor,
         yard_m2: yard,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water: if p.power == Power::Water { Some(Waterside::River) } else { (b.kind == BuildKind::Water).then_some(Waterside::Any) },
+        on_water: on_water.clone(),
         over: p.lode.map(|l| l.bed),
         within_m,
         mine: mine_,
@@ -957,11 +967,9 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [hands_come_from(look, p.town).max(4.0 * maths::sqrt(floor + yard)); 2] };
     let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
     if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
-    // Whoever counts on a river stands where he can lead it to his wheels.
-    let by_river = p.power == Power::Water;
     let best = plots
         .into_iter()
-        .filter(|plot| !by_river || river(look, plot.gate, look.given(&LEAT)).is_some())
+        .filter(|plot| turns.is_none_or(|kw| river(look, plot.gate, look.given(&LEAT)).is_some_and(|r| r.1 >= kw)))
         .filter_map(|plot| {
             let found = match p.lode { Some(l) => Some(mine::under(look, p.town, p.build, p.size, p.recipe, l.bed, plot.gate, &eye.all.dug)?), None => None };
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;

@@ -570,12 +570,12 @@ pub struct PlotWant {
 }
 
 /// What water a plot has to lie on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Waterside {
     /// A river, a lake or the sea.
     Any,
-    /// Running water, for whoever has wheels to turn.
-    River,
+    /// One of these stretches of river, for whoever has wheels to turn. He knows which of them have power enough.
+    Rivers(Vec<ReachId>),
 }
 
 impl Land {
