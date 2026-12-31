@@ -370,6 +370,8 @@ pub struct Helper {
     /// Empty lists mean any.
     pub trades: Vec<TradeId>,
     pub recipes: Vec<RecipeId>,
+    /// Of what those trades make, the only recipes it is of use for, in order. Empty: all.
+    pub of: Vec<RecipeId>,
     /// On a farm: which parts of the work it takes. Empty for all others.
     pub does: Vec<FarmWork>,
     pub share: f64,
@@ -380,6 +382,17 @@ pub struct Helper {
     pub burns: Vec<(GoodId, f64)>,
     pub upkeep_share: f64,
     pub knows: Vec<IdeaId>,
+}
+
+impl Helper {
+    /// Is it of use to a trade in a way of making, or in work that stands in no recipe? The machines of a trade stand where
+    /// it is hired: at a kitchen table only what names the very way is of use, and whoever asks for one looks at `recipes` alone.
+    pub fn helps(&self, trade: TradeId, recipe: Option<RecipeId>) -> bool {
+        self.trades.is_empty() && self.recipes.is_empty()
+            || self.trades.contains(&trade) && recipe.is_none_or(|r| self.of.is_empty() || self.of.binary_search(&r).is_ok())
+    }
+    /// Does it name this very way of making?
+    pub fn names(&self, recipe: RecipeId) -> bool { self.recipes.binary_search(&recipe).is_ok() }
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]

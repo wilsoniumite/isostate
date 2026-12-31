@@ -362,9 +362,8 @@ impl Kinds<'_> {
         let at_home = recipe.map(|r| &self.all.recipes[r]).is_some_and(|r| r.at_home && r.plant.is_none());
         let helps = |n: usize| {
             let h = &self.all.helpers[n];
-            let anywhere = h.trades.is_empty() && h.recipes.is_empty();
             h.task == task
-                && (!at_home && (anywhere || h.trades.contains(&trade)) || recipe.is_some_and(|r| h.recipes.binary_search(&r).is_ok()))
+                && (!at_home && h.helps(trade, recipe) || recipe.is_some_and(|r| h.names(r)))
                 && farm.is_none_or(|work| h.does.is_empty() || h.does.contains(&work))
         };
         let machines: Vec<usize> = self.known.iter().enumerate().filter(|(_, n)| helps(**n)).map(|(at, _)| at).collect();

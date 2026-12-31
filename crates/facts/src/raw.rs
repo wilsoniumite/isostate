@@ -1101,6 +1101,9 @@ pub struct Helper {
     /// Which work it can take: keys of trades, recipes or families of goods. Empty: any
     /// work of the task.
     pub at: Vec<String>,
+    /// Of what the trades in `at` make, only this: keys of goods, recipes, plants or families of goods. A spinner also twists
+    /// rope, and no spinning machine helps her with that. Empty: all that they do.
+    pub of: Vec<String>,
     /// On a farm: which parts of the year's work it takes. Everything else about field work
     /// is one trade and one task, and would not tell a reaper from a plough.
     pub does: Vec<FarmWork>,

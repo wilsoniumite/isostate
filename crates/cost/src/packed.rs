@@ -298,7 +298,7 @@ impl Making<'_> {
                     // same machine may help another trade at anything.
                     h.task == task
                         && (h.does.is_empty() || self.packed.farmhand != Some(trade))
-                        && (h.trades.contains(&trade) || (h.trades.is_empty() && h.recipes.is_empty()))
+                        && h.helps(trade, None)
                         && !(self.hauler == Some(trade) && self.digs(h))
                 });
                 let helps = helps.map(|(n, _)| n as u16).collect();
@@ -316,7 +316,7 @@ impl Making<'_> {
         for (work, task) in FARM_WORK {
             let takes = |h: &Helper| if h.does.is_empty() { h.task == task } else { h.does.contains(&work) };
             let helps = self.all.helpers.iter().enumerate().filter(|&(_, h)| {
-                takes(h) && !self.digs(h) && (h.trades.contains(&trade) || (h.trades.is_empty() && h.recipes.is_empty()))
+                takes(h) && !self.digs(h) && h.helps(trade, None)
             });
             let helps = helps.map(|(n, _)| n as u16).collect();
             self.packed.farm.push(self.packed.kinds.len() as u32);
@@ -325,12 +325,13 @@ impl Making<'_> {
     }
 
     /// `home` is for what is made at a kitchen table. The machines of the trade stand in
-    /// works, so there only those help that name this very way of making.
+    /// works, so there only those help that name this very way of making. And in works only those that are of use for what is
+    /// made: a spinning machine twists no rope.
     fn kind(&mut self, trade: TradeId, task: Task, recipe: Option<RecipeId>, home: bool) -> u32 {
         let general = self.packed.general(trade, task);
         let Some(recipe) = recipe else { return general };
         let usual = &self.packed.kinds[general as usize].helps;
-        let mut helps = if home { Vec::new() } else { usual.to_vec() };
+        let mut helps = if home { Vec::new() } else { usual.iter().copied().filter(|n| self.all.helpers[*n as usize].helps(trade, Some(recipe))).collect() };
         helps.extend(self.named[recipe.index()].iter().filter(|n| self.all.helpers[**n as usize].task == task));
         helps.sort_unstable();
         helps.dedup();

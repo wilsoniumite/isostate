@@ -86,6 +86,7 @@ a key that stands twice.
 | a part | `years` | until it is worn out in use. Walls, arches and tanks that are asked for by property last no longer than their material does in the rain, and so it is with beams, piers and roofs that nothing covers |
 | a herd | `draught` | that its beasts go before a cart: how much one pulls, how fast it goes and for how long in a day, each beside a horse. How many it takes for a horse's work, their feed and what the butcher gives for them in the end follow from that and from `eats_t`, `grass` and `killed` |
 | a herd | `broken_from` | the living good whose beasts can be broken to the same work in a winter |
+| a helper | `of` | of what the trades in `at` make, the only goods, recipes, plants or families it is of use for. A spinner also twists rope, and no spinning machine helps her with that. Left out: everything those trades do |
 | a helper | `does` | on a farm, which parts of the work it takes: `plough` `sow` `weed` `water` `reap` `lift` `pick` `hay` `thresh` `beasts` `fell` `cart` `other` |
 | an ore | `royalty` | the share of the price at the pit that whoever holds the ground gets, where this ore has a custom of its own |
 | an ask | `held_m`, `still`, `dug` in its `size` | a wall that floors hold upright, so many metres apart; a rope that never runs; a basin in the ground, whose walls stand by their weight |
