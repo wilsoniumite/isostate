@@ -100,9 +100,9 @@ impl Row<'_> {
     fn makes_way(&self, c: &Clearing) -> bool { self.houses.build == c.build && self.houses.built == c.built && self.houses.owner == c.then.who && self.rooms_each as f32 == c.rooms_each }
 }
 
-/// Houses that were to make way, as things stand today: under the name by which their owner goes now, and only as many as are still his. Some may have fallen by
-/// themselves, and others have gone to an heir or to the family that lives there. Those stand where they stood, so he builds as many fewer as their plots would bear. None
-/// if there is nobody any more who means to build, or no plot for him.
+/// Houses that were to make way, as things stand today: under the name by which their owner goes now, and only as many as are still his. Some may have gone to an heir or
+/// to the family that lives there, and he builds as many fewer as their plots would bear. What falls by itself is not among them: it does so on the day on which he makes
+/// up his mind (`streets::turn`), and after that none of them stands empty for long. None if there is nobody any more who means to build, or no plot for him.
 fn still_his(look: &Look, town: TownId, mut c: Clearing, rows: &[Row]) -> Option<Clearing> {
     let who = today::who_now(look, c.then.who);
     if who != c.then.who { (c.then.who, c.then.purse) = (who, today::purse_in(look, who, town)?); }

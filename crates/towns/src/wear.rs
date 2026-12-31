@@ -34,11 +34,11 @@ pub(crate) const UNFIT: f64 = 750.0;
 pub(crate) fn fit(h: &Houses) -> f64 { 1.0 - h.past(1, UNFIT) }
 
 /// A year's weather, what the landlords do about it, and what comes down. `rent` is what the usual
-/// room of the town brings in a year; none where there is no market any more to let it at.
-pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: StreetId, s: &Street, rent: Option<f64>, luck: Chance, tray: &mut Tray) {
+/// room of the town brings in a year; none where there is no market any more to let it at. Gives for each row of the street how many of its houses come down.
+pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: StreetId, s: &Street, rent: Option<f64>, luck: Chance, tray: &mut Tray) -> Vec<u32> {
     let chance = to_be_let(look, today, a, t);
     let mut mends: Vec<HousesToMend> = Vec::new();
-    let (mut fell, mut oldest, mut kind) = (0u32, i32::MAX, None);
+    let (mut fell, mut oldest, mut kind) = (vec![0u32; s.houses.len()], i32::MAX, None);
     for (i, h) in s.houses.iter().enumerate() {
         let luck = luck.why("a year of rain").nth(i as i64);
         let whole = |x: f64, why: &str| (x + luck.why(why).unit()).floor();
@@ -55,7 +55,7 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
         let down = (whole(h.empty as f64 * after.past(1, 1000.0), "which are down") as u32).min(h.empty);
         if down > 0 {
             tray.ground(h.owner, NO_ANSWER, GroundAct::Fall { street: sid, row: h.row(), count: down });
-            fell += down;
+            fell[i] = down;
             if h.built < oldest { (oldest, kind) = (h.built, Some(h.build)); }
         }
 
@@ -84,17 +84,19 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
     for m in mends { tray.call(Call::MendHouses(Box::new(m))); }
     if let Some(kind) = kind {
         // A row of houses that comes down is an ordinary piece of news, like one that goes up.
-        let weight = maths::sqrt(fell as f64 / look.given(&ROW_FROM).max(1.0)) as f32;
+        let all: u32 = fell.iter().sum();
+        let weight = maths::sqrt(all as f64 / look.given(&ROW_FROM).max(1.0)) as f32;
         tray.tell(Happening {
             day: look.day,
             what: What::HousesFell,
             of: vec![Thing::Street(sid), Thing::Town(a.town)],
             at: s.line.at(s.line.length_m() / 2.0).map(|m| m.0),
-            said: Said::new("towns.fell").with(Arg::Number(fell as f64, Unit::Count)).with(Arg::Town(a.town)).with(Arg::Build(kind)).with(Arg::Year(oldest)),
+            said: Said::new("towns.fell").with(Arg::Number(all as f64, Unit::Count)).with(Arg::Town(a.town)).with(Arg::Build(kind)).with(Arg::Year(oldest)),
             because: Some(match a.empty_since { Some(d) => Said::new("towns.fell.empty_since").with(Arg::Year(d.year())), None => Said::new("towns.fell.nobody_mended") }),
             weight,
         });
     }
+    fell
 }
 
 /// How likely it is that a house in this street which stands empty is let within a year: as many
