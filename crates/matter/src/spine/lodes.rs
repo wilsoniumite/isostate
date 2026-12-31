@@ -36,7 +36,7 @@ use facts::{BuildKind, Here, Origin, Travels, Worked, raw};
 use std::collections::{BTreeMap, BTreeSet};
 
 base::givens! { pub(crate) GIVENS:
-    /// Water that comes in for each tonne of rock brought up.
+    /// Water that comes in for each tonne of rock that is broken in the bed. What lies on top of an open pit is not counted.
     WATER = 4.0, "tonnes a tonne", Unchecked, "British collieries of about 1900 raised from two to eight tonnes of water for one of coal, from memory";
     /// What a pump and its rods make of the power put in.
     PUMP = 0.6, "share", Unchecked, "from memory";
@@ -448,16 +448,18 @@ impl<'a> Ground<'a> {
                 _ => rock,
             };
         }
+        // Water comes in with every tonne of the rock that the ore lies in, and of lean ore there are many to a tonne of what is wanted.
+        let water = |deep_m: f64| pumped(deep_m) / grade;
         // The files were written for Earth. There the pumping of a pit is part of its power, and
         // of a well it is all of it.
         r.power_kwh = match way {
             Way::Gathered | Way::Row => r.power_kwh * leaner,
-            Way::Open | Way::Shaft => (r.power_kwh + pumped(at_m) * self.gravity - pumped(from_m)).max(0.0) * leaner,
+            Way::Open | Way::Shaft => (r.power_kwh * leaner + (water(at_m) * self.gravity - water(from_m))).max(0.0),
             Way::Well => r.power_kwh * leaner * deeper * self.gravity,
         };
         r.pumps_kwh = match way {
             Way::Gathered | Way::Row => 0.0,
-            Way::Open | Way::Shaft => (pumped(at_m) * self.gravity * leaner).min(r.power_kwh),
+            Way::Open | Way::Shaft => (water(at_m) * self.gravity).min(r.power_kwh),
             Way::Well => r.power_kwh,
         };
         if way == Way::Row && at_m > from_m {
@@ -625,4 +627,31 @@ fn classes(sorted: &[f64], written: f64) -> Vec<(f64, f64, f64)> {
 fn tidy(x: f64) -> f64 {
     let places = (1.0 - maths::log10(x).floor()).clamp(0.0, 12.0) as usize;
     format!("{x:.places$}").parse().unwrap_or(x)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mine is pumped for all the rock that it breaks, and in lean ore that is much for a tonne of what is wanted.
+    #[test]
+    fn lean_ore_brings_its_water() {
+        let file = facts::load::load(std::path::Path::new("../../facts")).unwrap_or_else(|t| panic!("{} troubles in the facts", t.len()));
+        let mut lean = 0;
+        for ore in file.ore.iter().filter(|o| in_ground(o) && !is_old(o)) {
+            let Some(good) = file.good.iter().find(|g| g.key == ore.good) else { continue };
+            let ground = Ground::of(ore, good, &Here::default());
+            for r in file.recipe.iter().filter(|r| r.takes.values().all(|n| *n <= 0.0) && main_product(&r.key, &r.makes) == Some(ore.good.as_str())) {
+                let meant = ground.meant(r, &file);
+                if meant.way != Way::Shaft { continue; }
+                let [here, below] = [meant.deep_m, 650.0].map(|deep_m| ground.at(r, meant, deep_m, meant.grade));
+                assert_eq!(here.power_kwh, r.power_kwh, "{} is not what was written", r.key);
+                let more = (pumped(650.0) - pumped(meant.deep_m)) / meant.grade;
+                assert!((below.power_kwh - here.power_kwh - more).abs() < 1e-6 * below.power_kwh, "{} takes {} more", r.key, below.power_kwh - here.power_kwh);
+                assert!(below.pumps_kwh >= more && below.pumps_kwh <= below.power_kwh);
+                lean += usize::from(meant.grade < 0.05);
+            }
+        }
+        assert!(lean > 0);
+    }
 }
