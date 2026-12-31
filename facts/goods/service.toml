@@ -549,11 +549,11 @@ source = "an hour of a doctor who comes to the sick at home. It is a thing of it
 [[recipe]]
 key = "doctors_visit.round"
 makes = { doctors_visit = 1 }
-takes = { medicines = 0.00001 }
+takes = { herbal_remedies = 0.00001 }
 hours = { being_there = 0.8, judging = 0.2 }
 craft = "doctor"
 at_home = true
-instead = { medicines = { hours = { being_there = 0.3 } } }
+instead = { herbal_remedies = { hours = { being_there = 0.3 } } }
 mark = "chosen"
 source = "from memory: he rides out to the sick. Where nobody sells physic he binds, bleeds and orders a diet; that he is worth less without it is a guess"
 
@@ -581,7 +581,7 @@ source = "an hour of a nurse or a doctor in a hospital, where there is a table t
 [[recipe]]
 key = "ward_care.infirmary"
 makes = { ward_care = 1 }
-takes = { medicines = 0.00002, linen = 0.00001 }
+takes = { herbal_remedies = 0.00002, linen = 0.00001 }
 hours = { being_there = 0.62, tending = 0.3, judging = 0.05, hauling = 0.12 }
 craft = "nurse"
 heat_mj = 25
@@ -596,7 +596,7 @@ source = "from memory: the infirmaries of English towns from about 1730, with nu
 [[recipe]]
 key = "ward_care.ward"
 makes = { ward_care = 1.25 }
-takes = { medicines = 0.00002, linen = 0.00001 }
+takes = { herbal_remedies = 0.00002, linen = 0.00001 }
 hours = { being_there = 0.6, tending = 0.25, judging = 0.05, clerking = 0.05, hauling = 0.05 }
 craft = "nurse"
 heat_mj = 25
@@ -612,7 +612,7 @@ source = "from memory: one nurse to several beds, so an hour of hers reaches mor
 [[recipe]]
 key = "ward_care.surgery"
 makes = { ward_care = 2.4 }
-takes = { medicines = 0.00004, linen = 0.00001 }
+takes = { herbal_remedies = 0.00004, linen = 0.00001 }
 hours = { being_there = 0.55, judging = 0.35, clerking = 0.15 }
 craft = "doctor"
 heat_mj = 25
@@ -684,7 +684,7 @@ source = "from memory: somebody who lives in and has the house to mind as well"
 [[recipe]]
 key = "care.care_home"
 makes = { care = 1 }
-takes = { soap = 0.0004, medicines = 0.00004 }
+takes = { soap = 0.0004, herbal_remedies = 0.00004 }
 hours = { being_there = 56, tending = 14, hauling = 3, clerking = 3, judging = 2 }
 craft = "nurse"
 heat_mj = 600

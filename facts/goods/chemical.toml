@@ -1444,17 +1444,46 @@ source = "ten and more thin coats laid at one pass, in colour"
 # ================================================================ medicine
 
 [[good]]
+key = "herbal_remedies"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 4.0
+half_spoiled_days = 400
+travels = "boxed"
+serves = { care = 20000 }
+cure = { a_head = 0.0001, keeps_years = 0.25 }
+common = 1700
+wikipedia = "Herbal medicine"
+mark = "chosen"
+source = "what a garden, a wood and a still give: a tonne is some two million doses, each taken to be worth a hundredth of a nurse's hour, as all medicines were counted before they were parted. Two hundred doses a year for each person, from memory of what Britain takes now, are as much as anybody has a use for. What these doses do to deaths is nothing: no idea of medicine works through them"
+
+[[good]]
 key = "medicines"
 family = "chemical"
 weight_kg = 1000
 bulk_m3 = 4.0
 half_spoiled_days = 900
 travels = "boxed"
-serves = { care = 20000 }
+serves = { care = 80000 }
 cure = { a_head = 0.0001, keeps_years = 0.25 }
+common = 1885
 wikipedia = "Medication"
 mark = "chosen"
-source = "a tonne is some two million doses with their boxes, each taken to be worth a hundredth of a nurse's hour. Two hundred doses a year for each person, from memory of what Britain takes now, are as much as anybody has a use for"
+source = "what a chemist makes and weighs out: fever powders from the dye works, and later insulin, sulfa and the rest. The same two million doses in a tonne, each taken to be worth a twenty-fifth of a nurse's hour, four times a herbal dose, because it is measured, keeps, and is the same every time: a guess. What each drug does to deaths is said by the ideas, which name this good"
+
+[[good]]
+key = "cowpox_lymph"
+family = "chemical"
+weight_kg = 1000
+bulk_m3 = 5.0
+half_spoiled_days = 180
+travels = "boxed"
+serves = { care = 300000 }
+common = 1800
+cure = { a_head = 0.0000002, by = "treatment", by_a_head = 0.1, keeps_years = 10 }
+wikipedia = "Smallpox vaccine"
+mark = "chosen"
+source = "lymph from a cowpox sore, passed from one arm to the next and later kept on calves. It is against smallpox and against nothing else, so it carries what the vaccine of 1796 did and no later one. Numbers as the one vaccine had them: about a million doses with their glass, each worth a third of a nurse's hour, one dose in five years for each person of any age, and six minutes a year of somebody who gives it"
 
 [[good]]
 key = "vaccines"
@@ -1464,11 +1493,11 @@ bulk_m3 = 5.0
 half_spoiled_days = 180
 travels = "boxed"
 serves = { care = 300000 }
-common = 1800
+common = 1923
 cure = { a_head = 0.0000002, by = "treatment", by_a_head = 0.1, keeps_years = 10 }
 wikipedia = "Vaccine"
 mark = "chosen"
-source = "about a million doses with their glass, each worth a third of a nurse's hour to whoever takes it; what it does to deaths is said by the ideas. One dose in five years for each person of any age, and six minutes a year of somebody who gives it"
+source = "bred in a works against a sickness that nobody can catch from a cow: diphtheria, whooping cough, polio and measles. Numbers as above"
 
 [[good]]
 key = "antibiotics"
@@ -1511,8 +1540,8 @@ mark = "unchecked"
 source = "first a tube with its table and lead screens, later a ring that turns about the body"
 
 [[recipe]]
-key = "medicines.herbs"
-makes = { medicines = 1.0 }
+key = "herbal_remedies.herbs"
+makes = { herbal_remedies = 1.0 }
 takes = { vegetables = 5.0, bark = 1.0, spirits = 0.2, beeswax = 0.05 }
 hours = { hauling = 10.0, tending = 700.0, judging = 160.0 }
 heat_mj = 20000
@@ -1562,8 +1591,8 @@ mark = "unchecked"
 source = "from oil and from farms, tested at every step; the clerking is the papers the law asks for. Where there is no stainless steel the vessels are of plain steel with a coat of glass burnt on, which chips and lasts half as long: from memory"
 
 [[recipe]]
-key = "vaccines.calf"
-makes = { vaccines = 1.0 }
+key = "cowpox_lymph.calf"
+makes = { cowpox_lymph = 1.0 }
 takes = { milk = 2.0, spirits = 0.1, glass = 0.7 }
 hours = { tending = 1800.0, judging = 700.0 }
 craft = "nurse"
