@@ -9,7 +9,6 @@ use crate::places::{town_at, works_near};
 use crate::{Asked, ends, key};
 use base::*;
 use board::{Thing, WorksLine, WorksState};
-use facts::Ware;
 use record::{ALL, At, MeasureId, Over, Scale};
 use scene::{Colour, Disc, FlowLine, Layer};
 use std::collections::BTreeMap;
@@ -430,50 +429,60 @@ pub(crate) fn looking(asked: &Asked) -> Laid {
 
 // ---------------------------------------------------------------- banks
 
-/// The banks of a town together: what savers have there, what is lent, and what it asks.
-fn banks(asked: &Asked) -> BTreeMap<TownId, (f32, f32, f32)> {
-    let mut all: BTreeMap<TownId, (f32, f32, f32)> = BTreeMap::new();
+/// The banks of a town together: what savers have there, what is lent, and what they ask for a venture loan: the mean of those who make any, by how much each has lent.
+/// An attorney lends nothing himself, and many a bank lends on what is safe alone; where there is nobody else it is none, and not nought.
+#[derive(Clone, Copy, Default)]
+struct Banks { saved: f32, lent: f32, asks: Option<f32> }
+
+fn banks(asked: &Asked) -> BTreeMap<TownId, Banks> {
+    let mut all: BTreeMap<TownId, (Banks, f32)> = BTreeMap::new();
     for b in asked.sight.board.banks.rows().iter().filter(|b| b.gone.is_none()) {
-        let (saved, lent) = (b.owes_savers.to_f64() as f32, b.lent.to_f64() as f32);
-        let row = all.entry(b.town).or_default();
-        // What a loan costs is weighed by what is lent, or simply taken where nothing is.
+        let lent = b.lent.to_f64() as f32;
+        let (row, by) = all.entry(b.town).or_default();
+        row.saved += b.owes_savers.to_f64() as f32;
+        row.lent += lent;
+        if !b.serves() || b.asks[1] <= 0.0 { continue; }
+        // One that has lent nothing yet asks something all the same.
         let weight = lent.max(1.0);
-        row.2 = (row.2 * row.1.max(0.0) + b.asks[1] * weight) / (row.1.max(0.0) + weight);
-        row.0 += saved;
-        row.1 += lent;
+        row.asks = Some((row.asks.unwrap_or(0.0) * *by + b.asks[1] * weight) / (*by + weight));
+        *by += weight;
     }
-    all
+    all.into_iter().map(|(t, (row, _))| (t, row)).collect()
 }
 
 /// A disc for what is lent, a ring for what is saved: where the ring is the larger, coin
-/// leaves for somewhere else. The ink of the disc is what a loan costs there.
+/// leaves for somewhere else. The ink of the disc is what a venture loan costs there, and grey where nobody makes one.
 pub(crate) fn lending(asked: &Asked) -> Laid {
     let all = banks(asked);
-    let rates = ends::of_values(all.values().map(|b| b.2), false, 0.0);
-    let Some((lo, hi)) = rates else { return Laid::nothing(asked) };
-    let ends = (lo.min(hi - 0.005), hi);
-    let shades = Shades::new(asked.view().hooks.inks, ends, false);
-    let top = top_of(all.values().flat_map(|b| [b.0, b.1]), 4);
+    let ends = ends::of_values(all.values().filter_map(|b| b.asks), false, 0.0).map(|(lo, hi)| (lo.min(hi - 0.005), hi));
+    let shades = Shades::new(asked.view().hooks.inks, ends.unwrap_or_default(), false);
+    let grey = colour::charcoal(0.4);
+    let top = top_of(all.values().flat_map(|b| [b.saved, b.lent]), 4);
     let mut discs = Vec::new();
-    for (t, (saved, lent, rate)) in &all {
+    for (t, b) in &all {
         let Some(at) = asked.sight.board.towns.get(*t).map(|l| l.middle) else { continue };
         let of = Some(Thing::Town(*t));
-        if *lent > 0.0 { discs.push(Disc { at, across: across(*lent, top, LARGEST_DISC).max(3.0), square: false, ring: false, colour: solid(shades.of(*rate), 0.88), of }); }
-        if *saved > 0.0 { discs.push(Disc { at, across: across(*saved, top, LARGEST_DISC).max(3.0), square: false, ring: true, colour: colour::charcoal(0.9), of }); }
+        if b.lent > 0.0 { discs.push(Disc { at, across: across(b.lent, top, LARGEST_DISC).max(3.0), square: false, ring: false, colour: b.asks.map_or(grey, |rate| solid(shades.of(rate), 0.88)), of }); }
+        if b.saved > 0.0 { discs.push(Disc { at, across: across(b.saved, top, LARGEST_DISC).max(3.0), square: false, ring: true, colour: colour::charcoal(0.9), of }); }
     }
     if discs.is_empty() { return Laid::nothing(asked); }
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs }]);
-    key::scale(&mut laid.key, &shades, ends, false, Unit::ShareAYear);
+    if let Some(ends) = ends {
+        key::scale(&mut laid.key, &shades, ends, false, Unit::ShareAYear);
+        laid.key.kinds.push((Said::new("view.kind.lent"), shades.mark(ends.1)));
+    }
+    if all.values().any(|b| b.lent > 0.0 && b.asks.is_none()) { laid.key.kinds.push((Said::new("view.kind.lent_safe"), grey)); }
+    laid.key.kinds.push((Said::new("view.kind.saved"), colour::charcoal(1.0)));
     laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
     laid.key.sizes = Unit::Pounds;
-    laid.key.kinds = vec![(Said::new("view.kind.lent"), shades.mark(hi)), (Said::new("view.kind.saved"), colour::charcoal(1.0))];
-    laid.towns = all.iter().map(|(t, b)| (*t, b.2)).collect();
+    laid.towns = all.iter().filter_map(|(t, b)| Some((*t, b.asks?))).collect();
     laid
 }
 
 pub(crate) fn says_lending(asked: &Asked, at: Spot) -> Option<Said> {
     let town = town_at(asked, at)?;
-    let (saved, lent, rate) = banks(asked).get(&town).copied()?;
+    let b = banks(asked).get(&town).copied()?;
     let pounds = |v: f32| Arg::Number(v as f64, Unit::Pounds);
-    Some(Said::new("view.says.lending").with(Arg::Town(town)).with(pounds(saved)).with(pounds(lent)).with(Arg::Number(rate as f64, Unit::ShareAYear)))
+    let said = Said::new(if b.asks.is_some() { "view.says.lending" } else { "view.says.lending_safe" }).with(Arg::Town(town)).with(pounds(b.saved)).with(pounds(b.lent));
+    Some(match b.asks { Some(rate) => said.with(Arg::Number(rate as f64, Unit::ShareAYear)), None => said })
 }
