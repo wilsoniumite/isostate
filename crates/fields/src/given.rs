@@ -150,6 +150,8 @@ base::givens! { pub GIVENS:
     SEED_LENT = 0.25, "share", Chosen, "a guess: a peck on the bushel at the threshing, for half a year or more and the risk";
     /// Kilograms of plant food a farmer adds or leaves off when he weighs how much to spread.
     DOSE_KG = 15.0, "kg/ha", Chosen, "a sack or so";
+    /// The least that he adds at once, as a share of what he has laid on already.
+    DOSE_GROWS = 0.25, "share", Chosen, "so that a heavy dressing is weighed to within a fifth or so, in some twenty steps and not two hundred";
     /// How wet drained ground is, 0 dry to 1 marsh.
     DRAINED_WET = 0.45, "share", Chosen, "moist";
     /// How wet watered ground is.

@@ -1165,7 +1165,7 @@ impl Eye<'_> {
 
         // Food out of sacks or from the town's stables, a little at a time of whatever brings most for its
         // price, until nothing brings back what it costs. Of a sack that holds only what the field has enough of he buys none.
-        struct Source { what: usize, holds: [f64; 3], way: f64, pounds: f64, dose: f64, spread: f64, gained: f64 }
+        struct Source { what: usize, holds: [f64; 3], way: f64, pounds: f64, held: f64, spread: f64, gained: f64 }
         let mut sources: Vec<Source> = Vec::new();
         for (what, (d, brought)) in lay.dressings.iter().zip(&gate.brought).enumerate().filter(|(_, (d, _))| d.does != Dresses::Sweetens) {
             let Some((way, pounds)) = *brought else { continue };
@@ -1173,14 +1173,15 @@ impl Eye<'_> {
             // Dung out of the town's stables is as slow as his own.
             if d.does == Dresses::Dungs { holds[0] *= soil::dung_counts(&self.rules, self.patience); }
             let held: f64 = holds.iter().sum();
-            if held > 0.0 && pounds > 0.0 { sources.push(Source { what, holds, way, pounds, dose: g_(&DOSE_KG) / held, spread: 0.0, gained: 0.0 }); }
+            if held > 0.0 && pounds > 0.0 { sources.push(Source { what, holds, way, pounds, held, spread: 0.0, gained: 0.0 }); }
         }
         if sources.is_empty() { return; }
         let works = self.farm.works(tilled(self.ground));
         let mut pool = self.soil.food.map(|x| x as f64);
-        // It ends by itself, for each dose is worth less than the one before. Twenty-four doses are 360 kilograms of plant
-        // food a hectare, twice what the hungriest crop of the facts takes, and the old rule laid on twelve of each of two things.
-        for _ in 0..24 {
+        // It ends by itself, for each dose is worth less than the one before. Whoever has laid on much already weighs by the
+        // load and no more by the sack, or a field beside a town whose dung is nearly free would be weighed two hundred times.
+        let mut laid = 0.0;
+        loop {
             let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
             let (mut adds, mut taken) = ([0.0; 3], [0.0; 3]);
             for (c, s) in &r.plan {
@@ -1199,10 +1200,15 @@ impl Eye<'_> {
             let room = |s: &Source| s.spread > 0.0 || lay.dressings[s.what].does == Dresses::Dungs || sacks < DRESSINGS_KEPT - 2;
             let best = (0..sources.len()).filter(|n| room(&sources[*n])).map(|n| (gain(&sources[n]) / sources[n].pounds, n)).filter(|b| b.0 > 1.0).max_by(|a, b| a.0.total_cmp(&b.0).then(b.1.cmp(&a.1)));
             let Some((times, n)) = best else { break };
+            let kg = g_(&DOSE_KG).max(laid * g_(&DOSE_GROWS));
+            // Both are given, and somebody may set them to nothing.
+            if kg <= 0.0 { break; }
             let s = &mut sources[n];
-            s.spread += s.dose;
-            s.gained += times * s.pounds * s.dose;
-            for j in 0..3 { pool[j] += s.dose * s.holds[j]; }
+            let dose = kg / s.held;
+            laid += kg;
+            s.spread += dose;
+            s.gained += times * s.pounds * dose;
+            for j in 0..3 { pool[j] += dose * s.holds[j]; }
         }
         let mut next = 2;
         for s in sources.iter().filter(|s| s.spread > 0.0) {
