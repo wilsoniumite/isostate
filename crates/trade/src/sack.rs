@@ -182,7 +182,7 @@ impl House {
                 // They come again every week, and are the same who came last week. Whoever added them each time to what he
                 // believes already would after half a year of an empty shelf mean to sell a thousand times what the town uses.
                 let asks = if s.tag.0 > 0 { s.tag.to_f64() } else { s.worth as f64 };
-                (custom + common.wanted(&line, asks)[1].a_week_b().0 / others).max(s.sells as f64 * if s.sold > 0.0 { custom / s.sold as f64 } else { 1.0 })
+                (custom + common.wanted(&line, asks)[1].a_week().0 / others).max(s.sells as f64 * if s.sold > 0.0 { custom / s.sold as f64 } else { 1.0 })
             } else {
                 custom
             };
@@ -196,7 +196,7 @@ impl House {
         s.sells = self.shelves[at].sells;
 
         // What he adds to what it cost him, and that is more where he is the only one who has it.
-        let sold = line.sold.a_week_b().0;
+        let sold = line.sold.a_week().0;
         let margin = margin * market::adds_alone(look.givens, if sold > 0.0 { (s.sells as f64 / sold).min(1.0) } else { 1.0 });
         // What a sack should fetch here.
         // What it cost him: the sack, the hour at the counter, and what he adds for the risk. Where it fetches less than he gave for it the rest is spent, and he thinks of it as his books do.
@@ -277,7 +277,7 @@ impl House {
         let kept = cost::if_kept(look, town, s.good, years, self.habit.patience.max(0.0) + crate::thieves::take(look, town), cost::lies(look, town, s.good));
         let floor = Price::from_f64(kept.max(elsewhere));
         // For what comes once a year all of it has to last until the same harvest.
-        let use_a_week = line.used.to_f64().max(line.sold.to_f64()).a_week_b().0;
+        let use_a_week = line.used.to_f64().max(line.sold.to_f64()).a_week().0;
         let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
         let wanted = (shelf_weeks + (season_weeks + winter_weeks).max(lasting(look, holds, keeps))).max(1.0 / 7.0);
@@ -364,7 +364,7 @@ impl House {
         let coin = lists.iter().map(|p| p.lacks * at_price(p.top)).sum::<f64>();
         let gain = first.top / at_price(first.top).max(1e-9) - 1.0;
         // What nobody will sell him for what he offers takes no coin either.
-        let finds = if market.is_none_or(|m| first.top >= m) { coin.min(line.offered.a_week_b().0 * at_price(first.top)) } else { 0.0 };
+        let finds = if market.is_none_or(|m| first.top >= m) { coin.min(line.offered.a_week().0 * at_price(first.top)) } else { 0.0 };
         Some(Wish { desk: s.desk, ware, steps, coin, finds, gain })
     }
 

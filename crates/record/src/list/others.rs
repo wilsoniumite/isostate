@@ -141,5 +141,5 @@ fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
 pub(crate) fn silver(t: &board::TreasuryLine, all: &facts::Catalogue) -> Option<Why> { t.mint.map(|m| Why::Bought(all.find.good_ware[m.0])) }
 
 fn coin(lines: &[(Why, ByMonth<Coin>)], counts: impl Fn(Why) -> bool) -> ByYear<f32> {
-    lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<ByMonth<f64>>().a_year_b().kept()
+    lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<ByMonth<f64>>().a_year_of_thirties().kept()
 }

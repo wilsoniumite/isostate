@@ -247,7 +247,7 @@ fn between_at(look: &Look, common: &Common, usual: &Habit, good: GoodId, [from, 
     let keeps = keeping(look, usual, to, good, there) * weeks;
     let spoils = (7.0 * g.spoils_a_day + crate::thieves::take(look, to) / rate::WEEKS_IN_YEAR) * weeks;
     let shop = counter(look, common, to, good);
-    let had = h.offered.a_week_b().0;
+    let had = h.offered.a_week().0;
     let before = there - laid_out * (1.0 + keeps) - shop;
     let taken = if before > 0.0 {
         let (wants, uses) = (common.wanted(&t, there - before), common.wanted(&h, here));

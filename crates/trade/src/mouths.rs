@@ -90,9 +90,9 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
     // What lies there, for how many weeks that is, and when there is more. What stands in shops is sold when it is sold.
     let (lies, until) = match board.off_land(town, good) {
         Some(x) => (x.lies as f64, x.until as f64),
-        None => (l.offered.a_week_b().0 + common.crowd(town, good).road, 1.0),
+        None => (l.offered.a_week().0 + common.crowd(town, good).road, 1.0),
     };
-    let a_week = l.used.max(l.to_use).max(l.use_usual).a_week_b().0;
+    let a_week = l.used.max(l.to_use).max(l.use_usual).a_week().0;
     let over = if lies <= 0.0 { 0.0 } else { (lies / a_week.max(1e-12) - until).max(0.0) };
     let loses = night.givens.get(&cost::WAITING) + rate::YEAR * night.facts.goods[good].spoils_a_day;
     Some(pays * maths::exp(-(loses * over / rate::WEEKS_IN_YEAR).min(100.0)))

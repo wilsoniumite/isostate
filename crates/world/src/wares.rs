@@ -435,7 +435,7 @@ impl OfTown {
             Some(price) => {
                 cell.silent = 0;
                 cell.weigh(price, m, least as f32);
-                cell.lived(price, self.level, 7.0 / rate::YEAR, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
+                cell.lived(price, self.level, rate::WEEK_IN_YEARS, remember, if least > 0.0 { m.sold.to_f64() / least } else { 1.0 });
             }
             None => {
                 cell.silent = cell.silent.saturating_add(1).min(THREE_YEARS);

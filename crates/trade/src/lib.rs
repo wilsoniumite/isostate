@@ -585,7 +585,7 @@ impl Trade {
             let free = look.board.living.get(town).map(|l| l.about).filter(|a| a.kmh > 0.0).map_or(1.0, |a| a.goes[3] as f64);
             // It is the hours that are given to it. Whoever has spent them in a coach has been further, and
             // does not go again on foot.
-            let hours = ((common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART)).a_week_c().0 - ridden).max(0.0);
+            let hours = ((common::heads(look, town) * cost::hours_out(look.facts) * free * look.given(&given::FAR_PART)).a_week().0 - ridden).max(0.0);
             let km = hours * look.given(&cost::WALKS_KMH);
             let sold = rides.iter().filter(|r| r.0 == town).map(|r| r.2).sum::<f64>();
             self.travels[town].clear();

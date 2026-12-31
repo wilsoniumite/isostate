@@ -663,7 +663,7 @@ impl Carrier {
             // fills no manger: he would give no more for hay than for that, and his horses starved beside ten thousand tonnes of it.
             let others = instead.iter().filter(|f| f.0 != good).filter_map(|(g, times)| {
                 let l = at_the_stall(*g);
-                let left = (l.offered - l.sold).a_week_b();
+                let left = (l.offered - l.sold).a_week();
                 l.next.filter(|_| left.0 >= lacks * times).map(|p| p.to_f64() * times)
             }).fold(f64::INFINITY, f64::min);
             let most = self.saves(look, common, *needed).min(others);
@@ -711,7 +711,7 @@ impl Carrier {
             let Some(ahead) = Ahead::of(&self.habit, &l.seen(), None) else { continue };
             // He has no work for these, so the last of them goes when as many have worn out with all others. Those that they have in their yards are for sale to nobody, though
             // each names a price for his own.
-            let goes = l.used.max(l.use_usual).a_week_b();
+            let goes = l.used.max(l.use_usual).a_week();
             let lies = Lies { weeks: if goes.is_some() { over.to_f64() / goes.0 } else { f64::INFINITY }, grows: 1.0, ..Lies::default() };
             let waits = self.habit.patience.max(0.0) + self.eats(look, common, *good, rate::YEAR) / ahead.usual.max(1e-9);
             let least = Price::from_f64(cost::if_kept(look, self.town, *good, ahead, waits, lies)).max(Price(1));

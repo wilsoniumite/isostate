@@ -207,7 +207,7 @@ fn bread_lacks(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm) -> f64 {
     let (mut uses, mut there) = (0.0, 0.0);
     for k in (0..lay.goods.len()).filter(|k| is_bread(lay, tf, *k)) {
         let (lies, lie) = in_the_town(look, lay, tf, k, line(look, town, look.facts.ware(Ware::Good(lay.goods[k]))));
-        let years = lies.until * 7.0 / rate::YEAR;
+        let years = lies.until * rate::WEEK_IN_YEARS;
         if tf.goes[k] < 0.0 { return 1.0; }
         uses += tf.goes[k] as f64 * years * lay.eaten[k] as f64;
         there += (lie + tf.carts[k].max(0.0) as f64 * years) * lay.eaten[k] as f64;
@@ -228,7 +228,7 @@ fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&Wa
     let lies = (line.stored.to_f64() + ricks + ripe + theirs - seed).max(0.0);
     // What is used here and what is carried away in a week. In the first week of a town's farms nobody has counted that yet, and they take it that there is
     // just enough: that is not the same as corn that nobody eats.
-    let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * 7.0 / rate::YEAR;
+    let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * rate::WEEK_IN_YEARS;
     (Lies { weeks: if lies <= 0.0 { 0.0 } else if goes > 0.0 { lies / goes } else if goes < 0.0 { until } else { f64::INFINITY }, until, every, grows, lacks: 0.0 }, lies)
 }
 

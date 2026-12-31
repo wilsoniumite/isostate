@@ -23,7 +23,7 @@ use base::*;
 use board::{Board, Look, YearOfWork};
 
 /// Days on which people could work in a year: all but the Sundays.
-pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
+pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * rate::WEEKS_IN_YEAR;
 
 /// The year of an old country in which nobody has asked himself anything yet.
 pub fn usual_year(givens: &Givens) -> YearOfWork {

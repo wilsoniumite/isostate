@@ -102,7 +102,7 @@ fn folk(world: &World) -> BTreeMap<TownId, Folk> {
 /// How many of the hungry in a town have not a week of bread in the purse, at so many pounds for a million kilocalories.
 fn penniless(world: &World, town: TownId, price: f64) -> f64 {
     let hungry = world.board().groups_alive().filter(|(_, g)| g.town == town && g.hungry_months > 0.0);
-    hungry.map(|(_, g)| (f64::from(g.women + g.men + g.children), g.coin.to_f64())).filter(|(n, coin)| *coin < n * 0.6 * 7.0 / rate::YEAR * price).map(|x| x.0).sum()
+    hungry.map(|(_, g)| (f64::from(g.women + g.men + g.children), g.coin.to_f64())).filter(|(n, coin)| *coin < n * 0.6 * rate::WEEK_IN_YEARS * price).map(|x| x.0).sum()
 }
 
 /// Days of food for the town that merchants brought in the last month, and carried off; that lies in all stores, with merchants and with

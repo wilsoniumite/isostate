@@ -342,7 +342,7 @@ impl Kit {
                 // For a coat one saves for months, for a dish nobody does.
                 _ if !eaten || g.lasts_years > 0.0 || g.weight_t <= 0.0 => 0.0,
                 facts::Measure::Piece => 1.0,
-                _ => serves.iter().filter(|s| s.1 > 0.0).map(|s| wants[s.0].enough * 7.0 / rate::YEAR / s.1).fold(givens.get(&LEAST_WEIGHED_T) / g.weight_t, f64::min),
+                _ => serves.iter().filter(|s| s.1 > 0.0).map(|s| wants[s.0].enough * rate::WEEK_IN_YEARS / s.1).fold(givens.get(&LEAST_WEIGHED_T) / g.weight_t, f64::min),
             };
             goods.push(HomeGood {
                 good: id,

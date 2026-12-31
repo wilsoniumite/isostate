@@ -49,12 +49,12 @@ pub(crate) struct Gap {
 ///
 /// `bends` says for both towns how much more is bought there when it grows cheaper ([`Common::bends`]).
 pub(crate) fn closes(gap: f64, fetches: f64, there: [ByMonth<f64>; 2], costs: f64, here: [ByMonth<f64>; 2], offered: ByMonth<Amount>, bends: [f64; 2]) -> ByWeek<f64> {
-    let use_of = |l: [ByMonth<f64>; 2]| (l[0] + l[1]).a_week_b();
+    let use_of = |l: [ByMonth<f64>; 2]| (l[0] + l[1]).a_week();
     // So many pounds for each more that goes in a week.
     let slope = |price: f64, uses: ByWeek<f64>, bend: f64| price / (bend * uses.0.max(1e-9));
-    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.a_week_b()), bends[1]));
+    let closes = gap / (slope(fetches, use_of(there), bends[0]) + slope(costs, use_of(here).max(offered.a_week()), bends[1]));
     // And what was lacking there before the price climbed is missing beside that.
-    ByWeek::of(closes) + there[1].a_week_b()
+    ByWeek::of(closes) + there[1].a_week()
 }
 
 impl House {
@@ -155,7 +155,7 @@ impl House {
         let closes = closes(gap, fetches, wants, costs, uses, here.offered, [common.bends(look, to, good, wants[0]), common.bends(look, from, good, uses[0])]);
         // More than all that is brought to market here nobody can carry off. Where a hundred would buy and one is for sale
         // it is a maker who is wanted, and not a cart.
-        let closes = closes.min(here.offered.a_week_b()).0;
+        let closes = closes.min(here.offered.a_week()).0;
         // What is on its way there beyond the usual, as far as he has heard, fills it already; and he shares the rest with those of whom he has heard.
         let coming = common.coming(look, self.home(), self.id, to, good, way.weeks);
         let a_week = look.given(&ENTRY) * (closes - coming.more) * coming.part;
@@ -227,7 +227,7 @@ impl House {
         let Some(price) = l.price else { return };
         // A season is what lasts longer than any shelf would.
         if common.seasons.peak(good) <= 2.0 * (2.0 + self.safe_new(look, common, home, good, price.to_f64(), price.to_f64())) { return; }
-        let uses = l.used.to_f64().max(l.sold.to_f64()).a_week_b();
+        let uses = l.used.to_f64().max(l.sold.to_f64()).a_week();
         if !uses.is_some() {
             return;
         }

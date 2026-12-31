@@ -68,24 +68,24 @@ pub(super) const LIST: &[Measure] = &[
     }),
     // So much of a good a year, and what it is worth.
     Measure::passes("sent", Unit::OfGood, Pairs, Scale::Ratio, Mean, Add, |s, put| {
-        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.a_month.a_year_b().kept()); }
+        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.a_month.a_year_of_thirties().kept()); }
     })
     .nought(),
     Measure::passes("sent_value", Unit::Pounds, Pairs, Scale::Ratio, Mean, Add, |s, put| {
-        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.coin.a_year_b().kept()); }
+        for f in &s.board.flows { put(At::Between(f.from, f.to, s.facts.find.good_ware[f.good]), f.coin.a_year_of_thirties().kept()); }
     })
     .nought(),
     // All goods together, by value.
     Measure::passes("trade", Unit::Pounds, Pairs, Scale::Ratio, Mean, Add, |s, put| {
         let mut sums: BTreeMap<(TownId, TownId), ByYear<f64>> = BTreeMap::new();
-        for f in &s.board.flows { *sums.entry((f.from, f.to)).or_default() += f.coin.a_year_b(); }
+        for f in &s.board.flows { *sums.entry((f.from, f.to)).or_default() += f.coin.a_year_of_thirties(); }
         for ((from, to), v) in sums { put(At::Between(from, to, ALL), v.kept()); }
     })
     .nought(),
     // People who move, by the year.
     Measure::passes("moved", Unit::Count, Pairs, Scale::Ratio, Mean, Add, |s, put| {
         for (t, line) in s.board.living.iter() {
-            for (to, n) in line.moved_to.iter().filter(|m| m.1.is_some()) { put(At::Between(t, *to, ALL), n.a_year_b().kept()); }
+            for (to, n) in line.moved_to.iter().filter(|m| m.1.is_some()) { put(At::Between(t, *to, ALL), n.a_year_of_thirties().kept()); }
         }
     })
     .nought(),

@@ -757,7 +757,7 @@ impl Town {
     fn own_day(&mut self, ctx: &Ctx, groups: &[Group], out: &mut Out) {
         self.times = Times::read(ctx, self.id);
         self.custom = crate::hours::custom(ctx, self, groups);
-        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * rate::YEAR / 7.0);
+        Group::glide(&mut self.open, if self.times.equal_pay { 1.0 } else { 0.0 }, ctx.given(&GENERATION) * rate::WEEKS_IN_YEAR);
         let board = ctx.look.board;
         let line = &board.towns[self.id];
         self.crowd = if line.built_m2 > 0 { line.people as f64 / (line.built_m2 as f64 / 1e6) } else { 0.0 };
@@ -771,7 +771,7 @@ impl Town {
         self.shelf.liked = ctx.kit.goods.iter().map(|k| board.effects.times(Some(self.id), cost::LIKED, Some(&ctx.look.facts.goods[k.good].name)) as f32).collect();
         if self.weddings[0] >= 1.0 { self.wed_at = (self.weddings[1] / self.weddings[0]).clamp(15.0, 45.0); }
         let over = line.built_m2 as f64 / 1e6;
-        let a_year = std::mem::take(&mut self.burnt) * rate::YEAR / 7.0;
+        let a_year = std::mem::take(&mut self.burnt) * rate::WEEKS_IN_YEAR;
         // What a winter burns has blown away by the next; a sick lung has not.
         if over > 0.0 { self.smoke += (a_year / over - self.smoke) / 52.0; }
         for (t, safe) in self.safe.iter_mut().enumerate() { *safe = board.effects.times(Some(self.id), "deaths.work", Some(&ctx.look.facts.trades[TradeId::new(t)].name)); }

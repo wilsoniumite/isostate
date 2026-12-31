@@ -38,7 +38,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let Some(purse) = g.purse else { continue };
             // Nobody goes to the attorney every week, and nobody lends on both sorts of paper on one day.
             let luck = ctx.luck(g.key, "goes to the attorney");
-            if !luck.happens(ctx.given(&LENDS_OFTEN) * 7.0 / rate::YEAR) || luck.why("on what").happens(0.5) != (kind == LoanKind::Safe) { continue; }
+            if !luck.happens(ctx.given(&LENDS_OFTEN) * rate::WEEK_IN_YEARS) || luck.why("on what").happens(0.5) != (kind == LoanKind::Safe) { continue; }
             let coin = look.books.coin(purse).to_f64();
             let spare = coin.min(crate::stakes::to_spare(ctx.look.givens, g).coin);
             let some = Coin::from_f64(spare * crate::stakes::into_one(ctx.look.givens, g));

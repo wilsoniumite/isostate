@@ -113,27 +113,16 @@ impl<T: Figure> ByMonth<T> {
     pub fn a_year(self) -> ByYear<f64> { Per::of(self.0.to_f64() * MONTHS_IN_YEAR) }
     pub fn over(self, days: f64) -> f64 { self.0.to_f64() * days / MONTH }
 }
-// The same with the last bit rounded otherwise, as the sums stood that were done by hand.
+// Two lengths of a month stand beside one another still: the board's, of thirty days, and the twelfth of a year.
 impl<T: Figure> ByMonth<T> {
-    pub fn a_week_b(self) -> ByWeek<f64> { Per::of(self.0.to_f64() / WEEKS_IN_MONTH) }
-    pub fn a_week_c(self) -> ByWeek<f64> { Per::of(self.0.to_f64() * (WEEK / MONTH)) }
-    pub fn a_year_b(self) -> ByYear<f64> { Per::of(self.0.to_f64() * THIRTIES_IN_YEAR) }
-    /// The month taken for the thirty days that it is, and not for a twelfth of a year.
-    pub fn a_year_of_thirties(self) -> ByYear<f64> { Per::of(self.0.to_f64() * YEAR / MONTH) }
+    /// The month taken for the thirty days that it is.
+    pub fn a_year_of_thirties(self) -> ByYear<f64> { Per::of(self.0.to_f64() * THIRTIES_IN_YEAR) }
     /// The month taken for a twelfth of a year.
-    pub fn a_week_of_a_twelfth(self) -> ByWeek<f64> { Per::of(self.0.to_f64() / (YEAR / WEEK / 12.0)) }
+    pub fn a_week_of_a_twelfth(self) -> ByWeek<f64> { Per::of(self.0.to_f64() / WEEKS_IN_TWELFTH) }
 }
-impl<T: Figure> ByWeek<T> {
-    pub fn a_month_b(self) -> ByMonth<f64> { Per::of(self.0.to_f64() * WEEKS_IN_MONTH) }
-    /// A month that is a twelfth of a year.
-    pub fn a_twelfth(self) -> ByMonth<f64> { Per::of(self.0.to_f64() * (YEAR / WEEK / 12.0)) }
-    pub fn a_year_b(self) -> ByYear<f64> { Per::of(self.0.to_f64() * YEAR / WEEK) }
-}
-impl<T: Figure> ByYear<T> {
-    pub fn a_week_b(self) -> ByWeek<f64> { Per::of(self.0.to_f64() * (WEEK / YEAR)) }
-    pub fn a_week_c(self) -> ByWeek<f64> { Per::of(self.0.to_f64() * WEEK / YEAR) }
-    pub fn a_month_b(self) -> ByMonth<f64> { Per::of(self.0.to_f64() / THIRTIES_IN_YEAR) }
-}
+impl<T: Figure> ByWeek<T> { pub fn a_twelfth(self) -> ByMonth<f64> { Per::of(self.0.to_f64() * WEEKS_IN_TWELFTH) } }
+impl<T: Figure> ByYear<T> { pub fn thirty_days(self) -> ByMonth<f64> { Per::of(self.0.to_f64() / THIRTIES_IN_YEAR) } }
+
 impl<T: Figure> ByYear<T> {
     pub fn a_day(self) -> ByDay<f64> { Per::of(self.0.to_f64() / YEAR) }
     pub fn a_week(self) -> ByWeek<f64> { Per::of(self.0.to_f64() / WEEKS_IN_YEAR) }

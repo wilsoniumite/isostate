@@ -223,7 +223,7 @@ pub(super) fn houses(world: &World, setup: &Setup, first: &[Vec<f64>]) {
 fn hands(world: &World, heads: &[f64]) {
     let board = world.board();
     let people: f64 = heads.iter().sum::<f64>().max(1.0);
-    let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
+    let days = books::WORKING_DAYS as f64 * rate::WEEKS_IN_YEAR;
     // The plan.
     let years = world.planned();
     let mut plan: BTreeMap<&str, f64> = BTreeMap::new();

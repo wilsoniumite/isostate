@@ -428,7 +428,7 @@ impl Bench {
     /// Measures of each stuff that it takes in a month at its pace.
     pub fn uses_a_month(&self) -> impl Iterator<Item = (GoodId, f64)> + '_ {
         let runs = self.runs_a_week();
-        self.needs.iter().map(move |n| (n.0, n.1 * runs * rate::YEAR / 7.0 / 12.0))
+        self.needs.iter().map(move |n| (n.0, n.1 * runs * rate::WEEKS_IN_YEAR / 12.0))
     }
     /// Is this what they dig for sale?
     pub fn digs(&self, good: GoodId) -> bool { self.steps.first().is_some_and(|s| s.digs.is_some() && s.gives.iter().any(|g| g.0 == good)) }

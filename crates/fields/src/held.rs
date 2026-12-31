@@ -1313,7 +1313,7 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board: &mut board::Board) {
     board.holdings.clear();
-    let a_week = 7.0 / rate::YEAR;
+    let a_week = rate::WEEK_IN_YEARS;
     let wares = &board.wares;
     let off_land: Vec<Vec<board::OffLand>> = f.towns.iter().enumerate().map(|(t, tf)| {
         let line = |good: GoodId| (t < wares.rows()).then(|| &wares[(TownId(t as u32), facts.find.good_ware[good])]);

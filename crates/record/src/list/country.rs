@@ -23,7 +23,7 @@ pub(super) const LIST: &[Measure] = &[
     // What both of them stand on. How much of each ware families buy: their coin for it at the mean price of the month.
     Measure::passes("bought_many", Unit::OfGood, Wares, Scale::Ratio, Mean, Last, |s, put| {
         let mut coin = vec![ByYear::NONE; s.facts.wares.len()];
-        for l in s.board.paid.iter().filter(|l| folk(l.from)) { if let Why::Bought(w) = l.why && let Some(sum) = coin.get_mut(w.index()) { *sum += l.coin.a_year_b(); } }
+        for l in s.board.paid.iter().filter(|l| folk(l.from)) { if let Why::Bought(w) = l.why && let Some(sum) = coin.get_mut(w.index()) { *sum += l.coin.a_year_of_thirties(); } }
         for (w, coin) in coin.into_iter().enumerate().filter(|c| c.1.is_some()) {
             let w = WareId::new(w);
             if !matches!(s.facts.wares[w], Ware::Good(_) | Ware::Hours(_)) { continue; }
@@ -195,7 +195,7 @@ fn paper(s: &Sight) -> f64 { s.board.banks.rows().iter().map(|b| b.notes.to_f64(
 fn ready(s: &Sight) -> f64 { Whose::ALL.iter().filter(|w| **w != Whose::Banks).map(|w| s.board.lies[*w]).map(|l| l.coin.to_f64() + l.at_bank.to_f64()).sum() }
 
 /// Added up over what was paid.
-fn paid(s: &Sight, counts: impl Fn(&PaidLine) -> bool) -> ByYear<f32> { s.board.paid.iter().filter(|l| counts(l)).map(|l| l.coin.to_f64()).sum::<ByMonth<f64>>().a_year_b().kept() }
+fn paid(s: &Sight, counts: impl Fn(&PaidLine) -> bool) -> ByYear<f32> { s.board.paid.iter().filter(|l| counts(l)).map(|l| l.coin.to_f64()).sum::<ByMonth<f64>>().a_year_of_thirties().kept() }
 
 /// Is it another's after that? What somebody takes to the bank and fetches there stays his own, and so does what a bank lends and gets
 /// back: it is no money before it goes out and none when it is in.

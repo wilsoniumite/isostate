@@ -308,7 +308,7 @@ fn open_gates(ctx: &Ctx, town: &Town, g: &mut Group, stock: &[f64], homes: f64) 
                 let years = if flows { ctx.given(&JOINS_YEARS) } else { ctx.given(&UNJOINS_YEARS) };
                 let to = if flows { lies.map_or(g.wealthy(), |(reach, pays)| g.wealthy() * reach * pays) } else { 0.0 };
                 if to > g.habits.gates[n] as f64 || !flows {
-                    Group::glide(&mut g.habits.gates[n], to, years * rate::YEAR / 7.0);
+                    Group::glide(&mut g.habits.gates[n], to, years * rate::WEEKS_IN_YEAR);
                 }
             }
         }

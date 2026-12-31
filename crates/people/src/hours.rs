@@ -366,7 +366,7 @@ pub(crate) fn would_like(ctx: &Ctx, town: &Town, hour: f64, rest: f64) -> f64 { 
 /// All of it once happened in the first week, by what people wished on their first evening and as if they had wished it since 1750: a hand
 /// of 1900 worked 1,905 hours in place of the 2,668 for which the country had been laid out.
 pub(crate) fn by_then(ctx: &Ctx, town: &Town, wish: f64) -> YearOfWork {
-    let weeks = |years: f64| (years.max(0.0) * rate::YEAR / 7.0) as i64;
+    let weeks = |years: f64| (years.max(0.0) * rate::WEEKS_IN_YEAR) as i64;
     let agreed = if town.times.union >= 1.0 { weeks(for_years(ctx, "law.union", town.times.union)) } else { 0 };
     let (all, mut year) = (weeks(ctx.now - calendar::FIRST_YEAR as f64), cost::usual_year(ctx.look.givens));
     let usual = year.all().0;
@@ -378,7 +378,7 @@ pub(crate) fn by_then(ctx: &Ctx, town: &Town, wish: f64) -> YearOfWork {
 /// A week in the life of a custom: people would like to work so many hours in a year, and they may agree
 /// with one another or not.
 fn moves(ctx: &Ctx, year: &mut YearOfWork, wish: f64, agree: bool) {
-    let week = 7.0 / rate::YEAR;
+    let week = rate::WEEK_IN_YEARS;
     // The length of the day. Whoever may agree with others asks for a shorter one, as long as he does not
     // want more hours than he has; and nobody needs to ask to be kept longer.
     let short = ctx.given(&SHORT_DAY).min(year.hours as f64);

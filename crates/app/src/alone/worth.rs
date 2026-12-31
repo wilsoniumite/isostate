@@ -192,7 +192,7 @@ impl Sums {
                 for (a, b) in row.iter_mut().zip([p.to_f64() * l.sold.to_f64().0, l.sold.to_f64().0, p.to_f64(), 1.0]) { *a += b; }
             }
         }
-        let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
+        let days = books::WORKING_DAYS as f64 * rate::WEEKS_IN_YEAR;
         let mut put = |what: &'static str, n: f64| *self.hours.entry(what).or_default() += n * days;
         for (id, _) in board.groups.iter().filter(|(_, g)| g.gone.is_none()) {
             let has: BTreeMap<String, f64> = world.thinks(Party::Group(id)).into_iter().collect();
@@ -490,7 +490,7 @@ fn at_home(world: &World) -> BTreeMap<&'static str, f64> {
 fn hours_now(world: &World) {
     let board = world.board();
     let people: f64 = board.towns_alive().map(|t| f64::from(t.1.everybody())).sum();
-    let days = books::WORKING_DAYS as f64 * rate::YEAR / 7.0;
+    let days = books::WORKING_DAYS as f64 * rate::WEEKS_IN_YEAR;
     println!("{}: {people:.0} people", written(world.today()));
     let of = |f: &dyn Fn(&board::LivingLine) -> f64| board.towns_alive().filter_map(|(t, line)| board.living.get(t).map(|l| f(l) * f64::from(line.everybody()))).sum::<f64>() / people;
     println!("  the year of work by custom, hours {:.0}: {:.2} a day on {:.0} days, off for the church {:.1}, on Mondays {:.1}, Saturdays {:.1}, holidays {:.1}; as it is {:.0} hours", of(&|l| l.year.all().0), of(&|l| l.year.hours as f64), of(&|l| l.year.days()),

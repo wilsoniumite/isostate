@@ -195,7 +195,7 @@ fn offered(look: &Look, t: TownId, on_table: &[f64]) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = look.facts.goods.iter().filter(|(g, good)| on_table[g.index()] > 0.0 && good.needs_at_home.is_empty() && good.at_most >= 1.0).filter_map(|(g, _)| {
         let line = crate::ware(look, t, look.facts.ware(Ware::Good(g)))?;
         let price = line.price.or(line.next).filter(|p| p.0 > 0)?.to_f64() / on_table[g.index()];
-        Some((price, line.offered.a_week_c().0 * on_table[g.index()])).filter(|x| x.1 > 0.0)
+        Some((price, line.offered.a_week().0 * on_table[g.index()])).filter(|x| x.1 > 0.0)
     }).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out

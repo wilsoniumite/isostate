@@ -133,7 +133,7 @@ fn times(amount: Option<f32>, price: Option<f32>) -> Option<f32> { both(amount, 
 
 // ---------------------------------------------------------------- reading the board
 
-fn a_year(much: ByMonth<Amount>) -> Option<ByYear<f32>> { much.is_some().then(|| much.a_year_b().kept()) }
+fn a_year(much: ByMonth<Amount>) -> Option<ByYear<f32>> { much.is_some().then(|| much.a_year_of_thirties().kept()) }
 /// The same for whoever makes one figure of two, as they are made of two that are kept ([`Measure::two`]).
 fn bare(much: ByMonth<Amount>) -> Option<f32> { a_year(much).map(|x| x.0) }
 
@@ -209,5 +209,5 @@ fn bought(s: &Sight, put: Put<ByYear<f32>>, by: impl Fn(Who) -> bool) {
     for line in s.board.paid.iter().filter(|l| by(l.from)) {
         if let Why::Bought(w) = line.why && let Some(sum) = sums.get_mut(w.index()) { *sum += line.coin; }
     }
-    for (w, coin) in sums.iter().enumerate().filter(|c| c.1.is_some()) { put(At::Ware(WareId::new(w)), coin.a_year_b().kept()); }
+    for (w, coin) in sums.iter().enumerate().filter(|c| c.1.is_some()) { put(At::Ware(WareId::new(w)), coin.a_year_of_thirties().kept()); }
 }
