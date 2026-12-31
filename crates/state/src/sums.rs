@@ -78,10 +78,11 @@ pub(crate) struct Sums {
 /// What everybody reckons with, renewed each month.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Wide {
-    /// A labourer's pay in a year, and what a grown person needs to live in one: means of
+    /// A labourer's pay in a year, what a grown person needs to live in one, and what the usual room is let for: means of
     /// the region.
     pub labourer: f64,
     pub bare: f64,
+    pub room: f64,
     /// How much of what is paid as rent is for ground and not for walls.
     pub ground: f64,
 }
@@ -247,10 +248,17 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
     }
     out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
     // Whom the law sends to a university it feeds there as well.
-    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, there.bare, there.room) * heads * month; }
+    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * student_lives(look, there.bare, there.room) * heads * month; }
     // The parish and the workhouse go by the week and by what is in the purse ([`crate::relief`]).
     if force.relief_to == 3 { out.from_state += force.relief * wide.bare * heads * month; }
     out
+}
+
+/// What a student lives on for a year ([`cost::student_lives`]), where a grown person needs `bare` and a room costs `room`. He has a larger part of a
+/// room than the least, so that is taken out of `bare` first, as his family does.
+fn student_lives(look: &Look, bare: f64, room: f64) -> f64 {
+    let least = look.facts.want(crate::services::ROOM).map_or(0.0, |w| look.facts.wants[w].least);
+    cost::student_lives(look, (bare - least * room).max(0.0), room)
 }
 
 /// What a grown person needs to live in a town for a year, in its cheapest form: the least
@@ -287,16 +295,18 @@ pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> { look.board.rent(look
 pub(crate) fn rents(look: &Look, t: TownId) -> [f64; 2] { look.board.rents(look.facts, t, |w| w.price.or(w.slow)).map_or([0.0; 2], |r| r.map(|p| p * 12.0)) }
 
 pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wide) -> Wide {
-    let (mut people, mut wages, mut living) = (0.0, 0.0, 0.0);
+    let (mut people, mut wages, mut living, mut lets) = (0.0, 0.0, 0.0, 0.0);
     let (mut rooms, mut ground) = (0.0, 0.0);
     for (t, line) in look.board.towns_alive() {
         let n = line.everybody() as f64;
+        let room = room(look, t).unwrap_or(0.0);
         if let Some(year) = hall::a_year_of(look, t, Task::Hauling) {
             people += n;
             wages += n * year;
             living += n * bare.get(t).copied().unwrap_or(0.0);
+            lets += n * room;
         }
-        rooms += room(look, t).unwrap_or(0.0) * line.rooms.saturating_sub(line.rooms_empty) as f64;
+        rooms += room * line.rooms.saturating_sub(line.rooms_empty) as f64;
         // Ground under houses is let at some mean of the middle and the edge.
         ground += line.built_m2 as f64 * (line.ground[0].to_f64() + line.ground[1].to_f64()) / 2.0;
         ground += sums.farms.get(t).copied().unwrap_or(0.0);
@@ -306,6 +316,7 @@ pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wi
     Wide {
         labourer: if people > 0.0 { wages / people } else { old.labourer },
         bare: if people > 0.0 && living > 0.0 { living / people } else { old.bare },
+        room: if people > 0.0 { lets / people } else { old.room },
         // The assessor takes the region's usual share: nobody writes walls and ground apart.
         ground: if all > 0.0 { (ground / all).min(1.0) } else { 1.0 },
     }
@@ -321,7 +332,7 @@ pub(crate) fn promised(look: &Look, sums: &Sums, force: &InForce, wide: &Wide) -
         pensions: old * force.pension * wide.labourer,
         relief: if force.relief_to == 3 { sums.heads() * force.relief * wide.bare } else { 0.0 },
         care: sums.kinds.iter().map(|k| k.care).sum::<f64>() * force.care_paid.clamp(0.0, 1.0),
-        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, wide.bare, 0.0),
+        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * student_lives(look, wide.bare, wide.room),
     }
 }
 
