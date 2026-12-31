@@ -238,10 +238,10 @@ fn want(c: &Ctx, id: WantId, out: &mut Vec<El<Act>>) {
 fn way_kind(c: &Ctx, id: WayKindId, out: &mut Vec<El<Act>>) {
     out.push(head(c, Thing::WayKind(id), Vec::new()));
     let ways = &c.sight.ways;
-    let (mut km, mut tonne_km, mut first) = (0.0, 0.0, None::<Day>);
-    for l in ways.links.rows().iter().filter(|l| l.kind == id) {
-        first = Some(first.map_or(l.opened, |d| d.min(l.opened)));
-        if l.closed.is_some() { continue; }
+    // The first may have become something better since, or be gone.
+    let first = ways.links.rows().iter().flat_map(|l| l.kinds()).filter(|k| k.1 == id).map(|k| k.0).min();
+    let (mut km, mut tonne_km) = (0.0, 0.0);
+    for l in ways.links.rows().iter().filter(|l| l.kind == id && l.closed.is_none()) {
         km += l.length_m / 1000.0;
         tonne_km += f64::from(l.tonnes[0] + l.tonnes[1]) * f64::from(calendar::DAYS_IN_YEAR) * l.length_m / 1000.0;
     }
