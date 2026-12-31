@@ -7,7 +7,7 @@
 //! behind the hill, and so do people.
 
 use crate::given::*;
-use crate::{Land, Plot, PlotWant, SiteUse, Wet, ask, shapes, work};
+use crate::{Land, Plot, PlotWant, SiteUse, Waterside, Wet, ask, shapes, work};
 use base::geo::Bounds;
 use base::*;
 use facts::Catalogue;
@@ -18,6 +18,9 @@ use rayon::prelude::*;
 const PLACES: usize = 40;
 const MEASURED: usize = 9;
 const TOLD: usize = 6;
+
+/// Metres from a bank to the yards along it.
+const FROM_BANK_M: f64 = 4.0;
 
 /// A rectangle on the ground: its middle, its sides in metres and how it is turned.
 #[derive(Clone, Copy)]
@@ -46,8 +49,8 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     search.cleared(&around, within, &mut stakes);
     if let Some(bed) = want.over {
         search.over(bed, within, chance, &mut stakes);
-    } else if want.on_water {
-        search.by_water(&around, within, chance, &mut stakes);
+    } else if let Some(side) = want.on_water {
+        search.by_water(side, &around, within, chance, &mut stakes);
     } else {
         search.along_streets(&around, within, chance, &mut stakes);
         search.about(within, chance, &mut stakes);
@@ -135,9 +138,21 @@ impl Search<'_> {
             let middle = shapes::inner_spot(&s.edge);
             if middle.far(self.near) > within { continue; }
             if self.want.over.is_some_and(|bed| !self.land.beds.get(bed).is_some_and(|l| l.edge.holds(middle))) { continue; }
+            if self.want.on_water.is_some_and(|side| !self.on_the_bank(side, &s.edge)) { continue; }
             let angle = maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64);
             out.push(Stake { middle, along, across: self.m2 / along, angle });
         }
+    }
+
+    /// Does a yard come down to the water? One that was staked along it does, whatever stood there.
+    fn on_the_bank(&self, side: Waterside, edge: &Ring) -> bool {
+        const NEAR_M: f64 = 3.0 * FROM_BANK_M;
+        let near = |at: Spot| {
+            let river = self.land.near.reaches.nearest_within(at, NEAR_M, |r| Some(ask::from_bank(self.land, r, at))).map(|r| r.1);
+            let shore = || self.land.near.shore.nearest_within(at, NEAR_M, |s| Some(s.far(at))).map(|s| s.1);
+            river.is_some_and(|far| far <= NEAR_M) || side == Waterside::Any && shore().is_some_and(|far| far <= NEAR_M)
+        };
+        shapes::sides(edge).any(|(a, b)| near(a) || near(shapes::halfway(a, b)))
     }
 
     /// Here and there: spots on a widening turn, each a little off by luck. They lie as
@@ -204,11 +219,10 @@ impl Search<'_> {
         }
     }
 
-    fn by_water(&self, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
+    fn by_water(&self, side: Waterside, around: &Bounds, within: f64, chance: Chance, out: &mut Vec<Stake>) {
         // Long side to the water.
         let along = maths::sqrt(self.m2 * 2.0);
         let across = self.m2 / along;
-        const FROM_BANK_M: f64 = 4.0;
         for id in self.land.near.reaches.meeting(around) {
             let r = &self.land.reaches[id];
             let step = (within / 10.0).max(along);
@@ -226,6 +240,7 @@ impl Search<'_> {
                 at += step;
             }
         }
+        if side == Waterside::River { return; }
         let shore: Vec<Spot> = self.land.near.shore.meeting(around).into_iter().filter(|s| s.far(self.near) <= within).collect();
         // Not every corner of a long coast, but some of all of it.
         let every = (shore.len() / PLACES).max(1);
@@ -293,7 +308,7 @@ impl Search<'_> {
     /// Is it better a little to one side? Tried twice, the second time with half the step.
     fn walk_round(&self, j: &mut (f64, Stake)) {
         // Along the water one stays where one is: a step inland and the water is gone.
-        if self.want.on_water { return; }
+        if self.want.on_water.is_some() { return; }
         for far in [0.6, 0.3] {
             let from = *j;
             for k in 0..4 {

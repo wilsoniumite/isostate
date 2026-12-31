@@ -175,7 +175,7 @@ pub fn plots(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within
         yard_m2: b.yard_m2 * size,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water,
+        on_water: on_water.then_some(land::Waterside::Any),
         over,
         within_m,
         mine: Some(mine),
@@ -194,6 +194,9 @@ fn cheapest(plots: Vec<(f64, Plot)>) -> Option<Plot> {
     plots.into_iter().min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate))).map(|p| p.1)
 }
 
+/// The kind of water that a quay would open on to. None where no boat comes.
+pub fn water_at(look: &Look, gate: Spot) -> Option<WayKindId> { look.ways.water_beside(gate).map(|l| look.ways.links[l].kind) }
+
 /// A place for what was asked for without one, or whose place is gone.
 fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<Plot> {
     let (build, size, over) = match &plan.what {
@@ -209,8 +212,13 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
         .or_else(|| over.and_then(|o| look.land.beds.get(o)).map(|l| l.edge.middle()))
         .or_else(|| look.board.towns.get(town).map(|t| t.middle))?;
     let within = radius_m(look, town) + 1200.0 * (1.0 + tries as f64);
-    let on_water = Named::of(look.facts).is_harbour(build);
-    let mut found = plots(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries));
+    let quay = Named::of(look.facts).is_harbour(build);
+    let mut found = plots(look, town, b, size, near, within, quay, over, plan.for_whom, look.luck(key, "which plot").nth(tries));
+    if quay {
+        // It was reckoned for the boats of one water, and on another it is no use to them.
+        let meant = plan.plot.as_ref().and_then(|p| water_at(look, p.gate));
+        found.retain(|(_, p)| water_at(look, p.gate).is_some_and(|kind| meant.is_none_or(|m| m == kind)));
+    }
     if let Some(bed) = over { found.retain_mut(|(coin, p)| dug_from(look, town, plan, bed, p.gate).map(|shaft| *coin += shaft).is_some()); }
     cheapest(found)
 }

@@ -560,13 +560,22 @@ pub struct PlotWant {
     pub yard_m2: f64,
     pub steepest: f64,
     pub weighs_t_m2: f64,
-    pub on_water: bool,
+    pub on_water: Option<Waterside>,
     /// Must lie over this lode.
     pub over: Option<BedId>,
     /// Metres round the starting spot to look in.
     pub within_m: f64,
     /// Sites that count as empty ground because the asker owns them.
     pub mine: Option<Party>,
+}
+
+/// What water a plot has to lie on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Waterside {
+    /// A river, a lake or the sea.
+    Any,
+    /// Running water, for whoever has wheels to turn.
+    River,
 }
 
 impl Land {

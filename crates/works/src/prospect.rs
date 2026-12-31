@@ -33,7 +33,7 @@ use board::{CostParts, Look, Power};
 use judging::Temper;
 use cost::Hope;
 use facts::BuildKind;
-use land::{Plot, PlotWant};
+use land::{Plot, PlotWant, Waterside};
 use market::Habit;
 use serde::{Deserialize, Serialize};
 
@@ -944,7 +944,7 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
         yard_m2: yard,
         steepest: b.steepest,
         weighs_t_m2: b.weighs_t_m2,
-        on_water: p.power == Power::Water || b.kind == BuildKind::Water,
+        on_water: if p.power == Power::Water { Some(Waterside::River) } else { (b.kind == BuildKind::Water).then_some(Waterside::Any) },
         over: p.lode.map(|l| l.bed),
         within_m,
         mine: mine_,
@@ -957,8 +957,11 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
     let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [hands_come_from(look, p.town).max(4.0 * maths::sqrt(floor + yard)); 2] };
     let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
     if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
+    // Whoever counts on a river stands where he can lead it to his wheels.
+    let by_river = p.power == Power::Water;
     let best = plots
         .into_iter()
+        .filter(|plot| !by_river || river(look, plot.gate, look.given(&LEAT)).is_some())
         .filter_map(|plot| {
             let found = match p.lode { Some(l) => Some(mine::under(look, p.town, p.build, p.size, p.recipe, l.bed, plot.gate, &eye.all.dug)?), None => None };
             let ground = cost::ground(look, p.town, &plot.work).coin + cost::clearing(look, p.town, &plot.work, false)?;

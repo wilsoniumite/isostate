@@ -250,7 +250,7 @@ pub(crate) fn river_from(land: &Land, at: Spot) -> Option<(ReachId, f64)> {
     land.near.reaches.nearest(at, |r| Some(from_bank(land, r, at)))
 }
 
-fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
+pub(crate) fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
     let r = &land.reaches[reach];
     (shapes::off_line_m(&r.line, at) - r.bed_m() as f64 / 2.0).max(0.0)
 }
