@@ -290,7 +290,7 @@ pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Tr
 /// What a tonne costs from a town to every other by ways that are open all the year, for those to which
 /// the usual way is not.
 pub(crate) fn always(look: &Look, common: &Common, from: TownId, routes: &RoutesFrom) -> Vec<(TownId, f32)> {
-    let to: Vec<TownId> = routes.loads.iter().filter(|(_, r)| r.as_ref().is_some_and(|r| has_seasons(look, r))).map(|r| r.0).collect();
+    let to: Vec<TownId> = routes.loads.iter().filter(|(t, _)| look.board.towns.get(*t).is_some_and(|t| t.gone.is_none())).filter(|(_, r)| r.as_ref().is_some_and(|r| has_seasons(look, r))).map(|r| r.0).collect();
     if to.is_empty() { return Vec::new(); }
     let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
     let found = look.ways.loads_from(nodes[from.index()], &nodes, &common.rates, Travels::Sacks, When::Always, look.facts);
