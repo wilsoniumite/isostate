@@ -127,7 +127,7 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
             Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(p.water).put(b);
         }
         let gap = if cranes > 0 && (i % 2 == 0 || i + 1 == many) { 24.0 } else { own.why("a gap").nth(i as i64).between(9.0, 30.0) };
-        if gap >= 24.0 && from + gap < long {
+        if cranes > 0 && gap >= 24.0 && from + gap < long {
             cranes -= 1;
             let c = place(from + gap / 2.0);
             let out = c.along + side * QUARTER;
