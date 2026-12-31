@@ -446,6 +446,9 @@ impl People {
         if self.towns.get(p.to.town.index()).is_none_or(|t| t.gone) {
             p.to.town = home;
         }
+        // Those who leave a small trade are called by their own years and not by those of old and young together whom they leave, or a carpenter of 22 would live among labourers
+        // of forty for good. Whoever comes along with his land goes on with those he lived with.
+        if p.why != PassWhy::District && let Some(born) = crate::group::called(&p.grown) { p.to.born = born; }
         if p.why != PassWhy::Inherits && let Some(g) = self.group(p.from) { crate::watch::passes(&format!("{:?}", p.why), g.kind, p.to, p.heads()); }
         let to = if p.why == PassWhy::Inherits {
             match self.heir(p.to, p.from) {
