@@ -89,9 +89,9 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     if w.mends.is_empty() { return; }
     let weeks = look.given(&MEND_WEEKS);
     let who = Party::Works(id);
-    let lies = |w: &Workplace, g: GoodId| w.shelf(g).map_or(0.0, |s| w.lies(s, look));
+    let there = |w: &Workplace, g: GoodId| w.shelf(g).map_or(0.0, |s| w.at_hand(s, look));
     for n in 0..w.mends.len() {
-        if !w.mends[n].goods.iter().all(|(g, a)| lies(w, *g) >= a * 0.999) { continue; }
+        if !w.mends[n].goods.iter().all(|(g, a)| there(w, *g) >= a * 0.999) { continue; }
         // The hands do it beside their work, as far as there are hands.
         let hands = w.mends[n]
             .hours
@@ -104,7 +104,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         w.mends[n].done += hands / weeks;
         if w.mends[n].hours.is_empty() || w.mends[n].done >= 1.0 {
             w.mends[n].done = 1.0;
-            let takes = w.mends[n].goods.iter().map(|(g, a)| (*g, Amount::from_f64(a.min(lies(w, *g))))).filter(|x| x.1.is_some()).collect();
+            let takes = w.mends[n].goods.iter().map(|(g, a)| (*g, Amount::from_f64(a.min(there(w, *g))))).filter(|x| x.1.is_some()).collect();
             tray.book(who, tag::of(tag::MEND, n), BookAct::Run { store, takes, gives: Vec::new(), why: Why::Built, rest: books::Rest::Replaces });
             // One at a time: the answers are told apart by their place in the list.
             return;

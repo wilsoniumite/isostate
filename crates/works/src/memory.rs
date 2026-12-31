@@ -640,6 +640,13 @@ impl Workplace {
         if fleeting(&look.facts.goods[shelf.good]) { return 0.0; }
         self.store.map_or(0.0, |store| (look.books.has(store, shelf.good).to_f64() - shelf.drawing).max(0.0))
     }
+    /// All that there is of it this morning for whoever asks next, in the vat and in the store. What a pit digs with it asks for only in the evening, when the ground has answered ([`crate::hear`]): that is spoken for as well, or its other
+    /// pit counts on the same props, and whoever buys current on the day on which he digs counts the current of tonight, buys next to none, and digs by hand the week after.
+    pub fn at_hand(&self, s: usize, look: &Look) -> f64 {
+        let (shelf, today) = (&self.shelves[s], look.day.of_week() as u8);
+        let digs = self.lines.iter().filter(|l| l.asked > 0.0 && l.day == today && look.facts.recipes[l.recipe].digs.is_some());
+        (self.lies(s, look) + shelf.in_vat() - digs.map(|l| l.asked * of(&l.sum.takes, shelf.good)).sum::<f64>()).max(0.0)
+    }
     pub fn post(&self, trade: TradeId) -> Option<usize> { self.posts.binary_search_by_key(&trade, |p| p.trade).ok() }
 
     /// Has it ground of its own, with a gate? The small shops of a town are houses among houses.

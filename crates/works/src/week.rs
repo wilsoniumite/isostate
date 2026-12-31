@@ -201,7 +201,7 @@ fn another_fire(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     if w.mends.iter().any(|m| m.line == n && m.part == GRATE_PART) { return; }
     let Some(k) = w.shelf(was) else { return };
     let vain = w.shelves[k].vain;
-    let there = w.lies(k, look) + w.shelves[k].in_vat();
+    let there = w.at_hand(k, look);
     // None of it for some weeks, or so little that the works has done half of its work or less.
     let starved = vain as f64 >= look.given(&GRATE_WEEKS) || line.fed < 0.5;
     if !starved || there >= of(&line.sum.takes, was) * line.wished * 0.5 { return; }
@@ -314,7 +314,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         if only_drives(look, line.recipe, *good) {
             // Further down, when it is known for how much there is everything else.
         } else if needed(look, line.recipe, *good) {
-            let at_hand = shelf.in_vat() + w.lies(k, look);
+            let at_hand = w.at_hand(k, look);
             fed = fed.min((at_hand / (amount * wish)).max(0.0));
             if at_hand < amount * runs {
                 runs = (at_hand / amount).max(0.0);
@@ -340,7 +340,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
     for (good, amount) in &line.sum.takes {
         if *amount <= 0.0 || amount * runs * (ONE as f64) < 1.0 || !only_drives(look, line.recipe, *good) { continue; }
         let Some(k) = w.shelf(*good) else { continue };
-        let there = w.shelves[k].in_vat() + w.lies(k, look);
+        let there = w.at_hand(k, look);
         let short = 1.0 - there / (amount * runs);
         if short <= 0.0 { continue; }
         by_hands += by_hand(look, w.town, line, *good, short);
