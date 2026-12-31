@@ -360,7 +360,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::Opened { owner: Party::Firm(id), purse, .. } => {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
         }
-        Call::TakeWalls { works, .. } => all.walls_taken(*works, look, tray),
+        Call::TakeWalls { works, by, purse, coin } => all.walls_taken(*works, (*by, *purse, *coin), look, tray),
         Call::Failed { who, to, .. } => all.failed(*who, *to, look, tray),
         // What was entered as sold brought nothing after all.
         Call::NotPaid { to: Party::Works(id), lost, lent: None, .. } => {

@@ -87,7 +87,7 @@ fn buys_walls(look: &Look, town: TownId, who: &Builder, w: &OldWalls, rent: f64,
     if let Some(to) = look.books.purses_of(Party::Firm(w.firm)).into_iter().find(|p| !look.books.purse(*p).closed) {
         deed.tray.book(who.who, NO_ANSWER, BookAct::Pay { from: who.purse, to, most: Coin::from_f64(w.asked), why: Why::Sold });
     }
-    deed.tray.call(Call::TakeWalls { works: w.works, by: who.who });
+    deed.tray.call(Call::TakeWalls { works: w.works, by: who.who, purse: who.purse, coin: Coin::from_f64(w.asked) });
     deed.walls.push(w.works);
     let why = Said::new("towns.build.old_walls").with(Arg::Works(w.works)).with(Arg::Price(Price::from_f64(rent / 12.0)));
     let own = (p.outlay * who.own_share).max(p.outlay.min(who.spare - w.asked)).max(0.0);

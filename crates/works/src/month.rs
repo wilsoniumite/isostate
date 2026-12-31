@@ -32,10 +32,6 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
         tray.book(who, tag::of(tag::OPEN, 0), BookAct::Open { owner: who, town: w.town });
         return;
     }
-    if ground_is_gone(w, look) {
-        // Its ground is somebody else's now, and it ends today ([`Works::loses_ground`]).
-        return;
-    }
     talk_over_wages(id, w, look, tray);
     masters::who_lives_in(id, w, look, tray);
     crate::rooms::asks(id, w, look, tray);

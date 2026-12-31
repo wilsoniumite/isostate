@@ -172,6 +172,8 @@ pub struct Works {
     pub(crate) made: Table<GoodId, bool>,
     /// Works that are no more, and the day their last things are passed on.
     pub(crate) leaving: Vec<WorksId>,
+    /// Who had flats begun in walls that somebody else had bought on the same day, until his builders are called off.
+    pub(crate) too_late: Vec<Party>,
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
     /// Firms that failed and look for whoever would go on with them.
@@ -344,6 +346,13 @@ impl Works {
         for n in self.read_to as usize..lines.len() {
             let id = ProjectId(n as u32);
             let line = &lines[id];
+            if let ProjectWhat::Homes { build, .. } = &line.what
+                && look.facts.builds[*build].within
+                && let Some(at) = self.too_late.iter().position(|by| *by == line.for_whom)
+            {
+                self.too_late.remove(at);
+                tray.call(Call::Halt { project: id, how: Halt::GiveUp, why: Said::new("works.why.walls_are_sold") });
+            }
             let ProjectWhat::Plant { recipes, .. } = &line.what else { continue };
             match line.for_whom {
                 Party::Works(w) if self.works.get(w).is_some() => {
@@ -360,6 +369,8 @@ impl Works {
             }
         }
         self.read_to = lines.len() as u32;
+        // Whoever has no builders by now never called any.
+        self.too_late.clear();
         let rising = |id: &ProjectId| matches!(lines[*id].state, ProjectState::Waiting | ProjectState::Rising);
         self.others_open.retain(rising);
         self.others_rising.clear();
@@ -373,7 +384,7 @@ impl Works {
         let waiting: Vec<WorksId> = self.works.iter().filter(|(_, w)| !w.later.is_empty()).map(|(id, _)| id).collect();
         for id in waiting {
             let w = &mut self.works[id];
-            if w.site.is_none() { w.site = w.coming.iter().filter_map(|c| c.project).filter_map(|p| lines.get(p)).find_map(|l| l.site); }
+            if w.site.is_none() && let Some(site) = w.coming.iter().filter_map(|c| c.project).filter_map(|p| lines.get(p)).find_map(|l| l.site) { (w.site, w.touched) = (Some(site), look.day); }
             self.begin_later(id, look, tray);
         }
     }
@@ -462,6 +473,8 @@ impl Works {
     /// whether it makes its large decisions.
     fn pass(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) -> (bool, bool) {
         if w.is_gone() { return (false, false); }
+        // Whoever has bought the ground from under it does not wait for its day with the books ([`Works::loses_ground`]).
+        if month::ground_is_gone(w, look) { return (true, false); }
         // Old walls in which people live are nobody's day's work.
         if w.has_homes() && !look.turn(w.key, 30, "sits down with the books") { return (false, false); }
         let today = look.day.of_week() as u8;

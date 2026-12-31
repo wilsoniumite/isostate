@@ -26,6 +26,7 @@ impl Works {
         let state = w.state();
         let mut wrong = |is: bool, what: &'static str, more: &dyn Fn() -> String| if is { out.push((what, more())); };
         let since = || format!("{state:?} since day {}", w.since().0);
+        let coming = || w.coming.iter().map(|c| format!("[day {}, project {:?} {:?}]", c.since.0, c.project, c.project.and_then(|p| look.board.projects.get(p)).map(|p| p.state))).collect::<String>();
         // The board.
         if let Some(l) = look.board.works.get(id) {
             wrong((l.state, l.since, l.site, l.firm, l.town) != (state, w.since(), w.site, w.firm, w.town), "stands otherwise on the board", &|| format!("{:?} there and {state:?} here", l.state));
@@ -46,7 +47,7 @@ impl Works {
         match state {
             WorksState::Rising => wrong(!w.lines.is_empty(), "rising, and a plant of it stands", &since),
             WorksState::Running | WorksState::Slack => {
-                wrong(w.lines.is_empty(), "at work, and no plant stands there", &|| format!("{}, {}", since(), if w.small { "small" } else { "large" }));
+                wrong(w.lines.is_empty(), "at work, and no plant stands there", &|| format!("{}, {}, coming {}", since(), if w.small { "small" } else { "large" }, coming()));
                 wrong(!lit && !w.lines.is_empty(), "at work, and no fire burns there", &|| format!("{}, {}, cold for {} days", since(), if w.lode.is_some() { "a mine" } else { "no mine" }, w.lines.iter().filter_map(|l| l.cold_since()).max().map_or(0, |d| look.day - d)));
             }
             WorksState::Cold | WorksState::Derelict => wrong(lit, "cold, and a fire burns there", &since),
@@ -79,8 +80,11 @@ impl Works {
         // The ground.
         if let Some(s) = w.site {
             let site = look.land.sites.get(s);
-            wrong(site.is_none_or(|x| x.gone.is_some()), "its ground is no more", &since);
-            wrong(site.is_some_and(|x| x.gone.is_none() && x.holder != Party::Works(id)), "its ground is somebody else's", &|| format!("{}: {:?}", since(), site.map(|x| x.holder)));
+            // It sees tomorrow morning what was bought today.
+            wrong(site.is_none_or(|x| x.gone.is_some_and(|d| d < look.day)), "its ground is no more", &since);
+            // While its first plant rises the ground is the builders'.
+            let builders = site.is_some_and(|x| matches!(x.holder, Party::Project(p) if w.coming.iter().any(|c| c.project == Some(p))));
+            wrong(site.is_some_and(|x| x.gone.is_none() && x.holder != Party::Works(id)) && !builders, "its ground is somebody else's", &|| format!("{}: {:?}, coming {}", since(), site.map(|x| x.holder), coming()));
         }
         out
     }

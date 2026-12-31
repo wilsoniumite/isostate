@@ -406,10 +406,10 @@ impl Works {
         tray.call(Call::WorksClosed { works: id, firm, town: w.town, hands: hands as f32, why });
     }
 
-    /// No plant of it is lit any more, whatever put out the last one: a poor year, or ore that has gone deeper than the pit can follow. Then all of it closes that day, and is not said to be at work until somebody next thinks about it.
+    /// No plant of it is lit any more, whatever put out the last one: a poor year, or ore that has gone deeper than the pit can follow, or a last shop that has shut while the next one there is still being fitted out. Then all of it closes that day, and is not said to be at work until somebody next thinks about it.
     pub(crate) fn closes_with_its_last_fire(&mut self, id: WorksId, why: Option<Said>, look: &Look, tray: &mut Tray) {
         let w = &self.works[id];
-        if !matches!(w.stand.how, How::Running | How::Slack) || w.lines.is_empty() || !w.is_cold() { return; }
+        if !matches!(w.stand.how, How::Running | How::Slack) || !w.is_cold() { return; }
         let why = crate::mine::why_no_more(w, &self.dug, look).or(why).unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good)));
         self.close(id, why, look, tray);
     }
@@ -541,8 +541,15 @@ impl Works {
 
     /// Somebody has bought the walls to let rooms in them ([`Call::TakeWalls`]). Whoever else meant to buy them goes home with his coin. What stood in them is sold, its firm has back what was paid of what it had given up, and
     /// has no more to do with the ground under them: nobody pays rent for that but those who live there. Whoever built the works has lost it, and nothing is made there any more.
-    pub(crate) fn walls_taken(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
-        let Some(asked) = self.works.get(id).and_then(|w| w.asks()) else { return };
+    ///
+    /// Where a founder has bought it on the same day, or its own fire has been lit again, it is not for sale any more when that is heard. Then he has his coin back, and nobody builds flats in it.
+    pub(crate) fn walls_taken(&mut self, id: WorksId, (by, purse, coin): (Party, PurseId, Coin), look: &Look, tray: &mut Tray) {
+        let Some(w) = self.works.get(id) else { return };
+        let Some(asked) = w.asks() else {
+            if let Some(from) = self.firms[w.firm].purse { tray.book(Party::Firm(w.firm), 0, BookAct::Pay { from, to: purse, most: coin, why: Why::Moved }); }
+            self.too_late.push(by);
+            return;
+        };
         self.call_off(id, &Said::new("works.why.lived_in").with(Arg::Good(self.works[id].good)), look, tray);
         let w = &mut self.works[id];
         if !w.step(How::Homes, look.day) { return; }
@@ -651,5 +658,26 @@ impl Works {
                 weight: 0.3,
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What is gone stays gone, nobody lives in walls in which something is made, and nothing falls in that has not stood empty.
+    #[test]
+    fn only_what_is_in_the_table_may_follow() {
+        use WorksState::*;
+        const ALL: [WorksState; 7] = [Rising, Running, Slack, Cold, Derelict, Gone, Homes];
+        for s in ALL { assert!(may_follow(s, s)); }
+        let after = |was: WorksState| ALL.into_iter().filter(|s| *s != was && may_follow(was, *s)).collect::<Vec<_>>();
+        assert_eq!(after(Rising), [Running, Gone]);
+        assert_eq!(after(Running), [Slack, Cold, Gone]);
+        assert_eq!(after(Slack), [Running, Cold, Gone]);
+        assert_eq!(after(Cold), [Rising, Running, Derelict, Gone, Homes]);
+        assert_eq!(after(Derelict), [Rising, Running, Gone, Homes]);
+        assert_eq!(after(Homes), [Gone]);
+        assert_eq!(after(Gone), []);
     }
 }

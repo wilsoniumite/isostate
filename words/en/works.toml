@@ -45,6 +45,7 @@
 "works.why.could_not_pay" = "Payments missed, and more owed than everything was worth"
 "works.why.by_hand" = "Built by you"
 "works.why.by_hand_again" = "Reopened by you"
+"works.why.walls_are_sold" = "Somebody else bought the building on the same day"
 "works.why.ground_bought" = "Its land was bought for something else"
 "works.why.gone" = "The one it was being built for is gone"
 "works.why.machine_cheaper" = "One {0} costs {1}, and an hour of a {2} costs {3}"
