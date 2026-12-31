@@ -1486,21 +1486,21 @@ lasts_years = 12
 common = 1000
 wikipedia = "Hand tool"
 mark = "unchecked"
-source = "a tonne of hammers, saws, spades, axes and files, handles and all; some 400 of them, each worth most of a plain thing of the house"
+source = "a tonne of hammers, saws, spades, axes and files with steel edges, handles and all; some 400 of them, each worth most of a plain thing of the house. What is made in a lesser way counts as less than a tonne"
 
 [[recipe]]
 key = "tools.stone_and_wood"
-makes = { tools = 1 }
+makes = { tools = 0.25 }
 takes = { timber = 1.0, building_stone = 0.5 }
 hours = { tending = 2400 }
 craft = "carpenter"
 at_home = true
 mark = "chosen"
-source = "the first way of all, without which no wood is cut for the charcoal that makes the iron that makes the axe: stone axes, wooden spades, mallets, and three to a proper one"
+source = "the first way of all, without which no wood is cut for the charcoal that makes the iron that makes the axe: stone axes, wooden spades, mallets. A tonne of them counts as a quarter of one with steel edges, a guess: a mallet does nearly as well as a hammer and a spade shod with nothing is soon through, but a tree took 3.6 and in another trial 5.1 times as long with a stone axe as with a steel one (J. R. Mathieu and D. A. Meyer, Comparing Axe Heads of Stone, Bronze, and Steel, Journal of Field Archaeology 24, 1997, p. 335, as a search showed it on 31 December 2026; the page itself was not opened, nor S. Saraydar and I. Shimada, American Antiquity 36, 1971, whom it cites), and there is no saw or file of stone at all. That its user is slower as well is not told"
 
 [[recipe]]
 key = "tools.hearth"
-makes = { tools = 1 }
+makes = { tools = 0.6 }
 takes = { wrought_iron = 0.85, timber = 0.4 }
 hours = { tending = 1516 }
 craft = "smith"
@@ -1510,7 +1510,7 @@ fuels = ["charcoal", "coke", "coal"]
 at_home = true
 mark = "unchecked"
 marks = { hours = "read_before" }
-source = "from memory: 2 to 4 hours a tool at a hearth in the yard, edges hardened in charcoal. Hours: as in a smithy, 33 for a dozen axes of four pounds (US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, unit 256); the hearth is the same work without steel laid in"
+source = "from memory: 2 to 4 hours a tool at a hearth in the yard, edges hardened in charcoal. Hours: as in a smithy, 33 for a dozen axes of four pounds (US Commissioner of Labor, Thirteenth Annual Report, Hand and Machine Labor, 1898, unit 256); the hearth is the same work without steel laid in. Counted as three fifths of a smith's, a guess: a hammer or a fork of plain iron does as well, an axe or a chisel hardened only in its skin is blunt soon and ground away in half the time"
 
 [[recipe]]
 key = "tools.smith"
