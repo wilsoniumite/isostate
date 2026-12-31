@@ -451,9 +451,13 @@ pub(crate) fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut To
 /// What the carts bring counts as well, for it is brought next year too: a town that has always lived on the corn of its neighbours lacks none.
 /// As long as that was left out, every farmer round such a town held tea for five times as dear as it was, and a kept tonne of groundnuts
 /// for two and a half times what it fetched, with people hungry beside full barns.
+///
+/// And of what nobody uses all of them together sell no more than one of them might.
 fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32]) {
     let lay = rows.lay;
     let mut bears = vec![0.0f64; lay.goods.len()];
+    // On how many farms each of them grows.
+    let mut grown_by = vec![0u32; lay.goods.len()];
     let live = look.given(&YOUNG_LIVE);
     let (rules, again) = (SoilRules::of(look.givens), look.given(&SAME_AGAIN));
     for i in list.iter().map(|i| *i as usize) {
@@ -465,7 +469,10 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         // thought that it would fetch what it cost him.
         for (c, ha, less) in sown.chain(stands) {
             let tonnes = soil::bears(&rules, lay, i, works, &rows.soils[i], c as usize, tf.yields[c as usize] as f64).tonnes * less * ha;
-            for (k, n) in lay.crops[c as usize].leaves(tonnes, ha) { bears[k as usize] += n; }
+            for (k, n) in lay.crops[c as usize].leaves(tonnes, ha) {
+                bears[k as usize] += n;
+                grown_by[k as usize] += u32::from(n > 0.0);
+            }
         }
         for b in rows.lives[i].herds.iter().filter(|b| b.kind != NONE) {
             let herd = &lay.herds[b.kind as usize];
@@ -505,7 +512,11 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let lies = &tf.lies[k];
         let over = if lies.every > 0.0 && lies.weeks.is_finite() { (lies.weeks - lies.until).max(0.0) * 7.0 / DAYS as f64 * goes } else { 0.0 };
         let own = bears + over;
-        let share = if !(goes > 0.0 && bears > 0.0) {
+        let share = if goes <= 0.0 && grown_by[k] > 0 {
+            // Nobody here has ever used any of it or asked for it. It may find one buyer, and not one for each farm that grows it: as long as each took it that he would sell all of his at the
+            // full price, four thousand settlers without a loom had more mulberries than maize, and starved.
+            1.0 / grown_by[k] as f64
+        } else if !(goes > 0.0 && bears > 0.0) {
             1.0
         } else if own >= goes {
             goes / own
