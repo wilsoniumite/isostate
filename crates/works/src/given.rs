@@ -267,7 +267,6 @@ base::givens! { pub GIVENS:
 
     // ---------------------------------------------------------------- papers
     /// Hours of a lawyer or an accountant that a firm wants in a year for each works with ground of
-    /// its own, and for each partner among its owners.
+    /// its own. Those for each partner are what a part costs whoever has it (`cost::given::PART_PAPERS`).
     PAPERS_A_WORKS = 12.0, "hours a year", Chosen, "a guess: a lease, the hirings and the yearly account";
-    PAPERS_AN_OWNER = 2.0, "hours a year", Chosen, "a guess: his part has to be written out and proved";
 }

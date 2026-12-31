@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::own_deal;
 use crate::given::*;
 use crate::market_day::{owed, unpaid};
-use crate::memory::{Sells, Workplace};
+use crate::memory::{Firm, Sells, Workplace};
 use base::*;
 use board::{LivesOn, Look, Tray, WorksState};
 use books::{After, BookAct, Terms, Why};
@@ -14,6 +14,18 @@ use market::Habit;
 
 /// Leases, partnerships, yearly accounts.
 const LAW: &str = "law_accounts";
+
+/// How many have a part in a firm. A group of people is some hundreds of homes, and stands in the books as one owner: those of them have a part who
+/// put in for such things at all ([`board::GroupNow::partners`]), or as many of them as make up what the group has in the firm, each with the part that
+/// one of them puts into a usual thing.
+fn homes_with_a_part(look: &Look, f: &Firm) -> f64 {
+    let whole: u32 = f.owners.iter().map(|o| o.1).sum();
+    let homes = |g: &board::GroupLine, parts: u32| {
+        let each = g.stakes as f64 * cost::parts::HALF_JOINS / (g.partners as f64).max(1.0);
+        (f.worth.max(0.0) * parts as f64 / f64::from(whole.max(1)) / each.max(1e-9)).min(g.partners as f64)
+    };
+    f.owners.iter().map(|&(who, parts)| if let Party::Group(g) = who { look.board.groups.get(g).map_or(1.0, |g| homes(g, parts)).max(1.0) } else { 1.0 }).sum()
+}
 
 impl Works {
     /// Firms have their papers written: so many hours for each works and each partner, bought in the
@@ -27,7 +39,7 @@ impl Works {
             let large = f.works.iter().filter(|w| self.works.get(**w).is_some_and(|w| w.has_ground() && w.stands())).count();
             let Some(purse) = f.purse.filter(|_| large > 0) else { continue };
             let Some(store) = look.books.store_at(Party::Firm(id), f.home) else { continue };
-            let week = (large as f64 * look.given(&PAPERS_A_WORKS) + f.owners.len() as f64 * look.given(&PAPERS_AN_OWNER)) / rate::WEEKS_IN_YEAR;
+            let week = (large as f64 * look.given(&PAPERS_A_WORKS) + homes_with_a_part(look, f) * cost::parts::papers_a_part(look, f.home)) / rate::WEEKS_IN_YEAR;
             // An hour of somebody who knows the law is worth no less than an overseer's.
             let line = &look.board.wares[(f.home, ware)];
             let worth = line.price.or(line.slow).unwrap_or_else(|| Price::from_f64(cost::wage(look, f.home, manager)));
