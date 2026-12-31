@@ -341,17 +341,30 @@ fn forbidden_trade(c: &Ctx, town: TownId, good: GoodId) -> bool {
 }
 
 /// Has the player closed it, and does it still lie idle? Nobody else opens it again
-/// (`TREATIES.md`, 43).
+/// (`TREATIES.md`, 43). What he has opened again since ([`one`]) and is idle now went cold by itself, and is for sale like any other.
 fn is_shut(c: &Ctx, thing: Thing) -> bool {
-    let closed = |thing: Thing| last_said(c, |e| if let EditWhat::Close { thing: t } = e { (*t == thing).then_some(true) } else { None });
     match thing {
         Thing::Works(id) => c.board().works.get(id).is_some_and(|w| {
-            matches!(w.state, WorksState::Cold | WorksState::Derelict) && (closed(thing) || closed(Thing::Firm(w.firm)) || w.site.is_some_and(|s| closed(Thing::Site(s))))
+            let closes = |t: Thing| t == thing || t == Thing::Firm(w.firm) || w.site.is_some_and(|s| t == Thing::Site(s));
+            let is_here = |at: Spot| match w.site { Some(s) => c.sight.land.sites.get(s).is_some_and(|s| s.edge.holds(at)), None => middle_of(c, w.town) == Some(at) };
+            matches!(w.state, WorksState::Cold | WorksState::Derelict) && last_said(c, |e| match e {
+                EditWhat::Close { thing } if closes(*thing) => Some(true),
+                EditWhat::FoundWorks { at, recipe, .. } if is_here(*at) && w.makes.iter().any(|m| m.recipe == *recipe) => Some(false),
+                _ => None,
+            })
         }),
-        Thing::Link(id) => c.sight.ways.links.get(id).is_some_and(|l| l.closed.is_some() && l.became.is_none()) && closed(thing),
+        Thing::Link(id) => c.sight.ways.links.get(id).is_some_and(|l| {
+            l.closed.is_some() && l.became.is_none() && last_said(c, |e| match e {
+                EditWhat::Close { thing: t } if *t == thing => Some(true),
+                EditWhat::Way { kind, from, to, .. } if *kind == l.kind && l.line.0.first() == Some(from) && l.line.0.last() == Some(to) => Some(false),
+                _ => None,
+            })
+        }),
         _ => false,
     }
 }
+
+fn middle_of(c: &Ctx, town: TownId) -> Option<Spot> { c.board().towns.get(town).map(|t| t.middle) }
 
 /// What is in the purse that is meant.
 fn purse_of(c: &Ctx, t: Thing, whom: u8) -> f64 {
@@ -404,11 +417,12 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
             EditWhat::FoundTown { at: c.board().villages.get(id)?.at, people: 0 }
         }
         "close" => EditWhat::Close { thing: t.thing },
-        // What is put again where it lay is the same thing, opened.
+        // What is put again where it lay is the same thing, opened. A row of small works has no ground of its own and lies in the middle of its town.
         "open" => match t.thing {
             Thing::Works(id) => {
                 let w = c.board().works.get(id)?;
-                EditWhat::FoundWorks { at: c.sight.land.sites.get(w.site?)?.edge.middle(), recipe: w.makes.first()?.recipe, size: 1.0 }
+                let at = match w.site { Some(s) => c.sight.land.sites.get(s)?.edge.middle(), None => middle_of(c, w.town)? };
+                EditWhat::FoundWorks { at, recipe: w.makes.first()?.recipe, size: 1.0 }
             }
             Thing::Link(id) => {
                 let l = c.sight.ways.links.get(id)?;

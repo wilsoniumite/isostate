@@ -1142,6 +1142,17 @@ fn masters() -> Result<String, String> {
     let home = world.board().paid.iter().filter(|p| p.why == world::books::Why::OwnShop).map(|p| p.coin.to_f64()).sum::<f64>();
     if home <= 0.0 { return Err("no master took anything home".to_string()); }
     if last[2] <= 0.0 || last[1] < 0.5 * last[0] { return Err(format!("after {DAYS} days somebody sits in {:.0} of {:.0} small shops, for {:.0} hours a day", last[1], last[0], last[2])); }
+    // Closed by hand they open again by hand, and those very ones: they have no ground by which they could be found, only their town.
+    let (row, at, recipe) = {
+        let runs = |w: &board::WorksLine| w.site.is_none() && w.how_many > 0 && w.state == board::WorksState::Running;
+        let (id, w) = world.board().works.iter().find(|(_, w)| runs(w)).ok_or("no row of small shops is at work")?;
+        (id, world.board().towns[w.town].middle, w.makes.first().ok_or("a row of small shops makes nothing")?.recipe)
+    };
+    let mut by_hand = |what: EditWhat| world.day(&[Edit { day: world.today() + 1, what, off: false }]).map(|_| world.board().works[row].state).map_err(|why| why_stopped(&why, &setup, world.board()));
+    let shut = by_hand(EditWhat::Close { thing: board::Thing::Works(row) })?;
+    if shut != board::WorksState::Cold { return Err(format!("a row of small shops that was closed by hand is {shut:?}")); }
+    let open = by_hand(EditWhat::FoundWorks { at, recipe, size: 1.0 })?;
+    if open == board::WorksState::Cold { return Err("a row of small shops that was opened again by hand stays cold".to_string()); }
     Ok(format!("{:.0} shops on the first morning and {:.0} after {DAYS} days; masters give them {:.0} hours a day beside {:.0} of hired hands, {:.0} heads live with them, and {home:.0} pounds went home in a month", first[0], last[0], last[2], last[3], last[4]))
 }
 
