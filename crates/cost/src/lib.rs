@@ -459,8 +459,8 @@ pub struct Bill {
     pub upkeep: ByYear<f64>,
     /// What of that is for whoever minds it. The owner of a public house hires those himself, and the menders ask for the rest.
     pub minding: ByYear<f64>,
-    /// Which material each part is made of, for the picture and the card.
-    pub made_of: Vec<(String, Option<MaterialId>)>,
+    /// In which of its ways each part is made, for the menders, the picture and the card.
+    pub made_of: Vec<(String, facts::Made)>,
     /// What some parts would rather have been made of: good, how much, and the pounds for
     /// one at which it would be as cheap to own as what is there. Nobody has it for sale, so
     /// nothing was planned with it, and it is not among the goods. Whoever builds asks for it at

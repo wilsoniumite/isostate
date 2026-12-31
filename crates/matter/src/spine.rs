@@ -36,9 +36,14 @@ pub(crate) fn told_out<T: Clone>(
     without: impl Fn(&T, &str) -> Option<T>,
 ) -> Vec<(T, String)> {
     let mut all = vec![(entry.clone(), String::new())];
-    for key in instead(entry).keys() {
+    let mut left: Vec<&String> = instead(entry).keys().collect();
+    // A thing that only stands in for another has its turn after that one.
+    while let Some((n, spared)) = left.iter().enumerate().find_map(|(n, key)| {
         let spared: Vec<(T, String)> =
             all.iter().filter_map(|(one, name)| Some((without(one, key)?, format!("{name}+without_{key}")))).collect();
+        (!spared.is_empty()).then_some((n, spared))
+    }) {
+        left.remove(n);
         all.extend(spared);
     }
     all

@@ -349,6 +349,18 @@ pub struct PartWay {
     pub knows: Vec<IdeaId>,
 }
 
+/// Which of the ways of a part something was built by, and the material that shows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Made {
+    pub way: u16,
+    pub material: Option<MaterialId>,
+}
+
+impl BuildPart {
+    /// The way that a bill was reckoned with. Of a part that nobody can say anything about, the first.
+    pub fn made(&self, by: Option<Made>) -> Option<&PartWay> { by.and_then(|m| self.ways.get(m.way as usize)).or_else(|| self.ways.first()) }
+}
+
 impl Grows {
     /// How much of a part a build of this size needs, beside size 1.
     pub fn at(self, size: f64) -> f64 {

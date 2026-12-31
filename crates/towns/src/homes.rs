@@ -215,7 +215,7 @@ pub(crate) fn known(look: &Look, town: TownId, sky: &Sky, comfort: Comfort) -> V
         if !b.knows.iter().all(|i| knows(look, town, *i)) { continue; }
         let Some(bill) = cost::build(look, town, id, 1.0) else { continue };
         if bill.coin <= 0.0 { continue; }
-        let wall = bill.made_of.iter().find_map(|m| m.1);
+        let wall = bill.made_of.iter().find_map(|m| m.1.material);
         at_heights(&mut out, look.facts, id, b, bill.coin, bill.upkeep.0, wall, &sought, sky, comfort, true, look.givens);
     }
     out
