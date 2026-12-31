@@ -42,6 +42,7 @@ impl Building {
             Call::Failed { who, to, .. } => self.somebody_failed(look, tray, *who, *to),
             Call::TownGone { town, into } => self.town_gone(look, tray, *town, *into),
             Call::Split { tract, into } => {
+                // `fields` waits for it there too (`ground.rs`, `split`).
                 let Some(largest) = into.iter().copied().max_by_key(|t| look.land.tracts.get(*t).map_or(0, |t| t.area_m2)) else { return };
                 // Which piece of ground it is wakes nobody.
                 for p in &mut self.live {
@@ -258,6 +259,11 @@ impl Building {
                     p.town = t;
                     p.stages.elsewhere();
                     p.plan.town = t;
+                    // A landing or a barn for the farms here is for those that go on in their place, who count on it from today.
+                    if p.plan.for_whom == Party::Farms(town) {
+                        p.plan.for_whom = Party::Farms(t);
+                        if let Some(purse) = prices::purse_of(look.books, Party::Farms(t), t) { p.plan.purse = purse; }
+                    }
                     tray.book(p.party(), tag::OTHER, BookAct::Rehome { owner: p.party(), home: t });
                 }
                 _ => p.over = Some(Over::GivenUp(Said::new("building.why.no_town"))),
