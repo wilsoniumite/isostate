@@ -244,6 +244,7 @@ impl Towns {
                 d
             })
             .collect();
+        let mut asks = Vec::new();
         for (id, d) in ids.iter().copied().zip(days) {
             tray.join(d.tray);
             if let Some(l) = d.letting { self.enter_letting(look, id, l, tray); }
@@ -251,8 +252,11 @@ impl Towns {
                 self.enter_round(look, id, r, tray);
                 self.overtakes(look, id, tray);
             }
-            if d.asks_itself && self.towns[id].stands() { self.stays(look, today, id, tray); }
+            if d.asks_itself { asks.push(id); }
         }
+        // Only when all that was reckoned by this morning's lists is entered: a market that ends hands on its streets with their leases, and whoever gets them may have
+        // let rooms today.
+        for id in asks { if self.towns[id].stands() { self.stays(look, today, id, tray); } }
     }
 
     fn streets_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
