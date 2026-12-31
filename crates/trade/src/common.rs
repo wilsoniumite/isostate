@@ -248,7 +248,7 @@ impl Common {
         // So long as somebody may still hear of it, and a month beyond that.
         let old = look.day - (look.board.oldest_news().ceil() as i32 + MONTH);
         self.loads.retain(|l| l.comes > old);
-        self.seasons.day(look);
+        self.seasons.day(look, self.begun);
         crate::thieves::look_for_hungry(look, self);
         if self.seeks_owners {
             self.owners = owners(look);
