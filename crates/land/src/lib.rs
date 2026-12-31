@@ -662,8 +662,11 @@ impl Tract {
     pub fn m2_of(&self, what: Use) -> i64 { self.held.iter().filter(|h| h.what == what).map(|h| h.m2).sum() }
     /// How much of it is farmed: ploughed, mown, grazed, planted with fruit.
     pub fn farmed_m2(&self) -> i64 { self.held.iter().filter(|h| matches!(h.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard | Use::Common)).map(|h| h.m2).sum() }
-    /// Sea or lake through and through.
-    pub fn is_water(&self) -> bool { self.held.iter().all(|h| h.what == Use::Water) }
+    /// Sea or lake, whatever quay, yard or road has taken a corner of it. A dry piece never has so much water in it, however wide the river
+    /// that runs past.
+    pub fn is_water(&self) -> bool { self.m2_of(Use::Water) > Tract::most_river(self.area_m2) }
+    /// As much of a dry piece as a river on its border can have.
+    pub(crate) fn most_river(area_m2: i64) -> i64 { area_m2 * 9 / 10 }
 }
 
 /// Something done to the ground.

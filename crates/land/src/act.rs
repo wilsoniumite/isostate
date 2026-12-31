@@ -758,6 +758,28 @@ mod tests {
         assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 1 }, Day(1)).is_err());
     }
 
+    /// Two shores with a narrow sea between them. A quay on one of them does not make the sea a land over which one walks to the other.
+    #[test]
+    fn a_quay_joins_no_two_shores() {
+        let mut land = Land::default();
+        let tract = |n: u32, what: Use, beside: &[u32]| {
+            let edge = Ring::rectangle(Spot::from_m(4000.0 * n as f64, 0.0), 4000.0, 4000.0, 0.0);
+            let beside = beside.iter().map(|b| crate::Beside { tract: TractId(*b), border_m: 4000.0, over: None }).collect();
+            let held = vec![Holding { what, m2: 16_000_000, holder: Party::Nobody, since: Day(0) }];
+            Tract {
+                key: Key(n as u64), edge, area_m2: 16_000_000, middle: Spot::default(), beside, rock: RockId(0), soil: 0.0, slope: 0.0, height_m: 0.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12],
+                river: None, by_sea: true, old_land: 0, held, homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+            }
+        };
+        for (n, what, beside) in [(0, Use::Wild, &[1][..]), (1, Use::Water, &[0, 2]), (2, Use::Wild, &[1])] { land.tracts.add(tract(n, what, beside)); }
+        let apart = vec![Some(TractId(0)), None, Some(TractId(2))];
+        assert_eq!(land.lands(), apart);
+        let n = make_room(&mut land.tracts[TractId(1)], 20_000, Party::Nobody);
+        give(&mut land, TractId(1), Use::Site, Party::State, n, Day(1));
+        assert_eq!(land.tracts[TractId(1)].m2_of(Use::Site), 20_000);
+        assert_eq!(land.lands(), apart);
+    }
+
     /// Of a bed that reaches over the border the part outside was not dug by anybody.
     #[test]
     fn a_bed_across_the_border_is_untouched() {

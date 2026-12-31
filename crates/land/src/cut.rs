@@ -228,7 +228,7 @@ impl Maker<'_> {
         let under_water = water_of(s, list[0] as usize) > 0;
         // Half the river's width lies on each side of the line between two banks.
         let river_m2: f64 = sides.iter().filter_map(|x| x.1.map(|r| x.2 * self.reaches[r].wide_m as f64 / 2.0)).sum();
-        let water = if under_water { area_m2 } else { (river_m2.round() as i64).clamp(0, area_m2 * 9 / 10) };
+        let water = if under_water { area_m2 } else { (river_m2.round() as i64).clamp(0, Tract::most_river(area_m2)) };
         let mut held = Vec::with_capacity(2);
         for (what, m2) in [(Use::Wild, area_m2 - water), (Use::Water, water)] {
             if m2 > 0 { held.push(Holding { what, m2, holder: Party::Nobody, since: LONG_AGO }); }
