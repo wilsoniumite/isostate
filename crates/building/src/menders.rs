@@ -247,8 +247,8 @@ impl Menders {
     pub fn offer(&mut self, look: &Look, tray: &mut Tray, a: Asked) {
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
         let Some(from) = prices::purse_of(look.books, a.owner, self.town) else { return };
-        // Whatever still waits of an older order for the same thing is counted in this one. What he gave for it is his.
-        if a.all && let Some(i) = self.orders.of(a.what, a.owner) {
+        // Whatever still waits of older orders for the same thing is counted in this one: that of a family that has moved in with him since too. What was given for them is his.
+        while a.all && let Some(i) = self.orders.of(a.what, a.owner) {
             let old = self.orders.take_out(i);
             self.a_year = (self.a_year - old.costs * (1.0 - old.done / old.whole.max(1e-9))).max(0.0);
             self.gives_back(&old, purse, tray);
