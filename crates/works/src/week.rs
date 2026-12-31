@@ -321,7 +321,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
                 w.lacks = Some(*good);
             }
         } else if shelf.owed > shelf.need * look.given(&PUT_OFF) {
-            runs *= look.given(&BLUNT);
+            runs *= cost::blunt(look, *good);
             w.lacks = Some(*good);
         }
     }

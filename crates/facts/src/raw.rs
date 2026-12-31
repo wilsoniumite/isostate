@@ -1166,6 +1166,8 @@ pub struct Trade {
     pub at_home: bool,
     /// Killed at it in a year, of a thousand who do nothing else. Left out: as many as in most work.
     pub killed: Option<f64>,
+    /// Grams of hand tools ([`crate::load::KIT`]) that its hands use up in an hour of its work.
+    pub kit_g_h: f64,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,

@@ -450,7 +450,7 @@ pub fn one_of_each(look: &Look, town: TownId, ways: &mut Vec<(RecipeId, BuildId)
     if !ways.iter().any(|w| facts.recipes[w.0].name.contains("+without_")) { return; }
     let feeds = |id: RecipeId| -> f64 {
         let r = &facts.recipes[id];
-        let goods: f64 = r.takes.iter().chain(&r.wears).map(|(g, n)| cost::to_have(look, town, *g).map_or(f64::INFINITY, |p| p * n)).sum();
+        let goods: f64 = r.takes.iter().chain(&r.wears).map(|(g, n)| cost::to_have(look, town, *g).map_or(if facts.is_kit(*g) { 0.0 } else { f64::INFINITY }, |p| p * n)).sum();
         goods + r.hours.iter().map(|h| h.hours * cost::wage(look, town, h.trade)).sum::<f64>()
     };
     let mut best: std::collections::BTreeMap<String, (f64, RecipeId)> = std::collections::BTreeMap::new();

@@ -364,6 +364,8 @@ base::givens! { pub GIVENS:
     /// much slower everything goes after that.
     PUT_OFF = 26.0, "weeks", Chosen, "a guess";
     BLUNT = 0.5, "share", Chosen, "a guess: blunt saws, and a machine that is out of order every other day";
+    /// The same where what was put off is what people have in their hands. A spade is borrowed, mended and shared, and does not stand still for a day.
+    MAKES_DO = 0.9, "share", Chosen, "a guess: an edge that is dull and hardened only in its skin does eight or nine tenths of a good one's work in an hour (the tools of a hearth without steel, facts/goods/machine.toml)";
     /// How far from a town, or from the fields, the valley of a lake may lie.
     LAKE_WITHIN_M = 20_000.0, "m", Unchecked, "from memory: Manchester's Longdendale, 1848, lies fifteen to thirty kilometres out";
     /// How much longer a line is than the straight way.

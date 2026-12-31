@@ -976,7 +976,7 @@ impl Carrier {
             let gives = from_the_butcher(common, &takes);
             // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`).
             let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
-            self.worn_on[k] = if c.burns.iter().any(late) { look.given(&cost::BLUNT) as f32 } else { 1.0 };
+            self.worn_on[k] = c.burns.iter().filter(|b| late(b)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
             if !takes.is_empty() {
                 out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual });
             }

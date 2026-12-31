@@ -72,7 +72,7 @@ impl Yard {
             let a_week = self.takes.iter().find(|t| t.0 == *g).map_or(0.0, |t| t.1 * self.runs * 7.0);
             a_week > 0.0 && *owed > a_week * look.given(&cost::PUT_OFF) as f32
         };
-        if self.owed.iter().any(late) { look.given(&cost::BLUNT) as f32 } else { 1.0 }
+        self.owed.iter().filter(|o| late(o)).map(|o| cost::blunt(look, o.0) as f32).fold(1.0, f32::min)
     }
 }
 

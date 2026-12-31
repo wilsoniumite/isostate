@@ -320,6 +320,10 @@ fn recipe(
         hands.crank(&mut hours, power_kwh);
         power_kwh = 0.0;
     }
+    // Whoever works at it has something in his hands, and uses it up by the hour (*What hands use up*, `TREATIES.md`).
+    let mut wears = keys.goods(&d.wears);
+    let kit = hands.kit(&d.hours, d.craft.as_deref(), d.digs.is_some());
+    if let Some(good) = keys.goods.get(load::KIT).copied().filter(|g| !d.kit_told && kit > 0.0 && !wears.iter().any(|w| w.0 == *g)) { wears.push((good, kit)); }
     Some(Recipe {
         key: key_of(&d.key),
         name: d.key.clone(),
@@ -336,7 +340,7 @@ fn recipe(
         plant,
         runs_a_year: d.runs_a_year,
         campaign_months: d.campaign_months,
-        wears: keys.goods(&d.wears),
+        wears,
         water_m3: d.water_m3,
         days: d.days,
         knows: keys.idea_list(&d.knows),
@@ -526,6 +530,7 @@ fn trade(t: &raw::Trade) -> Trade {
         strength: t.strength,
         at_home: t.at_home,
         killed: t.killed,
+        kit_t_h: t.kit_g_h * 1e-6,
     }
 }
 

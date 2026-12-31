@@ -4,7 +4,7 @@
 //! How patient people are, how long they work in a year, the first wage, what the wrong hand is good for, how far a mine works round
 //! its shaft and the share of whoever holds the ground above it are said once for everybody, in `cost`.
 
-pub use cost::{BLUNT, FIRST_WAGE, MINE_REACH, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
+pub use cost::{FIRST_WAGE, MINE_REACH, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
 pub use cost::given::{BENDS, HORIZON, OTHERS_BEND};
 

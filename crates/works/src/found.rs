@@ -565,7 +565,7 @@ pub fn lacks(look: &Look, town: TownId, recipe: RecipeId, build: BuildId) -> Str
     let facts = look.facts;
     let r = &facts.recipes[recipe];
     let name = |g: GoodId| facts.goods[g].name.clone();
-    let run: Vec<String> = r.takes.iter().chain(&r.wears).map(|x| x.0).filter(|g| cost::to_have(look, town, *g).is_none()).map(name).collect();
+    let run: Vec<String> = facts.begins_with(r).map(|x| x.0).filter(|g| cost::to_have(look, town, *g).is_none()).map(name).collect();
     let mut plant: Vec<String> = facts.builds[build]
         .parts
         .iter()

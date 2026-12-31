@@ -42,6 +42,10 @@ What a recipe only wears out and that lasts for years is an outfit: whoever foun
 before the first run. If a machine needs some of them for each plant, say in `wears` what a run uses
 up and with the good how many years it lasts (`lasts_years`); the number of machines follows.
 
+**Leave hand tools out.** Whoever works uses up so many grams of `tools` in an hour, and `kit_g_h` in
+`people/trades.toml` says how many for each trade; `matter` fills that in. Name `tools` under `wears` only where a
+recipe takes clearly more or less than its hours say, and write `tools = 0` where bare hands do.
+
 ## A second way to the same good
 
 A good is one number, its amount. Two ways to it compete by what they cost and by nothing else: nobody who

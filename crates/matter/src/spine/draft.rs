@@ -23,6 +23,8 @@ pub(crate) struct Draft {
     pub makes: raw::Bill,
     pub takes: raw::Bill,
     pub wears: raw::Bill,
+    /// Whoever wrote it said himself what it takes of hand tools, and be it nought: then nobody works that out by its hours.
+    pub kit_told: bool,
     pub hours: Crew,
     /// Who makes what it asks for by property.
     pub craft: Option<String>,
@@ -90,6 +92,7 @@ impl Draft {
             makes: some(&r.makes),
             takes,
             wears: some(&r.wears),
+            kit_told: r.wears.contains_key(load::KIT),
             hours: hands.hours(&r.hours, &r.moves, r.craft.as_deref()),
             craft: r.craft.clone(),
             heat_mj: r.heat_mj,

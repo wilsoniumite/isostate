@@ -79,12 +79,12 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, days_to_keep, feed, pullers, scraps};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
-pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LOSES_SAFE, LOSES_VENTURE, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LOSES_SAFE, LOSES_VENTURE, MAKES_DO, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use kept::{a_room, if_kept, lies, room_comes_for, wastes};
 pub use line::{Prices, bridge_for, may_force, slopes};
 pub use power::{Engine, Turner};
 pub use sending::{Sends, sends_for};
-pub use run::{fleeting, helps, is_dam, needed};
+pub use run::{blunt, fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
 pub use town::ONE_MARKET;
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
@@ -196,6 +196,11 @@ pub fn wages<R>(look: &Look, town: TownId, asks: impl FnOnce(&dyn Fn(TradeId) ->
 /// Hours of hands in a town that so much of something would stand in for which only helps by the hour ([`helps`]), less those
 /// who mind it: what whoever gets none of it does himself.
 pub fn stands_in_for(look: &Look, town: TownId, good: GoodId, much: f64) -> f64 { with(look, town, |t| run::stands_in_for(t, good, much)) }
+
+/// Pounds for the hand tools that so many hours of work use up in a town, where no recipe has them already.
+pub fn kit(look: &Look, town: TownId, hours: &[(TradeId, f64)]) -> f64 {
+    look.facts.kit_worn(hours).map_or(0.0, |(good, worn)| worn * to_have(look, town, good).unwrap_or(0.0))
+}
 
 /// Pounds that an hour in a seat is worth to somebody who earns so much in an hour, and how many
 /// times as much one on foot. There is one answer, for whoever sells a seat, lays a line or lets a
@@ -449,7 +454,8 @@ pub struct Bill {
     /// list of what has to lie in the yard takes these off it and pays the hire.
     pub hired: Vec<Hired>,
     pub hours: Vec<(TradeId, f64)>,
-    /// Pounds for all of it, goods and hours included. The parts add up to it. Interest on
+    /// Pounds for all of it, goods and hours included, and what those hours use up of spades and trowels, which follows from them
+    /// ([`facts::Catalogue::kit_worn`]) and stands on no line. The parts add up to it. Interest on
     /// the owner's money while it is being built is not in it: how long to wait is for
     /// [`Hope`] to say.
     pub coin: f64,

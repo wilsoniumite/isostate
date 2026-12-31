@@ -127,7 +127,7 @@ impl<'a> Years<'a> {
             let mut more = false;
             for r in &recipes {
                 if r.makes.iter().all(|m| had[m.0.index()]) { continue; }
-                let there = r.takes.iter().chain(&r.wears).all(|t| had[t.0.index()]) && (r.heat_mj <= 0.0 || r.fuels.is_empty() || r.fuels.iter().any(|f| had[f.index()])) && (r.electric_kwh <= 0.0 || current.is_none_or(|g| had[g.index()]));
+                let there = facts.begins_with(r).all(|t| had[t.0.index()]) && (r.heat_mj <= 0.0 || r.fuels.is_empty() || r.fuels.iter().any(|f| had[f.index()])) && (r.electric_kwh <= 0.0 || current.is_none_or(|g| had[g.index()]));
                 if !there { continue; }
                 for m in &r.makes { more |= !std::mem::replace(&mut had[m.0.index()], true); }
             }

@@ -235,7 +235,7 @@ pub(super) fn can_be_made(all: &Catalogue, ores: &Table<OreId, bool>, grows: imp
         waiting.retain(|id| {
             let r = &all.recipes[*id];
             let dug = r.digs.is_none_or(|ore| ores.get(ore).copied().unwrap_or(false));
-            let fed = r.takes.iter().chain(&r.wears).all(|(g, _)| can[*g]);
+            let fed = all.begins_with(r).all(|(g, _)| can[*g]);
             let housed = r.plant.is_none_or(|b| raised.get(b).copied().unwrap_or(false));
             let hot = r.heat_mj <= 0.0 || r.fuels.iter().any(|g| can[*g]);
             let wired = r.electric_kwh <= 0.0 || current.iter().any(|g| can[*g]);

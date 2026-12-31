@@ -492,7 +492,7 @@ fn order(all: &Catalogue) -> Vec<RecipeId> {
         }
         let can = |id: &RecipeId| {
             let r = &all.recipes[*id];
-            r.takes.iter().chain(&r.wears).all(|g| had[g.0.index()])
+            all.begins_with(r).all(|g| had[g.0.index()])
                 && (r.heat_mj <= 0.0 || r.fuels.iter().any(|g| had[g.index()]))
                 && r.plant.is_none_or(|b| stands[b.index()])
         };

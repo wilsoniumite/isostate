@@ -13,7 +13,8 @@
 #             taken for hands. Those hands had lathes already, so work without them is put at
 #             half as much again to twice as much. All of it may be wrong by a half.
 # * takes     weigh a little more than what is made; the rest is chips and scrap.
-# * wears     is mostly hand tools: about 5 grams for an hour of fitting.
+# * wears     is mostly hand tools: about 5 grams for an hour of fitting. Where a recipe names none, the hours
+#             of its trades say how much (`kit_g_h` in people/trades.toml); `tools = 0` says that bare hands do.
 # * turns     what an engine gives at its shaft and asks for that. Whoever needs power, a mill or
 #             a mine that raises its coal, takes whatever gives it cheapest there. One more kind
 #             of engine is one more good with a line like this.
@@ -1494,6 +1495,7 @@ source = "a tonne of hammers, saws, spades, axes and files with steel edges, han
 key = "tools.stone_and_wood"
 makes = { tools = 0.25 }
 takes = { timber = 1.0, building_stone = 0.5 }
+wears = { tools = 0 }
 hours = { tending = 2400 }
 craft = "carpenter"
 at_home = true

@@ -538,7 +538,7 @@ impl<'t> Town<'t> {
         // that go into each other.
         for _ in 0..2 {
             for r in can.iter().map(|id| &facts.recipes[*id]) {
-                if !r.takes.iter().chain(&r.wears).all(|(g, _)| soon[g.index()]) { continue; }
+                if !facts.begins_with(r).all(|(g, _)| soon[g.index()]) { continue; }
                 // What falls off beside it comes in crumbs, unless nothing else gives it.
                 for (n, m) in r.makes.iter().enumerate() { if n == 0 || !packed.sought[m.0.index()] { soon[m.0.index()] = true; } }
             }
@@ -558,6 +558,12 @@ impl<'t> Town<'t> {
     /// whoever builds.
     pub fn hired(&self, kind: u32) -> f64 {
         self.sheet.hired.get(kind as usize, || (hired(&self.reckon(self.waiting), kind), 0.0)).0
+    }
+
+    /// Pounds for the hand tools that an hour of a trade uses up. Nothing where nobody has any to sell: then people make do.
+    pub fn kit(&self, trade: TradeId) -> f64 {
+        let facts = self.facts();
+        facts.find.kit.map(|kit| self.had(kit)).filter(|had| had.can()).map_or(0.0, |had| facts.trades[trade].kit_t_h * had.each)
     }
 
     /// What turns wheels here for somebody without a river who keeps them turning.
