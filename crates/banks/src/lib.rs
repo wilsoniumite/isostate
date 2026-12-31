@@ -62,7 +62,7 @@ use facts::{LoanKind, Ware};
 use memory::{Bank, Hurt, Waiting};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// All that this part remembers. Its insides are its own.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -79,18 +79,13 @@ impl Banks {
     /// for on the tray like everything else.
     pub fn open(look: &Look, opening: &Opening, tray: &mut Tray) -> Self { Self::open_all(look, opening, tray) }
 
-    /// Borrowers who paid this morning all that was due, after they had been given time.
+    /// Borrowers who paid this morning all that was due, after they had been given time: whether a house lent to them itself or minds what a
+    /// neighbour did. Those who were given time are few, so they are looked for among those who paid.
     fn kept(&mut self, look: &Look, done: &Done) {
-        for k in done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due) {
-            let deal = look.books.deal(k.deal);
-            if !matches!(deal.terms, books::Terms::Loan { .. }) { continue; }
-            let shown = |b: &mut Bank| if let Some(note) = b.loans.get_mut(&k.deal).filter(|n| n.key == deal.key) { note.waits = false; };
-            match deal.to {
-                Party::Bank(lender) => if let Some(b) = self.banks.get_mut(lender) { shown(b); },
-                // One neighbour has paid another, and some house minds their papers.
-                _ => self.banks.rows_mut().iter_mut().for_each(shown),
-            }
-        }
+        let mut waits = self.banks.rows_mut().iter_mut().flat_map(|b| &mut b.loans).filter(|(_, n)| n.waits).peekable();
+        if waits.peek().is_none() { return; }
+        let paid: BTreeSet<DealId> = done.kept.iter().filter(|k| k.due.is_some() && k.paid >= k.due && matches!(look.books.deal(k.deal).terms, books::Terms::Loan { .. })).map(|k| k.deal).collect();
+        for (id, note) in waits { if paid.contains(id) && look.books.deal(*id).key == note.key { note.waits = false; } }
     }
 
     /// Coin that came into the tills today, and what for: interest from banks that have some of
