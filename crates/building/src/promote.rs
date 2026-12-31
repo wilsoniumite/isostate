@@ -17,7 +17,7 @@ use crate::names::Named;
 use crate::project::{Also, Reckons};
 use crate::traffic::{self, Case, Goes, Loads, Takings};
 use crate::water::{self, Feeds};
-use crate::{Building, begin, given, prices, roads, stretch};
+use crate::{Building, begin, given, links, prices, roads, stretch};
 use base::*;
 use board::{Gains, Look, Plan, ProjectWhat, WorkSort};
 use facts::{Medium, Travels, WayKind};
@@ -525,7 +525,11 @@ impl Building {
     /// Is as good a way there already, for most of its length?
     fn is_served(&self, look: &Look, kind: WayKindId, a: End, b: End) -> bool {
         let medium = look.facts.way_kinds.get(kind).map(|k| k.medium);
-        if b.works.is_some() && medium != Some(Medium::Road) { return self.stops.iter().any(|s| Some(s.medium) == medium && s.spot.far(b.spot) < 800.0); }
+        // A station stands there for whoever comes. At the gate of a works there is only the end of a line, for as long as one lies there.
+        let lies = |s: &company::Stop| look.ways.links_in(&geo::Bounds::of(&[s.spot]).grown(links::AT_THE_GATE_M), look.day).into_iter().map(|l| &look.ways.links[l]).any(|l| {
+            look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == s.medium) && l.ends.iter().any(|n| look.ways.nodes[*n].at.far(s.spot) < links::AT_THE_GATE_M)
+        });
+        if b.works.is_some() && medium != Some(Medium::Road) { return self.stops.iter().any(|s| Some(s.medium) == medium && s.spot.far(b.spot) < 800.0 && (!s.at_works || lies(s))); }
         // No cart goes through a pipe or along a wire or flies, so the ways that loads take say nothing of them.
         if matches!(medium, Some(Medium::Pipe | Medium::Wire | Medium::Air)) {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);

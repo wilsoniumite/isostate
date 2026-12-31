@@ -30,6 +30,8 @@ pub struct Tolling {
 const HEARD_OF: i32 = 91;
 /// Tonnes or travellers a day at which a line is one that somebody goes on.
 const COMES: f32 = 1.0;
+/// A line that ends so near to the gate of a works leads into its yard.
+pub(crate) const AT_THE_GATE_M: f64 = 60.0;
 
 /// Pounds a year of tolls and fares, by what passed in the last year.
 pub fn income(look: &Look, link: LinkId) -> f64 {
@@ -361,7 +363,7 @@ impl Building {
         let line = line_of(look, id);
         let ends: Vec<Spot> = line.iter().filter_map(|x| look.ways.links.get(*x)).flat_map(|l| [l.line.0.first(), l.line.0.last()]).flatten().copied().collect();
         let gate = |w: &board::WorksLine| w.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()).map(|s| s.gate);
-        let served = look.board.works.iter().filter_map(|(_, w)| { let g = gate(w)?; ends.iter().any(|e| e.far(g) < 60.0).then_some((w, g)) }).filter_map(|(w, g)| Some((promote::by_the_gate(look, w)?, w, g))).max_by(|a, b| a.0[0].total_cmp(&b.0[0]));
+        let served = look.board.works.iter().filter_map(|(_, w)| { let g = gate(w)?; ends.iter().any(|e| e.far(g) < AT_THE_GATE_M).then_some((w, g)) }).filter_map(|(w, g)| Some((promote::by_the_gate(look, w)?, w, g))).max_by(|a, b| a.0[0].total_cmp(&b.0[0]));
         let Some(([tonnes, coin], w, gate)) = served else { return none };
         let Some(middle) = look.board.towns.get(w.town).map(|t| t.middle) else { return none };
         let Some(route) = look.ways.route(look.land, gate, middle, &look.board.rates, facts::Travels::Loose, look.facts) else { return none };
