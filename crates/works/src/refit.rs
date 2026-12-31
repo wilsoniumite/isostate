@@ -135,6 +135,7 @@ impl Works {
         w.good = b.prospect.good;
         // Of the old works only the walls are left, and what was hoped of it is no concern of the new one.
         w.origin = Some(b.prospect.origin(look.day));
+        w.accounts = Accounts::default();
         w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         w.change(WorksState::Rising, look.day);
         w.touched = look.day;

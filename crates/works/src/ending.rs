@@ -4,7 +4,7 @@ use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
 // Also a line on the ground, in `base`. Here it is a plant.
-use crate::memory::{Line, WEEKS_IN_YEAR};
+use crate::memory::{Lean, Line, WEEKS_IN_YEAR};
 use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
@@ -226,9 +226,14 @@ impl Works {
             let came = !look.books.owners(who).is_empty();
             if came && has >= a.needs * look.given(&PROMISED) * 0.5 {
                 let to: Vec<PurseId> = ids.iter().filter_map(|w| self.works[*w].purse).collect();
-                if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(has / to.len() as f64), why: Why::Moved }); } }
-                // Whoever has it now begins with a clear head.
-                for w in &ids { self.works[*w].lines.iter_mut().for_each(Line::clear_head); }
+                let each = has / to.len().max(1) as f64;
+                if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(each), why: Why::Moved }); } }
+                // Whoever has it now begins with a clear head, and keeps what he has brought for the first years as with a new one.
+                for w in &ids {
+                    let w = &mut self.works[*w];
+                    w.lines.iter_mut().for_each(Line::clear_head);
+                    if w.stands() && !w.is_cold() { w.lean = Some(Lean { coin: each, years: look.given(&GIVEN_TIME), since: Some(look.day) }); }
+                }
                 continue;
             }
             if !came { self.owned_by.push((a.firm, a.to)); }
@@ -281,7 +286,7 @@ impl Works {
             let w = &mut self.works[works];
             let Some(to) = w.purse else { continue };
             tray.book(Party::Firm(id), 0, BookAct::Pay { from, to, most: Coin::from_f64(gets), why: Why::Moved });
-            w.lean = Some(crate::memory::Lean { coin: gets, years: look.given(&GIVEN_TIME), since: Some(look.day) });
+            w.lean = Some(Lean { coin: gets, years: look.given(&GIVEN_TIME), since: Some(look.day) });
             // By the one rule by which any fire is lit again. As long as only the plant was warmed here, the works went on being called cold and stood for sale while it ran: founders bought it, landlords made flats of it, and it was cleared away as a ruin.
             self.light(works, line, look, tray);
         }
