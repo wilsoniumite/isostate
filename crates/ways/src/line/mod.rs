@@ -242,7 +242,10 @@ impl Case<'_> {
 /// The cheapest line that can be had for what may be spent.
 pub(crate) fn find(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices) -> Option<LinePlan> {
     // The search has given up long before this if it could see that nothing would do.
-    let plain = look_for_from(w, land, all, ask, prices, None);
+    let look = |closely: bool| look_for_from(w, land, all, ask, prices, None, closely);
+    // A track that seemed to lie on the ground from end to end when he looked from afar may be steeper between two of its places than he gets up. Then he looks closer.
+    let worn = all.way_kinds.get(ask.kind).is_some_and(|k| k.worn);
+    let plain = look(false).or_else(|| if worn && !ask.rough { look(true) } else { None });
     let roped = ropes::with_rope(w, land, all, ask, prices, plain.as_ref());
     // Where the land falls faster than locks can follow each other the finder goes round in rings to make room
     // for them, and in the end under itself. Nobody digs such a canal, so there is none to be had there.
@@ -260,7 +263,7 @@ fn meets_itself(line: &Line) -> bool {
 }
 
 /// The same for a line that goes on from another piece, which came so to where it begins.
-fn look_for_from(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices, came: Option<([f64; 2], f64)>) -> Option<LinePlan> {
+fn look_for_from(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: &dyn LinePrices, came: Option<([f64; 2], f64)>, closely: bool) -> Option<LinePlan> {
     let kind = all.way_kinds.get(ask.kind)?;
     match kind.medium {
         Medium::Air => return afloat::by_air(land, ask),
@@ -308,8 +311,8 @@ fn look_for_from(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, prices: 
         c.priced.borrow_mut().clear();
         c.came = if found.is_empty() { came } else { heading_at_end(&found, 4.0 * c.bill.tightest) };
         // Where there is no room to go round, on the tip of a headland, it turns as it can.
-        let mut one = closer_and_closer(&c, finest);
-        if one.is_none() && c.came.take().is_some() { one = closer_and_closer(&c, finest); }
+        let mut one = closer_and_closer(&c, finest, closely);
+        if one.is_none() && c.came.take().is_some() { one = closer_and_closer(&c, finest, closely); }
         let (one, fine) = one?;
         step = fine;
         found.extend(one.into_iter().skip(usize::from(!found.is_empty())));
@@ -357,8 +360,8 @@ fn heading_at_end(found: &[search::Mark], over_m: f64) -> Option<([f64; 2], f64)
 /// Where wheels wear the way nobody looks closer than he has to. The ground is known every hundred and
 /// fifty metres, so on a short way the first look need not be closer than that. If the track that it finds
 /// lies on the ground from end to end and comes by all walls, it is one that a carter takes. Only where it
-/// is steeper than he gets up, or a yard is in the way, he looks for the bends.
-fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> {
+/// is steeper than he gets up, or a yard is in the way, he looks for the bends; and always if he is to look `closely`.
+fn closer_and_closer(c: &Case, finest: f64, closely: bool) -> Option<(Vec<search::Mark>, f64)> {
     let worn = c.bill.kind.worn;
     let first = if worn { (c.far / 36.0).max((c.far / 20.0).min(CELL_M)) } else { c.far / 36.0 };
     // And he looks half as closely.
@@ -366,7 +369,7 @@ fn closer_and_closer(c: &Case, finest: f64) -> Option<(Vec<search::Mark>, f64)> 
     let mut step = first.clamp(finest, finest.max(3000.0));
     let mut last = step <= finest * 1.2;
     // From afar neither streets nor single yards are seen, and one has to look again.
-    let fine_for_carts = |step: f64| worn && step <= CELL_M;
+    let fine_for_carts = |step: f64| worn && !closely && step <= CELL_M;
     let careful = |step: f64, last: bool| !c.bill.ask.rough && (last || fine_for_carts(step));
     let lies = |found: &[search::Mark]| found.iter().all(|m| (m.high - m.ground).abs() <= LEVEL_M);
     let mut found = search::over(c, step, &search::Within::Country, careful(step, last));

@@ -100,7 +100,7 @@ pub(super) fn with_rope(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, p
         let long = from.far(s.foot);
         let heading = [(s.foot.x as f64 - from.x as f64) / geo::CM_IN_M / long, (s.foot.y as f64 - from.y as f64) / geo::CM_IN_M / long];
         let on = LineAsk { from: s.foot, to: other, most: ask.most - s.guess, ..ask.clone() };
-        let Some(rest) = look_for_from(w, land, all, &on, prices, Some((heading, long))) else { continue };
+        let Some(rest) = look_for_from(w, land, all, &on, prices, Some((heading, long)), false) else { continue };
         // One that begins somewhere else, because an old line leads on, does not meet the rope.
         if rest.line.0.first().is_none_or(|f| f.far(s.foot) > 1.0) { continue; }
         let plan = joined(from, &s, rest);
