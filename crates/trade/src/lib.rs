@@ -235,7 +235,7 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
                 }
-                Event::Part { parent, desk, family } => self.part(look, parent, desk, family, tray),
+                Event::Part { parent, desks, family } => self.part(look, parent, &desks, family, tray),
                 Event::Ends { house, why } => self.wind_up(look, house, None, why, tray),
                 Event::SeeksOwner => self.common.seeks_owners = true,
             }

@@ -273,8 +273,8 @@ pub(crate) enum Event {
     Sent { load: crate::common::Load, way: crate::legs::Way, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
     Shelf { town: TownId, good: GoodId, by: i32 },
-    /// Somebody would set up for themselves, with one desk or one family of goods.
-    Part { parent: MerchantId, desk: u8, family: Option<u8> },
+    /// Somebody would set up for themselves, with one of these desks or, where none of their towns has room, with one family of goods.
+    Part { parent: MerchantId, desks: Vec<u8>, family: Option<u8> },
     /// A house gives up. Its goods go to whoever deals on.
     Ends { house: MerchantId, why: Said },
     SeeksOwner,
