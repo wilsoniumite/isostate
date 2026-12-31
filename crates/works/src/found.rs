@@ -241,10 +241,10 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
             unmade::note(look, place.town, good, None, "nobody seems to want it", [0.0; 2]);
             return (sums, rough);
         }
-        // An old works that somebody wants to be rid of may be the cheapest way in.
+        // An old works that somebody wants to be rid of may be the cheapest way in. Nobody buys his own: a firm lights that again without a price (`year`, `ending`).
         for id in all.works_in(place.town) {
             let w = &all.works[*id];
-            if w.good == good && w.for_sale.is_some() { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
+            if w.good == good && w.for_sale.is_some() && founder.whose != Whose::Firm(w.firm) { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
         }
         first_look(&eye, place, buyers, good, &mut rough);
         (sums, rough)
