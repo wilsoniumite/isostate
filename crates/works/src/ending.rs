@@ -3,7 +3,8 @@
 use crate::Works;
 use crate::begin::{own_deal, weight};
 use crate::given::*;
-use crate::memory::WEEKS_IN_YEAR;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::{Line, WEEKS_IN_YEAR};
 use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
@@ -227,7 +228,7 @@ impl Works {
                 let to: Vec<PurseId> = ids.iter().filter_map(|w| self.works[*w].purse).collect();
                 if let Some(from) = f.purse { for t in &to { tray.book(who, 0, BookAct::Pay { from, to: *t, most: Coin::from_f64(has / to.len() as f64), why: Why::Moved }); } }
                 // Whoever has it now begins with a clear head.
-                for w in &ids { for l in &mut self.works[*w].lines { (l.poor, l.fed, l.able) = (0, 1.0, 1.0); } }
+                for w in &ids { self.works[*w].lines.iter_mut().for_each(Line::clear_head); }
                 continue;
             }
             if !came { self.owned_by.push((a.firm, a.to)); }
@@ -241,7 +242,7 @@ impl Works {
     fn could_begin_again(&self, id: WorksId, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
         if !w.stands() || w.homes || w.shut || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
-        let pays = |l: &crate::memory::Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
+        let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
         // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
         let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(l.cold.is_some() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);

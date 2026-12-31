@@ -96,7 +96,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // it is only seen that a kiln has fallen in.
             // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
             // And nobody keeps a plant that hardly turns and costs him more in a year than it brings, once he has given it time.
-            None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && look.day.years_since(w.founded) > look.given(&GIVEN_TIME)) => {
+            None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && w.had_its_time(look)) => {
                 let why = match w.lacks { Some(g) => Said::new("works.closed.lacks").with(Arg::Good(l.main(facts))).with(Arg::Good(g)), None => Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
                 steps.push(Step::Cold { line: n, why });
             }
@@ -278,7 +278,7 @@ fn ground_too_dear(w: &Workplace, look: &Look, id: WorksId) -> Option<Said> {
         })
         .sum();
     let earns = w.accounts.earns();
-    (rent > 0.0 && earns < 0.0 && earns + rent > 0.0 && look.day.years_since(w.founded) > 2.0).then(|| Said::new("works.closed.ground").with(Arg::Town(w.town)))
+    (rent > 0.0 && earns < 0.0 && earns + rent > 0.0 && w.had_its_time(look)).then(|| Said::new("works.closed.ground").with(Arg::Town(w.town)))
 }
 
 // ---------------------------------------------------------------- plans
@@ -516,9 +516,7 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
 pub fn warm(w: &mut Workplace, n: usize, look: &Look) {
     let l = &mut w.lines[n];
     l.cold = None;
-    l.poor = 0;
-    l.able = 1.0;
-    l.fed = 1.0;
+    l.clear_head();
     l.wished = look.given(&FIRST_SALES) * l.most(look.facts);
     let main = l.main(look.facts);
     if let Some(s) = w.shelf(main) { w.shelves[s].last = look.day; }
