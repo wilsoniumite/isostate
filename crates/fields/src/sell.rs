@@ -62,11 +62,10 @@ pub(crate) fn trades(f: &Fields, look: &Look, opening: &board::Opening, tray: &m
     }
 }
 
-/// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they would buy. They let the tanner have
-/// hides and the clothier wool as others do, as long as their own hands and landlords are paid.
+/// How the farms of a town stand in trade, once a week: what they have in the purse and in the barn, and what they buy in a usual month (which `week` keeps on the same line). They let the
+/// tanner have hides and the clothier wool as others do, as long as their own hands and landlords are paid.
 pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray) {
     let Some(purse) = tf.purse else { return };
-    let quarter: f64 = tf.wants.iter().map(|w| (w.amount * w.worth) as f64).sum();
     let (line, [_, _, soon, comes]) = cost::stand(look, Party::Farms(town), cost::InHand {
         key: tf.key,
         // There were always farms.
@@ -75,7 +74,7 @@ pub(crate) fn stand(look: &Look, town: TownId, tf: &mut TownFarm, out: &mut Tray
         coin: look.books.can_pay(purse).to_f64(),
         stock: tf.barn_worth as f64,
         plant: 0.0,
-        a_month: quarter / 3.0,
+        a_month: tf.trust.a_month.to_f64(),
         keeps: 0.0,
         patience: prices::patience(look, tf.key),
         slate: 0,
