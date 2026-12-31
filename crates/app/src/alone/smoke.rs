@@ -1389,6 +1389,8 @@ fn homes() -> Result<String, String> {
     // A town adds up its people once a week, so the two are a few births and deaths apart.
     let on_lines: f64 = lines.iter().flat_map(|l| l.ages.iter().flatten()).map(|n| *n as f64).sum();
     let in_groups: f64 = world.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(_, g)| f64::from(g.women + g.men + g.children)).sum();
+    // By age each group counts the same grown people, and one that is gone has none of any age.
+    if let Some((id, g)) = world.board().groups.iter().find(|(_, g)| g.ages.iter().sum::<u32>() != g.women + g.men) { return Err(format!("group {} has {} grown people, and by age it has {}", id.0, g.women + g.men, g.ages.iter().sum::<u32>())); }
     if (on_lines - in_groups).abs() > 0.01 * in_groups { return Err(format!("the towns count {on_lines:.0} people, and there are {in_groups:.0}")); }
     if let Some(l) = lines.iter().find(|l| !(0.0..=1.0).contains(&l.homes.wed) || !(0.0..=1.0).contains(&l.homes.plans) || !l.homes.born.is_finite()) { return Err(format!("the homes of a town do not add up: {:?}", l.homes)); }
     let causes = (0..board::DIES_OF.len()).filter(|n| lines.iter().any(|l| l.dead_of[*n] > 0.0)).count();
@@ -2157,6 +2159,8 @@ fn a_law_needs_somebody() -> Result<String, String> {
     if t.seat.is_some() { return Err("new land has a government after a month and a half".to_string()); }
     let settled = new.board().towns_alive().next().map(|t| t.0).ok_or("nobody lives on new land")?;
     if says(&new, settled) < 0.5 { return Err("on new land only those learn a trade whom its members admit".to_string()); }
+    // Each town says so for itself. Said for the region as well it would hold for ever, whoever keeps constables by then.
+    if new.board().effects.to(None, "law.trade_open", None).is_none_or(|open| open > 0.5) { return Err("on new land the whole region is without the laws that each town upholds for itself".to_string()); }
     if cost_interest(&new).is_some() { return Err("on new land the law caps interest, and there is no judge".to_string()); }
     // Unless the player has them hold in any case.
     let day = new.today() + 1;

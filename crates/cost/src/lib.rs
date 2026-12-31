@@ -85,6 +85,7 @@ pub use power::{Engine, Turner};
 pub use sending::{Sends, sends_for};
 pub use run::{fleeting, helps, is_dam, needed};
 pub use year::{WORK_DAYS, by_daylight, day_hours, day_hours_on, under_law, usual_day, usual_year, year, year_hours, year_on};
+pub use town::ONE_MARKET;
 pub use taking::{Gain, LIKED, PLANNED, changes_land, comes_in_a_good, draws, first_pace, had_for, has_thought_of, homes_say, machine_pays, newest, pace, pace_with, share_after, takes_to_it, usual_pace};
 pub use town::left_over;
 pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust, in_trade, let_have, pays_late, seller, stand, stood_since, takes_word, turns_to_coin, waits, waits_at_most};
@@ -401,12 +402,17 @@ pub struct RunCost {
 ///
 /// Also when it is forbidden, or when nobody here knows how and `skill` is left open.
 pub fn run(look: &Look, ask: &RunAsk) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, None))
+    with(look, ask.town, |t| run::run(t, ask, None, false))
 }
 /// The same in a plant that stands, whose grate was built for one fuel. It burns that,
 /// however cheap another has become, and something else only where its own is not to be had.
 pub fn run_burning(look: &Look, ask: &RunAsk, fuel: GoodId) -> Option<RunCost> {
-    with(look, ask.town, |t| run::run(t, ask, Some(fuel)))
+    with(look, ask.town, |t| run::run(t, ask, Some(fuel), false))
+}
+/// The same in a house whose crew is hired apart, whatever is done in it and however little: a school has its caretaker, and a run is
+/// what teachers do there. Whoever oversees them all is in it, as far as nobody of the crew does that.
+pub fn run_in_house(look: &Look, ask: &RunAsk) -> Option<RunCost> {
+    with(look, ask.town, |t| run::run(t, ask, None, true))
 }
 /// Pounds a year for those who mind a plant whatever it makes, and however little.
 pub fn crew(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
@@ -451,6 +457,8 @@ pub struct Bill {
     /// Pounds a year to keep it up: each part anew when it is worn out, and for roads,
     /// houses and public buildings whoever minds them. The crew of a plant is in [`run`].
     pub upkeep: f64,
+    /// What of that is for whoever minds it. The owner of a public house hires those himself, and the menders ask for the rest.
+    pub minding: f64,
     /// Which material each part is made of, for the picture and the card.
     pub made_of: Vec<(String, Option<MaterialId>)>,
     /// What some parts would rather have been made of: good, how much, and the pounds for
@@ -479,6 +487,7 @@ impl Bill {
         a.carriage += b.carriage;
         self.months += other.months;
         self.upkeep += other.upkeep;
+        self.minding += other.minding;
         for part in &other.made_of {
             if !self.made_of.contains(part) {
                 self.made_of.push(part.clone());
@@ -510,6 +519,7 @@ impl Bill {
             },
             months: self.months,
             upkeep: self.upkeep * n,
+            minding: self.minding * n,
             made_of: self.made_of.clone(),
             rather: self.rather.iter().map(|(g, a, each)| (*g, a * n, *each)).collect(),
         }

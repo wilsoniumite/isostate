@@ -80,11 +80,13 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray) {
 }
 
 /// The town whose council looks after a market: its own, or the nearest within two days with a cart.
-fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> {
+fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> { next_council(s, look, t, look.given(&cost::given::FAR_KM) * 1000.0) }
+
+/// The nearest town to a market that has a council, itself if it has one, and no further off than `far` metres.
+pub(crate) fn next_council(s: &State, look: &Look, t: TownId, far: f64) -> Option<TownId> {
     let stands = |t: TownId| s.councils.get(t).is_some_and(|c| c.stands);
     if stands(t) { return Some(t); }
     let at = look.board.towns.get(t)?.middle;
-    let far = look.given(&cost::given::FAR_KM) * 1000.0;
     look.board.towns_alive().filter(|(o, _)| stands(*o)).map(|(o, l)| (l.middle.far(at), o)).filter(|o| o.0 <= far).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))).map(|o| o.1)
 }
 
@@ -103,9 +105,10 @@ pub(crate) fn as_ever(s: &mut State, look: &Look, opening: &board::Opening) {
     }
 }
 
-/// New land: nobody upholds anything yet.
+/// New land: nobody upholds anything yet. Of the judges that is said for the region, and they take it back there. What clerks and constables
+/// uphold is said town by town, as everywhere, so that it holds in a town from the day on which its people count on theirs.
 pub(crate) fn none_yet(s: &mut State, all: &Catalogue) {
-    s.book.loosen_all(all);
+    for (id, _) in all.laws.iter().filter(|(_, l)| l.upheld_by == Some(Upholds::Court)) { s.book.loosen(id, true); }
     for c in s.councils.rows_mut() { c.order = Order::none(all); }
 }
 

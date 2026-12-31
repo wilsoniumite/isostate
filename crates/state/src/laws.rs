@@ -121,7 +121,7 @@ pub(crate) fn set_since(all: &Catalogue, what: &str) -> i32 {
 }
 
 /// What the laws of the day change, for whoever makes plans before this part has opened. On new land there is
-/// nobody yet to uphold any.
+/// nobody yet to uphold any, and no page of a town yet that could say so.
 pub fn laws_of(look: &Look, start: Start) -> Vec<(String, Option<String>, Change)> {
     let mut book = Book::open(look);
     if start == Start::NewLand { book.loosen_all(look.facts); }

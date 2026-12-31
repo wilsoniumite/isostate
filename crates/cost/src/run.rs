@@ -18,8 +18,8 @@ use base::*;
 use board::Look;
 use facts::{Recipe, Task};
 
-/// `built_for` is the fuel that a plant's grate was built for, where it stands already.
-pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Option<RunCost> {
+/// `built_for` is the fuel that a plant's grate was built for, where it stands already. `crew_apart` leaves out who minds the plant.
+pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, crew_apart: bool) -> Option<RunCost> {
     let facts = town.facts();
     let packed = town.packed;
     let r = facts.recipes.get(ask.recipe)?;
@@ -84,7 +84,7 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>) -> Optio
     }
 
     // The hands, and what turns the wheels for them.
-    let work = work(town, r, flat, &practice, &size, runs);
+    let work = work(town, r, flat, &practice, &size, runs, crew_apart);
     let (mut crew, turned, pumps) = turned(&by, &work, flat, runs, ask.river_kw);
     sum += crew.cost;
     let mut power = None;
@@ -228,8 +228,8 @@ fn plant_a_year(raised: &Raised, by: &Reckon, size: &Size, months: f64) -> (f64,
 }
 
 /// The hours of a run: those of the recipe, those who mind the plant whatever it makes,
-/// those who mind the hands, and those who write it all down.
-fn work(town: &Town, r: &Recipe, flat: &Flat, practice: &Practice, size: &Size, runs: f64) -> Vec<(u32, f64)> {
+/// those who mind the hands, and those who write it all down. Where the crew is hired apart its own hours are not among them.
+fn work(town: &Town, r: &Recipe, flat: &Flat, practice: &Practice, size: &Size, runs: f64, crew_apart: bool) -> Vec<(u32, f64)> {
     let packed = town.packed;
     let mut work: Vec<(u32, f64)> = Vec::with_capacity(r.hours.len() + 5);
     let mut add = |kind: u32, hours: f64| {
@@ -246,7 +246,7 @@ fn work(town: &Town, r: &Recipe, flat: &Flat, practice: &Practice, size: &Size, 
     let grows = crew_grows(build.kind, size);
     let crew = packed.builds[plant.index()].crew.of(&packed.work);
     for w in crew {
-        add(w.kind, w.hours * grows / runs);
+        if !crew_apart { add(w.kind, w.hours * grows / runs); }
         hours += w.hours * grows / runs;
     }
     let year = town.year;

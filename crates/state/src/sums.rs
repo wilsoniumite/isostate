@@ -44,7 +44,7 @@ pub(crate) struct Kind {
     pub bought: f64,
     pub care: f64,
     /// Grown people by age, in steps of five years.
-    pub ages: [f64; 24],
+    pub ages: [f64; 20],
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
@@ -78,30 +78,23 @@ pub(crate) struct Sums {
 /// What everybody reckons with, renewed each month.
 #[derive(Clone, Copy, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Wide {
-    /// A labourer's pay in a year, and what a grown person needs to live in one: means of
+    /// A labourer's pay in a year, what a grown person needs to live in one, and what the usual room is let for: means of
     /// the region.
     pub labourer: f64,
     pub bare: f64,
+    pub room: f64,
     /// How much of what is paid as rent is for ground and not for walls.
     pub ground: f64,
 }
 
-/// Years somebody born in the ten years from `born` can be old, first and last.
-fn ages(born: i16, year: i32) -> (f64, f64) {
-    let oldest = (year - born as i32) as f64;
-    ((oldest - 10.0).max(0.0), oldest.max(0.0))
-}
+/// Of people counted by age in steps of five years, those who are at least so old.
+fn at_least(ages: impl Iterator<Item = f64>, old: f64) -> f64 { ages.enumerate().map(|(i, n)| n * ((i as f64 * 5.0 + 5.0 - old) / 5.0).clamp(0.0, 1.0)).sum() }
 
-/// Of people born evenly over ten years, the share that is at least so old.
-pub(crate) fn share_older(born: i16, year: i32, age: f64) -> f64 {
-    let (from, to) = ages(born, year);
-    if to > from { ((to - age) / (to - from)).clamp(0.0, 1.0) } else if to >= age { 1.0 } else { 0.0 }
-}
+/// The grown people of a group who are at least so old.
+pub(crate) fn older(g: &board::GroupNow, age: f64) -> f64 { at_least(g.ages.iter().map(|n| *n as f64), age) }
 
 impl Kind {
-    pub fn older(&self, age: f64) -> f64 {
-        self.ages.iter().enumerate().map(|(i, n)| n * ((i as f64 * 5.0 + 5.0 - age) / 5.0).clamp(0.0, 1.0)).sum()
-    }
+    pub fn older(&self, age: f64) -> f64 { at_least(self.ages.iter().copied(), age) }
 }
 
 impl Sums {
@@ -123,20 +116,13 @@ impl Sums {
         k.shares += g.income[3].max(0.0) as f64 * heads;
         k.bought += bought_year[0];
         k.care += bought_year[1];
-        let grown = (g.women + g.men) as f64;
-        let year = look.day.year();
-        for i in 0..24 {
-            let at = |age: usize| share_older(g.born, year, age as f64 * 5.0);
-            // The last step holds everybody older.
-            let more = if i == 23 { 0.0 } else { at(i + 1) };
-            k.ages[i] += grown * (at(i) - more);
-        }
+        for (all, n) in k.ages.iter_mut().zip(g.ages) { *all += n as f64; }
         self.towns.grow_to(look.board.towns.len(), TownSum::default());
         if let Some(trade) = g.trade {
             self.knows.grow_to(look.board.towns.len(), Vec::new());
             if let Some(list) = self.knows.get_mut(g.town) {
                 if list.len() <= trade.index() { list.resize(look.facts.trades.len().max(trade.index() + 1), 0.0); }
-                list[trade.index()] += grown as f32;
+                list[trade.index()] += (g.women + g.men) as f32;
             }
         }
         let Some(t) = self.towns.get_mut(g.town) else { return };
@@ -241,7 +227,6 @@ pub(crate) struct There {
 pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level: f64, wide: &Wide, there: &There, bought: [f64; 2]) -> Due {
     let mut out = Due::default();
     let heads = heads(g);
-    let grown = (g.women + g.men) as f64;
     if heads <= 0.0 { return out; }
     let month = MONTH as f64 / calendar::DAYS_IN_YEAR as f64;
     let hungry = g.hungry_months > 0.0;
@@ -259,14 +244,21 @@ pub(crate) fn due(look: &Look, g: &GroupLine, holds: f64, force: &InForce, level
         out.to_town = brings(look, there.rate) * (worth_of(rooms_at(g), there.rents) + holds * there.hectare) * month;
     }
     if force.pension > 0.0 && force.pension_age > 0.0 {
-        out.pension = share_older(g.born, look.day.year(), force.pension_age) * grown * force.pension * wide.labourer * month;
+        out.pension = older(g, force.pension_age) * force.pension * wide.labourer * month;
     }
     out.from_state = force.care_paid.clamp(0.0, 1.0) * bought[1];
     // Whom the law sends to a university it feeds there as well.
-    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, there.bare, there.room) * heads * month; }
+    if g.lives_on == LivesOn::Study { out.from_state += force.university_paid.clamp(0.0, 1.0) * student_lives(look, there.bare, there.room) * heads * month; }
     // The parish and the workhouse go by the week and by what is in the purse ([`crate::relief`]).
     if force.relief_to == 3 { out.from_state += force.relief * wide.bare * heads * month; }
     out
+}
+
+/// What a student lives on for a year ([`cost::student_lives`]), where a grown person needs `bare` and a room costs `room`. He has a larger part of a
+/// room than the least, so that is taken out of `bare` first, as his family does.
+fn student_lives(look: &Look, bare: f64, room: f64) -> f64 {
+    let least = look.facts.want(crate::services::ROOM).map_or(0.0, |w| look.facts.wants[w].least);
+    cost::student_lives(look, (bare - least * room).max(0.0), room)
 }
 
 /// What a grown person needs to live in a town for a year, in its cheapest form: the least
@@ -303,16 +295,18 @@ pub(crate) fn room(look: &Look, t: TownId) -> Option<f64> { look.board.rent(look
 pub(crate) fn rents(look: &Look, t: TownId) -> [f64; 2] { look.board.rents(look.facts, t, |w| w.price.or(w.slow)).map_or([0.0; 2], |r| r.map(|p| p * 12.0)) }
 
 pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wide) -> Wide {
-    let (mut people, mut wages, mut living) = (0.0, 0.0, 0.0);
+    let (mut people, mut wages, mut living, mut lets) = (0.0, 0.0, 0.0, 0.0);
     let (mut rooms, mut ground) = (0.0, 0.0);
     for (t, line) in look.board.towns_alive() {
         let n = line.everybody() as f64;
+        let room = room(look, t).unwrap_or(0.0);
         if let Some(year) = hall::a_year_of(look, t, Task::Hauling) {
             people += n;
             wages += n * year;
             living += n * bare.get(t).copied().unwrap_or(0.0);
+            lets += n * room;
         }
-        rooms += room(look, t).unwrap_or(0.0) * line.rooms.saturating_sub(line.rooms_empty) as f64;
+        rooms += room * line.rooms.saturating_sub(line.rooms_empty) as f64;
         // Ground under houses is let at some mean of the middle and the edge.
         ground += line.built_m2 as f64 * (line.ground[0].to_f64() + line.ground[1].to_f64()) / 2.0;
         ground += sums.farms.get(t).copied().unwrap_or(0.0);
@@ -322,6 +316,7 @@ pub(crate) fn wide(look: &Look, bare: &Table<TownId, f64>, sums: &Sums, old: &Wi
     Wide {
         labourer: if people > 0.0 { wages / people } else { old.labourer },
         bare: if people > 0.0 && living > 0.0 { living / people } else { old.bare },
+        room: if people > 0.0 { lets / people } else { old.room },
         // The assessor takes the region's usual share: nobody writes walls and ground apart.
         ground: if all > 0.0 { (ground / all).min(1.0) } else { 1.0 },
     }
@@ -337,7 +332,7 @@ pub(crate) fn promised(look: &Look, sums: &Sums, force: &InForce, wide: &Wide) -
         pensions: old * force.pension * wide.labourer,
         relief: if force.relief_to == 3 { sums.heads() * force.relief * wide.bare } else { 0.0 },
         care: sums.kinds.iter().map(|k| k.care).sum::<f64>() * force.care_paid.clamp(0.0, 1.0),
-        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * cost::student_lives(look, wide.bare, 0.0),
+        grants: sums.kinds[LivesOn::Study as usize].heads * force.university_paid.clamp(0.0, 1.0) * student_lives(look, wide.bare, wide.room),
     }
 }
 
@@ -350,4 +345,20 @@ pub(crate) fn laid(sums: &Sums, force: &InForce, wide: &Wide) -> [Laid; 4] {
         Laid::new(of(|k| k.bought), force.tax_sales),
         Laid::new(sums.earned, force.tax_works),
     ]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A small trade has one group for all its generations, called by the years in which they were born on the mean. Its old have their pension
+    /// all the same, and whoever is young beside them has none.
+    #[test]
+    fn the_old_of_a_small_trade_are_counted() {
+        let mut coopers = board::GroupNow { women: 100, men: 100, ..Default::default() };
+        (coopers.ages[6], coopers.ages[14], coopers.ages[19]) = (150, 40, 10);
+        assert_eq!(older(&coopers, 70.0), 50.0);
+        assert_eq!(older(&coopers, 72.5), 30.0);
+        assert_eq!(older(&coopers, 30.0), 200.0);
+    }
 }

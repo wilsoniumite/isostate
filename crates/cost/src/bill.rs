@@ -329,16 +329,18 @@ pub(crate) fn bill(town: &Town, id: BuildId, size: f64, piers: f64, patience: &P
 
     // Who minds a mill is paid by whoever runs it. Who minds a road, a lock or a school is
     // part of keeping it up.
+    let mut minding = 0.0;
     if !matches!(build.kind, BuildKind::Plant | BuildKind::Mine | BuildKind::Shop | BuildKind::Office | BuildKind::Farm) {
         let grows = crew_grows(build.kind, &size);
         let crew: Vec<(u32, f64)> = built.crew.of(&packed.work).iter().map(|w| (w.kind, w.hours * grows)).collect();
-        upkeep += Crew::set(&town.reckon(town.waiting), &crew, 1.0, town.wheels()).cost.total();
+        minding = Crew::set(&town.reckon(town.waiting), &crew, 1.0, town.wheels()).cost.total();
     }
 
     let mut bill = heap.settle(town)?;
     // Twice as long, wide and high takes twice as long to finish: more hands find room.
     bill.months = build.months * size.edge;
-    bill.upkeep = upkeep;
+    bill.upkeep = upkeep + minding;
+    bill.minding = minding;
     bill.made_of = made_of;
     bill.rather = raised.rather.iter().flat_map(|(stood, worth)| {
         let much = size.at(stood.part.grows) * if stood.part.pier { piers } else { 1.0 };

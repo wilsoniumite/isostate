@@ -318,6 +318,8 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
     let pays = cost::interest_most(look).map_or(pays, |most| pays.min(most));
     let mut order: Vec<TownId> = look.board.towns_alive().map(|t| t.0).collect();
     order.sort_by_key(|t| (look.chance.who(look.board.towns[*t].key).why("whose papers are read first").nth(look.day.0 as i64).draw(), *t));
+    // Is there somebody for whom coin lies ready, and who has it on another day?
+    let mut waits = false;
     for t in order {
         let Some(c) = s.councils.get_mut(t).filter(|c| c.stands) else { continue };
         let (Some(theirs), Some(wish)) = (c.hall.purse, c.hall.wish.as_ref()) else { continue };
@@ -331,6 +333,9 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
         if lacks < 1.0 || build::by_the_year(look, lacks) > free / 2.0 { continue; }
         // All of it or nothing: half a loan builds no waterworks.
         if lacks > idle { s.to_lend += lacks; continue; }
+        // A council that meets today does so over the books of this morning. It would not find the coin there, forget what it was for, and be
+        // lent as much again: so it has it next month.
+        if crate::council::meets(look, look.board.towns[t].key) { waits = true; continue; }
         idle -= lacks;
         let coin = Coin::from_f64(lacks);
         tray.book(Party::State, NO_ANSWER, BookAct::Pay { from: chest, to: theirs, most: coin, why: Why::Lent });
@@ -342,7 +347,7 @@ fn lend(s: &mut State, look: &Look, tray: &mut Tray) -> f64 {
         crate::told::lent(look, tray, t, coin, service, years);
     }
     // What was borrowed for them goes first. If nobody wants it any more it is the chest's, which pays its lenders back when it is full.
-    let left = if s.to_lend > 0.0 { (s.for_towns - (had - idle)).max(0.0) } else { 0.0 };
+    let left = if s.to_lend > 0.0 || waits { (s.for_towns - (had - idle)).max(0.0) } else { 0.0 };
     s.hall.held = (s.hall.held - (s.for_towns - left)).max(0.0);
     s.for_towns = left;
     s.to_lend = (s.to_lend - left).max(0.0);

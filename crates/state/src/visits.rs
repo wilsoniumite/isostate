@@ -224,6 +224,11 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     }
 }
 
+/// The purse out of which a firm pays for what it has in any town: the fullest. It keeps one at home, and none where its other works stand.
+pub(crate) fn pays_from(look: &Look, firm: FirmId) -> Option<PurseId> {
+    look.books.purses_of(Party::Firm(firm)).into_iter().max_by(|a, b| look.books.can_pay(*a).cmp(&look.books.can_pay(*b)).then(b.cmp(a)))
+}
+
 /// What a firm earned is taxed where it has its purse; the ground its works stand on pays
 /// the rate of the town it lies in.
 fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
@@ -234,7 +239,7 @@ fn firms(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
         let f = &look.board.firms[id];
         let earned = f.earned.to_f64().max(0.0);
         s.quarter.earned += earned;
-        let purse = look.books.purses_of(Party::Firm(id)).into_iter().max_by(|a, b| look.books.can_pay(*a).cmp(&look.books.can_pay(*b)).then(b.cmp(a)));
+        let purse = pays_from(look, id);
         if let (Some(purse), Some(chest), true) = (purse, s.hall.purse, s.stands) {
             let tax = sums::brings(look, force.tax_works * s.level) * earned * quarter * s.seen_to();
             s.slips.pay(tray, look.day, Party::State, [purse, chest], tax, Why::Tax, left);

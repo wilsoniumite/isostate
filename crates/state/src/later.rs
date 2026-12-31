@@ -67,7 +67,7 @@ pub fn keeps(look: &Look, opening: &Opening) -> Vec<(Vec<PublicHouse>, Vec<(Buil
                 if paid <= 0.0 {
                     let Some(bill) = crate::build::bill(look, t, build, size) else { continue };
                     let net = pipes.and_then(|p| crate::build::bill(look, t, p, reach.streets_m)).map_or(0.0, |b| crate::build::by_the_year(look, b.coin) + b.upkeep);
-                    let a_year = many * (crate::build::by_the_year(look, bill.coin) + bill.upkeep + crate::build::crew_cost(look, t, build, size)) + net;
+                    let a_year = many * (crate::build::by_the_year(look, bill.coin) + bill.upkeep) + net;
                     let why = if s.healthy { 1.0 + look.given(&KNOWS_WHY) * reach.know_why } else { 1.0 };
                     let worth = s.worth.map_or(0.0, |w| look.given(w)) * reach.income * why;
                     if worth <= a_year { continue; }

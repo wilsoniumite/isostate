@@ -906,7 +906,8 @@ pub struct GroupLine {
     pub town: TownId,
     pub lives_on: LivesOn,
     pub trade: Option<TradeId>,
-    /// The first of the years in which its people were born ([`BORN_WITHIN`]).
+    /// The first of the years in which its people were born ([`BORN_WITHIN`]). A small trade of a town is one group for all its generations, and
+    /// then it is where they were born on the mean: how old they are says [`GroupNow::ages`].
     pub born: i16,
     pub gone: Option<Day>,
     /// Of one that is no more: the group that it went over into. Where that is by now says [`Board::heir_of`].
@@ -925,6 +926,8 @@ pub struct GroupNow {
     pub women: u32,
     pub men: u32,
     pub children: u32,
+    /// Its grown people by age, in steps of five years like all of a town ([`LivingLine::ages`]).
+    pub ages: [u32; 20],
     pub at_work: u32,
     pub looking: u32,
     pub school_years: f32,

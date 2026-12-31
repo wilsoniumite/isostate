@@ -66,8 +66,10 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     for (id, f) in look.board.firms.iter().filter(|(_, f)| f.gone.is_none()) {
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)).filter(|w| turns.get(w.town.index()) == Some(&true)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
-            let Some(purse) = look.books.purse_at(Party::Firm(id), w.town) else { continue };
-            works[w.town.index()].push(Pays { purse, worth: site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64(), spare: look.books.can_pay(purse).to_f64() });
+            let Some(purse) = crate::visits::pays_from(look, id) else { continue };
+            let (here, worth) = (&mut works[w.town.index()], site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64());
+            // For all that a firm has in this town it has one purse, and what lies there is counted once.
+            match here.last_mut().filter(|p| p.purse == purse) { Some(p) => p.worth += worth, None => here.push(Pays { purse, worth, spare: look.books.can_pay(purse).to_f64() }) }
         }
     }
     let on_table = cost::eaten_at_home(look.facts);
@@ -172,7 +174,7 @@ fn given(look: &Look, g: &board::GroupLine, by: u8, beds: f64) -> f64 {
     match by {
         1 => 1.0,
         2 => {
-            let old = sums::share_older(g.born, look.day.year(), look.given(&OLD_AT));
+            let old = sums::older(g, look.given(&OLD_AT)) / ((g.women + g.men) as f64).max(1.0);
             let goes_in = 1.0 - maths::pow(1.0 - look.given(&ENTERS).clamp(0.0, 1.0), 1.0 + g.hungry_months.max(0.0) as f64);
             old + (1.0 - old) * (1.0 - beds * (1.0 - goes_in))
         }
@@ -187,13 +189,13 @@ fn larder(look: &Look, id: GroupId, on_table: &[f64]) -> f64 {
     there + look.board.holds(id).map_or(0.0, |h| h.threshed.max(0.0) as f64)
 }
 
-/// What there was to eat at the last markets of a town that somebody can live on who has nothing but a fire: pounds for a million
+/// What there was to eat at the last market of a town that somebody can live on who has nothing but a fire: pounds for a million
 /// kilocalories and how many of them, the cheapest first.
 fn offered(look: &Look, t: TownId, on_table: &[f64]) -> Vec<(f64, f64)> {
     let mut out: Vec<(f64, f64)> = look.facts.goods.iter().filter(|(g, good)| on_table[g.index()] > 0.0 && good.needs_at_home.is_empty() && good.at_most >= 1.0).filter_map(|(g, _)| {
         let line = crate::ware(look, t, look.facts.ware(Ware::Good(g)))?;
         let price = line.price.or(line.next).filter(|p| p.0 > 0)?.to_f64() / on_table[g.index()];
-        Some((price, line.offered.to_f64() * on_table[g.index()])).filter(|x| x.1 > 0.0)
+        Some((price, line.offered.to_f64() * cost::ONE_MARKET * on_table[g.index()])).filter(|x| x.1 > 0.0)
     }).collect();
     out.sort_by(|a, b| a.0.total_cmp(&b.0).then(b.1.total_cmp(&a.1)));
     out

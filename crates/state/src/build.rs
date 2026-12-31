@@ -22,7 +22,7 @@ use crate::{
     slips::Asked,
 };
 use base::*;
-use board::{Call, Look, Plan, ProjectWhat, Tray};
+use board::{Call, Look, Plan, ProjectState, ProjectWhat, Tray};
 use land::{GroundAct, Plot, PlotWant, SiteUse};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -35,12 +35,6 @@ pub(crate) fn by_the_year(look: &Look, bill: f64) -> f64 {
 /// What something costs to build, of the materials that a public body would choose.
 pub(crate) fn bill(look: &Look, town: TownId, build: BuildId, size: f64) -> Option<cost::Bill> {
     cost::build_by(look, town, build, size, look.given(&cost::PUBLIC_WAITS))
-}
-
-/// Pounds a year for the crew of a house of this size.
-pub(crate) fn crew_cost(look: &Look, town: TownId, build: BuildId, size: f64) -> f64 {
-    let hours = look.facts.builds[build].crew.iter();
-    hours.map(|h| h.hours * facts::Grows::Skin.at(size) * cost::wage(look, town, h.trade)).sum()
 }
 
 /// Once a year: what is lacking most?
@@ -123,7 +117,8 @@ pub(crate) fn think(hall: &mut Hall, look: &Look, force: &InForce, reach: &Reach
             // The pipes for its share of the streets are on the same bill in the mind of
             // whoever decides, though they are laid afterwards.
             let net = pipes.and_then(|p| bill(look, town, p, reach.streets_m * size / enough)).map_or(0.0, |b| by_the_year(look, b.coin) + b.upkeep);
-            let a_year = by_the_year(look, house.coin) + house.upkeep + crew_cost(look, town, build, size) + net;
+            // Whoever minds the house is in its upkeep ([`cost::Bill::upkeep`]).
+            let a_year = by_the_year(look, house.coin) + house.upkeep + net;
             let times = whole_worth * size / enough / a_year.max(1e-9);
             if paid > 0.0 {
                 // The law does not ask whether it pays. The larger need goes first.
@@ -215,7 +210,7 @@ pub(crate) fn wanting(hall: &Hall, look: &Look) -> Option<(ProjectId, f64)> {
     let Wished::House { build, .. } = wish.what else { return None };
     let ours = |p: &board::ProjectLine| {
         p.for_whom == hall.who
-            && matches!(p.state, board::ProjectState::Waiting | board::ProjectState::Rising | board::ProjectState::Stopped)
+            && matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)
             && matches!(p.what, ProjectWhat::Public { build: b, .. } if b == build)
     };
     let (id, line) = look.board.projects.iter().find(|p| ours(p.1))?;
@@ -372,8 +367,10 @@ pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64,
 }
 
 /// Houses that somebody else had built and has given to the hall: the market hall of the founders of a
-/// town. The churches of its villages (`parish`) are on a list of their own.
+/// town. The churches of its villages (`parish`) are on a list of their own. Walls that were given up half built are the hall's too, and
+/// no house: it goes on wishing for one, and whoever builds it goes on from them.
 pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i16)]) {
+    let only_walls = |site: SiteId| look.board.projects.iter().rev().find(|(_, p)| p.site == Some(site)).is_some_and(|(_, p)| p.state == ProjectState::GivenUp);
     let given: Vec<(BuildId, f64, SiteId, i16)> = look
         .land
         .sites
@@ -381,6 +378,7 @@ pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i1
         .filter(|(id, s)| s.gone.is_none() && s.holder == hall.who && !hall.places.iter().any(|p| p.site == *id) && !parish.iter().any(|p| p.1 == *id))
         .filter_map(|(id, s)| {
             let SiteUse::Public(build) = s.what else { return None };
+            if only_walls(id) { return None; }
             let b = &look.facts.builds[build];
             Some((build, (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]), id, s.since.year() as i16))
         })
@@ -393,7 +391,8 @@ pub(crate) fn look_after(p: &mut Place, look: &Look, town: TownId) {
     // A town of which nobody has written down a price yet cannot be reckoned with.
     if town.index() >= look.board.wares.rows() || town.index() >= look.board.known.rows() { return; }
     if let Some(bill) = bill(look, town, p.build, p.size) {
-        p.upkeep = bill.upkeep;
+        // Whoever minds it the hall hires itself, among its chores.
+        p.upkeep = bill.upkeep - bill.minding;
         if p.cost <= 0.0 { p.cost = bill.coin; }
     }
     // Somebody may sell this year what nobody had in the last.

@@ -174,10 +174,13 @@ pub(crate) fn keep_up(s: &mut State, look: &Look) {
     }
 }
 
+/// Does the council of a town with this key meet today?
+pub(crate) fn meets(look: &Look, town: Key) -> bool { look.turn(town, MONTH, "the council meets") }
+
 /// The councils whose days it is.
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     for (t, line) in look.board.towns_alive() {
-        let meets = look.turn(line.key, MONTH, "the council meets");
+        let meets = meets(look, line.key);
         let thinks = look.turn(line.key, calendar::DAYS_IN_YEAR, "the council thinks of building");
         // Taken out while it is at work, so that it can look at everything else.
         let mut c = std::mem::take(&mut s.councils[t]);
@@ -225,13 +228,11 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
 
     let reach = reach(s, look, t, c, force);
     let roads = roads::mending(&s.roads, look, t);
-    // What is taken over the counter counts beside the rate. What the law asks for is paid
-    // by all and does not have to be found here.
-    let sold: f64 = c.hall.sold.iter().map(|x| x.1 * 12.0 * hall::price(look, t, x.0).unwrap_or(0.0)).sum();
-    // Roofs come before anything that is done under them.
+    // Roofs come before anything that is done under them. What the law asks for is paid by all and does not have to be found here, and
+    // what is taken over the counter is off the cost of each chore already.
     let of_law = c.hall.mending_of_law(look, force);
     let mending = c.hall.mending(look) - of_law;
-    let means = could + sold - mending;
+    let means = could - mending;
     chores::plan(&mut c.hall, look, force, &reach, &roads, means);
     c.roads = roads.links;
     c.lamp = c.hall.places.iter().find(|p| services::SERVICES[p.service as usize].key == "lamps").and_then(|p| chores::lamp_light(look, t, p.size)).map(|l| l.0);
@@ -346,6 +347,8 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
     c.ended = (!stands).then_some(look.day);
     if stands {
         (c.streets_m, c.cars) = (streets(look, t), cars(look, t));
+        // Its chest is a new one. What others had paid for deeds went with the old one.
+        c.hall.held = 0.0;
     } else {
         // Whoever worked for it is let go. Its houses stay where they are, and nobody minds
         // them.
