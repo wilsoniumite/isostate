@@ -675,11 +675,12 @@ impl Workplace {
     /// eight weeks, and they stood there with their hands hired and could not pay for the first cart of stuff.
     pub fn holds(&self, look: &Look) -> f64 { self.keeps().max(self.lean.map_or(0.0, |l| l.left(look.day))) }
 
-    /// Has its owner given it its time ([`GIVEN_TIME`])? He counts from the day on which it opened, was lit or came to him with its first coin, and not from the one on which somebody else once built there. By that a mill that had just been
-    /// bought was an old one that hardly turned and made a loss, and was put out again on the next day of its large decisions, before its first yarn had come.
+    /// Has its owner given it its time ([`GIVEN_TIME`])? He counts from the day on which it was to stand by the plan of whoever founded, refitted or bought it last ([`crate::came`]), or on which its fire was lit again, and not from the one on which
+    /// somebody else once built there. By that a mill that had just been bought was an old one that hardly turned and made a loss, and was put out again on the next day of its large decisions, before its first yarn had come. More coin for a works that never went
+    /// cold is no new beginning.
     pub fn had_its_time(&self, look: &Look) -> bool {
-        let runs_since = if self.state == WorksState::Running { self.since } else { self.founded };
-        let begun = runs_since.max(self.lean.and_then(|l| l.since).unwrap_or(self.founded));
+        let lit = if self.state == WorksState::Running { self.since } else { self.founded };
+        let begun = lit.max(self.promised.as_ref().map_or(self.founded, |p| p.from));
         look.day.years_since(begun) > look.given(&GIVEN_TIME)
     }
 

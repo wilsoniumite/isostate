@@ -758,6 +758,8 @@ impl Works {
             l.runs = 0.0;
         }
         w.mends.clear();
+        // Its first coin was there to begin with. Now it is for its lenders and its owners, and whoever lights it again brings his own.
+        w.lean = None;
         crate::market_day::let_all_go(id, w, tray);
         w.change(WorksState::Cold, look.day);
         let shut = w.shut;
