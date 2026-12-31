@@ -451,8 +451,9 @@ impl Part for Fields {
                 Call::Along { from, to, town, share } => places::come(self, look, *from, *to, *town, *share),
                 Call::Came { from: None, to, people, .. } => ground::by_ship(self, look, *to, *people),
                 Call::Claim { by, town, hours } => held::claim(self, look, *by, *town, *hours, tray),
-                Call::Built { for_whom: Party::Farms(town), what, .. } => ground::built(self, look, *town, what),
-                Call::GivenUp { for_whom: Party::Farms(town), what, .. } => ground::given_up(self, look, *town, what),
+                // For the farms of the town in which it stands now: those who ordered it may be no more.
+                Call::Built { for_whom: Party::Farms(_), town, what, .. } => ground::built(self, look, *town, what),
+                Call::GivenUp { for_whom: Party::Farms(_), town, what, .. } => ground::given_up(self, look, *town, what),
                 _ => {}
             }
         }
