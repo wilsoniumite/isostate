@@ -47,7 +47,7 @@ impl Life {
             Order::Edit(what) => self.edit(None, what),
             Order::EditOn(day, what) => self.edit(Some(day), what),
             Order::Undo => self.undo(),
-            Order::Switch { edit, off } => self.switch(edit, off),
+            Order::Switch { edits, off } => self.switch(&edits, off),
             // The day itself was turned to when the order was given (`player::order`).
             Order::LookAt(_) => self.turned(),
             Order::LiveOnFrom(day) => {
@@ -154,12 +154,15 @@ impl Life {
         }
     }
 
-    fn switch(&mut self, edit: usize, off: bool) {
+    fn switch(&mut self, edits: &[usize], off: bool) {
         let Some(mut now) = self.inside.history(self.inside.played()) else { return };
-        let Some(e) = now.edits.get_mut(edit).filter(|e| e.off != off) else { return };
-        e.off = off;
-        let day = e.day;
-        self.changed(now, day);
+        let mut first: Option<Day> = None;
+        for at in edits {
+            let Some(e) = now.edits.get_mut(*at).filter(|e| e.off != off) else { continue };
+            e.off = off;
+            first = Some(first.map_or(e.day, |d| d.min(e.day)));
+        }
+        if let Some(day) = first { self.changed(now, day); }
     }
 
     /// The played history has other edits from a day on. If that day has passed, the years

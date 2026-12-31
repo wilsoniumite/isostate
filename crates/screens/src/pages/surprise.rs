@@ -11,7 +11,7 @@ use crate::parts::*;
 use crate::running::Running;
 use crate::{Page, pages::RAIL};
 use base::*;
-use board::{Beginning, EditWhat, Start, Thing};
+use board::{Beginning, Edit, EditWhat, Start, Thing};
 use game::{Game, Order};
 use planet::Settings;
 use record::Sight;
@@ -24,6 +24,13 @@ pub(crate) struct Asked {
     which: usize,
     /// Filled in when the region is there: the town, the good.
     pub said: Option<Said>,
+    /// And the change itself, which may be several edits.
+    made: Vec<EditWhat>,
+}
+
+impl Asked {
+    /// Where its edits stand in the list, as far as they are in force. The player may have made others since, and taken some of these back.
+    fn in_force(&self, edits: &[Edit]) -> Vec<usize> { self.made.iter().filter_map(|m| edits.iter().position(|e| !e.off && e.what == *m)).collect() }
 }
 
 /// One kind of surprise: the change it makes, what goes into its question, and where the
@@ -195,7 +202,7 @@ impl State {
         let beginning = Beginning { start, settlers: start == Start::NewLand, seed: number, ..Beginning::default() };
         let name = self.say(&Said::new("surprise.name").with(Arg::Name(number.to_string())));
         let which = Chance::new(number).why("surprise kind").below(KINDS.len() as u64) as usize;
-        self.begin_game(Game::new(name, planet, region, facts, beginning), Some(Asked { number, which, said: None }));
+        self.begin_game(Game::new(name, planet, region, facts, beginning), Some(Asked { number, which, said: None, made: Vec::new() }));
     }
 }
 
@@ -208,7 +215,7 @@ pub(crate) fn begun(run: &mut Running) {
         let kind = &KINDS[which];
         let Some((edits, names)) = (kind.change)(&sight, luck) else { continue };
         if edits.is_empty() { continue; }
-        for e in edits { run.order(Order::Edit(e)); }
+        for e in &edits { run.order(Order::Edit(e.clone())); }
         let said = names.iter().cloned().fold(Said::new(format!("surprise.{}", kind.key)), Said::with);
         // What the question is about is chosen, so that maps and pages turn to it.
         for n in &names {
@@ -220,7 +227,7 @@ pub(crate) fn begun(run: &mut Running) {
                 _ => {}
             }
         }
-        run.surprise = Some(Asked { which, said: Some(said), ..asked });
+        run.surprise = Some(Asked { which, said: Some(said), made: edits, ..asked });
         run.show(Some(Side::Surprise));
         return;
     }
@@ -262,6 +269,8 @@ pub(crate) fn card(c: &Ctx) -> El<Act> {
     let views = kind.views.iter().filter_map(|v| views::find(v)).map(|v| toggle(c.w(&v.view().name().0), c.run.views.iter().any(|x| x.view == v), Act::View(c.run.plain(v)), Some(tip(v.view().name()))));
     out.push(lines_of(6.0, 3, pages.chain(views).collect()));
     out.push(El::Space(6.0));
-    out.push(row(6.0, vec![tipped(c.w("surprise.back"), Act::Order(Order::Undo), tip("surprise.back")), tipped(c.w("compare.begin"), Act::Compare(Day::FIRST), tip("compare.begin"))]));
+    let edits = asked.in_force(c.run.edits());
+    let back = if edits.is_empty() { off(c.w("surprise.back"), tip("surprise.back")) } else { tipped(c.w("surprise.back"), Act::Order(Order::Switch { edits, off: true }), tip("surprise.back")) };
+    out.push(row(6.0, vec![back, tipped(c.w("compare.begin"), Act::Compare(Day::FIRST), tip("compare.begin"))]));
     column(8.0, out)
 }
