@@ -1178,8 +1178,9 @@ impl Eye<'_> {
         if sources.is_empty() { return; }
         let works = self.farm.works(tilled(self.ground));
         let mut pool = self.soil.food.map(|x| x as f64);
-        // It ends by itself, for each dose is worth less than the one before. The number only keeps a slip in the facts from going on for ever.
-        for _ in 0..200 {
+        // It ends by itself, for each dose is worth less than the one before. Twenty-four doses are 360 kilograms of plant
+        // food a hectare, twice what the hungriest crop of the facts takes, and the old rule laid on twelve of each of two things.
+        for _ in 0..24 {
             let soil = Soil { food: pool.map(|x| x as f32), ..*self.soil };
             let (mut adds, mut taken) = ([0.0; 3], [0.0; 3]);
             for (c, s) in &r.plan {
