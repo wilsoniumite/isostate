@@ -139,7 +139,7 @@ pub fn count(w: &mut Workplace, look: &Look) {
         }
     }
     // Where nothing is made there is nothing to study.
-    if let Some((trade, hours)) = w.studies.filter(|_| w.lines.iter().any(|l| l.cold.is_none() && l.runs * l.out(look.facts) * (ONE as f64) >= 1.0))
+    if let Some((trade, hours)) = w.studies.filter(|_| w.lines.iter().any(|l| l.cold.is_none() && l.makes(look.facts) > 0.0))
         && let Some(p) = w.post(trade)
     {
         w.posts[p].want += hours;

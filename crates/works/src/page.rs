@@ -39,7 +39,7 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         let line = &mut *line.now;
         line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { !matches!(w.state, WorksState::Gone | WorksState::Homes) as u32 };
         line.makes.clear();
-        line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: (l.runs * l.out(facts) * WEEKS_IN_MONTH) as f32, sent: w.sent, skill: w.skill_of(l) as f32 }));
+        line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: (l.makes(facts) * WEEKS_IN_MONTH) as f32, sent: w.sent, skill: w.skill_of(l) as f32 }));
         // The plant that most of it is made in gives the place its look.
         let main = w.lines.iter().filter(|l| l.cold.is_none()).max_by(|a, b| a.paid.total_cmp(&b.paid)).or(w.lines.first());
         line.plant = main.map(|l| l.build);

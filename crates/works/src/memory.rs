@@ -599,6 +599,11 @@ impl Line {
     pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
     /// Measures of the main product in one run.
     pub fn out(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].makes[0].1 }
+    /// Measures of it that it has made in a week of late. What a plant did glides away when it does nothing any more and never comes to nought by itself; less than the smallest unit is none.
+    pub fn makes(&self, facts: &Catalogue) -> f64 {
+        let a_week = self.runs * self.out(facts);
+        if a_week * (ONE as f64) < 1.0 { 0.0 } else { a_week }
+    }
     /// Runs in a year of all of it, while it is new and nothing is lacking.
     pub fn full(&self, facts: &Catalogue) -> f64 { facts.recipes[self.recipe].runs_a_year * self.size * self.sky }
     /// Runs in a week when nothing is lacking.
