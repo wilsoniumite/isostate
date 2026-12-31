@@ -28,7 +28,7 @@ pub fn hear(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
         // Those that lie in the pieces of ground out of which these tracts were ever cut, by the boxes round them. On which tract is only asked of these.
         let whole = |tract: TractId| std::iter::successors(look.land.tracts.get(tract), |t| look.land.tracts.get(t.from?)).last().map(|t| t.edge.bounds());
         let near: Vec<geo::Bounds> = done.calls.iter().filter_map(|c| if let Call::District { tract, .. } = c { whole(*tract) } else { None }).collect();
-        let may_lie = |w: &Workplace| w.site.is_some() && w.state != WorksState::Gone && near.iter().any(|b| b.holds(w.at));
+        let may_lie = |w: &Workplace| w.site.is_some() && !w.is_gone() && near.iter().any(|b| b.holds(w.at));
         let mut on: Vec<(TractId, WorksId)> = all.works.rows().par_iter().enumerate().filter(|(_, w)| may_lie(w)).filter_map(|(n, w)| Some((look.land.tract_at(w.at)?, WorksId::new(n)))).collect();
         on.sort_unstable();
         for call in &done.calls {
@@ -311,7 +311,7 @@ fn received(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
 fn markets(all: &mut Works, look: &Look) {
     let today = look.day.of_week() as u8;
     // Each for itself.
-    all.works.rows_mut().par_iter_mut().filter(|w| w.state != WorksState::Gone).for_each(|w| {
+    all.works.rows_mut().par_iter_mut().filter(|w| !w.is_gone()).for_each(|w| {
         for s in 0..w.shelves.len() {
             if w.shelves[s].weekday != today { continue; }
             crate::stores::lived(w, s, look);
@@ -353,7 +353,7 @@ fn heard(all: &mut Works, look: &Look, call: &Call, tray: &mut Tray) {
         Call::ShopsPass { from, to, works, shops, why } => all.shops_pass(*works, *from, *to, *shops, why, look, tray),
         Call::Opened { owner: Party::Works(id), purse, store } => {
             // Heard already on the evening it was opened, unless somebody else asked for it.
-            if all.works.get(*id).is_some_and(|w| w.purse.is_none() && w.state != WorksState::Gone) { opened(all, *id, *purse, *store, look, tray); }
+            if all.works.get(*id).is_some_and(|w| w.purse.is_none() && !w.is_gone()) { opened(all, *id, *purse, *store, look, tray); }
         }
         Call::Opened { owner: Party::Firm(id), purse, .. } => {
             if let Some(f) = all.firms.get_mut(*id) { f.purse = f.purse.or(Some(*purse)); }
@@ -376,10 +376,9 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let Some(w) = all.works.get_mut(id) else { return };
     let Some(recipe) = recipes.first().copied() else { return };
     let facts = look.facts;
-    let was = w.state;
     let at = w.coming.iter().position(|c| c.project == Some(project)).or_else(|| w.coming.iter().position(|c| c.recipe == recipe));
     let change = at.is_some_and(|n| w.coming.remove(n).change);
-    if was == WorksState::Gone { return; }
+    if w.is_gone() { return; }
     w.nothing_more_comes(look.day);
     if let Some(site) = site {
         if !w.has_ground() {
@@ -410,7 +409,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     // wear.
     let way = facts::load::way_name(&facts.recipes[recipe].name);
     // For small pits it is one way of digging, however deep they have got.
-    let same = w.lines.iter().position(|l| w.small && l.build == build && l.cold.is_none() && (l.recipe == recipe || w.lode.is_some() && facts::load::way_name(&facts.recipes[l.recipe].name) == way));
+    let same = w.lines.iter().position(|l| w.small && l.build == build && l.is_lit() && (l.recipe == recipe || w.lode.is_some() && facts::load::way_name(&facts.recipes[l.recipe].name) == way));
     let line = match same {
         Some(n) => {
             let l = &mut w.lines[n];
@@ -435,25 +434,14 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
             w.lines.len() - 1
         }
     };
-    if w.shut {
-        // The player has closed the place. What stands there now stands cold with the rest.
-        let l = &mut w.lines[line];
-        l.cold = l.cold.or(Some(look.day));
-        l.wished = 0.0;
-        week::set_out(w, look);
-        w.touched = look.day;
-        return;
-    }
+    // Where the player has closed the place it stands cold with the rest.
+    let Some(was) = w.opens(line, look) else { return };
     if w.road.on.is_none() { road::see_to(w, look); }
     if let Some((sum, fuel)) = crate::sums::reckon(&w.lines[line], w, look) {
         w.lines[line].sum = sum;
         w.lines[line].fuel = fuel;
     }
     let first = matches!(was, WorksState::Rising);
-    if first || matches!(was, WorksState::Cold | WorksState::Derelict) {
-        w.change(WorksState::Running, look.day);
-        w.for_sale = None;
-    }
     week::set_out(w, look);
     // The founder sold some of it before the roof was on: so much is asked for in the
     // first weeks, until the shop hears for itself.
@@ -529,5 +517,5 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
             weight: 0.7,
         });
     }
-    if all.works[id].state == WorksState::Rising && all.works[id].coming.is_empty() { all.fold(id, None, look, tray); }
+    if all.works[id].state() == WorksState::Rising && all.works[id].coming.is_empty() { all.fold(id, None, look, tray); }
 }

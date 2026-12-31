@@ -26,22 +26,22 @@ pub fn post(all: &Works, night: &Night, board: &mut Board) {
         let new = id.index() >= board.works.len();
         if !new && w.touched != night.day { continue; }
         if new {
-            board.works.add(WorksLine { key: w.key, name: w.name.clone(), firm: w.firm, town: w.town, site: w.site, state: w.state, since: w.since, lode: None, now: Life::new(WorksNow::default()) });
+            board.works.add(WorksLine { key: w.key, name: w.name.clone(), firm: w.firm, town: w.town, site: w.site, state: w.state(), since: w.since(), lode: None, now: Life::new(WorksNow::default()) });
         }
         // The board is being written, so the length of a day is asked of it and not of a look.
         let full = cost::day_hours_on(night.givens, board, w.town);
         let line = &mut board.works[id];
         if line.name != w.name { line.name.clone_from(&w.name); }
-        (line.firm, line.town, line.site, line.state, line.since) = (w.firm, w.town, w.site, w.state, w.since);
+        (line.firm, line.town, line.site, line.state, line.since) = (w.firm, w.town, w.site, w.state(), w.since());
         line.lode = w.lode.map(|l| l.bed);
         // Of one that has been gone since another year there is a stone.
         if line.now.is_over() { continue; }
         let line = &mut *line.now;
-        line.how_many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum() } else { !matches!(w.state, WorksState::Gone | WorksState::Homes) as u32 };
+        line.how_many = if w.small { w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum() } else { !matches!(w.state(), WorksState::Gone | WorksState::Homes) as u32 };
         line.makes.clear();
         line.makes.extend(w.lines.iter().map(|l| Output { recipe: l.recipe, a_month: ByWeek::of(l.makes(facts)).a_month().kept(), sent: w.sent, skill: w.skill_of(l) as f32 }));
         // The plant that most of it is made in gives the place its look.
-        let main = w.lines.iter().filter(|l| l.cold.is_none()).max_by(|a, b| a.paid.total_cmp(&b.paid)).or(w.lines.first());
+        let main = w.lines.iter().filter(|l| l.is_lit()).max_by(|a, b| a.paid.total_cmp(&b.paid)).or(w.lines.first());
         line.plant = main.map(|l| l.build);
         line.size = main.map_or(0.0, |l| l.size as f32);
         line.power = main.map_or(Default::default(), |l| l.sum.power);

@@ -289,7 +289,7 @@ fn lacks_in(line: &Line, good: GoodId, look: &Look) -> f64 {
 
 /// The same for all the plants of a works.
 pub fn lacking(w: &Workplace, good: GoodId, look: &Look) -> f64 {
-    w.lines.iter().filter(|l| l.cold.is_none()).map(|l| lacks_in(l, good, look)).sum()
+    w.lines.iter().filter(|l| l.is_lit()).map(|l| lacks_in(l, good, look)).sum()
 }
 
 /// What one is worth to a works: what it saves in a year for as long as it lasts, at its
@@ -300,7 +300,7 @@ pub fn lacking(w: &Workplace, good: GoodId, look: &Look) -> f64 {
 /// pay: of 133 works that opened in a country of 1839 the middle one never ran in its first year, with engines for sale in its own town, and laid out its coin for hands who had nothing to do.
 pub fn worth(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let mut best = 0.0f64;
-    for l in w.lines.iter().filter(|l| l.cold.is_none()) {
+    for l in w.lines.iter().filter(|l| l.is_lit()) {
         for h in l.sum.helps.iter().filter(|h| h.good == good && h.wants > 0.0) {
             let runs = l.wished.max(l.runs) * rate::WEEKS_IN_YEAR / h.wants;
             let years = (1.0 / (h.wear * runs).max(1e-9)).min(look.given(&HORIZON));
@@ -325,7 +325,7 @@ pub fn to_pay(w: &Workplace, look: &Look) -> f64 {
         let helps = &l.sum.helps;
         helps.iter().enumerate().filter(|(n, h)| helps[..*n].iter().all(|o| o.good != h.good)).map(|(_, h)| lacks_in(l, h.good, look) * h.price).sum()
     };
-    w.lines.iter().filter(|l| l.cold.is_none()).map(kinds).sum()
+    w.lines.iter().filter(|l| l.is_lit()).map(kinds).sum()
 }
 
 // ---------------------------------------------------------------- putting them up
@@ -336,7 +336,7 @@ pub fn put_up(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let mut taken: Vec<(GoodId, f64)> = Vec::new();
     for n in 0..w.lines.len() {
         let l = &w.lines[n];
-        if l.cold.is_some() || l.fitting.is_some() { continue; }
+        if !l.is_lit() || l.fitting.is_some() { continue; }
         let ready = l.sum.helps.iter().find_map(|h| {
             let lies = look.books.has(store, h.good).to_f64() - w.mending_of(h.good) - of(&taken, h.good);
             let takes = lies.min(lacks_in(l, h.good, look));
@@ -426,7 +426,7 @@ pub fn wear(line: &mut Line, runs: f64) {
 /// Once a year: machines that no run here would use any more are pulled out and sold for
 /// what is in them.
 pub fn clear_out(w: &mut Workplace) {
-    for l in w.lines.iter_mut().filter(|l| l.cold.is_none()) {
+    for l in w.lines.iter_mut().filter(|l| l.is_lit()) {
         for m in &l.machines {
             if !l.sum.helps.iter().any(|h| h.good == m.good) { put(&mut w.old, m.good, m.count); }
         }

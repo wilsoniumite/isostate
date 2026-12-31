@@ -16,10 +16,9 @@ use crate::prospect::*;
 use crate::found::{self, Found, Whose};
 use crate::{Works, names, prospect, road, tag, water};
 use base::*;
-use board::{Call, Happening, Look, Plan, Power, ProjectWhat, SentBy, Thing, Tray, What, WorksState};
+use board::{Call, Happening, Look, Plan, Power, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, Deal, Terms, Why};
 use judging::{Lived, Temper};
-use market::Habit;
 use serde::{Deserialize, Serialize};
 
 /// Somebody who has paid in.
@@ -263,7 +262,7 @@ impl Works {
         let has: u32 = look.books.owners(Party::Firm(firm)).iter().map(|o| o.3).sum();
         // Whoever joins a row of small shops with one of his own has as large a part in the row as any other there.
         if let Some(size) = joins && has > 0 {
-            let small = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.small).flat_map(|w| &w.lines).filter(|l| l.cold.is_none());
+            let small = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.small).flat_map(|w| &w.lines).filter(|l| l.is_lit());
             let (shops, all) = small().fold((0u32, 0.0), |s, l| (s.0 + l.count, s.1 + l.size));
             if shops > 0 { return judging::parts_for(has, shops, size * shops as f64 / all.max(1e-9)); }
         }
@@ -314,7 +313,7 @@ impl Works {
                 Stage::Gathering(_) => None,
                 Stage::Digs => {
                     let state = |m: &(WorksId, Before)| &self.works[m.0];
-                    if b.mines.iter().any(|m| state(m).state == WorksState::Gone) { Some(false) } else { b.mines.iter().all(|m| state(m).stands()).then_some(true) }
+                    if b.mines.iter().any(|m| state(m).is_gone()) { Some(false) } else { b.mines.iter().all(|m| state(m).stands()).then_some(true) }
                 }
             };
             match goes {
@@ -338,7 +337,7 @@ impl Works {
     /// There is enough. What is still missing is borrowed.
     fn go_ahead(&mut self, b: Founding, had: Coin, look: &Look, tray: &mut Tray) {
         crate::unmade::note(look, b.prospect.town, b.prospect.good, Some(b.prospect.recipe), "coin came in", [(b.means.own + b.means.others()).to_f64(), (had + b.means.own).to_f64()]);
-        let gone = b.prospect.buys.is_some() && self.works[b.works].for_sale.is_none();
+        let gone = b.prospect.buys.is_some() && self.works[b.works].asks().is_none();
         let Some(from) = self.firms[b.firm].purse.filter(|_| !gone) else {
             // Somebody else was quicker.
             return self.abandon(b, look, tray);
@@ -473,35 +472,6 @@ impl Works {
         }
     }
 
-    fn buy_old(&mut self, b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
-        let w = &mut self.works[b.works];
-        let Some(asked) = w.for_sale.take() else { return };
-        let old = w.firm;
-        w.mind = Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
-        for n in 0..w.lines.len() {
-            if w.lines[n].recipe == b.prospect.recipe { crate::year::warm(w, n, look); }
-        }
-        if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
-        w.change(WorksState::Running, look.day);
-        w.lean = Some(first_coin(&b.prospect, Some(look.day), look));
-        crate::year::mend_what_is_due(w, look);
-        crate::week::set_out(w, look);
-        let hands = b.prospect.hands;
-        // What is over when it is paid for is its first coin.
-        let paid = self.pays_for(b.works, (b.firm, from), asked, had, look, tray);
-        if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: had - paid, why: Why::Moved }); }
-        self.passes_to(b.works, b.firm, look);
-        tray.tell(Happening {
-            day: look.day,
-            what: What::WorksSold,
-            of: vec![Thing::Works(b.works), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(self.works[b.works].town)],
-            at: Some(self.works[b.works].at),
-            said: Said::new("works.sold").with(Arg::Works(b.works)).with(Arg::Firm(b.firm)).with(Arg::Coin(paid)),
-            because: Some(b.prospect.why("works.why.founded")),
-            weight: weight(hands),
-        });
-    }
-
     /// Somebody pays for an old works out of the coin he has brought for it. What stands on it comes to him with it ([`crate::market_day::stands_on`]), so the coin for that goes into its
     /// own purse, and whoever had it before gets what is asked less that. Gives back what all of it came to.
     pub(crate) fn pays_for(&mut self, id: WorksId, (firm, from): (FirmId, PurseId), asked: Coin, had: Coin, look: &Look, tray: &mut Tray) -> Coin {
@@ -615,97 +585,19 @@ impl Works {
         if let Some(name) = names::of_mine(look, w.at, w.key, &|n| self.works.rows().iter().any(|o| o.name == n)) { self.works[id].name = name; }
     }
 
-    #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new_works(&mut self, firm: FirmId, town: TownId, good: GoodId, at: Spot, small: bool, key: Key, mind: Habit, look: &Look, tray: &mut Tray) -> WorksId {
-        let luck = look.chance.who(key);
-        let w = Workplace {
-            key: key.and(2),
-            // Small ones are called by what they make; that is written by whoever shows them.
-            name: if small { String::new() } else { self.firms[firm].name.clone() },
-            firm,
-            town,
-            at,
-            site: None,
-            small,
-            good,
-            purse: None,
-            store: None,
-            state: WorksState::Rising,
-            since: look.day,
-            founded: look.day,
-            lines: Vec::new(),
-            walls: Vec::new(),
-            homes: false,
-            shelves: Vec::new(),
-            posts: Vec::new(),
-            jobs: Default::default(),
-            loans: Vec::new(),
-            tab: crate::trust::Tab { line: board::TrustLine { since: look.day, ..Default::default() }, ..Default::default() },
-            mind,
-            cover: luck.why("how full a shelf").around(look.given(&COVER), look.given(&HABIT_SPREAD)),
-            purse_weeks: 0.0,
-            broke: Default::default(),
-            tight: 0.0,
-            by_plan: 1.0,
-            lean: None,
-            coming: Vec::new(),
-            took: Vec::new(),
-            would_have: Vec::new(),
-            studies: None,
-            // Of many small ones that are counted together the good and the bad are one.
-            knack: if small { 0.0 } else { (luck.why("how good it is at its trade").bell() * look.given(&KNACKS)) as f32 },
-            later: Vec::new(),
-            mends: Vec::new(),
-            pledged: Coin::NONE,
-            lode: None,
-            river: None,
-            fills: None,
-            road: Road::default(),
-            passed: [0.0; 2],
-            sent: SentBy::Cart,
-            accounts: Accounts::default(),
-            for_sale: None,
-            shut: false,
-            held_to: None,
-            gift: None,
-            told: None,
-            origin: None,
-            promised: None,
-            lacks: None,
-            old: Vec::new(),
-            short: 0,
-            sits: Vec::new(),
-            boys: 0.0,
-            boy_does: 0.0,
-            keep: 0.0,
-            told_own: Default::default(),
-            rents: 0.0,
-            leases: Vec::new(),
-            joined: Vec::new(),
-            touched: look.day,
-        };
-        let id = self.works.add(w);
-        self.firms[firm].works.push(id);
-        self.firms[firm].touched = look.day;
-        if self.by_town.len() <= town.index() { self.by_town.resize(town.index() + 1, Vec::new()); }
-        self.by_town[town.index()].push(id);
-        tray.book(Party::Works(id), tag::of(tag::OPEN, 0), BookAct::Open { owner: Party::Works(id), town });
-        id
-    }
-
     /// The small works of a town that make a good, if there are any or were once. Not those
     /// that the player has closed: whoever begins there begins anew.
     pub(crate) fn small_in(&self, town: TownId, good: GoodId, lies: Option<(BedId, Spot, f64)>) -> Option<WorksId> {
         self.works_in(town).iter().copied().find(|id| {
             let w = &self.works[*id];
-            w.small && !w.shut && w.good == good && w.state != WorksState::Gone && w.lode.map(|l| l.bed) == lies.map(|l| l.0) && lies.is_none_or(|l| w.at.far(l.1) <= l.2)
+            w.small && !w.is_shut() && w.good == good && !w.is_gone() && w.lode.map(|l| l.bed) == lies.map(|l| l.0) && lies.is_none_or(|l| w.at.far(l.1) <= l.2)
         })
     }
 }
 
 /// What nobody takes out of a works that somebody has just founded or bought: what it takes to run full for the first weeks, and to live on while its buyers come round. By what it lays out while it runs a
 /// tenth full it would send nearly all of that up to its owners ([`Workplace::holds`]).
-fn first_coin(p: &Prospect, since: Option<Day>, look: &Look) -> Lean {
+pub(crate) fn first_coin(p: &Prospect, since: Option<Day>, look: &Look) -> Lean {
     let first = p.each * p.makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK);
     Lean { coin: p.lean + first, years: look.given(if p.waits > 0.0 { &FILLS } else { &GIVEN_TIME }), since }
 }

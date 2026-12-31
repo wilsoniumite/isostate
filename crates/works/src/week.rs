@@ -22,7 +22,7 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
     let mut trades: Vec<TradeId> = Vec::new();
     for l in &w.lines {
         goods.extend(facts.recipes[l.recipe].makes.iter().map(|m| m.0));
-        if l.cold.is_none() {
+        if l.is_lit() {
             goods.extend(l.sum.takes.iter().map(|t| t.0));
             goods.extend(l.sum.helps.iter().map(|h| h.good));
             trades.extend(l.sum.hands.iter().map(|h| h.0));
@@ -122,7 +122,7 @@ pub fn count(w: &mut Workplace, look: &Look) {
         p.have = 0.0;
     }
     for n in 0..w.lines.len() {
-        if w.lines[n].cold.is_some() { continue; }
+        if !w.lines[n].is_lit() { continue; }
         for t in 0..w.lines[n].sum.takes.len() {
             let (good, amount) = w.lines[n].sum.takes[t];
             if let Some(s) = w.shelf(good) { w.shelves[s].need += amount * w.lines[n].wished; }
@@ -139,7 +139,7 @@ pub fn count(w: &mut Workplace, look: &Look) {
         }
     }
     // Where nothing is made there is nothing to study.
-    if let Some((trade, hours)) = w.studies.filter(|_| w.lines.iter().any(|l| l.cold.is_none() && l.makes(look.facts) > 0.0))
+    if let Some((trade, hours)) = w.studies.filter(|_| w.lines.iter().any(|l| l.is_lit() && l.makes(look.facts) > 0.0))
         && let Some(p) = w.post(trade)
     {
         w.posts[p].want += hours;
@@ -154,7 +154,7 @@ pub fn count(w: &mut Workplace, look: &Look) {
 fn wanted(w: &Workplace, s: usize, days: f64, look: &Look) -> f64 {
     let shelf = &w.shelves[s];
     let spare = look.given(&SPARE);
-    let makers = || w.lines.iter().filter(move |l| l.cold.is_none() && l.main(look.facts) == shelf.good);
+    let makers = || w.lines.iter().filter(move |l| l.is_lit() && l.main(look.facts) == shelf.good);
     // A little is always put in the window: whoever shows nothing never hears that
     // somebody would have bought it.
     let window = spare * makers().map(|l| l.most(look.facts) * l.out(look.facts)).sum::<f64>();
@@ -251,8 +251,8 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         fresh += ripe * out;
     }
     let could = w.lines[n].full(look.facts) / rate::WEEKS_IN_YEAR;
-    if w.lines[n].cold.is_none() { another_fire(id, w, n, look, tray); }
-    if w.lines[n].cold.is_some() || could <= 0.0 {
+    if w.lines[n].is_lit() { another_fire(id, w, n, look, tray); }
+    if !w.lines[n].is_lit() || could <= 0.0 {
         w.lines[n].asked = 0.0;
         w.lines[n].wear(0.0, look.given(&IDLE_WEAR));
         return (fresh > 0.0).then_some((main, fresh));
@@ -266,7 +266,7 @@ pub fn run_line(id: WorksId, w: &mut Workplace, n: usize, look: &Look, tray: &mu
         .lines
         .iter()
         .enumerate()
-        .filter(|(k, l)| *k != n && l.cold.is_none() && l.main(facts) == main && (l.sum.each, *k) < (line.sum.each, n))
+        .filter(|(k, l)| *k != n && l.is_lit() && l.main(facts) == main && (l.sum.each, *k) < (line.sum.each, n))
         .map(|(_, l)| l.wished * l.out(facts))
         .sum();
     // Benches for which no room has been found yet are of no use to anybody.

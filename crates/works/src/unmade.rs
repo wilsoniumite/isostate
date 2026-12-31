@@ -78,7 +78,7 @@ pub struct Drives { pub works: WorksId, pub town: TownId, pub recipe: RecipeId, 
 
 impl Works {
     pub fn engines(&self, look: &Look) -> Vec<Drives> {
-        let lines = self.works.iter().filter(|(_, w)| w.stands()).flat_map(|(id, w)| w.lines.iter().filter(|l| l.cold.is_none()).map(move |l| (id, w, l)));
+        let lines = self.works.iter().filter(|(_, w)| w.stands()).flat_map(|(id, w)| w.lines.iter().filter(|l| l.is_lit()).map(move |l| (id, w, l)));
         lines.flat_map(|(id, w, l)| {
             l.sum.helps.iter().filter(|h| look.facts.goods[h.good].turns.is_some()).map(move |h| Drives {
                 works: id, town: w.town, recipe: l.recipe, good: h.good, must: h.must, wants: h.wants,
@@ -95,7 +95,7 @@ impl Works {
             for l in &w.lines {
                 let hours: f64 = l.sum.hands.iter().map(|h| h.1).sum();
                 out.push(Plant {
-                    id, town: w.town, good: l.main(look.facts), recipe: l.recipe, count: l.count, runs: [l.most(look.facts), l.wished, l.runs], river: w.river.map(|r| r.0), hired: if w.lines.len() == 1 { have } else { have / w.lines.len() as f64 }, hours: [l.most(look.facts) * hours, l.wished * hours, l.runs * hours], cold: l.cold.is_some(),
+                    id, town: w.town, good: l.main(look.facts), recipe: l.recipe, count: l.count, runs: [l.most(look.facts), l.wished, l.runs], river: w.river.map(|r| r.0), hired: if w.lines.len() == 1 { have } else { have / w.lines.len() as f64 }, hours: [l.most(look.facts) * hours, l.wished * hours, l.runs * hours], cold: !l.is_lit(),
                     lacks: w.lacks.filter(|_| l.fed < 0.8), no_coin: w.free(look) < w.keeps() * 0.25, no_hands: have < 0.5 * want, poor: l.poor > 4,
                 });
             }
@@ -113,7 +113,7 @@ impl Works {
                 let main = l.main(facts) == good;
                 let s = w.shelf(good).map(|s| &w.shelves[s]);
                 let hands: (f64, f64) = w.posts.iter().fold((0.0, 0.0), |a, p| (a.0 + p.want, a.1 + p.have));
-                let stops = if !w.stands() || l.cold.is_some() { "stands cold" }
+                let stops = if !w.stands() || !l.is_lit() { "stands cold" }
                     else if l.fed < 0.5 { "no stuff" }
                     else if w.free(look) < w.keeps() * 0.25 { "no coin" }
                     else if hands.1 < 0.5 * hands.0 { "no hands" }

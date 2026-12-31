@@ -387,7 +387,7 @@ fn all_wholes(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], town: To
 /// or a wire. Those by the river would not change.
 fn shafts(all: &Works, look: &Look, town: TownId) -> ByMonth<f64> {
     let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines);
-    let turned = lines.filter(|l| l.cold.is_none() && !matches!(l.sum.power, board::Power::Water | board::Power::Wire));
+    let turned = lines.filter(|l| l.is_lit() && !matches!(l.sum.power, board::Power::Water | board::Power::Wire));
     ByWeek::of(turned.map(|l| look.facts.recipes[l.recipe].power_kwh * l.wished.max(l.runs)).sum::<f64>()).a_month()
 }
 
@@ -398,7 +398,7 @@ fn shafts(all: &Works, look: &Look, town: TownId) -> ByMonth<f64> {
 fn fire_curve(all: &Works, look: &Look, town: TownId, good: GoodId) -> Curve {
     let facts = look.facts;
     let Some(mj) = facts.goods[good].burns.as_ref().map(|b| b.mj).filter(|mj| *mj > 0.0 && facts.goods[good].travels != facts::Travels::Wire) else { return Curve::default() };
-    let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none());
+    let lines = all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.is_lit());
     let mut would: Vec<(f64, ByMonth<f64>)> = lines
         .filter_map(|l| {
             let now = l.fuel.filter(|f| *f != good && facts.recipes[l.recipe].fuels.contains(&good))?;
@@ -488,7 +488,7 @@ pub fn dreamt_of(all: &Works, look: &Look, mind: &Habit, town: TownId) -> Vec<(G
         for (_, g) in facts.goods.iter() { for feed in g.turns.iter().flat_map(|t| &t.feed) { if good_line(look, town, *feed).price.is_none() { put(&mut out, *feed, kwh * each); } } }
     }
     // And the heat under their pans, by whatever could give it that nobody sells here.
-    for l in all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.cold.is_none()) {
+    for l in all.works_in(town).iter().flat_map(|w| &all.works[*w].lines).filter(|l| l.is_lit()) {
         let Some(now) = l.fuel else { continue };
         let coin = l.wished.max(l.runs) * rate::WEEKS_IN_YEAR * of(&l.sum.takes, now) * of(&l.sum.at, now);
         if coin <= 0.0 { continue; }
@@ -533,7 +533,7 @@ fn makers(all: &Works, look: &Look, here: TownId, town: TownId, good: GoodId, bu
             let main = l.main(facts) == good;
             let could = if main { most - own } else { ByWeek::of(l.runs * amount).a_month() };
             // A plant that stands cold is lit again a little later than another stops.
-            let cost = if !main { 0.0 } else { l.sum.each * if l.cold.is_some_and(|d| d <= until) { look.given(&LIGHT_AGAIN) } else { 1.0 } };
+            let cost = if !main { 0.0 } else { l.sum.each * if l.cold_since().is_some_and(|d| d <= until) { look.given(&LIGHT_AGAIN) } else { 1.0 } };
             if could.is_some() { out.push((cost, could)); }
         }
         for c in w.coming.iter().filter(|c| c.since <= until) {
@@ -565,9 +565,9 @@ fn lit_again(look: &Look, w: &Workplace, l: &Line, until: Day) -> f64 {
     // Nor is one that the law has stopped.
     if !may_run(look, w.town, l.recipe) { return 0.0; }
     // Of one that has gone cold since the news left, elsewhere they still think that it is at work.
-    match l.cold.filter(|d| *d <= until) {
+    match l.cold_since().filter(|d| *d <= until) {
         None => 1.0,
-        Some(_) if w.shut => 0.0,
+        Some(_) if w.is_shut() => 0.0,
         Some(since) => (1.0 - look.day.years_since(since) / look.given(&RUIN_YEARS).max(1.0)).clamp(0.0, 1.0),
     }
 }

@@ -9,7 +9,7 @@ use crate::memory::*;
 use crate::sums::*;
 use crate::{machine, masters, mend, mine, road, tag, week};
 use base::*;
-use board::{Happening, Look, SentBy, Thing, Tray, What, WorksState};
+use board::{Look, SentBy, Tray};
 use books::{BookAct, Terms, Why};
 use facts::{Medium, Recipe, Travels};
 
@@ -34,11 +34,7 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     }
     if w.site.is_some_and(|s| look.land.sites.get(s).is_none_or(|x| x.gone.is_some())) {
         // Somebody bought the ground from under it, or the law did. What a mine has dug there is gone all the same ([`mine::Workings`]).
-        w.site = None;
-        w.lines.clear();
-        w.mends.clear();
-        w.for_sale = None;
-        w.change(WorksState::Cold, look.day);
+        w.loses_ground(look.day);
     }
     talk_over_wages(id, w, look, tray);
     masters::who_lives_in(id, w, look, tray);
@@ -62,36 +58,9 @@ pub fn look_again(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &L
     w.held_to = held_to(w, look);
     w.sent = sent_by(w, look);
     let busy = w.busy(look.facts);
-    // In games of 0.18.23 to 0.18.34 a works that was lit again could go on being called cold and stand for sale.
-    if said_cold_and_lit(w) { (w.state, w.since, w.for_sale) = (WorksState::Running, look.day, None); }
-    match w.state {
-        // Flats of before December 2026 passed for works that have nothing to do.
-        WorksState::Running | WorksState::Slack if w.homes => (w.state, w.touched) = (WorksState::Homes, look.day),
-        WorksState::Running if busy < look.given(&SLACK) && look.day - w.since > 180 => {
-            w.change(WorksState::Slack, look.day);
-            if !w.small {
-                tray.tell(Happening {
-                    day: look.day,
-                    what: What::WorksSlack,
-                    of: vec![Thing::Works(id), Thing::Town(w.town)],
-                    at: Some(w.at),
-                    said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
-                    because: match w.lines.iter().find(|l| l.cold.is_none() && !may_run(look, w.town, l.recipe)) {
-                        Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
-                        None => w.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))).or_else(|| crate::card::holds_back(w, look)),
-                    },
-                    weight: 0.5,
-                });
-            }
-        }
-        WorksState::Slack if busy > look.given(&SLACK) * 1.4 => w.change(WorksState::Running, look.day),
-        _ => {}
-    }
+    w.goes_as(id, busy, look, tray);
     w.nothing_more_comes(look.day);
 }
-
-/// Is there a fire in it, though its card says that there is none?
-pub(crate) fn said_cold_and_lit(w: &Workplace) -> bool { matches!(w.state, WorksState::Cold | WorksState::Derelict) && !w.homes && w.lines.iter().any(|l| l.cold.is_none() && l.count > 0) }
 
 /// Are two ways of making those of one plant, so that whoever has it can go from either to the other as it stands? `outfit` says which of them does its work with things that are bought for it ([`machine::kept`]).
 ///
@@ -119,7 +88,7 @@ fn feed_it_with(w: &mut Workplace, n: usize, look: &Look) {
     let facts = look.facts;
     let line = &w.lines[n];
     let now = &facts.recipes[line.recipe];
-    if line.cold.is_some() || now.digs.is_some() || now.takes.is_empty() { return; }
+    if !line.is_lit() || now.digs.is_some() || now.takes.is_empty() { return; }
     // Of a row of small shops one plant stands in the books for all. It goes over to something new when most of them would, and not when the first does.
     let would = |r: &Recipe| { let part = w.takes_to(look, &r.knows); if w.small { part >= 0.5 } else { part > 0.0 } };
     let outfit = |id: RecipeId| machine::kept(look, id).next().is_some();
@@ -197,7 +166,7 @@ fn held_to(w: &Workplace, look: &Look) -> Option<Price> {
     let line = good_line(look, w.town, w.good);
     let ours = ByWeek::of(w.makes_a_week(w.good, look.facts)).a_month();
     let alone = ours > look.given(&ALONE) * line.sold.to_f64().max(ByMonth::of(1e-9));
-    let full = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).map(|l| l.sum.full).fold(0.0, f64::max);
+    let full = w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == w.good).map(|l| l.sum.full).fold(0.0, f64::max);
     (alone && full > 0.0).then(|| Price::from_f64(full))
 }
 

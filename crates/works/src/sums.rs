@@ -310,7 +310,7 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     {
         // Whoever stands outside the town pays hands to bring the loads in and out. What one
         // plant under this roof hands to the next goes nowhere.
-        let made = |g: GoodId| w.lines.iter().any(|l| l.cold.is_none() && of(&facts.recipes[l.recipe].makes, g) > 0.0);
+        let made = |g: GoodId| w.lines.iter().any(|l| l.is_lit() && of(&facts.recipes[l.recipe].makes, g) > 0.0);
         let used = |g: GoodId| w.shelf(g).is_some_and(|s| w.shelves[s].need > 0.0);
         let comes: Vec<(GoodId, f64)> = sum.takes.iter().filter(|t| !made(t.0)).copied().collect();
         let goes: Vec<(GoodId, f64)> = facts.recipes[line.recipe].makes.iter().filter(|m| !used(m.0)).copied().collect();
@@ -390,7 +390,7 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
 /// Has a running plant sold nothing of what it makes for half a year in which it had some for sale, though none of it is
 /// used under this roof? Then it reckons with nothing, whatever the good should fetch.
 pub fn is_unsold(line: &Line, w: &Workplace, look: &Look) -> bool {
-    line.cold.is_none()
+    line.is_lit()
         && !w.is_half_done()
         && !machine::waits_for_all(line)
         && w.shelf(line.main(look.facts)).is_some_and(|s| {

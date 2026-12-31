@@ -6,7 +6,7 @@ use crate::given::*;
 use crate::market_day::{owed, unpaid};
 use crate::memory::{Sells, Workplace};
 use base::*;
-use board::{LivesOn, Look, Tray, WorksState};
+use board::{LivesOn, Look, Tray};
 use books::{After, BookAct, Terms, Why};
 use cost::Hope;
 use judging::On;
@@ -126,7 +126,7 @@ impl Works {
         for w in &f.works {
             let had = f.given_up.iter().find(|g| g.0 == *w).map_or(0.0, |g| g.1);
             let works = &self.works[*w];
-            if matches!(works.state, WorksState::Cold | WorksState::Derelict) {
+            if works.stands_empty() {
                 let gone = if had > 0.0 { had } else { works.standing() };
                 lost += gone - had;
                 given_up.push((*w, gone));
