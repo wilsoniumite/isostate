@@ -603,6 +603,8 @@ impl Works {
             }
         }
         mend_what_is_due(w, look);
+        // A cold plant wants nothing and nobody. Without this a works that a new coin had lit had no shelf for its stuff and no post for its hands until it next sat down with its books, and what it does not know that it lacks holds up no run: it made its cloth out of nothing for some weeks.
+        week::set_out(w, look);
     }
 
     /// Some of the small ones shut their doors, and what stood in them is sold for scrap.
