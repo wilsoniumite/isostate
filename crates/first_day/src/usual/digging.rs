@@ -61,7 +61,7 @@ pub(super) fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], old: &Workin
 pub(super) fn beds_of(look: &Look, pits: &[Pit], tonne: f64) -> Vec<(BedId, f64)> {
     let mut beds: Vec<(BedId, f64)> = Vec::new();
     for p in pits {
-        if beds.iter().all(|b| b.0 != p.at.bed) { beds.push((p.at.bed, look.land.beds[p.at.bed].bed.tonnes.iter().sum::<f64>() / look.given(&HORIZON) / tonne)); }
+        if beds.iter().all(|b| b.0 != p.at.bed) { beds.push((p.at.bed, look.land.beds[p.at.bed].had_t / look.given(&HORIZON) / tonne)); }
     }
     beds
 }
