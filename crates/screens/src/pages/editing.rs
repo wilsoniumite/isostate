@@ -22,7 +22,12 @@ fn tools_of(c: &Ctx, t: Thing) -> Vec<&'static str> {
         Thing::Town(id) if b.towns.get(id).is_some_and(|t| t.gone.is_none()) => vec!["rename", "coin", "goods", "people", "harvest", "teach", "unteach", "trade", "public", "way", "close"],
         Thing::Village(id) if b.villages.get(id).is_some_and(|v| v.stands()) => vec!["market", "rename"],
         Thing::Tract(_) => vec!["rename", "town", "works", "mine", "public", "raise", "lower", "level", "smooth", "ore", "take_ore", "cover", "soil"],
-        Thing::Works(id) if b.works.get(id).is_some_and(|w| w.state != WorksState::Gone) => if is_shut(c, t) { vec!["rename", "open"] } else { vec!["rename", "close"] },
+        Thing::Works(id) if b.works.get(id).is_some_and(|w| w.state != WorksState::Gone) => match b.works[id].state {
+            // An old mill with flats in it: nothing is made there that could be closed.
+            WorksState::Homes => vec!["rename"],
+            _ if is_shut(c, t) => vec!["rename", "open"],
+            _ => vec!["rename", "close"],
+        },
         Thing::Firm(id) if b.firms.get(id).is_some_and(|f| f.gone.is_none()) => vec!["rename", "coin", "close"],
         Thing::Link(_) if is_shut(c, t) => vec!["open"],
         Thing::Link(id) if !c.sight.ways.is_natural(id) && c.sight.ways.links.get(id).is_some_and(|l| l.closed.is_none()) => vec!["rename", "close"],

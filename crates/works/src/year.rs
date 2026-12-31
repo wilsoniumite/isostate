@@ -783,9 +783,9 @@ impl Works {
     }
 
     /// Closed by the player's hand. It stays closed, so nothing more is built for it and
-    /// nobody may buy it. False where there is nothing to close.
+    /// nobody may buy it. False where there is nothing to close: also in a mill in which people live, for no fire burns there.
     pub(crate) fn shut(&mut self, id: WorksId, look: &Look, tray: &mut Tray) -> bool {
-        let Some(w) = self.works.get_mut(id).filter(|w| w.state != WorksState::Gone && !w.shut) else { return false };
+        let Some(w) = self.works.get_mut(id).filter(|w| w.state != WorksState::Gone && !w.shut && !w.homes) else { return false };
         w.shut = true;
         w.for_sale = None;
         w.touched = look.day;
