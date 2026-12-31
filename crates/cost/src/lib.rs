@@ -61,7 +61,7 @@ mod power;
 pub mod roll;
 mod run;
 pub mod saving;
-pub use saving::of_today;
+pub use saving::{least_deed, of_today};
 mod sending;
 mod sum;
 mod taking;
@@ -79,7 +79,7 @@ pub use drinks::{Drinks, TownLake, lifts_m3_s, town_drinks, town_lake};
 pub use feed::{Feed, Puller, days_to_keep, feed, pullers, scraps};
 pub use flood::{Low, bank_of, bridge_hurt, bridges, low_sites, low_streets, river_takes, wet_house, wet_wear};
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
-pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LEAST_LOAN, LOSES_SAFE, LOSES_VENTURE, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
+pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LOSES_SAFE, LOSES_VENTURE, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use kept::{a_room, if_kept, lies, room_comes_for, wastes};
 pub use line::{Prices, bridge_for, may_force, slopes};
 pub use power::{Engine, Turner};
@@ -690,7 +690,7 @@ pub fn owners_owe(look: &Look) -> OwnersOwe {
 pub fn least_loan(look: &Look, town: TownId, kind: facts::LoanKind) -> f64 {
     let kind = facts::Ware::LOANS.iter().position(|k| *k == kind).unwrap_or(0);
     let bank = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves() && b.lends[kind] > 0.0);
-    bank.map_or(0.0, |(_, b)| b.least[kind] as f64).max(saving::of_today(look, look.given(&LEAST_LOAN)))
+    bank.map_or(0.0, |(_, b)| b.least[kind] as f64).max(least_deed(look))
 }
 
 /// How many of those who have savings at a bank, or its notes, would come for them this week, from what

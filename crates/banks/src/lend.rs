@@ -286,7 +286,7 @@ impl Bank {
     /// other people's savings would have had to begin with a million, forty times what stood behind it, found that too much, and lent nothing: the more was brought to a bank the less it lent.
     fn lends_at_all(&self, look: &Look, kind: LoanKind, free: f64, room: f64, most: f64) -> f64 {
         let fits = |more: f64| self.rate(look, kind, more, more.min(room), 1.0).is_some_and(|r| r.asks(most).is_some());
-        if fits(free) || !fits(cost::of_today(look, look.given(&cost::LEAST_LOAN)).min(free)) { return free; }
+        if fits(free) || !fits(cost::least_deed(look).min(free)) { return free; }
         let (mut lo, mut hi) = (0.0, free);
         for _ in 0..30 {
             let middle = (lo + hi) / 2.0;

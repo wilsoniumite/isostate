@@ -44,7 +44,7 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
         let rest = (p.bill - p.spent).to_f64();
         let one = one_name.get(p.town.index()).copied().unwrap_or(0.0);
         // Most things that are built are small, and their purses need not be looked into.
-        if p.bill.to_f64() <= one.max(cost::of_today(look, look.given(&cost::LEAST_LOAN)) * 10.0) { continue; }
+        if p.bill.to_f64() <= one.max(cost::least_deed(look) * 10.0) { continue; }
         // What the bank of the place has lent it is gone from what it may.
         let lent: f64 = look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
             (Party::Bank(b), Terms::Loan { owed, .. }) if look.board.banks.get(b).is_some_and(|b| b.town == p.town) => Some(owed.to_f64()),
@@ -66,7 +66,7 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
     for (town, _) in look.board.towns_alive().filter(|t| !look.board.banks.iter().any(|(_, b)| b.town == t.0 && b.serves())) {
         for kind in [LoanKind::Safe] {
             let wants = crate::worth::line(look, town, look.facts.ware(Ware::Loan(kind))).map_or(ByMonth::NONE, |l| l.lacking().to_f64()).a_week().0;
-            if wants < cost::of_today(look, look.given(&cost::LEAST_LOAN)) { continue; }
+            if wants < cost::least_deed(look) { continue; }
             match out.iter_mut().find(|l| l.town == town && l.kind == kind) {
                 Some(l) => l.wants += wants,
                 None => out.push(Large { town, kind, wants, since: look.day - ASKED_LONG }),
@@ -108,7 +108,7 @@ impl Bank {
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
         let one_name = cost::to_one_name(look, self.counted.own());
         for l in plans {
-            if idle < cost::of_today(look, look.given(&cost::LEAST_LOAN)) * 10.0 { break; }
+            if idle < cost::least_deed(look) * 10.0 { break; }
             let Some((purse, _)) = away.iter().find(|a| a.1 == l.town) else {
                 // Somebody takes a room at the inn there. He can be sent coin from tomorrow on.
                 tray.book(who, 0, BookAct::Open { owner: who, town: l.town });
@@ -116,7 +116,7 @@ impl Bank {
             };
             let there = look.books.coin(*purse).to_f64();
             let sends = (l.wants - there).min(one_name - there).min(idle / 2.0);
-            if sends < cost::of_today(look, look.given(&cost::LEAST_LOAN)) { continue; }
+            if sends < cost::least_deed(look) { continue; }
             idle -= sends;
             tray.book(who, 0, BookAct::Pay { from: till, to: *purse, most: Coin::from_f64(sends), why: Why::Moved });
         }
@@ -141,7 +141,7 @@ impl Bank {
                 let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);
                 // He has not come for the loans of shopkeepers, whom only the bank of the place knows. Where there is none he lends small sums as well, on land and houses.
                 let serves = look.board.banks.iter().any(|(_, b)| b.town == town && b.serves());
-                let from = Amount::from_f64(self.least[at(kind)].max(cost::of_today(look, look.given(&cost::LEAST_LOAN)) * if serves || kind == LoanKind::Venture { 10.0 } else { 1.0 }));
+                let from = Amount::from_f64(self.least[at(kind)].max(cost::least_deed(look) * if serves || kind == LoanKind::Venture { 10.0 } else { 1.0 }));
                 tray.ask(town, ware, Ask { who: Party::Bank(me), purse, store: None, amount: Amount(has.0), least: Price::from_f64(least), each: Some([from, one]), what: None });
             }
         }
