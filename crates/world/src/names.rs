@@ -39,7 +39,7 @@ impl World {
             part.names(&mut |place, name| {
                 let (list, kind) = (place.list(), kind(name));
                 let of = lists.entry((list, kind)).or_insert_with_key(|(list, _)| {
-                    let why = part.remembers().iter().find(|r| list.starts_with(r.0)).map(|r| r.1);
+                    let why = part.remembers().iter().find(|r| list.strip_prefix(r.0).is_some_and(|rest| rest.is_empty() || rest.starts_with(['.', '[']))).map(|r| r.1);
                     Named { part: part.name(), list: format!("{list}: {kind}"), why, ..Named::default() }
                 });
                 of.names += 1;

@@ -324,7 +324,7 @@ pub trait Part: Send + Sync {
 
     /// Everybody and every place whose name stands in its memory: with the list, and with the very row for whoever asks for it.
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name));
-    /// Those of its lists that may name somebody who is no more, by how their names begin, each with the reason. In all others whoever has gone is put right or struck out.
+    /// Those of its lists that may name somebody who is no more, each with the reason: a field, and with it all that is in it. In all others whoever has gone is put right or struck out.
     fn remembers(&self) -> &'static [(&'static str, &'static str)] { &[] }
 
     /// Who goes on for one of its own who is no more, by its own memory: for a part that has to know it on the very morning, before the board does. None: it asks the
