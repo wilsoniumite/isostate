@@ -766,6 +766,8 @@ impl Part for People {
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
             ("towns.groups.holds.placed", "a claim on somebody who has ended stands in the books until those are closed, within a year and a day"),
+            ("towns.went_to", "where people have moved to lately, and fewer of it every day"),
+            ("towns.line.moved_to", "the same, as it is told"),
             ("towns.groups.holds.put_in", "what was put in waits sixty days for the share that it buys, and is forgotten then"),
         ]
     }

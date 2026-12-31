@@ -51,7 +51,8 @@ impl World {
             out.extend(lists.into_values());
         }
         // And what somebody who is there still has in a town that is not.
-        let [mut purses, mut stores] = ["coin of the living in a town", "goods of the living in a town"].map(|list| Named { part: "books", list: list.to_string(), ..Named::default() });
+        let [mut purses, mut stores, mut on_the_road] = ["coin of the living in a town", "goods of the living in a town", "goods of merchants in a town"].map(|list| Named { part: "books", list: list.to_string(), ..Named::default() });
+        on_the_road.why = Some("what was on the road to him when the town ended has first to come, and goes on within the week");
         purses.why = Some("what is still owed to him there comes in there, and goes on within the week; and a bank that shut with its town is wound up there");
         let has = |to: &mut Named, who: Party, town: TownId, much: String| {
             to.names += 1;
@@ -60,8 +61,8 @@ impl World {
             if to.first.is_none() { to.first = Some((format!("{who:?} with {much}"), Name::Town(town), went)); }
         };
         for (_, p) in self.books.purses().filter(|p| p.1.coin.is_some()) { has(&mut purses, p.owner, p.home, format!("{:.2} pounds", p.coin.to_f64())); }
-        for (_, s) in self.books.stores().filter(|s| s.1.goods.iter().any(|g| g.1.is_some())) { has(&mut stores, s.owner, s.town, format!("{} goods", s.goods.len())); }
-        out.extend([purses, stores]);
+        for (_, s) in self.books.stores().filter(|s| s.1.goods.iter().any(|g| g.1.is_some())) { has(if matches!(s.owner, Party::Merchant(_)) { &mut on_the_road } else { &mut stores }, s.owner, s.town, format!("{} goods", s.goods.len())); }
+        out.extend([purses, stores, on_the_road]);
         out
     }
 }

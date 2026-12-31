@@ -1061,8 +1061,8 @@ fn a_new_market() -> Result<String, String> {
     Ok(format!("{name} began with {}, {has:.2} rooms a head where the old town has {had:.2}, and {stalls} merchants; {comes} people came when it was begun again", said(after)))
 }
 
-/// A country in which families move in with one another, building sites are finished and ground is cut anyhow, and in which somebody shuts a bank, a market, some works and firms, and has
-/// roads taken up. A month and more later none of their names stands in any list of any part that is for the living ([`world::World::named`]): within a week whoever kept one goes by the name of
+/// A country in which families move in with one another, building sites are finished and ground is cut anyhow, and in which somebody shuts a bank, a market that has just begun and the largest
+/// town, some works and firms, and has roads taken up. A month and more later none of their names stands in any list of any part that is for the living ([`world::World::named`]): within a week whoever kept one goes by the name of
 /// today or has struck it out, and ground, houses and ways have gone over within ten days and a month (`world/over.rs`), which only the land itself has to wait for. And whoever went, the part to
 /// which he belonged and the board say the same of who goes on in his place.
 fn the_dead() -> Result<String, String> {
@@ -1082,7 +1082,9 @@ fn the_dead() -> Result<String, String> {
     let board = world.board();
     let new = TownId::new(board.towns.len() - 1);
     let shut = |thing| EditWhat::Close { thing };
-    let mut ends = vec![shut(board::Thing::Town(new))];
+    // The new one, in which nobody has much yet, and the largest, with its bank, its council, its river and those who study elsewhere.
+    let old = board.towns_alive().filter(|(t, _)| *t != new).max_by_key(|(t, l)| (l.people, std::cmp::Reverse(*t))).map(|t| t.0).ok_or("there is no town")?;
+    let mut ends = vec![shut(board::Thing::Town(new)), shut(board::Thing::Town(old))];
     ends.extend(board.banks.iter().filter(|(_, b)| b.gone.is_none()).map(|(id, _)| shut(board::Thing::Bank(id))).take(1));
     ends.extend(board.works.iter().filter(|(_, w)| w.state == board::WorksState::Running).map(|(id, _)| shut(board::Thing::Works(id))).step_by(40).take(5));
     ends.extend(board.firms.iter().filter(|(_, f)| f.gone.is_none()).map(|(id, _)| shut(board::Thing::Firm(id))).skip(20).step_by(40).take(5));
