@@ -35,4 +35,4 @@ pub use ids::*;
 pub use life::Life;
 pub use rate::{ByDay, ByMonth, ByWeek, ByYear, Per};
 pub use said::{Arg, Counted, Said, Unit, Word};
-pub use table::{Cross, Table};
+pub use table::{Cross, Table, rows_by};

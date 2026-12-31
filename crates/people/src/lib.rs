@@ -163,6 +163,7 @@ pub(crate) struct Sea {
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct People {
     /// By [`TownId`]. Each holds its groups, in the order of their ids.
+    #[serde(serialize_with = "base::rows_by::<TownId, _, _>")]
     towns: Vec<Town>,
     /// Every group there ever was.
     places: Table<GroupId, Place>,

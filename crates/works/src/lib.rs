@@ -636,6 +636,9 @@ impl Part for Works {
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
             ("works.rows.origin", "who founded it"),
+            ("works.rows.told", "the sum of its founder, as he reckoned it"),
+            ("begun.prospect.plot", "the plot as it was walked over: whose it is now is asked when it is paid for"),
+            ("begun.next.plot", "the same"),
             ("works.rows.joined", "who opened the last shops of the row"),
             ("works.rows.road.links", "the way that its carts went last: it is looked up again before one goes out"),
             ("works.rows.promised.with", "the furnace for which a pit was sunk: without it the pit goes on by itself"),

@@ -50,19 +50,46 @@ impl World {
             });
             out.extend(lists.into_values());
         }
+        // And what somebody who is there still has in a town that is not.
+        let [mut purses, mut stores] = ["coin of the living in a town", "goods of the living in a town"].map(|list| Named { part: "books", list: list.to_string(), ..Named::default() });
+        purses.why = Some("what is still owed to him there comes in there, and goes on within the week");
+        let has = |to: &mut Named, who: Party, town: TownId, much: String| {
+            to.names += 1;
+            let Some(went) = look.gone_since(Name::Town(town)).filter(|went| self.day - *went > longer_than && since(Name::Party(who)).is_none()) else { return };
+            to.gone += 1;
+            if to.first.is_none() { to.first = Some((format!("{who:?} with {much}"), Name::Town(town), went)); }
+        };
+        for (_, p) in self.books.purses().filter(|p| p.1.coin.is_some()) { has(&mut purses, p.owner, p.home, format!("{:.2} pounds", p.coin.to_f64())); }
+        for (_, s) in self.books.stores().filter(|s| s.1.goods.iter().any(|g| g.1.is_some())) { has(&mut stores, s.owner, s.town, format!("{} goods", s.goods.len())); }
+        out.extend([purses, stores]);
         out
     }
 }
 
 impl World {
+    /// Everybody and everything that has a line of its own on the board, on the land or among the ways.
+    fn all_names(&self) -> impl Iterator<Item = Name> + '_ {
+        let b = &self.board;
+        let parties = (b.groups.ids().map(Party::Group)).chain(b.works.ids().map(Party::Works)).chain(b.firms.ids().map(Party::Firm)).chain(b.banks.ids().map(Party::Bank)).chain(b.projects.ids().map(Party::Project));
+        let of_towns = b.towns.ids().flat_map(|t| [Name::Party(Party::Farms(t)), Name::Party(Party::Council(t)), Name::Town(t)]);
+        let places = b.villages.ids().map(Name::Village).chain(self.land.tracts.ids().map(Name::Tract)).chain(self.land.sites.ids().map(Name::Site)).chain(self.land.streets.ids().map(Name::Street)).chain(self.ways.links.ids().map(Name::Link));
+        parties.chain(b.over.iter().map(|o| o.0).filter(|who| matches!(who, Party::Merchant(_)))).map(Name::Party).chain(of_towns).chain(places)
+    }
+
+    /// How many of each kind have been gone for longer than so many days.
+    pub fn ended(&self, longer_than: i32) -> BTreeMap<&'static str, usize> {
+        let look = look!(self);
+        let mut out = BTreeMap::new();
+        for name in self.all_names().filter(|n| look.gone_since(*n).is_some_and(|since| self.day - since > longer_than)) { *out.entry(kind(name)).or_default() += 1; }
+        out
+    }
+
     /// Whoever or whatever is no more and of whom the board ([`board::now`]) says that another goes on than the part does to which he belongs, with both answers.
     pub fn of_two_minds(&self) -> Vec<(&'static str, Name, Option<Name>, Option<Name>)> {
-        let (look, b) = (look!(self), &self.board);
-        let parties = (b.groups.ids().map(Party::Group)).chain(b.works.ids().map(Party::Works)).chain(b.firms.ids().map(Party::Firm)).chain(b.banks.ids().map(Party::Bank)).chain(b.projects.ids().map(Party::Project));
-        let gone: Vec<Name> = parties.map(Name::Party).chain(b.towns.ids().map(Name::Town)).filter(|n| look.gone_since(*n).is_some()).collect();
+        let look = look!(self);
         let parts = self.parts.all();
         let both = |name: &Name| parts.iter().filter_map(|p| Some((p.name(), *name, p.goes_by(*name)?, look.now(*name)))).filter(|x| x.2 != x.3).collect::<Vec<_>>();
-        gone.iter().flat_map(both).collect()
+        self.all_names().filter(|n| look.gone_since(*n).is_some()).flat_map(|n| both(&n)).collect()
     }
 }
 

@@ -860,6 +860,8 @@ impl Part for Trade {
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
             ("common.loads", "a load is on the road and heard of, whatever has become of him who sent it"),
+            ("flows", "what went between two towns in about the last month, and less of it every day"),
+            ("houses.desks.town", "a desk in a town that is no more stands empty: the others are known by their place behind it"),
             ("houses.id", "whoever has ended stays on the list until his books are closed"),
             ("carriers.id", "the same of the carriers"),
         ]

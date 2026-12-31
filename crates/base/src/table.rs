@@ -16,6 +16,9 @@ pub struct Table<I, T> {
     of: PhantomData<fn() -> I>,
 }
 
+/// For a plain list with a row for each of something: `#[serde(serialize_with = "base::rows_by::<TownId, _, _>")]` says so to whoever listens ([`crate::leaves::names`]). What is kept is the same.
+pub fn rows_by<I: Id, T: Serialize, S: serde::Serializer>(rows: &T, to: S) -> Result<S::Ok, S::Error> { to.serialize_newtype_struct(I::ROWS, rows) }
+
 /// As it would be derived, but that it says whose rows these are to whoever listens.
 impl<I: Id, T: Serialize> Serialize for Table<I, T> {
     fn serialize<S: serde::Serializer>(&self, to: S) -> Result<S::Ok, S::Error> {

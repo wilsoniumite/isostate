@@ -675,7 +675,7 @@ impl Part for Towns {
     }
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
-        &[("towns.rows.streets", "a street that has grown over goes off the list when the town is looked round"), ("villages.rows.streets", "the same")]
+        &[("stood", "what became of the houses that were begun in the last years, town by town"), ("towns.rows.streets", "a street that has grown over goes off the list when the town is looked round"), ("villages.rows.streets", "the same")]
     }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }

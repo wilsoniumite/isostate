@@ -240,7 +240,7 @@ impl<'w, 'a> ser::Serializer for &'w mut Walk<'a> {
     fn serialize_unit_struct(self, _: &'static str) -> Way { Ok(()) }
     fn serialize_unit_variant(self, _: &'static str, n: u32, name: &'static str) -> Way { self.leaf(n as u64, || name.to_string()) }
     fn serialize_newtype_struct<T: Serialize + ?Sized>(self, of: &'static str, thing: &T) -> Way {
-        if let Some(l) = self.ear() { l.id = Some(of); }
+        if let Some(l) = self.ear() { match of.strip_prefix("rows by ") { Some(by) => l.rows = Some(by), None => l.id = Some(of) } }
         let way = thing.serialize(&mut *self);
         if let Some(l) = self.ear() { l.id = None; }
         way
@@ -352,13 +352,14 @@ mod tests {
     struct House { id: MerchantId, owner: Option<GroupId> }
 
     #[derive(Serialize)]
-    struct Memory { houses: Vec<(Party, u32)>, by: BTreeMap<TownId, Option<GroupId>>, what: [What; 3], recipe: RecipeId, of: Table<FirmId, Vec<House>>, last: LinkId }
+    struct Memory { houses: Vec<(Party, u32)>, #[serde(serialize_with = "crate::rows_by::<WorksId, _, _>")] works: Vec<TownId>, by: BTreeMap<TownId, Option<GroupId>>, what: [What; 3], recipe: RecipeId, of: Table<FirmId, Vec<House>>, last: LinkId }
 
     /// Everybody is found with the list in which he stands, whatever stands round him, and no number that names nobody.
     #[test]
     fn whoever_is_named_is_found() {
         let memory = Memory {
             houses: vec![(Party::State, 3), (Party::Farms(TownId(4)), 5)],
+            works: vec![TownId(3)],
             by: BTreeMap::from([(TownId(6), None), (TownId(7), Some(GroupId(8)))]),
             what: [What::For(Party::Works(WorksId(9))), What::Nothing, What::Street { street: StreetId(10), m: 11.0 }],
             recipe: RecipeId(12),
@@ -372,6 +373,7 @@ mod tests {
         let (firm, house) = (Name::Party(Party::Firm(FirmId(1))), Name::Party(Party::Merchant(MerchantId(13))));
         assert_eq!(found, [
             of("houses", "houses[1][0]", Name::Party(Party::Farms(TownId(4)))),
+            own("works", "works[0]", Name::Town(TownId(3)), &[Name::Party(Party::Works(WorksId(0)))]),
             of("by[key]", "by[key 0]", Name::Town(TownId(6))),
             of("by[key]", "by[key 1]", Name::Town(TownId(7))),
             own("by", "by[1]", Name::Party(Party::Group(GroupId(8))), &[Name::Town(TownId(7))]),

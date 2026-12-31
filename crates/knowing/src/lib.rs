@@ -341,6 +341,9 @@ impl Part for Knowing {
     }
 
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn remembers(&self) -> &'static [(&'static str, &'static str)] {
+        &[("below.beds.rows.by", "from which town a bed was found"), ("came", "who came to a town within the last year, and from where")]
+    }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }

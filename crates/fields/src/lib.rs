@@ -151,6 +151,7 @@ pub struct Fields {
     /// holds it now: a quay on its shore does not make a sea a field.
     pub(crate) water: Vec<bool>,
     /// One row a town.
+    #[serde(serialize_with = "base::rows_by::<TownId, _, _>")]
     pub(crate) towns: Vec<TownFarm>,
     /// Cubic metres a second taken out for ditches, by reach.
     pub(crate) drawn: Vec<f32>,
