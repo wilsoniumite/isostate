@@ -29,6 +29,7 @@ use base::*;
 use board::{Block, Call, Fact, LivesOn, OwnShop, Tray, Value, WorksLine};
 use books::{BookAct, Terms, Why};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Working days in a week, and weeks in a year.
 const DAYS: f64 = books::WORKING_DAYS as f64;
@@ -331,14 +332,21 @@ impl crate::People {
     /// First a child who has learnt the trade, for nothing. Then a journeyman, who pays what the benches are worth, as far as he has it. Neither takes it unless he
     /// would live better by it: an hour in the shop has to bring more than an hour of his brings now.
     pub(crate) fn hands_on(&mut self, look: &board::Look, handed: Vec<Handed>, tray: &mut Tray) {
-        for h in handed {
-            let Some((firm, part)) = self.group(h.from).and_then(|g| {
+        // Some masters of a group may die and others rest on one day, and the books say of their shops what they said last night: what has gone of each share this
+        // morning and whether it has another owner now, and how many masters have left each row.
+        let (mut gone, mut left): (BTreeMap<DealId, (u32, bool)>, BTreeMap<(DealId, WorksId), u32>) = Default::default();
+        for mut h in handed {
+            let Some((firm, all)) = self.group(h.from).and_then(|g| {
                 let deal = look.books.deal(h.deal);
                 let Terms::Owned { of: Party::Firm(firm), parts } = deal.terms else { return None };
                 (deal.ended.is_none() && deal.to == g.party()).then_some((firm, parts))
             }) else { continue };
             let Some(line) = look.board.works.get(h.works).filter(|w| w.own.shops > 0.0) else { continue };
-            let gives = ((part as f64 * h.shops as f64 / (h.of as f64).max(1e-9)).round() as u32).clamp(1, part);
+            let ((parts, taken), shops) = (gone.get(&h.deal).copied().unwrap_or_default(), left.get(&(h.deal, h.works)).copied().unwrap_or(0));
+            h.shops = h.shops.min((h.of.ceil() as u32).saturating_sub(shops));
+            let part = all - parts;
+            if part == 0 || h.shops == 0 { continue; }
+            let gives = ((all as f64 * h.shops as f64 / (h.of as f64).max(1e-9)).round() as u32).clamp(1, part);
             let trade = line.makes.first().and_then(|m| whose(&look.facts.recipes[m.recipe]));
             let own = line.own;
             // What an hour in it has left in the last year to those who work there without a wage. Not beside the hours of this week: in one without leather nobody
@@ -366,10 +374,12 @@ impl crate::People {
             let weights: Vec<f64> = town.groups.iter().map(comes).collect();
             let to = look.luck(line.key, "who takes the shop").nth(h.from.0 as i64).pick(&weights).map(|n| town.groups[n].id);
             if to == Some(h.from) { continue; }
+            gone.insert(h.deal, (parts + gives, taken || to.is_some()));
+            left.insert((h.deal, h.works), shops + h.shops);
             tray.call(Call::ShopsPass { from: h.from, to, works: h.works, shops: h.shops, why: h.why.clone() });
             // The old share grows less, or ends. What was paid for it goes along: it was not lost. But whoever shuts the last shop of a firm has what
             // still lies in it when it is wound up.
-            let last = to.is_none() && gives >= part && look.books.owners(Party::Firm(firm)).len() == 1;
+            let last = to.is_none() && gives >= part && !taken && look.books.owners(Party::Firm(firm)).len() == 1;
             let act = if last { continue } else if gives >= part { BookAct::End { deal: h.deal } } else { BookAct::Alter { deal: h.deal, terms: Terms::Owned { of: Party::Firm(firm), parts: part - gives }, until: None } };
             tray.book(Party::Group(h.from), crate::TAG_KIN, act);
             let child = to.and_then(|id| self.group(id)).is_some_and(|g| h.heirs && g.kind.born - old >= 20);
