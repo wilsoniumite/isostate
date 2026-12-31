@@ -687,6 +687,13 @@ impl Workplace {
     /// its chance: there is current, and the lamps are not made yet.
     pub fn is_half_done(&self) -> bool { !self.later.is_empty() || self.coming.iter().any(|c| !c.change && !c.halted) }
 
+    /// If nothing more is on its way the builders have drawn what was theirs, or have given the rest of it up. What is left of the coin is the first stock of what stands, and from today people can come round to it.
+    pub fn nothing_more_comes(&mut self, day: Day) {
+        if !self.coming.is_empty() || !self.later.is_empty() { return; }
+        self.pledged = Coin::NONE;
+        if let Some(l) = &mut self.lean { l.since = l.since.or(Some(day)); }
+    }
+
     /// Coin that is not spoken for.
     pub fn free(&self, look: &Look) -> f64 {
         self.purse.map_or(0.0, |p| (look.books.can_pay(p) - self.pledged).to_f64().max(0.0))

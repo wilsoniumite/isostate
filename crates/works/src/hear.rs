@@ -374,12 +374,7 @@ fn built(all: &mut Works, id: WorksId, project: ProjectId, build: BuildId, size:
     let at = w.coming.iter().position(|c| c.project == Some(project)).or_else(|| w.coming.iter().position(|c| c.recipe == recipe));
     let change = at.is_some_and(|n| w.coming.remove(n).change);
     if was == WorksState::Gone { return; }
-    // The builders have drawn what was theirs. What is left of it is the plant's first stock.
-    if w.coming.is_empty() && w.later.is_empty() {
-        w.pledged = Coin::NONE;
-        // From today people can come round to it.
-        if let Some(l) = &mut w.lean { l.since = l.since.or(Some(look.day)); }
-    }
+    w.nothing_more_comes(look.day);
     if let Some(site) = site {
         if !w.has_ground() {
             // Small ones are houses among houses: their ground is the town's kind of ground.
@@ -514,7 +509,7 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
         w.later.clear();
         w.coming.retain(|c| c.project.is_some() || all.begun.iter().any(|b| b.works == id && b.since == c.since));
     }
-    if w.coming.is_empty() && w.later.is_empty() { w.pledged = Coin::NONE; }
+    w.nothing_more_comes(look.day);
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);
     if !small {
