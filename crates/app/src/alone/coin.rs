@@ -39,6 +39,8 @@ leases of fields, what each town's farms reckon with, and the menders' yards.
                       and used it how), paid.csv (who paid whom for what), works.csv (hands and works by what they make), ended.csv
                       (what works and firms opened and ended, by the reason that was told) and vitals.csv (`run --out` says what that is) there, and with --keep-at the country itself
   --keep-at Y,Y       puts the whole country away as it stands when these years begin, for --take-up
+  --state-at Y,Y      lays the state out as tables when these years begin, as `iso-run opened --state` does: state-YEAR/, with what every council and
+                      the government have, wish for and lay by
   --a-head X          a trial, and no rule of the game: whenever there are fewer pounds of coin a head than this, as much is
                       made out of nothing as is lacking, once a month. 0: as many as on the first evening lived here
   --at-once N         with --a-head: what is lacking on the first day comes in so many months (default 1)
@@ -238,6 +240,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let to: i32 = args.number("to", 1760)?;
     let out = args.text("out")?.map(PathBuf::from);
+    let state_at: Vec<i32> = args.numbers("state-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect();
     let keep_at: Vec<i32> = args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect();
     let a_head: Option<f64> = args.text("a-head")?.map(|t| t.parse().map_err(|_| format!("--a-head takes pounds, and not {t}"))).transpose()?;
     let at_once: f64 = args.number("at-once", 1.0)?;
@@ -489,6 +492,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         sheet.rows.push((day, row));
         if let Some(out) = &out {
             std::fs::write(out.join("years.csv"), sheet.write()).and_then(|_| std::fs::write(out.join("goods.csv"), &by_good)).and_then(|_| std::fs::write(out.join("ways.csv"), &made_how)).and_then(|_| std::fs::write(out.join("paid.csv"), &payments)).and_then(|_| std::fs::write(out.join("works.csv"), &trades_of)).and_then(|_| std::fs::write(out.join("ended.csv"), &ended)).map_err(|e| e.to_string())?;
+            if state_at.contains(&(day.year() + 1)) { super::opened::state(&world, &out.join(format!("state-{}", day.year() + 1)))?; }
             if keep_at.contains(&(day.year() + 1)) { put_away(&world, &first, &out.join(format!("{}.world", day.year() + 1)))?; }
         }
     }
