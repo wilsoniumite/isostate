@@ -11,6 +11,8 @@
 
 use crate::given::*;
 use crate::memory::*;
+// Also a line on the ground, in `base`. Here it is a plant.
+use crate::memory::Line;
 use crate::sums::{list, ware_line};
 use base::*;
 use board::{Look, Tray};
@@ -60,6 +62,13 @@ pub fn roofed(id: WorksId, w: &mut Workplace, look: &Look) -> f64 {
     let all: f64 = w.lines.iter().map(|l| l.size).sum();
     let hired: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum::<f64>() / all.max(1e-9);
     1.0 - hired * (1.0 - (has(id, w, look).0 / w.rents).min(1.0))
+}
+
+/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more.
+pub fn wants_less(w: &mut Workplace, line: usize, part: f64) {
+    let of = |l: &Line| l.size * l.hired as f64;
+    let all: f64 = w.lines.iter().map(of).sum();
+    if all > 0.0 { w.rents = (w.rents * (1.0 - of(&w.lines[line]) * part / all)).max(0.0); }
 }
 
 /// On the day on which shop rooms are let: hires what is lacking, and gives back what no shop is in any more.

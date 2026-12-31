@@ -664,8 +664,7 @@ impl Works {
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
         // Those who had hired theirs are no likelier to go than those who own them.
-        let rooms = if w.rents > 0.0 { let all: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum(); w.rents * w.lines[line].size * w.lines[line].hired as f64 * part / all.max(1e-9) } else { 0.0 };
-        w.rents = (w.rents - rooms).max(0.0);
+        crate::premises::wants_less(w, line, part);
         let l = &mut w.lines[line];
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };
         for (theirs, ours) in old.machines.iter_mut().zip(&mut l.machines) {
@@ -690,6 +689,7 @@ impl Works {
     fn scrap(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         if line >= w.lines.len() { return; }
+        crate::premises::wants_less(w, line, 1.0);
         let l = w.lines.remove(line);
         if l.count > 0 {
             let goods = mend::all_of(look, w.town, &l, w.mind.patience);
