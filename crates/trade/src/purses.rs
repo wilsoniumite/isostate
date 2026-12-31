@@ -22,6 +22,7 @@ use market::Bid;
 impl House {
     /// Once a week: how much coin is where, how much is needed where.
     pub fn reckon(&mut self, look: &Look, common: &Common, out: &mut Out) {
+        self.come_back(look, out);
         self.check_desks(look, common, out);
         crate::thieves::week(self, look, common, out);
         // What a pound laid out in a week brings him: what he adds to the price.
@@ -168,6 +169,40 @@ impl House {
             owes += owed - back;
         }
         (owes, paid)
+    }
+
+    /// In a town that is no more nobody comes to the counter. The man whom the house had there goes on to its desk in the town to which people go now, or home if it has none there, and takes
+    /// along what lies in the store and all the coin. What is still on the road to him he waits for. When a market that had stood for a hundred days ended the merchants of other towns
+    /// left their stores and purses there for good, one of them 217 pounds.
+    fn come_back(&mut self, look: &Look, out: &mut Out) {
+        let me = self.party();
+        for n in 1..self.desks.len() {
+            let town = self.desks[n].town;
+            if look.gone_since(Name::Town(town)).is_none() { continue; }
+            let to = look.town_now(town).and_then(|t| self.desk_in(t)).filter(|d| self.desks[*d].open().is_some()).unwrap_or(0);
+            let (Some((purse, store)), Some((home, _)), Some((_, there))) = (self.desks[n].open(), self.desks[0].open(), self.desks[to].open()) else { continue };
+            let all = look.books.can_pay(purse);
+            if all.is_some() { out.tray.book(me, 0, BookAct::Pay { from: purse, to: home, most: all, why: Why::Moved }); }
+            (self.desks[n].outlay, self.desks[n].meant) = (0.0, 0.0);
+            let goods: Vec<GoodId> = look.books.store(store).goods.iter().map(|g| g.0).chain(self.shelves.iter().filter(|s| s.desk as usize == n).map(|s| s.good)).collect::<std::collections::BTreeSet<_>>().into_iter().collect();
+            for good in goods {
+                let old = self.find(good, n as u8).ok();
+                let much = old.map_or(look.books.has(store, good), |at| Amount::from_f64(self.lies(look, at)));
+                if much.is_some() {
+                    out.tray.book(me, 0, BookAct::Move { from: store, to: there, good, most: much, why: Why::Moved });
+                    if let Some(old) = old {
+                        let paid = self.shelves[old].paid;
+                        let new = self.shelf_for(look, good, to as u8, &mut out.events);
+                        if self.shelves[new].paid <= 0.0 { self.shelves[new].paid = paid; }
+                        self.shelves[new].stirred = look.day;
+                    }
+                }
+                if !self.trips.iter().any(|t| t.good == good && t.to as usize == n) && let Ok(old) = self.find(good, n as u8) {
+                    out.events.push(Event::Shelf { town, good, by: -1 });
+                    self.shelves.remove(old);
+                }
+            }
+        }
     }
 
     /// A desk whose purse has come into other hands, or was closed because nothing had gone over it for a year, is asked for anew when there is something to do there. And it is looked up
