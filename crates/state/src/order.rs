@@ -80,7 +80,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray) {
 }
 
 /// The town whose council looks after a market: its own, or the nearest within two days with a cart.
-fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> {
+pub(crate) fn nearest(s: &State, look: &Look, t: TownId) -> Option<TownId> {
     let stands = |t: TownId| s.councils.get(t).is_some_and(|c| c.stands);
     if stands(t) { return Some(t); }
     let at = look.board.towns.get(t)?.middle;

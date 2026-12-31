@@ -379,20 +379,20 @@ impl State {
                 Call::GivenUp { for_whom, what, .. } if public(*for_whom) => {
                     if let Some(h) = self.hall_of(*for_whom) { build::given_up(h, what); }
                 }
-                Call::TownGone { town, into } => self.town_ends(tray, *town, *into),
+                Call::TownGone { town, into } => self.town_ends(look, tray, *town, *into),
                 _ => {}
             }
         }
     }
 
-    /// Everything a town's council had goes to the town that takes it in.
-    fn town_ends(&mut self, tray: &mut Tray, town: TownId, into: Option<TownId>) {
+    /// Everything a town's council had goes to the town that takes it in, or to the one whose council looks after that market.
+    fn town_ends(&mut self, look: &Look, tray: &mut Tray, town: TownId, into: Option<TownId>) {
         let Some(c) = self.councils.get_mut(town) else { return };
         let mut c = std::mem::take(c);
         let from = Party::Council(town);
         c.hall.posts.all_go(|act| tray.book(from, NO_ANSWER, act));
-        // Where no town takes it in, the government does.
-        let (to, home) = match (into.filter(|i| self.councils.get(*i).is_some()), self.hall.town) {
+        // Where no council does, the government does.
+        let (to, home) = match (into.and_then(|i| order::nearest(self, look, i)), self.hall.town) {
             (Some(into), _) => (Party::Council(into), into),
             (None, Some(seat)) if self.hall.purse.is_some() => (Party::State, seat),
             _ => return,
