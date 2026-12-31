@@ -14,7 +14,7 @@ use base::*;
 use board::{Done, Edit, EditWhat, Happening, Thing, Tray, What};
 use books::{BookAct, Why};
 use facts::Catalogue;
-use land::{GroundAct, GroundDone, Lode};
+use land::{GroundAct, GroundDone};
 use planet::Bed;
 use serde::{Deserialize, Serialize};
 
@@ -193,9 +193,8 @@ impl World {
                     tonnes: [0.0, clean, 0.0],
                     shows: *top_m <= 0.0,
                 };
-                let lode = Lode { left: bed.tonnes.map(Amount::from_f64), edge: edge.clone(), bed, heap: None };
                 self.by_hand_into_the_ground(*ore, clean);
-                match self.land.act(GroundAct::Lay { bed: Box::new(lode) }, day) {
+                match self.land.act(GroundAct::Lay { bed: Box::new(bed), edge: edge.clone() }, day) {
                     Ok(GroundDone::Bed(id)) => {
                         tray.tell(told(day, vec![Thing::Bed(id)], Some(edge.middle()), Said::new("world.hand.ore_laid").with(Arg::Ore(*ore))));
                         true

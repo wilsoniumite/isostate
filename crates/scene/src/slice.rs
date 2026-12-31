@@ -281,9 +281,7 @@ fn dug(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: &
         }
         // The seam is worked outward from the shaft, over as much of its ground as ore is
         // missing from it.
-        // A bed that reaches over the border had only its part here to begin with.
-        let here_too = l.edge.0.iter().filter(|s| sight.land.region.outline.holds(**s)).count() as f64 / l.edge.0.len().max(1) as f64;
-        let (had, left) = (l.bed.tonnes.iter().sum::<f64>() * here_too, l.left.iter().map(|a| a.to_f64()).sum::<f64>());
+        let (had, left) = (l.had_t, l.left.iter().map(|a| a.to_f64()).sum::<f64>());
         let gone = if had > 0.0 { (1.0 - left / had).clamp(0.0, 1.0) } else { 0.0 };
         let half = maths::sqrt(l.edge.area_m2() * gone / maths::PI);
         for pair in columns.windows(2) {

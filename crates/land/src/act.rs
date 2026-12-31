@@ -69,11 +69,11 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
             }
             Ok(GroundDone::Tonnes(out))
         }
-        GroundAct::Lay { bed } => {
-            let Lode { bed, edge, left, heap } = *bed;
+        GroundAct::Lay { bed, edge } => {
             let edge = shapes::tidy(&edge).ok_or(Refused::OutsideRegion)?;
             if ask::tract_at(land, shapes::inner_spot(&edge)).is_none() { return Err(Refused::OutsideRegion); }
-            Ok(GroundDone::Bed(land.beds.add(Lode { bed, edge, left: left.map(Amount::at_least_none), heap })))
+            let lode = Lode::lying(*bed, edge, 1.0, &land.region, land.radius_km, |s| land.terrain.height_at(s).unwrap_or(0.0));
+            Ok(GroundDone::Bed(land.beds.add(lode)))
         }
         // The land only knows where a heap lies; what is in it, and what a door weighs, the world knows.
         GroundAct::Pile { .. } | GroundAct::TakeUp { .. } => Ok(GroundDone::Done),
@@ -727,6 +727,7 @@ fn flood(land: &mut Land, dam: SiteId, edge: &Ring, level_m: f32, day: Day) -> A
 #[cfg(test)]
 mod tests {
     use super::*;
+    use planet::Bed;
 
     /// Two landlords have houses of one kind and year in a street. Those of the one who was paid come down, and not those of whoever stands first in the list.
     #[test]
@@ -755,5 +756,19 @@ mod tests {
         assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 3 }, Day(1)).is_ok());
         assert_eq!([theirs(&land, seller), theirs(&land, buyer)], [6, 0]);
         assert!(land.act(GroundAct::Unhouse { street, row: row(buyer, 0).row(), count: 1 }, Day(1)).is_err());
+    }
+
+    /// Of a bed that reaches over the border the part outside was not dug by anybody.
+    #[test]
+    fn a_bed_across_the_border_is_untouched() {
+        let edge = Ring::rectangle(Spot::from_m(0.0, 0.0), 4000.0, 4000.0, 0.0);
+        let bed = Bed { key: Key(1), ore: OreId(0), origin: facts::Origin::LeftByPeople, age: 0, middle: Default::default(), edge: Vec::new(), top_m: 0.0, dips_m_km: 100.0, dips_to: 0.0, thick_m: 2.0, grade: [0.9; 3], tonnes: [0.0, 1.0e6, 0.0], shows: true };
+        let mut land = Land::default();
+        let id = land.beds.add(Lode::lying(bed, edge, 0.4, &land.region, 6371.0, |_| 250.0));
+        assert_eq!((land.beds[id].level_m, land.beds[id].dug_to_m(1500.0)), (250.0, 0.0));
+        let half = Amount::from_f64(0.2e6);
+        assert!(land.act(GroundAct::Dig { bed: id, tonnes: [Amount::NONE, half, Amount::NONE] }, Day(1)).is_ok());
+        let l = &land.beds[id];
+        assert!((l.dug_to_m(1500.0) - l.span_m(1500.0) / 2.0).abs() < 1e-6);
     }
 }
