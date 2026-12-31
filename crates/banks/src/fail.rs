@@ -509,8 +509,8 @@ impl Bank {
     pub fn may_fail(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         let c = self.counted;
         let hollow = !c.own().is_some() && c.on_demand().is_some();
-        // Whoever cannot give coin for his note within some weeks has broken his word, and a court says so.
-        let broke = self.short_since.is_some_and(|d| look.day - d > WAITED) && c.claims.to_f64() > self.ready();
+        // Whoever cannot give coin for his note within some weeks has broken his word, and a court says so. What is asked for is off already in `ready`.
+        let broke = self.short_since.is_some_and(|d| look.day - d > WAITED) && self.ready() < 0.0;
         if !hollow && !broke { return; }
         // Before a door is shut the partners are asked. By the old law they are good for it with all they have, and that is
         // why people took the paper of such a house.

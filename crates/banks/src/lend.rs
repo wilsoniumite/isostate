@@ -195,8 +195,8 @@ impl Bank {
     }
 
     /// Pounds that it could give for its promises within some days: what is in the till, and what lies
-    /// at other banks that are open; less what is asked for already.
-    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.counted.away - self.counted.shut_in - self.counted.claims).to_f64() }
+    /// at other banks that are open; less what is asked for already. Coin that it put into a younger bank for good is not there to be fetched.
+    pub fn ready(&self) -> f64 { (self.counted.till + self.counted.to_banks - self.stakes.iter().map(|s| s.1).sum::<Coin>() - self.counted.away - self.counted.shut_in - self.counted.claims).to_f64() }
 
     /// What people want for coin that they can have back on any day, and beside that what they fear to lose of it.
     pub fn savers_ask(&self, look: &Look) -> f64 { judging::asks(look.given(&given::SAVERS_ASK), self.savers_fear) }
