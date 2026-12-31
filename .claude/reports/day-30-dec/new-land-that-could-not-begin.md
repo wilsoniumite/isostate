@@ -37,3 +37,9 @@ In both cast iron and engines came with the old rules as well, so whether new la
 
 * The steam engine on her land: founders' purses in towns of ten thousand people.
 * Of 61 things that would have paid from 1750 on and that nobody ever did in her game many are pits of hematite, limestone, gravel and fireclay that would have paid for themselves several times a year. People dig there for themselves; whether that is why nobody opens a pit has not been looked into.
+
+## Added in 0.18.34: money from more than one town
+
+An engine works would have cost 1,190 pounds, and the town that thought of it could put up 249. A founder laid out his list only at home; a company for a railway had always laid its lists in every town that had heard of it. Now whatever is wanting at home is asked for in the towns within reach, which put in half as much for a stranger (`works/found.rs town_puts_in, where_from`; `FROM_AFAR`). In the copy of Stella's game the first cast iron came in 1921 instead of 1924. On old land (three histories of four years) made in an hour +1.2 in 100, up in 9 of 12 years, laid out +6, hungry 33,500 → 29,600 in all years together. Still no steam engine on her land: water and wind are cheaper there (0.0022 against 0.0024 pounds a kilowatt hour).
+
+And by chance, because a test met other ground: the station of a line and the goods yard beside it could be planned on one spot. Then the line stood in its own way, "taken", and was given up after three tries, also when a player had drawn it (`building/promote.rs stop`, `begin.rs ends_again`). How many railways were never laid for that reason nobody has counted.
