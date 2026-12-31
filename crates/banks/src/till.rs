@@ -562,7 +562,8 @@ impl Bank {
     /// in the town (design page 7, "Banking and insurance"), and the bank buys there what its own
     /// clerks do not do.
     pub fn buy_work(&self, look: &Look, me: BankId, tray: &mut Tray) {
-        let (Some(purse), Some(store), Some(good), Some(clerk)) = (self.purse, look.books.stores_of(Party::Bank(me)).first().copied(), look.facts.good(BANKING), look.facts.trade("clerk")) else { return };
+        // Its own store, and not that of a house in another town that it took over.
+        let (Some(purse), Some(store), Some(good), Some(clerk)) = (self.purse, look.books.store_at(Party::Bank(me), self.town), look.facts.good(BANKING), look.facts.trade("clerk")) else { return };
         let ware = look.facts.ware(Ware::Good(good));
         if !look.meets(self.town, ware) { return; }
         let c = &self.counted;
