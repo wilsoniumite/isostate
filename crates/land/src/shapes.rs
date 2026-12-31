@@ -285,9 +285,10 @@ pub(crate) fn strew(ring: &Ring, about: usize) -> (Vec<Spot>, f64) {
             while x < b.hi.x {
                 let s = Spot::new(x, y);
                 if ring.holds(s) { out.push(s); }
-                x += step;
+                // An outline as wide as the numbers reach has an end too.
+                x = x.saturating_add(step);
             }
-            y += step;
+            y = y.saturating_add(step);
         }
     }
     if out.is_empty() {
