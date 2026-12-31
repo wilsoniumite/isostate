@@ -49,6 +49,9 @@ base::givens! { pub GIVENS:
     HEAPED = 3.0, "t/m2", Chosen, "two metres high, loose";
 }
 
+/// Of a year.
+const MONTH: f64 = 1.0 / 12.0;
+
 /// Places other than goods and heaps, which are counted by themselves.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 #[repr(usize)]
@@ -82,6 +85,8 @@ pub(crate) struct Ledger {
     spare: BTreeMap<OreId, Vec<BedId>>,
     /// Measures of each good that came out of heaps: in a year, gliding, and ever since.
     won: Vec<[f64; 2]>,
+    /// And of each that were dug at all, out of heaps and out of the ground: in a year, gliding in step with those.
+    dug: Vec<f64>,
     /// Pounds for one of each good, on the mean of the towns that sell it; without end where nobody does. Once a month.
     worth: Vec<f64>,
     /// Tonnes of everything that ever went over the scales.
@@ -335,7 +340,16 @@ impl Ledger {
     fn add(&mut self, to: Account, row: &Row, times: f64) { for (a, b) in self.now[to as usize].iter_mut().zip(row) { *a += b * times; } }
 
     /// Of what is dug of a good, the part that comes out of heaps these days.
-    fn won_of(&self, good: GoodId) -> f64 { self.won.get(good.index()).map_or(0.0, |w| if w[0] > 0.0 { 1.0 } else { 0.0 }) }
+    fn won_of(&self, good: GoodId) -> f64 { self.dug.get(good.index()).filter(|dug| **dug > 0.0).map_or(0.0, |dug| (self.won[good.index()][0] / dug).clamp(0.0, 1.0)) }
+
+    /// So many measures of a good were dug.
+    fn digs(&mut self, good: GoodId, much: f64, out_of_a_heap: bool) {
+        self.dug[good.index()] += much;
+        if out_of_a_heap { for sum in &mut self.won[good.index()] { *sum += much; } }
+    }
+
+    /// A month goes by for what is counted by the year.
+    fn fades(&mut self) { for sum in self.won.iter_mut().map(|w| &mut w[0]).chain(&mut self.dug) { *sum *= 1.0 - MONTH; if *sum < 1e-9 { *sum = 0.0; } } }
 }
 
 /// What was dug today: which bed, and how many tonnes really came of it.
@@ -467,7 +481,7 @@ impl World {
         for (name, share) in EARTH {
             if let Some((id, _)) = t.all.iter().find(|s| s.1.name == name) { now[Account::Soil as usize][id.index()] = earth * share; }
         }
-        self.ledger = Ledger { since: Some(self.day), start: now.clone(), now, start_goods: Vec::new(), start_heaps: vec![0.0; MOST_STUFFS], kinds, won: vec![[0.0; 2]; self.facts.goods.len()], worth: std::mem::take(&mut self.ledger.worth), ..Ledger::default() };
+        self.ledger = Ledger { since: Some(self.day), start: now.clone(), now, start_goods: Vec::new(), start_heaps: vec![0.0; MOST_STUFFS], kinds, won: vec![[0.0; 2]; self.facts.goods.len()], dug: vec![0.0; self.facts.goods.len()], worth: std::mem::take(&mut self.ledger.worth), ..Ledger::default() };
         self.ledger.start_goods = self.row_of_goods().to_vec();
         // What old houses had left in the grass before anybody counted.
         let mut fell: Vec<Fell> = Vec::new();
@@ -706,11 +720,7 @@ impl World {
                     }
                 }
             }
-            if heap.is_some() {
-                let w = &mut self.ledger.won[ore.good.index()];
-                w[0] += tonnes / weight;
-                w[1] += tonnes / weight;
-            }
+            self.ledger.digs(ore.good, tonnes / weight, heap.is_some());
             self.settle_slip(slip);
         }
     }
@@ -770,7 +780,6 @@ impl World {
         let stuffs = std::sync::Arc::clone(&self.board.stuffs);
         let t = &*stuffs;
         let whole = |g: GoodId| t.lies_years(g);
-        const MONTH: f64 = 1.0 / 12.0;
         let half = |years: f64| 1.0 - maths::exp(-maths::ln(2.0) * MONTH / years);
         for id in self.land.heaps.ids() {
             let h = &mut self.land.heaps[id];
@@ -821,7 +830,7 @@ impl World {
             }
             self.lay_open(id);
         }
-        for w in &mut self.ledger.won { w[0] *= 1.0 - MONTH; if w[0] < 1e-9 { w[0] = 0.0; } }
+        self.ledger.fades();
         self.ledger.worth = self.what_is_sold();
         self.board.matter = self.page_of_matter();
         self.board.look_at_beds(&self.land);
@@ -1012,4 +1021,22 @@ impl Weighed {
         Some(Weighed { who: s.owner, town: s.town, why: *why, rest: rest.clone(), takes: takes.clone(), gives: gives.clone() })
     }
     pub fn on(self, scales: &Scales, share: f64, lots: &mut Lots) { scales.run(self.who, self.town, self.why, &self.rest, &self.takes, &self.gives, share, lots) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Ledger;
+    use base::*;
+
+    #[test]
+    fn one_load_out_of_a_heap_makes_no_quarry_old() {
+        let stone = GoodId(0);
+        let mut ledger = Ledger { won: vec![[0.0; 2]], dug: vec![0.0], ..Ledger::default() };
+        assert_eq!(ledger.won_of(stone), 0.0);
+        ledger.digs(stone, 1.0, true);
+        assert_eq!(ledger.won_of(stone), 1.0);
+        ledger.digs(stone, 3.0, false);
+        ledger.fades();
+        assert_eq!((ledger.won_of(stone), ledger.won[0][1]), (0.25, 1.0));
+    }
 }
