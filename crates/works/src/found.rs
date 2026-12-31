@@ -171,9 +171,29 @@ fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: Re
 /// Pounds that a town would put into one thing that earned without end. Everybody in it hears
 /// the call, and each kind of family says itself what it would give (`GroupLine::stakes`): a founder who had an opinion of his own about
 /// what others can spare thought for a day that nobody had a pound. And what they ask for a year of a pound in it.
+///
+/// Those in the towns within reach are asked as well, for what is wanting at home ([`where_from`]), and put in less for somebody they do not know. A company for a railway had always laid its lists in every town, and a founder only in his own:
+/// on new land, where no town had more than two hundred and fifty pounds to spare, nobody could begin an engine works for twelve hundred, though sixteen towns had them together.
 pub fn town_puts_in(look: &Look, town: TownId) -> (f64, f64) {
-    let here = look.board.groups_in(town);
-    (here.map(|(_, g)| g.stakes as f64).sum::<f64>(), cost::partners_ask(look, town))
+    let afar: f64 = reach(look, town).into_iter().filter(|t| *t != town).map(|t| spares(look, t)).sum();
+    (spares(look, town) + afar * look.given(&FROM_AFAR), cost::partners_ask(look, town))
+}
+
+fn spares(look: &Look, town: TownId) -> f64 { look.board.groups_in(town).map(|(_, g)| g.stakes as f64).sum() }
+
+/// Where the lists for so much coin are laid out, and for how much in each town: at home for as much as people there would put in for what it earns, and for the rest in the towns within reach, by what each has to spare.
+pub(crate) fn where_from(look: &Look, home: TownId, coin: f64, back: f64) -> Vec<(TownId, f64)> {
+    /// Nobody rides out for a few shillings.
+    const WORTH_A_LIST: f64 = 5.0;
+    let here = (spares(look, home) * joins(cost::partners_ask(look, home), back)).clamp(0.0, coin);
+    let wanting = coin - here;
+    let others: Vec<(TownId, f64)> = reach(look, home).into_iter().filter(|t| *t != home).map(|t| (t, spares(look, t))).filter(|t| t.1 > WORTH_A_LIST).collect();
+    let all: f64 = others.iter().map(|t| t.1).sum();
+    if wanting < WORTH_A_LIST || all <= 0.0 { return vec![(home, coin)]; }
+    let mut out = vec![(home, here)];
+    out.extend(others.into_iter().map(|(t, has)| (t, wanting * has / all)));
+    out.retain(|x| x.1 >= 1.0);
+    out
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing

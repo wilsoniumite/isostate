@@ -149,6 +149,8 @@ base::givens! { pub GIVENS:
     FIRST_SALES = 0.4, "share", Chosen, "a guess: a founder has talked to buyers before the roof is on";
     /// Days for which a founder's list lies open to whoever would join.
     LIST_OPEN = 10.0, "days", Chosen, "everybody thinks it over within a week, each on a day of their own (people), and the coin takes a day or two";
+    /// Of what people in another town within reach would put into something at home, the part that they put into something begun by a stranger here.
+    FROM_AFAR = 0.5, "share", Chosen, "a guess: they have to go by what the carter tells";
     /// With this share of what was asked for a founder goes ahead when the list closes.
     PROMISED = 0.8, "share", Chosen, "a guess: the rest is borrowed";
     /// Weeks of runs that did not pay after which a plant is left to stand cold.
