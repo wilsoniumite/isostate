@@ -413,15 +413,16 @@ pub(crate) fn children(look: &Look, t: TownId, from: f64, to: f64) -> f64 {
     }).sum()
 }
 
-/// People wanted in vain, all over the region, in trades that are learnt at a university.
+/// People wanted in vain, all over the region, in trades that are learnt at a university: as many as at one market, for whoever finds nobody asks for the same
+/// hours again at the next.
 pub(crate) fn learned_wanted(look: &Look) -> f64 {
     let years = look.given(&LEARNED_YEARS);
-    let mut hours = 0.0;
+    let mut hours = ByMonth::NONE;
     for (id, _) in look.facts.trades.iter().filter(|(_, t)| t.school_years >= years) {
         let ware = look.facts.find.trade_ware[id];
-        for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(0.0, |w| w.lacking().to_f64().0); }
+        for (t, _) in look.board.towns_alive() { hours += crate::ware(look, t, ware).map_or(ByMonth::NONE, |w| w.lacking().to_f64()); }
     }
-    hours / cost::usual_day(look.givens, look.board)
+    hours.a_week().0 / cost::usual_day(look.givens, look.board)
 }
 
 /// The share of a service's need that is met, 1 being all of it.
