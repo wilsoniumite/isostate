@@ -167,14 +167,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             steps.push(step);
             return steps;
         }
-        if !w.stands_empty() {
-            let of_the_ore = || {
-                let word = if w.lode.is_some() && !ore_left { "works.closed.spent" } else if mine::too_deep(w, &all.dug, look) { "works.closed.too_deep" } else { return None };
-                Some(Said::new(word).with(Arg::Good(w.good)).with(Arg::Number(w.lode.map_or(0.0, |l| l.depth_m as f64), Unit::Metres)))
-            };
-            let why = of_the_ore().or_else(|| steps.iter().rev().find_map(|s| if let Step::Cold { why, .. } = s { Some(why.clone()) } else { None }));
-            steps.push(Step::Close { why: why.unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good))) });
-        } else {
+        // One that still ran this morning closes with its last fire ([`Works::closes_with_its_last_fire`]).
+        if w.stands_empty() {
             // Nobody asks the full price again because the roof has fallen in meanwhile.
             let empty = if w.state() == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
             let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), empty);
@@ -513,7 +507,7 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
 impl Works {
     /// Does what a works decided on its day.
     pub(crate) fn carry_out(&mut self, id: WorksId, steps: Vec<Step>, look: &Look, tray: &mut Tray) {
-        let (mut gone, mut last_shop): (Vec<usize>, bool) = (Vec::new(), false);
+        let (mut gone, mut last_shop, mut why_cold): (Vec<usize>, bool, Option<Said>) = (Vec::new(), false, None);
         for step in steps {
             match step {
                 Step::Mend => {
@@ -529,9 +523,10 @@ impl Works {
                     w.studies = who;
                     if other { week::set_out(w, look) } else { week::count(w, look) }
                 }
-                Step::Cold { line, .. } => {
+                Step::Cold { line, why } => {
                     let w = &mut self.works[id];
                     w.lets_go(line, look.day);
+                    why_cold = Some(why);
                 }
                 Step::Light { line } => self.light(id, line, look, tray),
                 Step::Scrap { line } => gone.push(line),
@@ -561,6 +556,7 @@ impl Works {
             self.pulled_down.push((id, line));
         }
         if last_shop || self.works[id].lines.is_empty() { self.ends_with_its_last(id, look, tray); }
+        self.closes_with_its_last_fire(id, why_cold, look, tray);
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
         w.touched = look.day;

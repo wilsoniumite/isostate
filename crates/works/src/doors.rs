@@ -201,6 +201,12 @@ impl Workplace {
         self.mends.retain(|m| m.line != n);
     }
 
+    /// Its firm means to build on, and nobody can buy it meanwhile.
+    pub(crate) fn off_the_market(&mut self, day: Day) {
+        if self.asks().is_none() { return; }
+        self.step(if self.state() == WorksState::Derelict { How::Derelict(Empty::Kept) } else { How::Cold(Empty::Kept) }, day);
+    }
+
     // ------------------------------------------------------------ what it can see to by itself
 
     /// Once a month: is it at work, or does it make little of what it could? One that has just begun has half a year. Told of a larger one that has gone slack.
@@ -367,11 +373,12 @@ impl Works {
     pub(crate) fn close(&mut self, id: WorksId, why: Said, look: &Look, tray: &mut Tray) { self.goes_cold(id, why, false, look, tray) }
 
     fn goes_cold(&mut self, id: WorksId, why: Said, by_hand: bool, look: &Look, tray: &mut Tray) {
-        // A worked-out hole is of no use to anybody, and what the player has closed is not for sale.
+        // A worked-out hole is of no use to anybody, what the player has closed is not for sale, and neither is what its firm is building on.
         let spent = why.word == Word::new("works.closed.spent");
+        let built_on = self.is_built_on(id);
         let w = &mut self.works[id];
         let asked = Coin::from_f64(w.standing());
-        let for_sale = !w.small && !spent && !by_hand;
+        let for_sale = !w.small && !spent && !by_hand && !built_on;
         if !w.step(How::Cold(if by_hand { Empty::Shut } else if for_sale { Empty::Asks(asked) } else { Empty::Kept }), look.day) { return; }
         self.gives_up(id, look);
         let shops = if self.works[id].small { self.works[id].lines.iter().filter(|l| l.count > 0).map(|l| l.count).sum() } else { 1 };
@@ -397,6 +404,14 @@ impl Works {
             });
         }
         tray.call(Call::WorksClosed { works: id, firm, town: w.town, hands: hands as f32, why });
+    }
+
+    /// No plant of it is lit any more, whatever put out the last one: a poor year, or ore that has gone deeper than the pit can follow. Then all of it closes that day, and is not said to be at work until somebody next thinks about it.
+    pub(crate) fn closes_with_its_last_fire(&mut self, id: WorksId, why: Option<Said>, look: &Look, tray: &mut Tray) {
+        let w = &self.works[id];
+        if !matches!(w.stand.how, How::Running | How::Slack) || w.lines.is_empty() || !w.is_cold() { return; }
+        let why = crate::mine::why_no_more(w, &self.dug, look).or(why).unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good)));
+        self.close(id, why, look, tray);
     }
 
     /// Closed by the player's hand. It stays closed, so nothing more is built for it and nobody may buy it. One in which no fire burned already stands as it did, for as long as it has, and only its gate is
@@ -451,11 +466,13 @@ impl Works {
         });
     }
 
-    /// Once a year an empty works grows older: after some years its roof falls in, and if it is for sale less is asked for it.
+    /// Once a year an empty works grows older: after some years its roof falls in. Less is asked for it, and if its firm had meant to build on and has thought better of it, it is for sale again. What was dug out is cleared away on that day
+    /// and comes to no buyer ([`crate::year::look`]).
     pub(crate) fn ask_less(&mut self, id: WorksId, coin: Coin, look: &Look) {
+        let built_on = self.is_built_on(id);
         let w = &mut self.works[id];
         let Some(empty) = w.stand.how.empty() else { return };
-        let for_sale = w.asks().is_some();
+        let for_sale = !w.small && !w.is_shut() && !built_on;
         let empty = if for_sale { Empty::Asks(coin.max(Coin(ONE))) } else { empty };
         let falls_in = w.state() == WorksState::Derelict || look.day.years_since(w.since()) > look.given(&RUIN_YEARS);
         w.step(if falls_in { How::Derelict(empty) } else { How::Cold(empty) }, look.day);

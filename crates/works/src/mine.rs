@@ -208,6 +208,12 @@ pub fn too_deep(w: &Workplace, dug: &Workings, look: &Look) -> bool {
     !is_spent(w, dug, look) && w.lines.iter().any(digs) && !w.lines.iter().any(|l| digs(l) && serves(l))
 }
 
+/// Why nothing more is brought up there, if it is the ore.
+pub fn why_no_more(w: &Workplace, dug: &Workings, look: &Look) -> Option<Said> {
+    let word = if is_spent(w, dug, look) { "works.closed.spent" } else if too_deep(w, dug, look) { "works.closed.too_deep" } else { return None };
+    Some(Said::new(word).with(Arg::Good(w.good)).with(Arg::Number(w.lode.map_or(0.0, |l| l.depth_m as f64), Unit::Metres)))
+}
+
 /// Has it brought up everything within its reach?
 pub fn is_spent(w: &Workplace, dug: &Workings, look: &Look) -> bool {
     w.lode.is_some_and(|l| next_ore(look, l.bed, w.at, dug.near(look, l.bed, w.at)).is_none())

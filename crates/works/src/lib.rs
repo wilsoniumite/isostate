@@ -560,6 +560,7 @@ impl Part for Works {
         self.dug = dug;
         base::timed!("act/works/handed up", for id in months {
             if month::ground_is_gone(&self.works[id], look) { self.loses_ground(id, look, tray); }
+            self.closes_with_its_last_fire(id, None, look, tray);
             self.hand_up(id, look, tray);
         });
         let today = look.day.of_week() as u64;

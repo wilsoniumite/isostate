@@ -166,6 +166,7 @@ impl Works {
         }
         if p.buys.is_none() || p.refits {
             // From this evening on everybody who looks about counts it.
+            if p.buys.is_none() { w.off_the_market(look.day); }
             w.coming.push(Coming { recipe: p.recipe, build: p.build, size: p.size, since: look.day, project: None, edge: p.plot.as_ref().map(|x| x.edge.clone()), change, rooms: 0.0, halted: false });
         }
         if new_works { self.name_mine(works, look); }
