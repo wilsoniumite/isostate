@@ -538,6 +538,9 @@ impl Part for State {
     }
 
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
+    fn remembers(&self) -> &'static [(&'static str, &'static str)] {
+        &[("firms.days", "on which day of the quarter whose turn is: whoever is no more by then is passed over"), ("people.days", "the same of the month")]
+    }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }
     fn fetch(&mut self, bytes: &[u8]) -> Result<(), Unreadable> { *self = base::keep::from_bytes(bytes)?; Ok(()) }
 }

@@ -305,6 +305,7 @@ impl Part for Banks {
     fn names(&self, each: &mut dyn FnMut(&base::leaves::Place, Name)) { base::leaves::names(self, each) }
     fn remembers(&self) -> &'static [(&'static str, &'static str)] {
         &[
+            ("banks.rows.loans.becomes", "what was built with the loan, for the day on which it is settled"),
             ("hurt", "who lost what by whom in the last two years"),
             ("banks.rows.called.lenders", "a lender who is being wound up himself has his part as long as his books are open"),
         ]
