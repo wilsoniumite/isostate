@@ -274,3 +274,20 @@ pub(crate) fn card(c: &Ctx) -> El<Act> {
     out.push(row(6.0, vec![back, tipped(c.w("compare.begin"), Act::Compare(Day::FIRST), tip("compare.begin"))]));
     column(8.0, out)
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The last edit in the list was taken back, whoever had made it.
+    #[test]
+    fn what_is_taken_back_is_what_was_made() {
+        let forbid = |n: u32| EditWhat::Forbid { good: Some(GoodId(n)), recipe: None, forbid: true };
+        let edit = |what: EditWhat| Edit { day: Day::FIRST, what, off: false };
+        let asked = Asked { number: 1, which: 0, said: None, made: vec![forbid(1), forbid(2)] };
+        let mut edits = vec![edit(forbid(1)), edit(forbid(2)), edit(forbid(3))];
+        assert_eq!(asked.in_force(&edits), [0, 1]);
+        edits[0].off = true;
+        assert_eq!(asked.in_force(&edits), [1]);
+    }
+}
