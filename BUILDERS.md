@@ -72,7 +72,7 @@ The smoke tests go by what they try and not by crate: read the list at the head 
    Four first years of planet 7 took 90 seconds in a row and 65 side by side, with the same marks (24 December
    2026). Keep single runs short: a coarse planet (`--quick`), few years, a
    small region (`--region LAT,LON,120,160`) wherever it shows the same thing. Run long
-   things in the background. Do not open the game's window; `iso-run view` takes pictures.
+   things in the background. Do not open the game's window; `iso-run view` takes pictures. What jumps or flickers while the eye or the calendar moves: film it (`roll NAME` in a `--script`) and let `python tools/jumps.py` point at the places.
 3. **Mend causes.** A fault in the economy is mended where it begins, never by a cap, a floor
    or a number picked so that a run comes out well. No tuning: numbers change only when they
    are wrong in themselves (a unit, a slip, a better source).
