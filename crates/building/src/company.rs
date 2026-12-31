@@ -334,10 +334,13 @@ impl Company {
         }
     }
 
+    /// A second track, or a better surface on what is its own already, and no piece of a plan. A toll road is laid where the old road of the parish lies, and that is one.
+    pub(crate) fn betters_its_own(&self, look: &Look, line: &LinePlan) -> bool { line.in_place && line.on.iter().all(|l| look.ways.links.get(*l).is_some_and(|l| l.owner == self.party())) }
+
     /// Nobody had the coin for this piece. If more of the line lies there already the plan is kept, with this piece at its head: what follows would join nothing without it.
-    /// But not for ever. A second track, and a branch into the yard of a works, are no pieces of a plan: whoever thinks of such things thinks of them again.
+    /// But not for ever. Neither for a second track nor for a branch into the yard of a works: whoever thinks of such things thinks of them again.
     fn puts_off(&mut self, look: &Look, leg: &Leg) {
-        if self.links.is_empty() || leg.line.in_place || leg.towns[0] == leg.towns[1] { return; }
+        if self.links.is_empty() || self.betters_its_own(look, &leg.line) || leg.towns[0] == leg.towns[1] { return; }
         if look.day.years_since(self.since) > look.given(&given::PLAN_KEPT) { return self.later.clear(); }
         self.kind = leg.line.kind;
         self.later.insert(0, leg.towns);
@@ -739,14 +742,14 @@ impl Building {
             why: c.next_why.clone(),
         };
         c.gains = leg.gains;
-        let in_place = matches!(&plan.what, ProjectWhat::Way { line, .. } if line.in_place);
+        let is_a_piece = matches!(&plan.what, ProjectWhat::Way { line, .. } if !c.betters_its_own(look, line));
         let extra = begin::Extra { also: leg.also, toll: leg.toll, instead_of: leg.instead_of, reckons: Some(leg.reckons) };
         let project = self.begin(look, plan, extra, tray);
         let c = &mut self.companies[i];
         c.under_way = project;
         c.asked = look.day;
         // There is no ground for it. What was to follow would join nothing.
-        if project.is_none() && !in_place { c.later.clear(); }
+        if project.is_none() && is_a_piece { c.later.clear(); }
         if let Some(p) = project { self.leg_towns.insert(p, leg.towns); }
     }
 

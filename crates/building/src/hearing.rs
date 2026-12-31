@@ -225,7 +225,7 @@ impl Building {
         // So does a company: its lines, its next piece and its pipes stay in its name, and only
         // those who own it are others.
         if let Some(i) = self.companies.iter().position(|c| c.party() == who && c.standing != Standing::Folded) { return self.new_owner(look, tray, i, to); }
-        // A firm too keeps its works, its mains and its sidings, and `works` looks for others to own it. Its mains once went to the family that the bank
+        // A firm too keeps its works and its mains, and `works` looks for others to own it. Its mains once went to the family that the bank
         // had picked by luck, and never came back to the gasworks. But its plans are read again.
         let to = if matches!(who, Party::Firm(_)) { who } else { to };
         for n in 0..self.live.len() {
@@ -440,7 +440,7 @@ impl Building {
                 if c.under_way == Some(p.id) {
                     c.under_way = None;
                     // What was to follow would join nothing. A second track that came to nothing takes nothing from the plan.
-                    if !matches!(&p.plan.what, ProjectWhat::Way { line, .. } if line.in_place) { c.later.clear(); }
+                    if !matches!(&p.plan.what, ProjectWhat::Way { line, .. } if c.betters_its_own(look, line)) { c.later.clear(); }
                 }
                 // Its coin comes back tonight. What to do with it is for another day.
                 c.asked = look.day;
