@@ -87,6 +87,9 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
 
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
+    // Whatever was asked for today is answered tonight by the place of a plant in the list, so none is taken out of it today: the engine for the third of them would have been set up in the fourth, or nowhere. A plant that has stood cold
+    // for years stands for another.
+    let may_go = !w.lines.iter().any(|l| l.asked > 0.0 || l.fitting.is_some());
     let mut warm = 0;
     for (n, l) in w.lines.iter().enumerate() {
         let brings = brings(l, w, look);
@@ -143,7 +146,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 let years = look.day.years_since(since);
                 // A plant that cannot get at the ore any more is not lit for that.
                 if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| facts::load::suits(&facts.recipes[l.recipe], x.depth_m as f64, x.grade as f64) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))) {
-                    if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
+                    if may_go && years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
                     continue;
                 }
                 // And only by whoever can pay for the first week.
@@ -152,7 +155,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 if brings > gross * light && begins && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
-                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && (w.lines.len() > 1 || w.small) {
+                } else if may_go && years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && (w.lines.len() > 1 || w.small) {
                     steps.push(Step::Scrap { line: n });
                 }
             }
@@ -685,6 +688,8 @@ impl Works {
         for m in &mut w.mends {
             if m.line > line { m.line -= 1; }
         }
+        // Where the last shop of a row has shut on a day on which something was set up beside it, that comes to the wrong place. But nobody waits for it for ever.
+        for l in &mut w.lines[line..] { l.fitting = None; }
     }
 
     /// A works that stands builds on: with what its firm has kept, and if that is not enough
