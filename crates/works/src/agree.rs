@@ -65,7 +65,7 @@ impl Works {
             wrong(!w.jobs.is_empty(), "cold, and hands are in its pay", &since);
             wrong(w.posts.iter().any(|p| p.want > 0.0), "cold, and it looks for hands", &since);
             wrong(w.shelves.iter().any(|s| s.need > 0.0), "cold, and it wants stuff", &since);
-            wrong(w.lean.is_some() && !w.is_half_done(), "cold, and coin is kept for its first years", &since);
+            wrong(w.lean.is_some() && !self.is_built_on(id), "cold, and coin is kept for its first years", &since);
         }
         wrong(w.asks().is_some() && self.is_built_on(id), "for sale, and its firm is building on", &since);
         wrong(w.asks().is_some() && w.small, "for sale, and it is a row of small shops", &since);

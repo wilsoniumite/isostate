@@ -681,6 +681,8 @@ impl Workplace {
     pub fn nothing_more_comes(&mut self, day: Day) {
         if !self.coming.is_empty() || !self.later.is_empty() { return; }
         self.pledged = Coin::NONE;
+        // In a works that stands cold there is no first stock to buy, and what had been put by for the plant that will not come is for its lenders and its owners ([`crate::doors`]).
+        if self.stands_empty() { self.lean = None; }
         if let Some(l) = &mut self.lean { l.since = l.since.or(Some(day)); }
     }
 
