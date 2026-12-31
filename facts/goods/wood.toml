@@ -370,7 +370,7 @@ source = "crates and drums, weight for weight; one of them outlives several of w
 
 [[recipe]]
 key = "furniture.home"
-makes = { furniture = 1.0, firewood = 0.55 }
+makes = { furniture = 0.6, firewood = 0.55 }
 takes = { timber = 2.6 }
 hours = { tending = 700, hauling = 40 }
 craft = "carpenter"
@@ -378,7 +378,7 @@ at_home = true
 wears = { tools = 0.002 }
 days = 200
 mark = "unchecked"
-source = "stools, benches, chests and beds with axe, knife and auger, by a farmer in winter: a stool of 5 kg in four hours"
+source = "stools, benches, chests and beds with axe, knife and auger, by a farmer in winter: a stool of 5 kg in four hours. A tonne of that counts as three fifths of a joiner's, a guess: thick and plain, and no drawers in it"
 
 [[recipe]]
 key = "furniture.joiner"

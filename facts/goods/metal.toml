@@ -1849,7 +1849,7 @@ source = "six parts of tungsten in a hundred, for telephones and meters. Where n
 
 [[recipe]]
 key = "magnet_steel.carbon"
-makes = { magnet_steel = 1.0 }
+makes = { magnet_steel = 0.5 }
 takes = { tool_steel = 1.05 }
 hours = { hauling = 4.0, tending = 110.0, judging = 14.0 }
 craft = "smith"
@@ -1860,7 +1860,7 @@ runs_a_year = 60
 days = 3
 joins = true
 mark = "unchecked"
-source = "hard steel stroked with a lodestone, as compass needles were; weak, and it fades"
+source = "hard steel stroked with a lodestone, as compass needles were; weak, and it fades, so it counts as half of one with tungsten in it: a guess"
 
 [[recipe]]
 key = "magnet_steel.chromium"

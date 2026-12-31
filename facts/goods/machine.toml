@@ -866,7 +866,7 @@ source = "from memory: a swing plough for two horses"
 
 [[recipe]]
 key = "plough.wood"
-makes = { plough = 1 }
+makes = { plough = 0.6 }
 takes = { timber = 0.1, wrought_iron = 0.03 }
 hours = { tending = 55 }
 craft = "carpenter"
@@ -876,7 +876,7 @@ fuels = ["charcoal", "coke", "coal"]
 wears = { tools = 0.00028 }
 at_home = true
 mark = "unchecked"
-source = "from memory: a wooden plough with iron share, coulter and plates"
+source = "from memory: a wooden plough with iron share, coulter and plates. It counts as three fifths of one with a mouldboard of cast iron, a guess: the earth grinds the board through in a few years, plates or no plates. That it also pulls harder is not told: the plough of Rotherham went behind two horses and one man where the old one took four oxen and a driver (National Museums Scotland, as a search quoted it on 31 December 2026)"
 
 [[recipe]]
 key = "plough.iron"
@@ -1870,7 +1870,7 @@ source = "from memory: a screw press with half a tonne of type"
 
 [[recipe]]
 key = "printing_press.wooden"
-makes = { printing_press = 1 }
+makes = { printing_press = 0.8 }
 takes = { timber = 1.0, wrought_iron = 0.14, brass = 0.01, lead = 0.4, antimony = 0.05, tin = 0.03 }
 hours = { tending = 2500, judging = 45 }
 craft = "carpenter"
@@ -1880,7 +1880,7 @@ wears = { tools = 0.013 }
 at_home = true
 instead = { tin = { takes = { lead = 0.02, antimony = 0.02 } }, antimony = { takes = { tin = 0.08 } } }
 mark = "unchecked"
-source = "from memory: joiner's work, and a man for most of a year casting half a tonne of type. Type without tin is brittler, and without antimony softer and sooner worn"
+source = "It prints some 200 sheets an hour where Stanhope's of iron prints 250, whose platen is as large as the forme (historyofinformation.com on Earl Stanhope's press, as a search quoted it on 31 December 2026), so it counts as four fifths. The rest from memory: joiner's work, and a man for most of a year casting half a tonne of type. Type without tin is brittler, and without antimony softer and sooner worn"
 
 [[recipe]]
 key = "printing_press.iron"
