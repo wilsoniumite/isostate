@@ -225,16 +225,25 @@ pub fn of_old(f: &mut Fields, look: &Look, tracts: &[usize]) {
 }
 
 /// Once the fields of an old country lie where they lie: no more of a tract has been drained or stepped than
-/// is tilled. Water that nobody needs stays in the river.
+/// is tilled.
 pub fn as_ploughed(f: &mut Fields, look: &Look, i: usize) {
     let ha = tilled(&f.ground[i]);
+    dug_is(f, look, i, |dug| dug.min(ha));
+}
+
+/// Streets, a works or a lake have taken so much of the ground of a tract that this part of it is left. What was dug there is gone with it: nobody scours a ditch under a street, and as long as
+/// that was asked for a town that grew over its water meadows took their water out of the river for ever.
+pub fn built_over(f: &mut Fields, look: &Look, i: usize, left: f32) { dug_is(f, look, i, |dug| dug * left); }
+
+/// So much of each kind of digging on a tract is there from now on. Water that nobody needs stays in the river.
+fn dug_is(f: &mut Fields, look: &Look, i: usize, left: impl Fn(f32) -> f32) {
     let farm = &mut f.farms[i];
-    (farm.drained, farm.stepped) = (farm.drained.min(ha), farm.stepped.min(ha));
-    (farm.piped, farm.pumped) = (farm.piped.min(farm.drained), farm.pumped.min(farm.drained));
-    let over = farm.watered - farm.watered.min(ha);
+    for ha in [&mut farm.drained, &mut farm.piped, &mut farm.pumped, &mut farm.stepped] { *ha = left(*ha); }
+    let over = farm.watered - left(farm.watered);
     if over > 0.0 {
         farm.watered -= over;
-        let river = f.led.get(&(i as u32)).copied();
+        let river = f.led.get(&(i as u32)).copied().or_else(|| river_of(f, look, i));
+        let farm = &f.farms[i];
         if farm.watered <= 0.0 { f.led.remove(&(i as u32)); }
         let mut drawn = std::mem::take(&mut f.drawn);
         draw(&mut drawn, look, river, -(over as f64 * look.given(&WATER_L_S_HA) / 1000.0) as f32);

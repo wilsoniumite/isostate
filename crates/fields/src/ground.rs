@@ -345,8 +345,15 @@ fn of_book(t: &Tract) -> Ground {
 }
 
 /// Brings one tract's rows in line with the book. What stood on ground that somebody took
-/// is gone with it.
-pub(crate) fn hold_against(f: &mut Fields, look: &Look, i: usize) {
+/// is gone with it, and so is what was dug there.
+fn hold_against(f: &mut Fields, look: &Look, i: usize) {
+    let before = farmed(&f.ground[i]);
+    in_line(f, look, i);
+    let now = farmed(&f.ground[i]);
+    if now < before - 0.01 { digs::built_over(f, look, i, now / before); }
+}
+
+fn in_line(f: &mut Fields, look: &Look, i: usize) {
     let Some(t) = look.land.tracts.get(TractId(i as u32)) else { return };
     if f.farms[i].gone { return; }
     let (old, new) = (f.ground[i], of_book(t));
@@ -394,6 +401,11 @@ pub(crate) fn look_again(f: &mut Fields, look: &Look, tray: &mut Tray) {
 fn drowned(f: &mut Fields, look: &Look, i: usize) -> bool {
     if f.water[i] || f.farms[i].gone || !look.land.tracts.get(TractId(i as u32)).is_some_and(Tract::is_water) { return false; }
     f.water[i] = true;
+    // Nobody leads water to fields that lie under it, nor asks for a dam to have more.
+    digs::built_over(f, look, i, 0.0);
+    f.farms[i].digging = false;
+    f.thirst.remove(&(i as u32));
+    f.breaks.remove(&(i as u32));
     f.lay.drown(look, i);
     f.ground[i] = [0.0; COVERS];
     f.slots[i] = [Slot::default(); SLOTS];
@@ -411,6 +423,10 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
     let i = tract.index();
     if i >= f.farms.len() || f.farms[i].gone { return; }
     let whole: f64 = into.iter().filter_map(|c| look.land.tracts.get(*c)).map(|t| t.area_m2 as f64).sum::<f64>().max(1.0);
+    // Ditches lie on what is farmed. A tract is cut because one end of it is built over: that end has none of them.
+    let fields = |c: TractId| look.land.tracts.get(c).map_or(0.0, |t| farmed(&of_book(t)));
+    let (before, all) = (farmed(&f.ground[i]), into.iter().map(|c| fields(*c)).sum::<f32>());
+    if all < before - 0.01 { digs::built_over(f, look, i, all / before); }
     let mut parts: Vec<(usize, f32)> = Vec::new();
     for c in into {
         let k = c.index();
@@ -430,15 +446,16 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         f.woods[k] = woods;
         parts.push((k, part));
         let old = f.farms[i].clone();
+        let dug = if all > 0.0 { fields(*c) / all } else { part };
         f.farms[k] = Farm {
             key: t.key,
             gone: false,
             area_ha: (t.area_m2 as f64 / M2) as f32,
-            drained: old.drained * part,
-            watered: old.watered * part,
-            stepped: old.stepped * part,
-            piped: old.piped * part,
-            pumped: old.pumped * part,
+            drained: old.drained * dug,
+            watered: old.watered * dug,
+            stepped: old.stepped * dug,
+            piped: old.piped * dug,
+            pumped: old.pumped * dug,
             stumps: old.stumps * part,
             digging: false,
             feeds: old.feeds.map(|x| x * part),
@@ -447,7 +464,7 @@ pub(crate) fn split(f: &mut Fields, look: &Look, tract: TractId, into: &[TractId
         if let Some(river) = f.led.get(&(i as u32)).copied() { f.led.insert(k as u32, river); }
         f.due[k] = next_turn(look, t.key, 365, "farm year");
         // The halves were unlike, so the book may have each of them otherwise.
-        hold_against(f, look, k);
+        in_line(f, look, k);
     }
     crate::breaks::split(f, i, &parts);
     f.farms[i].gone = true;
