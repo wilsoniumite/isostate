@@ -66,7 +66,7 @@ pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce
     for (id, f) in look.board.firms.iter().filter(|(_, f)| f.gone.is_none()) {
         for w in f.works.iter().filter_map(|w| look.board.works.get(*w)).filter(|w| turns.get(w.town.index()) == Some(&true)) {
             let Some(site) = w.site.and_then(|x| look.land.sites.get(x)).filter(|x| x.gone.is_none()) else { continue };
-            let Some(purse) = look.books.purse_at(Party::Firm(id), w.town) else { continue };
+            let Some(purse) = crate::visits::pays_from(look, id) else { continue };
             works[w.town.index()].push(Pays { purse, worth: site.edge.area_m2() * look.board.towns[w.town].ground[1].to_f64(), spare: look.books.can_pay(purse).to_f64() });
         }
     }
