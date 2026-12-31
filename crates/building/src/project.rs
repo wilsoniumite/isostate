@@ -732,7 +732,8 @@ impl Project {
             let short = self.keeps_by(look) - has;
             if short <= 0.0 { self.low_since = None; }
             // While it waits for something that nobody sells, coin is not what it lacks.
-            let waits = self.phase == Phase::Stopped && self.why.as_ref().is_some_and(|w| w.word != Word::new("building.stopped.no_coin"));
+            let on_sale = |w: &Said| w.args.iter().any(|a| matches!(a, Arg::Good(g) if cost::is_to_be_had(look, self.town, *g)));
+            let waits = short > 0.0 && self.phase == Phase::Stopped && self.why.as_ref().is_some_and(|w| w.word != Word::new("building.stopped.no_coin") && !on_sale(w));
             if short > 0.0 && borrows && !waits { self.borrow(look, tray, short); }
             if short > 0.0 && self.is_weekday(look.day) && !waits {
                 if self.at_home.is_some() { self.brings_again(look, tray, purse, short); } else { self.ask_the_owner(look, tray, purse, has); }
@@ -964,8 +965,9 @@ impl Project {
         if self.phase == Phase::Rising { return self.stop(look, tray, why); }
         // It stands still already, and by now perhaps for another reason: the coin has come and the doors have not, or the other way round.
         if self.why.as_ref() != Some(&why) {
-            self.why = Some(why);
-            self.fresh = true;
+            // Until last week coin was not what it lacked. So whoever is asked for some has a year from today to find it ([`Project::has_run_dry`]).
+            if why.word == Word::new("building.stopped.no_coin") { self.moved = look.day; }
+            (self.why, self.fresh) = (Some(why), true);
         }
     }
 
