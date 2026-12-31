@@ -485,6 +485,17 @@ mark = "unchecked"
 source = "for water, gas, steam and oil; a metre of 100 mm iron main weighs about 20 kg"
 
 [[good]]
+key = "wooden_pipes"
+family = "wood"
+weight_kg = 1000
+bulk_m3 = 1.8
+travels = "loose"
+common = 1600
+wikipedia = "Water pipe"
+mark = "unchecked"
+source = "elm trunks bored through, for water that is not pressed hard; steam, gas and oil want iron. Whoever lays them reckons with how long they last"
+
+[[good]]
 key = "nails_screws"
 family = "metal"
 weight_kg = 1000
@@ -3624,8 +3635,8 @@ source = "steel for cans with a breath of chromium in place of tin, Japan 1961"
 # ================================================================ pipes
 
 [[recipe]]
-key = "pipes.wood"
-makes = { pipes = 1.0 }
+key = "wooden_pipes.bored"
+makes = { wooden_pipes = 1.0 }
 takes = { timber = 2.6 }
 hours = { hauling = 6.0, tending = 34.0, judging = 0.5 }
 moves = [{ tonnes = 2.6, along_m = 40, up_m = 1 }]
@@ -6124,7 +6135,7 @@ kind = "mine"
 size_is = "a borehole of 150 m, pump and ponds"
 mine = { worked = "bore", deep_m = 150 }
 parts = [
-  { key = "hole", goods = { pipes = 6, timber = 4, tools = 0.2 }, grows = "volume", years = 25 },
+  { key = "hole", goods = { pipes = 6, timber = 4, tools = 0.2 }, instead = { pipes = { takes = { wooden_pipes = 6 }, years = 20 } }, grows = "volume", years = 25 },
   { key = "pump and ponds", goods = { pumps = 3, clay = 900, timber = 8 }, grows = "volume", years = 15 },
 ]
 hours = { hauling = 2500, tending = 2500, judging = 150 }
