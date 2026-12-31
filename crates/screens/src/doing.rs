@@ -592,7 +592,7 @@ impl State {
             && let (Thing::Town(a), Some(b), Some(kind), Some(sight)) = (t.thing, t.town, t.kind, &run.sight)
         {
             let ends = [a, b].map(|x| sight.board.towns.get(x).map_or(Spot::default(), |x| x.middle));
-            run.preview = Some(Preview::start(run.player.game(), sight, kind, ends.to_vec(), true));
+            run.preview = Some(Preview::start(run.player.game(), run.standing.shown, sight, kind, ends.to_vec(), true));
         }
     }
 

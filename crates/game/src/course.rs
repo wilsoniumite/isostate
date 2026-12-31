@@ -12,7 +12,7 @@ impl History {
     pub(crate) fn on(&self, day: Day) -> Vec<Edit> { self.edits.iter().filter(|e| !e.off && e.day == day).cloned().collect() }
 
     /// The edits in force up to a day, in the order in which they are done.
-    fn done(&self, until: Day) -> Vec<(Day, &EditWhat)> {
+    pub(crate) fn done(&self, until: Day) -> Vec<(Day, &EditWhat)> {
         let mut done: Vec<(Day, &EditWhat)> = self.edits.iter().filter(|e| !e.off && e.day <= until).map(|e| (e.day, &e.what)).collect();
         done.sort_by_key(|e| e.0);
         done
@@ -81,3 +81,23 @@ pub(crate) fn next_id(game: &Game) -> HistoryId { HistoryId(game.histories.iter(
 
 /// The history that was begun last among those the player lived.
 pub(crate) fn last_played(game: &Game) -> Option<&History> { game.histories.iter().rev().find(|h| h.what == HistoryWhat::Played) }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A rule was changed in one history after another had parted from it. In that other one it has not happened.
+    #[test]
+    fn a_rule_changed_elsewhere_is_not_in_force() {
+        let (key, before, after) = ("any", Day(3650), Day(18250));
+        let set = |value: f64, day: Day| Edit { day, what: EditWhat::Given { key: key.to_string(), value }, off: false };
+        let mut game = Game::new(String::new(), Default::default(), Default::default(), Default::default(), Default::default());
+        game.histories[0].edits = vec![set(2.0, before), set(3.0, after)];
+        let other = game.histories[0].part(HistoryId(1), before, HistoryWhat::Played);
+        game.histories.push(other);
+        let given = Given { key, value: 1.0, unit: "", mark: Mark::Chosen, source: "", says: "" };
+        let at = |history: u32, day: Day| game.givens_on(HistoryId(history), day).get(&given);
+        assert_eq!([at(0, before - 1), at(0, before), at(0, after)], [1.0, 2.0, 3.0]);
+        assert_eq!([at(1, before), at(1, after)], [2.0, 2.0]);
+    }
+}

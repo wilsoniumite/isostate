@@ -118,13 +118,7 @@ pub(crate) fn before(st: &State) -> El<Act> {
 }
 
 /// What the game began with, and every change since, up to the day on show.
-fn in_force(c: &Ctx) -> Givens {
-    let mut givens = c.run.game.givens.clone();
-    for e in c.run.edits().iter().filter(|e| !e.off && e.day <= c.day()) {
-        if let EditWhat::Given { key, value } = &e.what { givens.set(key, *value); }
-    }
-    givens
-}
+fn in_force(c: &Ctx) -> Givens { c.run.game.givens_on(c.run.standing.played, c.day()) }
 
 /// A number that another part goes by ("cost::given::NOVICE"), for a page that has to reckon
 /// as that part does. None if no part has one of that name.

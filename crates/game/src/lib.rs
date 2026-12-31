@@ -232,12 +232,10 @@ impl Player {
     /// old card stands until the new one is there.
     pub fn card(&self, of: board::Thing) -> Option<Arc<board::Card>> { player::card(&self.inside, of) }
     /// What a way through these spots would be, from the first to the last, by a region as it was
-    /// shown: its line, its cost and what it would be good for. Takes from a tenth of a second to
+    /// shown, of the history that was on show: its line, its cost and what it would be good for. Takes from a tenth of a second to
     /// some seconds, so it is for a thread of the asker's own. None where no such way can go.
-    pub fn sketch(game: &Game, sight: &Sight, kind: WayKindId, points: &[Spot]) -> Option<Sketch> {
-        let mut givens = game.givens.clone();
-        let played = game.histories.iter().flat_map(|h| &h.edits).filter(|e| !e.off && e.day <= sight.day);
-        for e in played { if let EditWhat::Given { key, value } = &e.what { givens.set(key, *value); } }
+    pub fn sketch(game: &Game, shown: HistoryId, sight: &Sight, kind: WayKindId, points: &[Spot]) -> Option<Sketch> {
+        let givens = game.givens_on(shown, sight.day);
         world::sketch(&world::Seen { day: sight.day, facts: &sight.facts, givens: &givens, board: &sight.board, land: &sight.land, ways: &sight.ways, seed: game.beginning.seed }, kind, points)
     }
     pub fn game(&self) -> Arc<Game> { inside::lock(&self.inside.game).clone() }
@@ -273,6 +271,13 @@ impl Game {
         Game { name, planet, region, facts, beginning, givens: Givens::default(), notes: Vec::new(), histories: vec![first] }
     }
     pub fn history(&self, id: HistoryId) -> Option<&History> { self.histories.iter().find(|h| h.id == id) }
+    /// The numbers of the rules as a history has them on a day: those the game began with, and what was changed in it until then. What was
+    /// changed in another history, or in this one before it parted from there, has not happened in it.
+    pub fn givens_on(&self, history: HistoryId, day: Day) -> Givens {
+        let mut givens = self.givens.clone();
+        for (_, what) in self.history(history).iter().flat_map(|h| h.done(day)) { if let EditWhat::Given { key, value } = what { givens.set(key, *value); } }
+        givens
+    }
 }
 
 impl History {

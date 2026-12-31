@@ -7,7 +7,7 @@ use crate::later::Later;
 use base::*;
 use board::{EditWhat, Thing};
 use facts::{BuildKind, Catalogue, TurnsBy, Ware};
-use game::{Game, Player, Sketch};
+use game::{Game, HistoryId, Player, Sketch};
 use land::{Shape, Use};
 use record::Sight;
 use std::sync::Arc;
@@ -172,17 +172,18 @@ pub(crate) struct Preview {
 }
 
 impl Preview {
-    pub fn start(game: Arc<Game>, sight: &Arc<Sight>, kind: WayKindId, points: Vec<Spot>, done: bool) -> Preview {
+    /// `shown` is the history of which the region is on show.
+    pub fn start(game: Arc<Game>, shown: HistoryId, sight: &Arc<Sight>, kind: WayKindId, points: Vec<Spot>, done: bool) -> Preview {
         let mut it = Preview { kind, points: Vec::new(), coming: None, plan: None, done };
-        it.ask(game, sight, points);
+        it.ask(game, shown, sight, points);
         it
     }
 
     /// Asks for another line. What was found last stands until this one has come.
-    pub fn ask(&mut self, game: Arc<Game>, sight: &Arc<Sight>, points: Vec<Spot>) {
+    pub fn ask(&mut self, game: Arc<Game>, shown: HistoryId, sight: &Arc<Sight>, points: Vec<Spot>) {
         self.points = points.clone();
         let (sight, kind) = (sight.clone(), self.kind);
-        self.coming = Some(Later::start(move || Player::sketch(&game, &sight, kind, &points).map(Arc::new)));
+        self.coming = Some(Later::start(move || Player::sketch(&game, shown, &sight, kind, &points).map(Arc::new)));
     }
 
     pub fn sketch(&self) -> Option<&Arc<Sketch>> { self.plan.as_ref()?.as_ref() }
