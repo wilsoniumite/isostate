@@ -61,6 +61,7 @@ mod power;
 pub mod roll;
 mod run;
 pub mod saving;
+pub use saving::of_today;
 mod sending;
 mod sum;
 mod taking;
@@ -689,7 +690,7 @@ pub fn owners_owe(look: &Look) -> OwnersOwe {
 pub fn least_loan(look: &Look, town: TownId, kind: facts::LoanKind) -> f64 {
     let kind = facts::Ware::LOANS.iter().position(|k| *k == kind).unwrap_or(0);
     let bank = look.board.banks.iter().find(|(_, b)| b.town == town && b.serves() && b.lends[kind] > 0.0);
-    bank.map_or(0.0, |(_, b)| b.least[kind] as f64).max(look.given(&LEAST_LOAN))
+    bank.map_or(0.0, |(_, b)| b.least[kind] as f64).max(saving::of_today(look, look.given(&LEAST_LOAN)))
 }
 
 /// How many of those who have savings at a bank, or its notes, would come for them this week, from what

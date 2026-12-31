@@ -127,6 +127,11 @@ pub(crate) fn could_lay_out(givens: &Givens, g: &Group, pounds: f64) -> f64 {
     under((maths::ln(coin / needs) - 0.5 * differ * differ) / differ)
 }
 
+/// The least that somebody puts into a firm, for one home.
+pub(crate) fn partner_least(look: &board::Look, town: TownId) -> f64 {
+    cost::of_today(look, look.board.effects.to(Some(town), "share.least", None).unwrap_or(look.given(&SHARE_LEAST)))
+}
+
 /// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
 /// (`least` for each home that has any to spare), and whoever has less keeps out.
 pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {
@@ -170,7 +175,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         let for_its_shares = if his { most } else if earns > asks { spare * into_one * (1.0 - asks / earns) * likes } else { 0.0 };
         // A partner comes with some pounds, and not with what is left on a Saturday, until firms are cut into shares. A family
         // that has less keeps out; land it may buy by the acre.
-        let least = ctx.look.board.effects.to(Some(town.id), "share.least", None).unwrap_or(ctx.given(&SHARE_LEAST));
+        let least = town.times.partner;
         let for_its_shares = if a.m2 <= 0 && !his && for_its_shares < least * homes { 0.0 } else { for_its_shares };
         let for_its_road = if (ground * a.along).is_some() {
             // The list is cried out every fortnight. What they gave the last time they have given.

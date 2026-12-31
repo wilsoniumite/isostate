@@ -5,7 +5,7 @@
 //! He takes it there if there is a bank in his town and he trusts it: what he fears to lose there until he looks again, beyond what it pays, has to be worth less to him than
 //! the errand. What lies there is within reach on any day, and whatever asks his purse to pay draws on it by itself (`books`). Where there is no bank it lies in a drawer.
 
-use crate::given::{QUEUES, SAVES_LEAST, TO_THE_BANK};
+use crate::given::{FIRST_WAGE, QUEUES, SAVES_LEAST, TO_THE_BANK};
 use base::*;
 use board::Look;
 use books::{BookAct, Deal, Terms};
@@ -31,7 +31,12 @@ pub fn bank_of(look: &Look, town: TownId) -> Option<(BankId, PurseId)> {
 }
 
 /// Pounds that a bank here opens a book for.
-pub fn least(look: &Look, town: TownId) -> f64 { look.board.effects.to(Some(town), "save.least", None).unwrap_or(look.given(&SAVES_LEAST)) }
+pub fn least(look: &Look, town: TownId) -> f64 { of_today(look, look.board.effects.to(Some(town), "save.least", None).unwrap_or(look.given(&SAVES_LEAST))) }
+
+/// So many pounds of 1750 in the money of today: as many hours of common work are paid with them. Whoever says of a loan, a share or a savings book that less than some pounds
+/// is not worth the trouble thinks of the trouble, and that is hours. In a new land with little coin an hour came down to a five hundredth of what it was in 1750 by 1840. Nobody there had five
+/// pounds, which were the pay of 200 years by then, so nobody could put anything into a firm, lend or borrow.
+pub fn of_today(look: &Look, pounds: f64) -> f64 { pounds * crate::page::of(look).common(look) / look.given(&FIRST_WAGE).max(1e-12) }
 
 /// What an hour is worth to whoever is no family: that of a common hand whom he sends.
 pub fn errand_boy(look: &Look) -> f64 { crate::page::of(look).common(look) }
