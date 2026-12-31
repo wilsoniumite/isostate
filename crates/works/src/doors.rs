@@ -485,9 +485,11 @@ impl Works {
         if !w.step(How::Running, look.day) { return; }
         let old = w.firm;
         w.mind = Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
-        for n in 0..w.lines.len() {
-            if w.lines[n].recipe == b.prospect.recipe { w.warm(n, look); }
-        }
+        // While his coin came in a pit may have gone over to another way of digging, for its ore lies deeper by now ([`crate::mine::follow`]). It is the same plant.
+        let p = &b.prospect;
+        let as_seen = w.lines.iter().any(|l| l.recipe == p.recipe);
+        let his: Vec<usize> = (0..w.lines.len()).filter(|n| if as_seen { w.lines[*n].recipe == p.recipe } else { w.lines[*n].build == p.build }).collect();
+        for n in his { w.warm(n, look); }
         if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
         w.lean = Some(first_coin(&b.prospect, Some(look.day), look));
         mend_what_is_due(w, look);
