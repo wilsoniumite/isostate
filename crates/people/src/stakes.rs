@@ -66,6 +66,8 @@ impl Town {
     /// Those who have what they wanted, or wait no longer, are forgotten.
     pub(crate) fn askers_leave(&mut self, day: Day) {
         self.askers.retain(|a| a.lacks.is_some() && day <= a.until && day - a.heard <= ROUND);
+        // Whose the ground is matters only while somebody asks who would gain by a way, and is looked up afresh for the next.
+        if !self.askers.iter().any(|a| a.along.is_some()) { self.ground = cost::Ground::default(); }
     }
 }
 
