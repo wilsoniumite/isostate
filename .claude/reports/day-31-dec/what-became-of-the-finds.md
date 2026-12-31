@@ -18,7 +18,10 @@ Written by the manager on 31 December 2026 from what eleven menders and eleven s
 | Works that stand, and that run | 3,288 and 3,104 > 3,271 and 3,116 | 3,597 and 3,188 > 3,549 and 3,273 |
 | What an hour makes, pounds of its own year | 0.0073 > 0.0064 (1) | 0.0044 > 0.0044 (2) |
 
-More idle works, which one reader saw in small countries of seven years, are not to be seen here. The hour that makes a tenth less by 1769 is not explained: look at it in the long lives.
+More idle works, which one reader saw in small countries of seven years, are not to be seen here. **In 1774 works that stand are a tenth fewer** (3,542 > 3,192, less in all four lives), and most of those that are missing ran. Ploughed land is 8 in 100 less, for the same people.
+
+**An hour that makes 8 in 100 less in 1774 at steady prices is mostly beeswax.** In pounds of the day 1762 to 1765 make 1 and 6 in 100 more (two lives), for the same hours; what differs is the index. A country opens without any wax, so it costs 4,000 to 35,000 pounds a tonne at first. In the old program 235 tonnes came of it by 1765, which is 470,000 hives for 350,000 people; now it is 11 tonnes, or some 22,000 hives.
+Valued at one set of prices everything else that is made is 4.0 and 1.4 in 100 less (`iso-run run --figure made:GOOD --figure price:GOOD`, two lives, so no proof of either). The 1,000 hours of the lives from 1840 make the same.
 
 ## works-years
 
