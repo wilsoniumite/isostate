@@ -221,7 +221,7 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     let mut m = Making { b, here, site, yard, whole, stood: Vec::new(), old_wall };
 
     let rail = lines.iter().any(|w| w.makes.iter().any(|o| o.sent == SentBy::Rail)) || m.has_rails();
-    if rail { m.siding(&lines, runs); }
+    if rail { m.siding(&lines, id, runs); }
     if hands > 25.0 { m.office(hands as f64, &wings, id); }
 
     let weigh = |w: &Wing| { let b = &all.builds[w.build]; (b.floor_m2 + b.yard_m2).max(1.0) * w.size };
@@ -615,14 +615,14 @@ impl Making<'_, '_, '_> {
     // ------------------------------------------------------------ the yard
 
     /// A track in from the gate along the wall, with wagons on it and a stop at its end.
-    fn siding(&mut self, lines: &[&WorksLine], runs: bool) {
+    fn siding(&mut self, lines: &[&WorksLine], id: SiteId, runs: bool) {
         const TRACK_M: f64 = 8.5;
         let long = (self.whole.u1 - 4.0).min(150.0).max(self.whole.wide() * 0.3).min(self.whole.wide() * 0.8);
         let Some((o, turned)) = self.yard.take_either(long, TRACK_M, [self.whole.u1 - long / 2.0, self.whole.v0 + TRACK_M / 2.0 + 2.0], 0.3) else { return };
         self.b.taken.push((self.yard.frame.ring(o), GroundInk::Ballast));
         if self.b.detail == Detail::Far { return; }
         let year = self.year();
-        let of = lines.first().and_then(|w| w.site).map_or(Thing::Region, Thing::Site);
+        let of = Thing::Site(id);
         let load = lines.first().and_then(|w| w.makes.first()).and_then(|m| self.here.sight.facts.recipes.get(m.recipe)).map_or(Load::Empty, |r| inks::load(&self.here.sight.facts, r.main(), year));
         let wagon = |load| PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Truck, decade: decade(year - 8), load });
         let each = takes(self.b, &wagon(load))[1] + 1.5;

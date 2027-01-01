@@ -367,6 +367,8 @@ impl Stage {
 /// outline over the land as [`Layer::Borders`]. Empty for whatever lies nowhere, and for a
 /// tract, whose edge nobody is to see.
 pub fn outline(sight: &Sight, of: Thing) -> Vec<Ring> { pick::outline(sight, of) }
+/// The works that answers for a yard, if it is one of a works.
+pub fn works_of(sight: &Sight, yard: SiteId) -> Option<WorksId> { pick::works_of(sight, yard) }
 
 /// Shares of the view, 0 to 1, and events near enough to hear.
 #[derive(Clone, Debug, Default)]

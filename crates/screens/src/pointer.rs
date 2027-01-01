@@ -579,5 +579,5 @@ fn moving_at(run: &Running, spot: Spot, seconds: f32) -> Option<Follow> {
 fn meant(sight: &record::Sight, thing: Thing) -> Thing {
     let Thing::Site(id) = thing else { return thing };
     if let Some(land::SiteUse::Way(l)) = sight.land.sites.get(id).map(|s| s.what) { return Thing::Link(l); }
-    sight.board.works.iter().find(|(_, w)| w.site == Some(id)).map_or(thing, |(w, _)| Thing::Works(w))
+    scene::works_of(sight, id).map_or(thing, Thing::Works)
 }
