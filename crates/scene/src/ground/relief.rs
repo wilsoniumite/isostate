@@ -1,6 +1,8 @@
 //! What is worked out once for a region and never changes: which triangles of the land lie
-//! where, how the land leans at each of its points, and where its rivers run.
+//! where, how the land leans at each of its points, where its rivers run, and how deep the sea is where
+//! the land was cut off.
 
+use super::near::off_stretch;
 use base::geo::Bounds;
 use base::*;
 use land::{Land, Terrain, Wet};
@@ -20,6 +22,69 @@ pub(crate) struct Relief {
     pub lean: Vec<[f32; 2]>,
     /// The box round every river, in the order of their ids.
     pub rivers: Vec<Bounds>,
+    pub rim: Rim,
+}
+
+/// The sea along the line where the land was cut out of its planet.
+pub(crate) struct Rim {
+    /// Each side: where it begins, and how far round the ring that is. The last is the first again.
+    sides: Vec<([f64; 2], f64)>,
+    /// The depth of the sea from the beginning of the ring on, summed up over each [`Rim::EACH_M`].
+    sums: Vec<f64>,
+}
+
+impl Rim {
+    const EACH_M: f64 = 100.0;
+    /// From so deep on the sea looks the same (`watered` in `ground.wgsl`).
+    const DARK_M: f64 = 15.0;
+    /// Beyond the cut it goes down by a metre in so many.
+    const FALLS: f64 = 130.0;
+
+    fn of(land: &Land) -> Rim {
+        let ring = &land.region.outline.0;
+        let mut sides = Vec::with_capacity(ring.len() + 1);
+        let mut round = 0.0;
+        for (i, s) in ring.iter().enumerate() {
+            let (x, y) = s.m();
+            sides.push(([x, y], round));
+            round += s.far(ring[(i + 1) % ring.len()]);
+        }
+        if let Some(first) = sides.first().copied() { sides.push((first.0, round)); }
+        let mut rim = Rim { sides, sums: vec![0.0] };
+        let (mut side, mut sum) = (0, 0.0);
+        for k in 0..(round / Rim::EACH_M) as usize {
+            let on = (k as f64 + 0.5) * Rim::EACH_M;
+            while side + 2 < rim.sides.len() && rim.sides[side + 1].1 <= on { side += 1; }
+            let ((a, from), (b, to)) = (rim.sides[side], rim.sides[side + 1]);
+            let t = (on - from) / (to - from).max(1.0);
+            let bed = land.terrain.height_at(Spot::from_m(maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t))).unwrap_or(0.0);
+            sum += (-bed).clamp(0.0, Rim::DARK_M);
+            rim.sums.push(sum);
+        }
+        rim
+    }
+
+    /// How deep the sea is at a spot beyond it: as deep as it is on the mean along as much of the cut as the spot is far
+    /// off, and deeper further out. So it goes over evenly into the sea at the cut, and before a bay or beside a coast
+    /// that runs out to it there is no ray and no ruled edge, as there would be if only the nearest spot of it counted.
+    pub fn deep(&self, p: [f64; 2]) -> f64 {
+        let (mut far, mut on) = (f64::MAX, 0.0);
+        for w in self.sides.windows(2) {
+            let (off, t) = off_stretch(w[0].0, w[1].0, p);
+            if off < far { (far, on) = (off, maths::lerp(w[0].1, w[1].1, t)); }
+        }
+        let all = self.sums.len() - 1;
+        if all == 0 || far / Rim::FALLS > Rim::DARK_M { return Rim::DARK_M + far.min(1.0e6) / Rim::FALLS; }
+        // Summed up as far as a spot of the ring, which goes round and round.
+        let up_to = |m: f64| {
+            let k = m / Rim::EACH_M;
+            let (rounds, k) = ((k / all as f64).floor(), k.rem_euclid(all as f64));
+            let i = (k as usize).min(all - 1);
+            rounds * self.sums[all] + maths::lerp(self.sums[i], self.sums[i + 1], k - i as f64)
+        };
+        let half = far.max(Rim::EACH_M / 2.0);
+        (up_to(on + half) - up_to(on - half)) * Rim::EACH_M / (2.0 * half) + far / Rim::FALLS
+    }
 }
 
 impl Relief {
@@ -28,9 +93,10 @@ impl Relief {
     pub fn of(land: &Land) -> Relief {
         let t: &Terrain = &land.terrain;
         let all = t.outer.unwrap_or_else(|| Bounds::of(&t.points));
+        let rim = Rim::of(land);
         let rivers = land.reaches.iter().map(|(_, r)| r.line.bounds().grown(r.wide_m as f64)).collect();
         if t.triangles.is_empty() || all.lo.x > all.hi.x {
-            return Relief { lo: Spot::default(), wide: 0, tall: 0, starts: vec![0], list: Vec::new(), reach: 0, lean: vec![[0.0; 2]; t.points.len()], rivers };
+            return Relief { lo: Spot::default(), wide: 0, tall: 0, starts: vec![0], list: Vec::new(), reach: 0, lean: vec![[0.0; 2]; t.points.len()], rivers, rim };
         }
         let wide = (all.hi.x as i64 - all.lo.x as i64) / BOX_CM + 1;
         let tall = (all.hi.y as i64 - all.lo.y as i64) / BOX_CM + 1;
@@ -71,7 +137,7 @@ impl Relief {
             }
         }
         let lean = sum.into_iter().map(|s| if s[2] > 0.0 { [s[0] / s[2], s[1] / s[2]] } else { [0.0; 2] }).collect();
-        Relief { lo: all.lo, wide, tall, starts, list, reach, lean, rivers }
+        Relief { lo: all.lo, wide, tall, starts, list, reach, lean, rivers, rim }
     }
 
     /// The triangles of the land that touch a box, in the order the land has them.

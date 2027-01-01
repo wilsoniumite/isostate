@@ -246,8 +246,6 @@ fn of_three(v: [f64; 3], share: [f64; 3]) -> f64 { v[0] * share[0] + v[1] * shar
 /// Everything one cuts along, in the patch's own metres.
 struct Lines {
     side: f64,
-    region: TakenRing,
-    near_border: bool,
     ponds: Vec<(f64, TakenRing)>,
     /// Earthworks that go down into the land: over them the ground is taken away.
     works: Vec<TakenRing>,
@@ -296,7 +294,7 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
         };
         cutting.take_apart(Poly::of(&corners), &lines, out, &mut runs);
     }
-    if lines.near_border { beyond(scope, &lines, out); }
+    if let Some(rim) = &scope.rim { beyond(scope, rim, out); }
     out.join(&bench.shaped);
     runs
 }
@@ -307,9 +305,6 @@ impl Lines {
         let local = |r: &Ring, ink: GroundInk| TakenRing::of(r, ink, scope.from);
         let side = side_m(scope.size);
         let here = [0.0, -side, side, 0.0];
-        let region = local(&land.region.outline, GroundInk::Rock3);
-        // Is any of the patch outside, or close to it?
-        let near_border = region.sides().any(|(a, b)| near::meet(round(a, b, 10.0), here)) || !region.holds([side / 2.0, -side / 2.0]);
         let ponds = land
             .lakes
             .iter()
@@ -372,7 +367,7 @@ impl Lines {
             for (i, (a, b)) in borders.iter().enumerate() { n.put(round(*a, *b, 0.1), i as u32); }
             n
         });
-        Lines { side, region, near_border, ponds, works, works_near, borders, borders_near }
+        Lines { side, ponds, works, works_near, borders, borders_near }
     }
 }
 
@@ -418,7 +413,7 @@ impl Cutting<'_, '_> {
         }
         let Some(piece) = piece else { return };
         let mut ground = vec![piece];
-        if lines.near_border { ground = part_by(ground, &lines.region, Side::Region).0; }
+        if let Some(rim) = &self.scope.rim { ground = part_by(ground, rim, Side::Region).0; }
         if ground.is_empty() { return; }
         self.below(&ground, lines, out);
 
@@ -929,30 +924,19 @@ fn outward(a: [f64; 2], b: [f64; 2]) -> [f32; 3] {
 
 /// The sea round the region. It is like a model on a table: where the land was cut out the
 /// water begins, pale along the cut and dark beyond.
-fn beyond(scope: &Scope, lines: &Lines, out: &mut Laid) {
-    let here = [0.0, -lines.side, lines.side, 0.0];
-    let close = lines.region.sides().any(|(a, b)| near::meet(round(a, b, 4000.0), here));
+fn beyond(scope: &Scope, rim: &TakenRing, out: &mut Laid) {
+    let side = side_m(scope.size);
+    let here = [0.0, -side, side, 0.0];
+    let close = rim.sides().any(|(a, b)| near::meet(round(a, b, 4000.0), here));
     let n = if close { 32 } else { 1 };
-    let step = lines.side / n as f64;
-    let land = &scope.sight.land;
+    let step = side / n as f64;
     let sea = out.cloth(Cloth::Plain(GroundInk::Deep));
-    // As deep as the sea is at the nearest spot of the cut, and deeper further out.
-    let deep = |p: [f64; 2]| -> f64 {
-        let mut best = (f64::MAX, p);
-        for (a, b) in lines.region.sides() {
-            let (far, t) = near::off_stretch(a, b, p);
-            if far < best.0 { best = (far, [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)]); }
-        }
-        let s = scope.sheet(best.1);
-        let bed = land.terrain.height_at(Spot::from_m(s[0], s[1])).unwrap_or(0.0);
-        (-bed).max(0.0) + best.0 / 130.0
-    };
     for j in 0..n {
         for i in 0..n {
             let (x, y) = (i as f64 * step, -((j + 1) as f64) * step);
             let square = Poly::of(&[[x, y], [x + step, y], [x + step, y + step], [x, y + step]]);
-            for p in part_by(vec![square], &lines.region, Side::Region).1 {
-                flat(Sheet::Water, &p, &Lean::even(0.0), &|_| [0.0, 1.0, 0.0], sea, &|c| GroundMesh::deep(deep(c)), NO_TRACT, out);
+            for p in part_by(vec![square], rim, Side::Region).1 {
+                flat(Sheet::Water, &p, &Lean::even(0.0), &|_| [0.0, 1.0, 0.0], sea, &|c| GroundMesh::deep(scope.relief.rim.deep(scope.sheet(c))), NO_TRACT, out);
             }
         }
     }

@@ -39,6 +39,9 @@ pub(crate) const PATCH_M: f64 = 512.0;
 /// The largest patches are so many times doubled.
 pub(crate) const LARGEST: u8 = 7;
 
+/// So near to the edge of the region a patch has to be before anybody in it asks where that is.
+const NEAR_RIM_M: f64 = 30.0;
+
 pub(crate) fn side_m(size: u8) -> f64 { PATCH_M * (1u32 << size.min(LARGEST)) as f64 }
 
 /// How closely one looks at a patch of a size.
@@ -75,6 +78,8 @@ pub(crate) struct Scope<'a> {
     /// From afar a square of the net is one field: the tract and the lot in the middle of each, row by row from the south-west.
     squares: Vec<Option<(TractId, usize)>>,
     pub taken: Taken,
+    /// The outline of the region, in the patch's own metres, where any of the patch lies outside of it or close to it.
+    pub rim: Option<TakenRing>,
     /// Towns that are seen from afar, in the patch's own metres. No tree stands so near to one that
     /// it would hide its roofs.
     pub towns: Vec<TakenRing>,
@@ -111,6 +116,11 @@ impl<'a> Scope<'a> {
             plans: BTreeMap::new(),
             squares: Vec::new(),
             taken: Taken::new(&[], [w, n], side_m(key.size)),
+            rim: {
+                let (rim, side) = (TakenRing::of(&sight.land.region.outline, GroundInk::Rock3, [w, n]), side_m(key.size));
+                let near = rim.sides().any(|(a, b)| near::meet(round(a, b, NEAR_RIM_M), [0.0, -side, side, 0.0])) || !rim.holds([side / 2.0, -side / 2.0]);
+                near.then_some(rim)
+            },
             towns: Vec::new(),
             fronts: Vec::new(),
             quays: Vec::new(),
