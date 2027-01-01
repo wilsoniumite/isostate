@@ -2,7 +2,7 @@
 //! parted among them.
 //!
 //! What a run costs is asked of `cost`, how far a new way has got of `works`, and what can be made at home of `people`. Here they are held against
-//! each other. Nobody plans a plant that would stand idle more than half of the time, or a ring that eats what it makes.
+//! each other. Nobody plans a ring that eats what it makes, or a plant that would stand idle more than half of the time where anything else does the same for less.
 
 use super::harvests::Harvests;
 use super::{OldYear, Plan};

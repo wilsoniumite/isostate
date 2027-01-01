@@ -40,7 +40,7 @@ use works::plan::{FIRST_BUDGET, FIRST_FULL, Outcrop, Workings, good_line, known,
 const STEPS: usize = 4;
 /// Measures a year that nobody can write down ([`Amount`]). What is no longer wanted is less by seven tenths in each step and would never be gone: a town that wanted a spinning wheel
 /// forty rounds ago wanted a number too small to divide by, and what one wheel costs there was nought, or none at all.
-const CRUMB: f64 = 1e-6;
+const CRUMB: f64 = 1.0 / ONE as f64;
 /// How much of a gap between hands and work is made good in one round.
 const TOWARDS: f64 = 0.4;
 /// A year stands still when less than this part of all that is wanted in it, by worth, has moved in a round.
