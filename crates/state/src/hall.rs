@@ -274,7 +274,7 @@ impl Hall {
 
     pub fn hired(&self, trade: TradeId) -> f64 { self.posts.hours_of(trade) }
     /// How much of the hours it wants of a trade it has.
-    fn filled(&self, trade: TradeId) -> f64 {
+    pub fn filled(&self, trade: TradeId) -> f64 {
         let wants = self.hands.iter().find(|h| h.trade == trade).map_or(0.0, |h| h.hours);
         if wants > 0.0 { (self.hired(trade) / wants).min(1.0) } else { 1.0 }
     }
