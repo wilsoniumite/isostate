@@ -468,18 +468,22 @@ impl Building {
     /// Where a ford or a ferry holds everybody up, a bridge from bank to bank. The rest of
     /// the road stays as it is.
     fn bridge_it(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, kind: &WayKind) -> bool {
-        let Some(wet) = l.pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry)) else { return false };
+        // From dry ground to dry ground, with both its sides, and as far up each bank as its foot takes, or to where the road forks on the bank before that. Where it joins
+        // another in the water there is no bank to build it from, and the next ford on it is looked at.
+        let is_dry = |m: f64, sides: &[f64]| l.line.at(m).is_some_and(|(s, along)| sides.iter().all(|k| look.land.wet(s.step(along + maths::PI / 2.0, k * kind.wide_m)) == Some(land::Wet::Dry)));
+        let bank = |from: f64, out: f64| {
+            let end = if out < 0.0 { 0.0 } else { l.length_m };
+            let dry = (0..).map(|k| from + out * k as f64).take_while(|m| (end - m) * out >= 0.0).find(|m| is_dry(*m, &[-0.5, 0.0, 0.5]));
+            dry.map(|m| (m + out * look.given(&ways::ABUT_M)).clamp(0.0, l.length_m)).or_else(|| is_dry(end, &[0.0]).then_some(end))
+        };
+        let mut wets = l.pieces.iter().filter(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
+        let Some((wet, from, to)) = wets.find_map(|p| Some((p, bank(p.from_m as f64, -1.0)?, bank(p.to_m as f64, 1.0)?))) else { return false };
         let Some(rate) = roads::rate(look, town, l.kind) else { return false };
         // Waiting for the boat, or taking the shoes off; and a load is handed over.
         let hour = roads::travellers_hour(look, town);
         let case = case_of(look, town, l, [0.0; 2]);
         let saves = case.tonnes * rate.tonne_load * look.given(&given::FERRY_LOAD) + case.people * hour * look.given(&given::FERRY_WAIT);
         let years = maths::annuity(self.patience_of(look, town, l), look.given(&given::RECKONS));
-        // From dry ground to dry ground, with both its sides, and as far up each bank as its foot takes. Where the road joins another
-        // in the water there is no bank to build it from.
-        let is_dry = |m: f64| l.line.at(m).is_some_and(|(s, along)| [-0.5, 0.0, 0.5].iter().all(|k| look.land.wet(s.step(along + maths::PI / 2.0, k * kind.wide_m)) == Some(land::Wet::Dry)));
-        let bank = |mut m: f64, out: f64| { while !is_dry(m) { m += out; if m < 0.0 || m > l.length_m { return None; } } Some((m + out * look.given(&ways::ABUT_M)).clamp(0.0, l.length_m)) };
-        let (Some(from), Some(to)) = (bank(wet.from_m as f64, -1.0), bank(wet.to_m as f64, 1.0)) else { return false };
         let (Some((a, _)), Some((b, _))) = (l.line.at(from), l.line.at(to)) else { return false };
         // A track may have wound through the water.
         let long = a.far(b);
