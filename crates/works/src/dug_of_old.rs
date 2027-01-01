@@ -199,7 +199,7 @@ pub(crate) fn places(look: &Look, opening: &Opening) -> Vec<crate::commons::Comm
         mine::brought_up(&mut hole, ore * seen, d.barren_t * seen, look);
         hole.dug_t = ore;
         let cart = town.at.far(d.at).min(FAR_M) / 1000.0 * look.given(&FIRST_CART) * look.given(&FIRST_WAGE);
-        Some(crate::commons::Common { town: TownId(d.town), good: look.facts.ores[lode.bed.ore].good, bed: d.bed, at: d.at, lode: hole, cart, owner: crate::commons::owner(look, d.at), site: None, left: true })
+        Some(crate::commons::Common { town: TownId(d.town), good: look.facts.ores[lode.bed.ore].good, bed: d.bed, at: d.at, lode: hole, cart, owner: crate::commons::owner(look, d.at), site: None, left: true, looks: Vec::new() })
     };
     opening.dug.iter().filter_map(one).collect()
 }
