@@ -5,7 +5,7 @@
 //! **Whoever finds himself going through a whole page of the board for each of his questions looks here first, and lays here what is missing.**
 //! What hangs from the ground of this very hour has no place here, since people dig and build all day.
 
-use crate::hearing::Hearing;
+use crate::hearing::{Hearing, Hears};
 use crate::pages::{Board, GroupLine, LIVINGS, LivesOn, ProjectLine, ProjectState, TractLine};
 use base::*;
 use land::Land;
@@ -109,12 +109,6 @@ impl Board {
         self.today = Arc::new(today);
     }
 
-    /// How old news is, as soon as tonight's page on who hears whom is written: whoever writes his own after that asks it for every good and every two towns.
-    pub fn look_who_hears(&mut self) {
-        let news = News::of(self.day, &self.hearing, self.towns.len());
-        Arc::make_mut(&mut self.today).news = news;
-    }
-
     /// Once a month what lies in the heaps is laid out anew when the board is written already.
     pub fn look_at_beds(&mut self, land: &Land) {
         let beds = BedLeft::all(self, land);
@@ -134,17 +128,7 @@ impl Board {
     pub fn has_sent_for(&self, who: Party, good: GoodId) -> bool { self.orders.binary_search_by_key(&(who, good), |o| (o.who, o.good)).is_ok() }
 
     /// How many days old news from a town is when somebody of this living hears it here. None where no news comes at all.
-    pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
-        if here == there { return Some(0.0); }
-        let towns = self.towns.len();
-        if here.index() >= towns || there.index() >= towns { return None; }
-        let days = self.today.news.takes(self.day, here, there).unwrap_or_else(|| {
-            let mut row = vec![NO_NEWS; towns];
-            self.hearing.news_in(here, &mut row);
-            row[there.index()]
-        });
-        Some(days[lives as usize] as f64).filter(|d| d.is_finite())
-    }
+    pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> { self.hears().news_takes(here, lives, there) }
 
     /// The oldest news that still comes to anybody, in days.
     pub fn oldest_news(&self) -> f64 { if self.today.news.of == Some(self.day) { self.today.news.oldest } else { self.hearing.oldest() } }
@@ -178,7 +162,25 @@ impl Board {
     }
 }
 
+impl Hears<'_> {
+    /// How many days old news from a town is when somebody of this living hears it here. None where no news comes at all.
+    pub fn news_takes(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<f64> {
+        if here == there { return Some(0.0); }
+        let towns = self.towns;
+        if here.index() >= towns || there.index() >= towns { return None; }
+        let days = self.today.news.takes(self.day, here, there).unwrap_or_else(|| {
+            let mut row = vec![NO_NEWS; towns];
+            self.hearing.news_in(here, &mut row);
+            row[there.index()]
+        });
+        Some(days[lives as usize] as f64).filter(|d| d.is_finite())
+    }
+}
+
 impl Today {
+    /// As soon as it is written who hears whom ([`crate::KnowingPages::look_who_hears`]).
+    pub(crate) fn hears_anew(&mut self, day: Day, hearing: &Hearing, towns: usize) { self.news = News::of(day, hearing, towns); }
+
     /// Strikes out whoever has gone and adds whoever has come. Nobody comes back but a company: it is entered as what it has built itself, rests when a line is
     /// finished, and looks for partners again for the next one. So it stays on the list until it is given up.
     fn strike_out(&mut self, board: &Board) {

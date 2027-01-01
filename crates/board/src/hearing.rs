@@ -29,6 +29,7 @@
 //! more from afar hears less from next door.
 
 use crate::pages::{Board, LIVINGS, LivesOn, WareLine};
+use crate::today::Today;
 use base::*;
 use judging::{Heard, Lacks, Lived, Of, On, Risked, Short, Told};
 use serde::{Deserialize, Serialize};
@@ -320,7 +321,17 @@ impl Hearing {
     }
 }
 
-impl Board {
+/// What it takes to answer how late news comes: for whoever asks it while the board is being written. Everybody else asks the board.
+#[derive(Clone, Copy)]
+pub struct Hears<'a> {
+    /// The night, and how many towns there are.
+    pub day: Day,
+    pub towns: usize,
+    pub hearing: &'a Hearing,
+    pub today: &'a Today,
+}
+
+impl Hears<'_> {
     /// The last day of which somebody of this living knows here how things stood there. Of his own town he
     /// knows last night. None where nobody has ever heard of it.
     pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> {
@@ -328,6 +339,20 @@ impl Board {
         // None is less than any day.
         comes.max(self.hearing.towns.get(here).and_then(|l| l.knew(there, lives)))
     }
+    /// The same of a town from which no letters may come: then people hear with the carts that go by way of others, `days` after it was so.
+    pub fn told_until(&self, here: TownId, lives: LivesOn, there: TownId, days: f64) -> Day { self.heard_until(here, lives, there).unwrap_or_else(|| self.day - days.max(0.0).ceil() as i32) }
+    /// A ware as it stood in a town at its last market up to a day.
+    pub fn ware_as_of(&self, there: TownId, ware: WareId, until: Day) -> WareLine {
+        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
+        self.hearing.quote(there, ware, until, meets)
+    }
+}
+
+impl Board {
+    pub fn hears(&self) -> Hears<'_> { Hears { day: self.day, towns: self.towns.len(), hearing: &self.hearing, today: &self.today } }
+
+    /// The last day of which somebody of this living knows here how things stood there ([`Hears::heard_until`]).
+    pub fn heard_until(&self, here: TownId, lives: LivesOn, there: TownId) -> Option<Day> { self.hears().heard_until(here, lives, there) }
 
     /// Has somebody of this living heard here of what happened there on that day? What is older than the game
     /// everybody has.
@@ -345,15 +370,8 @@ impl Board {
         if here == there {
             return if here.index() < self.wares.rows() && ware.index() < self.wares.columns() { self.wares[(here, ware)] } else { WareLine::default() };
         }
-        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.ware_as_of(there, ware, day))
+        self.heard_until(here, lives, there).map_or(WareLine::default(), |day| self.hears().ware_as_of(there, ware, day))
     }
-    /// A ware as it stood in a town at its last market up to a day.
-    pub fn ware_as_of(&self, there: TownId, ware: WareId, until: Day) -> WareLine {
-        let meets = self.today.weekdays.get(there.index()).and_then(|t| t.get(ware.index())).copied();
-        self.hearing.quote(there, ware, until, meets)
-    }
-    /// The last day of which he knows how things stood there. Of a town from which no letters come people hear with the carts that go by way of others, `days` after it was so.
-    pub fn told_until(&self, here: TownId, lives: LivesOn, there: TownId, days: f64) -> Day { self.heard_until(here, lives, there).unwrap_or_else(|| self.day - days.max(0.0).ceil() as i32) }
 
     /// Is a bed of ore known to somebody of this living here? The rush begins next door.
     pub fn has_heard_of_bed(&self, here: TownId, lives: LivesOn, bed: BedId) -> bool {

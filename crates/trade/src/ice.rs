@@ -8,7 +8,7 @@
 use crate::Trade;
 use crate::common::Common;
 use base::*;
-use board::{AheadLine, Board, Look, Tray, What};
+use board::{AheadLine, Look, Tray, WareLine, What};
 use facts::Ware;
 use std::collections::{BTreeMap, BTreeSet};
 use ways::SHUT;
@@ -62,7 +62,7 @@ pub(crate) fn tell(look: &Look, common: &mut Common, town: TownId, shut: f32, tr
 
 /// What comes to each town by a way that is dear or shut in some months of a usual year, and what it costs
 /// to bring in each of them: for whoever needs it and would lay it in.
-pub(crate) fn ahead(trade: &Trade, board: &Board, facts: &facts::Catalogue) -> Vec<AheadLine> {
+pub(crate) fn ahead(trade: &Trade, wares: &Cross<TownId, WareId, WareLine>, facts: &facts::Catalogue) -> Vec<AheadLine> {
     // Pounds by month and today, each by what is sold of it: a town is served from several others.
     let mut all: BTreeMap<(TownId, GoodId), [f64; 14]> = BTreeMap::new();
     for h in trade.houses.iter().filter(|h| h.gone.is_none()) {
@@ -80,7 +80,7 @@ pub(crate) fn ahead(trade: &Trade, board: &Board, facts: &facts::Catalogue) -> V
     all.into_iter()
         .map(|((town, good), row)| {
             let sells = row[0];
-            let sold = if town.index() < board.wares.rows() { board.wares[(town, facts.ware(Ware::Good(good)))].sold.a_week().0 } else { 0.0 };
+            let sold = if town.index() < wares.rows() { wares[(town, facts.ware(Ware::Good(good)))].sold.a_week().0 } else { 0.0 };
             AheadLine { town, good, by_month: std::array::from_fn(|m| (row[2 + m] / sells) as f32), today: (row[1] / sells) as f32, part: if sold > 0.0 { (sells / sold).min(1.0) as f32 } else { 1.0 } }
         })
         .collect()

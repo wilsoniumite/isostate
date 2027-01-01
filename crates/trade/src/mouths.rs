@@ -21,7 +21,7 @@
 
 use crate::common::Common;
 use base::*;
-use board::{Board, LivesOn, Look, Night, WareLine};
+use board::{Hears, LivesOn, Look, Night, OffLand, TownLine, WareLine, WaresPage};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::cmp::Reverse;
@@ -70,7 +70,7 @@ fn all_from(next: &[Vec<Far>], from: TownId) -> Vec<Far> {
 }
 
 /// What another load is worth to those who use it in this town: pounds for a measure. None where nobody has bought any to use and nobody asks for it.
-fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
+fn worth(common: &Common, night: &Night, off_land: &Table<TownId, Vec<OffLand>>, town: TownId, good: GoodId, l: &WareLine) -> Option<f64> {
     let pounds = |p: Option<Price>| p.map(Price::to_f64).filter(|p| *p > 0.0);
     let offers = pounds(l.or_sown);
     let pays = match pounds(l.use_paid) {
@@ -88,7 +88,7 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
     // printer fitted out his shop, says nothing any more in autumn.
     let pays = pounds(l.next).map_or(pays, |left| pays.min(left));
     // What lies there, for how many weeks that is, and when there is more. What stands in shops is sold when it is sold.
-    let (lies, until) = match board.off_land(town, good) {
+    let (lies, until) = match board::known_off_land(off_land, town, good) {
         Some(x) => (x.lies as f64, x.until as f64),
         None => (l.offered.a_week().0 + common.crowd(town, good).road, 1.0),
     };
@@ -99,40 +99,40 @@ fn worth(common: &Common, night: &Night, board: &Board, town: TownId, good: Good
 }
 
 /// Every evening, when the lines of the day are written.
-pub(crate) fn post(common: &Common, night: &Night, board: &mut Board) {
-    let towns: Vec<TownId> = board.towns_alive().map(|t| t.0).filter(|t| t.index() < board.wares.rows()).collect();
+pub(crate) fn post(common: &Common, night: &Night, wares: &mut WaresPage, towns: &Table<TownId, TownLine>, off_land: &Table<TownId, Vec<OffLand>>, hears: Hears) {
+    let towns: Vec<TownId> = towns.iter().filter(|(t, l)| l.gone.is_none() && t.index() < wares.rows()).map(|t| t.0).collect();
     let goods: Vec<(GoodId, WareId)> = night.facts.find.good_ware.iter().map(|(g, w)| (g, *w)).filter(|(g, _)| common.deals_in(*g)).collect();
-    let met = |board: &Board, t: TownId, w: WareId| board.wares[(t, w)].met == night.day;
+    let met = |l: &WareLine| l.met == night.day;
     let price = |p: Option<f64>| p.map(|p| Price::from_f64(p).max(Price(1)));
-    let all: &Board = board;
-    let worths: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| towns.iter().filter(|t| met(all, **t, *w)).map(|t| (*t, worth(common, night, all, *t, *g, &all.wares[(*t, *w)]))).collect()).collect();
+    let all: &WaresPage = wares;
+    let worths: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| towns.iter().filter(|t| met(&all[(**t, *w)])).map(|t| (*t, worth(common, night, off_land, *t, *g, &all[(*t, *w)]))).collect()).collect();
     for ((_, w), row) in goods.iter().zip(&worths) {
-        for (t, pays) in row { board.wares[(*t, *w)].worth = price(*pays); }
+        for (t, pays) in row { wares.worth(*t, *w, price(*pays)); }
     }
-    let all: &Board = board;
+    let all: &WaresPage = wares;
     // Every other town that can be reached from each, and the last day of which anybody in trade knows here how things stood there.
     let far: Vec<(TownId, Vec<(Far, Day)>)> = towns.iter().map(|t| {
-        let others = common.far.get(*t).into_iter().flatten().filter(|f| f.to != *t && f.to.index() < all.wares.rows());
-        (*t, others.map(|f| (*f, all.told_until(*t, LivesOn::Business, f.to, f.days as f64))).collect())
+        let others = common.far.get(*t).into_iter().flatten().filter(|f| f.to != *t && f.to.index() < all.rows());
+        (*t, others.map(|f| (*f, hears.told_until(*t, LivesOn::Business, f.to, f.days as f64))).collect())
     }).collect();
     let brings: Vec<Vec<(TownId, Option<f64>)>> = goods.par_iter().map(|(g, w)| {
         let (pays_t, spoils) = (common.pays_t[*g] as f64, night.facts.goods[*g].spoils_a_day);
-        far.iter().filter(|(t, _)| met(all, *t, *w)).map(|(t, far)| {
+        far.iter().filter(|(t, _)| met(&all[(*t, *w)])).map(|(t, far)| {
             let t = *t;
             let there = far.iter().filter(|(f, _)| !common.is_forbidden(f.to, *g)).filter_map(|(f, until)| {
-                let heard = all.ware_as_of(f.to, *w, *until);
+                let heard = hears.ware_as_of(f.to, *w, *until);
                 // In the first weeks no letter has come yet, and everybody goes by what has been so for years.
-                let worth = heard.worth.or(all.wares[(f.to, *w)].worth.filter(|_| heard == WareLine::default()))?.to_f64();
+                let worth = heard.worth.or(all[(f.to, *w)].worth.filter(|_| heard == WareLine::default()))?.to_f64();
                 Some(worth * maths::exp(-spoils * f.days as f64) - f.tonne as f64 * pays_t)
             });
-            let l = &all.wares[(t, *w)];
+            let l = &all[(t, *w)];
             let best = there.chain(l.worth.map(Price::to_f64)).max_by(f64::total_cmp).map(|b| b.max(0.0));
             // Only merchants have had any of it, and nobody is known who would use it.
             (t, best.or((l.sold.is_some() && !l.used.is_some()).then_some(0.0)))
         }).collect()
     }).collect();
     for ((_, w), row) in goods.iter().zip(&brings) {
-        for (t, b) in row { board.wares[(*t, *w)].fetches = price(*b); }
+        for (t, b) in row { wares.fetches(*t, *w, price(*b)); }
     }
 }
 

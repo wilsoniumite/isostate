@@ -102,7 +102,7 @@ mod working;
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Call, Card, Done, EditWhat, Look, Opening, Part, Thing, Tray};
 use books::{BookAct, BookDone, Why};
 use facts::Ware;
 use frontier::Survey;
@@ -721,10 +721,6 @@ impl Part for People {
         // Whoever lived on land that sells in a third town now has gone there. The others, and all
         // who lived in the town itself, go where it went.
         for (town, into) in ended { self.town_gone(look, town, into, tray); }
-    }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        telling::post(self, night, board);
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

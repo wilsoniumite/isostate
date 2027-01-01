@@ -115,7 +115,7 @@ pub use water::{Valley, valleys};
 use base::keep::Unreadable;
 use base::*;
 use begin::Founding;
-use board::{Board, Call, Card, Done, EditWhat, Halt, Look, Night, Opening, Part, ProjectState, ProjectWhat, Thing, Tray};
+use board::{Call, Card, Done, EditWhat, Halt, Look, Opening, Part, ProjectState, ProjectWhat, Thing, Tray};
 use memory::{Firm, Workplace};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -621,7 +621,7 @@ impl Part for Works {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) { hear::hear(self, look, done, tray) }
-    fn post(&self, night: &Night, board: &mut Board) { page::post(self, night, board) }
+
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
     fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { card::thinks(self, look, who) }

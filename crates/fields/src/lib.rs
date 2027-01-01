@@ -113,7 +113,7 @@ pub use open::{ASKED, Country};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, Thing, Tray, What};
+use board::{Call, Card, Done, EditWhat, FieldsPages, Happening, Look, Night, OffLand, Opening, Part, Thing, Tray, WareLine, What};
 use books::{BookAct, Why};
 use facts::Ware;
 use land::{GroundAct, Use};
@@ -349,6 +349,18 @@ impl Fields {
     }
 }
 
+impl Fields {
+    /// The first of its pages, by what the markets of today have said of the stores. Merchants read it while the others are written.
+    pub fn post_off_land(&self, night: &Night, off_land: &mut Table<TownId, Vec<OffLand>>, wares: &Cross<TownId, WareId, WareLine>) { *off_land = held::off_land(self, night, wares); }
+
+    /// Its other pages of the board, when it is known how long a day of work is from tonight.
+    pub fn post<'p>(&'p self, night: &Night, mine: &mut FieldsPages<'p>, hours: &cost::DayHours) {
+        show::post(self, night, mine, hours.usual);
+        mine.trust.extend(self.towns.iter().enumerate().filter(|(_, tf)| tf.alive && tf.trust.days > 0).map(|(t, tf)| (TownId(t as u32), tf.trust)));
+        afield::post(self, night, mine, hours.usual);
+    }
+}
+
 impl Part for Fields {
     fn name(&self) -> &'static str { "fields" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
@@ -477,14 +489,6 @@ impl Part for Fields {
     fn engage(&mut self, look: &Look, opening: &Opening, tray: &mut Tray) {
         sell::keeps(self, look, tray);
         sell::trades(self, look, opening, tray);
-    }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        show::post(self, night, board);
-        board.trust.retain(|l| !matches!(l.0, Party::Farms(_)));
-        board.trust.extend(self.towns.iter().enumerate().filter(|(_, tf)| tf.alive && tf.trust.days > 0).map(|(t, tf)| (Party::Farms(TownId(t as u32)), tf.trust)));
-        board.trust.sort_unstable_by_key(|l| l.0);
-        afield::post(self, night, board);
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
