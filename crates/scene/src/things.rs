@@ -302,6 +302,7 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
         if let Some(c) = (s.what == SiteUse::Pit).then(|| sight.board.commons.iter().find(|c| c.site == Some(id))).flatten() {
             n.steps(c.hole_m3 as f64);
             n.steps(c.tip_m3 as f64);
+            if let Some(o) = sight.land.beds.get(c.bed).and_then(|l| sight.facts.ores.get(l.bed.ore)) { n.steps(here.ix.diggers.get(&(c.town, o.good)).copied().unwrap_or(0.0)); }
         }
         for (build, year, size) in here.ix.parts_on(&sight.board, id) {
             n.put(build.0 as u64 | (size.to_bits() as u64) << 32);
@@ -311,6 +312,7 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
         if let Some((w, _)) = here.ix.beside.get(&id) {
             let w = &sight.board.works[*w];
             n.put(stands(w));
+            n.steps(mines::digging(w));
             n.share(w.busy);
             n.steps(w.depth_m as f64);
         }
@@ -326,6 +328,7 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
                 n.steps(*amount as f64);
             }
             n.steps(w.hands as f64);
+            n.steps(mines::digging(w));
             n.share(w.busy);
             n.steps(w.depth_m as f64);
         }

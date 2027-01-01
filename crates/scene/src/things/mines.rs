@@ -40,7 +40,17 @@ fn way_of(here: &Here, build: BuildId, good: Option<GoodId>, what: SiteUse) -> W
 }
 
 /// `sends`: what it has in store lies here and goes out by this gate.
-struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<Rise>, of: Thing, sends: Option<SiteId>, runs: bool, hole_m3: f64, thrown_m3: f64 }
+struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<Rise>, of: Thing, sends: Option<SiteId>, runs: bool,
+    /// Who is at work there: nobody in a week in which nothing is dug.
+    hands: f64, hole_m3: f64, thrown_m3: f64 }
+
+/// So many people are drawn in a pit at the most.
+const MOST_HANDS: f64 = 16.0;
+
+impl Mine<'_> {
+    /// As many people as it has hands, and one where it has less than one.
+    fn people(&self) -> usize { self.hands.ceil().min(MOST_HANDS) as usize }
+}
 
 fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let sight = here.sight;
@@ -62,6 +72,7 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
             of: Thing::Works(*wid),
             sends: Some(id),
             runs: matches!(w.state, WorksState::Running | WorksState::Slack),
+            hands: digging(w) * here_alone.map_or(1.0, |p| f64::from(p.2 / w.size.max(1e-3)).min(1.0)),
             hole_m3: seen::steps(w.hole_m3 as f64),
             thrown_m3: seen::steps(w.tip_m3 as f64),
         });
@@ -71,13 +82,20 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
         let w = &sight.board.works[*wid];
         let good = w.makes.iter().filter_map(|m| all.recipes.get(m.recipe)).find(|r| r.plant == Some(*build)).map(|r| r.main());
         let runs = matches!(w.state, WorksState::Running | WorksState::Slack);
-        return Some(Mine { works: Some(w), way: way_of(here, *build, good, site.what), size: size.max(0.05) as f64, year: *year as i32, state: works::state_of(w, here.year), good, rising: None, of: Thing::Works(*wid), sends: None, runs, hole_m3: 0.0, thrown_m3: 0.0 });
+        return Some(Mine { works: Some(w), way: way_of(here, *build, good, site.what), size: size.max(0.05) as f64, year: *year as i32, state: works::state_of(w, here.year), good, rising: None, of: Thing::Works(*wid), sends: None, runs, hands: digging(w) * f64::from(size / w.size.max(1e-3)).min(1.0), hole_m3: 0.0, thrown_m3: 0.0 });
     }
     let Some(pid) = here.ix.rising_on.get(&id).and_then(|p| p.first()) else { return common_of(here, id, site) };
     let p = &sight.board.projects[*pid];
     let ProjectWhat::Plant { build, size, recipes, .. } = &p.what else { return None };
     let good = recipes.first().and_then(|r| all.recipes.get(*r)).map(|r| r.main());
-    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), sends: None, runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
+    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), sends: None, runs: false, hands: 0.0, hole_m3: 0.0, thrown_m3: 0.0 })
+}
+
+/// The hands of a works that digs, if anything is dug there now.
+pub(super) fn digging(w: &WorksLine) -> f64 {
+    /// What it makes fades once nobody works any more, and is never quite nothing.
+    const NOTHING: f32 = 0.002;
+    if matches!(w.state, WorksState::Running | WorksState::Slack) && w.busy > NOTHING { seen::steps(w.hands as f64) } else { 0.0 }
 }
 
 /// Pits where the villages round about dig for themselves, or dug once: those that they have left are on no page, and the holes are there until
@@ -86,17 +104,19 @@ fn common_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let dug = here.sight.board.commons.iter().find(|c| c.site == Some(id));
     if dug.is_none() && site.what != SiteUse::Pit { return None; }
     let ore = dug.and_then(|c| here.sight.land.beds.get(c.bed)).map(|l| l.bed.ore);
+    let good = ore.and_then(|o| here.sight.facts.ores.get(o)).map(|o| o.good);
     Some(Mine {
         works: None,
         way: Way::Diggings,
         size: 0.5,
         year: site.since.year(),
         state: State::InUse,
-        good: ore.and_then(|o| here.sight.facts.ores.get(o)).map(|o| o.good),
+        good,
         rising: None,
         of: Thing::Site(id),
         sends: None,
         runs: dug.is_some(),
+        hands: dug.and_then(|c| here.ix.diggers.get(&(c.town, good?))).copied().unwrap_or(0.0),
         hole_m3: dug.map_or(site.edge.area_m2() * ONE_PIT_DEEP_M, |c| seen::steps(c.hole_m3 as f64)),
         thrown_m3: dug.map_or(0.0, |c| seen::steps(c.tip_m3 as f64)),
     })
@@ -218,7 +238,7 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
     }
     if m.way == Way::Shaft { tubs(b, &mut yard, m, year, last, level); tips(b, here, &mut yard, site, m); }
     out_of_the_gate(b, here, site, &mut yard, m);
-    if m.runs && b.detail == Detail::Near { people::about(b, frame.spot(0.0, 6.0), 1.5, 4.5, 4, PersonState::Carrying, site.key, Some(level), Thing::Site(id)); }
+    if m.runs && b.detail == Detail::Near { people::about(b, frame.spot(0.0, 6.0), 1.5, 4.5, (m.hands / 4.0).ceil().min(4.0) as usize, PersonState::Carrying, site.key, Some(level), Thing::Site(id)); }
 }
 
 /// Tubs on a narrow track from the shaft to the heap, pushed by hand and later pulled by a small
@@ -357,8 +377,9 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     b.taken.push((site.edge.clone(), GroundInk::Dirt));
     let whole = yard.span();
     let many = (m.hole_m3 / ONE_PIT_M3).max(m.size * 2.0).ceil().clamp(2.0, 60.0) as usize;
-    // Those in which somebody digs today; the others are left as they are.
-    let worked = (m.size * 2.0).ceil().max(1.0) as usize;
+    // Those in which somebody digs today, two to a pit, one with the spade and one with the barrow; the others are left as they are.
+    let hands = m.people();
+    let worked = hands.div_ceil(2);
     let tract = tract_of(b, site.gate);
     let level = site.level_m;
     tips(b, here, &mut yard, site, m);
@@ -387,7 +408,7 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         if m.runs && i < worked && b.detail == Detail::Near { 
             let hand = |state| PieceWhat::Person { dress: people::dress(here.year), state };
             Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - ONE_PIT_DEEP_M as f32).put(b);
-            Item::new(hand(PersonState::Barrow), at.step(own.why("where the barrow goes").between(0.0, maths::TAU), wide * 0.62), own.why("which way it goes").between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level).put(b);
+            if 2 * i + 1 < hands { Item::new(hand(PersonState::Barrow), at.step(own.why("where the barrow goes").between(0.0, maths::TAU), wide * 0.62), own.why("which way it goes").between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level).put(b); }
         }
     }
     out_of_the_gate(b, here, site, &mut yard, m);
@@ -461,7 +482,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
             for i in 0..many {
                 let angle = maths::TAU * (i as f64 + own.unit()) / many as f64;
                 Item::new(digger.clone(), mouth_middle.step(angle, (round - long * fit * 0.55).max(0.0)), angle, m.of).turn(turn_of(own)).scaled(fit).level(floor_level).put(b);
-                dust(b, mouth_middle.step(angle, (round - long * fit * 0.05).max(0.0)), floor_level, 0.8);
+                if m.hands > 0.0 { dust(b, mouth_middle.step(angle, (round - long * fit * 0.05).max(0.0)), floor_level, 0.8); }
             }
             if round > 26.0 && year >= 1935 && b.detail != Detail::Far {
                 // In a great pit a truck as high as a house that never sees a road.
@@ -469,10 +490,12 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
                 let lorry = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 8), load: Load::Ore });
                 for i in 0..many { Item::new(lorry.clone(), mouth_middle.step(maths::TAU * (i as f64 + 0.5 + own.unit()) / many as f64, round * 0.35), own.nth(i as i64).between(0.0, maths::TAU), m.of).level(floor_level).put(b); }
             }
-        } else if b.detail != Detail::Far {
+        } else if b.detail != Detail::Far && m.hands > 0.0 {
+            // One in five has the barrow.
+            let (hands, barrows) = (m.people(), m.people() / 5);
             dust(b, mouth_middle.step(own.why("where they throw it up").between(0.0, maths::TAU), round * 0.7), floor_level, 0.4);
-            people::about(b, mouth_middle, round * 0.4, round * 0.85, (m.size * 4.0).clamp(3.0, 12.0) as usize, PersonState::Digging, site.key, Some(floor_level), m.of);
-            people::about(b, mouth_middle, round * 0.15, round * 0.4, 2, PersonState::Barrow, site.key.and(1), Some(floor_level), m.of);
+            people::about(b, mouth_middle, round * 0.4, round * 0.85, hands - barrows, PersonState::Digging, site.key, Some(floor_level), m.of);
+            people::about(b, mouth_middle, round * 0.15, round * 0.4, barrows, PersonState::Barrow, site.key.and(1), Some(floor_level), m.of);
         }
     }
 
