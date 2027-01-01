@@ -1,4 +1,4 @@
-//! Does everything add up? Asked on the last day of every month, and never switched off.
+//! Does everything add up? Asked on the first day and on the last of every month, and never switched off.
 //!
 //! Every purse and every good is the books' to check, every tract and site the land's, and
 //! every part looks through its own memory. What nobody else looks at is checked here: the

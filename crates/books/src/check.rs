@@ -22,10 +22,10 @@ pub(crate) fn check(b: &Books, all: &Catalogue) -> Vec<Fault> {
     let mut tell = |faults: Vec<Fault>| out.extend(faults.into_iter().take(TOLD));
 
     let mut faults = Vec::new();
-    let mut coin = 0i64;
+    let mut coin = 0i128;
     let mut paper = vec![0i64; b.paper.len()];
     for (_, p) in b.purses.iter() {
-        coin += p.metal().0;
+        coin += i128::from(p.metal().0);
         if p.metal().0 < 0 { faults.push(fault("paper_without_a_purse", Some(p.owner), None, p.metal().0)); }
         for (bank, much) in &p.paper {
             if much.0 <= 0 || p.owner == Party::Bank(*bank) { faults.push(fault("paper_out_of_place", Some(p.owner), None, much.0)); }
@@ -43,8 +43,13 @@ pub(crate) fn check(b: &Books, all: &Catalogue) -> Vec<Fault> {
         if p.shut && p.out.0 != 0 { faults.push(fault("paper_of_a_shut_bank", Some(Party::Bank(id)), None, p.out.0)); }
     }
     tell(faults);
-    let should = b.tally.coin_at_start + b.tally.coin_added;
-    if coin != should.0 { tell(vec![fault("coin_out_of_nowhere", None, None, coin - should.0)]); }
+    // Everything here is counted in millionths, and a count that runs over begins again far below nothing: a purse then seems to have been robbed, or a note to have lost its bank, and
+    // nothing of the kind has happened. A country has so much coin only where a price has run away.
+    let most = b.purses.iter().max_by_key(|(_, p)| p.coin);
+    if let Some((_, p)) = most.filter(|_| i64::try_from(coin).is_err()) { tell(vec![fault("more_coin_than_can_be_counted", Some(p.owner), None, p.coin.0)]); }
+    let should = b.tally.coin_at_start.0.wrapping_add(b.tally.coin_added.0);
+    let off = (coin as i64).wrapping_sub(should);
+    if off != 0 { tell(vec![fault("coin_out_of_nowhere", None, None, off)]); }
 
     tell(stores(b, all));
     tell(deals(b));
@@ -106,4 +111,25 @@ fn deals(b: &Books) -> Vec<Fault> {
             faults
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Books;
+    use base::*;
+
+    /// Two families have five million million pounds each, as in a country of 1870 whose hemp cost a million million a tonne (1 January 2027). It was told as a purse that somebody had robbed.
+    #[test]
+    fn more_coin_than_can_be_counted_is_called_that() {
+        let mut b = Books::default();
+        let much = Coin(5_000_000_000_000 * ONE);
+        let purses = [0, 1].map(|n| b.open_purse(Party::Group(GroupId(n)), TownId(0)));
+        b.purses[purses[0]].coin = much;
+        b.tally.coin_at_start = much;
+        let all = facts::Catalogue::default();
+        assert!(b.check(&all).is_empty());
+        b.purses[purses[1]].coin = much;
+        b.tally.coin_at_start = Coin(much.0.wrapping_add(much.0));
+        assert_eq!(b.check(&all).iter().map(|f| f.what.as_str()).collect::<Vec<_>>(), ["books.fault.more_coin_than_can_be_counted"]);
+    }
 }
