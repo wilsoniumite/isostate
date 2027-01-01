@@ -181,12 +181,14 @@ impl Works {
             let Some(f) = self.firms.get(a.firm).filter(|f| f.gone.is_none()) else { continue };
             let who = Party::Firm(a.firm);
             let ids = f.works.clone();
+            // One that stood cold may have been sold while the list lay open.
+            let asked: Vec<WorksId> = ids.iter().copied().filter(|w| a.works.contains(w)).collect();
             // What has come for this, and what it has itself that is not put by for a plan.
             let had: Coin = a.backers.iter().map(|x| x.paid).sum();
             let has = f.free(look) + had.to_f64();
             let enough = has >= a.needs * look.given(&PROMISED) * 0.5;
             // Whose it is now is asked of the list and not of the books: where none was laid out it closes on the morning after, and there those who have lost it are still written down.
-            let goes = enough && if a.to == who { self.begins_again(a.firm, has, self.ready(&a.works, false, look), look, tray) } else { !a.backers.is_empty() && self.goes_on(a.firm, has, look, tray) };
+            let goes = enough && if a.to == who { self.begins_again(a.firm, has, self.ready(&asked, false, look), look, tray) } else { !a.backers.is_empty() && self.goes_on(a.firm, has, look, tray) };
             if goes {
                 let f = &mut self.firms[a.firm];
                 f.pledged = (f.pledged - had).at_least_none();
