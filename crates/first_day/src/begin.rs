@@ -594,7 +594,7 @@ impl Eve<'_> {
         for (t, year) in &opening.past.settled { since[t.index()] = Some(Day::of(*year, Month(3), 1)); }
         for (id, t) in self.land.tracts.iter_mut() {
             let Some(day) = since[id.index()] else { continue };
-            for h in t.held.iter_mut().filter(|h| h.since == self.day && matches!(h.what, land::Use::Plough | land::Use::Meadow | land::Use::Pasture | land::Use::Orchard | land::Use::Wood | land::Use::Common)) { h.since = day; }
+            for h in t.held.iter_mut().filter(|h| h.since == self.day && matches!(h.what, land::Use::Plough | land::Use::Meadow | land::Use::Pasture | land::Use::Orchard | land::Use::Wood | land::Use::Planted | land::Use::Common)) { h.since = day; }
         }
     }
 

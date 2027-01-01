@@ -274,8 +274,10 @@ enum Grown {
     Stack,
 }
 
-fn years_idle(t: &Tract, when: When) -> f64 {
-    t.held.iter().filter(|h| h.what == Use::Idle).map(|h| when.day.years_since(h.since)).fold(0.0, f64::max)
+/// For how many years the ground of a tract has been used so: the mean of its hectares.
+pub(crate) fn years(t: &Tract, what: Use, when: When) -> f64 {
+    let (m2, all) = t.held.iter().filter(|h| h.what == what).fold((0.0, 0.0), |(m2, all), h| (m2 + h.m2 as f64, all + h.m2 as f64 * when.day.years_since(h.since)));
+    if m2 > 0.0 { all / m2 } else { 0.0 }
 }
 
 /// Trees on open ground stand near one another, with wide clearings between: where one seeds
@@ -292,12 +294,16 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
             // What is missing from a wood that somebody keeps was felled.
             felled(luck)
         }
+        Use::Idle if foot.grain < foot.cover => {
+            // Nobody farms it any longer: scrub first, and it is a lifetime before it is a wood again.
+            let up = scope.sight.land.tracts.get(plan.tract).map_or(0.0, |t| maths::ease(2.0, 40.0, years(t, Use::Idle, scope.when)));
+            if up > 0.3 { Grown::Tree(age * up, 1.0) } else if luck < 4.0 * up { Grown::Sapling } else { Grown::Nothing }
+        }
         Use::Wild | Use::Common | Use::Idle => {
             if foot.grain < foot.cover { return Grown::Tree(age, 1.0); }
             if lot.what == Use::Idle {
-                // Scrub first, then trees, on ground nobody farms any longer.
-                let years = scope.sight.land.tracts.get(plan.tract).map_or(0.0, |t| years_idle(t, scope.when));
-                if foot.cover > 0.02 && luck < 0.4 * maths::ease(2.0, 25.0, years) * clump() { return Grown::Sapling; }
+                let scrub = scope.sight.land.tracts.get(plan.tract).map_or(0.0, |t| maths::ease(2.0, 25.0, years(t, Use::Idle, scope.when)));
+                if foot.cover > 0.02 && luck < 0.4 * scrub * clump() { return Grown::Sapling; }
             } else if foot.grain < foot.cover + plan.stock.cut as f64 {
                 // Trees stood here until last month.
                 return felled(luck);
@@ -306,10 +312,10 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
             let thick = 0.05 * foot.cover.max(0.0) * clump();
             if luck < thick { Grown::Tree(age * 0.85, thick) } else { Grown::Nothing }
         }
-        // In the hedges, over the cattle, and in gardens.
+        // In the hedges, over the cattle, and in gardens. One that stood in a field stays when that is laid down to grass.
         Use::Pasture | Use::Town => {
-            let thick = 0.012 * clump();
-            if luck < thick { Grown::Tree(age * if lot.what == Use::Town { 0.8 } else { 1.0 }, thick) } else { Grown::Nothing }
+            let (thick, tall) = if lot.what == Use::Town { (0.012 * clump(), 0.8) } else { ((0.012 * clump()).max(ALONE), 1.0) };
+            if luck < thick { Grown::Tree(age * tall, thick) } else { Grown::Nothing }
         }
         Use::Meadow | Use::Plough if luck < ALONE && lot.strips.is_none() => Grown::Tree(age, ALONE),
         _ => Grown::Nothing,
@@ -464,7 +470,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let fruit = plan.lots.iter().any(|l| l.what == Use::Orchard);
         if !planted && !fruit { continue; }
         let timber = if planted { stands.at([plan.lots[0].middle[0], plan.lots[0].middle[1]], true).kinds[0] } else { None };
-        let since = t.held.iter().filter(|h| h.what == Use::Planted).map(|h| scope.when.day.years_since(h.since)).fold(0.0, f64::max);
+        let since = years(t, Use::Planted, scope.when);
         // What bears within a few years is a bush, a vine or tea; the rest are trees.
         let bush = scope.line(*id).is_some_and(|l| {
             l.crops.iter().filter_map(|c| all.crops.get(c.0)).find(|c| c.waits_years > 0.0 && crate::fields::crops::stands_on(all, c) == Use::Orchard).is_some_and(|c| c.waits_years < 4.0)

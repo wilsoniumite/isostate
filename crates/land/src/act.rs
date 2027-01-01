@@ -88,7 +88,12 @@ pub(crate) fn give(land: &mut Land, id: TractId, what: Use, holder: Party, m2: i
     if m2 <= 0 { return; }
     let held = &mut land.tracts[id].held;
     match held.binary_search_by_key(&(what, holder), |h| (h.what, h.holder)) {
-        Ok(i) => held[i].m2 += m2,
+        Ok(i) => {
+            let h = &mut held[i];
+            // What grows up on it is as old as its hectares are on the mean, and not all as old as the first.
+            if matches!(what, Use::Planted | Use::Idle) { h.since = Day(((h.since.0 as i64 * h.m2 + day.0 as i64 * m2) / (h.m2 + m2)) as i32); }
+            h.m2 += m2;
+        }
         Err(i) => {
             held.insert(i, Holding { what, m2, holder, since: day });
             land.near.put_holder(holder, id);
@@ -735,6 +740,23 @@ mod tests {
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 9 }, Day(2)).is_ok());
         assert_eq!(land.streets[street].houses, [of(first, 5, 1)]);
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 1 }, Day(3)).is_err());
+    }
+
+    /// Ten hectares that were planted thirty years ago and ten of today are fifteen years old on the mean. A field keeps its first day.
+    #[test]
+    fn what_is_planted_today_is_no_older_for_the_wood_beside_it() {
+        let (me, years) = (Party::Group(GroupId(0)), |n: i32| Day(n * calendar::DAYS_IN_YEAR));
+        let mut tract: Tract = Tract {
+            key: Key(0), edge: Ring(Vec::new()), area_m2: 0, middle: Spot::default(), beside: Vec::new(), rock: RockId(0), soil: 0.5, slope: 0.0, height_m: 0.0, wet: 0.0, warmth_c: [10.0; 12], rain_mm: [50.0; 12],
+            river: None, by_sea: false, old_land: 0, held: Vec::new(), homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+        };
+        tract.held = vec![Holding { what: Use::Plough, m2: 100_000, holder: me, since: years(0) }, Holding { what: Use::Planted, m2: 100_000, holder: me, since: years(0) }];
+        tract.held.sort_by_key(|h| (h.what, h.holder));
+        let mut land = Land::default();
+        let id = land.tracts.add(tract);
+        for what in [Use::Plough, Use::Planted] { give(&mut land, id, what, me, 100_000, years(30)); }
+        let since = |what: Use| land.tracts[id].held.iter().find(|h| h.what == what).map(|h| h.since);
+        assert_eq!((since(Use::Plough), since(Use::Planted)), (Some(years(0)), Some(years(15))));
     }
 
     /// A landlord has houses of one kind and year in one street, low ones and high ones. Whoever buys a high one gets that one.
