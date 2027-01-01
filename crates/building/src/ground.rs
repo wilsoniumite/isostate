@@ -201,17 +201,22 @@ impl Project {
         }
     }
 
+    /// Is there something in a valley that nobody can take down: a station, a quay, another dam, or whatever else belongs to this work?
+    pub(crate) fn is_barred(&self, look: &Look, lake: &Ring, dam: SiteId) -> bool {
+        let stays = |id: SiteId| matches!(look.land.sites[id].what, SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir) || self.stakes.iter().any(|s| s.site == Some(id));
+        look.land.clears(lake).into_iter().any(|c| matches!(c, Clears::Site(id) if id != dam && stays(id)))
+    }
+
     /// Nobody holds a valley while the dam rises, for its fields are worked until the water comes. Whoever has put up something there since it was bought is paid now and
     /// goes, and what is the builder's own goes too. What the purse has not got for that whoever it is built for puts in.
-    pub(crate) fn clear_valley(&mut self, look: &Look, tray: &mut Tray, lake: &Ring) {
+    pub(crate) fn clear_valley(&mut self, look: &Look, tray: &mut Tray, lake: &Ring, dam: SiteId) {
         let is_closed = |l: LinkId| look.ways.links.get(l).is_none_or(|l| l.closed.is_some());
         let mut goes: Vec<(SiteId, Party, f64)> = Vec::new();
         for c in look.land.clears(lake) {
             let Clears::Site(id) = c else { continue };
             let s = &look.land.sites[id];
-            // A station, a quay or another dam nobody can take down. Ways are taken up with their ground (`take_up_roads`), and here only what is left of one that has grown over.
-            let stays = match s.what { SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir => true, SiteUse::Way(l) => !is_closed(l), _ => false };
-            if stays || self.stakes.iter().any(|s| s.site == Some(id)) { continue; }
+            // Ways are taken up with their ground (`take_up_roads`), and here only what is left of one that has grown over.
+            if id == dam || matches!(s.what, SiteUse::Way(l) if !is_closed(l)) { continue; }
             let is_own = s.holder == self.plan.for_whom || matches!(s.what, SiteUse::Way(_));
             goes.push((id, s.holder, if is_own { 0.0 } else { site_worth(look, self.town, id, true) }));
         }

@@ -44,8 +44,10 @@ impl Project {
         self.ground.tries += 1;
         for (stake, edge, level_m) in self.floods.clone() {
             let Some(dam) = self.stakes.get(stake as usize).and_then(|s| s.site) else { continue };
+            // Nobody is sent away, and no road taken up, for water that cannot come.
+            if self.is_barred(look, &edge, dam) { continue; }
             self.take_up_roads(look, tray, &edge);
-            self.clear_valley(look, tray, &edge);
+            self.clear_valley(look, tray, &edge, dam);
             tray.ground(self.party(), tag::LAKE + stake, GroundAct::Flood { dam, edge, level_m });
         }
         true
