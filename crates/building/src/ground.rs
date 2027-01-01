@@ -17,7 +17,7 @@ use base::*;
 use board::{Look, ProjectWhat, Tray};
 use books::{BookAct, Why};
 use facts::Ware;
-use land::{Clears, GroundAct, GroundDone, GroundWork, Refused, SiteUse, Use};
+use land::{Clears, GroundAct, GroundDone, GroundWork, Refused, Site, SiteUse, Use};
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -185,7 +185,7 @@ impl Project {
         }
         for (id, holder) in &goes {
             // Whatever comes of the rest of the ground, these walls are down.
-            tray.ground(me, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, *holder) });
+            if let Some(s) = look.land.sites.get(*id) { leave(tray, me, *id, s); }
             let worth = site_worth(look, self.town, *id, self.ground.forced);
             self.ground.pays = (self.ground.pays - worth).max(0.0);
             if let (Some(from), Some(to)) = (self.purse, prices::purse_of(look.books, *holder, self.town)) {
@@ -485,6 +485,13 @@ impl Project {
             }
         }
     }
+}
+
+/// Walls down, and the ground goes back to whoever holds it. Where that was a quay the boats land on the bare bank from now on, whoever took it away: the years, the player, or something
+/// that is to be built there.
+pub fn leave(tray: &mut Tray, me: Party, id: SiteId, site: &Site) {
+    tray.ground(me, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, site.holder) });
+    if site.what == SiteUse::Harbour { tray.way(me, tag::OTHER, ways::WayAct::LoseQuay { site: id }); }
 }
 
 /// Rent of a square metre for a year at the edge of a town.

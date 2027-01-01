@@ -2345,7 +2345,7 @@ fn old_waters() -> Result<String, String> {
 }
 
 /// Where boats have landed loads for as long as anybody remembers there is a quay on the first day, at the beach before the town and not
-/// where the ground was cheap, and within weeks the loads go over it.
+/// where the ground was cheap, and within weeks the loads go over it. Where the player closes one they are landed on the bare bank.
 fn a_quay() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
@@ -2356,7 +2356,15 @@ fn a_quay() -> Result<String, String> {
         let quays: Vec<f64> = world.ways().nodes.iter().filter(|(_, n)| n.gone.is_none() && matches!(n.what, ways::NodeWhat::Quay(_))).map(|(_, n)| n.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| water(l)).map(|l| l.a_day()[0]).sum()).collect();
         let lands: f64 = quays.iter().sum();
         stand = quays.len();
-        if lands > 1.0 { return Ok(format!("{} quays, and {lands:.0} t a day over them by {}", quays.len(), written(world.today()))); }
+        if lands <= 1.0 { continue; }
+        let by = written(world.today());
+        let (node, site) = world.ways().nodes.iter().find_map(|(id, n)| if let (ways::NodeWhat::Quay(site), None) = (n.what, n.gone) { Some((id, site)) } else { None }).ok_or("the quay is gone")?;
+        let shut = Edit { day: world.today() + 1, what: EditWhat::Close { thing: board::Thing::Site(site) }, off: false };
+        world.day(&[shut]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 1, &setup)?;
+        let now = world.ways().nodes[node].what;
+        if now != ways::NodeWhat::Landing { return Err(format!("a quay has been closed, and the boats land at {now:?}")); }
+        return Ok(format!("{} quays, and {lands:.0} t a day over them by {by}; one that is closed is a bare bank", quays.len()));
     }
     Err(format!("{stand} quays stand in a country with an old harbour, and nothing goes over them in four months"))
 }

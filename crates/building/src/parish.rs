@@ -4,14 +4,14 @@
 use crate::links::{dearest_road, parish, town_near};
 use crate::menders::{Asked, Minded};
 use crate::names::Named;
-use crate::project::{Also, tag};
+use crate::project::Also;
 use crate::traffic;
 use crate::{Building, SELF, begin, given, prices, roads};
 use base::geo::Bounds;
 use base::*;
 use board::{Happening, Look, Plan, ProjectWhat, Thing, TownWork, TownWorkWhat, Tray, What};
 use facts::{Medium, Travels};
-use land::{GroundAct, SiteUse, Use};
+use land::SiteUse;
 use ways::LineAsk;
 
 impl Building {
@@ -291,8 +291,7 @@ impl Building {
             let at = self.menders_of(look, town, tray);
             self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(id), needs: &one, times: size * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 > cost::stands_unmended(look, build, None) {
-                tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, s.holder) });
-                if s.what == SiteUse::Harbour { tray.way(SELF, tag::OTHER, ways::WayAct::LoseQuay { site: id }); }
+                crate::ground::leave(tray, SELF, id, s);
                 self.behind.remove(&Minded::Site(id));
                 self.stops.retain(|x| x.site != Some(id));
                 tray.tell(Happening {
