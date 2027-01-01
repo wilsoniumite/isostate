@@ -86,6 +86,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
     let mut warm = 0;
+    // An old plant is pulled down beside one that burns. Where none does they all stay, for whoever buys the works or lights it again: each of them had stood for as long as the others, and all went on one day.
+    let beside = w.small || w.lines.iter().any(Line::is_lit);
     for (n, l) in w.lines.iter().enumerate() {
         let brings = brings(l, w, look);
         let gross = l.sum.gross.max(1e-9);
@@ -141,7 +143,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 let years = look.day.years_since(since);
                 // A plant that cannot get at the ore any more is not lit for that.
                 if facts.recipes[l.recipe].digs.is_some() && !(ore_left && mine::gets_at_it(w, l, look)) {
-                    if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
+                    if years > look.given(&RUIN_YEARS) && beside { steps.push(Step::Scrap { line: n }); }
                     continue;
                 }
                 // And only by whoever can pay for the first week.
@@ -150,7 +152,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 if brings > gross * light && begins && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
-                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && (w.lines.len() > 1 || w.small) {
+                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && beside {
                     steps.push(Step::Scrap { line: n });
                 }
             }
