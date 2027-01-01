@@ -1,7 +1,6 @@
 //! What a bank shows: its line on the board, and its card.
 
 use crate::memory::{Bank, at, on, told};
-use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
 use board::{BankLine, BanksPages, Block, Card, Door, Fact, Look, Night, Thing, Value};
@@ -121,11 +120,7 @@ impl Bank {
         if c.all_doubt().is_some() { blocks.push(fact("banks.card.doubt", c.all_doubt().to_f64(), Unit::Pounds)); }
         // A house that is shut promises nothing any more, and nobody can come for anything.
         if self.door == Door::Open {
-            let promised: Coin = self.loans.iter().filter(|(_, n)| n.project.is_some() && !n.minded).map(|(id, n)| match look.books.deal(*id).terms {
-                Terms::Loan { lent, against, .. } => (n.most - lent - others_on(look, look.books.deal(*id).from, against, *id).1).at_least_none(),
-                _ => Coin::NONE,
-            }).sum();
-            blocks.push(fact("banks.card.promised", promised.to_f64(), Unit::Pounds));
+            blocks.push(fact("banks.card.promised", self.promises(look).to_f64(), Unit::Pounds));
             blocks.push(fact("banks.card.asked_in_vain", c.claims.to_f64(), Unit::Pounds));
             blocks.push(fact("banks.card.may_be_asked", self.restless(), Unit::Pounds));
             blocks.push(fact("banks.card.patience", self.patience, Unit::ShareAYear));

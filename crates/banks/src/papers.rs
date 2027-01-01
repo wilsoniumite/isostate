@@ -71,6 +71,9 @@ pub(crate) fn others_on(look: &Look, who: Party, against: Pledge, but: DealId) -
     sum
 }
 
+/// What of the bill of something that is rising has still to be worked off.
+fn rest_of(line: &ProjectLine) -> f64 { line.bill.to_f64() * (1.0 - line.share_done as f64).clamp(0.0, 1.0) }
+
 /// What is owed against the taxes behind a loan already, by others than whoever asks: the
 /// town or the state itself, and what else is being built for it, whoever lent the coin.
 pub(crate) fn on_taxes(look: &Look, asks: Party) -> Coin {
@@ -240,7 +243,7 @@ impl Bank {
                 let rate = if owed.to_f64() >= worth.max(lent.to_f64()) { Price(0) } else { note.agreed };
                 if rate != now { tray.book(who, 0, BookAct::Alter { deal: id, terms: Terms::Loan { kind, lent, owed, rate, days, against }, until: deal.until }); }
             }
-            let rest = line.bill.to_f64() * (1.0 - line.share_done as f64).clamp(0.0, 1.0);
+            let rest = rest_of(line);
             // A month at the least: whoever is nearly done still has everybody to pay.
             let days = f64::from(line.ready - look.day).max(rate::MONTH);
             let month = rest * rate::MONTH / days;
@@ -284,6 +287,24 @@ impl Bank {
         self.counted.soon = soon;
         self.find_the_works(look, me, tray);
         self.refused = best_waiting(look, self.town, waiting);
+    }
+
+    /// What is still to be paid out for things that are rising: what their builders lack until they are done, as far as it lends on them. What it would lend
+    /// at the most (`Note::most`) is no promise: on a road for the state that is all that the taxes of the country bear.
+    pub fn promises(&self, look: &Look) -> Coin {
+        // Two loans on one plant are one promise.
+        let mut still: BTreeMap<ProjectId, Coin> = BTreeMap::new();
+        for (id, note) in self.loans.iter().filter(|(_, n)| !n.minded && !n.halted) {
+            let deal = look.books.deal(*id);
+            let (Some(p), Terms::Loan { lent, against, .. }) = (note.project, &deal.terms) else { continue };
+            let Some(line) = look.board.projects.get(p).filter(|l| !matches!(l.state, ProjectState::Finished | ProjectState::GivenUp)) else { continue };
+            if deal.from != Party::Project(p) || deal.ended.is_some() { continue; }
+            let may = (note.most - *lent - others_on(look, deal.from, *against, *id).1).at_least_none();
+            let lacks = Coin::from_f64((rest_of(line) - look.books.can_pay(deal.from_purse).to_f64()).max(0.0));
+            let promised = still.entry(p).or_default();
+            *promised = (*promised).max(may.min(lacks));
+        }
+        still.into_values().sum()
     }
 
     /// Once a year: is the rest still worth what is still to be paid?
