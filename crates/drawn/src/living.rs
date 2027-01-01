@@ -17,7 +17,7 @@ use crate::taken::{Taking, marks};
 use base::{Key, key_of};
 use facts::PlantShape;
 use glam::Vec3;
-use kit::{AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, TreeState};
+use kit::{Dye, AnimalState, Detail, Kit, Mesh, Piece, PieceWhat, Plain, TreeState};
 use std::collections::BTreeMap;
 use std::sync::OnceLock;
 
@@ -314,29 +314,38 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
             taking.plain(&green.blossom, &mut out);
         }
     }
-    Some(if detail == Detail::Far { on_a_post(&out, thinned(out.clone(), detail)) } else { thinned(out, detail) })
+    Some(if detail == Detail::Far { on_a_post(out) } else { thinned(out, detail) })
 }
 
-/// A tree from which only the largest parts are left has lost the boughs that bore its crown, and the trunk
-/// ends in the air or is gone as well. Then one straight post goes from the ground into the crown.
-fn on_a_post(whole: &Mesh, left: Mesh) -> Mesh {
+/// A tree as it is drawn far off: the largest parts of its crown, and one straight post from the ground up into it in the place of trunk
+/// and boughs. When the largest parts of all were kept, one kind lost its boughs and the crown hung in the air, and the next, whose boughs
+/// are one with the trunk, lost its crown and stood there as four bare sticks.
+fn on_a_post(whole: Mesh) -> Mesh {
+    let left = thinned(whole.clone(), Detail::Far);
     if left.points.len() == whole.points.len() { return left; }
-    let tall = high(whole);
-    let parts = parts(&left);
-    let wide = |p: &Part| (p.hi[0] - p.lo[0]).max(p.hi[2] - p.lo[2]);
-    let Some(crown) = parts.iter().filter(|p| p.lo[1] > tall * 0.12).max_by(|a, b| wide(a).total_cmp(&wide(b))) else { return left };
-    let is_trunk = |p: &Part| p.lo[1] <= tall * 0.12 && wide(p) < tall * 0.3;
+    let tall = high(&whole);
     let foot = whole.points.iter().enumerate().min_by(|a, b| a.1[1].total_cmp(&b.1[1])).map_or(0, |p| p.0);
-    let Some(bark) = whole.dyes.get(foot) else { return left };
-    let mut out = Mesh::default();
-    for p in parts.iter().filter(|p| !is_trunk(p)) { add(&mut out, &left, &p.triangles); }
+    let Some(bark) = whole.dyes.get(foot).copied() else { return left };
+    // Whatever has the colour of its foot is wood. So a tree without leaves and a cactus are all wood, and keep their own shape.
+    let hue = |d: Dye| { let c = if let Dye::Own(c, _) = d { c.map(|v| f32::from(v) * f32::from(v)) } else { [1.0; 3] }; c.map(|v| v / c.iter().sum::<f32>().max(1.0)) };
+    let is_wood = |p: &Part| hue(whole.dyes[whole.corners[p.triangles[0] as usize * 3] as usize]).iter().zip(hue(bark)).all(|(a, b)| (a - b).abs() < 0.05);
+    let mut leaves: Vec<u32> = parts(&whole).iter().filter(|p| !is_wood(p)).flat_map(|p| p.triangles.iter().copied()).collect();
+    leaves.sort_unstable();
+    let mut crown = Mesh::default();
+    add(&mut crown, &whole, &leaves);
+    let crown = thinned(crown, Detail::Far);
+    let (lo, hi) = crown.points.iter().fold(([f32::MAX; 3], [f32::MIN; 3]), |(lo, hi), p| (std::array::from_fn(|k| lo[k].min(p[k])), std::array::from_fn(|k| hi[k].max(p[k]))));
+    // What is green down to the ground hides its trunk.
+    if crown.points.is_empty() || lo[1] < tall * 0.12 { return left; }
+    let mut out = crown;
     let mut h = Hand::new(0, Detail::Far);
-    h.bar([0.0; 3], [(crown.lo[0] + crown.hi[0]) * 0.5, (crown.lo[1] + crown.hi[1]) * 0.5, (crown.lo[2] + crown.hi[2]) * 0.5], tall * 0.07, [1.0; 4]);
+    // What is made by hand is turned round when it is done, with its front to the other side.
+    h.bar([0.0; 3], [(lo[0] + hi[0]) * -0.5, lo[1] + (hi[1] - lo[1]) * 0.8, (lo[2] + hi[2]) * -0.5], tall * 0.07, [1.0; 4]);
     if let Some(post) = h.done() {
         let first = out.points.len() as u32;
         out.points.extend(post.points);
         out.faces.extend(post.faces);
-        out.dyes.extend(post.dyes.iter().map(|_| *bark));
+        out.dyes.extend(post.dyes.iter().map(|_| bark));
         out.corners.extend(post.corners.iter().map(|c| c + first));
     }
     out
