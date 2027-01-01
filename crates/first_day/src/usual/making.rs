@@ -410,7 +410,7 @@ impl Plan<'_> {
     /// whether a press would live.
     ///
     /// Beside it stands what goes into a measure of each, on the mean of the country. What falls off beside it is heard of a round later and not at once: indium pays for the zinc
-    /// beside it and the zinc for the indium, 25,000 measures of the one for each of the other, and followed round at once that ran away.
+    /// beside it and the zinc for the indium, 25,000 measures of the one for each of the other, and followed round at once nothing would make that less each time.
     pub(super) fn costs(&self) -> (Vec<Vec<f64>>, Vec<Vec<(GoodId, f64)>>) {
         let (towns, facts) = (self.towns(), self.look.facts);
         let first = self.y.costs.iter().all(|t| t.iter().all(|x| *x <= 0.0));
