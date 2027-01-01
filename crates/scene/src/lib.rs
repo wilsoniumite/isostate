@@ -354,6 +354,8 @@ impl Stage {
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// Is there a newer day than the one that is drawn, which comes as soon as that one is whole?
+    pub fn holds_back(&self) -> bool { stage::holds_back(self) }
     /// Is there land by now, however coarse, wherever the eye looks?
     pub fn has_land(&self) -> bool { stage::has_land(self) }
     /// Patches that could not be laid because of a fault in this program: where they belong there is a hole in the land. For
