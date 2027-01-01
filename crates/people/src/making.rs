@@ -141,6 +141,9 @@ pub(crate) struct Bench {
     pub needs: Vec<(GoodId, f64)>,
     /// How much of each of these lies there beyond the week that comes, in the same order.
     pub lays: Vec<Lays>,
+    /// What its later steps have made for the earlier ones and lies there still: the yarn for the cloth, the wood that was split for the oven. What the house has of the same is not
+    /// the bench's, nor is this the kitchen's.
+    pub halfway: Vec<(GoodId, f64)>,
     pub outs: Vec<Made>,
     /// Hours a week that those who sit there have for it, and that went into it lately.
     pub seats: f64,
@@ -224,7 +227,7 @@ pub(crate) struct Made {
 impl Bench {
     /// More hands that do the same. What a run takes and gives, and what holds it up, is as those say who were there before.
     fn adds(&mut self, theirs: &Bench) {
-        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, steps: _, trade: _, needs: _, lays: _, outs: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
+        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, steps: _, trade: _, needs: _, lays: _, halfway: _, outs: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
         let t = theirs;
         *took += t.took;
         for (x, y) in [(seats, t.seats), (hours, t.hours), (week, t.week), (full, t.full), (meant, t.meant), (means, t.means), (hopes, t.hopes), (lot, t.lot), (brought, t.brought), (sat, t.sat), (spent, t.spent), (used, t.used)] { *x += y; }
@@ -233,9 +236,10 @@ impl Bench {
     /// So large a part of the hands that sit at it, and of what they have made.
     pub fn keeps_part(&mut self, share: f64) {
         let share = share.clamp(0.0, 1.0);
-        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, outs, steps: _, trade: _, needs: _, lays: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
+        let Bench { seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used, took, halfway, outs, steps: _, trade: _, needs: _, lays: _, run_hours: _, in_a_run: _, trial: _, held_up: _, lacks: _, goods: _ } = self;
         for x in [seats, hours, week, full, meant, means, hopes, lot, brought, sat, spent, used] { *x *= share; }
         *took = took.share(share);
+        for h in halfway { h.1 *= share; }
         for o in outs {
             let Made { stock, ready, sold, pace, good: _, ask: _, floor: _ } = o;
             for x in [stock, ready, sold] { *x = x.share(share); }
@@ -243,9 +247,9 @@ impl Bench {
         }
     }
     /// What can be counted at it, for whoever holds two groups against one ([`crate::memory::Sums::counts`]).
-    pub fn counts_up(&self) -> [f64; 17] {
+    pub fn counts_up(&self) -> [f64; 18] {
         let sum = |of: fn(&Made) -> f64| self.outs.iter().map(of).sum::<f64>();
-        [self.seats, self.hours, self.week, self.full, self.meant, self.means, self.hopes, self.lot, self.brought, self.sat, self.spent, self.used, self.took.to_f64(), sum(|o| o.stock.to_f64()), sum(|o| o.ready.to_f64()), sum(|o| o.sold.to_f64()), sum(|o| o.pace)]
+        [self.seats, self.hours, self.week, self.full, self.meant, self.means, self.hopes, self.lot, self.brought, self.sat, self.spent, self.used, self.took.to_f64(), sum(|o| o.stock.to_f64()), sum(|o| o.ready.to_f64()), sum(|o| o.sold.to_f64()), sum(|o| o.pace), self.halfway.iter().map(|h| h.1).sum()]
     }
     /// Answers to what was begun at it go to those who began it, and these have left them.
     pub fn leaves_what_is_begun(&mut self) { for s in &mut self.steps { s.pending = 0.0; } }
@@ -267,6 +271,7 @@ impl Bench {
     fn takes_in(&mut self, theirs: Bench) {
         self.adds(&theirs);
         self.goods = self.goods.or(&theirs.goods);
+        for (good, n) in theirs.halfway { self.lays_halfway(good, n); }
         for o in theirs.outs {
             match self.outs.iter_mut().find(|x| x.good == o.good) {
                 Some(x) => {
@@ -282,10 +287,17 @@ impl Bench {
     /// How much of a good in the store belongs to the bench and not to the kitchen.
     pub fn holds(&self, good: GoodId, there: f64) -> f64 {
         let out = self.outs.iter().find(|o| o.good == good).map_or(0.0, |o| o.stock.to_f64());
-        let stuff = self.keeps_of(good);
-        // Something made here and used here again, such as yarn, belongs to the bench whole.
-        let between = if self.steps.iter().skip(1).any(|s| s.gives.iter().any(|g| g.0 == good)) { there } else { 0.0 };
-        (out + stuff + between).min(there)
+        (out + self.keeps_of(good) + self.lies_halfway(good)).min(there)
+    }
+    fn lies_halfway(&self, good: GoodId) -> f64 { self.halfway.iter().find(|h| h.0 == good).map_or(0.0, |h| h.1) }
+    fn lays_halfway(&mut self, good: GoodId, n: f64) {
+        match self.halfway.iter_mut().find(|h| h.0 == good) { Some(h) => h.1 += n, None => self.halfway.push((good, n)) }
+    }
+    /// Of something that it takes, as much as it can work up: all that is in the house of what it buys or what no home has a use for, and of what the kitchen uses too and it makes
+    /// itself no more than it has made.
+    fn has(&self, ctx: &Ctx, store: StoreId, good: GoodId) -> f64 {
+        let there = ctx.look.books.has(store, good).to_f64();
+        if ctx.kit.place(good).is_none() || self.needs.iter().any(|n| n.0 == good) { there } else { self.lies_halfway(good).min(there) }
     }
     /// Counts the goods of which it could hold or sell anything, or that it digs.
     pub fn counts(&mut self) {
@@ -357,8 +369,11 @@ impl Bench {
         // For sale is what the first step makes, and of the others only what falls off beside them and goes into none: the hide of the pig whose meat is cooked for guests. What it is
         // to cost he thinks of when he next clears his bench ([`clear`]).
         let steps = &self.steps;
-        for &(good, much) in &steps[at].gives {
-            if at > 0 && steps.iter().any(|s| s.takes.iter().chain(&s.wears).any(|t| t.0 == good)) { continue; }
+        for &(good, much) in steps[at].takes.iter().chain(&steps[at].wears) {
+            if let Some(h) = self.halfway.iter_mut().find(|h| h.0 == good) { h.1 = (h.1 - much * runs).max(0.0); }
+        }
+        for (good, much) in steps[at].gives.clone() {
+            if at > 0 && self.steps.iter().any(|s| s.takes.iter().chain(&s.wears).any(|t| t.0 == good)) { self.lays_halfway(good, much * runs); continue; }
             let made = Amount::from_f64(much * runs * 0.999);
             if !made.is_some() { continue; }
             let n = self.outs.iter().position(|o| o.good == good).unwrap_or(self.outs.len());
@@ -793,6 +808,8 @@ fn shares_out(ctx: &Ctx, town: &Town, g: &Group, benches: &mut [Bench], store: S
 /// What was sold since last week, what is left, and what it is to cost now.
 fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_hour: f64) {
     let books = ctx.look.books;
+    // Some of it has gone bad, and who had nothing else to eat has taken it from the bench.
+    for h in &mut b.halfway { h.1 = h.1.min(books.has(store, h.0).to_f64()); }
     // What the stuff for one run costs this week.
     let stuff = b.stuff(ctx, town);
     let mut stuff_each = 0.0;
@@ -903,7 +920,6 @@ impl Bench {
     /// What those who sit there would do in a week in which they had so many `hours`, of which a first lot would take `lot`
     /// ([`Bench::first_lot`]), with the stuff that lies there.
     fn plan(&self, ctx: &Ctx, store: StoreId, hours: f64, lot: f64) -> Plan {
-        let books = ctx.look.books;
         let mut plan = Plan { runs: [0.0; STEPS_OF_ONE as usize], hours: 0.0, held_up: 0.0, lacks: None };
         let Some(first) = self.steps.first().filter(|_| hours > 0.0) else { return plan };
         let main = first.gives[0];
@@ -928,13 +944,13 @@ impl Bench {
                 // Yarn that he spins himself he need not lay in: enough for the week, and for the next. What spoils within days is made for the week alone, and for guests on the day.
                 let ahead = match ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh) { true if service => 1.0, true => LAY_IN_FRESH, false => STEPS_AHEAD };
                 let wanted = s.per * gives * runs * ahead;
-                runs = (wanted - books.has(store, good).to_f64()).max(0.0) / gives;
+                runs = (wanted - self.has(ctx, store, good)).max(0.0) / gives;
             }
-            let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { books.has(store, good).to_f64() * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
+            let there = s.takes.iter().map(|&(good, much)| if much > 0.0 { self.has(ctx, store, good) * 0.98 / much } else { f64::MAX }).fold(f64::MAX, f64::min);
             // Nor does anybody dig longer in a heap than there is something in it.
             let lies = s.digs.as_ref().and_then(|d| ctx.look.land.beds.get(d.bed)).map_or(f64::MAX, |l| l.left.iter().map(|a| a.to_f64()).sum::<f64>() / s.tonnes.max(1e-12));
             let can = runs.min(left / s.hours).min(there).min(lies);
-            if n == 0 { (plan.held_up, plan.lacks) = held_up(|good| books.has(store, good).to_f64(), s, runs, can, there); }
+            if n == 0 { (plan.held_up, plan.lacks) = held_up(|good| self.has(ctx, store, good), s, runs, can, there); }
             if can > 0.0 && can.is_finite() {
                 left -= can * s.hours;
                 plan.runs[n] = can;
@@ -1075,9 +1091,15 @@ fn thinks_over(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
     let Some(new) = set_up(ctx, town, g, recipe) else { return };
     let ways = |b: &Bench| b.steps.iter().map(|s| s.recipe).collect::<Vec<_>>();
     if ways(&new) == ways(b) || new.pays(ctx, town) * craft.had <= b.expects().max(rest(town.times.rest, g)) * (1.0 + ctx.given(&BEARS)) { return; }
+    let there = |good: GoodId| g.store.map_or(0.0, |s| ctx.look.books.has(s, good).to_f64());
+    // What they have bought so far of something that they make from now on is stuff for them still.
+    let mut makes: Vec<GoodId> = new.steps.iter().skip(1).flat_map(|s| s.gives.iter().map(|g| g.0)).collect();
+    makes.sort_unstable();
+    makes.dedup();
+    let halfway = makes.into_iter().map(|good| (good, (b.keeps_of(good) + b.lies_halfway(good)).min(there(good)))).filter(|h| h.1 > 0.0).collect();
     let b = &mut g.sums.benches[n];
     let had = b.lies_there();
-    (b.steps, b.needs, b.lays, b.run_hours, b.in_a_run) = (new.steps, new.needs, new.lays, new.run_hours, new.in_a_run);
+    (b.steps, b.needs, b.lays, b.halfway, b.run_hours, b.in_a_run) = (new.steps, new.needs, new.lays, halfway, new.run_hours, new.in_a_run);
     sells_off(ctx, town, g, n, had);
 }
 
@@ -1215,7 +1237,7 @@ fn choose(ctx: &Ctx, town: &Town, g: &mut Group, from: Option<usize>, hours: f64
 fn close(ctx: &Ctx, town: &Town, g: &mut Group, n: usize) {
     let b = &mut g.sums.benches[n];
     let had = b.lies_there();
-    (b.steps, b.needs, b.lays) = (Vec::new(), Vec::new(), Vec::new());
+    (b.steps, b.needs, b.lays, b.halfway) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     b.outs.retain(|o| o.stock.is_some());
     sells_off(ctx, town, g, n, had);
 }
@@ -1339,7 +1361,7 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
             Made { good, stock: Amount::NONE, ready: Amount::NONE, ask: Price::from_f64(f64::max(ask, floor)), floor, pace: 0.0, sold: Amount::NONE }
         })
         .collect();
-    let mut b = Bench { trade: whose(first), steps, lays: vec![Lays { weeks: 0.0, lay: 0.0 }; needs.len()], needs, outs, seats: 0.0, hours: 0.0, week: 0.0, full: 0.0, meant: 0.0, means: 0.0, hopes: 0.0, lot: 0.0, run_hours, brought: 0.0, sat: 0.0, spent: 0.0, used: 0.0, took: Coin::NONE, in_a_run: stuff, trial: false, held_up: 0.0, lacks: None, goods: Worked::NONE };
+    let mut b = Bench { trade: whose(first), steps, lays: vec![Lays { weeks: 0.0, lay: 0.0 }; needs.len()], needs, halfway: Vec::new(), outs, seats: 0.0, hours: 0.0, week: 0.0, full: 0.0, meant: 0.0, means: 0.0, hopes: 0.0, lot: 0.0, run_hours, brought: 0.0, sat: 0.0, spent: 0.0, used: 0.0, took: Coin::NONE, in_a_run: stuff, trial: false, held_up: 0.0, lacks: None, goods: Worked::NONE };
     b.counts();
     // He begins with what others at such a bench have beside them.
     let over = b.loses(ctx, town, g, b.earns(ctx, town));
@@ -1375,7 +1397,7 @@ fn offer(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, (purse, store): (Purs
             // comes home tomorrow.
             let mut makes = b.plan(ctx, store, b.week, b.lot).runs;
             let made = |good: GoodId| b.steps.iter().zip(makes).skip(1).filter(|(s, _)| s.digs.is_none()).flat_map(|(s, runs)| s.gives.iter().filter(|g| g.0 == good).map(move |g| g.1 * runs)).sum::<f64>();
-            let has = |good: GoodId| ctx.look.books.has(store, good).to_f64() + made(good);
+            let has = |good: GoodId| b.has(ctx, store, good) + made(good);
             let s = &b.steps[0];
             let there = s.takes.iter().map(|&(good, m)| if m > 0.0 { has(good) * 0.98 / m } else { f64::MAX }).fold(f64::MAX, f64::min);
             let runs = (much / gives).min(there);
@@ -1502,4 +1524,22 @@ pub(crate) fn at_home(ctx: &Ctx, town: &Town, good: GoodId) -> Option<(String, S
         seats, hours, held, lacks.first().map_or(String::new(), |l| format!(" for want of {}", name(l.0))), stock, best.map_or(0.0, |c| c.an_hour), common, best.map_or(0.0, |c| c.wanted), best.map_or(0.0, |c| c.offered), best.map_or(0.0, |c| c.in_vain), hand.map_or(0.0, |h| h.cost), spare
     );
     Some((stops, says))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// He has split three measures for his oven, and the hundred beside them the family has bought for its own hearth.
+    #[test]
+    fn a_bench_leaves_the_kitchen_its_own_wood() {
+        let (bread, wood) = (GoodId(0), GoodId(1));
+        let step = |takes: Vec<(GoodId, f64)>, gives: GoodId| Step { recipe: RecipeId(0), per: 1.0, hours: 1.0, takes, wears: Vec::new(), gives: vec![(gives, 1.0)], tonnes: 1.0, pending: 0.0, digs: None };
+        let mut oven = Bench { steps: vec![step(vec![(wood, 1.0)], bread), step(Vec::new(), wood)], ..Bench::default() };
+        oven.lays_halfway(wood, 3.0);
+        assert_eq!(oven.holds(wood, 103.0), 3.0);
+        oven.keeps_part(0.5);
+        assert_eq!(oven.holds(wood, 103.0), 1.5);
+        assert_eq!(oven.holds(wood, 1.0), 1.0);
+    }
 }
