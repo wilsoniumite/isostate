@@ -49,7 +49,7 @@ const MOST_HANDS: f64 = 16.0;
 
 impl Mine<'_> {
     /// As many people as it has hands, and one where it has less than one.
-    fn people(&self) -> usize { self.hands.ceil().min(MOST_HANDS) as usize }
+    fn people(&self) -> usize { if self.hands > 0.0 { self.hands.round().clamp(1.0, MOST_HANDS) as usize } else { 0 } }
 }
 
 fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
