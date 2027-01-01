@@ -230,7 +230,7 @@ impl Building {
         let hope = self.hope(look, s.towns[0], brings, s.weeks);
         let why = Said::new("building.why.proposed").with(Arg::WayKind(s.line.kind));
         let toll = if payer == Payer::State { [Price::default(); 2] } else { s.toll };
-        let engines = if payer == Payer::State { Vec::new() } else { crate::engines::first(self, look, s.towns[0], s.line.kind, s.towns, s.line.length_m / 1000.0, s.then) };
+        let engines = if payer == Payer::State { Vec::new() } else { crate::engines::first(self, look, s.towns[0], s.line.kind, s.towns, s.line.length_m / 1000.0, s.then)? };
         let trains = crate::engines::costs(look, s.towns[0], &engines);
         let leg = Leg {
             towns: s.towns,

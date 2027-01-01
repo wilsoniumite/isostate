@@ -87,8 +87,7 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     let real = |x: f64| x < 1.0e5;
     // And where nobody has coal at any price no engine goes, whatever a carrier would ask who had some. On such a guess railways were laid in countries without a pit.
     let kind = look.facts.way_kinds.get(id)?;
-    let has_fuel = |c: &Carrier| c.burns.iter().filter(|(g, _)| look.facts.goods[*g].burns.is_some()).all(|(g, _)| prices::good(look, town, *g).is_some());
-    if !kind.carriers.iter().any(|c| prices::knows(look, town, &c.knows) && has_fuel(c)) { return None; }
+    if !kind.carriers.iter().any(|c| prices::knows(look, town, &c.knows) && has_fuel(look, town, c)) { return None; }
     if let Some(r) = look.board.rates.by_kind.get(id) {
         let (loads, people) = (r.tonne_km > 0.0 && real(r.tonne_km), r.hours_km > 0.0 && real(r.person_km));
         if loads || people {
@@ -124,6 +123,9 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     }
     (best.tonne_km > 0.0 || best.hours_km > 0.0).then_some(best)
 }
+
+/// Is what it burns to be had here, at whatever price? A horse eats one thing or another.
+pub(crate) fn has_fuel(look: &Look, town: TownId, c: &Carrier) -> bool { c.burns.iter().filter(|(g, _)| look.facts.goods[*g].burns.is_some()).all(|(g, _)| prices::good(look, town, *g).is_some()) }
 
 /// A kilometre of one carrier: crew, fuel or feed, and the vehicle's share.
 pub(crate) fn a_km(look: &Look, town: TownId, c: &Carrier) -> Option<f64> {

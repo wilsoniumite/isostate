@@ -16,11 +16,11 @@ use facts::Ware;
 use market::Ask;
 
 /// The vehicles that the first loads on a line take, whole ones: none where carts and barges come by themselves, and none where a line of its kind leads on from one of its ends, since those who drive there
-/// come here too. `loads` are tonnes and travellers in a year.
-pub(crate) fn first(me: &Building, look: &Look, town: TownId, kind: WayKindId, towns: [TownId; 2], km: f64, loads: [f64; 2]) -> Vec<(GoodId, f64)> {
+/// come here too. `loads` are tonnes and travellers in a year. None where it takes an engine and nobody could make one or drive it at any price.
+pub(crate) fn first(me: &Building, look: &Look, town: TownId, kind: WayKindId, towns: [TownId; 2], km: f64, loads: [f64; 2]) -> Option<Vec<(GoodId, f64)>> {
     let leads_on = |(l, t): (&LinkId, &[TownId; 2])| t.iter().any(|t| towns.contains(t)) && look.ways.links.get(*l).is_some_and(|l| l.closed.is_none() && l.kind == kind);
-    if me.link_towns.iter().any(leads_on) { return Vec::new(); }
-    whole(for_loads(look, town, kind, km, loads))
+    if me.link_towns.iter().any(leads_on) || cost::by_anybody(look, town, kind) { return Some(Vec::new()); }
+    Some(whole(for_loads(look, town, kind, km, loads))).filter(|e| !e.is_empty() || loads.iter().all(|l| *l <= 0.0))
 }
 
 /// As much of them as the loads of a year take, wherever the line leads.
@@ -31,7 +31,8 @@ pub(crate) fn for_loads(look: &Look, town: TownId, kind: WayKindId, km: f64, loa
     for (n, much) in loads.into_iter().enumerate().filter(|l| l.1 > 0.0) {
         let carries = |c: &facts::Carrier| if n == 0 { c.carries_t } else { c.seats };
         let can = k.carriers.iter().filter(|c| c.vehicle.is_some() && carries(c) > 0.0 && prices::knows(look, town, &c.knows) && cost::may_spare(look, town, &c.spares));
-        let asks = can.filter_map(|c| Some((!cost::is_to_be_had(look, town, c.vehicle?), roads::a_km(look, town, c)? / carries(c), c)));
+        let can = can.filter(|c| roads::has_fuel(look, town, c) && c.vehicle.is_some_and(|v| prices::good(look, town, v).is_some()));
+        let asks = can.map(|c| (!c.vehicle.is_some_and(|v| cost::is_to_be_had(look, town, v)), roads::a_km(look, town, c).unwrap_or(f64::MAX) / carries(c), c));
         let Some((_, _, c)) = asks.min_by(|a, b| a.0.cmp(&b.0).then(a.1.total_cmp(&b.1))) else { continue };
         let a_year = c.km_an_hour * c.hours_a_day * look.given(&cost::given::UNDER_WAY) * rate::YEAR;
         if let Some(v) = c.vehicle { crate::bill::put(&mut out, v, much * km / carries(c) / a_year.max(1.0)); }
