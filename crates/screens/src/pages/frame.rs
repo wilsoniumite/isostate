@@ -321,7 +321,8 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
         taken.push(rect);
         let about = tip(if l.out { "flow.goes_to" } else { "flow.comes_from" }).title(Arg::Town(l.town));
-        out.push(place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }));
+        let named = Some(id(&format!("flow {} {:?}", l.out, l.town)));
+        out.push(Place { named, ..place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }) });
     }
     let mut names = run.stage.labels(sight, &run.camera.now);
     let chosen = run.choice.place;
@@ -404,7 +405,8 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             None => name,
         };
         // The land's own names stand on the land, and all others on a slip of paper.
-        out.push(Place { shown, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
+        let named = Some(id(&format!("{} {:?}", l.text, l.of)));
+        out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out
