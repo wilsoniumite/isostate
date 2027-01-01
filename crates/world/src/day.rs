@@ -171,7 +171,8 @@ impl World {
             self.books.tidy(day);
         }
         if self.ledger_waits() { self.begin_to_weigh(); }
-        if month_end {
+        // On its first day as well: what is wrong with how a country was set down is found there, and not under another name a month later.
+        if month_end || self.books.tally().since == day {
             let _step = watch!("the month's check");
             self.month().or_else(|why| self.lets_pass(why))?;
         }
