@@ -22,6 +22,7 @@ pub(crate) mod sky;
 pub(crate) mod zones;
 
 use crate::fields::plan::{Lot, Plan};
+use crate::inner::Ford;
 use crate::water::Courses;
 use crate::{GroundInk, PatchKey, When};
 use base::geo::Bounds;
@@ -86,6 +87,7 @@ pub(crate) struct Scope<'a> {
     /// Ground of a town by the water, and its quays ([`crate::inner::Bench::fronts`]).
     pub fronts: Vec<TakenRing>,
     pub quays: Vec<TakenRing>,
+    pub fords: Vec<Ford>,
     pub rocks: Vec<GroundInk>,
     /// Where fences stand, once the ground is laid.
     pub fenced: Fenced,
@@ -144,6 +146,7 @@ impl<'a> Scope<'a> {
             towns: Vec::new(),
             fronts: Vec::new(),
             quays: Vec::new(),
+            fords: Vec::new(),
             rocks: sky::rock_inks(&sight.facts),
             fenced: Fenced::default(),
         };
@@ -185,6 +188,11 @@ impl<'a> Scope<'a> {
     /// The ground as it is drawn: the land with all that was dug, and the rivers let in.
     pub fn height(&self, at: [f64; 2]) -> f64 {
         self.courses.shape(at, self.sight.land.height(Spot::from_m(at[0], at[1])) as f64)
+    }
+    /// How shallow a river is for a ford that goes through it there: 1 in the ford, and nought some metres off.
+    pub fn shallow(&self, at: [f64; 2]) -> f64 {
+        const OVER_M: f64 = 6.0;
+        self.fords.iter().map(|f| 1.0 - maths::ease(0.0, OVER_M, off_stretch(f.ends[0], f.ends[1], at).0 - f.half)).fold(0.0, f64::max)
     }
     /// Where something stands, in the patch's own metres.
     pub fn stand(&self, at: [f64; 2], up_m: f64) -> [f32; 3] {

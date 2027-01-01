@@ -603,7 +603,7 @@ impl Cutting<'_, '_> {
                 let joins = |c: [f64; 2]| if course.out_there { 1.0 } else { mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c)) };
                 self.put_water(&bed, &level, &|c| {
                     let share = joins(c);
-                    let river = -bank.at(c) * 0.12;
+                    let river = -bank.at(c) * 0.12 * (1.0 - self.scope.shallow(self.scope.sheet(c)));
                     // As deep as the sea it meets, and along its banks as even as a river.
                     let real = (level.at(c) - self.up.at(c)).max(0.0);
                     GroundMesh::joins(maths::lerp(maths::lerp(river, real.min(river.max(0.0)), share), real, low(c)), share, course.into_lake)

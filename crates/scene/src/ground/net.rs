@@ -83,6 +83,8 @@ impl Wants<'_, '_> {
             if long > (wide * 1.2).min(shortest * 3.0).max(shortest) + nearest * coarser { return true; }
         }
         if long <= self.shortest { return false; }
+        // Where a river gets shallow for a ford its net is fine enough to show it.
+        if long > self.shortest * 1.5 && self.scope.fords.iter().any(|f| super::near::off_stretch(f.ends[0], f.ends[1], [x, y]).0 < f.half + 6.0 + long / 2.0) { return true; }
         for d in &self.dug {
             if !d.around.holds(m) && !d.around.meets(&Bounds::of(&[a, b])) { continue; }
             if long > self.shortest * 5.0 { return true; }

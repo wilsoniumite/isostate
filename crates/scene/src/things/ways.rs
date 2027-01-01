@@ -217,7 +217,9 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
         if w[1].0 != w[0].0 + 1 { return None; }
         let (before, now) = (&w[0].1, &w[1].1);
         let middle = (before.m + now.m) / 2.0;
-        if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ferry | PieceWhat::Ford)) || course.locks.iter().any(|l| (l.at - middle).abs() < l.half) { return Some(Does::Held); }
+        // A ford begins where there is water to be seen.
+        let dry_ford = course.span(middle) == Some(PieceWhat::Ford) && !is_under_water(b, course.at(middle).0);
+        if !dry_ford && matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ferry | PieceWhat::Ford)) || course.locks.iter().any(|l| (l.at - middle).abs() < l.half) { return Some(Does::Held); }
         // Before a roundabout it leaves the land by so little at first that nobody sees a step there.
         const NO_STEP_M: f32 = 0.15;
         let formed = course.formed.iter().any(|f| f[0] < middle && middle < f[1]);

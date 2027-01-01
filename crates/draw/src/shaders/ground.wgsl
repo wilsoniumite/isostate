@@ -427,6 +427,8 @@ fn watered(in: GroundOut) -> Painted {
     let runs = f32(river) * (1.0 - joins);
     // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
     var col = mix(pale, own, mix(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
+    // Where a ford goes through a river one looks down on its gravel.
+    col = mix(col, palette.ground[20].now.rgb * vec3<f32>(1.16, 1.22, 1.14), (1.0 - smoothstep(0.0, 0.04, deep)) * runs * 0.55);
     col = mix(col, own, ice);
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
