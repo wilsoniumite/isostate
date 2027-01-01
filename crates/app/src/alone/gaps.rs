@@ -276,6 +276,13 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     let mut by_way: BTreeMap<WayKindId, [f64; 3]> = BTreeMap::new();
     for ((_, way), y) in &sum.yards { let b = by_way.entry(*way).or_default(); for (b, n) in b.iter_mut().zip([1, 11, 12]) { *b += y[n] / sum.weeks; } }
     for (way, [km, lost, bare]) in &by_way { println!("    all yards      {:<12} {km:>9.0} t km/day, {bare:.0} of them without a vehicle; {lost:.0} more found no room", facts.way_kinds[*way].name); }
+    // What went over the rails and the water themselves, and how much of it was no merchant's: a works' own loads from its gate.
+    let mut over: BTreeMap<WayKindId, [f64; 2]> = BTreeMap::new();
+    for (_, l) in world.ways().links.iter().filter(|(_, l)| l.closed.is_none()) {
+        let (o, km) = (over.entry(l.kind).or_default(), l.length_m / 1000.0);
+        (o[0], o[1]) = (o[0] + (l.tonnes[0] + l.tonnes[1]) as f64 * km, o[1] + l.near[0] as f64 * km);
+    }
+    for (way, [all, near]) in over.iter().filter(|o| o.1[0] >= 1.0) { println!("    on the map     {:<12} {all:>9.0} t km/day, {near:.0} of them no further than to the next market", facts.way_kinds[*way].name); }
     for (town, h) in &sum.home {
         println!("    {:<14} home in half empty carts {:.1} t/day at {:.2} of the fare; {:.0} in 100 of its loads paid for a better place; {:.0} in 100 drawn by other beasts than horses", world.board().towns[*town].name, h[1] / h[0], if h[1] > 0.0 { h[2] / h[1] } else { 1.0 }, 100.0 * h[3] / h[0], 100.0 * h[4] / h[0]);
     }

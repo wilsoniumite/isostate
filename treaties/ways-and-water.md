@@ -51,6 +51,7 @@ For whoever works on `ways`, or on roads, rails, canals, pipes, wires, walls and
 
 ## Binding here, and written elsewhere
 
+* *The first engine of a line* (`TREATIES.md`): a company has its first engines on the bill and sells them to the carriers.
 * *Stopping a project* (6), `towns-and-houses.md`: how a project is stopped.
 * *Who is on foot* (85), `trade-and-carriers.md`: promoters read who is on foot.
 * *What a bill comes to* (112), `towns-and-houses.md`: what a line comes to in the end.
