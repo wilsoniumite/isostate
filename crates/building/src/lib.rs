@@ -498,7 +498,7 @@ impl Part for Building {
         self.hear_menders(look, done, tray);
         for call in &done.calls { self.hear_call(look, call, tray); }
         self.hear_answers(look, done, tray);
-        // After them, for the same reason: what went into a roof today is entered before its landlord orders the next year's mending.
+        // After them all: what went into a roof today is entered before its landlord orders the next year's mending.
         self.mend_houses(look, tray, &done.calls);
         self.hear_stakes(look, done, tray);
         self.hear_markets(look, done);

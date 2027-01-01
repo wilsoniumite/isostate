@@ -190,12 +190,12 @@ impl Project {
         !goes.is_empty()
     }
 
+    /// Somebody leaves his yard, and has what it is worth to him.
     fn buys_out(&mut self, look: &Look, tray: &mut Tray, site: SiteId, holder: Party, worth: f64) {
-        let me = self.party();
+        let (me, most) = (self.party(), Coin::from_f64(worth));
         tray.ground(me, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, holder) });
         self.ground.pays = (self.ground.pays - worth).max(0.0);
-        if let (Some(from), Some(to)) = (self.purse, prices::purse_of(look.books, holder, self.town)) {
-            let most = Coin::from_f64(worth);
+        if let (Some(from), Some(to), true) = (self.purse, prices::purse_of(look.books, holder, self.town), most.is_some()) {
             tray.book(me, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Compensation });
             self.spent += most;
         }
