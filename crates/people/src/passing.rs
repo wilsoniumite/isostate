@@ -41,6 +41,11 @@ pub(crate) enum PassWhy {
     Inherits,
 }
 
+impl PassWhy {
+    /// Somebody young leaves his parents' table, for work or for a university, and begins a life of his own.
+    fn leaves_home(self) -> bool { matches!(self, PassWhy::LeftHome | PassWhy::Studies) }
+}
+
 /// So many more of a town in a list, or fewer.
 fn more(list: &mut Vec<(TownId, f64)>, town: TownId, n: f64) {
     match list.iter_mut().find(|(t, _)| *t == town) {
@@ -240,7 +245,7 @@ impl Like {
             slots: _, able: _, own: _, roofs: _, benches: _, rooms: _, lasting: _, leased: _, mouths: _, spared: _, helped: _, heals: _, smokes: _, school_need: _, school_had: _, places: _,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, freight: _, spends: _, lays_by: _,
         } = sums;
-        let home = why == PassWhy::LeftHome;
+        let home = why.leaves_home();
         let mut like = Like {
             heads,
             since: *since,
@@ -316,7 +321,7 @@ impl People {
     /// What people are like who are the first of their kind in a town. Whoever has only left home begins a life of his own, with a
     /// temper of his own: what others have made of their coin he hears like anybody (`Board::hopes`). All others are who they were.
     fn like_whom(&self, p: &Pass, id: GroupId) -> Option<Temper> {
-        self.group(id).filter(|g| g.heads() == 0 && p.why != PassWhy::LeftHome)?;
+        self.group(id).filter(|g| g.heads() == 0 && !p.why.leaves_home())?;
         self.group(p.from).map(|g| g.temper)
     }
 
@@ -510,10 +515,7 @@ impl People {
             }
         }
         if to != p.from && (p.why == PassWhy::District || p.coin.is_some() || !p.goods.is_empty() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
-            let why = match p.why {
-                PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
-                _ => Why::Moved,
-            };
+            let why = if p.why == PassWhy::Inherits || p.why.leaves_home() { Why::Inherited } else { Why::Moved };
             self.wills.push(Will { from: p.from, to, coin: p.coin, goods: p.goods, deals: p.deals, houses: p.houses, homes: p.homes, with_their_land: p.why == PassWhy::District, why });
         }
         Some(to)
