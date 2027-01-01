@@ -44,7 +44,7 @@ pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
         l.heir = me.places[id].into;
         let l = &mut *l.now;
         (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, ByYear::NONE, 0.0, [0.0; 2]);
+        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.partners, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, 0.0, ByYear::NONE, 0.0, [0.0; 2]);
         (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
     }
     if night.day.of_year() == 0 {
