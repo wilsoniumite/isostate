@@ -165,9 +165,6 @@ impl Bank {
         let (others_owe, others_paid) = others_on(look, deal.from, against, id);
         let others = if rising { others_paid } else { others_owe };
         let back = (owed + others - note.most).min(owed);
-        if back.is_some() {
-            self.refused = Some((worth::head(look, deal.from), rate.to_f64() as f32));
-        }
         if back.is_some() && back >= owed {
             // All of it goes back. It was the bank that lent before it read, so where the purse
             // holds the loan and nothing beside it, the interest of those nights is let go.
