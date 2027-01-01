@@ -8,7 +8,6 @@
 use super::{Ctx, place};
 use crate::act::{Act, Side};
 use crate::parts::*;
-use crate::Page;
 use base::*;
 use board::Thing;
 use draw::Rect;
@@ -42,9 +41,11 @@ pub(crate) fn card(c: &Ctx, room: Rect) -> Place<Act> {
         chosen.ware = Some(c.facts().find.good_ware[good]);
         ask(Said::new("questions.price").with(Arg::Good(good)), Act::View(chosen));
     }
-    ask(Said::new("questions.go_without"), Act::Open(Page::People));
+    ask(Said::new("questions.go_without"), Act::Put("questions.without".to_string(), String::new()));
     if let Some(view) = views::find("deposits") { ask(Said::new("questions.below"), Act::View(c.run.plain(view))); }
-    if let Some((_, t)) = towns.last().filter(|_| towns.len() > 2) { ask(Said::new("questions.smallest").with(Arg::Town(*t)), Act::Show(Side::Story(Thing::Town(*t)))); }
+    // The smallest in which people have lived for a year: one that was founded last month has no story yet.
+    let old = |t: TownId| c.day() - b.towns[t].founded >= calendar::DAYS_IN_YEAR;
+    if let Some((_, t)) = towns.iter().rev().find(|(people, t)| *people > 0 && old(*t)).filter(|_| towns.len() > 2) { ask(Said::new("questions.smallest").with(Arg::Town(*t)), Act::Show(Side::Story(Thing::Town(*t)))); }
     ask(Said::new("questions.what_if"), Act::Put("questions".to_string(), "change".to_string()));
 
     let changes = c.st.put("questions") == "change";
