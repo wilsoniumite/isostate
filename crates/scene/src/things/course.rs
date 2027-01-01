@@ -15,6 +15,7 @@ use super::put::{QUARTER, toward};
 use base::*;
 use facts::{Medium, WayKind};
 use record::Sight;
+use std::sync::Arc;
 use ways::{LinePlan, Piece, PieceWhat};
 
 /// Metres that a bridge goes on over each bank, as the ways reckon it.
@@ -45,13 +46,26 @@ pub(super) struct Course {
 pub(super) struct Lock { pub at: f64, pub half: f64, pub from: f32, pub to: f32 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64, /// Over another way and no water.
-    pub over_a_way: bool }
+pub(super) struct Span {
+    pub what: PieceWhat,
+    pub from: f64,
+    pub to: f64,
+    /// Over another way and no water.
+    pub over_a_way: bool,
+    /// In how many straight pieces a bridge lies, each as long as the others. Nought until that is settled ([`Course::in_bays`]).
+    pub bays: usize,
+    /// It lies on the bridge of another way, and none of its own is built.
+    pub on_another: bool,
+}
 
 impl Course {
-    /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`).
-    pub fn of(here: &Here, id: LinkId) -> Option<Course> {
+    /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`), and where another way has a bridge
+    /// already it goes over that.
+    pub fn of(here: &Here, id: LinkId) -> Option<Arc<Course>> { here.ix.course(id, || Course::made(here, id)) }
+
+    fn made(here: &Here, id: LinkId) -> Option<Course> {
         let mut course = Course::plain(here.sight, id)?;
+        course.shares(here.sight, id);
         if course.medium == Medium::Road {
             let junctions = here.ix.junctions(here);
             for o in junctions.over(id) { course.goes_over(o); }
@@ -60,6 +74,7 @@ impl Course {
                 if !lies { course.formed.extend(course.within(middle, radius + EVENS_M)); }
             }
         }
+        course.in_bays();
         Some(course)
     }
 
@@ -144,7 +159,7 @@ impl Course {
         self.levels.extend(new);
         self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
         self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
-        self.spans.push(Span { what: PieceWhat::Bridge, from, to, over_a_way: true });
+        self.spans.push(Span { what: PieceWhat::Bridge, from, to, over_a_way: true, bays: 0, on_another: false });
         self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
     }
 
@@ -156,7 +171,8 @@ impl Course {
         course.of = Some(id);
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
-        course.to_the_banks(&sight.land, super::around::half_way(sight, id));
+        course.to_the_banks(&sight.land, super::around::half_way(sight, id), kind.worn);
+        course.in_bays();
         Some(course)
     }
 
@@ -193,27 +209,34 @@ impl Course {
     /// A line that is still being built, from its plan. Its locks come last and are not there
     /// yet.
     pub fn planned(sight: &Sight, plan: &LinePlan) -> Option<Course> {
-        let mut course = Course::along(&plan.line, &plan.level_m, &plan.pieces, sight.facts.way_kinds.get(plan.kind)?)?;
+        let kind = sight.facts.way_kinds.get(plan.kind)?;
+        let mut course = Course::along(&plan.line, &plan.level_m, &plan.pieces, kind)?;
         // Nobody knows yet how wide it will be: at least a cart's width to either side.
         const HALF_M: f64 = 4.0;
-        course.to_the_banks(&sight.land, HALF_M);
+        course.to_the_banks(&sight.land, HALF_M, kind.worn);
+        course.in_bays();
         Some(course)
     }
 
-    /// A road that meets a river aslant is over the water for longer than the river is wide. So every
+    /// Where it meets water. A road that comes to a river aslant is over it for longer than the river is wide. So every
     /// crossing goes on until both edges of the road lie on dry land, or its bank would run out into the
-    /// stream; and a bridge stays as high as it is over the river until it is over all of it.
-    fn to_the_banks(&mut self, land: &land::Land, half: f64) {
+    /// stream; and a bridge stays as high as it is over the river until it is over all of it. But the ways look at
+    /// a line every so many metres, and a ferry of theirs may begin a good way up the beach: it is drawn from
+    /// where the water is.
+    fn to_the_banks(&mut self, land: &land::Land, half: f64, worn: bool) {
         const STEP_M: f64 = 2.0;
         const MOST_M: f64 = 200.0;
         const RAMP_M: f64 = 14.0;
-        let wet = |c: &Course, m: f64| {
-            let (at, angle) = c.at(m);
-            [-half, 0.0, half].iter().any(|off| land.wet(at.step(angle + QUARTER, *off)).is_some_and(|w| w != land::Wet::Dry))
-        };
+        let is_wet = |at: Spot| land.wet(at).is_some_and(|w| w != land::Wet::Dry);
+        let afloat = |c: &Course, m: f64| is_wet(c.at(m).0);
+        let wet = |c: &Course, m: f64| { let (at, angle) = c.at(m); [-half, 0.0, half].iter().any(|off| is_wet(at.step(angle + QUARTER, *off))) };
         for i in 0..self.spans.len() {
-            let Span { what, from, to, .. } = self.spans[i];
+            let Span { what, mut from, mut to, .. } = self.spans[i];
             if !matches!(what, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry) { continue; }
+            if what == PieceWhat::Ferry {
+                while to - from > STEP_M && !afloat(self, from) { from += STEP_M; }
+                while to - from > STEP_M && !afloat(self, to) { to -= STEP_M; }
+            }
             let least = if i > 0 { self.spans[i - 1].to } else { 0.0 }.max(from - MOST_M);
             let most = self.spans.get(i + 1).map_or(self.long, |n| n.from).min(to + MOST_M);
             let (mut a, mut b) = (from, to);
@@ -230,6 +253,114 @@ impl Course {
                 self.levels.extend(ends);
                 self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
             }
+        }
+        // Nobody builds a bridge from one boat to the next: what ends in the water where a ferry goes on is crossed by the ferry.
+        let by_boat = |c: &Course, i: usize| {
+            let (s, near) = (c.spans[i], 2.0 * STEP_M);
+            let goes_on = |n: Option<&Span>, m: f64| n.is_some_and(|n| n.what == PieceWhat::Ferry && (n.from - m).abs().min((n.to - m).abs()) <= near) && afloat(c, m);
+            matches!(s.what, PieceWhat::Bridge | PieceWhat::Ford) && (goes_on(i.checked_sub(1).and_then(|k| c.spans.get(k)), s.from) || goes_on(c.spans.get(i + 1), s.to))
+        };
+        for i in 0..self.spans.len() { if by_boat(self, i) { self.spans[i].what = PieceWhat::Ferry; } }
+        self.spans.dedup_by(|b, a| { let one = a.what == PieceWhat::Ferry && b.what == a.what && b.from - a.to <= 2.0 * STEP_M; if one { a.to = b.to; } one });
+        self.spans.retain(|s| s.to - s.from > 1.0);
+        if worn && self.medium == Medium::Road { self.wades(&afloat); }
+    }
+
+    /// A track that only wheels have made goes through whatever shallow water lies on it, along the edge of a stream or
+    /// across a bay, whether the ways have a ford there or not. Nobody has banked it up there, so nothing of it is seen.
+    fn wades(&mut self, afloat: &dyn Fn(&Course, f64) -> bool) {
+        const STEP_M: f64 = 6.0;
+        let wades = |c: &Course, m: f64| !c.spans.iter().any(|s| s.from <= m && m <= s.to) && afloat(c, m);
+        // To half a metre: where the water begins between a spot on dry land and one in it.
+        let shore = |c: &Course, mut dry: f64, mut wet: f64| { while (wet - dry).abs() > 0.5 { let m = (dry + wet) / 2.0; if wades(c, m) { wet = m } else { dry = m } } wet };
+        let n = (self.long / STEP_M).ceil() as usize;
+        let mut found: Vec<Span> = Vec::new();
+        let mut begun: Option<f64> = None;
+        let mut before = 0.0;
+        for k in 0..=n {
+            let m = self.long * k as f64 / n as f64;
+            match (begun, wades(self, m)) {
+                (None, true) => begun = Some(if k == 0 { 0.0 } else { shore(self, before, m) }),
+                (Some(from), false) => { found.push(Span { what: PieceWhat::Ford, from, to: shore(self, m, before), over_a_way: false, bays: 0, on_another: false }); begun = None; }
+                _ => {}
+            }
+            before = m;
+        }
+        if let Some(from) = begun { found.push(Span { what: PieceWhat::Ford, from, to: self.long, over_a_way: false, bays: 0, on_another: false }); }
+        if found.is_empty() { return; }
+        self.spans.extend(found);
+        self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+    }
+
+    /// Nobody builds a second bridge inside one that stands there: where two ways of a sort come over the same water in the same place, the
+    /// wider bridge carries both, and of two that are alike the older.
+    fn shares(&mut self, sight: &Sight, id: LinkId) {
+        const STEP_M: f64 = 3.0;
+        if !matches!(self.medium, Medium::Road | Medium::Rail) { return; }
+        let half = super::around::half_way(sight, id);
+        for i in 0..self.spans.len() {
+            let s = self.spans[i];
+            if s.what != PieceWhat::Bridge || s.over_a_way || s.on_another { continue; }
+            let around = base::geo::Bounds::of(&[self.at(s.from).0, self.at(s.to).0]).grown(half);
+            for other in sight.ways.links_in(&around, sight.day) {
+                let l = &sight.ways.links[other];
+                let alike = other != id && sight.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == self.medium) && l.pieces.iter().any(|p| matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct));
+                if !alike { continue; }
+                let wide = super::around::half_way(sight, other);
+                if wide < half || (wide == half && other > id) { continue; }
+                let Some(o) = Course::plain(sight, other) else { continue };
+                // Where on the other's bridge it lies, if it does.
+                let on = |m: f64| {
+                    let at = self.at(m).0;
+                    let k = o.nearest(at);
+                    (o.at(k).0.far(at) < wide && o.spans.iter().any(|s| matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && s.from <= k && k <= s.to)).then(|| o.level(k))
+                };
+                let n = ((s.to - s.from) / STEP_M).ceil().max(2.0) as usize;
+                let place = |k: usize| maths::lerp(s.from, s.to, k as f64 / n as f64);
+                let all: Vec<Option<f32>> = (0..=n).map(|k| on(place(k))).collect();
+                let first = all.iter().take_while(|x| x.is_some()).count();
+                let last = all.iter().rev().take_while(|x| x.is_some()).count();
+                // So little of its own that it would be a stump.
+                let whole = (first + last) as f64 > 0.75 * all.len() as f64;
+                let (first, last) = if whole { (all.len(), 0) } else { (first, last) };
+                if first.max(last) < 2 { continue; }
+                let (a, z) = (if first > 1 { place(first - 1) } else { s.from }, if last > 1 { place(all.len() - last) } else { s.to });
+                // As high as the deck on which it lies.
+                let on_it = |m: f64| (first > 1 && m <= a) || (last > 1 && m >= z);
+                self.levels.retain(|l| l.0 < s.from || l.0 > s.to || !on_it(l.0));
+                self.levels.extend(all.iter().enumerate().map(|(k, x)| (place(k), *x)).filter(|(m, _)| on_it(*m)).filter_map(|(m, x)| x.map(|x| (m, x))));
+                self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
+                let part = |from: f64, to: f64, on_another: bool| Span { from, to, bays: 0, on_another, ..s };
+                let parts = if whole { vec![part(s.from, s.to, true)] } else { [part(s.from, a, true), part(a, z, false), part(z, s.to, true)].into_iter().filter(|s| s.to - s.from > 0.5).collect() };
+                self.spans.splice(i..=i, parts);
+                return self.shares(sight, id);
+            }
+        }
+    }
+
+    /// Lays every bridge out in straight pieces, and the way itself goes from joint to joint with it, or the one would bend under the
+    /// other. One over a river is straight from bank to bank, however the track came down to the water that was there before it. A long one
+    /// on a bend takes so many pieces that none of them leaves the bend by much.
+    fn in_bays(&mut self) {
+        const STRAIGHT_M: f64 = 120.0;
+        const BAY_M: f64 = 48.0;
+        for i in 0..self.spans.len() {
+            let Span { what, from, to, bays, .. } = self.spans[i];
+            if bays > 0 || !matches!(what, PieceWhat::Bridge | PieceWhat::Viaduct) { continue; }
+            let long = to - from;
+            let (p, q) = (self.at(from).0, self.at(to).0);
+            let (low, high) = (self.natural_level(from), self.natural_level(to));
+            let strays = self.spots.iter().filter(|s| from < s.1 && s.1 < to).map(|s| super::around::off_stretch(p, q, s.0)).fold(0.0, f64::max);
+            let rises = self.levels.iter().filter(|l| from < l.0 && l.0 < to).map(|l| (l.1 - maths::lerp(low as f64, high as f64, (l.0 - from) / long) as f32).abs()).fold(0.0, f32::max);
+            let bays = if what == PieceWhat::Bridge && (long <= STRAIGHT_M || (strays < 0.05 * long.min(400.0) && rises < 1.0)) { 1 } else { (long / BAY_M).ceil().max(1.0) as usize };
+            self.spans[i].bays = bays;
+            let joints: Vec<(f64, Spot, f32)> = (0..=bays).map(|k| { let m = maths::lerp(from, to, k as f64 / bays as f64); (m, self.at(m).0, self.natural_level(m)) }).collect();
+            self.spots.retain(|s| s.1 < from - 0.01 || s.1 > to + 0.01);
+            self.spots.extend(joints.iter().map(|j| (j.1, j.0)));
+            self.spots.sort_by(|a, b| a.1.total_cmp(&b.1));
+            self.levels.retain(|l| l.0 < from - 0.01 || l.0 > to + 0.01);
+            self.levels.extend(joints.iter().map(|j| (j.0, j.2)));
+            self.levels.sort_by(|a, b| a.0.total_cmp(&b.0));
         }
     }
 
@@ -277,17 +408,6 @@ impl Course {
 
     /// What holds it at a place, if it is not the ground.
     pub fn span(&self, m: f64) -> Option<PieceWhat> { self.spans.iter().find(|s| m > s.from && m < s.to).map(|s| s.what) }
-
-    /// The bays of a bridge are level each, and where it climbs they are steps: how high the upper edge of
-    /// one lies over the line of the way, at the most.
-    pub fn steps_up(&self, m: f64) -> f32 {
-        const LONGEST_BAY_M: f64 = 48.0;
-        self.spans.iter().find(|s| m > s.from && m < s.to).map_or(0.0, |s| {
-            let long = s.to - s.from;
-            let bay = long / (long / LONGEST_BAY_M).ceil().max(1.0);
-            (self.level(s.to) - self.level(s.from)).abs() * (bay / long / 2.0) as f32
-        })
-    }
 
     /// Is the end of a tunnel so near?
     pub fn by_a_mouth(&self, m: f64, within: f64) -> bool {
@@ -374,7 +494,7 @@ fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
             PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock | PieceWhat::Rope | PieceWhat::OpenSea => continue,
         };
-        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long), over_a_way: false };
+        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long), over_a_way: false, bays: 0, on_another: false };
         match out.last_mut() {
             // Two stretches of a viaduct on either side of a pier are one.
             Some(last) if last.what == new.what && new.from - last.to < 1.0 => last.to = new.to,

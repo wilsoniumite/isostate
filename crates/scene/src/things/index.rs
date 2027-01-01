@@ -4,6 +4,7 @@
 //! to one patch while it is being made, and remembers what was found for the streets and
 //! towns in it.
 
+use super::course::Course;
 use super::{houses, inks, places, seen};
 use crate::GroundInk;
 use crate::ground::near::{Box4, Near};
@@ -52,6 +53,8 @@ pub(super) struct Index {
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
+    /// Ways as they are drawn ([`Course::of`]), those that somebody has asked about.
+    courses: Mutex<BTreeMap<LinkId, Option<Arc<Course>>>>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
 }
@@ -163,6 +166,14 @@ impl Index {
     /// The parts of all plants that stand on a yard.
     pub fn parts_on<'a>(&'a self, board: &'a Board, id: SiteId) -> impl Iterator<Item = &'a Part> {
         self.works_on.get(&id).into_iter().flatten().flat_map(|w| self.at_first(board, *w)).chain(self.beside.get(&id).map(|b| &b.1))
+    }
+
+    /// A way as it is drawn. It is laid out once for all patches that it runs through, and for whatever goes on it.
+    pub fn course(&self, id: LinkId, made: impl FnOnce() -> Option<Course>) -> Option<Arc<Course>> {
+        if let Ok(all) = self.courses.lock() && let Some(c) = all.get(&id) { return c.clone(); }
+        let new = made().map(Arc::new);
+        if let Ok(mut all) = self.courses.lock() { all.insert(id, new.clone()); }
+        new
     }
 
     /// Where motorways end, meet and are crossed.

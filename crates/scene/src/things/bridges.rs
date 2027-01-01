@@ -32,7 +32,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
     let link = &here.sight.ways.links[id];
     for s in &course.spans {
         match s.what {
-            Holds::Bridge | Holds::Viaduct => over(b, here, link, course, s, half, of),
+            Holds::Bridge | Holds::Viaduct => if !s.on_another { over(b, here, link, course, s, half, of) },
             Holds::Tunnel => {
                 mouth(b, here, Some(link), course, s.from, half, of);
                 mouth(b, here, Some(link), course, s.to, half, of);
@@ -54,11 +54,13 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
 }
 
 /// A piece with a height of the land in it: sizes in true metres, not larger than life.
-fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, size: [f32; 3], of: Thing) {
+/// `climbs`: how many metres it goes up in one along itself.
+#[allow(clippy::too_many_arguments)]
+fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, size: [f32; 3], climbs: f32, of: Thing) {
     if !b.mine(at) { return; }
     let place = at_level(b, at, base);
     let piece = b.pieces.row(Piece { what: PieceWhat::Way(what), turn: 0 });
-    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default(), climbs: 0.0 });
+    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default(), climbs });
 }
 
 // ---------------------------------------------------------------- over
@@ -94,10 +96,11 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
     // Over wide water, where no pier can stand, a road hangs on cables.
     let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
     let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;
-    let how = if matches!(how, Built::Truss | Built::Concrete) && course.medium == Medium::Road && wet > 190.0 && link.opened.year() >= 1880 { Built::Hung } else { how };
-    // One piece reaches about so far; a line that bends takes shorter ones.
+    let how = if matches!(how, Built::Truss | Built::Concrete) && course.medium == Medium::Road && wet > 190.0 && s.bays < 2 && link.opened.year() >= 1880 { Built::Hung } else { how };
+    // One piece reaches about so far. Where the bridge bends they end at its joints.
     let each: f64 = match how { Built::Timber => 24.0, Built::Stone => 48.0, Built::Iron => 32.0, Built::Truss => 44.0, Built::Concrete => 44.0, Built::Hung => long.min(420.0) };
-    let n = (long / each).ceil().max(1.0) as usize;
+    let bays = s.bays.max(1);
+    let n = bays * (long / bays as f64 / each).ceil().max(1.0) as usize;
     let step = long / n as f64;
     let wide = (half * 2.0 / DECK_M) as f32;
     for i in 0..n {
@@ -105,10 +108,11 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         let (p, q) = (course.at(m0).0, course.at(m1).0);
         let middle = p.toward(q, 0.5);
         if !b.mine(middle) { continue; }
-        let level = (course.level(m0) + course.level(m1)) / 2.0;
-        // Down to the lowest ground under it, and a little way into that.
-        let foot = (0..=6).map(|k| land.height(p.toward(q, k as f64 / 6.0))).fold(f32::MAX, f32::min) - 1.0;
-        let high = ((level - foot).max(2.0) * 2.0).ceil() / 2.0;
+        let (a, z) = (course.level(m0), course.level(m1));
+        let (level, climbs) = ((a + z) / 2.0, (z - a) / p.far(q).max(1.0) as f32);
+        // Down to the ground where that is deepest under it, and a little way into it.
+        let deepest = (0..=6).map(|k| { let t = k as f64 / 6.0; a + (z - a) * t as f32 - land.height(p.toward(q, t)) }).fold(f32::MIN, f32::max) + 1.0;
+        let high = (deepest.max(2.0) * 2.0).ceil() / 2.0;
         let (l, h) = (dm(p.far(q) + 0.4, 0.1), dm(high as f64, 0.5));
         let what = match how {
             Built::Timber => WayPart::TimberBridge { long: l, high: h },
@@ -120,7 +124,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         };
         // Its deck lies just where the way does.
         let along = toward(p, q);
-        stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], of);
+        stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], climbs, of);
         if course.medium == Medium::Canal {
             // An aqueduct: the water goes over in a trough.
             let trough = PlantPart { what: PlantWhat::Pond, decade: 180, wide: l, deep: dm(half * 1.4, 0.1), tall: 6, wall: Ink::GreyStone, state: State::InUse };
@@ -141,7 +145,7 @@ pub(super) fn piers(b: &mut Bench, here: &Here, course: &Course, s: &Span, half:
         let (at, angle) = course.at(m);
         let foot = land.height(at) - 1.0;
         let high = ((course.level(m) - foot).max(2.0) * 2.0).floor() / 2.0;
-        stand_true(b, WayPart::Pier { high: dm(high as f64, 0.5), ink: inks::arches(here, at, here.year) }, at, foot, angle, [1.0, 1.0, (half * 2.0 / DECK_M) as f32], of);
+        stand_true(b, WayPart::Pier { high: dm(high as f64, 0.5), ink: inks::arches(here, at, here.year) }, at, foot, angle, [1.0, 1.0, (half * 2.0 / DECK_M) as f32], 0.0, of);
     }
 }
 
@@ -186,7 +190,7 @@ fn lock(b: &mut Bench, here: &Here, link: &Link, course: &Course, l: &Lock, n: u
             face(&mut b.shaped, &quad, crate::GroundInk::Grass, tract, glam::Vec3::Y);
         }
     }
-    stand_true(b, WayPart::Lock { high: dm(rise as f64, 0.1) }, at, low - 0.25, uphill, size, of);
+    stand_true(b, WayPart::Lock { high: dm(rise as f64, 0.1) }, at, low - 0.25, uphill, size, 0.0, of);
     if n % 3 != 0 { return; }
     let side = if luck(link.key, "the keeper's side").happens(0.5) { 1.0 } else { -1.0 };
     let door = f.spot(l.half * 0.5, side * (half + 14.0));

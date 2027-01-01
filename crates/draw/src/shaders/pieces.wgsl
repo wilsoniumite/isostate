@@ -117,11 +117,14 @@ fn stand_piece(in: PieceIn) -> Stood {
     if ((t.more & 0x10000000u) != 0u) { size = size * woods_left(); }
     var own = in.at * size;
     own.y = min(own.y, t.top);
-    let tip = select(t.tip, atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
+    let climbs = (t.more & 0x40000000u) != 0u;
+    let tip = select(t.tip, 0.0, climbs);
     let up = unpack4x8snorm(in.face).xyz;
     var out: Stood;
     out.own = own;
     out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, tip);
+    // What climbs is pushed up more and more along its way and not leant over: its masts and piers stay upright.
+    if (climbs) { own.y += t.tip * scene.bounce.w * select(-own.z, own.x, (t.more & 0x1000000u) != 0u); }
     out.rel = turned(own, t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
     return out;
 }

@@ -186,6 +186,9 @@ const SHORTEST_M: f64 = 700.0;
 /// Metres of way to one that is drawn, there and back together.
 fn metres_to_one(s: &Stream) -> f64 { 1000.0 * s.stands_for / (s.a_day[0] + s.a_day[1]).max(1e-9) }
 
+/// How deep a cart goes into a ford.
+const WADES_M: f32 = 0.6;
+
 /// How many of a stream are drawn on a way on which each has its own part of the line.
 fn few(course: &Course, key: Key, s: &Stream) -> usize {
     let many = course.long / metres_to_one(s);
@@ -205,7 +208,9 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let seen_from_afar = |own: Chance| larger <= 1.0 || own.why("seen from afar").happens(1.0 / larger);
     let tracks = link.lanes.max(1) as usize;
     let one_track = course.medium == Medium::Rail && tracks < 2;
-    let dust = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
+    // Nobody raises any who has to go through water.
+    let raised = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
+    let dust = |from: f64, to: f64| if course.spans.iter().any(|s| s.what == ::ways::PieceWhat::Ford && s.to > from.min(to) && s.from < from.max(to)) { 0.0 } else { raised };
     // Metres of way to one drawn vehicle, each way.
     let apart = s.a_day.map(|n| if n > 0.0 { 1000.0 * s.stands_for / n } else { f64::INFINITY });
 
@@ -226,7 +231,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let line = path(b, here, id, course, from, to, off);
             let mut pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
             white_water(b, course.medium, half, &mut pieces);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: dust(from, to), of: Thing::Link(id) });
         }
         return;
     }
@@ -259,7 +264,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let mut pieces = pieces(b, here, s, way, own);
                 white_water(b, course.medium, half, &mut pieces);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust: dust(a, z), of: Thing::Link(id) });
             }
         }
     }
@@ -306,6 +311,8 @@ pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
         // The ways know the height of the banks; the water stands a little below it.
         Medium::River => (level - 0.45).max(0.0),
         Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
+        // Through a ford they wade on its bed, and never deeper than to the axle.
+        _ if course.span(m) == Some(::ways::PieceWhat::Ford) => { let bed = b.ground(at); afloat(b, at).map_or(bed, |w| bed.max(w - WADES_M)) }
         _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
     };
     at_level(b, at, up)
