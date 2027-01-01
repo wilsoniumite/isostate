@@ -7,7 +7,7 @@ use crate::laws::InForce;
 use crate::sums::{self, Kind};
 use crate::{State, treasury};
 use base::*;
-use board::{Board, Look, TownWork, TownWorkWhat, Tray};
+use board::{Board, Done, Look, TownWork, TownWorkWhat, Tray};
 use books::{BookAct, Books, Deal, Pledge, Terms, Why};
 
 #[derive(Default)]
@@ -158,4 +158,17 @@ fn a_law_that_writes_other_numbers_takes_no_more_than_the_day_before() {
     let before = takes(&s, &was);
     treasury::shared_anew(&mut s, &look, &was, &other);
     assert!((takes(&s, &other) / before - 1.0).abs() < 0.05, "{} pounds after {before}", takes(&s, &other));
+}
+
+#[test]
+fn what_lies_in_a_chest_on_the_first_day_is_no_silver() {
+    let small = Small::default();
+    let mut s = governs();
+    let coin = board::Received { to: Party::State, purse: PurseId(0), from: Party::Nobody, why: Why::Founded, coin: Coin(300 * ONE) };
+    s.received(&small.look(), &Done { received: vec![coin], ..Done::default() });
+    assert_eq!(s.hall.took.sum(), 0.0);
+    // But what was at the mint yesterday is.
+    s.at_mint = 300.0;
+    s.received(&small.look(), &Done { received: vec![coin], ..Done::default() });
+    assert_eq!(s.hall.took.sum(), 300.0);
 }

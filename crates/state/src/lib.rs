@@ -295,8 +295,12 @@ impl State {
         let silver = look.facts.good(services::SILVER).map(|g| look.facts.find.good_ware[g]);
         for r in done.received.iter().filter(|r| public(r.to) || public(r.from)) {
             let pounds = r.coin.to_f64();
-            // Coin that comes from nobody is silver that was struck.
-            let why = if r.from == Party::Nobody { silver.map_or(r.why, Why::Bought) } else { r.why };
+            let why = match r.from {
+                // Coin that comes from nobody is silver that was struck. What lies in a public chest on the first day was never taken in.
+                Party::Nobody if self.at_mint > 0.0 => silver.map_or(r.why, Why::Bought),
+                Party::Nobody => continue,
+                _ => r.why,
+            };
             if let Some(h) = self.hall_of(r.to) { h.took.add(why, pounds); }
             if let Some(h) = self.hall_of(r.from) { h.spent.add(why, pounds); }
         }
@@ -488,8 +492,9 @@ impl Part for State {
             build::village_churches(self, look, tray);
         }
         self.calls(look, done, tray);
-        self.answers(look, done, tray);
+        // While it still stands there what was at the mint today ([`Self::at_mint`]).
         self.received(look, done);
+        self.answers(look, done, tray);
         self.passed.hear(look, done);
         deeds::hear(self, look, done, tray);
         self.trades(look, done, tray);
