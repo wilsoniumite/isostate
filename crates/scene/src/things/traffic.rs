@@ -39,9 +39,22 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         // From higher up only what is large is seen: trains and ships.
         if b.detail == Detail::Far && side_km > 5.0 && !matches!(kind.medium, Medium::Rail | Medium::Sea) { continue; }
         let Some(course) = Course::of(here, id) else { continue };
-        for (n, s) in streams(here, id, kind).into_iter().enumerate() {
+        let all = streams(here, id, kind);
+        // Where there is one track it is dealt out once among all trains, whatever they carry.
+        let one_track = kind.medium == Medium::Rail && l.lanes < 2;
+        let mut turns: Vec<(f64, usize)> = Vec::new();
+        if one_track {
+            for (n, s) in all.iter().enumerate() {
+                let own = luck(l.key.and(n as u64), "its place among all trains");
+                turns.extend((0..few(&course, l.key.and(n as u64), s)).map(|i| (own.nth(i as i64).unit(), n)));
+            }
+            turns.sort_by(|a, b| a.0.total_cmp(&b.0));
+            turns.truncate(most(&course));
+        }
+        for (n, s) in all.into_iter().enumerate() {
             if s.what == What::Walker && b.detail != Detail::Near { continue; }
-            send(b, here, id, &course, kind, &s, n);
+            let places: Vec<usize> = turns.iter().enumerate().filter(|t| t.1.1 == n).map(|t| t.0).collect();
+            send(b, here, id, &course, kind, &s, n, one_track.then_some((&places, turns.len())));
         }
     }
 }
@@ -93,24 +106,26 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
     if people[0] + people[1] <= 0.0 { return out; }
     let riders: Vec<&Carrier> = kind.carriers.iter().filter(|c| c.seats >= 1.0 && c.vehicle.is_some() && known(here, c)).collect();
     let nothing = || [None, None];
+    let drawn_by = |c: &Carrier| inks::vehicle(all, kind.medium, narrow, c);
     match kind.medium {
-        Medium::Rail => if let Some(c) = riders.iter().max_by(|a, b| a.seats.total_cmp(&b.seats)) {
-            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: inks::vehicle(all, kind.medium, narrow, c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
+        // The newest train there is behind the engines that the loads have by now: an engine that somebody has heard of is not yet bought.
+        Medium::Rail => if let Some(c) = riders.iter().rfind(|c| hauler.is_some_and(|h| drawn_by(h) == drawn_by(c))).or(riders.last()) {
+            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: drawn_by(c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
             // A train is seldom more than half full.
             out.push(Stream { what, a_day: people.map(|p| p / (c.seats * a)), stands_for: if narrow { TRAINS.value * 1.5 } else { TRAINS.value }, pace: if narrow { 8.0 } else { pace(VehicleWhat::Carriage) }, load: nothing() });
         },
         Medium::Road => {
             let cars = cars_near(here, id);
             let motors = kind.wide_m > 20.0;
-            let drives = if riders.iter().any(|c| c.seats < 4.0 && c.burns.len() < 4 && inks::vehicle(all, kind.medium, narrow, c) == Some(VehicleWhat::Car)) { if motors { 0.95 } else { (cars * 2.4).min(0.92) } } else { 0.0 };
+            let drives = if riders.iter().any(|c| c.seats < 4.0 && c.burns.len() < 4 && drawn_by(c) == Some(VehicleWhat::Car)) { if motors { 0.95 } else { (cars * 2.4).min(0.92) } } else { 0.0 };
             let by = |share: f64, seats: f64| people.map(|p| p * share / seats);
             if drives > 0.02 { out.push(Stream { what: What::Alone(VehicleWhat::Car, 1890), a_day: by(drives, 1.6), stands_for: CARS.value, pace: pace(VehicleWhat::Car) * if motors { 1.7 } else { 1.0 }, load: nothing() }); }
             let far = l.length_m > WALKS_KM.value * 1000.0;
             let rides = (1.0 - drives) * if far { 0.9 } else { 0.35 };
             let coach = riders.iter().filter(|c| c.seats >= 4.0).last();
             if let Some(c) = coach {
-                let v = inks::vehicle(all, kind.medium, narrow, c).unwrap_or(VehicleWhat::Coach);
-                out.push(Stream { what: What::Alone(v, since(here, c)), a_day: by(rides, c.seats), stands_for: CARTS.value * 0.5, pace: pace(v), load: nothing() });
+                let v = drawn_by(c).unwrap_or(VehicleWhat::Coach);
+                out.push(Stream { what: What::Alone(v, since(here, c)), a_day: by(rides, c.seats), stands_for: if v == VehicleWhat::Bus { LORRIES.value } else { CARTS.value }, pace: pace(v), load: nothing() });
             }
             let walks = (1.0 - drives) * if coach.is_none() { 1.0 } else if far { 0.1 } else { 0.65 };
             out.push(Stream { what: What::Walker, a_day: by(walks, 1.0), stands_for: WALKERS.value, pace: 2.2, load: nothing() });
@@ -164,10 +179,24 @@ fn raises(here: &Here, kind: &WayKind, what: What) -> f32 {
 
 // ---------------------------------------------------------------- setting them going
 
-fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind, s: &Stream, n: usize) {
-    /// Longer stretches than this would belong to a patch too far away to be looked after.
-    const LONGEST_M: f64 = 6000.0;
-    const SHORTEST_M: f64 = 700.0;
+/// Longer stretches than this would belong to a patch too far away to be looked after.
+const LONGEST_M: f64 = 6000.0;
+const SHORTEST_M: f64 = 700.0;
+
+/// Metres of way to one that is drawn, there and back together.
+fn metres_to_one(s: &Stream) -> f64 { 1000.0 * s.stands_for / (s.a_day[0] + s.a_day[1]).max(1e-9) }
+
+/// How many of a stream are drawn on a way on which each has its own part of the line.
+fn few(course: &Course, key: Key, s: &Stream) -> usize {
+    let many = course.long / metres_to_one(s);
+    (many.floor() as usize + luck(key, "is one drawn at all").happens(many.fract()) as usize).min(most(course))
+}
+/// And how many parts there can be.
+fn most(course: &Course) -> usize { (course.long / SHORTEST_M).ceil().max(1.0) as usize }
+
+/// `dealt`: which parts of the line are theirs, and into how many it was cut for all who go there.
+#[allow(clippy::too_many_arguments)]
+fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind, s: &Stream, n: usize, dealt: Option<(&[usize], usize)>) {
     let link = &here.sight.ways.links[id];
     let key = link.key.and(n as u64);
     let half = around::half_way(here.sight, id).max(3.0);
@@ -179,19 +208,17 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let dust = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
     // Metres of way to one drawn vehicle, each way.
     let apart = s.a_day.map(|n| if n > 0.0 { 1000.0 * s.stands_for / n } else { f64::INFINITY });
-    let both = 1000.0 * s.stands_for / (s.a_day[0] + s.a_day[1]).max(1e-9);
 
-    if one_track || both > LONGEST_M / 2.0 {
+    if dealt.is_some() || metres_to_one(s) > LONGEST_M / 2.0 {
         // So few that each has its own part of the line.
-        let many = course.long / both;
-        let count = many.floor() as usize + luck(key, "is one drawn at all").happens(many.fract()) as usize;
-        let count = count.min((course.long / SHORTEST_M).ceil().max(1.0) as usize);
-        for i in 0..count {
+        let all: Vec<usize> = (0..few(course, key, s)).collect();
+        let (places, parts) = dealt.unwrap_or((&all, all.len()));
+        for (i, place) in places.iter().enumerate() {
             let own = luck(key, "one of them").nth(i as i64);
             if !seen_from_afar(own) { continue; }
-            let whole = course.long / count as f64;
+            let whole = course.long / parts as f64;
             let reach = whole.min(LONGEST_M);
-            let from = whole * i as f64 + (whole - reach) * own.why("which part").unit();
+            let from = whole * *place as f64 + (whole - reach) * own.why("which part").unit();
             if !b.mine(course.at(from).0) { continue; }
             let forth = s.a_day[1] <= 0.0 || own.why("more go one way").happens(s.a_day[0] / (s.a_day[0] + s.a_day[1]));
             let off = lane(course, kind, half, tracks, one_track, true, s.what);

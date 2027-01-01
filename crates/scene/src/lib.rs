@@ -266,7 +266,7 @@ pub struct Mover {
     pub pieces: Vec<u32>,
     pub line: Arc<Vec<[f32; 3]>>,
     pub metres_a_second: f32,
-    /// Where on the line it starts, 0 to 1, and whether it turns round at the end.
+    /// Where on the line it starts, 0 to 1, and whether it turns round at the end: then 1 to 2 is its way back.
     pub begins: f32,
     pub back: bool,
     /// How many times as large as from near by: a train seen from afar stands for several.
@@ -367,6 +367,8 @@ impl Stage {
 /// outline over the land as [`Layer::Borders`]. Empty for whatever lies nowhere, and for a
 /// tract, whose edge nobody is to see.
 pub fn outline(sight: &Sight, of: Thing) -> Vec<Ring> { pick::outline(sight, of) }
+/// The works that answers for a yard, if it is one of a works.
+pub fn works_of(sight: &Sight, yard: SiteId) -> Option<WorksId> { pick::works_of(sight, yard) }
 
 /// Shares of the view, 0 to 1, and events near enough to hear.
 #[derive(Clone, Debug, Default)]

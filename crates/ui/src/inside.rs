@@ -87,7 +87,7 @@ pub(crate) struct Kept {
 pub(crate) struct Glide { pub ends: [f32; 2], pub seen: u32 }
 
 /// The boxes of one place on the screen.
-struct Root { seed: u64, at: Rect, room: [Option<f32>; 2], laid: Laid }
+struct Root { seed: u64, at: Rect, named: Option<crate::ElId>, room: [Option<f32>; 2], laid: Laid }
 
 impl Memory {
     /// Moves a scroll on towards where it is rolling. True while it is still under way.
@@ -279,7 +279,7 @@ impl Inside {
         (sheet, Outcome { acts, over, again })
     }
 
-    /// Finds for each place the boxes it had in the last picture: those that stood on the
+    /// Finds for each place the boxes it had in the last picture: those of its name if it has one, and if not those that stood on the
     /// same spot, or else those that have slid along one side. A strip of news that comes in
     /// between must not make a stranger of everything after it.
     fn match_roots<Act>(&mut self, places: &[Place<Act>]) -> Vec<Option<Root>> {
@@ -287,11 +287,11 @@ impl Inside {
         let mut new: Vec<Option<Root>> = Vec::with_capacity(places.len());
         let mut take = |same: &dyn Fn(&Root) -> bool| old.iter_mut().find(|o| matches!(o, Some(r) if same(r))).and_then(Option::take);
         for p in places {
-            new.push(take(&|r: &Root| r.at.x == p.at.x && r.at.y == p.at.y));
+            new.push(take(&|r: &Root| r.named == p.named && (p.named.is_some() || r.at.x == p.at.x && r.at.y == p.at.y)));
         }
         for (p, n) in places.iter().zip(&mut new) {
-            if n.is_none() {
-                *n = take(&|r: &Root| (r.at.x == p.at.x || r.at.y == p.at.y) && r.at.w == p.at.w);
+            if n.is_none() && p.named.is_none() {
+                *n = take(&|r: &Root| r.named.is_none() && (r.at.x == p.at.x || r.at.y == p.at.y) && r.at.w == p.at.w);
             }
         }
         for gone in old.into_iter().flatten() {
@@ -300,7 +300,7 @@ impl Inside {
         for n in &mut new {
             if n.is_none() {
                 let laid = self.layouts.settle(None, Form::default(), 0, || Say::Nothing, Vec::new(), true);
-                *n = Some(Root { seed: mix(0x91ace, self.next_seed), at: rect(0.0, 0.0, 0.0, 0.0), room: [None, None], laid });
+                *n = Some(Root { seed: mix(0x91ace, self.next_seed), at: rect(0.0, 0.0, 0.0, 0.0), named: None, room: [None, None], laid });
                 self.next_seed += 1;
             }
         }
@@ -347,7 +347,7 @@ impl<Act: Clone> Show<'_, Act> {
             self.layouts.compute(&r.laid, room, self.pen.letters);
         }
         r.room = room;
-        r.at = place.at;
+        (r.at, r.named) = (place.at, place.named);
         self.pen.on_paper(place.at, 0);
         self.kids(std::slice::from_ref(&place.el), &r.laid, [place.at.x, place.at.y], r.seed);
         *root = Some(r);
@@ -369,5 +369,29 @@ impl<Act: Clone> Show<'_, Act> {
             [r.x + r.w + form.pad[2], r.y + r.h + form.pad[3]]
         });
         (laid, size)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{Button, Doing, El, LinkKind, Place, Ui, Words};
+    use draw::Rect;
+
+    /// A name over the land moves along both ways while the view glides, and hears the click all the same.
+    #[test]
+    fn a_click_finds_a_place_that_has_moved() {
+        let mut ui = Ui::new(Words::default());
+        let mut show = |ui: &mut Ui, x: f32, named| {
+            let el = El::Link { text: "a town".to_string(), kind: LinkKind::Term, act: 7, tip: None };
+            ui.show(vec![Place { at: Rect { x, y: x / 2.0, w: 120.0, h: 30.0 }, el, shown: 1.0, named }], 0.02, &mut |_| El::Nothing).1.acts
+        };
+        for (named, heard) in [(Some(1), vec![7]), (None, Vec::new())] {
+            show(&mut ui, 100.0, named);
+            ui.hear(&Doing::Move([112.0, 62.0]));
+            ui.hear(&Doing::Press(Button::Left));
+            show(&mut ui, 103.0, named);
+            ui.hear(&Doing::Release(Button::Left));
+            assert_eq!(show(&mut ui, 106.0, named), heard);
+        }
     }
 }

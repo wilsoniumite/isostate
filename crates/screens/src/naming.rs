@@ -165,7 +165,7 @@ impl<'a> Names<'a> {
     fn site(&self, id: SiteId) -> Option<String> {
         let sight = self.sight?;
         let site = sight.land.sites.get(id)?;
-        if let Some((w, _)) = sight.board.works.iter().find(|(_, w)| w.site == Some(id)) { return self.name(&Arg::Works(w)); }
+        if let Some(w) = scene::works_of(sight, id) { return self.name(&Arg::Works(w)); }
         let key = match site.what {
             // The church of a village is not the town's.
             SiteUse::Public(b) if let Some(v) = self.village_at(site.gate) => return Some(self.say(Said::new("name.public").with(Arg::Build(b)).with(Arg::Village(v)))),

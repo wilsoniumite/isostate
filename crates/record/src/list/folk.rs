@@ -161,12 +161,12 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::new("living_coin", Unit::Pounds, Livings, Scale::Ratio, Last, Add, |s, put| kinds(s, put, |g| (g.coin.to_f64(), 0.0))).nought(),
     // What each kind of living pays in taxes and gets back as relief and pensions, over the
-    // whole region: the board does not say it by town.
+    // whole region: the board does not say it by town. What kin and neighbours give one another is relief as well, and no affair of the state.
     Measure::passes("living_pays", Unit::Pounds, Livings, Scale::Ratio, Mean, Add, |s, put| {
         public(s, put, |l| matches!(l.to, Who::State | Who::Councils) && l.why == Why::Tax, |l| l.from);
     }),
     Measure::passes("living_gets", Unit::Pounds, Livings, Scale::Ratio, Mean, Add, |s, put| {
-        public(s, put, |l| matches!(l.why, Why::Relief | Why::Dividend | Why::Pension), |l| l.to);
+        public(s, put, |l| matches!(l.from, Who::State | Who::Councils) && matches!(l.why, Why::Relief | Why::Dividend | Why::Pension), |l| l.to);
     }),
 ];
 

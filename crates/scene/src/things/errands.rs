@@ -123,9 +123,9 @@ fn file(b: &mut Bench, here: &Here, gate: Spot, many: usize, state: PersonState,
         let own = own.nth(i as i64);
         let state = if state == PersonState::Walking && own.why("carries something").happens(0.2) { PersonState::Carrying } else { state };
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress, state }, turn: turn_of(own) });
-        // They go there and back, so a place on the way is half a place on the round.
+        // They go there and back, so whoever has not set out yet is on the last of his way home.
         let begins = begins - (i as f64 * apart + own.why("a little behind").between(-1.0, 1.0)) / whole;
-        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(1.0) as f32, back: true, larger: 1.0, home: Vec::new(), dust: 0.0, of });
+        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(2.0) as f32, back: true, larger: 1.0, home: Vec::new(), dust: 0.0, of });
     }
 }
 

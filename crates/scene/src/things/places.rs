@@ -178,7 +178,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     for id in sight.land.sites_in(around, sight.day) {
         let s = &sight.land.sites[id];
         if !matches!(s.what, SiteUse::Way(_)) { k = k.and(s.key.0).and(s.edge.twice_area() as u64); }
-        k = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).fold(k, |k, p| k.and(p.2.to_bits() as u64));
+        k = here.ix.parts_on(&sight.board, id).fold(k, |k, p| k.and(p.2.to_bits() as u64));
     }
     for id in sight.ways.links_in(around, sight.day) {
         if sight.ways.is_natural(id) { continue; }

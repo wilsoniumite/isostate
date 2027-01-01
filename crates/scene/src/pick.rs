@@ -13,7 +13,7 @@ use crate::{Eye, LARGER, Stage, WIDER};
 use aim::Aim;
 use base::geo::Bounds;
 use base::*;
-use board::{ProjectWhat, Thing, WorksState};
+use board::{ProjectState, ProjectWhat, Thing, WorksState};
 use facts::Medium;
 use glam::{DVec3, dvec3};
 use kit::Detail;
@@ -149,6 +149,17 @@ fn size_of(stage: &Stage, piece: u32) -> Option<[f32; 3]> {
     Some(size)
 }
 
+/// Which works answers for a yard: whose own it is, also when it has closed, and whoever had to build there because round its first there was no room.
+pub(crate) fn works_of(sight: &Sight, yard: SiteId) -> Option<WorksId> {
+    let board = &sight.board;
+    let works = board.works.iter().filter(|(_, w)| w.site == Some(yard)).min_by_key(|(id, w)| (w.state == WorksState::Gone, std::cmp::Reverse(*id)));
+    works.map(|w| w.0).or_else(|| {
+        let Party::Works(w) = sight.land.sites.get(yard)?.holder else { return None };
+        let built = board.projects.rows().iter().any(|p| p.site == Some(yard) && p.state == ProjectState::Finished);
+        board.works.get(w).filter(|w| built && w.state != WorksState::Gone).map(|_| w)
+    })
+}
+
 /// What a spot of ground belongs to. `reach` is how near the pointer has to come, in metres.
 pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
     let (land, board, day) = (&sight.land, &sight.board, sight.day);
@@ -170,11 +181,7 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
         let mut sites = land.sites_in(&close, day);
         sites.retain(|id| !matches!(land.sites[*id].what, SiteUse::Way(_)));
         let holds = |id: &&SiteId| land.sites[**id].edge.holds(at);
-        if let Some(id) = sites.iter().find(holds).or_else(|| sites.iter().find(|_| reach > 8.0)) {
-            // A works answers for its own yard, and one that has closed does too.
-            let works = board.works.iter().filter(|(_, w)| w.site == Some(*id)).min_by_key(|(id, w)| (w.state == WorksState::Gone, std::cmp::Reverse(*id)));
-            return Some(works.map_or(Thing::Site(*id), |(w, _)| Thing::Works(w)));
-        }
+        if let Some(id) = sites.iter().find(holds).or_else(|| sites.iter().find(|_| reach > 8.0)) { return Some(works_of(sight, *id).map_or(Thing::Site(*id), Thing::Works)); }
         let streets = land.streets_in(&Bounds::of(&[at]).grown(8.0 + reach), day);
         let street = streets.into_iter().filter_map(|s| land.streets[s].line.nearest(at).map(|n| (n.2, s))).filter(|s| s.0 < 7.0 + reach).min_by(|a, b| a.0.total_cmp(&b.0));
         if let Some((_, s)) = street { return Some(Thing::Street(s)); }

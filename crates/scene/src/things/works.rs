@@ -60,6 +60,11 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
     let sight = here.sight;
     let all = &sight.facts;
     let mut out = Vec::new();
+    let part = |wid: WorksId, w: &'a WorksLine, (build, year, size): (BuildId, i16, f32)| {
+        let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(build))).collect();
+        Wing { build, size: size as f64, year: year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(wid) }
+    };
+    if let Some((wid, p)) = here.ix.beside.get(&id) { out.push(part(*wid, &sight.board.works[*wid], *p)); }
     for wid in here.ix.works_on.get(&id).into_iter().flatten() {
         let w = &sight.board.works[*wid];
         // What was put into old walls is not seen from outside, but for the light in the windows.
@@ -69,10 +74,7 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
             }
             continue;
         }
-        for (build, year, size) in &w.parts {
-            let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(*build))).collect();
-            out.push(Wing { build: *build, size: *size as f64, year: *year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(*wid) });
-        }
+        out.extend(here.ix.at_first(&sight.board, *wid).map(|p| part(*wid, w, *p)));
     }
     for pid in here.ix.rising_on.get(&id).into_iter().flatten() {
         let p = &sight.board.projects[*pid];
@@ -206,9 +208,10 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     let Some(mut yard) = Yard::of(site, 1.4) else { return };
     let whole = yard.span();
     let old_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
-    let hands: f32 = wings.iter().filter_map(|w| w.works).map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
+    // Hands, heaps and carts are at the first gate of a works, and on a yard that it has elsewhere stands only its plant.
     let lines: Vec<&WorksLine> = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).collect();
-    let runs = lines.iter().any(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
+    let hands: f32 = lines.iter().map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
+    let runs = lines.iter().copied().chain(wings.iter().filter_map(|w| w.works)).any(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
 
     // Carts come in at the gate and turn before the first building.
     let (long, deep) = (whole.wide(), whole.deep());
@@ -218,7 +221,7 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     let mut m = Making { b, here, site, yard, whole, stood: Vec::new(), old_wall };
 
     let rail = lines.iter().any(|w| w.makes.iter().any(|o| o.sent == SentBy::Rail)) || m.has_rails();
-    if rail { m.siding(&lines, runs); }
+    if rail { m.siding(&lines, id, runs); }
     if hands > 25.0 { m.office(hands as f64, &wings, id); }
 
     let weigh = |w: &Wing| { let b = &all.builds[w.build]; (b.floor_m2 + b.yard_m2).max(1.0) * w.size };
@@ -612,14 +615,14 @@ impl Making<'_, '_, '_> {
     // ------------------------------------------------------------ the yard
 
     /// A track in from the gate along the wall, with wagons on it and a stop at its end.
-    fn siding(&mut self, lines: &[&WorksLine], runs: bool) {
+    fn siding(&mut self, lines: &[&WorksLine], id: SiteId, runs: bool) {
         const TRACK_M: f64 = 8.5;
         let long = (self.whole.u1 - 4.0).min(150.0).max(self.whole.wide() * 0.3).min(self.whole.wide() * 0.8);
         let Some((o, turned)) = self.yard.take_either(long, TRACK_M, [self.whole.u1 - long / 2.0, self.whole.v0 + TRACK_M / 2.0 + 2.0], 0.3) else { return };
         self.b.taken.push((self.yard.frame.ring(o), GroundInk::Ballast));
         if self.b.detail == Detail::Far { return; }
         let year = self.year();
-        let of = lines.first().and_then(|w| w.site).map_or(Thing::Region, Thing::Site);
+        let of = Thing::Site(id);
         let load = lines.first().and_then(|w| w.makes.first()).and_then(|m| self.here.sight.facts.recipes.get(m.recipe)).map_or(Load::Empty, |r| inks::load(&self.here.sight.facts, r.main(), year));
         let wagon = |load| PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Truck, decade: decade(year - 8), load });
         let each = takes(self.b, &wagon(load))[1] + 1.5;
@@ -771,14 +774,14 @@ impl Making<'_, '_, '_> {
             // The great crane for steel boxes belongs to a port and to no works.
             self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
-        // The boat lies along the bank, in water and nowhere else.
+        // The boat lies along the bank, in water and nowhere else, her sails furled as they are drawn in the second half of the turns.
         for m in 1..14 {
             let at = edge.step(out, 5.0 * m as f64);
             let along = out + QUARTER;
             let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
             if wet(at) && wet(at.step(along, 20.0)) && wet(at.step(along, -20.0)) && wet(at.step(out, 4.0)) {
                 let level = afloat(self.b, at).unwrap_or(0.0);
-                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).level(level).put(self.b);
+                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
                 return;
             }
         }

@@ -85,7 +85,7 @@ fn shown(c: &Ctx, all: &Chosen) -> Vec<Shown> {
         let of = |line: &dyn Fn(Figure) -> Option<std::sync::Arc<Points>>| -> Option<Points> {
             let points = line(figure)?;
             let points = match by { Some((_, f)) => shelf::divided(&points, &*line(f)?), None => (*points).clone() };
-            Some(shelf::turned(&if all.over_a_year { shelf::over_a_year(&points) } else { points }, all.how))
+            Some(shelf::turned(&if all.over_a_year { shelf::over_a_year(&points, 12) } else { points }, all.how))
         };
         let name = match by { Some((d, _)) => c.say(&Said::new("figures.beside").with(Arg::Name(name_of(c, *s))).with(Arg::Name(name_of(c, d)))), None => name_of(c, *s) };
         let unit = match (all.how, by) {

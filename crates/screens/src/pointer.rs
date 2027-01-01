@@ -44,6 +44,9 @@ impl Mouse {
     pub fn pulled(&self) -> bool { self.dragged }
 }
 
+/// The boxes in which Enter means more than that the word is finished ([`State::enter`]).
+pub(crate) const ENTERED: [&str; 6] = ["surprise.number", "note", "tool.text", "tool.amount", "tool.find", "find"];
+
 const TREMBLES: f32 = 4.0;
 const TWICE_S: f64 = 0.35;
 
@@ -68,7 +71,7 @@ impl State {
             }
         }
         self.over = over;
-        if std::mem::take(&mut self.entered) { self.enter(); any = true; }
+        if let Some(name) = self.entered.take() { self.enter(name); any = true; }
         // Moved by the keys, the timeline is never let go of; then a year counts as clicked.
         if !self.mouse.on_timeline && self.run.as_ref().is_some_and(|r| r.pulled.is_some()) { self.let_go_of_timeline(); }
         any
@@ -340,10 +343,7 @@ impl State {
     // ---------------------------------------------------------------- keys
 
     fn key(&mut self, key: KeyName, down: bool, shift: bool, ctrl: bool) {
-        if !down {
-            if let Some(what) = keys::does(&self.settings.keys, &key, false, false).map(str::to_string) { self.down.lift(&what); }
-            return;
-        }
+        if !down { self.down.lift(&key); return; }
         // The page of settings waits for a key to give to something.
         if let Some(what) = self.key_for.take() {
             if key != KeyName::Escape {
@@ -364,28 +364,21 @@ impl State {
         }
         if key == KeyName::Escape { self.act(Act::Close); return; }
         let Some(what) = keys::does(&self.settings.keys, &key, shift, ctrl).map(str::to_string) else { return };
-        if self.down.press(&what) { return; }
+        if self.down.press(&what, key) { return; }
         self.pressed(&what);
     }
 
     /// Enter closes what was typed, by what it was typed into.
-    fn enter(&mut self) {
-        if self.at != Where::Game {
-            if self.at == Where::Start
-                && let Some(n) = pages::surprise::number_of(self.typed("surprise.number"))
-            {
-                self.act(Act::Put("surprise.go".to_string(), n.to_string()));
+    fn enter(&mut self, name: &str) {
+        match (self.at, name) {
+            (Where::Start, "surprise.number") => if let Some(n) = pages::surprise::number_of(self.typed(name)) { self.act(Act::Put("surprise.go".to_string(), n.to_string())); },
+            (Where::Game, "note") => self.act(Act::KeepNote),
+            (Where::Game, "tool.text" | "tool.amount" | "tool.find") => self.act(Act::DoTool),
+            (Where::Game, "find") => {
+                let first = self.game_ctx().and_then(|c| pages::find::first(&c));
+                if let Some(act) = first { self.act(act); }
             }
-            return;
-        }
-        let Some(run) = &self.run else { return };
-        if run.writing.is_some() {
-            self.act(Act::KeepNote);
-        } else if run.tool.is_some() {
-            self.act(Act::DoTool);
-        } else if !self.typed("find").is_empty() {
-            let first = self.game_ctx().and_then(|c| pages::find::first(&c));
-            if let Some(act) = first { self.act(act); }
+            _ => {}
         }
     }
 
@@ -586,5 +579,5 @@ fn moving_at(run: &Running, spot: Spot, seconds: f32) -> Option<Follow> {
 fn meant(sight: &record::Sight, thing: Thing) -> Thing {
     let Thing::Site(id) = thing else { return thing };
     if let Some(land::SiteUse::Way(l)) = sight.land.sites.get(id).map(|s| s.what) { return Thing::Link(l); }
-    sight.board.works.iter().find(|(_, w)| w.site == Some(id)).map_or(thing, |(w, _)| Thing::Works(w))
+    scene::works_of(sight, id).map_or(thing, Thing::Works)
 }

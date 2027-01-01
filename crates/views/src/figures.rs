@@ -96,22 +96,12 @@ pub fn of_good(sight: &Sight, good: GoodId) -> Vec<Series> {
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Turned { AsItIs, /** Beside a year before: 0.03 is three in a hundred more. */ Change, /** 100 in the mean of a year. */ From(i32) }
 
-/// Does a point stand for a whole year? Those of the years come before those of the months.
-fn is_year(points: &Points, i: usize) -> bool {
-    let day = |i: usize| points.get(i).map(|p| p.0);
-    match i.checked_sub(1).and_then(day) {
-        Some(before) => points[i].0 - before > 300,
-        // The first of all: by the one after it.
-        None => points[i].0.is_year_end() && day(1).is_none_or(|next| next - points[i].0 > 300 || points[i].0.month_count() + 1 == next.month_count()),
-    }
-}
-
-/// What a line said a year before one of its points: in the same month, or in the whole year where only that is left.
+/// What a line said a year before one of its points. Nothing for the last one of a line told by its years while that year is not over: it stands for
+/// twelve months, and those before them are in no point.
 fn a_year_before(points: &Points, i: usize) -> Option<f32> {
     let then = points[i].0 - calendar::DAYS_IN_YEAR;
     let k = points.partition_point(|p| p.0 < then - 16);
-    let p = points.get(k).filter(|_| k < i)?;
-    (p.0 <= then + 16 || is_year(points, k) && p.0.year() == then.year()).then_some(p.1)?
+    points.get(k).filter(|p| k < i && p.0 <= then + 16)?.1
 }
 
 pub fn turned(points: &Points, how: Turned) -> Points {
@@ -126,21 +116,15 @@ pub fn turned(points: &Points, how: Turned) -> Points {
     }
 }
 
-/// The mean of the last twelve months at every month: a line without its seasons. In the first year of which there are months, the year before
-/// stands for those that are lacking.
-pub fn over_a_year(points: &Points) -> Points {
+/// The mean of the last twelve months at every month for which `least` of them are there: a line without its seasons. A line is told by its months or
+/// by its years from end to end (`Record::drawn`), and one told by its years consists of such means already, its last point too.
+pub fn over_a_year(points: &Points, least: usize) -> Points {
+    if points.get(1).is_some_and(|p| p.0 - points[0].0 > 45) { return points.clone(); }
     (0..points.len()).map(|i| {
         let (day, now) = points[i];
-        if now.is_none() || is_year(points, i) { return (day, now); }
         let from = points.partition_point(|p| p.0 <= day - calendar::DAYS_IN_YEAR + 3);
-        let (mut sum, mut many, mut year) = (0.0f64, 0, None);
-        for k in from.min(i)..=i {
-            if is_year(points, k) { year = points[k].1; } else if let Some(v) = points[k].1 { sum += v as f64; many += 1; }
-        }
-        // A year stands at its last day, so for some months only the one before it is in reach.
-        let year = year.or_else(|| from.checked_sub(1).filter(|k| is_year(points, *k)).and_then(|k| points[k].1));
-        let lacking = (12 - many.min(12)) as f64;
-        (day, match year { Some(y) => Some(((sum + y as f64 * lacking) / (many as f64 + lacking)) as f32), None if lacking == 0.0 => Some((sum / many as f64) as f32), None => None })
+        let of: Vec<f64> = points[from..=i].iter().filter_map(|p| p.1).map(f64::from).collect();
+        (day, now.filter(|_| of.len() >= least).map(|_| (of.iter().sum::<f64>() / of.len() as f64) as f32))
     }).collect()
 }
 
@@ -213,4 +197,35 @@ pub fn sheet(names: &[String], lines: &[Points]) -> String {
         out.push('\n');
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn year_end(y: i32) -> Day { Day::of(y + 1, Month(0), 1) - 1 }
+
+    /// A line told by its years ends with the mean of the last twelve months, in whatever month that is.
+    #[test]
+    fn a_line_of_years_is_over_a_year_already() {
+        for months in 1..12 {
+            let mut line: Points = (1800..1850).map(|y| (year_end(y), Some(y as f32))).collect();
+            line.push((Day::of(1850, Month(months), 1) - 1, Some(5000.0)));
+            assert_eq!(over_a_year(&line, 12), line);
+            let (_, last, on_a_year) = last(&line, Day::of(1851, Month(0), 1)).unwrap();
+            assert_eq!((last, on_a_year), (5000.0, None));
+        }
+    }
+
+    #[test]
+    fn months_become_the_mean_of_twelve() {
+        let first = Day::of(1750, Month(0), 1).month_count();
+        let month = |n: i32| Day::of_month_count(first + n + 1) - 1;
+        // A harvest every August.
+        let line: Points = (0..36).map(|n| (month(n), Some(if n % 12 == 7 { 120.0 } else { 0.0 }))).collect();
+        let of = |least: usize| over_a_year(&line, least).into_iter().map(|p| p.1).collect::<Vec<_>>();
+        assert_eq!(of(12), [vec![None; 11], vec![Some(10.0); 25]].concat());
+        // Or in the first year of as many as there are.
+        assert_eq!(of(1)[6..8], [Some(0.0), Some(15.0)]);
+    }
 }

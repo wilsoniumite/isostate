@@ -26,9 +26,11 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         if near.yards.iter().any(|y| y.1.overlaps(&site.edge)) || !near.is_free(here.sight, site.edge.middle(), site.gate.toward(site.edge.middle(), 0.4), &all_of) { continue; }
         let age = (here.year - gone.year()).max(0) as f64;
         match site.what {
+            // What the villages dug was filled with rubbish before the fence went. The ground was no works'.
+            SiteUse::Pit if !matches!(site.holder, Party::Works(_) | Party::Project(_)) => floor_in_the_grass(b, *id, site, age, false),
             SiteUse::Pit => flooded(b, site),
             SiteUse::Mine | SiteUse::Tip => shaft(b, *id, site, age),
-            _ => floor_in_the_grass(b, *id, site, age),
+            _ => floor_in_the_grass(b, *id, site, age, true),
         }
     }
 }
@@ -126,14 +128,14 @@ fn shaft(b: &mut Bench, id: SiteId, site: &Site, age: f64) {
     }
 }
 
-/// Where a works stood: its floor, going green from the edges.
-fn floor_in_the_grass(b: &mut Bench, id: SiteId, site: &Site, age: f64) {
+/// Where a works stood: its floor, going green from the edges, and for some years what is left of its `walls`.
+fn floor_in_the_grass(b: &mut Bench, id: SiteId, site: &Site, age: f64, walls: bool) {
     if age > given::TIP_GREEN.value { return; }
     let middle = site.edge.middle();
     let share = 0.75 * (1.0 - age / given::TIP_GREEN.value / 1.4);
     let ring = Ring(site.edge.0.iter().map(|s| middle.toward(*s, share)).collect());
     b.taken.push((ring, GroundInk::Scree));
-    if b.detail == Detail::Far { return; }
+    if b.detail == Detail::Far || !walls { return; }
     let own = luck(site.key, "what is left of the walls");
     let wide = (site.edge.area_m2().sqrt() * share * 0.4 / LARGE).clamp(4.0, 14.0);
     if age < 12.0 { Item::new(PieceWhat::Ruin { wide: dm(wide, 1.0), deep: dm(wide * 0.6, 1.0), tall: 25 }, middle, toward(site.edge.0[0], site.edge.0[1 % site.edge.0.len()]), Thing::Site(id)).turn(turn_of(own)).put(b); }

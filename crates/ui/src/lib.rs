@@ -194,7 +194,9 @@ pub struct Ui { pub(crate) inside: Box<inside::Inside> }
 /// as anything in it does: a [`El::Fill`] in a column. A place without a height reaches down
 /// to the foot of the window.
 /// `shown` is 1 for whatever is there, and less for what comes or goes by degrees.
-pub struct Place<Act> { pub at: draw::Rect, pub el: El<Act>, pub shown: f32 }
+/// From one picture to the next a place is known by where it stands. One that moves with the land needs a name by which it is
+/// known wherever it has gone, or a click on it is lost.
+pub struct Place<Act> { pub at: draw::Rect, pub el: El<Act>, pub shown: f32, pub named: Option<ElId> }
 
 pub struct Outcome<Act> {
     pub acts: Vec<Act>,
@@ -248,6 +250,8 @@ impl Ui {
     pub fn takes(&self, doing: &Doing) -> bool { self.inside.takes(doing) }
     /// Is somebody typing in a box?
     pub fn typing(&self) -> bool { self.inside.hand.typing.is_some() }
+    /// Is somebody typing in this one?
+    pub fn typing_in(&self, id: ElId) -> bool { self.inside.hand.typing.as_ref().is_some_and(|t| t.id == make::named(id)) }
     /// Is the pointer on something of the toolkit's? The same as in the last [`Outcome`], but
     /// known as soon as the mouse has moved.
     pub fn over(&self) -> bool { self.inside.over() }

@@ -245,11 +245,14 @@ pub(crate) fn power_word(p: Power) -> &'static str {
 }
 
 /// The months of the year in which a works does nearly all it does, the first and the last, if it was so in each of the last years. None for whatever
-/// goes on all the year, and for what has not stood for two years.
+/// goes on all the year, for what has not stood for two years, and for years of which the months are gone.
 fn season(line: &[(Day, Option<f32>)], today: Day) -> Option<(usize, usize)> {
     /// Months that are looked back upon.
     const BACK: usize = 36;
-    let mut last: Vec<(usize, f32)> = line.iter().rev().filter(|p| p.0 <= today).take(BACK).map_while(|p| Some((p.0.date().month.0 as usize % 12, p.1?))).collect();
+    let upto = line.partition_point(|p| p.0 <= today);
+    // A year that is told as one point stands at its last day, and is no December.
+    let months = line[..upto].windows(2).rev().take_while(|p| p[1].0 - p[0].0 < 45).map(|p| p[1]);
+    let mut last: Vec<(usize, f32)> = months.take(BACK).map_while(|p| Some((p.0.date().month.0 as usize % 12, p.1?))).collect();
     last.truncate(last.len() / 12 * 12);
     if last.len() < 24 { return None; }
     let years = (last.len() / 12) as f32;
@@ -284,6 +287,16 @@ mod tests {
         assert_eq!(season(&year_by_year(|_, _| 0.4), today), None);
         // Idle for a while once is no season.
         assert_eq!(season(&year_by_year(|y, m| if y == 2 && m < 5 { 0.9 } else { 0.1 }), today), None);
+    }
+
+    #[test]
+    fn years_without_months_have_no_season() {
+        let years = |of: std::ops::Range<i32>| of.map(|y| (Day::of(y, Month(11), 31), Some(0.6)));
+        assert_eq!(season(&years(1700..1750).collect::<Vec<_>>(), Day::of(1740, Month(0), 1)), None);
+        // Nor have those before the months that are kept.
+        let all: Vec<_> = years(1700..1750).chain(year_by_year(|_, m| if m < 3 { 0.6 } else { 0.0 })).collect();
+        assert_eq!(season(&all, Day::of(1751, Month(6), 1)), None);
+        assert_eq!(season(&all, Day::of(1754, Month(0), 1)), Some((0, 2)));
     }
 }
 

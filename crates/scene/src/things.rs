@@ -295,13 +295,24 @@ fn sites(here: &Here, bounds: &Bounds, n: &mut Number) {
         if let Some(t) = s.town { a_face(here, t, n); }
         for p in here.ix.rising_on.get(&id).into_iter().flatten() { project(here, *p, n); }
         if let Some(b) = here.ix.built_on.get(&id) { n.add(b.2); }
+        if let Some(c) = (s.what == SiteUse::Pit).then(|| sight.board.commons.iter().find(|c| c.site == Some(id))).flatten() {
+            n.steps(c.hole_m3 as f64);
+            n.steps(c.tip_m3 as f64);
+        }
+        for (build, year, size) in here.ix.parts_on(&sight.board, id) {
+            n.put(build.0 as u64 | (size.to_bits() as u64) << 32);
+            n.add(*year as i32);
+        }
+        let stands = |w: &board::WorksLine| w.state as u64 | (works::state_of(w, here.year) as u64) << 8 | (w.power as u64) << 16;
+        if let Some((w, _)) = here.ix.beside.get(&id) {
+            let w = &sight.board.works[*w];
+            n.put(stands(w));
+            n.share(w.busy);
+            n.steps(w.depth_m as f64);
+        }
         for w in here.ix.works_on.get(&id).into_iter().flatten() {
             let w = &sight.board.works[*w];
-            n.put(w.state as u64 | (works::state_of(w, here.year) as u64) << 8 | (w.power as u64) << 16);
-            for (build, year, size) in &w.parts {
-                n.put(build.0 as u64 | (size.to_bits() as u64) << 32);
-                n.add(*year as i32);
-            }
+            n.put(stands(w));
             for m in &w.makes {
                 n.put(m.recipe.0 as u64 | (m.sent as u64) << 32);
                 n.steps(m.a_month.to_f64().0);

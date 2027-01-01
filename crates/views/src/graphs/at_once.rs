@@ -185,7 +185,8 @@ pub(super) fn spread(ask: &Asking) -> Plotted {
     out
 }
 
-/// Each value with how many it stands for: people for incomes, one for a works or a town.
+/// Each value with how many it stands for: people for incomes, one for a town, and for the small shops of a kind, which are counted
+/// together, as many as they are, each with its share of the hands. Where anybody works there is one pair of hands, however little there is for it to do.
 fn weighed(ask: &Asking, key: &str) -> Vec<(f32, f32)> {
     let sight = ask.sight;
     let of = ask.ware().map_or(At::Region, |w| At::TownWare(record::WHOLE, w));
@@ -200,7 +201,10 @@ fn weighed(ask: &Asking, key: &str) -> Vec<(f32, f32)> {
     ask.everywhere(key, of, ask.to)
         .into_iter()
         .filter(|(at, v)| *v > 0.0 && (town.is_none() || here(*at) == town) && matches!(at, At::Group(_) | At::Works(_) | At::TownWare(..)))
-        .map(|(at, v)| (v, if weights.is_empty() { 1.0 } else { weights.get(&at).copied().unwrap_or(0.0) }))
+        .map(|(at, v)| match at {
+            At::Works(w) => { let many = sight.board.works.get(w).map_or(1, |l| l.how_many.max(1)) as f32; ((v / many).max(1.0), many) }
+            _ => (v, if weights.is_empty() { 1.0 } else { weights.get(&at).copied().unwrap_or(0.0) }),
+        })
         .collect()
 }
 

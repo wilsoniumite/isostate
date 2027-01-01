@@ -39,7 +39,8 @@ fn way_of(here: &Here, build: BuildId, good: Option<GoodId>, what: SiteUse) -> W
     }
 }
 
-struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<Rise>, of: Thing, runs: bool, hole_m3: f64, thrown_m3: f64 }
+/// `sends`: what it has in store lies here and goes out by this gate.
+struct Mine<'a> { works: Option<&'a WorksLine>, way: Way, size: f64, year: i32, state: State, good: Option<GoodId>, rising: Option<Rise>, of: Thing, sends: Option<SiteId>, runs: bool, hole_m3: f64, thrown_m3: f64 }
 
 fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let sight = here.sight;
@@ -47,44 +48,57 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     if let Some(wid) = here.ix.works_on.get(&id).and_then(|w| w.first()) {
         let w = &sight.board.works[*wid];
         let first = w.makes.first().and_then(|m| all.recipes.get(m.recipe));
-        let build = w.plant.or(first.and_then(|r| r.plant))?;
+        // The plant that most comes from may stand on a second yard elsewhere.
+        let here_alone = here.ix.largest_at_first(*wid);
+        let build = here_alone.map(|p| p.0).or(w.plant).or(first.and_then(|r| r.plant))?;
         return Some(Mine {
             works: Some(w),
             way: way_of(here, build, first.map(|r| r.main()), site.what),
-            size: w.size.max(0.05) as f64,
-            year: w.parts.last().map_or(site.since.year(), |p| p.1 as i32),
+            size: here_alone.map_or(w.size, |p| p.2).max(0.05) as f64,
+            year: here_alone.or(w.parts.last()).map_or(site.since.year(), |p| p.1 as i32),
             state: works::state_of(w, here.year),
             good: first.map(|r| r.main()),
             rising: None,
             of: Thing::Works(*wid),
+            sends: Some(id),
             runs: matches!(w.state, WorksState::Running | WorksState::Slack),
             hole_m3: seen::steps(w.hole_m3 as f64),
             thrown_m3: seen::steps(w.tip_m3 as f64),
         });
     }
+    // A second yard elsewhere. What it dug and threw out is not told by yard, and lies at the first.
+    if let Some((wid, (build, year, size))) = here.ix.beside.get(&id) {
+        let w = &sight.board.works[*wid];
+        let good = w.makes.iter().filter_map(|m| all.recipes.get(m.recipe)).find(|r| r.plant == Some(*build)).map(|r| r.main());
+        let runs = matches!(w.state, WorksState::Running | WorksState::Slack);
+        return Some(Mine { works: Some(w), way: way_of(here, *build, good, site.what), size: size.max(0.05) as f64, year: *year as i32, state: works::state_of(w, here.year), good, rising: None, of: Thing::Works(*wid), sends: None, runs, hole_m3: 0.0, thrown_m3: 0.0 });
+    }
     let Some(pid) = here.ix.rising_on.get(&id).and_then(|p| p.first()) else { return common_of(here, id, site) };
     let p = &sight.board.projects[*pid];
     let ProjectWhat::Plant { build, size, recipes, .. } = &p.what else { return None };
     let good = recipes.first().and_then(|r| all.recipes.get(*r)).map(|r| r.main());
-    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
+    Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), sends: None, runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
 }
 
-/// Pits where the villages round about dig for themselves.
+/// Pits where the villages round about dig for themselves, or dug once: those that they have left are on no page, and the holes are there until
+/// they are filled, as many as the fence has room for. So it is where a works has given up one of its pits and kept the ground.
 fn common_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
-    let c = here.sight.board.commons.iter().find(|c| c.site == Some(id))?;
-    let ore = here.sight.land.beds.get(c.bed)?.bed.ore;
+    let dug = here.sight.board.commons.iter().find(|c| c.site == Some(id));
+    if dug.is_none() && site.what != SiteUse::Pit { return None; }
+    let ore = dug.and_then(|c| here.sight.land.beds.get(c.bed)).map(|l| l.bed.ore);
     Some(Mine {
         works: None,
         way: Way::Diggings,
         size: 0.5,
         year: site.since.year(),
         state: State::InUse,
-        good: here.sight.facts.ores.get(ore).map(|o| o.good),
+        good: ore.and_then(|o| here.sight.facts.ores.get(o)).map(|o| o.good),
         rising: None,
         of: Thing::Site(id),
-        runs: true,
-        hole_m3: seen::steps(c.hole_m3 as f64),
-        thrown_m3: seen::steps(c.tip_m3 as f64),
+        sends: None,
+        runs: dug.is_some(),
+        hole_m3: dug.map_or(site.edge.area_m2() * ONE_PIT_DEEP_M, |c| seen::steps(c.hole_m3 as f64)),
+        thrown_m3: dug.map_or(0.0, |c| seen::steps(c.tip_m3 as f64)),
     })
 }
 
@@ -203,7 +217,7 @@ fn above_ground(b: &mut Bench, here: &Here, id: SiteId, site: &Site, m: &Mine) {
         _ => { place(&mut yard, b, PlantWhat::Workshop, [6.0, 4.5, 3.5], [whole.u1 * 0.4, whole.v0 + 12.0], brick); }
     }
     if m.way == Way::Shaft { tubs(b, &mut yard, m, year, last, level); tips(b, here, &mut yard, site, m); }
-    out_of_the_gate(b, here, id, site, &mut yard, m);
+    out_of_the_gate(b, here, site, &mut yard, m);
     if m.runs && b.detail == Detail::Near { people::about(b, frame.spot(0.0, 6.0), 1.5, 4.5, 4, PersonState::Carrying, site.key, Some(level), Thing::Site(id)); }
 }
 
@@ -275,9 +289,9 @@ fn tips(b: &mut Bench, here: &Here, yard: &mut Yard, site: &Site, m: &Mine) {
 }
 
 /// Ore on its way: a heap, and the wagons, carts or lorries it leaves on.
-fn out_of_the_gate(b: &mut Bench, here: &Here, id: SiteId, site: &Site, yard: &mut Yard, m: &Mine) {
+fn out_of_the_gate(b: &mut Bench, here: &Here, site: &Site, yard: &mut Yard, m: &Mine) {
     if b.detail == Detail::Far { return; }
-    let Some(w) = m.works else { return };
+    let Some((w, id)) = m.works.zip(m.sends) else { return };
     let all = &here.sight.facts;
     let year = here.year;
     let whole = yard.span();
@@ -334,6 +348,7 @@ fn out_of_the_gate(b: &mut Bench, here: &Here, id: SiteId, site: &Site, yard: &m
 /// Cubic metres that one of the small pits holds as it is drawn: some ten metres across at the
 /// top and half of that at the foot, three deep.
 const ONE_PIT_M3: f64 = 140.0;
+const ONE_PIT_DEEP_M: f64 = 3.0;
 
 /// Small pits and heaps of a few hands each, here and there over a vein: as many as the hole is
 /// large that was dug there, old ones and new.
@@ -350,15 +365,18 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     for i in 0..many {
         let own = luck(site.key, "a small pit").nth(i as i64);
         let near = [own.why("along").between(whole.u0, whole.u1), own.why("in").between(whole.v0, whole.v1)];
-        let wide = own.why("how wide").between(7.0, 13.0);
+        let mut wide = own.why("how wide").between(7.0, 13.0);
+        // Behind a narrow fence there is one at least, as wide as there is room for.
+        while i == 0 && wide > 3.0 && yard.find(wide, wide, near, 0.8).is_none() { wide *= 0.85; }
         let Some(o) = yard.take(wide, wide, near, 0.8) else { continue };
         let [u, v] = o.middle();
         let at = yard.frame.spot(u, v);
         let ring = |r: f64| -> Vec<Spot> { (0..7).map(|k| at.step(maths::TAU * k as f64 / 7.0, r * own.why("its edge").nth(k).between(0.8, 1.0))).collect() };
         let (outer, inner) = (ring(wide / 2.0), ring(wide / 4.0));
         if touches(b, &outer) {
-            between(b, &outer, level, &inner, level - 3.0, GroundInk::Mud, tract);
-            floor(b, &Ring(inner), level - 3.0, GroundInk::Mud, tract);
+            let foot = level - ONE_PIT_DEEP_M as f32;
+            between(b, &outer, level, &inner, foot, GroundInk::Mud, tract);
+            floor(b, &Ring(inner), foot, GroundInk::Mud, tract);
         }
         b.taken.push((Ring(outer), GroundInk::Mud));
         if let Some(h) = yard.take(6.0, 6.0, [u + wide, v], 0.3) {
@@ -368,11 +386,11 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         if m.runs && i < worked.min(3) { dust(b, at, level - 1.5, 0.35); }
         if m.runs && i < worked && b.detail == Detail::Near { 
             let hand = |state| PieceWhat::Person { dress: people::dress(here.year), state };
-            Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - 3.0).put(b);
+            Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - ONE_PIT_DEEP_M as f32).put(b);
             Item::new(hand(PersonState::Barrow), at.step(own.why("where the barrow goes").between(0.0, maths::TAU), wide * 0.62), own.why("which way it goes").between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level).put(b);
         }
     }
-    if let Some(id) = m.works.and_then(|w| w.site) { out_of_the_gate(b, here, id, site, &mut yard, m); }
+    out_of_the_gate(b, here, site, &mut yard, m);
 }
 
 /// An open pit or a quarry: steps down to a floor, a road that winds past them, whoever digs
@@ -469,7 +487,7 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
             Item::new(PieceWhat::Plant(shed), yard.frame.spot(u, v), yard.frame.angle - QUARTER, m.of).level(level).risen(done as f32).put(b);
         }
         tips(b, here, &mut yard, site, m);
-        if let Some(id) = m.works.and_then(|w| w.site) { out_of_the_gate(b, here, id, site, &mut yard, m); }
+        out_of_the_gate(b, here, site, &mut yard, m);
     }
 }
 
