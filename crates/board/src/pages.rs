@@ -1699,6 +1699,8 @@ pub struct TractLine {
     /// Goodness of the soil now, 0 to 1.
     pub soil: f32,
     pub timber_m3: f32,
+    /// How much of its free ground lies under trees, 0 to 1: whoever clears some has so much to fell.
+    pub thick: f32,
     pub wild: f32,
     pub fish: f32,
     pub hands: f32,

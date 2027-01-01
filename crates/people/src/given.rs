@@ -261,8 +261,6 @@ base::givens! { pub GIVENS:
     FIRST_LOT = 0.25, "share", Chosen, "a guess: nobody makes a year's stock of what may not sell";
 
     // Free land
-    /// Standing timber on a hectare that is woods from side to side.
-    THICK_WOOD = 200.0, "m3/ha", Unchecked, "a grown natural wood has 200 to 400";
     /// What such ground bears beside the fields of the same tract, which were taken first.
     LEFT_OVER = 0.7, "share", Chosen, "a guess: the best ground goes first";
     /// How much more readily people marry, and how many more children they would like, where free land offers a place.
