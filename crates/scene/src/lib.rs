@@ -322,6 +322,9 @@ impl Stage {
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }
+    /// Is the land cut open across the spot looked at ([`slice`])? What lies before the cut is then taken away: it has no
+    /// names, and no eye stands within a hill there. Tell it whenever that changes.
+    pub fn cut_open(&mut self, is: bool) { self.inside.cut = is; }
     /// Where the eye is on its way to, if it is on its way: say it before each [`Stage::look`], and what is
     /// wanted there is made first.
     pub fn heads_for(&mut self, eye: &Eye) { self.inside.goal = Some(*eye); }
@@ -331,13 +334,13 @@ impl Stage {
     pub fn look(&mut self, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool { stage::look(self, sight, eye, when) }
     /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks at, be
     /// it land or water. The ground goes up and down under an eye that moves, and it follows softly: with every wall
-    /// of a valley and every cliff the whole picture leaped. For whoever reckons where something is on the window.
+    /// of a valley and every cliff the whole picture leaped. But never so softly that the eye would be within a hill on
+    /// its way. For whoever reckons where something is on the window.
     pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::looked_at_m(&sight.land, eye.at) + self.inside.stands.lag() }
     /// The same for the eye of the last [`Stage::look`].
     pub fn stands_at(&self) -> f64 { self.inside.stands.at() }
-    /// How steeply the eye has to look down at the least where it stands, in radians, so as not to stand within a hill.
-    /// Of a land that is cut open what lies before the cut is taken away, so there nobody asks.
-    pub fn least_tip(&self, sight: &Sight, eye: &Eye) -> f32 { pick::least_tip(&sight.land, eye, self.stands_on(sight, eye), self.inside.hills as f64) }
+    /// How steeply the eye has to look down at the least where it comes to rest, in radians, so as not to stand within a hill.
+    pub fn least_tip(&self, sight: &Sight, eye: &Eye) -> f32 { if self.inside.cut { 0.0 } else { pick::least_tip(&sight.land, eye, self.inside.hills as f64) } }
     /// Waits until everything in view stands. For pictures taken by command.
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
@@ -356,8 +359,7 @@ impl Stage {
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }
     pub fn kit(&self) -> &Arc<dyn Kit> { &self.kit }
-    /// The names that are to be seen. `cut`: the land is cut open across the spot looked at ([`slice`]).
-    pub fn labels(&self, sight: &Sight, eye: &Eye, cut: bool) -> Vec<Label> { labels::labels(self, sight, eye, cut) }
+    pub fn labels(&self, sight: &Sight, eye: &Eye) -> Vec<Label> { labels::labels(self, sight, eye) }
     /// What a click hits: the thing itself, before the ground it stands on. `screen` runs
     /// from 0 to 1, from the left of the window to its right and from its top to its foot.
     pub fn pick(&self, sight: &Sight, eye: &Eye, screen: [f32; 2]) -> Option<(Thing, Spot)> { pick::pick(self, sight, eye, screen) }
@@ -403,13 +405,6 @@ pub struct SliceFace {
     pub labels: Vec<Label>,
     /// Shafts, galleries and tunnels, a hand before the face. Dark: they are air.
     pub tunnels: Vec<GroundMesh>,
-}
-impl SliceFace {
-    /// Does a spot lie on the side of the cut from which the land is taken away?
-    pub fn is_before(&self, at: [f64; 2]) -> bool {
-        let [a, b] = self.ends;
-        (b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0]) < 0.0
-    }
 }
 /// Cuts the land along a line, so deep, drawn so many times too deep. `from` is at the left
 /// hand of whoever looks at the face.

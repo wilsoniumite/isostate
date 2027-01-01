@@ -91,14 +91,14 @@ fn over(people: f64, far_m: f64, tip: f32) -> f64 {
     1.15 * reach * maths::ease(3.0, 8.5, far_m / reach) * (tip.tan() as f64).min(1.0)
 }
 
-pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye, cut: bool) -> Vec<Label> {
+pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
     let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
     let watch = Watch::of(eye, land, stage.inside.hills, &stage.inside.highs);
-    // A cut runs across the spot looked at, and what is nearer has been taken away.
+    // A cut runs across the spot looked at, and what is nearer has been taken away, and its name with it.
     let (east, north) = (maths::sin(eye.turn as f64), maths::cos(eye.turn as f64));
-    let is_there = |p: [f64; 2]| !cut || (p[0] - eye.at[0]) * east + (p[1] - eye.at[1]) * north >= 0.0;
+    let is_there = |p: [f64; 2]| !stage.inside.cut || (p[0] - eye.at[0]) * east + (p[1] - eye.at[1]) * north >= 0.0;
     let mut names: Vec<Name> = Vec::new();
     for (id, t) in sight.board.towns_alive() {
         let (x, y) = t.middle.m();
@@ -134,6 +134,7 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye, cut: bool) -> Vec<
     for n in names {
         if out.len() >= MOST { break; }
         if n.lie.is_some() && of_land >= MOST_OF_LAND { continue; }
+        if !is_there(n.at) { continue; }
         let from_m = match n.of { Thing::Works(_) => WORKS_FROM_M, Thing::Village(_) => VILLAGES_FROM_M, _ => f64::INFINITY };
         // A region has thousands of works and villages, and to ask how high each lies would take
         // longer than all the rest of the picture.

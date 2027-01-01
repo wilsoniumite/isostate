@@ -65,8 +65,6 @@ impl Names {
         let mut plates: Vec<Plate> = Vec::new();
         for (_, n, on_face) in order {
             let l = if on_face { &face.expect("only where there is a face").labels[n] } else { &labels[n] };
-            // What lay before the cut has been taken away, and its name with it.
-            if !on_face && face.is_some_and(|f| f.is_before([l.at[0], l.at[1]])) { continue; }
             let key = (l.of, if on_face { 1 + n as u32 } else { 0 });
             let is_chosen = !on_face && chosen == Some(l.of);
             let text = if on_face { spoken(&l.text) } else { l.text.clone() };

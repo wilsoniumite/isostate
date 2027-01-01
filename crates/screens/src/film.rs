@@ -61,7 +61,7 @@ impl Film {
         let name = safe(&format!("{of} {}-{}", first.year(), last.year()));
         if run.playing() { run.order(Order::Pause); }
         // Over the town that is chosen, from as far as somebody stands now.
-        let mut from = run.camera.now;
+        let mut from = Eye { tip: run.camera.tip, ..run.camera.now };
         if let Some(Thing::Town(t)) = run.choice.place
             && let Some((at, _)) = run.place_of(Thing::Town(t))
         {
