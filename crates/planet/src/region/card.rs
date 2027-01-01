@@ -6,7 +6,7 @@ use crate::place::{climate, east_north, rain_of, v3, warmth_of};
 use crate::{Bed, Climate, Planet, Region, RegionCard, Size, Water};
 use base::geo::Bounds;
 use base::*;
-use facts::{Catalogue, Limits};
+use facts::{Catalogue, Limits, Travels};
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -107,7 +107,7 @@ fn grounds(planet: &Planet, sheet: &Sheet, land: &[(u32, Spot)], all: &Catalogue
         .beds
         .rows()
         .par_iter()
-        .map(|bed| under(bed, sheet, &wide, land))
+        .map(|bed| if in_reach(bed, all) { under(bed, sheet, &wide, land) } else { Vec::new() })
         .collect_into_vec(&mut found);
     // A place with two beds of one ore over each other counts once.
     let mut places: Vec<(OreId, u32)> = found.into_iter().flatten().collect();
@@ -127,11 +127,14 @@ fn grounds(planet: &Planet, sheet: &Sheet, land: &[(u32, Spot)], all: &Catalogue
     ores
 }
 
-/// The points of land that have a bed under them within reach.
+/// Could anybody get at a bed: with a pit, or with a well where what lies there flows, however it was formed?
+pub(crate) fn in_reach(bed: &Bed, all: &Catalogue) -> bool {
+    let flows = all.ores.get(bed.ore).is_some_and(|o| o.hardness <= 0.0 && matches!(all.goods[o.good].travels, Travels::Tank | Travels::Pipe));
+    flows || bed.top_m as f64 <= PITS_REACH_M.value
+}
+
+/// The points of land that have a bed under them.
 pub(super) fn under(bed: &Bed, sheet: &Sheet, wide: &Bounds, land: &[(u32, Spot)]) -> Vec<(OreId, u32)> {
-    if bed.top_m as f64 > PITS_REACH_M.value && !matches!(bed.origin, facts::Origin::ShutInSeaMud) {
-        return Vec::new();
-    }
     let mut edge = Vec::with_capacity(bed.edge.len());
     for w in &bed.edge {
         let Some((x, y)) = sheet.km(v3(*w)) else { return Vec::new() };
