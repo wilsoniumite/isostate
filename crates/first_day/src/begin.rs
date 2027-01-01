@@ -311,8 +311,7 @@ impl Eve<'_> {
         // such a price a whole country asked for chromite, and for all the platinum sand it can be
         // sorted out of.
         let ores = year.ores(&look!(self));
-        // Nor does anything cost what it would cost by a way that this plan leaves out.
-        for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) || crate::usual::sours_first(&self.facts, r) { r.forbidden = true; } }
+        for r in here.recipes.rows_mut() { if r.digs.is_some_and(|ore| !ores[ore.index()]) { r.forbidden = true; } }
         // Whoever works up what is reaped once a year lays in what goes bad before he comes to it.
         year.harvests.write_into(&mut here);
         // Yarn that is spun between meals fetches what those hours are worth and not a day's wage. At that a

@@ -52,9 +52,8 @@ pub(super) fn least_of(facts: &facts::Catalogue, way: &Way) -> f64 {
 
 /// Does it work up a crop that is sour within days? Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
 /// of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
-/// not a stalk of it came to a mill. So nothing costs what it would cost that way either. As long as sugar stood at the price of cane while all of it was to be
-/// boiled of beets, a country asked for beets at any price, and they went to seven million pounds.
-pub(crate) fn sours_first(facts: &Catalogue, r: &Recipe) -> bool {
+/// not a stalk of it came to a mill.
+fn sours_first(facts: &Catalogue, r: &Recipe) -> bool {
     r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0)))
 }
 

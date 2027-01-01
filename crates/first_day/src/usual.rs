@@ -32,7 +32,6 @@ use digging::{Pit, beds_of, pits_of};
 use facts::Task;
 use harvests::Harvests;
 use living::{FIELD, Living, all_livings, lives_on};
-pub(crate) use making::sours_first;
 use making::{Place, Way, ways_of, ways_of_the_country, wears};
 use rayon::prelude::*;
 use works::plan::{FIRST_BUDGET, FIRST_FULL, Outcrop, Workings, good_line, known, of, ore_in_reach, put, quick, tonnes};
