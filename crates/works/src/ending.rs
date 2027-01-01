@@ -353,11 +353,12 @@ impl Works {
     }
 }
 
-/// What a works lays out in its first weeks with the plants that burn there and may run, as a founder reckons it, and what it would leave in a year. Nothing where no fire burns.
+/// What a works lays out in its first weeks with the plants that burn there and may run, as a founder reckons it, and what it would leave in a year. Nothing where no fire burns. Each run costs what it does at the pace of those weeks and of a
+/// usual year ([`Line::costs_at`]), and not at the one to which a works has come down that could not pay its hands.
 fn first_weeks(w: &Workplace, look: &Look) -> (f64, f64) {
     if !w.stands() || w.is_shut() { return (0.0, 0.0); }
     let burn = || w.lines.iter().filter(|l| l.is_lit() && may_run(look, w.town, l.recipe)).map(|l| (l, l.most(look.facts) * look.given(&FIRST_SALES)));
-    let needs: f64 = burn().map(|(l, sells)| (l.sum.gross - l.sum.own) * sells).sum();
-    let earns: f64 = burn().map(|(l, sells)| (crate::sums::brings(l, w, look) - l.sum.gross) * sells).sum();
+    let needs: f64 = burn().map(|(l, sells)| (l.costs_at(look.given(&FIRST_SALES), look.facts) - l.sum.own) * sells).sum();
+    let earns: f64 = burn().map(|(l, sells)| (crate::sums::brings(l, w, look) - l.costs_at(look.given(&USE), look.facts)) * sells).sum();
     (needs * w.purse_weeks.max(look.given(&FIRST_STOCK)), earns * rate::WEEKS_IN_YEAR)
 }
