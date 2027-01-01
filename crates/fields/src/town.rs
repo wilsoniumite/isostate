@@ -806,22 +806,23 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
             // the grass the next morning, to be a mare, while the team was sent for again at any price.
             let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
-            let takes = there.min(lacks).max(0.0);
-            eaten.add(good, takes);
+            // One that is better bred stands in the barn for more than one of 1750, and is one in the pen.
+            let takes = (there / tf.meat[h]).min(lacks).max(0.0);
+            eaten.add(good, takes * tf.meat[h]);
             tf.pens[h] += takes;
         }
         tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
-        let sold = sold + d.sale[h];
-        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]).
-        let mut sold = sold * tf.meat[h];
+        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]), each to be one ox.
+        let mut sold = sold + d.sale[h];
         for y in tf.yokes.iter_mut().filter(|y| y.from == herd.good) {
             let led = y.wants.min(sold);
             sold -= led;
             y.wants -= led;
             y.learns += led;
         }
+        let sold = sold * tf.meat[h];
         let [walks, killed] = crate::breed::past_it(lay, tf, h, d.aged[h], looks);
         let sold = sold + walks;
         comes[herd.good as usize] += sold * tf.on_foot[h];

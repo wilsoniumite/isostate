@@ -22,7 +22,8 @@ use base::*;
 use board::Look;
 use serde::{Deserialize, Serialize};
 
-/// Pounds for one grown beast of a kind, as the farmers of a town see it. All nought until they have reckoned once.
+/// Pounds for one grown beast of a kind, as it is counted at the market: for what one of 1750 was ([`TownFarm::meat`]), as its price is. As the farmers of a town see it, and all
+/// nought until they have reckoned once.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Breed {
     /// What it costs to have one reared, and what one will bring that is born today.
@@ -55,10 +56,11 @@ pub fn week(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, winter: f64
         let feed = |dry: f64| dry * (herd.grass as f64 * grass_t + (1.0 - herd.grass as f64) * corn);
         let years = look.facts.herds[herd.id].grown_years.max(0.1);
         let killed = (sum(&herd.killed) - herd.weight as f64 * look.given(&KILL_HOURS) * wage).max(0.0);
-        // Young that are grown in a year for each old one.
-        let born = (herd.born as f64 * live * tf.meat[h] as f64).max(1e-6);
-        let rears = feed((herd.brood / herd.born.max(1e-6) * herd.own) as f64) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage;
-        let living = sum(&herd.gives) * tf.gives[h] as f64 - herd.hours as f64 * wage - feed(herd.own as f64);
+        // Young that are grown in a year for each old one. What one eats and gives living is shared among as many of 1750 as it counts for when it is sold.
+        let born = (herd.born as f64 * live).max(1e-6);
+        let counts = tf.meat[h].max(1e-3) as f64;
+        let rears = (feed((herd.brood / herd.born.max(1e-6) * herd.own) as f64) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage) / counts;
+        let living = (sum(&herd.gives) * tf.gives[h] as f64 - herd.hours as f64 * wage - feed(herd.own as f64)) / counts;
         let costs = (rears * maths::exp(own * years / 2.0) + (-living).max(0.0) / born).max(killed);
         let price = prices::now(look, lay, town, tf, herd.good);
         // How fast the herds round about grow, with as many of their young sold as today, and by how much the price will fall for that. If
@@ -118,7 +120,8 @@ pub fn yokes(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
 
 /// Pounds for an ox that a farmer makes himself: a steer, the winter in which he learns it, and the hours beside him.
 pub fn breaking(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, herd: &crate::lay::HerdLay) -> f64 {
-    prices::now(look, lay, town, tf, herd.broken) * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / rate::YEAR) + look.given(&YOKE_HOURS) * tf.wage as f64
+    let counts = lay.herds.iter().position(|h| h.good == herd.broken).map_or(1.0, |h| tf.meat[h] as f64);
+    prices::now(look, lay, town, tf, herd.broken) * counts * maths::exp(prices::patience(look, tf.key) * look.given(&YOKE_DAYS) / rate::YEAR) + look.given(&YOKE_HOURS) * tf.wage as f64
 }
 
 /// Grown beasts of a kind that the farms of a town part with in a year: all that grow up where the grass is full, and else as many as are sold though there is grass for more. Of these they put

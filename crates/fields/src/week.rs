@@ -416,7 +416,7 @@ pub(crate) fn what_beasts_bear(look: &Look, lay: &Lay, town: TownId, tf: &mut To
         let whole = herd.eats_with(tf.rears[h]);
         let eats = [whole * herd.grass * bare / 12.0, whole * (1.0 - herd.grass)].map(f64::from);
         // Whoever keeps a beast on grass gives it corn as well, as long as that costs less than what he would lose without it.
-        let on_grass = (!herd.shed && herd.grass < 1.0).then(|| crate::feed::without_corn(look, herd, whole as f64, costs[1], worth[herd.good as usize].max(killed).max(0.0), gives, young.max(0.0)));
+        let on_grass = (!herd.shed && herd.grass < 1.0).then(|| crate::feed::without_corn(look, herd, whole as f64, costs[1], worth[herd.good as usize].max(killed).max(0.0) * tf.meat[h] as f64, gives, young.max(0.0)));
         if let Some([loses, pays]) = on_grass {
             let feeds = if pays > 0.0 { (loses / pays).min(1.0) as f32 } else { 1.0 };
             tf.feeds[h] += (feeds - tf.feeds[h]) * prices::A_WEEK;
@@ -561,7 +561,7 @@ fn rear(look: &Look, lay: &Lay, tf: &mut TownFarm, winter: f32, hay: f64) {
         let hay_t = lay.ids.hay.map_or(0.0, |k| tf.price(k)).min(hay.max(0.0));
         let eats = (herd.brood / herd.born.max(1e-6) * herd.own) as f64;
         let keep = eats * (winter as f64 * hay_t + (1.0 - winter as f64) * look.given(&GRASS_IS_HAY) * hay_t) + herd.hours as f64 * look.given(&REAR_HOURS) * years * wage;
-        let gains = (grown - keep - dead(&herd.calf)) / grown.max(1e-9);
+        let gains = (grown - keep - dead(&herd.calf) * tf.meat[h] as f64) / grown.max(1e-9);
         let least = herd.least_reared(live as f32);
         // No two farmers have the same grass: not all of them rear at the first penny.
         let want = least + (1.0 - least) * (gains / 0.5).clamp(0.0, 1.0) as f32;
@@ -711,7 +711,7 @@ fn stock_up(look: &Look, lay: &Lay, tf: &mut TownFarm) {
         let worth = (tf.breed[h].worth as f64).min(price * DEARLY as f64);
         let good = lay.goods[herd.good as usize];
         if worth <= 0.0 || tf.wants.iter().any(|w| w.good == good) { continue; }
-        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * TEAMS_A_WEEK, worth: worth as f32, day: 0, sows: true });
+        tf.wants.push(Want { good, amount: look.books.has(store, good).to_f64() as f32 + lacks * tf.meat[h] * TEAMS_A_WEEK, worth: worth as f32, day: 0, sows: true });
     }
 }
 
