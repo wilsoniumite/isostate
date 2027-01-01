@@ -11,7 +11,7 @@ use crate::{Building, SELF, begin, built_call, given, links, prices, roads};
 use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
-use facts::Medium;
+use facts::{Medium, Ware};
 use land::{Plot, SiteUse};
 use ways::{NodeWhat, WayAct};
 
@@ -168,6 +168,8 @@ impl Building {
                 p.bought(look, trade);
             } else if let Some(m) = self.menders.iter_mut().find(|m| m.id == id) {
                 m.bought(look, trade);
+            } else if let (Some(c), Ware::Good(good)) = (self.companies.iter_mut().find(|c| c.id == id), look.facts.wares[trade.ware]) {
+                c.got(good, trade.amount.to_f64());
             }
         }
         for e in &done.errands {

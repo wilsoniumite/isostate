@@ -59,6 +59,7 @@ mod buses;
 mod cards;
 mod company;
 mod ending;
+mod engines;
 mod given;
 mod ground;
 mod hand;
@@ -456,6 +457,7 @@ impl Part for Building {
         yards.into_iter().for_each(|t| tray.join(t));
 
         base::timed!("act/building/companies", self.run_companies(look, tray));
+        self.mind_engines(look, tray);
         base::timed!("act/building/links minded", self.mind_links(look, tray));
         base::timed!("act/building/sites minded", self.mind_sites(look, tray));
         base::timed!("act/building/nets minded", self.mind_nets(look, tray));

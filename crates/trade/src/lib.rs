@@ -39,6 +39,7 @@ mod card;
 mod carrier;
 mod check;
 mod common;
+mod drives;
 mod fares;
 mod flows;
 mod founding;
@@ -129,6 +130,8 @@ pub struct Cart {
     pub purse: PurseId,
     pub place: u8,
     pub home: bool,
+    /// It goes round by the roads, because no train or boat has room.
+    pub round: bool,
 }
 
 impl Trade {
@@ -139,17 +142,43 @@ impl Trade {
         let way = self.common.way(look, from, to, good, worth)?;
         let purse = self.common.hauler(way.by)?.purse;
         let room = if way.waits > look.given(&given::CLEARS_DAYS) { 0.0 } else { way.room };
-        Some(Cart { pounds: way.pounds, days: way.weeks * 7.0, room, load: self.common.load_t[good] as f64, by: way.by, purse, place: way.place, home: way.home })
+        Some(Cart { pounds: way.pounds, days: way.weeks * 7.0, room, load: self.common.load_t[good] as f64, by: way.by, purse, place: way.place, home: way.home, round: way.round })
     }
 
     /// What was fetched today for those who had sent for it, or was bought by somebody of another town, goes on the carts like every other load, over the same roads, and past the same toll bars.
     fn hear_errand(&mut self, look: &Look, e: &Errand, passing: &mut Passing) {
-        let Some(at) = self.common.hauler(e.by).map(|h| h.at as usize) else { return };
-        let Some(leg) = self.common.as_reckoned(look, e.from, e.to, e.by, e.good) else { return };
-        let (out, there) = if e.by == e.from { (true, e.to) } else { (false, e.from) };
-        self.carriers[at].take_on(look, leg, out, there, e.good, e.much.to_f64() * self.common.load_t[e.good] as f64, e.place, e.home);
+        if !self.hand_over(look, [e.from, e.to, e.by], e.good, e.much.to_f64() * self.common.load_t[e.good] as f64, e.place, e.home, e.round) { return; }
         self.flows.add(e.good, e.from, e.to, e.much, e.coin + e.freight);
-        self.on_the_way(look, e.from, e.to, e.by, e.good, e.much, passing);
+        self.on_the_way(look, [e.from, e.to, e.by], e.good, e.much, e.round, passing);
+    }
+
+    /// Gives a load from one town to another to the carriers of one of the two. What of it goes by rail or water with the vehicles of a third yard is given to that.
+    #[allow(clippy::too_many_arguments)]
+    fn hand_over(&mut self, look: &Look, [from, to, by]: [TownId; 3], good: GoodId, tonnes: f64, place: u8, home: bool, round: bool) -> bool {
+        let Some(at) = self.common.hauler(by).map(|h| h.at as usize) else { return false };
+        let Some(leg) = self.common.taken_by(look, from, to, by, good, round) else { return false };
+        let (out, there) = if by == from { (true, to) } else { (false, from) };
+        // By the roads for want of an engine, and it would have cost less by rail: whoever sent it knows that.
+        let misses = round && self.common.goes(look, from, to, good).is_some_and(|usual| usual.tonne < leg.0.tonne);
+        let hopes = self.common.hopes.get(from).is_some_and(|h| h.iter().any(|l| l.to == to.0));
+        let asides = self.carriers[at].take_on(look, &self.common, leg, out, there, good, tonnes, place, home);
+        for a in asides { self.give_aside(&a); }
+        if misses || hopes { self.misses(look, from, to, good, tonnes); }
+        true
+    }
+    fn give_aside(&mut self, a: &drives::Aside) { if let Some(h) = self.common.hauler(a.by) { self.carriers[h.at as usize].take_aside(a); } }
+    fn misses(&mut self, look: &Look, from: TownId, to: TownId, good: GoodId, tonnes: f64) {
+        if look.facts.goods[good].travels == Travels::OnFoot { return; }
+        let (common, carriers) = (&self.common, &mut self.carriers);
+        let hoped = common.hopes.get(from).and_then(|h| h.iter().find(|l| l.to == to.0));
+        let Some(leg) = hoped.or_else(|| common.goes(look, from, to, good)) else { return };
+        // So many tonnes would have gone by rail or by water, and did not because nobody has a train or a boat for them there. Where it was hands that were lacking an
+        // engine would not have helped; and nobody buys one where there is no coal for it at any price.
+        let sure = |k: WayKindId| common.drives.get(from).and_then(|d| d.get(k.index())).is_some_and(|d| d.fare.sure);
+        let few = |k: WayKindId| if common.driver(from, k).is_none() { sure(k) } else { common.inns.get(from).and_then(|i| i.get(k.index())).is_some_and(|i| i.few) };
+        for (kind, km, _) in leg.on.iter().filter(|on| few(on.0) && !cost::by_anybody(look, from, on.0)) {
+            if let Some(h) = common.hauler(common.who_buys(from, *kind)) { carriers[h.at as usize].misses(*kind, tonnes * *km as f64); }
+        }
     }
 
     /// As it stands when the old country is laid out. Purses, stores and sites are asked
@@ -218,13 +247,10 @@ impl Trade {
         for e in events {
             match e {
                 Event::Sent { load, way, tonnes } => {
-                    let (from, to, good) = (load.from, load.to, load.good);
-                    let Some(at) = self.common.hauler(way.by).map(|h| h.at as usize) else { continue };
-                    if let Some(leg) = self.common.as_reckoned(look, from, to, way.by, good) {
-                        let (out, there) = if way.by == from { (true, to) } else { (false, from) };
-                        self.carriers[at].take_on(look, leg, out, there, good, tonnes, way.place, way.home);
-                    }
+                    self.hand_over(look, [load.from, load.to, way.by], load.good, tonnes, way.place, way.home, way.round);
                 }
+                Event::Stays { from, to, good, tonnes } => self.misses(look, from, to, good, tonnes),
+                Event::Aside(a) => self.give_aside(&a),
                 Event::Road { town, good, by } => {
                     let c = self.common.crowd_mut(town, good);
                     c.road = (c.road + by).max(0.0);
@@ -279,18 +305,23 @@ impl Trade {
         self.common.inns.grow_to(self.common.haulers.len(), Vec::new());
         self.common.homeward.grow_to(self.common.haulers.len(), Vec::new());
         for (at, c) in self.carriers.iter().enumerate() {
-            if let (true, Some(row)) = (c.stands(), self.common.inns.get_mut(c.town)) { *row = c.work.iter().map(|w| legs::Inn { dear: w.dear, ..w.inn }).collect(); }
             if let (true, Some(row)) = (c.stands(), self.common.homeward.get_mut(c.town)) { *row = c.homeward(look); }
             if let (true, Some(purse), Some(row)) = (c.stands(), c.purse, self.common.haulers.get_mut(c.town)) {
                 *row = Some(Hauler { purse, at: at as u32, wait_days: c.wait_days, drove_days: c.drove_days });
             }
         }
+        // Who has another's trains today than yesterday, or the same for another fare, reckons his ways afresh.
+        let others = self.common.who_drives(look, &self.carriers);
+        for c in self.carriers.iter_mut().filter(|c| others.contains(&c.town)) { c.repriced = true; }
     }
 
     /// The ways out of the towns whose day it is, and what their merchants keep of them.
     fn find_ways(&mut self, look: &Look, tray: &mut Tray) {
         let every = look.given(&given::ROUTES_DAYS) as i32;
         let none = |t: TownId| look.board.routes.get(t).is_none_or(|r| r.loads.is_empty());
+        // Whoever goes round by a road that was taken up looks for another.
+        let closed = |id: &LinkId| look.ways.links.get(*id).is_none_or(|l| l.closed.is_some());
+        self.common.stale.extend(self.common.round_by.iter().filter(|(_, by)| by.iter().any(|r| r.1.links.iter().any(|(id, _)| closed(id)))).map(|(t, _)| t));
         let due: Vec<TownId> = look
             .board
             .towns_alive()
@@ -298,7 +329,15 @@ impl Trade {
             .map(|(t, _)| t)
             .collect();
         self.common.stale.clear();
-        self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual).into_iter().map(|(t, r)| (t, Arc::new(r))).collect();
+        let found = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual);
+        let hopes: Vec<_> = found.par_iter().map(|(town, usual, would)| (*town, legs::hopes(look, &self.common, *town, usual, would.as_ref()))).collect();
+        self.fresh.routes = found.into_iter().map(|(t, r, _)| (t, Arc::new(r))).collect();
+        for (town, (stops, hopes)) in hopes {
+            if let Some(row) = self.common.hopes.get_mut(town) { *row = hopes; }
+            if let Some(row) = self.common.stops.get_mut(town) { *row = stops; }
+        }
+        // And how one gets there without them, where the usual way takes an engine or a ship.
+        for (town, by) in legs::roads_round(look, &self.common, &self.fresh.routes) { if let Some(row) = self.common.round_by.get_mut(town) { *row = by; } }
         // Pipes are a net of their own, where there are any.
         let pipes = !due.is_empty() && look.ways.links.iter().any(|(_, l)| l.closed.is_none() && look.facts.way_kinds[l.kind].medium == Medium::Pipe);
         let piped = if pipes { legs::search(look, &self.common, &due, Travels::Pipe, When::Usual) } else { Vec::new() };
@@ -313,7 +352,7 @@ impl Trade {
             let (fresh, common) = (&self.fresh.routes, &self.common);
             self.fresh.detours = today
                 .into_par_iter()
-                .filter_map(|(town, today)| {
+                .filter_map(|(town, today, _)| {
                     let usual = fresh.iter().find(|f| f.0 == town).map(|f| &f.1).or_else(|| look.board.routes.get(town))?;
                     Some((town, Arc::new(Detours::beside(usual, &today))))
                 })
@@ -325,29 +364,33 @@ impl Trade {
         // The same ways cost something else when the carriers have reckoned afresh.
         let common = &self.common;
         let (fresh, detours) = (&self.fresh.routes, &self.fresh.detours);
-        let carriers = &self.carriers;
-        let again: Vec<(usize, TownId)> = carriers.iter().enumerate().filter(|(_, c)| c.gone.is_none() && (c.repriced || other.binary_search(&c.town).is_ok())).map(|(i, c)| (i, c.town)).collect();
-        let found: Vec<(TownId, Vec<legs::Leg>, (Vec<f32>, f32))> = again
+        let again: Vec<(TownId, &[fares::Fare])> = self.carriers.iter().filter(|c| c.gone.is_none() && (c.repriced || other.binary_search(&c.town).is_ok())).map(|c| (c.town, c.fares.as_slice())).collect();
+        #[allow(clippy::type_complexity)]
+        let found: Vec<(TownId, Vec<legs::Leg>, Vec<legs::Leg>, (Vec<f32>, f32))> = again
             .par_iter()
-            .map(|(at, town)| {
-                let fares = &carriers[*at].fares;
+            .map(|(town, own)| {
+                // Before the first day nobody has a yard yet, and each reckons with what he would ask.
+                let theirs = common.fares_of(*town);
+                let fares = if theirs.is_empty() { own } else { theirs.as_slice() };
                 let new = fresh.iter().find(|f| f.0 == *town).map(|f| &f.1);
                 let usual = new.or_else(|| look.board.routes.get(*town));
                 let today = detours.iter().find(|d| d.0 == *town).map(|d| &d.1).or_else(|| look.board.detours.get(*town)).map(|d| &**d);
                 let mut legs = usual.map_or(Vec::new(), |routes| legs::legs(look, common, fares, *town, routes, today, false));
                 let rests = usual.map_or((Vec::new(), 0.0), |routes| legs::rests(look, &legs, routes));
                 match piped.iter().find(|p| p.0 == *town) {
-                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
+                    Some((_, routes, _)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
                     // Not looked for today: what is known of pipes stands.
                     None if !due.contains(town) => legs.extend(common.legs.get(*town).into_iter().flatten().filter(|l| l.pipe).cloned()),
                     None => {}
                 }
-                (*town, legs, rests)
+                let round = common.round_by.get(*town).map_or(Vec::new(), |by| legs::rounds(look, common, fares, *town, by));
+                (*town, legs, round, rests)
             })
             .collect();
-        for (town, legs, (rests, shut)) in found {
+        for (town, legs, round, (rests, shut)) in found {
             ice::tell(look, &mut self.common, town, shut, tray);
             if let Some(row) = self.common.legs.get_mut(town) { *row = legs; }
+            if let Some(row) = self.common.round.get_mut(town) { *row = round; }
             if let Some(row) = self.common.rests.get_mut(town) { *row = rests; }
         }
         self.common.ask_at_inns(look);
@@ -501,7 +544,7 @@ impl Trade {
                     let Some(trip) = h.left(look, *tag, moved, &mut events) else { continue };
                     let (from, to) = (h.desks[trip.from as usize].town, h.desks[trip.to as usize].town);
                     self.flows.add(trip.good, from, to, trip.amount, trip.coin);
-                    self.on_the_way(look, from, to, trip.by, trip.good, trip.amount, passing);
+                    self.on_the_way(look, [from, to, trip.by], trip.good, trip.amount, trip.round, passing);
                 }
                 _ => {}
             }
@@ -510,13 +553,14 @@ impl Trade {
     }
 
     /// Spreads a load over the ways it takes, and notes the tolls.
-    fn on_the_way(&mut self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, amount: Amount, passing: &mut Passing) {
+    fn on_the_way(&mut self, look: &Look, [from, to, by]: [TownId; 3], good: GoodId, amount: Amount, round: bool, passing: &mut Passing) {
         let tonnes = amount.to_f64() * self.common.load_t[good] as f64;
         let pipe = self.common.goes(look, from, to, good).is_some_and(|l| l.pipe);
         // On the board from here to there, or from there to here and read backwards.
         let on_board = |a: TownId, b: TownId| look.board.load_goes(a, b).map(|r| r.links.as_slice());
         let in_pipe = |a: TownId, b: TownId| self.common.legs.get(a).and_then(|l| l.iter().find(|l| l.pipe && l.to == b.0)).map(|l| l.links.as_slice());
-        let find = |a: TownId, b: TownId| if pipe { in_pipe(a, b) } else { on_board(a, b) };
+        let by_road = |a: TownId, b: TownId| self.common.round.get(a).and_then(|l| l.iter().find(|l| l.to == b.0)).map(|l| l.links.as_slice());
+        let find = |a: TownId, b: TownId| if round { by_road(a, b) } else if pipe { in_pipe(a, b) } else { on_board(a, b) };
         let Some((links, turned)) = find(from, to).map(|l| (l, false)).or_else(|| find(to, from).map(|l| (l, true))) else { return };
         let hauler = self.common.hauler(by).map(|h| h.at as usize);
         for (id, forth) in links {
@@ -537,7 +581,7 @@ impl Trade {
             let ware = look.facts.wares[t.ware];
             // People go to the market of a larger town for what they buy once a year, and its carriers bring it home to them.
             if let (Party::Group(who), Ware::Good(good)) = (t.buyer, ware) && let Some(home) = look.board.groups.get(who).map(|g| g.town).filter(|home| *home != t.town) {
-                self.hear_errand(look, &Errand { who: t.buyer, from: t.town, to: home, good, much: t.amount, coin: t.coin, freight: Coin::NONE, by: t.town, place: 0, home: false }, passing);
+                if let Some(round) = self.common.goes_home(look, t.town, home, good) { self.hear_errand(look, &Errand { who: t.buyer, from: t.town, to: home, good, much: t.amount, coin: t.coin, freight: Coin::NONE, by: t.town, place: 0, home: false, round }, passing); }
             }
             if let Party::Merchant(id) = t.seller {
                 match (self.seats.get(id).copied(), ware) {

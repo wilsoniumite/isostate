@@ -1837,11 +1837,15 @@ fn later() -> Result<String, String> {
     live(&mut world, DAYS / 3, &setup)?;
     let then = hours(&world);
     if (then / first - 1.0).abs() > 0.05 { return Err(format!("people of {YEAR} work {first:.0} hours a year on the first evening and {then:.0} after some weeks")); }
+    // Until 1 January 2027 a yard without an engine sent its loads by rail all the same, and nobody burnt coal for them.
+    let railways = |y: &world::Yard| setup.facts.way_kinds[y.way].medium == facts::Medium::Rail;
+    let (by_rail, bare) = world.yards().iter().filter(|y| railways(y)).fold((0.0, 0.0), |s, y| (s.0 + y.km, s.1 + y.bare));
+    if bare > 0.01 * by_rail { return Err(format!("of {by_rail:.0} tonne-kilometres a day by rail {bare:.0} go without an engine")); }
     let mut again = World::fetch(&world.keep()).map_err(|e| e.to_string())?;
     live(&mut world, 3, &setup)?;
     live(&mut again, 3, &setup)?;
     alike(&world, &again)?;
-    Ok(format!("{measure}; {costs}; {} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
+    Ok(format!("{by_rail:.0} t km a day by rail, all behind an engine; {measure}; {costs}; {} towns, fields that would feed {fed:.1} times its people, {ideas} ideas had since, {laid} stretches of road, canal and railway laid since, until {}", world.board().towns_alive().count(), written(world.today())))
 }
 
 fn ways_by_hand() -> Result<String, String> {

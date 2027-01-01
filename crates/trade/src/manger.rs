@@ -34,6 +34,9 @@ pub(crate) struct Manger {
     /// By kind of way and carrier: the same with each of the beasts before it. Empty for whoever needs none.
     #[serde(skip)]
     teams: Vec<Vec<Vec<Kind>>>,
+    /// Whatever goes with a load or a traveller on any way: carts, boats, engines.
+    #[serde(skip)]
+    vehicles: Vec<GoodId>,
 }
 
 impl Manger {
@@ -43,7 +46,9 @@ impl Manger {
         let measures = |list: &[(GoodId, f64)], more: f64| list.iter().map(|(g, dry)| (*g, more / dry.max(1e-9))).collect::<Vec<_>>();
         let rough = measures(&feed.rough, 1.0);
         let corn = measures(&feed.corn, 1.0).into_iter().chain(measures(&feed.rough, look.given(&HAY_FOR_OATS))).collect();
-        let mut out = Manger { corn, rough, beasts: cost::pullers(all), teams: Vec::new() };
+        let mut out = Manger { corn, rough, beasts: cost::pullers(all), teams: Vec::new(), vehicles: all.way_kinds.rows().iter().flat_map(|k| k.carriers.iter().filter_map(|c| c.vehicle)).collect() };
+        out.vehicles.sort_unstable();
+        out.vehicles.dedup();
         out.teams = all.way_kinds.rows().iter().map(|k| k.carriers.iter().map(|c| out.teams_of(look, c)).collect()).collect();
         out
     }
@@ -80,6 +85,7 @@ impl Manger {
 
     /// The teams that a carrier could have, each with the place of its beast in the list.
     pub fn teams(&self, kind: usize, at: usize) -> &[Kind] { self.teams.get(kind).and_then(|k| k.get(at)).map_or(&[], |t| t.as_slice()) }
+    pub fn vehicles(&self) -> &[GoodId] { &self.vehicles }
     pub fn beast(&self, good: GoodId) -> Option<&Puller> { self.beasts.iter().find(|b| b.good == good) }
     pub fn is_beast(&self, good: GoodId) -> bool { self.beast(good).is_some() }
     /// The beasts that are made of another in a winter, each with what it is made of and how many of those one counts for in a market or a yard of this town: oxen of steers.

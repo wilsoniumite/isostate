@@ -137,6 +137,9 @@ base::givens! { pub GIVENS:
     /// The part of all working days on which a vehicle and its crew are really under way. The
     /// rest goes on waiting for a load, a tide or a smith.
     UNDER_WAY = 0.6, "share", Chosen, "facts/ways.toml names lying idle as one reason why freights of 1830 were above bare cost";
+    /// Hours a day that a carrier's own family puts in for what is left over. So no town is
+    /// ever quite without a cart.
+    FAMILY_HOURS = 16.0, "hours a day", Chosen, "two people";
     /// Added to a carrier's cost for the office, for loss, and as the owner's own.
     CARRIER_KEEPS = 0.12, "share", Chosen, "a guess";
     /// Rooms that a student has. Most share one.

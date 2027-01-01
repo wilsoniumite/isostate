@@ -5,7 +5,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{CARRIER_KEEPS as KEEPS, ROOM_M3, UNDER_WAY, YOKE_DAYS, YOKE_HOURS};
+pub use cost::given::{CARRIER_KEEPS as KEEPS, FAMILY_HOURS, ROOM_M3, UNDER_WAY, YOKE_DAYS, YOKE_HOURS};
 
 base::givens! { pub GIVENS:
     // ---------------------------------------------------------------- merchants
@@ -84,6 +84,8 @@ base::givens! { pub GIVENS:
     OPEN_HARDER = 1.4, "ratio", Chosen, "a guess: hedges, brooks and soft ground";
     /// Hours that go by for somebody who changes from one carrier to the next, or gets on.
     CHANGE_HOURS = 0.75, "hours", Chosen, "a guess: the walk to the station and the wait for the next one";
+    /// Somebody on a journey, his bag with him. What takes more weight of people than of goods goes for the people, and nobody sends corn by it.
+    PERSON_T = 0.07, "tonnes", Unchecked, "from memory: 60 kg and a bag";
     /// Days that a load stands each time it is put on or taken off.
     CHANGE_DAYS = 0.5, "days", Chosen, "a guess: it goes on with the next that leaves";
     /// Beasts that one drover brings along, and how fast they go. The price of it is reckoned
@@ -94,9 +96,6 @@ base::givens! { pub GIVENS:
     /// How readily merchants and carriers do without hands, feed and clerks when they get
     /// dearer. At 1 they would spend the same on fewer; they can put things off for a while.
     PUTS_OFF = 3.0, "ratio", Chosen, "a guess: a half dearer, and they take less than a third of it";
-    /// Hours a day that a carrier's own family puts in for what is left over. So no town is
-    /// ever quite without a cart.
-    FAMILY_HOURS = 16.0, "hours a day", Chosen, "two people";
     /// How much more a carrier offers when it has none of the hands it wants.
     SHORT_OF_HANDS = 0.2, "share", Chosen, "a guess";
     /// Hands beside what the work wants, beyond which some are let go.

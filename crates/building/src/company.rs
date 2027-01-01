@@ -39,6 +39,8 @@ pub struct Leg {
     pub cost: f64,
     /// Of that, what has to be there before the first spade ([`crate::begin::Whole::first`]).
     pub first: f64,
+    /// The engines that the company has to buy for it, which are on the bill ([`crate::engines`]).
+    pub engines: Vec<(GoodId, f64)>,
     /// What it takes to keep in a year.
     pub upkeep: f64,
     /// How long the work takes when nothing is wanting.
@@ -126,6 +128,8 @@ pub struct Company {
     /// What the piece under way will save those who live along it.
     pub gains: Option<Gains>,
     pub links: Vec<LinkId>,
+    /// Engines for its first trains: what is still wanting, and nought for a kind of which it has got all and has some to sell.
+    pub engines: Vec<(GoodId, f64)>,
     pub laid_out: f64,
     pub why: Said,
     pub first: ProjectWhat,
@@ -359,7 +363,8 @@ impl Company {
     /// Coin in its purse that is not needed to run what it has. All of it, while it has
     /// nothing yet.
     fn free(&self, look: &Look, upkeep: f64) -> f64 {
-        let coin = self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64());
+        // What its engines will cost is spoken for.
+        let coin = (self.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) - crate::engines::costs(look, self.town, &self.engines)).max(0.0);
         if self.links.is_empty() { return coin; }
         (coin - look.given(&given::KEEPS_RUNNING) * (upkeep + self.debts(look))).max(0.0)
     }
@@ -526,6 +531,7 @@ impl Building {
             under_way: None,
             gains: None,
             links: Vec::new(),
+            engines: Vec::new(),
             laid_out: 0.0,
             why: v.why,
         });
@@ -732,14 +738,18 @@ impl Building {
             return;
         }
         let town = builds_in(look, leg.towns);
-        let put = leg.cost * (look.board.came_to(WorkSort::Way(leg.line.kind)) + look.given(&given::DEARER));
+        let engines = crate::engines::costs(look, c.town, &leg.engines);
+        let bill = (leg.cost - engines).max(0.0);
+        let own = (own - engines).max(0.0);
+        let put = bill * (look.board.came_to(WorkSort::Way(leg.line.kind)) + look.given(&given::DEARER));
+        for (good, n) in leg.engines { bill::put(&mut c.engines, good, n); }
         let plan = Plan {
             for_whom: Party::Project(c.id),
             purse,
             town,
             what: ProjectWhat::Way { line: Box::new(leg.line), lanes: leg.lanes, ends: leg.ends },
             plot: None,
-            cost: Coin::from_f64(leg.cost),
+            cost: Coin::from_f64(bill),
             a_year: ByYear::of(leg.a_year).kept(),
             // With what was asked for beyond the bill, because the last ones came to more. It is for this
             // piece that people gave it.

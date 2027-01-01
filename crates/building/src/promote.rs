@@ -557,6 +557,8 @@ impl Building {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
+        // A railway on which nobody has a train yet lies there all the same.
+        if matches!(medium, Some(Medium::Rail | Medium::Canal)) && self.lies_between(look, kind, a.town, b.town) { return true; }
         // Where somebody takes a toll on a lesser one it is for him to better it, and nobody lays his own over that.
         self.as_good_or(look, kind, a, b, |id| links::is_its_owners_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
     }
@@ -721,6 +723,9 @@ impl Building {
                 why: Said::new("building.line.between"),
             };
             let begin::Whole { coin: cost, upkeep, weeks, first } = begin::whole(look, &plan, &also).ok_or(EndOfIt::NotToBeHad)?;
+            let towns = [ends[0].town, ends[1].town];
+            let engines = if matches!(payer, Payer::Company) { crate::engines::first(self, look, town, kind, towns, if let ProjectWhat::Way { line, .. } = &plan.what { line.length_m / 1000.0 } else { 0.0 }, [t.tonnes, t.people]).ok_or(EndOfIt::NotToBeHad)? } else { Vec::new() };
+            let (cost, first) = { let all = crate::engines::costs(look, town, &engines); (cost + all, first + all) };
             let ProjectWhat::Way { line, .. } = plan.what else { return Err(EndOfIt::NoLine) };
             // What is left to whoever sends something by it, beside the toll. Only where it leads from
             // market to market: at the gate of a works all of it is the works' own.
@@ -736,6 +741,7 @@ impl Building {
                 also,
                 cost,
                 first,
+                engines,
                 upkeep,
                 weeks: weeks + FIRST_WEEKS,
                 a_year: t.tolls - upkeep,

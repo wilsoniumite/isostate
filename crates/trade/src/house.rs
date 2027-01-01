@@ -255,6 +255,8 @@ pub(crate) struct Trip {
     pub amount: Amount,
     pub coin: Coin,
     pub comes: Day,
+    /// It goes round by the roads.
+    pub round: bool,
     /// The water on its way that freezes first.
     pub ice: Option<LinkId>,
     /// The books have moved it.
@@ -271,6 +273,10 @@ pub(crate) struct Out {
 pub(crate) enum Event {
     /// Handed to the carriers of one of the two towns, for this place on the cart.
     Sent { load: crate::common::Load, way: crate::legs::Way, tonnes: f64 },
+    /// So many tonnes more would have gone, if the carriers had had room for them.
+    Stays { from: TownId, to: TownId, good: GoodId, tonnes: f64 },
+    /// A part of a journey in the trains of another town.
+    Aside(crate::drives::Aside),
     Road { town: TownId, good: GoodId, by: f64 },
     /// A load that was due is held by the ice, and not here before tomorrow.
     Waits { from: TownId, to: TownId, good: GoodId, by: MerchantId, trip: u32 },
