@@ -360,6 +360,9 @@ pub(crate) struct Steps {
     pub memory: f64,
 }
 
+/// What an hour at home is reckoned at before a town has added up a week of its own. Without it corn was ground for nothing in the plan of the first day.
+fn first_hour(ctx: &Ctx, town: TownId) -> f64 { crate::working::hour_as_told(ctx, town) * ctx.given(&HOME_HOUR) }
+
 pub(crate) fn cube(x: f64) -> f64 {
     x * x * x
 }
@@ -389,6 +392,7 @@ impl Shelf {
     pub fn at_first(&mut self, ctx: &Ctx, town: TownId, warmth: &[f32; 12], rent: ByMonth<f64>, year: &[Keeps]) {
         let kit = ctx.kit;
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
+        self.hour = first_hour(ctx, town);
         self.fetched = vec![[0.0; 2]; kit.goods.len()];
         self.aisles = vec![Aisle { cold: 1.0, season: 1.0, ..Aisle::default() }; kit.wants.len()];
         (self.rent, self.rents) = (rent, [rent; 2]);
@@ -418,6 +422,7 @@ impl Shelf {
         let (kit, wares) = (ctx.kit, ctx.look.facts.wares.len());
         self.offers = kit.goods.iter().map(|g| Offer { every: 4, main: g.first, ..Offer::default() }).collect();
         let part = 1.0 / kit.wants.len().max(1) as f64;
+        self.hour = first_hour(ctx, town);
         self.fetched = vec![[0.0; 2]; kit.goods.len()];
         self.aisles = vec![Aisle { cold: 1.0, season: 1.0, part, ..Aisle::default() }; kit.wants.len()];
         // The market day of a ware in a town never changes, so it is looked up once.
