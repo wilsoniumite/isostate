@@ -351,7 +351,7 @@ impl State {
     }
 
     /// Whose a house is that has been built. What the player puts down in a town is for its council; but judges are the government's, and where there is one it sends them to
-    /// no court but its own.
+    /// no court but its own. One that stood there before is taken over when it begins ([`treasury::takes_over`]).
     fn whose(&self, look: &Look, for_whom: Party, what: &board::ProjectWhat) -> Party {
         let is_of_the_seat = matches!(what, board::ProjectWhat::Public { build, .. } if services::Service::of_build(look.facts, *build).is_some_and(|s| services::SERVICES[s].whose == services::Whose::Seat));
         if is_of_the_seat && self.stands && self.hall.purse.is_some() { Party::State } else { for_whom }

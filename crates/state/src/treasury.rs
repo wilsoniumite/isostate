@@ -22,6 +22,7 @@ use base::*;
 use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Pledge, Terms, Why};
 use facts::{LoanKind, Task, Ware};
+use land::GroundAct;
 use market::Bid;
 
 pub(crate) fn today(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
@@ -318,6 +319,7 @@ fn reach(s: &State, look: &Look, force: &InForce) -> Reach {
 }
 
 fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
+    takes_over(s, tray);
     s.hall.forget_ruins(look);
     s.hall.forget_lost(look);
     let reach = reach(s, look, force);
@@ -333,6 +335,17 @@ fn keep_house(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     if short != s.short {
         s.short = short;
         if short { tell_short(look, tray, None, 0, by_law(force).map(|why| (why, laws_behind(look, force)))); }
+    }
+}
+
+/// The houses that are the government's and stand with a council, for they were there before it was: the court of a new land. They are its own from now on, with the judges to pay.
+pub(crate) fn takes_over(s: &mut State, tray: &mut Tray) {
+    if s.hall.purse.is_none() { return; }
+    for c in s.councils.rows_mut() {
+        for p in c.hall.places.extract_if(.., |p| services::SERVICES[p.service as usize].whose == services::Whose::Seat) {
+            tray.ground(c.hall.who, NO_ANSWER, GroundAct::Hand { site: p.site, to: Party::State });
+            s.hall.places.push(p);
+        }
     }
 }
 
