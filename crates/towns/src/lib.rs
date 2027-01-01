@@ -357,8 +357,7 @@ impl Towns {
     fn after_floods(&self, look: &Look, tray: &mut Tray) {
         for f in look.board.floods.iter().filter(|f| f.is_just_over(look.day) && !f.held) {
             let mut fell: BTreeMap<TownId, (u32, Spot)> = BTreeMap::new();
-            for low in cost::low_streets(look, f.reach, f.peak_m as f64) {
-                if look.board.walled(f.reach, low.along_m, low.left) >= f.peak_m { continue; }
+            for low in cost::flooded_streets(look, f) {
                 let (falls, wet) = cost::wet_house(look, low.deep_m);
                 let s = &look.land.streets[low.what];
                 for h in &s.houses {

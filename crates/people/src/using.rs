@@ -247,11 +247,7 @@ pub(crate) fn wet_larders(ctx: &Ctx, town: TownId, groups: &[Group], tray: &mut 
     let look = &ctx.look;
     let rooms = |s: StreetId| look.land.streets[s].houses.iter().map(|h| look.facts.builds[h.build].rooms * h.count as f64).sum::<f64>();
     for f in look.board.floods.iter().filter(|f| f.is_just_over(ctx.day) && !f.held) {
-        let low: f64 = cost::low_streets(look, f.reach, f.peak_m as f64)
-            .into_iter()
-            .filter(|l| l.town == Some(town) && look.board.walled(f.reach, l.along_m, l.left) < f.peak_m)
-            .map(|l| rooms(l.what) * l.deep_m.min(1.0))
-            .sum();
+        let low: f64 = cost::flooded_streets(look, f).into_iter().filter(|l| l.town == Some(town)).map(|l| rooms(l.what) * l.deep_m.min(1.0)).sum();
         let all = look.board.towns.get(town).map_or(0.0, |t| t.rooms as f64);
         if low <= 0.0 || all <= 0.0 { continue; }
         for g in groups {
