@@ -202,7 +202,7 @@ fn weighed(ask: &Asking, key: &str) -> Vec<(f32, f32)> {
         .into_iter()
         .filter(|(at, v)| *v > 0.0 && (town.is_none() || here(*at) == town) && matches!(at, At::Group(_) | At::Works(_) | At::TownWare(..)))
         .map(|(at, v)| match at {
-            At::Works(w) => { let many = sight.board.works[w].how_many.max(1) as f32; ((v / many).max(1.0), many) }
+            At::Works(w) => { let many = sight.board.works.get(w).map_or(1, |l| l.how_many.max(1)) as f32; ((v / many).max(1.0), many) }
             _ => (v, if weights.is_empty() { 1.0 } else { weights.get(&at).copied().unwrap_or(0.0) }),
         })
         .collect()
