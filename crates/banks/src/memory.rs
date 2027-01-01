@@ -306,8 +306,8 @@ pub(crate) struct Note {
     pub owed: Coin,
     /// Lent on something that is still rising.
     pub project: Option<ProjectId>,
-    /// The most that is lent on this thing in all, by every loan on it. Until a plant
-    /// stands, that is what the bank has promised.
+    /// The most that is lent on this thing in all, by every loan on it. What is still to come of it
+    /// while it rises says `Bank::promises`.
     pub most: Coin,
     /// What the loan is against once the thing stands, and the ground of a plant that no
     /// works has claimed yet.

@@ -217,14 +217,14 @@ pub(crate) fn hears(asked: &Asked) -> Laid {
 }
 
 /// What a merchant of the chosen town has heard that a thing costs in each of the others. Laid beside what it does cost there, it
-/// says how old his news is.
+/// says how old his news is. Both are what was paid over a month: at the last market alone somebody may have given the price of a cartload for a handful.
 pub(crate) fn price_told(asked: &Asked, _: Day) -> Numbers {
     let board = &asked.sight.board;
     let mut at = Vec::new();
     if let (Some(here), Some(ware)) = (asked.chosen.town, asked.chosen.ware) {
         for (t, _) in board.towns_alive() {
             let line = board.ware_heard(here, board::LivesOn::Business, t, ware);
-            if let Some(p) = line.price { at.push((At::Town(t), p.to_f64() as f32)); }
+            if let Some(p) = line.went_for() { at.push((At::Town(t), p.to_f64() as f32)); }
         }
         at.sort_by_key(|a| a.0);
     }
@@ -272,12 +272,12 @@ fn spoken_of(asked: &Asked) -> Vec<(TownId, board::Tale)> {
 }
 
 /// A fright on its way: a ring round each town that had a hunger, and an arc from there to every town in which that hunger
-/// is the one most spoken of, both the darker the more weeks it was. From week to week the arcs reach further, and in time they fade.
+/// is the one most spoken of, both the darker the more weeks of a year it was short there. From week to week the arcs reach further, and in time they fade.
 pub(crate) fn fright(asked: &Asked) -> Laid {
     let board = &asked.sight.board;
     let told = spoken_of(asked);
     if told.is_empty() { return Laid::nothing(asked); }
-    let ends = (0.0, told.iter().map(|t| t.1.weeks as f32).fold(4.0, f32::max));
+    let ends = (0.0, told.iter().map(|t| t.1.a_year() as f32).fold(4.0, f32::max));
     let shades = Shades::new(asked.view().hooks.inks, ends, false);
     let mut laid = Laid::new(asked, Vec::new());
     let top = told.iter().filter(|(t, x)| *t != x.town).map(|t| t.1.share as f32).fold(1e-6, f32::max);
@@ -289,14 +289,14 @@ pub(crate) fn fright(asked: &Asked) -> Laid {
             let ends = vec![board.towns.get(x.town)?.middle, board.towns.get(*t)?.middle];
             // As wide as they are heard there.
             let w = wide(x.share as f32, top, closer).max(1.6);
-            Some(FlowLine { line: ends, wide: [w, (w * 0.45).max(0.9)], colour: shades.mark(x.weeks as f32), moving: true, arc: true, of: Some(Thing::Town(x.town)) })
+            Some(FlowLine { line: ends, wide: [w, (w * 0.45).max(0.9)], colour: shades.mark(x.a_year() as f32), moving: true, arc: true, of: Some(Thing::Town(x.town)) })
         })
         .collect();
     if !lines.is_empty() { laid.layers.push(Layer::Flows { lines }); }
     // Wherever a hunger was of which anybody speaks, though they may speak there of a worse one that was elsewhere.
     let mut there: Vec<(TownId, f64)> = Vec::new();
     for (_, x) in &told {
-        match there.iter_mut().find(|t| t.0 == x.town) { Some(t) => t.1 = t.1.max(x.weeks), None => there.push((x.town, x.weeks)) }
+        match there.iter_mut().find(|t| t.0 == x.town) { Some(t) => t.1 = t.1.max(x.a_year()), None => there.push((x.town, x.a_year())) }
     }
     let ring = |(t, weeks): &(TownId, f64)| Some(Disc { at: board.towns.get(*t)?.middle, across: 24.0, square: false, ring: true, colour: shades.mark(*weeks as f32), of: Some(Thing::Town(*t)) });
     laid.key.kinds.push((Said::new("view.kind.own_hunger"), shades.mark(ends.1)));

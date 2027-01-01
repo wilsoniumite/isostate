@@ -134,7 +134,7 @@
 "tip.view.fears_hunger" = "Weeks of a year for which the people of a town reckon to go short of bread, by what they have lived through and what they have been told."
 "view.fright" = "Fear of famine spreading"
 "view.fright.asks" = "Whose hunger do they speak of?"
-"tip.view.fright" = "A ring round every town where bread ran short or dear and people still speak of it, and an arc from there to each town in which that hunger is the one most spoken of, the darker the more weeks it was. An arc comes when the news does, after days or weeks (see Who hears whom); who went hungry for want of work is not shown. Under each name stands for how many weeks of a year people there reckon to go short of bread."
+"tip.view.fright" = "A ring round every town where bread ran short or dear and people still speak of it, and an arc from there to each town in which that hunger is the one most spoken of, the darker the more weeks of a year bread was short there, on average over the years they remember. An arc comes when the news does, after days or weeks (see Who hears whom); who went hungry for want of work is not shown. Under each name stands for how many weeks of a year people there reckon to go short of bread."
 "view.kind.own_hunger" = "Had the hunger"
 "view.says.fright.own" = "{0} expects {1} of hunger a year, since its own hunger of {2}"
 "view.says.fright.told" = "{0} expects {1} of hunger a year, and talks about the hunger of {3} in {2}"
@@ -295,7 +295,7 @@
 
 "view.tax" = "Who pays, who gets"
 "view.tax.asks" = "Who pays for whom?"
-"tip.view.tax" = "Relief and pensions less taxes, for each head. The books keep them by what people live on, so a town is told by who lives there."
+"tip.view.tax" = "Relief and pensions less taxes, for each head. Schools, hospitals, roads and the other things that taxes pay for are not in it, so nearly every town pays more than it gets. The books keep them by what people live on, so a town is told by who lives there."
 "view.public" = "Public building"
 "view.public.asks" = "Where does the state build?"
 "tip.view.public" = "Schools, hospitals, water works and other public buildings. The paler the square, the older the building."
