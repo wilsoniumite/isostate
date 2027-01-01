@@ -692,6 +692,10 @@ impl State {
                 run.over_and_over = (value == "on" && from < to).then_some((from, to));
                 if value != "on" { run.look_at(None); }
             },
+            // From one card of the start page to the other with one click.
+            "start.ready" => { self.puts.remove("start.surprise"); self.puts.insert(what, value); }
+            // The question of a first evening leads to the page on which it is answered.
+            "questions.without" => { self.puts.insert("people.tab".to_string(), "wants".to_string()); self.act(Act::Open(crate::Page::People)); }
             "chain" => if let (Some(run), Ok(n)) = (&mut self.run, value.parse::<usize>()) { run.chain.truncate(n); },
             _ => {
                 // What was written is no longer what is shown.
