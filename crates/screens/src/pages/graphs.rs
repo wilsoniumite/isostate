@@ -70,7 +70,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(6.0, vec![
             choices("graphs.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect()),
             spring(),
-            toggle(c.w("graph.by_ratio"), c.run.by_ratio, Act::ByRatio(!c.run.by_ratio), Some(tip("graph.by_ratio"))),
+            // Of the graphs on this page only these have a scale that can go by ratio, and they do so to begin with.
+            if spec.kind == GraphKind::FromOneStart { toggle(c.w("graph.by_ratio"), by_ratio(c, spec), Act::ByRatio(!c.run.by_ratio), Some(tip("graph.by_ratio"))) } else { El::Nothing },
         ]),
     ];
     out.push(match about(c, spec) {
@@ -84,6 +85,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     });
     column(8.0, out)
 }
+
+/// Is it drawn by ratio? The button turns round what a graph is by itself.
+fn by_ratio(c: &Ctx, spec: &GraphSpec) -> bool { spec.by_ratio != c.run.by_ratio }
 
 /// What it tells of just now.
 fn about_line(c: &Ctx, spec: &GraphSpec) -> El<Act> {
@@ -127,7 +131,7 @@ fn ink(c: &Ctx, of: Option<&Option<Thing>>, n: usize) -> inks::Ink {
 fn over_time(c: &Ctx, spec: &GraphSpec, p: &Plotted, high: f32) -> El<Act> {
     let stacked = spec.kind == GraphKind::SharesOverTime;
     let mut g: Graph = super::timeline::graph(c, Vec::new(), c.run.span, false);
-    g.by_ratio = !stacked && (spec.by_ratio != c.run.by_ratio);
+    g.by_ratio = !stacked && by_ratio(c, spec);
     g.from_nought = spec.from_nought && !g.by_ratio;
     g.stacked = stacked;
     g.unit = p.unit;
