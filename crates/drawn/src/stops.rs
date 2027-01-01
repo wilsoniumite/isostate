@@ -712,7 +712,6 @@ fn petrol(h: &mut Hand, decade: u8) {
     }
 }
 
-/// Cloth over a table: what is on it is the only way to know one from the next.
 /// Trestles, boards and poles laid on one another, with the cloth rolled up on top, and a basket that somebody forgot.
 fn packed(h: &mut Hand) {
     let p = h.pal;
@@ -727,6 +726,7 @@ fn packed(h: &mut Hand) {
     if h.near() && k % 3 == 0 { h.drum([w * 0.56, 0.0, 0.3], 0.26, 0.3, 0.34, 8, *p.thatch.farmhouse, None); }
 }
 
+/// Cloth over a table: what is on it is the only way to know one from the next.
 fn stall(h: &mut Hand) {
     let p = h.pal;
     let (w, d) = (3.0f32, 2.1f32);

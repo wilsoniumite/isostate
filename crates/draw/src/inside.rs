@@ -39,12 +39,12 @@ pub(crate) struct Targets {
 
 pub(crate) struct ShadeMaps { pub dots: u32, pub layers: Vec<wgpu::TextureView>, all: wgpu::TextureView }
 
-/// The last picture, to tell whether the next would be the same.
 /// What goes on by itself in a picture: people, carts and the goods on a map, which stop with the calendar; smoke and rain; and water, which glitters
 /// so slowly that fewer pictures do.
 #[derive(Clone, Copy, Default)]
 pub(crate) struct Stirs { pub people: bool, pub smoke: bool, pub water: bool }
 
+/// The last picture, to tell whether the next would be the same.
 pub(crate) struct Last { pub digest: u64, pub marks: Vec<Mark>, pub at: Instant, pub seconds: f32, pub air: f32, pub stirs: Stirs }
 
 #[repr(C)]
