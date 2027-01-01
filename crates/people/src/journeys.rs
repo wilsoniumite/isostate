@@ -65,6 +65,9 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
     let homes: f64 = groups.iter().map(|g| g.hearths()).sum();
     if homes < 1.0 { return None; }
     let usual = groups.iter().map(|g| g.sums.spends as f64).sum::<f64>() / homes;
+    // Those who go already buy nothing at home of what the fair sells, so what is sold here of that is what the others have: by what each of them spends, so large a part.
+    let spent = |of: fn(&Group) -> f64| groups.iter().map(|g| g.sums.spends as f64 * of(g)).sum::<f64>();
+    let stay = (spent(|g| 1.0 - g.habits.goes as f64) / spent(|_| 1.0).max(1e-9)).max(1e-9);
     let rare = ctx.given(&BOUGHT_SELDOM);
     let lasting: Vec<usize> = (0..ctx.kit.goods.len()).filter(|h| { let k = &ctx.kit.goods[*h]; k.lasts >= rare && k.cure.is_none() && !k.seat && !k.fresh }).collect();
     let of = |there: TownId| -> Option<(f64, Fair)> {
@@ -86,7 +89,7 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
             let (home, own) = (&town.shelf.offers[h], &board.wares[(town.id, k.ware)]);
             // Measures a year that a home here would have from there, and pounds that it saves by all of them.
             let (many, saves, instead) = if home.sure > 0.0 {
-                let many = own.sold.a_year().0 / homes;
+                let many = own.sold.a_year().0 / homes / if town.fair.as_ref().is_some_and(|f| f.sells(h)) { stay } else { 1.0 };
                 (many, many * (home.price - price - way), None)
             } else {
                 // Not to be had here at any price: worth what homes would give for it, less what it comes to.
