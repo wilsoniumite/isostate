@@ -16,7 +16,7 @@
 //! and until then the two stand side by side.
 
 use crate::Works;
-use crate::begin::{Means, weight};
+use crate::begin::Means;
 use crate::demand::*;
 use crate::found::{joins, town_puts_in};
 use crate::given::*;
@@ -30,7 +30,7 @@ use crate::water::river;
 use crate::taking::Took;
 use crate::{machine, mend, mine, taking, week};
 use base::*;
-use board::{Call, Happening, Look, Thing, Tray, What, WorksState};
+use board::{Look, Tray, WorksState};
 
 /// What a works has decided about itself.
 pub enum Step {
@@ -61,21 +61,19 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     let facts = look.facts;
     let mut steps = Vec::new();
     // Whoever began it asks once a year whether anybody still builds. If not his coin goes home, whatever it was that came between.
-    if w.state == WorksState::Rising && !all.still_comes(id, look) { return vec![Step::Fold]; }
-    // Where the ground was bought from under a house of flats there is no house any more.
-    if w.homes && w.site.is_none() { return vec![Step::Fold]; }
-    if !w.stands() || w.homes { return steps; }
+    if w.state() == WorksState::Rising && !all.still_comes(id, look) { return vec![Step::Fold]; }
+    if !w.stands() || w.has_homes() { return steps; }
     if w.lines.is_empty() {
-        if w.coming.is_empty() { steps.push(Step::Fold); }
+        if !all.is_built_on(id) { steps.push(Step::Fold); }
         return steps;
     }
-    let stood = look.day.years_since(w.since);
+    let stood = look.day.years_since(w.since());
     let ore_left = w.lode.is_some() && !mine::is_spent(w, &all.dug, look);
-    if w.state == WorksState::Derelict && stood > look.given(&CLEARED_YEARS) && !(ore_left && !w.small) { return vec![Step::Fold]; }
+    if w.state() == WorksState::Derelict && stood > look.given(&CLEARED_YEARS) && !(ore_left && !w.small) { return vec![Step::Fold]; }
     // A mill may wait for better times, and somebody else may want its walls. Round a pit that has brought up all there is nobody has anything to wait for: it stood empty for thirty years, and half of all
     // works on the heaps of an old country were such ruins.
-    if w.lode.is_some() && !ore_left && matches!(w.state, WorksState::Cold | WorksState::Derelict) { return vec![Step::Fold]; }
-    if w.shut {
+    if w.lode.is_some() && !ore_left && w.stands_empty() { return vec![Step::Fold]; }
+    if w.is_shut() {
         // It only grows old.
         steps.push(Step::AskLess { coin: Coin::NONE });
         return steps;
@@ -91,7 +89,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     for (n, l) in w.lines.iter().enumerate() {
         let brings = brings(l, w, look);
         let gross = l.sum.gross.max(1e-9);
-        match l.cold {
+        match l.cold_since() {
             // Whether a shop is worth going on with, and who has it when its master is dead, is a matter for his family (`people/shop.rs`). Here
             // it is only seen that a kiln has fallen in.
             // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
@@ -169,16 +167,10 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             steps.push(step);
             return steps;
         }
-        if w.state != WorksState::Cold && w.state != WorksState::Derelict {
-            let of_the_ore = || {
-                let word = if w.lode.is_some() && !ore_left { "works.closed.spent" } else if mine::too_deep(w, &all.dug, look) { "works.closed.too_deep" } else { return None };
-                Some(Said::new(word).with(Arg::Good(w.good)).with(Arg::Number(w.lode.map_or(0.0, |l| l.depth_m as f64), Unit::Metres)))
-            };
-            let why = of_the_ore().or_else(|| steps.iter().rev().find_map(|s| if let Step::Cold { why, .. } = s { Some(why.clone()) } else { None }));
-            steps.push(Step::Close { why: why.unwrap_or_else(|| Said::new("works.closed.no_pay").with(Arg::Good(w.good))) });
-        } else {
+        // One that still ran this morning closes with its last fire ([`Works::closes_with_its_last_fire`]).
+        if w.stands_empty() {
             // Nobody asks the full price again because the roof has fallen in meanwhile.
-            let empty = if w.state == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
+            let empty = if w.state() == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
             let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), empty);
             if !w.small && asked <= broken_up(w, look) { return vec![Step::Fold]; }
             steps.push(Step::AskLess { coin: Coin::from_f64(asked) });
@@ -258,7 +250,7 @@ pub(crate) fn for_nobody(w: &Workplace, l: &Line, look: &Look, all: &Works, id: 
     let good = l.main(look.facts);
     let towns = reach(look, w.town);
     let buyers = buyers(all, look, &w.mind, &towns, good, Some(id));
-    let own = ByWeek::of(w.lines.iter().filter(|x| x.cold.is_none() && x.main(look.facts) == good).map(|x| x.most(look.facts) * x.out(look.facts)).sum::<f64>()).a_month();
+    let own = ByWeek::of(w.lines.iter().filter(|x| x.is_lit() && x.main(look.facts) == good).map(|x| x.most(look.facts) * x.out(look.facts)).sum::<f64>()).a_month();
     let least = ByWeek::of(l.most(look.facts) * l.out(look.facts)).a_month() * 0.3;
     buyers.room(l.sum.each * look.given(&LIGHT_AGAIN)) < own + least
 }
@@ -303,7 +295,7 @@ fn plans(all: &Works, look: &Look, id: WorksId) -> Option<Step> {
         place.river_kw = river(look, w.at, look.given(&LEAT)).map_or(0.0, |r| r.1 as f64);
     }
     if let Some((_, kw)) = w.river { place.river_kw = kw as f64; }
-    let lines: Vec<&Line> = w.lines.iter().filter(|l| l.cold.is_none()).collect();
+    let lines: Vec<&Line> = w.lines.iter().filter(|l| l.is_lit()).collect();
     let mut found: Vec<(Prospect, bool)> = Vec::new();
 
     let mine_now = w.lode;
@@ -371,7 +363,7 @@ fn pit_of_its_own(eye: &Eye, place: &Place, good: GoodId, month: ByMonth<f64>, u
     // One that the firm has already, or is having dug, was made as large as it needs. Whether to dig more there, or to go on where it
     // stands cold, is for that pit to think about.
     let firm = eye.all.works[eye.but?].firm;
-    if eye.all.firms[firm].works.iter().map(|o| &eye.all.works[*o]).any(|o| o.good == good && o.state != WorksState::Gone && !mine::is_spent(o, &eye.all.dug, look)) { return None; }
+    if eye.all.firms[firm].works.iter().map(|o| &eye.all.works[*o]).any(|o| o.good == good && !o.is_gone() && !mine::is_spent(o, &eye.all.dug, look)) { return None; }
     let earnest = (place.town.index() < look.board.costs.rows()).then(|| look.board.costs[(place.town, good)].earnest).flatten()?.to_f64();
     if earnest >= usual * look.given(&CHEAPER_BOUGHT) || !look.facts.find.made_by[good].iter().any(|r| look.facts.recipes[*r].digs.is_some()) { return None; }
     let mut lodes: Vec<(f64, BedId, TownId, Spot)> = lodes_of(eye.all, look, good, &place.towns).iter().filter_map(|(bed, town, at)| Some((if *town == place.town { 0.0 } else { cost::carriage(look, *town, place.town, good)? }, *bed, *town, *at))).collect();
@@ -488,7 +480,7 @@ fn worth_mending(w: &Workplace, n: usize, look: &Look) -> Option<(Vec<(usize, f6
     // part is worth, for as long as the shortest of them lasts.
     let could = l.full(look.facts);
     // One that is worn out does nothing now, and that is no measure of what it would do.
-    let pace = if l.cold.is_some() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * rate::WEEKS_IN_YEAR };
+    let pace = if !l.is_lit() || l.fit() < look.given(&LIT_WITH) { could * 0.6 } else { l.runs.max(l.wished * 0.5) * rate::WEEKS_IN_YEAR };
     let a_year = (brings(l, w, look) - l.sum.gross) * pace;
     let years = due.iter().map(|a| a.2.years * a.1).fold(f64::INFINITY, f64::min).min(look.given(&HORIZON));
     let worth = a_year * maths::annuity(w.mind.patience.max(0.01), years.max(1.0));
@@ -503,7 +495,7 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
         for (worn, _) in l.worn.iter_mut().zip(&look.facts.builds[l.build].parts).filter(|(_, p)| p.shell) { *worn = worn.min(0.5); }
     }
     for n in 0..w.lines.len() {
-        if w.lines[n].cold.is_some() { continue; }
+        if !w.lines[n].is_lit() { continue; }
         let Some((due, bears)) = worth_mending(w, n, look) else { continue };
         for (part, share, bill) in due {
             let at = bill.goods.iter().filter_map(|(g, _)| Some((*g, cost::to_have(look, w.town, *g)?))).collect();
@@ -512,20 +504,10 @@ pub fn mend_what_is_due(w: &mut Workplace, look: &Look) {
     }
 }
 
-/// The fire is lit in a plant that stood cold, and it begins like a new one.
-pub fn warm(w: &mut Workplace, n: usize, look: &Look) {
-    let l = &mut w.lines[n];
-    l.cold = None;
-    l.clear_head();
-    l.wished = look.given(&FIRST_SALES) * l.most(look.facts);
-    let main = l.main(look.facts);
-    if let Some(s) = w.shelf(main) { w.shelves[s].last = look.day; }
-}
-
 impl Works {
     /// Does what a works decided on its day.
     pub(crate) fn carry_out(&mut self, id: WorksId, steps: Vec<Step>, look: &Look, tray: &mut Tray) {
-        let mut gone: Vec<usize> = Vec::new();
+        let (mut gone, mut last_shop, mut why_cold): (Vec<usize>, bool, Option<Said>) = (Vec::new(), false, None);
         for step in steps {
             match step {
                 Step::Mend => {
@@ -541,13 +523,10 @@ impl Works {
                     w.studies = who;
                     if other { week::set_out(w, look) } else { week::count(w, look) }
                 }
-                Step::Cold { line, .. } => {
+                Step::Cold { line, why } => {
                     let w = &mut self.works[id];
-                    let l = &mut w.lines[line];
-                    l.cold = Some(look.day);
-                    l.runs = 0.0;
-                    l.wished = 0.0;
-                    w.mends.retain(|m| m.line != line);
+                    w.lets_go(line, look.day);
+                    why_cold = Some(why);
                 }
                 Step::Light { line } => self.light(id, line, look, tray),
                 Step::Scrap { line } => gone.push(line),
@@ -555,9 +534,10 @@ impl Works {
                     let had = self.works[id].lines[line].count;
                     let empty = self.fewer(id, line, share, look, tray);
                     let shops = had - self.works[id].lines[line].count;
-                    let last = empty && self.works[id].lines.iter().all(|l| l.count == 0 || l.cold.is_some());
+                    let last = empty && self.works[id].lines.iter().all(|l| l.count == 0 || !l.is_lit());
                     if shops > 0 { self.ended(look.day, true, why, u32::from(last), shops); }
                     if empty { gone.push(line); }
+                    last_shop |= last;
                 }
                 Step::Build { prospect, change, apart } => self.build_on(id, *prospect, change, apart, look, tray),
                 Step::Save { coin } => {
@@ -565,7 +545,7 @@ impl Works {
                     self.firms[firm].saving = self.firms[firm].saving.max(coin);
                 }
                 Step::Close { why } => self.close(id, why, look, tray),
-                Step::AskLess { coin } => self.ask_less(id, coin, look, tray),
+                Step::AskLess { coin } => self.ask_less(id, coin, look),
                 Step::Fold => self.fold(id, None, look, tray),
             }
         }
@@ -575,6 +555,8 @@ impl Works {
             self.scrap(id, line, look, tray);
             self.pulled_down.push((id, line));
         }
+        if last_shop || self.works[id].lines.is_empty() { self.ends_with_its_last(id, look, tray); }
+        self.closes_with_its_last_fire(id, why_cold, look, tray);
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
         w.touched = look.day;
@@ -591,34 +573,6 @@ impl Works {
         Some(line - before)
     }
 
-    pub(crate) fn light(&mut self, id: WorksId, line: usize, look: &Look, tray: &mut Tray) {
-        let w = &mut self.works[id];
-        warm(w, line, look);
-        let was = w.state;
-        if matches!(was, WorksState::Cold | WorksState::Derelict) {
-            w.change(WorksState::Running, look.day);
-            w.for_sale = None;
-            let good = w.good;
-            let l = &w.lines[line];
-            let price = Price::from_f64(brings(l, w, look) / l.out(look.facts));
-            let each = Price::from_f64(l.sum.each);
-            if !w.small {
-                tray.tell(Happening {
-                    day: look.day,
-                    what: What::WorksReopened,
-                    of: vec![Thing::Works(id), Thing::Firm(w.firm), Thing::Town(w.town), Thing::Good(good)],
-                    at: Some(w.at),
-                    said: Said::new("works.reopened").with(Arg::Works(id)).with(Arg::Town(w.town)),
-                    because: Some(Said::new("works.why.pays_again").with(Arg::Good(good)).with(Arg::Price(price)).with(Arg::Price(each))),
-                    weight: 1.0,
-                });
-            }
-        }
-        mend_what_is_due(w, look);
-        // A cold plant wants nothing and nobody. Without this a works that a new coin had lit had no shelf for its stuff and no post for its hands until it next sat down with its books, and what it does not know that it lacks holds up no run: it made its cloth out of nothing for some weeks.
-        week::set_out(w, look);
-    }
-
     /// Some of the small ones shut their doors, and what stood in them is sold for scrap.
     /// Tells whether that was the last of them.
     fn fewer(&mut self, id: WorksId, line: usize, share: f64, look: &Look, tray: &mut Tray) -> bool {
@@ -633,7 +587,7 @@ impl Works {
     /// So many shops of a row whose masters nobody comes after, those first of a kind of which a run pays worst.
     pub(crate) fn fewer_by(&mut self, id: WorksId, shops: u32, why: &Word, look: &Look, tray: &mut Tray) {
         let w = &self.works[id];
-        let mut order: Vec<usize> = (0..w.lines.len()).filter(|n| w.lines[*n].cold.is_none() && w.lines[*n].count > 0).collect();
+        let mut order: Vec<usize> = (0..w.lines.len()).filter(|n| w.lines[*n].is_lit() && w.lines[*n].count > 0).collect();
         order.sort_by(|a, b| w.lines[*b].poor.cmp(&w.lines[*a].poor).then(a.cmp(b)));
         let (mut left, mut gone) = (shops, Vec::new());
         for line in order {
@@ -642,14 +596,13 @@ impl Works {
             left -= many;
             if self.fewer_of(id, line, many, look, tray) { gone.push(line); }
         }
-        let last = self.works[id].lines.iter().all(|l| l.count == 0 || l.cold.is_some());
+        let last = self.works[id].lines.iter().all(|l| l.count == 0 || !l.is_lit());
         if left < shops { self.ended(look.day, true, why.clone(), u32::from(last), shops - left); }
         gone.sort_unstable();
         for line in gone.into_iter().rev() { self.scrap(id, line, look, tray); }
         let w = &mut self.works[id];
         if w.stands() && !w.lines.is_empty() { week::set_out(w, look); }
-        // The last shutters are closed. What still lies there goes to whoever was the master.
-        if last && self.works[id].coming.is_empty() && !self.begun.iter().any(|b| b.works == id) { self.fold(id, None, look, tray); }
+        if last { self.ends_with_its_last(id, look, tray); }
     }
 
     /// Shops that somebody means to open beside others of their kind, for the same count.
@@ -739,93 +692,12 @@ impl Works {
     }
 
     /// Writes down what works end of.
-    fn ended(&mut self, day: Day, small: bool, why: Word, works: u32, shops: u32) {
+    pub(crate) fn ended(&mut self, day: Day, small: bool, why: Word, works: u32, shops: u32) {
         let n = self.ends.entry((day.year(), small, why)).or_default();
         n[0] += works;
         n[1] += shops;
     }
 
-    /// The fires go out. Everybody goes home, what is on the shelves is sold off, and the
-    /// walls stand there for whoever wants them.
-    pub(crate) fn close(&mut self, id: WorksId, why: Said, look: &Look, tray: &mut Tray) {
-        let shops = if self.works[id].small { self.works[id].lines.iter().filter(|l| l.count > 0).map(|l| l.count).sum() } else { 1 };
-        if shops > 0 { self.ended(look.day, self.works[id].small, why.word.clone(), 1, shops); }
-        let w = &mut self.works[id];
-        let hands = w.hours() / day_hours(look, w.town);
-        for l in &mut w.lines {
-            if l.cold.is_none() { l.cold = Some(look.day); }
-            l.wished = 0.0;
-            l.runs = 0.0;
-        }
-        w.mends.clear();
-        // Its first coin was there to begin with. Now it is for its lenders and its owners, and whoever lights it again brings his own.
-        w.lean = None;
-        crate::market_day::let_all_go(id, w, tray);
-        w.change(WorksState::Cold, look.day);
-        let shut = w.shut;
-        let asked = Coin::from_f64(w.standing());
-        let firm = w.firm;
-        let spent = why.word == Word::new("works.closed.spent");
-        if !w.small {
-            // A worked-out hole is of no use to anybody, and what the player has closed is
-            // not for sale.
-            w.for_sale = (!spent && !shut).then_some(asked);
-            tray.tell(Happening {
-                day: look.day,
-                what: if spent { What::MineSpent } else { What::WorksClosed },
-                of: vec![Thing::Works(id), Thing::Firm(firm), Thing::Town(w.town), Thing::Good(w.good)],
-                at: Some(w.at),
-                said: Said::new("works.closed").with(Arg::Works(id)).with(Arg::Town(w.town)).with(Arg::Number(hands, Unit::Count)),
-                because: Some(why.clone()),
-                weight: weight(hands),
-            });
-        }
-        tray.call(Call::WorksClosed { works: id, firm, town: w.town, hands: hands as f32, why });
-        if !w.small && !spent && !shut { tray.call(Call::ForSale { works: id, least: asked }); }
-    }
-
-    /// Closed by the player's hand. It stays closed, so nothing more is built for it and
-    /// nobody may buy it. False where there is nothing to close: also in a mill in which people live, for no fire burns there.
-    pub(crate) fn shut(&mut self, id: WorksId, look: &Look, tray: &mut Tray) -> bool {
-        let Some(w) = self.works.get_mut(id).filter(|w| w.state != WorksState::Gone && !w.shut && !w.homes) else { return false };
-        w.shut = true;
-        w.for_sale = None;
-        w.touched = look.day;
-        let why = Said::new("works.closed.by_hand");
-        self.call_off(id, &why, look, tray);
-        self.close(id, why, look, tray);
-        true
-    }
-
-    /// Opened again by the player's hand: all its plants are lit, and from tomorrow on it lives
-    /// by the same rules as the others.
-    pub(crate) fn unshut(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
-        let w = &mut self.works[id];
-        w.shut = false;
-        for n in 0..w.lines.len() { warm(w, n, look); }
-        w.change(WorksState::Running, look.day);
-        mend_what_is_due(w, look);
-        week::set_out(w, look);
-        tray.tell(Happening {
-            day: look.day,
-            what: What::WorksReopened,
-            of: vec![Thing::Works(id), Thing::Firm(w.firm), Thing::Town(w.town), Thing::Good(w.good)],
-            at: Some(w.at),
-            said: Said::new("works.reopened").with(Arg::Works(id)).with(Arg::Town(w.town)),
-            because: Some(Said::new("works.why.by_hand_again")),
-            weight: 1.0,
-        });
-    }
-
-    fn ask_less(&mut self, id: WorksId, coin: Coin, look: &Look, tray: &mut Tray) {
-        let w = &mut self.works[id];
-        if w.state == WorksState::Cold && look.day.years_since(w.since) > look.given(&RUIN_YEARS) {
-            w.change(WorksState::Derelict, look.day);
-        }
-        if w.small || w.for_sale.is_none() { return; }
-        w.for_sale = Some(coin.max(Coin(ONE)));
-        tray.call(Call::ForSale { works: id, least: coin });
-    }
 }
 
 #[cfg(test)]

@@ -46,6 +46,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins in 1900 and lives", run: later },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "whoever is no more stands in nobody's list a month later but where the dead belong", run: the_dead },
+    Smoke { name: "how each works stands goes with its plants, its firm, its ground and the board, also where the player closes and opens some", run: works_agree },
     Smoke { name: "families live from ground of their own", run: own_ground },
     Smoke { name: "every bite of food comes from somewhere and goes somewhere", run: food_adds_up },
     Smoke { name: "matter is neither made nor lost, and what lies in heaps can be dug", run: matter_adds_up },
@@ -1645,6 +1646,30 @@ fn alike(a: &World, b: &World) -> Result<String, String> {
 }
 
 // ---------------------------------------------------------------- the checks
+
+/// Every evening of nine months everything that is written of a works says the same of it (`iso-run stands`), though each month some are closed by the player's hand, one that is empty already among them, and
+/// opened again half a year later. The table of what may follow what is asked by the check at the end of each month.
+fn works_agree() -> Result<String, String> {
+    const DAYS: i32 = 270;
+    let setup = common()?.starting(Start::Settled);
+    let mut world = begun(&setup)?;
+    let (mut seen, mut closed, mut ways) = (BTreeMap::new(), Vec::new(), BTreeMap::<String, usize>::new());
+    let mut stood: Vec<board::WorksState> = world.board().works.rows().iter().map(|w| w.state).collect();
+    for day in 0..DAYS {
+        let edits = if day % 30 == 10 { super::stands::by_hand(&world, &mut closed) } else { Vec::new() };
+        world.day(&edits).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        super::stands::asks(&world, &mut seen);
+        for (id, w) in world.board().works.iter() {
+            match stood.get_mut(id.index()) {
+                Some(s) if *s != w.state => { *ways.entry(format!("{s:?} to {:?}", w.state)).or_default() += 1; *s = w.state; }
+                Some(_) => {}
+                None => stood.push(w.state),
+            }
+        }
+    }
+    if !seen.is_empty() { return Err(super::stands::told(&seen).join("\n")); }
+    Ok(format!("on {DAYS} evenings; {}", ways.iter().map(|(way, n)| format!("{n} {way}")).collect::<Vec<_>>().join(", ")))
+}
 
 fn landscapes() -> Result<String, String> {
     let facts = &common()?.setup.facts;

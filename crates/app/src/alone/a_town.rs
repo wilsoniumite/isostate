@@ -482,6 +482,7 @@ fn line_of(all: &Catalogue, town: TownId, w: &Usual, built: i32, year: i32, site
             tip_m3: 0.0,
             earns: ByYear::NONE,
             broke: Default::default(),
+            asks: None,
             own: Default::default(),
         }),
     }

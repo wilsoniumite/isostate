@@ -129,7 +129,7 @@ pub fn who_lives_in(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray
 
     // A boy is taken where there is more to do than the master does himself, and where what he does is worth his keep over the year.
     let craft = craft_of(w, look).filter(|t| at_home && look.facts.trades[*t].asks_a_master());
-    let shops: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum();
+    let shops: f64 = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count as f64).sum();
     let there = craft.and_then(|t| town?.bound.iter().find(|b| b.0 == t).map(|b| (b.1 as f64, b.2 as f64)));
     let target = match (craft, there) {
         (Some(t), Some((boys, does))) if does > 0.0 && does * cost::WORK_DAYS * cost::wage(look, w.town, t) > w.keep => {
@@ -244,12 +244,12 @@ impl Works {
     /// Some of the shops in a row have changed hands, or nobody wanted them and they are shut.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn shops_pass(&mut self, id: WorksId, from: GroupId, to: Option<GroupId>, shops: u32, why: &Word, look: &Look, tray: &mut Tray) {
-        let Some(w) = self.works.get_mut(id).filter(|w| w.state != board::WorksState::Gone) else { return };
+        let Some(w) = self.works.get_mut(id).filter(|w| !w.is_gone()) else { return };
         w.touched = look.day;
         // Whoever has left a shop is in it no more. What he said last week was said of all that he had then, and whoever has taken it on will say his own.
         let owners = look.books.owners(Party::Firm(w.firm));
         let whole: f64 = owners.iter().map(|o| o.3 as f64).sum::<f64>().max(1.0);
-        let stand: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum();
+        let stand: f64 = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count as f64).sum();
         let left = owners.iter().filter(|o| o.1 == Party::Group(from)).map(|o| o.3 as f64).sum::<f64>() / whole * if to.is_some() { stand } else { (stand - shops as f64).max(0.0) };
         if let Some(s) = w.sits.iter_mut().find(|s| s.by == from) { s.hours *= left / (left + shops as f64).max(1e-9); }
         if left <= 0.0 { w.sits.retain(|s| s.by != from); }
@@ -280,8 +280,8 @@ fn could_be_masters(w: &Workplace, town: TownId, shops: u32, look: &Look) -> Vec
 
 /// What the board says of a small shop to those whose it is.
 pub fn line(id: WorksId, w: &Workplace, look: &Look) -> OwnShop {
-    let shops: u32 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum();
-    if !w.small || shops == 0 || !w.stands() || w.shut { return OwnShop::default(); }
+    let shops: u32 = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum();
+    if !w.small || shops == 0 || !w.stands() || w.is_shut() { return OwnShop::default(); }
     let wants: f64 = w.posts.iter().map(|p| p.want).sum();
     // What an hour of paid hands costs: of all of them, since his go into the dearest first and in the end into all.
     let paid: f64 = w.posts.iter().map(|p| p.want * p.usual).sum();
@@ -344,7 +344,7 @@ pub fn card(w: &Workplace, look: &Look) -> Vec<Block> {
 pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     let mut out = Vec::new();
     let with: Vec<&&Workplace> = there.iter().filter(|w| w.has_masters()).collect();
-    let shops = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>();
+    let shops = |w: &Workplace| w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>();
     let sum = |f: &dyn Fn(&Workplace) -> f64| with.iter().map(|w| f(w)).sum::<f64>();
     let all = sum(&|w| shops(w) as f64).max(1.0);
     let own = sum(&|w| w.posts.iter().map(|p| p.own).sum());
@@ -365,7 +365,7 @@ pub fn how_they_live(there: &[&Workplace], look: &Look) -> Vec<String> {
     out.push(format!("   {:.0} hired hands and {:.0} boys live with them, for {:.0} pounds a year; hands who are paid have {:.0} in 100 of their wage in bed and board", year(&|o| o.boards), year(&|o| o.boys), year(&|o| o.table.0), 100.0 * sum(&|w| w.jobs.iter().map(|j| j.hours * j.in_kind).sum()) / sum(&|w| w.jobs.iter().map(|j| j.hours * j.wage).sum()).max(1e-9)));
     // Those in which hired hands do what others do at home, and those in rooms that are hired.
     let mut bench: Vec<(&str, u32)> = Vec::new();
-    for l in there.iter().flat_map(|w| &w.lines).filter(|l| l.cold.is_none()) {
+    for l in there.iter().flat_map(|w| &w.lines).filter(|l| l.is_lit()) {
         let r = &look.facts.recipes[l.recipe];
         if !r.name.ends_with("+hired_hands") { continue; }
         let good = look.facts.goods[r.main()].name.as_str();

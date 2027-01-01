@@ -494,13 +494,14 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
     for kind in kinds {
         let name = &facts.way_kinds[kind].name;
         let before = world.ways().links.len();
-        let mut laid = None;
+        let (mut laid, mut drawn) = (None, world.today());
         for (far, [a, b]) in pairs.iter().take(6) {
             // Drawn round to one side, where there is land; else straight on.
             let straight = maths::atan2((middle(*b).y - middle(*a).y) as f64, (middle(*b).x - middle(*a).x) as f64);
             let aside = [0.12, -0.12].map(|s| middle(*a).toward(middle(*b), 0.5).step(straight + maths::PI / 2.0, far * s));
             let via: Vec<Spot> = aside.into_iter().find(|s| world.land().tract_at(*s).is_some()).into_iter().collect();
-            let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from: middle(*a), via, to: middle(*b), offered: false }, off: false };
+            drawn = world.today() + 1;
+            let edit = Edit { day: drawn, what: EditWhat::Way { kind, from: middle(*a), via, to: middle(*b), offered: false }, off: false };
             world.day(&[edit]).map_err(|why| format!("{why:?}"))?;
             for _ in 0..8 { world.day(&[]).map_err(|why| format!("{why:?}"))?; }
             let new: Vec<LinkId> = world.ways().links.iter().skip(before).filter(|(_, l)| l.kind == kind && l.closed.is_none()).map(|l| l.0).collect();
@@ -524,7 +525,7 @@ pub(crate) fn one_of_each(world: &mut World, facts: &Catalogue) -> Result<String
         if facts.way_kinds[kind].tightest_m >= 50.0 && sharp > 0.25 { return Err(format!("{name}: turns by {:.0} degrees on one spot", sharp.to_degrees())); }
         // Rails and water lie on ground of their own, through a town as well, and whatever stood there has gone.
         if matches!(facts.way_kinds[kind].medium, facts::Medium::Rail | facts::Medium::Canal) && facts.way_kinds[kind].wide_m >= 5.0 {
-            let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
+            let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l, drawn)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
             if theirs > 60.0 || own < all * 0.9 { return Err(format!("{name}: of {all:.0} m above ground {own:.0} lie on its own ground, and {theirs:.0} on what is somebody else's")); }
         }
         told.push(format!("{name} {:.0} km", new.iter().map(|l| world.ways().links[*l].length_m).sum::<f64>() / 1000.0));
@@ -554,7 +555,8 @@ fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 
         .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
     let Some((_, yard)) = yard else { return Err("there is no yard between the two nearest towns".to_string()) };
     let before = world.ways().links.len();
-    let edit = Edit { day: world.today() + 1, what: EditWhat::Way { kind, from, via: vec![world.land().sites[yard].edge.middle()], to, offered: false }, off: false };
+    let drawn = world.today() + 1;
+    let edit = Edit { day: drawn, what: EditWhat::Way { kind, from, via: vec![world.land().sites[yard].edge.middle()], to, offered: false }, off: false };
     let mut said: Vec<String> = Vec::new();
     for n in 0..13 {
         let done = world.day(if n == 0 { std::slice::from_ref(&edit) } else { &[] }).map_err(|why| format!("{why:?}"))?;
@@ -567,14 +569,15 @@ fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 
         return Err(format!("no railway came through the yard: {:?} of {:.0} m2, {:.0} m from the straight line of {long:.0} m, gone since {:?}; still in hand: {:?}; told: {of_ways:?}", s.what, s.edge.area_m2(), straight.nearest(s.edge.middle()).map_or(0.0, |n| n.2), s.gone,
             world.board().projects.iter().filter(|(_, p)| format!("{:?}", p.what).contains("Way")).map(|(id, p)| format!("P{} {:?} since {:?}", id.0, p.state, p.since)).collect::<Vec<_>>()));
     }
-    let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
+    let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l, drawn)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
     let stands = world.land().sites[yard].gone.is_none();
     if stands || theirs > 0.0 || own < all * 0.95 { return Err(format!("a railway through a yard: the yard stands {stands}; of {all:.0} m above ground {own:.0} are the line's, and on {theirs:.0} stands something else")); }
     Ok(format!("and a railway of {:.0} km through somebody's yard, which has gone", all / 1000.0))
 }
 
-/// Metres of a line above ground that lie on ground entered as a way's, those on which something else stands, and all of them. The yards at its ends are its own.
-fn on_whose_ground(world: &World, id: LinkId) -> (f64, f64, f64) {
+/// Metres of a line above ground that lie on ground entered as a way's, those on which something else stands that stood there before the line was drawn, and all of them. The yards at its ends are its own. A yard that somebody
+/// staked out in the days in which it was laid is left out of the line's own ground (`building/ending.rs`), and was not there to be cleared.
+fn on_whose_ground(world: &World, id: LinkId, drawn: Day) -> (f64, f64, f64) {
     const STEP_M: f64 = 10.0;
     let (l, land, day) = (&world.ways().links[id], world.land(), world.today());
     let long = l.line.length_m();
@@ -585,10 +588,10 @@ fn on_whose_ground(world: &World, id: LinkId) -> (f64, f64, f64) {
         if let Some((at, _)) = l.line.at(m).filter(|_| !under) {
             all += STEP_M;
             let here = Ring(vec![at.step(0.0, 1.0), at.step(2.0, 1.0), at.step(4.0, 1.0)]).bounds();
-            let on: Vec<land::SiteUse> = land.sites_in(&here, day).into_iter().map(|s| &land.sites[s]).filter(|s| s.edge.holds(at)).map(|s| s.what).collect();
+            let on: Vec<(land::SiteUse, Day)> = land.sites_in(&here, day).into_iter().map(|s| &land.sites[s]).filter(|s| s.edge.holds(at)).map(|s| (s.what, s.since)).collect();
             let its = |s: &land::SiteUse| matches!(s, land::SiteUse::Way(_) | land::SiteUse::Station | land::SiteUse::Harbour | land::SiteUse::Reservoir);
-            if on.iter().any(its) { own += STEP_M; }
-            if on.iter().any(|s| !its(s)) { theirs += STEP_M; }
+            if on.iter().any(|s| its(&s.0)) { own += STEP_M; }
+            if on.iter().any(|s| !its(&s.0) && s.1 < drawn) { theirs += STEP_M; }
         }
         m += STEP_M;
     }

@@ -23,7 +23,7 @@ impl Works {
         if !w.stands() || w.is_cold() || look.day - w.founded < base::calendar::DAYS_IN_YEAR || w.accounts.earns() <= w.standing() * w.mind.patience { return; }
         // Pounds a week, and measures.
         let (mut buys, mut uses): (Vec<(GoodId, f64)>, Vec<(GoodId, f64)>) = Default::default();
-        for l in w.lines.iter().filter(|l| l.cold.is_none()) {
+        for l in w.lines.iter().filter(|l| l.is_lit()) {
             for (good, much) in &l.sum.takes {
                 crate::memory::put(&mut buys, *good, l.runs * much * crate::memory::of(&l.sum.at, *good));
                 crate::memory::put(&mut uses, *good, l.runs * much);

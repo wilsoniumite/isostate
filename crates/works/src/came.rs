@@ -106,7 +106,8 @@ impl Promised {
 pub(crate) fn month(w: &mut Workplace, look: &Look) {
     let paid: f64 = w.lines.iter().map(|l| l.paid).sum();
     // A mill in which people live is held to nothing any more. Else it would be told every quarter for good how badly such works do.
-    let Some(p) = w.promised.as_mut().filter(|_| !w.homes) else { return };
+    if w.has_homes() { return; }
+    let Some(p) = &mut w.promised else { return };
     let (come, joins): (Vec<Promised>, Vec<Promised>) = std::mem::take(&mut p.joins).into_iter().partition(|j| j.from < look.day);
     p.joins = joins;
     for j in &come { p.and(j); }

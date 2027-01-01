@@ -16,7 +16,6 @@
 //! The walls keep their look. The map shows the old mill, with light in its windows.
 
 use crate::Works;
-use crate::begin::{Founding, weight};
 use crate::demand::Buyers;
 use crate::given::*;
 use crate::memory::*;
@@ -25,7 +24,7 @@ use crate::memory::Line;
 use crate::mend;
 use crate::prospect::{Eye, Place, Prospect, at_size};
 use base::*;
-use board::{Happening, Look, Thing, Tray, What, WorksState, indoors_m2};
+use board::{Look, indoors_m2};
 use facts::BuildKind;
 
 /// Pounds that the walls, floors and roof of a plant cost of its whole bill, for somebody of this
@@ -38,8 +37,8 @@ pub(crate) fn shell_costs(look: &Look, town: TownId, build: BuildId, size: f64, 
 fn empty_walls<'a>(all: &'a Works, look: &'a Look, town: TownId, inside: bool) -> impl Iterator<Item = (WorksId, f64)> + 'a {
     all.works_in(town).iter().filter_map(move |id| {
         let w = &all.works[*id];
-        let idle = matches!(w.state, WorksState::Cold | WorksState::Derelict) && w.coming.is_empty() && !w.small && !w.shut && w.lode.is_none();
-        if !idle || w.for_sale.is_none() || w.site.is_none() { return None; }
+        let idle = w.asks().is_some() && w.coming.is_empty() && !w.small && w.lode.is_none();
+        if !idle || w.site.is_none() { return None; }
         // Nobody opens an office in the fields.
         if inside && look.board.towns.get(town).is_none_or(|t| t.is_out(w.at)) { return None; }
         let m2: f64 = walls_of(w, look).iter().map(|x| indoors_m2(&look.facts.builds[x.build], x.size)).sum();
@@ -48,7 +47,7 @@ fn empty_walls<'a>(all: &'a Works, look: &'a Look, town: TownId, inside: bool) -
 }
 
 /// The walls a works would leave behind: those it was put into itself, or else those of its plants.
-fn walls_of(w: &Workplace, look: &Look) -> Vec<Walls> {
+pub(crate) fn walls_of(w: &Workplace, look: &Look) -> Vec<Walls> {
     if !w.walls.is_empty() { return w.walls.clone(); }
     let stands = |l: &&Line| look.facts.builds[l.build].parts.iter().any(|p| p.shell);
     w.lines.iter().filter(stands).map(|l| Walls { build: l.build, year: l.year, size: l.size }).collect()
@@ -81,7 +80,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
             // it takes to carry out what stands in them.
             let clearing = m2 * look.given(&CLEARS_OUT) * cost::wage(look, place.town, look.facts.trades.iter().find(|t| t.1.usual_for.contains(&facts::Task::Hauling))?.0);
             p.bill = (p.bill - shell_costs(look, place.town, build, size, eye.mind.patience)).max(0.0) + clearing;
-            p.ground = w.for_sale?.to_f64().max(crate::market_day::stands_on(look, id, w));
+            p.ground = w.asks()?.to_f64().max(crate::market_day::stands_on(look, id, w));
             p.months *= 0.5;
             (p.at, p.buys, p.refits, p.price_now) = (w.at, Some(id), true, buyers.best_today());
             p.weigh_again();
@@ -93,70 +92,7 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
     best
 }
 
-/// What stood in it is sold, and the rest lies behind it.
-fn clear_out(id: WorksId, w: &mut Workplace, walls: Vec<Walls>, look: &Look, tray: &mut Tray) {
-    for line in std::mem::take(&mut w.lines) {
-        mend::take_down(id, w, &line, true, look, tray);
-    }
-    w.mends.clear();
-    w.walls = walls;
-}
-
 impl Works {
-    /// Somebody has bought the walls to let rooms in them ([`board::Call::TakeWalls`]).
-    pub(crate) fn walls_taken(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
-        let Some(w) = self.works.get_mut(id).filter(|w| matches!(w.state, WorksState::Cold | WorksState::Derelict)) else { return };
-        let Some(asked) = w.for_sale.take() else { return };
-        let walls = walls_of(w, look);
-        clear_out(id, w, walls, look, tray);
-        w.homes = true;
-        w.change(WorksState::Homes, look.day);
-        w.touched = look.day;
-        let firm = w.firm;
-        tray.tell(Happening {
-            day: look.day,
-            what: What::WorksSold,
-            of: vec![Thing::Works(id), Thing::Town(w.town)],
-            at: Some(w.at),
-            said: Said::new("works.lived_in").with(Arg::Works(id)).with(Arg::Town(w.town)),
-            because: Some(Said::new("works.why.lived_in").with(Arg::Good(w.good))),
-            weight: 1.0,
-        });
-        self.has_back(firm, id, asked, look);
-    }
-
-    /// The old works is bought. Its machines go to whoever melts them, the walls stay, and the
-    /// builders come for what goes inside.
-    pub(crate) fn refit(&mut self, mut b: Founding, had: Coin, from: PurseId, look: &Look, tray: &mut Tray) {
-        let id = b.works;
-        let w = &mut self.works[id];
-        let Some(asked) = w.for_sale.take() else { return };
-        let (old, was) = (w.firm, w.good);
-        let walls = walls_of(w, look);
-        clear_out(id, w, walls, look, tray);
-        w.good = b.prospect.good;
-        // Of the old works only the walls are left, and what was hoped of it is no concern of the new one.
-        w.origin = Some(b.prospect.origin(look.day));
-        w.accounts = Accounts::default();
-        w.mind = market::Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
-        w.change(WorksState::Rising, look.day);
-        w.touched = look.day;
-        let (town, at) = (w.town, w.at);
-        let paid = self.pays_for(id, (b.firm, from), asked, had, look, tray);
-        self.passes_to(id, b.firm, look);
-        tray.tell(Happening {
-            day: look.day,
-            what: What::WorksSold,
-            of: vec![Thing::Works(id), Thing::Firm(b.firm), Thing::Firm(old), Thing::Town(town), Thing::Good(b.prospect.good)],
-            at: Some(at),
-            said: Said::new("works.refitted").with(Arg::Works(id)).with(Arg::Town(town)).with(Arg::Build(b.prospect.build)),
-            because: Some(Said::new("works.why.old_walls").with(Arg::Coin(paid)).with(Arg::Good(was))),
-            weight: weight(b.prospect.hands),
-        });
-        b.prospect.ground = 0.0;
-        self.call_builders(b, had - paid, from, look, tray);
-    }
-
     /// A works comes under another firm.
     pub(crate) fn passes_to(&mut self, id: WorksId, firm: FirmId, look: &Look) {
         let old = self.works[id].firm;

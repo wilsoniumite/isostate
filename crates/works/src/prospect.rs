@@ -841,7 +841,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let look = eye.look;
     let w = &eye.all.works[id];
     // Its debts come along, and are part of the price. Where they are more than is asked they are the price.
-    let costs = w.for_sale?.to_f64().max(crate::market_day::stands_on(look, id, w));
+    let costs = w.asks()?.to_f64().max(crate::market_day::stands_on(look, id, w));
     let n = (0..w.lines.len()).filter(|n| w.lines[*n].main(look.facts) == w.good).min_by(|a, b| w.lines[*a].sum.each.total_cmp(&w.lines[*b].sum.each))?;
     let line = &w.lines[n];
     plant_for(look, w.town, line.recipe)?;

@@ -32,7 +32,7 @@ pub fn goods(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, look: &Look, 
     let own = w.makes_a_week(shelf.good, look.facts);
     // Something that no plant here takes any more is sold; what is only not needed this
     // week is kept.
-    let used = once > 0.0 || w.lines.iter().any(|l| l.cold.is_none() && of(&l.sum.takes, shelf.good) > 0.0);
+    let used = once > 0.0 || w.lines.iter().any(|l| l.is_lit() && of(&l.sum.takes, shelf.good) > 0.0);
     if shelf.made || !used {
         // Its own later steps come first; then the merchants.
         let later = if shelf.need > 0.0 { shelf.need * (1.0 + stands(w, s, shelf.usual, look).weeks(1.0)) } else { 0.0 };
@@ -106,7 +106,7 @@ fn offer(id: WorksId, w: &mut Workplace, s: usize, spare: f64, purse: PurseId, s
 fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
     let shelf = &w.shelves[s];
     // A row of small shops is as many sellers.
-    let shops = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.count).sum::<u32>().max(1) as f64;
+    let shops = w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == shelf.good).map(|l| l.count).sum::<u32>().max(1) as f64;
     let sold = ware_line(look.board, w.town, shelf.ware).sold.a_week().0;
     let part = if sold > 0.0 { (shelf.flow / sold).min(1.0) / shops } else { 1.0 / shops };
     market::adds_alone(look.givens, part)
@@ -120,7 +120,7 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
 /// no more, and sold none under 1.10 pounds, for that was what a tonne came to with the crew of the whole well on it; the town gave 0.65, and half
 /// of its works stood still for want of oil.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
-    let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == good);
+    let warm = || w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == good);
     // With the crew that is there anyway shared out as among the runs of a usual year.
     let each = |l: &Line| l.sum.each + l.sum.at_pace(l.sum.pace.max(l.full(look.facts) * look.given(&USE))) / l.out(look.facts);
     let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(each).reduce(f64::max);
@@ -136,7 +136,7 @@ fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
 /// made little had little to sell, sold little, and hoped for a fifth more of that.
 fn could_sell_more(w: &Workplace, s: usize, look: &Look) -> f64 {
     let shelf = &w.shelves[s];
-    let warm = || w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good);
+    let warm = || w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == shelf.good);
     let could: f64 = warm().map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let Some(costs) = warm().map(|l| l.sum.each).reduce(f64::min).filter(|_| could > shelf.sold) else { return 0.0 };
     let Some(market) = cost::more::Market::at(look, w.town, shelf.good) else { return 0.0 };
@@ -152,7 +152,7 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     let left = (shelf.offered - shelf.sold).max(0.0);
     let gone = left <= shelf.offered * look.given(&SOLD_OUT);
     // What it costs in the plant that makes it now, plant and all, and a margin.
-    let fair = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + w.mind.margin.max(0.0) * adds_alone(w, s, look));
+    let fair = w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == shelf.good).map(|l| l.sum.full).fold(0.0, f64::max) * (1.0 + w.mind.margin.max(0.0) * adds_alone(w, s, look));
     // Sold out: more would have gone. How much more at what it costs him, the board says for the whole town, and
     // a maker takes the part of it that belongs to somebody of their size.
     let orders = if gone {
@@ -184,7 +184,7 @@ pub fn after(w: &mut Workplace, s: usize, look: &Look) {
     // Of all who came to this town for it, the part that went home without.
     let vain = line.in_vain();
     // Measures that its plants could make in a week.
-    let could: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == shelf.good).map(|l| l.most(look.facts) * l.out(look.facts)).sum();
+    let could: f64 = w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == shelf.good).map(|l| l.most(look.facts) * l.out(look.facts)).sum();
     let shelf = &mut w.shelves[s];
     // Dearer wool is passed on, and cheaper wool too, as far as he goes by what things cost him.
     if shelf.made && fair > 0.0 {
@@ -370,7 +370,7 @@ fn laid_in(w: &Workplace, good: GoodId, usual: f64, look: &Look) -> f64 {
 /// from the farms for forty pounds, let it rot, failed, and had more under its next owner: fourteen times in five years.
 fn manned(w: &Workplace, look: &Look) -> f64 {
     let wage = |trade: TradeId| w.posts.iter().find(|p| p.trade == trade).map_or(0.0, |p| p.usual);
-    let asks: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
+    let asks: f64 = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.wished * l.sum.hands.iter().map(|h| h.1 * wage(h.0)).sum::<f64>()).sum();
     if asks <= 0.0 { return 1.0; }
     let more = (w.spare(look) - 2.0 * w.wages()).max(0.0) / rate::WEEKS_IN_MONTH;
     // What a master does himself is done, coin or no coin.
@@ -391,7 +391,7 @@ fn bears_times(l: &Line, w: &Workplace, look: &Look) -> f64 {
 /// miller has to ask. And not today's either, if flour has gone up since the run was reckoned:
 /// the dearer it got, the more he would offer for it.
 fn bears(w: &Workplace, good: GoodId, look: &Look) -> f64 {
-    w.lines.iter().filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0).map(|l| of(&l.sum.at, good) * bears_times(l, w, look)).fold(0.0, f64::max)
+    w.lines.iter().filter(|l| l.is_lit() && of(&l.sum.takes, good) > 0.0).map(|l| of(&l.sum.at, good) * bears_times(l, w, look)).fold(0.0, f64::max)
 }
 
 /// What it is worth to a works that this one thing does not hold up all the rest.
@@ -404,7 +404,7 @@ fn holds_up(w: &Workplace, good: GoodId, look: &Look) -> f64 {
     let there = |g: GoodId, much: f64| w.shelf(g).map_or(0.0, |s| w.at_hand(s, look)) >= much;
     w.lines
         .iter()
-        .filter(|l| l.cold.is_none() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
+        .filter(|l| l.is_lit() && of(&l.sum.takes, good) > 0.0 && needed(look, l.recipe, good))
         .map(|l| {
             let (at, amount) = (of(&l.sum.at, good), of(&l.sum.takes, good));
             // Half a week's work, or a run where that is more.
@@ -446,7 +446,7 @@ pub fn hands(id: WorksId, w: &mut Workplace, p: usize, look: &Look, tray: &mut T
         let most = w
             .lines
             .iter()
-            .filter(|l| l.cold.is_none() && of(&l.sum.hands, trade) > 0.0)
+            .filter(|l| l.is_lit() && of(&l.sum.hands, trade) > 0.0)
             .map(|l| usual * bears_times(l, w, look))
             .fold(if w.mends.is_empty() && instead <= 0.0 { 0.0 } else { usual * (1.0 + look.given(&HAGGLES)) }, f64::max);
         // Those who are there anyway, or are hired in his place (above), would do it in their way (`week::staffed`), so nobody gives more for an overseer than for the hands who could do
@@ -527,7 +527,7 @@ const FIRST_STEPS: f64 = 0.7;
 /// for in autumn and flour is sold all year.
 pub fn coin(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let (Some(purse), Some(store)) = (w.purse, w.store) else { return };
-    if !w.stands() || w.lines.iter().all(|l| l.cold.is_some()) { return; }
+    if !w.stands() || w.is_cold() { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
     if !look.meets(w.town, ware) { return; }
     let lacks = w.keeps() * 0.5 - w.spare(look);

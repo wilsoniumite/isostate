@@ -1,6 +1,7 @@
 //! What is remembered of each works and each firm, and nothing else.
 
 use crate::begin::Later;
+use crate::doors::{Fire, Stand};
 use crate::given::*;
 use crate::taking::Took;
 use crate::trust::Tab;
@@ -36,14 +37,12 @@ pub struct Workplace {
     pub good: GoodId,
     pub purse: Option<PurseId>,
     pub store: Option<StoreId>,
-    pub state: WorksState,
-    pub since: Day,
+    /// How it stands: only what can happen to it changes that ([`crate::doors`]).
+    pub stand: Stand,
     pub founded: Day,
     pub lines: Vec<Line>,
     /// Older walls in which they stand, if it was made of a works that had died ([`crate::refit`]).
     pub walls: Vec<Walls>,
-    /// People live in them, and nothing is made there any more.
-    pub homes: bool,
     /// Every good it makes, needs or still has lying about, in the order of the goods.
     pub shelves: Vec<Shelf>,
     /// Every trade it has work for, in the order of the trades.
@@ -95,11 +94,6 @@ pub struct Workplace {
     pub passed: [f64; 2],
     pub sent: SentBy,
     pub accounts: Accounts,
-    /// Asked for a works that stands cold.
-    pub for_sale: Option<Coin>,
-    /// Closed by the player's hand, and stays so until the player opens it. Nobody lights it
-    /// again and nobody buys it.
-    pub shut: bool,
     /// The law lets nobody who sells alone ask more than this.
     pub held_to: Option<Price>,
     /// What it is given to begin with: on the day the old country is laid out, or by the
@@ -168,7 +162,8 @@ pub struct Line {
     /// Kept for life, like the way of making.
     pub fuel: Option<GoodId>,
     pub skill: f32,
-    pub cold: Option<Day>,
+    /// Whether it burns, or since when it does not ([`crate::doors`]).
+    pub fire: Fire,
     /// The weekday on which a week's making is done: the market day of what it makes, so
     /// that bread is fresh and a journey is driven when somebody wants it.
     pub day: u8,
@@ -563,37 +558,6 @@ impl Line {
         if days < 7 || self.wished <= 0.0 { return; }
         self.ripening = (0..days).step_by(7).map(|ago| (today + days - ago, self.wished)).rev().collect();
     }
-    /// `lasts` is the life of each part of the build in years ([`crate::mend::lasts_of`]).
-    pub fn new(recipe: RecipeId, build: BuildId, size: f64, count: u32, year: i32, paid: f64, skill: f64, lasts: Vec<f32>) -> Line {
-        Line {
-            recipe,
-            build,
-            size,
-            sky: 1.0,
-            count: count.max(1),
-            year: year as i16,
-            worn: vec![0.0; lasts.len()],
-            lasts,
-            paid,
-            fuel: None,
-            skill: skill.clamp(0.0, 1.0) as f32,
-            cold: None,
-            day: 0,
-            sum: RunSum::default(),
-            wished: 0.0,
-            runs: 0.0,
-            asked: 0.0,
-            using: Vec::new(),
-            able: 1.0,
-            fed: 1.0,
-            ripening: Vec::new(),
-            hired: 0.0,
-            poor: 0,
-            still: 0,
-            machines: Vec::new(),
-            fitting: None,
-        }
-    }
     /// Whoever begins anew with it does so with a clear head: the weeks in which it did not pay or stood still were those of the last fire, or of the last owner.
     pub fn clear_head(&mut self) { (self.poor, self.still, self.able, self.fed) = (0, 0, 1.0, 1.0); }
     pub fn main(&self, facts: &Catalogue) -> GoodId { facts.recipes[self.recipe].main() }
@@ -653,10 +617,6 @@ impl Workplace {
     /// But a row of small pits lies where the ore is, however few dig there.
     pub fn has_ground(&self) -> bool { !self.small || self.lode.is_some() }
 
-    pub fn stands_or_rises(&self) -> bool { self.state != WorksState::Gone && !self.is_cold() || self.state == WorksState::Rising }
-    pub fn stands(&self) -> bool { !matches!(self.state, WorksState::Rising | WorksState::Gone) }
-    /// No fire is lit anywhere in it.
-    pub fn is_cold(&self) -> bool { self.lines.iter().all(|l| l.cold.is_some()) }
     pub fn hours(&self) -> f64 { self.jobs.hours() }
     /// Pounds of wages in a week, in coin.
     pub fn wages(&self) -> f64 { self.jobs.a_day() * DAYS }
@@ -679,7 +639,7 @@ impl Workplace {
 
     /// What it lays out in a week when it runs as it means to. Nobody is paid for the hours of its masters.
     pub fn outlay(&self) -> f64 {
-        self.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.wished * (l.sum.gross - l.sum.own)).sum()
+        self.lines.iter().filter(|l| l.is_lit()).map(|l| l.wished * (l.sum.gross - l.sum.own)).sum()
     }
 
     /// Weeks of a good that are worth having on the shelf. What spoils is kept for less
@@ -708,7 +668,7 @@ impl Workplace {
     /// somebody else once built there. By that a mill that had just been bought was an old one that hardly turned and made a loss, and was put out again on the next day of its large decisions, before its first yarn had come. More coin for a works that never went
     /// cold is no new beginning. And one that its own firm has lit has no two years for certain: if half a year later it is called slack, it is judged like any old one.
     pub fn had_its_time(&self, look: &Look) -> bool {
-        let runs_since = if self.state == WorksState::Running { self.since } else { self.founded };
+        let runs_since = if self.state() == WorksState::Running { self.since() } else { self.founded };
         let begun = runs_since.max(self.promised.as_ref().map_or(self.founded, |p| p.from));
         look.day.years_since(begun) > look.given(&GIVEN_TIME)
     }
@@ -721,6 +681,8 @@ impl Workplace {
     pub fn nothing_more_comes(&mut self, day: Day) {
         if !self.coming.is_empty() || !self.later.is_empty() { return; }
         self.pledged = Coin::NONE;
+        // In a works that stands cold there is no first stock to buy, and what had been put by for the plant that will not come is for its lenders and its owners ([`crate::doors`]).
+        if self.stands_empty() { self.lean = None; }
         if let Some(l) = &mut self.lean { l.since = l.since.or(Some(day)); }
     }
 
@@ -731,14 +693,6 @@ impl Workplace {
 
     /// The part of it that can be laid out: not what has to go to others within the month for goods that were had on trust.
     pub fn spare(&self, look: &Look) -> f64 { (self.free(look) - self.tab.bound()).max(0.0) }
-
-    pub fn change(&mut self, to: WorksState, day: Day) {
-        if self.state != to {
-            self.state = to;
-            self.since = day;
-        }
-        self.touched = day;
-    }
 
     /// Everything its plants cost, less what is worn, in pounds.
     pub fn standing(&self) -> f64 { self.lines.iter().map(|l| l.paid * l.left()).sum() }
