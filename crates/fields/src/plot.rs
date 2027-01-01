@@ -104,6 +104,8 @@ impl Slot {
         let since = (today - self.sow as i32 + sow_days * 2 / 3).rem_euclid(DAYS);
         if since < sow_days { 0 } else { DAYS - since }
     }
+    /// Hectares on which it is to be sown next: what stands now was sown by the plan of last year.
+    pub fn meant(&self, farm: &Farm, g: &Ground) -> f32 { if self.stage == Stage::Bare { self.ha } else { farm.plan.iter().find(|p| p.0 == self.crop).map_or(0.0, |p| p.1) * g[PLOUGH] } }
     /// The part of its hoeing and watering that is done: on a mean of its days so far, of the last crop as long as the new one is not sown, and all of it where there was
     /// none before.
     pub fn minded(&self) -> f32 { if self.days == 0 { 1.0 } else { (self.care / self.days as f32).clamp(0.0, 1.0) } }

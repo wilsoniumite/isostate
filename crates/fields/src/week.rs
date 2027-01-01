@@ -248,6 +248,8 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
         let level = lay.place[i].level;
         let road = rows.farms[i].road.tonne;
         let g = &rows.ground[i];
+        // Ploughland on which nothing stands.
+        let free = (g[PLOUGH] - rows.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum::<f32>()).max(0.0);
         // Pounds that the corn on it is worth, and hectares sown.
         let (mut corn_worth, mut sown) = (0.0f64, 0.0f32);
         for (n, s) in rows.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01) {
@@ -256,7 +258,8 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
             let ours = 1.0 - own;
             let hand = |job: usize| crop.hours[job] * by_hand(lay, tf, job, level);
             // Of a hectare still to be sown, so much is not opened yet.
-            let open = if matches!(s.stage, Stage::Bare | Stage::Sowing) { 1.0 - (s.opened[0] + s.opened[1]) / if s.stage == Stage::Bare { s.ha } else { s.todo.max(0.01) } } else { 1.0 }.clamp(0.0, 1.0);
+            let meant = s.meant(&rows.farms[i], g);
+            let open = (1.0 - (s.opened[0] + s.opened[1]) / if s.stage == Stage::Sowing { s.todo } else { meant }.max(0.01)).clamp(0.0, 1.0);
             let sows = hand(PLOUGHING) * open + hand(SOWING);
             let reaps = hand(REAPING) + hand(LIFTING) + hand(PICKING) + hand(HAYING);
             let minds = hand(WEEDING) + hand(WATERING);
@@ -306,21 +309,24 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
             // Hours in the next four weeks, and all that are still to come before it is sold.
             let to_reap = (reap - today).rem_euclid(DAYS);
             let reap_now = if to_reap < AHEAD { ((AHEAD - to_reap) as f32 / reap_days).min(1.0) } else { 0.0 };
+            let begins = s.opens_in(today, sow_days);
+            let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
+            let whole = sows + minds + reaps * heavy + thresh;
             let (hours, rest) = match s.stage {
                 Stage::Bare => {
-                    let begins = s.opens_in(today, sow_days);
                     let part = ((AHEAD - begins) as f32 / sow_days as f32).clamp(0.0, 1.0);
-                    let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
-                    (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), sows + minds + reaps * heavy + thresh)
+                    (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), whole)
                 }
-                Stage::Sowing => (s.todo * sows, sows + minds + reaps * heavy + thresh),
+                Stage::Sowing => (s.todo * sows, whole),
                 Stage::Growing => {
                     let left = 1.0 - s.season();
                     (s.stands * (minds * ahead.min(long as f32) / long as f32 + reaps * heavy * reap_now), minds * left + reaps * heavy + thresh)
                 }
                 Stage::Ripe => (s.todo * reaps * heavy, reaps * heavy + thresh),
             };
-            if hours > 0.0 {
+            // And of winter corn the ground for the next, while the last still stands.
+            let next = if yearly && matches!(s.stage, Stage::Growing | Stage::Ripe) { meant.min(free) * hand(PLOUGHING) * open * opens } else { 0.0 };
+            for (hours, rest) in [(hours, rest), (next, whole)].into_iter().filter(|h| h.0 > 0.0) {
                 let pays = worth as f32 / rest.max(0.1);
                 w.coming.push((pays, hours / ahead * ours));
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
