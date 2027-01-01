@@ -210,6 +210,8 @@ impl Building {
         let late: std::collections::BTreeSet<TownId> = self.live.iter().map(|p| p.town).chain(self.menders.iter().map(|m| m.town)).chain(self.wears.keys().map(|w| w.0)).filter(|t| !prices::stands(look, *t)).collect();
         for town in late { self.town_gone(look, tray, town, look.town_now(town)); }
         self.walls_follow(look);
+        // The lake of a town that is no more is that of the council which has the dam and the pumps now.
+        for l in &mut self.town_lakes { l.1 = match look.land.sites.get(l.0).map(|s| s.holder) { Some(Party::Council(t)) => t, _ => look.town_now(l.1).unwrap_or(l.1) }; }
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
         for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
         // And what is built for one who is no more and in whose place nobody goes on is given up. So is what was to be added to a works that has been torn down. A council that can
