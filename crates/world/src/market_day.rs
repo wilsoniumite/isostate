@@ -159,6 +159,9 @@ pub(crate) struct Hall {
     slips: [Vec<(u32, u32)>; 2],
     pairs: Vec<market::Trusted>,
     days: Vec<i32>,
+    /// What each pair has agreed on at a stall, and the two people together ([`market::Trusted::with`]); and who they are, to scribble on.
+    agreed: Vec<[Coin; 2]>,
+    people: Vec<(Party, usize, usize)>,
     /// What each bid got, and what of that was paid today.
     had: Vec<(Amount, Coin)>,
     lets: Vec<Coin>,
@@ -391,19 +394,31 @@ impl Hall {
 
     /// Hears those who went home without. What is made is asked for at what it costs to make as well, and so is what nobody has brought today.
     fn told(&mut self, kind: Ware, met: &market::Meeting, costs: Option<Price>, facts: &Catalogue) -> market::Told {
-        let Hall { asks, bids, pairs, lets, had, .. } = self;
+        let Hall { asks, bids, pairs, lets, had, agreed, .. } = self;
         market::had(bids.len(), &met.trades, had);
         let costs = costs.filter(|_| asks.is_empty() || matches!(kind, Ware::Good(good) if !facts.find.raw[good]));
         let stall = market::Stall { paid: met.paid, asked: met.asked, still: met.still, costs };
         if !matches!(kind, Ware::Good(_)) { return market::told(bids, had, stall, |_| market::For::TheWeek, |n| bids[n].spend); }
-        // What those who stand here today would let him have on trust is as good as coin.
-        let trusted = |n: usize| pairs[pairs.partition_point(|p| p.bid < n)..].iter().take_while(|p| p.bid == n).map(|p| p.most.min(lets[p.ask])).sum::<Coin>();
+        // What those who stand here today would let him have on trust is as good as coin, but for what they have let him have on another slip of his.
+        agreed.clear();
+        agreed.resize(pairs.len(), [Coin::NONE; 2]);
+        for t in met.trades.iter().filter(|t| t.later) {
+            let Ok(n) = pairs.binary_search_by_key(&(t.bid, t.ask), |p| (p.bid, p.ask)) else { continue };
+            let owes = t.price.of(t.amount);
+            agreed[n][0] += owes;
+            agreed[pairs[n].with][1] += owes;
+        }
+        let trusted = |n: usize| {
+            let from = pairs.partition_point(|p| p.bid < n);
+            let rest = |(at, p): (usize, &market::Trusted)| (p.most - (agreed[p.with][1] - agreed[from + at][0])).at_least_none().min(lets[p.ask]);
+            pairs[from..].iter().enumerate().take_while(|(_, p)| p.bid == n).map(rest).sum::<Coin>()
+        };
         market::told(bids, had, stall, market::Bid::comes_for, |n| bids[n].spend + trusted(n))
     }
 
     /// Who would have goods on trust from whom at this stall.
     fn who_trusts_whom(&mut self, town: TownId, ware: WareId, sq: &Square) {
-        let Hall { slips, pairs, days, lets, asks, bids, let_out, between, .. } = self;
+        let Hall { slips, pairs, days, lets, asks, bids, let_out, between, people, .. } = self;
         lets.clear();
         let Ok(stall) = sq.trusts.binary_search_by_key(&(town, ware), |t| (t.town, t.ware)) else { return };
         let mut trusts = sq.trusts[stall].all.as_slice();
@@ -416,11 +431,12 @@ impl Hall {
                 let had = between.binary_search_by_key(&(bids[n].who, asks[at].who), |b| b.0).map_or(Coin::NONE, |b| between[b].1);
                 let most = (t.most - had).at_least_none();
                 if !most.is_some() { continue; }
-                pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds) });
+                pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds), with: 0 });
                 days.push(t.days);
             }
         }
         if pairs.is_empty() { return; }
+        market::same_two(pairs, bids, people);
         lets.extend(asks.iter().map(|a| {
             let all = sq.board.trust.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| sq.board.trust[n].1.lets);
             (all - let_out.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| let_out[n].1)).at_least_none()
