@@ -302,8 +302,8 @@ fn is_mark(here: &Here, site: &Site) -> Option<u8> {
 pub(super) fn storeys_of_business(here: &Here, id: SiteId) -> Option<f64> {
     let (sight, site) = (here.sight, &here.sight.land.sites[id]);
     if !matches!(site.what, SiteUse::Works) { return None; }
-    let [w] = here.ix.works_on.get(&id)?.as_slice() else { return None };
-    let floors: f64 = sight.board.works[*w].parts.iter().map(|p| sight.facts.builds.get(p.0).filter(|b| matches!(b.kind, facts::BuildKind::Office | facts::BuildKind::Shop) && b.name != "studio").map_or(f64::MIN, |b| b.floor_m2 * p.2 as f64 * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0)).sum();
+    if here.ix.works_on.get(&id).map_or(0, |w| w.len()) + here.ix.beside.contains_key(&id) as usize != 1 { return None; }
+    let floors: f64 = here.ix.parts_on(&sight.board, id).map(|p| sight.facts.builds.get(p.0).filter(|b| matches!(b.kind, facts::BuildKind::Office | facts::BuildKind::Shop) && b.name != "studio").map_or(f64::MIN, |b| b.floor_m2 * p.2 as f64 * (b.storeys[0].max(1) + b.storeys[1].max(1)) as f64 / 2.0)).sum();
     let storeys = floors / site.edge.area_m2().max(1.0);
     (storeys > 0.8).then_some(storeys)
 }
@@ -320,7 +320,7 @@ fn yards(here: &Here, place: &Place, size: u8, shut: &mut Shut) -> BTreeMap<Site
         let s = &sight.land.sites[id];
         if matches!(here.looks(id), SiteUse::Way(_) | SiteUse::Reservoir) || !near(s) { continue; }
         let far = s.edge.middle().far(reach.middle);
-        let floor: f64 = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).map(|p| sight.facts.builds.get(p.0).map_or(0.0, |b| b.floor_m2 * p.2 as f64)).sum();
+        let floor: f64 = here.ix.parts_on(&sight.board, id).map(|p| sight.facts.builds.get(p.0).map_or(0.0, |b| b.floor_m2 * p.2 as f64)).sum();
         // The church in the middle before the others, the works with the most floor, the largest park. And
         // before any works what stands in the middle, the tallest first.
         if let Some(storeys) = storeys_of_business(here, id) { towers.push(((-storeys * 100.0) as i64, id)); continue; }
@@ -573,7 +573,7 @@ fn yards_mark(here: &Here, place: &Place) -> u64 {
         let s = &sight.land.sites[id];
         if matches!(s.what, SiteUse::Way(_)) { continue; }
         k = k.and(id.0 as u64).and(s.edge.twice_area() as u64);
-        k = here.ix.works_on.get(&id).into_iter().flatten().flat_map(|w| &sight.board.works[*w].parts).fold(k, |k, p| k.and(p.2.to_bits() as u64));
+        k = here.ix.parts_on(&sight.board, id).fold(k, |k, p| k.and(p.2.to_bits() as u64));
     }
     k.0
 }

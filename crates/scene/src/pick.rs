@@ -13,7 +13,7 @@ use crate::{Eye, LARGER, Stage, WIDER};
 use aim::Aim;
 use base::geo::Bounds;
 use base::*;
-use board::{ProjectWhat, Thing, WorksState};
+use board::{ProjectState, ProjectWhat, Thing, WorksState};
 use facts::Medium;
 use glam::{DVec3, dvec3};
 use kit::Detail;
@@ -173,7 +173,10 @@ pub(crate) fn lies_there(sight: &Sight, at: Spot, reach: f64) -> Option<Thing> {
         if let Some(id) = sites.iter().find(holds).or_else(|| sites.iter().find(|_| reach > 8.0)) {
             // A works answers for its own yard, and one that has closed does too.
             let works = board.works.iter().filter(|(_, w)| w.site == Some(*id)).min_by_key(|(id, w)| (w.state == WorksState::Gone, std::cmp::Reverse(*id)));
-            return Some(works.map_or(Thing::Site(*id), |(w, _)| Thing::Works(w)));
+            // And so does one that had to build elsewhere for what it built there.
+            let built = || board.projects.rows().iter().any(|p| p.site == Some(*id) && p.state == ProjectState::Finished);
+            let elsewhere = || if let Party::Works(w) = land.sites[*id].holder { board.works.get(w).filter(|w| w.state != WorksState::Gone && built()).map(|_| w) } else { None };
+            return Some(works.map(|w| w.0).or_else(elsewhere).map_or(Thing::Site(*id), Thing::Works));
         }
         let streets = land.streets_in(&Bounds::of(&[at]).grown(8.0 + reach), day);
         let street = streets.into_iter().filter_map(|s| land.streets[s].line.nearest(at).map(|n| (n.2, s))).filter(|s| s.0 < 7.0 + reach).min_by(|a, b| a.0.total_cmp(&b.0));

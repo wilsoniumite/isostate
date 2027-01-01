@@ -60,6 +60,11 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
     let sight = here.sight;
     let all = &sight.facts;
     let mut out = Vec::new();
+    let part = |wid: WorksId, w: &'a WorksLine, (build, year, size): (BuildId, i16, f32)| {
+        let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(build))).collect();
+        Wing { build, size: size as f64, year: year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(wid) }
+    };
+    if let Some((wid, p)) = here.ix.beside.get(&id) { out.push(part(*wid, &sight.board.works[*wid], *p)); }
     for wid in here.ix.works_on.get(&id).into_iter().flatten() {
         let w = &sight.board.works[*wid];
         // What was put into old walls is not seen from outside, but for the light in the windows.
@@ -69,10 +74,7 @@ fn wings<'a>(here: &Here<'a>, id: SiteId) -> Vec<Wing<'a>> {
             }
             continue;
         }
-        for (build, year, size) in &w.parts {
-            let recipes = w.makes.iter().map(|m| m.recipe).filter(|r| all.recipes.get(*r).is_some_and(|r| r.plant == Some(*build))).collect();
-            out.push(Wing { build: *build, size: *size as f64, year: *year as i32, state: state_of(w, here.year), recipes, rising: None, works: Some(w), of: Thing::Works(*wid) });
-        }
+        out.extend(here.ix.at_first(&sight.board, *wid).map(|p| part(*wid, w, *p)));
     }
     for pid in here.ix.rising_on.get(&id).into_iter().flatten() {
         let p = &sight.board.projects[*pid];
@@ -206,9 +208,10 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
     let Some(mut yard) = Yard::of(site, 1.4) else { return };
     let whole = yard.span();
     let old_wall = site.town.and_then(|t| here.face(t)).map_or(Ink::RedBrick, |f| f.wall);
-    let hands: f32 = wings.iter().filter_map(|w| w.works).map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
+    // Hands, heaps and carts are at the first gate of a works, and on a yard that it has elsewhere stands only its plant.
     let lines: Vec<&WorksLine> = here.ix.works_on.get(&id).into_iter().flatten().map(|w| &here.sight.board.works[*w]).collect();
-    let runs = lines.iter().any(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
+    let hands: f32 = lines.iter().map(|w| seen::steps(w.hands as f64) as f32).fold(0.0, f32::max);
+    let runs = lines.iter().copied().chain(wings.iter().filter_map(|w| w.works)).any(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
 
     // Carts come in at the gate and turn before the first building.
     let (long, deep) = (whole.wide(), whole.deep());

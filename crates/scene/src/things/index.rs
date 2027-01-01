@@ -17,9 +17,17 @@ use record::Sight;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
+/// A part of a plant: what it is, the year it was built and how large it is.
+type Part = (BuildId, i16, f32);
+
 #[derive(Default)]
 pub(super) struct Index {
+    /// By the yard whose gate is theirs, which is the only one that the board names.
     pub works_on: BTreeMap<SiteId, Vec<WorksId>>,
+    /// The yards that a works has elsewhere because there was no more room round its first, each with the part that was built there.
+    pub beside: BTreeMap<SiteId, (WorksId, Part)>,
+    /// What is left for the first yard of those works.
+    at_first: BTreeMap<WorksId, Vec<Part>>,
     /// What is not done yet: on a site, along a street, as a way. On a site also from the day on which it is staked, and what was given up half built, for as
     /// long as its walls stand there. How far it is and whether anybody builds there says [`Here::rise`].
     pub rising_on: BTreeMap<SiteId, Vec<ProjectId>>,
@@ -115,6 +123,18 @@ impl Index {
         for (id, s) in land.sites.iter() {
             let seen = matches!(s.what, SiteUse::Pit | SiteUse::Mine | SiteUse::Works | SiteUse::Tip);
             if seen && s.gone.is_some_and(|g| g <= sight.day && sight.day - g < scar) { ix.left.push((id, s.edge.bounds())); }
+            if s.gone.is_none_or(|g| g > sight.day) && let Party::Works(w) = s.holder && let Some((build, size, year)) = ix.built_on.get(&id)
+                && let Some(l) = board.works.get(w).filter(|l| l.state != WorksState::Gone && l.site.is_some_and(|first| first != id))
+            {
+                // A plant that has been pulled down is not on its list any more. Small pits are one part together, of the year of the first, and some of them may be gone.
+                let parts = ix.at_first.entry(w).or_insert_with(|| l.parts.clone());
+                let off = |p: &Part| (p.1 as i32 - year).abs();
+                if let Some(p) = parts.iter_mut().filter(|p| p.0 == *build && p.2 > 0.0 && (off(p) <= 1 || l.how_many > 1)).min_by_key(|p| off(p)) {
+                    let here = size.min(p.2);
+                    p.2 -= here;
+                    ix.beside.insert(id, (w, (p.0, p.1, here)));
+                }
+            }
             // Staked ground is held by the work until that is done. The board names one site of each, and a railway has a station and a yard at both of its ends.
             if s.gone.is_none_or(|g| g > sight.day) && !matches!(s.what, SiteUse::Way(_)) && let Party::Project(p) = s.holder && board.projects.get(p).is_some_and(|p| !p.is_over()) {
                 let on = ix.rising_on.entry(id).or_default();
@@ -130,6 +150,14 @@ impl Index {
             if sight.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Rail | Medium::Canal) && k.wide_m > 5.0) { ix.closed.push((closed, id)); }
         }
         ix
+    }
+
+    /// What of a works stands on its first yard.
+    pub fn at_first<'a>(&'a self, board: &'a Board, id: WorksId) -> impl Iterator<Item = &'a Part> { self.at_first.get(&id).unwrap_or(&board.works[id].parts).iter().filter(|p| p.2 > 0.0) }
+
+    /// The parts of all plants that stand on a yard.
+    pub fn parts_on<'a>(&'a self, board: &'a Board, id: SiteId) -> impl Iterator<Item = &'a Part> {
+        self.works_on.get(&id).into_iter().flatten().flat_map(|w| self.at_first(board, *w)).chain(self.beside.get(&id).map(|b| &b.1))
     }
 
     /// Where motorways end, meet and are crossed.
