@@ -91,11 +91,9 @@ impl Works {
         let ids = self.firms[id].works.clone();
         self.ask_for_owners(id, to, look, tray);
         for w in &ids {
-            // Whoever has it now is a new face to those who let the last one have goods.
-            tray.book(Party::Works(*w), 0, BookAct::Anew { who: Party::Works(*w) });
+            self.is_a_new_face(*w, look, tray);
             let w = &mut self.works[*w];
             if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
-            w.tab.line.since = look.day;
             w.short = 0;
             w.touched = look.day;
         }

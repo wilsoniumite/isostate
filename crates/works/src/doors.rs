@@ -504,7 +504,7 @@ impl Works {
         // What is over when it is paid for is its first coin.
         let paid = self.pays_for(b.works, (b.firm, from), asked, had, look, tray);
         if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: had - paid, why: Why::Moved }); }
-        self.passes_to(b.works, b.firm, look);
+        self.passes_to(b.works, b.firm, look, tray);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
@@ -533,7 +533,7 @@ impl Works {
         w.mind = Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         let (town, at) = (w.town, w.at);
         let paid = self.pays_for(id, (b.firm, from), asked, had, look, tray);
-        self.passes_to(id, b.firm, look);
+        self.passes_to(id, b.firm, look, tray);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
