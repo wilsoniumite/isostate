@@ -911,7 +911,8 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     // theirs does less, so it is worth less, and they are asked only for what farm hands
     // have left open.
     if let Some((other, skill)) = lay.ids.harvesters {
-        let theirs = held(look, town, other, look.day);
+        // Those who were hired for the ice are at the ice.
+        let theirs = (held(look, town, other, look.day) - yards::wants(tf, other) / WORKING).max(0.0);
         tf.hands += theirs * skill;
         let ripe: f32 = [REAPING, LIFTING, PICKING, HAYING].iter().map(|j| tf.need[*j]).sum();
         let all: f32 = tf.need.iter().sum::<f32>().max(1.0);

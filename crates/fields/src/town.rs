@@ -928,6 +928,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let gives = brought.whole();
     if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     crate::yards::run(look, lay, town, tf, store, &mut out);
+    if let Some(trade) = lay.ids.farmhand { work(tf, OTHER, crate::yards::wants(tf, trade), 0.0); }
     out
 }
 

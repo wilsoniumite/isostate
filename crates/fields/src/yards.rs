@@ -11,6 +11,7 @@ use crate::given::*;
 use crate::lay::*;
 use crate::plot::*;
 use crate::prices;
+use crate::tools::OTHER;
 use crate::town::*;
 use crate::week::{Rows, held};
 use base::*;
@@ -44,7 +45,7 @@ pub struct Yard {
 pub fn run(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, store: StoreId, out: &mut Tray) {
     for i in 0..tf.yards.len() {
         let kind = &lay.yards[tf.yards[i].kind as usize];
-        let runs = tf.yards[i].runs.max(0.0) * at_hand(look, tf, &tf.yards[i]) * tf.yards[i].blunt(look);
+        let runs = tf.yards[i].runs.max(0.0) * at_hand(look, lay, tf, &tf.yards[i]) * tf.yards[i].blunt(look);
         if runs <= 0.0 { continue; }
         let y = &mut tf.yards[i];
         let whole = |n: f32| Amount::from_f64((n * runs) as f64);
@@ -76,18 +77,20 @@ impl Yard {
     }
 }
 
+/// Hours a day that the yards of a town want of one trade this week.
+pub fn wants(tf: &TownFarm, trade: TradeId) -> f32 { tf.yards.iter().flat_map(|y| y.hours.iter().map(move |h| (h, y.runs))).filter(|(h, _)| h.0 == trade).map(|(h, runs)| h.1 * runs).sum() }
+
 /// Share of a yard's runs for which there are hands. Farm hands do what a farm hand can,
-/// when nothing more pressing waits; other trades are hired for it.
-pub fn at_hand(look: &Look, tf: &TownFarm, y: &Yard) -> f32 {
+/// when nothing more pressing waits: it stands among the work of the day that is nobody's own. Other trades are hired for it.
+pub fn at_hand(look: &Look, lay: &Lay, tf: &TownFarm, y: &Yard) -> f32 {
     let help = look.given(&cost::WRONG_HAND) as f32;
     // Whoever does most of the work does what the others would have done as well, though he takes longer for it: a skipper writes
     // up the catch himself. Not one boat went out where a fleet found nobody to keep its books.
     let Some(main) = y.hours.iter().max_by(|a, b| a.1.total_cmp(&b.1)) else { return 1.0 };
     let (mut there, mut instead) = (1.0f32, 0.0f32);
     for (trade, hours) in &y.hours {
-        let wants: f32 = tf.yards.iter().flat_map(|y| y.hours.iter().map(move |h| (h, y.runs))).filter(|(h, _)| h.0 == *trade).map(|(h, runs)| h.1 * runs).sum();
-        let held = tf.hire.iter().find(|h| h.trade == *trade).map_or(0.0, |h| h.held) * WORKING;
-        let share = (held / wants.max(1e-6)).min(1.0);
+        let held = || tf.hire.iter().find(|h| h.trade == *trade).map_or(0.0, |h| h.held) * WORKING;
+        let share = if Some(*trade) == lay.ids.farmhand { tf.got[OTHER] } else { (held() / wants(tf, *trade).max(1e-6)).min(1.0) };
         if *trade == main.0 { there = share; } else { instead += hours * (1.0 - share) / help; }
     }
     there * main.1 / (main.1 + instead).max(1e-9)
@@ -230,7 +233,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
                 }
             }
             if yard.lends == Lends::Fish && tf.yards[n].runs > 0.0 {
-                let share = at_hand(look, tf, &tf.yards[n]);
+                let share = at_hand(look, lay, tf, &tf.yards[n]);
                 let catch = (tf.yards[n].runs * share * main.1 * 7.0) as f64;
                 for (tract, _) in &sea {
                     let part = rows.lives[*tract as usize].fish as f64 / there;
