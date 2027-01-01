@@ -58,15 +58,15 @@ impl Works {
     }
 
     /// Once a week: an owner who has moved in with others is written down under their name, and not under his own until the firm looks its owners up on its day of the quarter.
-    /// So is whoever has put his coin into a plan: it comes back to those who have his other coin now, if nothing comes of it.
+    /// So is whoever has put his coin into a list that lies open: it comes back to those who have his other coin now, if nothing comes of it.
     pub(crate) fn owners_follow(&mut self, look: &Look) {
         if look.day.of_week() != 4 { return; }
+        for x in self.begun.iter_mut().flat_map(|b| &mut b.backers).chain(self.adrift.iter_mut().flat_map(|a| &mut a.backers)).filter(|x| look.board.gone_since(x.who).is_some()) {
+            let Some(who) = look.who_now(x.who) else { continue };
+            let Some(purse) = look.books.purses_of(who).first().copied() else { continue };
+            (x.who, x.purse) = (who, purse);
+        }
         for b in &mut self.begun {
-            for x in b.backers.iter_mut().filter(|x| look.board.gone_since(x.who).is_some()) {
-                let Some(who) = look.who_now(x.who) else { continue };
-                let Some(purse) = look.books.purses_of(who).first().copied() else { continue };
-                (x.who, x.purse) = (who, purse);
-            }
             if let Some(Party::Group(g)) = b.means.whose.and_then(|g| look.who_now(Party::Group(g))) { b.means.whose = Some(g); }
             for p in std::iter::once(&mut b.prospect).chain(&mut b.next) { p.by = look.last_of(p.by); }
         }
