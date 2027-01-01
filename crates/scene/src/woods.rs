@@ -15,6 +15,7 @@ use crate::fields::{On, Seasonal};
 use crate::ground::grain::{slow, sway, unit};
 use crate::ground::lay::Laid;
 use crate::ground::net::LAST_FINE;
+use crate::ground::sky::Skies;
 use crate::ground::zones::{Footing, footing};
 use crate::ground::Scope;
 use crate::inner::Tree;
@@ -131,7 +132,7 @@ fn drawn(size: u8) -> (u32, f64, f64) {
 }
 
 /// The stands met so far in a patch, by their place in the net of stands.
-struct Stands<'a, 's> { scope: &'a Scope<'s>, trees: BTreeMap<(i64, i64), Stand>, plants: BTreeMap<(i64, i64), Stand> }
+struct Stands<'a, 's> { scope: &'a Scope<'s>, trees: BTreeMap<(i64, i64), Stand>, plants: BTreeMap<(i64, i64), Stand>, next_door: BTreeMap<(i64, i64), Stand> }
 
 impl Stands<'_, '_> {
     /// The stand or drift that a spot belongs to, and its middle. From high up one stand speaks for all of so wide a square:
@@ -157,6 +158,22 @@ impl Stands<'_, '_> {
         };
         let Some(stand) = ground(middle) else { return ground(at).unwrap_or_default() };
         known.insert(id, stand);
+        stand
+    }
+
+    /// The trees of a wood at a spot. A wood runs on over the edge of its tract (`Skies`). Where none of its trees would do on
+    /// the ground next door they are of the kinds that grow nearest, or there would be the floor of a wood and nothing on it.
+    fn of_a_wood(&mut self, at: [f64; 2]) -> Stand {
+        let own = self.at(at, true);
+        if own.kinds[0].is_some() { return own; }
+        let (id, middle) = self.place(at, true);
+        if let Some(s) = self.next_door.get(&id) { return *s; }
+        let (all, here) = (&self.scope.sight.land.tracts, Spot::from_m(middle[0], middle[1]));
+        let mut round: Vec<(f64, &Tract)> = self.scope.tracts.iter().map(|t| &all[*t]).filter(|t| !t.is_water()).map(|t| (t.middle.far(here), t)).filter(|t| t.0 < Skies::margin_m()).collect();
+        round.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let kinds = |t: &Tract| choose(&self.scope.sight.facts, t, id, t.rock, t.wet as f64, t.slope as f64, true);
+        let stand = round.into_iter().map(|(_, t)| kinds(t)).find(|s| s.kinds[0].is_some()).unwrap_or(own);
+        self.next_door.insert(id, stand);
         stand
     }
 }
@@ -203,7 +220,7 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
 /// tell one field from the next, the trees are the same that stand there from near by, but few and each for hundreds.
 pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     gardens(scope, planted, out);
-    let mut stands = Stands { scope, trees: BTreeMap::new(), plants: BTreeMap::new() };
+    let mut stands = Stands { scope, trees: BTreeMap::new(), plants: BTreeMap::new(), next_door: BTreeMap::new() };
     trees(scope, &mut stands, out);
     if scope.size <= ROWS_TO { rows(scope, &mut stands, out); }
     if scope.size <= 1 { shrubs(scope, &mut stands, out); }
@@ -328,7 +345,7 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
             what = Grown::Tree(USUAL * (0.7 + 0.4 * unit(key, 10)));
         }
         if matches!(what, Grown::Nothing) { return; }
-        let stand = stands.at(at, true);
+        let stand = if wooded { stands.of_a_wood(at) } else { stands.at(at, true) };
         let Some(id) = stand.kind(key) else { return };
         let plant = &all.plants[id];
         // Large crowns leave fewer places for others.
