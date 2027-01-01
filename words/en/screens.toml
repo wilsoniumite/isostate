@@ -508,7 +508,8 @@
 "menu.start" = "Start page"
 
 "date" = "Date"
-"tip.date" = "The day on show. Every year has 365 days and there are no leap years."
+"tip.date" = "The day on show. There are no leap years."
+"date.of_year" = "Day {0} of {1}"
 "date.south" = "South of the equator"
 "date.south.summer" = "Summer here, in the south"
 "date.south.autumn" = "Autumn here, in the south"

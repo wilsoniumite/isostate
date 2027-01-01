@@ -794,7 +794,7 @@ impl State {
         let low = h - gap - foot;
         let grown = if graph { (h * 0.24 * k.sqrt()).clamp(130.0, 320.0) } else { 0.0 };
         let over = low - gap - if graph { grown + 8.0 } else { 0.0 };
-        // The date with its week, and the speed between its two buttons, have to stand on a line.
+        // The date with its day, and the speed between its two buttons, have to stand on a line.
         let side = (270.0 * k).min((w * 0.36).max(270.0));
         // With large letters the rail keeps to its pictures.
         let rail = if self.words_on_rail() { 88.0 * k.sqrt() } else { 60.0 * k };
