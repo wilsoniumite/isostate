@@ -4,6 +4,7 @@
 //! to one patch while it is being made, and remembers what was found for the streets and
 //! towns in it.
 
+use super::course::Course;
 use super::{houses, inks, places, seen};
 use crate::GroundInk;
 use crate::ground::near::{Box4, Near};
@@ -11,10 +12,10 @@ use base::geo::Bounds;
 use base::*;
 use board::{Board, ProjectLine, ProjectState, ProjectWhat, WorksState};
 use facts::{BuildKind, Medium, Travels};
-use kit::Ink;
+use kit::{Detail, Ink, Kit, Piece};
 use land::SiteUse;
 use record::Sight;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A part of a plant: what it is, the year it was built and how large it is.
@@ -34,7 +35,10 @@ pub(super) struct Index {
     /// Along a street with how many houses. Rows that were given up stand there as far as they had come, until
     /// somebody goes on from their walls or the frost has them.
     pub rising_in: BTreeMap<StreetId, Vec<(ProjectId, u32)>>,
-    pub rising_ways: Vec<ProjectId>,
+    /// But for those that are bettered where they lie.
+    pub rising_ways: Vec<(ProjectId, Bounds)>,
+    /// Rows of houses that are done, by the street for which they were ordered.
+    pub built_in: BTreeMap<StreetId, Vec<ProjectId>>,
     /// Which build stands on a site, how much of it and since when, where nobody but its
     /// builders ever said so.
     pub built_on: BTreeMap<SiteId, (BuildId, f32, i32)>,
@@ -52,8 +56,16 @@ pub(super) struct Index {
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
+    /// Ways as they are drawn ([`Course::of`]), those that somebody has asked about.
+    courses: Mutex<BTreeMap<(LinkId, bool), Option<Arc<Course>>>>,
+    /// How tall a piece is made, from its foot.
+    talls: Mutex<BTreeMap<Piece, f32>>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
+    /// Boats at the wharves of works, as far as somebody has asked (`works::berthed`).
+    pub berths: Mutex<BTreeMap<SiteId, Option<Arc<super::works::Berth>>>>,
+    /// Streets that have a main under them. It stays there, though in some months the pumps bring less than is wanted.
+    pub watered: BTreeSet<StreetId>,
 }
 
 /// The index of the last few sights. A sight never changes, and the board is held here by a
@@ -99,16 +111,19 @@ impl Index {
             if alive {
                 match &p.what {
                     ProjectWhat::Homes { street: Some(s), count, .. } => ix.rising_in.entry(*s).or_default().push((id, *count)),
-                    ProjectWhat::Way { .. } => ix.rising_ways.push(id),
+                    ProjectWhat::Way { line, .. } if !line.in_place => ix.rising_ways.push((id, line.line.bounds())),
                     _ => {}
                 }
                 if let Some(site) = p.site { ix.rising_on.entry(site).or_default().push(id); }
+            } else if let (ProjectState::Finished, ProjectWhat::Homes { street: Some(s), .. }) = (p.state, &p.what) {
+                ix.built_in.entry(*s).or_default().push(id);
             } else if let (ProjectState::Finished, Some(site)) = (p.state, p.site) {
                 if let ProjectWhat::Plant { build, size, .. } | ProjectWhat::Public { build, size } = &p.what {
                     ix.built_on.insert(site, (*build, *size, p.ready.year()));
                 }
             }
         }
+        ix.watered = board.nets.iter().filter(|n| sight.facts.builds.get(n.build).is_some_and(|b| b.name == "water_main_metre")).flat_map(|n| n.streets.iter().copied()).collect();
         for w in &board.half_built { ix.rising_in.entry(w.street).or_default().push((w.project, w.count)); }
         for (id, s) in land.streets.iter() {
             if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
@@ -165,6 +180,21 @@ impl Index {
         self.works_on.get(&id).into_iter().flatten().flat_map(|w| self.at_first(board, *w)).chain(self.beside.get(&id).map(|b| &b.1))
     }
 
+    /// A way as it is drawn. It is laid out once for all patches that it runs through, and for whatever goes on it.
+    pub fn course(&self, id: LinkId, near: bool, made: impl FnOnce() -> Option<Course>) -> Option<Arc<Course>> {
+        if let Ok(all) = self.courses.lock() && let Some(c) = all.get(&(id, near)) { return c.clone(); }
+        let new = made().map(Arc::new);
+        if let Ok(mut all) = self.courses.lock() { all.insert((id, near), new.clone()); }
+        new
+    }
+
+    pub fn tall(&self, kit: &dyn Kit, piece: &Piece) -> f32 {
+        if let Ok(all) = self.talls.lock() && let Some(t) = all.get(piece) { return *t; }
+        let tall = kit.make(piece, Detail::Far).points.iter().map(|p| p[1]).fold(0.0, f32::max);
+        if let Ok(mut all) = self.talls.lock() { all.insert(piece.clone(), tall); }
+        tall
+    }
+
     /// Where motorways end, meet and are crossed.
     pub fn junctions(&self, here: &Here) -> &super::junctions::Junctions { self.junctions.get_or_init(|| super::junctions::Junctions::find(here)) }
 
@@ -211,7 +241,8 @@ pub(super) struct Face {
     /// What its streets are laid with: the same as the best road that comes to it.
     pub paving: GroundInk,
     pub lamp: Option<u8>,
-    pub piped: f32,
+    /// A council has laid water on: what runs in the market place stays there, though in a month the pumps bring less than is wanted.
+    pub runs: bool,
     /// Roofs are split from slate here and not fired from clay.
     pub slates: bool,
     /// What a works of an age before steel is built of, as its houses are.
@@ -340,6 +371,6 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, runs: council.is_some_and(|c| c.public.iter().any(|p| all.builds[p.0].name == "water_works")), slates, wall })
     }
 }

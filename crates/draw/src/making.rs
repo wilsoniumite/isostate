@@ -2,11 +2,11 @@
 //! put together, everything that moves measured, and the heights that others stand on.
 
 use crate::patches::CELLS as SQUARES;
-use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, CLIMBS_ALONG, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use kit::{Kit, Piece};
+use kit::{Detail, Kit, Piece};
 use scene::{GroundMesh, LARGER, Lit, Mover, Patch, Weather};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -46,6 +46,7 @@ pub(crate) struct Going {
     size: f32,
     begins: f32,
     back: bool,
+    fades: [bool; 2],
     /// How much dust it raises, and how fast it goes.
     pub dust: f32,
     more: u32,
@@ -70,9 +71,9 @@ pub(crate) struct Ready {
     pub tall: Tall,
 }
 
-/// Light on the ground round a lamp; or, seen from afar, the glow of a house with lights in it.
+/// Light on the ground round a lamp.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub from_afar: bool }
+pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3] }
 
 /// On a thread of its own: works out everything about a patch that does not need the card.
 pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measures: &Measures) -> Ready {
@@ -86,16 +87,18 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
     let sizes: Vec<pieces::Measure> = used(&patch, rows.len()).into_iter().map(|used| if used.1 { measures.of(kit, &rows[used.0]) } else { Default::default() }).collect();
     let (things, groups, owners) = arrange(&patch, rows, &sizes, wide);
     let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes, &patch.weather, wide)).collect();
-    // From so far that no window and no lamp can be told from the next a street with gas or
-    // electric light is a glow, and each of its houses has a share in it.
+    // A patch that is seen from afar has no lamps of its own. There one house in so many has the light of a lamp at its
+    // door, as large as the house is drawn, so that a town does not go dark along the line where the patch begins.
+    const HOUSES_A_LAMP: u32 = 4;
+    let from_afar = patch.key.detail == Detail::Far;
     let pools = patch
         .placed
         .iter()
         .filter_map(|p| {
             let piece = rows.get(p.piece as usize)?;
-            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, from_afar: false }); }
-            let [w, ink] = [6.5 * p.size[0], if p.lit == Lit::Gas { 0.35 } else { 0.6 }];
-            (p.lit >= Lit::Gas && p.risen >= 1.0 && pieces::is_lived_in(piece)).then_some(Pool { at: p.at, wide: w, ink: [ink, ink * 0.78, ink * 0.46], from_afar: true })
+            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink }); }
+            let (w, ink) = pieces::lamp_light(match p.lit { Lit::Candles => return None, Lit::Oil => 0, Lit::Gas => 1, Lit::Electric => 2 });
+            (from_afar && p.risen >= 1.0 && pieces::is_lived_in(piece) && chance_at(p.at).is_multiple_of(HOUSES_A_LAMP)).then_some(Pool { at: p.at, wide: w * p.size[0], ink })
         })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
@@ -158,7 +161,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let [snow, dry] = sky(&patch.weather, p.at, wide);
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
-        if p.climbs != 0.0 { more |= CLIMBS; }
+        if p.climbs != 0.0 { more |= if pieces::is_fence(&rows[row as usize]) { CLIMBS_ALONG } else { CLIMBS }; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
         if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };
@@ -198,6 +201,7 @@ impl Going {
             size: LARGER * m.larger,
             begins: m.begins,
             back: m.back,
+            fades: m.fades,
             dust: m.dust,
             // A carriage carries its own light, brighter than a candle and fainter than a street.
             more: snow | dry << 8 | chance_at(m.line[0]) << 16 | SOMEBODY_IN | (Lit::Gas as u32) << LIT_BY,
@@ -246,12 +250,15 @@ impl Going {
             let mut to = nose - tail;
             if to.x.abs() + to.z.abs() < 1e-3 { to = Vec3::X; }
             let level = (to.x * to.x + to.z * to.z).sqrt();
+            // At an end of the way it is as large as it has come out of it, or not yet gone into it.
+            let off = [metres, long - metres].into_iter().zip(self.fades).filter(|e| e.1).fold(f32::INFINITY, |a, e| a.min(e.0));
+            let there = (off / (own * 0.5).max(1.0)).min(1.0);
             let row = if way == ahead { row } else { self.home.get(n).unwrap_or(row) };
             each(n, *row, Thing {
                 at: ((nose + tail) * 0.5).to_array(),
                 // Its front looks toward -z, a quarter further round than its x.
                 turn: (-to.z).atan2(to.x) - std::f32::consts::FRAC_PI_2,
-                size: [self.size; 3],
+                size: [self.size * there; 3],
                 top: NO_TOP,
                 slot,
                 tip: (to.y * hills).atan2(level),
@@ -353,8 +360,7 @@ impl Ground {
 }
 
 impl Tall {
-    /// The surface one sees, land or water. The point the eye looks at lies on it, and a
-    /// click in `scene` reckons with the same.
+    /// The surface one sees, land or water.
     fn of(meshes: [&GroundMesh; 2], wide: f32) -> Tall {
         let step = wide / (KNOTS - 1) as f32;
         let mut cells = vec![f32::MIN; KNOTS * KNOTS];
@@ -384,6 +390,12 @@ impl Tall {
         }
         for c in &mut cells { if *c == f32::MIN { *c = 0.0; } }
         Tall { cells }
+    }
+    /// The lowest and the highest of a part of the patch, from one corner to the other.
+    pub fn of_part(&self, from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+        let last = (KNOTS - 1) as f32;
+        let over = |i: usize| (from[i].clamp(0.0, 1.0) * last).floor() as usize..=(to[i].clamp(0.0, 1.0) * last).ceil() as usize;
+        over(1).flat_map(|j| over(0).map(move |i| self.cells[j * KNOTS + i])).fold([f32::MAX, f32::MIN], |h, c| [h[0].min(c), h[1].max(c)])
     }
     /// By shares of the way across the patch and down it.
     pub fn at(&self, u: f32, v: f32) -> f32 {

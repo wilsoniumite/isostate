@@ -99,7 +99,7 @@ pub use trust::{Buyer, InHand, OnTrust, Seller, both_ways, buyer, card_on_trust,
 use base::*;
 use board::{CostLine, CostParts, Look};
 use facts::{Build, BuildPart, Catalogue, Measure, PartWay, Task, Travels};
-use land::GroundWork;
+use land::{GroundWork, Plot, PlotWant};
 use serde::{Deserialize, Serialize};
 use sum::{Patience, Size, gather};
 use town::{Shelf, with};
@@ -758,6 +758,15 @@ pub fn comes_to(look: &Look, town: TownId, build: BuildId, deep_m: f64, coin: f6
 /// Square metres of floor and of yard that a build of some size takes.
 pub fn stands_on(build: &Build, size: f64) -> [f64; 2] {
     bill::stands_on(build, &Size::new(size))
+}
+/// The plots that the land offers near a spot, as [`land::Land::plots`], but for those that lie across a road, a railway or a canal:
+/// whoever goes there would have to go through the yard, for nobody leads the way round it.
+pub fn plots(look: &Look, near: Spot, want: &PlotWant, chance: Chance) -> Vec<Plot> {
+    look.land.plots(near, want, look.facts, chance).into_iter().filter(|p| !is_crossed(look, &p.edge)).collect()
+}
+/// Does a way on the ground run through a yard, and not only along its edge or over a corner of it?
+pub fn is_crossed(look: &Look, yard: &Ring) -> bool {
+    ground::is_crossed(look, yard)
 }
 /// Earth, rock, piles, walls and drains.
 pub fn ground(look: &Look, town: TownId, work: &GroundWork) -> Bill {

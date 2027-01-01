@@ -468,23 +468,31 @@ impl Building {
     /// Where a ford or a ferry holds everybody up, a bridge from bank to bank. The rest of
     /// the road stays as it is.
     fn bridge_it(&mut self, look: &Look, tray: &mut Tray, town: TownId, id: LinkId, l: &Link, kind: &WayKind) -> bool {
-        let Some(wet) = l.pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry)) else { return false };
+        // From dry ground to dry ground, with both its sides, and as far up each bank as its foot takes, or to where the road forks on the bank before that. Where it joins
+        // another in the water there is no bank to build it from, and the next ford on it is looked at.
+        let is_dry = |m: f64, sides: &[f64]| l.line.at(m).is_some_and(|(s, along)| sides.iter().all(|k| look.land.wet(s.step(along + maths::PI / 2.0, k * kind.wide_m)) == Some(land::Wet::Dry)));
+        let bank = |from: f64, out: f64| {
+            let end = if out < 0.0 { 0.0 } else { l.length_m };
+            let dry = (0..).map(|k| from + out * k as f64).take_while(|m| (end - m) * out >= 0.0).find(|m| is_dry(*m, &[-0.5, 0.0, 0.5]));
+            dry.map(|m| (m + out * look.given(&ways::ABUT_M)).clamp(0.0, l.length_m)).or_else(|| is_dry(end, &[0.0]).then_some(end))
+        };
+        let mut wets = l.pieces.iter().filter(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry));
+        let Some((wet, from, to)) = wets.find_map(|p| Some((p, bank(p.from_m as f64, -1.0)?, bank(p.to_m as f64, 1.0)?))) else { return false };
         let Some(rate) = roads::rate(look, town, l.kind) else { return false };
         // Waiting for the boat, or taking the shoes off; and a load is handed over.
         let hour = roads::travellers_hour(look, town);
         let case = case_of(look, town, l, [0.0; 2]);
         let saves = case.tonnes * rate.tonne_load * look.given(&given::FERRY_LOAD) + case.people * hour * look.given(&given::FERRY_WAIT);
         let years = maths::annuity(self.patience_of(look, town, l), look.given(&given::RECKONS));
-        // From dry ground to dry ground, a cart's length up each bank.
-        let (from, to) = ((wet.from_m as f64 - 10.0).max(0.0), (wet.to_m as f64 + 10.0).min(l.length_m));
-        let Some(build) = cost::bridge_for(look, town, kind, to - from, wet.high_m.max(3.0) as f64) else { return false };
-        let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
-        let metres = (to - from).max(least);
         let (Some((a, _)), Some((b, _))) = (l.line.at(from), l.line.at(to)) else { return false };
-        if a.far(b) < 5.0 { return false; }
-        // It stands a little downstream, so that the ford serves until it is open.
-        let aside = |s: Spot| s.step(maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64) - maths::PI / 2.0, kind.wide_m * 1.5);
-        let course = Line(vec![a, aside(a.toward(b, 0.1)), aside(a.toward(b, 0.9)), b]);
+        // A track may have wound through the water.
+        let long = a.far(b);
+        let Some(build) = cost::bridge_for(look, town, kind, long, wet.high_m.max(3.0) as f64) else { return false };
+        let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
+        let metres = long.max(least);
+        if long < 5.0 { return false; }
+        // Straight from the one to the other. The ford serves until it is open.
+        let course = Line(vec![a, b]);
         // Where somebody takes a toll he pays by what he can ask on his bridge beside it, and not by what is left to those who go over it.
         let asks = is_private(l.owner).then(|| asks_on_a_bridge(look, l, &rate, &case, wet.what, course.length_m()));
         let worth = match asks {
@@ -498,7 +506,7 @@ impl Building {
         clears.retain(|c| !matches!(c, Clears::Site(s) if matches!(look.land.sites[*s].what, SiteUse::Way(_))));
         let line = LinePlan {
             kind: l.kind,
-            level_m: vec![up, maths::lerp(up as f64, down as f64, 0.1) as f32, maths::lerp(up as f64, down as f64, 0.9) as f32, down],
+            level_m: vec![up, down],
             pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None, by: (Some(build) != kind.bridge).then_some(build) }],
             length_m: course.length_m(),
             line: course,

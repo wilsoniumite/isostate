@@ -209,12 +209,12 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             }
         })
         .collect();
-    column(6.0, vec![
+    let above = vec![
         on_the_land(c),
         term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
         bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(SOURCES[i].0).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
-        fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 })),
-    ])
+    ];
+    super::over_a_list(c, "people.groups", above, El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 }))
 }
 
 /// How many are out of the fields: by what people are called, and by what they do all day, which is not the same.
@@ -233,22 +233,29 @@ fn on_the_land(c: &Ctx) -> El<Act> {
 
 /// Each want against each way of living: how full the bar is says how well it is met.
 fn wants(c: &Ctx, f: &Folk) -> El<Act> {
-    let cell = 44.0;
-    let mut heads = vec![wide(110.0, El::Nothing)];
-    heads.extend(LIVINGS.iter().map(|l| wide(cell, term(c.w(&format!("{}.short", lives_on(*l))), TextLook::Faint, tip(lives_on(*l))))));
-    let mut out = vec![term(c.w("folk.wants"), TextLook::Heading, tip("folk.wants")), row(6.0, heads)];
+    const NAME: f32 = 104.0;
+    let short = |l: LivesOn| c.w(&format!("{}.short", lives_on(l)));
+    // Where there is no room for all, the ways by which most people live.
+    let many = |l: LivesOn| f.kinds.iter().filter(|k| k.lives == l).map(|k| k.heads).sum::<f64>();
+    let (so_many, cell) = super::columns_beside(c, NAME, &LIVINGS.map(short));
+    let mut ways = LIVINGS.to_vec();
+    ways.sort_by(|a, b| many(*b).total_cmp(&many(*a)));
+    let ways = &ways[..so_many.min(ways.len())];
+    let mut heads = vec![wide(NAME, El::Nothing)];
+    heads.extend(LIVINGS.iter().filter(|l| ways.contains(l)).map(|l| wide(cell, term(short(*l), TextLook::Faint, tip(lives_on(*l))))));
+    let mut out = vec![term(c.w("folk.wants"), TextLook::Heading, tip("folk.wants")), row(4.0, heads)];
     for (w, want) in c.facts().wants.iter() {
         let met = f.met.get(w.index()).copied().unwrap_or_default();
         let name = El::Term { text: c.thing(Thing::Want(w)), look: TextLook::Body, tip: tip(format!("want.{}", want.name)), act: Some(Act::Choose(Thing::Want(w))) };
-        let mut kids = vec![wide(110.0, pictured::filled(c, Thing::Want(w), 19.0, name))];
+        let mut kids = vec![wide(NAME, pictured::filled(c, Thing::Want(w), 19.0, name))];
         // Nothing stands under a way of living that nobody here has, and less than one in a
         // hundred is as good as nothing.
-        kids.extend(met.iter().zip(LIVINGS).map(|(m, l)| {
+        kids.extend(met.iter().zip(LIVINGS).filter(|(_, l)| ways.contains(l)).map(|(m, l)| {
             if !f.kinds.iter().any(|k| k.lives == l) { return wide(cell, El::Nothing); }
             let said = if *m < 0.005 { "0%".to_string() } else { c.num((m * 100.0).round() / 100.0, Unit::Share) };
             wide(cell, column(0.0, vec![gauge(*m, if *m < 0.5 { inks::falls() } else { inks::part(2) }, 7.0), faint(said)]))
         }));
-        out.push(row(6.0, kids));
+        out.push(row(4.0, kids));
     }
     if let Some(figure) = c.figure(figures::HUNGRY, c.town().map_or(At::Region, At::Town)) {
         out.push(term(c.w("term.hungry"), TextLook::Heading, tip("term.hungry")));

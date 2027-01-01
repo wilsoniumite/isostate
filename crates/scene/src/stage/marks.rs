@@ -5,7 +5,8 @@ use super::dress::stir;
 use crate::When;
 use crate::fields::plan::field_ha;
 use crate::ground::relief::Relief;
-use crate::ground::{bounds_of, sky::FARMS};
+use crate::ground::bounds_of;
+use crate::woods::stands::{SHADE_YEARS, planted_years};
 use crate::{PatchKey, things};
 use base::*;
 use land::Use;
@@ -31,11 +32,13 @@ pub(crate) fn shape(sight: &Sight, relief: &Relief, key: PatchKey, when: When) -
         if t.is_water() { continue; }
         let parts = if fine { 260.0 } else { 24.0 };
         for h in &t.held {
-            if !fine && !FARMS.contains(&h.what) { continue; }
             mark = stir(mark, (h.what as u64) << 32 | (h.m2 as f64 / t.area_m2.max(1) as f64 * parts).round() as u64);
             // What grows up is looked at again every other year.
             if fine && matches!(h.what, Use::Planted | Use::Idle) { mark = stir(mark, (when.day.years_since(h.since) / 2.0) as i64 as u64); }
         }
+        // A month later the stumps are forgotten, and rails go where the wood for them has gone.
+        if fine { mark = stir(mark, (board.afield.get(id).map_or(0.0, |a| a.felled.0) as f64 * 10_000.0 / t.area_m2.max(1) as f64 * 40.0).round() as u64); }
+        if !fine { mark = stir(mark, (planted_years(t, when.day) >= SHADE_YEARS) as u64); }
         let Some(l) = board.tracts.get(id) else { continue };
         let ha = t.area_m2 as f64 / 10_000.0;
         mark = stir(mark, step(l.timber_m3 as f64 / ha + 1.0, if fine { 1.05 } else { 1.25 }));

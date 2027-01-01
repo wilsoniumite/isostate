@@ -20,8 +20,11 @@ pub(crate) struct Hooks {
     pub more: Option<fn(&Asked, Day, &mut Numbers)>,
     /// How its steps go, where that is not as the measure says.
     pub scale: Option<Scale>,
-    /// The scale goes from the first to the last there is, whatever the player chose: years.
+    /// The scale goes from the least to the most there is today: years, and what only ever spreads. Of an idea that catches on every town
+    /// is soon beyond the ends of the years before.
     pub whole_extent: bool,
+    /// A share of something more or less: it can be many times as much, and never less by more than all of it.
+    pub of_itself: bool,
     /// What is under the pointer, in words.
     pub says: Option<fn(&Asked, Spot) -> Option<Said>>,
     /// What the key says when there is nothing.
@@ -35,6 +38,7 @@ const NOTHING_MORE: Hooks = Hooks {
     more: None,
     scale: None,
     whole_extent: false,
+    of_itself: false,
     says: None,
     empty: "view.empty.nothing",
 };
@@ -51,7 +55,8 @@ impl View {
     const fn sides(self) -> View { View { hooks: Hooks { inks: Inks::Sides, scale: Some(Scale::Sides), ..self.hooks }, ..self } }
     const fn even(self) -> View { View { hooks: Hooks { scale: Some(Scale::Even), ..self.hooks }, ..self } }
     const fn by_ratio(self) -> View { View { hooks: Hooks { scale: Some(Scale::Ratio), ..self.hooks }, ..self } }
-    const fn all_years(self) -> View { View { hooks: Hooks { scale: Some(Scale::Even), whole_extent: true, ..self.hooks }, ..self } }
+    const fn of_today(self) -> View { View { hooks: Hooks { scale: Some(Scale::Even), whole_extent: true, ..self.hooks }, ..self } }
+    const fn of_itself(self) -> View { View { hooks: Hooks { of_itself: true, ..self.hooks }, ..self } }
     const fn own(self, own: fn(&Asked, Day) -> Numbers) -> View { View { hooks: Hooks { own: Some(own), ..self.hooks }, ..self } }
     const fn more(self, more: fn(&Asked, Day, &mut Numbers)) -> View { View { hooks: Hooks { more: Some(more), ..self.hooks }, ..self } }
     const fn says(self, says: fn(&Asked, Spot) -> Option<Said>) -> View { View { hooks: Hooks { says: Some(says), ..self.hooks }, ..self } }
@@ -83,12 +88,12 @@ use Fold as F;
 
 pub(crate) static VIEWS: &[View] = &[
     // A good. The three asked for most stand first (Stella, 20 Dec 2026).
-    view("made", F::Good, D::Discs).needs(Needs::Good).of("made").ink(2).whole(drawn!(goods::who_makes)).empty("view.empty.nobody_makes"),
+    view("made", F::Good, D::Discs).needs(Needs::Good).of("made").ink(2).whole(drawn!(goods::who_makes)).says(goods::says_maker).empty("view.empty.nobody_makes"),
     view("goes", F::Good, D::Flows).needs(Needs::Good).of("went").may(TOWN).whole(drawn!(goods::where_goes)).empty("view.empty.no_trade"),
     view("price", F::Good, D::Ground).needs(Needs::Good).of("price").ink(0).empty("view.empty.nobody_sells"),
     view("cost", F::Good, D::Ground).needs(Needs::Good).of("cost").ink(0).empty("view.empty.nobody_can"),
     view("price_told", F::Good, D::Ground).needs(Needs::GoodAndTown).own(folk::price_told).ink(0).by_ratio().empty("view.empty.nobody_told"),
-    view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().empty("view.empty.no_gap"),
+    view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().of_itself().empty("view.empty.no_gap"),
     view("use", F::Good, D::Ground).needs(Needs::Good).of("use_a_head").ink(1).empty("view.empty.nobody_uses"),
     view("surplus", F::Good, D::Discs).needs(Needs::Good).of("surplus").sides().empty("view.empty.nobody_uses"),
     view("want", F::Good, D::Ground).needs(Needs::Good).of("want").ink(2).even().empty("view.empty.no_want"),
@@ -109,7 +114,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("pale", F::Land, D::Land).whole(drawn!(country::pale)),
     view("relief", F::Land, D::Land).whole(drawn!(country::relief)),
     // People.
-    view("people", F::People, D::Ground).of("people_km2").ink(1).by_ratio().whole(drawn!(folk::people)),
+    view("people", F::People, D::Ground).of("people_km2").ink(1).by_ratio().whole(drawn!(folk::people)).says(folk::says_people),
     view("growth", F::People, D::Ground).of("growth").sides(),
     view("moving", F::People, D::Arcs).of("arrivals").may(TOWN).whole(drawn!(folk::moving)).empty("view.empty.nobody_moves"),
     view("larder", F::People, D::Ground).of("larder").ink(4).by_ratio(),
@@ -151,13 +156,13 @@ pub(crate) static VIEWS: &[View] = &[
     view("rock", F::Ground, D::Ground).whole(drawn!(below::rock)).says(below::says_rock),
     view("ground_cost", F::Ground, D::Ground).own(below::ground_cost).ink(0).by_ratio().empty("view.empty.no_ground_cost"),
     view("deposits", F::Ground, D::Hatch).of("ore_left").may(GOOD).whole(drawn!(below::deposits)).says(below::says_ore).empty("view.empty.no_ore"),
-    view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_ore).empty("view.empty.no_mines"),
+    view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_left).empty("view.empty.no_mines"),
     // Ideas.
-    view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
-    view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
+    view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).of_today().empty("view.empty.nobody_knows_it"),
+    view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).of_today().empty("view.empty.nobody_uses_it"),
     view("taught", F::Ideas, D::Arcs).needs(Needs::Idea).ink(3).may(TOWN).whole(drawn!(folk::taught)).empty("view.empty.nobody_knows_it"),
     view("hears", F::Ideas, D::Arcs).may(TOWN).ink(2).whole(drawn!(folk::hears)).says(folk::says_hears).empty("view.empty.nobody_hears"),
-    view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).even(),
+    view("ideas_known", F::Ideas, D::Ground).of("ideas_known").ink(3).of_today(),
     // Government.
     view("tax", F::Government, D::Ground).own(change::tax).sides().empty("view.empty.no_taxes"),
     view("public", F::Government, D::Squares).of("public_buildings").whole(drawn!(change::public)).says(change::says_public).empty("view.empty.no_public"),

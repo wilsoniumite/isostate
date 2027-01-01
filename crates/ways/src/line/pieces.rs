@@ -15,7 +15,7 @@ use crate::{LinePlan, Piece, PieceWhat};
 use base::geo::{Bounds, Boxed};
 use base::*;
 use facts::Medium;
-use land::{Clears, GroundWork, SiteUse, Use};
+use land::{Clears, GroundWork, SiteUse, Use, Wet};
 use std::collections::BTreeMap;
 
 /// How far a street's plots reach on each side, and its own paving.
@@ -148,11 +148,22 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
             _ => 0.0,
         };
     }
-    let mut ferries: Vec<(f64, f64)> = course.afloat.clone();
-    ferries.extend(st.iter().filter(|s| s.afloat).map(|s| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
-    ferries.sort_by(|a, b| a.0.total_cmp(&b.0));
-    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
-    for (from, to) in ferries {
+    // Where the water is deep further out the boat comes to the shore, and nobody wades to meet it.
+    let mut by_boat: Vec<bool> = st.iter().map(|s| s.afloat).collect();
+    for i in 1..n { by_boat[i] |= by_boat[i - 1] && st[i].wades; }
+    for i in (1..n).rev() { by_boat[i - 1] |= by_boat[i] && st[i - 1].wades; }
+    let waters = |of: &dyn Fn(usize) -> bool, begun: &[(f64, f64)]| {
+        let mut out: Vec<(f64, f64)> = begun.to_vec();
+        out.extend(st.iter().enumerate().filter(|s| of(s.0)).map(|(_, s)| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
+        out.into_iter().map(|w| from_shore_to_shore(c, course, w, each / 2.0)).collect::<Vec<_>>()
+    };
+    // Carts go through a shallow bay as they do through a river, with their wheels in the water, unless a bridge goes over all of it.
+    let bridges: Vec<Run> = runs.iter().filter(|r| r.what == PieceWhat::Bridge).copied().collect();
+    let bridged = |m: f64| bridges.iter().any(|r| r.from <= m && m <= r.to);
+    for (from, to) in waters(&|i| st[i].wades && !by_boat[i] && !bridged(st[i].along), &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
+    for (from, to) in waters(&|i| by_boat[i], &course.afloat) {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
     }
@@ -198,6 +209,22 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         via: c.via.clone(),
         guess: pounds,
     }
+}
+
+/// Where the water begins and ends on a stretch that lies in the sea or in a lake. The stations stand up to a hundred metres apart, and what
+/// one of them has under it says nothing of where the shore is. As it came, where the land knows of no water there.
+pub(super) fn from_shore_to_shore(c: &Case, course: &Course, (from, to): (f64, f64), beyond: f64) -> (f64, f64) {
+    const STEP_M: f64 = 2.0;
+    let strip = Strip { line: course.line.clone(), level: vec![0.0; course.line.len()], pieces: Vec::new() };
+    let wet = |m: f64| matches!(c.land.wet(strip.at(&course.along, m).0), Some(Wet::Sea | Wet::Lake(_)));
+    let shore = |mut m: f64, out: f64, other: f64| {
+        let end = (m + out * beyond).clamp(0.0, course.long());
+        if wet(m) { while (end - m) * out > 0.0 && wet(m) { m += out * STEP_M; } return m.clamp(0.0, course.long()); }
+        while (other - m) * out < 0.0 { if wet(m) { return m; } m -= out * STEP_M; }
+        f64::NAN
+    };
+    let (a, b) = (shore(from, -1.0, to), shore(to, 1.0, from));
+    if a < b { (a, b) } else { (from, to) }
 }
 
 /// By what each station is held. A tunnel has two mouths and a viaduct two ends, and they
@@ -330,8 +357,8 @@ fn with_stations(course: &Course, st: &[Station], levels: &[f64]) -> Strip {
 }
 
 /// Ways of another sort that lie across: a canal has to be bridged by every road it cuts, a
-/// railway and a motorway pass over whatever is more than a lane, and a road is taken over
-/// a railway. Whoever comes later pays.
+/// railway and a motorway pass over whatever is more than a lane, and over a lane that lies well
+/// below them, and a road is taken over a railway. Whoever comes later pays.
 fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) -> f64 {
     // A wire hangs over all of them and a pipe lies under them.
     if c.bill.drapes { return 0.0; }
@@ -347,17 +374,21 @@ fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) ->
         if l.closed.is_some() || k.natural() || w.joins(mine, l.kind) { continue; }
         if !matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal) { continue; }
         let by_water = c.bill.locks || k.medium == Medium::Canal;
-        // Over a line of rails a lane goes on the level, with a gate.
-        if !by_water && (k.worn || c.bill.kind.worn) { continue; }
+        let by_a_gate = !by_water && (k.worn || c.bill.kind.worn);
+        let bridged = |p: &Piece, m: f64| p.from_m as f64 <= m && m <= p.to_m as f64 && matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel);
         for (here, there) in crossings(&line, &along, &boxes, &l.line) {
             if course.track_at(here).is_some() { continue; }
             let theirs = l.strip();
             let apart = (strip.at(&along, here).1 - theirs.at(&theirs.alongs(), there).1).abs() as f64;
+            // Over a line of rails a lane goes on the level, with a gate. But no carter gets up a bank, and where the rails are laid on one they have to have an arch for him.
+            // Carts that wear a track across a line that lies there already have nobody who builds them one: they climb to the rails as they can.
+            if by_a_gate && (apart <= GATE_M.value || c.bill.bridge.is_none()) { continue; }
             let held = runs.iter().any(|r| r.from <= here && here <= r.to && matches!(r.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel));
-            if held || apart > PASSES_M.value + 2.0 { continue; }
+            if held || l.pieces.iter().any(|p| bridged(p, there)) { continue; }
+            let high = apart.max(PASSES_M.value);
             let half = c.bill.wide.max(8.0) / 2.0 + ABUT_M.value;
-            lay_over(runs, Run { what: PieceWhat::Bridge, from: (here - half).max(0.0), to: (here + half).min(course.long()), high: PASSES_M.value });
-            pounds += 2.0 * half * c.bill.bridge.map_or(0.0, |b| b.at(PASSES_M.value));
+            lay_over(runs, Run { what: PieceWhat::Bridge, from: (here - half).max(0.0), to: (here + half).min(course.long()), high });
+            pounds += 2.0 * half * c.bill.bridge.map_or(0.0, |b| b.at(high));
         }
     }
     pounds

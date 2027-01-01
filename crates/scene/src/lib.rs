@@ -64,6 +64,10 @@ use std::sync::{Arc, OnceLock};
 /// stands for.
 pub const LARGER: f32 = 2.5;
 
+/// How many times too tall the land is drawn as long as nobody asked for anything else. What stands on it is not, and has to reckon with that
+/// where it reaches from one height of the land to another.
+pub const HILLS: f32 = 1.6;
+
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
 /// it is drawn.
 pub const WIDER: f32 = 2.0;
@@ -179,7 +183,8 @@ pub struct GroundMesh {
     pub tract: Vec<u32>,
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
-    /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
+    /// shade among its neighbours, 1 to 255 (nought is no field). Of the foot of a hedge one more than the number of
+    /// the ink beside it, in which it is lost from afar, and nought. Of water: how deep it is, by
     /// [`GroundMesh::deep`]; of the sea or a lake how far off its shore is as well, by
     /// [`GroundMesh::off_shore`]; and of a river how far it has become the sea or the lake that it
     /// runs into, by [`GroundMesh::joins`].
@@ -208,7 +213,7 @@ impl GroundMesh {
 /// what is loose), 7 red. The ores and the coal are those on the face of a cut. Masonry is
 /// what walls, quays and footings are laid of, and spoil is a tip that has grown over.
 ///
-/// New ones go at the end: the drawing knows water and ice by their numbers.
+/// New ones go at the end: the drawing knows water, ice and what it blends from afar by their numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum GroundInk {
@@ -218,7 +223,7 @@ pub enum GroundInk {
     /// A town from so high up that no house can be told from the next.
     Roofs,
     /// Streets, yards and all else between the roofs of a town, seen from afar; and a wood seen from
-    /// so high that no ground shows between its trees.
+    /// so high that no ground shows between its trees: the drawing itself turns the floor of a wood into it.
     Town, Woods,
     /// The gardens and greens of a town, seen from so high that yards and paths lie in one colour with them.
     TownGreen,
@@ -248,8 +253,9 @@ pub struct Placed {
     pub risen: f32,
     /// What its rooms are lit with after dark, if it has any.
     pub lit: Lit,
-    /// How many metres it goes up in one toward its front, as tall as life: wires that follow a line up a
-    /// valley. Nought for nearly everything, which stands upright on any slope.
+    /// How many metres it goes up in one, as tall as life: wires toward their front, which follow a line up a
+    /// valley, a bridge along itself and a fence toward its right-hand end. Masts, piers and posts stand upright for all that.
+    /// Nought for nearly everything, which stands upright on any slope.
     pub climbs: f32,
 }
 
@@ -269,6 +275,9 @@ pub struct Mover {
     /// Where on the line it starts, 0 to 1, and whether it turns round at the end: then 1 to 2 is its way back.
     pub begins: f32,
     pub back: bool,
+    /// Where its line begins and where it ends: has the way an end there, so that nobody else comes from there or goes on?
+    /// Then it grows out of nothing over half its own length, and is gone in the same way, and does not vanish as it stands.
+    pub fades: [bool; 2],
     /// How many times as large as from near by: a train seen from afar stands for several.
     pub larger: f32,
     /// What it is on its way back, where that is something else: a wagon that went out loaded comes
@@ -322,6 +331,9 @@ impl Stage {
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }
+    /// Is the land cut open across the spot looked at ([`slice`])? What lies before the cut is then taken away: it has no
+    /// names, and no eye stands within a hill there. Tell it whenever that changes.
+    pub fn cut_open(&mut self, is: bool) { self.inside.cut = is; }
     /// Where the eye is on its way to, if it is on its way: say it before each [`Stage::look`], and what is
     /// wanted there is made first.
     pub fn heads_for(&mut self, eye: &Eye) { self.inside.goal = Some(*eye); }
@@ -329,17 +341,21 @@ impl Stage {
     /// has become ready, and never waits. Only patches in which something changed are
     /// made again. True if anything new is to be drawn.
     pub fn look(&mut self, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool { stage::look(self, sight, eye, when) }
-    /// How much higher the eye stands than it would by the ground it looks at just now, in metres as tall as
-    /// life. The ground goes up and down under an eye that moves, and it follows softly: with every wall of a
-    /// valley and every cliff the whole picture leaped. Nought as soon as it has been at rest for a moment.
-    pub fn lag(&self) -> f32 { self.inside.stands.lag() }
-    /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks
-    /// at, be it land or water, and its [`Stage::lag`]. For whoever reckons where something is on the window.
-    pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::ground_m(&sight.land, eye.at) + self.lag() as f64 }
+    /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks at, be
+    /// it land or water. The ground goes up and down under an eye that moves, and it follows softly: with every wall
+    /// of a valley and every cliff the whole picture leaped. But never so softly that the eye would be within a hill on
+    /// its way. For whoever reckons where something is on the window.
+    pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::looked_at_m(&sight.land, eye.at) + self.inside.stands.lag() }
+    /// The same for the eye of the last [`Stage::look`].
+    pub fn stands_at(&self) -> f64 { self.inside.stands.at() }
+    /// How steeply the eye has to look down at the least where it comes to rest, in radians, so as not to stand within a hill.
+    pub fn least_tip(&self, sight: &Sight, eye: &Eye) -> f32 { if self.inside.cut { 0.0 } else { pick::least_tip(&sight.land, eye, self.inside.hills as f64) } }
     /// Waits until everything in view stands. For pictures taken by command.
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// Is there land by now, however coarse, wherever the eye looks?
+    pub fn has_land(&self) -> bool { stage::has_land(self) }
     /// Patches that could not be laid because of a fault in this program: where they belong there is a hole in the land. For
     /// pictures and checks that are taken by command.
     pub fn given_up(&self) -> usize { stage::given_up(self) }

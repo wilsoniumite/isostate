@@ -45,8 +45,12 @@ impl Inside {
         d.numbers(&dots);
         match &frame.what {
             Shown::Nothing => { d.add(1); (None, d.done()) }
-            Shown::Planet { ball, eye } => {
+            Shown::Planet { ball, eye, next } => {
                 self.globe.follow(&self.card, ball, eye, dots, frame.sheet.scale);
+                if let Some((stage, eye, hills)) = next {
+                    self.pieces.take_in(&self.card);
+                    self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, stage.stands_at() as f32, hills.clamp(0.1, 20.0), dots), wait);
+                }
                 d.add(2);
                 d.add(Arc::as_ptr(ball) as usize as u64);
                 for v in [eye.at.lat, eye.at.lon, eye.far_km] { d.long(v); }
@@ -56,10 +60,9 @@ impl Inside {
                 self.globe.leave();
                 self.pieces.take_in(&self.card);
                 let hills = hills.clamp(0.1, 20.0);
-                self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, self.ground, hills, dots), wait);
-                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground - self.lag) + stage.lag();
-                self.lag = stage.lag();
-                let view = View::of(eye, self.ground, hills, dots);
+                let ground = stage.stands_at() as f32;
+                self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, ground, hills, dots), wait);
+                let view = View::of(eye, ground, hills, dots);
 
                 let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
                 self.layers.follow(&self.card, layers, &view, scale);
@@ -75,7 +78,7 @@ impl Inside {
 
                 d.add(3);
                 for v in [eye.at[0], eye.at[1], eye.far] { d.long(v); }
-                d.numbers(&[eye.turn, eye.tip, hills, self.ground, when.season]);
+                d.numbers(&[eye.turn, eye.tip, hills, ground, when.season]);
                 d.numbers(&sun.from);
                 d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow]);
                 d.numbers(&[sun.dark, sun.up, sun.latitude]);
@@ -258,8 +261,6 @@ impl Inside {
             for p in &o.pools {
                 let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
                 let much = o.much_at(p.at[0] / wide, p.at[2] / wide);
-                // The glow of a house takes the place of its windows once they are too small to see.
-                let bright = if p.from_afar { bright * ((view.far - 3000.0) / 9000.0).clamp(0.0, 1.0) } else { bright };
                 if bright * much <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
                 rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright * much), spare: 0.0 });
             }

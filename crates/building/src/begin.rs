@@ -6,7 +6,7 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, links, prices, promote, roads, stretch, water};
+use crate::{Building, given, links, prices, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
@@ -196,8 +196,7 @@ fn plots_by(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within_
         over,
         within_m,
     };
-    look.land
-        .plots(near, &want, look.facts, luck)
+    cost::plots(look, near, &want, luck)
         .into_iter()
         .filter_map(|p| {
             let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine, false)?;
@@ -227,11 +226,14 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
         .map(|p| p.edge.middle())
         .or_else(|| over.and_then(|o| look.land.beds.get(o)).map(|l| l.edge.middle()))
         .or_else(|| look.board.towns.get(town).map(|t| t.middle))?;
-    let within = radius_m(look, town) + 1200.0 * (1.0 + tries as f64);
-    let quay = Named::of(look.facts).is_harbour(build);
+    let named = Named::of(look.facts);
+    let quay = named.is_harbour(build);
+    // Fishers go out from the nearest water on which a boat goes, however far that is from the town.
+    let to_boats = if named.landing == Some(build) { Some(look.land.boats_from(near)?.1) } else { None };
+    let within = to_boats.unwrap_or(0.0).max(radius_m(look, town)) + 1200.0 * (1.0 + tries as f64);
     // A mill that was to stand on the bank of a river is turned by that one, and by no other.
     let river = || plan.plot.as_ref().filter(|_| over.is_none() && b.kind == BuildKind::Plant).and_then(|p| look.land.river_along(&p.edge));
-    let on_water = if quay { Some(Waterside::Any) } else { river().map(|r| Waterside::Rivers(vec![r])) };
+    let on_water = if quay || to_boats.is_some() { Some(Waterside::Any) } else { river().map(|r| Waterside::Rivers(vec![r])) };
     let mut found = plots_by(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries));
     if quay {
         // It was reckoned for the boats of one water, and on another it is no use to them.
@@ -472,8 +474,6 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             let near = first.or(beside).unwrap_or(a.plot.edge.middle());
             let within = if first.is_some() { BESIDE_M } else { 1500.0 };
             let mut all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
-            // Nobody drives over a runway, wherever it comes to lie.
-            if medium == Some(Medium::Air) { all.retain(|(_, p)| !promote::is_crossed(look, &p.edge)); }
             all.retain(|(_, p)| !placed.iter().any(|r| r.overlaps(&p.edge)));
             let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
             match cheapest(if new.is_empty() { all } else { new }) {

@@ -237,13 +237,15 @@ pub(crate) fn yearly(r: &Record, f: Figure) -> Vec<(i32, Option<f32>)> {
         let v = if p.day < from { line.next().unwrap_or(NOTHING) } else { on_page(r, f, p) };
         out.push((p.day.year(), some(v)));
     }
-    // This year so far.
+    // This year so far: by its months that are over, and in January by the one at hand.
     let now = r.months.last().map(|p| p.day.year()).filter(|y| r.years.last().is_none_or(|p| p.day.year() < *y));
     if let Some(year) = now {
-        let so_far: Vec<f32> = r.months.iter().zip(line).filter(|(p, v)| p.day.year() == year && !v.is_nan()).map(|(_, v)| v).collect();
+        let so_far: Vec<(bool, f32)> = r.months.iter().zip(line).filter(|(p, v)| p.day.year() == year && !v.is_nan()).map(|(p, v)| (p.day.is_month_end(), v)).collect();
+        let any_over = so_far.iter().any(|m| m.0);
+        let over: Vec<f32> = so_far.iter().filter(|m| m.0 || !any_over).map(|m| m.1).collect();
         let v = match f.measure.measure().months {
-            Sum::Last => so_far.last().copied(),
-            _ => (!so_far.is_empty()).then(|| so_far.iter().sum::<f32>() / so_far.len() as f32),
+            Sum::Last => so_far.last().map(|m| m.1),
+            _ => (!over.is_empty()).then(|| over.iter().sum::<f32>() / over.len() as f32),
         };
         out.push((year, v));
     }
@@ -269,19 +271,22 @@ pub(crate) fn by_years(r: &Record, from: Option<Day>) -> bool {
     begins(first) > from.map_or(known, |f| f.max(known)) + 1
 }
 
-/// The figures added up, by the months from first to last or by the years from first to last, and then the last twelve months where a year is not over yet.
+/// The figures added up, by the months from first to last or by the years from first to last, and then the last twelve months that are over where a
+/// year is not.
 pub(crate) fn drawn(r: &Record, list: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> {
     let kept = |line: Vec<(Day, Option<f32>)>| line.into_iter().filter(|p| from.is_none_or(|f| p.0 >= f)).collect();
     if !by_years(r, from) { return kept(sum_line(r, list)); }
     let mut pages: Vec<&Page> = r.years.iter().collect();
     let over = pages.last().map_or(Day(i32::MIN), |p| p.day);
-    let late: Vec<&Page> = if r.months.last().is_some_and(|p| p.day > over) { r.months.iter().rev().take(12).rev().collect() } else { Vec::new() };
+    // A month that is still going on says how many there are today, and nothing of what passes in a year: last year's harvest would be gone and this one not in.
+    let at_hand = usize::from(r.months.last().is_some_and(|p| !p.day.is_month_end()));
+    let late: Vec<&Page> = if r.months.last().is_some_and(|p| p.day > over) { r.months.iter().rev().take(12 + at_hand).rev().collect() } else { Vec::new() };
     let years = pages.len();
     pages.extend(&late);
     let mut out: Vec<(Day, Option<f32>)> = pages[..years].iter().map(|p| (p.day, None)).chain(late.last().map(|p| (p.day, None))).collect();
     for f in list {
         let all = figures(r, *f, &pages);
-        let of_late: Vec<f32> = all[years..].iter().copied().filter(|v| !v.is_nan()).collect();
+        let of_late: Vec<f32> = all[years..].iter().zip(&late).filter(|(v, p)| !v.is_nan() && p.day.is_month_end()).map(|(v, _)| *v).collect();
         let now = match f.measure.measure().months {
             Sum::Last => all[years..].last().copied().and_then(some),
             _ => (!of_late.is_empty()).then(|| of_late.iter().sum::<f32>() / of_late.len() as f32),

@@ -89,7 +89,8 @@ impl State {
             }
         }
         run.camera.spin(seconds * 0.02, 0.0);
-        let moving = run.camera.step(seconds, self.moves);
+        run.stage.hills(self.settings.hills);
+        let moving = run.step(seconds, self.moves);
         // Its past goes by, over and over.
         let first = run.read.as_ref().and_then(|r| r.record.first()).unwrap_or(Day::FIRST);
         let long = f64::from((run.standing.day - first).max(calendar::DAYS_IN_YEAR));
@@ -97,7 +98,6 @@ impl State {
         // By the year, as the past is kept.
         let year = (gone.min(long) / f64::from(calendar::DAYS_IN_YEAR)) as i32;
         run.look_at(Some(first + year * calendar::DAYS_IN_YEAR));
-        run.stage.hills(self.settings.hills);
         if let Some(s) = run.sight.clone() { run.stage.look(&s, &run.camera.now, run.when()); }
         moving
     }
@@ -150,10 +150,16 @@ fn sight(run: &Running, n: usize) -> Option<([f64; 2], f64)> {
 
 pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     let last = last_whole(&st.games);
+    let k = st.settings.text.max(1.0);
+    let across = 270.0 * k.sqrt();
     let mut list = vec![title(st.w("start.title")), faint(st.w("start.years")), faint(st.say(&Said::new("start.version").with(Arg::Name(env!("CARGO_PKG_VERSION").to_string())))), El::Space(10.0)];
     let picture = last.and_then(|g| Some(st.gallery.file(g.picture.as_ref()?, g.kept)));
     if let Some(g) = last {
-        if let Some(picture) = picture { list.push(El::Picture { picture, wide: 200.0, high: 125.0, on: false, tip: None, act: Some(Act::Continue) }); }
+        if let Some(picture) = picture {
+            // As wide as there is room inside the box, beside its scroll bar.
+            let wide = (across / k - 35.0).min(200.0);
+            list.push(El::Picture { picture, wide, high: wide * 0.625, on: false, tip: None, act: Some(Act::Continue) });
+        }
         let under = st.say(&Said::new("start.last").with(Arg::Name(g.name.clone())).with(Arg::Year(g.day.year())));
         list.push(tipped(
             st.w("start.continue"),
@@ -163,9 +169,11 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
         list.push(faint(under));
     }
     list.push(tipped(st.w("start.new"), Act::ToPlanets, tip("start.new")));
-    let ready_out = ready_shown(st);
+    // One card stands beside the menu: the planets, or what one is asked before a surprise.
+    let asks = st.put("start.surprise") == "open";
+    let ready_out = ready_shown(st) && !asks;
     list.push(toggle(st.w("start.ready"), ready_out, Act::Put("start.ready".to_string(), if ready_out { "no" } else { "open" }.to_string()), Some(tip("start.ready"))));
-    list.push(tipped(st.w("start.surprise"), Act::Show(Side::Surprise), tip("start.surprise")));
+    list.push(toggle(st.w("start.surprise"), asks, if asks { Act::Put("start.surprise".to_string(), String::new()) } else { Act::Show(Side::Surprise) }, Some(tip("start.surprise"))));
     if !st.games.is_empty() { list.push(tipped(st.w("start.load"), Act::ToKeptGames, tip("start.load"))); }
     list.push(El::Space(8.0));
     let unread = super::whats_new::ITEMS.len().saturating_sub(st.kept.read);
@@ -174,18 +182,19 @@ pub(crate) fn places(st: &State) -> Vec<Place<Act>> {
     list.push(button(st.w("start.settings"), Act::ToSettings));
     list.push(button(st.w("start.credits"), Act::ToCredits));
     list.push(button(st.w("start.quit"), Act::Quit));
-    let high = (if picture.is_some() { 590.0 } else { 452.0 }) * st.settings.text.max(1.0);
-    let mut at = st.middle(270.0 * st.settings.text.max(1.0).sqrt(), high);
+    // Room for the whole list; the box is no higher than what is in it.
+    let high = (if picture.is_some() { 610.0 } else { 480.0 }) * k;
+    let mut at = st.middle(across, high);
     at.x = 48.0_f32.min(st.size[0] * 0.05);
     let mut places = vec![place(at, panel(scroll("start", column(6.0, list))))];
-    if st.put("start.surprise") == "open" {
+    if asks {
         let mut card = st.middle(430.0, 330.0);
         card.x = (at.x + at.w + 24.0).min(st.size[0] - card.w - 12.0);
         places.push(place(card, panel(super::surprise::before(st))));
     }
     else if ready_out {
         let x = at.x + at.w + 24.0;
-        let (w, h) = ((st.size[0] - x - 24.0).min(900.0 * st.settings.text.max(1.0)), (st.size[1] - 96.0).min(560.0 * st.settings.text.max(1.0)));
+        let (w, h) = ((st.size[0] - x - 24.0).min(900.0 * k), (st.size[1] - 96.0).min(560.0 * k));
         places.push(place(draw::Rect { x, y: ((st.size[1] - h) / 2.0 - 10.0).max(12.0), w, h }, panel(ready_made(st, w))));
     }
     // What is seen behind the page, said small in the corner.
@@ -215,7 +224,8 @@ fn ready_shown(st: &State) -> bool {
 fn ready_made(st: &State, wide_: f32) -> El<Act> {
     let k = st.settings.text.max(1.0);
     let across = ((wide_ / (168.0 * k)) as usize).clamp(1, 5);
-    let each = (wide_ - 28.0) / across as f32 - 10.0;
+    // The box is measured in points of the window, and what is in it in points at the usual size of text.
+    let each = (wide_ / k - 28.0) / across as f32 - 10.0;
     let known = st.facts().is_some();
     let card = |n: usize| {
         let Some(p) = crate::globe::READY.get(n) else { return wide(each, El::Nothing) };

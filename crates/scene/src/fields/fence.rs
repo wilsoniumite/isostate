@@ -37,7 +37,7 @@ impl Fence {
 pub(crate) struct Fences { wall: f64, rails: f64, wire: f64, hedge: f64, wide: f64 }
 
 impl Fences {
-    /// `trees` is the share of the open ground round about that is wooded.
+    /// `trees` is the share of the open ground round about that is wooded, or was until last month.
     pub fn of(sight: &Sight, t: &Tract, size_ha: f64, farmed: f64, trees: f32, when: When) -> Fences {
         let land = &sight.land;
         let cover = land.terrain.triangle_at(t.middle).map_or(5.0, |k| land.terrain.triangles[k].iter().map(|c| land.terrain.cover_m[*c as usize] as f64).sum::<f64>() / 3.0);

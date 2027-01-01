@@ -33,7 +33,8 @@ pub(crate) struct Stand {
     pub state: State,
     /// The earliest year, with the player's own changes.
     pub year: i32,
-    /// The days on which towns learnt it, the first town first.
+    /// The days on which towns learnt it, the first town first, and how many towns there are. A post is none and is not counted here, as on the page of towns; where there is no town
+    /// yet, the posts are.
     pub learnt: Vec<Day>,
     pub towns: usize,
     /// Of the chosen town: how well it does it, 0 where it is unknown.
@@ -58,15 +59,10 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<Stand> {
             _ => {}
         }
     }
-    let learnt: Vec<Vec<Day>> = f
-        .ideas
-        .ids()
-        .map(|i| {
-            let mut days: Vec<Day> = towns.iter().map(|t| &b.known[(*t, i)]).filter(|k| k.skill > 0.0).map(|k| k.since).collect();
-            days.sort_unstable();
-            days
-        })
-        .collect();
+    let counted: Vec<TownId> = towns.iter().copied().filter(|t| b.towns[*t].is_town()).collect();
+    let counted = if counted.is_empty() { &towns } else { &counted };
+    // Known is what anybody knows, in a post as well.
+    let known: Vec<bool> = f.ideas.ids().map(|i| towns.iter().any(|t| b.known[(*t, i)].skill > 0.0)).collect();
     let in_use = |g: GoodId| {
         let ware = f.find.good_ware[g];
         towns.iter().any(|t| { let w = &b.wares[(*t, ware)]; w.made.is_some() || w.used.is_some() })
@@ -74,15 +70,16 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<Stand> {
     f.ideas
         .iter()
         .map(|(id, i)| {
-            let days = learnt[id.index()].clone();
+            let mut learnt: Vec<Day> = counted.iter().map(|t| &b.known[(*t, id)]).filter(|k| k.skill > 0.0).map(|k| k.since).collect();
+            learnt.sort_unstable();
             let year = years.get(&id).copied().unwrap_or(i.year);
-            let state = if !days.is_empty() {
+            let state = if known[id.index()] {
                 State::Known
             } else if held.contains(&id) {
                 State::Held
             } else if year > c.day().year() {
                 State::Early(year)
-            } else if let Some(a) = i.after.iter().find(|a| learnt[a.index()].is_empty()) {
+            } else if let Some(a) = i.after.iter().find(|a| !known[a.index()]) {
                 State::WaitsFor(Thing::Idea(*a))
             } else if let Some(one_of) = i.in_use.iter().find(|one_of| !one_of.iter().any(|g| in_use(*g))) {
                 one_of.first().map_or(State::Near, |g| State::WaitsFor(Thing::Good(*g)))
@@ -90,7 +87,7 @@ fn work_out(c: &Ctx, town: Option<TownId>) -> Vec<Stand> {
                 State::Near
             };
             let here = town.filter(|t| t.index() < b.known.rows()).map_or(0.0, |t| b.known[(t, id)].skill);
-            Stand { state, year, learnt: days, towns: towns.len(), here }
+            Stand { state, year, learnt, towns: counted.len(), here }
         })
         .collect()
 }
@@ -129,7 +126,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     branches.dedup();
     let mut chips = vec![(c.w("ideas.now"), Act::Put("ideas.branch".to_string(), String::new()), branch.is_empty())];
     chips.extend(branches.iter().map(|b| (c.names.key("branch", b), Act::Put("ideas.branch".to_string(), b.clone()), *b == branch)));
-    let known = stands.iter().filter(|s| s.state == State::Known).count();
+    // What only other towns know is not known in this one.
+    let known = stands.iter().filter(|s| s.state == State::Known && (c.town().is_none() || s.here > 0.0)).count();
     let near = stands.iter().filter(|s| s.state == State::Near).count();
     let head = match c.town() { Some(t) => c.say(&Said::new("ideas.of_town").with(Arg::Town(t))), None => c.w("ideas.of_region") };
     let shown = shown(c, &stands, &branch);
@@ -139,8 +137,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
             choices("ideas.as", vec![(c.w("ideas.tree"), Act::Put("ideas.as".to_string(), String::new()), !lines), (c.w("ideas.lines"), Act::Put("ideas.as".to_string(), "lines".to_string()), lines)]),
         ]),
         row(10.0, vec![
-            term(c.say(&Said::new("ideas.known").with(Arg::Number(known as f64, Unit::Count))), TextLook::Small, tip("ideas.known")),
-            term(c.say(&Said::new("ideas.near").with(Arg::Number(near as f64, Unit::Count))), TextLook::Small, tip("ideas.near")),
+            spoken(c.say(&Said::new("ideas.known").with(Arg::Number(known as f64, Unit::Count))), TextLook::Small, tip("ideas.known")),
+            spoken(c.say(&Said::new("ideas.near").with(Arg::Number(near as f64, Unit::Count))), TextLook::Small, tip("ideas.near")),
             spring(),
             choices("ideas.branch", chips),
         ]),

@@ -136,6 +136,9 @@ pub(crate) fn unpack(t: TipFigure) -> Option<Figure> {
     ((measure.0 as usize) < record::measures().len()).then_some(Figure { measure, at })
 }
 
+/// A figure year by year ([`Record::yearly`]).
+pub(crate) type Years = Vec<(i32, Option<f32>)>;
+
 /// What was read from the record of one history or another.
 #[derive(Default)]
 pub(crate) struct Lines {
@@ -143,6 +146,8 @@ pub(crate) struct Lines {
     read: RefCell<BTreeMap<(u32, Figure), (Option<Day>, f64, Arc<Points>)>>,
     /// The same as they are drawn, by how many years of them.
     drawn: RefCell<BTreeMap<(u32, Figure, Option<i32>), (Option<Day>, f64, Arc<Points>)>>,
+    /// And by whole years from end to end.
+    yearly: RefCell<BTreeMap<(u32, Figure), (Option<Day>, f64, Arc<Years>)>>,
     values: RefCell<BTreeMap<(u32, Figure, Day), Option<f32>>>,
 }
 
@@ -178,11 +183,27 @@ impl Lines {
         drawn.insert((history, figure, years), (last, clock, line.clone()));
         line
     }
+    /// The same by whole years alone. Of a best year or a worst one is asked here: in the line the months of the last ten stand beside years, and one month may lie far above its own year.
+    pub fn yearly(&self, history: u32, record: &Record, figure: Figure, clock: f64) -> Arc<Years> {
+        let last = record.last();
+        if let Some((to, at, years)) = self.yearly.borrow().get(&(history, figure))
+            && (*to == last || clock - at < READ_AGAIN_S)
+        {
+            return years.clone();
+        }
+        let years = Arc::new(record.yearly(figure));
+        let mut yearly = self.yearly.borrow_mut();
+        if yearly.len() > 600 { yearly.clear(); }
+        yearly.insert((history, figure), (last, clock, years.clone()));
+        years
+    }
     /// What a figure was in the month a day lies in: the month whose figures cards and maps show on
     /// that day as well.
     pub fn value(&self, history: u32, record: &Record, figure: Figure, day: Day) -> Option<f32> {
-        // Its last day: every day of it asks for the same page.
-        let day = Day::of_month_count(day.month_count() + 1) - 1;
+        // Its last day: every day of it asks for the same page. Of the month that is not over it is the last that is written down,
+        // or what was read in its first week would stand until the next month.
+        let end = Day::of_month_count(day.month_count() + 1) - 1;
+        let day = record.last().map_or(end, |last| end.min(last));
         if let Some(v) = self.values.borrow().get(&(history, figure, day)) { return *v; }
         let v = record.value(figure, day);
         let mut values = self.values.borrow_mut();
@@ -195,6 +216,7 @@ impl Lines {
     pub fn forget(&self) {
         self.read.borrow_mut().clear();
         self.drawn.borrow_mut().clear();
+        self.yearly.borrow_mut().clear();
         self.values.borrow_mut().clear();
     }
 }

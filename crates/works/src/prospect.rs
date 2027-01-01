@@ -171,7 +171,7 @@ pub struct Prospect {
     /// Only its walls are, and something else is put into them ([`crate::refit`]).
     pub refits: bool,
     pub before: Vec<Before>,
-    /// For the sake of what most people would have it, and how many homes that is: lamps for
+    /// For the sake of what most people would have it, and how many homes within reach that is: lamps for
     /// current, a telephone for the line. And what is to be made along with it, because nobody
     /// would have the one without the other.
     pub sake: Option<(GoodId, f64)>,
@@ -970,8 +970,8 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot) -> bool {
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
     // A pit goes where the ore comes up, and only if there is no room there a little way off.
     let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [hands_come_from(look, p.town).max(4.0 * maths::sqrt(floor + yard)); 2] };
-    let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
-    if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
+    let mut plots = cost::plots(look, near, &want(within[0]), eye.luck.why("which plot"));
+    if plots.is_empty() && within[1] > within[0] { plots = cost::plots(look, near, &want(within[1]), eye.luck.why("which plot")); }
     let best = plots
         .into_iter()
         .filter(|plot| turns.is_none_or(|kw| river(look, plot.gate, look.given(&LEAT)).is_some_and(|r| r.1 >= kw)))
@@ -1006,7 +1006,8 @@ pub fn wider(look: &Look, p: &mut Prospect, site: SiteId) -> bool {
     let b = &look.facts.builds[p.build];
     let has = s.edge.area_m2().max(1.0);
     let more = (b.floor_m2 + b.yard_m2) * p.size;
-    let edge = mine::swollen(&s.edge, maths::sqrt((has + more) / has));
+    // On a strip between a river and a hill there may not be room for it.
+    let Some(edge) = look.land.widened(&s.edge, has + more).filter(|e| e.area_m2() > has + more * 0.9) else { return false };
     if edge.0.iter().any(|c| look.land.tract_at(*c).is_none()) { return false; }
     let mut work = look.land.ground_work(&edge, b.weighs_t_m2, look.facts);
     // Its own ground is neither bought nor cleared again.

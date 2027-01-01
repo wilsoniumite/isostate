@@ -1,8 +1,10 @@
 //! Standing pieces on the ground, and laying ground of one's own: the few moves that every
 //! part of `things` is made of.
 
+use crate::fields::On;
+use crate::ground::lay::Cloth;
 use crate::inner::Bench;
-use crate::{GroundInk, GroundMesh, LARGER, Lit, Placed, Smoke};
+use crate::{GroundInk, GroundMesh, LARGER, Lit, Mover, Placed, Smoke};
 use base::*;
 use board::Thing;
 use glam::Vec3;
@@ -131,6 +133,23 @@ pub(super) fn afloat(b: &Bench, at: Spot) -> Option<f32> {
     }
 }
 
+/// Does a spot lie under water, as that is drawn?
+pub(super) fn is_under_water(b: &Bench, at: Spot) -> bool {
+    let (x, y) = at.m();
+    b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) || b.sight.land.wet(at).is_some_and(|w| matches!(w, Wet::Sea | Wet::Lake(_)))
+}
+/// Puts a boat on the water there, which she leaves when it freezes.
+pub(super) fn sails(b: &mut Bench, boat: Mover, at: Spot) {
+    let tract = TractId(tract_of(b, at));
+    let on = match b.sight.land.wet(at) {
+        Some(Wet::River(reach)) => On::Open(Cloth::River { reach, tract }),
+        Some(Wet::Lake(_)) => On::Open(Cloth::Lake { tract }),
+        Some(Wet::Sea) => On::Open(Cloth::Sea { tract, open: false }),
+        _ => On::Always,
+    };
+    b.boats.push((boat, on));
+}
+
 /// The tract a spot lies in, which tells the map views how to colour ground of one's own.
 pub(super) fn tract_of(b: &Bench, at: Spot) -> u32 { b.sight.land.tract_at(at).map_or(u32::MAX, |t| t.0) }
 
@@ -157,7 +176,16 @@ pub(super) fn face(mesh: &mut GroundMesh, corners: &[[f32; 3]], ink: GroundInk, 
     }
 }
 
-/// An outline laid flat at one height.
+/// A round outline laid flat at one height, from its middle out. Its edge may go in and out: laid from one of its corners
+/// it would reach out over every dent.
+pub(super) fn round_floor(b: &mut Bench, middle: Spot, ring: &[Spot], level: f32, ink: GroundInk, tract: u32) {
+    for i in 0..ring.len() {
+        let corners = [middle, ring[i], ring[(i + 1) % ring.len()]].map(|s| at_level(b, s, level));
+        face(&mut b.shaped, &corners, ink, tract, Vec3::Y);
+    }
+}
+
+/// An outline without dents laid flat at one height.
 pub(super) fn floor(b: &mut Bench, ring: &Ring, level: f32, ink: GroundInk, tract: u32) {
     let corners: Vec<[f32; 3]> = ring.0.iter().map(|s| at_level(b, *s, level)).collect();
     face(&mut b.shaped, &corners, ink, tract, Vec3::Y);
@@ -173,6 +201,33 @@ pub(super) fn between(b: &mut Bench, outer: &[Spot], outer_level: f32, inner: &[
         // One looks at the sides of a pit from above, and at those of a bank too.
         face(&mut b.shaped, &corners, ink, tract, Vec3::Y);
     }
+}
+
+/// What of an edge is to be closed.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Open { Both, Below, Above }
+
+/// Ground of one's own ends along a straight line, and the land is no plane: here it rises over that line and there it lies
+/// below. What is open between the two is closed by an upright face.
+pub(super) fn hem(b: &mut Bench, [from, to]: [(Spot, f32); 2], open: Open, ink: GroundInk, tract: u32) {
+    /// The land bends where two of its triangles meet, and a short line meets few of them.
+    const EACH_M: f64 = 25.0;
+    const SEEN_M: f32 = 0.03;
+    let parts = (from.0.far(to.0) / EACH_M).ceil().clamp(4.0, 40.0) as usize;
+    let all: Vec<(Spot, f32, f32)> = (0..=parts).map(|k| {
+        let t = k as f64 / parts as f64;
+        let (s, line) = (from.0.toward(to.0, t), from.1 + (to.1 - from.1) * t as f32);
+        let ground = b.sight.land.height(s);
+        (s, line, match open { Open::Both => ground, Open::Below => ground.min(line), Open::Above => ground.max(line) })
+    }).collect();
+    if all.iter().all(|p| (p.1 - p.2).abs() < SEEN_M) { return; }
+    let first = b.shaped.faces.len();
+    for w in all.windows(2) {
+        let quad = [at_level(b, w[0].0, w[0].1), at_level(b, w[1].0, w[1].1), at_level(b, w[1].0, w[1].2), at_level(b, w[0].0, w[0].2)];
+        face(&mut b.shaped, &quad, ink, tract, Vec3::Y);
+    }
+    // Grass and paving take light and snow there like the ground beside them: a crack is closed, and nobody is to see a wall.
+    if ink != GroundInk::Masonry { b.shaped.faces[first..].fill(Vec3::Y.to_array()); }
 }
 
 /// A box of masonry from one height to another.

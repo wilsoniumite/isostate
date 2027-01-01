@@ -25,7 +25,7 @@ pub(crate) const MARSH: u8 = 4;
 /// Outside the region.
 pub(crate) const BEYOND: u8 = 8;
 /// A river comes near.
-const STREAM: u8 = 16;
+pub(crate) const STREAM: u8 = 16;
 
 pub(crate) struct Relief {
     lo: Spot,
@@ -68,6 +68,9 @@ pub(crate) struct Over {
     pub reach: ReachId,
     /// How far along, 0 to 1.
     pub at: f64,
+    /// How many times as long it is in the river as that is wide. Whoever comes to one aslant is in it for longer, and who goes along it
+    /// until it bends away.
+    pub slant: f64,
 }
 
 /// How much each corner of a triangle counts at a spot; None outside it.
@@ -253,10 +256,27 @@ impl Relief {
                 let at = if sa == sb { 0.5 } else { (sa / (sa - sb)).clamp(0.0, 1.0) };
                 // Two stretches of one river that touch where the line goes through count once.
                 if out.iter().any(|o| o.reach == reach && (o.at - at).abs() * far < 2.0) { continue; }
-                out.push(Over { reach, at });
+                let (long, wide) = (p.far(q), land.reaches[reach].wide_m.max(0.1) as f64);
+                let across = ((sa - sb) / (geo::CM_IN_M * geo::CM_IN_M) / (far * long).max(1e-6)).abs();
+                out.push(Over { reach, at, slant: (1.0 / across.max(1e-6)).min(1.0 + long / wide) });
             }
         }
         out.sort_by(|p, q| p.at.total_cmp(&q.at).then(p.reach.cmp(&q.reach)));
+    }
+
+    /// The river in whose bed a spot lies.
+    pub fn bed_at(&self, land: &Land, at: Spot) -> Option<ReachId> {
+        let i = self.place(at.x as f64, at.y as f64).filter(|i| self.what[*i] & STREAM != 0)?;
+        let from = self.streams.partition_point(|s| (s.0 as usize) < i);
+        let (x, y) = at.m();
+        let in_it = |(_, reach, stretch): &&(u32, u32, u32)| {
+            let r = &land.reaches[ReachId(*reach)];
+            let ((ax, ay), (bx, by)) = (r.line.0[*stretch as usize].m(), r.line.0[*stretch as usize + 1].m());
+            let (dx, dy) = (bx - ax, by - ay);
+            let t = (((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy).max(1e-6)).clamp(0.0, 1.0);
+            maths::hypot(x - ax - dx * t, y - ay - dy * t) < r.bed_m() as f64 / 2.0
+        };
+        self.streams[from..].iter().take_while(|s| s.0 as usize == i).find(in_it).map(|s| ReachId(s.1))
     }
 
     /// Dry places with the sea beside them.

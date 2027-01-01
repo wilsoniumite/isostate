@@ -125,7 +125,7 @@ pub(crate) fn other_history(asked: &Asked) -> Laid {
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs }]);
     laid.key.unit = Unit::Count;
     laid.key.middle = Some((0.0, Said::new("view.middle.alike")));
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
     laid.key.kinds = vec![(Said::new("view.kind.more_here"), side_ink(1.0, 1.0)), (Said::new("view.kind.more_there"), side_ink(-1.0, 1.0))];
     if rows.iter().any(|r| r.3) { laid.key.kinds.push((Said::new("view.kind.in_one_alone"), charcoal(0.6))); }
     rows.sort_by(|a, b| b.2.total_cmp(&a.2));
@@ -155,6 +155,8 @@ const YEARS_BACK: i32 = 10;
 pub(crate) fn new_and_gone(asked: &Asked) -> Laid {
     let sight = asked.sight;
     let since = asked.chosen.changed_since(asked.day).unwrap_or(asked.day - YEARS_BACK * calendar::DAYS_IN_YEAR);
+    // Whatever a game begins with has the day before its first: nobody knows how old it is, and it is not new.
+    let since = asked.record.first().map_or(since, |f| since.max(f));
     let within = |d: Day| d > since && d <= asked.day;
     let fresh = |begun: Day, gone: Option<Day>| within(begun) && gone.is_none_or(|g| g > asked.day);
     let left = |begun: Day, gone: Option<Day>| begun <= since && gone.is_some_and(within);
@@ -321,7 +323,12 @@ pub(crate) fn says_public(asked: &Asked, at: Spot) -> Option<Said> {
         SiteUse::Public(build) => Some((build, sight.land.sites[s].since)),
         _ => None,
     });
-    if let Some((build, since)) = there.next() { return Some(Said::new("view.says.public").with(Arg::Build(build)).with(Arg::Year(since.year()))); }
+    if let Some((build, since)) = there.next() {
+        // What the game began with is older than anybody can say.
+        let begun = asked.record.first().map(|f| f.year()).filter(|y| since.year() < *y);
+        let word = if begun.is_some() { "view.says.public_before" } else { "view.says.public" };
+        return Some(Said::new(word).with(Arg::Build(build)).with(Arg::Year(begun.unwrap_or(since.year()))));
+    }
     let town = town_at(asked, at)?;
     let n = sight.board.councils.get(town)?.public.len();
     Some(Said::new("view.says.public_town").with(Arg::Town(town)).with(Arg::Number(n as f64, Unit::Count)))

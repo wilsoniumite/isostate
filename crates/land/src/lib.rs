@@ -64,6 +64,7 @@ mod sheet;
 mod split;
 mod work;
 
+pub use cut::LONG_AGO;
 pub use fit::{Sky, climate_fit, rain_fit, steep_fit, warm_fit, wet_fit};
 pub use given::GIVENS;
 /// Numbers of the ground that others have to reckon with too, so that each is settled once.
@@ -222,6 +223,7 @@ pub struct Holding {
     pub what: Use,
     pub m2: i64,
     pub holder: Party,
+    /// Since when it is used so, whoever has held it. Of what is planted or idle, and grows, it is the mean of its hectares.
     pub since: Day,
 }
 
@@ -334,6 +336,11 @@ impl Reach {
     /// and the picture fills them with water. The banks of a brook are as wide as the brook;
     /// those of a river that carries boats are nothing beside it.
     pub fn bed_m(&self) -> f32 { given::bed_of(self.wide_m) }
+    /// Is it so narrow from bank to bank that a street goes over it without a bridge? It is led under the paving there.
+    pub fn is_led_under(&self) -> bool {
+        const WIDEST_M: f32 = 9.0;
+        self.bed_m() <= WIDEST_M
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -570,7 +577,7 @@ pub struct PlotWant {
 /// What water a plot has to lie on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Waterside {
-    /// A river, a lake or the sea.
+    /// Water on which boats go: a river, a lake or the sea.
     Any,
     /// One of these stretches of river, for whoever has wheels to turn. He knows which of them have power enough.
     Rivers(Vec<ReachId>),
@@ -643,6 +650,11 @@ impl Land {
     pub fn river_from(&self, at: Spot) -> Option<(ReachId, f64)> { ask::river_from(self, at) }
     /// The river to whose bank a yard comes down, as one does that was sought there.
     pub fn river_along(&self, edge: &Ring) -> Option<ReachId> { plots::river_along(self, edge, |_| true) }
+
+    /// An outline that stops at the water, for whoever puts a fence round a spot within it. None if that spot lies in water itself.
+    pub fn up_to_the_water(&self, from: Spot, edge: &Ring) -> Option<Ring> { ask::up_to_the_water(self, from, edge) }
+    /// The same outline moved outward until it holds so many square metres, as far as the water lets it. None where it gains nothing by that.
+    pub fn widened(&self, edge: &Ring, m2: f64) -> Option<Ring> { ask::widened(self, edge, m2) }
 
     /// What it would take to make this outline ready, at the best level.
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {

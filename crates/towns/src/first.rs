@@ -186,6 +186,7 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
     if me.waiting.is_empty() { return; }
     let waiting = std::mem::take(&mut me.waiting);
     let mut dwellers = crate::sale::Dwellers::default();
+    let mut taken = crate::ground::Taken::new();
     for w in waiting {
         let owners: Vec<(Party, f64)> = {
             let of = |only: bool| -> Vec<(Party, f64)> {
@@ -213,7 +214,7 @@ pub(crate) fn hand_out(me: &mut Towns, look: &Look, today: &Today, tray: &mut Tr
             let houses = dwellers.has_his_own(look, today, w.town, f, luck.nth(i as i64)).unwrap_or(Houses { owner: owner(i), ..*f });
             tray.ground(houses.owner, NO_ANSWER, GroundAct::House { street: w.street, houses });
         }
-        crate::ground::take(look, tray, &w.ground, owner(0), None);
+        crate::ground::take(look, tray, &w.ground, owner(0), &mut taken);
     }
 }
 

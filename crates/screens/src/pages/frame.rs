@@ -190,18 +190,16 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
         Side::Surprise => add(small(c.w("page.surprise"))),
         Side::Area => add(small(c.w("area"))),
     }
-    kids.push(spring());
-    if !c.run.before.is_empty() { kids.push(mark(c.icon("back"), 16.0, Act::Back, tip("back"))); }
-    kids.push(mark(c.icon("close"), 16.0, Act::Close, tip("close")));
-    row(6.0, kids)
+    // A long trail goes on in a second line, and the two marks stay where they are.
+    let back = if c.run.before.is_empty() { El::Nothing } else { mark(c.icon("back"), 16.0, Act::Back, tip("back")) };
+    row(6.0, vec![fill(row(6.0, kids)), back, mark(c.icon("close"), 16.0, Act::Close, tip("close"))])
 }
 
 // ---------------------------------------------------------------- date and speed
 
 fn date(c: &Ctx) -> El<Act> {
     let run = c.run;
-    let shown = run.day();
-    let date = shown.date();
+    let date = run.today().date();
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
@@ -233,11 +231,11 @@ fn date(c: &Ctx) -> El<Act> {
         kids.push(small(c.say(said)));
         kids.push(gauge(f64::from(*share), inks::navy(), 4.0));
     } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
-        kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
+        kids.push(spoken(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
     } else {
         let focus = c.st.settings.narrow_focus;
         kids.push(row(5.0, vec![
-            toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
+            toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.light().season) }), Some(tip("season.hold"))),
             toggle(c.w("light.night"), run.hour.is_some(), Act::Hour(if run.hour.is_some() { None } else { Some(crate::EVENING) }), Some(tip("light.night"))),
             toggle(c.w("light.focus"), focus, Act::Setting("narrow_focus".to_string(), if focus { "no" } else { "yes" }.to_string()), Some(tip("light.focus"))),
         ]));
@@ -308,22 +306,29 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let meet = |a: &Rect, b: &Rect| a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
     let mut taken: Vec<Rect> = Vec::new();
     let mut out = Vec::new();
-    // Where the window cuts off a wide flow, the town at its other end. The arrow beside it is drawn
-    // with the other marks over the land (`pointer`).
-    for l in c.st.leaving(run) {
+    // Where the window cuts off a wide flow, the town at its other end, beside an arrow that is drawn with the other
+    // marks over the land (`pointer`). Put up once the towns in the picture have their names: a town that had to give
+    // way to such a one seemed to bear the other's name.
+    let leaves = |taken: &mut Vec<Rect>, out: &mut Vec<Place<Act>>| for l in c.st.leaving(run) {
         let look = TextLook::Small;
         let text = c.thing(Thing::Town(l.town));
         let (wide, high) = ((c.st.ruler.wide(&text, look) + 12.0) * k, (c.st.ruler.high(look) + 4.0) * k);
-        // Inward from the arrow, whichever side that is.
+        // Inward from the arrow, whichever side that is, and above or below where a town's name stands.
         let inward = if l.out { [-l.way[0], -l.way[1]] } else { l.way };
         let at = [l.at[0] + inward[0] * (wide / 2.0 + 18.0), l.at[1] + inward[1] * (high / 2.0 + 18.0)];
-        let rect = Rect { x: (at[0] - wide / 2.0).clamp(free.x, (free.x + free.w - wide).max(free.x)), y: (at[1] - high / 2.0).clamp(free.y, (free.y + free.h - high).max(free.y)), w: wide, h: high };
-        if panels.iter().any(|o| meet(&rect, o)) || taken.iter().any(|o| meet(&rect, o)) { continue; }
+        let spots = [0.0, -1.0, 1.0, -2.0, 2.0].map(|n| n * (high + 6.0)).map(|by| Rect {
+            x: (at[0] - wide / 2.0).clamp(free.x, (free.x + free.w - wide).max(free.x)),
+            y: (at[1] + by - high / 2.0).clamp(free.y, (free.y + free.h - high).max(free.y)),
+            w: wide,
+            h: high,
+        });
+        let Some(rect) = spots.into_iter().find(|r| !panels.iter().chain(taken.iter()).any(|o| meet(r, o))) else { continue };
         taken.push(rect);
         let about = tip(if l.out { "flow.goes_to" } else { "flow.comes_from" }).title(Arg::Town(l.town));
         let named = Some(id(&format!("flow {} {:?}", l.out, l.town)));
         out.push(Place { named, ..place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }) });
-    }
+    };
+    let mut to_put = true;
     let mut names = run.stage.labels(sight, &run.camera.now);
     let chosen = run.choice.place;
     names.sort_by(|a, b| (Some(b.of) == chosen).cmp(&(Some(a.of) == chosen)).then(b.weight.total_cmp(&a.weight)));
@@ -347,11 +352,8 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let goes = before.here.iter().map(|(l, shown)| (l, false, Some(shown - step)));
     for (l, on_face, left) in cut.into_iter().flat_map(|f| f.labels.iter().map(|l| (l, true, None))).chain(names.iter().map(|l| (l, false, None))).chain(goes) {
         if left.is_some_and(|left| left <= 0.0 || here.iter().any(|h| h.0.of == l.of && h.0.text == l.text)) { continue; }
+        if left.is_none() && !on_face && Some(l.of) != chosen && !matches!(l.of, Thing::Town(_)) && std::mem::take(&mut to_put) { leaves(&mut taken, &mut out); }
         let at = Spot::from_m(l.at[0], l.at[1]);
-        // What lies nearer than the cut has been taken away, and its name with it.
-        let eye = &run.camera.now;
-        let beyond_cut = (l.at[0] - eye.at[0]) * f64::from(eye.turn.sin()) + (l.at[1] - eye.at[1]) * f64::from(eye.turn.cos());
-        if !on_face && cut.is_some() && beyond_cut < 0.0 { continue; }
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
         let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };
@@ -408,6 +410,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let named = Some(id(&format!("{} {:?}", l.text, l.of)));
         out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
+    if to_put { leaves(&mut taken, &mut out); }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out
 }
@@ -504,7 +507,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
     let of = |what: &[ways::PieceWhat]| s.line.pieces.iter().filter(|x| what.contains(&x.what)).count() as f64;
     let whole = s.cost + s.ground;
     let said = Said::new("way.plan").with(kind).with(Arg::Number(s.line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Number(whole, Unit::Pounds));
-    let line = tip("way.plan")
+    let line = tip("way.plan").title(Arg::Name(c.say(&said)))
         .part("way.climb", f64::from(s.line.climb_m[0]), Unit::Metres)
         .part("way.bridges", of(&[ways::PieceWhat::Bridge, ways::PieceWhat::Viaduct]), Unit::Count)
         .part("way.tunnels", of(&[ways::PieceWhat::Tunnel]), Unit::Count)

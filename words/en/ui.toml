@@ -29,6 +29,7 @@
 "unit.pounds_a_tonne_km" = "£{0} a tonne-km"
 "unit.pounds_a_tonne" = "£{0} a tonne"
 "unit.pounds_a_cubic_metre" = "£{0} a m³"
+"unit.pounds_a_thousand_cubic_metres" = "£{0} per 1,000 m³"
 "unit.pounds_an_hour" = "£{0} an hour"
 "unit.pounds_a_head" = "£{0} per person"
 "unit.pounds_a_hectare" = "£{0} a hectare"
@@ -76,6 +77,7 @@
 "unit.pounds_a_tonne_km.short" = "£{0}/tkm"
 "unit.pounds_a_tonne.short" = "£{0}/t"
 "unit.pounds_a_cubic_metre.short" = "£{0}/m³"
+"unit.pounds_a_thousand_cubic_metres.short" = "£{0}/k m³"
 "unit.pounds_an_hour.short" = "£{0}"
 "unit.pounds_a_head.short" = "£{0}"
 "unit.pounds_a_hectare.short" = "£{0}/ha"
@@ -114,6 +116,12 @@
 # Unless it begins with one of these.
 "grammar.proper" = "January February March April May June July August September October November December Portland Bessemer German Dutch English Chinese Indian Turkey Prussian Haber"
 
+# "A" before a name that begins with one of these letters becomes "an": "work on an engine works". But not before these, which are spoken otherwise.
+"grammar.article" = "a"
+"grammar.article.adds" = "n"
+"grammar.article.vowels" = "a e i o u"
+"grammar.article.but" = "uni ura use eu one"
+
 # After the number one these words change: "1 people" is put right to "1 person".
 "one.people" = "person"
 "one.towns" = "town"
@@ -137,6 +145,8 @@
 "one.pupils" = "pupil"
 "one.others" = "other"
 "one.bridges" = "bridge"
+"one.storeys" = "storey"
+"one.floods" = "flood"
 
 # ------------------------------------------------------------------ on the screen
 

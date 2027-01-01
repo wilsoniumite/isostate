@@ -8,6 +8,7 @@ use crate::ground::lay::{Cloth, Laid};
 use crate::ground::sky::blend;
 use crate::inner::Made;
 use crate::water::{by_month, dry, frozen};
+use crate::woods::flowers;
 use crate::{GroundInk, GroundMesh, Patch, Weather, When};
 use base::*;
 use kit::{Ink, Piece};
@@ -45,12 +46,14 @@ fn snow(sight: &Sight, id: TractId, t: &Tract, when: When) -> f32 {
 /// So much ice is seen from afar, though a boat may still break it.
 const WHITE_CM: f32 = 2.0;
 
-/// How bleached the grass is, 0 to 1: rain of the last weeks beside what the sun takes.
+/// How bleached the grass is, 0 to 1: rain of the last two months beside what the sun takes. It bleaches
+/// and greens over weeks, and where one sees it rain it is green.
 fn drought(t: &Tract, when: When) -> f32 {
     let month = when.season * 12.0;
-    let (warm, wet) = (by_month(&t.warmth_c, month - 0.3), by_month(&t.rain_mm, month - 0.7));
+    let warm = by_month(&t.warmth_c, month - 0.3);
     if warm < 6.0 { return 0.0; }
-    (1.25 - (wet + 30.0 * t.wet) / (2.2 * warm)).clamp(0.0, 1.0)
+    let wet = [0.2, 0.8, 1.4, 2.0].map(|ago| by_month(&t.rain_mm, month - ago)).iter().sum::<f32>() / 4.0;
+    (1.25 - (wet + 30.0 * t.wet) / (2.2 * warm)).clamp(0.0, 1.0) * (1.0 - 4.0 * crate::falls(by_month(&t.rain_mm, month))).max(0.0)
 }
 
 /// How dusty a dirt road is, 0 to 1: what the sun takes in a month beside the rain that fell in it. Where the
@@ -68,7 +71,7 @@ fn stepped(x: f32) -> f32 { (x * 24.0).round() / 24.0 }
 
 /// The land is drawn taller than life and people larger, and corn has to reach up to their chests.
 /// This is what is left to do where the hills are drawn as they usually are.
-const CORN_TALLER: f32 = crate::LARGER / 1.6;
+const CORN_TALLER: f32 = crate::LARGER / crate::HILLS;
 
 /// The fields of the tracts of a patch on a day.
 type Years<'a> = BTreeMap<TractId, Option<Year<'a>>>;
@@ -106,12 +109,12 @@ fn plain(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
 fn is_out(sight: &Sight, on: On, when: When) -> bool {
     match on {
         On::Always => true,
+        On::Open(water) => plain(sight, &water, when) != GroundInk::Ice,
         On::Out { tract } => sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
-        On::Blooms { tract, month } => sight.land.tracts.get(tract).is_some_and(|t| {
-            let now = when.season * 12.0 + if crops::is_south(t) { 6.0 } else { 0.0 };
-            let off = (now - month).rem_euclid(12.0);
-            off.min(12.0 - off) < 0.9
-        }),
+        On::Blooms { tract, month } => {
+            const HALF: f32 = 0.9;
+            sight.land.tracts.get(tract).and_then(|t| flowers(t, month, HALF)).is_some_and(|m| { let off = (when.season * 12.0 - m).rem_euclid(12.0); off.min(12.0 - off) < HALF })
+        }
     }
 }
 

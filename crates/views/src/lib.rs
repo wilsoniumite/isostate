@@ -19,8 +19,8 @@
 //!
 //! # Drifting and not jumping
 //!
-//! Everything here follows smoothly from the figures. The ends of a scale are taken over
-//! years, and an extreme year comes in and goes out of them by degrees. Widths and discs
+//! Everything here follows smoothly from the figures. The ends of a scale on the ground are taken
+//! over years, and an extreme year comes in and goes out of them by degrees. Widths and discs
 //! are measured by the mean of the few largest, never by a round figure that would flip
 //! from one to the next. Only what the key *says* is round.
 
@@ -35,6 +35,7 @@ mod folk;
 mod goods;
 pub mod graphs;
 mod ground;
+mod journeys;
 mod key;
 mod lay;
 mod list;
@@ -192,7 +193,10 @@ pub struct KeyCard {
     pub unit: Unit,
     pub ends: Option<(f32, f32)>,
     pub middle: Option<(f32, Said)>,
-    pub steps: Vec<(f32, scene::Colour)>,
+    /// Round figures between the ends: where lines of equal value are drawn.
+    pub steps: Vec<f32>,
+    /// The colours of the map from the lower end to the upper.
+    pub bar: Vec<scene::Colour>,
     pub kinds: Vec<(Said, scene::Colour)>,
     /// How much of the whole the drawn flows are.
     pub shown: Option<f32>,
@@ -204,6 +208,8 @@ pub struct KeyCard {
     pub since: Option<Day>,
     /// Are the steps by ratio? None where there is nothing to switch.
     pub ratio: Option<bool>,
+    /// Do its ends go by the years that the player chooses ([`Chosen::range`])?
+    pub by_years: bool,
     /// What a line so many points wide, and a disc so many points across, stand for. They
     /// count in `sizes`, which is not always the `unit` of the colours: people as discs lie
     /// over people to the km².

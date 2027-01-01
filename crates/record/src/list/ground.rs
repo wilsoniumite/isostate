@@ -60,21 +60,20 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("field_hands", Unit::Count, Tracts, Scale::Ratio, Mean, Add, |s, put| farmed(s, put, |l| (l.hands > 0.0).then_some(l.hands))).nought(),
     Measure::new("hands_km2", Unit::PerSquareKm, Tracts, Scale::Ratio, Mean, Mean, |s, put| {
         tracts(s, |id, t| {
-            let hands = s.board.tracts.get(id).map(|l| l.hands).filter(|h| *h > 0.0);
-            if let Some(n) = beside(hands, Some((t.area_m2 as f64 / 1.0e6) as f32)) { put(At::Tract(id), n); }
+            if let Some(n) = worked(s.board.tracts.get(id).map(|l| l.hands), Some((t.area_m2 as f64 / 1.0e6) as f32)) { put(At::Tract(id), n); }
         });
     })
-    .two("field_hands", "area", beside),
+    .two("field_hands", "area", worked),
     // People who live outside the towns.
     Measure::new("country_people", Unit::Count, Tracts, Scale::Ratio, Mean, Add, country_people).nought(),
     // For each km².
     Measure::new("people_km2", Unit::PerSquareKm, Tracts, Scale::Ratio, Mean, Mean, |s, put| {
         country_people(s, &mut |at, v| {
             let At::Tract(id) = at else { return };
-            if let Some(n) = beside(Some(v), Some((s.land.tracts[id].area_m2 as f64 / 1.0e6) as f32)) { put(at, n); }
+            if let Some(n) = lived_on(Some(v), Some((s.land.tracts[id].area_m2 as f64 / 1.0e6) as f32)) { put(at, n); }
         });
     })
-    .two("country_people", "area", beside),
+    .two("country_people", "area", lived_on),
     // The town it sells in, by its number.
     Measure::new("market", Unit::Count, Tracts, Scale::Even, Last, Last, |s, put| farmed(s, put, |l| l.market.map(|t| t.0 as f32))).grain(Whole),
     // Pounds to bring a tonne there, and how far that is.
@@ -153,6 +152,10 @@ fn shares(s: &Sight, put: Put, of: &[Use]) {
 }
 
 fn beside(much: Option<f32>, km2: Option<f32>) -> Option<f32> { both(much, km2).filter(|v| v.0 > 0.0 && v.1 > 0.0).map(|(n, a)| n / a) }
+/// Who works there and who lives there, for each km². Of a herd that has gone a millionth of a cow stays behind in the sums, and with it as much of a
+/// hand and of whoever lives by it: less than a day's work in the year is nobody at work, and less than half of a person nobody.
+fn worked(hands: Option<f32>, km2: Option<f32>) -> Option<f32> { beside(hands.filter(|h| h * DAYS_IN_YEAR as f32 >= 1.0), km2) }
+fn lived_on(people: Option<f32>, km2: Option<f32>) -> Option<f32> { beside(people.filter(|p| *p >= 0.5), km2) }
 
 /// The board says how many people live on the land of a town and how many hands each tract
 /// takes. People are taken to live where they work; where nobody is at work yet, evenly.

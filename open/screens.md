@@ -18,5 +18,4 @@ What a page, a graph or the paper tells wrongly or not at all (`screens`, `recor
 * **A bay cannot be renamed; rivers, lakes, hills, woods and islands can** | `board/cards.rs`, `Thing::name_in` | small | read in the code | none
 * **Nothing says how much on a motorway goes in containers** | `screens/`, `trade/` | small | 1990, planet 7: read off what lorries cost | late_works
 * **The two limits on a wage are on no screen: what a machine for the same work costs, and what one could live on without it (Stella's paper)** | `cost/lib.rs`, `Hour::gives_way_at`, read by nobody | wish | for the card of a trade and of a town | none
-* **On the page of money the share "1 in 3,300" beside "Pensions, relief, family" breaks into two lines and runs into the sum** | `screens/pages/money.rs` | small | planet 5, June 1751 | times_are_types
 * **49 lines still write `Unit::PoundsAYear` by hand, where the unit could follow from the type** | `screens/pages/people.rs`, `goods.rs`, `good_card.rs` and others | small | grep | times_are_types

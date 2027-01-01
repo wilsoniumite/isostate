@@ -5,7 +5,7 @@
 //! |---|---|
 //! | `relief` | what is worked out once for a region: which triangles lie where, how it leans |
 //! | `net` | the triangles of a patch, finer where a river, a bank or a yard asks for it |
-//! | `sky` | climate, trees and farms round a spot, without a step at the edge of a tract |
+//! | `sky` | climate and trees round a spot, without a step at the edge of a tract |
 //! | `zones` | which plain material lies where on open land |
 //! | `lay` | the cutting: shore, yards, rivers, tracts, fields, zones, one after the other |
 //! | `poly`, `grain`, `near` | a piece and its cut; slow chance; finding what is near |
@@ -39,6 +39,9 @@ pub(crate) const PATCH_M: f64 = 512.0;
 /// The largest patches are so many times doubled.
 pub(crate) const LARGEST: u8 = 7;
 
+/// So near to the edge of the region a patch has to be before anybody in it asks where that is.
+const NEAR_RIM_M: f64 = 30.0;
+
 pub(crate) fn side_m(size: u8) -> f64 { PATCH_M * (1u32 << size.min(LARGEST)) as f64 }
 
 /// How closely one looks at a patch of a size.
@@ -70,9 +73,13 @@ pub(crate) struct Scope<'a> {
     pub tracts: Vec<TractId>,
     pub skies: Skies,
     pub courses: Courses,
-    /// How each tract is laid out in fields. None for the largest patches.
+    /// How each tract is laid out in fields: from afar in few and large ones.
     pub plans: BTreeMap<TractId, Plan>,
+    /// From afar a square of the net is one field: the tract and the lot in the middle of each, row by row from the south-west.
+    squares: Vec<Option<(TractId, usize)>>,
     pub taken: Taken,
+    /// The outline of the region, in the patch's own metres, where any of the patch lies outside of it or close to it.
+    pub rim: Option<TakenRing>,
     /// Towns that are seen from afar, in the patch's own metres. No tree stands so near to one that
     /// it would hide its roofs.
     pub towns: Vec<TakenRing>,
@@ -80,6 +87,26 @@ pub(crate) struct Scope<'a> {
     pub fronts: Vec<TakenRing>,
     pub quays: Vec<TakenRing>,
     pub rocks: Vec<GroundInk>,
+    /// Where fences stand, once the ground is laid.
+    pub fenced: Fenced,
+}
+
+/// Stretches along which fences run, in the patch's own metres.
+#[derive(Default)]
+pub(crate) struct Fenced { runs: Vec<([f64; 2], [f64; 2])>, near: Option<Near> }
+
+impl Fenced {
+    /// Nobody asks for more room than this.
+    const ROOM_M: f64 = 12.0;
+    pub fn new(runs: &[lay::Run], side: f64) -> Fenced {
+        let runs: Vec<_> = runs.iter().filter(|r| r.fence.part().is_some()).map(|r| (r.a, r.b)).collect();
+        let near = (!runs.is_empty()).then(|| {
+            let mut near = Near::over([0.0, -side, side, 0.0], 32.0f64.max(side / 48.0));
+            for (i, (a, b)) in runs.iter().enumerate() { near.put(round(*a, *b, Fenced::ROOM_M), i as u32); }
+            near
+        });
+        Fenced { runs, near }
+    }
 }
 
 impl<'a> Scope<'a> {
@@ -107,19 +134,32 @@ impl<'a> Scope<'a> {
             skies,
             courses,
             plans: BTreeMap::new(),
+            squares: Vec::new(),
             taken: Taken::new(&[], [w, n], side_m(key.size)),
+            rim: {
+                let (rim, side) = (TakenRing::of(&sight.land.region.outline, GroundInk::Rock3, [w, n]), side_m(key.size));
+                let near = rim.sides().any(|(a, b)| near::meet(round(a, b, NEAR_RIM_M), [0.0, -side, side, 0.0])) || !rim.holds([side / 2.0, -side / 2.0]);
+                near.then_some(rim)
+            },
             towns: Vec::new(),
             fronts: Vec::new(),
             quays: Vec::new(),
             rocks: sky::rock_inks(&sight.facts),
+            fenced: Fenced::default(),
         };
-        if key.size <= net::LAST_FINE {
-            let near = bounds.grown(250.0);
-            for id in &scope.tracts {
-                let t = &sight.land.tracts[*id];
-                if t.is_water() || !t.edge.bounds().meets(&near) { continue; }
-                if let Some(p) = Plan::of(sight, relief, *id, when) { scope.plans.insert(*id, p); }
-            }
+        // Where a square of the net is the least that one sees, nobody asks for anything much smaller.
+        let least_m2 = if key.size <= net::LAST_FINE { 0.0 } else { (side_m(key.size) / net::STREWN as f64).powi(2) / 2.0 };
+        let near = bounds.grown(250.0);
+        for id in &scope.tracts {
+            let t = &sight.land.tracts[*id];
+            if t.is_water() || !t.edge.bounds().meets(&near) { continue; }
+            let Some(stock) = scope.skies.stocks.get(id) else { continue };
+            if let Some(p) = Plan::of(sight, relief, *id, when, *stock, least_m2) { scope.plans.insert(*id, p); }
+        }
+        if key.size > net::LAST_FINE {
+            let step = side_m(key.size) / net::STREWN as f64;
+            let middle = |k: i32| (k as f64 + 0.5) * step;
+            scope.squares = (0..net::STREWN * net::STREWN).map(|n| scope.number_at([w + middle(n % net::STREWN), s + middle(n / net::STREWN)])).collect();
         }
         scope
     }
@@ -160,18 +200,37 @@ impl<'a> Scope<'a> {
     /// something on one of its fields asks this as well.
     pub fn is_of(&self, at: [f64; 2], tract: TractId) -> bool { self.sight.land.tract_at(Spot::from_m(at[0], at[1])) == Some(tract) }
     /// The field, wood or open ground a spot lies in.
-    pub fn lot_at(&self, at: [f64; 2]) -> Option<(&Plan, &Lot)> {
-        let s = Spot::from_m(at[0], at[1]);
-        let id = self.sight.land.tract_at(s)?;
+    pub fn lot_at(&self, at: [f64; 2]) -> Option<(&Plan, &Lot)> { self.lot_of(self.number_at(at)?) }
+    fn number_at(&self, at: [f64; 2]) -> Option<(TractId, usize)> {
+        let id = self.sight.land.tract_at(Spot::from_m(at[0], at[1]))?;
         let plan = self.plans.get(&id)?;
         let (_, natural) = self.natural(at)?;
-        plan.lot(plan.uv(at, natural)).map(|l| (plan, l))
+        Some((id, plan.number(plan.uv(at, natural))))
+    }
+    fn lot_of(&self, (tract, n): (TractId, usize)) -> Option<(&Plan, &Lot)> { let plan = self.plans.get(&tract)?; Some((plan, plan.lots.get(n)?)) }
+    /// The same as the ground is laid: from afar by the middle of the square of the net that holds the spot. Where that is
+    /// water the spot itself tells it.
+    pub fn field_at(&self, at: [f64; 2]) -> Option<(&Plan, &Lot)> {
+        let of = |m: f64, from: f64| ((m - from) / side_m(self.size) * net::STREWN as f64).clamp(0.0, net::STREWN as f64 - 1.0) as usize;
+        let known = self.squares.get(of(at[1], self.area[1]) * net::STREWN as usize + of(at[0], self.area[0]));
+        known.copied().flatten().and_then(|k| self.lot_of(k)).or_else(|| self.lot_at(at))
     }
     /// Is this dry ground on which nobody has put anything, so many metres each way?
     pub fn is_free(&self, at: [f64; 2], room_m: f64) -> bool {
-        if self.taken.near(self.local(at), room_m) { return false; }
+        if self.is_beyond(at, room_m) || self.taken.near(self.local(at), room_m) { return false; }
         if self.courses.bank(at).is_some_and(|b| b.off < room_m + 1.0) { return false; }
         !self.is_wet(at)
+    }
+    /// Does a fence run past within so many metres, 12 at most?
+    pub fn by_a_fence(&self, at: [f64; 2], room_m: f64) -> bool {
+        let p = self.local(at);
+        self.fenced.near.as_ref().is_some_and(|n| n.at(p).iter().any(|i| { let (a, b) = self.fenced.runs[*i as usize]; off_stretch(a, b, p).0 < room_m }))
+    }
+    /// Does the line along which the region was cut out come so near, or is this beyond it? The net of the land goes on there
+    /// a little, and there is no ground any more.
+    pub fn is_beyond(&self, at: [f64; 2], room_m: f64) -> bool {
+        let p = self.local(at);
+        self.rim.as_ref().is_some_and(|r| !r.holds(p) || r.sides().any(|(a, b)| off_stretch(a, b, p).0 < room_m.min(NEAR_RIM_M)))
     }
     /// Does the outline of a town come so near?
     pub fn near_town(&self, at: [f64; 2], room_m: f64) -> bool {

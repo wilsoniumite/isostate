@@ -92,8 +92,7 @@ pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: 
     let (floor, yard) = (b.floor_m2 * size, b.yard_m2 * size);
     [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)].into_iter().find_map(|within_m| {
         let want = land::PlotWant { floor_m2: floor, yard_m2: yard, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: None, over: Some(bed), within_m };
-        look.land
-            .plots(at, &want, look.facts, luck.why("which plot"))
+        cost::plots(look, at, &want, luck.why("which plot"))
             .into_iter()
             .filter_map(|plot| {
                 let (lode, shaft) = under(look, town, build, size, recipe, bed, plot.gate, dug)?;
@@ -259,14 +258,7 @@ pub fn wider(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let wants = (takes_m2(&lode, look) + ground(|b| b.floor_m2)).max(ground(|b| b.floor_m2 + b.yard_m2));
     if wants <= has * 1.05 || has <= 0.0 { return; }
     // Not all at once: a quarter more ground in a year is much for a pit.
-    let times = maths::sqrt((wants / has).min(1.25));
-    tray.ground(Party::Works(id), 0, GroundAct::Grow { site, edge: swollen(&site_.edge, times) });
-}
-
-/// The same outline, so many times as wide.
-pub fn swollen(edge: &Ring, times: f64) -> Ring {
-    let middle = edge.middle();
-    Ring(edge.0.iter().map(|s| middle.toward(*s, times)).collect())
+    if let Some(edge) = look.land.widened(&site_.edge, wants.min(has * 1.25)) { tray.ground(Party::Works(id), 0, GroundAct::Grow { site, edge }); }
 }
 
 /// The spot of a bed that is nearest to a town.

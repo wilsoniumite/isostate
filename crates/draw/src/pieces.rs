@@ -21,8 +21,8 @@ pub(crate) struct Thing {
     pub size: [f32; 3],
     pub top: f32,
     pub slot: u32,
-    /// Of what moves, the angle by which it leans up its way as it is drawn; of what stands, how many metres its
-    /// ground climbs in one, as tall as life (`pieces.wgsl` makes an angle of it).
+    /// Of what moves, the angle by which it leans up its way as it is drawn; of what stands, how many metres it
+    /// climbs in one, as tall as life ([`CLIMBS`]).
     pub tip: f32,
     pub more: u32,
     pub spare: u32,
@@ -37,8 +37,10 @@ pub(crate) const LIT_BY: u32 = 26;
 pub(crate) const OF_A_WOOD: u32 = 1 << 28;
 /// A works whose fires may not go out: its windows are lit all night.
 pub(crate) const AT_WORK_ALL_NIGHT: u32 = 1 << 29;
-/// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle.
+/// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle, along itself for what grows with the hills and toward its front for the rest.
 pub(crate) const CLIMBS: u32 = 1 << 30;
+/// The same of a fence: it climbs along its length, and its posts stay upright.
+pub(crate) const CLIMBS_ALONG: u32 = 1 << 31;
 /// Higher than anything is built.
 pub(crate) const NO_TOP: f32 = 1e6;
 
@@ -350,14 +352,14 @@ fn packed(mesh: &Mesh) -> (Vec<u8>, Vec<u32>) {
 }
 pub(crate) fn snorm(v: f32) -> i8 { (v.clamp(-1.0, 1.0) * 127.0).round() as i8 }
 
-/// Bridges and piers stand between two heights of the land, so they grow with the hills.
+/// Bridges and piers stand between two heights of the land, and the mouth of a tunnel under one, so they grow with the hills.
 /// Everything else is as tall as it is.
 pub(crate) fn grows_with_hills(piece: &Piece) -> bool {
     matches!(
         &piece.what,
         PieceWhat::Way(
             WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. } | WayPart::Cable { .. }
-                | WayPart::Pier { .. } | WayPart::Lock { .. }
+                | WayPart::Pier { .. } | WayPart::Lock { .. } | WayPart::TunnelMouth { .. }
         )
     )
 }
@@ -391,6 +393,9 @@ pub(crate) fn never_rests(piece: &Piece) -> bool {
 
 /// People and single plants: the first to go on a slow computer.
 pub(crate) fn is_tree(piece: &Piece) -> bool { matches!(&piece.what, PieceWhat::Tree { .. }) }
+pub(crate) fn is_fence(piece: &Piece) -> bool {
+    matches!(&piece.what, PieceWhat::Field(FieldPart::Hedge | FieldPart::StoneWall | FieldPart::Rails | FieldPart::Wire | FieldPart::Gate))
+}
 pub(crate) fn is_small_life(piece: &Piece) -> bool {
     matches!(&piece.what, PieceWhat::Person { .. } | PieceWhat::Field(FieldPart::Row { .. }))
 }
@@ -399,11 +404,15 @@ pub(crate) fn is_small_life(piece: &Piece) -> bool {
 /// spot, gas wider and yellower, electric light the widest and whitest.
 pub(crate) fn lamp(piece: &Piece) -> Option<(f32, [f32; 3])> {
     match &piece.what {
-        PieceWhat::Way(WayPart::Lamp { kind }) => Some(match kind {
-            0 => (5.0, [1.0, 0.52, 0.20]),
-            1 => (7.5, [1.0, 0.72, 0.34]),
-            _ => (11.0, [1.0, 0.86, 0.62]),
-        }),
+        PieceWhat::Way(WayPart::Lamp { kind }) => Some(lamp_light(*kind)),
         _ => None,
+    }
+}
+/// The same of a lamp of oil, of gas or of electric light.
+pub(crate) fn lamp_light(kind: u8) -> (f32, [f32; 3]) {
+    match kind {
+        0 => (5.0, [1.0, 0.52, 0.20]),
+        1 => (7.5, [1.0, 0.72, 0.34]),
+        _ => (11.0, [1.0, 0.86, 0.62]),
     }
 }

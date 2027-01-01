@@ -68,7 +68,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
 /// The street or the road by which people come to a gate: how near it is, where it is nearest and how far
 /// along that is, how long all of it is, and how far from its middle one walks.
 struct Comes { far: f64, at: Spot, along: f64, long: f64, side: f64, by: By }
-enum By { Street(StreetId), Road(Course) }
+enum By { Street(StreetId), Road(Arc<Course>) }
 
 impl Comes {
     /// A pit lies out on the land, where there is a road and no street.
@@ -125,7 +125,7 @@ fn file(b: &mut Bench, here: &Here, gate: Spot, many: usize, state: PersonState,
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress, state }, turn: turn_of(own) });
         // They go there and back, so whoever has not set out yet is on the last of his way home.
         let begins = begins - (i as f64 * apart + own.why("a little behind").between(-1.0, 1.0)) / whole;
-        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(2.0) as f32, back: true, larger: 1.0, home: Vec::new(), dust: 0.0, of });
+        b.movers.push(Mover { pieces: vec![piece], line: line.clone(), metres_a_second: WALKS as f32, begins: begins.rem_euclid(2.0) as f32, back: true, fades: [false; 2], larger: 1.0, home: Vec::new(), dust: 0.0, of });
     }
 }
 
@@ -154,7 +154,7 @@ fn porters(b: &mut Bench, here: &Here) {
             let (full, empty) = (b.pieces.row(full), b.pieces.row(empty));
             let line = Arc::new(line.into_iter().map(|p| b.place(p, 0.1)).collect());
             let home = if state == PersonState::Barrow { Vec::new() } else { vec![empty] };
-            b.movers.push(Mover { pieces: vec![full], line, metres_a_second: WALKS as f32 * 0.8, begins: own.why("when").unit() as f32, back: true, larger: 1.0, home, dust: 0.0, of: Thing::Street(id) });
+            b.movers.push(Mover { pieces: vec![full], line, metres_a_second: WALKS as f32 * 0.8, begins: own.why("when").unit() as f32, back: true, fades: [false; 2], larger: 1.0, home, dust: 0.0, of: Thing::Street(id) });
         }
     }
 }

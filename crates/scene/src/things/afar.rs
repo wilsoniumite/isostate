@@ -122,15 +122,19 @@ impl Shut {
             // A brook that is not drawn there keeps no more than its bed, or a town had a bare lane through
             // it and no water to be seen.
             let bed = r.bed_m() as f64 / 2.0;
-            lay(&r.line.0, if crate::water::is_drawn(r, size) { crate::water::half_m(r, size).min(bed + 60.0) + 2.0 } else { bed });
+            lay(&r.line.0, if crate::water::is_drawn(&sight.land, id, size) { crate::water::half_m(r, size).min(bed + 60.0) + 2.0 } else { bed });
         }
         // A railway keeps its bed. Roads run through the town as its streets.
+        let bars = |k: &facts::WayKind| matches!(k.medium, facts::Medium::Rail | facts::Medium::Canal) && k.wide_m > 5.0;
         for id in sight.ways.links_in(&wide, sight.day) {
             let l = &sight.ways.links[id];
-            let bars = sight.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, facts::Medium::Rail | facts::Medium::Canal) && k.wide_m > 5.0);
-            if !bars || sight.ways.is_natural(id) { continue; }
+            if !sight.facts.way_kinds.get(l.kind).is_some_and(bars) || sight.ways.is_natural(id) { continue; }
             let half = super::around::half_way(sight, id).max(super::ways::least_half_m(size));
             for line in super::around::above_ground(l) { lay(&line, half); }
+        }
+        for (_, k, plan, half) in super::around::rising(here, &wide) {
+            if !bars(k) { continue; }
+            for line in super::around::over_ground(&plan.line, &plan.pieces) { lay(&line, half.max(super::ways::least_half_m(size))); }
         }
         s
     }

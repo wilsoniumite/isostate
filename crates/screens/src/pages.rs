@@ -59,7 +59,7 @@ use crate::kept::Kept;
 use crate::keys::Down;
 use crate::later::Later;
 use crate::naming::Names;
-use crate::parts::E;
+use crate::parts::{E, column, fill, scroll};
 use crate::pointer::{ENTERED, Mouse};
 use crate::running::{Other, Running};
 use crate::{Page, Settings, Tongue, Tongues};
@@ -248,6 +248,7 @@ impl Inside {
         let (sheet, mut again) = self.go_on(painter.dots(), seconds);
         let st = &mut self.st;
         painter.paint(&st.drawn(&sheet));
+        st.look_at_the_card(painter);
         again |= st.take_pictures(painter, &sheet);
         if again { st.restless = st.clock; }
         // After any change a card may still be asked for and shapes be on their way to the
@@ -268,7 +269,9 @@ impl Inside {
     pub fn film(&mut self, painter: &mut Painter, seconds: f32, bare: bool, wide: u32, high: u32) -> draw::OfAFilm {
         let (mut sheet, _) = self.go_on(1.0, seconds);
         if bare { sheet.shapes.clear(); }
-        painter.film(&self.st.drawn(&sheet), wide, high)
+        let picture = painter.film(&self.st.drawn(&sheet), wide, high);
+        self.st.look_at_the_card(painter);
+        picture
     }
 
     /// All that the pages say just now, with what their tooltips would.
@@ -444,8 +447,8 @@ impl State {
         run.camera.turn(down.pull("turn_left", "turn_right") as f32, down.pull("tip_down", "tip_up") as f32, seconds);
         let nearer = down.pull("nearer", "further");
         if nearer != 0.0 { run.camera.zoom((nearer * f64::from(seconds) * 1.6).exp(), None); }
-        let mut again = run.camera.step(seconds, moves);
         run.stage.hills(self.settings.hills);
+        let mut again = run.step(seconds, moves);
         if let Some(sight) = run.sight.clone() {
             run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
@@ -502,7 +505,9 @@ impl State {
             let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
             return Frame { what: region(run, hills, chosen, true), seconds, sheet };
         }
-        let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye });
+        // The land that is gone down to is laid meanwhile.
+        let next = self.coming.as_ref().filter(|_| self.at == Where::Loading).and_then(|c| c.land()).map(|run| (&run.stage, run.camera.now, hills));
+        let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye, next });
         Frame { what, seconds, sheet }
     }
 
@@ -513,7 +518,7 @@ impl State {
             if let Some((ball, eye)) = self.globe.shown() {
                 let empty = draw::Sheet { scale: 1.0, ..Default::default() };
                 let eye = scene::ball::BallEye { far_km: self.globe.radius_km() * 2.35, flat: false, ..eye };
-                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye }, seconds: 0.0, sheet: &empty }, 480, 400);
+                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, sheet: &empty }, 480, 400);
                 write(&picture, &png);
                 self.globe.wants_picture = false;
                 self.globe.kept = self.shelf.planets();
@@ -585,20 +590,45 @@ fn chosen_on_map(run: &Running) -> Option<Thing> {
 
 /// The sun over the place looked at, and the rain or snow of the month there, gliding from
 /// one month to the next. Beyond the coast and the edge of the region the sky is fair.
+///
+/// It is the sky of the land round about and not that of one tract. That of the next may be another, and then the light of
+/// the whole picture leaped as the eye went over the line between them.
 pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
     let land = &sight.land;
     let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.hour);
-    let Some(tract) = land.tract_at(Spot::from_m(eye.at[0], eye.at[1])).and_then(|t| land.tracts.get(t)) else { return sun };
     // The figure of a month is that of its middle.
     let along = (when.season * 12.0 - 0.5).rem_euclid(12.0);
     let (month, share) = (along as usize % 12, along.fract());
     let on = |of: &[f32; 12]| of[month] * (1.0 - share) + of[(month + 1) % 12] * share;
-    sun.weather(on(&tract.rain_mm), on(&tract.warmth_c))
+    let falls = |at: [f64; 2]| land.tract_at(Spot::from_m(at[0], at[1])).and_then(|t| land.tracts.get(t)).map_or([0.0; 2], |t| { let s = sun.weather(on(&t.rain_mm), on(&t.warmth_c)); [s.rain, s.snow] });
+    // The mean of spots that lie in rows on the land and do not move along with the eye: each counts for nothing when it
+    // comes within reach, and for the more the nearer it is.
+    let within = |reach: f64| {
+        const ROWS: i32 = 3;
+        let apart = reach / f64::from(ROWS);
+        let (mut sum, mut all) = ([0.0f32; 2], 0.0);
+        for (i, j) in (-ROWS..=ROWS + 1).flat_map(|j| (-ROWS..=ROWS + 1).map(move |i| (i, j))) {
+            let at = [((eye.at[0] / apart).floor() + f64::from(i)) * apart, ((eye.at[1] / apart).floor() + f64::from(j)) * apart];
+            let much = 1.0 - ((at[0] - eye.at[0]).powi(2) + (at[1] - eye.at[1]).powi(2)) / (reach * reach);
+            if much <= 0.0 { continue; }
+            let (much, own) = ((much * much) as f32, falls(at));
+            sum = [sum[0] + own[0] * much, sum[1] + own[1] * much];
+            all += much;
+        }
+        sum.map(|s| s / all)
+    };
+    // As far round as one sees. The reach doubles by steps, and between two of them it is some of each.
+    const NEAR_M: f64 = 2000.0;
+    const WIDE_M: f64 = 16_000.0;
+    let steps = ((eye.far * 0.5).clamp(NEAR_M, WIDE_M) / NEAR_M).log2();
+    let [a, b] = [steps.floor(), steps.ceil()].map(|s| within(NEAR_M * s.exp2()));
+    let [rain, snow] = [0, 1].map(|k| a[k] + (b[k] - a[k]) * steps.fract() as f32);
+    Sun { rain, snow, ..sun }
 }
 
 fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {
     let eye = run.camera.now;
-    let when = run.when();
+    let when = run.light();
     Shown::Region {
         stage: &run.stage,
         eye,
@@ -695,6 +725,11 @@ impl<'a> Ctx<'a> {
         let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
         self.run.lines.drawn(history, self.record, figure, years, self.st.clock)
     }
+    /// A figure by whole years.
+    pub fn yearly(&self, figure: Figure) -> Arc<figures::Years> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.yearly(history, self.record, figure, self.st.clock)
+    }
     pub fn drawn_beside(&self, figure: Figure, years: Option<i32>) -> Option<Arc<Points>> {
         let (o, figure) = (self.other()?, self.twin(figure)?);
         Some(self.run.lines.drawn(o.id.0, &o.record, figure, years, self.st.clock))
@@ -731,6 +766,8 @@ impl<'a> Ctx<'a> {
     pub fn unit_of(&self, names: &[&str], good: GoodId) -> Unit {
         self.good_figure(names, good, None).map_or(Unit::OfGood, |f| f.measure.unit_at(f.at, self.facts()))
     }
+    /// How many of what an amount of it is written in one measure of a good is: a thousand cubic metres of gas, and one of everything else. Whoever types an amount types what he reads.
+    pub fn written(&self, good: GoodId) -> f64 { self.unit_of(figures::MADE, good).written().0 }
     pub fn good_figure(&self, names: &[&str], good: GoodId, town: Option<TownId>) -> Option<Figure> { figures::figure(names, self.good_at(good, town)) }
 
     /// A term with its sentence and, where the record keeps it, its line.
@@ -788,6 +825,10 @@ impl State {
             graph: Rect { x: gap, y: low - 8.0 - grown, w: w - 2.0 * gap, h: grown },
         }
     }
+    /// The panel is so low, under large letters or over an open graph, that a list with lines above it would have next to no room left.
+    pub fn is_low(&self, graph: bool) -> bool { self.room(graph).panel.h / self.settings.text.max(1.0) <= 440.0 }
+    /// How wide the panel is inside, beside its scroll bar, in points at the usual size of text.
+    pub fn panel_inside(&self, graph: bool) -> f32 { self.room(graph).panel.w / self.settings.text.max(1.0) - 35.0 }
     pub fn words_on_rail(&self) -> bool { self.settings.text < 1.4 }
     /// A page of its own in the middle of the window.
     pub fn middle(&self, wide: f32, high: f32) -> Rect {
@@ -795,6 +836,24 @@ impl State {
         let (wide, high) = (wide.min(w - 24.0), high.min(h - 24.0));
         Rect { x: (w - wide) / 2.0, y: (h - high) / 2.0, w: wide, h: high }
     }
+}
+
+/// A list with lines above it. They stay where they are while it scrolls; where the panel is too low for that, all of it scrolls together.
+pub(crate) fn over_a_list(c: &Ctx, name: &str, mut above: Vec<E>, list: E) -> E {
+    let low = c.st.is_low(c.run.graph_out);
+    above.push(if low { list } else { fill(list) });
+    let all = column(6.0, above);
+    if low { scroll(name, all) } else { all }
+}
+
+/// How many of these headings find room beside a name so wide, in columns that are all as wide as the widest of them, and how wide each
+/// is then. Columns stand four points apart.
+pub(crate) fn columns_beside(c: &Ctx, name: f32, heads: &[String]) -> (usize, f32) {
+    // A point less than there is, or the last would fall down a line for a hair.
+    let room = c.st.panel_inside(c.run.graph_out) - 1.0 - name;
+    let needs = |n: usize| heads[..n].iter().map(|h| c.st.ruler.wide(h, ui::TextLook::Faint).ceil()).fold(30.0, f32::max) + 4.0;
+    let many = (1..=heads.len()).rev().find(|n| needs(*n) * *n as f32 <= room).unwrap_or(1);
+    (many, room / many as f32 - 4.0)
 }
 
 pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el, shown: 1.0, named: None } }

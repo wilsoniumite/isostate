@@ -4,9 +4,12 @@
 
 use crate::ground::{LARGEST, bounds_of, side_m, detail_of};
 use crate::{Eye, PatchKey};
+use base::Spot;
 use base::geo::Bounds;
 use glam::{DVec3, dvec3};
-use land::Land;
+use land::{Land, Terrain};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 /// A patch is taken apart when the eye is nearer to it than so many of its sides.
 const NEARER: f64 = 1.6;
@@ -35,14 +38,32 @@ pub(crate) fn roots(land: &Land) -> Vec<PatchKey> {
 }
 
 /// Where the eye is and what it can see, in metres: x east, y up as drawn, z north.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Watch { pub stands: DVec3, ground: f64, sides: [DVec3; 4] }
+pub(crate) struct Watch { pub stands: DVec3, ground: f64, sides: [DVec3; 4], hills: f64, highs: Arc<Highs> }
+
+/// How high the land of a region lies, for whoever asks of thousands of patches with every picture whether they are in
+/// view.
+#[derive(Default)]
+pub(crate) struct Highs {
+    terrain: Arc<Terrain>,
+    /// Its highest summit, in metres.
+    top: f64,
+    /// The middle of each patch that had to be looked up.
+    known: Mutex<BTreeMap<PatchKey, f64>>,
+}
+
+impl Highs {
+    pub fn of(terrain: &Arc<Terrain>) -> Highs { Highs { terrain: terrain.clone(), top: terrain.height_m.iter().fold(0.0f32, |a, b| a.max(*b)) as f64, known: Mutex::default() } }
+    fn middle_of(&self, k: PatchKey, at: [f64; 2]) -> f64 {
+        let look = || self.terrain.height_at(Spot::from_m(at[0], at[1])).map_or(0.0, |h| h.max(0.0));
+        self.known.lock().map_or(0.0, |mut all| *all.entry(k).or_insert_with(look))
+    }
+}
 
 impl Watch {
-    pub fn of(eye: &Eye, land: &Land, hills: f32) -> Watch {
-        let ground = land.height(base::Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills as f64;
+    pub fn of(eye: &Eye, land: &Land, hills: f32, highs: &Arc<Highs>) -> Watch {
+        let ground = crate::pick::looked_at_m(land, eye.at) * hills as f64;
         let v = crate::pick::aim::Aim::of(eye, ground);
-        Watch { stands: v.stands, ground, sides: v.sides() }
+        Watch { stands: v.stands, ground, sides: v.sides(), hills: hills as f64, highs: highs.clone() }
     }
     /// Metres from the eye to the nearest ground of a patch.
     fn far(&self, k: PatchKey) -> f64 {
@@ -65,10 +86,17 @@ impl Watch {
         let b = bounds_of(k);
         let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());
         let side = e - w;
-        let middle = dvec3((w + e) / 2.0, self.ground, (s + n) / 2.0) - self.stands;
-        // Mountains stand higher than the ground looked at, and by more the wider the patch.
+        let (x, y) = ((w + e) / 2.0, (s + n) / 2.0);
+        // Parts of it stand higher than its middle, and by more the wider the patch.
         let round = side * 0.71 + side.min(4000.0) * 0.4;
-        self.sides.iter().all(|o| o.dot(middle) + round > 0.0)
+        let inside = |o: &DVec3, high: f64| o.dot(dvec3(x, high * self.hills, y) - self.stands) + round > 0.0;
+        // At the height of its own ground: a mountain close before the eye stands far above the ground looked at, and
+        // was taken for out of view. That height is looked up only where it matters.
+        let (low, top) = (self.sides.map(|o| inside(&o, 0.0)), self.sides.map(|o| inside(&o, self.highs.top)));
+        if low.iter().zip(&top).any(|(a, b)| !a && !b) { return false; }
+        if low.iter().chain(&top).all(|a| *a) { return true; }
+        let high = self.highs.middle_of(k, [x, y]);
+        self.sides.iter().all(|o| inside(o, high))
     }
     /// How soon a patch is wanted: what is in view first, and what fills the most of the picture first.
     pub fn urgent(&self, k: PatchKey) -> (bool, i64) {

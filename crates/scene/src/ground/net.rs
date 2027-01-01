@@ -18,7 +18,7 @@ pub(crate) const LAST_FINE: u8 = 4;
 /// The largest patch in which one sees what people dug.
 const LAST_DUG: u8 = 2;
 /// Sides of a strewn net along one patch.
-const STREWN: i32 = 56;
+pub(crate) const STREWN: i32 = 56;
 /// The land does not go on for ever: this far below the sea is its floor where it is not
 /// known.
 const UNKNOWN_M: f64 = -40.0;
@@ -42,8 +42,8 @@ pub(crate) struct Facet {
     pub knots: [u32; 3],
     pub on: Option<u32>,
     pub water: Option<Basin>,
-    /// Which square of a strewn net it is a part of: from afar that is a field.
-    pub square: Key,
+    /// The middle of the square of a strewn net it is a part of: from afar that is a field.
+    pub square: Option<Spot>,
 }
 
 #[derive(Default)]
@@ -70,9 +70,12 @@ impl Wants<'_, '_> {
         if let Some(bank) = self.scope.courses.bank([x, y]) {
             // As fine as the river is wide beside it, and coarser the further off. The bank of a
             // wide one is as steep as that of a brook, so there it is no coarser.
-            let wide = self.scope.courses.list[bank.course].half;
+            let course = &self.scope.courses.list[bank.course];
+            let wide = course.half;
             let nearest = (bank.off.abs() - long / 2.0).max(0.0);
-            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * 0.7 { return true; }
+            // Beside one that is no more than a line on the land the ground is as it was, and has no bank to be bent over.
+            let coarser = if course.is_a_line() { 1.6 } else { 0.7 };
+            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * coarser { return true; }
         }
         for d in &self.dug {
             if !d.around.holds(m) && !d.around.meets(&Bounds::of(&[a, b])) { continue; }
@@ -92,10 +95,10 @@ fn half(a: Spot, b: Spot) -> Spot {
     Spot::new((a.x as i64 + b.x as i64).div_euclid(2) as i32, (a.y as i64 + b.y as i64).div_euclid(2) as i32)
 }
 
-/// A triangle, the one of the land it is cut from, and the square of a strewn net it lies in.
-type Cut = ([Spot; 3], Option<u32>, Key);
+/// A triangle, the one of the land it is cut from, and the middle of the square of a strewn net it lies in.
+type Cut = ([Spot; 3], Option<u32>, Option<Spot>);
 
-fn finer(out: &mut Vec<Cut>, t: [Spot; 3], on: Option<u32>, square: Key, wants: &Wants, deep: u8) {
+fn finer(out: &mut Vec<Cut>, t: [Spot; 3], on: Option<u32>, square: Option<Spot>, wants: &Wants, deep: u8) {
     let cut = [wants.cut(t[0], t[1]), wants.cut(t[1], t[2]), wants.cut(t[2], t[0])];
     let n = cut.iter().filter(|c| **c).count();
     if n == 0 || deep > 14 { return out.push((t, on, square)); }
@@ -165,7 +168,7 @@ pub(crate) fn net(scope: &Scope) -> Net {
     let mut out: Vec<Cut> = Vec::new();
     if scope.size <= LAST_FINE {
         for i in scope.relief.triangles_in(t, &scope.bounds) {
-            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), Key(0), &wants, 0);
+            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), None, &wants, 0);
         }
         // Whatever fell outside while it was made finer.
         out.retain(|(c, ..)| Bounds::of(c).meets(&scope.bounds));
@@ -179,9 +182,8 @@ pub(crate) fn net(scope: &Scope) -> Net {
                 let at = |a: i32, b: i32| strewn(i + a, j + b, step, of);
                 let (a, b, c, d) = (at(0, 0), at(1, 0), at(1, 1), at(0, 1));
                 // Leaning now one way and now the other.
-                let square = of.and(i as u32 as u64).and(j as u32 as u64);
-                let two = if grain::unit(square, 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
-                for t in two { finer(&mut out, t, None, square, &wants, 0); }
+                let two = if grain::unit(of.and(i as u32 as u64).and(j as u32 as u64), 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
+                for t in two { finer(&mut out, t, None, Some(Spot::from_m((i as f64 + 0.5) * step, (j as f64 + 0.5) * step)), &wants, 0); }
             }
         }
     }
@@ -228,10 +230,14 @@ fn knot(scope: &Scope, spot: Spot, hint: Option<u32>, shortest: f64) -> Knot {
     let lean = |k: usize| (0..3).map(|i| scope.relief.lean[c[i] as usize][k] as f64 * w[i]).sum::<f64>();
     let (mut east, mut north) = (lean(0), lean(1));
     let steep = maths::hypot(east, north);
-    if (up - natural).abs() > 0.02 {
-        // What people and rivers have cut has a light of its own.
-        let d = shortest.max(3.0) / 2.0;
-        let high = |dx: f64, dy: f64| scope.height([x + dx, y + dy]);
+    // What people and rivers have cut has a light of its own. The slope of a bank is shared by every corner that stands as near to it as the next one may be: the net does not run
+    // along a bank, so one stands on it and the next on the level, and the light between them had teeth that were plain to see on snow. From far off no bank is seen.
+    let bank = scope.courses.bank(at);
+    let (near, beside) = (shortest.max(3.0) / 2.0, shortest.max(3.0) * 1.5);
+    let by_a_bank = scope.size <= LAST_DUG && bank.is_some_and(|b| b.off < beside && !scope.courses.list[b.course].is_a_line());
+    if (by_a_bank || (up - natural).abs() > 0.02) && bank.is_none_or(|b| b.off > 0.0) {
+        let d = if by_a_bank { beside } else { near };
+        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; scope.courses.seen(at, land.height(Spot::from_m(at[0], at[1])) as f64) };
         east = (high(d, 0.0) - high(-d, 0.0)) / (2.0 * d);
         north = (high(0.0, d) - high(0.0, -d)) / (2.0 * d);
     }

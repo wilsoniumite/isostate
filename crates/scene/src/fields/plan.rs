@@ -16,7 +16,7 @@ use crate::ground::grain::{sway, unit};
 use crate::ground::poly::{Lean, Poly, Side};
 use crate::ground::relief::{Relief, weights};
 use crate::ground::sky::{FARMS, share};
-use crate::woods::stands::{Stock, stock};
+use crate::woods::stands::{Stock, planted_years};
 use base::*;
 use board::TractLine;
 use land::{Land, SiteUse, Tract, Use};
@@ -72,6 +72,8 @@ struct Cut { line: Lean, more: Next, less: Next, m2: f64 }
 pub(crate) struct Path { n: usize, cuts: [(u16, bool); DEEPEST as usize + 2] }
 
 impl Path {
+    /// For whoever asks for no fences.
+    pub const NONE: Path = Path { n: 0, cuts: [(0, false); DEEPEST as usize + 2] };
     fn with(mut self, cut: u16, more: bool) -> Path {
         if self.n < self.cuts.len() { self.cuts[self.n] = (cut, more); self.n += 1; }
         self
@@ -119,6 +121,8 @@ pub(crate) struct Plan {
     first: Next,
     pub lots: Vec<Lot>,
     pub stock: Stock,
+    /// Years since the last trees were planted in rows here.
+    pub planted: f64,
 }
 
 /// A corner in the directions of the tract and on the sheet.
@@ -135,7 +139,9 @@ impl Plan {
         })
     }
 
-    pub fn of(sight: &Sight, relief: &Relief, id: TractId, when: When) -> Option<Plan> {
+    /// From afar no field is asked for that is smaller than `least_m2`: the last cuts are left out then, and each
+    /// use lies where it is found when one comes closer.
+    pub fn of(sight: &Sight, relief: &Relief, id: TractId, when: When, stock: Stock, least_m2: f64) -> Option<Plan> {
         let land = &*sight.land;
         let t = land.tracts.get(id)?;
         let mut root = t;
@@ -143,8 +149,11 @@ impl Plan {
         let line = sight.board.tracts.get(id);
         let frame = Frame::of(land, root);
         let corners = |ring: &Ring| -> Vec<Corner> {
+            // From afar nobody sees each corner of its edge.
+            let each = if least_m2 > 0.0 { (ring.0.len() / 12).max(1) } else { 1 };
             ring.0
                 .iter()
+                .step_by(each)
                 .map(|s| {
                     let (x, y) = s.m();
                     let uv = frame.uv([x, y], land.terrain.height_at(*s).unwrap_or(root.height_m as f64));
@@ -152,7 +161,7 @@ impl Plan {
                 })
                 .collect()
         };
-        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock: stock(&sight.facts, t, line) };
+        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock, planted: planted_years(t, when.day) };
         let mine = corners(&t.edge);
         let farmed = share(t, &FARMS);
         let settled = farmed + share(t, &[Use::Planted, Use::Common, Use::Wood, Use::Town]);
@@ -165,12 +174,12 @@ impl Plan {
         let ways = Ways::of(sight, t, line, farmed);
         let mut whole = if t.from.is_some() { corners(&root.edge) } else { mine.clone() };
         tidy(&mut whole);
-        let size_m2 = if ways.strips { 45_000.0 } else { ways.size_ha * 10_000.0 };
+        let size_m2 = (if ways.strips { 45_000.0 } else { ways.size_ha * 10_000.0 }).max(least_m2.min(t.area_m2 as f64 / 6.0));
         plan.first = plan.halve(&whole, &mine, root.key, size_m2, 0).unwrap_or(Next::Lot(0));
         if plan.lots.is_empty() { plan.lots.push(Lot::bare(root.key, &mine)); }
-        plan.look_round(sight, relief, t, line, when);
-        plan.hand_out(t);
-        plan.finish(sight, t, &ways, when);
+        plan.look_round(sight, relief, t, line, when, least_m2 > 0.0);
+        plan.hand_out(t, least_m2 > 0.0);
+        plan.finish(sight, t, &ways, when, least_m2 > 0.0);
         Some(plan)
     }
 
@@ -226,7 +235,8 @@ impl Plan {
         at
     }
 
-    fn number(&self, uv: [f64; 2]) -> usize {
+    /// The place in `lots` of the one a spot lies in.
+    pub fn number(&self, uv: [f64; 2]) -> usize {
         let mut next = self.first;
         loop {
             match next {
@@ -243,7 +253,7 @@ impl Plan {
     /// Takes a piece of ground apart into its lots. `u` and `v` tell how the directions of
     /// the tract change over the piece.
     pub fn part(&self, piece: Poly, u: &Lean, v: &Lean, out: &mut Vec<(Poly, u16, Path)>) {
-        self.go(self.first, piece, u, v, Path { n: 0, cuts: [(0, false); DEEPEST as usize + 2] }, out);
+        self.go(self.first, piece, u, v, Path::NONE, out);
     }
     fn go(&self, next: Next, piece: Poly, u: &Lean, v: &Lean, path: Path, out: &mut Vec<(Poly, u16, Path)>) {
         match next {
@@ -266,10 +276,10 @@ impl Plan {
 
     // ------------------------------------------------------------ handing out
 
-    fn look_round(&mut self, sight: &Sight, relief: &Relief, t: &Tract, line: Option<&TractLine>, when: When) {
+    fn look_round(&mut self, sight: &Sight, relief: &Relief, t: &Tract, line: Option<&TractLine>, when: When, from_afar: bool) {
         let land = &*sight.land;
         let bounds = t.edge.bounds();
-        let river = t.river.and_then(|r| land.reaches.get(r));
+        let river = t.river.and_then(|r| land.reaches.get(r)).filter(|_| t.m2_of(Use::Meadow) > 0);
         let market = line.and_then(|l| l.market).and_then(|m| sight.board.towns.get(m)).map(|t| t.middle);
         let streets: Vec<&Line> = land.streets_in(&bounds.grown(500.0), when.day).into_iter().map(|s| &land.streets[s].line).collect();
         for l in &mut self.lots {
@@ -287,6 +297,8 @@ impl Plan {
             if let Some(m) = market { lies.market_km = at.far(m) / 1000.0; }
             for s in &streets { if let Some((_, _, far)) = s.nearest(at) { lies.street_m = lies.street_m.min(far); } }
             l.lies = lies;
+            l.tone[1] = shade(l.key);
+            if from_afar { continue; }
             // The rows run where `v` stays the same, one way through the whole field.
             const STEP_M: f64 = 30.0;
             let v = |dx: f64, dy: f64| {
@@ -296,10 +308,9 @@ impl Plan {
             if let (Some(w), Some(e), Some(s), Some(n)) = (v(-STEP_M, 0.0), v(STEP_M, 0.0), v(0.0, -STEP_M), v(0.0, STEP_M)) {
                 l.tone[0] = (maths::atan2(w - e, n - s).rem_euclid(maths::PI) / maths::PI * 255.0) as u8;
             }
-            l.tone[1] = shade(l.key);
         }
-        // What stands under walls and rails is not there for the plough.
-        for id in land.sites_in(&bounds, when.day) {
+        // What stands under walls and rails is not there for the plough. From afar it makes no difference that one could see.
+        for id in if from_afar { Vec::new() } else { land.sites_in(&bounds, when.day) } {
             let s = &land.sites[id];
             if matches!(s.what, SiteUse::Reservoir) { continue; }
             let spots = spread(&s.edge);
@@ -317,7 +328,7 @@ impl Plan {
 
     /// Gives every use the lots that suit it best until it has as much as it holds. The
     /// order is that in which a village takes its land.
-    fn hand_out(&mut self, t: &Tract) {
+    fn hand_out(&mut self, t: &Tract, from_afar: bool) {
         // The same whim over a stretch of country, so that like comes to lie by like.
         let (woods, country) = (key_of("woods"), key_of("how land is taken"));
         let held = |u: Use| t.m2_of(u) as f64;
@@ -356,7 +367,9 @@ impl Plan {
                 // The last one is taken if that comes nearer to the truth than leaving it. A
                 // first clearing is shown even where it is smaller than any lot.
                 let first = taken == 0 && need > free * 0.12;
-                if need < free * 0.5 && !first { break; }
+                // From afar there are so few that each use would have a whole one too many. There chance decides, and over
+                // some tracts together each has what it holds.
+                if if from_afar { need < free * unit(self.lots[*i].key, 21) } else { need < free * 0.5 && !first } { break; }
                 self.lots[*i].what = what;
                 need -= free;
                 taken += 1;
@@ -370,7 +383,7 @@ impl Plan {
         for i in left { self.lots[i].what = rest; }
     }
 
-    fn finish(&mut self, sight: &Sight, t: &Tract, ways: &Ways, when: When) {
+    fn finish(&mut self, sight: &Sight, t: &Tract, ways: &Ways, when: When, from_afar: bool) {
         // The order of the ploughland among its crops is drawn once for good, and that in which the
         // meadows are mown.
         for what in [Use::Plough, Use::Meadow] {
@@ -380,12 +393,13 @@ impl Plan {
             let mut gone = 0.0;
             for i in list {
                 let l = &mut self.lots[i];
-                l.place = ((gone + l.m2 / 2.0) / all.max(1.0)).clamp(0.0, 0.9999);
+                // One of the few that are seen from afar stands for all, and any crop of the tract may be on it.
+                l.place = if from_afar { unit(l.key, 31) } else { ((gone + l.m2 / 2.0) / all.max(1.0)).clamp(0.0, 0.9999) };
                 gone += l.m2;
             }
         }
         let town = sight.board.towns.iter().filter(|(_, o)| o.gone.is_none()).map(|(_, o)| (o.middle.far(t.middle), o)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|o| o.1);
-        let fences = Fences::of(sight, t, ways.size_ha, ways.farmed, self.stock.open, when);
+        let fences = Fences::of(sight, t, ways.size_ha, ways.farmed, self.stock.open + self.stock.cut, when);
         for l in &mut self.lots {
             if ways.strips && l.what == Use::Plough {
                 l.strips = Some([unit(l.key, 41) * 20.0, 13.0 + 9.0 * unit(l.key, 42)]);

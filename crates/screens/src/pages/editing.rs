@@ -215,7 +215,8 @@ fn form(c: &Ctx, t: &Tool) -> El<Act> {
                 let month = w.used.to_f64().max(w.sold.to_f64()).0;
                 let month = if month > 0.0 { month } else { f64::from(b.towns[at].people) * 0.01 };
                 kids.push(faint(c.say(&Said::new("tool.goods.now").with(Arg::Amount(g, w.stored)).with(Arg::Amount(g, Amount::from_f64(month))))));
-                kids.push(meant(c, t, vec![("amount.month", month), ("amount.year", month * 12.0), ("amount.take_stores", -w.stored.to_f64())], c.names.amount(g, month)));
+                let each = c.written(g);
+                kids.push(meant(c, t, vec![("amount.month", month * each), ("amount.year", month * 12.0 * each), ("amount.take_stores", -w.stored.to_f64() * each)], c.names.amount(g, month)));
             }
             kids.push(do_it(c, t.good.is_some() && matches!(t.amount, Amounted::Just(n) if n != 0.0)));
             body_of(kids)
@@ -408,7 +409,7 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
             };
             EditWhat::GiveCoin { to, coin }
         }
-        "goods" => EditWhat::GiveGoods { town: town()?, good: t.good?, amount: Amount::from_f64(just()?) },
+        "goods" => EditWhat::GiveGoods { town: town()?, good: t.good?, amount: Amount::from_f64(just()? / c.written(t.good?)) },
         "people" => EditWhat::People { town: town()?, people: just()?.round().clamp(-1.0e7, 1.0e7) as i32 },
         "harvest" => EditWhat::Harvest { town: town()?, times: t.amount.of(1.0)?.max(0.0) },
         "teach" => EditWhat::Teach { town: town()?, idea: t.idea? },
@@ -446,7 +447,8 @@ fn one(c: &Ctx, t: &Tool) -> Option<Vec<EditWhat>> {
             let Thing::Recipe(recipe) = t.thing else { return None };
             let good = t.good?;
             let now = c.facts().recipes.get(recipe)?.takes.iter().find(|x| x.0 == good)?.1;
-            EditWhat::Recipe { recipe, takes: good, amount: t.amount.of(now)?.max(0.0) }
+            let each = c.written(good);
+            EditWhat::Recipe { recipe, takes: good, amount: (t.amount.of(now * each)? / each).max(0.0) }
         }
         "teach_here" => {
             let Thing::Idea(idea) = t.thing else { return None };

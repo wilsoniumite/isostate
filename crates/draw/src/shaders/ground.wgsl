@@ -51,13 +51,15 @@ fn stood(in: GroundIn) -> GroundOut {
 fn stand(in: GroundIn) -> GroundOut { return stood(in); }
 
 // The coarsest ground of all, for wherever nothing else lies yet. It is seen at the same spots of the window and lies
-// further off, by more metres than it can stand higher than the finer ground round a hole.
-const FURTHER_M: f32 = 300.0;
+// so many times as far off: behind all finer ground, however much higher than that it may stand, and before itself as it
+// was. Some metres were not enough. In mountains its sides, a kilometre long, came through as slabs of sand, and in
+// deep valleys it lay over the river.
+const FURTHER: f32 = 1000.0;
 
 @vertex
 fn stand_under(in: GroundIn) -> GroundOut {
     var out = stood(in);
-    out.spot = look.to_window * vec4<f32>(out.rel * (1.0 + FURTHER_M / max(length(out.rel), 1.0)), 1.0);
+    out.spot = look.to_window * vec4<f32>(out.rel * FURTHER, 1.0);
     return out;
 }
 
@@ -127,21 +129,40 @@ fn ground_ink(k: u32, dry: f32) -> vec4<f32> {
     return vec4<f32>(mix(row.now.rgb, row.dry.rgb, dry), row.now.w);
 }
 
+// Further off than this a square of the land is one field (`tree.rs` and `net.rs` of `scene`). What is seen only where each
+// field is laid out for itself is gone by then, or the one would be parted from the other by a straight line.
+const FAR_M: vec2<f32> = vec2<f32>(13000.0, 26000.0);
+
+// No ground shows any more between the trees of a wood.
+fn ink_so_far(k: u32, dry: f32, far: f32) -> vec4<f32> {
+    if (far <= 0.0 || k != 3u) { return ground_ink(k, dry); }
+    return mix(ground_ink(3u, dry), ground_ink(49u, dry), far);
+}
+
 // Where three inks meet in a triangle each keeps a clean zone of its own, and the line
 // between two of them runs smoothly from one triangle to the next.
-fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32) -> vec4<f32> {
-    let a = ground_ink(inks.x, dry);
+fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32, far: f32) -> vec4<f32> {
+    let a = ink_so_far(inks.x, dry, far);
     if (inks.x == inks.y && inks.y == inks.z) { return a; }
-    let b = ground_ink(inks.y, dry);
-    let c = ground_ink(inks.z, dry);
+    let b = ink_so_far(inks.y, dry, far);
+    let c = ink_so_far(inks.z, dry, far);
+    let k = zone(inks, share, soft);
+    return a * k.x + b * k.y + c * k.z;
+}
+
+// How much of a dot each of the three has.
+fn zone(inks: vec3<u32>, share: vec3<f32>, soft: f32) -> vec3<f32> {
     var w = share;
     if (inks.x == inks.y) { w = vec3<f32>(w.x + w.y, 0.0, w.z); }
     else if (inks.x == inks.z) { w = vec3<f32>(w.x + w.z, w.y, 0.0); }
     else if (inks.y == inks.z) { w = vec3<f32>(w.x, w.y + w.z, 0.0); }
     let most = max(w.x, max(w.y, w.z));
     let k = clamp((w - vec3<f32>(most - soft)) / soft, vec3<f32>(0.0), vec3<f32>(1.0));
-    return (a * k.x + b * k.y + c * k.z) / max(k.x + k.y + k.z, 1e-4);
+    return k / max(k.x + k.y + k.z, 1e-4);
 }
+
+// What ways are made of: setts, earth, gravel, tar and the bed of a railway.
+fn of_a_way(inks: vec3<u32>) -> vec3<f32> { return vec3<f32>(inks >= vec3<u32>(18u)) * vec3<f32>(inks <= vec3<u32>(22u)); }
 
 // One of two maps laid over the land: the near one where it reaches, the wide one beyond.
 struct Spread { near: vec2<f32>, wide: vec2<f32>, beyond: f32 }
@@ -158,6 +179,24 @@ fn read_spread(map: texture_2d_array<f32>, s: Spread, half: i32) -> vec4<f32> {
     let a = textureSampleLevel(map, even, s.near, half * 2, 0.0);
     let b = textureSampleLevel(map, even, s.wide, half * 2 + 1, 0.0);
     return mix(a, b, s.beyond);
+}
+
+// The values are kept more finely than the card can read between two dots, so that is done by hand.
+fn value_in(uv: vec2<f32>, layer: i32) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(values).xy);
+    let p = uv * vec2<f32>(size) - 0.5;
+    let c = vec2<i32>(floor(p));
+    let f = p - floor(p);
+    let top = size - vec2<i32>(1, 1);
+    let a = textureLoad(values, clamp(c, vec2<i32>(0, 0), top), layer, 0);
+    let b = textureLoad(values, clamp(c + vec2<i32>(1, 0), vec2<i32>(0, 0), top), layer, 0);
+    let d = textureLoad(values, clamp(c + vec2<i32>(0, 1), vec2<i32>(0, 0), top), layer, 0);
+    let e = textureLoad(values, clamp(c + vec2<i32>(1, 1), vec2<i32>(0, 0), top), layer, 0);
+    return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
+}
+
+fn read_values(s: Spread, half: i32) -> vec4<f32> {
+    return mix(value_in(s.near, half * 2), value_in(s.wide, half * 2 + 1), s.beyond);
 }
 
 // From one row of a field to the next. As wide as a plough drawn as large as the houses would
@@ -192,7 +231,9 @@ fn painted(in: GroundOut) -> Painted {
     let half = select(0, 1, in.spot.x > scene.focus.z);
     let side = scene.side[half];
     let on_figures = spread(in.rel, scene.figure_at[0], scene.figure_at[1]);
-    let value = read_spread(values, on_figures, half);
+    // To read these by hand takes the card eight looks, so not where no view colours the land or draws lines on it.
+    var value = vec4<f32>(0.0);
+    if (max(scene.side[0].land.z, scene.side[0].land.w) + max(scene.side[1].land.z, scene.side[1].land.w) > 0.0) { value = read_values(on_figures, half); }
     let step_at = value.x / max(value.y, 1e-4);
     let step_wide = max(fwidth(step_at), 1e-5);
     let line_across = (scene.eye.x + in.rel.x + scene.eye.z + in.rel.z) * 0.70711;
@@ -202,7 +243,10 @@ fn painted(in: GroundOut) -> Painted {
 
     let n = normalize(in.up);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(in.inks, in.share, soft, in.weather.y);
+    let far = smoothstep(FAR_M.x, FAR_M.y, length(in.rel));
+    var ink = zones(in.inks, in.share, soft, in.weather.y, far);
+    // The foot of a hedge is lost in what lies beside it (`GroundMesh::tone`).
+    if (far > 0.0 && in.weather.w <= 0.0 && in.weather.z > 0.0) { ink = mix(ink, ground_ink(u32(round(in.weather.z * 255.0)) - 1u, in.weather.y), far); }
     var col = ink.rgb;
 
     // A fine, even grain, the same everywhere, gone before it could flicker.
@@ -240,7 +284,9 @@ fn painted(in: GroundOut) -> Painted {
         let grey = dot(col, vec3<f32>(0.30, 0.52, 0.18));
         let pale = vec3<f32>(0.80, 0.745, 0.62) * (0.90 + 0.16 * smoothstep(0.1, 0.8, grey));
         col = mix(col, pale, side.land.x);
-        col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y);
+        // On a relief map lie the water and the ways.
+        let ways = dot(zone(in.inks, in.share, soft), of_a_way(in.inks));
+        col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y * (1.0 - ways));
     }
     if (side.land.z > 0.0) {
         let f = read_spread(figures, on_figures, half);
@@ -283,7 +329,7 @@ fn painted(in: GroundOut) -> Painted {
 fn paint_face(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(in.inks, in.share, soft, 0.0);
+    let ink = zones(in.inks, in.share, soft, 0.0, 0.0);
     let col = ink.rgb * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
     var out: Painted;
     out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
@@ -294,7 +340,7 @@ fn paint_face(in: GroundOut) -> Painted {
 @fragment
 fn paint_hollow(in: GroundOut) -> Painted {
     var out: Painted;
-    let ink = zones(in.inks, in.share, 0.02, 0.0).rgb;
+    let ink = zones(in.inks, in.share, 0.02, 0.0, 0.0).rgb;
     out.colour = vec4<f32>(hazy(ink * 0.10 + vec3<f32>(0.018, 0.014, 0.011), in.rel), blur_of(in.rel));
     return out;
 }
@@ -377,7 +423,8 @@ fn stand_above(in: GroundIn) -> AboveOut {
         line = select(row.lines.xy, row.lines.zw, look.more.x > 0.5);
     }
     out.figure = vec4<f32>(ink.rgb * ink.a, ink.a);
-    out.value = vec4<f32>(line.x * line.y, line.y, 1.0, 1.0);
+    // The third says how much of what lies around is land: water lies in no tract.
+    out.value = vec4<f32>(line.x * line.y, line.y, f32(in.tract != 0xffffffffu), 1.0);
     return out;
 }
 

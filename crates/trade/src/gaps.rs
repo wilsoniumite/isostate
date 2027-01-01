@@ -347,17 +347,18 @@ impl Trade {
     pub(crate) fn why_dear(&self, look: &Look, good: GoodId) -> Vec<(TownId, Said)> {
         let usual = Habit::draw(look.givens, look.chance, look.given(&cost::WAITING), 0.0);
         let common = &self.common;
-        // By the prices of the last market, which are those that stand on the page of each town.
-        let shown = |t: TownId| { let l = line(look, t, look.facts.ware(Ware::Good(good))); l.price.or(l.going).map(Price::to_f64) };
+        // By what it went for over the last month, which is what stands on the page of each town: by the last market alone a town was named as cheaper whose own page said that it was dearer.
+        let shown = |t: TownId| line(look, t, look.facts.ware(Ware::Good(good))).went_for().map(Price::to_f64);
         let mut out = Vec::new();
         for (to, _) in look.board.towns_alive().filter(|(t, _)| line(look, *t, look.facts.ware(Ware::Good(good))).going.is_some()) {
             let from = neighbours(common, look, to).into_iter().filter_map(|from| between_at(look, common, &usual, good, [from, to], [shown(from)?, shown(to)?])).filter(|b| !matches!(b.kind, Kind::NotHere | Kind::NotThere));
-            // Where bringing it leaves most, or takes least.
-            let Some(mut b) = from.max_by(|a, b| a.left.total_cmp(&b.left).then(b.from.cmp(&a.from))) else {
+            // Of the towns that have it for less the one from which bringing it leaves most, or takes least. Only where there is none it is as cheap as anywhere.
+            let less = |b: &Between| b.here < b.there;
+            let Some(mut b) = from.max_by(|a, b| less(a).cmp(&less(b)).then(a.left.total_cmp(&b.left)).then(b.from.cmp(&a.from))) else {
                 out.push((to, Said::new("merchant.why.nobody_else")));
                 continue;
             };
-            if b.here >= b.there {
+            if !less(&b) {
                 out.push((to, Said::new("merchant.why.cheapest").with(Arg::Town(b.from))));
                 continue;
             }

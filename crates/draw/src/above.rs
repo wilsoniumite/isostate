@@ -12,7 +12,7 @@ use crate::card::{Card, DEPTH, all_layers, one_layer};
 use crate::eye::View;
 use crate::layers::Layers;
 use crate::patches::Patches;
-use crate::pipes::{FIGURES, HATCHING, HEIGHTS, Layouts, Pipes, bound};
+use crate::pipes::{FIGURES, HATCHING, HEIGHTS, Layouts, Pipes, VALUES, bound};
 use crate::told::LookRow;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec4};
@@ -65,11 +65,16 @@ impl Nets {
         let ahead = view.stands + (view.ahead * view.far * 1.7).as_dvec3();
         let (corner, wide) = patches.reach().unwrap_or(([-1000.0; 2], 2000.0));
         let middle = [corner[0] + wide * 0.5, corner[1] + wide * 0.5];
-        let near = |dots, least| Net::over([ahead.x, ahead.z], view.far as f64 * 5.4, dots, least);
-        let all = |dots, least| Net::over(middle, wide, dots, least);
+        // The near net is there to be finer. From far up it would have to reach beyond the region and have dots of
+        // two kilometres, and what is drawn through those has square corners.
+        let both = |dots, least| {
+            let all = Net::over(middle, wide, dots, least);
+            let near = Net::over([ahead.x, ahead.z], view.far as f64 * 5.4, dots, least);
+            [if near.dot < all.dot { near } else { all }, all]
+        };
         // Smoothing reaches over eight dots at the most, so for wide smoothing dots are large.
         let soft = layers.halves.iter().map(|h| h.soft_m).fold(0.0, f32::max) as f64 / 8.0;
-        Nets { figures: [near(FIGURE_DOTS, soft), all(FIGURE_DOTS, soft)], land: [near(LAND_DOTS, 0.0), all(LAND_DOTS, 0.0)] }
+        Nets { figures: both(FIGURE_DOTS, soft), land: both(LAND_DOTS, 0.0) }
     }
 }
 
@@ -198,9 +203,10 @@ impl Above {
                         all_ground(&mut run, patches, false);
                     }
                     let net = nets.figures[level as usize];
-                    let reach = (layers.halves[half as usize].soft_m as f64 / net.side()) as f32;
-                    // Too little to be seen: leave it sharp.
-                    if reach * (FIGURE_DOTS as f32) < 0.75 { continue; }
+                    let soft_m = layers.halves[half as usize].soft_m as f64;
+                    if soft_m <= 0.0 { continue; }
+                    // Over two dots at the least, or one would see the net itself, and bare dots along a shore.
+                    let reach = (soft_m.max(2.0 * net.dot) / net.side()) as f32;
                     let two = &f.groups[layer as usize];
                     for (k, step) in [[reach, 0.0], [0.0, reach]].into_iter().enumerate() {
                         let row = SmoothRow { step: [step[0], step[1], 0.0, 0.0] };
@@ -237,9 +243,9 @@ impl Figures {
     fn new(card: &Card, layouts: &Layouts, even: &wgpu::Sampler, halves: u32) -> Figures {
         let size = [FIGURE_DOTS; 2];
         let colours = card.texture("figures", size, halves * 2, 1, FIGURES, DRAWN);
-        let values = card.texture("values", size, halves * 2, 1, FIGURES, DRAWN);
+        let values = card.texture("values", size, halves * 2, 1, VALUES, DRAWN);
         let depth = card.texture("depth of figures", size, 1, 1, DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT).create_view(&Default::default());
-        let between = [0, 1].map(|_| card.texture("half smoothed", size, 1, 1, FIGURES, DRAWN).create_view(&Default::default()));
+        let between = [FIGURES, VALUES].map(|format| card.texture("half smoothed", size, 1, 1, format, DRAWN).create_view(&Default::default()));
         let steps: Vec<wgpu::Buffer> =
             (0..halves * 4).map(|_| card.room("smoothing", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST)).collect();
         let groups = (0..halves * 2)

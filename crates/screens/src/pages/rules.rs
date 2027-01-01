@@ -54,7 +54,19 @@ pub(crate) fn mark_word(m: Mark) -> &'static str {
     }
 }
 
-fn number(words: &Words, n: f64) -> String { words.number(n, Unit::OfGood) }
+/// Where a number comes from. Most sources of a guess say so themselves, in the builder's own words: "a guess: twice a year".
+fn source(g: &Given) -> Said {
+    let (text, mark) = (g.source.trim().trim_end_matches('.'), mark_word(g.mark));
+    let says_so = match g.mark { Mark::Chosen => "a guess", Mark::Unchecked => "from memory", _ => "worked out" };
+    if text.starts_with(says_so) {
+        return Said::new("rules.source.says_so").with(Arg::Name(text.to_string()));
+    }
+    Said::new("rules.source").with(Arg::Phrase(Word::new(mark))).with(Arg::Name(text.to_string()))
+}
+
+/// A year is written without a comma.
+fn unit(g: &Given) -> Unit { if g.unit == "year" { Unit::Year } else { Unit::OfGood } }
+fn number(words: &Words, g: &Given, n: f64) -> String { words.number(n, unit(g)) }
 
 /// Rows of a part. `now` is what holds today, `set` makes the act that changes one.
 fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &dyn Fn(&'static Given, f64) -> Act) -> Vec<El<Act>> {
@@ -65,16 +77,16 @@ fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &
         let value = now(g);
         let differs = (value - g.value).abs() > 1e-9 * g.value.abs().max(1.0);
         let key = word(g.key);
-        let mut about = tip(key.clone()).title(Arg::Name(name(words, g))).said(Said::new("rules.value").with(Arg::Number(value, Unit::OfGood)).with(Arg::Name(g.unit.to_string())));
+        let mut about = tip(key.clone()).title(Arg::Name(name(words, g))).said(Said::new("rules.value").with(Arg::Number(value, unit(g))).with(Arg::Name(g.unit.to_string())));
         // Where nobody has written a sentence for the player, the builder's own stands in.
         if !words.has(&format!("tip.{key}")) && g.says.trim().trim_end_matches('.') != name(words, g) { about = about.says(Said::new("a.name").with(Arg::Name(g.says.trim().to_string()))); }
-        about = about.says(Said::new("rules.source").with(Arg::Phrase(Word::new(mark_word(g.mark)))).with(Arg::Name(g.source.to_string())));
-        if differs { about = about.says(Said::new("rules.own").with(Arg::Number(g.value, Unit::OfGood))); }
+        about = about.says(source(g));
+        if differs { about = about.says(Said::new("rules.own").with(Arg::Number(g.value, unit(g)))); }
         let is_open = open == g.key;
         out.push(row(6.0, vec![
             wide(8.0, if differs { El::Bar { parts: vec![(1.0, inks::orange(), None)], high: 8.0 } } else { El::Nothing }),
             fill(El::Term { text: name(words, g), look: TextLook::Small, tip: about, act: Some(Act::Put("rules.open".to_string(), if is_open { String::new() } else { g.key.to_string() })) }),
-            El::Text { text: number(words, value), look: if differs { TextLook::Number } else { TextLook::Small } },
+            El::Text { text: number(words, g, value), look: if differs { TextLook::Number } else { TextLook::Small } },
             wide(86.0, faint(g.unit)),
         ]));
         if is_open && is_of_the_picture(g) {
@@ -83,7 +95,7 @@ fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &
             let typed = st.typed("rules.value").to_string();
             let meant = typed.trim().replace(',', "").parse::<f64>().ok().filter(|n| n.is_finite());
             let mut kids: Vec<El<Act>> = [("amount.tenth_more", 1.1), ("amount.double", 2.0), ("amount.tenth_less", 0.9), ("amount.half", 0.5)].iter().map(|(w, t)| button(st.w(w), set(g, value * t))).collect();
-            kids.push(wide(80.0, El::Input { id: id("rules.value"), text: typed, hint: number(words, value), act: |t| Act::Typed("rules.value".to_string(), t) }));
+            kids.push(wide(80.0, El::Input { id: id("rules.value"), text: typed, hint: number(words, g, value), act: |t| Act::Typed("rules.value".to_string(), t) }));
             kids.push(match meant { Some(n) => button(st.w("rules.set"), set(g, n)), None => off(st.w("rules.set"), tip("rules.set")) });
             if differs { kids.push(tipped(st.w("rules.put_back"), set(g, g.value), tip("rules.put_back"))); }
             out.push(lines_of(4.0, 4, kids));

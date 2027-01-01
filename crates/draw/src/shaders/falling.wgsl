@@ -32,7 +32,9 @@ fn drop_down(@builtin(vertex_index) v: u32, @builtin(instance_index) k: u32) -> 
     let deep = max(dot(rel, scene.ahead.xyz), scene.ahead.w);
     // As thin as may be without vanishing between two dots.
     let dot_m = deep / scene.drift.z;
-    let across = normalize(cross(fall.way.xyz, scene.ahead.xyz) + vec3<f32>(1e-5, 0.0, 0.0));
+    // Its flat side toward the eye wherever it falls: by the way the eye looks, those beside the middle of a steep
+    // view were seen edge on.
+    let across = normalize(cross(fall.way.xyz, rel) + vec3<f32>(1e-5, 0.0, 0.0));
     var q = rel;
     if (snow) {
         let size = max(0.16 + 0.12 * own.z, dot_m * 1.1);
@@ -56,6 +58,7 @@ fn paint(in: Out) -> @location(0) vec4<f32> {
         let round = 1.0 - smoothstep(0.55, 1.0, length(in.at));
         return vec4<f32>(light, round * in.strong * 0.9);
     }
-    let thin = (1.0 - abs(in.at.x)) * (1.0 - abs(in.at.y));
+    // The middle of a dot may lie beyond the edge of a streak that is thinner than it: no rain takes light away.
+    let thin = max(1.0 - abs(in.at.x), 0.0) * max(1.0 - abs(in.at.y), 0.0);
     return vec4<f32>(light * vec3<f32>(0.80, 0.88, 1.0), thin * in.strong * 0.55);
 }
