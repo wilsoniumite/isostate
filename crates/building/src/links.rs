@@ -146,7 +146,9 @@ fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
 }
 
-pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, tolls: f64, toll: [Price; 2], pub net: f64 }
+/// What would be done to a way where it lies. `gains` is what it brings its owner in a year beyond what he has of it now, after the upkeep that comes on top: as
+/// much more as he can ask for it, or where nobody asks a toll what everybody saves. `toll` is all that he asks then.
+pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, gains: f64, toll: [Price; 2], pub net: f64 }
 
 impl Building {
     pub(crate) fn mind_links(&mut self, look: &Look, tray: &mut Tray) {
@@ -493,20 +495,16 @@ impl Building {
         line.guess = best.cost;
         // The next link of the same road has its look on another day.
         if chain.iter().any(|(l, _)| self.is_under_work(look, *l)) { return; }
-        let costs: f64 = chain.iter().filter_map(|(l, _)| self.costs_a_year.get(l)).map(|c| *c as f64).sum();
-        let takes: f64 = chain.iter().map(|(l, _)| income(look, *l)).sum();
         let (Some(a), Some(b)) = (line.line.0.first(), line.line.0.last()) else { return };
         let ends = [*a, *b];
         let word = if best.to == l.kind { "building.line.wider" } else { "building.line.better" };
         let why = Said::new(word).with(Arg::WayKind(best.to)).with(Arg::Coin(Coin::from_f64(best.saves)));
-        let toll_road = kind.medium == Medium::Road && roads::law(look, town) == 1;
         let towns = self.link_towns.get(&id).copied().unwrap_or([town, town]);
         let reckons = Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] };
         let worth = |a_year: f64| cost::Hope { a_year: ByYear::of(a_year), grows: 0.0, years: look.given(&given::RECKONS), wait: 1.0, scrap: 0.0, patience: reckons.patience }.worth();
-        if kind.medium != Medium::Road || (toll_road && matches!(l.owner, Party::Project(_))) {
-            // Its own owner's business, and its own tolls': what comes in beyond what the line
-            // leaves them now.
-            let (gains, toll) = if best.to == l.kind { (best.tolls, best.toll) } else { ((best.tolls - (takes - costs)).max(0.0), best.toll) };
+        if kind.medium != Medium::Road || is_private(l.owner) {
+            // Its own owner's business, and its own tolls'.
+            let (gains, toll) = (best.gains, best.toll);
             if self.pay_as_owner(look, tray, town, line.clone(), best.lanes, ends, gains, l.owner, toll, why.clone()) { return; }
             // What it takes in goes to its owners every quarter, so it seldom has the coin for a
             // second track by itself. Then it asks for it, as it did for the first.
@@ -563,13 +561,21 @@ impl Building {
         };
         let waits = look.given(&cost::WAITING);
         let patience = self.patience_of(look, town, l);
-        let is_owners = matches!(l.owner, Party::Project(_) | Party::Firm(_) | Party::Works(_));
+        let is_owners = is_private(l.owner);
         let hope = |a_year: f64| cost::Hope { a_year: ByYear::of(a_year), grows: 0.0, years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
         // What a metre of a kind takes in a year, whatever it lies on.
         let keeps = |k: &WayKind| k.metre.iter().filter_map(|(b, n)| bill::wear(look, town, *b, 1.0, true, waits).map(|w| price_of(look, town, &w) * n)).sum::<f64>() * metres;
         let old = look.facts.way_kinds.get(l.kind)?;
         let mut best: Option<Better> = None;
-        let mut weigh = |b: Better| if b.net > 0.0 && best.as_ref().is_none_or(|x| b.net > x.net) { best = Some(b) };
+        // What a load pays now and would pay then is told without the toll. So all that the best toll says is what can be asked on top of the one that is asked already: until 1 January 2027
+        // that stood for all of it where a better kind was thought of, and no owner of a railway ever found that wires over it would pay.
+        let mut weigh = |to: WayKindId, lanes: u8, cost: f64, t: traffic::Takings, more: f64| {
+            let saves = t.saves - more;
+            let gains = if is_owners { t.tolls - more } else { saves };
+            let toll = [0, 1].map(|i| Price::from_f64(mean(&|_, l| l.toll[i].to_f64()) + if is_owners { t.toll[i] } else { 0.0 }));
+            let net = hope(gains) - cost;
+            if net > 0.0 && best.as_ref().is_none_or(|x| net > x.net) { best = Some(Better { to, lanes, cost, saves, gains, toll, net }) }
+        };
 
         for (to, k) in roads::known_kinds(look, town) {
             if !k.betters.contains(&l.kind) || stretch::steepest(look, chain) > k.steepest * 1.5 { continue; }
@@ -584,9 +590,7 @@ impl Building {
             let lanes = l.lanes.max(1) as f64;
             // A track that only wheels keep costs nobody anything.
             let keeps_old = if old.worn { 0.0 } else { keeps(old) * lanes };
-            let more = (keeps(k) * lanes - keeps_old).max(0.0);
-            let (saves, tolls) = (t.saves - more, t.tolls - keeps(k) * lanes);
-            weigh(Better { to, lanes: l.lanes, cost, saves, tolls, toll: t.toll.map(Price::from_f64), net: hope(if is_owners { tolls } else { saves }) - cost });
+            weigh(to, l.lanes, cost, t, (keeps(k) * lanes - keeps_old).max(0.0));
         }
         if full > look.given(&given::FULL) && l.lanes < u8::MAX {
             if let Some(cost) = surface(look, town, old, None, metres, 1) {
@@ -594,10 +598,7 @@ impl Building {
                 let then = ways::Ways::slowed(mean(&|id, _| look.ways.full_as(id, l.kind, l.lanes + 1, rate.carrier)));
                 let goes = Goes { pays: [0, 1].map(|i| (now[i] * then + held[i]).min(beside[i].max(now[i] + held[i]))), hours: rate.hours_km * km * then + held_hours };
                 let t = traffic::takings(look, &case, goes, km, &Loads::only(look, &case));
-                let more = if old.worn { 0.0 } else { keeps(old) };
-                let (saves, tolls) = (t.saves - more, t.tolls - more);
-                let toll = [0, 1].map(|i| Price::from_f64(l.toll[i].to_f64() + if is_owners { t.toll[i] } else { 0.0 }));
-                weigh(Better { to: l.kind, lanes: l.lanes + 1, cost, saves, tolls, toll, net: hope(if is_owners { tolls } else { saves }) - cost });
+                weigh(l.kind, l.lanes + 1, cost, t, if old.worn { 0.0 } else { keeps(old) });
             }
         }
         best
@@ -646,7 +647,7 @@ impl Building {
         let what = ProjectWhat::Way { line: Box::new(line), lanes, ends };
         let mut plan = Plan { for_whom: owner, purse, town, what, plot: None, cost: Coin::NONE, a_year: ByYear::of(gains).kept(), own: Coin::NONE, why };
         let Some((cost, _, _)) = begin::whole_cost(look, &plan, &[]) else { return false };
-        let own = Coin::from_f64(cost).min(look.books.can_pay(purse).share(look.given(&given::LINE_PUTS)));
+        let own = Coin::from_f64(cost).min(prices::may_spend(look, owner, purse).share(look.given(&given::LINE_PUTS)));
         if own.to_f64() < cost * look.given(&given::OWNERS_PUT) { return false; }
         plan.cost = Coin::from_f64(cost);
         plan.own = own;
