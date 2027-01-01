@@ -176,6 +176,15 @@ fn because(has: f64, owes: f64, along: Option<&Hurt>) -> Said {
     }
 }
 
+/// What a house that is wound up owes to nobody else goes to those who own it, by their parts.
+fn to_owners(look: &Look, who: Party, purse: PurseId, coin: Coin, tray: &mut Tray) {
+    let owners = look.books.owners(who);
+    let shares = share_out(coin.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
+    for ((_, _, to, _), share) in owners.into_iter().zip(shares) {
+        if share > 0 { tray.book(who, 0, BookAct::Pay { from: purse, to, most: Coin(share), why: Why::WoundUp }); }
+    }
+}
+
 /// Whoever takes over a stranger's debtors pays for them what they would bring if they had to pay now.
 fn ledger_goes_for(look: &Look, good: Coin) -> Coin { good.share(1.0 - worth::haste(look, &given::HASTE_GOING)) }
 
@@ -641,11 +650,16 @@ impl Bank {
         }
         self.winding = Some(w);
 
-        // The end: everybody is paid; or it has been long enough, and somebody buys what is left or there is hardly
-        // anything left to buy. Where no other bank has the coin for it, the ledger stays open for as long as borrowers pay.
-        let crumbs = good.to_f64() + c.to_banks.to_f64() < w.claims.to_f64() * look.given(&given::SHARED_FROM);
-        let long = old >= look.given(&given::WINDS_UP) && (buyer.is_some() || crumbs);
-        if !owes.is_some() || (crumbs && !till.is_some()) || long { self.close_the_ledger(look, me, purse, owes - (till - left), good, left, buyer, tray); }
+        // The end: everybody is paid, or it has been long enough; and somebody buys what is left or there is hardly
+        // anything left to buy. Where no other bank has the coin for it, the ledger stays open for as long as borrowers pay, and
+        // what comes in when nobody is owed anything any more is the owners'.
+        let crumbs = good.to_f64() + c.to_banks.to_f64() <= w.claims.to_f64() * look.given(&given::SHARED_FROM);
+        let over = !owes.is_some() || old >= look.given(&given::WINDS_UP);
+        if (over && (buyer.is_some() || crumbs)) || (crumbs && !till.is_some()) {
+            self.close_the_ledger(look, me, purse, owes - (till - left), good, left, buyer, tray);
+        } else if !owes.is_some() {
+            to_owners(look, who, purse, left, tray);
+        }
     }
 
     /// Owners of a bank are called on for what it lacks, by the law of the day.
@@ -677,7 +691,7 @@ impl Bank {
         if look.books.is_owed(who).iter().any(|d| matches!(look.books.deal(*d).terms, Terms::Savings { owed } if owed.is_some() && !matches!(look.books.deal(*d).from, Party::Bank(b) if look.books.is_shut(b)))) { return; }
         let mut w = self.winding.unwrap_or_default();
         let mut left = left;
-        if let (true, true, Some((_, from))) = (good.is_some(), owes.is_some(), buyer) {
+        if let (true, Some((_, from))) = (good.is_some(), buyer) {
             let price = ledger_goes_for(look, good).min(look.books.can_pay(from));
             if price.is_some() {
                 tray.book(who, 0, BookAct::Pay { from, to: purse, most: price, why: Why::WoundUp });
@@ -696,13 +710,8 @@ impl Bank {
         w.paid += last;
         tray.book(who, 0, BookAct::WoundUp { bank: me });
         // Where everybody has been paid what is over belongs to those who owned it.
-        let over = (left - last).at_least_none();
-        let owners = look.books.owners(who);
-        let shares = share_out(over.0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
-        for ((deal, _, to, _), share) in owners.iter().zip(shares) {
-            if share > 0 { tray.book(who, 0, BookAct::Pay { from: purse, to: *to, most: Coin(share), why: Why::WoundUp }); }
-            tray.book(who, 0, BookAct::End { deal: *deal });
-        }
+        to_owners(look, who, purse, (left - last).at_least_none(), tray);
+        for (deal, ..) in look.books.owners(who) { tray.book(who, 0, BookAct::End { deal }); }
         match buyer {
             Some((bank, till)) => tray.book(who, 0, BookAct::PassOn { from: who, to: Party::Bank(bank), home: look.books.purse(till).home }),
             None => {
