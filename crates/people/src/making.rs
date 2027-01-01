@@ -836,8 +836,8 @@ fn clear(ctx: &Ctx, town: &Town, g: &Group, b: &mut Bench, store: StoreId, rest_
             full
         } else if served(ctx, o.good) {
             WEEKS_WANTED
-        } else if o.pace > 0.0 { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else if line.in_vain() > 0.0 {
-            // Those who found every shelf bare tell him as much as an emptied one of his own would. So it is in every shop (`had_none` of `works`). That more would go if it were cheaper is no
+        } else if o.pace > 0.0 && (o.stock.is_some() || sold > 0.0) { o.stock.to_f64() / o.pace } else if o.stock.is_some() { WEEKS_WANTED * 3.0 } else if line.in_vain() > 0.0 {
+            // His last piece has gone long ago, and since then he has had no yarn for another. Those who found every shelf bare tell him as much as one of his own would that has just been emptied. So it is in every shop (`had_none` of `works`). That more would go if it were cheaper is no
             // reason to begin dearer.
             0.0
         } else { WEEKS_WANTED };
