@@ -6,7 +6,7 @@ use crate::ground::{SOFT_TRACTS_M, by_tract};
 use crate::lay::{self, LARGEST_DISC, Laid, THINNEST, WIDEST, across, nearness, thinned, top_of};
 use crate::numbers::{Numbers, shown};
 use crate::outlines::cross;
-use crate::places::known;
+use crate::places::{known, mark_at};
 use crate::{Asked, ends, key};
 use base::*;
 use board::{Power, Thing, What, WorksState};
@@ -355,6 +355,23 @@ pub(crate) fn deposits(asked: &Asked) -> Laid {
 pub(crate) fn what_is_left(asked: &Asked) -> Laid {
     let sight = asked.sight;
     let Some(shown) = shown(asked, asked.view()) else { return Laid::nothing(asked) };
+    // By the pits, where there are any: the middle of its corners may lie far outside a bent bed, or beyond the region in the
+    // sea. Of several works the one where most people dig.
+    let mut pits: BTreeMap<BedId, (f32, WorksId)> = BTreeMap::new();
+    for (id, w) in sight.board.works.iter().filter(|(_, w)| w.site.is_some() && w.state != WorksState::Gone) {
+        let Some(bed) = w.lode else { continue };
+        let most = pits.entry(bed).or_insert((-1.0, id));
+        if w.hands > most.0 { *most = (w.hands, id); }
+    }
+    let spot = |id: BedId, edge: &Ring| {
+        let middle = edge.middle();
+        let pit = pits.get(&id).and_then(|p| lay::works_at(asked, p.1));
+        // Else on the land that lies over it.
+        pit.or_else(|| {
+            let over = sight.land.tracts_in(edge).into_iter().map(|t| &sight.land.tracts[t]).filter(|t| !t.is_water() && edge.holds(t.middle));
+            over.map(|t| t.middle).min_by(|a, b| a.far(middle).total_cmp(&b.far(middle)))
+        }).unwrap_or(middle)
+    };
     let rows: Vec<(BedId, Spot, f32, f32)> = shown
         .level
         .at
@@ -363,7 +380,7 @@ pub(crate) fn what_is_left(asked: &Asked) -> Laid {
             let At::Bed(id) = at else { return None };
             let bed = sight.land.beds.get(*id).filter(|b| wanted(asked, b) && known(asked, *id))?;
             let tonnes = sight.board.lodes.get(*id)?.known_t as f32;
-            Some((*id, bed.edge.middle(), tonnes, *years))
+            Some((*id, spot(*id, &bed.edge), tonnes, *years))
         })
         .collect();
     if rows.is_empty() { return Laid::nothing(asked); }
@@ -383,10 +400,21 @@ pub(crate) fn what_is_left(asked: &Asked) -> Laid {
 }
 
 pub(crate) fn says_ore(asked: &Asked, at: Spot) -> Option<Said> {
-    let sight = asked.sight;
-    let here = sight.land.beds.iter().filter(|(id, b)| known(asked, *id) && wanted(asked, b) && b.edge.holds(at));
+    let here = asked.sight.land.beds.iter().filter(|(id, b)| known(asked, *id) && wanted(asked, b) && b.edge.holds(at));
     // Of several under one spot, the nearest to the surface.
-    let (id, b) = here.min_by(|a, b| a.1.bed.top_m.total_cmp(&b.1.bed.top_m).then(a.0.cmp(&b.0)))?;
+    says_bed(asked, here.min_by(|a, b| a.1.bed.top_m.total_cmp(&b.1.bed.top_m).then(a.0.cmp(&b.0)))?.0, at)
+}
+
+/// Of the bed whose disc one points at. What lies elsewhere under the land nobody digs, and this view does not show it.
+pub(crate) fn says_left(asked: &Asked, at: Spot) -> Option<Said> {
+    let laid = what_is_left(asked);
+    let disc = mark_at(asked, &laid.layers, at)?;
+    if let Some(Thing::Bed(id)) = disc.of { says_bed(asked, id, disc.at) } else { None }
+}
+
+fn says_bed(asked: &Asked, id: BedId, at: Spot) -> Option<Said> {
+    let sight = asked.sight;
+    let b = sight.land.beds.get(id)?;
     let deep = sight.land.lode_top_m(id, at).unwrap_or(b.bed.top_m as f64);
     let line = sight.board.lodes.get(id);
     let found = line.and_then(|l| l.found).filter(|d| *d <= asked.day);

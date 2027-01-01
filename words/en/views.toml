@@ -29,7 +29,7 @@
 
 "view.made" = "Who makes it"
 "view.made.asks" = "Where is it made?"
-"tip.view.made" = "A disc for each town, as large as what it makes in a year. From close by, a square on each works and mine that makes it."
+"tip.view.made" = "A disc for each town, as large as what it makes in a year. From close by, a square on each works and mine that makes it: a square that covers as much as a disc stands for as much."
 "view.goes" = "Where it goes"
 "view.goes.asks" = "Who buys from whom?"
 "tip.view.goes" = "Lines along the ways the good really takes, as wide as what passes. They swell where loads join and thin out where some is left behind. A ring stands where it is used up."
@@ -220,6 +220,7 @@
 "view.way.rail" = "Railway"
 "view.way.water" = "River and sea"
 "view.way.pipe" = "Pipe, wire and air"
+"view.way.ferry" = "Ferry"
 
 # ---------------------------------------------------------------- water and sky
 
@@ -330,6 +331,7 @@
 "view.kind.mines" = "Mines"
 "view.kind.used_up" = "Used up"
 "view.kind.sends" = "Sends its own"
+"view.kind.open_ground" = "Over open ground, where no road leads"
 "view.kind.moved" = "Moved to another town"
 "view.kind.from_sea" = "Came by sea"
 "view.kind.first_hand" = "Found it by themselves"
@@ -427,10 +429,12 @@
 "view.says.market" = "Sells in {0}, {1} away"
 "view.says.owner" = "{0}, {1} of the ground"
 "view.says.owner_near" = "{0}, {1} of the ground, near {2}"
+"view.says.maker" = "{0}: made {1}"
 "view.says.works" = "{0}: {1} workers, {2} in use"
 "view.says.lending" = "{0}: {1} saved, {2} lent, a venture loan costs {3}"
 "view.says.lending_safe" = "{0}: {1} saved, {2} lent, nobody makes venture loans"
 "view.says.way" = "{0}, {3}: {1} a year, {2} full"
+"view.says.ferry" = "Ferry ({0}, {3}): {1} a year, {2} full"
 "view.says.water_way" = "{0}: {1} a year, {2} full"
 "view.says.hours" = "{0} from {1}"
 "view.says.river" = "{0} of water, {1} wide, {2} deep"
@@ -441,6 +445,7 @@
 "view.says.ore_dug" = "{0}, {1} down: {2} left, {3} at this pace"
 "view.says.ore_hidden" = "{0}, {1} down, not found by anybody"
 "view.says.public" = "{0}, built in {1}"
+"view.says.public_before" = "{0}, built before {1}"
 "view.says.public_town" = "{0}: {1} public buildings"
 
 # ---------------------------------------------------------------- graphs

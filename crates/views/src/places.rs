@@ -5,6 +5,7 @@ use crate::{Asked, Chosen, Needs};
 use base::geo::Bounds;
 use base::*;
 use record::{At, Figure, Over, WHOLE};
+use scene::{Disc, Layer};
 
 /// The figure a view shows at a place. What is kept of tracts, works, groups and banks is
 /// also kept for their town, and everything for the region. Anywhere else there is none: a
@@ -52,6 +53,12 @@ pub(crate) fn figure(c: &Chosen, place: At) -> Option<Figure> {
 /// How many points from a line or a mark the pointer may rest and still mean it.
 const NEAR_POINTS: f64 = 9.0;
 
+/// The disc or square that one points at, anywhere on it, and of several the smallest, which lies on the others: the same that a click there means.
+pub(crate) fn mark_at<'l>(asked: &Asked, layers: &'l [Layer], at: Spot) -> Option<&'l Disc> {
+    let discs = layers.iter().filter_map(|l| if let Layer::Discs { discs } = l { Some(discs) } else { None }).flatten();
+    discs.filter(|d| d.at.far(at) <= (d.across as f64 / 2.0).max(NEAR_POINTS) * asked.metres_a_point).min_by(|a, b| a.across.total_cmp(&b.across))
+}
+
 pub(crate) fn under(asked: &Asked, at: Spot) -> Option<(Figure, f32)> {
     let view = asked.view();
     let (_, measure) = measure_of(view)?;
@@ -74,8 +81,10 @@ pub(crate) fn under(asked: &Asked, at: Spot) -> Option<(Figure, f32)> {
     value.filter(|v| !v.is_nan()).map(|v| (figure, v))
 }
 
-pub(crate) fn says(asked: &Asked, at: Spot) -> Option<Said> {
-    if let Some(says) = asked.view().hooks.says { return says(asked, at); }
+pub(crate) fn says(asked: &Asked, at: Spot) -> Option<Said> { asked.view().hooks.says.unwrap_or(says_number)(asked, at) }
+
+/// The number that the view has there, and of what it is.
+pub(crate) fn says_number(asked: &Asked, at: Spot) -> Option<Said> {
     let shown = shown(asked, asked.view())?;
     let changed = shown.change.is_some();
     let numbers = shown.numbers();

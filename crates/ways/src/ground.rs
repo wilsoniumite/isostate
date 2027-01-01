@@ -166,6 +166,33 @@ impl Ground {
         Some((s, far * WINDS.value))
     }
 
+    /// The spots that one comes by on the best walk from one of them to another.
+    pub fn walk(&self, from: u32, to: u32) -> Option<Vec<u32>> {
+        let near = self.nearby();
+        let mut been: BTreeMap<u32, (u64, u32)> = BTreeMap::from([(from, (0, from))]);
+        let mut queue: Queue<u32> = Queue::new();
+        queue.put(0, from);
+        while let Some((cost, at)) = queue.take() {
+            if been.get(&at).is_none_or(|b| b.0 != cost) { continue; }
+            if at == to { break; }
+            for s in near.from(at) {
+                let next = cost + ((s.along as f64 + OPEN_CLIMB.value * (s.up + s.down) as f64 / 2.0) * 100.0) as u64;
+                if been.get(&s.to).is_none_or(|b| next < b.0) {
+                    been.insert(s.to, (next, at));
+                    queue.put(next, s.to);
+                }
+            }
+        }
+        let mut out = vec![to];
+        let mut at = to;
+        while at != from {
+            at = been.get(&at)?.1;
+            out.push(at);
+        }
+        out.reverse();
+        Some(out)
+    }
+
     /// Which part of each month water is open here.
     pub fn open_at(&self, at: Spot) -> [u8; 12] {
         self.spot_near(at).map_or([255; 12], |s| self.open[s.0 as usize])

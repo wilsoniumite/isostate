@@ -3,7 +3,8 @@
 
 use crate::colour::{self, Inks, Shades};
 use crate::folk::{Arc, arcs};
-use crate::goods::{on_ways, sent, strands};
+use crate::goods::{on_ways, over_open_ground, sent, strands};
+use crate::journeys::{Leg, legs};
 use crate::lay::{Laid, THINNEST, ground_layer, nearness, top_of, wide};
 use crate::numbers::shown;
 use crate::places::link_at;
@@ -18,6 +19,7 @@ use scene::{Colour, FlowLine, Layer};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::{self, Mutex};
+use ways::PieceWhat;
 
 // ---------------------------------------------------------------- kinds of way
 
@@ -60,6 +62,35 @@ fn streams(asked: &Asked, loads: &[Load], ink: &dyn Fn(LinkId) -> Colour) -> Vec
         .collect()
 }
 
+/// A ferry is a piece of a road, and by its look on a map one would drive over the sea there.
+const FERRY: u32 = 0x86c5dd;
+
+/// The ferries on these links laid over their lines, those that are long enough to be seen, and their word in the key.
+fn ferries(asked: &Asked, loads: &[Load], solid: f32, key: &mut crate::KeyCard) -> Vec<FlowLine> {
+    let mut lines = Vec::new();
+    for l in loads {
+        let link = &asked.sight.ways.links[l.link];
+        for p in link.pieces.iter().filter(|p| p.what == PieceWhat::Ferry && (p.to_m - p.from_m) as f64 > l.wide as f64 * asked.metres_a_point) {
+            lines.push(FlowLine { line: part(&link.line, p.from_m as f64, p.to_m as f64), wide: [l.wide; 2], colour: colour::hex(FERRY, solid), moving: false, arc: false, of: Some(Thing::Link(l.link)) });
+        }
+    }
+    let named = (Said::new("view.way.ferry"), colour::hex(FERRY, 1.0));
+    if !lines.is_empty() && !key.kinds.contains(&named) { key.kinds.push(named); }
+    lines
+}
+
+/// So much of a line, from so many metres along it to so many.
+fn part(line: &Line, from_m: f64, to_m: f64) -> Vec<Spot> {
+    let mut out: Vec<Spot> = line.at(from_m).map(|a| a.0).into_iter().collect();
+    let mut along = 0.0;
+    for w in line.0.windows(2) {
+        along += w[0].far(w[1]);
+        if along > from_m && along < to_m { out.push(w[1]); }
+    }
+    out.extend(line.at(to_m).map(|a| a.0));
+    out
+}
+
 /// Every way as wide as its load, all goods or one, on a kind of way or on all.
 pub(crate) fn traffic(asked: &Asked) -> Laid {
     let sight = asked.sight;
@@ -79,14 +110,16 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
             for (i, both) in on.by_link.iter_mut().enumerate() {
                 if sight.ways.links[LinkId::new(i)].kind != only { *both = [0.0; 2]; }
             }
+            on.open.clear();
         }
-        let top = top_of(on.by_link.iter().flatten().copied(), 12);
+        let top = top_of(on.loads(), 12);
         let (lines, share) = strands(asked, &on, top);
         if lines.is_empty() { return Laid::nothing(asked); }
         key.unit = if pounds { Unit::PoundsAYear } else { Unit::TonnesAYear };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
         key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+        if !on.open.is_empty() { key.kinds.push((Said::new("view.kind.open_ground"), over_open_ground(1.0))); }
         return Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() };
     }
     // All goods: what the record has for the day.
@@ -97,7 +130,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
     let top = top_of(rows.iter().map(|r| r.1), 12);
     let all_km: f64 = rows.iter().map(|r| r.1 as f64 * r.2).sum();
     let mut drawn_km = 0.0;
-    let mut lines = Vec::new();
+    let (mut lines, mut over_water) = (Vec::new(), Vec::new());
     // Kind by kind, so that a stream of carts does not run on along the rails.
     for kind in 0..KINDS.len() {
         let loads: Vec<Load> = rows
@@ -109,7 +142,9 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         drawn_km += rows.iter().filter(|r| r.3 == kind && wide(r.1, top, closer) >= THINNEST).map(|r| r.1 as f64 * r.2).sum::<f64>();
         lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.92)));
         key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+        over_water.extend(ferries(asked, &loads, 0.95, &mut key));
     }
+    lines.extend(over_water);
     if lines.is_empty() { return Laid::nothing(asked); }
     // Marks move along the ways where the most passes, and say that this is not a map of
     // roads but of what goes on them.
@@ -160,7 +195,7 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
     let width = |kind: usize| closer * [1.1, 2.4, 2.4, 1.4, 1.4][kind.min(4)];
     let mut key = key::bare(asked);
     let load = |r: &(LinkId, usize, f32)| Load { link: r.0, forth: true, much: width(r.1), wide: width(r.1), aside_m: 0.0 };
-    let mut lines = Vec::new();
+    let (mut lines, mut over_water) = (Vec::new(), Vec::new());
     if asked.chosen.way_kind.is_some() {
         let Some((lo, hi)) = ends::of_values(rows.iter().map(|r| r.2), false, 0.0) else { return Laid::nothing(asked) };
         let ends = (lo.min(hi - 1.0), hi);
@@ -178,7 +213,9 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
             if loads.is_empty() { continue; }
             lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.95)));
             key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+            over_water.extend(ferries(asked, &loads, 1.0, &mut key));
         }
+        lines.extend(over_water);
         key.unit = Unit::Kilometres;
     }
     Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
@@ -187,23 +224,22 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
 /// What lies in the streets of the towns: one line beside the other in each of them.
 pub(crate) fn in_the_streets(asked: &Asked) -> Laid {
     let sight = asked.sight;
-    // Flame, spark, voice, water, what comes after it, and warmth.
-    const INKS: [u32; 7] = [0xd9772b, 0xe2b714, 0x8a5aa5, 0x3f77b5, 0x7a5a3c, 0x2b2724, 0xb03a48];
+    // Flame, spark, voice, water, what comes after it, and warmth. What nobody has given an ink is black.
+    let ink = |build: BuildId| {
+        let name = sight.facts.builds.get(build).map_or("", |b| b.name.as_str());
+        colour::hex(match name {
+            "gas_main_metre" => 0xd9772b,
+            "street_wire_metre" => 0xe2b714,
+            "telephone_line_metre" => 0x8a5aa5,
+            "water_main_metre" => 0x3f77b5,
+            "sewer_metre" => 0x7a5a3c,
+            "heat_main_metre" => 0xb03a48,
+            _ => 0x2b2724,
+        }, 0.95)
+    };
     let mut builds: Vec<BuildId> = sight.board.nets.iter().map(|n| n.build).collect();
     builds.sort_unstable();
     builds.dedup();
-    let ink = |build: BuildId| {
-        let good = sight.facts.goods.iter().find(|(_, g)| g.laid_as == Some(build)).map(|g| g.1);
-        let of = match good.map(|g| g.travels) {
-            Some(facts::Travels::Pipe) => 0,
-            Some(facts::Travels::Wire) => 1,
-            Some(facts::Travels::Never) => 6,
-            Some(_) => 2,
-            // What nobody buys by the home, the council has laid: first what comes, then what goes.
-            None => 3 + builds.iter().filter(|b| !sight.facts.goods.iter().any(|(_, g)| g.laid_as == Some(**b))).position(|b| *b == build).unwrap_or(0).min(2),
-        };
-        colour::hex(INKS[of], 0.95)
-    };
     let closer = nearness(asked).sqrt();
     let mut key = key::bare(asked);
     let mut lines = Vec::new();
@@ -234,7 +270,9 @@ pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
     let kind = asked.sight.ways.kind_on(id, asked.day).unwrap_or(l.kind);
     let full = asked.sight.ways.full(id, &asked.sight.facts);
     let natural = asked.sight.ways.is_natural(id);
-    let said = Said::new(if natural { "view.says.water_way" } else { "view.says.way" })
+    let along = l.line.nearest(at).map_or(0.0, |n| n.1 as f32);
+    let ferry = l.pieces.iter().any(|p| p.what == PieceWhat::Ferry && (p.from_m..=p.to_m).contains(&along));
+    let said = Said::new(if natural { "view.says.water_way" } else if ferry { "view.says.ferry" } else { "view.says.way" })
         .with(Arg::WayKind(kind))
         .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * rate::YEAR, Unit::Tonnes))
         .with(Arg::Number(full, Unit::Share));
@@ -310,6 +348,9 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
         }
     };
     if let Some(line) = sight.board.towns.get(town) { set_down(line.middle, 0.0, &mut best); }
+    let open = sight.board.rates.open.hours_km as f32;
+    let open = if open > 0.0 { open } else { ON_FOOT_H_KM };
+    let from = sight.board.towns.get(town).map(|l| l.node);
     if let Some(routes) = sight.board.routes.get(town) {
         for (there, route) in routes.people.iter() {
             let (Some(route), Some(line)) = (route, sight.board.towns.get(there)) else { continue };
@@ -317,13 +358,28 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
             set_down(line.middle, route.hours, &mut best);
             // The hours of a journey are shared out over its kilometres by how fast each kind
             // of way is, and made to add up to what the whole takes.
-            let pace = |l: &ways::Link| sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.to_go_m() / 1000.0) as f32;
-            let links: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(id, forth)| sight.ways.links.get(*id).map(|l| (l, *forth))).collect();
-            let all: f32 = links.iter().map(|(l, _)| pace(l)).sum();
+            let legs: Vec<(Leg, f32)> = from
+                .map(|from| legs(&sight.ways, route, from, line.node))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|leg| {
+                    (leg, match leg {
+                        Leg::Link(id, _) => {
+                            let l = &sight.ways.links[id];
+                            sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.to_go_m() / 1000.0) as f32
+                        }
+                        Leg::Open(a, b) => open * (sight.ways.over_open(a, b).length_m() / 1000.0) as f32,
+                    })
+                })
+                .collect();
+            let all: f32 = legs.iter().map(|l| l.1).sum();
             if all <= 0.0 { continue; }
             let mut hour = 0.0;
-            for (l, forth) in links {
-                let takes = pace(l) / all * route.hours;
+            for (leg, pace) in legs {
+                let takes = pace / all * route.hours;
+                // Over open ground one spreads out from wherever one is, which is reckoned below.
+                let Leg::Link(id, forth) = leg else { hour += takes; continue };
+                let l = &sight.ways.links[id];
                 // One can step down anywhere from a coach or a barge, not from a train.
                 if matches!(medium(asked, l.kind), Medium::Road | Medium::Canal | Medium::River) {
                     let stops = (l.length_m / 1500.0).ceil().max(1.0) as usize;
@@ -337,8 +393,6 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
             }
         }
     }
-    let open = sight.board.rates.open.hours_km as f32;
-    let open = if open > 0.0 { open } else { ON_FOOT_H_KM };
     while let Some(Reverse((t, id))) = queue.pop() {
         let here = best[id.index()];
         if t > ticks(here) { continue; }

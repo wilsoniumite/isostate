@@ -16,6 +16,7 @@ use base::*;
 use board::{Call, Happening, Look, Market, Thing, Tray, What};
 use land::{GroundAct, Land};
 use rayon::prelude::*;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// So many of the largest towns are kept in order, for the news.
@@ -77,11 +78,24 @@ impl Towns {
 
     /// Says of each piece of land which village or town is next to it, if one is as near as villages lie to one another: of all land at the beginning (`of` none), and after
     /// that of the land next to a village that begins, or of what belonged to one that is given up. Of land that sells somewhere only those are asked that sell there too: its people have gone there with their
-    /// neighbours for as long as anybody remembers.
+    /// neighbours for as long as anybody remembers. Ground with streets of a town on it is the town's ([`Towns::takes_in`]), however near a village lies to it: a city reaches further out than
+    /// villages lie from one another, and those that began at its edge took half of it along to a market forty kilometres off.
     pub(crate) fn find_places(&mut self, look: &Look, of: Option<VillageId>) {
         let (land, near_km) = (look.land, look.given(&VILLAGES_APART_KM));
         let sells = |v: &Village| v.market.or_else(|| self.sells.get(v.tract).copied().flatten());
-        let there: Vec<(VillageId, Spot, Option<TownId>)> = self.villages.iter().filter(|(_, v)| v.gone.is_none()).map(|(id, v)| (id, v.at, sells(v))).collect();
+        // The ground under the streets of each town: for one village that of the towns round it will do.
+        let mut built: BTreeMap<TractId, VillageId> = BTreeMap::new();
+        let round = of.map(|v| self.villages[v].at);
+        for (id, a) in self.streets.iter() {
+            let (Some(a), Some(s)) = (a.as_ref().filter(|a| a.village.is_none()), land.streets.get(id).filter(|s| s.gone.is_none())) else { continue };
+            if round.is_some_and(|at| s.line.0.first().is_none_or(|p| p.far(at) > 4.0 * near_km * 1000.0)) { continue; }
+            let town = &self.towns[a.town];
+            let Some(tract) = s.line.at(s.line.length_m() / 2.0).and_then(|m| land.tract_at(m.0)).filter(|_| town.stands()) else { continue };
+            built.entry(tract).or_insert(town.village);
+        }
+        // What lies next to a village that the town has taken in lies next to the town.
+        let whose = |id: VillageId, v: &Village| if v.market.is_some() { id } else { built.get(&v.tract).copied().unwrap_or(id) };
+        let there: Vec<(VillageId, Spot, Option<TownId>)> = self.villages.iter().filter(|(_, v)| v.gone.is_none()).map(|(id, v)| (whose(id, v), v.at, sells(v))).collect();
         let around = markets::Around::new(there.iter().map(|v| v.1.km()).collect(), near_km);
         let begins = of.filter(|v| self.villages[*v].gone.is_none());
         let rows: Vec<Option<VillageId>> = land.tracts.rows().par_iter().enumerate().with_min_len(1024).map(|(i, t)| {
@@ -91,6 +105,7 @@ impl Towns {
             if of.is_some() && begins.is_none() && was != of { return was; }
             if let Some(v) = begins && t.middle.far(self.villages[v].at) > near_km * 1000.0 { return was; }
             if t.is_water() || !t.into.is_empty() || there.is_empty() { return None; }
+            if let Some(town) = built.get(&id) { return Some(*town); }
             let now = self.sells.get(id).copied().flatten();
             let (x, y) = t.middle.km();
             let mut best: Option<(f64, usize)> = None;
@@ -98,6 +113,19 @@ impl Towns {
             best.map(|b| there[b.1].0)
         }).collect();
         self.belongs = Arc::new(Table::from_vec(rows));
+    }
+
+    /// A street of a town has come to lie here, and the ground is the town's from now on. If a village stands on it that is a quarter of the town, and its fields go along: a village sells as one
+    /// with all that belongs to it, and where its own ground is the town's it has no market to choose.
+    pub(crate) fn takes_in(&mut self, land: &Land, town: TownId, at: Spot) {
+        let town = self.towns[town].village;
+        let Some(tract) = land.tract_at(at).filter(|t| !land.tracts[*t].is_water()) else { return };
+        if self.belongs.get(tract).is_none_or(|v| *v == Some(town)) { return; }
+        let quarters: Vec<VillageId> = self.villages.iter().filter(|(_, v)| v.stands() && v.tract == tract).map(|x| x.0).collect();
+        let belongs = Arc::make_mut(&mut self.belongs);
+        belongs[tract] = Some(town);
+        if quarters.is_empty() { return; }
+        for (_, v) in belongs.iter_mut() { if v.is_some_and(|v| quarters.contains(&v)) { *v = Some(town); } }
     }
 
     /// Where a piece of land sells whose fields belong to a village: where that sells, or in the market that is held there.
@@ -166,6 +194,7 @@ impl Towns {
         self.streets[id] = Some(Along { town, village, saves: if village.is_some() { 0.0 } else { saves }, rooms: 0.0, let_out: 0.0, ask: Price::default(), asked: None, empty_since: None, clearing: None, no_way: None });
         put_in(&mut self.towns[town].streets, id);
         if let Some(v) = village { put_in(&mut self.villages[v].streets, id); }
+        else { self.takes_in(look.land, town, middle); }
         // Laid for one town and come to another: the land hears whose it is.
         if town != asked { tray.ground(Party::Council(town), NO_ANSWER, GroundAct::StreetTo { street: id, town }); }
         Some(town)

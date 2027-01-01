@@ -293,6 +293,11 @@ pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
     }
     if lines.near_border { beyond(scope, &lines, out); }
     out.join(&bench.shaped);
+    // No figure of a map view is about the bed of a lake or of the sea. Counted as land of which nothing is
+    // known it made every shore pale.
+    for t in &mut out.patch.ground.tract {
+        if scope.sight.land.tracts.get(TractId(*t)).is_some_and(|t| t.is_water()) { *t = NO_TRACT.0; }
+    }
     runs
 }
 
