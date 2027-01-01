@@ -203,9 +203,10 @@ impl Above {
                         all_ground(&mut run, patches, false);
                     }
                     let net = nets.figures[level as usize];
-                    let reach = (layers.halves[half as usize].soft_m as f64 / net.side()) as f32;
-                    // Too little to be seen: leave it sharp.
-                    if reach * (FIGURE_DOTS as f32) < 0.75 { continue; }
+                    let soft_m = layers.halves[half as usize].soft_m as f64;
+                    if soft_m <= 0.0 { continue; }
+                    // Over two dots at the least, or one would see the net itself, and bare dots along a shore.
+                    let reach = (soft_m.max(2.0 * net.dot) / net.side()) as f32;
                     let two = &f.groups[layer as usize];
                     for (k, step) in [[reach, 0.0], [0.0, reach]].into_iter().enumerate() {
                         let row = SmoothRow { step: [step[0], step[1], 0.0, 0.0] };
