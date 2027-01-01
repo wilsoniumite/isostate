@@ -77,10 +77,8 @@ pub(crate) struct Carrier {
     pub worn_on: Vec<f32>,
     /// Owed to the owners of ways.
     pub tolls: Vec<(LinkId, f32)>,
-    /// And to the carriers of other towns for what went with their trains and boats. Kilometres of people of other towns that went with its own, by kind of way, since
-    /// the last week's end.
+    /// And to the carriers of other towns for what went with their trains and boats.
     pub owes: Vec<(TownId, f32)>,
-    pub for_others: Vec<f32>,
     /// The round through the villages: pounds for a tonne, days that something waits before it is
     /// taken along, and tonnes a day, gliding over a month, and today's. It goes by cart, and no
     /// missing boat holds it up.
@@ -112,6 +110,8 @@ pub(crate) struct Work {
     pub loads: f32,
     /// Kilometres of people carried.
     pub people: f32,
+    /// Kilometres of people of other towns that go with its trains and coaches ([`Aside`]).
+    pub others: f32,
     /// Hands' hours of loads that wait to go there, and days until one handed in today leaves.
     pub waits_h: f32,
     pub wait_days: f32,
@@ -212,7 +212,6 @@ impl Carrier {
             worn_on: vec![1.0; kinds],
             tolls: Vec::new(),
             owes: Vec::new(),
-            for_others: vec![0.0; kinds],
             round: 0.0,
             round_waits: 0.0,
             rounds: [0.0; 2],
@@ -293,7 +292,7 @@ impl Carrier {
     /// Takes a part of the way for the carriers of another town, who pay at the end of the week.
     pub fn take_aside(&mut self, a: &Aside) {
         let k = a.kind.index();
-        if a.people { self.for_others[k] += a.km as f32; return; }
+        if a.people { self.today[k].others += a.km as f32; return; }
         self.work[k].hand_in(a.place as usize, a.hours as f32);
         self.today[k].km += a.km as f32;
         self.today[k].loads += a.loads as f32;
@@ -433,11 +432,12 @@ impl Carrier {
         for k in 0..self.work.len() {
             let t = std::mem::take(&mut self.today[k]);
             let (w, week) = (&mut self.work[k], &mut self.week[k]);
-            for (mean, new) in [(&mut w.km, t.km), (&mut w.loads, t.loads), (&mut w.people, t.people)] {
+            for (mean, new) in [(&mut w.km, t.km), (&mut w.loads, t.loads), (&mut w.people, t.people), (&mut w.others, t.others)] {
                 *mean += (new - *mean) / rate::MONTH as f32;
                 if new <= 0.0 && *mean < NOTHING { *mean = 0.0; }
             }
             week.km += t.km;
+            week.others += t.others;
             w.lost += (std::mem::take(&mut w.new_lost) - w.lost) / rate::MONTH as f32;
             if w.lost < NOTHING { w.lost = 0.0; }
             // Where ice has shut a part of its ways, only the rest says how much is carried now.
@@ -715,9 +715,10 @@ impl Carrier {
                     n.hours_of(t, w.loads as f64 * self.fares[k].hours_load as f64 * sound * grows);
                 }
             }
-            if w.people > 0.0 || w.yard[1] > 0.0 {
-                // Nobody rides without a coach, so before there is one he keeps neither men, horses nor oats for it, however many would like to go.
-                let km = w.people as f64 * self.week[k].sound as f64;
+            if w.people > 0.0 || w.yard[1] > 0.0 || w.others > 0.0 {
+                // Nobody rides without a coach, so before there is one he keeps neither men, horses nor oats for it, however many would like to go. Whoever comes from another
+                // town for an empty seat wants a driver and coal as well.
+                let km = w.people as f64 * self.week[k].sound as f64 + w.others as f64;
                 for (c, part) in self.goes(look, common, fleet, k, true) {
                     let goes = part * km / c.seats.max(1e-6);
                     n.runs(look, &common.manger, c, goes, goes);
@@ -1219,8 +1220,8 @@ impl Carrier {
         }
 
         // And what its trains did for the people of other towns, who have paid their own carriers.
-        for k in 0..self.for_others.len() {
-            let km = std::mem::take(&mut self.for_others[k]) as f64;
+        for k in 0..self.week.len() {
+            let km = std::mem::take(&mut self.week[k].others) as f64;
             if km <= 0.0 { continue; }
             let mut takes = Vec::new();
             for (t, part) in self.goes(look, common, fleet, k, true) {
