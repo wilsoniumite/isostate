@@ -114,7 +114,7 @@ pub(crate) fn promises(ctx: &Ctx, g: &mut Group, tray: &mut Tray) {
         let most = books.coin(other);
         if other != purse && most.is_some() {
             g.sums.last_coin += most;
-            tray.book(who, TAG_KIN, BookAct::Pay { from: other, to: purse, most, why: Why::Rent });
+            tray.book(who, TAG_KIN, BookAct::Pay { from: other, to: purse, most, why: Why::Moved });
         }
     }
 }

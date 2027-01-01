@@ -324,24 +324,53 @@ impl People {
 }
 
 /// Tonnes of raw coal that would smoke as much as what somebody has bought to burn, as far as he burns
-/// it in the town itself. Merchants carry it on, and what a village burns blows over its fields.
+/// it in the town itself. Merchants carry it on, and what a village burns blows over its fields. Of what a family has bought for its bench not all is burnt: that is told where its
+/// basket is parted ([`hear_in`]).
 fn smoke_of(look: &Look, t: &board::TradeDone) -> f64 {
     let Ware::Good(good) = look.facts.wares[t.ware] else { return 0.0 };
-    let g = &look.facts.goods[good];
-    let Some(burns) = g.burns.filter(|b| b.smoke > 0.0) else { return 0.0 };
-    if !matches!(t.buyer, Party::Group(_) | Party::Works(_) | Party::Council(_)) { return 0.0; }
+    let each = smokes(look.facts, good);
+    if each <= 0.0 || !matches!(t.buyer, Party::Group(_) | Party::Works(_) | Party::Council(_)) { return 0.0; }
+    let burns = if let Party::Works(w) = t.buyer { look.board.works.get(w).map_or(1.0, |w| 1.0 - worked_up(look.facts, good, w)) } else { 1.0 };
+    t.amount.to_f64() * each * burns * (1.0 - look.board.out_there(t.buyer, look.land))
+}
+
+/// The same for a measure of a good that is burnt.
+fn smokes(all: &facts::Catalogue, good: GoodId) -> f64 {
     // Raw coal has 27 gigajoules a tonne and is what a fuel's smoke is measured by
     // (facts/goods/fuel.toml).
     const COAL_MJ: f64 = 27_000.0;
-    t.amount.to_f64() * burns.mj / COAL_MJ * burns.smoke * (1.0 - look.board.out_there(t.buyer, look.land))
+    all.goods[good].burns.map_or(0.0, |b| b.mj / COAL_MJ * b.smoke)
+}
+
+/// Measures of a good in a run of a recipe that go into what is made of it: timber at the saw, and black coal that is sold on as coal and burnt by whoever buys that. All else is burnt:
+/// under a pan, in an engine, where a recipe asks for heat and for no fuel since the fire is in what it takes (coke among the ore), and where nothing that weighs anything comes of it
+/// (current, or a ride).
+pub(crate) fn goes_in(all: &facts::Catalogue, r: &facts::Recipe, good: GoodId) -> f64 {
+    if r.heat_c > 0.0 && r.heat_mj <= 0.0 || r.makes.iter().all(|m| all.goods[m.0].weight_t <= 0.0) { return 0.0; }
+    r.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum()
+}
+
+/// Of all that a works takes of a good, by what it has made of late, the part that goes into what it makes. Whatever could burn under it is taken to do so: which fuel its grate was built
+/// for the board does not say.
+fn worked_up(all: &facts::Catalogue, good: GoodId, works: &board::WorksLine) -> f64 {
+    let (mut into, mut takes) = (0.0, 0.0);
+    for m in &works.makes {
+        let r = &all.recipes[m.recipe];
+        // One that has made nothing yet buys for what it means to make.
+        let runs = (m.a_month.0 as f64 / r.makes[0].1).max(1e-9);
+        let fire = if r.fuels.contains(&good) { r.heat_mj / all.goods[good].burns.map_or(f64::INFINITY, |b| b.mj) } else { 0.0 };
+        into += goes_in(all, r, good) * runs;
+        takes += (r.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum::<f64>() + fire) * runs;
+    }
+    if takes > 0.0 { into / takes } else { 0.0 }
 }
 
 /// What one town hears of today's trades. `trades` are places in `done.trades`, `ran` the
 /// answers to runs at the bench, `found` the tonnes that came out of the ground.
 #[allow(clippy::too_many_arguments)]
-fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
+fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], away: &[(GroupId, group::Held)], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
-    let Town { id, groups, trades: work, shelf, told, .. } = town;
+    let Town { id, groups, trades: work, shelf, told, burnt, .. } = town;
     // Their numbers side by side: whoever is looked for among the groups themselves is looked for in a kilobyte and more of each.
     let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
     let place = |id: GroupId| ids.binary_search(&id).ok();
@@ -367,7 +396,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, tonnes) in found {
         let Some(n) = place(*who) else { continue };
-        let Some(store) = groups[n].store else { continue };
+        let (Some(store), purse) = (groups[n].store, groups[n].purse) else { continue };
         let Some(step) = making::step_of(&mut groups[n].sums.benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
         step.pending = tonnes / step.tonnes.max(1e-12);
@@ -377,6 +406,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug, rest: books::Rest::Usual });
         making::wears(*who, store, step, step.pending, &mut tray);
         making::burns(*who, store, step, step.pending, &mut tray);
+        making::pays_dues(look, *who, purse, *id, step, &mut tray);
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
@@ -442,14 +472,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         // agreed or what the trade pays.
                         let hours = t.amount.to_f64();
                         let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { work[trade.index()].hour };
-                        // A place for one in a hundred is no comfort to the other ninety-nine.
-                        let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
-                        g.holds.jobs.push(group::Held { deal, trade, hours: hours as f32, wage: wage as f32 });
-                        g.habits.idle_weeks *= 1.0 - part;
+                        is_hired(g, group::Held { deal, trade, hours: hours as f32, wage: wage as f32 }, look.day);
                         // Counted afresh once a week (`working::town_trades`), and on the first evening for the first time.
                         work[trade.index()].hired += hours;
-                        // So that nobody counts on those hours for their own ground tonight.
-                        g.days.touched = look.day;
                     }
                 }
                 Ware::Good(good) => {
@@ -473,6 +498,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
             }
         }
     }
+    for (who, job) in away { if let Some(n) = place(*who) { is_hired(&mut groups[n], *job, look.day); } }
     // What spoils is eaten at once, but for what somebody needs at the bench: whoever cooks for strangers does not
     // eat their meat on the way home from the market. What came from several sellers, some of it for the
     // table and some for the bench, lies in one basket and is parted once.
@@ -485,6 +511,12 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         // Whoever has no use for it keeps nothing of it, unless a rounding makes it look as if less than nothing had been there.
         let kept = g.sums.benches.iter().filter(|b| b.goods.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
         let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
+        // And what they work up of the bench's is not burnt.
+        let smoke = smokes(look.facts, good);
+        if smoke > 0.0 {
+            let (into, takes) = g.sums.benches.iter().map(|b| (b.sells_on(look.facts, good), b.runs_a_week())).fold((0.0, 0.0), |sum, ([into, takes], runs)| (sum.0 + into * runs, sum.1 + takes * runs));
+            if takes > 0.0 { *burnt -= kept * smoke * into / takes * (1.0 - look.board.out_there(g.party(), look.land)); }
+        }
         if bought > 0.0 { g.sums.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
         let Some(h) = fresh else { continue };
         let eaten = Amount::from_f64(bought - kept);
@@ -494,6 +526,17 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         }
     }
     tray
+}
+
+/// Some of a group have a place from tomorrow, here or in another town.
+fn is_hired(g: &mut Group, job: group::Held, today: Day) {
+    let hours = job.hours as f64;
+    // A place for one in a hundred is no comfort to the other ninety-nine.
+    let part = (hours / g.idle().max(hours).max(1e-9)) as f32;
+    g.holds.jobs.push(job);
+    g.habits.idle_weeks *= 1.0 - part;
+    // So that nobody counts on those hours for their own ground tonight.
+    g.days.touched = today;
 }
 
 /// Something that would be spoiled by the end of the week is eaten or enjoyed at once.
@@ -603,14 +646,25 @@ impl Part for People {
         let kit = self.kit(look);
         let ages = Ages::new(look.givens);
 
-        // What came of today, sorted by town: a market serves only purses of its own.
+        // What came of today, sorted by the town in which it was agreed. Most who buy and sell there live there. Whoever has gone to another town for work is told at home that he has
+        // found some (`season`), or the same hours would stand in the market at home until his own day.
         let mut trades: Vec<Vec<u32>> = vec![Vec::new(); self.towns.len()];
+        let mut away: Vec<Vec<(GroupId, group::Held)>> = vec![Vec::new(); self.towns.len()];
         for (n, t) in done.trades.iter().enumerate() {
             if let Some(town) = self.towns.get_mut(t.town.index()) { town.burnt += smoke_of(look, t); }
             if (matches!(t.buyer, Party::Group(_)) || matches!(t.seller, Party::Group(_)))
                 && let Some(list) = trades.get_mut(t.town.index())
             {
                 list.push(n as u32);
+            }
+            if let (Ware::Hours(trade), Party::Group(g), Some(deal)) = (look.facts.wares[t.ware], t.seller, t.deal)
+                && let g = self.now(g)
+                && let Some(p) = self.places.get(g).filter(|p| p.town != t.town)
+            {
+                let hours = t.amount.to_f64();
+                let pays = self.faces.get(t.town.index()).and_then(|f| f.hour.get(trade.index())).copied().unwrap_or(0.0);
+                let wage = if t.coin.is_some() && hours > 0.0 { t.coin.to_f64() / hours } else { pays };
+                away[p.town.index()].push((g, group::Held { deal, trade, hours: hours as f32, wage: wage as f32 }));
             }
         }
         let mut flows: Vec<Vec<(GroupId, Flow)>> = Vec::new();
@@ -649,7 +703,7 @@ impl Part for People {
             .towns
             .par_iter_mut()
             .enumerate()
-            .map(|(n, town)| hear_in(look, &kit, done, town, &trades[n], &flows[n], &ran[n], &found[n]))
+            .map(|(n, town)| hear_in(look, &kit, done, town, &trades[n], &away[n], &flows[n], &ran[n], &found[n]))
             .collect();
         for t in trays {
             tray.join(t);

@@ -41,6 +41,20 @@ pub(crate) enum PassWhy {
     Inherits,
 }
 
+impl PassWhy {
+    /// Somebody young leaves his parents' table, for work or for a university, and begins a life of his own.
+    fn leaves_home(self) -> bool { matches!(self, PassWhy::LeftHome | PassWhy::Studies) }
+}
+
+/// So many more of a town in a list, or fewer.
+fn more(list: &mut Vec<(TownId, f64)>, town: TownId, n: f64) {
+    match list.iter_mut().find(|(t, _)| *t == town) {
+        Some(x) => x.1 = (x.1 + n).max(0.0),
+        None if n > 0.0 => list.push((town, n)),
+        None => {}
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Pass {
     pub from: GroupId,
@@ -231,7 +245,7 @@ impl Like {
             slots: _, able: _, own: _, roofs: _, benches: _, rooms: _, lasting: _, leased: _, mouths: _, spared: _, helped: _, heals: _, smokes: _, school_need: _, school_had: _, places: _,
             last_coin: _, week: _, income: _, rent: _, taken: _, carried_t: _, freight: _, spends: _, lays_by: _,
         } = sums;
-        let home = why == PassWhy::LeftHome;
+        let home = why.leaves_home();
         let mut like = Like {
             heads,
             since: *since,
@@ -307,7 +321,7 @@ impl People {
     /// What people are like who are the first of their kind in a town. Whoever has only left home begins a life of his own, with a
     /// temper of his own: what others have made of their coin he hears like anybody (`Board::hopes`). All others are who they were.
     fn like_whom(&self, p: &Pass, id: GroupId) -> Option<Temper> {
-        self.group(id).filter(|g| g.heads() == 0 && p.why != PassWhy::LeftHome)?;
+        self.group(id).filter(|g| g.heads() == 0 && !p.why.leaves_home())?;
         self.group(p.from).map(|g| g.temper)
     }
 
@@ -462,20 +476,19 @@ impl People {
         if matches!(p.why, PassWhy::MovedAway | PassWhy::WentHome | PassWhy::ByRoad | PassWhy::LeftHome | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
             let n = p.heads() as f64;
             let into = p.to.town;
-            let more = |list: &mut Vec<(TownId, f64)>, town: TownId, n: f64| match list.iter_mut().find(|(t, _)| *t == town) {
-                Some(x) => x.1 = (x.1 + n).max(0.0),
-                None if n > 0.0 => list.push((town, n)),
-                None => {}
-            };
+            // Whoever goes home is at home again. Everybody else has kin in two places now. Whoever has studied comes from another town than that of his university
+            // ([`People::leaves_university`]).
+            match p.why {
+                PassWhy::WentHome => self.lives_away(into, home, -n),
+                PassWhy::Graduates => {}
+                _ => self.lives_away(home, into, n),
+            }
             let from = &mut self.towns[home.index()];
             from.counted.add(Turn::Left, n);
             more(&mut from.went_to, into, n);
-            // Whoever goes home is at home again. Everybody else has kin in two places now.
-            if p.why == PassWhy::WentHome { more(&mut from.roots, into, -n) } else { more(&mut from.kin, into, n) }
             let fevers = from.fevers.clone();
             let country = self.group(p.from).map_or(0.0, |g| 1.0 - g.means.inside as f64);
             let to_town = &mut self.towns[into.index()];
-            if p.why == PassWhy::WentHome { more(&mut to_town.kin, home, -n) } else { more(&mut to_town.roots, home, n) }
             to_town.counted.add(Turn::Came, n);
             if p.why == PassWhy::WentHome { to_town.counted.add(Turn::Back, n); }
             if p.why == PassWhy::ByRoad { to_town.counted.add(Turn::ByRoad, n); }
@@ -502,13 +515,17 @@ impl People {
             }
         }
         if to != p.from && (p.why == PassWhy::District || p.coin.is_some() || !p.goods.is_empty() || !p.deals.is_empty() || !p.houses.is_empty() || !p.homes.is_empty()) {
-            let why = match p.why {
-                PassWhy::Inherits | PassWhy::LeftHome | PassWhy::Studies => Why::Inherited,
-                _ => Why::Moved,
-            };
+            let why = if p.why == PassWhy::Inherits || p.why.leaves_home() { Why::Inherited } else { Why::Moved };
             self.wills.push(Will { from: p.from, to, coin: p.coin, goods: p.goods, deals: p.deals, houses: p.houses, homes: p.homes, with_their_land: p.why == PassWhy::District, why });
         }
         Some(to)
+    }
+
+    /// So many more who come from one town live in another, or fewer: the one has kin there, and the other has people from there.
+    pub(crate) fn lives_away(&mut self, from: TownId, at: TownId, n: f64) {
+        if from == at { return; }
+        more(&mut self.towns[from.index()].kin, at, n);
+        more(&mut self.towns[at.index()].roots, from, n);
     }
 
     /// With coin goes what was lived through with it, pound for pound: whoever leaves with a tenth of what a
@@ -526,6 +543,9 @@ impl People {
         let wills = std::mem::take(&mut self.wills);
         // Hours that are left of each place of which some go to another town this evening.
         let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
+        // And the part of each share, loan and field that is still there. Two wills of one morning may name the same one: some of a family have died, and others of it begin
+        // to live on what they own, or their land sells elsewhere. The books say of it what they said last night until all have acted.
+        let mut there: BTreeMap<DealId, f64> = BTreeMap::new();
         // Who has come along with his land as whom: a house keeps those who serve in it.
         let came: Vec<(GroupId, GroupId)> = wills.iter().filter(|w| w.with_their_land).map(|w| (self.now(w.from), self.now(w.to))).collect();
         for mut w in wills {
@@ -541,6 +561,9 @@ impl People {
             };
             if w.coin.is_some() {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
+                // It lies there tonight. Whoever has nothing in his purse and has not sat down over it here yet does not do so this morning, or he would take himself for a beggar for
+                // a month. Whoever has some does not wait: to the young of a large town somebody brings his portion every day.
+                if look.books.can_pay(to).is_none() && let Some(g) = self.group_mut(w.to).filter(|g| g.days.reckoned < g.days.since) { g.coming.coin_comes = Some(look.day); }
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
             if w.with_their_land && let Some(g) = self.group(w.to) {
@@ -561,17 +584,27 @@ impl People {
                 if deal.ended.is_some() || deal.to != Party::Group(w.from) {
                     continue;
                 }
+                let rest = there.entry(id).or_insert(1.0);
+                let goes = *rest * part as f64;
+                *rest -= goes;
+                if goes <= 0.0 { continue; }
+                let stays = *rest > 0.0;
                 // A share is written anew in the name of the heir. A loan is not: it would be called in.
                 if matches!(deal.terms, Terms::Loan { .. }) {
                     tray.book(Party::Group(w.from), TAG_PASS, BookAct::Bequeath { deal: id, to: Party::Group(w.to), purse: to });
                     continue;
                 }
                 let mut new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
-                match &mut new.terms {
-                    Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if part < 1.0 => {
-                        (*m2, *a_month) = ((*m2 as f64 * part as f64) as i64, ByMonth::of(a_month.0.share(part as f64)));
-                        if *m2 <= 0 { continue; }
+                if let Terms::Lease { what: Leased::Farm { m2, .. }, a_month } = &mut new.terms && goes < 1.0 {
+                    (*m2, *a_month) = ((*m2 as f64 * goes) as i64, ByMonth::of(a_month.0.share(goes)));
+                    if *m2 <= 0 { continue; }
+                }
+                match &new.terms {
+                    // What goes of it is paid for from the day on which all of it was last paid for: on its next day the old lease asks less for the whole quarter. One that ends is
+                    // paid up to today.
+                    Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if stays => {
                         tray.book(Party::Group(w.from), TAG_PASS, BookAct::Fields { deal: id, m2: -*m2, a_month: -*a_month, until: None });
+                        new.since = deal.since;
                     }
                     _ => tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id }),
                 }
@@ -713,9 +746,21 @@ impl People {
             for list in [&mut t.kin, &mut t.roots] {
                 let Some(at) = list.iter().position(|k| k.0 == town) else { continue };
                 let (_, n) = list.remove(at);
-                if t.id == next { continue; }
-                match list.iter_mut().find(|k| k.0 == next) { Some(k) => k.1 += n, None => list.push((next, n)) }
+                if t.id != next { more(list, next, n); }
             }
+        }
+        // Its own people take along where their kin live and where they come from. Those of them who have sailed come home to the next town, and whoever has kin among its settlers
+        // comes there.
+        let old = &mut self.towns[town.index()];
+        let (kin, roots) = (std::mem::take(&mut old.kin), std::mem::take(&mut old.roots));
+        let goes_to = &mut self.towns[next.index()];
+        for (list, theirs) in [(&mut goes_to.kin, kin), (&mut goes_to.roots, roots)] {
+            for (t, n) in theirs.into_iter().filter(|k| k.0 != next) { more(list, t, n); }
+        }
+        for list in [&mut self.sea.gone, &mut self.sea.came] {
+            list.resize(self.towns.len(), 0.0);
+            let n = std::mem::take(&mut list[town.index()]);
+            list[next.index()] += n;
         }
         // And whoever studies elsewhere comes home to where his people live by then.
         for s in self.studies.under_way.iter_mut().filter(|s| s.from == town) { s.from = next; }

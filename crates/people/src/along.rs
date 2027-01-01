@@ -62,9 +62,10 @@ impl People {
                 let there = land.has(look, g);
                 let all = if custom > 0.0 && AFTER_CUSTOM.contains(&g.kind.lives) { there + in_the_streets(look, g) * custom } else { there };
                 let before = gone.entry(g.id).or_default();
-                let part = (all / (1.0 - *before).max(1e-9)).min(1.0);
+                let left = 1.0 - *before;
+                let part = (all / left.max(1e-9)).min(1.0);
                 *before = (*before + all).min(1.0);
-                if part > 0.0 { parts.extend(cut(look, g, to, part, &land)); }
+                if part > 0.0 { parts.extend(cut(look, g, to, part, left, &land)); }
             }
             // The town they leave adds up its people once a week, and the new one tomorrow. Until then
             // they would stand on both lines.
@@ -162,8 +163,8 @@ fn in_the_streets(look: &Look, g: &Group) -> f64 {
     cost::beds(look, g.id).into_iter().filter(|(bed, _)| matches!(bed, Bed::Street(s) if street(*s))).map(|b| b.1).sum()
 }
 
-/// Cuts a group in two. None if nobody goes.
-fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Option<Part> {
+/// Cuts a group in two. None if nobody goes. `left` is what others have left of it who went to another town this evening: its larder stands in the books as it was this morning.
+fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, left: f64, land: &Ground) -> Option<Part> {
     let all = g.grown_ups().max(1);
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
@@ -175,11 +176,11 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Opti
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
     g.days.touched = look.day;
-    let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
+    let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share * left))).filter(|x| x.1.is_some()).collect();
     let own = own_homes(look, g, land);
     let homes = homes_of(look, g, &own, land, share);
     let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
-    let (deals, lets) = owned(look, g, share);
+    let (deals, lets) = owned(look, g, to, share);
     houses.extend(lets);
     let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, deals, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, goes, share })
@@ -187,8 +188,9 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Opti
 
 /// What a group has out in the rent of fields, in shares, in loans and in houses in which others live: whoever goes has as large a part of that as of its coin, and is paid from afar
 /// where it lies elsewhere, like whoever stays. Nobody has written down which of its families it is whose field or whose loan that is. But not the shops in which some of them work.
-fn owned(look: &Look, g: &Group, share: f64) -> (Vec<(DealId, f32)>, Vec<SomeHouses>) {
-    let luck = look.luck(g.key, "what goes along");
+fn owned(look: &Look, g: &Group, to: TownId, share: f64) -> (Vec<(DealId, f32)>, Vec<SomeHouses>) {
+    // Land may go to two towns on one evening, and who goes to the second does not draw again what has gone to the first.
+    let luck = look.luck(g.key, "what goes along").nth(to.0 as i64);
     let deals = look.books.is_owed(g.party()).into_iter().enumerate().filter_map(|(n, id)| {
         let d = look.books.deal(id);
         if d.ended.is_some() || !can_pass(&d.terms) || g.holds.shops.iter().any(|s| s.deal == id) { return None; }
@@ -378,7 +380,10 @@ pub(crate) fn follow_their_work(look: &Look, w: &Will, g: &Group, purse: PurseId
         if !goes.is_some() { continue; }
         let stays = hours_a_day - goes;
         left.insert(id, stays);
-        let new = Deal { key: deal.key.and(w.to.0 as u64).and(look.day.0 as i64 as u64), from: pays, from_purse, to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
+        // Where some of it stays, the old promise asks on its next payday for the whole week, for fewer hours: so the new one has the same payday, and asks for these. One that ends
+        // is paid up to today.
+        let since = if stays.is_some() { deal.since } else { look.day };
+        let new = Deal { key: deal.key.and(w.to.0 as u64).and(look.day.0 as i64 as u64), from: pays, from_purse, to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since, behind: Coin::NONE, missed: 0, ..deal.clone() };
         tray.book(from, TAG_PASS, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade: *trade, hours_a_day: stays, wage: *wage }, until: deal.until } } else { BookAct::End { deal: id } });
         tray.book(to, TAG_PASS, BookAct::Agree(new));
     }

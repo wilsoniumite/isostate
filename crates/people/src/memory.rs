@@ -341,7 +341,7 @@ impl Sums {
         } = self;
         let all = |of: &[f32]| of.iter().map(|x| *x as f64).sum::<f64>();
         let want = |of: fn(&WantNow) -> f32| wants.iter().map(|w| of(w) as f64).sum::<f64>();
-        let bench: [f64; 17] = benches.iter().fold([0.0; 17], |s, b| { let b = b.counts_up(); std::array::from_fn(|n| s[n] + b[n]) });
+        let bench: [f64; 18] = benches.iter().fold([0.0; 18], |s, b| { let b = b.counts_up(); std::array::from_fn(|n| s[n] + b[n]) });
         let mut out = vec![
             ("wants: heads", want(|w| w.heads)), ("wants: plan", want(|w| w.plan)), ("wants: base", want(|w| w.base)), ("wants: least", want(|w| w.least)), ("wants: had", want(|w| w.had)),
             ("wants: fresh", want(|w| w.fresh)), ("wants: coin", want(|w| w.coin)), ("wants: aside", want(|w| w.aside)), ("wants: free", want(|w| w.free)),
@@ -355,7 +355,7 @@ impl Sums {
             ("paid to the carrier", *freight as f64), ("tonnes carried", *carried_t as f64), ("means to spend", *spends as f64), ("means to lay by", *lays_by as f64), ("drawer", *drawer as f64),
             ("coin", last_coin.to_f64()), ("the week's coin", (week.came.iter().copied().sum::<Coin>() + week.stuff + week.rent + week.gave).to_f64()), ("income", all(income)), ("rent", *rent as f64), ("taken", *taken as f64),
         ];
-        const BENCH: [&str; 17] = ["bench: seats", "bench: hours", "bench: the week", "wished hours", "meant hours", "means", "hopes", "first lot", "brought", "sat", "worked", "stuff used", "takings", "finished goods", "held ready", "sold", "pace"];
+        const BENCH: [&str; 18] = ["bench: seats", "bench: hours", "bench: the week", "wished hours", "meant hours", "means", "hopes", "first lot", "brought", "sat", "worked", "stuff used", "takings", "finished goods", "held ready", "sold", "pace", "halfway"];
         out.extend(BENCH.into_iter().zip(bench));
         out
     }

@@ -343,8 +343,8 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     if lack <= 0.05 { g.sums.roofs.wants = g.sums.roofs.wants.max(far as f32); }
     if g.sums.roofs.of_masons >= 1.0 && g.sums.roofs.ordered.is_none() && g.means.hungry_months <= 0.0 && !g.habits.poor { orders(ctx, town, g, cabins, chosen, tray); }
 
-    // The last week's work lies in the walls.
-    g.sums.roofs.put_in += (g.sums.roofs.raises - g.sums.roofs.mends).max(0.0) * books::WORKING_DAYS as f32;
+    // The last week's work lies in the walls, but for hours that somebody has hired since: they stood in the market all the same, or nobody without a roof would find a place.
+    g.sums.roofs.put_in += (g.sums.roofs.raises - g.sums.roofs.mends).clamp(0.0, g.free().iter().sum()) * books::WORKING_DAYS as f32;
     (g.sums.roofs.raises, g.sums.roofs.mends) = (0.0, 0.0);
     let mut wants = (lack + g.sums.roofs.wants as f64) / chosen.map_or(1.0, |c| c.rooms.max(1.0) as f64);
     if let Some(c) = chosen.filter(|_| wants > 0.02) {

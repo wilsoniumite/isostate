@@ -23,10 +23,10 @@ use serde::{Deserialize, Serialize};
 /// Pounds for an hour of the work anybody can do, as the town knows it. In its first week it
 /// knows nothing yet and asks where everybody asks.
 pub(crate) fn common_hour(ctx: &Ctx, town: &Town) -> f64 {
-    let Some(t) = ctx.kit.common else { return ctx.given(&cost::given::FIRST_WAGE) };
-    let hour = town.trades[t.index()].hour;
-    if hour > 0.0 { hour } else { cost::wage(&ctx.look, town.id, t) }
+    let hour = ctx.kit.common.map_or(0.0, |t| town.trades[t.index()].hour);
+    if hour > 0.0 { hour } else { hour_as_told(ctx, town.id) }
 }
+pub(crate) fn hour_as_told(ctx: &Ctx, town: TownId) -> f64 { ctx.kit.common.map_or_else(|| ctx.given(&cost::given::FIRST_WAGE), |t| cost::wage(&ctx.look, town, t)) }
 
 /// Once a week: whether any of the jobs it has is worth leaving, and what else it could do.
 pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
@@ -122,9 +122,9 @@ pub(crate) fn at_bench(g: &Group) -> (f64, bool) {
     let hours = g.at_benches();
     if hours <= 0.0 { return (0.0, false); }
     let [own, other] = g.free();
-    // What one's own ground wants comes first: a bench can wait for a wet day.
+    // What one's own ground and a roof want comes first: a bench can wait for a wet day.
     let [at_home, out] = g.on_ground();
-    let (free, kitchen, bench) = ((own + other) as f64 - out, g.between_meals() as f64 - at_home, hours / books::WORKING_DAYS as f64);
+    let (free, kitchen, bench) = (((own + other - g.sums.roofs.raises) as f64 - out).max(0.0), g.between_meals() as f64 - at_home, hours / books::WORKING_DAYS as f64);
     ((bench - kitchen).clamp(0.0, free), bench > 0.9 * (free + kitchen))
 }
 

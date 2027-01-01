@@ -89,6 +89,7 @@ fn write(f: &Fields, lay: &Lay, (night, day): (&Night, f64), rules: &SoilRules, 
     line.harvest = harvest(f, lay, night.day, i) as f32;
     line.soil = goodness(rules, p, soil) as f32;
     line.timber_m3 = timber(f, lay, i) as f32;
+    line.thick = crate::held::thick(f, i);
     line.wild = live.wild;
     line.fish = live.fish;
     line.rent = ByYear::of(farm.rent);

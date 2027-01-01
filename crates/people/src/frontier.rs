@@ -73,7 +73,7 @@ impl Survey {
                     return None;
                 }
                 let hours = -work / wage;
-                let clearing = clears((line.timber_m3 as f64 / hectares / look.given(&THICK_WOOD)).min(1.0));
+                let clearing = clears(line.thick as f64);
                 let hour = ((sales + road) * bears + bought) / (hours + clearing);
                 (hour > 0.0).then_some((town, Free { hectares, hour, hours }))
             })

@@ -26,7 +26,6 @@ use crate::passing::{EARNED, Pass, PassWhy, can_pass, hand_down, some_houses};
 use crate::purse::mouths;
 use crate::studies::{Going, University, months_wanted, nearest};
 use crate::town::{Ctx, Out, Town, TradeNow};
-use crate::working::effect;
 use base::*;
 use board::LivesOn;
 use books::Terms;
@@ -661,9 +660,9 @@ fn live_on_own(ctx: &Ctx, town: &Town, g: &mut Group, out: &mut Out) -> bool {
     true
 }
 
-/// How a woman's pay and a man's differ here and why, for the card: strength, hours, and
+/// How a woman's pay and a man's differ here and why, for the card: strength, the places that are kept for men, and
 /// trades that are closed to her.
-pub(crate) fn pay_gap(ctx: &Ctx, town: &Town, trade: TradeId) -> (f64, f64) {
+pub(crate) fn pay_gap(ctx: &Ctx, town: &Town, trade: TradeId) -> [f64; 3] {
     let t = ctx.kit.trade(trade);
-    (effect(ctx, town, WOMEN, t.strength), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) })
+    [crate::hours::by_strength(ctx, t.strength), crate::hours::let_do(ctx, town, 30.0), if open_to_women(town, t) { 1.0 } else { ctx.given(&LET_IN) }]
 }
