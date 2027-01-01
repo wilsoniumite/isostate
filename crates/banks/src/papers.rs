@@ -72,14 +72,18 @@ pub(crate) fn others_on(look: &Look, who: Party, against: Pledge, but: DealId) -
 }
 
 /// What is owed against the taxes behind a loan already, by others than whoever asks: the
-/// town or the state itself, and what else is being built for it, whoever lent the coin.
-pub(crate) fn on_taxes(look: &Look, asks: Party) -> Coin {
+/// town or the state itself, and what else is being built for it, whoever lent the coin. For whoever reads the papers of a loan that is agreed (`of`)
+/// only what was agreed before it: of two halls that borrow on one day the second gives way to the first, and not both to one another.
+pub(crate) fn on_taxes(look: &Look, asks: Party, of: Option<DealId>) -> Coin {
     let behind = match asks {
         Party::Project(p) => look.board.projects.get(p).map_or(asks, |line| line.for_whom),
         _ => asks,
     };
     let built = look.board.projects_alive().filter(|(_, line)| line.for_whom == behind).map(|(p, _)| Party::Project(p));
-    std::iter::once(behind).chain(built).filter(|who| *who != asks).map(|who| others_on(look, who, Pledge::Taxes, DealId(u32::MAX)).0).sum()
+    let age = |id: DealId| (look.books.deal(id).since, id);
+    let loans = std::iter::once(behind).chain(built).filter(|who| *who != asks).flat_map(|who| look.books.owes(who));
+    let counts = loans.filter(|id| of.is_none_or(|of| age(*id) < age(of))).map(|id| &look.books.deal(id).terms);
+    counts.map(|t| if let Terms::Loan { owed, against: Pledge::Taxes, .. } = t { *owed } else { Coin::NONE }).sum()
 }
 
 /// What a bank pays today on what it has promised to builders. Those in another town are paid by somebody of its own there, and what goes to him is silver.
@@ -138,7 +142,7 @@ impl Bank {
         let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
         let one_name = cost::to_one_name(look, self.counted.own());
         // One year's taxes can be promised only once, whatever they are to pay for.
-        let promised = if against == Pledge::Taxes { on_taxes(look, deal.from).to_f64() } else { 0.0 };
+        let promised = if against == Pledge::Taxes { on_taxes(look, deal.from, Some(id)).to_f64() } else { 0.0 };
         let Some(note) = self.loans.get_mut(&id) else { return Coin::NONE };
         let mut bears = match deal.from {
             Party::Project(p) => {

@@ -106,7 +106,7 @@ impl Bank {
         if against == Pledge::Taxes {
             // What a town takes in is owed to all who lent to it and to what is built for it.
             let payer = project.map_or(deal.from, |(_, l)| l.for_whom);
-            let all = (on_taxes(look, deal.from) + others_on(look, deal.from, against, id).0 + owed).to_f64();
+            let all = (on_taxes(look, deal.from, None) + others_on(look, deal.from, against, id).0 + owed).to_f64();
             return (worth::taxes(look, payer) / all.max(1e-9)).clamp(0.0, 1.0);
         }
         if let Some((p, line)) = project {

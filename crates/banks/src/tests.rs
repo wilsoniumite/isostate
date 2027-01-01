@@ -387,9 +387,30 @@ fn taxes_are_promised_once() {
     for (_, _, act) in tray.book { small.books.act(act, Day(10)); }
     assert!(small.books.deal(id).until.is_some() && b.loans[&id].project.is_none());
     // Whoever comes for the next one is told of it, and the town itself of what the next one owes, whoever lent that.
-    assert_eq!(crate::papers::on_taxes(&small.look(11), site), Coin(10 * ONE));
+    assert_eq!(crate::papers::on_taxes(&small.look(11), site, None), Coin(10 * ONE));
     lent(&mut small, [site, Party::Group(GroupId(0))], [builders, town], Pledge::Taxes);
-    assert_eq!(crate::papers::on_taxes(&small.look(11), council), Coin(10 * ONE));
+    assert_eq!(crate::papers::on_taxes(&small.look(11), council, None), Coin(10 * ONE));
+}
+
+#[test]
+fn of_two_halls_that_borrow_on_one_day_the_first_keeps_what_it_has() {
+    let mut small = with_farmland();
+    let council = Party::Council(TownId(0));
+    let sites = [0, 1].map(|_| Party::Project(hall(&mut small, council, ProjectState::Rising)));
+    let bank = Party::Bank(BankId(0));
+    let [till, first, second] = [bank, sites[0], sites[1]].map(|who| small.books.open_purse(who, TownId(0)));
+    // Its taxes bear fifteen pounds, and each has been lent ten this morning.
+    let years = small.look(0).given(&crate::given::TAX_YEARS);
+    small.board.councils.add(board::CouncilLine { brings: ByYear::of(Coin::from_f64(15.0 / years)), ..Default::default() });
+    let loans = [(sites[0], first), (sites[1], second)].map(|(site, purse)| lent(&mut small, [site, bank], [purse, till], Pledge::Taxes));
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.purse = Some(till);
+    let back = loans.map(|id| {
+        b.loans.insert(id, Note { key: Key(7), ..Note::default() });
+        b.read_papers(&small.look(0), BankId(0), id, &mut Tray::new()).to_f64().round()
+    });
+    assert_eq!(back, [0.0, 5.0]);
 }
 
 #[test]
