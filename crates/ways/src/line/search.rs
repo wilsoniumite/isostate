@@ -587,7 +587,17 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
         c.relief.rivers(c.land, Spot::new(a.x as i32, a.y as i32), Spot::new(b.x as i32, b.y as i32), &mut out.over);
         for o in &out.over {
             let r = &c.land.reaches[o.reach];
-            out.rivers.push((o.at, r.wide_m as f64, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+            out.rivers.push((o.at, r.wide_m as f64 * o.slant, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+        }
+        // And whoever goes along in the bed of one is in the water at every look, as if he came over it there. The valley floor is the easiest
+        // ground there is, and as long as this cost nothing roads ran for hundreds of metres in the river.
+        if last && c.relief.may_be([a.x, a.y], [b.x, b.y], crate::relief::STREAM) {
+            for k in 0..n {
+                let t = (k as f64 + 0.5) / n as f64;
+                if out.rivers.iter().any(|r| (r.0 - t).abs() * n as f64 <= 1.0) { continue; }
+                let Some(r) = c.relief.bed_at(c.land, spot(t)).map(|r| &c.land.reaches[r]) else { continue };
+                out.rivers.push((t, out.long / n as f64, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+            }
         }
     }
     true
