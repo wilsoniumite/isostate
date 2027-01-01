@@ -402,8 +402,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
             if crop.rests { cleans += ha; } else { corn += ha; }
             // The ground for the next sowing is opened in the months before it, a little each day, where nothing stands on it and it is not frozen. Winter corn is opened for
             // while the last of it still stands on other ground: as long as that had to be in first, all of it was ploughed in the weeks of sowing.
-            let waits = if s.stage == Stage::Sowing { 0 } else { s.opens_in(today, r.sow_days) };
-            if waits > 0 && waits <= r.ahead && now.c > 0.0 && crop.hours[PLOUGHING] > 0.0 {
+            if let Some(waits) = s.opening(today, r.sow_days, r.ahead).filter(|_| now.c > 0.0 && crop.hours[PLOUGHING] > 0.0) {
                 let ha = s.meant(farm, g).min(g[PLOUGH] - used - (opened - s.opened[0] - s.opened[1])).max(0.0);
                 for (n, (part, more)) in [(1.0 - both.own, 1.0), (both.own, r.more)].into_iter().enumerate() {
                     let pace = (ha * part - s.opened[n]).max(0.0) / waits as f32;

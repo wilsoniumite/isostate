@@ -309,11 +309,11 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
             // Hours in the next four weeks, and all that are still to come before it is sold.
             let to_reap = (reap - today).rem_euclid(DAYS);
             let reap_now = if to_reap < AHEAD { ((AHEAD - to_reap) as f32 / reap_days).min(1.0) } else { 0.0 };
-            let begins = s.opens_in(today, sow_days);
-            let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
+            let opens = s.opening(today, sow_days, opens_ahead).map_or(0.0, |waits| (ahead / waits as f32).min(1.0));
             let whole = sows + minds + reaps * heavy + thresh;
             let (hours, rest) = match s.stage {
                 Stage::Bare => {
+                    let begins = s.opens_in(today, sow_days);
                     let part = ((AHEAD - begins) as f32 / sow_days as f32).clamp(0.0, 1.0);
                     (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), whole)
                 }
@@ -324,11 +324,11 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
                 }
                 Stage::Ripe => (s.todo * reaps * heavy, reaps * heavy + thresh),
             };
-            // And of winter corn the ground for the next, while the last still stands.
+            // And of winter corn the ground for the next, while the last still stands. What stands is whose seed it was, but the ground is opened by those who hold it today.
             let next = if yearly && matches!(s.stage, Stage::Growing | Stage::Ripe) { meant.min(free) * hand(PLOUGHING) * open * opens } else { 0.0 };
-            for (hours, rest) in [(hours, rest), (next, whole)].into_iter().filter(|h| h.0 > 0.0) {
+            for (hours, rest, own) in [(hours, rest, own), (next, whole, rows.farms[i].own)].into_iter().filter(|h| h.0 > 0.0) {
                 let pays = worth as f32 / rest.max(0.1);
-                w.coming.push((pays, hours / ahead * ours));
+                w.coming.push((pays, hours / ahead * (1.0 - own)));
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
             }
         }
