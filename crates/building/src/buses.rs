@@ -8,7 +8,7 @@
 //! a fare, on whatever wheels there are by then, and where a tram runs it finds nobody.
 //!
 //! **What it changes.** `trade` sends the vehicles out, hires who drives them and buys what they burn
-//! (`Board::buses`). Whoever rides pays for his seat, by the week. `towns` reckons a kilometre along such
+//! (`Board::buses`), as far as they have any, and whoever rides pays them for his seat, by the week. `towns` reckons a kilometre along such
 //! a road by the seat and not on foot, so homes are built further out along it. Without a bus a road
 //! brings nobody faster to work who has nothing to ride on.
 
@@ -42,10 +42,6 @@ impl Building {
         }
         // A town that is gone has none, nor has a road that is closed.
         self.buses.retain(|b| prices::stands(look, b.town) && b.links.iter().all(|l| look.ways.links.get(*l).is_some_and(|l| l.closed.is_none())));
-        // Each road pays on a weekday of its own, whichever other town has just counted its riders anew.
-        for b in &self.buses {
-            if b.links.first().is_some_and(|l| (l.0 % 7) as i32 == look.day.of_week()) { self.fares(look, tray, b); }
-        }
     }
 
     /// The roads of a town on which it pays to run a bus today, and who rides.
