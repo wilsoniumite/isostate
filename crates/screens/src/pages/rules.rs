@@ -54,12 +54,14 @@ pub(crate) fn mark_word(m: Mark) -> &'static str {
     }
 }
 
-/// What the source says beside the mark itself: of "a guess: twice a year" under "A guess" only the second half. None where that is nothing.
-pub(crate) fn beside_the_mark<'a>(words: &Words, mark: &str, source: &'a str) -> Option<&'a str> {
-    let (text, mark) = (source.trim().trim_end_matches('.'), words.get(mark));
-    let same = text.get(..mark.len()).is_some_and(|begins| begins.eq_ignore_ascii_case(mark)) && !text[mark.len()..].starts_with(char::is_alphanumeric);
-    let rest = if same { text[mark.len()..].trim_start_matches([':', ',', '.', ' ']) } else { text };
-    (!rest.is_empty()).then_some(rest)
+/// Where a number comes from. Most sources of a guess say so themselves, in the builder's own words: "a guess: twice a year".
+fn source(g: &Given) -> Said {
+    let (text, mark) = (g.source.trim().trim_end_matches('.'), mark_word(g.mark));
+    let says_so = match g.mark { Mark::Chosen => "a guess", Mark::Unchecked => "from memory", _ => "worked out" };
+    if text.starts_with(says_so) {
+        return Said::new("rules.source.says_so").with(Arg::Name(text.to_string()));
+    }
+    Said::new("rules.source").with(Arg::Phrase(Word::new(mark))).with(Arg::Name(text.to_string()))
 }
 
 /// A year is written without a comma.
@@ -78,11 +80,7 @@ fn rows(st: &State, list: &[&'static Given], now: &dyn Fn(&Given) -> f64, set: &
         let mut about = tip(key.clone()).title(Arg::Name(name(words, g))).said(Said::new("rules.value").with(Arg::Number(value, unit(g))).with(Arg::Name(g.unit.to_string())));
         // Where nobody has written a sentence for the player, the builder's own stands in.
         if !words.has(&format!("tip.{key}")) && g.says.trim().trim_end_matches('.') != name(words, g) { about = about.says(Said::new("a.name").with(Arg::Name(g.says.trim().to_string()))); }
-        let mark = mark_word(g.mark);
-        about = about.says(match beside_the_mark(words, mark, g.source) {
-            Some(source) => Said::new("rules.source").with(Arg::Phrase(Word::new(mark))).with(Arg::Name(source.to_string())),
-            None => Said::new("recipe.source").with(Arg::Phrase(Word::new(mark))),
-        });
+        about = about.says(source(g));
         if differs { about = about.says(Said::new("rules.own").with(Arg::Number(g.value, unit(g)))); }
         let is_open = open == g.key;
         out.push(row(6.0, vec![

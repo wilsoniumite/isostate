@@ -341,9 +341,11 @@ fn from_where(c: &Ctx, mark: Mark, told: u32) -> El<Act> {
 /// The note of whoever wrote an entry, as a sentence begins. None where it says no more than the mark
 /// does.
 fn says_more(c: &Ctx, mark: &str, source: &str) -> Option<String> {
-    let mut letters = super::rules::beside_the_mark(&c.st.words, mark, source)?.chars();
+    let text = source.trim().trim_end_matches('.');
+    let mut letters = text.chars();
     let first = letters.next()?;
-    Some(first.to_uppercase().chain(letters).collect())
+    let same = text.to_lowercase() == c.w(mark).to_lowercase();
+    (!same).then(|| first.to_uppercase().chain(letters).collect())
 }
 
 /// "Hours: read for the earlier version". A field may name one line of a list: "takes.charcoal".

@@ -1912,6 +1912,7 @@
 "rules.value" = "{0} {1}"
 # {0} how sure it is, {1} where it comes from
 "rules.source" = "{0}: {1}."
+"rules.source.says_so" = "{0:cap}."
 "rules.own" = "The game's own is {0}."
 "rules.fixed" = "Fixed"
 "tip.rules.fixed" = "How large and how many things are drawn cannot be changed here. Nothing in the region goes by it."

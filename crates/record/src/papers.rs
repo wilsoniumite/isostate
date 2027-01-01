@@ -303,7 +303,7 @@ fn earned(r: &Record, h: &Happening, first: bool) -> Said {
                 let page = |d: i32| ask::value(r, f, h.day + d).filter(|v| *v >= 1.0);
                 if closes { page(-31).or(page(-365)) } else { page(92).or(page(0)) }
             });
-            hands.map_or_else(by_size, |n| number("news.earned.hands", n as f64, Unit::Count))
+            hands.map_or_else(by_size, |n| number("news.earned.hands", (n as f64).round(), Unit::Count))
         }
         // Of all its pieces together, as it was told then: the one that it names may have been cut since.
         WayOpened | WayBettered | WayClosed => said(Unit::Kilometres).map_or_else(by_size, |n| number("news.earned.km", n, Unit::Kilometres)),
