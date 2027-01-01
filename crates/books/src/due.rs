@@ -279,6 +279,7 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
         Terms::Lease { a_month, .. } => deal.behind = Coin((o.due - paid).min(a_month.0.0.max(0).saturating_mul(crate::RENT_STANDS))),
         _ => deal.behind = Coin(o.due - paid),
     }
+    let again = deal.missed > 0;
     deal.missed = if paid < o.due { deal.missed.saturating_add(1) } else { 0 };
     if let Terms::Job { hours_a_day, .. } = &deal.terms {
         // Its last day has come, or had come long ago and only wages were waited for.
@@ -289,7 +290,7 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
         kept.push(Kept { deal: o.deal, into: to, due: Coin(o.due), paid: Coin(paid) });
     }
     let trust = matches!(b.deals[o.deal].terms, Terms::Trust { .. });
-    if trust { crate::trust::fell_due(b, o.deal, Coin(o.due), Coin(paid), on); }
+    if trust { crate::trust::fell_due(b, o.deal, Coin(o.due), Coin(paid), again, on); }
     if over {
         finish(b, o.deal, on);
     }

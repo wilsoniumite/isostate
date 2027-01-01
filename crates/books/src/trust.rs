@@ -47,7 +47,8 @@ pub struct Name {
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Known {
     pub since: Day,
-    /// How many promises he kept on their day, and how many he did not, since the last of the other kind.
+    /// How many promises he kept on their day, and how many he did not, since the last of the other kind. One that he was given time for because he
+    /// could not pay it on its day is none that he kept, and one that is paid in parts is one.
     pub kept: u16,
     pub late: u16,
 }
@@ -144,8 +145,9 @@ impl Names {
         self.pair(seller, buyer, day);
     }
 
-    /// The day had come. `first` is true if it is the first time that this one falls due.
-    fn due(&mut self, seller: Party, buyer: Party, due: Coin, paid: Coin, first: bool, day: Day) {
+    /// The day had come. `first` is true if it is the first time that this one falls due, and `again` if he could not pay it once before and was given
+    /// time.
+    fn due(&mut self, seller: Party, buyer: Party, due: Coin, paid: Coin, [first, again]: [bool; 2], day: Day) {
         let name = self.of(buyer, day);
         if paid >= due {
             if first { name.kept += due; }
@@ -154,8 +156,18 @@ impl Names {
             name.failed_on = Some(day);
         }
         if !first { return; }
+        if paid < due {
+            let known = self.pair(seller, buyer, day);
+            (known.kept, known.late) = (known.kept / 2, known.late.saturating_add(1));
+        } else if !again {
+            self.keeps(seller, buyer, day);
+        }
+    }
+
+    /// He has kept a promise, all of it.
+    fn keeps(&mut self, seller: Party, buyer: Party, day: Day) {
         let known = self.pair(seller, buyer, day);
-        if paid >= due { (known.kept, known.late) = (known.kept.saturating_add(1), 0) } else { known.late = known.late.saturating_add(1); known.kept /= 2; }
+        (known.kept, known.late) = (known.kept.saturating_add(1), 0);
     }
 
     pub fn loses(&mut self, seller: Party, buyer: Party, much: Coin, day: Day) {
@@ -214,19 +226,21 @@ pub(crate) fn open_bill(b: &Books, deal: &Deal, day: Day) -> Option<DealId> {
     })
 }
 
-/// A promise fell due this morning, and so much was paid on it.
-pub(crate) fn fell_due(b: &mut Books, id: DealId, due: Coin, paid: Coin, on: Day) {
+/// A promise fell due this morning, and so much was paid on it. `again` says that it had been asked for in vain before.
+pub(crate) fn fell_due(b: &mut Books, id: DealId, due: Coin, paid: Coin, again: bool, on: Day) {
     let d = &b.deals[id];
     let (seller, buyer, first) = (d.to, d.from, d.until == Some(on));
-    b.trust.due(seller, buyer, due, paid, first, on);
+    b.trust.due(seller, buyer, due, paid, [first, again], on);
     if paid < due && !first { send_back(b, id, on); }
 }
 
-/// Somebody brings what he owes before anybody asks for it. That is as good as on the day.
+/// Somebody brings what he owes before anybody asks for it. That is as good as on the day, and the promise is kept with the last of it. It is off what is owed already.
 pub(crate) fn paid_before(b: &mut Books, id: DealId, paid: Coin, day: Day) {
     let d = &b.deals[id];
-    let (seller, buyer) = (d.to, d.from);
-    if d.until.is_none_or(|u| day <= u) && paid.is_some() { b.trust.due(seller, buyer, paid, paid, true, day); }
+    let (seller, buyer, whole) = (d.to, d.from, d.missed == 0 && crate::act::owed(d) == 0);
+    if d.until.is_some_and(|u| day > u) || !paid.is_some() { return; }
+    b.trust.of(buyer, day).kept += paid;
+    if whole { b.trust.keeps(seller, buyer, day); }
 }
 
 /// Nobody paid it, a month after its day. Whoever has it goes to the one from whom he got it.
@@ -309,4 +323,46 @@ pub(crate) fn hand_on(b: &mut Books, id: DealId, purse: PurseId, much: Coin, day
     crate::act::owe(b, id, -much.0);
     if own { return Some(id); }
     Some(crate::act::write(b, deal, day))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::BookAct;
+
+    /// Whoever could not pay on the day and is given time has not kept his promise when he pays at last, in however many parts.
+    #[test]
+    fn a_promise_is_kept_once_and_on_its_day() {
+        let (seller, buyer) = (Party::Works(WorksId(0)), Party::Works(WorksId(1)));
+        let sells = |b: &mut Books, [from_purse, to_purse]: [PurseId; 2], day: i32| {
+            let terms = Terms::Trust { owed: Coin(10 * ONE), good: GoodId(0), backs: Vec::new() };
+            let deal = Deal { key: Key(7), from: buyer, from_purse, to: seller, to_purse, terms, since: Day(day), until: Some(Day(day + 90)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+            let crate::BookDone::Agreed(id) = b.act(BookAct::Agree(deal), Day(day)) else { panic!("the books refuse a bill") };
+            id
+        };
+        let mut b = Books::default();
+        let purses = [buyer, seller].map(|p| b.open_purse(p, TownId(0)));
+        let has = |b: &mut Books, pounds: i64| b.act(BookAct::Coin { purse: purses[0], coin: Coin(pounds * ONE) }, Day(0));
+        let seen = |b: &Books| b.known(seller, buyer).map(|k| (k.kept, k.late));
+
+        // In two parts before its day: one promise.
+        let first = sells(&mut b, purses, 0);
+        has(&mut b, 10);
+        b.act(BookAct::Settle { deal: first, coin: Coin(4 * ONE) }, Day(20));
+        assert_eq!(seen(&b), Some((0, 0)));
+        b.act(BookAct::Settle { deal: first, coin: Coin(6 * ONE) }, Day(30));
+        assert_eq!(seen(&b), Some((1, 0)));
+
+        // Not on its day. He is given time, and pays a part at once and the rest when it has gone by.
+        let second = sells(&mut b, purses, 40);
+        b.fall_due(Day(130));
+        assert_eq!(seen(&b), Some((0, 1)));
+        let terms = b.deal(second).terms.clone();
+        b.act(BookAct::Alter { deal: second, terms, until: Some(Day(220)) }, Day(131));
+        has(&mut b, 10);
+        b.act(BookAct::Settle { deal: second, coin: Coin(3 * ONE) }, Day(140));
+        b.fall_due(Day(220));
+        assert!(b.deal(second).ended.is_some());
+        assert_eq!(seen(&b), Some((0, 1)));
+    }
 }

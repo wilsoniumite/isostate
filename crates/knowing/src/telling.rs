@@ -58,7 +58,7 @@ fn houses(look: &Look, towns: &[TownId]) -> Vec<Houses> {
         if let Some(n) = of(w.town) { out[n].purses.short(Of::Coin, &w.broke, w.how_many.max(1) as f64); }
     }
     for b in look.board.banks.rows() {
-        if let Some(n) = of(b.town) { out[n].lost.extend(BankLine::RISKS.into_iter().zip(b.lived).map(|(on, risked)| (on, risked, b.put_in.to_f64()))); }
+        if let Some(n) = of(b.town) { out[n].lost.extend(BankLine::RISKS.into_iter().zip(b.lived).map(|(on, risked)| (on, risked, b.had.to_f64()))); }
     }
     for (id, f) in look.board.firms.iter() {
         if let Some(n) = of(f.home) {

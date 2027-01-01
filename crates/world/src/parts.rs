@@ -174,7 +174,7 @@ impl Parts {
             || {
                 step(KNOWING, || self.knowing.post(night, &mut b.knowing, b.effects.of_ideas(), stood));
                 step(FIELDS, || self.fields.post_off_land(night, b.off_land, &b.trade.wares));
-                step(BANKS, || self.banks.post(&mut b.banks));
+                step(BANKS, || self.banks.post(night, &mut b.banks));
             },
         );
         let hours = &cost::DayHours::on(night.givens, Custom { towns: b.towns.towns, living: b.people.living, effects: &b.effects });

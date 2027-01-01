@@ -5,6 +5,7 @@
 //! | is paid as agreed, out of something that is at work | all of it |
 //! | is paid, though what it stands on is idle: a cold works, a house nobody lives in | what all that the borrower has would fetch, shared among all lenders |
 //! | is not paid | the same |
+//! | is a bill that was not paid on its day, and somebody has passed it on who is still there | all of it: it goes back to him, and he is good for it |
 //! | grows with a building that goes up | what is laid and bought, at no more than was paid for it, as far as the finished thing will be worth it by the custom of today |
 //! | grows with one that stands still | the same, less what is lost by finding somebody else for it |
 //! | is owed out of taxes | some years of those taxes, shared among all who lent on them |
@@ -21,7 +22,8 @@
 
 use crate::given;
 use crate::memory::{Bank, at};
-use crate::papers::others_on;
+use crate::on_trust;
+use crate::papers::{on_taxes, others_on};
 use crate::worth;
 use base::*;
 use board::{Happening, Look, ProjectState, Thing, Tray, What};
@@ -104,7 +106,7 @@ impl Bank {
         if against == Pledge::Taxes {
             // What a town takes in is owed to all who lent to it and to what is built for it.
             let payer = project.map_or(deal.from, |(_, l)| l.for_whom);
-            let all = (self.on_taxes(look, deal.from) + others_on(look, deal.from, against, id).0 + owed).to_f64();
+            let all = (on_taxes(look, deal.from) + others_on(look, deal.from, against, id).0 + owed).to_f64();
             return (worth::taxes(look, payer) / all.max(1e-9)).clamp(0.0, 1.0);
         }
         if let Some((p, line)) = project {
@@ -122,6 +124,7 @@ impl Bank {
         }
         // Whoever pays on time is left alone, as long as what they borrowed for is at work.
         if self.is_paid(id, deal) && worth::at_work(look, against, deal.from) { return 1.0; }
+        if matches!(deal.terms, Terms::Trust { .. }) && on_trust::stands_for(look, id).0 != deal.to { return 1.0; }
         let who = worth::head(look, deal.from);
         let lets = &mut asked.lets;
         *asked.could_pay.entry(who).or_insert_with(|| {

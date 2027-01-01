@@ -11,7 +11,7 @@ use base::*;
 use board::{Door, Look};
 use cost::roll::Roll;
 use books::Pledge;
-use facts::LoanKind;
+use facts::{LoanKind, Ware};
 use judging::{Lived, On};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -117,6 +117,7 @@ pub(crate) struct Bank {
     pub refused: Option<(Party, f32)>,
     /// Since when savers have been asking in vain.
     pub short_since: Option<Day>,
+    /// The day on which it failed, as long as it may open again. None of a house that was closed by somebody's hand or with its town, also after it had failed.
     pub failed: Option<Day>,
 }
 
@@ -173,10 +174,28 @@ impl Bank {
         }
     }
 
+    /// All it owned before it lost any of it, as far as it remembers that, and no less than its partners have in it. By this a loss is measured, by the
+    /// bank and by whoever hears of it: beside what it has left it would count twice.
+    pub fn had(&self, givens: &Givens, day: Day) -> f64 {
+        // What it has lost since it last closed a month. With its doors shut it closes none, and nobody is told what it loses then.
+        let new = if self.door == Door::Open { self.lost.iter().sum::<f64>() + self.lost_there } else { 0.0 };
+        (self.counted.own().at_least_none().to_f64() + self.lived.lost_in_all(givens, day) + new).max(self.put_in.to_f64())
+    }
+
     /// So many pounds of loans of a kind are lost, or below nothing: have come back.
     pub fn loses_on(&mut self, kind: LoanKind, coin: f64) {
         self.lost[at(kind)] += coin;
         self.lost_month = (self.lost_month + coin).max(0.0);
+    }
+
+    /// Owners of something that failed have paid so much of what it owed. Nobody says on what kind of loan: it is taken off where more was lost,
+    /// and what is beyond that off the other.
+    pub fn regains(&mut self, look: &Look, coin: f64) {
+        let lost = Ware::LOANS.map(|kind| (self.lived.lost(look.givens, look.day, on(kind)) + self.lost[at(kind)]).max(0.0));
+        let [more, less] = if lost[1] > lost[0] { [LoanKind::Venture, LoanKind::Safe] } else { [LoanKind::Safe, LoanKind::Venture] };
+        let first = coin.min(lost[at(more)]);
+        self.loses_on(more, -first);
+        self.loses_on(less, first - coin);
     }
 }
 

@@ -4,20 +4,20 @@ use crate::memory::{Bank, at, on, told};
 use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
-use board::{BankLine, BanksPages, Block, Card, Door, Fact, Look, Thing, Value};
+use board::{BankLine, BanksPages, Block, Card, Door, Fact, Look, Night, Thing, Value};
 use books::Terms;
 use facts::LoanKind;
 
 impl Banks {
     /// Its page of the board.
-    pub fn post(&self, mine: &mut BanksPages) {
+    pub fn post(&self, night: &Night, mine: &mut BanksPages) {
         // One row for every bank there ever was, each as it was last counted, so that till
         // and loans on one side and savers and owners on the other always agree.
-        *mine.banks = Table::from_vec(self.banks.rows().iter().map(line).collect());
+        *mine.banks = Table::from_vec(self.banks.rows().iter().map(|b| line(night, b)).collect());
     }
 }
 
-fn line(b: &Bank) -> BankLine {
+fn line(night: &Night, b: &Bank) -> BankLine {
     let c = if b.gone.is_some() { Default::default() } else { b.counted };
     BankLine {
         key: b.key,
@@ -40,7 +40,7 @@ fn line(b: &Bank) -> BankLine {
         gone: b.gone,
         into: b.into,
         lived: BankLine::RISKS.map(|on| b.lived.risked(on)),
-        put_in: b.put_in,
+        had: Coin::from_f64(b.had(night.givens, night.day)),
     }
 }
 

@@ -1808,9 +1808,9 @@ pub struct BankLine {
     /// Of one that is no more: the house that took over what it had and owed.
     pub into: Option<BankId>,
     /// What it had lent, safely and on ventures, and what it kept with other banks, and what it lost of each, as far as it still thinks of that
-    /// ([`BankLine::RISKS`]); and what its owners put in.
+    /// ([`BankLine::RISKS`]); and all it owned before it lost any of it.
     pub lived: [judging::Risked; 3],
-    pub put_in: Coin,
+    pub had: Coin,
 }
 
 impl BankLine {

@@ -31,7 +31,7 @@ use crate::group::{Group, whole};
 use crate::placed::PutIn;
 use crate::town::{Ctx, Town};
 use base::*;
-use board::{Call, Tray};
+use board::{Call, Look, Tray};
 use books::{BookAct, Deal, Terms, Why};
 use facts::{GroundKind, Ware};
 use serde::{Deserialize, Serialize};
@@ -64,9 +64,11 @@ const ROUND: i32 = 7;
 const NEVER: i32 = i32::MAX / 4;
 
 impl Town {
-    /// Those who have what they wanted, or wait no longer, are forgotten.
-    pub(crate) fn askers_leave(&mut self, day: Day) {
-        self.askers.retain(|a| a.lacks.is_some() && day <= a.until && day - a.heard <= ROUND);
+    /// Those who have what they wanted, or wait no longer, are forgotten; and who is no more himself, for a part in him would be lost on the day it is paid for. What ground
+    /// he had put up is for sale all the same, by whoever has it now.
+    pub(crate) fn askers_leave(&mut self, look: &Look) {
+        let day = look.day;
+        self.askers.retain(|a| a.lacks.is_some() && day <= a.until && day - a.heard <= ROUND && (a.m2 > 0 || look.board.gone_since(a.by).is_none()));
         // Whose the ground is matters only while somebody asks who would gain by a way, and is looked up afresh for the next.
         if !self.askers.iter().any(|a| a.along.is_some()) { self.ground = cost::Ground::default(); }
     }

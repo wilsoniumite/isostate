@@ -306,10 +306,10 @@ impl Banks {
     /// A bank whose town is gone, or that the player closes, goes to another with everything
     /// it holds and owes.
     pub(crate) fn merge(&mut self, look: &Look, from: BankId, into: Option<TownId>, tray: &mut Tray) -> bool {
-        if self.banks.get(from).is_none_or(|b| b.gone.is_some() || b.door == Door::Shut) {
-            return false;
-        }
-        let door = self.banks[from].door;
+        let Some(b) = self.banks.get_mut(from).filter(|b| b.gone.is_none()) else { return false };
+        // One that has failed already is being wound up, and does not open again after this either.
+        if b.door == Door::Shut { return b.failed.take().is_some(); }
+        let door = b.door;
         let here = look.board.towns.get(self.banks[from].town).map(|t| t.middle);
         let far = |b: &Bank| match (here, look.board.towns.get(b.town)) {
             (Some(a), Some(t)) => a.far(t.middle),
@@ -330,9 +330,12 @@ impl Banks {
             if door != Door::Open { return false; }
             let why = Said::new(if into.is_some() || look.board.towns.get(self.banks[from].town).is_none_or(|t| t.gone.is_some()) { "banks.shut.town_gone" } else { "banks.shut.by_hand" });
             self.banks[from].shuts(look, from, why, tray);
+            self.banks[from].failed = None;
             return true;
         };
         if door == Door::Notary {
+            // Coin that partners have brought him for a bank is theirs, and there will be none.
+            if let (Some(_), Some(purse)) = (self.banks[from].asks_until.take(), self.banks[from].purse) { self.gives_back(look, from, purse, tray); }
             // Whoever minded the papers of a town that is gone hands them to the next, and his few shillings with them.
             tray.book(Party::Bank(from), 0, BookAct::PassOn { from: Party::Bank(from), to: Party::Bank(to), home: self.banks[to].town });
             let b = &mut self.banks[from];

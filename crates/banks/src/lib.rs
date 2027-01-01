@@ -105,13 +105,15 @@ impl Banks {
                 // it was put in.
                 Why::Founded if r.from != Party::Nobody => {
                     bank.put_in += r.coin;
+                    // It lies in the till from tonight. By the count of last week alone it was taken for lost the next morning, and asked for once more.
+                    bank.counted.till += r.coin;
                     let called = r.coin.min(bank.called_for);
                     bank.called_for -= called;
                     bank.good_for += r.coin - called;
                 }
                 // Something that was given up for lost comes back after all. While a house winds itself up it is
                 // its own owners who pay, and that is counted there.
-                Why::Called if bank.door == Door::Open => bank.loses_on(LoanKind::Venture, -r.coin.to_f64()),
+                Why::Called if bank.door == Door::Open => bank.regains(look, r.coin.to_f64()),
                 // The ground that it took for a debt has found a buyer. All that was owed on it was given up on that day.
                 why if why == farmland && bank.door == Door::Open => bank.loses_on(LoanKind::Safe, -r.coin.to_f64()),
                 _ => {}
@@ -227,6 +229,8 @@ impl Part for Banks {
         base::timed!("hear/banks/what was built", if !finished.is_empty() { for bank in self.banks.rows_mut() { bank.built(&finished); } });
         base::timed!("hear/banks/who was hurt", on_trust::remember(&mut self.hurt, look, done));
         let step = base::watch!("hear/banks/answers and calls");
+        // Loans that the farms of a town have not paid, as far as no land was taken for them: their owners answer for that.
+        let mut farms_owe: BTreeMap<TownId, Vec<(Party, f64)>> = BTreeMap::new();
         for (who, tag, answer) in &done.book {
             let Party::Bank(by) = who else { continue };
             if *tag >= fail::LETS_GO {
@@ -244,8 +248,12 @@ impl Part for Banks {
                     }
                 }
                 Call::BankStopped { bank, .. } => self.stakes_lost(*bank),
+                Call::NotPaid { who: Party::Farms(town), to, lost, lent: Some(_) } => farms_owe.entry(*town).or_default().push((*to, lost.to_f64())),
                 _ => {}
             }
+        }
+        for (town, lost_by) in farms_owe {
+            if let Some(house) = self.house_of(on_trust::judged_in(look, town)) { self.banks[house].call_on_owners(look, Party::Farms(town), lost_by); }
         }
         drop(step);
         let _step = base::watch!("hear/banks/trades");
