@@ -436,6 +436,7 @@
 "view.says.river" = "{0} of water, {1} wide, {2} deep"
 "view.says.river_power" = "{0} in the fall, {1} used"
 "view.says.height" = "{0} above the sea, slope {1}"
+"view.says.sea_deep" = "Sea, {0} deep"
 "view.says.rock" = "{0} under {1} of soil"
 "view.says.ore" = "{0}, {1} down: {2} left, found in {3}"
 "view.says.ore_dug" = "{0}, {1} down: {2} left, {3} at this pace"

@@ -11,7 +11,7 @@ use crate::{Asked, ends, key};
 use base::*;
 use board::{Power, Thing, What, WorksState};
 use facts::{GroundKind, LoanKind, Medium, Task, Ware};
-use land::Reach;
+use land::{Reach, Wet};
 use record::{At, Over, Scale};
 use scene::{Colour, Disc, FlowLine, Layer};
 use std::collections::BTreeMap;
@@ -171,8 +171,14 @@ pub(crate) fn height(asked: &Asked) -> Laid {
     Laid { layers: vec![tint, lines], key, towns: Vec::new() }
 }
 
+/// Under water the land knows its bed, which neither of these views colours: of the sea the one says how deep it is, and otherwise they say nothing.
 pub(crate) fn says_height(asked: &Asked, at: Spot) -> Option<Said> {
     let under = asked.sight.land.under(at)?;
+    match under.wet {
+        Wet::Sea => return Some(Said::new("view.says.sea_deep").with(Arg::Number((-under.height_m).max(0.0) as f64, Unit::Metres))),
+        Wet::Lake(_) => return None,
+        Wet::Dry | Wet::River(_) => {}
+    }
     Some(Said::new("view.says.height").with(Arg::Number(under.height_m as f64, Unit::Metres)).with(Arg::Number(under.slope as f64, Unit::Share)))
 }
 
@@ -209,7 +215,7 @@ pub(crate) fn rock(asked: &Asked) -> Laid {
 fn rock_word(asked: &Asked, rock: RockId) -> Word { Word::from(asked.sight.facts.rocks.get(rock).map_or_else(|| "view.kind.other_rock".to_string(), |r| format!("rock.{}", r.name))) }
 
 pub(crate) fn says_rock(asked: &Asked, at: Spot) -> Option<Said> {
-    let under = asked.sight.land.under(at)?;
+    let under = asked.sight.land.under(at).filter(|u| !matches!(u.wet, Wet::Sea | Wet::Lake(_)))?;
     Some(Said::new("view.says.rock").with(Arg::Phrase(rock_word(asked, under.rock))).with(Arg::Number(under.cover_m as f64, Unit::Metres)))
 }
 
