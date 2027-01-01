@@ -444,7 +444,9 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
                         g.sums.smokes += (kit.goods[h].smoked * t.amount.to_f64()) as f32;
                         told.bought(kit, h, g.kind.lives, t.amount.to_f64());
                     }
-                    if t.to_work_up || kit.place(good).is_some_and(|h| kit.goods[h].fresh) { baskets.push((n, good, t.to_work_up, t.amount, t.coin)); }
+                    // Whoever has it of himself, his own corn or what another of his benches has made, has paid nobody for it: he was paid nothing either (`Hall::paid`).
+                    let paid = if t.seller == t.buyer { Coin::NONE } else { t.coin };
+                    if t.to_work_up || kit.place(good).is_some_and(|h| kit.goods[h].fresh) { baskets.push((n, good, t.to_work_up, t.amount, paid)); }
                 }
                 // The first month is paid when it is over; the promise is in the books.
                 Ware::Room(_) => {
