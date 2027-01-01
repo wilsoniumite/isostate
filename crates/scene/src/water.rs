@@ -63,8 +63,11 @@ pub(crate) fn half_m(r: &Reach, size: u8) -> f64 {
     (r.bed_m() as f64 / 2.0).max(LEAST_HALF_M[size.min(7) as usize])
 }
 
-/// Is it seen at all in a patch of a size?
-pub(crate) fn is_drawn(r: &Reach, size: u8) -> bool { r.wide_m >= LEAST_WIDE_M[size.min(7) as usize] && r.line.0.len() >= 2 }
+/// Is it seen at all in a patch of a size? All of a river is, or nothing of it: as long as each stretch went by its own
+/// width a river lost its upper course or its middle as one went away from it, and pieces of it lay in the fields.
+pub(crate) fn is_drawn(land: &Land, id: ReachId, size: u8) -> bool {
+    land.reaches.get(id).is_some_and(|r| r.line.0.len() >= 2) && land.names().widest_m(id) >= LEAST_WIDE_M[size.min(7) as usize]
+}
 
 impl Courses {
     /// The rivers that come within `reach_m` of a box.
@@ -73,9 +76,8 @@ impl Courses {
         let mut list = Vec::new();
         for (i, b) in relief.rivers.iter().enumerate() {
             let id = ReachId::new(i);
-            let Some(r) = land.reaches.get(id) else { continue };
-            if !is_drawn(r, size) || !b.meets(&wanted) { continue; }
-            list.push(course(land, id, r, size));
+            if !b.meets(&wanted) || !is_drawn(land, id, size) { continue; }
+            list.push(course(land, id, &land.reaches[id], size));
         }
         let mut stretches = Vec::new();
         let mut near = None;

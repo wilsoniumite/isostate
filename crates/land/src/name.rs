@@ -58,8 +58,6 @@ pub struct Lie {
     pub km: f64,
     /// The height of a summit or a lake.
     pub high_m: f32,
-    /// How wide a river is where it is widest: from afar the narrow ones cannot be seen.
-    pub wide_m: f32,
 }
 
 /// Every name the land has. Ask [`Land::names`].
@@ -69,6 +67,8 @@ pub struct Named {
     pub region: String,
     pub all: Vec<Lie>,
     rivers: Vec<Option<u32>>,
+    /// Of each stretch: how wide its river is where it is widest, whether it has a name or not.
+    widest: Vec<f32>,
     lakes: Vec<Option<u32>>,
     countries: Vec<Option<u32>>,
     islands: Vec<Option<u32>>,
@@ -85,6 +85,9 @@ const LARGE_KM2: f64 = 2600.0;
 
 impl Named {
     pub fn river(&self, reach: ReachId) -> Option<&Lie> { self.one(&self.rivers, reach.index()) }
+    /// Metres across the river that a stretch is a part of, where that is widest, from its spring to where it runs into a stronger one. From afar
+    /// the narrow ones cannot be seen, and this is the same for all of a river.
+    pub fn widest_m(&self, reach: ReachId) -> f32 { self.widest.get(reach.index()).copied().unwrap_or(0.0) }
     pub fn lake(&self, lake: LakeId) -> Option<&Lie> { self.one(&self.lakes, lake.index()) }
     /// The range, moor, wood or vale a piece of land belongs to.
     pub fn country(&self, land: &Land, tract: TractId) -> Option<&Lie> { self.one(&self.countries, first(land, tract).index()) }
@@ -257,7 +260,7 @@ impl Namer<'_> {
 
 /// All names of a land. The same for the same land, whenever and wherever it is asked.
 pub(crate) fn all(land: &Land) -> Named {
-    let mut out = Named { rivers: vec![None; land.reaches.len()], lakes: vec![None; land.lakes.len()], countries: vec![None; land.tracts.len()], islands: vec![None; land.tracts.len()], ..Default::default() };
+    let mut out = Named { rivers: vec![None; land.reaches.len()], widest: vec![0.0; land.reaches.len()], lakes: vec![None; land.lakes.len()], countries: vec![None; land.tracts.len()], islands: vec![None; land.tracts.len()], ..Default::default() };
     if land.tracts.is_empty() { return out; }
     let mut n = Namer { land, taken: BTreeSet::new(), luck: Chance::new(key_of("the names of the land").0) };
     let whole = land.tracts.ids().next().map_or(key_of("nothing"), |t| land.tracts[t].key);
@@ -303,6 +306,10 @@ fn rivers(land: &Land, n: &mut Namer, out: &mut Named) {
         }
         courses.push(course);
     }
+    for c in &courses {
+        let widest = c.iter().map(|r| land.reaches.rows()[*r].wide_m).fold(0.0, f32::max);
+        for r in c { out.widest[*r] = widest; }
+    }
     let long = |c: &Vec<usize>| c.iter().map(|r| land.reaches.rows()[*r].line.length_m()).sum::<f64>() / 1000.0;
     let mut courses: Vec<(f32, f64, Vec<usize>)> = courses.into_iter().filter(|c| !c.is_empty()).map(|c| (water(c[0]), long(&c), c)).filter(|c| c.1 >= RIVER_KM).collect();
     courses.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.2[0].cmp(&b.2[0])));
@@ -338,7 +345,7 @@ fn rivers(land: &Land, n: &mut Namer, out: &mut Named) {
             gone += here;
         }
         if stands.is_empty() { stands.push(at); reach.push(ReachId::new(course[course.len() / 2])); }
-        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, reach, km, high_m: 0.0, wide_m: course.iter().map(|r| rows[*r].wide_m).fold(0.0, f32::max) });
+        out.all.push(Lie { kind: LieKind::River, name, root, at: stands, reach, km, high_m: 0.0 });
     }
 }
 
@@ -359,7 +366,7 @@ fn lakes(land: &Land, n: &mut Namer, out: &mut Named) {
         out.lakes[i] = Some(out.all.len() as u32);
         let mut at = lake.edge.middle();
         if !lake.edge.holds(at) { at = shore; }
-        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(km2), high_m: lake.level_m, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Lake, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(km2), high_m: lake.level_m });
     }
 }
 
@@ -440,7 +447,7 @@ fn islands(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.islands[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Island, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0 });
     }
 }
 
@@ -500,7 +507,7 @@ fn bays_of(land: &Land, n: &mut Namer, out: &mut Named, step_m: f64, least_km2: 
         } else {
             n.seen(key, shore.unwrap_or(stands), if closed { &["Sound", "Firth", "Water"] } else if area < 60.0 { &["Cove", "Bay", "Haven"] } else { &["Bay", "Bay", "Bight"] }, true)
         };
-        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Bay, name, root, at: vec![stands], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0 });
     }
 }
 
@@ -528,7 +535,7 @@ fn heads(land: &Land, n: &mut Namer, out: &mut Named) {
         taken.push(t.middle);
         let sight = see(land, t.middle);
         let (name, root) = n.told(t.key, &sight, if sight.hot || sight.warm { &["Point", "Cape", "Head"] } else { &["Ness", "Head", "Point", "Bill"] }, true);
-        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], reach: Vec::new(), km: 4.0, high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Head, name, root, at: vec![t.middle], reach: Vec::new(), km: 4.0, high_m: 0.0 });
     }
 }
 
@@ -623,7 +630,7 @@ fn countries(land: &Land, n: &mut Namer, out: &mut Named) {
         };
         let id = out.all.len() as u32;
         for i in &patch { out.countries[net.ids[*i].index()] = Some(id); }
-        out.all.push(Lie { kind, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0, wide_m: 0.0 });
+        out.all.push(Lie { kind, name, root, at: vec![at], reach: Vec::new(), km: maths::sqrt(area), high_m: 0.0 });
     }
 }
 
@@ -686,6 +693,30 @@ fn summits(land: &Land, n: &mut Namer, out: &mut Named) {
         let last: &[&str] = if t.height_m > 1400.0 { &["Horn", "Peak", "Tooth", "Mount"] } else if sight.steep { &["Pike", "Crag", "Fell", "Tor", "Scar"] } else { &["Hill", "Law", "Knoll", "Beacon", "Rigg"] };
         let (name, root) = n.told(t.key, &sight, last, true);
         let name = if let Some(first) = name.strip_suffix(" Mount") { format!("Mount {first}") } else { name };
-        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], reach: Vec::new(), km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top), wide_m: 0.0 });
+        out.all.push(Lie { kind: LieKind::Summit, name, root, at: vec![top], reach: Vec::new(), km: ((t.height_m - round) as f64 / 60.0).clamp(1.5, 25.0), high_m: land.height(top) });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Reach;
+
+    /// Of a river that is narrow at its spring, wide in the middle and narrow again in a gorge, every stretch is as wide as it is at its widest; the brook that comes into it is a river of its own.
+    #[test]
+    fn a_river_is_one_from_its_spring_to_its_mouth() {
+        let mut land = Land::default();
+        let spot = |km: f64| Spot::from_m(km * 1000.0, 0.0);
+        let mut add = |from: Spot, to: Spot, down: Option<u32>, wide_m: f32, flow: f32| {
+            let ends = if down.is_some() { ReachEnd::River } else { ReachEnd::Sea };
+            land.reaches.add(Reach { key: Key(wide_m as u64), line: Line(vec![from, to]), down: down.map(ReachId), ends, flow: [flow; 12], wide_m, deep_m: 1.0, fall_m: 5.0, tidal: false, salt: false })
+        };
+        let stem = [add(spot(0.0), spot(5.0), Some(1), 3.0, 1.0), add(spot(5.0), spot(10.0), Some(2), 20.0, 2.0), add(spot(10.0), spot(15.0), None, 9.0, 3.0)];
+        let brook = add(Spot::from_m(5000.0, 2000.0), spot(5.0), Some(1), 4.0, 0.5);
+        land.wake();
+        let mut named = Named { rivers: vec![None; 4], widest: vec![0.0; 4], ..Named::default() };
+        rivers(&land, &mut Namer { land: &land, taken: BTreeSet::new(), luck: Chance::new(1) }, &mut named);
+        assert_eq!(stem.map(|r| named.widest_m(r)), [20.0; 3]);
+        assert_eq!(named.widest_m(brook), 4.0);
     }
 }
