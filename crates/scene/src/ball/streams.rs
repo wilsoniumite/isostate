@@ -18,7 +18,7 @@ fn wide_km(flow: f32) -> f32 { 0.1 * flow.max(1.0).powf(0.42) }
 pub(super) fn rivers(state: &State, layer: BallLayer, heights: f32, flat: bool) -> Vec<(Vec<[f32; 3]>, f32)> {
     let n = state.net.len();
     if state.flow.len() < n { return Vec::new(); }
-    let dry = |p: usize| !matches!(state.water(p), Water::Sea | Water::Ice);
+    let dry = |p: usize| !matches!(state.water(p), Water::Sea | Water::Ice | Water::Lake(_));
     let mut from = if layer == BallLayer::Rivers { FROM[0] } else { FROM[1] };
     let mut large: Vec<bool>;
     loop {
@@ -32,8 +32,10 @@ pub(super) fn rivers(state: &State, layer: BallLayer, heights: f32, flat: bool) 
         let low = state.net.around(p).iter().map(|q| *q as usize).min_by(|a, b| state.height[*a].total_cmp(&state.height[*b]));
         low.filter(|q| state.height[*q] < state.height[p]).unwrap_or(p)
     };
+    // What runs out of a lake begins at the last point of its water, and what runs in ends at the first.
+    let leaves = |p: usize| matches!(state.water(p), Water::Lake(_)) && state.flow[p] >= from && large[down(p)];
     let mut fed = vec![false; n];
-    for p in (0..n).filter(|p| large[*p]) {
+    for p in (0..n).filter(|p| large[*p] || leaves(*p)) {
         let q = down(p);
         if q != p && large[q] { fed[q] = true; }
     }
@@ -51,7 +53,7 @@ pub(super) fn rivers(state: &State, layer: BallLayer, heights: f32, flat: bool) 
     let round = std::f32::consts::PI * state.radius_km as f32;
     let mut drawn = vec![false; n];
     let mut out = Vec::new();
-    for head in (0..n).filter(|p| large[*p] && !fed[*p]) {
+    for head in (0..n).filter(|p| if large[*p] { !fed[*p] } else { leaves(*p) }) {
         let mut line = vec![place(head)];
         let mut p = head;
         let mut widest = state.flow[p];
@@ -65,7 +67,7 @@ pub(super) fn rivers(state: &State, layer: BallLayer, heights: f32, flat: bool) 
                 finish(&mut out, std::mem::take(&mut line), widest);
             }
             line.push(next);
-            // It ends in a larger one that is drawn already, or in the sea.
+            // It ends in a larger one that is drawn already, in a lake or in the sea.
             if drawn[q] || !large[q] { break; }
             // A river is drawn in stretches, each as wide as its water.
             if state.flow[q] > widest * 1.6 {
