@@ -73,8 +73,14 @@ pub fn ink(inks: Inks, value: f32, ends: (f32, f32), ratio: bool) -> Colour {
         Inks::Kinds => tint(value.max(0.0) as usize, ON_GROUND),
         Inks::Trend if value == f32::INFINITY => saffron(ON_GROUND),
         Inks::Trend if value == f32::NEG_INFINITY => charcoal(0.7),
-        _ => along(inks, share(value, ends, ratio)),
+        _ => along(inks, place(inks, value, ends, ratio)),
     }
+}
+
+/// How far along its ink a value lies, 0 to 1. One with two sides has its middle at nought, however far either of them goes.
+fn place(inks: Inks, value: f32, (lo, hi): (f32, f32), ratio: bool) -> f32 {
+    if !matches!(inks, Inks::Sides | Inks::Trend) || ratio || lo >= 0.0 || hi <= 0.0 { return share(value, (lo, hi), ratio); }
+    (0.5 + 0.5 * value / if value < 0.0 { -lo } else { hi }).clamp(0.0, 1.0)
 }
 
 /// How far between the ends a value lies, 0 to 1.
@@ -121,11 +127,13 @@ impl Shades {
     }
     pub fn of(&self, value: f32) -> Colour {
         if !value.is_finite() || self.inks == Inks::Kinds { return ink(self.inks, value, self.ends, self.ratio); }
-        let at = share(value, self.ends, self.ratio) * Self::STEPS as f32;
+        let at = place(self.inks, value, self.ends, self.ratio) * Self::STEPS as f32;
         let i = (at as usize).min(Self::STEPS - 1);
         let (a, b, t) = (self.row[i], self.row[i + 1], at - i as f32);
         [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3]]
     }
+    /// The whole row from the lower end to the upper, in so few blocks that one can point at each.
+    pub fn bar(&self) -> Vec<Colour> { self.row.iter().step_by(Self::STEPS / 8).copied().collect() }
     /// As a mark of its own on the map, where nothing has to shine through.
     pub fn mark(&self, value: f32) -> Colour { solid(self.of(value), 0.94) }
 }

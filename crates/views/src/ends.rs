@@ -1,5 +1,8 @@
 //! The two ends of a scale: this year's, those of thirty years, or of the whole game.
 //!
+//! A disc or a line goes by today alone: it is as large as today's figure, and no darker than it is large. So does what only ever spreads, which
+//! would always be ahead of the years before.
+//!
 //! The few most extreme places are left out, so that one very dear town does not flatten
 //! the rest. Over thirty years each year counts in full only once it is two years old, and
 //! counts less and less in its last ten, so an extreme year comes into the scale and leaves
@@ -9,7 +12,7 @@
 //! share the years before they part, and here they share the memory of them too.
 
 use crate::numbers::{Numbers, is_gathered, measure_of, narrowed, on};
-use crate::{Asked, Per, Range, View};
+use crate::{Asked, Drawn, Per, Range, View};
 use base::*;
 use record::{At, Record, Scale};
 use std::collections::BTreeMap;
@@ -23,6 +26,10 @@ const YEARS_LOOKED_AT: i32 = 60;
 type Kept = BTreeMap<(u64, u16, u64, i32), Option<(f32, f32)>>;
 static KEPT: Mutex<Kept> = Mutex::new(BTreeMap::new());
 
+/// Has the player a choice of the years by which the ends go? Not of what no measure is kept of: for that there is today alone. Nor of a disc:
+/// it is as large as today's figure, and as dark. By the worst of thirty years a town that lacked all it used stood there in the colour of enough.
+pub(crate) fn by_years(view: &View) -> bool { view.hooks.own.is_none() && !view.hooks.whole_extent && matches!(view.drawn, Drawn::Ground | Drawn::Contours | Drawn::Hatch) }
+
 /// The ends for the numbers of a view, and whether its steps go by ratio.
 pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f32), bool)> {
     let scale = now.scale;
@@ -30,30 +37,34 @@ pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f
         Scale::Sides => middle(now) > 0.0,
         _ => asked.chosen.ratio.unwrap_or(scale == Scale::Ratio),
     };
-    let here = of_values(now.at.iter().map(|a| a.1), ratio, LEFT_OUT);
     let found = if view.hooks.whole_extent {
         of_values(now.at.iter().map(|a| a.1), ratio, 0.0)
-    } else if view.hooks.own.is_some() {
-        here
+    } else if by_years(view) {
+        over_years(asked, view, ratio).or_else(|| of_numbers(now, ratio))
     } else {
-        over_years(asked, view, ratio).or(here)
+        of_numbers(now, ratio)
     };
     let found = settle(found?, scale, middle(now), ratio);
     let found = match scale {
         _ if ratio => found,
-        Scale::Sides => { let far = found.1.max(told_apart(now.unit).unwrap_or(0.0)); (-far, far) }
+        Scale::Sides => sides(found.1, now.unit, view.hooks.of_itself),
         _ => no_narrower(found, now.unit),
     };
     Some((found, ratio))
 }
 
-/// The ends for change: as far to the one side as to the other, from today alone.
-pub(crate) fn of_change(change: &Numbers) -> (f32, f32) {
+/// The ends for change, from today alone. `of_itself`: each place by a share of what it was.
+pub(crate) fn of_change(change: &Numbers, of_itself: bool) -> (f32, f32) {
     let sizes = change.at.iter().map(|a| a.1.abs()).filter(|v| v.is_finite());
-    let most = of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1);
-    // A change too small to be told from none is not blown up into red and blue.
-    let most = most.max(told_apart(change.unit).unwrap_or(1e-6));
-    (-most, most)
+    sides(of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1), change.unit, of_itself)
+}
+
+/// Two ends as far to the one side as to the other. But a thing that grows eight times over can never lose more than all of itself: there the one
+/// side ends, and its colours are spread over what there can be ([`crate::colour`]).
+fn sides(far: f32, unit: Unit, of_itself: bool) -> (f32, f32) {
+    // What is too small to be told from none is not blown up into red and blue.
+    let far = far.max(told_apart(unit).unwrap_or(1e-6));
+    (if of_itself { -far.min(1.0) } else { -far }, far)
 }
 
 /// The least by which two figures of a unit have to differ for a map to paint the one pale and the other dark: of shares one in a hundred, since
@@ -64,24 +75,47 @@ fn told_apart(unit: Unit) -> Option<f32> { matches!(unit, Unit::Share | Unit::Sh
 /// and every label said the same.
 fn no_narrower((lo, hi): (f32, f32), unit: Unit) -> (f32, f32) {
     let Some(least) = told_apart(unit).filter(|l| hi - lo < *l) else { return (lo, hi) };
-    let from = ((lo + hi - least) / 2.0).max(if lo >= 0.0 { 0.0 } else { f32::MIN });
+    let from = not_below_nought((lo + hi - least) / 2.0, lo);
     (from, from + least)
 }
+
+/// An end moved down to make room for a scale: of what is never less than nought it stays there. Where nobody rode a tram yet the key began at minus 0.5%.
+fn not_below_nought(moved: f32, was: f32) -> f32 { if was >= 0.0 { moved.max(0.0) } else { moved } }
 
 /// What lies between the two sides: 1 for a number beside another, else nought.
 pub(crate) fn middle(numbers: &Numbers) -> f32 { if numbers.unit == Unit::Ratio { 1.0 } else { 0.0 } }
 
 /// The ends of some values, so large a share of them left out at either side.
-pub(crate) fn of_values(values: impl Iterator<Item = f32>, ratio: bool, leave_out: f32) -> Option<(f32, f32)> {
+pub(crate) fn of_values(values: impl Iterator<Item = f32>, ratio: bool, leave_out: f32) -> Option<(f32, f32)> { of_sorted(&sorted(values, ratio), leave_out) }
+
+fn sorted(values: impl Iterator<Item = f32>, ratio: bool) -> Vec<f32> {
     let mut v: Vec<f32> = values.filter(|v| v.is_finite() && (!ratio || *v > 0.0)).collect();
-    if v.is_empty() { return None; }
     v.sort_unstable_by(f32::total_cmp);
+    v
+}
+
+fn of_sorted(v: &[f32], leave_out: f32) -> Option<(f32, f32)> {
+    if v.is_empty() { return None; }
     let at = |share: f32| {
         let i = share * (v.len() - 1) as f32;
         let (a, b) = (v[i as usize], v[(i as usize + 1).min(v.len() - 1)]);
         a + (b - a) * i.fract()
     };
     Some((at(leave_out), at(1.0 - leave_out)))
+}
+
+/// The ends of the numbers of a view, with the few most extreme places left out.
+///
+/// Of what is counted on the ground (people, hands, beasts) the thinnest places are left out that hold as small a share of them all. Half of
+/// the land has next to nobody at work on it, and by ratio a tract with a hundredth of a hand took as many steps of the scale as a full valley.
+fn of_numbers(numbers: &Numbers, ratio: bool) -> Option<(f32, f32)> {
+    let v = sorted(numbers.at.iter().map(|a| a.1), ratio);
+    let (lo, hi) = of_sorted(&v, LEFT_OUT)?;
+    if !ratio || !matches!(numbers.unit, Unit::PerSquareKm | Unit::PerHectare) { return Some((lo, hi)); }
+    let all: f64 = v.iter().map(|x| *x as f64).sum();
+    let mut thin = 0.0;
+    let from = v.iter().copied().find(|x| { thin += *x as f64; thin >= all * LEFT_OUT as f64 });
+    Some((from.map_or(lo, |f| f.clamp(lo, hi)), hi))
 }
 
 fn over_years(asked: &Asked, view: &View, ratio: bool) -> Option<(f32, f32)> {
@@ -106,7 +140,11 @@ fn over_years(asked: &Asked, view: &View, ratio: bool) -> Option<(f32, f32)> {
                     // How old this year is, counted with the days, so that nothing happens on
                     // the first of January.
                     let old = if ago == 0 { 0.0 } else { (day - d) as f32 / calendar::DAYS_IN_YEAR as f32 };
-                    let weight = ((old + 1.0) / 3.0).min((30.0 - old) / 10.0).clamp(0.0, 1.0);
+                    // And how long the country had been lived by then. In its first two years people still leave the places where the plan of the
+                    // first day put them, by 60 in a hundred a year out of some towns: no year after them is like that, and for thirty years
+                    // the map of growth was white.
+                    let lived = (d - first) as f32 / calendar::DAYS_IN_YEAR as f32;
+                    let weight = ((old + 1.0) / 3.0).min((30.0 - old) / 10.0).min(lived - 2.0).clamp(0.0, 1.0);
                     of_year(asked, view, ratio, d).map(|e| (weight, e))
                 })
                 .collect();
@@ -137,7 +175,7 @@ fn of_year(asked: &Asked, view: &View, ratio: bool, day: Day) -> Option<(f32, f3
         // By ratio nothing at nought may count, and an amount for each km² or a figure added
         // up by town is not what the record has the ends of: these are worked out from the
         // places themselves.
-        on(asked, view, day).and_then(|n| of_values(n.at.iter().map(|a| a.1), ratio, LEFT_OUT))
+        on(asked, view, day).and_then(|n| of_numbers(&n, ratio))
     };
     if let Ok(mut kept) = KEPT.lock() {
         if kept.len() > 40_000 { kept.clear(); }
@@ -190,6 +228,48 @@ fn settle((lo, hi): (f32, f32), scale: Scale, middle: f32, ratio: bool) -> (f32,
             if hi >= lo * 1.2 { (lo, hi) } else { let mid = (lo * hi).sqrt(); (mid / 1.1, mid * 1.1) }
         }
         _ if hi - lo > 1e-6 * hi.abs().max(1e-6) => (lo, hi),
-        _ => (lo - 0.05 * lo.abs().max(1e-3), hi + 0.05 * hi.abs().max(1e-3)),
+        _ => (not_below_nought(lo - 0.05 * lo.abs().max(1e-3), lo), hi + 0.05 * hi.abs().max(1e-3)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::colour::{Inks, Shades};
+
+    #[test]
+    fn remainders_do_not_stretch_a_scale() {
+        // Half the land with a millionth of a hand, and the rest with a half to fifty.
+        let at = (0..1000usize).map(|i| (At::Tract(TractId::new(i)), if i < 500 { 1e-6 } else { (i - 499) as f32 / 10.0 })).collect();
+        let numbers = Numbers { over: record::Over::Tracts, unit: Unit::PerSquareKm, scale: Scale::Ratio, at };
+        let (lo, hi) = of_numbers(&numbers, true).unwrap();
+        assert!(lo > 1.0 && hi > 40.0, "{lo} {hi}");
+    }
+
+    #[test]
+    fn a_key_begins_at_nought_or_at_what_it_says() {
+        use crate::key::round_ends;
+        assert_eq!(round_ends((0.000_005, 240.0), false, Unit::PerHectare), (0.0, 240.0));
+        assert_eq!(round_ends((-1.0, 140.0), false, Unit::Share), (-1.0, 140.0));
+        assert_eq!(round_ends((0.005, 0.28), false, Unit::Share), (0.005, 0.28));
+        assert_eq!(round_ends((1.9, 440.0), true, Unit::PerSquareKm), (1.9, 440.0));
+    }
+
+    #[test]
+    fn a_share_that_is_nought_everywhere_has_a_key_from_nought() {
+        assert_eq!(no_narrower(settle((0.0, 0.0), Scale::Even, 0.0, false), Unit::Share), (0.0, 0.01));
+    }
+
+    /// Steel at seventy times its cost made a key that ran down to minus 7,200 per cent, and a loss of a tenth was white on it.
+    #[test]
+    fn nobody_loses_more_than_all_of_it() {
+        let (lo, hi) = sides(72.0, Unit::Share, true);
+        assert_eq!((lo, hi), (-1.0, 72.0));
+        let shades = Shades::new(Inks::Sides, (lo, hi), false);
+        let (none, all, most) = (shades.of(0.0), shades.of(-1.0), shades.of(72.0));
+        assert!(none[2] > all[2] && all[0] > all[2] && most[2] > most[0]);
+        // Minus a half is as far along the red as half the most along the blue.
+        assert_eq!(shades.of(-0.5), shades.bar()[2]);
+        assert_eq!(shades.of(36.0), shades.bar()[6]);
     }
 }

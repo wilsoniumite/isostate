@@ -122,15 +122,20 @@ pub(crate) fn says_number(asked: &Asked, at: Spot) -> Option<Said> {
 
 /// The town one points at: the one whose streets are there, or the market of the land.
 pub(crate) fn town_at(asked: &Asked, at: Spot) -> Option<TownId> {
+    streets_at(asked, at).or_else(|| asked.sight.board.tracts.get(asked.sight.land.tract_at(at)?)?.market)
+}
+
+/// The town whose streets are there.
+pub(crate) fn streets_at(asked: &Asked, at: Spot) -> Option<TownId> {
     let board = &asked.sight.board;
     let built = |m2: i64| (m2.max(0) as f64 / std::f64::consts::PI).sqrt();
     let near = NEAR_POINTS * asked.metres_a_point;
-    let in_it = board
+    board
         .towns_alive()
         .map(|(t, l)| (t, l.middle.far(at) - built(l.built_m2).max(near)))
         .filter(|t| t.1 <= 0.0)
-        .min_by(|a, b| a.1.total_cmp(&b.1));
-    in_it.map(|t| t.0).or_else(|| board.tracts.get(asked.sight.land.tract_at(at)?)?.market)
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map(|t| t.0)
 }
 
 /// The way one points at, the busiest of those that are near enough.

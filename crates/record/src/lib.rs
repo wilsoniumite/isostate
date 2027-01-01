@@ -96,6 +96,14 @@ pub struct Sight {
 }
 
 impl Sight {
+    /// A song, a haircut and electricity are gone as they are sold.
+    fn is_gone_as_sold(&self, ware: WareId) -> bool { matches!(self.facts.wares[ware], facts::Ware::Good(g) if self.facts.goods[g].spoils_a_day > 0.99) }
+    /// What was used here of a ware. What is gone as it is sold is used by whoever bought it, and nobody writes that down a second time
+    /// ([`board::WareLine::used`] does not know it): of this it is all that was sold and did not go to another town.
+    pub fn used(&self, ware: WareId, l: &board::WareLine) -> ByMonth<Amount> { if self.is_gone_as_sold(ware) { l.used.max(l.sold - l.went) } else { l.used } }
+    /// What lies here of a ware for a later day. Of what is gone as it is sold that is none, though tonight a week's current for tomorrow's market may be
+    /// on somebody's shelf.
+    pub fn stored(&self, ware: WareId, l: &board::WareLine) -> Amount { if self.is_gone_as_sold(ware) { Amount::NONE } else { l.stored } }
     /// Hours a day of work in a town that nobody was found for, in all trades together. As many as at one market: whoever finds nobody asks for the same hours
     /// again at the next.
     pub fn hours_wanted(&self, town: TownId) -> Option<f64> {

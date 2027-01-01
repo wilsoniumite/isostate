@@ -118,7 +118,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         key.unit = if pounds { Unit::PoundsAYear } else { Unit::TonnesAYear };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
-        key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+        key.widths = key::sizes(top, |v| wide(v, top, closer));
         if !on.open.is_empty() { key.kinds.push((Said::new("view.kind.open_ground"), over_open_ground(1.0))); }
         return Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() };
     }
@@ -152,7 +152,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
     key.unit = shown.level.unit;
     key.sizes = key.unit;
     key.shown = (all_km > 0.0).then_some((drawn_km / all_km) as f32);
-    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    key.widths = key::sizes(top, |v| wide(v, top, closer));
     Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
 }
 
@@ -200,13 +200,14 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
         let Some((lo, hi)) = ends::of_values(rows.iter().map(|r| r.2), false, 0.0) else { return Laid::nothing(asked) };
         let ends = (lo.min(hi - 1.0), hi);
         // The oldest darkest, as on an old map the first lines are drawn over most often.
-        let ink = |year: f32| colour::solid(colour::ink(Inks::Amount(2), ends.0 + ends.1 - year, ends, false), 0.95);
+        let shades = Shades::new(Inks::Amount(2), ends, false);
+        let ink = |year: f32| colour::solid(shades.of(ends.0 + ends.1 - year), 0.95);
         let mut by_year: BTreeMap<i32, Vec<Load>> = BTreeMap::new();
         for r in &rows { by_year.entry(r.2 as i32).or_default().push(load(r)); }
         for (year, loads) in &by_year { lines.extend(streams(asked, loads, &|_| ink(*year as f32))); }
         key.unit = Unit::Year;
         key.ends = Some(ends);
-        key.steps = key::round_steps(ends, false).into_iter().filter(|y| y.fract() == 0.0).map(|y| (y, ink(y))).collect();
+        key.bar = shades.bar().into_iter().rev().map(|c| colour::solid(c, 0.95)).collect();
     } else {
         for kind in 0..KINDS.len() {
             let loads: Vec<Load> = rows.iter().filter(|r| r.1 == kind).map(load).collect();
@@ -426,7 +427,7 @@ pub(crate) fn hours(asked: &Asked) -> Laid {
     let mut key = key::bare(asked);
     key.unit = Unit::Hours;
     key.ends = Some(ends);
-    key.steps = steps.iter().map(|h| (*h, shades.of(*h))).collect();
+    key.bar = shades.bar();
     let towns = asked
         .sight
         .board

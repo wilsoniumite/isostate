@@ -143,6 +143,9 @@ pub(crate) struct Running {
     /// What the maps were last laid for: both histories, the height, and what was chosen.
     laid: Option<([usize; 2], i32, Vec<Chosen>, Option<Beside>, i32)>,
     laid_at: f64,
+    /// How many metres a point of the window was when they were laid. Lines and discs have their places by it, so whoever asks what lies under the
+    /// pointer goes by the same.
+    pub(crate) laid_by: f64,
     /// Whose outline lies over the maps, in which sight it was found, and whether there was
     /// one. If so it is the last of the `layers`.
     marked: Option<(Arc<Sight>, Thing, bool)>,
@@ -223,6 +226,7 @@ impl Running {
             keys_beside: Vec::new(),
             laid: None,
             laid_at: -10.0,
+            laid_by: 1.0,
             marked: None,
             beside: None,
             beyond_year: None,
@@ -542,6 +546,7 @@ impl Running {
         self.marked = None;
         self.laid = Some(key);
         self.laid_at = clock;
+        self.laid_by = metres_a_point;
     }
 
     /// Puts a line round what is chosen where that is ground, or a line on it. What has walls

@@ -30,7 +30,7 @@ pub(crate) fn who_makes(asked: &Asked) -> Laid {
     let top = top_of(rows.iter().map(|r| r.1), 3);
     key.unit = shown.level.unit;
     key.sizes = key.unit;
-    key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
 
     let near = asked.metres_a_point < WORKS_FROM_M;
     let discs = rows
@@ -249,8 +249,8 @@ pub(crate) fn where_goes(asked: &Asked) -> Laid {
     key.unit = asked.chosen.ware.zip(MeasureId::of("made")).map_or(Unit::OfGoodAYear, |(w, m)| m.unit_at(At::Ware(w), &asked.sight.facts));
     key.sizes = key.unit;
     key.shown = Some(share.min(1.0));
-    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
-    key.discs = key::three_sizes(most).map(|v| (across(v, most, LARGEST_DISC * 0.8), v)).to_vec();
+    key.widths = key::sizes(top, |v| wide(v, top, closer));
+    key.discs = key::sizes(most, |v| across(v, most, LARGEST_DISC * 0.8));
     key.kinds = vec![(Said::new("view.kind.used_up"), colour::loads(1.0)), (Said::new("view.kind.sends"), colour::loads(0.55))];
     if !on.open.is_empty() { key.kinds.push((Said::new("view.kind.open_ground"), over_open_ground(1.0))); }
     Laid { layers: vec![Layer::Flows { lines }, Layer::Discs { discs }], key, towns: keeps.into_iter().collect() }
