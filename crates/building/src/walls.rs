@@ -387,7 +387,7 @@ impl Building {
         let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && w.stands.is_none_or(|(m, left)| l.left == left && (m[0] as f64..=m[1] as f64).contains(&l.along_m));
         for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(behind) {
             for h in &look.land.streets[low.what].houses {
-                *owners.entry(h.owner).or_default() += look.facts.builds.get(h.build).map_or(0.0, |b| b.rooms) * h.count as f64 * h.storeys.max(1) as f64;
+                *owners.entry(h.owner).or_default() += cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
             }
         }
         let all: f64 = owners.values().sum();

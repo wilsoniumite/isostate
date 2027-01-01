@@ -85,12 +85,7 @@ fn led(all: &Catalogue) -> BTreeMap<BuildId, Vec<GoodId>> {
     out
 }
 
-fn rooms_of(all: &Catalogue, h: &Houses) -> f64 {
-    all.builds.get(h.build).map_or(0.0, |b| {
-        let usual = (b.storeys[0].max(1) + b.storeys[1].max(b.storeys[0]).max(1)) as f64 / 2.0;
-        b.rooms * h.storeys.max(1) as f64 / usual * h.count as f64
-    })
-}
+fn rooms_of(all: &Catalogue, h: &Houses) -> f64 { cost::rooms_in(all, h.build, h.storeys) * h.count as f64 }
 
 /// The streets of a town and of its villages. Its homes are shared out among them by their rooms.
 fn fronts<'a>(look: &Look<'a>, town: TownId) -> Vec<Front<'a>> {
