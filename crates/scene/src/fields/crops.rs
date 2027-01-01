@@ -8,7 +8,8 @@
 //! from side to side. Where the hands of a tract are enough for several teams it goes on in several
 //! fields at once.
 //!
-//! The crops move on when most of the ground is bare, so nothing changes under standing corn.
+//! The crops move on when most of the ground is bare, and what is planned for next year counts when it is
+//! sown, so next to nothing changes under standing corn.
 
 use crate::{GroundInk, When};
 use base::*;
@@ -153,7 +154,7 @@ struct Parts(Vec<(u16, Option<usize>)>);
 impl Parts {
     /// Hands the fields out. Each part begins a quarter of the way further on than the one before it,
     /// and takes one field after the other until it has enough. So one that is given up, or gets
-    /// larger, does not push the others along.
+    /// larger, does not push the others along, unless it is larger than a quarter.
     fn out(order: &Order, moved: f64, wants: &[(u8, f64)]) -> Parts {
         let mut list: Vec<(f64, u16, f64, Option<usize>)> = order.iter().map(|(place, wide)| ((*place as f64 / 65535.0 + moved).rem_euclid(1.0), *place, *wide as f64, None)).collect();
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
@@ -232,11 +233,16 @@ impl<'a> Year<'a> {
         let year = when.day.year() + (day >= began) as i32;
         let moved = [year, year - 1].map(|y| (y as f64 * 0.381_966).rem_euclid(1.0));
         let sown: f64 = ploughed.iter().map(|s| s.ha as f64).sum();
-        let there = (t.m2_of(Use::Plough) as f64 / 10_000.0).max(sown).max(0.01);
+        let tilled = (t.m2_of(Use::Plough) as f64 / 10_000.0).max(0.01);
         // From far off no field is drawn by itself, and a tract is as good as forty of them.
         let made_up: Order = if order.is_none() { (0..40u32).map(|k| (((k * 65535 + 32767) / 40) as u16, 1.0 / 40.0)).collect() } else { Vec::new() };
         let fields = order.map_or(&made_up, |o| &o[0]);
-        let share = |list: Vec<(u8, f32)>| -> Vec<(u8, f64)> { list.into_iter().map(|(part, ha)| (part, ha as f64 / there)).collect() };
+        // By what is handed out and not by all that is planned: a crop that has yet to be sown takes nothing
+        // from those that stand.
+        let share = |list: Vec<(u8, f32)>| -> Vec<(u8, f64)> {
+            let there = list.iter().map(|l| l.1 as f64).sum::<f64>().max(tilled);
+            list.into_iter().map(|(part, ha)| (part, ha as f64 / there)).collect()
+        };
         // In a season that is held still every crop was there last year as well.
         let stood = |s: &Standing| line.left.iter().find(|l| (l.part, l.crop) == (s.part, s.crop)).map(|l| l.stood);
         let known: Vec<Stubble> = if today { line.left.clone() } else { ploughed.iter().map(|s| Stubble { crop: s.crop, part: s.part, ha: s.ha, stood: stood(s).unwrap_or(1.0), reap: s.reap }).collect() };
@@ -292,7 +298,7 @@ impl<'a> Year<'a> {
                 Some(Now { of: state, looks: looks(c), hay, round })
             })
             .collect();
-        Some(Year { line, day, began, crops, now, has, last, left, sown: sown / there, raw: None })
+        Some(Year { line, day, began, crops, now, has, last, left, sown: (sown / tilled).min(1.0), raw: None })
     }
 
     /// Tells which field was won last. While its trees are being burnt it bears nothing.
