@@ -277,11 +277,14 @@ impl House {
         // It is the whole town's stock that counts, whoever has it: all of it has to be sold before the last of his is. With more there than can go before the next harvest
         // it is worth as much less as the last sack has to wait longer. In a usual year nobody keeps corn over for long, and after a cheap one he does: that is
         // what a corn factor lives by.
-        let kept = cost::if_kept(look, town, s.good, years, self.habit.patience.max(0.0) + crate::thieves::take(look, town), cost::lies(look, town, s.good));
+        let lies = cost::lies(look, town, s.good);
+        let kept = cost::if_kept(look, town, s.good, years, self.habit.patience.max(0.0) + crate::thieves::take(look, town), lies);
         let floor = Price::from_f64(kept.max(elsewhere));
-        // For what comes once a year all of it has to last until the same harvest.
+        // For what comes once a year all of it has to last until the same harvest. What of it is in the ricks still is corn as well: by the stores alone a full town
+        // was half empty to him until midwinter, and he asked the most when there was the most.
         let use_a_week = line.used.to_f64().max(line.sold.to_f64()).a_week().0;
-        let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
+        let in_stores = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
+        let town_weeks = if lies.every > 0.0 && lies.weeks.is_finite() { lies.weeks } else { in_stores };
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
         let wanted = (shelf_weeks + (season_weeks + winter_weeks).max(lasting(look, holds, keeps))).max(1.0 / 7.0);
         // What is made he sells at the price on his door, all of it, and changes that only when it is
