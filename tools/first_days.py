@@ -1,5 +1,5 @@
 """first_days.py PROGRAM [YEARS [LUCKS]]: makes the first day of many small countries on planets 5 and 7 that begin in several years, and says where a price of that day is many times what
-it is in most of them, or where the purses hold more coin than people could have earned. One country in some seventy had a tonne of beets at 2.7 million pounds, and died of it
+it is in most of those of the same year, or where the purses hold more coin than people could have earned. One country in some seventy had a tonne of beets at 2.7 million pounds, and died of it
 (1840, planet 5, 60 by 80 km, luck 3, in 0.18.38). YEARS as 1800,1840 (those below without it), LUCKS as 1,2,3,4. Two minutes for 72."""
 import collections, csv, os, re, statistics, sys
 from iso import PROOFS, SHELF, Queue, last_words, name_of, program
@@ -24,5 +24,10 @@ if __name__ == '__main__':
         for r in csv.DictReader(open(f + '.csv', encoding='utf8')):
             if r['long']: prices[r['name']][key] = max(prices[r['name']].get(key, 0.0), float(r['long']))
     print(f'{len(coin)} first days; coin a head {min(coin.values()):.1f} to {max(coin.values()):.1f} pounds, most in {max(coin, key=coin.get)}')
-    far = [(p / m, g, k, p, m) for g, by in prices.items() for m in [statistics.median(by.values())] if m > 0 for k, p in by.items() if p > 20 * m]
+    far = []
+    for g, by in prices.items():
+        for y in years:
+            of = {k: p for k, p in by.items() if k.startswith(y)}
+            m = statistics.median(of.values()) if of else 0.0
+            if m > 0: far += [(p / m, g, k, p, m) for k, p in of.items() if p > 20 * m]
     for times, g, k, p, m in sorted(far, reverse=True)[:40]: print(f'{times:10.0f} times  {g:20} {k:24} {p:.3g} pounds, mostly {m:.3g}')
