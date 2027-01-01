@@ -92,7 +92,7 @@ impl Fenced {
     /// Nobody asks for more room than this.
     const ROOM_M: f64 = 12.0;
     pub fn new(runs: &[lay::Run], side: f64) -> Fenced {
-        let runs: Vec<_> = runs.iter().map(|r| (r.a, r.b)).collect();
+        let runs: Vec<_> = runs.iter().filter(|r| r.fence.part().is_some()).map(|r| (r.a, r.b)).collect();
         let near = (!runs.is_empty()).then(|| {
             let mut near = Near::over([0.0, -side, side, 0.0], 32.0f64.max(side / 48.0));
             for (i, (a, b)) in runs.iter().enumerate() { near.put(round(*a, *b, Fenced::ROOM_M), i as u32); }

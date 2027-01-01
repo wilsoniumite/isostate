@@ -90,7 +90,8 @@ pub(crate) struct Stock {
 /// A wood is of all ages, and holds so much of what a grown one would.
 const MIXED: f64 = 0.62;
 
-/// `felled_ha` is what was felled here in the last month.
+/// `felled_ha` is what was felled here in the last month, in planted rows or out of them: of that so much is told off as there are rows beside the
+/// trees that came by themselves.
 pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled_ha: f64) -> Stock {
     let ha = |of: &[Use]| t.held.iter().filter(|h| of.contains(&h.what)).map(|h| h.m2 as f64).sum::<f64>() / 10_000.0;
     let (kept, open, rows) = (ha(&[Use::Wood]), ha(&[Use::Wild, Use::Idle, Use::Common]), ha(&[Use::Planted]));
@@ -104,7 +105,7 @@ pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled
     // Young trees cover the ground long before they are worth much.
     let on_open = |covers: f64| if open > 0.0 { maths::pow((covers / open).clamp(0.0, 1.0), 0.8) } else { 0.0 };
     let of_open = on_open(covers);
-    let cut = if held < 1.0 && kept > 0.0 { 0.0 } else { on_open(covers + felled_ha) - of_open };
+    let cut = if held < 1.0 && kept > 0.0 { 0.0 } else { on_open(covers + felled_ha * if rows > 0.0 { covers / (covers + rows) } else { 1.0 }) - of_open };
     Stock { open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t), cut: cut as f32 }
 }
 
