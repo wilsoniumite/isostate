@@ -20,10 +20,10 @@ pub(crate) const SHELVES_M: f64 = 4.0;
 /// A river keeps its mouth open to this depth at the least.
 const BAR_M: f64 = 1.1;
 
-/// By the size of a patch: the least width of a river worth drawing in it; half the width
+/// By the size of a patch: how wide a river has to be at its widest to be worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
 /// ground beside it has to be, so that a corner of it lies in the water at every turn.
-const LEAST_WIDE_M: [f32; 8] = [0.0, 0.0, 1.5, 4.0, 8.0, 14.0, 24.0, 36.0];
+const LEAST_WIDE_M: [f32; 8] = [0.0, 0.0, 1.5, 5.0, 10.0, 18.0, 31.0, 47.0];
 const LEAST_HALF_M: [f64; 8] = [3.0, 5.0, 9.0, 17.0, 34.0, 64.0, 128.0, 256.0];
 pub(crate) const FINE_M: [f64; 8] = [3.5, 6.0, 11.0, 20.0, 40.0, 76.0, 152.0, 304.0];
 
@@ -134,11 +134,22 @@ impl Courses {
     }
 
     /// The height of the ground once the rivers have been let into it.
-    pub fn shape(&self, at: [f64; 2], natural: f64) -> f64 {
+    pub fn shape(&self, at: [f64; 2], natural: f64) -> f64 { self.bank(at).map_or(natural, |b| self.beside(&b, natural)) }
+
+    /// The same as one sees it: a river is as high as its water, and nobody sees its bed.
+    pub fn seen(&self, at: [f64; 2], natural: impl Fn() -> f64) -> f64 {
+        match self.bank(at) {
+            Some(b) if b.off <= 0.0 => b.level,
+            Some(b) => self.beside(&b, natural()),
+            None => natural(),
+        }
+    }
+
+    fn beside(&self, b: &Bank, natural: f64) -> f64 {
         const BANKS_M: f64 = 60.0;
-        let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
+        if b.off >= BANKS_M { return natural; }
         let c = &self.list[b.course];
-        let water = self.surface(&b, natural);
+        let water = self.surface(b, natural);
         // Out in the sea or a lake, and where it comes to one.
         let still = b.still.or(c.into);
         if b.off <= 0.0 {

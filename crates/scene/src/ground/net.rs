@@ -231,15 +231,14 @@ fn knot(scope: &Scope, spot: Spot, hint: Option<u32>, shortest: f64) -> Knot {
     let lean = |k: usize| (0..3).map(|i| scope.relief.lean[c[i] as usize][k] as f64 * w[i]).sum::<f64>();
     let (mut east, mut north) = (lean(0), lean(1));
     let steep = maths::hypot(east, north);
-    // What people and rivers have cut has a light of its own. A river counts by its water and not by its bed, which nobody sees, and the slope of its bank is shared by every corner
-    // that stands as near to it as the next one may be: the net does not run along a bank, so one stands on it and the next on the level, and the light between them had teeth that
-    // were plain to see on snow.
-    let river = |at: [f64; 2]| scope.courses.bank(at).filter(|b| b.off <= 0.0);
+    // What people and rivers have cut has a light of its own. The slope of a bank is shared by every corner that stands as near to it as the next one may be: the net does not run
+    // along a bank, so one stands on it and the next on the level, and the light between them had teeth that were plain to see on snow. From far off no bank is seen.
+    let bank = scope.courses.bank(at);
     let (near, beside) = (shortest.max(3.0) / 2.0, shortest.max(3.0) * 1.5);
-    let by_a_bank = scope.courses.bank(at).is_some_and(|b| b.off < beside);
-    if (by_a_bank || (up - natural).abs() > 0.02) && river(at).is_none() {
+    let by_a_bank = scope.size <= LAST_DUG && bank.is_some_and(|b| b.off < beside && !scope.courses.list[b.course].is_a_line());
+    if (by_a_bank || (up - natural).abs() > 0.02) && bank.is_none_or(|b| b.off > 0.0) {
         let d = if by_a_bank { beside } else { near };
-        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; river(at).map_or_else(|| scope.height(at), |b| b.level) };
+        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; scope.courses.seen(at, || land.height(Spot::from_m(at[0], at[1])) as f64) };
         east = (high(d, 0.0) - high(-d, 0.0)) / (2.0 * d);
         north = (high(0.0, d) - high(0.0, -d)) / (2.0 * d);
     }
