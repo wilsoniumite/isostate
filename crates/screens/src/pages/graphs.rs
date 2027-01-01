@@ -147,10 +147,10 @@ fn over_time(c: &Ctx, spec: &GraphSpec, p: &Plotted, high: f32) -> El<Act> {
     El::Graph { graph: g, high, pick: Some(|d| Act::ChooseDay(Some(d))) }
 }
 
-/// A name that opens its card, where it is the name of something.
+/// A name that opens its card, where it is the name of something. It stands in a place of a given width.
 fn name(c: &Ctx, said: &Said, of: Option<&Option<Thing>>) -> El<Act> {
     match of.copied().flatten() {
-        Some(t) if t != Thing::Region => cards::thing_link(c, t),
+        Some(t) if t != Thing::Region => cards::thing_link_in(c, t),
         _ => small(c.say(said)),
     }
 }

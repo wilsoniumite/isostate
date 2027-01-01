@@ -244,7 +244,11 @@ fn said(c: &Ctx, s: &Said) -> El<Act> {
 }
 
 /// A name that can be clicked: a place is gone to, a term opens its card.
-pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> {
+pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> { pictured::before(c, t, 17.0, link(c, t)) }
+/// The same in a place of a given width: a long name goes on beside its picture, and not under it.
+pub(crate) fn thing_link_in(c: &Ctx, t: Thing) -> El<Act> { pictured::filled(c, t, 17.0, link(c, t)) }
+
+fn link(c: &Ctx, t: Thing) -> El<Act> {
     let about = match t {
         Thing::Good(g) => tips::good(c, g),
         Thing::Idea(i) => tips::idea(c, i),
@@ -255,7 +259,7 @@ pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> {
         other => match arg_of(other) { Some(a) => tip(super::frame::kind_word(other)).title(a), None => tip(super::frame::kind_word(other)) },
     };
     let place = c.run.place_of(t).is_some();
-    pictured::before(c, t, 17.0, El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) })
+    El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) }
 }
 
 fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
