@@ -888,7 +888,8 @@ pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
     for o in &w.makes {
         let r = &look.facts.recipes[o.recipe];
         let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
-        tonnes += (one * o.a_month.to_f64()).a_year().0;
+        // The board counts what comes out of it, and one run may make a thousand of that or a thousandth.
+        tonnes += (one / r.makes[0].1.max(1e-9) * o.a_month.to_f64()).a_year().0;
         coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month.to_f64().0 * 12.0;
     }
     (tonnes > 0.0).then_some([tonnes, coin])
