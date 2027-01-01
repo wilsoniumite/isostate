@@ -16,11 +16,13 @@ struct In {
     @location(1) face: vec4<f32>,
     @location(2) ink: vec4<f32>,    // as written on a page; 1 for water
 }
+// At the rim a triangle covers only a corner of a dot. What it is told there is taken where it covers it (`centroid`):
+// in the middle of the dot, beyond its corners, an ink would be drawn out into black or yellow.
 struct Out {
     @builtin(position) spot: vec4<f32>,
-    @location(0) rel: vec3<f32>,
-    @location(1) up: vec3<f32>,
-    @location(2) ink: vec4<f32>,
+    @location(0) @interpolate(perspective, centroid) rel: vec3<f32>,
+    @location(1) @interpolate(perspective, centroid) up: vec3<f32>,
+    @location(2) @interpolate(perspective, centroid) ink: vec4<f32>,
 }
 
 fn to_light(c: vec3<f32>) -> vec3<f32> {
