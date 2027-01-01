@@ -105,6 +105,8 @@ impl Banks {
                 // it was put in.
                 Why::Founded if r.from != Party::Nobody => {
                     bank.put_in += r.coin;
+                    // It lies in the till from tonight. By the count of last week alone it was taken for lost the next morning, and asked for once more.
+                    bank.counted.till += r.coin;
                     let called = r.coin.min(bank.called_for);
                     bank.called_for -= called;
                     bank.good_for += r.coin - called;

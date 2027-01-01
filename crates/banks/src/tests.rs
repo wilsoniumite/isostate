@@ -16,6 +16,13 @@ impl Small {
     fn look(&self, day: i32) -> Look<'_> { Look { day: Day(day), facts: &self.facts, givens: &self.givens, board: &self.board, books: &self.books, land: &self.land, ways: &self.ways, chance: Chance::new(1) } }
 }
 
+/// What is paid for farmland is a reason of its own when coin comes in.
+fn with_farmland() -> Small {
+    let mut small = Small::default();
+    small.facts.wares.add(facts::Ware::Ground(facts::GroundKind::Farm));
+    small
+}
+
 /// So many houses, each an attorney's in a town of its own.
 fn houses(towns: &[u32]) -> Banks {
     let mut banks = Banks::default();
@@ -30,8 +37,7 @@ fn goes_over(banks: &mut Banks, from: u32, into: Option<u32>) {
 
 #[test]
 fn the_till_of_a_house_that_went_over_is_not_earned() {
-    let mut small = Small::default();
-    small.facts.wares.add(facts::Ware::Ground(facts::GroundKind::Farm));
+    let small = with_farmland();
     let mut banks = houses(&[0, 1, 2]);
     goes_over(&mut banks, 0, Some(1));
     goes_over(&mut banks, 1, Some(2));
@@ -150,4 +156,18 @@ fn a_debt_that_was_marked_down_and_is_paid_comes_off_what_was_lost() {
     b.count(&small.look(4), BankId(0));
     assert_eq!(b.lost[0], 0.0);
     assert!(b.loans.is_empty());
+}
+
+#[test]
+fn coin_that_partners_bring_is_not_asked_for_twice() {
+    let small = with_farmland();
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    (b.door, b.wants, b.put_in, b.asks_until) = (board::Door::Open, Coin(1000 * ONE), Coin(50 * ONE), Some(Day(60)));
+    (b.counted.day, b.counted.till) = (Day(30), Coin(50 * ONE));
+    let brings = Received { to: Party::Bank(BankId(0)), purse: PurseId(0), from: Party::Group(GroupId(0)), why: Why::Founded, coin: Coin(950 * ONE) };
+    banks.paid_in(&small.look(32), &Done { received: vec![brings], ..Done::default() });
+    banks.find_founders(&small.look(33), &mut Tray::new());
+    let b = &banks.banks[BankId(0)];
+    assert_eq!((b.put_in, b.asks_until), (Coin(1000 * ONE), None));
 }
