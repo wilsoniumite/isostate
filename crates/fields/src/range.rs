@@ -117,7 +117,9 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     tray.book(who, TAG_PAY, BookAct::Pay { from: purse, to: farm, most: Coin::from_f64(price * n), why: Why::Bought(ware) });
     for b in f.lives[from[h].1].herds.iter_mut().filter(|b| b.kind == r.kind) { b.heads = (b.heads - n as f32).max(0.0); }
 
-    if let Some(c) = sea { crate::over_sea::sail(look, c, by, town, hours as f64, tray); }
+    // Those who go with the first beasts. The others pay their passage when they have a field over there ([`crate::held::claim`]).
+    let minds = (n as f32 * f.lay.herds[h].hours).min(hours);
+    if let Some(c) = sea { crate::over_sea::sail(look, c, by, town, minds as f64, tray); }
     crate::held::sells_here(f, look, i, town, tray);
     let (before, own) = (fields_of(&f.ground[i]), f.farms[i].own);
     let grazed = crate::takes::beasts_on(look, f, i, town, own);
@@ -142,7 +144,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     let row = Held { group: by, ha: turned, owned: turned, beasts: his, ricks: 0.0, stands: 0.0, care: 1.0, seed: 0.0, clears: 0.0, claims: 0.0, breaks: 0.0, brings: 0.0, gives: 0.0 };
     let waits = s.waits();
     s.comes_in(by, &row, waits);
-    (n as f32 * f.lay.herds[h].hours).min(hours)
+    minds
 }
 /// So large a part of his herd a farmer parts with at once.
 const SPARES: f64 = 0.2;
