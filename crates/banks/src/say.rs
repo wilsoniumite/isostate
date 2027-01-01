@@ -40,7 +40,7 @@ fn line(b: &Bank) -> BankLine {
         gone: b.gone,
         into: b.into,
         lived: BankLine::RISKS.map(|on| b.lived.risked(on)),
-        put_in: b.put_in,
+        had: Coin::from_f64(b.had()),
     }
 }
 

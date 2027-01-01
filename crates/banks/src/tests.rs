@@ -344,3 +344,16 @@ fn a_bill_that_goes_back_costs_the_bank_nothing() {
         assert_eq!(small.books.deal(id).to, if passed_on { seller } else { bank });
     }
 }
+
+#[test]
+fn a_loss_is_measured_by_what_was_there_before_it() {
+    let small = Small::default();
+    let look = small.look(40);
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    // Of ten thousand it has three left, and counts only those as put in when it looks for partners.
+    (b.counted.till, b.put_in) = (Coin(3000 * ONE), Coin(3000 * ONE));
+    b.lived.risks(look.givens, look.day, judging::On::Safe, 0.0, 6000.0);
+    b.loses_on(facts::LoanKind::Venture, 1000.0);
+    assert_eq!(b.had(), 10_000.0);
+}

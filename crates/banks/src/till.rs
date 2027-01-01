@@ -262,6 +262,7 @@ impl Bank {
             let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * rate::YEAR / days;
             self.owners_got += (got - self.owners_got) * (days / rate::YEAR).min(1.0);
         }
+        let had = self.had();
         let lost_there = std::mem::take(&mut self.lost_there);
 
         // What other bankers told him when he began counts for as much as his own money lent out for as long as he
@@ -270,11 +271,11 @@ impl Bank {
         for kind in Ware::LOANS {
             let k = at(kind);
             let lost = std::mem::take(&mut self.lost[k]);
-            let had = (self.counted.lent[k] - self.counted.doubt[k]).to_f64() + lost.max(0.0);
-            self.lived.risks(look.givens, look.day, on(kind), had.max(0.0) * days / rate::YEAR, lost);
+            let out = (self.counted.lent[k] - self.counted.doubt[k]).to_f64() + lost.max(0.0);
+            self.lived.risks(look.givens, look.day, on(kind), out.max(0.0) * days / rate::YEAR, lost);
             // And what other bankers say is what they and their like have been through, there and in the towns of which one hears.
             let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, on(kind), told(look, kind), self.lived.risked(on(kind)));
-            self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), said, self.put_in.to_f64());
+            self.loses[k] = self.lived.loses(look.givens, look.day, on(kind), said, had);
         }
 
         // The same of what it keeps with other houses.
@@ -451,7 +452,7 @@ impl Bank {
     /// Of a pound that lies with another bank for a year, what it reckons to lose.
     fn fears_for_what_lies_there(&self, look: &Look) -> f64 {
         let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, On::Bank, 0.0, self.lived.risked(On::Bank));
-        self.lived.loses(look.givens, look.day, On::Bank, said, self.put_in.to_f64())
+        self.lived.loses(look.givens, look.day, On::Bank, said, self.had())
     }
 
     /// The bank with which it keeps its balance: the largest that it knows and trusts, if that is larger than itself.
