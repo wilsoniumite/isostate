@@ -265,6 +265,8 @@ impl Common {
         // Whoever comes to the inn is not the only one that day.
         let share = look.given(&ONE_SENDER);
         if home {
+            // Nothing comes home on a way on which nobody drives.
+            if !self.is_driven(by, on) { return None; }
             let h = self.homeward.get(by)?.iter().find(|h| h.from == from.0)?;
             let asks = (tonne - put_on) / dear * h.part as f64 + put_on;
             let place = Place { tonne: asks + toll, weeks: (days + h.wait_days) as f64 / 7.0, waits: h.wait_days as f64, room: share * h.room_t as f64 };
