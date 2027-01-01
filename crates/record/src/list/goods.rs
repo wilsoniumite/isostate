@@ -43,7 +43,7 @@ pub(super) const LIST: &[Measure] = &[
     Measure::passes("came", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.came)).nought(),
     Measure::passes("went", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.went)).nought(),
     Measure::new("stored", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| {
-        wares(s, |t, w, l| if l.stored.is_some() { put(At::TownWare(t, w), l.stored.to_f64() as f32); });
+        wares(s, |t, w, l| if s.stored(w, l).is_some() { put(At::TownWare(t, w), l.stored.to_f64() as f32); });
     })
     .nought(),
     // People by the trade they work in: the wares are hours of trades.
@@ -69,7 +69,7 @@ pub(super) const LIST: &[Measure] = &[
     .two("unmet", "demand", |unmet, all| share(unmet, less(all, unmet))),
     // How long the stores would last.
     Measure::new("stores", Unit::Weeks, TownWares, Ratio, Mean, Mean, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), bare(s.used(w, l))) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = weeks(Some(s.stored(w, l).to_f64() as f32), bare(s.used(w, l))) { put(At::TownWare(t, w), v); });
     })
     .two("stored", "used", weeks),
     // For each head of all who live in the town and round it.
