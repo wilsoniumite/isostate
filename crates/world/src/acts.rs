@@ -104,10 +104,12 @@ fn runs_first(books: &mut Books, figures: &mut Figures, heaps: &mut crate::leavi
         Batch { takes, gives: more.map_or(Cow::Borrowed(gives.as_slice()), Cow::Owned) }
     };
     let saw = |n: u32, store: &books::Store, batch: &Batch, share: f64, slips: &mut Slips| {
-        if let BookAct::Run { why, rest, .. } = act(n) { scales.run(store.owner, store.town, *why, rest, batch.takes, &batch.gives, share, &mut slips.scales); }
+        let BookAct::Run { why, rest, .. } = act(n) else { return };
+        scales.run(store.owner, store.town, *why, rest, batch.takes, &batch.gives, share, &mut slips.scales);
+        let [takes, gives] = Flow::of_run(*why);
         let much = |a: &Amount| (a.0.max(0) as f64 * share) as i64;
-        slips.flows.extend(batch.takes.iter().map(|(g, a)| (store.town, *g, Flow::Used, much(a))));
-        slips.flows.extend(batch.gives.iter().map(|(g, a)| (store.town, *g, Flow::Made, much(a))));
+        slips.flows.extend(batch.takes.iter().map(|(g, a)| (store.town, *g, takes, much(a))));
+        slips.flows.extend(batch.gives.iter().map(|(g, a)| (store.town, *g, gives, much(a))));
     };
     let (shares, slips) = books.run_together(&runs, what, saw);
     for s in slips {
@@ -317,7 +319,7 @@ enum Watch {
     /// Savings paid in with a new agreement: the answer does not say how much.
     PaysIn { saver: Party, bank: Party, till: PurseId, purse: PurseId, had: Coin },
     PassesOn { from: Party, to: Party, home: TownId, coin: Coin },
-    Runs(TownId),
+    Runs(TownId, [Flow; 2]),
     Ships { from: TownId, to: TownId, good: GoodId },
 }
 
@@ -349,12 +351,12 @@ impl Clerk<'_> {
                 (Some(a), Some(b)) if a != b => Watch::Ships { from: a, to: b, good: *good },
                 _ => Watch::Nothing,
             },
-            BookAct::Run { store, takes, gives, .. } => {
+            BookAct::Run { store, takes, gives, why, .. } => {
                 let Some(town) = self.town(*store) else { return Watch::Nothing };
                 self.list.clear();
                 self.list.extend(takes.iter().map(|(g, a)| (*g, -a.0.max(0))));
                 self.list.extend(gives.iter().map(|(g, a)| (*g, a.0.max(0))));
-                Watch::Runs(town)
+                Watch::Runs(town, Flow::of_run(*why))
             }
             BookAct::Agree(deal) => match deal.terms {
                 Terms::Savings { owed } if owed.is_some() && self.owner(deal.from_purse).is_some() => {
@@ -413,10 +415,10 @@ impl Clerk<'_> {
                     self.note(from, to, purse, why, coin);
                 }
             }
-            (Watch::Runs(town), BookDone::Ran(share)) => {
+            (Watch::Runs(town, [takes, gives]), BookDone::Ran(share)) => {
                 for (good, amount) in &self.list {
                     let much = (*amount as f64 * share) as i64;
-                    let (what, much) = if much < 0 { (Flow::Used, -much) } else { (Flow::Made, much) };
+                    let (what, much) = if much < 0 { (takes, -much) } else { (gives, much) };
                     self.figures.flow(town, *good, what, much);
                 }
             }

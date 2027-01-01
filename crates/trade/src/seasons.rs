@@ -31,8 +31,7 @@ pub(crate) struct Seasons {
 /// A new year is mixed with those before it: this much of the new one.
 const NEW_YEAR: f32 = 1.0 / 3.0;
 const UNSEEN: f32 = -1.0;
-/// Days from the laying out of a region after which the board tells what is made there. Before that its month tells as well of the plan and of what was laid
-/// into barns and yards on the first evening: eight months' corn in January.
+/// Days from the laying out of a region after which the board tells what is made there. Before that its month tells as well of the plan.
 const FIRST_DAYS: i32 = 2 * MONTH;
 
 impl Seasons {
