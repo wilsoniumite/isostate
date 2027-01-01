@@ -422,11 +422,13 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     if to_put { leaves(&mut taken, &mut out); }
     // The scale of a cut: the numbers beside its marks.
     let scale = c.st.depths(run);
+    let times = run.cut.as_ref().and_then(|c| c.face.as_ref()).map_or(1.0, |f| f.times);
+    let about = || tip("maps.cut.scale").says(Said::new("maps.cut.times").with(Arg::Number(if times < 10.0 { (times * 10.0).round() / 10.0 } else { times.round() }, Unit::Count)));
     for (p, m) in scale.iter().take(scale.len().saturating_sub(1)).skip(1) {
         let text = c.num(*m, Unit::Metres);
         let rect = Rect { x: p[0] + 12.0, y: p[1] - 9.0 * k, w: (c.st.ruler.wide(&text, TextLook::OnLand) + 8.0) * k, h: 18.0 * k };
         if panels.iter().chain(&taken).any(|o| meet(&rect, o)) || rect.y + rect.h > h { continue; }
-        out.push(place(rect, term(text, TextLook::OnLand, tip("maps.cut.scale"))));
+        out.push(place(rect, term(text, TextLook::OnLand, about())));
     }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out

@@ -494,6 +494,7 @@ impl State {
         let Some(at) = (0..40).map(|n| spot(lo + (1.0 - lo) * 0.02 * f64::from(n))).find(|s| sight.land.tract_at(*s).is_some()) else { return Vec::new() };
         let under = (f64::from(sight.land.height(at)) - face.foot_m) / face.times;
         let place = |m: f64| self.seen(run, at, -m * face.times);
+        if under <= 0.0 { return Vec::new(); }
         let (Some(top), Some(foot)) = (place(0.0), place(under)) else { return Vec::new() };
         let least = f64::from(APART / (foot[1] - top[1]).max(1.0)) * under;
         if least > under { return Vec::new(); }
