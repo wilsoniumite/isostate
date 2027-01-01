@@ -23,6 +23,7 @@ pub(crate) fn bare(asked: &Asked) -> KeyCard {
         day: asked.day,
         since: asked.since(),
         ratio: None,
+        by_years: false,
         widths: Vec::new(),
         discs: Vec::new(),
         sizes: Unit::Count,

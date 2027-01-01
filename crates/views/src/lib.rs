@@ -207,6 +207,8 @@ pub struct KeyCard {
     pub since: Option<Day>,
     /// Are the steps by ratio? None where there is nothing to switch.
     pub ratio: Option<bool>,
+    /// Do its ends go by the years that the player chooses ([`Chosen::range`])?
+    pub by_years: bool,
     /// What a line so many points wide, and a disc so many points across, stand for. They
     /// count in `sizes`, which is not always the `unit` of the colours: people as discs lie
     /// over people to the km².

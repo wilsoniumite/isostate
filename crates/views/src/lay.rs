@@ -78,7 +78,8 @@ pub(crate) fn plain(asked: &Asked, drawn: Drawn) -> Laid {
     key.sizes = level.unit;
     key::scale(&mut key, &shades, ends, ratio, colours.unit);
     if inks == Inks::Sides || changed { key.middle = Some(key::middle(view, colours.unit, changed, asked.chosen.against)); }
-    if !changed && matches!(inks, Inks::Amount(_)) && !view.hooks.whole_extent { key.ratio = Some(ratio); }
+    if !changed && matches!(inks, Inks::Amount(_)) && colours.unit != Unit::Year { key.ratio = Some(ratio); }
+    key.by_years = !changed && ends::by_years(view);
     if changed {
         key.movers = key::movers(asked, colours);
         // The two inks for ground that was begun or given up are only told of when there are.

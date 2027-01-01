@@ -210,8 +210,7 @@ fn finer(c: &Ctx, v: &Chosen, k: &KeyCard) -> El<Act> {
     let view = v.view.view();
     let with = |new: Chosen| Act::Swap(Box::new(v.clone()), Box::new(new));
     let mut out = Vec::new();
-    let ranged = matches!(view.drawn, Drawn::Ground | Drawn::Contours | Drawn::Hatch);
-    if ranged {
+    if k.by_years {
         out.push(faint(c.w("maps.range")));
         out.push(choices(&format!("range.{}", view.key), [(Range::ThisYear, "maps.range.year"), (Range::ThirtyYears, "maps.range.thirty"), (Range::WholeGame, "maps.range.game")]
             .into_iter()

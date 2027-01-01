@@ -9,7 +9,7 @@
 //! share the years before they part, and here they share the memory of them too.
 
 use crate::numbers::{Numbers, is_gathered, measure_of, narrowed, on};
-use crate::{Asked, Per, Range, View};
+use crate::{Asked, Drawn, Per, Range, View};
 use base::*;
 use record::{At, Record, Scale};
 use std::collections::BTreeMap;
@@ -23,6 +23,10 @@ const YEARS_LOOKED_AT: i32 = 60;
 type Kept = BTreeMap<(u64, u16, u64, i32), Option<(f32, f32)>>;
 static KEPT: Mutex<Kept> = Mutex::new(BTreeMap::new());
 
+/// Has the player a choice of the years by which the ends go? Not of what no measure is kept of: for that there is today alone. Nor of a disc:
+/// it is as large as today's figure, and as dark. By the worst of thirty years a town that lacked all it used stood there in the colour of enough.
+pub(crate) fn by_years(view: &View) -> bool { view.hooks.own.is_none() && !view.hooks.whole_extent && matches!(view.drawn, Drawn::Ground | Drawn::Contours | Drawn::Hatch) }
+
 /// The ends for the numbers of a view, and whether its steps go by ratio.
 pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f32), bool)> {
     let scale = now.scale;
@@ -30,13 +34,12 @@ pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f
         Scale::Sides => middle(now) > 0.0,
         _ => asked.chosen.ratio.unwrap_or(scale == Scale::Ratio),
     };
-    let here = of_numbers(now, ratio);
     let found = if view.hooks.whole_extent {
         of_values(now.at.iter().map(|a| a.1), ratio, 0.0)
-    } else if view.hooks.own.is_some() {
-        here
+    } else if by_years(view) {
+        over_years(asked, view, ratio).or_else(|| of_numbers(now, ratio))
     } else {
-        over_years(asked, view, ratio).or(here)
+        of_numbers(now, ratio)
     };
     let found = settle(found?, scale, middle(now), ratio);
     let found = match scale {
