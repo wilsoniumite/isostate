@@ -458,6 +458,24 @@ mod tests {
         assert_eq!([first, second, between, last].map(|l| w.cut_from(l)), [None, Some(first), Some(first), Some(second)]);
     }
 
+    /// Who plans a road where one as good lies already lays nothing there, in however short pieces that lies.
+    #[test]
+    fn nothing_is_laid_on_a_road_in_short_pieces() {
+        let mut w = Ways::new();
+        let spots = [0, 2_100, 5_900, 9_900, 17_800, 30_000].map(|x| Spot { x, y: 0 });
+        let nodes = spots.map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+        let on: Vec<LinkId> = (1..spots.len())
+            .map(|i| {
+                let strip = Strip { line: vec![spots[i - 1], spots[i]], level: vec![0.0; 2], pieces: Vec::new() };
+                let link = w.new_link(WayKindId(0), [nodes[i - 1], nodes[i]], strip, [0.0; 2], Party::State, 1, Day(0));
+                w.add_link(link)
+            })
+            .collect();
+        let plan = crate::LinePlan { kind: WayKindId(0), line: Line(vec![spots[0], spots[5]]), level_m: vec![0.0; 2], pieces: Vec::new(), length_m: 300.0, climb_m: [0.0; 2], work: Default::default(), on, in_place: false, via: Vec::new(), guess: 0.0 };
+        let laid = w.act(WayAct::Open { plan: Box::new(plan), ends: [nodes[0], nodes[5]], owner: Party::State, lanes: 1 }, Day(1));
+        assert_eq!((laid, w.links.len()), (Err(crate::WayRefused::Same), spots.len() - 1));
+    }
+
     /// A market that opens where one has ended stands at the end of the same road.
     #[test]
     fn a_second_market_has_the_roads_of_the_first() {

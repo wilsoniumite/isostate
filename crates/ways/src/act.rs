@@ -588,13 +588,22 @@ impl Steps {
 
 /// Finds the longest stretch on which the new way keeps to an old link, and cuts the old one
 /// where they meet and part. Gives the parts that are cut off: the two may meet again there.
+///
+/// An old link that is hardly longer than `least_m` is asked only whether the new way goes along it from end to end. A road
+/// that lanes have joined lies there in pieces of twenty to fifty metres: as long as nobody knew those again, a second road
+/// was laid on top of each and paid for.
 #[allow(clippy::too_many_arguments)]
 fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Steps, close_m: f64, least_m: f64, on: &mut Vec<On>, marks: &mut Vec<Mark>, day: Day) -> Vec<LinkId> {
     let mut rest = Vec::new();
     let line = Boxed::of(&w.links[old].line);
     let mut run: Option<[(f64, f64); 2]> = None;
-    let mut best: Option<[(f64, f64); 2]> = None;
-    let mut next = 0;
+    let whole = w.links[old].length_m;
+    let mut best: Option<[(f64, f64); 2]> = (whole < least_m + 2.0 * steps.apart_m).then(|| all_along(&w.links[old], strip, close_m.min(FOLLOWS_M))).flatten().filter(|b| {
+        let middle = (b[0].0 + b[1].0) / 2.0;
+        !on.iter().any(|o| o.from <= middle && middle <= o.to)
+    });
+    let is_all_of_it = best.is_some();
+    let mut next = if is_all_of_it { steps.spots.len() } else { 0 };
     while let Some((here, spot)) = steps.spots.get(next).copied() {
         // Most of a long way lies nowhere near a short link. As far as one is from it, so far
         // one can go on without looking again.
@@ -619,7 +628,7 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     }
     let Some([a, b]) = best else { return rest };
     // Crossing it is not following it, and neither is touching it at an end.
-    if b.0 - a.0 < least_m || (b.1 - a.1).abs() < least_m / 2.0 { return rest; }
+    if !is_all_of_it && (b.0 - a.0 < least_m || (b.1 - a.1).abs() < least_m / 2.0) { return rest; }
     // A bridge beside a ford is not the ford.
     let held = |p: &crate::Piece| matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel);
     let bridged = strip.pieces.iter().any(|p| held(p) && (p.to_m as f64) > a.0 && (p.from_m as f64) < b.0);
@@ -629,7 +638,6 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return rest; }
     // In the order of the old link: where on it, and where on the new way.
     let (lo, hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
-    let whole = w.links[old].length_m;
     let mut covered = old;
     let mut cut_off = 0.0;
     if lo.1 > END_M && whole - lo.1 > END_M {
@@ -650,6 +658,17 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     // be taken for a part of the old way, and be missing.
     on.push(On { from: places[0].min(places[1]), to: places[0].max(places[1]), link: covered, stays });
     rest
+}
+
+/// Where a short link begins and ends on a new way that goes along all of it: how far along the new one, and along the old,
+/// in the order of the new one. None if it does not.
+fn all_along(old: &Link, strip: &Strip, close_m: f64) -> Option<[(f64, f64); 2]> {
+    let whole = old.length_m;
+    let new = Line(strip.line.clone());
+    let place = |m: f64| Some((new.nearest_within(old.line.at(m)?.0, close_m)?.1, m));
+    let (a, _, b) = (place(0.0)?, place(whole / 2.0)?, place(whole)?);
+    // And not across it.
+    ((b.0 - a.0).abs() >= whole * 0.8).then_some(if a.0 <= b.0 { [a, b] } else { [b, a] })
 }
 
 fn strip_nearest(strip: &Strip, at: Spot) -> Option<f64> {
