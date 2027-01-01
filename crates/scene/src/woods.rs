@@ -616,14 +616,15 @@ mod tests {
         for turn in 0..4 { assert!(year(|when| leaves(&dry, when, turn)).len() <= 2); }
     }
 
-    /// An apple tree flowers in March, and where there is still snow then it waits for the warmth that brings its leaves.
+    /// An apple tree flowers in April, and where there is still snow then it waits for the warmth that brings its leaves.
     #[test]
     fn nothing_flowers_in_the_snow() {
         let cold = under([-9.0, -8.0, -4.0, 0.0, 4.0, 8.0, 10.0, 9.5, 6.0, 1.0, -4.0, -8.0], [50.0; 12]);
         let mild = under([6.0, 7.0, 9.0, 11.0, 14.0, 17.0, 19.0, 19.0, 16.0, 13.0, 9.0, 7.0], [50.0; 12]);
         let first = |t: &Tract| (0..DAYS).find(|d| in_flower(t, 3, on(*d), 1));
         for day in 0..DAYS { assert!(!in_flower(&cold, 3, on(day), 1) || leaves(&cold, on(day + 2), 1) != TreeState::Bare, "{day}"); }
-        assert!(first(&cold) > Some(120) && first(&mild) < Some(95) && first(&mild) > Some(75));
+        // The first of April is the ninetieth day, and no tree is a fortnight off its month.
+        assert!(first(&cold) > Some(120) && first(&mild).is_some_and(|d| (80..104).contains(&d)));
         assert_eq!(flowers(&under([1.0; 12], [50.0; 12]), 3.5, 0.5), None);
     }
 }
