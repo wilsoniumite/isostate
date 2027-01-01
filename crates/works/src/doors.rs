@@ -586,6 +586,7 @@ impl Works {
         w.site = None;
         w.touched = look.day;
         if w.stand.how == How::Rising { return; }
+        let hands = w.hours() / day_hours(look, w.town);
         for line in std::mem::take(&mut w.lines) { mend::take_down(id, w, &line, false, look, tray); }
         w.mends.clear();
         w.lean = None;
@@ -599,7 +600,7 @@ impl Works {
                 at: Some(w.at),
                 said: Said::new("works.pulled_down").with(Arg::Works(id)).with(Arg::Town(w.town)),
                 because: Some(Said::new("works.why.ground_bought")),
-                weight: 1.0,
+                weight: weight(hands),
             });
         }
         if homes || !self.is_built_on(id) { return self.fold(id, None, look, tray); }
