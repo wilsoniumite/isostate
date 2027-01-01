@@ -158,7 +158,8 @@ impl Painter {
     /// Paints the next picture as a window would show it, without one, and hands it over: with nothing in
     /// it that is still on its way. For films, on which one can see what jumps.
     pub fn film(&mut self, frame: &Frame, wide: u32, high: u32) -> OfAFilm { self.inside.film(frame, wide, high) }
-    /// Does the land of a stage lie on the card wherever it has some? It has to be the one of the last picture.
+    /// Does the land of a stage lie on the card wherever it has some? For whoever waits for it: where nothing is painted it is
+    /// never laid, and the answer is yes.
     pub fn has_land(&self, stage: &Stage) -> bool { self.inside.patches.is_laid(stage) }
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.

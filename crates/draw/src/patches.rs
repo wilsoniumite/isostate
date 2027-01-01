@@ -338,11 +338,13 @@ impl Patches {
     fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
 
     /// Does something of this stage lie wherever it has anything to show? What another one has left here does not count.
+    /// While nothing is painted, since there is no window or it is folded away, no stage is followed and nothing will come:
+    /// then nobody is to wait for it.
     pub fn is_laid(&self, stage: &Stage) -> bool {
-        let followed = self.next.iter().map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch)));
+        if !self.next.iter().map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch))) { return true; }
         let own = self.on_card.iter().filter(|o| self.wanted.contains(&name_of(&o.patch)));
         let lies: Vec<Square> = own.flat_map(|o| if self.under.contains(&name_of(&o.patch)) { vec![Square::of(&o.patch)] } else { o.places.iter().map(|p| p.at).collect() }).collect();
-        followed && self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
+        self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
     }
 
     /// Are any patches just changing places?
