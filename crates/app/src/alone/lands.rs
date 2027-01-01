@@ -48,7 +48,7 @@ use, and who and what goes over the sea.
         for h in HEADS { let _ = write!(sheet, ",{}", h.0); }
         sheet.push('\n');
         let mut last: Vec<Vec<f64>> = Vec::new();
-        lands.tell(&world, 1749, true, &mut sheet, &mut last);
+        lands.tell(&world, world.today().year(), true, &mut sheet, &mut last);
         let end = Day::of(to, Month(0), 1);
         while world.today() + 1 < end {
             let day = world.today() + 1;
