@@ -105,8 +105,7 @@ fn balance(c: &Ctx) -> El<Act> {
     let runs_down = spent - given - took;
     let lasts = t.coin.to_f64() / runs_down.a_year().0.max(1e-9);
     if runs_down <= ByMonth::NONE || lasts > FAR_OFF { return sums; }
-    let said = c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count)));
-    column(3.0, vec![sums, term(said.clone(), TextLook::Bad, tip("laws.lasts").title(Arg::Name(said)))])
+    column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 
 /// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix.
