@@ -676,7 +676,7 @@ fn is_put_out(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
             any = true;
             // Nobody lives in them when they are handed over, and in the others they live as before.
             tray.ground(me, TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: 0 });
-            tray.ground(me, TAG_ROOMS, GroundAct::HandHouses { street, build: h.build, built: h.built, count: n, from: me, to: deal.to });
+            tray.ground(me, TAG_ROOMS, GroundAct::HandHouses { street, row: h.row(), count: n, to: deal.to });
             if h.own > n { tray.ground(me, TAG_ROOMS, GroundAct::LivesIn { street, row: h.row(), own: h.own - n }); }
             let gone = (n as f64 * rooms) as f32;
             g.sums.roofs.street = [(g.sums.roofs.street[0] - gone).max(0.0), (g.sums.roofs.street[1] - n as f32).max(0.0)];

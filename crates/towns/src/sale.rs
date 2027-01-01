@@ -62,7 +62,7 @@ impl Dwellers {
 pub(crate) fn changes_hands(look: &Look, by: GroupId, street: StreetId, row: Row, count: u32, tray: &mut Tray) {
     let to = Party::Group(by);
     let had = look.land.streets.get(street).and_then(|s| s.houses.iter().find(|h| h.row() == Row { owner: to, ..row })).map_or(0, |h| h.own);
-    tray.ground(to, NO_ANSWER, GroundAct::HandHouses { street, build: row.build, built: row.built, count, from: row.owner, to });
+    tray.ground(to, NO_ANSWER, GroundAct::HandHouses { street, row, count, to });
     tray.ground(to, NO_ANSWER, GroundAct::LivesIn { street, row: Row { owner: to, ..row }, own: had + count });
 }
 

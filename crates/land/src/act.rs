@@ -48,7 +48,7 @@ pub(crate) fn act(land: &mut Land, act: GroundAct, day: Day) -> Answer {
             Ok(GroundDone::Done)
         }
         GroundAct::HomesPass { street, row, count, to } => homes_pass(land, street, row, count, to),
-        GroundAct::HandHouses { street, build, built, count, from, to } => hand_houses(land, street, (build, built), count, from, to),
+        GroundAct::HandHouses { street, row, count, to } => hand_houses(land, street, row, count, to),
         GroundAct::StreetTo { street, town } => street_to(land, street, town),
         GroundAct::Shape { edge, to } => {
             let edge = shapes::tidy(&edge).ok_or(Refused::OutsideRegion)?;
@@ -634,29 +634,22 @@ fn unhouse(land: &mut Land, street: StreetId, of: Row, count: u32) -> Answer {
 
 /// Some of a row pass to somebody else, with their share of those that stand empty. The
 /// houses stay where they are, so the front that is built on stays as it was.
-fn hand_houses(land: &mut Land, street: StreetId, (build, built): (BuildId, i32), count: u32, from: Party, to: Party) -> Answer {
+fn hand_houses(land: &mut Land, street: StreetId, of: Row, count: u32, to: Party) -> Answer {
     let s = standing(land, street)?;
-    let mut left = count;
-    let mut handed: Vec<Houses> = Vec::new();
-    for h in s.houses.iter_mut().filter(|h| h.build == build && h.built == built && h.owner == from) {
-        let n = left.min(h.count);
-        if n == 0 { continue; }
-        // Those in which he lives himself go last. Of the others, as large a part of the empty ones, to the nearest
-        // house: neither side is left with more of them than it has houses.
-        let others = h.for_others();
-        let own = n.saturating_sub(others);
-        let empty = if others > 0 { ((h.empty as u64 * (n - own) as u64 + others as u64 / 2) / others as u64) as u32 } else { 0 };
-        handed.push(Houses { count: n, empty, own: if matches!(to, Party::Group(_)) { own } else { 0 }, owner: to, ..*h });
-        h.count -= n;
-        h.empty -= empty;
-        h.own -= own;
-        left -= n;
-    }
-    if handed.is_empty() && count > 0 { return Err(Refused::NotHeld); }
+    let h = s.houses.iter_mut().find(|h| h.row() == of).ok_or(Refused::NotHeld)?;
+    let n = count.min(h.count);
+    if n == 0 { return Ok(GroundDone::Houses(0)); }
+    // Those in which he lives himself go last. Of the others, as large a part of the empty ones, to the nearest
+    // house: neither side is left with more of them than it has houses.
+    let others = h.for_others();
+    let own = n.saturating_sub(others);
+    let empty = if others > 0 { ((h.empty as u64 * (n - own) as u64 + others as u64 / 2) / others as u64) as u32 } else { 0 };
+    let handed = Houses { count: n, empty, own: if matches!(to, Party::Group(_)) { own } else { 0 }, owner: to, ..*h };
+    (h.count, h.empty, h.own) = (h.count - n, h.empty - empty, h.own - own);
     s.houses.retain(|h| h.count > 0);
-    for h in handed { put_houses(&mut s.houses, h); }
+    put_houses(&mut s.houses, handed);
     land.near.put_houses(to, street);
-    Ok(GroundDone::Houses(count - left))
+    Ok(GroundDone::Houses(n))
 }
 
 /// Houses in which their owner lives become those of somebody who goes on living there.
@@ -742,6 +735,21 @@ mod tests {
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 9 }, Day(2)).is_ok());
         assert_eq!(land.streets[street].houses, [of(first, 5, 1)]);
         assert!(act(&mut land, GroundAct::Unhouse { street, row, count: 1 }, Day(3)).is_err());
+    }
+
+    /// A landlord has houses of one kind and year in one street, low ones and high ones. Whoever buys a high one gets that one.
+    #[test]
+    fn whoever_buys_a_house_gets_the_one_he_paid_for() {
+        let (landlord, buyer) = (Party::Group(GroupId(0)), Party::Group(GroupId(1)));
+        let of = |owner, storeys, count| Houses { build: BuildId(0), material: None, built: 1750, storeys, count, empty: 0, own: 0, owner, worn: [0; 2] };
+        let mut land = Land::default();
+        let street = land.streets.add(Street {
+            key: Key::default(), town: TownId(0), line: Line::default(), plan: StreetPlan::Row, half_m: 5.0, deep_m: 20.0, laid: Day(0), gone: None, front_m: 200.0, built_m: 100.0,
+            houses: vec![of(landlord, 2, 5), of(landlord, 4, 3)], fallen: Vec::new(),
+        });
+        assert!(act(&mut land, GroundAct::HandHouses { street, row: of(landlord, 4, 3).row(), count: 1, to: buyer }, Day(1)).is_ok());
+        assert_eq!(land.streets[street].houses, [of(landlord, 2, 5), of(landlord, 4, 2), of(buyer, 4, 1)]);
+        assert!(act(&mut land, GroundAct::LivesIn { street, row: of(buyer, 4, 1).row(), own: 1 }, Day(1)).is_ok());
     }
 
     /// Two shores with a narrow sea between them. A quay on one of them does not make the sea a land over which one walks to the other.
