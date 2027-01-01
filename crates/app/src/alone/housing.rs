@@ -8,6 +8,7 @@ use super::run::{begin, why_stopped};
 use super::setup::{Setup, setup_help};
 use base::*;
 use board::{ProjectState, ProjectWhat};
+use books::{Leased, Terms};
 use std::collections::{BTreeMap, BTreeSet};
 use world::World;
 
@@ -129,6 +130,17 @@ fn oldest(world: &World, many: usize) {
     }
 }
 
+/// Street by street: rooms that are let there, and those in which no owner lives.
+fn let_out(world: &World) -> BTreeMap<StreetId, [f64; 2]> {
+    let mut out: BTreeMap<StreetId, [f64; 2]> = BTreeMap::new();
+    for (_, d) in world.books().deals() { if let Terms::Lease { what: Leased::Rooms { street, rooms }, .. } = d.terms { out.entry(street).or_default()[0] += rooms as f64; } }
+    for (street, [_, there]) in &mut out {
+        let Some(s) = world.land().streets.get(*street).filter(|s| s.gone.is_none()) else { continue };
+        *there = s.houses.iter().map(|h| cost::rooms_in(world.facts(), h.build, h.storeys) * h.for_others() as f64).sum();
+    }
+    out
+}
+
 fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     let (board, facts, now) = (world.board(), world.facts(), Homes::of(world, was));
     let pays = world.rooms_pay();
@@ -140,6 +152,9 @@ fn tell(world: &World, was: &Homes, towns: bool, kinds: bool) -> Homes {
     println!("  rooms: {rooms:.0} in the streets of the towns, {:.1} in 100 empty; {:.0} are wanted at the old rents and not had", 100.0 * all(|x| x.empty) / rooms.max(1.0), all(|x| x.lacking));
     println!("  a room lets for {:.2} pounds a year ({:.2} on the mean of three years); a new one at the edge has to bring {:.2}. It costs {:.2} to build in {:.1} months and {:.2} a year to keep, is {:.2} a year better than the usual one, and is worth {:.2} to its builder", mean(|x| x.rent), mean(|x| x.slow), mean(|x| x.pays_from), mean(|x| x.costs), mean(|x| x.months), mean(|x| x.keep), mean(|x| x.better), mean(|x| x.worth));
     println!("  rooms that are being built: {:.0} go forward, {:.0} are at a stand, {:.0} are planned, {:.0} were given up half built; builders count with {:.0}", all(|x| x.rising), all(|x| x.still), all(|x| x.waiting), all(|x| x.given_up), all(|x| x.counted));
+    // Rooms are let whole, so less than one is none.
+    let (all_let, beyond, streets) = let_out(world).values().fold((0.0, 0.0, 0), |sum, [let_out, there]| { let over = let_out - there; (sum.0 + let_out, sum.1 + if over >= 1.0 { over } else { 0.0 }, sum.2 + (over >= 1.0) as u32) });
+    println!("  of {all_let:.0} rooms that are let {beyond:.0} are not there, in {streets} streets and lanes");
     let stand: u32 = world.land().streets.iter().filter(|(_, s)| s.gone.is_none()).flat_map(|(_, s)| &s.houses).map(|h| h.count).sum();
     let years = was.day.map_or(1.0, |d| (world.today() - d).max(1) as f64 / rate::YEAR);
     let a_year = |n: u32| 100.0 * n as f64 / years / f64::from(stand.max(1));
