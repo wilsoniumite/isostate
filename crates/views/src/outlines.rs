@@ -127,3 +127,26 @@ pub(crate) fn cross(at: Spot, across_m: f64) -> Ring {
     let turn = std::f64::consts::FRAC_1_SQRT_2;
     Ring(plus.iter().map(|(u, v)| Spot::from_m(x + (u - v) * turn, y + (u + v) * turn)).collect())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use land::Beside;
+
+    /// Two fields at the end of the region that sell in one town. Their common border was measured on the crooked net, and is longer than all that is left of the smooth outline of either:
+    /// the outline goes round both all the same, and comes back to where it began.
+    #[test]
+    fn an_outline_has_its_side_at_the_end_of_the_region() {
+        let mut land = Land::default();
+        for (n, other) in [(0, 1), (1, 0)] {
+            let edge = Ring::rectangle(Spot::from_m(4000.0 * n as f64, 0.0), 4000.0, 4000.0, 0.0);
+            land.tracts.add(Tract {
+                key: Key(n as u64), middle: edge.middle(), edge, area_m2: 16_000_000, beside: vec![Beside { tract: TractId(other), border_m: 20_000.0, over: None }], rock: RockId(0), soil: 0.0, slope: 0.0,
+                height_m: 0.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12], river: None, by_sea: false, old_land: 0, held: Vec::new(), homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+            });
+        }
+        let round = |area: &[u32]| rings(&land, area, &|_| [0.0; 4]).into_iter().map(|r| (r.0.0.len(), r.0.round_m().round())).collect::<Vec<_>>();
+        assert_eq!(round(&[7, 7]), [(6, 24_000.0)]);
+        assert_eq!(round(&[7, 8]), [(4, 16_000.0); 2]);
+    }
+}
