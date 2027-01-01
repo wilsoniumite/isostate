@@ -117,15 +117,21 @@ impl Works {
         // Wages and rents that were never paid come before the lenders, and fall due by
         // themselves.
         let keep = unpaid(look, who) + self.waited_for(id, look);
+        let parts = |takes: &dyn Fn(Party) -> bool| -> Vec<f64> { owners.iter().map(|o| if takes(o.1) { o.3 as f64 } else { 0.0 }).collect() };
+        let sits = |who: Party| self.firms[id].works.iter().all(|w| self.works[*w].sits.iter().any(|s| Party::Group(s.by) == who));
+        let (all, others) = (parts(&|_| true), parts(&|who| !sits(who)));
         let f = &mut self.firms[id];
-        let plans = (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
+        let came = f.quarter.max(0.0);
+        let plans = (came * look.given(&SAVES)).max(f.saving);
         f.quarter = 0.0;
         // What was kept and no plan came for goes to the owners too, by and by.
         f.saving *= 0.75;
         let out = (coin - keep - plans).max(0.0) * look.given(&SHARED_OUT);
-        let shares = share_out(Coin::from_f64(out).0, &owners.iter().map(|o| o.3 as f64).collect::<Vec<_>>());
+        // Whoever sits in every shop that it has took his part of what they left over home week by week ([`Works::takes_home`]). So as much as has come up since the last quarter day belongs to the others, and only what is paid out beyond that to all.
+        let theirs = if others != all && others.iter().any(|p| *p > 0.0) { out.min(came) } else { 0.0 };
+        let shares = share_out(Coin::from_f64(theirs).0, &others).into_iter().zip(share_out(Coin::from_f64(out - theirs).0, &all));
         // Paid on the share itself, so that the books know what for.
-        for ((deal, ..), part) in owners.iter().zip(shares) {
+        for ((deal, ..), part) in owners.iter().zip(shares.map(|s| s.0 + s.1)) {
             if part > 0 { tray.book(who, 0, BookAct::Settle { deal: *deal, coin: Coin(part) }); }
         }
     }
