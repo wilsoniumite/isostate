@@ -77,6 +77,7 @@ pub(crate) fn bends(line: &[(Day, f32)], by_ratio: bool, by: Step) -> Vec<Bend> 
 
     let pace = |a: usize, b: usize| (v[b] - v[a]) / (f64::from(line[b].0 - line[a].0) / f64::from(by.days())).max(1.0);
     let mut out = Vec::new();
+    let mut last = 0;
     for w in corners.windows(3) {
         let (before, after) = (pace(w[0], w[1]), pace(w[1], w[2]));
         if (after - before).abs() < STILL { continue; }
@@ -93,7 +94,15 @@ pub(crate) fn bends(line: &[(Day, f32)], by_ratio: bool, by: Step) -> Vec<Bend> 
             (-1, 0) => Way::Settles,
             _ => continue,
         };
-        out.push(Bend { day: line[w[1]].0, value: line[w[1]].1, way, up, since: line[w[0]].0, until: line[w[2]].0, by });
+        // The corner is where the strokes meet best. What is called the lowest or the highest is the lowest or the highest: after "rises from November on" the line once fell for two months more.
+        let here = last.max(w[0]) + 1..w[2];
+        let at = match way {
+            Way::Peak => here.max_by(|a, b| line[*a].1.total_cmp(&line[*b].1).then(b.cmp(a))),
+            Way::Trough => here.min_by(|a, b| line[*a].1.total_cmp(&line[*b].1).then(a.cmp(b))),
+            _ => None,
+        };
+        last = at.unwrap_or(w[1]);
+        out.push(Bend { day: line[last].0, value: line[last].1, way, up, since: line[w[0]].0, until: line[w[2]].0, by });
     }
     out
 }
@@ -110,5 +119,20 @@ impl Way {
             Way::Eases => "story.turn.eases",
             Way::Settles => "story.turn.settles",
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Ten years of a steep fall, ten in which it hardly falls any more, and ten in which it rises a little.
+    #[test]
+    fn a_town_is_at_its_lowest_where_it_is_lowest() {
+        let at = |y: i32| match y { 0..=10 => 100.0 - 5.0 * y as f32, 11..=20 => 50.0 - 0.1 * (y - 10) as f32, _ => 49.0 + 0.6 * (y - 20) as f32 };
+        let line: Vec<(Day, f32)> = (0..=30).map(|y| (Day(y * calendar::DAYS_IN_YEAR), at(y))).collect();
+        let bends = bends(&line, true, Step::Year);
+        let lowest = bends.iter().find(|b| b.way == Way::Trough).unwrap();
+        assert_eq!((lowest.value, lowest.day), (49.0, line[20].0));
     }
 }

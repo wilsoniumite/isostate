@@ -108,7 +108,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         }
     }
     if !works.is_empty() {
-        out.push(term(c.say(&Said::new("area.works").with(Arg::Number(works.len() as f64, Unit::Count))), TextLook::Heading, tip("area.works")));
+        out.push(spoken(c.say(&Said::new("area.works").with(Arg::Number(works.len() as f64, Unit::Count))), TextLook::Heading, tip("area.works")));
         out.extend(works.iter().take(8).map(|(w, hands)| pair(thing_link(c, Thing::Works(*w)), small(c.say(&Said::new("street.hands").with(Arg::Number(f64::from(*hands).round(), Unit::Count)))))));
     }
     let mut made: Vec<(GoodId, f64)> = made.into_iter().filter(|m| m.1 > 0.0).collect();

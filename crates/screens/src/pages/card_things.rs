@@ -35,6 +35,10 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
 
 pub(crate) fn fact(c: &Ctx, word: &'static str, n: f64, unit: Unit) -> El<Act> { pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(n, unit), look: TextLook::Number }) }
 
+/// What the works of a firm earned in the last year, as the line over the years adds it up (`Record::firm_earned`). Not [`board::FirmNow::earned`]: that is the coin they sent up to it, looked at once a
+/// quarter, and it leaves out what they keep.
+pub(crate) fn profit(c: &Ctx, f: &board::FirmNow) -> f64 { f.works.iter().filter_map(|w| c.board().works.get(*w)).filter(|w| w.state != WorksState::Gone).map(|w| w.earns.to_f64().0).sum() }
+
 fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let b = c.board();
     let Some(f) = b.firms.get(id) else { return };
@@ -46,7 +50,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         tile(c.w(word), c.st.words.short(n, of), if n.counted(of).0 < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, of))
     }
     out.push(row(6.0, vec![
-        super::editing::result("change.result.works", one(c, "term.earns", f.earned, Unit::Pounds)),
+        super::editing::result("change.result.works", one(c, "term.earns", profit(c, f), Unit::Pounds)),
         one(c, "firm.worth", f.worth.to_f64(), Unit::Pounds),
         super::editing::change(c, Thing::Firm(id), "coin", None, one(c, "firm.coin", f.coin.to_f64(), Unit::Pounds)),
         one(c, "firm.owes", f.owes.to_f64(), Unit::Pounds),
@@ -60,7 +64,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
         g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::navy(), dashed: false, faint: false, wide: 2.0 });
-        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(f.earned, Unit::Pounds)));
+        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(profit(c, f), Unit::Pounds)));
         out.push(El::Graph { graph: g, high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     let whole: f64 = f.owners.iter().map(|o| f64::from(o.1)).sum();
@@ -166,9 +170,12 @@ fn of_the_trade(c: &Ctx, id: TradeId, town: Option<TownId>) -> Vec<El<Act>> {
     let mut out = Vec::new();
     if now <= 0.0 && known.iter().all(|p| p.1 <= 0.0) { return vec![small(c.w("trade.nobody"))]; }
     out.push(pair(term(c.w("trade.workers"), TextLook::Body, tip("trade.workers").figure(Some(figure))), row(8.0, vec![El::Text { text: c.num(now, Unit::Count), look: TextLook::Number }, super::timeline::since(c, Some(now), c.ago(Some(figure), 10))])));
-    // Its best year, if that is over: then the trade has a story.
-    if let Some((day, most)) = known.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|m| m.1 > now * 1.25 && m.1 >= 5.0) {
-        out.push(pair(small(c.w("trade.most")), row(6.0, vec![small(c.num(most, Unit::Count)), El::Link { text: day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(day)), tip: Some(tip("card.to_year")) }])));
+    // Its best year, if that is over: then the trade has a story. Of whole years, so that what was the best stays so.
+    let years = c.yearly(figure);
+    let best = years.iter().filter(|y| y.0 < c.day().year()).filter_map(|y| Some((y.0, f64::from(y.1?)))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
+    if let Some((year, most)) = best.filter(|m| m.1 > now * 1.25 && m.1 >= 5.0) {
+        let day = Day::of(year + 1, Month(0), 1) - 1;
+        out.push(pair(small(c.w("trade.most")), row(6.0, vec![small(c.num(most.round(), Unit::Count)), El::Link { text: year.to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(day)), tip: Some(tip("card.to_year")) }])));
     }
     if known.len() > 1 {
         out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("trade.workers"), figure, ink: inks::part(2), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
@@ -188,7 +195,7 @@ fn gave_up(c: &Ctx, town: TownId, only: Option<WantId>) -> Vec<El<Act>> {
     });
     let list: Vec<&record::GaveUp> = all.iter().filter(|g| only.is_none_or(|w| w == g.want)).take(if only.is_some() { 1 } else { 3 }).collect();
     if list.is_empty() { return Vec::new(); }
-    let mut out = vec![term(c.say(&Said::new("gave_up").with(Arg::Town(town))), TextLook::Heading, tip("gave_up"))];
+    let mut out = vec![spoken(c.say(&Said::new("gave_up").with(Arg::Town(town))), TextLook::Heading, tip("gave_up"))];
     for g in list {
         let amount = |good: GoodId, n: f32| Arg::Amount(good, Amount::from_f64(f64::from(n)));
         out.push(pair(thing_link(c, Thing::Good(g.less)), small(c.say(&Said::new("gave_up.less").with(amount(g.less, g.used[0])).with(amount(g.less, g.used[1]))))));

@@ -108,7 +108,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         // its card says why.
         let road = p.carriage as f64;
         if price > 0.0 && road > DEAR_ROAD * price {
-            out.push(Block::Fact(Fact { term: Word::new("works.dear_road"), value: Value::Number(road / price, Unit::Share), parts: vec![(Word::new("works.sum.price"), price), (Word::new("works.sum.carriage"), road)], measure: None }));
+            out.push(number("works.dear_road", road / price, Unit::Share));
         }
         let lines = SUM.iter().map(|s| Word::new(*s)).zip(std::iter::once(price).chain(paid).chain([left])).collect();
         out.push(Block::Sum { term: Word::new("works.a_run"), lines, beside: None, unit: Unit::PoundsEach });

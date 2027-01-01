@@ -46,7 +46,7 @@
 "state.law.against" = "Would lose"
 "tip.state.law.against" = "Share of the people who live in a way that would have had less money last year under this answer."
 "state.law.a_head" = "Gain or loss per person"
-"tip.state.law.a_head" = "What this answer would have brought each person last year, or cost them if it's below zero, if nobody had reacted to it. What one pays, another gets. It's compared with having no such law."
+"tip.state.law.a_head" = "What this answer would have brought each person last year, or cost them if it's below zero, if nobody had reacted to it. What one pays, another gets. It's compared with having no such law, and a tax with the taxes of last year."
 "state.law.year" = "Comes in"
 "tip.state.law.year" = "The year in which this answer comes into force by itself."
 

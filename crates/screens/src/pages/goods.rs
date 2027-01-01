@@ -60,14 +60,20 @@ pub(crate) fn counted(c: &Ctx) -> Count { COUNTS.iter().find(|x| x.1 == c.st.put
 pub(crate) fn count_by(c: &Ctx) -> Vec<(String, Act, bool)> {
     COUNTS.iter().map(|(n, key, w)| (c.w(w), Act::Put("goods.count".to_string(), key.to_string()), counted(c) == *n)).collect()
 }
-/// In what an amount is written then, where `own` is the measure of the good itself.
-pub(crate) fn unit_of(count: Count, own: Unit) -> Unit { match count { Count::Usual => own, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds } }
+/// In what an amount is written then, where `own` is the measure of the good itself. [`GoodRow::each`] says how many of that one measure is.
+pub(crate) fn unit_of(count: Count, own: Unit) -> Unit { match count { Count::Usual => own.written().1, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds } }
 
 impl GoodRow {
+    /// Supply less demand. The record is right to a thousandth part, so what two of its figures differ by less is nothing: silver that was all used stood there with a balance of a few grams.
+    pub(crate) fn over(&self) -> f64 {
+        const RIGHT_TO: f64 = 0.001;
+        let over = self.made - self.demand;
+        if over.abs() < RIGHT_TO * self.made.max(self.demand) { 0.0 } else { over }
+    }
     /// By what an amount of it is to be multiplied: tonnes in one, or the pounds that one costs today. Nothing where it has neither: a kilowatt hour weighs nothing.
     pub(crate) fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
         match count {
-            Count::Usual => Some(1.0),
+            Count::Usual => Some(c.written(self.good)),
             Count::Tonnes => Some(c.facts().goods[self.good].weight_t).filter(|t| *t > 0.0),
             Count::Pounds => self.price,
         }
@@ -289,19 +295,21 @@ fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
     ])
 }
 
-/// What the four numbers of a good answer when the pointer rests on them, and whether it is short.
+/// What the four numbers of a good answer when the pointer rests on them, and whether it is short. Each tooltip is headed by the number it hangs on: the last point of its
+/// line is a single month, and of a harvest or a dearth that said the contrary.
 pub(crate) struct Answers { pub supply: ui::Tip, pub demand: ui::Tip, pub balance: ui::Tip, pub price: ui::Tip, pub look: TextLook }
 pub(crate) fn told(c: &Ctx, r: &GoodRow, town: Option<TownId>) -> Answers {
     let (much, each) = (c.unit_of(figures::MADE, r.good), c.unit_of(figures::PRICE, r.good));
     let about = |word: &'static str| tip(word).title(Arg::Good(r.good));
-    let supply = about("term.supply").figure(c.good_figure(figures::MADE, r.good, town)).part("goods.sold_on", r.made - r.inside, much).part("goods.inside", r.inside, much);
+    let supply = about("term.supply").number(r.made, much).figure(c.good_figure(figures::MADE, r.good, town)).part("goods.sold_on", r.made - r.inside, much).part("goods.inside", r.inside, much);
     let supply = supply.says(Said::new("goods.worth_usually").with(Arg::Number(r.value, Unit::PoundsAYear)));
-    let demand = about("term.demand").figure(c.good_figure(figures::DEMAND, r.good, town)).part("term.used", r.demand - r.unmet, much).part("goods.unmet", r.unmet, much);
-    let over = r.made - r.demand;
-    let balance = about("term.balance").figure(c.good_figure(figures::BALANCE, r.good, town)).part("term.supply", r.made, much).part("term.demand", -r.demand, much).part("term.balance", over, much);
+    let demand = about("term.demand").number(r.demand, much).figure(c.good_figure(figures::DEMAND, r.good, town)).part("term.used", r.demand - r.unmet, much).part("goods.unmet", r.unmet, much);
+    let over = r.over();
+    let balance = about("term.balance").number(over, much).figure(c.good_figure(figures::BALANCE, r.good, town)).part("term.supply", r.made, much).part("term.demand", -r.demand, much).part("term.balance", over, much);
     // A trifle beside all that is used is no news.
     let look = if over.abs() < 0.05 * r.demand.max(r.made) { TextLook::Faint } else if over < 0.0 { TextLook::Bad } else { TextLook::Good };
     let mut price = about("term.price").figure(c.good_figure(figures::PRICE, r.good, town));
+    if let Some(p) = r.price { price = price.number(p, each); }
     if let Some(w) = r.was && let Some(p) = r.price { price = price.says(Said::new("goods.ten_years_ago").with(Arg::Number(w, each)).with(Arg::Number(p / w - 1.0, Unit::Share))); }
     Answers { supply, demand, balance, price, look }
 }
@@ -320,7 +328,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let n = match by.0 {
                 0 => place[&r.good],
                 2 => r.demand * r.ranks(c, count),
-                BALANCE => (r.made - r.demand) * r.ranks(c, count),
+                BALANCE => r.over() * r.ranks(c, count),
                 4 => r.price.unwrap_or(f64::NAN),
                 5 => r.weight,
                 6 => r.grown.unwrap_or(f64::NAN),
@@ -338,10 +346,10 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
         spare(head(c, "", 20.0, false, None), 5),
         spare(head(c, "", 30.0, false, None), 4),
         head(c, "goods.good", 112.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.supply", 62.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.supply", 70.0, true, Some(Act::Sort(table, 1))),
         head(c, "term.demand", 52.0, true, Some(Act::Sort(table, 2))),
         head(c, "term.balance", 56.0, true, Some(Act::Sort(table, BALANCE))),
-        spare(head(c, "term.price", 72.0, true, Some(Act::Sort(table, 4))), 3),
+        spare(head(c, "term.price", 84.0, true, Some(Act::Sort(table, 4))), 3),
     ];
     // In a market goods are given or taken where their number stands. Of the whole region nothing can be set there.
     let set = |g: GoodId, el: El<Act>| match town { Some(t) => change(c, Thing::Town(t), "goods", Some(crate::act::Pick::Good(g)), el), None => result("change.result.region", el) };
@@ -356,7 +364,6 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
             let times = r.each(c, count);
             let shown = |n: f64, unit: Unit| times.map_or_else(|| "–".to_string(), |t| c.st.words.short(n * t, unit));
             let Answers { supply, demand, balance, price, look } = told(c, r, town);
-            let over = r.made - r.demand;
             TableRow {
                 key: g.key,
                 cells: vec![
@@ -365,7 +372,7 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
                     El::Term { text: c.thing(Thing::Good(r.good)), look: if gone { TextLook::Faint } else { TextLook::Body }, tip: tips::good(c, r.good), act: None },
                     set(r.good, term(if gone { "–".to_string() } else { shown(r.made, unit) }, TextLook::Number, supply)),
                     set(r.good, term(shown(r.demand, Unit::OfGood), TextLook::Number, demand)),
-                    term(times.map_or_else(|| "–".to_string(), |t| c.st.words.short_change(over * t, Unit::OfGood)), look, balance),
+                    term(times.map_or_else(|| "–".to_string(), |t| c.st.words.short_change(r.over() * t, Unit::OfGood)), look, balance),
                     term(r.price.map_or_else(|| "–".to_string(), |p| c.st.words.short(p, each)), TextLook::Number, price),
                 ],
                 act: Some(Act::ChooseGood(r.good)),

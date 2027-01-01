@@ -695,6 +695,11 @@ impl<'a> Ctx<'a> {
         let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
         self.run.lines.drawn(history, self.record, figure, years, self.st.clock)
     }
+    /// A figure by whole years.
+    pub fn yearly(&self, figure: Figure) -> Arc<figures::Years> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.yearly(history, self.record, figure, self.st.clock)
+    }
     pub fn drawn_beside(&self, figure: Figure, years: Option<i32>) -> Option<Arc<Points>> {
         let (o, figure) = (self.other()?, self.twin(figure)?);
         Some(self.run.lines.drawn(o.id.0, &o.record, figure, years, self.st.clock))
@@ -731,6 +736,8 @@ impl<'a> Ctx<'a> {
     pub fn unit_of(&self, names: &[&str], good: GoodId) -> Unit {
         self.good_figure(names, good, None).map_or(Unit::OfGood, |f| f.measure.unit_at(f.at, self.facts()))
     }
+    /// How many of what an amount of it is written in one measure of a good is: a thousand cubic metres of gas, and one of everything else. Whoever types an amount types what he reads.
+    pub fn written(&self, good: GoodId) -> f64 { self.unit_of(figures::MADE, good).written().0 }
     pub fn good_figure(&self, names: &[&str], good: GoodId, town: Option<TownId>) -> Option<Figure> { figures::figure(names, self.good_at(good, town)) }
 
     /// A term with its sentence and, where the record keeps it, its line.

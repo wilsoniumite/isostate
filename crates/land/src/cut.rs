@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 /// Since when the land has been there: before anybody counted. Far enough back for every
 /// question and near enough that days can still be taken from one another.
-pub(crate) const LONG_AGO: Day = Day(-1_000_000);
+pub const LONG_AGO: Day = Day(-1_000_000);
 
 pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     let radius_km = planet.settings.radius_km;

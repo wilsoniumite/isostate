@@ -61,7 +61,7 @@ fn answer_word(c: &Ctx, law: LawId, answer: usize) -> Word {
 /// Among how many people a law is kept, if that is not everybody.
 fn upheld(c: &Ctx, line: &board::LawLine) -> Option<El<Act>> {
     let word = || if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") };
-    (line.kept < 0.995).then(|| term(word(), TextLook::Bad, tip("law.kept")))
+    (line.kept < 0.995).then(|| spoken(word(), TextLook::Bad, tip("law.kept")))
 }
 
 /// What a law is about: what comes in, what goes out, or what people may do.
@@ -89,9 +89,7 @@ fn laws(c: &Ctx) -> El<Act> {
 fn balance(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
     if t.seat.is_none() { return El::Nothing; }
-    // What is borrowed has not been taken in.
-    let took = t.took.iter().filter(|x| why(&x.0) != "lent").map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
-    let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
+    let [took, spent] = [&t.took, &t.spent].map(|list| record::earned_and_moved(t, c.facts(), list)[0].iter().map(|x| x.1.to_f64()).sum::<ByMonth<f64>>());
     // What is given to everybody is what was over, and never empties the chest.
     let given = t.spent.iter().filter(|x| why(&x.0) == "dividend").map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
     let one = |word: &'static str, much: ByMonth<f64>, look: TextLook| column(0.0, vec![term(c.w(word), TextLook::Faint, tip(word)), El::Text { text: c.num(much, Unit::Pounds), look }]);
@@ -99,13 +97,13 @@ fn balance(c: &Ctx) -> El<Act> {
     let sums = row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < ByMonth::NONE { TextLook::Bad } else { TextLook::Good }))]);
     // These are the figures of a year. That from today on nothing will come in they say only when it is too late.
     let laid: f64 = ["law.tax.pay", "law.tax.rent", "law.tax.sales", "law.tax.works"].iter().filter_map(|w| c.board().effects.to(None, w, None)).sum();
-    if laid <= 0.0 { return column(3.0, vec![sums, term(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
+    if laid <= 0.0 { return column(3.0, vec![sums, spoken(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
     // Whoever spends more than he takes in is told how long that can go on.
     const FAR_OFF: f64 = 3.0;
     let runs_down = spent - given - took;
     let lasts = t.coin.to_f64() / runs_down.a_year().0.max(1e-9);
     if runs_down <= ByMonth::NONE || lasts > FAR_OFF { return sums; }
-    column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
+    column(3.0, vec![sums, spoken(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 
 /// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix.
@@ -207,7 +205,7 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
                 ]));
             }
         } else if let Some(m) = line.moves.get(n).map(|m| m.to_f64().0).filter(|m| *m >= 1.0) {
-            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(m)))), TextLook::Faint, tip("law.within")));
+            kids.push(spoken(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(m)))), TextLook::Faint, tip("law.within")));
         } else if !on {
             kids.push(faint(c.w("law.no_sum")));
         }
@@ -267,25 +265,31 @@ fn coin(c: &Ctx) -> El<Act> {
     let t = &c.board().treasury;
     // Of what was bought and sold the reader wants to know what it was: silver for the mint, or slates for a roof.
     let name = |why: &(String, Option<WareId>)| why.1.map_or_else(|| c.w(&format!("why.{}", why.0)), |w| c.arg(Arg::Ware(w)));
-    let side = |word: &'static str, mut list: Vec<((String, Option<WareId>), ByMonth<f64>)>| -> El<Act> {
-        list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+    let side = |word: &'static str, [list, moved]: [Vec<((String, Option<WareId>), ByMonth<f64>)>; 2]| -> El<Act> {
         // Coin of one kind may stand there more than once.
         let whole: ByMonth<f64> = list.iter().map(|x| x.1).sum();
         let mut out = vec![pair(term(c.w(word), TextLook::Heading, tip(word)), body(c.num(whole, Unit::Pounds)))];
         if whole.is_some() { out.push(bar(list.iter().enumerate().map(|(i, x)| (x.1.0, inks::part(i), Some(tip(format!("why.{}", x.0.0)).number(x.1, Unit::Pounds)))).collect(), 11.0)); }
         out.extend(list.iter().enumerate().map(|(i, x)| pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(name(&x.0))]), small(c.num(x.1, Unit::Pounds)))));
+        if !moved.is_empty() { out.push(term(c.w("government.moved"), TextLook::Faint, tip("government.moved"))); }
+        out.extend(moved.iter().map(|x| pair(faint(name(&x.0)), faint(c.num(x.1, Unit::Pounds)))));
         column(3.0, out)
     };
+    let [took, spent] = [&t.took, &t.spent].map(|list| record::earned_and_moved(t, c.facts(), list).map(|part| {
+        let mut part: Vec<_> = part.into_iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64())).collect();
+        part.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
+        part
+    }));
     let mut out = vec![
         pair(term(c.w("government.coin"), TextLook::Body, tip("government.coin").figure(c.figure(figures::TREASURY, At::Region))), El::Text { text: c.num(t.coin.to_f64(), Unit::Pounds), look: TextLook::Number }),
         pair(term(c.w("government.owes"), TextLook::Body, tip("government.owes")), body(c.num(t.owes.to_f64(), Unit::Pounds))),
         pair(term(c.w("government.hands"), TextLook::Body, tip("government.hands")), body(c.num(f64::from(t.hands), Unit::Count))),
         pair(term(c.w("government.clerks"), TextLook::Body, tip("government.clerks").figure(c.figure(&["state_clerks"], At::Region))), body(c.num(f64::from(t.clerks), Unit::Share))),
         pair(term(c.w("government.court"), TextLook::Body, tip("government.court").figure(c.figure(&["court"], At::Region))), body(c.num(f64::from(t.court), Unit::Share))),
-        side("government.took", t.took.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64())).filter(|x| x.1.is_some()).collect()),
-        side("government.spent", t.spent.iter().map(|(w, n)| ((why(w), board::bought(w)), n.to_f64())).filter(|x| x.1.is_some()).collect()),
+        side("government.took", took),
+        side("government.spent", spent),
     ];
-    let lines: Vec<Wanted> = [("government.took", figures::TAXES, inks::rises()), ("government.spent", figures::STATE_SPENDS, inks::falls())]
+    let lines: Vec<Wanted> = [("why.tax", figures::TAXES, inks::rises()), ("government.spent", figures::STATE_SPENDS, inks::falls())]
         .into_iter()
         .filter_map(|(w, names, ink)| Some(Wanted { name: c.w(w), figure: c.figure(names, At::Region)?, ink, behind: false }))
         .collect();

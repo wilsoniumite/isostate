@@ -166,23 +166,29 @@ fn front(c: &Ctx) -> El<Act> {
         right(faint(begun.map_or_else(String::new, |d| d.year().to_string()))),
         right(faint(c.day().year().to_string())),
     ])];
-    for (key, of) in FRONT {
-        let Some(s) = Series::of(key) else { continue };
-        let figure = s.at(None).0;
+    let all = c.run.worked.front.get(c.number, 0, || {
+        let so_far = c.so_far();
+        FRONT.iter().filter_map(|(key, of)| {
+            let figure = Series::of(key)?.at(None).0;
+            Some((so_far.beside(figure), of.and_then(record::MeasureId::of).map(|measure| so_far.beside(Figure { measure, at: figure.at }))))
+        }).collect()
+    });
+    for ((s, of), (figure, out_of)) in FRONT.iter().filter_map(|(key, of)| Some((Series::of(key)?, of))).zip(all.iter()) {
         let unit = figure.measure.unit_at(figure.at, c.facts());
-        let line = c.drawn(figure, None);
-        let shown = |v: Option<f32>, day: Option<Day>| match (v, of.and_then(record::MeasureId::of), day) {
-            (None, ..) => "–".to_string(),
+        let count = |v: f32| Arg::Number(f64::from(v).round(), Unit::Count);
+        let shown = |v: Option<f32>, all: Option<f32>| match (v, of) {
+            (None, _) => "–".to_string(),
             // Of how many that are known.
-            (Some(v), Some(measure), Some(day)) => c.say(&Said::new("figures.front.of").with(Arg::Number(f64::from(v), Unit::Count)).with(Arg::Number(f64::from(c.record.value(Figure { measure, at: figure.at }, day).unwrap_or(0.0)), Unit::Count))),
-            (Some(v), ..) => c.st.words.short(f64::from(v), unit),
+            (Some(v), Some(_)) => c.say(&Said::new("figures.front.of").with(count(v)).with(count(all.unwrap_or(0.0)))),
+            (Some(v), None) => c.st.words.short(f64::from(v), unit),
         };
-        let known = |p: Option<&(Day, Option<f32>)>| (p.and_then(|p| p.1), p.map(|p| p.0));
-        let (first, now) = (known(line.iter().find(|p| p.1.is_some())), known(line.iter().rev().find(|p| p.0 <= c.day() && p.1.is_some())));
+        let about = tip(s.about().word()).title(Arg::Name(name_of(c, s))).figure(Some(figure.figure()));
+        // Headed by the number beside it, which is of a year, and not by the month.
+        let about = match figure.last { Some(v) => about.number(if of.is_some() { f64::from(v).round() } else { f64::from(v) }, unit), None => about };
         out.push(row(6.0, vec![
-            fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: tip(s.about().word()).title(Arg::Name(name_of(c, s))).figure(Some(figure)), act: Some(Act::Put("figures.first".to_string(), s.write())) }),
-            right(small(shown(first.0, first.1))),
-            right(El::Text { text: shown(now.0, now.1), look: TextLook::Number }),
+            fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: about, act: Some(Act::Put("figures.first".to_string(), s.write())) }),
+            right(small(shown(figure.first, out_of.and_then(|o| o.first)))),
+            right(El::Text { text: shown(figure.last, out_of.and_then(|o| o.last)), look: TextLook::Number }),
         ]));
     }
     out.push(El::Rule);

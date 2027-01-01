@@ -91,6 +91,8 @@ pub(crate) struct Worked {
     pub area: Once<[f64; crate::area::SUMS.len()]>,
     pub area_lines: pages::area::Lines,
     pub chronicle: Once<Option<record::Chronicle>>,
+    /// What a century is asked for first, each then and now, and what it is counted out of.
+    pub front: Once<Vec<(record::Beside, Option<record::Beside>)>>,
 }
 
 /// An item of the news on its way across the edge of the map.

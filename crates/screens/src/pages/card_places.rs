@@ -105,7 +105,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     let heads = |n: f64| if n < 99_999.5 { c.num(n, Unit::Count) } else { c.st.words.short(n, Unit::Count) };
     let mut tiles = vec![change(c, Thing::Town(id), "people", None, one("term.people", heads(f64::from(t.people)), ten_years(tip("term.people").figure(people), f64::from(t.people))))];
     // Its market serves those on its land as well.
-    if t.country > 0 { tiles.push(one("town.country", heads(f64::from(t.country)), tip("town.country").figure(c.figure(figures::ALL_PEOPLE, at)))); }
+    if t.country > 0 { tiles.push(one("town.country", heads(f64::from(t.country)), tip("town.country").number(f64::from(t.country), Unit::Count).figure(c.figure(figures::ALL_PEOPLE, at)))); }
     if let Some(l) = living {
         tiles.push(result("change.result.town", one("term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, tip("term.real_wage").figure(c.figure(figures::REAL_WAGE, at)))));
         tiles.push(result("change.result.town", one("town.lives_to", c.num(f64::from(l.lives_to).round(), Unit::Count), tip("term.lives_to").figure(c.figure(figures::LIVES_TO, at)))));
@@ -413,13 +413,16 @@ fn stretch(c: &Ctx, id: LinkId, alone: bool, out: &mut Vec<El<Act>>) {
         out.push(pair(term(c.w("way.sound"), TextLook::Small, tip("way.sound")), wide(90.0, gauge(f64::from(l.sound), inks::part(2), 6.0))));
     }
     if let Some(w) = l.water { boats(c, &w, out); }
-    // What passes, each way.
-    let end = |n: usize| ways.nodes.get(l.ends[n]).and_then(|n| crate::naming::nearest_town(c.sight, n.at));
-    for (n, to) in [(0, end(1)), (1, end(0))] {
-        let Some(to) = to else { continue };
+    // What passes, each way. Most stretches have one town that is the nearest to both of their ends: they lead toward it the one way, and away from it the other.
+    let ends = l.ends.map(|n| ways.nodes.get(n).and_then(|n| Some((n.at, crate::naming::nearest_town(c.sight, n.at)?))));
+    for (n, [from, to]) in [ends, [ends[1], ends[0]]].into_iter().enumerate() {
+        let Some((at, to)) = to else { continue };
+        let middle = c.board().towns[to].middle;
+        let leaves = from.is_some_and(|f| f.1 == to && f.0.far(middle) < at.far(middle));
+        let word = if leaves { "way.away" } else { "way.toward" };
         out.push(pair(
-            row(6.0, vec![term(c.w("way.toward"), TextLook::Body, tip("way.toward").figure(c.figure(figures::TRAFFIC, At::Link(id)))), thing_link(c, Thing::Town(to))]),
-            small(c.say(&Said::new("way.passes").with(Arg::Number(f64::from(l.tonnes[n]) * f64::from(calendar::DAYS_IN_YEAR), Unit::Tonnes)).with(Arg::Number(f64::from(l.people[n]), Unit::Count)))),
+            row(6.0, vec![term(c.w(word), TextLook::Body, tip("way.toward").title(Arg::Phrase(Word::new(word))).figure(c.figure(figures::TRAFFIC, At::Link(id)))), thing_link(c, Thing::Town(to))]),
+            small(c.say(&Said::new("way.passes").with(Arg::Number(f64::from(l.tonnes[n]) * f64::from(calendar::DAYS_IN_YEAR), Unit::Tonnes)).with(Arg::Number(f64::from(l.people[n]).round(), Unit::Count)))),
         ));
     }
     let full = ways.full_by(id, &c.board().rates);
@@ -557,9 +560,11 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     for lie in [names.point(land, id), names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
+    // What has been so for longer than anybody remembers has no year.
+    let since = |about: ui::Tip, day: Day| if day <= land::LONG_AGO { about } else { about.says(Said::new("tract.since").with(Arg::Year(day.year()))) };
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
     // Whose it is, and since when.
-    out.extend(held.iter().take(5).map(|h| pair(term(c.w(used(h.what)), TextLook::Body, tip(used(h.what)).says(Said::new("tract.since").with(Arg::Year(h.since.year())))), row(8.0, vec![thing_of_party(h.holder).map_or_else(|| faint(c.say(&party(h.holder))), |p| thing_link(c, p)), small(c.num(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share))]))));
+    out.extend(held.iter().take(5).map(|h| pair(term(c.w(used(h.what)), TextLook::Body, since(tip(used(h.what)), h.since)), row(8.0, vec![thing_of_party(h.holder).map_or_else(|| faint(c.say(&party(h.holder))), |p| thing_link(c, p)), small(c.num(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share))]))));
     let under = land.under(spot);
     out.push(pair(term(c.w("tract.height"), TextLook::Small, tip("tract.height")), small(c.num(under.map_or(f64::from(t.height_m), |u| f64::from(u.height_m)), Unit::Metres))));
     out.push(pair(term(c.w("tract.slope"), TextLook::Small, tip("tract.slope")), small(c.num(under.map_or(f64::from(t.slope), |u| f64::from(u.slope)), Unit::Share))));

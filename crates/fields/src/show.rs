@@ -180,10 +180,7 @@ pub(crate) fn card(f: &Fields, look: &Look, thing: Thing) -> Option<Card> {
     Some(Card { of: thing, blocks })
 }
 
-fn number(term: &'static str, value: impl Counted, of: Unit) -> Block { let (value, unit) = value.counted(of); with_parts(term, value, unit, Vec::new()) }
-fn with_parts(term: &'static str, value: f64, unit: Unit, parts: Vec<(Word, f64)>) -> Block {
-    Block::Fact(Fact { term: term.into(), value: Value::Number(value, unit), parts, measure: None })
-}
+fn number(term: &'static str, value: impl Counted, of: Unit) -> Block { Block::Fact(Fact { term: term.into(), value: Value::number(value, of), parts: Vec::new(), measure: None }) }
 pub(crate) fn named(kind: &str, name: &str) -> Said { Said::new(format!("{kind}.{name}")) }
 
 /// Who holds the fields of a town: its families, on ground of their own or let to them, and the
@@ -324,7 +321,9 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
 
     out.push(Block::Heading("fields.soil".into()));
     let s = &f.soils[i];
-    out.push(with_parts("fields.goodness", goodness(&rules, p, s), Unit::Share, vec![("fields.nitrogen".into(), s.food[0] as f64), ("fields.phosphorus".into(), s.food[1] as f64), ("fields.potassium".into(), s.food[2] as f64)]));
+    out.push(number("fields.goodness", goodness(&rules, p, s), Unit::Share));
+    // Kilograms a hectare, and no parts of that share.
+    for (term, kg) in ["fields.nitrogen", "fields.phosphorus", "fields.potassium"].into_iter().zip(s.food) { out.push(number(term, kg as f64 / 1000.0, Unit::Tonnes)); }
     out.push(number("fields.mould", (s.mould * tilled(g)) as f64 / 1000.0, Unit::Tonnes));
     if g[PLOUGH] > 0.05 { out.push(number("fields.foul", s.foul as f64, Unit::Share)); }
     out.push(number("fields.sweet", s.sweet as f64, Unit::Share));
@@ -349,7 +348,7 @@ fn tract(f: &Fields, lay: &Lay, look: &Look, i: usize) -> Option<Vec<Block>> {
         let kinds = [w.kind, w.plant].into_iter().filter(|k| *k != NONE).map(|k| (Thing::Plant(PlantId(k as u32)), None)).collect();
         out.push(Block::Links { term: "fields.kinds".into(), to: kinds });
     }
-    out.push(with_parts("fields.wild_animals", f.lives[i].wild as f64, Unit::Share, Vec::new()));
+    out.push(number("fields.wild_animals", f.lives[i].wild as f64, Unit::Share));
     let live: Vec<(Thing, Option<Said>)> = all.animals.iter().filter(|(_, a)| lives_here(f, lay, look, a, i)).take(12).map(|(id, _)| (Thing::Animal(id), None)).collect();
     if !live.is_empty() { out.push(Block::Links { term: "fields.animals".into(), to: live }); }
     out.push(Block::Story);

@@ -11,6 +11,9 @@
 //! ([`Sum::moves`]), for some of it passes between two who live alike: a wife's wage from her husband's
 //! purse into her own is a great deal of coin and makes no way of living richer.
 //!
+//! The taxes are held against those of last year: the government is paid for in any case, and without any tax there would be none. As long as each of these answers was charged with all that is
+//! raised, everybody lost by every one of them, by "no tax" and by the one in force as well. And what becomes of the money that is left over is held against taxes so low that none is.
+//!
 //! Only who has a voice has no sum: it decides who decides, and moves no coin by itself.
 
 use crate::{State, given::*, laws::InForce, services::KINDS, sums, sums::Kind};
@@ -131,18 +134,28 @@ fn bears(s: &State, force: &InForce) -> [f64; KINDS] {
     })
 }
 
+/// What the taxes come to under these laws: what is left when everything is paid, which part of them each kind of living bears, and pounds a year that they and what is handed out of them leave to each.
+struct Raised { over: f64, taxed: [f64; KINDS], leaves: [f64; KINDS] }
+
+fn raised(s: &State, look: &Look, force: &InForce, by_head: &[f64; KINDS]) -> Raised {
+    let need = crate::treasury::needs(s, look, force);
+    // Where everybody gets what is left the taxes stand as the law has them, and whatever is promised to somebody comes off what goes out by head.
+    let over = if force.left_over > 0 { (sums::laid(&s.sums, force, &s.wide).iter().map(|l| l.brings(look, 1.0)).sum::<f64>() - need).max(0.0) } else { 0.0 };
+    // Of debts no more is paid than there are. Those who are paid have as much less out on loan, so nobody gains by it.
+    let over = if force.left_over == 2 { over.min(crate::treasury::owes(s, look)) } else { over };
+    let taxed = bears(s, force);
+    // Where its woods bring more than it lays out nobody is asked for a tax ([`sums::level`]), and nobody gains by one.
+    let (handed_out, all) = (if force.left_over == 1 { over } else { 0.0 }, (need + over).max(0.0));
+    Raised { over, taxed, leaves: std::array::from_fn(|i| handed_out * by_head[i] - all * taxed[i]) }
+}
+
 fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum {
     let then = s.book.if_were(look.facts, Some((law, answer)));
     // What this question is about: whatever any of its answers sets.
     let about = |what: &str| look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what == what);
     let sets = |what: &str| look.facts.laws[law].answers.get(answer).and_then(|a| a.effects.iter().filter(|e| e.what == what).filter_map(|e| e.to).next_back()).unwrap_or(0.0);
-    let need = crate::treasury::needs(s, look, &then);
-    // Where everybody gets what is left the taxes stand as the law has them, and whatever is promised to somebody comes off what goes out by head.
-    let over = if then.left_over > 0 { (sums::laid(&s.sums, &then, &s.wide).iter().map(|l| l.brings(look, 1.0)).sum::<f64>() - need).max(0.0) } else { 0.0 };
-    // Of debts no more is paid than there are. Those who are paid have as much less out on loan, so nobody gains by it.
-    let over = if then.left_over == 2 { over.min(crate::treasury::owes(s, look)) } else { over };
-    let taxed = bears(s, &then);
     let by_head: [f64; KINDS] = parts(&s.sums.kinds.each_ref().map(|k| k.heads));
+    let Raised { over, taxed, leaves } = raised(s, look, &then, &by_head);
     let bears = if over > 0.0 && then.left_over == 1 { by_head } else { taxed };
     let kept: Vec<&str> = look.facts.laws[law].answers.get(answer).map_or(Vec::new(), |a| a.effects.iter().filter(|e| e.what == "law.kept_work" && e.to == Some(1.0)).filter_map(|e| e.of.as_deref()).collect());
     let (mut pays, mut moves) = between(s, look, seen, &about, &sets, &kept, &bears);
@@ -196,10 +209,15 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     }
     let is_tax = look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax."));
     if is_tax || about("law.left_over") {
-        // The same money, raised in this way, and what is left of it. Where its woods bring more than it lays out nobody is asked for a tax ([`sums::level`]), and nobody gains by one.
-        let (handed_out, raised) = (if then.left_over == 1 { over } else { 0.0 }, (need + over).max(0.0));
-        for i in 0..KINDS { pays[i] += handed_out * by_head[i] - raised * taxed[i]; }
-        moves += if is_tax { raised } else { over };
+        // The same money raised in this way, and what is left of it, beside how it was raised last year; or beside as little as can be raised, where the law asks what becomes of the rest.
+        let mut was = s.book.in_force(look.facts);
+        if !is_tax { was.left_over = 0; }
+        let was = raised(s, look, &was, &by_head).leaves;
+        let differs: [f64; KINDS] = std::array::from_fn(|i| leaves[i] - was[i]);
+        for i in 0..KINDS { pays[i] += differs[i]; }
+        // What one pays less another pays more, or, where debts are paid with it, nobody.
+        let [more, less] = [1.0, -1.0].map(|side| differs.iter().map(|x| (x * side).max(0.0)).sum::<f64>());
+        moves += if is_tax { more.max(less) } else { over };
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a
