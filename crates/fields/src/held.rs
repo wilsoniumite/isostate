@@ -221,12 +221,13 @@ impl Small {
     fn eats_of_bin(&mut self, lay: &Lay, wanted: f32) -> f32 {
         if wanted <= 1e-6 { return 1.0; }
         let there = self.in_bin(lay);
-        let takes = wanted.min(there);
+        // Of each the same part, and all of it at the most: a bin that is below nought by a rounding would be further below it every day.
+        let part = if there > wanted { wanted / there } else { 1.0 };
         for b in &mut self.bin {
-            let n = b[0] * takes / there.max(1e-9);
+            let n = b[0] * part;
             *b = [b[0] - n, b[1] + n];
         }
-        takes / wanted
+        (there / wanted).min(1.0)
     }
     fn holds(&self) -> f32 { self.held.iter().map(|h| h.ha).sum() }
     /// So many hectares fewer are in the hands of families. What nobody holds goes first, then what they have on lease, and what is their own only when all of
@@ -392,8 +393,9 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         }
     }
 
-    let hay = if d.hay > 1e-6 { (s.rough / d.hay).min(1.0) } else { 1.0 };
-    s.rough -= d.hay * hay;
+    let eats = d.hay.min(s.rough);
+    s.rough -= eats;
+    let hay = if d.hay > 1e-6 { eats / d.hay } else { 1.0 };
     // Horses and cows first. Whoever has less corn than they need until there is new, with what will still go into the bin from the ricks, buys for them. But nobody
     // buys corn for a beast while his own bread will not last until then: a cow lives on grass alone and gives a little less. And for a pig nobody does at all:
     // pigs and hens live on what is over, and one that this does not feed goes to the butcher.
@@ -1383,7 +1385,7 @@ pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPag
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain(s.bin.iter().map(|b| b[0])).chain([s.rough, s.slops, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain(s.bin.iter().map(|b| b[0])).chain([s.rough, s.slops, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01) && s.bin.iter().all(|b| b[1].is_finite());
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if !s.turned.is_finite() { out.push(format!("fields: what town {t}'s families and its great farm owe one another for beasts is no number")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
@@ -1393,6 +1395,17 @@ pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A bin that the beasts have emptied is empty, and not below nought by a rounding.
+    #[test]
+    fn a_bin_runs_empty() {
+        let mut lay = Lay::default();
+        lay.corn = vec![(0, 0.9), (1, 0.87), (2, 0.25)];
+        let mut s = Small { bin: vec![[554.5, 0.0], [322.1, 0.0], [1939.9, 0.0]], ..Small::default() };
+        let parts = [5000.0, 5000.0, 5000.0].map(|wants| s.eats_of_bin(&lay, wants));
+        assert!(parts[0] > 0.2 && parts[0] < 1.0 && parts[1..] == [0.0; 2], "{parts:?}");
+        assert!(s.bin.iter().all(|b| b[0] == 0.0) && (s.bin[2][1] - 1939.9).abs() < 0.01, "{:?}", s.bin);
+    }
 
     /// When leases run out what nobody holds goes first, and then what is let, and nobody loses a field of his own.
     #[test]
