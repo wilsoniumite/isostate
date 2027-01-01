@@ -339,6 +339,12 @@ impl Eve<'_> {
             let falls = year.falls_beside(&asks.with());
             for g in fell.drain(..).filter(|g| !falls.iter().any(|f| f.0 == *g)) { fetch[g.index()] = None; }
             fell.extend(falls.iter().map(|f| f.0));
+            // What a hive or a cow would give of it for how much counts only where there is one. In one country of 1840 sugar stood at the price of honey while nobody kept a hive
+            // and all of it was boiled of beets: everybody went on asking for it, and by the last round a tonne of beets came to 2.7 million pounds.
+            for g in ground.iter().filter(|g| !falls.iter().any(|f| f.0 == **g)) {
+                let made = year.to_make()[g.index()] / hour;
+                if made > 0.0 { fetch[g.index()] = Some(made); }
+            }
             let (mut lacks, mut worth) = (0.0, 0.0);
             for (g, over) in year.wanted_over(&asks.with(), &ground, &caught) {
                 vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };

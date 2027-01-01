@@ -1717,6 +1717,7 @@ fn a_planet() -> Result<String, String> {
 fn lives(start: Start) -> Result<String, String> {
     let setup = common()?.starting(start);
     let mut world = begun_anew(&setup)?;
+    no_flood_of_coin(&world)?;
     if start != Start::NewLand { fed_by_its_fields(&world, &setup)?; } else { settled_for_a_year(&world, &setup)?; }
     // The roads and lanes of an old country lie there before its first morning.
     let [tied, villages] = tied_to_market(&world, &setup);
@@ -1726,6 +1727,15 @@ fn lives(start: Start) -> Result<String, String> {
     live(&mut world, DAYS, &setup)?;
     if world.board().towns_alive().next().is_none() { return Err("no town stands".to_string()); }
     Ok(format!("{} towns, {tied} of {villages} villages with a way to their market on the first morning, {old} old silver workings, fields off what is wanted of them by {:.0} in 100, until {}", world.board().towns_alive().count(), off * 100.0, written(world.today())))
+}
+
+/// Purses are filled on the first evening by what things cost. One country of 1840 had a price of 2.7 million pounds for a tonne of beets, its sugar works were given coin to buy them,
+/// and with 26,000 pounds a head in its purses a seventh of it was hungry within two years. What people had then was a few pounds a head.
+fn no_flood_of_coin(world: &World) -> Result<(), String> {
+    let coin: f64 = world.books().purses().map(|(_, p)| p.metal().to_f64()).sum();
+    let people: f64 = world.board().groups_alive().map(|(_, g)| (g.women + g.men + g.children) as f64).sum();
+    if coin > 200.0 * people.max(1.0) { return Err(format!("{:.0} pounds of coin a head lie in the purses of the first evening", coin / people.max(1.0))); }
+    Ok(())
 }
 
 /// The farmers of the first morning grow what is wanted of them, by worth: the search for the first prices has come near enough to standing still. Where it has not the second
@@ -1777,6 +1787,7 @@ fn later() -> Result<String, String> {
     let mut setup = common()?.starting(Start::HalfSettled);
     setup.beginning.year = YEAR;
     let mut world = begun_anew(&setup)?;
+    no_flood_of_coin(&world)?;
     let fed = fed_by_its_fields(&world, &setup)?;
     if world.today() + 1 != Day::of(YEAR, Month(0), 1) { return Err(format!("it stands on {}", written(world.today()))); }
     let known = |world: &World| setup.facts.ideas.iter().filter(|(id, i)| i.year > calendar::FIRST_YEAR && world.board().towns_alive().any(|(t, _)| world.board().knows(t, *id))).count();
