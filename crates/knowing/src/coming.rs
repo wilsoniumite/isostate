@@ -50,28 +50,29 @@ pub(crate) fn waits_for(k: &Knowing, look: &Look, id: IdeaId) -> Vec<Waits> {
     out
 }
 
-/// How many times as often ideas come for so many who study among so many people. By the root: the second
+/// How many times as often ideas come where so many of a thousand people study. By the root: the second
 /// laboratory finds much of what the first did.
-pub(crate) fn by_study(look: &Look, study: f64, people: f64) -> f64 {
-    maths::sqrt(1.0 + study / people.max(1.0) * 1000.0 / look.given(&STUDY_DOUBLES).max(1e-9) * 3.0)
-}
+pub(crate) fn by_study(g: &Givens, of_a_thousand: f64) -> f64 { maths::sqrt(1.0 + of_a_thousand / g.get(&STUDY_DOUBLES).max(1e-9) * 3.0) }
+
+/// How often in a year an idea for which nothing is missing comes to so many people, of whom so many in a thousand study. A large country finds more than
+/// a small one, but a small one does not find less than what the calendar says: its settlers read the same books and write to the same cousins.
+pub(crate) fn a_year(g: &Givens, people: f64, of_a_thousand: f64) -> f64 { g.get(&COMES) * maths::sqrt(people / g.get(&TINKERERS).max(1.0)).max(1.0) * by_study(g, of_a_thousand) }
+
+/// How much rarer an idea is that lacks so many of those it builds on and of the goods it works with.
+pub(crate) fn rarer(g: &Givens, missing: usize) -> f64 { maths::pow(g.get(&UNFOUNDED), missing as f64) }
 
 /// How much rarer it is for what is missing. None as long as its day has not come.
 pub(crate) fn odds(k: &Knowing, look: &Look, id: IdeaId) -> Option<f64> {
     let waits = waits_for(k, look, id);
     if waits.iter().any(|w| matches!(w, Waits::Held | Waits::Never | Waits::Year(_))) { return None; }
-    Some(maths::pow(look.given(&UNFOUNDED), waits.len() as f64))
+    Some(rarer(look.givens, waits.len()))
 }
 
-/// How often in a year an idea for which nothing is missing comes to this region. A large country finds more than a small one, but a
-/// small one does not find less than what the calendar says: its settlers read the same books and write to the same cousins.
+/// How often in a year an idea for which nothing is missing comes to this region.
 pub(crate) fn how_often(k: &Knowing, look: &Look, branch: &str) -> f64 {
     let people: f64 = look.board.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
     if people <= 0.0 { return 0.0; }
-    look.given(&COMES)
-        * maths::sqrt(people / look.given(&TINKERERS).max(1.0)).max(1.0)
-        * by_study(look, k.seen.study_in_all(), people)
-        * look.board.effects.times(None, "idea.pace", Some(branch))
+    a_year(look.givens, people, k.seen.study_in_all() / people * 1000.0) * look.board.effects.times(None, "idea.pace", Some(branch))
 }
 
 pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
@@ -108,7 +109,7 @@ fn where_to(k: &Knowing, look: &Look, id: IdeaId, luck: Chance) -> Option<(TownI
         };
         let unheard = idea.after.iter().filter(|a| k.skill(*t, **a) <= 0.0).count();
         let at_study = 1.0 + look.given(&STUDY_DRAWS) * k.seen.study(*t) / study;
-        let w = makes * at_study * maths::pow(look.given(&UNFOUNDED), unheard as f64);
+        let w = makes * at_study * rarer(look.givens, unheard);
         // By the square, so that the town with most of it stands well before the next.
         w * w
     };

@@ -80,7 +80,7 @@ pub(crate) fn idea(k: &Knowing, look: &Look, id: IdeaId) -> Option<Card> {
         let names = ["knowing.study.paid", "knowing.study.gentlemen", "knowing.study.scholars", "knowing.study.evenings"];
         let parts: Vec<(Said, f64)> = names.into_iter().zip(who).filter(|p| p.1 >= 0.05).map(|(w, n)| (Said::new(w).with(Arg::Number(n, Unit::Count)), n)).collect();
         if !parts.is_empty() { blocks.push(Block::Shares { term: Word::new("knowing.idea.who_studies"), parts }); }
-        if heads > 0.0 { blocks.push(number("knowing.idea.quicker", coming::by_study(look, who.iter().sum(), heads), Unit::Ratio)); }
+        if heads > 0.0 { blocks.push(number("knowing.idea.quicker", coming::by_study(look.givens, who.iter().sum::<f64>() / heads * 1000.0), Unit::Ratio)); }
     }
     if heads > 0.0 { blocks.push(number("knowing.idea.reads", read / heads, Unit::Share)); }
     if let Some(year) = coming::year_of(k, look, id) { blocks.push(fact("knowing.idea.year", Value::Number(year as f64, Unit::Year))); }

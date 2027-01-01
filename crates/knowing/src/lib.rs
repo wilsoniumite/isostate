@@ -3,8 +3,8 @@
 //! Knows: which town knows which idea and how well; which beds of ore have been found.
 //! Does not know: whether any works or farm will use it. That is theirs to say (`cost::pace`), and a
 //! town in which one man knows a thing is a long way from one that lives by it.
-//! An idea comes by chance once its year has come, its forerunners are known and its goods
-//! are in use; it begins in one town, is learnt by doing, and travels with trade and with
+//! An idea comes by chance once its year has come, far more rarely while its forerunners are not known
+//! or its goods not in use; it begins in one town, is learnt by doing, and travels with trade and with
 //! people.
 //! Wants: boreholes (projects), scholars' hours.
 //! Writes: `known`, `hearing`, `lodes`, and its share of `effects` and `uses`.

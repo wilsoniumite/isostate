@@ -1,10 +1,10 @@
 //! What came to be known in the years before a game that opens later than the calendar begins.
 //!
 //! Nobody has lived those years, and there is no list of who knew what in 1900. So they are gone
-//! through one after another by the rule of `coming`: an idea waits for its year, for those it
-//! builds on and for goods that can be had, and then it is luck, as much of it as people and study
-//! make. A country without tin has nothing that needs tin, and whoever stands at the end of a long
-//! chain is later than the first country was. Then each town hears of it by the rule of `spread`.
+//! through one after another by the rule of `coming`, and its own sums: an idea waits for its year, and
+//! then it is luck, as much of it as people and study make, and a good deal less for each of those it
+//! builds on that nobody has had yet and for goods that nobody here could have. Nothing is locked. Then
+//! each town hears of it by the rule of `spread`.
 //!
 //! What a year of the game would have told has to be assumed here, and all of it stands in this one
 //! place: how many people studied, how much of a town's trade was with other towns, how fast one
@@ -12,7 +12,7 @@
 //! known thing is really taken up follows from how long a town has known it, by the one rule for that
 //! (`cost::had_for`, `cost::share_after`).
 
-use crate::{Knowing, given::*, skill};
+use crate::{Knowing, coming, given::*, skill};
 use base::*;
 use board::{Look, Opening, Past};
 use facts::Catalogue;
@@ -51,11 +51,10 @@ impl<'a> Years<'a> {
         let facts = self.facts;
         let mut new = Vec::new();
         for (id, idea) in facts.ideas.iter() {
-            if self.ideas[id].is_some() || crate::coming::comes_in(self.givens, idea.year).is_none_or(|y| year < y) { continue; }
-            if !idea.after.iter().all(|a| self.knew(*a, year - 1)) { continue; }
+            if self.ideas[id].is_some() || coming::comes_in(self.givens, idea.year).is_none_or(|y| year < y) { continue; }
             // A list that is empty asks for goods that this world has not written down.
-            if !idea.in_use.iter().all(|l| l.is_empty() || l.iter().any(|g| self.had[g.index()])) { continue; }
-            let often = self.how_often(year, people, &idea.branch);
+            let missing = idea.after.iter().filter(|a| !self.knew(**a, year - 1)).count() + idea.in_use.iter().filter(|l| !l.is_empty() && !l.iter().any(|g| self.had[g.index()])).count();
+            let often = coming::a_year(self.givens, people, studied(self.givens, year)) * coming::rarer(self.givens, missing) * self.times(year, "idea.pace", Some(&idea.branch));
             if self.luck.who(idea.key).nth(year as i64).happens(1.0 - maths::exp(-often)) { new.push(id); }
         }
         if new.is_empty() { return; }
@@ -93,13 +92,6 @@ impl<'a> Years<'a> {
             .filter(|(e, ..)| e.what == what && e.of.as_deref().and_then(|g| self.facts.good(g)).is_some_and(|g| self.had(g)))
             .filter_map(|(e, old, came)| Some(1.0 + (e.times? - 1.0) * able(self.givens, old, came, year) * reaches))
             .product()
-    }
-
-    /// How often in this year an idea comes for which nothing is missing (`coming::how_often`).
-    fn how_often(&self, year: i32, people: f64, branch: &str) -> f64 {
-        let g = self.givens;
-        let study = studied(g, year);
-        g.get(&COMES) * maths::sqrt(people / g.get(&TINKERERS).max(1.0)) * maths::sqrt(1.0 + study / g.get(&STUDY_DOUBLES).max(1e-9) * 3.0) * self.times(year, "idea.pace", Some(branch))
     }
 
     /// Goes from the ground up, over and over, until nothing new can be made.
