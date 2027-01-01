@@ -48,8 +48,8 @@ pub fn nearest_first(sources: &mut [Source], price: f64, want: f64) -> Vec<(usiz
     out
 }
 
-/// How much of a good a town would take in a day beyond what comes in by itself: what it
-/// bought and what it lacked, and enough to keep some weeks' worth lying ready.
+/// How much of a good a town would take in a day of these weeks beyond what comes in by itself: what it
+/// bought and what it lacked, and enough to have some weeks' worth lying ready.
 pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, price: f64) -> ByDay<f64> {
     let days = look.given(&STOCK_DAYS);
     let there = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());

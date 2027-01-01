@@ -4,6 +4,7 @@
 
 use crate::given::*;
 use base::*;
+use board::Look;
 use facts::Catalogue;
 
 /// Goods that do for one another in a manger, each with the dry tonnes that one measure of it counts for.
@@ -78,6 +79,9 @@ pub fn days_to_keep(spoils_a_day: f64, worth: f64, instead: f64, until: f64) -> 
     let days = (maths::ln(worth / instead) / spoils_a_day).min(until.max(0.0));
     (maths::exp(spoils_a_day * days) - 1.0) / spoils_a_day
 }
+
+/// How many beasts of 1750 one grown beast of a herd counts for when it is sold, as well as they are bred in a town. Of an ox or a horse nobody buys the weight.
+pub fn counts_for(look: &Look, town: TownId, herd: &facts::Herd) -> f64 { if herd.draught.is_some() { 1.0 } else { look.board.effects.times(Some(town), "herd.meat", Some(&herd.name)) } }
 
 /// A beast that can be put before a cart, beside the one that the facts name there.
 #[derive(Clone, Debug, PartialEq)]

@@ -730,6 +730,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let mut eaten = Load::default();
     crate::seed::rations(look, lay, tf, store, &d, &mut eaten);
     tf.account.took(lay, Way::SownStore, &Load::default(), &eaten);
+    for (k, _) in &lay.corn { tf.small.no_use(lay, *k, eaten.of(lay.goods[*k as usize])); }
     let threshed = comes.clone();
     let mut before = eaten.clone();
     // Feeding. The cheapest first, by what a dry tonne would fetch. Not of the seed.
@@ -767,10 +768,11 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let had = eaten.clone();
     serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
     let costs: f64 = eaten.0.iter().filter_map(|(g, n)| Some((n - had.of(*g)) as f64 * tf.worth(lay.good(*g)?))).sum();
-    for (b, (k, _)) in tf.small.bin.iter_mut().zip(&lay.corn) {
+    for (at, (k, _)) in lay.corn.iter().enumerate() {
         let good = lay.goods[*k as usize];
         let n = eaten.of(good) - had.of(good);
-        *b = [b[0] + n, b[1] - n];
+        tf.small.bin[at][0] += n;
+        tf.small.no_use(lay, *k, n);
     }
     tf.small.owes += costs as f32;
     tf.account.took(lay, Way::Fed, &before, &eaten);

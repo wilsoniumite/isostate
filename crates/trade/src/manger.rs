@@ -82,8 +82,10 @@ impl Manger {
     pub fn teams(&self, kind: usize, at: usize) -> &[Kind] { self.teams.get(kind).and_then(|k| k.get(at)).map_or(&[], |t| t.as_slice()) }
     pub fn beast(&self, good: GoodId) -> Option<&Puller> { self.beasts.iter().find(|b| b.good == good) }
     pub fn is_beast(&self, good: GoodId) -> bool { self.beast(good).is_some() }
-    /// The beasts that are made of another in a winter, each with what it is made of: oxen of steers.
-    pub fn broken(&self) -> impl Iterator<Item = (&Puller, GoodId)> { self.beasts.iter().filter_map(|b| Some((b, b.from?))) }
+    /// The beasts that are made of another in a winter, each with what it is made of and how many of those one counts for in a market or a yard of this town: oxen of steers.
+    pub fn broken(&self, look: &Look, town: TownId) -> impl Iterator<Item = (&Puller, GoodId, f64)> {
+        self.beasts.iter().filter_map(move |b| { let from = b.from?; Some((b, from, look.facts.herds.rows().iter().find(|h| h.good == from).map_or(1.0, |h| cost::counts_for(look, town, h)))) })
+    }
     /// What fills a beast that does no work yet, by the first name on the list: hay.
     pub fn hay(&self) -> Option<(GoodId, f64)> { self.rough.first().copied() }
 

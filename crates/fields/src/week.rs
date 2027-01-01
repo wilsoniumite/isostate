@@ -248,6 +248,8 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
         let level = lay.place[i].level;
         let road = rows.farms[i].road.tonne;
         let g = &rows.ground[i];
+        // Ploughland on which nothing stands.
+        let free = (g[PLOUGH] - rows.slots[i][..FIELDS_KEPT].iter().map(Slot::takes).sum::<f32>()).max(0.0);
         // Pounds that the corn on it is worth, and hectares sown.
         let (mut corn_worth, mut sown) = (0.0f64, 0.0f32);
         for (n, s) in rows.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01) {
@@ -256,7 +258,8 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
             let ours = 1.0 - own;
             let hand = |job: usize| crop.hours[job] * by_hand(lay, tf, job, level);
             // Of a hectare still to be sown, so much is not opened yet.
-            let open = if matches!(s.stage, Stage::Bare | Stage::Sowing) { 1.0 - (s.opened[0] + s.opened[1]) / if s.stage == Stage::Bare { s.ha } else { s.todo.max(0.01) } } else { 1.0 }.clamp(0.0, 1.0);
+            let meant = s.meant(&rows.farms[i], g);
+            let open = (1.0 - (s.opened[0] + s.opened[1]) / if s.stage == Stage::Sowing { s.todo } else { meant }.max(0.01)).clamp(0.0, 1.0);
             let sows = hand(PLOUGHING) * open + hand(SOWING);
             let reaps = hand(REAPING) + hand(LIFTING) + hand(PICKING) + hand(HAYING);
             let minds = hand(WEEDING) + hand(WATERING);
@@ -299,30 +302,33 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
                 sown += s.ha;
                 if !crop.rests { corn_worth += worth * s.ha as f64; }
             }
-            let more = tonnes as f32 / crop.yields.max(1e-6);
-            let heavy = 0.4 + 0.6 * more;
-            let thresh = hand(THRESHING) * more;
+            let full = tonnes as f32 / crop.yields.max(1e-6);
+            let heavy = 0.4 + 0.6 * full;
+            let thresh = hand(THRESHING) * full;
 
             // Hours in the next four weeks, and all that are still to come before it is sold.
             let to_reap = (reap - today).rem_euclid(DAYS);
             let reap_now = if to_reap < AHEAD { ((AHEAD - to_reap) as f32 / reap_days).min(1.0) } else { 0.0 };
+            let opens = s.opening(today, sow_days, opens_ahead).map_or(0.0, |waits| (ahead / waits as f32).min(1.0));
+            let whole = sows + minds + reaps * heavy + thresh;
             let (hours, rest) = match s.stage {
                 Stage::Bare => {
                     let begins = s.opens_in(today, sow_days);
                     let part = ((AHEAD - begins) as f32 / sow_days as f32).clamp(0.0, 1.0);
-                    let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
-                    (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), sows + minds + reaps * heavy + thresh)
+                    (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), whole)
                 }
-                Stage::Sowing => (s.todo * sows, sows + minds + reaps * heavy + thresh),
+                Stage::Sowing => (s.todo * sows, whole),
                 Stage::Growing => {
                     let left = 1.0 - s.season();
                     (s.stands * (minds * ahead.min(long as f32) / long as f32 + reaps * heavy * reap_now), minds * left + reaps * heavy + thresh)
                 }
                 Stage::Ripe => (s.todo * reaps * heavy, reaps * heavy + thresh),
             };
-            if hours > 0.0 {
+            // And of winter corn the ground for the next, while the last still stands. What stands is whose seed it was, but the ground is opened by those who hold it today.
+            let next = if yearly && matches!(s.stage, Stage::Growing | Stage::Ripe) { meant.min(free) * hand(PLOUGHING) * open * opens } else { 0.0 };
+            for (hours, rest, own) in [(hours, rest, own), (next, whole, rows.farms[i].own)].into_iter().filter(|h| h.0 > 0.0) {
                 let pays = worth as f32 / rest.max(0.1);
-                w.coming.push((pays, hours / ahead * ours));
+                w.coming.push((pays, hours / ahead * (1.0 - own)));
                 if own > 0.0 { w.small.push((pays / more, hours / ahead * own * more)); }
             }
         }
@@ -480,7 +486,7 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
             let heads = b.heads.max(b.want);
             let all_born = (heads * herd.born * tf.meat[b.kind as usize]) as f64 * live;
             let born = all_born * tf.rears[b.kind as usize] as f64;
-            for (k, n) in &herd.gives { bears[*k as usize] += (heads * n) as f64; }
+            for (k, n) in &herd.gives { bears[*k as usize] += (heads * n * tf.gives[b.kind as usize]) as f64; }
             for (k, n) in &herd.killed { bears[*k as usize] += born * *n as f64; }
             for (k, n) in &herd.calf { bears[*k as usize] += (all_born - born) * *n as f64; }
             bears[herd.good as usize] += born;
@@ -499,9 +505,11 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let a_year = |month: ByMonth<f64>| month.0 * (rate::MONTHS_IN_YEAR / known_for);
         // What somebody would have to lie in his store is no use of a year: he wants it once ([`board::WareLine::needed_for_years`]).
         let lacks = line.map_or(0.0, |l| a_year(l.needed_for_years()));
-        // And what the beasts of families eat of their own, of which the books know nothing: it is in what the fields bear, and lies in the ricks and the bins.
+        // And what the beasts of families eat of their own, of which the books know nothing: it is in what the fields bear, and lies in the ricks and the bins. Without the
+        // seed, which is in neither.
         let bins = a_year(ByMonth::of(tf.small.bin_of(lay, k as u16)[1] as f64));
-        let takes = line.map_or(0.0, |l| a_year(l.used.to_f64().max((l.used + l.went - l.came).to_f64()))) + lacks + bins;
+        // The books and the bins are not counted on the same hour: of what is only sown a crumb below nought can be left.
+        let takes = (line.map_or(0.0, |l| a_year(l.used.to_f64().max((l.used + l.went - l.came).to_f64()))) + lacks + bins).max(0.0);
         let brings = line.map_or(0.0, |l| a_year((l.came - l.went).to_f64()));
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
         // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, so it counts for no more
@@ -888,17 +896,9 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     tf.could[0] = ((paid - waits[0]).max(0.0) * crate::breaks::SEASON + idle - lacks - tf.breaks[0]).max(0.0);
 
     w.coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
-    w.coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     let whole: f32 = w.coming.iter().map(|c| c.1).sum();
-    let mut steps = [(0.0f32, 0.0f32); 4];
-    let mut n = 0;
-    for (pays, hours) in &w.coming {
-        // A little is kept for whoever lays out the wage before the crop is sold.
-        let pays = pays * 0.92;
-        steps[n].0 = if steps[n].1 == 0.0 { pays } else { steps[n].0.min(pays) };
-        steps[n].1 += hours / WORKING;
-        if steps[n].1 * WORKING >= whole / 4.0 && n < 3 { n += 1; }
-    }
+    // A little is kept for whoever lays out the wage before the crop is sold.
+    let steps = in_four(w.coming.iter().map(|(pays, hours)| (pays * 0.92, hours / WORKING)).collect());
 
     // Work there is in the slackest season is work for the whole year.
     let slack = w.hands.iter().copied().fold(f32::INFINITY, f32::min) / rate::MONTH as f32;
@@ -924,12 +924,27 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     }
     for h in hires {
         match tf.hire.iter_mut().find(|o| o.trade == h.trade) {
-            // A trade that a yard needs all year is asked for already.
             Some(o) if h.trade == trade => *o = h,
-            Some(_) => {}
+            // Boats and ice houses have asked for the same people this week. It is one bid for both, and who is hired is shared out by `yards::leaves`.
+            Some(o) => o.steps = in_four([o.steps, h.steps].concat()),
             None => tf.hire.push(h),
         }
     }
+}
+
+/// Hours a day and up to what wage each of them is wanted, as the four steps of one bid, the best paid first.
+fn in_four(mut asks: Vec<(f32, f32)>) -> [(f32, f32); 4] {
+    asks.retain(|a| a.1 > 0.0);
+    asks.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    let whole: f32 = asks.iter().map(|a| a.1).sum();
+    let mut steps = [(0.0f32, 0.0f32); 4];
+    let mut n = 0;
+    for (pays, hours) in asks {
+        steps[n].0 = if steps[n].1 == 0.0 { pays } else { steps[n].0.min(pays) };
+        steps[n].1 += hours;
+        if steps[n].1 >= whole / 4.0 && n < 3 { n += 1; }
+    }
+    steps
 }
 
 /// Hours a day of a trade that are promised to the farms of a town for longer than until
@@ -988,4 +1003,17 @@ fn tell(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
         because: because.map(Said::new),
         weight: weight as f32,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bid for the boats and the harvest together asks for all the hours that both want, and for none at a better wage than either would pay.
+    #[test]
+    fn one_bid_for_two() {
+        let boats = [(0.04, 9.0), (0.03, 6.0), (0.02, 5.0), (0.015, 7.0)];
+        let harvest = [(0.035, 20.0), (0.025, 20.0), (0.0, 0.0), (0.0, 0.0)];
+        assert_eq!(in_four([boats, harvest].concat()), [(0.035, 29.0), (0.025, 26.0), (0.015, 12.0), (0.0, 0.0)]);
+    }
 }
