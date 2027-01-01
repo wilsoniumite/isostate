@@ -57,7 +57,10 @@ const SEASONS: f32 = 48.0;
 /// Seconds in which the land changes its dress: as long as it is until the next, but no less and no more than this; and after a leap to
 /// another year.
 const CHANGES_S: [f32; 2] = [0.15, 4.0];
-const LEAPS_S: f32 = 0.35;
+const LEAPS_S: f32 = 0.8;
+/// And never less than so much for each day between the two: where many days were lived between two pictures the snow does not vanish
+/// at a blow.
+const A_DAY_S: f32 = 0.03;
 /// The smallest patch in which no fields are told apart. It is made in a fifth of the time of the next finer one.
 const FAR: u8 = crate::ground::net::LAST_FINE + 1;
 
@@ -127,12 +130,12 @@ struct Track { busy: bool, another: bool, begun: Option<Instant>, over_s: Option
 
 impl Track {
     /// True if it is to be begun now. Of several that were asked for meanwhile only the newest is done. `leaps`: this is not the next week of the same years.
-    fn begins(&mut self, leaps: bool) -> bool {
+    fn begins(&mut self, leaps: bool, days: i32) -> bool {
         if !self.another || self.busy { return false; }
         (self.another, self.busy) = (false, true);
         let gone = self.begun.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f32());
         // Of two that come close upon one another after a long wait the second would leap, so each goes half by the one before.
-        self.over_s = Some(if leaps { LEAPS_S } else { self.over_s.map_or(gone, |o| (o + gone) / 2.0).clamp(CHANGES_S[0], CHANGES_S[1]) });
+        self.over_s = Some(if leaps { LEAPS_S } else { self.over_s.map_or(gone, |o| (o + gone) / 2.0).clamp(CHANGES_S[0].max(days as f32 * A_DAY_S), CHANGES_S[1]) });
         true
     }
 }
@@ -329,7 +332,8 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     let same = |s: &Arc<Sight>| Arc::ptr_eq(s, sight);
     let held = inside.wears.as_ref().is_some_and(|w| w.1.held != when.held);
     let first = inside.wears.is_none();
-    let leaps = inside.wears.as_ref().is_none_or(|(s, _)| !(0..=NEXT_DAYS).contains(&(sight.day.0 - s.day.0)));
+    let days = inside.wears.as_ref().map_or(-1, |(s, _)| sight.day.0 - s.day.0);
+    let leaps = !(0..=NEXT_DAYS).contains(&days);
     let (weather, fields) = inside.wears.as_ref().map_or((true, true), |(s, w)| {
         let fields = !same(s) || step(w.fields) != step(when.fields) || w.day.0.div_euclid(365) != when.day.0.div_euclid(365) || step(w.season) != step(when.season) || held;
         (!same(s) || step(w.season) != step(when.season) || held, fields)
@@ -340,7 +344,7 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     let (region, out) = (inside.region, inside.came.clone());
     let tell = move |what: Came| if let Ok(mut out) = out.lock() { out.push((region, what)); };
     let start = |task: Box<dyn FnOnce() + Send>| match &inside.dressers { Some(pool) => pool.spawn(task), None => rayon::spawn(task) };
-    if inside.weather.begins(leaps) {
+    if inside.weather.begins(leaps, days) {
         let (sight, tell) = (sight.clone(), tell.clone());
         let (number, over_s, grain) = (stage.season.number + 1, inside.weather.over_s.unwrap_or(LEAPS_S), stage.season.grain.clone());
         start(Box::new(move || {
@@ -350,7 +354,7 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
             if first { tell(Came::Grain(Grain::of(&airs))); }
         }));
     }
-    if !inside.fields.begins(leaps) { return; }
+    if !inside.fields.begins(leaps, days) { return; }
     let now = Arc::new(Dress { number: inside.dress.as_ref().map_or(1, |d| d.number + 1), sight: sight.clone(), when, over_s: inside.fields.over_s.unwrap_or(LEAPS_S) });
     // The first patches of all are made before anything was worn, and wear this.
     if inside.dress.is_none() { inside.dress = Some(now.clone()); }

@@ -25,8 +25,8 @@ const SURELY: f32 = 1.2;
 /// Seconds in which the picture goes over from one way of telling to the other.
 const OVER_S: f32 = 2.5;
 /// Seconds of a day that is told by the clock on the wall. The nights are short.
-const DAY_S: f32 = 240.0;
-const NIGHT_SHARE: f32 = 0.28;
+const DAY_S: f32 = 300.0;
+const NIGHT_SHARE: f32 = 0.2;
 /// From when to when it is night by that clock.
 const DAWN: f32 = 6.0;
 const DUSK: f32 = 20.0;
@@ -168,7 +168,7 @@ mod tests {
     #[test]
     fn nobody_is_left_in_the_dark() {
         let mut pace = Pace::default();
-        run(&mut pace, Some(60.0), 90.0);
+        run(&mut pace, Some(60.0), 120.0);
         assert!(is_night(pace.hour().expect("by the clock")));
         run(&mut pace, None, 15.0);
         assert!(!is_night(pace.hour().expect("it stays")));
