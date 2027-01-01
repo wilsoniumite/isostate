@@ -178,12 +178,13 @@ impl Works {
         for a in due {
             let Some(f) = self.firms.get(a.firm).filter(|f| f.gone.is_none()) else { continue };
             let who = Party::Firm(a.firm);
-            let (ids, owners) = (f.works.clone(), look.books.owners(who));
+            let ids = f.works.clone();
             // What has come for this, and what it has itself that is not put by for a plan.
             let had: Coin = a.backers.iter().map(|x| x.paid).sum();
             let has = f.free(look) + had.to_f64();
             let enough = has >= a.needs * look.given(&PROMISED) * 0.5;
-            let goes = enough && if a.to == who { self.begins_again(a.firm, has, look, tray) } else { !owners.is_empty() && self.goes_on(a.firm, has, look, tray) };
+            // Whose it is now is asked of the list and not of the books: where none was laid out it closes on the morning after, and there those who have lost it are still written down.
+            let goes = enough && if a.to == who { self.begins_again(a.firm, has, look, tray) } else { !a.backers.is_empty() && self.goes_on(a.firm, has, look, tray) };
             if goes {
                 let f = &mut self.firms[a.firm];
                 f.pledged = (f.pledged - had).at_least_none();
@@ -191,7 +192,8 @@ impl Works {
             }
             self.gives_back(a.firm, &a.backers, a.parts, a.asks, look, tray);
             if a.to == who { continue; }
-            if !owners.iter().any(|o| o.1 == a.to) { self.owned_by.push((a.firm, a.to)); }
+            // Also where he had paid in himself: those parts he has just given back.
+            self.owned_by.push((a.firm, a.to));
             for w in ids {
                 if self.works[w].stands() && !self.works[w].is_cold() { self.close(w, Said::new("works.closed.nobody_takes_it"), look, tray); }
             }

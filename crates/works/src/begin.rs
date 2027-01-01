@@ -543,11 +543,14 @@ impl Works {
         owners.sort_by_key(|o| std::cmp::Reverse(look.books.deal(o.0).since));
         for x in backers {
             let mut got = (parts as f64 * x.paid.to_f64() / asks.max(1e-9)).round() as u32;
-            for (deal, _, _, has) in owners.iter().filter(|o| o.1 == x.who) {
+            // What is given back for one is not there for the next: two who have both paid in may be one household by now.
+            for (deal, _, _, has) in owners.iter_mut().filter(|o| o.1 == x.who && o.3 > 0) {
                 if got == 0 { break; }
-                let act = if *has <= got + 1 { BookAct::End { deal: *deal } } else { BookAct::Alter { deal: *deal, terms: Terms::Owned { of, parts: has - got }, until: None } };
+                let left = if *has <= got + 1 { 0 } else { *has - got };
+                let act = if left == 0 { BookAct::End { deal: *deal } } else { BookAct::Alter { deal: *deal, terms: Terms::Owned { of, parts: left }, until: None } };
                 tray.book(of, 0, act);
                 got = got.saturating_sub(*has);
+                *has = left;
             }
         }
     }
