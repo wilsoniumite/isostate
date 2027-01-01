@@ -106,8 +106,12 @@ pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
             ("group_share", record::At::Living(..)) => Word::new("chronicle.off_the_land"),
             _ => b.measure.measure().word(),
         };
-        let show = |v: Option<f32>| v.map_or_else(|| "–".to_string(), |v| c.st.words.short(f64::from(v), unit));
-        out.push(row(6.0, vec![fill(term(c.w(&word.0), TextLook::Body, tip(word.clone()).figure(Some(b.figure())))), right(small(show(b.first))), right(El::Text { text: show(b.last), look: TextLook::Number })]));
+        // The mean of a year of something that is counted one by one.
+        let whole = |v: f32| if unit == Unit::Count { f64::from(v).round() } else { f64::from(v) };
+        let show = |v: Option<f32>| v.map_or_else(|| "–".to_string(), |v| c.st.words.short(whole(v), unit));
+        let about = tip(word.clone()).figure(Some(b.figure()));
+        let about = match b.last { Some(v) => about.number(whole(v), unit), None => about };
+        out.push(row(6.0, vec![fill(term(c.w(&word.0), TextLook::Body, about)), right(small(show(b.first))), right(El::Text { text: show(b.last), look: TextLook::Number })]));
     }
 
     let mut g = graph(c, Vec::new(), None, false);

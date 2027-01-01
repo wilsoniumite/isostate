@@ -2432,7 +2432,7 @@
 
 "figures.front" = "The country so far"
 "tip.figures.front" = "How much land is farmed, how many of the known ideas are used, how much is built, and how many people have left farming. The first year beside now."
-"figures.front.of" = "{0} of {1}"
+"figures.front.of" = "{0}/{1}"
 "figures.twelve_months" = "twelve months to {0}"
 "figures.shelf.century" = "How far the country has come"
 "figures.shelf.output" = "Output and income"
