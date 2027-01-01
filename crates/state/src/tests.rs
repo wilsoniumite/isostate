@@ -158,6 +158,15 @@ fn a_law_that_writes_other_numbers_takes_no_more_than_the_day_before() {
     let before = takes(&s, &was);
     treasury::shared_anew(&mut s, &look, &was, &other);
     assert!((takes(&s, &other) / before - 1.0).abs() < 0.05, "{} pounds after {before}", takes(&s, &other));
+    // So it is too while the chest is so full that the taxes are on their way down to nothing: a law does not end them from one day to the next.
+    let (mut s, before) = (governs(), takes(&governs(), &was));
+    s.at_mint = 5000.0;
+    treasury::shared_anew(&mut s, &look, &was, &twice);
+    assert!((takes(&s, &twice) / before - 1.0).abs() < 1e-9, "{} pounds after {before}", takes(&s, &twice));
+    // But where nothing was taxed there is nothing to go by, and the first tax brings what is needed.
+    let (mut s, none) = (governs(), InForce::default());
+    treasury::shared_anew(&mut s, &look, &none, &was);
+    assert!(takes(&s, &was) >= 1000.0, "{}", takes(&s, &was));
 }
 
 #[test]

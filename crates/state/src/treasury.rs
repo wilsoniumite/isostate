@@ -264,7 +264,11 @@ fn aims_at(look: &Look, force: &InForce, laid: &[sums::Laid], need: f64, owes: f
 fn level_under(s: &State, look: &Look, today: &InForce) -> impl Fn(&InForce) -> f64 {
     let (part, need) = (s.hall.comes_in(), raises(s, look, today).all());
     let owes = owes(s, look);
-    let aims = move |force: &InForce| aims_at(look, force, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need, owes);
+    let laid = move |force: &InForce| sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part));
+    // When nothing is to be raised any more the taxes of today are on their way down and still bring something: other numbers are held against that.
+    let brings: f64 = laid(today).iter().map(|l| l.brings(look, s.level)).sum();
+    let need = if brings > 0.0 && aims_at(look, today, &laid(today), need, owes) <= 0.0 { brings } else { need };
+    let aims = move |force: &InForce| aims_at(look, force, &laid(force), need, owes);
     let on_its_way = match aims(today) { aim if aim > 0.0 && s.level > 0.0 => s.level / aim, _ => 1.0 };
     move |force| aims(force) * on_its_way
 }
