@@ -34,7 +34,7 @@
 use crate::given::*;
 use crate::group::{Group, Worked};
 use crate::lying::Lying;
-use crate::shelf::{costs_here, price_of, price_on};
+use crate::shelf::{costs_here, price_of, price_on, would_cost};
 use crate::town::{Ctx, Town};
 use crate::working::{common_hour, grade, rest};
 use crate::{TAG_MAKE, TAG_USE};
@@ -920,7 +920,9 @@ impl Bench {
         if lot <= 0.0 || each <= 0.0 { return lot; }
         let books = ctx.look.books;
         let buys = (books.can_pay(purse).to_f64() - g.holds.bound as f64).max(0.0) / each;
-        let there = self.needs.iter().filter(|n| n.1 > 0.0).map(|(good, much)| books.has(store, *good).to_f64() / much).fold(f64::INFINITY, f64::min);
+        // A loom that nobody has here to sell holds up nothing.
+        let worked_up = |good: GoodId| self.steps.iter().any(|s| s.takes.iter().any(|t| t.0 == good));
+        let there = self.needs.iter().filter(|n| n.1 > 0.0 && worked_up(n.0)).map(|(good, much)| books.has(store, *good).to_f64() / much).fold(f64::INFINITY, f64::min);
         lot.min((buys + if there.is_finite() { there } else { 0.0 }) * self.run_hours)
     }
     /// Runs of the first step until as much lies there finished as a month of buyers take, and at first no more than a small lot of so many hours.
@@ -1315,14 +1317,15 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         met += 1;
         let r = &all.recipes[id];
         let mut takes: Vec<(GoodId, f64)> = r.takes.clone();
-        let wears: Vec<(GoodId, f64)> = r.wears.iter().copied().filter(|(good, _)| price(*good).is_some()).collect();
         if r.heat_mj > 0.0 {
             takes.push(fuel_for(ctx, id, &had)?.0);
         }
         takes.sort_by_key(|t| t.0);
         takes.dedup_by(|a, b| if a.0 == b.0 { b.1 += a.1; true } else { false });
-        for (n, &(good, much)) in takes.iter().chain(&wears).enumerate() {
-            if let Some(p) = price(good).filter(|_| n >= takes.len() || own(good).is_none()) {
+        for (n, &(good, much)) in takes.iter().chain(&r.wears).enumerate() {
+            // What wears is bought, or made do without until somebody has one to sell: then he asks for it like anybody who began later.
+            let wears = n >= takes.len();
+            if let Some(p) = price(good).or(wears.then_some(0.0)).filter(|_| wears || own(good).is_none()) {
                 stuff += p * much * per;
                 match needs.iter_mut().find(|n| n.0 == good) {
                     Some(n) => n.1 += much * per,
@@ -1345,7 +1348,7 @@ fn planned(ctx: &Ctx, town: &Town, g: &Group, recipe: RecipeId, makes_own: bool)
         // What a villager digs for his own bench never leaves the village.
         let at_home = g.means.inside as f64;
         let hours = hours_of(ctx, g, id)? + digs.map_or(0.0, |d| carting(&d, if id == recipe { d.sent } else { at_home }, an_hour));
-        steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, wears, gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
+        steps.push(Step { recipe: id, per, hours: hours.max(1e-9), takes, wears: r.wears.clone(), gives: r.makes.clone(), tonnes: r.makes[0].1 * all.goods[r.main()].weight_t, pending: 0.0, digs });
     }
     let run_hours: f64 = steps.iter().map(|s| s.per * s.hours).sum();
     let first = &all.recipes[recipe];
@@ -1452,7 +1455,8 @@ fn stuff_for(ctx: &Ctx, town: &Town, g: &Group, shared: &crate::group::Worked, b
     for &(good, per) in &b.needs {
         if !meets(good) { continue; }
         let ware = ctx.look.facts.ware(facts::Ware::Good(good));
-        let Some(price) = costs_here(ctx, town.id, good) else { continue };
+        // What nobody has ever sold here he asks for all the same, for what it would cost, or nobody would hear that looms are wanted.
+        let Some(price) = costs_here(ctx, town.id, good).or_else(|| would_cost(ctx, town.id, good)) else { continue };
         let fresh = ctx.kit.place(good).is_some_and(|h| ctx.kit.goods[h].fresh);
         // What the other benches have for themselves is not there for this one.
         let others: f64 = if shared.has(good) { g.sums.benches.iter().filter(|o| o.goods.has(good) && !std::ptr::eq(*o, b)).map(|o| o.keeps_of(good)).sum() } else { 0.0 };
