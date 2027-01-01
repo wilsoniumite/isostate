@@ -44,6 +44,9 @@ impl Mouse {
     pub fn pulled(&self) -> bool { self.dragged }
 }
 
+/// The boxes in which Enter means more than that the word is finished ([`State::enter`]).
+pub(crate) const ENTERED: [&str; 6] = ["surprise.number", "note", "tool.text", "tool.amount", "tool.find", "find"];
+
 const TREMBLES: f32 = 4.0;
 const TWICE_S: f64 = 0.35;
 
@@ -68,7 +71,7 @@ impl State {
             }
         }
         self.over = over;
-        if std::mem::take(&mut self.entered) { self.enter(); any = true; }
+        if let Some(name) = self.entered.take() { self.enter(name); any = true; }
         // Moved by the keys, the timeline is never let go of; then a year counts as clicked.
         if !self.mouse.on_timeline && self.run.as_ref().is_some_and(|r| r.pulled.is_some()) { self.let_go_of_timeline(); }
         any
@@ -369,23 +372,16 @@ impl State {
     }
 
     /// Enter closes what was typed, by what it was typed into.
-    fn enter(&mut self) {
-        if self.at != Where::Game {
-            if self.at == Where::Start
-                && let Some(n) = pages::surprise::number_of(self.typed("surprise.number"))
-            {
-                self.act(Act::Put("surprise.go".to_string(), n.to_string()));
+    fn enter(&mut self, name: &str) {
+        match (self.at, name) {
+            (Where::Start, "surprise.number") => if let Some(n) = pages::surprise::number_of(self.typed(name)) { self.act(Act::Put("surprise.go".to_string(), n.to_string())); },
+            (Where::Game, "note") => self.act(Act::KeepNote),
+            (Where::Game, "tool.text" | "tool.amount" | "tool.find") => self.act(Act::DoTool),
+            (Where::Game, "find") => {
+                let first = self.game_ctx().and_then(|c| pages::find::first(&c));
+                if let Some(act) = first { self.act(act); }
             }
-            return;
-        }
-        let Some(run) = &self.run else { return };
-        if run.writing.is_some() {
-            self.act(Act::KeepNote);
-        } else if run.tool.is_some() {
-            self.act(Act::DoTool);
-        } else if !self.typed("find").is_empty() {
-            let first = self.game_ctx().and_then(|c| pages::find::first(&c));
-            if let Some(act) = first { self.act(act); }
+            _ => {}
         }
     }
 

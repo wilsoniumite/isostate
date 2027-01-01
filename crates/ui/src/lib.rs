@@ -250,6 +250,8 @@ impl Ui {
     pub fn typing(&self) -> bool { self.inside.hand.typing.is_some() }
     /// Is the pointer on something of the toolkit's? The same as in the last [`Outcome`], but
     /// known as soon as the mouse has moved.
+    /// Is somebody typing in this one?
+    pub fn typing_in(&self, id: ElId) -> bool { self.inside.hand.typing.as_ref().is_some_and(|t| t.id == make::named(id)) }
     pub fn over(&self) -> bool { self.inside.over() }
     /// Puts the player into a box to type in, with all that stands in it marked.
     pub fn focus(&mut self, id: ElId) {

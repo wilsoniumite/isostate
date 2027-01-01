@@ -60,7 +60,7 @@ use crate::keys::Down;
 use crate::later::Later;
 use crate::naming::Names;
 use crate::parts::E;
-use crate::pointer::Mouse;
+use crate::pointer::{ENTERED, Mouse};
 use crate::running::{Other, Running};
 use crate::{Page, Settings, Tongue, Tongues};
 use base::*;
@@ -116,8 +116,8 @@ pub(crate) struct State {
     pub down: Down,
     /// The pointer is over a page, and the map does not hear it.
     pub over: bool,
-    /// Enter closed a field: what was typed there is meant.
-    pub entered: bool,
+    /// The box that Enter closed: what was typed there is meant.
+    pub entered: Option<&'static str>,
     /// The box that the player is to be put into with the next picture.
     pub focus: Option<ui::ElId>,
     pub quit: bool,
@@ -202,7 +202,7 @@ impl Inside {
             waiting: Vec::new(),
             down: Down::default(),
             over: false,
-            entered: false,
+            entered: None,
             focus: None,
             quit: false,
             rings: Vec::new(),
@@ -230,11 +230,12 @@ impl Inside {
     pub fn hear(&mut self, doing: Doing) {
         // While somebody types, a letter is a letter and not a key of the game.
         let taken = self.st.key_for.is_none() && self.ui.takes(&doing);
+        let typed_in = ENTERED.into_iter().find(|name| self.ui.typing_in(crate::parts::id(name)));
         self.ui.hear(&doing);
         match &doing {
             Doing::Press(_) => self.st.pressed = true,
             Doing::Resized(size) => self.st.size = [size[0].max(1.0), size[1].max(1.0)],
-            Doing::Key { key: ui::KeyName::Enter, down: true, .. } if taken => { self.st.entered = true; return; }
+            Doing::Key { key: ui::KeyName::Enter, down: true, .. } if taken => { self.st.entered = self.st.entered.or(typed_in); return; }
             Doing::Key { down: true, .. } | Doing::Typed(_) if taken => return,
             _ => {}
         }
