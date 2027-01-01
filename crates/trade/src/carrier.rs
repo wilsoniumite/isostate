@@ -962,6 +962,12 @@ impl Carrier {
     /// Once a week: what the week's work used up, tolls, and what is left over.
     fn reckon(&mut self, look: &Look, common: &Common, needs: &Needs, purse: PurseId, store: StoreId, out: &mut Out) {
         let me = self.party();
+        // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`). What is owed is owed by the whole yard, so it is held against what all its
+        // ways wear out in a week, coaches and trams with them: by the use of one way alone the path on which a horse goes once a month was half a year behind after one.
+        let late = |owed: &[(GoodId, f32)], g: GoodId| {
+            let a_week = needs.goods.iter().find(|n| n.0 == g).map_or(0.0, |n| n.1 * 7.0);
+            a_week > 0.0 && owed.iter().any(|o| o.0 == g && o.1 as f64 > a_week * look.given(&cost::PUT_OFF))
+        };
         // Each kind of way by itself: for want of a sail no cart stands still.
         for k in 0..self.week.len() {
             let km = std::mem::take(&mut self.week[k].km);
@@ -970,13 +976,12 @@ impl Carrier {
             if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
             let drives = km as f64 / c.carries_t.max(1e-6);
             let mut takes = Vec::new();
-            for (t, part) in self.teams(look, common, k, false) {
+            let teams = self.teams(look, common, k, false);
+            for (t, part) in &teams {
                 for (g, n) in used_up(look, common, store, t, part * drives, &mut self.owed) { add(&mut takes, g, n); }
             }
             let gives = from_the_butcher(common, &takes);
-            // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`).
-            let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
-            self.worn_on[k] = c.burns.iter().filter(|b| late(b)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
+            self.worn_on[k] = teams.iter().flat_map(|t| &t.0.burns).filter(|b| late(&self.owed, b.0)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
             // Men with handcarts take nothing out of the yard, so the books have nothing to answer: all that they did this week had what it takes. While only
             // an answer moved that figure, they went on at the pace of the horses that had starved before them.
             if takes.is_empty() { self.ran(k, 1.0); } else { out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }
