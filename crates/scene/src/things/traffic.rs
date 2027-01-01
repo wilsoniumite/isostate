@@ -93,23 +93,25 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
     if people[0] + people[1] <= 0.0 { return out; }
     let riders: Vec<&Carrier> = kind.carriers.iter().filter(|c| c.seats >= 1.0 && c.vehicle.is_some() && known(here, c)).collect();
     let nothing = || [None, None];
+    let drawn_by = |c: &Carrier| inks::vehicle(all, kind.medium, narrow, c);
     match kind.medium {
-        Medium::Rail => if let Some(c) = riders.iter().max_by(|a, b| a.seats.total_cmp(&b.seats)) {
-            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: inks::vehicle(all, kind.medium, narrow, c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
+        // The newest train there is behind the engines that the loads have by now: an engine that somebody has heard of is not yet bought.
+        Medium::Rail => if let Some(c) = riders.iter().rfind(|c| hauler.is_some_and(|h| drawn_by(h) == drawn_by(c))).or(riders.last()) {
+            let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: drawn_by(c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
             // A train is seldom more than half full.
             out.push(Stream { what, a_day: people.map(|p| p / (c.seats * a)), stands_for: if narrow { TRAINS.value * 1.5 } else { TRAINS.value }, pace: if narrow { 8.0 } else { pace(VehicleWhat::Carriage) }, load: nothing() });
         },
         Medium::Road => {
             let cars = cars_near(here, id);
             let motors = kind.wide_m > 20.0;
-            let drives = if riders.iter().any(|c| c.seats < 4.0 && c.burns.len() < 4 && inks::vehicle(all, kind.medium, narrow, c) == Some(VehicleWhat::Car)) { if motors { 0.95 } else { (cars * 2.4).min(0.92) } } else { 0.0 };
+            let drives = if riders.iter().any(|c| c.seats < 4.0 && c.burns.len() < 4 && drawn_by(c) == Some(VehicleWhat::Car)) { if motors { 0.95 } else { (cars * 2.4).min(0.92) } } else { 0.0 };
             let by = |share: f64, seats: f64| people.map(|p| p * share / seats);
             if drives > 0.02 { out.push(Stream { what: What::Alone(VehicleWhat::Car, 1890), a_day: by(drives, 1.6), stands_for: CARS.value, pace: pace(VehicleWhat::Car) * if motors { 1.7 } else { 1.0 }, load: nothing() }); }
             let far = l.length_m > WALKS_KM.value * 1000.0;
             let rides = (1.0 - drives) * if far { 0.9 } else { 0.35 };
             let coach = riders.iter().filter(|c| c.seats >= 4.0).last();
             if let Some(c) = coach {
-                let v = inks::vehicle(all, kind.medium, narrow, c).unwrap_or(VehicleWhat::Coach);
+                let v = drawn_by(c).unwrap_or(VehicleWhat::Coach);
                 out.push(Stream { what: What::Alone(v, since(here, c)), a_day: by(rides, c.seats), stands_for: CARTS.value * 0.5, pace: pace(v), load: nothing() });
             }
             let walks = (1.0 - drives) * if coach.is_none() { 1.0 } else if far { 0.1 } else { 0.65 };
