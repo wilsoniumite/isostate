@@ -271,6 +271,9 @@ pub struct Mover {
     /// Where on the line it starts, 0 to 1, and whether it turns round at the end: then 1 to 2 is its way back.
     pub begins: f32,
     pub back: bool,
+    /// Where its line begins and where it ends: has the way an end there, so that nobody else comes from there or goes on?
+    /// Then it grows out of nothing over half its own length, and is gone in the same way, and does not vanish as it stands.
+    pub fades: [bool; 2],
     /// How many times as large as from near by: a train seen from afar stands for several.
     pub larger: f32,
     /// What it is on its way back, where that is something else: a wagon that went out loaded comes

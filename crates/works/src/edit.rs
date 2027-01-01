@@ -225,7 +225,7 @@ pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, rec
     // Close by first: nobody walks over the hill to his work while there is ground at the gate.
     let tries = bed.map(|_| at_the_ore).into_iter().chain([0.15, 0.4, 1.0].map(|share| far * share));
     let suits = |p: &land::Plot| free(&p.edge) && mine::is_there(look, bed, recipe, p.gate, all.dug.near_of(look, w.lode, p.gate));
-    let Some(plot) = tries.into_iter().find_map(|within_m| look.land.plots(near, &want(within_m), look.facts, luck).into_iter().find(|p| suits(p))) else { return };
+    let Some(plot) = tries.into_iter().find_map(|within_m| cost::plots(look, near, &want(within_m), luck).into_iter().find(|p| suits(p))) else { return };
     let what = match w.lode {
         Some(l) if l.open => SiteUse::Pit,
         Some(_) => SiteUse::Mine,

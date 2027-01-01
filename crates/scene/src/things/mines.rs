@@ -534,9 +534,15 @@ fn road_down(b: &mut Bench, rings: &[Vec<Spot>], deep_at: &dyn Fn(usize) -> f32,
         let (outer, inner) = (&rings[k], &rings[k + 1]);
         // Along two sides of the hole, from the edge of one step to the next below it, and round the corner between them: a hole
         // in a long yard has sharp ones, and straight from the one end to the other it would leave the face and stand in the air.
-        let i = (k * 3) % n;
-        let bend = outer[(i + 1) % n].toward(inner[(i + 1) % n], 0.5);
-        let line = [outer[i], bend, inner[(i + 2) % n]];
+        let path = |i: usize| [outer[i % n], outer[(i + 1) % n].toward(inner[(i + 1) % n], 0.5), inner[(i + 2) % n]];
+        // Where the edge bends into the hole that would lead through the land beside it, and one would look into the cut behind the
+        // face: then it goes down a corner further on.
+        let hole = Ring(outer.clone());
+        let in_the_hole = |i: &usize| {
+            let line = path(*i);
+            (0..2).all(|p| (1..8).all(|t| [WIDE_M / 2.0, -WIDE_M / 2.0].iter().all(|by| hole.holds(line[p].toward(line[p + 1], t as f64 / 8.0).step(toward(line[p], line[p + 1]) + QUARTER, *by)))))
+        };
+        let line = path((0..n).map(|more| k * 3 + more).find(in_the_hole).unwrap_or(k * 3));
         let level = [deep_at(k), (deep_at(k) + deep_at(k + 1)) / 2.0, deep_at(k + 1)].map(|z| z + 0.15);
         let ways = [toward(line[0], line[1]), toward(line[1], line[2])];
         let half = off(ways[1], ways[0]) / 2.0;

@@ -34,7 +34,8 @@ pub(super) struct Index {
     /// Along a street with how many houses. Rows that were given up stand there as far as they had come, until
     /// somebody goes on from their walls or the frost has them.
     pub rising_in: BTreeMap<StreetId, Vec<(ProjectId, u32)>>,
-    pub rising_ways: Vec<ProjectId>,
+    /// But for those that are bettered where they lie.
+    pub rising_ways: Vec<(ProjectId, Bounds)>,
     /// Rows of houses that are done, by the street for which they were ordered.
     pub built_in: BTreeMap<StreetId, Vec<ProjectId>>,
     /// Which build stands on a site, how much of it and since when, where nobody but its
@@ -105,7 +106,7 @@ impl Index {
             if alive {
                 match &p.what {
                     ProjectWhat::Homes { street: Some(s), count, .. } => ix.rising_in.entry(*s).or_default().push((id, *count)),
-                    ProjectWhat::Way { .. } => ix.rising_ways.push(id),
+                    ProjectWhat::Way { line, .. } if !line.in_place => ix.rising_ways.push((id, line.line.bounds())),
                     _ => {}
                 }
                 if let Some(site) = p.site { ix.rising_on.entry(site).or_default().push(id); }

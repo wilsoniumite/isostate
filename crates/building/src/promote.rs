@@ -864,16 +864,14 @@ impl Building {
             let plots = |again: i64| begin::plots(look, end.town, b, size, near, if n == 0 { within } else { begin::BESIDE_M }, false, None, Party::Nobody, look.luck(key, "where to stop").nth(n as i64 + 100 * again));
             // What stands beside it stays beside it, wherever that is.
             let elsewhere = |p: &land::Plot| n > 0 || !shuns.iter().any(|s| s.far(p.gate) < begin::SHUNS_M);
-            // Nobody drives over a runway.
-            let in_one_piece = |p: &land::Plot| kind.medium != Medium::Air || !is_crossed(look, &p.edge);
-            // A handful of plots is offered at a time. A mile of ground without a lane is not among each, nor is a level field by a town in the hills; and
+            // A handful of plots is offered at a time. A mile of ground without a lane, for an airfield, is not among each, nor is a level field by a town in the hills; and
             // whoever means to lay thirty miles of line walks round the town for more than a day.
             const LOOKS_AGAIN: i64 = 8;
             let plot = (0..LOOKS_AGAIN).find_map(|again| {
                 plots(again)
                     .into_iter()
                     // The goods yard beside the station and not on it: once both were planned on one spot, and a line whose own station stood in its way was given up.
-                    .filter(|(_, p)| elsewhere(p) && in_one_piece(p) && !out.iter().any(|a| a.plot.edge.overlaps(&p.edge)))
+                    .filter(|(_, p)| elsewhere(p) && !out.iter().any(|a| a.plot.edge.overlaps(&p.edge)))
                     .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
                     .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
                     .map(|p| p.1)
@@ -887,19 +885,6 @@ impl Building {
         }
         Some((near, out))
     }
-}
-
-/// Does a way on the ground run through a yard, and not only along its edge?
-pub fn is_crossed(look: &Look, yard: &Ring) -> bool {
-    const EACH_M: f64 = 25.0;
-    const INSIDE_M: f64 = 100.0;
-    let round = yard.bounds();
-    look.ways.links_in(&round, look.day).into_iter().any(|id| {
-        let l = &look.ways.links[id];
-        if !look.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal | Medium::River)) { return false; }
-        let inside: usize = l.line.0.windows(2).map(|w| { let n = (w[0].far(w[1]) / EACH_M).ceil().max(1.0); (0..n as usize).map(|i| w[0].toward(w[1], i as f64 / n)).filter(|s| round.holds(*s) && yard.holds(*s)).count() }).sum();
-        inside as f64 * EACH_M > INSIDE_M
-    })
 }
 
 /// Tonnes that go in and out at the gate of a works in a year, and pounds that what it makes is worth. None

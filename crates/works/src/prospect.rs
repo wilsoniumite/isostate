@@ -970,8 +970,8 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot) -> bool {
     let years = maths::annuity(p.patience.max(0.01), p.years.max(1.0));
     // A pit goes where the ore comes up, and only if there is no room there a little way off.
     let within = if p.lode.is_some() { [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)] } else { [hands_come_from(look, p.town).max(4.0 * maths::sqrt(floor + yard)); 2] };
-    let mut plots = look.land.plots(near, &want(within[0]), facts, eye.luck.why("which plot"));
-    if plots.is_empty() && within[1] > within[0] { plots = look.land.plots(near, &want(within[1]), facts, eye.luck.why("which plot")); }
+    let mut plots = cost::plots(look, near, &want(within[0]), eye.luck.why("which plot"));
+    if plots.is_empty() && within[1] > within[0] { plots = cost::plots(look, near, &want(within[1]), eye.luck.why("which plot")); }
     let best = plots
         .into_iter()
         .filter(|plot| turns.is_none_or(|kw| river(look, plot.gate, look.given(&LEAT)).is_some_and(|r| r.1 >= kw)))

@@ -6,7 +6,7 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, links, prices, promote, roads, stretch, water};
+use crate::{Building, given, links, prices, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
@@ -196,8 +196,7 @@ fn plots_by(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within_
         over,
         within_m,
     };
-    look.land
-        .plots(near, &want, look.facts, luck)
+    cost::plots(look, near, &want, luck)
         .into_iter()
         .filter_map(|p| {
             let (clear, _) = ground::price(look, town, std::slice::from_ref(&p.work), mine, false)?;
@@ -475,8 +474,6 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             let near = first.or(beside).unwrap_or(a.plot.edge.middle());
             let within = if first.is_some() { BESIDE_M } else { 1500.0 };
             let mut all = plots(look, a.town, b, a.size, near, within, water, None, p.plan.for_whom, luck.nth(i as i64));
-            // Nobody drives over a runway, wherever it comes to lie.
-            if medium == Some(Medium::Air) { all.retain(|(_, p)| !promote::is_crossed(look, &p.edge)); }
             all.retain(|(_, p)| !placed.iter().any(|r| r.overlaps(&p.edge)));
             let new = all.iter().filter(|(_, p)| !shuns.iter().any(|s| s.far(p.gate) < SHUNS_M)).cloned().collect::<Vec<_>>();
             match cheapest(if new.is_empty() { all } else { new }) {

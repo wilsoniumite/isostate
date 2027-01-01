@@ -352,14 +352,14 @@ fn packed(mesh: &Mesh) -> (Vec<u8>, Vec<u32>) {
 }
 pub(crate) fn snorm(v: f32) -> i8 { (v.clamp(-1.0, 1.0) * 127.0).round() as i8 }
 
-/// Bridges and piers stand between two heights of the land, so they grow with the hills.
+/// Bridges and piers stand between two heights of the land, and the mouth of a tunnel under one, so they grow with the hills.
 /// Everything else is as tall as it is.
 pub(crate) fn grows_with_hills(piece: &Piece) -> bool {
     matches!(
         &piece.what,
         PieceWhat::Way(
             WayPart::StoneArch { .. } | WayPart::TimberBridge { .. } | WayPart::IronBridge { .. } | WayPart::Truss { .. } | WayPart::ConcreteBridge { .. } | WayPart::Cable { .. }
-                | WayPart::Pier { .. } | WayPart::Lock { .. }
+                | WayPart::Pier { .. } | WayPart::Lock { .. } | WayPart::TunnelMouth { .. }
         )
     )
 }

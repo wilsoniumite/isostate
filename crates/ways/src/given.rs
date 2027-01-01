@@ -141,6 +141,8 @@ base::givens! { pub GIVENS:
     FLIGHT_LONG_M = 28.0, "m", Unchecked, "from memory: a chamber of 25 m and a wall. The Five Rise at Bingley (1774) lifts boats 18 m within 98 m, five locks of 20 m each";
     /// A way under this one, or over it, has so much room.
     PASSES_M = 5.0, "m", Unchecked, "a loaded wagon under a bridge";
+    /// So much higher or lower than a lane a railway may lie where that goes over it through a gate.
+    GATE_M = 2.0, "m", Chosen, "a short ramp on either side; the picture puts its gates up to the same height";
     /// Two ways of one sort that meet at about the same height are joined there.
     SAME_LEVEL_M = 3.0, "m", Chosen, "a ramp";
 }

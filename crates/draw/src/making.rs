@@ -46,6 +46,7 @@ pub(crate) struct Going {
     size: f32,
     begins: f32,
     back: bool,
+    fades: [bool; 2],
     /// How much dust it raises, and how fast it goes.
     pub dust: f32,
     more: u32,
@@ -200,6 +201,7 @@ impl Going {
             size: LARGER * m.larger,
             begins: m.begins,
             back: m.back,
+            fades: m.fades,
             dust: m.dust,
             // A carriage carries its own light, brighter than a candle and fainter than a street.
             more: snow | dry << 8 | chance_at(m.line[0]) << 16 | SOMEBODY_IN | (Lit::Gas as u32) << LIT_BY,
@@ -248,12 +250,15 @@ impl Going {
             let mut to = nose - tail;
             if to.x.abs() + to.z.abs() < 1e-3 { to = Vec3::X; }
             let level = (to.x * to.x + to.z * to.z).sqrt();
+            // At an end of the way it is as large as it has come out of it, or not yet gone into it.
+            let off = [metres, long - metres].into_iter().zip(self.fades).filter(|e| e.1).fold(f32::INFINITY, |a, e| a.min(e.0));
+            let there = (off / (own * 0.5).max(1.0)).min(1.0);
             let row = if way == ahead { row } else { self.home.get(n).unwrap_or(row) };
             each(n, *row, Thing {
                 at: ((nose + tail) * 0.5).to_array(),
                 // Its front looks toward -z, a quarter further round than its x.
                 turn: (-to.z).atan2(to.x) - std::f32::consts::FRAC_PI_2,
-                size: [self.size; 3],
+                size: [self.size * there; 3],
                 top: NO_TOP,
                 slot,
                 tip: (to.y * hills).atan2(level),

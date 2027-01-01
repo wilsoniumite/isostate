@@ -383,7 +383,7 @@ impl Crew<'_> {
     }
     fn go(&mut self, pieces: Vec<u32>, line: Arc<Vec<At>>, pace: f32, begins: f64, back: bool, home: Vec<u32>, of: Thing) {
         if line.len() < 2 { return; }
-        self.out.movers.push(Mover { pieces, line, metres_a_second: pace, begins: begins.rem_euclid(1.0) as f32, back, larger: 1.0, home, dust: 0.0, of });
+        self.out.movers.push(Mover { pieces, line, metres_a_second: pace, begins: begins.rem_euclid(1.0) as f32, back, fades: [false; 2], larger: 1.0, home, dust: 0.0, of });
     }
     fn person(&self, state: PersonState) -> PieceWhat { PieceWhat::Person { dress: dress(self.year), state } }
     /// Is one of several drawn from as far off as this patch is seen?

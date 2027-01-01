@@ -45,8 +45,8 @@ pub(super) struct Course {
 pub(super) struct Lock { pub at: f64, pub half: f64, pub from: f32, pub to: f32 }
 
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64, /// Over another way and no water.
-    pub over_a_way: bool }
+pub(super) struct Span { pub what: PieceWhat, pub from: f64, pub to: f64, /// Over another way and no water, or under one and no hill.
+    pub by_a_way: bool }
 
 impl Course {
     /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`).
@@ -58,6 +58,10 @@ impl Course {
             for (middle, radius, level, lies) in junctions.rings(id) {
                 course.evens_out(&here.sight.land, middle, radius, level);
                 if !lies { course.formed.extend(course.within(middle, radius + EVENS_M)); }
+            }
+            for (at, half, level) in junctions.gates(id) {
+                course.evens_out(&here.sight.land, at, half, level);
+                course.formed.extend(course.within(at, half + EVENS_M));
             }
         }
         Some(course)
@@ -144,8 +148,11 @@ impl Course {
         self.levels.extend(new);
         self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
         self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
-        self.spans.push(Span { what: PieceWhat::Bridge, from, to, over_a_way: true });
-        self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+        // One that ends at its roundabout beside a motorway is as high as the others, and has no bridge.
+        if o.half > 0.0 {
+            self.spans.push(Span { what: PieceWhat::Bridge, from, to, by_a_way: !o.small });
+            self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+        }
     }
 
     /// The same as the ways have it, crossing whatever it crosses on the level.
@@ -157,7 +164,17 @@ impl Course {
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
         course.to_the_banks(&sight.land, super::around::half_way(sight, id));
+        course.under_others(&sight.land);
         Some(course)
+    }
+
+    /// Where a line in a cutting comes to a road, the bridge among its pieces is that of the road. So it goes through under that.
+    fn under_others(&mut self, land: &land::Land) {
+        for i in 0..self.spans.len() {
+            let Span { what, from, to, .. } = self.spans[i];
+            let middle = (from + to) / 2.0;
+            if what == PieceWhat::Bridge && (land.height(self.at(middle).0) - self.level(middle)) as f64 > ways::GATE_M.value { self.spans[i] = Span { what: PieceWhat::Tunnel, from, to, by_a_way: true }; }
+        }
     }
 
     /// Draws one end out of its direction until it runs the way that is wanted there, outward from
@@ -197,6 +214,7 @@ impl Course {
         // Nobody knows yet how wide it will be: at least a cart's width to either side.
         const HALF_M: f64 = 4.0;
         course.to_the_banks(&sight.land, HALF_M);
+        course.under_others(&sight.land);
         Some(course)
     }
 
@@ -374,7 +392,7 @@ fn spans(pieces: &[Piece], long: f64) -> Vec<Span> {
             PieceWhat::Viaduct | PieceWhat::Tunnel => 0.0,
             PieceWhat::Level | PieceWhat::Cutting | PieceWhat::Bank | PieceWhat::Lock | PieceWhat::Rope | PieceWhat::OpenSea => continue,
         };
-        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long), over_a_way: false };
+        let new = Span { what: p.what, from: (a - more).max(0.0), to: (b + more).min(long), by_a_way: false };
         match out.last_mut() {
             // Two stretches of a viaduct on either side of a pier are one.
             Some(last) if last.what == new.what && new.from - last.to < 1.0 => last.to = new.to,

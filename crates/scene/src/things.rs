@@ -384,10 +384,10 @@ fn links(here: &Here, bounds: &Bounds, n: &mut Number) {
             n.add(day.0);
         }
     }
-    for p in &here.ix.rising_ways {
-        if let board::ProjectWhat::Way { line, .. } = &sight.board.projects[*p].what {
-            if line.line.bounds().grown(ways::REACH_M).meets(bounds) { project(here, *p, n); }
-        }
+    for (p, around) in &here.ix.rising_ways {
+        // The houses of a street that it runs through make room for it, also those that stand further off.
+        if around.grown(260.0).meets(bounds) { n.id(*p); }
+        if around.grown(ways::REACH_M).meets(bounds) { project(here, *p, n); }
     }
 }
 

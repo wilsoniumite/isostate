@@ -9,13 +9,14 @@ use super::index::Here;
 use crate::WIDER;
 use base::geo::{Bounds, cross};
 use base::*;
+use board::ProjectWhat;
 use facts::{Medium, WayKind};
 use land::{SiteUse, Wet};
 use record::Sight;
 use ways::PieceWhat;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Runs { Street(StreetId), Link(LinkId), Reach(ReachId) }
+pub(super) enum Runs { Street(StreetId), Link(LinkId), Rising(ProjectId), Reach(ReachId) }
 
 /// Something long: a street, a road, a river.
 pub(super) struct Strip {
@@ -88,6 +89,10 @@ impl Around {
                 a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, of: Runs::Link(id) });
             }
         }
+        for (id, kind, plan, half_m) in rising(here, &box_.grown(40.0)) {
+            if kind.medium == Medium::Wire { continue; }
+            for line in over_ground(&plan.line, &plan.pieces) { a.strips.push(Strip { around: Bounds::of(&line), line, half_m, built_m: 0.0, of: Runs::Rising(id) }); }
+        }
         // A river's own half width is at most some hundreds of metres.
         for (id, around) in here.ix.reaches_in(&box_.grown(400.0)) {
             let r = &land.reaches[id];
@@ -142,14 +147,33 @@ impl Around {
     }
 }
 
-/// The parts of a line that do not run under ground.
-pub(super) fn above_ground(l: &ways::Link) -> Vec<Vec<Spot>> {
-    let under: Vec<(f64, f64)> = l.pieces.iter().filter(|p| p.what == PieceWhat::Tunnel).map(|p| (p.from_m as f64, p.to_m as f64)).collect();
-    if under.is_empty() { return vec![l.line.0.clone()]; }
+/// Ways that are being built where there was none, with half the width that each will have. Their ground was bought before
+/// the first spade, and what stood on it was pulled down.
+pub(super) fn rising<'a>(here: &'a Here, box_: &Bounds) -> impl Iterator<Item = (ProjectId, &'a WayKind, &'a ways::LinePlan, f64)> {
+    let box_ = *box_;
+    here.ix.rising_ways.iter().filter(move |w| w.1.meets(&box_)).filter_map(move |(id, _)| {
+        let project = &here.sight.board.projects[*id];
+        let ProjectWhat::Way { line, lanes, .. } = &project.what else { return None };
+        // One that is done stands on the board for some days more, beside the way that it has become.
+        let ways = &here.sight.ways;
+        let is_open = || line.line.at(line.length_m / 2.0).is_some_and(|(s, _)| ways.links_in(&Bounds::of(&[s]).grown(2.0), here.sight.day).into_iter().any(|l| ways.links[l].kind == line.kind));
+        if project.share_done >= 1.0 && is_open() { return None; }
+        let kind = here.sight.facts.way_kinds.get(line.kind)?;
+        Some((*id, kind, &**line, half_of(kind, *lanes)))
+    })
+}
+
+/// The parts of a way that do not run under ground.
+pub(super) fn above_ground(l: &ways::Link) -> Vec<Vec<Spot>> { over_ground(&l.line, &l.pieces) }
+
+/// The same of any line with its pieces.
+pub(super) fn over_ground(line: &Line, pieces: &[ways::Piece]) -> Vec<Vec<Spot>> {
+    let under: Vec<(f64, f64)> = pieces.iter().filter(|p| p.what == PieceWhat::Tunnel).map(|p| (p.from_m as f64, p.to_m as f64)).collect();
+    if under.is_empty() { return vec![line.0.clone()]; }
     let mut out = Vec::new();
     let mut from = 0.0;
-    for (a, b) in under.into_iter().chain([(l.line.length_m(), f64::INFINITY)]) {
-        let part = part(&l.line, from, a);
+    for (a, b) in under.into_iter().chain([(line.length_m(), f64::INFINITY)]) {
+        let part = part(line, from, a);
         if part.len() > 1 { out.push(part); }
         from = b;
     }

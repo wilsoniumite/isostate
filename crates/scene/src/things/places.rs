@@ -202,6 +202,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
         let l = &sight.ways.links[id];
         k = k.and(l.key.0).and(l.kind.0 as u64).and(l.lanes as u64);
     }
+    for (id, ..) in super::around::rising(here, around) { k = k.and(sight.board.projects[id].key.0); }
     k.0
 }
 
@@ -287,8 +288,8 @@ struct Lane<'a> {
     half: f64,
     deep: f64,
     sides: Vec<f64>,
-    /// Links that run along it, whose paving is the street's own.
-    along: Vec<LinkId>,
+    /// Roads that run along it, whose paving is the street's own.
+    along: Vec<Runs>,
     /// Stretches that houses have taken, by side and row, with how far they reach back.
     used: [[Vec<(f64, f64, f64)>; ROWS]; 2],
     /// Fronts and depths for which there was no room left. There will be none again.
@@ -327,10 +328,19 @@ impl<'a, 'b> Filling<'a, 'b> {
             let s = &land.streets[*id];
             stretch(&mut f, &s.line.0, s.half_m as f64, Runs::Street(*id));
         }
+        // Those along which a street may run.
+        let mut roads: Vec<(Runs, &Line)> = Vec::new();
         for id in sight.ways.links_in(&wide, sight.day) {
             let half = super::around::half_way(sight, id);
             if half <= 0.0 || sight.ways.is_natural(id) { continue; }
+            let l = &sight.ways.links[id];
+            if !sight.facts.way_kinds.get(l.kind).is_some_and(is_railway) { roads.push((Runs::Link(id), &l.line)); }
             for line in super::around::above_ground(&sight.ways.links[id]) { stretch(&mut f, &line, half + 1.0, Runs::Link(id)); }
+        }
+        for (id, kind, plan, half) in super::around::rising(here, &wide) {
+            if half <= 0.0 { continue; }
+            for line in super::around::over_ground(&plan.line, &plan.pieces) { stretch(&mut f, &line, half + 1.0, Runs::Rising(id)); }
+            if !is_railway(kind) { roads.push((Runs::Rising(id), &plan.line)); }
         }
         for (id, _) in here.ix.reaches_in(&wide.grown(400.0)) {
             let r = &land.reaches[id];
@@ -353,11 +363,10 @@ impl<'a, 'b> Filling<'a, 'b> {
             let at = Spot::new(wide.lo.x + ((wide.hi.x as i64 - wide.lo.x as i64) * i / looks) as i32, wide.lo.y + ((wide.hi.y as i64 - wide.lo.y as i64) * j / looks) as i32);
             land.under(at).is_none_or(|u| matches!(u.wet, Wet::Sea | Wet::Lake(_)))
         }));
-        let links = sight.ways.links_in(&wide, sight.day);
         for id in streets {
             let s = &land.streets[*id];
             let sides = if s.plan == StreetPlan::Quay { vec![dry_side(here, &s.line)] } else { vec![1.0, -1.0] };
-            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(here, &links, &s.line, s.half_m as f64), used: Default::default(), full: Vec::new() });
+            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(&roads, &s.line, s.half_m as f64), used: Default::default(), full: Vec::new() });
         }
         f.market = streets.iter().map(|s| &land.streets[*s]).find(|s| s.plan == StreetPlan::Market).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|a| a.0).or_else(|| here.face(land.streets[*streets.first()?].town).map(|f| f.middle));
         f
@@ -588,7 +597,7 @@ impl<'a, 'b> Filling<'a, 'b> {
                         // At the front it stands at its own paving; in the bend of a street that
                         // is as near as it may come.
                         Runs::Street(s) if *s == own.id => (half - if row == 0 { 0.6 } else { 0.0 }).max(0.0),
-                        Runs::Link(l) if own.along.contains(l) => half.min(own.half) - 0.6,
+                        of if own.along.contains(of) => half.min(own.half) - 0.6,
                         Runs::Street(_) => half + 0.3,
                         _ => *half,
                     };
@@ -668,22 +677,15 @@ pub(super) fn meets_house(f: &Frame, o: &Oblong, g: &Frame, p: &Oblong) -> bool 
     !apart(f, o, g, p) && !apart(g, p, f, o)
 }
 
+fn is_railway(k: &facts::WayKind) -> bool { k.medium == facts::Medium::Rail && k.wide_m > 5.0 }
+
 /// Roads that follow the street: somebody going through the town drives along it.
-fn along(here: &Here, links: &[LinkId], line: &Line, half: f64) -> Vec<LinkId> {
-    let sight = here.sight;
+fn along(roads: &[(Runs, &Line)], line: &Line, half: f64) -> Vec<Runs> {
     let long = line.length_m();
     let looks: Vec<Spot> = [0.1, 0.3, 0.5, 0.7, 0.9].iter().filter_map(|t| line.at(long * t)).map(|a| a.0).collect();
     let around = Bounds::of(&looks).grown(half);
-    links
-        .iter()
-        .copied()
-        .filter(|id| {
-            let l = &sight.ways.links[*id];
-            if !l.line.bounds().meets(&around) { return false; }
-            let rail = sight.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == facts::Medium::Rail && k.wide_m > 5.0);
-            !rail && looks.iter().filter(|p| l.line.nearest_within(**p, half * 0.7).is_some()).count() >= 2
-        })
-        .collect()
+    let follows = |road: &Line| road.bounds().meets(&around) && looks.iter().filter(|p| road.nearest_within(**p, half * 0.7).is_some()).count() >= 2;
+    roads.iter().filter(|r| follows(r.1)).map(|r| r.0).collect()
 }
 
 pub(super) fn dry_side(here: &Here, line: &Line) -> f64 {

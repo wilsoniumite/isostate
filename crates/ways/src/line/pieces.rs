@@ -330,8 +330,8 @@ fn with_stations(course: &Course, st: &[Station], levels: &[f64]) -> Strip {
 }
 
 /// Ways of another sort that lie across: a canal has to be bridged by every road it cuts, a
-/// railway and a motorway pass over whatever is more than a lane, and a road is taken over
-/// a railway. Whoever comes later pays.
+/// railway and a motorway pass over whatever is more than a lane, and over a lane that lies well
+/// below them, and a road is taken over a railway. Whoever comes later pays.
 fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) -> f64 {
     // A wire hangs over all of them and a pipe lies under them.
     if c.bill.drapes { return 0.0; }
@@ -347,17 +347,21 @@ fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) ->
         if l.closed.is_some() || k.natural() || w.joins(mine, l.kind) { continue; }
         if !matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal) { continue; }
         let by_water = c.bill.locks || k.medium == Medium::Canal;
-        // Over a line of rails a lane goes on the level, with a gate.
-        if !by_water && (k.worn || c.bill.kind.worn) { continue; }
+        let by_a_gate = !by_water && (k.worn || c.bill.kind.worn);
+        let bridged = |p: &Piece, m: f64| p.from_m as f64 <= m && m <= p.to_m as f64 && matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel);
         for (here, there) in crossings(&line, &along, &boxes, &l.line) {
             if course.track_at(here).is_some() { continue; }
             let theirs = l.strip();
             let apart = (strip.at(&along, here).1 - theirs.at(&theirs.alongs(), there).1).abs() as f64;
+            // Over a line of rails a lane goes on the level, with a gate. But no carter gets up a bank, and where the rails are laid on one they have to have an arch for him.
+            // Carts that wear a track across a line that lies there already have nobody who builds them one: they climb to the rails as they can.
+            if by_a_gate && (apart <= GATE_M.value || c.bill.bridge.is_none()) { continue; }
             let held = runs.iter().any(|r| r.from <= here && here <= r.to && matches!(r.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel));
-            if held || apart > PASSES_M.value + 2.0 { continue; }
+            if held || l.pieces.iter().any(|p| bridged(p, there)) { continue; }
+            let high = apart.max(PASSES_M.value);
             let half = c.bill.wide.max(8.0) / 2.0 + ABUT_M.value;
-            lay_over(runs, Run { what: PieceWhat::Bridge, from: (here - half).max(0.0), to: (here + half).min(course.long()), high: PASSES_M.value });
-            pounds += 2.0 * half * c.bill.bridge.map_or(0.0, |b| b.at(PASSES_M.value));
+            lay_over(runs, Run { what: PieceWhat::Bridge, from: (here - half).max(0.0), to: (here + half).min(course.long()), high });
+            pounds += 2.0 * half * c.bill.bridge.map_or(0.0, |b| b.at(high));
         }
     }
     pounds

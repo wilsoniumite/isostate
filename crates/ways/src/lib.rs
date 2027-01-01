@@ -69,7 +69,7 @@ mod trip;
 mod water;
 mod words;
 
-pub use given::{FERRY_KM, GIVENS};
+pub use given::{FERRY_KM, GATE_M, GIVENS};
 pub use ground::wade_km;
 pub use ice::{Cold, sky_over};
 pub use reach::Sends;

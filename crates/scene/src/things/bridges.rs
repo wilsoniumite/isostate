@@ -24,8 +24,9 @@ use ::ways::{Link, NodeWhat, PieceWhat as Holds};
 /// The deck of the kit's bridges, and the size of its lock, in metres.
 const DECK_M: f64 = 6.0;
 const LOCK_M: [f64; 2] = [30.0, 9.0];
-/// The dark arch of its tunnel mouth.
+/// The dark arch of its tunnel mouth, and how high the wall round it stands: for a railway, and for the lower one of whatever else.
 const ARCH_M: f64 = 7.0;
+const FACE_M: [f64; 2] = [7.4, 3.8];
 
 pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half: f64) {
     let of = Thing::Link(id);
@@ -84,13 +85,13 @@ fn built(here: &Here, link: &Link, by: Option<BuildId>, high: bool) -> Built {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half: f64, of: Thing) {
+pub(super) fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half: f64, of: Thing) {
     let land = &here.sight.land;
     let long = s.to - s.from;
     let middle = ((s.from + s.to) / 2.0) as f32;
     let by = link.pieces.iter().find(|p| p.what == Holds::Bridge && p.from_m <= middle && middle <= p.to_m).and_then(|p| p.by);
     // Over a motorway every road goes on a bridge of the motorway's years, however old it is itself.
-    let how = if s.over_a_way { Built::Concrete } else { built(here, link, by, s.what == Holds::Viaduct || long > 90.0) };
+    let how = if s.by_a_way { Built::Concrete } else { built(here, link, by, s.what == Holds::Viaduct || long > 90.0) };
     // Over wide water, where no pier can stand, a road hangs on cables.
     let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
     let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;
@@ -121,7 +122,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         // Its deck lies just where the way does.
         let along = toward(p, q);
         stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], of);
-        if course.medium == Medium::Canal {
+        if course.medium == Medium::Canal && link.closed.is_none_or(|c| c > here.sight.day) {
             // An aqueduct: the water goes over in a trough.
             let trough = PlantPart { what: PlantWhat::Pond, decade: 180, wide: l, deep: dm(half * 1.4, 0.1), tall: 6, wall: Ink::GreyStone, state: State::InUse };
             let at = at_level(b, middle, level);
@@ -147,18 +148,29 @@ pub(super) fn piers(b: &mut Bench, here: &Here, course: &Course, s: &Span, half:
 
 // ---------------------------------------------------------------- under
 
+/// How many times as large as the kit's the mouth of a tunnel is, for half the width of its way.
+fn times(half: f64) -> f64 { (half * 2.0 / ARCH_M).clamp(1.0, 5.0) }
+
+/// How high the wall round the mouth at so many metres stands. Under a road it is no higher than that.
+pub(super) fn mouth_m(here: &Here, course: &Course, m: f64, half: f64) -> f64 {
+    let whole = FACE_M[usize::from(course.medium != Medium::Rail)] * times(half);
+    let under_a_way = course.spans.iter().any(|s| s.what == Holds::Tunnel && s.by_a_way && (s.from == m || s.to == m));
+    if under_a_way { whole.min((here.sight.land.height(course.at(m).0) - course.level(m)).max(1.0) as f64 + 0.3) } else { whole }
+}
+
 /// The mouth of a tunnel that begins or ends so many metres along, looking out along the
 /// cutting that leads to it.
 pub(super) fn mouth(b: &mut Bench, here: &Here, link: Option<&Link>, course: &Course, m: f64, half: f64, of: Thing) {
     // A tunnel that begins at a station or a street has its mouth hidden there.
     if m < 1.0 || m > course.long - 1.0 { return; }
-    let times = (half * 2.0 / ARCH_M).clamp(1.0, 5.0);
     let (at, angle) = course.at(m);
+    let rail = course.medium == Medium::Rail;
+    let high = mouth_m(here, course, m, half) / FACE_M[usize::from(!rail)];
     // One that is being dug has no year of its own yet.
     let year = link.map_or(here.year, |l| l.opened.year());
     // Where the way goes on into the hill, out is back the way one came.
     let out = if course.span(m + 0.5) == Some(Holds::Tunnel) { angle + maths::PI } else { angle };
-    Item::new(PieceWhat::Way(WayPart::TunnelMouth { rail: course.medium == Medium::Rail, decade: decade(year), ink: inks::arches(here, at, year) }), at, out, of).scaled(times / LARGE).level(course.level(m)).put(b);
+    Item::new(PieceWhat::Way(WayPart::TunnelMouth { rail, decade: decade(year), ink: inks::arches(here, at, year) }), at, out, of).sized([times(half), high, times(half)]).level(course.level(m)).put(b);
 }
 
 // ---------------------------------------------------------------- water
@@ -237,7 +249,7 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let piece = b.pieces.row(Piece { what: boat, turn: 0 });
     let mut pieces = vec![piece];
     super::traffic::white_water(b, Medium::River, over / 2.0, &mut pieces);
-    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: 0.0, of });
+    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, fades: [false; 2], larger: larger as f32, home: Vec::new(), dust: 0.0, of });
 }
 
 // ---------------------------------------------------------------- beside
@@ -335,7 +347,7 @@ fn crossings(b: &mut Bench, here: &Here, link: &Link, course: &Course, of: Thing
                 let at = w[0].toward(w[1], t);
                 let on = ways.links[other].line.nearest(at).map_or(0.0, |n| n.1);
                 let (rails, wheels) = (course.level(m + whole * t), o.level(on));
-                if (rails - wheels).abs() > 2.0 || course.span(m + whole * t).is_some() { continue; }
+                if (rails - wheels).abs() as f64 > ways::GATE_M.value || course.span(m + whole * t).is_some() { continue; }
                 Item::new(PieceWhat::Way(WayPart::Crossing { decade: decade(here.year - 12) }), at, toward(v[0], v[1]), of).level(rails).put(b);
             }
             m += whole;

@@ -392,7 +392,8 @@ fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Opt
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
-        if !w.site.is_some_and(|site| wider(look, &mut p, site)) {
+        let has_room = |p: &mut Prospect, site: SiteId| wider(look, p, site) && !p.plot.as_ref().is_some_and(|x| cost::is_crossed(look, &x.edge));
+        if !w.site.is_some_and(|site| has_room(&mut p, site)) {
             apart = true;
             if !stake(eye, &mut p, w.at) { return None; }
         }
