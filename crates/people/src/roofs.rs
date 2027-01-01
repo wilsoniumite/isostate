@@ -555,8 +555,8 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let instalment = |h: &HouseLine| h.price as f64 * (1.0 - on.down) / maths::annuity(on.rate, on.years) + h.keep.to_f64().0;
     let lines = ctx.look.board.houses_for_sale.get(town.id).map_or(&[][..], |l| l);
     let mine = |h: &HouseLine| streets.iter().any(|s| s.1 == h.street);
-    // The list is a week old, and somebody may have been quicker.
-    let left = |h: &HouseLine| { let [all, empty] = still_there(ctx, town, h); if mine(h) { h.count.min(all) } else { h.empty.min(empty) } };
+    // The list is a week old, and somebody may have been quicker. Where one stood empty the price is that of an empty one, for whoever lives in the street as well.
+    let left = |h: &HouseLine| { let [all, empty] = still_there(ctx, town, h); if mine(h) && h.empty == 0 { h.count.min(all) } else { h.empty.min(empty) } };
     let can = |h: &&HouseLine| h.price as f64 * on.down <= spare && instalment(h) <= bears && a_year(h) < rent[place(h)] && could_live(h) && left(h) > 0;
     let Some(h) = lines.iter().filter(can).min_by(|a, b| a_year(a).total_cmp(&a_year(b)).then(a.street.cmp(&b.street))) else { return };
     let most = left(h);

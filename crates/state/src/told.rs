@@ -29,8 +29,8 @@ pub(crate) struct Told {
 }
 
 impl Told {
-    /// Tells that a tax or a rate has risen or fallen, if it has gone far enough. `town` is None for the government; `brings` is what it brings
-    /// in a year now.
+    /// Tells that a tax or a rate has risen or fallen, if it has gone far enough. `at` is what is taken of a pound; `town` is None for the
+    /// government; `brings` is what it brings in a year now.
     pub fn moved(&mut self, look: &Look, tray: &mut Tray, town: Option<TownId>, at: f64, brings: f64, parts: Parts) {
         /// It has to be higher by a half, or lower by a third, and to bring in something at all.
         const FAR: f64 = 1.5;

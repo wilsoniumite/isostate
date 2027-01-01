@@ -216,6 +216,8 @@ impl State {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
                 let mut keys: Vec<&str> = services::OF_OLD.to_vec();
+                // A house for its council where ground was kept for one when the streets were drawn. At the seat the government sits in it.
+                if seat != Some(i) && town.kept.iter().any(|k| services::Service::of_build(look.facts, k.what).is_some_and(|n| services::SERVICES[n].key == services::HALL)) { keys.push(services::HALL); }
                 // In a later year what the town has given itself since.
                 for p in &town.public { if let Some(k) = services::Service::of_build(look.facts, p.what).map(|n| services::SERVICES[n].key).filter(|k| !keys.contains(k)) { keys.push(k); } }
                 s.of_old.push(build::OfOld::new(c.hall.who, town, &keys, people, 0.0));
@@ -293,8 +295,12 @@ impl State {
         let silver = look.facts.good(services::SILVER).map(|g| look.facts.find.good_ware[g]);
         for r in done.received.iter().filter(|r| public(r.to) || public(r.from)) {
             let pounds = r.coin.to_f64();
-            // Coin that comes from nobody is silver that was struck.
-            let why = if r.from == Party::Nobody { silver.map_or(r.why, Why::Bought) } else { r.why };
+            let why = match r.from {
+                // Coin that comes from nobody is silver that was struck. What lies in a public chest on the first day was never taken in.
+                Party::Nobody if self.at_mint > 0.0 => silver.map_or(r.why, Why::Bought),
+                Party::Nobody => continue,
+                _ => r.why,
+            };
             if let Some(h) = self.hall_of(r.to) { h.took.add(why, pounds); }
             if let Some(h) = self.hall_of(r.from) { h.spent.add(why, pounds); }
         }
@@ -468,12 +474,16 @@ impl Part for State {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.book.forced = look.given(&given::LAWS_FORCED) > 0.5;
+        let was = self.book.in_force(look.facts);
         self.book.today(look, tray);
+        let now = self.book.in_force(look.facts);
+        treasury::shared_anew(self, look, &was, &now);
         council::keep_up(self, look);
         order::today(self, look, tray);
         self.book.nobody = !self.stands;
         let force = self.book.in_force(look.facts);
-        self.roads.today(look);
+        let councils = &self.councils;
+        self.roads.today(look, &|t| councils.get(t).is_some_and(|c| c.stands));
         self.spare = self.hall.for_others(look.books, look.givens);
         visits::today(self, look, tray, &force);
         firms::today(self, look, tray, &force);
@@ -491,8 +501,9 @@ impl Part for State {
             build::village_churches(self, look, tray);
         }
         self.calls(look, done, tray);
-        self.answers(look, done, tray);
+        // While it still stands there what was at the mint today ([`Self::at_mint`]).
         self.received(look, done);
+        self.answers(look, done, tray);
         self.passed.hear(look, done);
         deeds::hear(self, look, done, tray);
         self.trades(look, done, tray);
@@ -500,7 +511,13 @@ impl Part for State {
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         match edit {
-            EditWhat::Law { law, answer } => self.book.set(look, tray, *law, *answer, true),
+            EditWhat::Law { law, answer } => {
+                let was = self.book.in_force(look.facts);
+                let heard = self.book.set(look, tray, *law, *answer, true);
+                let now = self.book.in_force(look.facts);
+                treasury::shared_anew(self, look, &was, &now);
+                heard
+            }
             // A public building put down or pulled down by the player is `building`'s to make.
             // It is heard of when it stands, or missed when it is gone.
             _ => false,

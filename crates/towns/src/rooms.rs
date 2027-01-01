@@ -97,7 +97,7 @@ impl Row<'_> {
     /// to fall down (`wear`).
     fn fit(&self) -> f64 { self.free * wear::fit(self.houses) }
     /// Is it of the houses that are to be pulled down for something better?
-    fn makes_way(&self, c: &Clearing) -> bool { self.houses.build == c.build && self.houses.built == c.built && self.houses.owner == c.then.who && self.rooms_each as f32 == c.rooms_each }
+    fn makes_way(&self, c: &Clearing) -> bool { c.is_of(self.houses, self.rooms_each) }
 }
 
 /// Houses that were to make way, as things stand today: under the name by which their owner goes now, and only as many as are still his. Some may have gone to an heir or
@@ -125,6 +125,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
         let deal = look.books.deal(l.deal);
         deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { street, .. }, .. } if street == l.street)
     };
+    // A street that a lake has covered, or that the player has cleared, has no rooms. The families look for others: their leases end with the houses.
+    let is_gone = |l: &&Let| look.land.streets.get(l.street).is_none_or(|s| s.gone.is_some());
+    for l in t.lets.iter().filter(|l| stands(l)).filter(is_gone) { out.tray.book(look.books.deal(l.deal).to, NO_ANSWER, BookAct::End { deal: l.deal }); }
     // Some of those who have a room more than they need give it up, and keep the others.
     let now = |mut l: Let| { if let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = look.books.deal(l.deal).terms { l.rooms = l.rooms.min(rooms as f32); } l };
     // What is promised is not what is paid. In a hungry year families take rooms at any rent, pay nothing and are put out again, and in one such year they
@@ -135,7 +138,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
         (look.day - deal.since > deal.every).then(|| if deal.missed == 0 { a_month.to_f64() } else { ByMonth::NONE })
     };
     // A town has ten thousand of them, and each lies somewhere else in the books. So they are read side by side and added up in their own order.
-    let read: Vec<(Let, Option<ByMonth<f64>>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
+    let read: Vec<(Let, Option<ByMonth<f64>>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l) && !is_gone(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
     let mut taken = vec![0.0f64; me.streets.len()];
     let mut on_lease = (0.0f64, ByMonth::<f64>::NONE);
     let mut lets: Vec<Let> = Vec::with_capacity(read.len());
@@ -212,9 +215,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
             let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
             let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
-            if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
-                if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
-            }
+            // A street without a house waits for people as well ([`Along::empty_since`]), and its years begin when the last one is gone.
+            let (bare, was_bare) = (rows.is_empty(), a.rooms <= 0.0);
+            if bare || rows.iter().map(|r| r.rooms_each).reduce(f64::min).is_some_and(|r| free >= r) { told.empty_since = a.empty_since.filter(|_| bare == was_bare).or(Some(look.day)); }
 
             // Houses that are to make way are let no more, and come down one by one as their
             // leases run out. Nobody is put on the street: the families look for other rooms

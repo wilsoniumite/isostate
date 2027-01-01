@@ -361,15 +361,18 @@ impl Towns {
                 if look.board.walled(f.reach, low.along_m, low.left) >= f.peak_m { continue; }
                 let (falls, wet) = cost::wet_house(look, low.deep_m);
                 let s = &look.land.streets[low.what];
+                let mut down: Vec<(land::Row, u32)> = Vec::new();
                 for h in &s.houses {
                     let by = cost::wet_wear(wet);
                     if by > 0 { tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: low.what, row: h.row(), by: [by, by] }); }
                     let count = cost::river_takes(look, s, h, falls);
                     if count == 0 { continue; }
                     tray.ground(h.owner, NO_ANSWER, GroundAct::Unhouse { street: low.what, row: h.row(), count });
+                    down.push((h.row(), count));
                     let at = s.line.at(s.line.length_m() / 2.0).map_or(Spot::default(), |m| m.0);
                     fell.entry(s.town).or_insert((0, at)).0 += count;
                 }
+                for (landlord, act) in cost::tenants_go(look, low.what, &down) { tray.book(landlord, NO_ANSWER, act); }
             }
             for (town, (count, at)) in fell {
                 tray.tell(Happening {

@@ -142,9 +142,10 @@ pub(crate) fn river_has(look: &Look, hall: &Hall, p: &Place, town: TownId) -> f6
     (cost::town_drinks(look, town).has() / lifts).min(1.0)
 }
 
-/// How much of what a place could do is asked for. `each` is what a measure of it costs the hall.
+/// How much of what a place could do is asked for: as much of each house as of all that the hall has for the same. This one is `size` of `all`, and makes `a_month` at the most;
+/// `each` is what a measure of it costs the hall.
 #[allow(clippy::too_many_arguments)]
-fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, each: f64, reach: &Reach, force: &InForce, all: f64) -> f64 {
+fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sells: bool, a_month: f64, each: f64, reach: &Reach, force: &InForce, [size, all]: [f64; 2]) -> f64 {
     if a_month <= 0.0 { return 0.0; }
     if !sells {
         // As full as there are children for it.
@@ -164,7 +165,8 @@ fn asked(look: &Look, hall: &Hall, town: TownId, s: &Service, good: GoodId, sell
     /// could, so that somebody may find out.
     const MORE: f64 = 1.15;
     const LEAST: f64 = 0.05;
-    ((ByMonth::of(sold * MORE) + from_others + lacking).0 / a_month).clamp(LEAST, 1.0)
+    // People buy of the hall and not of one of its houses. When each was held against the whole of it, four care homes of which one would do kept nurses for four.
+    ((ByMonth::of(sold * MORE) + from_others + lacking).0 / (a_month * all / size)).clamp(LEAST, 1.0)
 }
 
 /// Is a good of what the recipe is made of? What else a run takes is burnt for its heat or its power.
@@ -205,7 +207,7 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
         // Pumps lift no more than the river has today, and the lake.
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
-        let runs = could * asked(look, hall, town, s, good, sells, could * makes, run.each, reach, force, hall.has(p.service as usize).max(size));
+        let runs = could * asked(look, hall, town, s, good, sells, could * makes, run.each, reach, force, [size, hall.has(p.service as usize).max(size)]);
         for (t, h) in who_does_it(look, town, r, &run) { add(&mut hands, t, h * runs * 12.0 / days); }
         // Whoever does most of what the recipe is about. The rest can be left to others.
         needs.extend(r.hours.iter().max_by(|a, b| a.hours.total_cmp(&b.hours)).map(|h| h.trade));
@@ -499,4 +501,23 @@ pub(crate) fn pumps(hall: &Hall, look: &Look) -> Option<Pumps> {
         goods,
         share: chores().map(|c| c.share as f64).sum::<f64>() / chores().count().max(1) as f64,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A town bought thirty measures last month, and its hall has two houses that make them, one twice as large as the other. Both together make a little more than that, and not
+    /// each of them.
+    #[test]
+    fn two_houses_serve_one_town() {
+        let mut facts = facts::Catalogue::default();
+        facts.find.good_ware.add(WareId(0));
+        let (givens, board, books, land, ways) = (Givens::default(), board::Board::default(), books::Books::default(), land::Land::default(), ways::Ways::default());
+        let look = Look { day: Day(0), facts: &facts, givens: &givens, board: &board, books: &books, land: &land, ways: &ways, chance: Chance::new(1) };
+        let hall = Hall { sold: vec![(GoodId(0), 30.0)], ..Hall::new(Party::Council(TownId(0)), Key(1), TownId(0)) };
+        let water = &SERVICES[Service::find("water").unwrap()];
+        let makes = |size: f64| 40.0 * size * asked(&look, &hall, TownId(0), water, GoodId(0), true, 40.0 * size, 1.0, &Reach::default(), &InForce::default(), [size, 1.5]);
+        assert!((makes(1.0) + makes(0.5) - 34.5).abs() < 1e-9, "{} and {}", makes(1.0), makes(0.5));
+    }
 }

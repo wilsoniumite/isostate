@@ -9,7 +9,8 @@ use rayon::prelude::*;
 use crate::rooms_in;
 use base::*;
 use board::{GroupLine, Look};
-use books::{Leased, Terms};
+use books::{BookAct, Leased, Terms};
+use land::Row;
 use std::collections::BTreeMap;
 
 /// Where somebody has his bed.
@@ -94,6 +95,41 @@ impl Own {
     }
 }
 
+/// What is to be written in the books when a river or a new way takes houses of a street, so many of each of these rows (`down`). Their landlord has fewer rooms there from
+/// then on. Where he has let more than he has left, the youngest of his leases end, the last of them in part, and whoever lived there looks for a room elsewhere: for a long
+/// time they went on paying for one that was not there. Each with the landlord, who is to ask for it.
+pub fn tenants_go(look: &Look, street: StreetId, down: &[(Row, u32)]) -> Vec<(Party, BookAct)> {
+    let Some(s) = look.land.streets.get(street) else { return Vec::new() };
+    // By landlord, rooms for others that he loses and those that he has left.
+    let mut has: BTreeMap<Party, [f64; 2]> = BTreeMap::new();
+    for h in &s.houses {
+        let rooms = |houses: u32| rooms_in(look.facts, h.build, h.storeys) * houses as f64;
+        let goes = down.iter().filter(|d| d.0 == h.row()).map(|d| d.1).sum::<u32>().min(h.for_others());
+        let x = has.entry(h.owner).or_default();
+        *x = [x[0] + rooms(goes), x[1] + rooms(h.for_others() - goes)];
+    }
+    let mut out = Vec::new();
+    for (landlord, [goes, stays]) in has.into_iter().filter(|x| x.1[0] > 0.0) {
+        let lease = |id: DealId| {
+            let d = look.books.deal(id);
+            match d.terms { Terms::Lease { what: Leased::Rooms { street: of, rooms }, a_month } if of == street && d.ended.is_none() => Some((d.since, id, rooms, a_month, d.until)), _ => None }
+        };
+        let mut leases: Vec<_> = look.books.is_owed(landlord).into_iter().filter_map(lease).collect();
+        leases.sort_by_key(|l| std::cmp::Reverse((l.0, l.1)));
+        // Rooms are let whole.
+        let mut over = (leases.iter().map(|l| l.2 as f64).sum::<f64>() - stays).min(goes).round().max(0.0) as u32;
+        for (_, deal, rooms, a_month, until) in leases {
+            if over == 0 { break; }
+            let less = over.min(rooms);
+            over -= less;
+            let left = rooms - less;
+            let a_month = ByMonth::of(a_month.to_f64().0 * left as f64 / rooms.max(1) as f64).kept();
+            out.push((landlord, if left == 0 { BookAct::End { deal } } else { BookAct::Alter { deal, terms: Terms::Lease { what: Leased::Rooms { street, rooms: left }, a_month }, until } }));
+        }
+    }
+    out
+}
+
 /// Beds in the order in which they were found, each once. A group rents in hundreds of lanes, so each knows its place in the list.
 #[derive(Default)]
 struct List { beds: Vec<(Bed, f64)>, at: BTreeMap<Bed, usize> }
@@ -104,5 +140,44 @@ impl List {
         let i = *self.at.entry(bed).or_insert(self.beds.len());
         if i == self.beds.len() { self.beds.push((bed, 0.0)); }
         self.beds[i].1 += n;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use books::{Books, Deal};
+    use land::{Houses, Street, StreetPlan};
+
+    /// Houses of four rooms, all with one landlord, of which one stands empty. The river takes three of them, and with two go the leases of eight rooms: the youngest
+    /// lease, and a part of the one before it.
+    #[test]
+    fn with_the_house_goes_the_lease() {
+        let mut facts = facts::Catalogue::default();
+        facts.builds.add(facts::Build {
+            key: Key(1), name: "cottage".into(), kind: facts::BuildKind::Home, parts: Vec::new(), hours: Vec::new(), floor_m2: 40.0, yard_m2: 40.0, steepest: 1.0, weighs_t_m2: 1.0, months: 3.0, sizes: [1.0; 2],
+            crew: Vec::new(), knows: Vec::new(), mine: None, high_m: 0.0, span_m: 0.0, rooms: 4.0, storeys: [1; 2], leaks_warmth: 1.0, within: false, own_hands: false, for_oneself: false, mark: Mark::Chosen, told: 0,
+        });
+        let [landlord, tenant] = [0, 1].map(|n| Party::Group(GroupId(n)));
+        let houses = Houses { build: BuildId(0), material: None, built: 1750, storeys: 1, count: 6, empty: 1, own: 0, owner: landlord, worn: [0; 2] };
+        let mut land = land::Land::default();
+        let street = land.streets.add(Street {
+            key: Key::default(), town: TownId(0), line: Line::default(), plan: StreetPlan::Row, half_m: 5.0, deep_m: 20.0, laid: Day(0), gone: None, front_m: 200.0, built_m: 30.0, houses: vec![houses], fallen: Vec::new(),
+        });
+        let mut books = Books::default();
+        let [to_purse, from_purse] = [landlord, tenant].map(|p| books.open_purse(p, TownId(0)));
+        for (since, rooms) in [(1, 10u32), (2, 6), (3, 4)] {
+            let terms = Terms::Lease { what: Leased::Rooms { street, rooms }, a_month: ByMonth::of(Coin(rooms as i64 * ONE)) };
+            let deal = Deal { key: Key(since as u64), from: tenant, from_purse, to: landlord, to_purse, terms, since: Day(since), until: Some(Day(700)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+            books.act(BookAct::Agree(deal), Day(since));
+        }
+        let (givens, board, ways) = (Givens::default(), board::Board::default(), ways::Ways::default());
+        let look = Look { day: Day(4), facts: &facts, givens: &givens, board: &board, books: &books, land: &land, ways: &ways, chance: Chance::new(1) };
+        let acts: Vec<BookAct> = tenants_go(&look, street, &[(houses.row(), 3)]).into_iter().map(|a| a.1).collect();
+        let [BookAct::End { deal: youngest }, BookAct::Alter { deal: before, terms: Terms::Lease { what: Leased::Rooms { rooms: 2, .. }, a_month }, .. }] = acts[..] else { panic!("{acts:?}") };
+        assert_eq!([youngest, before].map(|d| books.deal(d).since), [Day(3), Day(2)]);
+        assert_eq!(a_month, ByMonth::of(Coin(2 * ONE)));
+        // Where only the empty one goes nobody has to.
+        assert!(tenants_go(&look, street, &[(houses.row(), 1)]).is_empty());
     }
 }

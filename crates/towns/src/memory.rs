@@ -208,6 +208,7 @@ pub(crate) struct Along {
     /// What was asked for a room a month at the last market, and when.
     pub ask: Price,
     pub asked: Option<Day>,
+    /// Since when a house in it has stood without a tenant, or since when there has been none in it at all.
     pub empty_since: Option<Day>,
     pub clearing: Option<Clearing>,
     /// When somebody last looked in vain for a way for another street from here.
@@ -239,6 +240,11 @@ pub(crate) struct Wish {
     pub a_year: f64,
     pub own: f64,
     pub why: Said,
+}
+
+impl Clearing {
+    /// Is it of these houses that some are to be pulled down? Each of them has so many rooms.
+    pub fn is_of(&self, h: &Houses, rooms_each: f64) -> bool { h.build == self.build && h.built == self.built && h.owner == self.then.who && rooms_each as f32 == self.rooms_each }
 }
 
 impl Wish {

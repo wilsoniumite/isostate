@@ -4,8 +4,10 @@ use crate::build::{Sum, hears, saving, think};
 use crate::chores::Reach;
 use crate::hall::{Hall, Raises, Wish, Wished};
 use crate::laws::InForce;
+use crate::sums::{self, Kind};
+use crate::{State, treasury};
 use base::*;
-use board::{Board, Look, TownWork, TownWorkWhat, Tray};
+use board::{Board, Call, Done, Look, TownWork, TownWorkWhat, Tray};
 use books::{BookAct, Books, Deal, Pledge, Terms, Why};
 
 #[derive(Default)]
@@ -118,4 +120,75 @@ fn whoever_owes_pays_that_back_before_he_gives_anything() {
     let mut tray = Tray::new();
     hall.pays_back(&look, &mut tray, -raises.all());
     assert!(matches!(tray.book[..], [(who, _, BookAct::Settle { coin, .. })] if who == me && (coin.to_f64() - over).abs() < 1e-3), "{:?}", tray.book);
+}
+
+#[test]
+fn what_a_town_pays_on_its_loan_is_part_interest() {
+    let mut small = Small::default();
+    let [town, me] = [Party::Council(TOWN), Party::State];
+    let [from_purse, to_purse] = [town, me].map(|p| small.books.open_purse(p, TOWN));
+    let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(400 * ONE), owed: Coin(400 * ONE), rate: Price::from_f64(0.05), days: 3650, against: Pledge::Taxes };
+    small.books.act(BookAct::Agree(Deal { key: Key(7), from: town, from_purse, to: me, to_purse, terms, since: Day(0), until: Some(Day(3650)), every: 30, behind: Coin::NONE, missed: 0, ended: None }), Day(0));
+    let mut hall = Hall::new(me, Key(1), TOWN);
+    // All of it comes under one name.
+    hall.took.add(Why::Repaid, 50.0);
+    assert!((hall.brings_itself(&small.books) - 20.0).abs() < 1e-6);
+}
+
+/// A government that needs a thousand pounds a year, and what it takes at its level of today under other numbers of the law.
+fn governs() -> State {
+    let mut s = State { stands: true, level: 0.25, ..State::default() };
+    s.hall = Hall { need: 1000.0, ..Hall::new(Party::State, Key(1), TOWN) };
+    s.sums.kinds[0] = Kind { heads: 1000.0, taxed_wages: 10_000.0, bought: 15_000.0, ..Kind::default() };
+    s
+}
+
+#[test]
+fn a_law_that_writes_other_numbers_takes_no_more_than_the_day_before() {
+    let small = Small::default();
+    let look = small.look();
+    let takes = |s: &State, force: &InForce| sums::laid(&s.sums, force, &s.wide).iter().map(|l| l.brings(&look, s.level)).sum::<f64>();
+    let was = InForce { tax_pay: 0.04, tax_sales: 0.07, ..InForce::default() };
+    // "Twice of each is the same as once of each" (facts/laws.toml).
+    let (mut s, twice) = (governs(), InForce { tax_pay: 0.08, tax_sales: 0.14, ..was });
+    treasury::shared_anew(&mut s, &look, &was, &twice);
+    assert!((s.level - 0.125).abs() < 1e-9, "{}", s.level);
+    // And whoever takes more of every pay takes less of what is bought.
+    let (mut s, other) = (governs(), InForce { tax_pay: 0.15, ..was });
+    let before = takes(&s, &was);
+    treasury::shared_anew(&mut s, &look, &was, &other);
+    assert!((takes(&s, &other) / before - 1.0).abs() < 0.05, "{} pounds after {before}", takes(&s, &other));
+    // So it is too while the chest is so full that the taxes are on their way down to nothing: a law does not end them from one day to the next.
+    let (mut s, before) = (governs(), takes(&governs(), &was));
+    s.at_mint = 5000.0;
+    treasury::shared_anew(&mut s, &look, &was, &twice);
+    assert!((takes(&s, &twice) / before - 1.0).abs() < 1e-9, "{} pounds after {before}", takes(&s, &twice));
+    // But where nothing was taxed there is nothing to go by, and the first tax brings what is needed.
+    let (mut s, none) = (governs(), InForce::default());
+    treasury::shared_anew(&mut s, &look, &none, &was);
+    assert!(takes(&s, &was) >= 1000.0, "{}", takes(&s, &was));
+}
+
+#[test]
+fn what_lies_in_a_chest_on_the_first_day_is_no_silver() {
+    let small = Small::default();
+    let mut s = governs();
+    let coin = board::Received { to: Party::State, purse: PurseId(0), from: Party::Nobody, why: Why::Founded, coin: Coin(300 * ONE) };
+    s.received(&small.look(), &Done { received: vec![coin], ..Done::default() });
+    assert_eq!(s.hall.took.sum(), 0.0);
+    // But what was at the mint yesterday is.
+    s.at_mint = 300.0;
+    s.received(&small.look(), &Done { received: vec![coin], ..Done::default() });
+    assert_eq!(s.hall.took.sum(), 300.0);
+}
+
+#[test]
+fn bread_that_a_family_owes_is_no_firms_debt() {
+    let small = Small::default();
+    let mut passed = crate::passed::Passed::default();
+    let call = |who| Call::NotPaid { who, to: Party::Merchant(MerchantId(0)), lost: Coin(5 * ONE), lent: None };
+    passed.hear(&small.look(), &Done { calls: vec![call(Party::Group(GroupId(0)))], ..Done::default() });
+    assert_eq!(passed.lost.iter().sum::<f64>(), 0.0);
+    passed.hear(&small.look(), &Done { calls: vec![call(Party::Firm(FirmId(0)))], ..Done::default() });
+    assert_eq!(passed.lost.iter().sum::<f64>(), 5.0);
 }

@@ -46,7 +46,8 @@ impl Passed {
             }
         }
         for call in &done.calls {
-            if let Call::NotPaid { to, lost, .. } = call && let Some(k) = whose(look, *to) { self.lost[k] += lost.to_f64(); }
+            // A family that owed for bread has no owners on whom anybody could call.
+            if let Call::NotPaid { who: Party::Firm(_) | Party::Works(_) | Party::Merchant(_) | Party::Project(_), to, lost, .. } = call && let Some(k) = whose(look, *to) { self.lost[k] += lost.to_f64(); }
         }
     }
 }

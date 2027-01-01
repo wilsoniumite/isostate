@@ -15,18 +15,21 @@ use facts::{Medium, WayKind};
 use serde::{Deserialize, Serialize};
 use ways::Link;
 
-/// The town that lies nearest to each link. Found when a link is new, and looked at again
-/// once a year, a few each day, because towns come and go.
+/// Of the towns that have a council the nearest to each link, for a post has nobody who could mend a road. Found when a link is new, and looked at again
+/// once a year, a few each day, because towns come and go. None where no council is within two days with a cart: there is nobody who upholds its laws there either
+/// ([`crate::order`]), and the first council on new land would pay for the roads of the whole country.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Minders {
     of: Table<LinkId, Option<TownId>>,
-    /// Roads whose town has ended since the last morning.
+    /// Roads that have to be looked at again in the morning: their town has ended, or some council has come or gone.
     left: Vec<LinkId>,
 }
 
-fn nearest(look: &Look, link: LinkId) -> Option<TownId> {
+/// `minds` says which towns have a council.
+fn nearest(look: &Look, link: LinkId, minds: &dyn Fn(TownId) -> bool) -> Option<TownId> {
     let link = &look.ways.links[link];
-    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, |_| true)
+    let at = link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?;
+    look.board.nearest_town(at, minds).filter(|t| look.board.towns[*t].middle.far(at) <= look.given(&cost::given::FAR_KM) * 1000.0)
 }
 
 impl Minders {
@@ -40,12 +43,15 @@ impl Minders {
         }
     }
 
-    pub fn today(&mut self, look: &Look) {
-        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id)); }
+    /// Some town has a council since today, or has none any more.
+    pub fn look_again(&mut self) { self.left = self.of.iter().map(|x| x.0).collect(); }
+
+    pub fn today(&mut self, look: &Look, minds: &dyn Fn(TownId) -> bool) {
+        for id in (self.of.len()..look.ways.links.len()).map(LinkId::new) { self.of.add(nearest(look, id, minds)); }
         let at = look.day.of_year() as usize;
         let turn = (at..self.of.len()).step_by(calendar::DAYS_IN_YEAR as usize).map(LinkId::new);
         for id in std::mem::take(&mut self.left).into_iter().chain(turn) {
-            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id); }
+            if look.ways.links[id].closed.is_none() { self.of[id] = nearest(look, id, minds); }
         }
     }
 

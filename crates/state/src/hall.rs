@@ -199,14 +199,20 @@ pub(crate) fn bearable(look: &Look, hall: &Hall, laid: &[crate::sums::Laid], wan
 pub(crate) struct Raises { pub lays_out: f64, pub itself: f64, pub fills: f64 }
 
 impl Raises {
-    pub fn new(look: &Look, hall: &Hall, lays_out: f64, keeps_for: f64, lies: f64) -> Raises { Raises { lays_out, itself: hall.brings_itself(), fills: keeps_for / 12.0 * look.given(&IN_HAND) - lies } }
+    pub fn new(look: &Look, hall: &Hall, lays_out: f64, keeps_for: f64, lies: f64) -> Raises { Raises { lays_out, itself: hall.brings_itself(look.books), fills: keeps_for / 12.0 * look.given(&IN_HAND) - lies } }
     pub fn all(&self) -> f64 { self.lays_out + self.fills - self.itself }
 }
 
 impl Hall {
-    /// Pounds that came in within a year without a tax: rent of its woods and houses, its part of what its firms earn, interest on what it has at a bank or has lent, and what
-    /// is paid for the use of its trams and for its river walls.
-    pub fn brings_itself(&self) -> f64 { [Why::Rent, Why::Share, Why::Interest, Why::Toll].iter().map(|w| self.took.of(*w)).sum() }
+    /// Pounds that come in within a year without a tax: rent of its woods and houses, its part of what its firms earn, what is paid for the use of its trams and for
+    /// its river walls, and interest on what it has at a bank or has lent.
+    pub fn brings_itself(&self, books: &Books) -> f64 {
+        // A town that pays on its loan pays interest and a part of the loan under one name, and that part is no income. So the interest is read from the
+        // promise, as `people` read theirs; of whoever is behind none comes.
+        let lends = |d: &books::Deal| match d.terms { Terms::Loan { owed, rate, .. } if d.ended.is_none() && d.behind.is_none() => owed.to_f64() * rate.to_f64(), _ => 0.0 };
+        let lent: f64 = books.is_owed(self.who).into_iter().map(|d| lends(books.deal(d))).sum();
+        lent + [Why::Rent, Why::Share, Why::Interest, Why::Toll].iter().map(|w| self.took.of(*w)).sum::<f64>()
+    }
 
     /// Half of the way (`moves`) to giving back in a year what lies there beyond all that a year asks of it. What it owes is paid back before anybody is given
     /// anything, and `waits` is what somebody else is to have of it first.
@@ -275,7 +281,7 @@ impl Hall {
 
     pub fn hired(&self, trade: TradeId) -> f64 { self.posts.hours_of(trade) }
     /// How much of the hours it wants of a trade it has.
-    fn filled(&self, trade: TradeId) -> f64 {
+    pub fn filled(&self, trade: TradeId) -> f64 {
         let wants = self.hands.iter().find(|h| h.trade == trade).map_or(0.0, |h| h.hours);
         if wants > 0.0 { (self.hired(trade) / wants).min(1.0) } else { 1.0 }
     }

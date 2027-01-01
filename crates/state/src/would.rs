@@ -196,10 +196,10 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     }
     let is_tax = look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax."));
     if is_tax || about("law.left_over") {
-        // The same money, raised in this way, and what is left of it.
-        let handed_out = if then.left_over == 1 { over } else { 0.0 };
-        for i in 0..KINDS { pays[i] += handed_out * by_head[i] - (need + over) * taxed[i]; }
-        moves += if is_tax { need + over } else { over };
+        // The same money, raised in this way, and what is left of it. Where its woods bring more than it lays out nobody is asked for a tax ([`sums::level`]), and nobody gains by one.
+        let (handed_out, raised) = (if then.left_over == 1 { over } else { 0.0 }, (need + over).max(0.0));
+        for i in 0..KINDS { pays[i] += handed_out * by_head[i] - raised * taxed[i]; }
+        moves += if is_tax { raised } else { over };
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a

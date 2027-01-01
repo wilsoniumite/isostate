@@ -19,6 +19,7 @@ use books::{BookAct, Why};
 use facts::Ware;
 use land::{Clears, GroundAct, GroundDone, GroundWork, Refused, SiteUse, Use};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Ground {
@@ -457,6 +458,7 @@ impl Project {
         if self.ground.works.is_empty() { return; }
         let me = self.party();
         let mut dues: Vec<(Party, f64)> = Vec::new();
+        let mut down: BTreeMap<StreetId, Vec<(land::Row, u32)>> = BTreeMap::new();
         // What wheels wear goes between the hedges and is counted by the measure. A made road
         // is staked out, or entered with its outline when it opens.
         let by_measure = match &self.plan.what {
@@ -477,6 +479,7 @@ impl Project {
                         for (row, n) in worst_houses(look, *street, *count) {
                             dues.push((row.owner, n as f64 * house_worth(look, self.town, *street, row.build)));
                             tray.ground(me, tag::OTHER, GroundAct::Unhouse { street: *street, row, count: n });
+                            down.entry(*street).or_default().push((row, n));
                         }
                     }
                     Clears::Site(id) => {
@@ -487,6 +490,9 @@ impl Project {
                     }
                 }
             }
+        }
+        for (street, down) in &down {
+            for (_, act) in cost::tenants_go(look, *street, down) { tray.book(me, tag::OTHER, act); }
         }
         let Some(purse) = self.purse else { return };
         let theirs = |p: Party| p != Party::Nobody && p != me && p != self.plan.for_whom;

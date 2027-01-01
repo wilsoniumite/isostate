@@ -122,21 +122,31 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let t = &me.towns[a.town];
     let Some(s) = look.land.streets.get(sid) else { return deed };
     if s.gone.is_some() { return deed; }
-    let lets = (t.stands() && today::posted(look, a.town)).then(|| rent_of_a_room(look, today, a.town, t, a.village.is_some())).flatten();
-    let fell = wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
-    if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() || a.clearing.is_some() { return deed; }
-    let Some(hour) = today.hour(look, a.town) else { return deed };
-    let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
+    let fell = wear::a_year(look, a, t, sid, s, look.luck(s.key, "a street's wear"), &mut deed.tray);
+    if !t.stands() || !today::posted(look, a.town) { return deed; }
+    let rent = rent_of_a_room(look, today, a.town, t, a.village.is_some());
+    if a.clearing.is_none() { deed.clearing = better_there(me, look, today, (sid, a, s), &fell, rent, &mut deed.tray); }
+    if let Some(rent) = rent { wear::mend(look, today, a, t, sid, s, rent, &fell, a.clearing.as_ref().or(deed.clearing.as_ref()), &mut deed.tray); }
+    deed
+}
+
+/// The houses of a street that make way for something better from today. A street in which nobody has lived for long ends here.
+fn better_there(me: &Towns, look: &Look, today: &Today, (sid, a, s): (StreetId, &Along, &land::Street), fell: &[u32], rent: Option<f64>, tray: &mut Tray) -> Option<Clearing> {
+    let t = &me.towns[a.town];
+    if t.homes.is_empty() { return None; }
+    let hour = today.hour(look, a.town)?;
+    // Since the last house fell, or was pulled down or washed away, for those leave no walls behind by which one could tell.
+    let since = s.fallen.iter().map(|f| f.fell).chain(a.empty_since).fold(s.laid, Day::max);
     // While the walls stand in the grass one still sees that there was a street between them.
     let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
-    if s.houses.is_empty() && walls(look, sid).is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
-        deed.tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
-        return deed;
+    // Until the next market day for rooms it still says since when one of the houses stood empty that were there.
+    if s.houses.is_empty() && a.rooms <= 0.0 && walls(look, sid).is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
+        tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
+        return None;
     }
     // Nobody pulls a house down for the sake of its plot while there is one beside it.
-    let Some(ground) = plots(me, look, today, sid, &Ordered::default()).filter(|g| g.free_m < least_front(t)) else { return deed };
-    if let Some(rent) = lets { deed.clearing = replace(look, today, t, a, s, &fell, &ground, rent, hour, today.rate(look, a.town)); }
-    deed
+    let ground = plots(me, look, today, sid, &Ordered::default()).filter(|g| g.free_m < least_front(t))?;
+    replace(look, today, t, a, s, fell, &ground, rent?, hour, today.rate(look, a.town))
 }
 
 /// Rows that somebody left half built in a street. The walls stand on plots of their own.

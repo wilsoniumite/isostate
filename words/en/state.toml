@@ -178,7 +178,7 @@
 "state.place.hands" = "People at work there"
 "tip.state.place.hands" = "Those who mind the house and those who do in it what it is for."
 "state.place.runs_on" = "Cost to run"
-"tip.state.place.runs_on" = "Wages, fuel and whatever it uses up in a year, less what is paid for at the door."
+"tip.state.place.runs_on" = "Wages, fuel and whatever it uses up in a year when everybody it needs is there, less what is paid for at the door."
 "state.place.paid_by_all" = "Paid by the whole region"
 "tip.state.place.paid_by_all" = "The share of its cost that the law has everybody pay. The town pays the rest out of its rate."
 "state.place.belongs" = "Kept by"

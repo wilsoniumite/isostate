@@ -33,18 +33,16 @@ pub(crate) const UNFIT: f64 = 750.0;
 /// Of the houses of a row that stand empty, the share in which somebody could live.
 pub(crate) fn fit(h: &Houses) -> f64 { 1.0 - h.past(1, UNFIT) }
 
-/// A year's weather, what the landlords do about it, and what comes down. `rent` is what the usual
-/// room of the town brings in a year; none where there is no market any more to let it at. Gives for each row of the street how many of its houses come down.
-pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: StreetId, s: &Street, rent: Option<f64>, luck: Chance, tray: &mut Tray) -> Vec<u32> {
-    let chance = to_be_let(look, today, a, t);
-    let mut mends: Vec<HousesToMend> = Vec::new();
+/// How much further gone a house of such a row is after another year, in thousandths.
+fn years_wear(look: &Look, h: &Houses) -> f64 { 1000.0 / cost::stands_unmended(look, h.build, h.material).max(1.0) }
+
+/// A year's weather, and what comes down. Gives for each row of the street how many of its houses do.
+pub(crate) fn a_year(look: &Look, a: &Along, t: &Town, sid: StreetId, s: &Street, luck: Chance, tray: &mut Tray) -> Vec<u32> {
     let (mut fell, mut oldest, mut kind) = (vec![0u32; s.houses.len()], i32::MAX, None);
     for (i, h) in s.houses.iter().enumerate() {
         let luck = luck.why("a year of rain").nth(i as i64);
         let whole = |x: f64, why: &str| (x + luck.why(why).unit()).floor();
-        let years = cost::stands_unmended(look, h.build, h.material);
-        let step = 1000.0 / years.max(1.0);
-        let by = whole(step, "how much") as i32;
+        let by = whole(years_wear(look, h), "how much") as i32;
         tray.ground(h.owner, NO_ANSWER, GroundAct::Wear { street: sid, row: h.row(), by: [by, by] });
         // Where there is no town any more nobody lets rooms, and so nobody has counted those that the
         // last to go have left.
@@ -58,30 +56,7 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
             fell[i] = down;
             if h.built < oldest { (oldest, kind) = (h.built, Some(h.build)); }
         }
-
-        let (Some(rent), true) = (rent, h.owner != Party::Nobody) else { continue };
-        let Some(home) = homes::standing(look, a.town, t, h.build, h.storeys, a.village.is_some()) else { continue };
-        if home.keep <= 0.0 { continue; }
-        // The bill is for the usual height, and the same house higher has more to mend.
-        let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
-        let keep = home.keep as f64 * rooms / (home.rooms as f64).max(0.1);
-        let better = t.better(a.village.is_some(), home.warm as f64, a.saves as f64);
-        let brings = (rent + better) * rooms;
-        // This year's wear, and what was let go before, as far as a year's rent goes.
-        let years_of = |which: usize, brings: f64| if brings < keep { 0.0 } else { (1.0 + h.worn[which] as f64 / step).min(brings / keep) };
-        let years = [years_of(0, brings), years_of(1, brings * chance)];
-        let let_out = (h.count - h.empty.min(h.count)) as f64;
-        let left = (h.empty - down) as f64;
-        // So many houses, each for a year.
-        let work = (let_out * years[0] + left * years[1]) * homes::rooms_in(look.facts, h.build, h.storeys) / look.facts.builds[h.build].rooms.max(0.1);
-        if work <= 0.0 { continue; }
-        let row = RowToMend { row: h.row(), work, by: years.map(|y| (y * step).round() as i32) };
-        match mends.iter_mut().find(|m| m.owner == h.owner) {
-            Some(m) => m.rows.push(row),
-            None => mends.push(HousesToMend { street: sid, owner: h.owner, town: a.town, rows: vec![row] }),
-        }
     }
-    for m in mends { tray.call(Call::MendHouses(Box::new(m))); }
     if let Some(kind) = kind {
         // A row of houses that comes down is an ordinary piece of news, like one that goes up.
         let all: u32 = fell.iter().sum();
@@ -97,6 +72,44 @@ pub(crate) fn a_year(look: &Look, today: &Today, a: &Along, t: &Town, sid: Stree
         });
     }
     fell
+}
+
+/// What the landlords have mended of it. `rent` is what the usual room of the town brings in a year, `fell` how many of each row have just come down, and `clears` the houses
+/// that are to make way for something better: nobody mends what he is about to pull down.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn mend(look: &Look, today: &Today, a: &Along, t: &Town, sid: StreetId, s: &Street, rent: f64, fell: &[u32], clears: Option<&Clearing>, tray: &mut Tray) {
+    let chance = to_be_let(look, today, a, t);
+    let mut mends: Vec<HousesToMend> = Vec::new();
+    let mut goes = clears.map_or(0, |c| c.count);
+    for (h, down) in s.houses.iter().zip(fell).filter(|(h, _)| h.owner != Party::Nobody) {
+        let Some(home) = homes::standing(look, a.town, t, h.build, h.storeys, a.village.is_some()) else { continue };
+        if home.keep <= 0.0 { continue; }
+        // The bill is for the usual height, and the same house higher has more to mend.
+        let rooms = homes::rooms_in(look.facts, h.build, h.storeys);
+        let keep = home.keep as f64 * rooms / (home.rooms as f64).max(0.1);
+        let better = t.better(a.village.is_some(), home.warm as f64, a.saves as f64);
+        let brings = (rent + better) * rooms;
+        // This year's wear, and what was let go before, as far as a year's rent goes.
+        let step = years_wear(look, h);
+        let years_of = |which: usize, brings: f64| if brings < keep { 0.0 } else { (1.0 + h.worn[which] as f64 / step).min(brings / keep) };
+        let years = [years_of(0, brings), years_of(1, brings * chance)];
+        let (mut let_out, mut empty) = (h.count - h.empty.min(h.count), h.empty - down);
+        if clears.is_some_and(|c| c.is_of(h, rooms)) {
+            // They are pulled down as they fall free, so those that are empty go first.
+            let first = goes.min(empty);
+            let then = (goes - first).min(let_out);
+            (empty, let_out, goes) = (empty - first, let_out - then, goes - first - then);
+        }
+        // So many houses, each for a year.
+        let work = (let_out as f64 * years[0] + empty as f64 * years[1]) * rooms / look.facts.builds[h.build].rooms.max(0.1);
+        if work <= 0.0 { continue; }
+        let row = RowToMend { row: h.row(), work, by: years.map(|y| (y * step).round() as i32) };
+        match mends.iter_mut().find(|m| m.owner == h.owner) {
+            Some(m) => m.rows.push(row),
+            None => mends.push(HousesToMend { street: sid, owner: h.owner, town: a.town, rows: vec![row] }),
+        }
+    }
+    for m in mends { tray.call(Call::MendHouses(Box::new(m))); }
 }
 
 /// How likely it is that a house in this street which stands empty is let within a year: as many

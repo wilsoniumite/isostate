@@ -80,8 +80,9 @@ pub(crate) fn site(s: &State, look: &Look, id: SiteId) -> Option<Card> {
             blocks.push(number("state.place.at_work", c.share as f64, Unit::Share));
             let words = |t: TradeId| Word::from(format!("trade.{}", look.facts.trades[t].name));
             let a_day = cost::usual_day(look.givens, look.board);
-            let hands: f64 = c.hands.iter().map(|h| h.1).sum::<f64>() / a_day;
-            let parts = c.hands.iter().map(|(t, h)| (words(*t), h / a_day)).collect();
+            // Those who are there: of the hours that it takes the part for which the hall has somebody.
+            let parts: Vec<(Word, f64)> = c.hands.iter().map(|(t, h)| (words(*t), h / a_day * hall.filled(*t))).collect();
+            let hands: f64 = parts.iter().map(|p| p.1).sum();
             blocks.push(Block::Fact(Fact { term: Word::new("state.place.hands"), value: Value::Number(hands, Unit::Count), parts, measure: None }));
             blocks.push(number("state.place.runs_on", c.cost, Unit::PoundsAYear));
             if c.paid > 0.0 { blocks.push(number("state.place.paid_by_all", c.paid, Unit::Share)); }

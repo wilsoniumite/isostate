@@ -222,7 +222,10 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // want of a rate on them: where the fields paid no rent either, a whole country began without one.
     let rents_known = sums::rents(look, t).iter().any(|r| *r > 0.0);
     let stands = look.board.towns[t].is_town() && (c.stands && !rents_known || could > if c.stands { clerk / 2.0 } else { clerk * 2.0 });
-    if stands != c.stands { change(c, look, tray, t, stands); }
+    if stands != c.stands {
+        change(c, look, tray, t, stands);
+        s.roads.look_again();
+    }
     if !c.stands { return; }
     c.hall.ask_for_purse(look, tray);
     c.hall.forget_ruins(look);
