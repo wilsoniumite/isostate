@@ -230,7 +230,7 @@ fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: 
         body,
         to: leads_to(h),
         at: h.at,
-        earned: earned(r, s, h, first),
+        earned: earned(r, h, first),
         slides,
         great,
     }
@@ -263,7 +263,7 @@ fn beside_the_usual(h: &Happening) -> Option<f64> {
 }
 
 /// The number that earned a thing its place.
-fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
+fn earned(r: &Record, h: &Happening, first: bool) -> Said {
     use What::*;
     let number = |word: &'static str, n: f64, unit: Unit| Said::new(word).with(Arg::Number(n, unit));
     let said = |unit: Unit| h.said.args.iter().find_map(|a| match a {
@@ -306,10 +306,8 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
             });
             hands.map_or_else(by_size, |n| number("news.earned.hands", n as f64, Unit::Count))
         }
-        WayOpened | WayBettered | WayClosed => {
-            let link = h.of.iter().find_map(|t| if let Thing::Link(l) = t { s.ways.links.get(*l) } else { None });
-            link.map_or_else(by_size, |l| number("news.earned.km", l.length_m / 1000.0, Unit::Kilometres))
-        }
+        // Of all its pieces together, as it was told then: the one that it names may have been cut since.
+        WayOpened | WayBettered | WayClosed => said(Unit::Kilometres).map_or_else(by_size, |n| number("news.earned.km", n, Unit::Kilometres)),
         TownOvertook | TownGone | TownFounded | Sickness => {
             let people = h.of.iter().find_map(|t| if let Thing::Town(t) = t { Some(*t) } else { None });
             let before = if h.what == TownGone { h.day - 365 } else { h.day };

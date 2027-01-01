@@ -418,7 +418,7 @@ impl Building {
             what: What::WayClosed,
             of,
             at: l.line.at(l.length_m / 2.0).map(|a| a.0),
-            said: Said::new("building.told.closed").with(Arg::WayKind(l.kind)),
+            said: Said::new("building.told.closed").with(Arg::WayKind(l.kind)).with(Arg::Number(length_m / 1000.0, Unit::Kilometres)),
             because: Some(why),
             weight: (length_m / 10_000.0) as f32,
         });
