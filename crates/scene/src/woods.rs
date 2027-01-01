@@ -275,7 +275,7 @@ fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
         let (x, y) = t.at.m();
         if !scope.is_mine([x, y]) || scope.is_beyond([x, y], 2.0 * t.larger) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0 * t.larger) { continue; }
         let Some(tract) = scope.sight.land.tract_at(t.at) else { continue };
-        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, blooms: Some(3), tract, turn: (unit(t.key, 2) * 4.0) as u8 };
+        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, blooms: (unit(t.key, 5) < 0.4).then_some(3), tract, turn: (unit(t.key, 2) * 4.0) as u8 };
         let piece = out.piece(costume);
         let size = LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3));
         let (wide, high) = ((size * t.larger) as f32, (size * maths::pow(t.larger, 0.7)) as f32);
@@ -472,13 +472,13 @@ const BUSHES_M: f64 = 10.0;
 /// How one owner set his fruit trees. No two orchards side by side are alike: one stands in a square,
 /// one with every second row moved by half, one in close rows with wide lanes for a cart between
 /// them, and an old one that sheep graze has gaps and wide crowns.
-struct Orchard { along: f64, across: f64, by_half: bool, turned: bool, gaps: f64, strays: f64, tall: f64, wide: f64, shade: u8, blooms: u8 }
+struct Orchard { along: f64, across: f64, by_half: bool, turned: bool, gaps: f64, strays: f64, tall: f64, wide: f64, shade: u8, /** Nobody sees it on every kind of fruit, nor on every tree of those. */ blooms: Option<u8> }
 
 impl Orchard {
     fn of(lot: &Lot, bush: bool) -> Orchard {
         let own = |why: u64| unit(lot.key, 700 + why);
         let tall = 3.9 + 1.7 * own(1);
-        let one = Orchard { along: 19.0, across: 21.0, by_half: false, turned: own(2) < 0.5, gaps: 0.03, strays: 0.0, tall, wide: 1.0, shade: (own(3) * 4.0) as u8, blooms: if own(4) < 0.55 { 3 } else { 4 } };
+        let one = Orchard { along: 19.0, across: 21.0, by_half: false, turned: own(2) < 0.5, gaps: 0.03, strays: 0.0, tall, wide: 1.0, shade: (own(3) * 4.0) as u8, blooms: match own(4) { o if o < 0.35 => Some(3), o if o < 0.65 => Some(4), _ => None } };
         // A row of vines or of tea is one piece after another, end to end.
         if bush { return Orchard { along: BUSHES_M * LARGER as f64, across: 9.0, turned: false, ..one }; }
         match (own(7) * 10.0) as u32 {
@@ -545,7 +545,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let size = (LARGER as f64 * every) as f32;
                         out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size * long, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
                     } else {
-                        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
+                        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: set.blooms.filter(|_| unit(key, 5) < 0.75), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
                         let piece = out.piece(costume);
                         let size = LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3));
                         let (wide, high) = ((size * set.wide) as f32, size as f32);
