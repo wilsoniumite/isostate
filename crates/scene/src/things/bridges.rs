@@ -105,6 +105,8 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
     let n = bays * (long / bays as f64 / each).ceil().max(1.0) as usize;
     let step = long / n as f64;
     let wide = (half * 2.0 / DECK_M) as f32;
+    // All of it is built of one stone, whatever lies under its far end.
+    let arches = inks::arches(here, course.at(middle as f64).0, link.opened.year().min(1929));
     for i in 0..n {
         let (m0, m1) = (s.from + step * i as f64, s.from + step * (i + 1) as f64);
         let (p, q) = (course.at(m0).0, course.at(m1).0);
@@ -118,7 +120,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         let (l, h) = (dm(p.far(q) + 0.4, 0.1), dm(high as f64, 0.5));
         let what = match how {
             Built::Timber => WayPart::TimberBridge { long: l, high: h },
-            Built::Stone => WayPart::StoneArch { long: l, high: h, ink: inks::arches(here, middle, link.opened.year().min(1929)) },
+            Built::Stone => WayPart::StoneArch { long: l, high: h, ink: arches },
             Built::Iron => WayPart::IronBridge { long: l, high: h },
             Built::Truss => WayPart::Truss { long: l, high: h },
             Built::Concrete => WayPart::ConcreteBridge { long: l, high: h },

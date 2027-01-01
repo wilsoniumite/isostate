@@ -279,6 +279,8 @@ impl Course {
             let (mut a, mut b) = (from, to);
             while a - STEP_M > least && wet(self, a) { a -= STEP_M; }
             while b + STEP_M < most && wet(self, b) { b += STEP_M; }
+            // A bridge has its foot on the land and not on the edge of it.
+            if what == PieceWhat::Bridge { (a, b) = ((a - STEP_M).max(least), (b + STEP_M).min(most)); }
             (self.spans[i].from, self.spans[i].to) = (a, b);
             if what != PieceWhat::Bridge { continue; }
             for (inner, outer, beyond) in [(from, a, (a - RAMP_M).max(0.0)), (to, b, (b + RAMP_M).min(self.long))] {
