@@ -84,7 +84,7 @@ impl Promised {
             from: look.day + (p.months / 12.0 * rate::YEAR).ceil() as i32,
             plant,
             outlay: p.outlay(),
-            earns: (p.earns - (p.price_left * p.makes - takes)).max(0.0),
+            earns: (p.earns - (p.price_left * p.makes - takes) * crate::sums::keeps_of_a_pound(look, p.lode.as_ref(), p.at)).max(0.0),
             takes,
             machines: (p.stock - first).max(0.0),
             seen: look.day,

@@ -143,11 +143,11 @@ pub fn still_here(id: WorksId, w: &mut Workplace, look: &Look) {
 
 /// Whoever holds the ground above a mine has a share of what it sells, as long as there is a pit.
 fn landlord(id: WorksId, w: &mut Workplace, purse: PurseId, look: &Look, tray: &mut Tray) {
-    let Some(bed) = w.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)).filter(|_| w.accounts.year.sales > 0.0 && !w.lines.is_empty()) else { return };
+    if w.accounts.year.sales <= 0.0 || w.lines.is_empty() { return; }
     let who = Party::Works(id);
-    let share = w.accounts.year.sales / 12.0 * cost::royalty(look, bed.bed.ore);
-    let Some(tract) = look.land.tract_at(w.at).and_then(|t| look.land.tracts.get(t)) else { return };
-    let Some(holder) = tract.held.iter().filter(|h| h.holder != Party::Nobody && h.holder != who).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map(|h| h.holder) else { return };
+    let share = w.accounts.year.sales / 12.0 * (1.0 - keeps_of_a_pound(look, w.lode.as_ref(), w.at));
+    if share <= 0.0 { return; }
+    let holder = crate::commons::owner(look, w.at);
     let Some(to) = look.books.purse_at(holder, w.town).or_else(|| look.books.purses_of(holder).first().copied()) else { return };
     tray.book(who, 0, BookAct::Pay { from: purse, to, most: Coin::from_f64(share), why: Why::Rent });
     w.accounts.month.dues += share;

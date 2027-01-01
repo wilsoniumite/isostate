@@ -267,8 +267,10 @@ fn of_a_plant(look: &Look, w: &Workplace, line: &Line, recipe: RecipeId, build: 
     let run = run_of(look, w.town, recipe, size, runs, skill, None, w.mind.patience, kw, true)?;
     let laid_out = whole.each - run.each;
     let weighs = cost::build_by(look, w.town, build, size, w.mind.patience)?.coin * n / owns;
-    let gain = Gain::of(look.givens, line.sum.full, whole.each, laid_out, weighs);
-    Some((gain, whole.each < line.sum.each || line.left() < 0.1))
+    // The landlord has the same from the one as from the other.
+    let [full, each] = [line.sum.full, line.sum.each].map(|x| x * keeps_of_a_pound(look, w.lode.as_ref(), w.at));
+    let gain = Gain::of(look.givens, full, whole.each, laid_out, weighs);
+    Some((gain, whole.each < each || line.left() < 0.1))
 }
 
 /// Of machines beside the hands in the plant that stands: a run with them against a run without,

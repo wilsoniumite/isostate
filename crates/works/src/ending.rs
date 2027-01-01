@@ -79,7 +79,8 @@ impl Works {
     /// Somebody who could not pay has lost what they had. The thing itself goes on under
     /// whoever has it now: a shop opens the next day, a works worth running runs, and one
     /// that nobody needs stands cold for want of orders, and not for old debts. The bank
-    /// has written the debts down to what it all can bear.
+    /// has written the debts down to what it all can bear. Where nothing burned any more when
+    /// they were given it, it does not go on to somebody else again, and is taken to pieces.
     pub(crate) fn failed(&mut self, who: Party, to: Party, look: &Look, tray: &mut Tray) {
         let id = match who {
             Party::Works(w) if self.works.get(w).is_some() => self.works[w].firm,
@@ -99,25 +100,34 @@ impl Works {
             self.gives_back(id, &a.backers, a.parts, a.asks, look, tray);
         }
         self.firms[id].sells = None;
-        let of = Party::Firm(id);
-        // Owners come last, and there was nothing left for them.
-        for (deal, owner, ..) in look.books.owners(of) {
-            if owner != to { tray.book(of, 0, BookAct::End { deal }); }
-        }
         let ids = self.firms[id].works.clone();
-        self.ask_for_owners(id, to, look, tray);
-        for w in &ids {
-            self.is_a_new_face(*w, look, tray);
-            let w = &mut self.works[*w];
-            if let Some(o) = &mut w.origin { o.ruined.get_or_insert(look.day); }
-            w.short = 0;
-            w.touched = look.day;
-        }
+        // It has nothing left to run, and is being sold out already ([`Self::see_off`]).
+        if ids.is_empty() { return; }
+        let hands: f64 = ids.iter().map(|w| self.works[*w].hours()).sum::<f64>() / day_hours(look, self.firms[id].home);
+        for w in &ids { if let Some(o) = &mut self.works[*w].origin { o.ruined.get_or_insert(look.day); } }
         let f = &mut self.firms[id];
         f.saving = 0.0;
-        f.owners.clear();
         f.touched = look.day;
-        let hands: f64 = ids.iter().map(|w| self.works[*w].hours()).sum::<f64>() / day_hours(look, self.firms[id].home);
+        let of = Party::Firm(id);
+        let owners = look.books.owners(of);
+        if !owners.is_empty() && ids.iter().all(|w| self.is_dead(*w, look) && owners.iter().all(|o| look.books.deal(o.0).since >= self.works[*w].since())) {
+            // They were handed walls in which no fire burned any more, with as much of the debt as those bear, and nobody has bought them off them. Nothing comes in there, so each who had them failed with them a quarter later, and somebody
+            // else had them next. Now they go in pieces, as the judge has reckoned with them (`banks::worth`), and what those fetch is for the lenders first and then for those who own the firm.
+            for w in &ids { self.fold(*w, None, look, tray); }
+        } else {
+            // Owners come last, and there was nothing left for them.
+            for (deal, owner, ..) in owners {
+                if owner != to { tray.book(of, 0, BookAct::End { deal }); }
+            }
+            self.ask_for_owners(id, to, look, tray);
+            self.firms[id].owners.clear();
+            for w in &ids {
+                self.is_a_new_face(*w, look, tray);
+                let w = &mut self.works[*w];
+                w.short = 0;
+                w.touched = look.day;
+            }
+        }
         let mut concerns: Vec<Thing> = vec![Thing::Firm(id), Thing::Town(self.firms[id].home)];
         concerns.extend(ids.iter().map(|w| Thing::Works(*w)));
         tray.tell(Happening {
@@ -129,6 +139,12 @@ impl Works {
             because: Some(Said::new("works.why.could_not_pay")),
             weight: weight(hands),
         });
+    }
+
+    /// Does no fire burn in it, nor will one: nothing is being built there, and no run would pay for which somebody might bring the coin? Not so where the player has shut it: that stands until he opens it.
+    fn is_dead(&self, id: WorksId, look: &Look) -> bool {
+        let w = &self.works[id];
+        w.stands_empty() && !w.is_shut() && !self.still_comes(id, look) && self.could_begin_again(id, true, look).is_none()
     }
 
     /// So many of a row of small shops shut as owe what the row has not ([`judging::how_many_fail`]), and the others go on, with what the lenders have let go off their books too. False where it was the only shop, or a works.

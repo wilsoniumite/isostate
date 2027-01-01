@@ -446,6 +446,7 @@ fn whole_plan(eye: &Eye, place: &Place, buyers: &Buyers, mut p: Prospect, made: 
     // For the card, the whole cost taken apart, the plant and the waiting in it.
     let whole = run_but(look, &eye.unheard, place.town, recipe, p.size, p.makes / out, eye.hands_know(place.town, recipe), None, eye.mind.patience, place.river_kw, false, &[], &[]).ok_or(Not::Lacks)?;
     p.parts = whole.parts;
+    p.parts.ground += (p.each * (1.0 - keeps_of_a_pound(look, place.lode.as_ref(), place.at))) as f32;
     p.parts.goods += (dearer(look, place, &whole, p.makes / out, made) / out) as f32;
     for m in made {
         // Soap for the felts of a paper mill is wear, as it was when it was bought.
@@ -504,11 +505,6 @@ fn otherwise(eye: &Eye, place: &Place, recipe: RecipeId, run: &cost::RunCost, a_
         .collect()
 }
 
-/// What a measure costs with the share of its price that whoever holds the ground above a pit has of all that is sold from it ([`crate::month`]).
-fn with_the_landlords(look: &Look, lode: Option<&Working>, each: f64) -> f64 {
-    lode.and_then(|l| look.land.beds.get(l.bed)).map_or(each, |bed| each / (1.0 - cost::royalty(look, bed.bed.ore)))
-}
-
 /// However much the rest of a run brings, its main product costs whoever makes it so much of the best that anybody pays: it has to be picked up and carried off.
 const PICKED_UP: f64 = 0.01;
 
@@ -537,7 +533,8 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         each -= (m.had - costs) * m.each;
     }
     each = (each + unsold(look, place, r, could) / out + dearer(look, place, &run, could / out, made) / out).max(buyers.best() * PICKED_UP);
-    each = with_the_landlords(look, place.lode.as_ref(), each);
+    let keeps = keeps_of_a_pound(look, place.lode.as_ref(), place.at);
+    each /= keeps;
     // It makes as much as it can, or as much as still pays a run.
     let mut makes = could;
     let mut left = buyers.left(ByYear::of(makes).a_month());
@@ -593,7 +590,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         waits: 0.0,
         upkeep: bill.upkeep.0,
         months: bill.months,
-        earns: (left - each) * makes - bill.upkeep.0 - rent_a_year,
+        earns: (left - each) * keeps * makes - bill.upkeep.0 - rent_a_year,
         years,
         worth: 0.0,
         back: 0.0,
@@ -722,7 +719,8 @@ fn own_step(eye: &Eye, place: &Place, p: &mut Prospect, good: GoodId, a_year: f6
     // Everything was reckoned at what the good costs with its plant. Here the plant is
     // paid for in the bill, so what it would have to bring back comes home.
     let here = step.town == place.town;
-    let one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, eye.hands_know(step.town, step.recipe), None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
+    let mut one = run_but(look, &eye.unheard, step.town, step.recipe, step.size, runs, eye.hands_know(step.town, step.recipe), None, eye.mind.patience, if here { place.river_kw } else { 0.0 }, true, &[], &[])?;
+    one.each /= keeps_of_a_pound(look, step.lode.as_ref(), step.at);
     let way = cost::carriage(look, step.town, place.town, good)?;
     // What is sold here, though not enough of it, may have been cheaper than he can make it.
     p.earns += (had - one.each - way) * a_year;
@@ -793,7 +791,10 @@ impl Way {
         let r = &eye.look.facts.recipes[self.recipe];
         debug_assert_eq!(r.main(), good);
         let river_kw = if self.town == place.town { place.river_kw } else { 0.0 };
-        run_but(eye.look, &eye.unheard, self.town, self.recipe, size, a_year / r.makes[0].1, eye.hands_know(self.town, self.recipe), None, eye.mind.patience, river_kw, only_run, &[], &[])
+        let mut run = run_but(eye.look, &eye.unheard, self.town, self.recipe, size, a_year / r.makes[0].1, eye.hands_know(self.town, self.recipe), None, eye.mind.patience, river_kw, only_run, &[], &[])?;
+        // His own pit sells him its ore, and the landlord there has his share of that as well.
+        run.each /= keeps_of_a_pound(eye.look, self.lode.as_ref(), self.at);
+        Some(run)
     }
     /// A plant of this kind for so much of the good in a year, and what a measure of it comes to with the plant and the way.
     fn plant(&self, eye: &Eye, place: &Place, good: GoodId, a_year: f64) -> Option<(f64, Before)> {
@@ -856,7 +857,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let out = line.out(look.facts);
     let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
-    let each = with_the_landlords(look, w.lode.as_ref(), sum.each);
+    let each = sum.each;
     let mending: f64 = (0..line.worn.len())
         .filter(|part| line.worn[*part] > 0.6)
         .map(|part| crate::mend::bill_of(look, w.town, line, part, 1.0, eye.mind.patience).map(|b| b.coin))
@@ -902,7 +903,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         waits: 0.0,
         upkeep: bill.upkeep.0,
         months: 1.0,
-        earns: (left - each) * makes - bill.upkeep.0,
+        earns: (left - each) * keeps_of_a_pound(look, w.lode.as_ref(), w.at) * makes - bill.upkeep.0,
         years: look.given(&HORIZON),
         worth: 0.0,
         back: 0.0,

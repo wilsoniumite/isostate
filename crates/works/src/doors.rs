@@ -230,7 +230,7 @@ impl Workplace {
                     said: Said::new("works.slack").with(Arg::Works(id)).with(Arg::Number(busy, Unit::Share)),
                     because: match self.lines.iter().find(|l| l.is_lit() && !crate::sums::may_run(look, self.town, l.recipe)) {
                         Some(l) => Some(Said::new("works.why.barred").with(Arg::Good(l.main(look.facts)))),
-                        None => self.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g))).or_else(|| crate::card::holds_back(self, look)),
+                        None => crate::card::holds_back(self, look).or_else(|| self.lacks.map(|g| Said::new("works.why.lacks").with(Arg::Good(g)))),
                     },
                     weight: 0.5,
                 });
