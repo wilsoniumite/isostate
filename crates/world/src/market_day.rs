@@ -328,7 +328,7 @@ impl Hall {
         self.parted.resize(self.asks.len(), Amount::NONE);
         for t in &meeting.trades {
             let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
-            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None };
+            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None, to_work_up: matches!(kind, Ware::Good(_)) && bid.is_to_work_up() };
             match kind {
                 Ware::Good(good) => {
                     let (Some(from), Some(to)) = (ask.store, bid.store) else { continue };

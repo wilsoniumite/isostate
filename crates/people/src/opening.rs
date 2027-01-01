@@ -398,9 +398,10 @@ fn seat(ctx: &Ctx, year: &TownYear, town: &mut Town) {
         let Some(slow) = slow(&groups[n], w) else { return false };
         let does = spare[n].min(most * slow);
         if does < 1.0 || groups[n].sums.benches.len() >= making::BENCHES || groups[n].sums.benches.iter().any(|b| b.steps.first().is_some_and(|s| s.recipe == w.recipe)) { return false; }
-        let Some((bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) else { return false };
+        let Some((mut bench, stuff)) = making::as_ever(ctx, town, &groups[n], w.recipe, does) else { return false };
         // The same holds for the stuff of a bench: iron for the smith, until somebody smelts some.
         let stuff: Vec<(GoodId, Amount)> = stuff.into_iter().map(|(good, n)| (good, year.brought.iter().find(|b| b.0 == good).map_or(n, |b| n.max(Amount::from_f64(bench.a_week_of(good) * weeks * b.1))))).collect();
+        for (good, n) in &stuff { if bench.works_up(*good) { bench.lays_by(*good, n.to_f64()); } }
         groups[n].sums.benches.push(bench);
         groups[n].coming.given.extend(stuff);
         spare[n] -= does;

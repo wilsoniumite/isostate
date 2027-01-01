@@ -274,6 +274,8 @@ pub(crate) fn sell(ctx: &Ctx, town: &Town, groups: &[Group], lying: &Lying, tray
             if there <= 0.0 { continue; }
             let there = lying.at_home(n, g, good, there);
             let h = ctx.kit.place(good);
+            // Wool and flax, for which the house has no other use, go to their own wheel first, as far as it lacks any.
+            let there = if h.is_some() { there } else { (there - g.sums.benches.iter().filter(|b| b.works_up(good)).map(|b| b.lacks_of(ctx.kit, good)).sum::<f64>()).max(0.0) };
             let k = h.map(|h| &ctx.kit.goods[h]);
             let of_food = k.and_then(|k| k.serves.iter().find(|s| Some(s.0) == food)).map_or(0.0, |s| s.1);
             let sells = if of_food > 0.0 && k.is_some_and(|k| k.fresh) {
