@@ -11,7 +11,7 @@ use base::*;
 use board::{Door, Look};
 use cost::roll::Roll;
 use books::Pledge;
-use facts::LoanKind;
+use facts::{LoanKind, Ware};
 use judging::{Lived, On};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -178,6 +178,16 @@ impl Bank {
     pub fn loses_on(&mut self, kind: LoanKind, coin: f64) {
         self.lost[at(kind)] += coin;
         self.lost_month = (self.lost_month + coin).max(0.0);
+    }
+
+    /// Owners of something that failed have paid so much of what it owed. Nobody says on what kind of loan: it is taken off where more was lost,
+    /// and what is beyond that off the other.
+    pub fn regains(&mut self, look: &Look, coin: f64) {
+        let lost = Ware::LOANS.map(|kind| (self.lived.lost(look.givens, look.day, on(kind)) + self.lost[at(kind)]).max(0.0));
+        let [more, less] = if lost[1] > lost[0] { [LoanKind::Venture, LoanKind::Safe] } else { [LoanKind::Safe, LoanKind::Venture] };
+        let first = coin.min(lost[at(more)]);
+        self.loses_on(more, -first);
+        self.loses_on(less, first - coin);
     }
 }
 

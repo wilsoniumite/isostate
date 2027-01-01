@@ -113,7 +113,7 @@ impl Banks {
                 }
                 // Something that was given up for lost comes back after all. While a house winds itself up it is
                 // its own owners who pay, and that is counted there.
-                Why::Called if bank.door == Door::Open => bank.loses_on(LoanKind::Venture, -r.coin.to_f64()),
+                Why::Called if bank.door == Door::Open => bank.regains(look, r.coin.to_f64()),
                 // The ground that it took for a debt has found a buyer. All that was owed on it was given up on that day.
                 why if why == farmland && bank.door == Door::Open => bank.loses_on(LoanKind::Safe, -r.coin.to_f64()),
                 _ => {}

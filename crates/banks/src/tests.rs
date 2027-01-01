@@ -253,3 +253,18 @@ fn owners_of_the_farms_answer_for_what_the_land_did_not_cover() {
     let called = &banks.banks[BankId(0)].called;
     assert_eq!((called.len(), called[0].left, called[0].lenders.as_slice()), (1, Coin(30 * ONE), &[(bank, 1.0)][..]));
 }
+
+#[test]
+fn what_owners_pay_comes_off_the_loans_on_which_it_was_lost() {
+    let small = Small::default();
+    let look = small.look(40);
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.lived.risks(look.givens, look.day, judging::On::Safe, 0.0, 60.0);
+    b.loses_on(facts::LoanKind::Safe, 20.0);
+    b.loses_on(facts::LoanKind::Venture, 30.0);
+    b.regains(&look, 50.0);
+    assert_eq!(b.lost, [-30.0, 30.0]);
+    b.regains(&look, 40.0);
+    assert_eq!(b.lost, [-60.0, 20.0]);
+}
