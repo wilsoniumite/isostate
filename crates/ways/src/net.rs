@@ -472,4 +472,16 @@ mod tests {
         let again = ask(&mut w, 1, 5000);
         assert_eq!((again, w.nodes[again].what, &w.nodes[again].links[..]), (first, NodeWhat::Town(TownId(1)), &[road][..]));
     }
+
+    /// Where a quay has gone there is a bare bank, and the next one that is built there stands at the same place.
+    #[test]
+    fn a_bank_without_its_quay_is_bare() {
+        let mut w = Ways::new();
+        let (old, new) = (NodeWhat::Quay(SiteId(1)), NodeWhat::Quay(SiteId(2)));
+        let node = w.add_node(Spot::default(), old, Day(0));
+        assert_eq!(w.act(WayAct::LoseQuay { site: SiteId(1) }, Day(1)), Ok(WayDone::Done));
+        assert_eq!(w.nodes[node].what, NodeWhat::Landing);
+        assert_eq!(w.act(WayAct::Node { at: Spot::default(), what: new }, Day(2)), Ok(WayDone::Node(node)));
+        assert_eq!(w.nodes[node].what, new);
+    }
 }

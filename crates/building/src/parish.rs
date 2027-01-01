@@ -292,6 +292,7 @@ impl Building {
             self.menders[at].offer(look, tray, Asked { owner: s.holder, what: Minded::Site(id), needs: &one, times: size * years as f64, years, sounder: 0.0, rows: Vec::new(), all: true });
             if years as f64 > cost::stands_unmended(look, build, None) {
                 tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: id, to: (Use::Idle, s.holder) });
+                if s.what == SiteUse::Harbour { tray.way(SELF, tag::OTHER, ways::WayAct::LoseQuay { site: id }); }
                 self.behind.remove(&Minded::Site(id));
                 self.stops.retain(|x| x.site != Some(id));
                 tray.tell(Happening {

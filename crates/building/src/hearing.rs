@@ -549,6 +549,7 @@ impl Building {
                 if !matches!(s.what, SiteUse::Public(_) | SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Park) { return false; }
                 tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, s.holder) });
                 self.stops.retain(|x| x.site != Some(*id));
+                if s.what == SiteUse::Harbour { tray.way(SELF, tag::OTHER, WayAct::LoseQuay { site: *id }); }
                 if let (SiteUse::Harbour, Some(town)) = (s.what, s.town) { if !self.shut_quays.contains(&town) { self.shut_quays.push(town); } }
                 true
             }

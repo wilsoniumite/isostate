@@ -162,6 +162,12 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
             w.note_feeling(id);
             Ok(WayDone::Done)
         }
+        WayAct::LoseQuay { site } => {
+            let (id, _) = w.nodes.iter().find(|(_, n)| n.gone.is_none() && n.what == NodeWhat::Quay(site)).ok_or(WayRefused::NoSuch)?;
+            w.nodes[id].what = NodeWhat::Landing;
+            w.joined_anew();
+            Ok(WayDone::Done)
+        }
     }
 }
 
