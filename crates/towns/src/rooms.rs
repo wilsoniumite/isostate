@@ -125,6 +125,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
         let deal = look.books.deal(l.deal);
         deal.ended.is_none() && matches!(deal.terms, Terms::Lease { what: Leased::Rooms { street, .. }, .. } if street == l.street)
     };
+    // A street that a lake has covered, or that the player has cleared, has no rooms. The families look for others: their leases end with the houses.
+    let is_gone = |l: &&Let| look.land.streets.get(l.street).is_none_or(|s| s.gone.is_some());
+    for l in t.lets.iter().filter(|l| stands(l)).filter(is_gone) { out.tray.book(look.books.deal(l.deal).to, NO_ANSWER, BookAct::End { deal: l.deal }); }
     // Some of those who have a room more than they need give it up, and keep the others.
     let now = |mut l: Let| { if let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = look.books.deal(l.deal).terms { l.rooms = l.rooms.min(rooms as f32); } l };
     // What is promised is not what is paid. In a hungry year families take rooms at any rent, pay nothing and are put out again, and in one such year they
@@ -135,7 +138,7 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
         (look.day - deal.since > deal.every).then(|| if deal.missed == 0 { a_month.to_f64() } else { ByMonth::NONE })
     };
     // A town has ten thousand of them, and each lies somewhere else in the books. So they are read side by side and added up in their own order.
-    let read: Vec<(Let, Option<ByMonth<f64>>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
+    let read: Vec<(Let, Option<ByMonth<f64>>)> = t.lets.par_iter().with_min_len(256).filter(|l| stands(l) && !is_gone(l)).map(|l| { let l = now(*l); (l, pays(l)) }).collect();
     let mut taken = vec![0.0f64; me.streets.len()];
     let mut on_lease = (0.0f64, ByMonth::<f64>::NONE);
     let mut lets: Vec<Let> = Vec::with_capacity(read.len());

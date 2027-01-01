@@ -77,13 +77,6 @@ pub(crate) fn edit(me: &mut Towns, look: &Look, edit: &EditWhat, tray: &mut Tray
             let Some(s) = look.land.streets.get(*id).filter(|s| s.gone.is_none()) else { return false };
             let middle = s.line.at(s.line.length_m() / 2.0).map(|m| m.0);
             tray.ground(Party::Hand, NO_ANSWER, GroundAct::EndStreet { street: *id });
-            // The families look for rooms elsewhere: their leases end with the houses.
-            if let Some(town) = me.streets.get(*id).and_then(|a| a.as_ref()).map(|a| a.town) {
-                for l in me.towns[town].lets.iter().filter(|l| l.street == *id) {
-                    let deal = look.books.deal(l.deal);
-                    if deal.ended.is_none() { tray.book(deal.to, NO_ANSWER, books::BookAct::End { deal: l.deal }); }
-                }
-            }
             tray.tell(by_hand(look, vec![Thing::Street(*id)], middle, Said::new("towns.by_hand.street_cleared")));
             true
         }
