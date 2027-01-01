@@ -265,7 +265,7 @@ fn streets_of(here: &Here, bounds: &Bounds, n: &mut Number) {
             n.add(h.built);
             n.put(h.storeys as u64 | (h.material.map_or(0, |m| m.0 as u64 + 1)) << 8);
         }
-        for ((build, built, storeys), empty, worn) in houses::let_go(s) {
+        for ((build, built, storeys), empty, worn) in houses::let_go(here, s) {
             n.put(build.0 as u64 | (built as u32 as u64) << 24 | (storeys as u64) << 56);
             n.put(empty.to_bits());
             n.put(worn.to_bits());

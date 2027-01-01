@@ -158,24 +158,28 @@ type Sort = (BuildId, i32, u8);
 
 /// Houses of each sort that were let go: the share of them, and how far gone they are. A house that waits for its next tenant
 /// looks like those next door, whoever owns it keeps it up, and who is at home one cannot see from the street. Where nobody is
-/// expected any more it is mended no longer, and after some years it is further gone than those that are lived in. By the
-/// empty ones alone, one more let or left, a house was boarded up and lived in by turns.
-pub(super) fn let_go(s: &Street) -> Vec<(Sort, f64, f64)> {
-    // Of a street that all have left nothing is kept up.
-    let left = s.houses.iter().all(|h| h.empty >= h.count && h.worn[1] > 0);
-    let gone = |h: &Houses| h.empty > 0 && (left || seen::share((h.worn[1] as f32 - h.worn[0] as f32) / 1000.0) > 0.0);
-    let mut out: Vec<(Sort, [u32; 2], f64)> = Vec::new();
+/// expected any more it is mended no longer, and after some years it is further gone than the worst of those that are lived in.
+/// How many are that far gone does not change when one more is let or left, for that is one of the better ones. By all that
+/// stand empty a house was boarded up and lived in by turns.
+pub(super) fn let_go(here: &Here, s: &Street) -> Vec<(Sort, f64, f64)> {
+    // Where the town is gone nobody comes back.
+    let ended = here.sight.board.towns.get(s.town).is_some_and(|t| t.gone.is_some_and(|g| g <= here.sight.day));
+    // A street may stand empty altogether for a fortnight, between those who moved out and those who move in. There is nobody
+    // next door to hold its houses against, and they show it when they are half gone.
+    let bare = s.houses.iter().all(|h| h.empty >= h.count);
+    let gone = |h: &Houses| h.empty as f64 * if ended { 1.0 } else { h.past(1, if bare { Houses::UNLIKE } else { h.worn[0] as f64 } + Houses::UNLIKE) };
+    let mut out: Vec<(Sort, f64, u32, f64)> = Vec::new();
     for h in &s.houses {
         let sort = (h.build, h.built, h.storeys);
-        let n = out.iter().position(|e| e.0 == sort).unwrap_or_else(|| { out.push((sort, [0; 2], 0.0)); out.len() - 1 });
-        let (_, [empty, count], worn) = &mut out[n];
+        let n = out.iter().position(|e| e.0 == sort).unwrap_or_else(|| { out.push((sort, 0.0, 0, 0.0)); out.len() - 1 });
+        let (_, many, count, worn) = &mut out[n];
         *count += h.count;
-        if gone(h) {
-            *empty += h.empty;
-            *worn = seen::share(h.worn[1] as f32 / 1000.0) as f64;
+        if gone(h) > 0.0 {
+            *many += gone(h);
+            *worn = worn.max(seen::share(h.worn[1] as f32 / 1000.0) as f64);
         }
     }
-    out.into_iter().map(|(sort, [empty, count], worn)| (sort, seen::share(empty as f32 / count.max(1) as f32) as f64, worn)).filter(|e| e.1 > 0.0).collect()
+    out.into_iter().map(|(sort, many, count, worn)| (sort, seen::share((many / count.max(1) as f64) as f32) as f64, worn)).filter(|e| e.1 > 0.0).collect()
 }
 
 /// What a street tells of its houses today.
@@ -184,7 +188,7 @@ pub(super) struct Today { let_go: Vec<(Sort, f64, f64)>, shops: u32 }
 impl Today {
     pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
-        Today { let_go: let_go(&here.sight.land.streets[id]), shops }
+        Today { let_go: let_go(here, &here.sight.land.streets[id]), shops }
     }
     fn of_sort(&self, p: &Plot) -> (f64, f64) { self.let_go.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or((0.0, 0.0), |e| (e.1, e.2)) }
     pub fn is_empty(&self, p: &Plot) -> bool { p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < self.of_sort(p).0 }
