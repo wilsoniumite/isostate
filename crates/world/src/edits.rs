@@ -203,9 +203,10 @@ impl World {
                 }
             }
             EditWhat::TakeOre { bed } => {
-                let Some(lode) = self.land.beds.get(*bed) else { return Some(false) };
+                // What lies in a heap is no ore in the ground: the bed of it is laid out anew every month by what the heap holds.
+                let Some(lode) = self.land.beds.get(*bed).filter(|l| l.heap.is_none()) else { return Some(false) };
                 let (ore, at, tonnes) = (lode.bed.ore, lode.edge.middle(), lode.left);
-                if lode.heap.is_none() { self.by_hand_into_the_ground(ore, -tonnes.iter().map(|a| a.to_f64()).sum::<f64>()); }
+                self.by_hand_into_the_ground(ore, -tonnes.iter().map(|a| a.to_f64()).sum::<f64>());
                 let done = self.land.act(GroundAct::Dig { bed: *bed, tonnes }, day).is_ok();
                 tray.tell(told(day, vec![Thing::Bed(*bed)], Some(at), Said::new("world.hand.ore_taken").with(Arg::Ore(ore))));
                 done

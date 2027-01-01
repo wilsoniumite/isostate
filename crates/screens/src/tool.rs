@@ -110,14 +110,14 @@ pub(crate) enum Stroke { Ore { ore: OreId, grade: f32, thick_m: f32, top_m: f32 
 pub(crate) const BRUSHES: [f64; 4] = [300.0, 1000.0, 3000.0, 8000.0];
 
 impl Stroke {
-    /// What a painted outline becomes. Taking ore away names each bed under it.
+    /// What a painted outline becomes. Taking ore away names each bed under it that has any left, and nothing that lies in a heap.
     pub fn edits(self, edge: Ring, sight: &Sight) -> Vec<EditWhat> {
         match self {
             Stroke::Ore { ore, grade, thick_m, top_m } => {
                 let origin = sight.facts.ores.get(ore).and_then(|o| o.formed.first()).map(|f| f.origin);
                 origin.map(|origin| EditWhat::LayOre { ore, origin, edge, top_m, thick_m, grade }).into_iter().collect()
             }
-            Stroke::TakeOre => sight.land.beds.iter().filter(|(_, b)| b.edge.overlaps(&edge)).map(|(bed, _)| EditWhat::TakeOre { bed }).collect(),
+            Stroke::TakeOre => sight.land.beds.iter().filter(|(_, b)| b.heap.is_none() && b.left.iter().any(|t| t.is_some()) && b.edge.overlaps(&edge)).map(|(bed, _)| EditWhat::TakeOre { bed }).collect(),
             Stroke::Cover(what) => vec![EditWhat::Cover { edge, what }],
             Stroke::Soil(times) => vec![EditWhat::Soil { edge, times }],
             Stroke::Shape(to) => vec![EditWhat::Shape { edge, to }],
