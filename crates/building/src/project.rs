@@ -48,6 +48,8 @@ pub mod tag {
     pub const AGAIN: u32 = 10;
     pub const OTHER: u32 = 9;
     pub const STAKE: u32 = 1000;
+    /// Water behind a dam, by the number of the dam among the stakes.
+    pub const LAKE: u32 = 1_000_000;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -151,7 +153,7 @@ pub struct Project {
     pub ground: Ground,
     pub stakes: Vec<Stake>,
     pub also: Vec<Also>,
-    /// Sites that will stand under water, by the stake of their dam.
+    /// Valleys that are still to be filled, by the stake of their dam.
     pub floods: Vec<(u32, Ring, f32)>,
 
     /// Pounds, as first drawn up; pounds a year to keep it; years it should last.
@@ -1104,6 +1106,11 @@ impl Project {
             (None, Phase::Stopped) => ProjectState::Stopped,
         }
     }
+
+    /// Where among the stakes those begin of what is built beside the main thing.
+    pub fn first_beside(&self) -> usize { self.stakes.len() - self.also.len().min(self.stakes.len()) }
+    /// Has the dam with this number among the stakes no water behind it?
+    pub fn is_dry(&self, stake: usize) -> bool { self.floods.iter().any(|f| f.0 as usize == stake) }
 
     pub fn site(&self) -> Option<SiteId> { self.stakes.iter().filter(|s| !s.for_now).find_map(|s| s.site) }
 

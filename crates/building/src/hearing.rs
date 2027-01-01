@@ -121,7 +121,10 @@ impl Building {
         for (who, which, answer) in &done.ground {
             let Party::Project(id) = who else { continue };
             let Some(p) = self.project_mut(*id) else { continue };
-            if *which >= tag::STAKE {
+            if *which >= tag::LAKE {
+                p.water_answer(*which - tag::LAKE, answer);
+                continue;
+            } else if *which >= tag::STAKE {
                 p.staked(tray, (*which - tag::STAKE) as usize, answer);
             } else if *which == tag::STREET {
                 p.street_laid(answer);
@@ -322,12 +325,12 @@ impl Building {
 
         // What stands there now, and by whom it was built, for its card and its keeping.
         for s in &p.stakes { if let (Some(site), false) = (s.site, s.for_now) { self.of_site.insert(site, p.id); } }
-        let first = p.stakes.len() - p.also.len().min(p.stakes.len());
+        let first = p.first_beside();
         for (i, a) in p.also.iter().enumerate() {
             let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) else { continue };
             self.also_built.insert(site, (a.build, a.size));
             // A lake beside a works is the town's to drink. One that fills the locks of a canal is not.
-            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some()) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
+            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some() && !p.is_dry(first + i)) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
         }
         if let Some(link) = p.link {
             self.way_opened(look, &p, link, first);
@@ -347,8 +350,10 @@ impl Building {
         self.laid(look, &p, tray);
         self.wall_built(look, &p, true, tray);
         self.well_sunk(p.id, true);
-        self.dam_built(p.id, p.site());
-        if let (Party::Council(town), ProjectWhat::Dam { build, reach, along_m, high_m, .. }, Some(site)) = (p.plan.for_whom, &p.plan.what, p.site()) && let Some(size) = crate::water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64) { self.town_lakes.push((site, town, (size * 1.0e6) as f32)); }
+        // A dam without water is no lake for the fields, nor for a town.
+        let holds = p.site().filter(|_| !p.is_dry(0));
+        self.dam_built(p.id, holds);
+        if let (Party::Council(town), ProjectWhat::Dam { build, reach, along_m, high_m, .. }, Some(site)) = (p.plan.for_whom, &p.plan.what, holds) && let Some(size) = crate::water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64) { self.town_lakes.push((site, town, (size * 1.0e6) as f32)); }
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -376,6 +381,10 @@ impl Building {
                 because: Some(p.plan.why.clone()),
                 weight: p.weight(look),
             });
+        }
+        if !p.floods.is_empty() {
+            let at = p.floods.first().map(|f| f.1.middle());
+            tray.tell(Happening { day: look.day, what: What::ProjectStopped, of: vec![Thing::Project(p.id), Thing::Town(p.town)], at, said: Said::new("building.told.no_lake").with(Arg::Town(p.town)), because: Some(Said::new("building.why.taken")), weight: p.weight(look) });
         }
         self.talked_of(look, &p, true);
         let account = Account::of(&p, ProjectState::Finished, look.day, None);
