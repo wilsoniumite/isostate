@@ -230,12 +230,15 @@ impl Building {
         let hope = self.hope(look, s.towns[0], brings, s.weeks);
         let why = Said::new("building.why.proposed").with(Arg::WayKind(s.line.kind));
         let toll = if payer == Payer::State { [Price::default(); 2] } else { s.toll };
+        let engines = if payer == Payer::State { Vec::new() } else { crate::engines::first(self, look, s.towns[0], s.line.kind, s.towns, s.line.length_m / 1000.0, s.then)? };
+        let trains = crate::engines::costs(look, s.towns[0], &engines);
         let leg = Leg {
             towns: s.towns,
             ends,
-            cost: s.cost + s.ground,
+            cost: s.cost + s.ground + trains,
             // By as many weeks of it as anybody has to have in hand.
-            first: (s.ground + s.cost * (look.given(&given::COVERED) / s.weeks.max(1.0)).min(1.0)).min(s.cost + s.ground),
+            first: (s.ground + s.cost * (look.given(&given::COVERED) / s.weeks.max(1.0)).min(1.0)).min(s.cost + s.ground) + trains,
+            engines,
             upkeep: s.upkeep,
             weeks: s.weeks,
             a_year: brings - s.upkeep,

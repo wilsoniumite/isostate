@@ -10,7 +10,7 @@ use facts::{Medium, Travels};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{Carted, Detours, Rate, Reaching, Route, RoutesFrom, When};
+use ways::{Carted, Detours, Rate, Rates, Reaching, Route, RoutesFrom, When};
 
 /// The same way in the other direction, as the same carriers would do it: what was uphill is downhill. The tolls are those of the leg.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -46,7 +46,7 @@ pub(crate) struct Leg {
     /// Pounds of it for putting a tonne on and taking it off.
     pub put_on: f32,
     pub home: Side,
-    /// Only for pipes. All others are on the board.
+    /// Only for pipes, and for the way round by the roads. All others are on the board.
     pub links: Vec<(LinkId, bool)>,
     /// What `tonne` is in each month of a usual year, where ice or low water make a difference to it:
     /// by the usual way while boats go there, and by one that is always open while they do not.
@@ -67,6 +67,8 @@ pub(crate) struct Way {
     pub by: TownId,
     /// It goes on a cart that would go home half empty.
     pub home: bool,
+    /// It goes round by the roads, for want of a train or a boat with room ([`Common::round`]).
+    pub round: bool,
     /// Which place on the cart it has: 0 for whoever waits his turn, and a dearer one before him ([`PLACES`]).
     pub place: u8,
     /// How many measures they would promise somebody today.
@@ -81,6 +83,7 @@ pub(crate) struct Way {
 pub(crate) struct Taken {
     by: TownId,
     home: bool,
+    round: bool,
     ice: Option<LinkId>,
     /// Hands' hours for a tonne where the room is one of hours. None where it is one of tonnes.
     hours: Option<f64>,
@@ -91,20 +94,27 @@ pub(crate) struct Taken {
 #[derive(Clone, Copy, Debug, Default)]
 struct Place { tonne: f64, weeks: f64, waits: f64, room: f64 }
 
-/// The three who could take it: the carriers of the town from which it goes, the carts of the other that go home, and those that come for it. For
-/// a load, and for cattle.
+/// Those who could take it: the carriers of the town from which it goes, the carts of the other that go home, and those that come for it; and the first and the
+/// last of them round by the roads. For a load, and for cattle.
 #[derive(Clone, Debug)]
-pub(crate) struct Asked { carts: [Option<Taken>; 3], droves: [Option<Taken>; 3], pipe: bool }
+pub(crate) struct Asked { carts: [Option<Taken>; WAYS], droves: [Option<Taken>; WAYS], pipe: bool }
+const WAYS: usize = 5;
 
 /// Places on the cart: whoever loses much by waiting gives more for his and goes before the others.
 pub(crate) const PLACES: usize = 5;
 /// What is given for each, as times of the fare that is asked, that of whoever waits his turn first.
-fn places(look: &Look) -> [f64; PLACES] { [1.0, look.given(&PLACE_SECOND), look.given(&PLACE_THIRD), look.given(&PLACE_FOURTH), look.given(&PLACE_FIRST)] }
+pub(crate) fn places(look: &Look) -> [f64; PLACES] { [1.0, look.given(&PLACE_SECOND), look.given(&PLACE_THIRD), look.given(&PLACE_FOURTH), look.given(&PLACE_FIRST)] }
 
 /// How a town's carriers stand to one kind of way: by place on the cart, the days that a load waits which is handed in today, and the hands'
 /// hours of loads that they would still take on; and how many times its cost they ask there.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
-pub(crate) struct Inn { pub wait_days: [f32; PLACES], pub room_h: [f32; PLACES], pub dear: f32 }
+pub(crate) struct Inn {
+    pub wait_days: [f32; PLACES],
+    pub room_h: [f32; PLACES],
+    pub dear: f32,
+    /// It is vehicles that are lacking there, and not hands: one more would bring more loads.
+    pub few: bool,
+}
 
 /// Carts that go home from a town half empty: what part of the fare they ask of a load for the way, how many tonnes more they would
 /// promise somebody today, and how long the next of them is off.
@@ -116,9 +126,50 @@ impl Common {
     /// The leg from one town to another, or, where only the other way is known, that one.
     pub fn leg(&self, from: TownId, to: TownId, pipe: bool) -> Option<&Leg> { self.one(from, to, pipe).or_else(|| self.one(to, from, pipe)) }
 
+    /// The way round by the roads from one town to another as the carriers of one of the two reckon it, and whether they reckon it backwards. None where the usual way is one.
+    fn by_road(&self, from: TownId, to: TownId, by: TownId) -> Option<(&Leg, bool)> {
+        let one = |a: TownId, b: TownId| self.round.get(a)?.iter().find(|l| l.to == b.0);
+        let (there, back) = (one(from, to).map(|l| (l, false)), one(to, from).map(|l| (l, true)));
+        if by == from { there.or(back) } else { back.or(there) }
+    }
+    /// The way that a load goes on which some carriers have agreed with its owner.
+    pub fn taken_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, round: bool) -> Option<(&Leg, bool)> {
+        if round { self.by_road(from, to, by) } else { self.as_reckoned(look, from, to, by, good) }
+    }
+    /// What carriers ask, for whoever looks for the ways out of a town from which nobody drives on some of them: there nothing goes, whatever it would cost. As long as the sea stood
+    /// in this list for a town without a ship its loads were to go by sea, had nobody to take them, and went round by the roads beside railways with empty trains. None where somebody drives
+    /// everywhere, and for as long as no yard has been looked over.
+    fn rates_of(&self, look: &Look, town: TownId) -> Option<Rates> {
+        let drives = self.drives.get(town)?;
+        let walks = |k: usize| look.facts.way_kinds.rows()[k].carriers.iter().any(|c| c.seats > 0.0 && c.vehicle.is_none());
+        let shut = |k: usize, d: &crate::drives::Driver| [d.loads.is_none(), d.people.is_none() && !walks(k)];
+        // Only what is on his way anyhow: nobody goes round a railway at the other end of the country.
+        let stops = self.stops.get(town)?;
+        if !drives.iter().zip(stops).enumerate().any(|(k, (d, s))| s.is_some() && shut(k, d) != [false; 2]) { return None; }
+        let mut rates = self.rates.clone();
+        for (k, (d, r)) in drives.iter().zip(rates.by_kind.rows_mut()).enumerate() {
+            let [loads, people] = shut(k, d);
+            if loads { r.tonne_km = NO_WAY; }
+            if people { r.person_km = NO_WAY; }
+        }
+        Some(rates)
+    }
+    /// Does somebody drive for the carriers of a town on every kind of way that a leg goes over?
+    fn is_driven(&self, by: TownId, on: &[(WayKindId, f32, f32)]) -> bool { self.drives.get(by).is_none_or(|d| on.iter().all(|on| d.get(on.0.index()).is_none_or(|d| d.loads.is_some()))) }
+
+    /// Does what somebody has bought for himself in another town go home by the usual way, or round by the roads? None where nobody drives and there is no road: then he has it with
+    /// him in the boat in which he came.
+    pub fn goes_home(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<bool> {
+        let (leg, turned) = self.as_reckoned(look, from, to, from, good)?;
+        if self.is_driven(from, if turned { &leg.home.on } else { &leg.on }) { return Some(false); }
+        self.by_road(from, to, from).map(|_| true)
+    }
+
     /// The leg a good would take: oil by pipe or in tank wagons, whichever is cheaper, all
     /// else by the ordinary ways.
-    pub fn goes(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<&Leg> { self.goes_by(look, good, |pipe| self.leg(from, to, pipe)) }
+    pub fn goes(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<&Leg> { self.goes_by(look, good, |pipe| self.leg(from, to, pipe).filter(|l| self.is_pumped(from, l))) }
+    /// A pipe without pumps is none, and oil goes in tank wagons.
+    fn is_pumped(&self, by: TownId, l: &Leg) -> bool { !l.pipe || self.is_driven(by, &l.on) }
     fn goes_by<'a>(&self, look: &Look, good: GoodId, leg: impl Fn(bool) -> Option<&'a Leg>) -> Option<&'a Leg> {
         match look.facts.goods[good].travels {
             Travels::Never | Travels::Wire | Travels::Signal => None,
@@ -132,8 +183,8 @@ impl Common {
     }
     /// The way from one town to another as the carriers of one of the two reckon it, and whether they reckon it backwards.
     pub fn as_reckoned(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId) -> Option<(&Leg, bool)> {
-        let there = || self.goes_by(look, good, |pipe| self.one(from, to, pipe)).map(|l| (l, false));
-        let back = || self.goes_by(look, good, |pipe| self.one(to, from, pipe)).map(|l| (l, true));
+        let there = || self.goes_by(look, good, |pipe| self.one(from, to, pipe).filter(|l| self.is_pumped(by, l))).map(|l| (l, false));
+        let back = || self.goes_by(look, good, |pipe| self.one(to, from, pipe).filter(|l| self.is_pumped(by, l))).map(|l| (l, true));
         if by == from { there().or_else(back) } else { back().or_else(there) }
     }
 
@@ -152,7 +203,7 @@ impl Common {
     /// full, or his own carters ask more or have no cart free for weeks, they come for it with an empty one. A letter has to go there first, and a cart to come.
     pub fn ways(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> impl Iterator<Item = Way> { self.by_worth(look, from, to, good, worth).into_iter().flatten() }
     /// The same as a short row, the empty places last: asked some ten thousand times a day, so it keeps nothing in memory.
-    fn by_worth(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> [Option<Way>; 3] {
+    fn by_worth(&self, look: &Look, from: TownId, to: TownId, good: GoodId, worth: f64) -> [Option<Way>; WAYS] {
         let g = &look.facts.goods[good];
         // What a measure loses in a week on the way or at the inn: whoever has silk there wants it gone sooner than whoever has bricks.
         let loses = worth.max(0.0) * (look.given(&cost::WAITING) / rate::WEEKS_IN_YEAR + 7.0 * g.spoils_a_day);
@@ -162,11 +213,12 @@ impl Common {
                 let (pays, load) = (self.pays_t[good] as f64, (self.load_t[good] as f64).max(1e-9));
                 let crumb = look.given(&HANDFUL_T) / load;
                 let by = if g.travels == Travels::OnFoot { &asked.droves } else { &asked.carts };
-                [0, 1, 2].map(|n| by[n].as_ref().map(|t| t.for_a_measure(pays, load, crumb, rush, loses)))
+                std::array::from_fn(|n| by[n].as_ref().map(|t| t.for_a_measure(pays, load, crumb, rush, loses)))
             }
             None => {
-                let theirs = |home: bool| if g.travels == Travels::Pipe { None } else { self.way_by(look, from, to, to, good, home, loses) };
-                [self.way_by(look, from, to, from, good, false, loses), theirs(true), theirs(false)]
+                let theirs = |home: bool| if g.travels == Travels::Pipe { None } else { self.way_by(look, from, to, to, good, home, false, loses) };
+                let round = |by: TownId| if matches!(g.travels, Travels::Pipe | Travels::OnFoot) { None } else { self.way_by(look, from, to, by, good, false, true, loses) };
+                [self.way_by(look, from, to, from, good, false, false, loses), theirs(true), theirs(false), round(from), round(to)]
             }
         };
         let clears = look.given(&CLEARS_DAYS);
@@ -180,19 +232,22 @@ impl Common {
 
     /// The same with the carriers of one of the two; `home` with their carts that go back there anyhow.
     #[allow(clippy::too_many_arguments)]
-    fn way_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, home: bool, loses: f64) -> Option<Way> {
-        let (leg, turned) = self.as_reckoned(look, from, to, by, good)?;
+    fn way_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, home: bool, round: bool, loses: f64) -> Option<Way> {
+        let (leg, turned) = self.taken_by(look, from, to, by, good, round)?;
         if by != from && leg.pipe { return None; }
         let load = (self.load_t[good] as f64).max(1e-9);
         let on_foot = look.facts.goods[good].travels == Travels::OnFoot;
-        Some(self.taken(look, (leg, turned), from, by, home, on_foot)?.for_a_measure(self.pays_t[good] as f64, load, look.given(&HANDFUL_T) / load, look.given(&RUSH), loses))
+        Some(self.taken(look, (leg, turned), from, by, home, round, on_foot)?.for_a_measure(self.pays_t[good] as f64, load, look.given(&HANDFUL_T) / load, look.given(&RUSH), loses))
     }
 
     /// What the carriers of one of the two ask for a tonne on a way that they reckon so, whatever it is; or, `on_foot`, their drovers.
-    fn taken(&self, look: &Look, (leg, turned): (&Leg, bool), from: TownId, by: TownId, home: bool, on_foot: bool) -> Option<Taken> {
+    #[allow(clippy::too_many_arguments)]
+    fn taken(&self, look: &Look, (leg, turned): (&Leg, bool), from: TownId, by: TownId, home: bool, round: bool, on_foot: bool) -> Option<Taken> {
         let (tonne, days, hours, on) = if turned { (leg.home.tonne, leg.home.days, leg.home.hours, &leg.home.on) } else { (leg.tonne - leg.toll, leg.days, leg.hours, &leg.on) };
         let (tonne, put_on) = (tonne.max(0.0) as f64, leg.put_on.min(tonne.max(0.0)) as f64);
         let hauler = self.hauler(by)?;
+        // Where nobody has an engine or a ship there is a way all the same, without room for a sack ([`Inn`]): whoever would send something there by the only way that there is says so, and somebody
+        // hears that a ship is wanted. As long as it was no way at all a land beyond the sea had no merchant, no ship, and nobody who missed one.
         let said = self.inns.get(by).map_or(&[][..], |inns| inns.as_slice());
         let inns = || on.iter().filter_map(|on| said.get(on.0.index()));
         // What is asked because carts are short is asked neither of a drover nor for a cart that goes home empty.
@@ -205,15 +260,17 @@ impl Common {
             let (wait, days) = (hauler.drove_days as f64, leg.km as f64 / look.given(&DROVE_KM_HOUR) / look.given(&DROVE_HOURS));
             let comes = if by == from { 0.0 } else { days };
             let place = Place { tonne: tonne / dear * (1.0 + look.given(&RUSH) * wait / 7.0) + toll, weeks: (days + wait + comes) / 7.0, waits: wait, room: f64::INFINITY };
-            return Some(Taken { by, home, ice: leg.ice, hours: None, places: one(place), count: 1 });
+            return Some(Taken { by, home, round, ice: leg.ice, hours: None, places: one(place), count: 1 });
         }
         // Whoever comes to the inn is not the only one that day.
         let share = look.given(&ONE_SENDER);
         if home {
+            // Nothing comes home on a way on which nobody drives.
+            if !self.is_driven(by, on) { return None; }
             let h = self.homeward.get(by)?.iter().find(|h| h.from == from.0)?;
             let asks = (tonne - put_on) / dear * h.part as f64 + put_on;
             let place = Place { tonne: asks + toll, weeks: (days + h.wait_days) as f64 / 7.0, waits: h.wait_days as f64, room: share * h.room_t as f64 };
-            return Some(Taken { by, home, ice: leg.ice, hours: None, places: one(place), count: 1 });
+            return Some(Taken { by, home, round, ice: leg.ice, hours: None, places: one(place), count: 1 });
         }
         let comes = if by == from { 0.0 } else { days as f64 };
         // Each place on the cart costs more than the one behind it, and leaves sooner. It waits where most is waiting on its way.
@@ -222,7 +279,7 @@ impl Common {
             let (wait, room_h) = inns().fold((0.0, f64::INFINITY), |m: (f64, f64), w| (m.0.max(w.wait_days[n] as f64), m.1.min(w.room_h[n] as f64)));
             Place { tonne: tonne * gives[n] + toll, weeks: (days as f64 + wait + comes) / 7.0, waits: wait, room: share * room_h }
         };
-        Some(Taken { by, home, ice: leg.ice, hours: Some(hours as f64), places: std::array::from_fn(at), count: PLACES })
+        Some(Taken { by, home, round, ice: leg.ice, hours: Some(hours as f64), places: std::array::from_fn(at), count: PLACES })
     }
 
     fn asked(&self, from: TownId, to: TownId) -> Option<&Asked> { self.asked.get(from.index())?.get(to.index())?.as_deref() }
@@ -236,12 +293,13 @@ impl Common {
             for to in self.legs.ids().filter(|to| *to != from) {
                 let (there, back) = (self.one(from, to, false).map(|l| (l, false)), self.one(to, from, false).map(|l| (l, true)));
                 if there.is_none() && back.is_none() { continue; }
-                let three = |on_foot: bool| {
-                    let with = |by: TownId, home: bool| self.taken(look, if by == from { there.or(back)? } else { back.or(there)? }, from, by, home, on_foot);
-                    [with(from, false), with(to, true), with(to, false)]
+                let all_who = |on_foot: bool| {
+                    let with = |by: TownId, home: bool| self.taken(look, if by == from { there.or(back)? } else { back.or(there)? }, from, by, home, false, on_foot);
+                    let round = |by: TownId| if on_foot { None } else { self.taken(look, self.by_road(from, to, by)?, from, by, false, true, false) };
+                    [with(from, false), with(to, true), with(to, false), round(from), round(to)]
                 };
                 let pipe = self.one(from, to, true).or_else(|| self.one(to, from, true)).is_some();
-                all[from.index()][to.index()] = Some(Box::new(Asked { carts: three(false), droves: three(true), pipe }));
+                all[from.index()][to.index()] = Some(Box::new(Asked { carts: all_who(false), droves: all_who(true), pipe }));
             }
         }
         self.asked = all;
@@ -261,7 +319,7 @@ impl Taken {
         let at = |n: usize| {
             let p = &self.places[n];
             let room = match self.hours { Some(hours) => p.room / (hours * load).max(1e-9), None => p.room / load };
-            Way { pounds: p.tonne * pays, weeks: p.weeks, waits: p.waits, by: self.by, home: self.home, place: n as u8, room, ice: self.ice }
+            Way { pounds: p.tonne * pays, weeks: p.weeks, waits: p.waits, by: self.by, home: self.home, round: self.round, place: n as u8, room, ice: self.ice }
         };
         if self.count == 1 { return at(0); }
         let mut best: Option<(f64, usize)> = None;
@@ -276,15 +334,41 @@ impl Taken {
 }
 
 /// Looks for the ways out of some towns, all of them at once. `travels` says for what.
-pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels, when: When) -> Vec<(TownId, RoutesFrom)> {
+///
+/// Beside them, where there are some ways on which nobody drives for a town, those that it would have if somebody did.
+pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels, when: When) -> Vec<(TownId, RoutesFrom, Option<RoutesFrom>)> {
     let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
     towns
         .par_iter()
         .map(|town| {
             let hour = cost::travel_hour(look, wage(look, common, *town, common.labourer));
-            (*town, look.ways.routes_from(nodes[town.index()], &nodes, &common.rates, travels, hour, when, look.facts))
+            let by = |rates: &Rates| look.ways.routes_from(nodes[town.index()], &nodes, rates, travels, hour, when, look.facts);
+            let Some(rates) = common.rates_of(look, *town).filter(|_| travels != Travels::Pipe) else { return (*town, by(&common.rates), None) };
+            let (mut goes, would) = (by(&rates), by(&common.rates));
+            // Where there is no other way it is told how one would go, and nobody does.
+            for (there, other) in [(&mut goes.loads, &would.loads), (&mut goes.people, &would.people)] {
+                for (r, other) in there.rows_mut().iter_mut().zip(other.rows()) { if r.is_none() { *r = other.clone(); } }
+            }
+            (*town, goes, Some(would))
         })
         .collect()
+}
+
+/// Where the loads and the people of a town would come on to each kind of way, if somebody drove there; and the legs of the ways by which loads would go for less than they do, if somebody here had an
+/// engine, a boat or a ship for it. By those he knows what he loses by having none ([`crate::carrier::Work::lost`]).
+pub(crate) fn hopes(look: &Look, common: &Common, from: TownId, usual: &RoutesFrom, would: Option<&RoutesFrom>) -> (Vec<Option<NodeId>>, Vec<Leg>) {
+    let mut stops = vec![None; look.facts.way_kinds.len()];
+    let mut note = |r: &Route| for l in r.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) { stops[l.kind.index()].get_or_insert(l.ends[0]); };
+    usual.loads.rows().iter().chain(usual.people.rows()).flatten().for_each(&mut note);
+    let Some(would) = would else { return (stops, Vec::new()) };
+    would.loads.rows().iter().chain(would.people.rows()).flatten().for_each(&mut note);
+    let fares = common.fares_of(from);
+    let hopes = would.loads.iter().filter(|(to, _)| *to != from && alive(look, *to)).filter_map(|(to, r)| {
+        let (r, usual) = (r.as_ref().filter(|r| r.tonne.is_finite())?, usual.loads.get(to)?.as_ref()?);
+        let l = leg(look, common, &fares, &[], to, r, false);
+        (r.tonne < usual.tonne && !common.is_driven(from, &l.on)).then_some(l)
+    }).collect();
+    (stops, hopes)
 }
 
 /// What a tonne costs from a town to every other by ways that are open all the year, for those to which
@@ -343,6 +427,27 @@ pub(crate) fn rests(look: &Look, legs: &[Leg], routes: &RoutesFrom) -> (Vec<f32>
     (km.into_iter().map(|[all, shut]| if all > 0.0 { (shut / all) as f32 } else { 0.0 }).collect(), if whole > 0.0 { (shut / whole) as f32 } else { 0.0 })
 }
 
+/// The legs by the roads, for loads that find no train and no boat.
+pub(crate) fn rounds(look: &Look, common: &Common, fares: &[Fare], from: TownId, by: &[(TownId, Route)]) -> Vec<Leg> {
+    let was = common.round.get(from).map_or(&[][..], |r| r.as_slice());
+    by.iter().filter(|(to, _)| alive(look, *to)).map(|(to, route)| Leg { links: route.links.clone(), ..leg(look, common, fares, was, *to, route, false) }).collect()
+}
+
+/// For towns whose usual ways to others take an engine or a ship that no neighbour lends: how one gets there by roads alone.
+pub(crate) fn roads_round(look: &Look, common: &Common, routes: &[(TownId, Arc<RoutesFrom>)]) -> Vec<(TownId, Vec<(TownId, Route)>)> {
+    let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
+    routes.par_iter().map(|(from, usual)| {
+        let shut: Vec<bool> = (0..look.facts.way_kinds.len()).map(|k| !cost::by_anybody(look, *from, WayKindId::new(k))).collect();
+        let asks = |r: &Route| r.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)).any(|l| shut[l.kind.index()]);
+        let to: Vec<TownId> = usual.loads.iter().filter(|(t, r)| t != from && alive(look, *t) && r.as_ref().is_some_and(asks)).map(|r| r.0).collect();
+        if to.is_empty() { return (*from, Vec::new()); }
+        let mut rates = common.rates.clone();
+        for (r, _) in rates.by_kind.rows_mut().iter_mut().zip(&shut).filter(|r| *r.1) { r.tonne_km = NO_WAY; }
+        let found = look.ways.loads_from(nodes[from.index()], &nodes, &rates, Travels::Sacks, When::Usual, look.facts);
+        (*from, to.into_iter().filter_map(|t| Some((t, found.get(t)?.as_ref().filter(|r| !asks(r) && r.tonne.is_finite())?.clone()))).collect())
+    }).collect()
+}
+
 /// The towns a merchant here keeps an eye on: the cheapest to get to, and of those further
 /// off the ones with most people for what it costs.
 ///
@@ -362,6 +467,7 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
     far.truncate(look.given(&FAR_TOWNS).max(0.0) as usize);
     let none = Vec::new();
     let always = common.always.get(from).unwrap_or(&none);
+    let was = common.legs.get(from).map_or(&[][..], |r| r.as_slice());
     there
         .into_iter()
         .chain(far)
@@ -370,7 +476,7 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
                 Some(other) => other.as_ref()?,
                 None => usual,
             };
-            let mut l = leg(look, common, fares, from, to, now, pipe);
+            let mut l = leg(look, common, fares, was, to, now, pipe);
             let sure = always.iter().find(|a| a.0 == to).map(|a| a.1 as f64);
             l.by_month = by_month(look, common, usual, sure);
             // In what the carriers of this town ask.
@@ -386,10 +492,11 @@ pub(crate) fn legs(look: &Look, common: &Common, fares: &[Fare], from: TownId, r
 /// The route was found by what carriers ask over the whole region, and knows how full, how
 /// worn and how shallow every way is and where a boat finds a quay. So its price stands, and
 /// is only turned into what the carriers of this town ask, who may pay other wages.
-fn leg(look: &Look, common: &Common, fares: &[Fare], from: TownId, to: TownId, route: &Route, pipe: bool) -> Leg {
+#[allow(clippy::too_many_arguments)]
+fn leg(look: &Look, common: &Common, fares: &[Fare], was: &[Leg], to: TownId, route: &Route, pipe: bool) -> Leg {
     let mut l = Leg { to: to.0, pipe, km: route.km, found: route.tonne, ..Leg::default() };
     // How hard it was when this very route was found, if it was not looked for again today.
-    let was_felt = common.legs.get(from).and_then(|o| o.iter().find(|l| l.to == to.0 && l.pipe == pipe && l.found == route.tonne)).map(|l| l.felt as f64).filter(|f| *f > 0.0);
+    let was_felt = was.iter().find(|l| l.to == to.0 && l.pipe == pipe && l.found == route.tonne).map(|l| l.felt as f64).filter(|f| *f > 0.0);
     let mut toll = 0.0;
     for link in route.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) { toll += link.toll[0].to_f64() * link.length_m / 1000.0; }
     // On new and empty ways: pounds by the region's rates, and by this town's, for the way there or the way home.

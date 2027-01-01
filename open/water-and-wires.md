@@ -8,7 +8,7 @@ Floods, walls, wells, dams, mains and wires (`building`, `state`, `works`).
 * **No company has been seen to build a power dam; where one would pay the town has a third to half of the coin** | `works/water.rs`, `valley`, `fall_for` | not there yet | `iso-run water --current`, 1950, three grounds | great_works
 * **No water works has a wheel in the river: its sum has `river_kw` at nought** | `state/chores.rs`, `run_without` | not there yet | read in the code | great_works
 * **Floods are remembered by a sum of their own and not by `judging`** | `building/walls.rs`, `Remembered` | small | read in the code | learned_losses
-* **A tram whose town has no current goes on running** | `trade/carrier.rs`, `trams` | small | read in the code | water_and_wires
+* **A tram or an electric train whose town has no current goes on running: what does not keep is asked for at the market, and nobody looks whether it came** | `trade/carrier.rs`, `used_up` | small | read in the code | water_and_wires
 * **Each stretch of river asks for its own wall, so two may close round one village** | `building/walls.rs`, `Place` | small | read in the code | water_and_wires
 * **Fields count as flooded by the mean slope of a tract; houses and picture go by the ground itself** | `fields/rivers.rs`, `drown_fields` | small | read in the code | water_and_wires
 * **What a flooded hectare was worth is what its farmer last hoped for, so a price that ran away raises walls** | `fields/rivers.rs`, `drown_fields` | small | read in the code | water_and_wires
