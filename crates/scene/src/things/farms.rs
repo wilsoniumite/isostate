@@ -304,7 +304,10 @@ pub(super) fn site(b: &mut Bench, here: &Here, id: SiteId, site: &Site) {
             let Some((o, turned)) = yard.take_either(size[0] * LARGE, size[1] * LARGE, near, 1.2) else { break };
             let [u, v] = o.middle();
             let faces = frame.angle - QUARTER + if turned { QUARTER } else { 0.0 };
-            Item::new(what.clone(), frame.spot(u, v), faces, of).turn(turn_of(own.nth(i as i64))).level(level).risen(rising.map_or(1.0, |r| r.done)).put(b);
+            let turn = turn_of(own.nth(i as i64));
+            // A boat that is drawn up has nobody at her oars.
+            let turn = if matches!(what, PieceWhat::Vehicle(_)) { 4 + turn % 4 } else { turn };
+            Item::new(what.clone(), frame.spot(u, v), faces, of).turn(turn).level(level).risen(rising.map_or(1.0, |r| r.done)).put(b);
             if i == 0 && rising.is_some_and(|r| r.scaffold) { super::scaffolds::heaps(b, frame.spot(u, v), faces, [size[0], size[1], 3.0], level, of); }
         }
     };

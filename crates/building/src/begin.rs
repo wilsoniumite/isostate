@@ -227,11 +227,14 @@ fn seek(look: &Look, town: TownId, plan: &Plan, key: Key, tries: i64) -> Option<
         .map(|p| p.edge.middle())
         .or_else(|| over.and_then(|o| look.land.beds.get(o)).map(|l| l.edge.middle()))
         .or_else(|| look.board.towns.get(town).map(|t| t.middle))?;
-    let within = radius_m(look, town) + 1200.0 * (1.0 + tries as f64);
-    let quay = Named::of(look.facts).is_harbour(build);
+    let named = Named::of(look.facts);
+    let quay = named.is_harbour(build);
+    // Fishers go out from the nearest water on which a boat goes, however far that is from the town.
+    let to_boats = if named.landing == Some(build) { Some(look.land.boats_from(near)?.1) } else { None };
+    let within = to_boats.unwrap_or(0.0).max(radius_m(look, town)) + 1200.0 * (1.0 + tries as f64);
     // A mill that was to stand on the bank of a river is turned by that one, and by no other.
     let river = || plan.plot.as_ref().filter(|_| over.is_none() && b.kind == BuildKind::Plant).and_then(|p| look.land.river_along(&p.edge));
-    let on_water = if quay { Some(Waterside::Any) } else { river().map(|r| Waterside::Rivers(vec![r])) };
+    let on_water = if quay || to_boats.is_some() { Some(Waterside::Any) } else { river().map(|r| Waterside::Rivers(vec![r])) };
     let mut found = plots_by(look, town, b, size, near, within, on_water, over, plan.for_whom, look.luck(key, "which plot").nth(tries));
     if quay {
         // It was reckoned for the boats of one water, and on another it is no use to them.

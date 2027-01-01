@@ -38,7 +38,7 @@ impl Stake {
 }
 
 impl Waterside {
-    fn has(&self, river: ReachId) -> bool { match self { Waterside::Any => true, Waterside::Rivers(these) => these.contains(&river) } }
+    fn has(&self, land: &Land, river: ReachId) -> bool { match self { Waterside::Any => ask::carries_boats(land, river), Waterside::Rivers(these) => these.contains(&river) } }
 }
 
 struct Search<'a> { land: &'a Land, want: &'a PlotWant, all: &'a Catalogue, near: Spot, m2: f64, soft_hours: f64 }
@@ -161,7 +161,7 @@ impl Search<'_> {
     /// Does a yard come down to the water? One that was staked along it does, whatever stood there.
     fn on_the_bank(&self, side: &Waterside, edge: &Ring) -> bool {
         let shore = |at: Spot| self.land.near.shore.nearest_within(at, BY_WATER_M, |s| Some(s.far(at))).is_some_and(|s| s.1 <= BY_WATER_M);
-        river_along(self.land, edge, |r| side.has(r)).is_some() || *side == Waterside::Any && round(edge).any(shore)
+        river_along(self.land, edge, |r| side.has(self.land, r)).is_some() || *side == Waterside::Any && round(edge).any(shore)
     }
 
     /// Here and there: spots on a widening turn, each a little off by luck. They lie as
@@ -232,7 +232,7 @@ impl Search<'_> {
         // Long side to the water.
         let along = maths::sqrt(self.m2 * 2.0);
         let across = self.m2 / along;
-        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(*r)) {
+        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(self.land, *r)) {
             let r = &self.land.reaches[id];
             let step = (within / 10.0).max(along);
             let mut at = chance.why("along the river").who(r.key).unit() * step;
