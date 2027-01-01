@@ -280,7 +280,6 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, own: f64, once: f64
     if bears <= 0.0 { return; }
     let (free, share) = lays_out(w, (need + once) * usual, look);
     let spend = Coin::from_f64(free * share);
-    w.shelves[s].bidding = true;
     // What the coin does not reach for he would have on trust, from whoever knows him: as much as there are hands for.
     let hands = if w.tab.line.a_month.is_some() { manned(w, look) } else { 0.0 };
     let trusted = Amount::from_f64((now + soon) * hands).is_some();
@@ -288,7 +287,10 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, own: f64, once: f64
     // Whoever has more in the purse than he likes to keep there gets nothing for it, and pays. Whoever has less keeps it for his hands.
     let how = if !trusted { market::NO_TRUST } else if w.spare(look) > w.keeps() { market::COIN_FIRST } else { market::TRUST_FIRST };
     let part = if trusted { hands } else { 1.0 };
-    let mut bid = |steps: [(Price, Amount); 4], spend: Coin, days: i32| if steps[0].1.is_some() || steps.iter().any(|s| s.1.is_some()) {
+    // Only what he could have paid for, or had on trust, he looks for in vain if he comes home without it.
+    let mut comes = false;
+    let mut bid = |steps: [(Price, Amount); 4], spend: Coin, days: i32| if steps.iter().any(|s| s.1.is_some()) {
+        comes |= spend.is_some() || trusted;
         tray.bid(w.town, w.shelves[s].ware, Bid { who: Party::Works(id), purse, store: Some(room), steps, spend, days, pledge: None });
     };
     // What the week needs it takes up to what a run bears.
@@ -302,6 +304,7 @@ fn buy(id: WorksId, w: &mut Workplace, s: usize, fresh: f64, own: f64, once: f64
     });
     let left = (w.spare(look) - w.keeps() - spend.to_f64()).max(0.0);
     bid(steps, Coin::from_f64(left * share), how | market::TO_KEEP);
+    w.shelves[s].bidding = comes;
 }
 
 /// The most that it gives for a measure of something: what a run bears, or a mending, or what a machine is worth to it.
