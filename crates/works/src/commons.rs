@@ -284,7 +284,7 @@ impl Works {
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {
                 Some((site, s)) => {
                     let has = s.edge.area_m2().max(1.0);
-                    if wants > has * 1.1 && let Some(edge) = mine::swollen(look, &s.edge, maths::sqrt((wants / has).min(1.5))) { tray.ground(who.0, who.1, GroundAct::Grow { site, edge }); }
+                    if wants > has * 1.1 && let Some(edge) = look.land.widened(&s.edge, wants.min(has * 1.5)) { tray.ground(who.0, who.1, GroundAct::Grow { site, edge }); }
                 }
                 None => {
                     let wide = maths::sqrt(wants / maths::PI);

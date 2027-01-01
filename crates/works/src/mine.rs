@@ -259,23 +259,7 @@ pub fn wider(id: WorksId, w: &Workplace, look: &Look, tray: &mut Tray) {
     let wants = (takes_m2(&lode, look) + ground(|b| b.floor_m2)).max(ground(|b| b.floor_m2 + b.yard_m2));
     if wants <= has * 1.05 || has <= 0.0 { return; }
     // Not all at once: a quarter more ground in a year is much for a pit.
-    let times = maths::sqrt((wants / has).min(1.25));
-    if let Some(edge) = swollen(look, &site_.edge, times) { tray.ground(Party::Works(id), 0, GroundAct::Grow { site, edge }); }
-}
-
-/// The same outline with as much more ground as if it were so many times as wide. It stops at the water, and what a bank keeps from it on one side it takes on the others. None where that gives it nothing.
-pub fn swollen(look: &Look, edge: &Ring, times: f64) -> Option<Ring> {
-    /// So often one sees what the bank has left of it.
-    const TRIES: usize = 4;
-    let (middle, has) = (edge.middle(), edge.area_m2().max(1.0));
-    let wants = has * times * times;
-    let mut out = edge.clone();
-    for _ in 0..TRIES {
-        let wider = maths::sqrt(wants / out.area_m2().max(1.0));
-        out = look.land.up_to_the_water(middle, &Ring(out.0.iter().map(|s| middle.toward(*s, wider)).collect()))?;
-        if out.area_m2() > wants * 0.99 { break; }
-    }
-    (out.area_m2() > has).then_some(out)
+    if let Some(edge) = look.land.widened(&site_.edge, wants.min(has * 1.25)) { tray.ground(Party::Works(id), 0, GroundAct::Grow { site, edge }); }
 }
 
 /// The spot of a bed that is nearest to a town.

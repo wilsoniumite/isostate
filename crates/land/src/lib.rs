@@ -644,8 +644,10 @@ impl Land {
     /// The river to whose bank a yard comes down, as one does that was sought there.
     pub fn river_along(&self, edge: &Ring) -> Option<ReachId> { plots::river_along(self, edge, |_| true) }
 
-    /// An outline that stops at the water, for whoever moves a fence outward from a spot within it. None if that spot lies in water itself.
+    /// An outline that stops at the water, for whoever puts a fence round a spot within it. None if that spot lies in water itself.
     pub fn up_to_the_water(&self, from: Spot, edge: &Ring) -> Option<Ring> { ask::up_to_the_water(self, from, edge) }
+    /// The same outline moved outward until it holds so many square metres, as far as the water lets it. None where it gains nothing by that.
+    pub fn widened(&self, edge: &Ring, m2: f64) -> Option<Ring> { ask::widened(self, edge, m2) }
 
     /// What it would take to make this outline ready, at the best level.
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {

@@ -258,32 +258,63 @@ pub(crate) fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
 /// An outline as far as one gets from a spot inside it with dry feet: each corner that lies beyond a bank comes back to it, and where a side runs
 /// through water it is led along the bank. None where the spot itself lies in water.
 pub(crate) fn up_to_the_water(land: &Land, from: Spot, edge: &Ring) -> Option<Ring> {
-    /// How close to the bank one goes, and how long a side may be that nobody looks along.
+    /// How close to the bank one goes, how long a side may be that nobody looks along, and how often one is halved. Where the bank hides the far end of a side from the near one it
+    /// does not become shorter by that, and one halved it for ever.
     const STEP_M: f64 = 1.0;
     const SIDE_M: f64 = 25.0;
+    const HALVED: usize = 8;
     let dry = |at: Spot| wet(land, at).is_none_or(|w| w == Wet::Dry);
     if !dry(from) { return None; }
     let around = edge.bounds();
-    if land.near.reaches.meeting(&around).is_empty() && land.near.shore.meeting(&around).is_empty() && land.near.ponds.meeting(&around).is_empty() { return Some(edge.clone()); }
+    let rivers = land.near.reaches.meeting(&around);
+    let still = !land.near.shore.meeting(&around).is_empty() || !land.near.ponds.meeting(&around).is_empty();
+    if rivers.is_empty() && !still { return Some(edge.clone()); }
+    // So far one goes without looking down: to a step before the nearest river. Where there is a lake or the sea every step is looked at.
+    let sure_m = |at: Spot| if still { STEP_M } else { rivers.iter().map(|r| from_bank(land, *r, at) - STEP_M).fold(f64::MAX, f64::min).max(STEP_M) };
     let back = |to: Spot| {
-        let steps = (from.far(to) / STEP_M).ceil() as i32;
-        (1..=steps).find(|k| !dry(from.toward(to, *k as f64 / steps as f64))).map(|k| from.toward(to, (k - 1) as f64 / steps as f64))
+        let long = from.far(to);
+        let (mut gone, mut last) = (0.0, from);
+        while gone < long {
+            gone = (gone + sure_m(last)).min(long);
+            let at = from.toward(to, gone / long);
+            if !dry(at) { return Some(last); }
+            last = at;
+        }
+        None
     };
-    fn along(a: Spot, b: Spot, back: &dyn Fn(Spot) -> Option<Spot>, out: &mut Vec<Spot>) {
-        if a.far(b) < SIDE_M { return; }
+    fn along(a: Spot, b: Spot, halved: usize, back: &dyn Fn(Spot) -> Option<Spot>, out: &mut Vec<Spot>) {
+        if a.far(b) < SIDE_M || halved == HALVED { return; }
         let middle = shapes::halfway(a, b);
         let m = back(middle);
-        along(a, m.unwrap_or(middle), back, out);
+        along(a, m.unwrap_or(middle), halved + 1, back, out);
         out.extend(m);
-        along(m.unwrap_or(middle), b, back, out);
+        along(m.unwrap_or(middle), b, halved + 1, back, out);
     }
     let corners: Vec<Spot> = edge.0.iter().map(|s| back(*s).unwrap_or(*s)).collect();
     let mut out = Vec::with_capacity(corners.len());
     for (i, a) in corners.iter().enumerate() {
         out.push(*a);
-        along(*a, corners[(i + 1) % corners.len()], &back, &mut out);
+        along(*a, corners[(i + 1) % corners.len()], 0, &back, &mut out);
     }
     Some(Ring(out))
+}
+
+/// The same outline moved outward from its middle until it holds so many square metres. It stops at the water, and what a bank keeps from it on one side it takes on the
+/// others. None where that gives it nothing.
+pub(crate) fn widened(land: &Land, edge: &Ring, m2: f64) -> Option<Ring> {
+    /// So often one sees what the bank has left of it.
+    const TRIES: usize = 4;
+    let middle = edge.middle();
+    let mut out = edge.clone();
+    for _ in 0..TRIES {
+        let wider = maths::sqrt(m2 / out.area_m2().max(1.0));
+        let next = up_to_the_water(land, middle, &Ring(out.0.iter().map(|s| middle.toward(*s, wider)).collect()))?;
+        // In a narrow bend one does not see all of it from the middle, and it can come out less than it was. Then the fence stays where it stands.
+        if next.area_m2() <= out.area_m2() { break; }
+        out = next;
+        if out.area_m2() > m2 * 0.99 { break; }
+    }
+    (out.area_m2() > edge.area_m2()).then_some(out)
 }
 
 /// Does a river run through this ground?
