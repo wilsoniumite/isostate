@@ -94,7 +94,7 @@ fn kept(st: &State) -> El<Act> {
 
 fn layers(st: &State) -> El<Act> {
     let g = &st.globe;
-    let names = LAYERS.iter().enumerate().map(|(n, l)| (st.w(l.1), Act::PlanetLayer(n), g.layer == l.0)).collect();
+    let mut names: Vec<(String, Act, bool)> = LAYERS.iter().enumerate().map(|(n, l)| (st.w(l.1), Act::PlanetLayer(n), g.layer == l.0)).collect();
     let mut second = vec![
         choices("planet.shape", vec![(st.w("planet.globe"), Act::PlanetFlat(false), !g.flat), (st.w("planet.flat"), Act::PlanetFlat(true), g.flat)]),
         small(st.say(&Said::new("planet.heights").with(Arg::Number(f64::from(g.heights), Unit::OfGood)))),
@@ -111,6 +111,8 @@ fn layers(st: &State) -> El<Act> {
         let n = ores.len();
         if n > 0 {
             let at = |k: usize| Act::PlanetLayer(LAYERS.len() + ores[k % n].index());
+            // The list has them too: otherwise it would stand there without a name while one of them is shown.
+            names.push((st.w("planet.layer.ores"), at(now.unwrap_or(0)), now.is_some()));
             let name = match now { Some(k) => st.names().key("ore", &facts.ores[ores[k]].name), None => st.w("planet.layer.ores") };
             second.push(mark(st.icons.find("back"), 14.0, at(now.map_or(n - 1, |k| k + n - 1)), tip("planet.layer.ore_back")));
             second.push(toggle(name, now.is_some(), at(now.unwrap_or(0)), Some(tip("planet.layer.ores"))));
