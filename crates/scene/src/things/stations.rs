@@ -24,12 +24,14 @@ use ways::NodeWhat;
 /// A station with less ground than this has no yard for goods beside it.
 const GOODS_M2: f64 = 6_500.0;
 
-/// What comes to a place in a day by one medium.
+/// What comes to a place in a day by one medium: all of it together, and the line, the spot and the load of the busiest.
 struct Comes { angle: f64, tonnes: f64, people: f64, at: Spot, load: Load, coal: f64 }
 
 fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
     let sight = here.sight;
     let mut best: Option<Comes> = None;
+    // What comes by the busiest line alone.
+    let mut most = 0.0;
     for id in sight.ways.links_in(&site.edge.bounds().grown(60.0), sight.day) {
         let l = &sight.ways.links[id];
         let Some(k) = sight.facts.way_kinds.get(l.kind) else { continue };
@@ -43,11 +45,12 @@ fn comes(here: &Here, site: &Site, medium: Medium) -> Option<Comes> {
         let coal = here.ix.carried(sight, id).map_or(0.0, |c| (0..2).map(|way| seen::steps(l.tonnes[way] as f64) * c[way][Load::Coal as usize] as f64).sum::<f64>());
         match &mut best {
             Some(b) => {
-                if tonnes + people > b.tonnes + b.people { (b.angle, b.at, b.load) = (angle, at, load); }
+                if tonnes + people > most { (b.angle, b.at, b.load) = (angle, at, load); }
                 (b.tonnes, b.people, b.coal) = (b.tonnes + tonnes, b.people + people, b.coal.max(coal));
             }
             None => best = Some(Comes { angle, tonnes, people, at, load, coal }),
         }
+        most = most.max(tonnes + people);
     }
     best
 }
