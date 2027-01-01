@@ -70,9 +70,12 @@ impl Wants<'_, '_> {
         if let Some(bank) = self.scope.courses.bank([x, y]) {
             // As fine as the river is wide beside it, and coarser the further off. The bank of a
             // wide one is as steep as that of a brook, so there it is no coarser.
-            let wide = self.scope.courses.list[bank.course].half;
+            let course = &self.scope.courses.list[bank.course];
+            let wide = course.half;
             let nearest = (bank.off.abs() - long / 2.0).max(0.0);
-            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * 0.7 { return true; }
+            // Beside one that is no more than a line on the land the ground is as it was, and has no bank to be bent over.
+            let coarser = if course.is_a_line() { 1.6 } else { 0.7 };
+            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * coarser { return true; }
         }
         for d in &self.dug {
             if !d.around.holds(m) && !d.around.meets(&Bounds::of(&[a, b])) { continue; }

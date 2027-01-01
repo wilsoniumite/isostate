@@ -36,12 +36,19 @@ pub(crate) struct Course {
     pub level: Vec<f64>,
     /// The level of the sea or the lake under which a spot of the line lies. A river may end in one, begin in one, and meet another in the middle of it.
     still: Vec<Option<f64>>,
+    /// Half of what lies between its banks. From afar it is drawn wider than that.
+    bed: f64,
     deep: f64,
     /// The level of the lake or sea it runs into, and whether that is a lake.
     pub into: Option<f64>,
     pub into_lake: bool,
     /// It lies out in that water from its first turn on, and none of it is a river's any more.
     pub out_there: bool,
+}
+
+impl Course {
+    /// It is drawn so much wider than it is that nothing is left of its own banks.
+    pub fn is_a_line(&self) -> bool { self.half >= 2.0 * self.bed }
 }
 
 /// What a spot is to the nearest river.
@@ -116,11 +123,22 @@ impl Courses {
         best
     }
 
+    /// How high the water of a river is drawn at a spot. Between its own banks it is level; what is drawn beyond them so that one sees it from afar lies on
+    /// the slope as the ground does. As long as all of it was level a brook on a mountainside was a notch as wide as it was drawn, and whoever looked down the
+    /// slope saw its upper wall and no water.
+    pub fn surface(&self, b: &Bank, natural: f64) -> f64 {
+        let c = &self.list[b.course];
+        let beyond = ((b.off.min(0.0) + c.half - c.bed) / c.bed.max(0.1)).clamp(0.0, 1.0);
+        let lies = maths::lerp(b.level, natural - FREEBOARD_M, beyond);
+        b.still.or(c.into).map_or(lies, |l| lies.max(l))
+    }
+
     /// The height of the ground once the rivers have been let into it.
     pub fn shape(&self, at: [f64; 2], natural: f64) -> f64 {
         const BANKS_M: f64 = 60.0;
         let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
         let c = &self.list[b.course];
+        let water = self.surface(&b, natural);
         // Out in the sea or a lake, and where it comes to one.
         let still = b.still.or(c.into);
         if b.off <= 0.0 {
@@ -128,14 +146,14 @@ impl Courses {
             // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
             // one would see the line of its bank go on across the sea.
             let inland = still.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
-            return natural.min(b.level - maths::lerp(BAR_M, 0.1, inland) - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
+            return natural.min(water - maths::lerp(BAR_M, 0.1, inland) - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
         }
         // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
         // through the old shore, and none of that is left before it.
         // But for the bar that would lie just under the water on either side, with surf on it.
         if let Some(l) = still.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
         let wide = 0.02 * b.off * b.off;
-        natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
+        natural.clamp(water + 0.2 - 0.12 * b.off - wide, water + 0.35 + 0.45 * b.off + wide)
     }
 }
 
@@ -167,7 +185,7 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), line, level, still, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
+    Course { reach: id, half: half_m(r, size), bed: r.bed_m() as f64 / 2.0, line, level, still, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
 }
 
 /// How high a spot of the land is, and the sea or the lake under which it lies.
