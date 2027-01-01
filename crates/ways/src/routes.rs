@@ -26,7 +26,7 @@ pub(crate) fn every(w: &Ways, from: NodeId, towns: &[NodeId], fares: &Fares) -> 
         towns
             .iter()
             .zip(&corners)
-            .map(|(node, corner)| if *node == from { Some(Route::default()) } else { swept.route((*corner)?, None, &joins) })
+            .map(|(node, corner)| if *node == from { Some(Route::default()) } else { swept.route((*corner)?, None, &joins).map(|r| r.0) })
             .collect(),
     )
 }

@@ -243,8 +243,8 @@ pub struct Road {
     /// the horse and the cart, which are hired.
     pub hours: f64,
     pub hire: f64,
-    /// The links used on the way out, and whether from first end to second.
-    pub links: Vec<(LinkId, bool)>,
+    /// The links used on the way out, whether from first end to second, and which part of each: a gate lies mostly somewhere along a road.
+    pub links: Vec<(LinkId, bool, f64)>,
 }
 
 /// What one run takes and costs whoever has the plant already.
