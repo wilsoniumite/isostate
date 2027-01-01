@@ -225,7 +225,7 @@ fn in_the_town(look: &Look, lay: &Lay, tf: &TownFarm, k: usize, here: Option<&Wa
     let [ricks, ripe] = tf.to_come(lay, k as u16);
     let theirs: f64 = lay.crops.iter().enumerate().filter_map(|(c, crop)| crop.gives.iter().find(|g| g.0 as usize == k).map(|g| ((tf.small.ricks[c] + tf.small.ripe[c]) * g.1) as f64)).sum();
     let seed = crate::seed::wanted(lay, tf, k as u16) as f64;
-    let lies = (line.stored.to_f64() + ricks + ripe + theirs - seed).max(0.0);
+    let lies = (line.stored.to_f64() + ricks + ripe + theirs + tf.small.bin_of(lay, k as u16)[0] as f64 - seed).max(0.0);
     // What is used here and what is carried away in a week. In the first week of a town's farms nobody has counted that yet, and they take it that there is
     // just enough: that is not the same as corn that nobody eats.
     let goes = tf.goes.get(k).map_or(-1.0, |x| *x as f64) * rate::WEEK_IN_YEARS;

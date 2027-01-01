@@ -308,7 +308,7 @@ impl Fields {
             let share = (ha / all[t].max(1.0)).min(1.0) * look.given(&BARNS_LOW);
             let spoils = |g: GoodId| matches!(look.facts.goods[g].family.as_str(), "food");
             let (tf, lay) = (&mut self.towns[t], &self.lay);
-            tf.small.bin *= 1.0 - share as f32;
+            for b in &mut tf.small.bin { b[0] *= 1.0 - share as f32; }
             for (c, crop) in lay.crops.iter().enumerate().filter(|(_, crop)| spoils(lay.goods[crop.gives[0].0 as usize])) {
                 for ricks in [&mut tf.ricks, &mut tf.small.ricks] {
                     let gone = ricks[c] * share as f32;

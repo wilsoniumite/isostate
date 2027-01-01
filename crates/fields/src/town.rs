@@ -765,9 +765,14 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     // What the horses and cows of the families lack that are worth it comes out of the same barn, or from the market through it, into their bins. They owe for it, as for
     // the days of the teams, and pay at the threshing.
     let had = eaten.clone();
-    let bought = tf.small.lacks * serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
+    serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
     let costs: f64 = eaten.0.iter().filter_map(|(g, n)| Some((n - had.of(*g)) as f64 * tf.worth(lay.good(*g)?))).sum();
-    (tf.small.bin, tf.small.owes) = (tf.small.bin + bought, tf.small.owes + costs as f32);
+    for (b, (k, _)) in tf.small.bin.iter_mut().zip(&lay.corn) {
+        let good = lay.goods[*k as usize];
+        let n = eaten.of(good) - had.of(good);
+        *b = [b[0] + n, b[1] - n];
+    }
+    tf.small.owes += costs as f32;
     tf.account.took(lay, Way::Fed, &before, &eaten);
     // What the barn gave today is what they have in them tomorrow.
     tf.fed = [hay, corn, corn];
