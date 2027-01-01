@@ -95,7 +95,7 @@ pub(crate) fn bends(line: &[(Day, f32)], by_ratio: bool, by: Step) -> Vec<Bend> 
             _ => continue,
         };
         // The corner is where the strokes meet best. What is called the lowest or the highest is the lowest or the highest: after "rises from November on" the line once fell for two months more.
-        let here = last + 1..w[2];
+        let here = last.max(w[0]) + 1..w[2];
         let at = match way {
             Way::Peak => here.max_by(|a, b| line[*a].1.total_cmp(&line[*b].1).then(b.cmp(a))),
             Way::Trough => here.min_by(|a, b| line[*a].1.total_cmp(&line[*b].1).then(a.cmp(b))),

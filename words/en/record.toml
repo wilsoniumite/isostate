@@ -537,7 +537,7 @@
 "measure.taxes" = "Taxes"
 "tip.measure.taxes" = "What the state takes in taxes in a year."
 "measure.state_spends" = "Spending of the state"
-"tip.measure.state_spends" = "What the state pays out in a year."
+"tip.measure.state_spends" = "What the state spends in a year. What it lends, saves or pays back is not in it, nor the silver that its mint turns into coin."
 "measure.state_hands" = "Clerks of the state"
 "tip.measure.state_hands" = "People at work for the state."
 
