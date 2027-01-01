@@ -261,7 +261,8 @@ impl Asked<'_> {
             let h = STOREY * f32::from(self.storeys.clamp(2, 4));
             let low = h + d * self.dress.roof.rebuilt().cover.lie().rise * 0.5 - 1.0e-4;
             let side = if mirrored { 1.0 } else { -1.0 };
-            let edge = self.w * 0.5 - 0.0085;
+            // All of it: its shaft reaches in so far from the wall, and its head a little further.
+            let edge = self.w * 0.5 - 0.0089;
             drop_where(&mut m.solid, |p| p.iter().all(|v| v[1] >= low && v[0] * side > edge));
         }
         Built { mirrored, ..Built::new(m, depth * 0.5 - 0.002) }
@@ -388,4 +389,23 @@ pub(crate) fn drop_where(b: &mut crate::old::MeshBuf, gone: impl Fn(&[[f32; 3]; 
         if !gone(&[b.pos[t[0] as usize], b.pos[t[1] as usize], b.pos[t[2] as usize]]) { left.extend_from_slice(t); }
     }
     b.idx = left;
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::Drawn;
+    use kit::{Detail, House, Ink, Kit, Piece, PieceWhat, State, Style};
+
+    /// The neighbour has the stack on the wall they share, all of it: once its head was left hanging over the roof.
+    #[test]
+    fn a_shared_stack_goes_whole() {
+        for (style, storeys, turn) in [(Style::Terrace, 2, 0), (Style::Terrace, 3, 1), (Style::BayTerrace, 2, 0)] {
+            let what = PieceWhat::House(House { style, decade: 185, wide: 60, deep: 70, storeys, wall: Ink::RedBrick, roof: Ink::Slate, joined: [true; 2], shop: false, state: State::InUse });
+            let mesh = Drawn.make(&Piece { what, turn }, Detail::Near);
+            let top = mesh.corners.iter().map(|c| mesh.points[*c as usize][1]).fold(0.0, f32::max);
+            // The pots stand on the head, and the head a little over the ridge.
+            let high: Vec<f32> = mesh.corners.iter().map(|c| mesh.points[*c as usize]).filter(|p| p[1] > top - 0.6).map(|p| p[0]).collect();
+            assert!(!high.is_empty() && (high.iter().all(|x| *x > 0.0) || high.iter().all(|x| *x < 0.0)), "{style:?} of {storeys} storeys");
+        }
+    }
 }
