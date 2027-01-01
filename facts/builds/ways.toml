@@ -190,7 +190,31 @@ sizes = [1, 100000]
 crew = { tending = 0.06 }
 knows = ["electric_tram"]
 mark = "unchecked"
-source = "From memory: a contact wire and one that carries it, and a pair of masts every fifty metres."
+source = "From memory: a contact wire and one that carries it, and a pair of masts every fifty metres. Over a tramway: a railway has `railway_wires_metre`."
+
+[[build]]
+key = "railway_wires_metre"
+kind = "way_piece"
+size_is = "one metre"
+parts = [
+  { key = "masts", goods = { cement = 0.01, sand_gravel = 0.05 }, asks = { pier_pole = 0.04 }, grows = "volume", years = 50 },
+  { key = "wires", goods = { copper_wire = 0.0019, steel = 0.0008, pottery = 0.0005 }, grows = "volume", years = 30 },
+  { key = "power line beside it", goods = { copper_wire = 0.0015, pottery = 0.0002 }, asks = { pier_pole = 0.012 }, grows = "volume", years = 45 },
+  { key = "machines of the substations", goods = { dynamo = 0.0017, transformer = 0.0004 }, grows = "volume", years = 30 },
+  { key = "houses of the substations", asks = { wall_mill = 0.02, roof_hall = 0.009 }, grows = "volume", years = 60 },
+]
+hours = { hauling = 1.5, tending = 3, judging = 0.4 }
+craft = "fitter"
+floor_m2 = 0
+yard_m2 = 0
+steepest = 0.2
+weighs_t_m2 = 2
+months = 0.02
+sizes = [1, 100000]
+crew = { tending = 0.25 }
+knows = ["electric_locomotive", "transformer"]
+mark = "unchecked"
+source = "All that current over a railway takes but its engines, by the Chicago, Milwaukee & St. Paul in the Rocky Mountains, 1914 to 1916 (R. Beeuwkes, Notes on the C. M. & St. P. Electrification, Railway Age, 18 June 1920, table I, read 1 January 2027): 438 miles of line; 14 substations of 59,500 kilowatts together, one to fifty kilometres, with two houses each for those who mind them; 364 miles of power line beside it. In dollars for a mile of line: 8,390 the wires and poles, 2,360 the power line, 6,050 the substations, 779 offices and the rest, 17,579 in all, nearly 11 for a metre. Two copper wires of 107 square millimetres (No. 0000) hang from one of steel (Electric Railway Journal, 16 October 1915, read the same day). Worked out from that: 84 watts to a metre, each turned by a motor into a dynamo, 100 kilowatts to a piece; some four who take turns at a substation. From memory: the masts, the houses, the three wires of the power line at 67 square millimetres, and the hours, which are what is left of the wires' bill when copper, poles and steel are paid. Later lines at 15,000 or 25,000 volts have fewer and simpler substations"
 
 # ---------------------------------------------------------------- water
 

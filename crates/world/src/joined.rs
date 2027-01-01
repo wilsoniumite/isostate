@@ -329,7 +329,7 @@ pub(crate) fn hold(j: &Joint, net: &Net, halls: &mut [Hall], sq: &Square, books:
             figures.flow(town, good, Flow::Used, gone.0);
         }
         let hall = &mut halls[town.index()];
-        hall.trades.push(TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: moved - gone, coin: paid, later: Coin::NONE, deal: None });
+        hall.trades.push(TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: moved - gone, coin: paid, later: Coin::NONE, deal: None, to_work_up: bid.is_to_work_up() });
         hall.paid(ask.who, ask.purse, bid.who, Why::Bought(ware), paid, sq.crowd, &mut coins);
     }
     for (owner, toll) in tolls {

@@ -114,11 +114,21 @@ pub(crate) struct Square<'a> {
     /// Who would have goods on trust from whom, stall by stall in the order of towns and wares.
     pub trusts: Vec<Trusts>,
     /// Whoever lets others wait in more than one town today, town by town: what those who come to him there could have on trust, and those in all his towns.
-    pub parts: Vec<((Party, TownId), [i64; 2])>,
+    pub parts: Parts<Party>,
+    /// The same of a buyer and a seller who meet in more than one: what the one could have of the other there, and in all those towns.
+    pub meet_again: Parts<(Party, Party)>,
     /// Stalls at which something is to be bought for another town out of what is left (`orders`).
     pub sent_for: &'a [(TownId, WareId)],
     /// Whoever wants to hear of every stall.
     pub hears: Option<&'a crate::ear::AtStalls>,
+}
+
+/// Of something that is shared out among several towns on one day: what falls to each of them, and all of it.
+type Parts<K> = Vec<((K, TownId), [i64; 2])>;
+
+/// The part of a town in so much. All of it for whoever is in no other.
+fn part_of<K: Ord + Copy>(parts: &Parts<K>, who: K, town: TownId, all: Coin) -> Coin {
+    parts.binary_search_by_key(&(who, town), |p| p.0).map_or(all, |n| { let [here, of] = parts[n].1; Coin((all.0 as i128 * here as i128 / of.max(1) as i128) as i64) })
 }
 
 /// Who would have goods on trust from whom at one stall, how much and for how long: by where the slip of the buyer lies, then that
@@ -328,7 +338,7 @@ impl Hall {
         self.parted.resize(self.asks.len(), Amount::NONE);
         for t in &meeting.trades {
             let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
-            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None };
+            let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None, to_work_up: matches!(kind, Ware::Good(_)) && bid.is_to_work_up() };
             match kind {
                 Ware::Good(good) => {
                     let (Some(from), Some(to)) = (ask.store, bid.store) else { continue };
@@ -429,9 +439,10 @@ impl Hall {
             trusts = &trusts[trusts.partition_point(|t| t.0 < *bid)..];
             for (_, ask, t) in trusts.iter().take_while(|t| t.0 == *bid) {
                 let Ok(at) = slips[0].binary_search(ask) else { continue };
-                // What he had there at another stall this morning is off it.
-                let had = between.binary_search_by_key(&(bids[n].who, asks[at].who), |b| b.0).map_or(Coin::NONE, |b| between[b].1);
-                let most = (t.most - had).at_least_none();
+                // What he had there at another stall this morning is off it, and what he may yet have in another town today: no town sees what is agreed in the next.
+                let two = (bids[n].who, asks[at].who);
+                let had = between.binary_search_by_key(&two, |b| b.0).map_or(Coin::NONE, |b| between[b].1);
+                let most = (part_of(&sq.meet_again, two, town, t.most) - had).at_least_none();
                 if !most.is_some() { continue; }
                 pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds), with: 0 });
                 days.push(t.days);
@@ -443,8 +454,7 @@ impl Hall {
             let all = sq.board.trust.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| sq.board.trust[n].1.lets);
             // No town sees what is agreed in another while the halls are open. So a house that stands in several of them lets stand out in each its part by
             // those who come to it there, and in all of them no more than it means to.
-            let all = sq.parts.binary_search_by_key(&(a.who, town), |p| p.0).map_or(all, |n| { let [here, of] = sq.parts[n].1; Coin((all.0 as i128 * here as i128 / of.max(1) as i128) as i64) });
-            (all - let_out.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| let_out[n].1)).at_least_none()
+            (part_of(&sq.parts, a.who, town, all) - let_out.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| let_out[n].1)).at_least_none()
         }));
     }
 
@@ -659,13 +669,12 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
         .collect()
 }
 
-/// Who of those who are to let others wait today does so in more than one town, and how much of it in each ([`Square::parts`]).
-fn in_several_towns(trusts: &[Trusts]) -> Vec<((Party, TownId), [i64; 2])> {
-    let mut all: Vec<(Party, TownId, i64)> = trusts.iter().flat_map(|t| t.sellers.iter().map(|(who, most)| (*who, t.town, *most))).collect();
+/// Who of these comes to more than one town today, and how much of his is in each ([`Square::parts`], [`Square::meet_again`]).
+fn in_several_towns<K: Ord + Copy>(mut all: Vec<(K, TownId, i64)>) -> Parts<K> {
     all.sort_unstable();
     let several = all.chunk_by(|a, b| a.0 == b.0).filter(|his| his[0].1 != his[his.len() - 1].1);
     several.flat_map(|his| {
-        let sum = |some: &[(Party, TownId, i64)]| some.iter().fold(0i64, |sum, x| sum.saturating_add(x.2));
+        let sum = |some: &[(K, TownId, i64)]| some.iter().fold(0i64, |sum, x| sum.saturating_add(x.2));
         let of = sum(his);
         his.chunk_by(|a, b| a.1 == b.1).map(move |here| ((here[0].0, here[0].1), [sum(here), of]))
     }).collect()
@@ -712,7 +721,16 @@ impl World {
             let look = look!(self);
             who_trusts_whom(&look, trays, &self.bench.stalls, &self.bench.asks, &self.bench.bids)
         };
-        let parts = in_several_towns(&trusts);
+        let parts = in_several_towns(trusts.iter().flat_map(|t| t.sellers.iter().map(|(who, most)| (*who, t.town, *most))).collect());
+        let meet_again = {
+            // Whoever buys in two towns of one house has found it in both.
+            let roams = |who: Party, town: TownId| parts.binary_search_by_key(&(who, town), |p| p.0).is_ok();
+            let of = |t: &Trusts| t.all.iter().filter_map(|(bid, ask, x)| {
+                let seller = trays[ask.0 as usize].asks[ask.1 as usize].2.who;
+                roams(seller, t.town).then(|| ((trays[bid.0 as usize].bids[bid.1 as usize].2.who, seller), t.town, x.most.0))
+            }).collect::<Vec<_>>();
+            if parts.is_empty() { Vec::new() } else { in_several_towns(trusts.par_iter().flat_map_iter(of).collect()) }
+        };
         let interest = cost::interest_most(&look!(self)).map(Price::from_f64);
         let mut halls = std::mem::take(&mut self.bench.halls);
         halls.resize_with(towns, Hall::default);
@@ -729,6 +747,7 @@ impl World {
             interest,
             trusts,
             parts,
+            meet_again,
             sent_for: &sent_for,
             hears: self.bench.at_stalls.as_ref(),
         };
@@ -779,9 +798,12 @@ mod tests {
     #[test]
     fn what_a_house_lets_stand_out_is_shared_out_among_its_towns() {
         let (house, works) = (Party::Merchant(MerchantId(1)), Party::Works(WorksId(1)));
-        let at = |town: u32, ware: u32, sellers: &[(Party, i64)]| Trusts { town: TownId(town), ware: WareId(ware), all: Vec::new(), sellers: sellers.to_vec() };
-        let trusts = [at(0, 1, &[(works, 5), (house, 10)]), at(0, 2, &[(works, 5), (house, 20)]), at(3, 1, &[(house, 70)])];
-        assert_eq!(in_several_towns(&trusts), [((house, TownId(0)), [30, 100]), ((house, TownId(3)), [70, 100])]);
+        let (here, there) = (TownId(0), TownId(3));
+        let parts = in_several_towns(vec![(works, here, 5), (house, here, 10), (works, here, 5), (house, here, 20), (house, there, 70)]);
+        assert_eq!(parts, [((house, here), [30, 100]), ((house, there), [70, 100])]);
+        // And what one may have of it in both together is no more than in one of them.
+        let may = |who: Party, town: TownId| part_of(&parts, who, town, Coin(50));
+        assert_eq!([may(house, here), may(house, there), may(works, here)], [Coin(15), Coin(35), Coin(50)]);
     }
 
     /// Two families share the last three rooms of a house, and five the last two.

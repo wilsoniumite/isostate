@@ -105,7 +105,7 @@ impl Building {
         let walk = |rough: bool| look.ways.find_line(look.land, look.facts, &LineAsk { rough, ..ask.clone() }, &seen).filter(is_worth_it);
         let Some(line) = walk(true).and_then(|_| walk(false)) else { return false };
         let why = Said::new("building.line.lane").with(Arg::Town(town)).with(Arg::Town(other)).with(Arg::Coin(Coin::from_f64(saves)));
-        self.pay_for_road(look, tray, town, line, 1, [here.middle, at], saves, None, Party::Nobody, [Price(0); 2], why)
+        self.pay_for_road(look, tray, town, line, 1, [here.middle, at], saves, None, why)
     }
 
     /// Loads that come over an open beach cost many hands. What a quay, a dock or a port

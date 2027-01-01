@@ -678,4 +678,20 @@ mod tests {
         assert_eq!(["native_gold.sluiced", "native_gold.shaft"].map(|n| wins(n, Origin::Vein)), [false, true]);
         assert!(wins("native_gold.sluiced", Origin::RiverGravel));
     }
+
+    /// Whatever the planet lays into the ground somebody can win in some way, however it was formed and however rich it is. What is written for gravel and what is written for rock say nothing of each other, and for tungsten ore there was only the one.
+    #[test]
+    fn every_bed_can_be_dug() {
+        let file = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len())).facts;
+        let (all, _) = spread(&file, &Here::default());
+        let mut nobody: Vec<String> = Vec::new();
+        for ore in file.ore.iter().filter(|o| in_ground(o)) {
+            for (f, grade) in ore.formed.iter().filter(|f| f.origin != Origin::SeaWater).flat_map(|f| f.grade.iter().map(move |g| (f, *g))) {
+                let [from_m, to_m] = f.depth_m;
+                let wins = |d: &Digging| d.ore == ore.key && [0.0, 0.25, 0.5, 0.75, 1.0].iter().any(|part| d.lies.holds(f.origin, maths::lerp(from_m, to_m, *part), grade));
+                if !all.iter().any(wins) { nobody.push(format!("{} of {:?} at {grade}", ore.key, f.origin)); }
+            }
+        }
+        assert!(nobody.is_empty(), "nobody can win {}", nobody.join("; "));
+    }
 }

@@ -4888,6 +4888,47 @@ mark = "worked_out"
 source = "87.9 t of rock at 1.75 in 100, the rich part that shows, broken with fire, wedge and hammer at 11.7 hours a tonne, then picked over, crushed and washed by hand in 17. What a tonne of hard rock takes stands at the head of metal.toml"
 
 [[recipe]]
+key = "wolframite.gravel"
+makes = { wolframite = 1.0 }
+hours = { hauling = 2620.0, tending = 1670.0 }
+moves = [{ tonnes = 4760, along_m = 15, up_m = 1.5 }]
+craft = "miner"
+at_home = true
+water_m3 = 28600
+dug = { grade = 0.0003 }
+mark = "worked_out"
+source = "4760 t of gravel at 300 grams in a tonne, shovelled and washed in a pan, a cradle or a wooden trough. It is as heavy as tin stone and stays behind in the trough with it, so it is reckoned by the tonne of gravel as that is"
+
+[[recipe]]
+key = "wolframite.sluiced"
+makes = { wolframite = 1.0 }
+hours = { hauling = 1190.0, tending = 476.0, judging = 23.8 }
+moves = [{ tonnes = 1430, along_m = 20, up_m = 2 }]
+craft = "miner"
+plant = "sluice"
+runs_a_year = 4.2
+wears = { sawn_timber = 1.90 }
+water_m3 = 47600
+dug = { grade = 0.0003 }
+mark = "worked_out"
+source = "4760 t of gravel at 300 grams in a tonne, led through long sluices by the water itself; reckoned at 25 t a man and shift"
+
+[[recipe]]
+key = "wolframite.dredged"
+makes = { wolframite = 1.0 }
+hours = { hauling = 44.4, tending = 133.0, judging = 8.89 }
+craft = "machine_hand"
+power_kwh = 5330
+plant = "sluice"
+runs_a_year = 450
+wears = { steel = 0.667 }
+water_m3 = 13300
+knows = ["steam_shovel", "induction_motor"]
+dug = { grade = 0.0003 }
+mark = "worked_out"
+source = "4440 t of gravel at 300 grams in a tonne, lifted by a floating chain of buckets and washed on board; one boat turns two million tonnes a year with some thirty hands"
+
+[[recipe]]
 key = "native_gold.gravel"
 makes = { native_gold = 1.0 }
 hours = { hauling = 1310000.0, tending = 833000.0 }

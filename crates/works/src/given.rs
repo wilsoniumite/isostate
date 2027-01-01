@@ -6,7 +6,7 @@
 
 pub use cost::{FIRST_WAGE, MINE_REACH, PUT_OFF, WAITING, WRONG_HAND, YEAR_HOURS};
 
-pub use cost::given::{BENDS, HORIZON, OTHERS_BEND};
+pub use cost::given::{BENDS, HORIZON, LENT, OTHERS_BEND};
 
 base::givens! { pub GIVENS:
     /// The part of the bill of a run by which anybody lets it go up for the sake of something small without which it cannot be done.
@@ -180,8 +180,6 @@ base::givens! { pub GIVENS:
 
     /// How full a founder reckons a plant will be when it runs well.
     USE = 0.85, "share", Unchecked, "usual use of capacity in good years, from memory";
-    /// The share of a plant that a founder counts on borrowing.
-    LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// Weeks of what a plant lays out that a founder sets aside for its first stock.
     FIRST_STOCK = 8.0, "weeks", Chosen, "a guess, from when a works kept eight weeks in its purse. By the sum in `works::stores` it keeps two or three, so on the first day of a country this is too much, and what is over goes up to the owners in the first month (open/first-day.md)";
     /// A machine or a part that nobody sells yet needs a maker first, and before that

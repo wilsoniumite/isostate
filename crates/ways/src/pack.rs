@@ -79,15 +79,22 @@ pub(crate) struct Walked { pub corner: u32, pub cost: u64, pub along: f32, pub u
 
 const UNSEEN: Walked = Walked { corner: NOWHERE, cost: u64::MAX, along: 0.0, up: 0.0, down: 0.0 };
 
+impl PieceWhat {
+    /// Waiting, wading and being wound up, as kilometres of road beside the length of the piece itself: what everybody reckons with who goes there.
+    pub fn waits_km(self) -> f64 {
+        match self {
+            PieceWhat::Ferry => FERRY_KM.value,
+            PieceWhat::Ford => FORD_KM.value,
+            PieceWhat::Rope => ROPE_KM.value,
+            _ => 0.0,
+        }
+    }
+}
+
 /// What a whole link takes, going from its first end to its second or back.
 pub(crate) fn weigh_link(l: &Link, forth: bool) -> Weight {
     let km = l.to_go_m() / 1000.0;
-    let waits: f64 = l.pieces.iter().map(|p| match p.what {
-        PieceWhat::Ferry => FERRY_KM.value,
-        PieceWhat::Ford => FORD_KM.value,
-        PieceWhat::Rope => ROPE_KM.value,
-        _ => 0.0,
-    }).sum();
+    let waits: f64 = l.pieces.iter().map(|p| p.what.waits_km()).sum();
     let (up, down) = if forth { (l.climb_m[0], l.climb_m[1]) } else { (l.climb_m[1], l.climb_m[0]) };
     let always = if l.goes_always() { l.felt } else { SHUT };
     Weight {

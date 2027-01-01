@@ -104,6 +104,14 @@ impl Slot {
         let since = (today - self.sow as i32 + sow_days * 2 / 3).rem_euclid(DAYS);
         if since < sow_days { 0 } else { DAYS - since }
     }
+    /// Days that are left to open the ground for its next sowing, little by little in the `ahead` days before it. None while it is too soon for that; nor as long as it may still be
+    /// sown, for then the ground is opened as the seed asks for it, or all of it has been sown already.
+    pub fn opening(&self, today: i32, sow_days: i32, ahead: i32) -> Option<i32> {
+        if self.stage == Stage::Sowing { return None; }
+        Some(self.opens_in(today, sow_days)).filter(|waits| (1..=ahead).contains(waits))
+    }
+    /// Hectares on which it is to be sown next: what stands now was sown by the plan of last year.
+    pub fn meant(&self, farm: &Farm, g: &Ground) -> f32 { if self.stage == Stage::Bare { self.ha } else { farm.plan.iter().find(|p| p.0 == self.crop).map_or(0.0, |p| p.1) * g[PLOUGH] } }
     /// The part of its hoeing and watering that is done: on a mean of its days so far, of the last crop as long as the new one is not sown, and all of it where there was
     /// none before.
     pub fn minded(&self) -> f32 { if self.days == 0 { 1.0 } else { (self.care / self.days as f32).clamp(0.0, 1.0) } }
@@ -311,6 +319,14 @@ mod tests {
     fn rye_behind_rye() {
         let rye = Slot { crop: 0, sow: 257, reap: 226, ..Slot::default() };
         assert_eq!([230, 231, 251, 270, 271].map(|day| rye.opens_in(day, 40)), [1, 0, 0, 0, 325]);
+    }
+
+    /// Ground for the next rye is opened from May on, while the last still stands. What was sown sooner than it had to be is not ploughed for again in the same autumn.
+    #[test]
+    fn opened_once() {
+        let rye = |stage| Slot { crop: 0, sow: 257, reap: 226, stage, ..Slot::default() };
+        for stage in [Stage::Growing, Stage::Ripe, Stage::Bare] { assert_eq!([110, 111, 230, 231, 264, 271].map(|day| rye(stage).opening(day, 40, 120)), [None, Some(120), Some(1), None, None, None]); }
+        assert_eq!(rye(Stage::Sowing).opening(229, 40, 120), None);
     }
 
     /// What nobody could hoe yet is not badly hoed.

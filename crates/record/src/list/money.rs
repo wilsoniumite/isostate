@@ -135,9 +135,10 @@ fn trusted(s: &Sight, put: Put, of: impl Fn(&board::TrustLine) -> f64) {
     towns(s, put, |t, _| Some(sums[t.index()]).filter(|v| *v > 0.0));
 }
 
+/// Of what was begun and is not ready. A plan that waits for its coin is not going up, and many wait until they are given up.
 fn rising(s: &Sight, put: Put, of: impl Fn(&board::ProjectLine) -> f64) {
     let mut sums = vec![0.0; s.board.towns.len()];
-    for p in s.board.projects.rows().iter().filter(|p| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
+    for p in s.board.projects.rows().iter().filter(|p| matches!(p.state, ProjectState::Rising | ProjectState::Stopped)) {
         if let Some(sum) = sums.get_mut(p.town.index()) { *sum += of(p); }
     }
     towns(s, put, |t, _| Some(sums[t.index()]).filter(|v| *v > 0.0));

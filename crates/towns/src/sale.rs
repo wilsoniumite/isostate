@@ -9,17 +9,16 @@
 //! A landlord sells for what the house will bring him as long as it stands, at his own patience; and since
 //! an empty one brings little it goes for little. Whether that is less than what a family would give to be
 //! rid of its rent is for `people` to say. They buy the house they live in, if it is for sale, or one that
-//! stands empty, and `towns` writes the row anew.
+//! stands empty, and have the row written anew on the same day.
 
 use crate::Towns;
 use crate::given::*;
 use crate::homes;
-use crate::memory::*;
 use crate::today::{self, Today};
 use crate::wear;
 use base::*;
-use board::{GroupLine, HouseLine, LivesOn, Look, Night, TownsPages, Tray};
-use land::{GroundAct, Houses, Row};
+use board::{GroupLine, HouseLine, LivesOn, Look, Night, TownsPages};
+use land::Houses;
 use rayon::prelude::*;
 use std::collections::BTreeMap;
 
@@ -56,14 +55,6 @@ impl Dwellers {
         who[at].1 = (who[at].1 - own as f64).max(0.0);
         Some(Houses { owner: Party::Group(who[at].0), own, ..*f })
     }
-}
-
-/// A family has bought: the houses are its own from tonight, and it lives in them.
-pub(crate) fn changes_hands(look: &Look, by: GroupId, street: StreetId, row: Row, count: u32, tray: &mut Tray) {
-    let to = Party::Group(by);
-    let had = look.land.streets.get(street).and_then(|s| s.houses.iter().find(|h| h.row() == Row { owner: to, ..row })).map_or(0, |h| h.own);
-    tray.ground(to, NO_ANSWER, GroundAct::HandHouses { street, row, count, to });
-    tray.ground(to, NO_ANSWER, GroundAct::LivesIn { street, row: Row { owner: to, ..row }, own: had + count });
 }
 
 /// Rooms and houses in the streets of its town in which each group lives as its own landlord.

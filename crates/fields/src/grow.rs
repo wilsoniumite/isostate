@@ -385,6 +385,8 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
     if spade > 0.0 { sum.work(OTHER, spade / DAYS as f32, 1.0, both.own, r.more); }
     if lifts > 0.0 { sum.work(WATERING, lifts / DAYS as f32, 1.0, both.own, r.more); }
     let (mut corn, mut cleans) = (0.0f32, 0.0f32);
+    // What has been opened ahead for one crop does not lie free for another.
+    let opened: f32 = slots[..FIELDS_KEPT].iter().filter(|s| s.stage != Stage::Sowing).flat_map(|s| s.opened).sum();
     for n in 0..SLOTS {
         let s = &mut slots[n];
         if s.is_free() { continue; }
@@ -398,6 +400,16 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
             // By what is meant for the year, and less where it was not sown.
             let ha = if matches!(s.stage, Stage::Growing | Stage::Ripe) { s.stands } else { s.ha };
             if crop.rests { cleans += ha; } else { corn += ha; }
+            // The ground for the next sowing is opened in the months before it, a little each day, where nothing stands on it and it is not frozen. Winter corn is opened for
+            // while the last of it still stands on other ground: as long as that had to be in first, all of it was ploughed in the weeks of sowing.
+            if let Some(waits) = s.opening(today, r.sow_days, r.ahead).filter(|_| now.c > 0.0 && crop.hours[PLOUGHING] > 0.0) {
+                let ha = s.meant(farm, g).min(g[PLOUGH] - used - (opened - s.opened[0] - s.opened[1])).max(0.0);
+                for (n, (part, more)) in [(1.0 - both.own, 1.0), (both.own, r.more)].into_iter().enumerate() {
+                    let pace = (ha * part - s.opened[n]).max(0.0) / waits as f32;
+                    sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * pace * more, p.level);
+                    s.opened[n] += pace * [&tf.got, &tf.small.got][n][PLOUGHING];
+                }
+            }
         }
         match s.stage {
             Stage::Bare => {
@@ -405,16 +417,6 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 if waits > 0 {
                     // It wants seed if it comes to be sown before there is new corn.
                     if (s.sow as i32 - today).rem_euclid(DAYS) < (s.reap as i32 - today).rem_euclid(DAYS) { sum.part(own, s.ha.max(0.0) * crop.seed.1, |x| &mut x.sows[c]); }
-                    // Until then the ground is opened for it, a little each day, where nothing stands on
-                    // it and it is not frozen.
-                    if waits <= r.ahead && now.c > 0.0 && crop.hours[PLOUGHING] > 0.0 {
-                        let ha = s.ha.min(g[PLOUGH] - used).max(0.0);
-                        for (n, (part, more)) in [(1.0 - own, 1.0), (own, r.more)].into_iter().enumerate() {
-                            let pace = (ha * part - s.opened[n]).max(0.0) / waits as f32;
-                            sum.sides[n].work(PLOUGHING, crop.hours[PLOUGHING] * pace * more, p.level);
-                            s.opened[n] += pace * [&tf.got, &tf.small.got][n][PLOUGHING];
-                        }
-                    }
                     continue;
                 }
                 let ha = s.ha.min(g[PLOUGH] - used);

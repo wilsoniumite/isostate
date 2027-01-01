@@ -54,6 +54,7 @@
 
 use crate::given;
 use crate::memory::{Bank, at};
+use crate::papers::Goes;
 use crate::worth::{self, line};
 use base::*;
 use board::{Look, Tray};
@@ -144,7 +145,7 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     // Of a building that rises only the coin counts that was paid out, as in the promise to it.
     let owed = if matches!(against, Pledge::Project(_)) { others.1 } else { others.0 }.to_f64();
     // And what others owe on the same taxes, as when they are read the second time: else a bank lends today what it has back tomorrow, every week.
-    let owed = owed + if against == Pledge::Taxes { crate::papers::on_taxes(look, who).to_f64() } else { 0.0 };
+    let owed = owed + if against == Pledge::Taxes { crate::papers::on_taxes(look, who, None).to_f64() } else { 0.0 };
     let waits = look.books.owes(who).into_iter().any(|d| {
         let deal = look.books.deal(d);
         matches!(deal.terms, Terms::Loan { .. }) && deal.missed > 0
@@ -301,7 +302,7 @@ impl Bank {
     pub fn most_asked(&self, look: &Look) -> f64 { cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, self.town))) }
 
     /// Offers what is free on the days on which loans meet in this town.
-    pub fn offer(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub(crate) fn offer(&mut self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         // A house that people talk about keeps its coin for those who will come.
         if cost::fear_for(look, me) > 0.0 {
@@ -315,9 +316,9 @@ impl Bank {
                 continue;
             }
             // As it is tonight, and not at the last count: nobody can lend what went
-            // out yesterday. What its owners have earned is theirs, and is not lent to anybody.
+            // out yesterday, or goes to builders this morning. What its owners have earned is theirs, and is not lent to anybody.
             let c = self.counted;
-            let mut free = (look.books.can_pay(purse) - c.claims - c.soon - self.owners_wait).at_least_none();
+            let mut free = (look.books.can_pay(purse) - goes.out - c.claims - c.soon - self.owners_wait).at_least_none();
             if kind == LoanKind::Venture {
                 // Merchants come before new plans: what they will want until next week stays.
                 let safe = line(look, self.town, look.facts.ware(Ware::Loan(LoanKind::Safe)));

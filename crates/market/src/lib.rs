@@ -237,6 +237,8 @@ pub const TO_SOW: i32 = 16;
 /// He needs it now, and once he has it he will not come again: the zinc for one roof. He asks for the same zinc at every market until he has it, and whoever counted him each time would build a works
 /// for a customer who comes once. In a country of 1836 five sixths of all that founders laid out went into works for such orders, of a dozen times what the town used.
 pub const ONCE: i32 = 32;
+/// Somebody who keeps house as well buys it for the work that he does at home: he weaves it or bakes it and sells what comes of it. His family buys the same flour for its own bread at the same stall.
+pub const TO_WORK_UP: i32 = 64;
 
 impl Bid {
     /// Of goods alone, and so are the next: for all else `days` are days.
@@ -248,8 +250,9 @@ impl Bid {
     pub fn comes_for(&self) -> For {
         if self.is_to_sell() { For::Sale } else if self.days & TO_SOW != 0 { For::Seed } else if self.is_to_keep() { For::HisStore } else if self.days & ONCE != 0 { For::OneOrder } else { For::TheWeek }
     }
+    pub fn is_to_work_up(&self) -> bool { self.days & TO_WORK_UP != 0 }
     /// Which of the three it is.
-    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW | ONCE) }
+    pub fn pays(&self) -> i32 { self.days & !(TO_KEEP | TO_SELL | TO_SOW | ONCE | TO_WORK_UP) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

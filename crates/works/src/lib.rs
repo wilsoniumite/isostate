@@ -450,7 +450,7 @@ impl Works {
                 let counts_on = w.origin.is_some_and(|o| o.daring.counts_on.is_some_and(|g| run.takes.iter().any(|t| t.0 == g)));
                 let saves = |(g, much): &(GoodId, f64)| Some((cost::to_have(look, w.town, *g)? - look.board.costs[(w.town, *g)].earnest?.to_f64()).max(0.0) * much);
                 let cheaper: f64 = run.takes.iter().filter(|t| counts_on || its_own(t.0)).filter_map(saves).sum::<f64>() / r.makes[0].1;
-                let earns = (price - run.each + cheaper - cart) * a_year * r.makes[0].1;
+                let earns = (price * sums::keeps_of_a_pound(look, w.lode.as_ref(), w.at) - run.each + cheaper - cart) * a_year * r.makes[0].1;
                 let still = line.bill.to_f64() * (1.0 - line.share_done as f64).max(0.0);
                 let worth = earns * maths::annuity(w.mind.patience.max(0.01), look.given(&given::HORIZON));
                 let (word, how) = if worth < still && !stands {

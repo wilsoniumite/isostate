@@ -26,7 +26,7 @@ base::givens! { pub GIVENS:
     LORRIES = 120.0, "a day", Chosen, "they go ten times as fast as a cart, so fewer are met on a kilometre";
     /// Cars.
     CARS = 500.0, "a day", Chosen, "a main road of 10,000 a day has one every 50 m";
-    /// Trains. More are drawn than one would meet, or a line of ten trains a day would seem closed.
+    /// Trains and trams. More are drawn than one would meet, or a line of ten trains a day would seem closed.
     TRAINS = 60.0, "a day", Chosen, "ten trains a day on 25 km give four";
     /// Barges and river boats.
     BARGES = 25.0, "a day", Chosen, "by eye";

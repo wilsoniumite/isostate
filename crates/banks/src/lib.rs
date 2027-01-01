@@ -143,21 +143,22 @@ impl Bank {
         }
         match self.door {
             Door::Open => {
+                let mut goes = papers::Goes::default();
                 if counts {
                     self.mind_the_counter(look, me, tray);
                     self.may_fail(look, me, tray);
                     if self.door == Door::Shut { return; }
                     self.write_notes(look, me, tray);
-                    self.keep_promises(look, me, waiting, tray);
-                    self.call_home(look, me, tray);
-                    self.send_agents(look, me, large, tray);
+                    goes = self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, &goes, tray);
+                    self.send_agents(look, me, large, &goes, tray);
                 }
                 if month {
                     self.call_in(look, me, tray);
-                    self.close_month(look, me, tray);
+                    self.close_month(look, me, &goes, tray);
                 }
-                self.offer(look, me, tray);
-                self.offer_away(look, me, tray);
+                self.offer(look, me, &goes, tray);
+                self.offer_away(look, me, &goes, tray);
                 self.hire(look, me, tray);
                 self.buy_work(look, me, tray);
             }
@@ -170,8 +171,8 @@ impl Bank {
             }
             Door::Shut => {
                 if counts {
-                    self.keep_promises(look, me, waiting, tray);
-                    self.call_home(look, me, tray);
+                    let goes = self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, &goes, tray);
                 }
                 if month {
                     self.call_in(look, me, tray);

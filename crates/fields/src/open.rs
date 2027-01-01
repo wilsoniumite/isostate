@@ -373,7 +373,6 @@ impl Country {
     pub fn year(&mut self, look: &Look, wanted: &[f64], all: bool) -> Vec<LandYear> {
         let every = if all { 1 } else { self.every() };
         let rules = SoilRules::of(look.givens);
-        let live = look.given(&YOUNG_LIVE) as f32;
         let again = look.given(&SAME_AGAIN);
         let farmhand = self.f.lay.ids.farmhand;
         let kill = look.given(&KILL_HOURS);
@@ -451,20 +450,9 @@ impl Country {
                 jobs[tools::BEASTS] += (herd.hours * heads) as f64;
                 // On grass alone it gives less, and so it is kept where its corn costs more than that ([`crate::feed`]).
                 let fed = if herd.shed { 1.0 } else { tf.feeds[*h as usize] };
-                let gave = heads * maths::lerp(crate::feed::GIVES_THIN, 1.0, (herd.grass + fed * (1.0 - herd.grass)) as f64) as f32;
-                for (k, n) in &herd.gives { gives[*k as usize] += (n * gave) as f64; }
-                let grown = (heads * herd.young * live) as f64;
-                for (k, n) in &herd.calf { gives[*k as usize] += (heads * (herd.born - herd.young) * live * n) as f64; }
-                // What is bred to draw or to be ridden goes to whoever wants it, but for those that take the place of the old mares, whom nobody puts before a cart any more. The
-                // others are killed in the yard when they are grown.
-                if draws[herd.good as usize] {
-                    let old = (heads / herd.life) as f64;
-                    gives[herd.good as usize] += (grown - old).max(0.0);
-                    for (k, n) in &herd.killed { gives[*k as usize] += old.min(grown) * *n as f64; }
-                } else if herd.killed.is_empty() { gives[herd.good as usize] += grown; } else {
-                    for (k, n) in &herd.killed { gives[*k as usize] += grown * *n as f64; }
-                    jobs[tools::OTHER] += grown * herd.weight as f64 * kill;
-                }
+                let thin = maths::lerp(crate::feed::GIVES_THIN, 1.0, (herd.grass + fed * (1.0 - herd.grass)) as f64);
+                for (k, n) in one_gives(look, lay, tf, *h as usize, draws[herd.good as usize], thin) { gives[k] += *heads as f64 * n; }
+                if !draws[herd.good as usize] && !herd.killed.is_empty() { jobs[tools::OTHER] += *heads as f64 * young(look, tf, herd, *h as usize)[0] * herd.weight as f64 * kill; }
                 *if herd.shed { &mut at_the_door } else { &mut corn } += (heads * herd.eats * (1.0 - herd.grass) * fed) as f64;
                 hay += (heads * herd.eats * herd.grass * lay.place[i].winter) as f64 * outside;
             }
@@ -662,17 +650,26 @@ fn lacks_food(f: &Fields, look: &Look, rules: &SoilRules, minds: &[choose::Verdi
     asked / (minds.iter().map(bears).sum::<f64>() * each).max(1e-9)
 }
 
-/// What a grown beast of a kind gives in a usual year: good and measures.
-fn one_gives(look: &Look, lay: &Lay, herd: &HerdLay) -> Vec<(usize, f64)> {
-    let live = look.given(&YOUNG_LIVE);
-    let grown = herd.young as f64 * live;
-    // And those that are not brought up are veal.
-    let small = (herd.born - herd.young) as f64 * live;
-    let alive = herd.gives.iter().map(|g| (g.0 as usize, g.1 as f64)).chain(herd.calf.iter().map(|g| (g.0 as usize, small * g.1 as f64)));
-    // Of those that draw some take the place of the old ones, as in [`Country::year`].
-    if draws(look.facts, lay.goods[herd.good as usize]) { return alive.chain([(herd.good as usize, (grown - 1.0 / herd.life as f64).max(0.0))]).collect(); }
-    if herd.killed.is_empty() { return alive.chain([(herd.good as usize, grown)]).collect(); }
-    alive.chain(herd.killed.iter().map(|g| (g.0 as usize, grown * g.1 as f64))).collect()
+/// The young of a grown beast of a kind in a usual year that are brought up and those that are not, in beasts of 1750: as many more as they are better bred ([`TownFarm::meat`]).
+fn young(look: &Look, tf: &TownFarm, herd: &HerdLay, h: usize) -> [f64; 2] { [herd.young, herd.born - herd.young].map(|n| n as f64 * look.given(&YOUNG_LIVE) * tf.meat[h] as f64) }
+
+/// What a grown beast of a kind gives in a usual year, as they are bred in a town: good and measures. `pulls`: it is kept to draw or to be ridden ([`draws`]). Of its milk and
+/// wool it gives so large a part as it is `fed` for.
+fn one_gives(look: &Look, lay: &Lay, tf: &TownFarm, h: usize, pulls: bool, fed: f64) -> Vec<(usize, f64)> {
+    let herd = &lay.herds[h];
+    let [grown, small] = young(look, tf, herd, h);
+    let of = |list: &[(u16, f32)], times: f64| -> Vec<(usize, f64)> { list.iter().map(|g| (g.0 as usize, times * g.1 as f64)).collect() };
+    let mut out = of(&herd.gives, tf.gives[h] as f64 * fed);
+    // Those that are not brought up are veal.
+    out.extend(of(&herd.calf, small));
+    // What is bred to draw or to be ridden goes to whoever wants it, but for those that take the place of the old mares, whom nobody puts before a cart any more. The
+    // others are killed in the yard when they are grown.
+    if pulls {
+        let old = (tf.meat[h] / herd.life) as f64;
+        out.push((herd.good as usize, (grown - old).max(0.0)));
+        out.extend(of(&herd.killed, old.min(grown)));
+    } else if herd.killed.is_empty() { out.push((herd.good as usize, grown)); } else { out.extend(of(&herd.killed, grown)); }
+    out
 }
 
 /// Sties and hen houses have long grown to what there is a market for. A farmer puts up a few more in a year in which they pay, and fewer in another
@@ -683,21 +680,25 @@ fn sheds(f: &Fields, look: &Look, minds: &mut [choose::Verdict], wanted: &[f64],
     let ha = |v: &choose::Verdict| f.ground[v.tract][PLOUGH] as f64;
     // What a beast is kept for is what most can be lived on of it, and not the lard when lard is dear.
     let food = cost::eaten_at_home(look.facts);
-    let gives: Vec<Vec<(usize, f64)>> = lay.herds.iter().map(|h| one_gives(look, lay, h)).collect();
+    // By town, since they are not as well bred in one as in another.
+    let gives: Vec<Vec<Vec<(usize, f64)>>> = f.towns.iter().map(|tf| lay.herds.iter().enumerate().map(|(h, k)| one_gives(look, lay, tf, h, draws(look.facts, lay.goods[k.good as usize]), 1.0)).collect()).collect();
     for (h, _) in lay.herds.iter().enumerate().filter(|h| h.1.shed) {
         let feeds = |g: &(usize, f64)| g.1 * food[lay.goods[g.0].index()];
-        let Some(&(main, one)) = gives[h].iter().max_by(|a, b| feeds(a).total_cmp(&feeds(b)).then(b.0.cmp(&a.0))) else { continue };
+        let Some(&(main, _)) = gives.first().and_then(|g| g[h].iter().max_by(|a, b| feeds(a).total_cmp(&feeds(b)).then(b.0.cmp(&a.0)))) else { continue };
+        let of_it = |town: usize, h: usize| gives[town][h].iter().filter(|g| g.0 == main).map(|g| g.1).sum::<f64>();
         let here = |v: &choose::Verdict| v.herds.iter().any(|x| x.0 as usize == h);
         let (mut there, mut corn) = (0.0f64, 0.0f64);
         for v in minds.iter() {
-            for (o, heads) in v.herds.iter().filter(|x| x.0 != NONE) { there += gives[*o as usize].iter().filter(|g| g.0 == main).map(|g| g.1).sum::<f64>() * *heads as f64; }
+            for (o, heads) in v.herds.iter().filter(|x| x.0 != NONE) { there += of_it(v.town, *o as usize) * *heads as f64; }
             if here(v) { corn += ha(v); }
         }
         let lacks = wanted[lay.goods[main].index()] / each - there;
-        if lacks <= 0.0 || corn <= 0.0 || one <= 0.0 { continue; }
-        let more = lacks / one * pays_in_sheds(f, look, minds, h);
+        if lacks <= 0.0 || corn <= 0.0 { continue; }
+        let more = lacks * pays_in_sheds(f, look, minds, h);
         for v in minds.iter_mut().filter(|v| here(v)) {
-            let n = (more * ha(v) / corn) as f32;
+            let one = of_it(v.town, h);
+            if one <= 0.0 { continue; }
+            let n = (more / one * ha(v) / corn) as f32;
             if let Some(slot) = v.herds.iter_mut().find(|x| x.0 as usize == h) { slot.1 += n; }
         }
     }

@@ -107,9 +107,12 @@ impl Market {
     }
 
     /// How much would be bought of somebody new if one cost so much: more is bought because it is cheaper, others bring less, and those who had none take theirs.
-    pub fn room(&self, at: f64) -> ByMonth<f64> {
+    pub fn room(&self, at: f64) -> ByMonth<f64> { self.room_of(ByMonth::NONE, at) }
+
+    /// How much would be bought in all of somebody who sells `his` of it already: that gives way to nobody.
+    pub fn room_of(&self, his: ByMonth<f64>, at: f64) -> ByMonth<f64> {
         let at = at.max(1e-9);
-        let here = if self.price > 0.0 && at < self.price { self.used * maths::pow(at / self.price, -self.bends) - self.used * maths::pow(at / self.price, self.others) } else { ByMonth::NONE };
+        let here = if self.price > 0.0 && at < self.price { self.used * maths::pow(at / self.price, -self.bends) - (self.used - his) * maths::pow(at / self.price, self.others) } else { his };
         here + self.without.iter().map(|c| c.at(at)).sum()
     }
 

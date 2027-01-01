@@ -47,8 +47,11 @@ pub(crate) fn holds_back(w: &Workplace, look: &Look) -> Option<Said> {
     if !w.stands() || w.is_shut() || w.has_homes() || w.busy(facts) >= look.given(&SLACK) { return None; }
     let l = w.lines.iter().filter(|l| l.is_lit() && l.main(facts) == w.good).max_by(|a, b| a.most(facts).total_cmp(&b.most(facts)))?;
     if !may_run(look, w.town, l.recipe) { return Some(Said::new("works.why.barred").with(Arg::Good(w.good))); }
-    if w.lacks.is_some() && l.fed < 0.8 { return None; }
+    // Who has no coin buys no stuff, and then has none. Only what he could have paid for has he looked for in vain.
+    let lacks = |in_vain: bool| l.fed < 0.8 && w.lacks.is_some_and(|g| !in_vain || w.shelf(g).is_some_and(|s| w.shelves[s].vain > 0));
+    if lacks(true) { return None; }
     if w.free(look) < w.keeps() * 0.25 { return Some(Said::new("works.idle.no_coin")); }
+    if lacks(false) { return None; }
     let (want, have) = w.posts.iter().fold((0.0, 0.0), |s, p| (s.0 + p.want, s.1 + p.have));
     if have < 0.5 * want { return None; }
     if is_unsold(l, w, look) { return Some(Said::new("works.idle.no_buyers").with(Arg::Good(w.good))); }

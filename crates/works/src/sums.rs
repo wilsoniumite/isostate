@@ -158,6 +158,12 @@ pub fn run_but(look: &Look, but: &[IdeaId], town: TownId, recipe: RecipeId, size
     sum.whole.is_finite().then_some(sum)
 }
 
+/// Of every pound for which a works at this spot sells something, the part that it keeps: whoever holds the ground above a pit has a share of all that is sold from it ([`crate::month`]), and where that is nobody's nobody has. Whoever founds, buys,
+/// lights or keeps a pit takes it off what a run brings, and asks as much more for a measure.
+pub fn keeps_of_a_pound(look: &Look, lode: Option<&Working>, at: Spot) -> f64 {
+    lode.and_then(|l| look.land.beds.get(l.bed)).filter(|_| crate::commons::owner(look, at) != Party::Nobody).map_or(1.0, |bed| 1.0 - cost::royalty(look, bed.bed.ore))
+}
+
 /// Tonnes of a list of goods that go through a gate on wheels or on foot. What comes by a
 /// pipe or a wire does not.
 pub fn load_t(look: &Look, list: &[(GoodId, f64)]) -> f64 {
@@ -353,13 +359,18 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     // put its price up, for its crew stood about, and lost the rest of them.
     let usual = crew * (1.0 / pace.max(could * look.given(&USE)) - 1.0 / pace) / out;
     let of_plant = line.paid * (w.mind.patience + 1.0 / years) / (could * out * look.given(&USE)).max(1e-9);
+    // A measure has to fetch what it costs and the landlord's share of its price besides. That goes by what is sold and not by the run, so it stands in no `gross`.
+    let keeps = keeps_of_a_pound(look, w.lode.as_ref(), w.at);
+    let full = (each + usual + of_plant) / keeps;
+    parts.ground += (each / keeps - each) as f32;
+    each /= keeps;
     let fuel = line.fuel.or(sum.fuel);
     let power = sum.power.unwrap_or_default();
     let at = sum.takes.iter().map(|(g, _)| (*g, cost::to_have(look, w.town, *g).unwrap_or(0.0))).collect();
-    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full: each + usual + of_plant, wages, pace, crew, parts, power, helps }, fuel))
+    Some((RunSum { on: look.day, takes: sum.takes, at, hands, gross, own, each, full, wages, pace, crew, parts, power, helps }, fuel))
 }
 
-/// Pounds that one run brings in at the prices its owner expects in the long run. For the
+/// Pounds that one run brings in at the prices its owner expects in the long run, without what the landlord has of them. For the
 /// decisions that are made once a year.
 pub fn brings(line: &Line, w: &Workplace, look: &Look) -> f64 { comes_in(line, w, look, |good| expects(look, &w.mind, w.town, good, None)) }
 
@@ -374,7 +385,7 @@ pub fn brings_now(line: &Line, w: &Workplace, look: &Look) -> f64 {
 
 fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> Option<f64>) -> f64 {
     let unsold = is_unsold(line, w, look);
-    look.facts.recipes[line.recipe]
+    let all: f64 = look.facts.recipes[line.recipe]
         .makes
         .iter()
         .enumerate()
@@ -385,7 +396,8 @@ fn comes_in(line: &Line, w: &Workplace, look: &Look, price: impl Fn(GoodId) -> O
             let own = (n == 0 && line.sum.full > 0.0).then_some(line.sum.full);
             amount * price(*good).or(own).unwrap_or(0.0)
         })
-        .sum()
+        .sum();
+    all * keeps_of_a_pound(look, w.lode.as_ref(), w.at)
 }
 
 /// Has a running plant sold nothing of what it makes for half a year in which it had some for sale, though none of it is

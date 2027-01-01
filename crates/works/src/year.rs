@@ -97,7 +97,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // Some make a thing for a few weeks after a harvest and rest for the others. Whoever has made nothing in all of a year and a harvest more goes on by habit alone.
             // And nobody keeps a plant that hardly turns and costs him more in a year than it brings, once he has given it time.
             None if !w.has_masters() && (l.still as f64 >= look.given(&STANDS_STILL) || l.runs < l.most(facts) * look.given(&HARDLY_TURNS) && w.accounts.earns() < 0.0 && w.had_its_time(look)) => {
-                let why = match w.lacks { Some(g) => Said::new("works.closed.lacks").with(Arg::Good(l.main(facts))).with(Arg::Good(g)), None => Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
+                // If a run would pay and it had all that goes into one, it is custom that is lacking.
+                let why = if brings < gross || l.able < look.given(&LIT_WITH) { no_pay(w, l, look) } else { Said::new("works.closed.no_buyers").with(Arg::Good(l.main(facts))) };
                 steps.push(Step::Cold { line: n, why });
             }
             None if w.has_masters() => {
@@ -225,8 +226,9 @@ fn no_pay(w: &Workplace, l: &Line, look: &Look) -> Said {
     }
     // Whoever means to make nothing, because nobody would have it, has no use for coin either.
     if l.able < look.given(&LIT_WITH) && l.wished > look.given(&SPARE) * 0.5 * l.most(look.facts) {
-        if let Some(input) = w.lacks { return Said::new("works.closed.lacks").with(Arg::Good(good)).with(Arg::Good(input)); }
+        // Who has no coin buys no stuff, and then has none: that is no want of stuff.
         if w.free(look) < l.sum.gross * l.most(look.facts) { return Said::new("works.closed.no_coin").with(Arg::Good(good)); }
+        if let Some(input) = w.lacks { return Said::new("works.closed.lacks").with(Arg::Good(good)).with(Arg::Good(input)); }
     }
     if line.price.is_none() || line.sold.is_none() || is_unsold(l, w, look) { return Said::new("works.closed.no_buyers").with(Arg::Good(good)); }
     let price = line.price.map_or(0.0, Price::to_f64);
