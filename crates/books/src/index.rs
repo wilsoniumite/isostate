@@ -6,7 +6,7 @@
 //! left over from earlier (a day entered for a promise that has since changed) is harmless:
 //! whoever opens the calendar asks the promise itself whether it is due.
 
-use crate::{Deal, Purse, Store, Terms};
+use crate::{Deal, Leased, Purse, Store, Terms};
 use base::*;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -54,6 +54,8 @@ pub(crate) struct Index {
     pub resting: BTreeSet<(Day, DealId)>,
     /// Every savings book that stands.
     pub savings: Vec<DealId>,
+    /// The leases of rooms in each street.
+    pub rooms: BTreeMap<StreetId, Vec<DealId>>,
 }
 
 impl Index {
@@ -102,6 +104,7 @@ impl Index {
             put_in(&mut self.of_mut(deal.from).on_trust[0], id);
             put_in(&mut self.of_mut(deal.to).on_trust[1], id);
         }
+        if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = deal.terms { put_in(self.rooms.entry(street).or_default(), id); }
     }
     pub fn unlink(&mut self, id: DealId, deal: &Deal) {
         take_out(&mut self.of_mut(deal.from).owes, id);
@@ -114,6 +117,7 @@ impl Index {
             take_out(&mut self.of_mut(deal.from).on_trust[0], id);
             take_out(&mut self.of_mut(deal.to).on_trust[1], id);
         }
+        if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = deal.terms && let Some(list) = self.rooms.get_mut(&street) { take_out(list, id); }
     }
 
     pub fn enter(&mut self, id: DealId, on: Option<Day>) {

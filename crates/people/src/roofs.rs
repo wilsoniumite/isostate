@@ -119,6 +119,15 @@ pub(crate) struct Farms {
     told: Option<Day>,
 }
 
+impl Farms {
+    /// How many of these houses a family has bought today.
+    fn sold(&self, street: StreetId, row: land::Row) -> u32 { self.bought.iter().filter(|b| b.1 == street && b.2 == row).map(|b| b.3).sum() }
+    /// Rooms of a street in which nobody lives this morning, less those of houses that were bought there today.
+    fn free(&self, ctx: &Ctx, street: StreetId) -> f64 {
+        cost::not_let(&ctx.look, street) - self.bought.iter().filter(|b| b.1 == street).map(|b| b.3 as f64 * cost::rooms_in(ctx.look.facts, b.2.build, b.2.storeys)).sum::<f64>()
+    }
+}
+
 impl Group {
     /// The part of its people who sleep under a roof.
     pub fn roofed(&self) -> f64 { 1.0 - (self.sums.roofs.out as f64 / (self.heads() as f64).max(1.0)).clamp(0.0, 1.0) }
@@ -588,10 +597,11 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
     let rooms = n as f32 * h.rooms;
     g.sums.roofs.street = [g.sums.roofs.street[0] + rooms, g.sums.roofs.street[1] + n as f32];
     (g.sums.rooms, g.sums.lasting) = (g.sums.rooms + rooms, g.sums.lasting + rooms);
-    // The rooms they rented are given up as far as these take their place, those in this street first.
-    let mut left = rooms.round() as u32;
+    // The rooms they rented are given up as far as these take their place, those in this street first, and there those of whoever has sold: he has as many fewer to let. Rooms are
+    // rented whole, and a part of one goes with the house.
+    let mut left = (rooms - 1.0e-3).ceil() as u32;
     let mut order = streets;
-    order.sort_by_key(|s| (s.1 != h.street, s.0));
+    order.sort_by_key(|s| (s.1 != h.street, ctx.look.books.deal(s.0).to != h.row.owner, s.0));
     for (id, _, let_) in order {
         let less = left.min(let_);
         if less == 0 { break; }
@@ -604,9 +614,9 @@ fn house_in_the_street(ctx: &Ctx, town: &mut Town, g: &mut Group, homes: f64, tr
 /// many of them stand empty.
 fn still_there(ctx: &Ctx, town: &Town, h: &HouseLine) -> [u32; 2] {
     let now = ctx.look.land.streets.get(h.street).filter(|s| s.gone.is_none()).and_then(|s| s.houses.iter().find(|x| x.row() == h.row));
-    let sold: u32 = town.farms.bought.iter().filter(|b| b.1 == h.street && b.2 == h.row).map(|b| b.3).sum();
-    let free = if h.empty > 0 { (cost::not_let(&ctx.look, h.street) / h.rooms.max(0.1) as f64) as u32 } else { 0 };
-    now.map_or([0; 2], |x| [x.for_others(), x.empty.min(free)].map(|n| n.saturating_sub(sold)))
+    let sold = town.farms.sold(h.street, h.row);
+    let free = if h.empty > 0 { (town.farms.free(ctx, h.street) / h.rooms.max(0.1) as f64) as u32 } else { 0 };
+    now.map_or([0; 2], |x| [x.for_others().saturating_sub(sold), x.empty.saturating_sub(sold).min(free)])
 }
 
 /// How a house can be had by somebody who has not all of its price: so much on the day, the rest over some
@@ -706,9 +716,9 @@ fn own_rows<'a>(ctx: &Ctx<'a>, town: TownId, g: &Group) -> Vec<(StreetId, land::
 
 /// Before anybody looks for a room to rent he moves into a house of his own that stands empty there, from which he could go to his work. He does so on the last day before rooms are let there on
 /// which none are let anywhere in the town: on the market day itself the same house was offered for rent that morning, and he and a tenant had it.
-pub(crate) fn into_their_own(ctx: &Ctx, town: TownId, groups: &mut [Group], tray: &mut Tray) {
+pub(crate) fn into_their_own(ctx: &Ctx, town: &Town, groups: &mut [Group], tray: &mut Tray) {
     let Some(room) = ctx.kit.room else { return };
-    let market = [(IN_TOWN, ctx.kit.rooms), (ON_THE_LAND, ctx.kit.lanes)].map(|(place, ware)| (place, ctx.look.market_day(town, ware)));
+    let market = [(IN_TOWN, ctx.kit.rooms), (ON_THE_LAND, ctx.kit.lanes)].map(|(place, ware)| (place, ctx.look.market_day(town.id, ware)));
     let lets = |ahead: i32| market.iter().any(|m| m.1 == (ctx.day + ahead).of_week());
     // Rooms that are left in the streets of which anybody has thought so far: two landlords may have houses in one.
     let mut free: BTreeMap<StreetId, f64> = BTreeMap::new();
@@ -729,14 +739,14 @@ pub(crate) fn into_their_own(ctx: &Ctx, town: TownId, groups: &mut [Group], tray
     }
 }
 
-/// How many rooms and houses that gives him.
-fn into_his_own(ctx: &Ctx, town: TownId, g: &Group, place: usize, wants: f64, free: &mut BTreeMap<StreetId, f64>, tray: &mut Tray) -> [f32; 2] {
+/// How many rooms and houses that gives him. What he has sold today is his no more.
+fn into_his_own(ctx: &Ctx, town: &Town, g: &Group, place: usize, wants: f64, free: &mut BTreeMap<StreetId, f64>, tray: &mut Tray) -> [f32; 2] {
     let (mut left, mut moved) = (wants, [0.0; 2]);
-    for (street, h) in own_rows(ctx, town, g).into_iter().filter(|x| x.1.empty > 0 && crate::near::place_of(&ctx.look, x.0) == place) {
+    for (street, h) in own_rows(ctx, town.id, g).into_iter().filter(|x| x.1.empty > 0 && crate::near::place_of(&ctx.look, x.0) == place) {
         let each = cost::rooms_in(ctx.look.facts, h.build, h.storeys).max(0.1);
-        let n = ((left / each).round().max(0.0) as u32).min(h.empty);
+        let n = ((left / each).round().max(0.0) as u32).min(h.empty.saturating_sub(town.farms.sold(street, h.row())));
         if n == 0 { continue; }
-        let there = free.entry(street).or_insert_with(|| cost::not_let(&ctx.look, street));
+        let there = free.entry(street).or_insert_with(|| town.farms.free(ctx, street));
         let n = n.min((*there / each) as u32);
         if n == 0 { continue; }
         *there -= n as f64 * each;

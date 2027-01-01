@@ -11,7 +11,7 @@ use base::*;
 use board::{GroupLine, Look};
 use books::{BookAct, Leased, Terms};
 use land::Row;
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 
 /// Where somebody has his bed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -100,9 +100,8 @@ impl Own {
 pub fn not_let(look: &Look, street: StreetId) -> f64 {
     let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { return 0.0 };
     let all: f64 = s.houses.iter().map(|h| rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).sum();
-    let landlords: BTreeSet<Party> = s.houses.iter().map(|h| h.owner).collect();
-    let here = |id: DealId| match look.books.deal(id).terms { Terms::Lease { what: Leased::Rooms { street: of, rooms }, .. } if of == street => rooms as f64, _ => 0.0 };
-    all - landlords.into_iter().flat_map(|l| look.books.is_owed(l)).map(here).sum::<f64>()
+    let rooms = |id: &DealId| if let Terms::Lease { what: Leased::Rooms { rooms, .. }, .. } = look.books.deal(*id).terms { rooms as f64 } else { 0.0 };
+    all - look.books.let_in(street).iter().map(rooms).sum::<f64>()
 }
 
 /// What is to be written in the books when a river or a new way takes houses of a street, so many of each of these rows (`down`). Their landlord has fewer rooms there from
@@ -160,7 +159,7 @@ mod tests {
     use land::{Houses, Street, StreetPlan};
 
     /// Houses of four rooms, all with one landlord, of which one stands empty. The river takes three of them, and with two go the leases of eight rooms: the youngest
-    /// lease, and a part of the one before it.
+    /// lease, and a part of the one before it. Of the empty one two rooms are let after that, by somebody who has sold his own house there since.
     #[test]
     fn with_the_house_goes_the_lease() {
         let mut facts = facts::Catalogue::default();
@@ -176,11 +175,11 @@ mod tests {
         });
         let mut books = Books::default();
         let [to_purse, from_purse] = [landlord, tenant].map(|p| books.open_purse(p, TownId(0)));
-        for (since, rooms) in [(1, 10u32), (2, 6), (3, 4)] {
+        let lease = |since: i32, rooms: u32, to: Party, to_purse: PurseId| {
             let terms = Terms::Lease { what: Leased::Rooms { street, rooms }, a_month: ByMonth::of(Coin(rooms as i64 * ONE)) };
-            let deal = Deal { key: Key(since as u64), from: tenant, from_purse, to: landlord, to_purse, terms, since: Day(since), until: Some(Day(700)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
-            books.act(BookAct::Agree(deal), Day(since));
-        }
+            BookAct::Agree(Deal { key: Key(since as u64), from: tenant, from_purse, to, to_purse, terms, since: Day(since), until: Some(Day(700)), every: 30, behind: Coin::NONE, missed: 0, ended: None })
+        };
+        for (since, rooms) in [(1, 10), (2, 6), (3, 4)] { books.act(lease(since, rooms, landlord, to_purse), Day(since)); }
         let (givens, board, ways) = (Givens::default(), board::Board::default(), ways::Ways::default());
         let look = Look { day: Day(4), facts: &facts, givens: &givens, board: &board, books: &books, land: &land, ways: &ways, chance: Chance::new(1) };
         assert_eq!(not_let(&look, street), 4.0);
@@ -190,5 +189,10 @@ mod tests {
         assert_eq!(a_month, ByMonth::of(Coin(2 * ONE)));
         // Where only the empty one goes nobody has to.
         assert!(tenants_go(&look, street, &[(houses.row(), 1)]).is_empty());
+        let mut books = books.clone();
+        let sold = Party::Group(GroupId(2));
+        let to_purse = books.open_purse(sold, TownId(0));
+        books.act(lease(4, 2, sold, to_purse), Day(4));
+        assert_eq!(not_let(&Look { books: &books, ..look }, street), 2.0);
     }
 }
