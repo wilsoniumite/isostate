@@ -265,10 +265,15 @@ enum Grown {
     Nothing,
     /// A tree of the wood, so tall beside a grown one.
     Tree(f64),
+    /// One of those that somebody planted in rows.
+    Planted,
     Sapling,
     Stump,
     Stack,
 }
+
+/// How tall the trees of planted ground are by now beside grown ones of their kind.
+fn since_planted(plan: &Plan, plant: &Plant) -> f64 { ((plan.planted + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL) }
 
 fn years_idle(t: &Tract, when: When) -> f64 {
     t.held.iter().filter(|h| h.what == Use::Idle).map(|h| when.day.years_since(h.since)).fold(0.0, f64::max)
@@ -311,7 +316,7 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
         Use::Meadow | Use::Plough if luck < 0.0035 && lot.strips.is_none() => Grown::Tree(age),
         Use::Town if by_itself(0.012) => Grown::Tree(age * 0.8),
         // Near by they stand in their rows.
-        Use::Planted if scope.size > ROWS_TO && plan.planted >= SHADE_YEARS => Grown::Tree(age),
+        Use::Planted if scope.size > ROWS_TO && plan.planted >= SHADE_YEARS => Grown::Planted,
         _ => Grown::Nothing,
     }
 }
@@ -345,7 +350,7 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
             what = Grown::Tree(USUAL * (0.7 + 0.4 * unit(key, 10)));
         }
         if matches!(what, Grown::Nothing) { return; }
-        let stand = if wooded { stands.of_a_wood(at) } else { stands.at(at, true) };
+        let stand = if wooded || lot.what == Use::Planted { stands.of_a_wood(at) } else { stands.at(at, true) };
         let Some(id) = stand.kind(key) else { return };
         let plant = &all.plants[id];
         // Large crowns leave fewer places for others.
@@ -358,6 +363,7 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         if scope.taken.near(scope.local(at), 1.0 + room * larger.min(2.0) * 0.4) || !scope.is_free(at, 2.0 + room * 0.22) { return; }
         let (tall, state) = match what {
             Grown::Tree(age) => (plant.tall_m * age, None),
+            Grown::Planted => (plant.tall_m * since_planted(plan, plant), None),
             Grown::Sapling => (plant.tall_m * (0.18 + 0.12 * unit(key, 11)), Some(TreeState::Young)),
             Grown::Stump => (plant.tall_m * USUAL, Some(TreeState::Stump)),
             Grown::Stack => (plant.tall_m * USUAL, Some(TreeState::Stack)),
@@ -402,7 +408,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let planted = plan.lots.iter().any(|l| l.what == Use::Planted);
         let fruit = plan.lots.iter().any(|l| l.what == Use::Orchard);
         if !planted && !fruit { continue; }
-        let timber = if planted { stands.at([plan.lots[0].middle[0], plan.lots[0].middle[1]], true).kinds[0] } else { None };
+        let timber = if planted { stands.of_a_wood(plan.lots[0].middle).kinds[0] } else { None };
         // What bears within a few years is a bush, a vine or tea; the rest are trees.
         let bush = scope.line(*id).is_some_and(|l| {
             l.crops.iter().filter_map(|c| all.crops.get(c.0)).find(|c| c.waits_years > 0.0 && crate::fields::crops::stands_on(all, c) == Use::Orchard).is_some_and(|c| c.waits_years < 4.0)
@@ -432,7 +438,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                     if lot.what == Use::Planted {
                         let Some(kind) = timber else { continue };
                         let plant = &all.plants[kind];
-                        let grown = ((plan.planted + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL);
+                        let grown = since_planted(plan, plant);
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
                     } else if bush {
