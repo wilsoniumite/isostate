@@ -323,14 +323,70 @@ fn painted(in: GroundOut) -> Painted {
 
 // ---------------------------------------------------------------- the face of a cut
 
-// It stands in its own even light, because the sun never shone on it, and a little shade
-// under the turf tells where the ground ends.
+// How much of a line that is so wide lies in a dot, of lines a length of one apart.
+fn ruled(x: f32, wide: f32, soft: f32) -> f32 { return 1.0 - smoothstep(wide - soft, wide + soft, abs(fract(x) - 0.5)); }
+
+// The signs by which geologists tell rocks: crosses for granite, upright cracks for basalt, dashes for shale, slanting leaves for
+// slate, courses of blocks for limestone, dots for sandstone. `p` is along the face and up it, in signs; `soft` is a dot of the picture.
+fn sign_of(rock: u32, p: vec2<f32>, soft: f32) -> f32 {
+    let row = floor(p.y);
+    let odd = fract(row * 0.5) * 2.0;
+    let cell = vec2<f32>(floor(p.x + odd * 0.5), row);
+    let in_cell = vec2<f32>(fract(p.x + odd * 0.5), fract(p.y)) - 0.5;
+    switch rock {
+        case 23u: {
+            let off = in_cell - (vec2<f32>(hash(cell), hash(cell + 31.0)) - 0.5) * 0.45;
+            let cross = min(max(abs(off.x) - 0.15, abs(off.y)), max(abs(off.y) - 0.15, abs(off.x)));
+            return 1.0 - smoothstep(0.035 - soft, 0.035 + soft, cross);
+        }
+        case 24u: {
+            let own = (hash(cell) - 0.5) * 0.3;
+            return (1.0 - smoothstep(0.04 - soft, 0.04 + soft, abs(in_cell.x - own))) * (1.0 - smoothstep(0.36 - soft, 0.36 + soft, abs(in_cell.y)));
+        }
+        case 25u: {
+            return (1.0 - smoothstep(0.045 - soft, 0.045 + soft, abs(in_cell.y))) * (1.0 - smoothstep(0.3 - soft, 0.3 + soft, abs(in_cell.x - (hash(cell) - 0.5) * 0.3)));
+        }
+        case 26u: { return ruled(p.x * 0.8 + p.y * 1.3, 0.045, soft * 1.5); }
+        case 27u: {
+            let course = ruled(p.y, 0.035, soft);
+            let joint = ruled(p.x * 0.5 + odd * 0.5, 0.0175, soft * 0.5);
+            return max(course, joint);
+        }
+        case 28u: {
+            let off = in_cell - (vec2<f32>(hash(cell), hash(cell + 31.0)) - 0.5) * 0.6;
+            return 1.0 - smoothstep(0.075 - soft, 0.075 + soft, length(off));
+        }
+        case 29u: {
+            let off = in_cell - vec2<f32>((hash(cell) - 0.5) * 0.6, 0.0);
+            let dot_ = 1.0 - smoothstep(0.07 - soft, 0.07 + soft, length(off));
+            return max(dot_, ruled(p.y * 0.5, 0.0175, soft * 0.5));
+        }
+        default: { return 0.0; }
+    }
+}
+
+// It stands in its own even light, because the sun never shone on it. Every rock has its sign, as large on the picture from near and from far:
+// the signs lie still in the rock, and go over into those of twice the size by degrees. What is not known has none, and is darker.
 @fragment
 fn paint_face(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(in.inks, in.share, soft, 0.0, 0.0);
-    let col = ink.rgb * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
+    var ink = zones(in.inks, in.share, soft, 0.0, 0.0).rgb;
+    let place = scene.eye.xyz + in.rel;
+    let along = normalize(vec2<f32>(-scene.cut.y, scene.cut.x));
+    let at = vec2<f32>(dot(place.xz, along), place.y);
+    let size = log2(scene.eye.w * 0.028);
+    let dot_m = max(fwidth(at.x), fwidth(at.y));
+    var sign = 0.0;
+    for (var i: i32 = 0; i < 2; i = i + 1) {
+        let each = exp2(floor(size) + f32(i));
+        let much = select(1.0 - fract(size), fract(size), i == 1);
+        sign = sign + much * sign_of(in.inks.x, at / each, clamp(dot_m / each, 0.004, 0.3));
+    }
+    let pale = dot(ink, vec3<f32>(0.3, 0.6, 0.1));
+    ink = mix(ink, ink * select(1.9, 0.52, pale > 0.12), sign * 0.62);
+    if (in.inks.x == 22u) { ink = ink * 0.62; }
+    let col = ink * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
     var out: Painted;
     out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
     return out;

@@ -297,7 +297,7 @@ fn with_all(c: &Ctx) -> El<Act> {
 /// The switches of the cut through the ground, and how many times too deep it is drawn.
 fn cut(c: &Ctx) -> El<Act> {
     let Some(cut) = &c.run.cut else { return El::Nothing };
-    let times = [1.0f32, 2.0, 5.0].map(|t| (c.say(&Said::new("maps.cut.times").with(Arg::Number(f64::from(t), Unit::Count))), Act::Put("cut.times".to_string(), t.to_string()), (cut.times - t).abs() < 0.01));
+    let times = [0.0f32, 1.0, 5.0].map(|t| (if t == 0.0 { c.w("maps.cut.fitted") } else { c.say(&Said::new("maps.cut.times").with(Arg::Number(f64::from(t), Unit::Count))) }, Act::Put("cut.times".to_string(), t.to_string()), (cut.times - t).abs() < 0.01));
     column(4.0, vec![
         term(c.w("maps.cut.under"), TextLook::Small, tip("maps.cut.under")),
         row(6.0, vec![

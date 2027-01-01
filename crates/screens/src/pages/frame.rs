@@ -420,6 +420,14 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else if works.is_some() && !is_chosen { El::Shade { pad: [0.0, 1.0], ink: Some(ui::Look::tan_warm()), kid: Box::new(el) } } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
     if to_put { leaves(&mut taken, &mut out); }
+    // The scale of a cut: the numbers beside its marks.
+    let scale = c.st.depths(run);
+    for (p, m) in scale.iter().take(scale.len().saturating_sub(1)).skip(1) {
+        let text = c.num(*m, Unit::Metres);
+        let rect = Rect { x: p[0] + 12.0, y: p[1] - 9.0 * k, w: (c.st.ruler.wide(&text, TextLook::OnLand) + 8.0) * k, h: 18.0 * k };
+        if panels.iter().chain(&taken).any(|o| meet(&rect, o)) || rect.y + rect.h > h { continue; }
+        out.push(place(rect, term(text, TextLook::OnLand, tip("maps.cut.scale"))));
+    }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out
 }
