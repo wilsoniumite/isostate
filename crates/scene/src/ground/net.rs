@@ -238,7 +238,7 @@ fn knot(scope: &Scope, spot: Spot, hint: Option<u32>, shortest: f64) -> Knot {
     let by_a_bank = scope.size <= LAST_DUG && bank.is_some_and(|b| b.off < beside && !scope.courses.list[b.course].is_a_line());
     if (by_a_bank || (up - natural).abs() > 0.02) && bank.is_none_or(|b| b.off > 0.0) {
         let d = if by_a_bank { beside } else { near };
-        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; scope.courses.seen(at, || land.height(Spot::from_m(at[0], at[1])) as f64) };
+        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; scope.courses.seen(at, land.height(Spot::from_m(at[0], at[1])) as f64) };
         east = (high(d, 0.0) - high(-d, 0.0)) / (2.0 * d);
         north = (high(0.0, d) - high(0.0, -d)) / (2.0 * d);
     }

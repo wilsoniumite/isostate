@@ -137,13 +137,7 @@ impl Courses {
     pub fn shape(&self, at: [f64; 2], natural: f64) -> f64 { self.bank(at).map_or(natural, |b| self.beside(&b, natural)) }
 
     /// The same as one sees it: a river is as high as its water, and nobody sees its bed.
-    pub fn seen(&self, at: [f64; 2], natural: impl Fn() -> f64) -> f64 {
-        match self.bank(at) {
-            Some(b) if b.off <= 0.0 => b.level,
-            Some(b) => self.beside(&b, natural()),
-            None => natural(),
-        }
-    }
+    pub fn seen(&self, at: [f64; 2], natural: f64) -> f64 { self.bank(at).map_or(natural, |b| if b.off <= 0.0 { self.surface(&b, natural) } else { self.beside(&b, natural) }) }
 
     fn beside(&self, b: &Bank, natural: f64) -> f64 {
         const BANKS_M: f64 = 60.0;
