@@ -160,11 +160,12 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
         });
         out.push(flowing(8.0, 38, kinds.collect()));
     }
-    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: points.max(1.0) }), faint(sized(*stands))])); }
+    // As large as on the land, which does not grow with the letters, and a square where the land has squares.
+    let on_land = |points: f32| points / c.st.settings.text.max(1.0);
+    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: on_land(points.max(1.0)) }), faint(sized(*stands))])); }
     if !k.discs.is_empty() {
-        // As large as on the land, and a square where the land has squares.
         let mark = |across: f32| if view.drawn == Drawn::Squares { wide(across, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: across }) } else { El::Icon { icon: c.icon("disc"), size: across, tip: None, act: None } };
-        let discs = k.discs.iter().map(|(across, stands)| row(4.0, vec![mark(*across), faint(sized(*stands))]));
+        let discs = k.discs.iter().map(|(across, stands)| row(4.0, vec![mark(on_land(*across)), faint(sized(*stands))]));
         out.push(row(8.0, discs.collect()));
     }
     if let Some(s) = k.shown.filter(|s| *s < 0.995) { out.push(faint(c.say(&Said::new("maps.shown").with(Arg::Number(f64::from(s), Unit::Share))))); }
