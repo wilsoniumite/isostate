@@ -401,6 +401,13 @@ pub struct SliceFace {
     /// Shafts, galleries and tunnels, a hand before the face. Dark: they are air.
     pub tunnels: Vec<GroundMesh>,
 }
+impl SliceFace {
+    /// Does a spot lie on the side of the cut from which the land is taken away?
+    pub fn is_before(&self, at: [f64; 2]) -> bool {
+        let [a, b] = self.ends;
+        (b[0] - a[0]) * (at[1] - a[1]) - (b[1] - a[1]) * (at[0] - a[0]) < 0.0
+    }
+}
 /// Cuts the land along a line, so deep, drawn so many times too deep. `from` is at the left
 /// hand of whoever looks at the face.
 pub fn slice(sight: &Sight, from: Spot, to: Spot, deep_m: f32, times: f32, unknown_too: bool) -> SliceFace {

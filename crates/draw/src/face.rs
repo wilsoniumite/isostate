@@ -7,6 +7,7 @@ use crate::eye::View;
 use crate::making::lay_plain;
 use glam::Vec3;
 use scene::{GroundInk, GroundMesh, SliceFace};
+use std::collections::BTreeMap;
 
 pub(crate) struct Face {
     digest: u64,
@@ -62,27 +63,35 @@ fn ahead_of(face: &SliceFace, view: &View) -> [f32; 2] {
 /// Below what is known, and beyond both ends, the earth goes on. Without it one would look
 /// under the wall into nothing.
 fn depths(face: &SliceFace, view: &View) -> GroundMesh {
-    const BINS: usize = 48;
     let along = [(face.ends[1][0] - face.ends[0][0]) as f32, -(face.ends[1][1] - face.ends[0][1]) as f32];
     let long = (along[0] * along[0] + along[1] * along[1]).sqrt().max(1.0);
-    // The lowest place of the turf: the earth behind must not look over it.
-    let mut turf = [f32::MIN; BINS];
+    // The turf and the foot of the wall at each of its columns. Behind it the earth reaches up to between the two: a
+    // mountain may be higher than the wall is deep, so no one height would do for all of it.
+    let mut columns: BTreeMap<i64, [f32; 2]> = BTreeMap::new();
     for p in &face.ground.points {
         let t = (p[0] * along[0] + p[2] * along[1]) / (long * long);
-        let bin = &mut turf[((t * BINS as f32) as usize).min(BINS - 1)];
-        *bin = bin.max(p[1]);
+        let own = columns.entry((t as f64 * 1.0e5).round() as i64).or_insert([f32::MAX, f32::MIN]);
+        *own = [own[0].min(p[1]), own[1].max(p[1])];
     }
-    let top = turf.iter().copied().filter(|t| *t > f32::MIN).fold(f32::MAX, f32::min);
-    if top == f32::MAX { return GroundMesh::default(); }
+    let mut tops: Vec<(f32, f32)> = columns.iter().map(|(t, y)| ((*t as f64 / 1.0e5) as f32, (y[0] + y[1]) * 0.5)).collect();
+    // Where the wall ends before the line does, the region ends, and beyond it lies the sea.
+    const SEA: f32 = -0.5;
+    let left = tops.first().map_or((0.0, SEA), |(t, top)| (*t, if *t > 1.0e-3 { SEA } else { *top }));
+    let right = tops.last().map_or((1.0, SEA), |(t, top)| (*t, if *t < 1.0 - 1.0e-3 { SEA } else { *top }));
+    tops.insert(0, left);
+    tops.insert(0, (-3.0, left.1));
+    tops.push(right);
+    tops.push((4.0, right.1));
     let away = ahead_of(face, view);
     let at = |t: f32, y: f32| [along[0] * t + away[0] * 0.4, y, along[1] * t + away[1] * 0.4];
-    let (top, foot) = (top - 1.0, top - 80_000.0);
+    let foot = tops.iter().map(|t| t.1).fold(f32::MAX, f32::min) - 80_000.0;
+    let many = tops.len() * 2;
     GroundMesh {
-        points: vec![at(-3.0, foot), at(4.0, foot), at(4.0, top), at(-3.0, top)],
-        faces: vec![[-away[0], 0.0, -away[1]]; 4],
-        inks: vec![GroundInk::Ballast; 4],
-        tract: vec![u32::MAX; 4],
+        points: tops.iter().flat_map(|(t, top)| [at(*t, foot), at(*t, *top)]).collect(),
+        faces: vec![[-away[0], 0.0, -away[1]]; many],
+        inks: vec![GroundInk::Ballast; many],
+        tract: vec![u32::MAX; many],
         tone: Vec::new(),
-        corners: vec![0, 1, 2, 0, 2, 3],
+        corners: (0..tops.len() as u32 - 1).map(|n| n * 2).flat_map(|n| [n, n + 2, n + 3, n, n + 3, n + 1]).collect(),
     }
 }
