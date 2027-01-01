@@ -439,7 +439,7 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
 
     let mut marks = vec![Mark { along: 0.0, node: ends[0] }, Mark { along: long, node: ends[1] }];
     let mut on: Vec<On> = Vec::new();
-    let steps = Steps::of(&strip);
+    let steps = Steps::of(&strip, 25.0);
     let mut olds = plan.on.clone();
     olds.sort_unstable();
     olds.dedup();
@@ -449,12 +449,16 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
     }
     // Nobody plans where feet and wheels go. Two tracks laid down on one day in one valley
     // are one track after a week.
-    if w.kinds.get(kind).is_some_and(|k| k.worn) {
-        let around = Bounds::of(&strip.line).grown(FALLS_IN_M);
+    let falls_in = w.kinds.get(kind).is_some_and(|k| k.worn).then_some((&steps, FALLS_IN_M, FALLS_IN_FOR_M));
+    // And what lies on the very line of another way is that way, for however short a while. Whoever drew the plan went by an old lane for
+    // its last steps into a village and did not say so: it was cut into pieces there, and a second one laid on top of each.
+    let closely = Steps::of(&strip, 10.0);
+    for (steps, close_m, least_m) in falls_in.into_iter().chain([(&closely, 1.0, END_M)]) {
+        let around = Bounds::of(&strip.line).grown(close_m);
         let mut near = w.near().links.meeting(&around);
         while let Some(old) = near.pop() {
             let new = w.stands(old) && w.joins(kind, w.links[old].kind) && !on.iter().any(|o| o.link == old);
-            if new && w.links[old].line.bounds().meets(&around) { near.extend(follow(w, old, kind, &strip, &steps, FALLS_IN_M, FALLS_IN_FOR_M, &mut on, &mut marks, day)); }
+            if new && w.links[old].line.bounds().meets(&around) { near.extend(follow(w, old, kind, &strip, steps, close_m, least_m, &mut on, &mut marks, day)); }
         }
     }
     cross(w, kind, &strip, &on, &mut marks, day);
@@ -572,11 +576,10 @@ fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> 
 struct Steps { spots: Vec<(f64, Spot)>, apart_m: f64 }
 
 impl Steps {
-    fn of(strip: &Strip) -> Steps {
-        const LOOK_M: f64 = 25.0;
+    fn of(strip: &Strip, apart_m: f64) -> Steps {
         let along = strip.alongs();
         let long = along.last().copied().unwrap_or(0.0);
-        let n = (long / LOOK_M).ceil().max(1.0) as usize;
+        let n = (long / apart_m).ceil().max(1.0) as usize;
         let spot = |i: usize| {
             let here = long * i as f64 / n as f64;
             (here, strip.at(&along, here).0)
@@ -589,7 +592,7 @@ impl Steps {
 /// Finds the longest stretch on which the new way keeps to an old link, and cuts the old one
 /// where they meet and part. Gives the parts that are cut off: the two may meet again there.
 ///
-/// An old link that is hardly longer than `least_m` is asked only whether the new way goes along it from end to end. A road
+/// Of an old link that is hardly longer than `least_m` it is enough that the new way goes along it from end to end. A road
 /// that lanes have joined lies there in pieces of twenty to fifty metres: as long as nobody knew those again, a second road
 /// was laid on top of each and paid for.
 #[allow(clippy::too_many_arguments)]

@@ -476,6 +476,26 @@ mod tests {
         assert_eq!((laid, w.links.len()), (Err(crate::WayRefused::Same), spots.len() - 1));
     }
 
+    /// A lane that goes by another for its last steps into a village is that one from there on.
+    #[test]
+    fn two_lanes_come_into_a_village_as_one() {
+        let mut w = Ways::new();
+        let spot = |(x, y): (i32, i32)| Spot { x: x * 100, y: y * 100 };
+        let [west, south, village] = [(-2000, 900), (-1500, -1400), (0, 0)].map(|s| w.add_node(spot(s), NodeWhat::Junction, Day(0)));
+        let lay = |w: &mut Ways, line: &[(i32, i32)], ends: [NodeId; 2]| {
+            let line: Vec<Spot> = line.iter().map(|s| spot(*s)).collect();
+            let plan = crate::LinePlan { kind: WayKindId(0), level_m: vec![0.0; line.len()], length_m: Line(line.clone()).length_m(), line: Line(line), pieces: Vec::new(), climb_m: [0.0; 2], work: Default::default(), on: Vec::new(), in_place: false, via: Vec::new(), guess: 0.0 };
+            w.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }, Day(1))
+        };
+        let last = [(-75, 0), (-46, 0), (0, 0)];
+        lay(&mut w, &[&[(-2000, 900)][..], &last].concat(), [west, village]).unwrap();
+        lay(&mut w, &[&[(-1500, -1400)][..], &last].concat(), [south, village]).unwrap();
+        // To where they meet from either side, and from there on together.
+        assert_eq!(w.links.len(), 3);
+        let one = w.links[LinkId(1)].length_m;
+        assert!((40.0..=80.0).contains(&one), "{one}");
+    }
+
     /// A market that opens where one has ended stands at the end of the same road.
     #[test]
     fn a_second_market_has_the_roads_of_the_first() {
