@@ -278,17 +278,18 @@ fn led_to(ctx: &Ctx, town: &Town, g: &Group, good: GoodId) -> Option<(f64, f64)>
 /// What a group pays this week for being joined: by the home and by the pipe, to whoever owns it.
 fn pay_for_pipes(ctx: &Ctx, town: &Town, g: &Group, homes: f64, tray: &mut Tray) {
     let Some(from) = g.purse else { return };
-    let mut paid: Vec<BuildId> = Vec::new();
-    for (n, gate) in ctx.kit.gates.iter().enumerate() {
+    // A home is joined once to a pipe, whatever comes through it: where the town's gas has given way to another by now, as many are joined as have that.
+    let mut joined: Vec<(BuildId, f64)> = Vec::new();
+    for (gate, part) in ctx.kit.gates.iter().zip(&g.habits.gates) {
         let Gate::Joined(h) = *gate else { continue };
         let Some(build) = ctx.look.facts.goods[ctx.kit.goods[h as usize].good].laid_as else { continue };
-        if g.habits.gates[n] <= 0.0 || paid.contains(&build) { continue; }
+        match joined.iter_mut().find(|j| j.0 == build) { Some(j) => j.1 = j.1.max(*part as f64), None => joined.push((build, *part as f64)) }
+    }
+    for (build, part) in joined.into_iter().filter(|j| j.1 > 0.0) {
         let Some(led) = ctx.look.board.led(town.id, build).filter(|l| l.charge.is_some()) else { continue };
-        // The home is joined once to a pipe, whatever comes through it.
-        paid.push(build);
         let books = ctx.look.books;
         let to = books.purses_of(led.owner).into_iter().filter(|p| !books.purse(*p).closed).max_by_key(|p| (books.purse(*p).home == town.id, std::cmp::Reverse(*p)));
-        let coin = Coin::from_f64(homes * g.habits.gates[n] as f64 * led.charge.to_f64().0 * rate::WEEK_IN_YEARS);
+        let coin = Coin::from_f64(homes * part * led.charge.to_f64().0 * rate::WEEK_IN_YEARS);
         if let Some(to) = to && coin.is_some() { tray.book(g.party(), TAG_USE, BookAct::Pay { from, to, most: coin, why: Why::Toll }); }
     }
 }
