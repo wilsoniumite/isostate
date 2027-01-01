@@ -75,9 +75,11 @@ Water is pale over the shallows and deep blue beyond, with a rim of sand or rock
 
 The sun is warm, and every hill and house throws a soft shadow. It stands as high as the latitude and the time of year put it. Distance fades into haze. A narrow focus, which makes the land look like a photographed model, can be switched on.
 
-The year is that of the place ([4](04-climate-and-water.md)). In a cool country leaves turn and fall, fields go from brown to green to gold to stubble, and snow lies on the ground and the roofs. In a dry one the land is green for the weeks after the rains. Rain, falling snow and the shadows of clouds cross the land as the month has them.†
+The year is that of the place ([4](04-climate-and-water.md)). In a cool country leaves turn and fall, fields go from brown to green to gold to stubble, and snow lies on the ground and the roofs. In a dry one the land is green for the weeks after the rains. Rain, falling snow and the shadows of clouds cross the land as the month has them.† Snow lies by height, stays longest on the slopes that are turned from the sun, and comes and goes evenly over the whole land at once.
 
-A day is too short to be seen at the speed of the calendar, so the light is always that of a day. Night is a light the player may choose.† Windows and streets are then lit by what the town has: candles and oil, gas, electricity. A place without it stays dark.
+Each speed tells what can be seen at it (1 January 2027). At the slowest, in which a day takes some ten seconds, the sun goes with the calendar. Where a year takes minutes a day goes by the clock on the wall, a few minutes of light and a short night, as light only. Where it takes some twenty seconds it is always afternoon, snow and leaves still come and go, and the fields keep their early summer; and where it takes less the whole land stands in early summer, and only snow that never melts is white. Hearts of Iron leaves out the day at its fastest speed in the same way. A season or an hour that the player holds is kept at any speed, and both can be switched off in the settings.
+
+At night there is little colour and little light. Windows and streets are lit by what the town has: candles and oil, gas, electricity, and a town shines from far up. The sun sets red. Rain comes in showers, with dry days between them as many as the month has, and where one falls in the sun while that stands low there is a rainbow, with a second, fainter one outside it.
 
 ## The camera
 

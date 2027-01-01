@@ -29,7 +29,6 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 * **A great pit of 1750 is a bare sheet from afar, like a missing tile** | `scene/things/mines.rs` | small | Stratcreek and Ulfkopje, planet 7 | town_look
 * **Parks are pale squares with sharp edges from 10 km once their trees are bare** | `scene/things/public.rs`, `park` | small | Brandley, planet 7 | town_look
 * **A large city has a round and even outline** | `towns/ages.rs` | small | Reedlinn, from 15 km | town_look
-* **Snow on roofs and slush in streets were not looked at since the merges of 24 December** | `draw/inks.rs` | small | the region looked at has no frost | town_look
 * **A full rick yard does not shrink: it has room for six to eight ricks, and large farms have more corn** | `scene/fields/work.rs`, `stead` | small | a large farm from July to spring | field_work
 * **Wagons go straight from field to yard through the hedges** | `scene/fields/work.rs` | small | seen | field_work
 * **An orchard or a pasture may change places when a farmer changes his mind, standing corn with it** | `scene/fields/plan.rs`, `hand_out` | small | a square of green corn gone between 11 and 21 May | field_work
@@ -37,7 +36,7 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 * **The boards over a motorway show lines and arrows and no names** | `scene/things/junctions.rs` | small | seen | drawn_rest
 * **Coal drops stand on ground that is nobody's in the books, where a station has no yard** | `scene/things/stations.rs` | small | towns of 1900 | drawn_rest
 * **From 6 km the crevasses of a glacier look like contour lines** | `scene/ground/zones.rs`, `TORN` | small | seen | drawn_rest
-* **Dust and rain go by the usual weather of the month and not by today's** | `scene/lib.rs`, `falls` | small | read in the code | drawn_rest
+* **Dust and rain go by the usual weather of the month and not by today's** | `scene/season.rs`, `dust`; `draw/sun.rs`, `weather` | small | read in the code | drawn_rest
 * **Nobody has listened yet to the crowd of a town** | `sound/made/towns.rs`, `people` | small | read in the code | none
 * **Solar panels stand square to their street and not to the sun** | `scene/things/works.rs`, `vessels` | small | read in the code | drawn_pieces
 * **A country mill is a tower three metres wide, for all stands two and a half times too large on its ground** | `facts/goods/food.toml`, `watermill`, 310 m2 | small | seen | drawn_pieces

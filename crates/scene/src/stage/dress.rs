@@ -72,7 +72,7 @@ fn is_out(sight: &Sight, on: On, when: When) -> bool {
     match on {
         On::Always => true,
         On::Open(cloth) => water(sight, &cloth, when) != GroundInk::Ice,
-        On::Out { tract } => sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
+        On::Out { tract, month } => sight.day.month().0 == month && sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
         On::Blooms { tract, month } => {
             const HALF: f32 = 0.9;
             sight.land.tracts.get(tract).and_then(|t| flowers(t, month, HALF)).is_some_and(|m| { let off = (when.season * 12.0 - m).rem_euclid(12.0); off.min(12.0 - off) < HALF })
