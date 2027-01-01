@@ -491,6 +491,8 @@ fn still_sells(look: &Look, who: Party, town: TownId) -> bool {
     let at_work = |w: &WorksId| look.board.works.get(*w).is_some_and(|w| w.town == town && !matches!(w.state, WorksState::Homes | WorksState::Cold | WorksState::Derelict | WorksState::Gone));
     match who {
         Party::Firm(f) => look.board.firms.get(f).is_some_and(|f| f.gone.is_none() && f.works.iter().any(at_work)),
+        // A company whose line brought it here, and which has wound up since.
+        Party::Project(_) => prices::purse_of(look.books, who, town).is_some(),
         Party::Nobody => false,
         _ => true,
     }
