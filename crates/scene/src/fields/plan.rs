@@ -152,7 +152,7 @@ impl Plan {
                 })
                 .collect()
         };
-        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock: stock(&sight.facts, t, line, sight.board.afield.get(id).map_or(0.0, |a| a.felled.0 as f64)) };
+        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock: stock(&sight.facts, t, line, sight.board.afield.get(id).map_or(0.0, |a| a.felled.0 as f64), when.day) };
         let mine = corners(&t.edge);
         let farmed = share(t, &FARMS);
         let settled = farmed + share(t, &[Use::Planted, Use::Common, Use::Wood, Use::Town]);

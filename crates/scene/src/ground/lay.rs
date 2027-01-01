@@ -768,7 +768,7 @@ impl Cutting<'_, '_> {
             // Seedlings are set in grass, and it is years before they shade it out.
             Use::Planted => {
                 const SHADE_YEARS: f64 = 9.0;
-                let since = self.scope.sight.land.tracts.get(tract).map_or(0.0, |t| crate::woods::years(t, Use::Planted, self.scope.when));
+                let since = self.scope.sight.land.tracts.get(tract).map_or(0.0, |t| crate::woods::years(t, Use::Planted, self.scope.when.day));
                 if since < SHADE_YEARS { self.open(p, None, tract, out) } else { self.put(&p, Cloth::Plain(GroundInk::ForestFloor), tract, out) }
             }
             Use::Pasture => self.open(p, None, tract, out),
@@ -776,6 +776,8 @@ impl Cutting<'_, '_> {
             // Yards, gardens and streets have ground of their own (`things::streets`). What is left
             // of a town's ground is its crofts and greens, drained long ago however wet it was.
             Use::Town => self.put(&p, Cloth::Plain(if lot.outer < 0.12 { GroundInk::Yard } else { GroundInk::Grass }), tract, out),
+            // No tree shades a field that was given up yesterday.
+            Use::Idle if plan.stock.come_up as f64 <= crate::woods::SCRUB => self.open(p, None, tract, out),
             Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water => self.open(p, self.spread.wild_woods(), tract, out),
         }
         out.tone = [0; 2];

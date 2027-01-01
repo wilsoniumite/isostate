@@ -46,7 +46,7 @@ pub(crate) const FARMS: [Use; 4] = [Use::Plough, Use::Meadow, Use::Pasture, Use:
 fn sky_of(sight: &Sight, id: TractId, t: &Tract) -> Sky {
     let c = Clime::of(&t.warmth_c, &t.rain_mm);
     let line = sight.board.tracts.get(id);
-    let s = stock(&sight.facts, t, line, 0.0);
+    let s = stock(&sight.facts, t, line, 0.0, sight.day);
     let mean = t.warmth_c.iter().sum::<f32>() / 12.0;
     [c.hot as f32, c.rain as f32 / (mean + 10.0).max(2.0), s.open, share(t, &FARMS), s.share]
 }

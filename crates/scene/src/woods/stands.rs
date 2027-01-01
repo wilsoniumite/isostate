@@ -5,6 +5,7 @@
 //! on that rock and with its feet that wet: the same sum by which the land's own farmers
 //! find their timber, so the picture shows the trees the card of a tract names.
 
+use super::come_up;
 use crate::ground::grain::{sway, unit};
 use base::*;
 use board::TractLine;
@@ -76,8 +77,10 @@ fn timber_tree(all: &Catalogue, t: &Tract) -> Option<(PlantId, f64)> {
 /// gaps in it, and not a thin one.
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Stock {
-    /// Share of the open ground that nobody farms.
+    /// Share of the open ground that nobody farms. What was given up counts for as much as has come up on it.
     pub open: f32,
+    /// How tall the trees on what was given up are beside grown ones ([`come_up`]).
+    pub come_up: f32,
     /// Share of the woods that somebody keeps.
     pub held: f32,
     /// Share of all the land.
@@ -92,10 +95,11 @@ const MIXED: f64 = 0.62;
 
 /// `felled_ha` is what was felled here in the last month, in planted rows or out of them: of that so much is told off as there are rows beside the
 /// trees that came by themselves.
-pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled_ha: f64) -> Stock {
+pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled_ha: f64, day: Day) -> Stock {
     let ha = |of: &[Use]| t.held.iter().filter(|h| of.contains(&h.what)).map(|h| h.m2 as f64).sum::<f64>() / 10_000.0;
-    let (kept, open, rows) = (ha(&[Use::Wood]), ha(&[Use::Wild, Use::Idle, Use::Common]), ha(&[Use::Planted]));
-    let Some((_, m3)) = line.filter(|l| l.timber_m3 > 0.0).and_then(|_| timber_tree(all, t)) else { return Stock { share: share_of(rows, t), ..Stock::default() } };
+    let up = come_up(t, day);
+    let (kept, open, rows) = (ha(&[Use::Wood]), ha(&[Use::Wild, Use::Common]) + up * ha(&[Use::Idle]), ha(&[Use::Planted]));
+    let Some((_, m3)) = line.filter(|l| l.timber_m3 > 0.0).and_then(|_| timber_tree(all, t)) else { return Stock { share: share_of(rows, t), come_up: up as f32, ..Stock::default() } };
     let full = m3 * MIXED;
     // Hectares it would cover, less what stands in planted rows.
     let mut covers = (line.map_or(0.0, |l| l.timber_m3 as f64) / full - rows * 0.6).max(0.0);
@@ -106,7 +110,7 @@ pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled
     let on_open = |covers: f64| if open > 0.0 { maths::pow((covers / open).clamp(0.0, 1.0), 0.8) } else { 0.0 };
     let of_open = on_open(covers);
     let cut = if held < 1.0 && kept > 0.0 { 0.0 } else { on_open(covers + felled_ha * if rows > 0.0 { covers / (covers + rows) } else { 1.0 }) - of_open };
-    Stock { open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t), cut: cut as f32 }
+    Stock { come_up: up as f32, open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t), cut: cut as f32 }
 }
 
 fn share_of(ha: f64, t: &Tract) -> f32 { (ha * 10_000.0 / (t.area_m2 as f64).max(1.0)).clamp(0.0, 1.0) as f32 }

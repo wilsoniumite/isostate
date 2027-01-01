@@ -275,22 +275,22 @@ enum Grown {
 }
 
 /// For how many years the ground of a tract has been used so: the mean of its hectares.
-pub(crate) fn years(t: &Tract, what: Use, when: When) -> f64 {
-    let (m2, all) = t.held.iter().filter(|h| h.what == what).fold((0.0, 0.0), |(m2, all), h| (m2 + h.m2 as f64, all + h.m2 as f64 * when.day.years_since(h.since)));
+pub(crate) fn years(t: &Tract, what: Use, day: Day) -> f64 {
+    let (m2, all) = t.held.iter().filter(|h| h.what == what).fold((0.0, 0.0), |(m2, all), h| (m2 + h.m2 as f64, all + h.m2 as f64 * day.years_since(h.since)));
     if m2 > 0.0 { all / m2 } else { 0.0 }
 }
 
 /// How tall the trees have grown that come up on ground which a tract has given up, beside grown ones. Scrub comes first, and it is a lifetime
 /// before there is a wood again.
-fn come_up(scope: &Scope, plan: &Plan) -> f64 { scope.sight.land.tracts.get(plan.tract).map_or(0.0, |t| maths::ease(2.0, 40.0, years(t, Use::Idle, scope.when))) }
+pub(crate) fn come_up(t: &Tract, day: Day) -> f64 { maths::ease(2.0, 40.0, years(t, Use::Idle, day)) }
 /// Lower than this it is scrub.
-const SCRUB: f64 = 0.3;
+pub(crate) const SCRUB: f64 = 0.3;
 
 /// Trees on open ground stand near one another, with wide clearings between: where one seeds
 /// itself there will be more. The mean over the land is one.
 fn clumps(at: [f64; 2], wave_m: f64, of: Key) -> f64 { 4.2 * maths::ease(0.52, 0.86, slow(at, wave_m, of)) }
 
-fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], key: Key) -> Grown {
+fn grown(plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], key: Key) -> Grown {
     let luck = unit(key, 9);
     let clump = || clumps(at, 230.0, key_of("trees by themselves"));
     let age = USUAL * (0.8 + 0.4 * unit(key, 10));
@@ -301,7 +301,7 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
             felled(luck)
         }
         Use::Idle => {
-            let (up, wood) = (come_up(scope, plan), foot.grain < foot.cover);
+            let (up, wood) = (plan.stock.come_up as f64, foot.grain < foot.cover);
             if wood && up > SCRUB { return Grown::Tree(age * up, 1.0); }
             // What stood in the field stays.
             if luck < ALONE { return Grown::Tree(age, ALONE); }
@@ -358,7 +358,7 @@ fn spills_over(scope: &Scope, at: [f64; 2], foot: &Footing) -> Option<f64> {
     match lot.what {
         Use::Wood => (foot.grain < plan.stock.held as f64).then_some(1.0),
         Use::Wild | Use::Common => (foot.grain < foot.cover).then_some(1.0),
-        Use::Idle => Some(come_up(scope, plan)).filter(|up| foot.grain < foot.cover && *up > SCRUB),
+        Use::Idle => Some(plan.stock.come_up as f64).filter(|up| foot.grain < foot.cover && *up > SCRUB),
         _ => None,
     }
 }
@@ -372,10 +372,10 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let Some((plan, lot)) = scope.lot_at(at) else { return };
         if matches!(lot.what, Use::Planted | Use::Orchard | Use::Site | Use::Way | Use::Water) { return; }
         let Some(foot) = footing(scope, at) else { return };
-        let mut what = grown(scope, plan, lot, &foot, at, key);
+        let mut what = grown(plan, lot, &foot, at, key);
         if matches!(what, Grown::Nothing) && matches!(lot.what, Use::Pasture | Use::Common | Use::Wild | Use::Idle) {
             // And onto a field that was given up yesterday no wood has stepped yet.
-            let up = spills_over(scope, at, &foot).map(|up| if lot.what == Use::Idle { up.min(come_up(scope, plan)) } else { up });
+            let up = spills_over(scope, at, &foot).map(|up| if lot.what == Use::Idle { up.min(plan.stock.come_up as f64) } else { up });
             if let Some(up) = up.filter(|up| *up > SCRUB) { what = Grown::Tree(USUAL * (0.7 + 0.4 * unit(key, 10)) * up, 1.0); }
         }
         if matches!(what, Grown::Nothing) { return; }
@@ -478,7 +478,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let fruit = plan.lots.iter().any(|l| l.what == Use::Orchard);
         if !planted && !fruit { continue; }
         let timber = if planted { stands.at([plan.lots[0].middle[0], plan.lots[0].middle[1]], true).kinds[0] } else { None };
-        let since = years(t, Use::Planted, scope.when);
+        let since = years(t, Use::Planted, scope.when.day);
         // What bears within a few years is a bush, a vine or tea; the rest are trees.
         let bush = scope.line(*id).is_some_and(|l| {
             l.crops.iter().filter_map(|c| all.crops.get(c.0)).find(|c| c.waits_years > 0.0 && crate::fields::crops::stands_on(all, c) == Use::Orchard).is_some_and(|c| c.waits_years < 4.0)
@@ -552,7 +552,8 @@ fn shrubs(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         if scope.size > 1 && stands.at(at, false).kind(key).is_none_or(|id| all.plants[id].tall_m < TREE_TALL_M) { return; }
         let Some((plan, lot)) = scope.lot_at(at) else { return };
         let much = match lot.what {
-            Use::Wild | Use::Idle => 0.5,
+            Use::Wild => 0.5,
+            Use::Idle => 0.5 * (plan.stock.come_up as f64 / SCRUB).min(1.0),
             Use::Common => 0.4,
             Use::Wood => 0.25,
             Use::Pasture => 0.12,
@@ -576,7 +577,8 @@ fn shrubs(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let larger = stands_for(larger, much * drift);
         let room = if plant.tall_m < TREE_TALL_M { scope.is_free(at, 1.5) } else { has_room(scope, at, crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64, larger) };
         if !room { return; }
-        let tall_m = plant.tall_m * (0.7 + 0.4 * unit(key, 10));
+        let up = if lot.what == Use::Idle && plant.tall_m >= TREE_TALL_M { plan.stock.come_up as f64 } else { 1.0 };
+        let tall_m = plant.tall_m * (0.7 + 0.4 * unit(key, 10)) * up;
         put(scope, Growing { id, plant, at, key, tall_m, state: None, tract: plan.tract, larger }, out);
     });
 }
