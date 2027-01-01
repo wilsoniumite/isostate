@@ -313,20 +313,43 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
             taking.plain(&green.blossom, &mut out);
         }
     }
-    Some(thinned(out, detail))
+    Some(if detail == Detail::Far { on_a_post(&out, thinned(out.clone(), detail)) } else { thinned(out, detail) })
+}
+
+/// A tree from which only the largest parts are left has lost the boughs that bore its crown, and the trunk
+/// ends in the air or is gone as well. Then one straight post goes from the ground into the crown.
+fn on_a_post(whole: &Mesh, left: Mesh) -> Mesh {
+    if left.points.len() == whole.points.len() { return left; }
+    let tall = high(whole);
+    let parts = parts(&left);
+    let wide = |p: &Part| (p.hi[0] - p.lo[0]).max(p.hi[2] - p.lo[2]);
+    let Some(crown) = parts.iter().filter(|p| p.lo[1] > tall * 0.12).max_by(|a, b| wide(a).total_cmp(&wide(b))) else { return left };
+    let is_trunk = |p: &Part| p.lo[1] <= tall * 0.12 && wide(p) < tall * 0.3;
+    let foot = whole.points.iter().enumerate().min_by(|a, b| a.1[1].total_cmp(&b.1[1])).map_or(0, |p| p.0);
+    let Some(bark) = whole.dyes.get(foot) else { return left };
+    let mut out = Mesh::default();
+    for p in parts.iter().filter(|p| !is_trunk(p)) { add(&mut out, &left, &p.triangles); }
+    let mut h = Hand::new(0, Detail::Far);
+    h.bar([0.0; 3], [(crown.lo[0] + crown.hi[0]) * 0.5, (crown.lo[1] + crown.hi[1]) * 0.5, (crown.lo[2] + crown.hi[2]) * 0.5], tall * 0.07, [1.0; 4]);
+    if let Some(post) = h.done() {
+        let first = out.points.len() as u32;
+        out.points.extend(post.points);
+        out.faces.extend(post.faces);
+        out.dyes.extend(post.dyes.iter().map(|_| *bark));
+        out.corners.extend(post.corners.iter().map(|c| c + first));
+    }
+    out
 }
 
 fn high(m: &Mesh) -> f32 { m.points.iter().map(|p| p[1]).fold(0.0, f32::max) }
 
 // ---------------------------------------------------------------------------- fewer parts from afar
 
-/// What was drawn at one level of detail only loses its smallest parts as one goes away from it:
-/// first what is less than a dot at the usual height, then all but the outline. A part is
-/// whatever hangs together, a tuft, an ear, a limb.
-fn thinned(m: Mesh, detail: Detail) -> Mesh {
-    let (least, most) = match detail { Detail::Near => return m, Detail::Usual => (0.045, 220), Detail::Far => (0.16, 36) };
-    let many = m.corners.len() / 3;
-    if many <= most / 2 { return m; }
+/// Whatever hangs together, a tuft, an ear, a limb: how far it reaches, and its triangles.
+struct Part { lo: [f32; 3], hi: [f32; 3], triangles: Vec<u32> }
+
+/// What a shape is put together of, in the order of its corners.
+fn parts(m: &Mesh) -> Vec<Part> {
     // Corners at one place belong together.
     let mut places: BTreeMap<[i32; 3], u32> = BTreeMap::new();
     let at: Vec<u32> = m.points.iter().map(|p| { let next = places.len() as u32; *places.entry(p.map(|v| (v * 512.0).round() as i32)).or_insert(next) }).collect();
@@ -338,29 +361,44 @@ fn thinned(m: Mesh, detail: Detail) -> Mesh {
         let c = root(&mut of, c);
         of[c as usize] = root(&mut of, a);
     }
-    struct Bit { lo: [f32; 3], hi: [f32; 3], triangles: usize }
-    let mut bits: BTreeMap<u32, Bit> = BTreeMap::new();
-    for t in m.corners.chunks_exact(3) {
+    let mut out: BTreeMap<u32, Part> = BTreeMap::new();
+    for (n, t) in m.corners.chunks_exact(3).enumerate() {
         let r = root(&mut of, at[t[0] as usize]);
-        let bit = bits.entry(r).or_insert(Bit { lo: [f32::MAX; 3], hi: [f32::MIN; 3], triangles: 0 });
-        bit.triangles += 1;
-        for i in t { for k in 0..3 { bit.lo[k] = bit.lo[k].min(m.points[*i as usize][k]); bit.hi[k] = bit.hi[k].max(m.points[*i as usize][k]); } }
+        let part = out.entry(r).or_insert(Part { lo: [f32::MAX; 3], hi: [f32::MIN; 3], triangles: Vec::new() });
+        part.triangles.push(n as u32);
+        for i in t { for k in 0..3 { part.lo[k] = part.lo[k].min(m.points[*i as usize][k]); part.hi[k] = part.hi[k].max(m.points[*i as usize][k]); } }
     }
-    let size = |b: &Bit| (0..3).map(|k| b.hi[k] - b.lo[k]).fold(0.0, f32::max);
+    out.into_values().collect()
+}
+
+/// What was drawn at one level of detail only loses its smallest parts as one goes away from it:
+/// first what is less than a dot at the usual height, then all but the outline.
+fn thinned(m: Mesh, detail: Detail) -> Mesh {
+    let (least, most) = match detail { Detail::Near => return m, Detail::Usual => (0.045, 220), Detail::Far => (0.16, 36) };
+    if m.corners.len() / 3 <= most / 2 { return m; }
+    let parts = parts(&m);
+    let size = |b: &Part| (0..3).map(|k| b.hi[k] - b.lo[k]).fold(0.0, f32::max);
     let whole = m.points.iter().flatten().fold(0.0f32, |s, v| s.max(v.abs()));
-    let mut order: Vec<(f32, u32, usize)> = bits.iter().map(|(r, b)| (size(b), *r, b.triangles)).collect();
+    let mut order: Vec<(f32, usize)> = parts.iter().enumerate().map(|(n, p)| (size(p), n)).collect();
     order.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let (mut keep, mut sum) = (Vec::new(), 0);
-    for (n, (size, root, triangles)) in order.into_iter().enumerate() {
-        if n > 0 && (size < whole * least || sum + triangles > most) { continue; }
-        keep.push(root);
-        sum += triangles;
+    for (n, (size, part)) in order.into_iter().enumerate() {
+        let triangles = &parts[part].triangles;
+        if n > 0 && (size < whole * least || sum + triangles.len() > most) { continue; }
+        keep.extend_from_slice(triangles);
+        sum += triangles.len();
     }
+    keep.sort_unstable();
     let mut out = Mesh::default();
+    add(&mut out, &m, &keep);
+    out
+}
+
+/// Takes some triangles of a shape over into another.
+fn add(out: &mut Mesh, m: &Mesh, triangles: &[u32]) {
     let mut mine = vec![u32::MAX; m.points.len()];
-    for t in m.corners.chunks_exact(3) {
-        if !keep.contains(&root(&mut of, at[t[0] as usize])) { continue; }
-        for i in t {
+    for n in triangles {
+        for i in &m.corners[*n as usize * 3..*n as usize * 3 + 3] {
             let i = *i as usize;
             if mine[i] == u32::MAX {
                 mine[i] = out.points.len() as u32;
@@ -371,7 +409,6 @@ fn thinned(m: Mesh, detail: Detail) -> Mesh {
             out.corners.push(mine[i]);
         }
     }
-    out
 }
 
 // ---------------------------------------------------------------------------- animals
