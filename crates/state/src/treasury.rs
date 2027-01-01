@@ -225,8 +225,9 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let wants = hall::bearable(look, &s.hall, &sums::laid(&s.sums, force, &s.wide), aims_at(look, force, &laid, raises.all(), owes(s, look)));
     s.level += (wants - s.level) * look.given(&MOVES);
     // What lies there beyond all that a year asks of it goes back to everybody. The coin that towns would borrow for their water and their schools waits for them, and so
-    // does as much as the mint lays out for silver in a month. Whoever is let take nothing by the law lives on what lies there.
-    if by_law(force).is_none() {
+    // does as much as the mint lays out for silver in a month. Whoever is let take nothing by the law lives on what lies there, unless its woods
+    // bring all that it lays out.
+    if by_law(force).is_none() || needs <= 0.0 {
         let waits = s.to_lend + for_silver(s, look) / 12.0;
         s.hall.gives_back(look, &raises, waits, look.given(&MOVES));
     } else {
