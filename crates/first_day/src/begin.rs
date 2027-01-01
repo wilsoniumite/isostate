@@ -168,8 +168,8 @@ pub fn begin<W: Evening>(planet: &Planet, region: &Region, facts: Arc<Catalogue>
 fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&towns::IN_TOWNS), 0.8, ((year - calendar::FIRST_YEAR) as f64 / 150.0).clamp(0.0, 1.0)) }
 
 /// How far the plan has got: by how many hours a tonne off the land is dearer in each town than in the middle of them; what the
-/// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
-/// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, the pounds for which it is made there ([`Eve::put_made`]); and how much
+/// things fetch, in hours, that nobody can have more of by making more of them, and what bringing up a beast costs that is worth more to whoever
+/// kills it; what is wanted of the land; by town and good, the pounds for which it is made there ([`Eve::put_made`]); and how much
 /// likelier than in the best conditions the small, the grown and the old die.
 struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, made: Vec<Vec<f64>>, danger: [f64; 3] }
 

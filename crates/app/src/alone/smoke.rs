@@ -44,6 +44,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "a region begins in 1900 and lives", run: later },
+    Smoke { name: "a small country begins in 1865 with a few pounds a head", run: no_dear_hemp },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "whoever is no more stands in nobody's list a month later but where the dead belong", run: the_dead },
     Smoke { name: "how each works stands goes with its plants, its firm, its ground and the board, also where the player closes and opens some", run: works_agree },
@@ -1736,6 +1737,17 @@ fn no_flood_of_coin(world: &World) -> Result<(), String> {
     let people: f64 = world.board().groups_alive().map(|(_, g)| (g.women + g.men + g.children) as f64).sum();
     if coin > 200.0 * people.max(1.0) { return Err(format!("{:.0} pounds of coin a head lie in the purses of the first evening", coin / people.max(1.0))); }
     Ok(())
+}
+
+/// A thing is as dear as what goes into it. Of twenty-four small countries that began in 1865 nineteen once opened with millions of pounds a head: paper was made of hemp for thousands of
+/// pounds and sold for one, so everybody went on asking for paper, and the plan for hemp.
+fn no_dear_hemp() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::HalfSettled);
+    setup.beginning.year = 1865;
+    setup.region = super::setup::cut_from(&setup.planet, &setup.facts, 60.0, 80.0);
+    let world = begun_anew(&setup)?;
+    no_flood_of_coin(&world)?;
+    Ok(format!("fields off what is wanted of them by {:.0} in 100", grown_as_wanted(&world)? * 100.0))
 }
 
 /// The farmers of the first morning grow what is wanted of them, by worth: the search for the first prices has come near enough to standing still. Where it has not the second
