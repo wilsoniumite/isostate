@@ -11,13 +11,16 @@
 //!   take the nearest that is free. So a new row never moves an old house, a corner belongs to
 //!   whoever built on it first, and a street looks the same after ten years but for what was
 //!   built in them.
+//! * **A row keeps its name** from the first pole of its scaffold until its walls lie in the grass, and with it its spot: it
+//!   is that of the work that put it up (`groups`). And what it asks for hangs on nothing that happens to other rows.
 //! * **Every house has its own ground.** It is held against every other by its true corners, and
 //!   against paving, yards, roads, rails and water. What finds no room is not drawn.
 //! * **Rows are rows.** Terraces are put up by the dozen, wall to wall; a villa stands alone.
 //! * **A street fills from its beginning,** which is where it leaves an older one.
 //! * What finds no room at the front stands behind, in a court, on the same plots.
-//! * **One drawn house stands for two and a half,** and that is reckoned for the whole street:
-//!   sixteen houses built in four goes are six roofs and not four.
+//! * **One drawn house stands for two and a half.** What is over of a row is a roof more or none, by its own luck: sixteen
+//!   houses built in four goes are six roofs or so and not four. Reckoned for the whole street, one house fewer in an
+//!   old row took a roof from a young one.
 //!
 //! From far off the same houses are there, fewer and larger (`afar`).
 
@@ -91,7 +94,18 @@ impl Plot {
 pub(super) struct Open { pub key: Key, pub street: StreetId, pub frame: Frame, pub ground: Oblong }
 
 /// Streets that lie together, and the houses along them.
-pub(super) struct Place { pub plots: Vec<Plot>, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, (u64, Arc<Seen>)>> }
+pub(super) struct Place { pub plots: Vec<Plot>, near: Near, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, (u64, Arc<Seen>)>> }
+
+impl Place {
+    /// Does a house stand there, or so near? But for the one that asks.
+    pub fn is_built(&self, at: Spot, room_m: f64, own: Key) -> bool {
+        let (x, y) = at.m();
+        self.near.meeting([x - room_m, y - room_m, x + room_m, y + room_m]).into_iter().map(|i| &self.plots[i as usize]).any(|p| {
+            let ([u, v], g) = (p.frame().uv(at), p.ground());
+            p.key != own && p.fell.is_none() && u > g.u0 - room_m && u < g.u1 + room_m && v > g.v0 - room_m && v < g.v1 + room_m
+        })
+    }
+}
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
@@ -139,8 +153,9 @@ pub(super) fn together(here: &land::Land, day: Day) -> Vec<(Vec<StreetId>, Bound
 
 pub(super) fn box4(b: &Bounds) -> [f64; 4] { let ((w, s), (e, n)) = (b.lo.m(), b.hi.m()); [w, s, e, n] }
 
-/// Houses that were built together.
-struct Group { fell: Option<i32>, street: usize, key: Key, build: BuildId, material: Option<MaterialId>, built: i32, storeys: u8, count: u32, rising: Option<ProjectId> }
+/// Houses that were built together: so many, of which the first `stand`. The others have fallen and keep their ground until
+/// somebody builds there, each with the year in which it fell.
+struct Group { street: usize, key: Key, build: BuildId, material: Option<MaterialId>, built: i32, storeys: u8, count: u32, stand: u32, fell: Vec<i32>, rising: Option<ProjectId>, since: Day, first: bool }
 
 /// The place with these streets, as it stands.
 pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<Place> {
@@ -153,7 +168,9 @@ pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<P
         let mut filling = Filling::of(here, streets, around);
         let plots = filling.fill(&groups);
         let open = if own.is_some() { filling.left_open(&plots) } else { Vec::new() };
-        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, open, around: *around, afar: Mutex::default() })
+        let mut near = Near::over(box4(around), 24.0);
+        for (i, p) in plots.iter().enumerate() { near.put(box4(&p.frame().ring(p.ground()).bounds()), i as u32); }
+        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, near, open, around: *around, afar: Mutex::default() })
     };
     let Ok(mut kept) = KEPT.lock() else { return work_out() };
     let slot = match kept.get(&name) {
@@ -174,7 +191,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     let sight = here.sight;
     let mut k = Key(0x9ace);
     for s in streets { let s = &sight.land.streets[*s]; k = k.and(s.key.0).and(s.half_m.to_bits() as u64).and(s.deep_m.to_bits() as u64); }
-    for g in groups { k = k.and(g.key.0).and(g.count as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)).and(g.fell.map_or(0, |y| y as i64 as u64)); }
+    for g in groups { k = g.fell.iter().fold(k.and(g.key.0).and(g.since.0 as i64 as u64).and(g.built as i64 as u64).and(g.count as u64).and(g.stand as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)), |k, y| k.and(*y as i64 as u64)); }
     for id in sight.land.sites_in(around, sight.day) {
         let s = &sight.land.sites[id];
         if !matches!(s.what, SiteUse::Way(_)) { k = k.and(s.key.0).and(s.edge.twice_area() as u64); }
@@ -188,39 +205,68 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     k.0
 }
 
-/// The rows of the books put together: who owns a house does not show.
+/// The rows of the books put together, for who owns a house does not show, and parted again by the works that put them up.
+/// A row is then the same one while it rises, when it stands and when its walls lie in the grass.
 fn groups(here: &Here, streets: &[StreetId]) -> Vec<Group> {
-    let all = &here.sight.facts;
+    let (all, board, today) = (&here.sight.facts, &here.sight.board, here.sight.day);
     let mut out: Vec<Group> = Vec::new();
     for (street, id) in streets.iter().enumerate() {
         let s = &here.sight.land.streets[*id];
-        let key = |build: BuildId, built: i32, storeys: u8| s.key.and(all.builds[build].key.0).and(built as i64 as u64).and(storeys as u64);
         let first = out.len();
         // Flats in an old mill are seen where the mill stands.
+        let mut sorts: Vec<Group> = Vec::new();
+        let of = |sorts: &mut Vec<Group>, build: BuildId, material: Option<MaterialId>, built: i32, storeys: u8| {
+            sorts.iter().position(|g| g.build == build && g.built == built && g.storeys == storeys).unwrap_or_else(|| {
+                let key = s.key.and(all.builds[build].key.0).and(built as i64 as u64).and(storeys as u64);
+                sorts.push(Group { street, key, build, material, built, storeys, count: 0, stand: 0, fell: Vec::new(), rising: None, since: Day::of(built, Month(12), 31), first: false });
+                sorts.len() - 1
+            })
+        };
         for h in s.houses.iter().filter(|h| h.count > 0 && !all.builds[h.build].within) {
-            match out[first..].iter_mut().find(|g| g.build == h.build && g.built == h.built && g.storeys == h.storeys) {
-                Some(g) => g.count += h.count,
-                None => out.push(Group { fell: None, street, key: key(h.build, h.built, h.storeys), build: h.build, material: h.material, built: h.built, storeys: h.storeys, count: h.count, rising: None }),
+            let n = of(&mut sorts, h.build, h.material, h.built, h.storeys);
+            sorts[n].stand += h.count;
+        }
+        // What fell last lies next to what still stands: so the next one falls where it stood, and it is the oldest walls that go into a new house.
+        for f in s.fallen.iter().rev() {
+            let n = of(&mut sorts, f.build, f.material, f.built, f.storeys);
+            sorts[n].fell.extend(std::iter::repeat_n(f.fell.year(), f.count as usize));
+        }
+        // Whoever ordered them hears that they are done on the day after, and enters them in their street.
+        let orders: Vec<(ProjectId, BuildId, u8, u32, i32)> = here.ix.built_in.get(id).into_iter().flatten().filter_map(|p| {
+            let line = &board.projects[*p];
+            let ProjectWhat::Homes { build, storeys, count, .. } = &line.what else { return None };
+            (!all.builds[*build].within).then(|| (*p, *build, *storeys, *count, (line.ready + 1).year()))
+        }).collect();
+        let begun = |p: ProjectId| { let line = &board.projects[p]; line.risen.unwrap_or(line.since) };
+        for mut g in sorts {
+            for (p, _, _, count, _) in orders.iter().filter(|o| (o.1, o.2, o.4) == (g.build, g.storeys, g.built)) {
+                let count = (*count).min(g.stand + g.fell.len() as u32);
+                if count == 0 { break; }
+                let stand = count.min(g.stand);
+                let fell: Vec<i32> = g.fell.drain(..(count - stand) as usize).collect();
+                g.stand -= stand;
+                out.push(Group { key: board.projects[*p].key, count, stand, fell, since: begun(*p), rising: None, ..g });
             }
+            g.count = g.stand + g.fell.len() as u32;
+            if g.count > 0 { out.push(g); }
         }
-        // What fell keeps its ground until somebody builds there.
-        for f in &s.fallen {
-            let key = key(f.build, f.built, f.storeys).and(key_of("fallen").0).and(f.fell.0 as i64 as u64);
-            out.push(Group { fell: Some(f.fell.year()), street, key, build: f.build, material: f.material, built: f.built, storeys: f.storeys, count: f.count, rising: None });
-        }
-        for (p, count) in here.ix.rising_in.get(id).into_iter().flatten() {
-            let line = &here.sight.board.projects[*p];
+        // The same material as its youngest neighbours, until the books say.
+        let material = s.houses.iter().max_by_key(|h| h.built).and_then(|h| h.material);
+        // Those that are done and not entered yet stand in their poles for another day.
+        let done = orders.iter().filter(|o| today - board.projects[o.0].ready <= 1 && !out[first..].iter().any(|g| g.key == board.projects[o.0].key)).map(|o| (o.0, o.3));
+        let rising: Vec<(ProjectId, u32)> = here.ix.rising_in.get(id).into_iter().flatten().copied().chain(done).collect();
+        for (p, count) in rising {
+            let line = &board.projects[p];
             let ProjectWhat::Homes { build, storeys, .. } = &line.what else { continue };
             if all.builds[*build].within { continue; }
-            let built = line.ready.year();
-            // The same material as its youngest neighbours, until the books say.
-            let material = s.houses.iter().max_by_key(|h| h.built).and_then(|h| h.material);
-            out.push(Group { fell: None, street, key: key(*build, built, *storeys), build: *build, material, built, storeys: *storeys, count: *count, rising: Some(*p) });
+            out.push(Group { street, key: line.key, build: *build, material, built: line.ready.year(), storeys: *storeys, count, stand: count, fell: Vec::new(), rising: Some(p), since: begun(p), first: false });
         }
+        // No street is without a house in the picture that has one in the books.
+        if let Some(g) = out[first..].iter_mut().min_by_key(|g| (g.since, g.key)) { g.first = true; }
     }
     // A block takes the ground of five houses or more.
     const BLOCK_M: f64 = 40.0;
-    out.sort_by_cached_key(|g| (body(all, g.build).front < BLOCK_M, g.rising.is_some(), g.built, g.key));
+    out.sort_by_cached_key(|g| (body(all, g.build).front < BLOCK_M, g.since, g.key));
     out
 }
 
@@ -245,9 +291,6 @@ struct Lane<'a> {
     along: Vec<LinkId>,
     /// Stretches that houses have taken, by side and row, with how far they reach back.
     used: [[Vec<(f64, f64, f64)>; ROWS]; 2],
-    /// Real houses met so far, and roofs drawn for them.
-    real: f64,
-    drawn: u32,
     /// Fronts and depths for which there was no room left. There will be none again.
     full: Vec<(f64, f64)>,
 }
@@ -314,7 +357,7 @@ impl<'a, 'b> Filling<'a, 'b> {
         for id in streets {
             let s = &land.streets[*id];
             let sides = if s.plan == StreetPlan::Quay { vec![dry_side(here, &s.line)] } else { vec![1.0, -1.0] };
-            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(here, &links, &s.line, s.half_m as f64), used: Default::default(), real: 0.0, drawn: 0, full: Vec::new() });
+            f.lanes.push(Lane { id: *id, line: &s.line, long: s.line.length_m(), half: s.half_m as f64, deep: s.deep_m as f64, sides, along: along(here, &links, &s.line, s.half_m as f64), used: Default::default(), full: Vec::new() });
         }
         f.market = streets.iter().map(|s| &land.streets[*s]).find(|s| s.plan == StreetPlan::Market).and_then(|s| s.line.at(s.line.length_m() / 2.0)).map(|a| a.0).or_else(|| here.face(land.streets[*streets.first()?].town).map(|f| f.middle));
         f
@@ -331,7 +374,9 @@ impl<'a, 'b> Filling<'a, 'b> {
             for w in list.windows(2) {
                 let (a, b) = (w[0], w[1]);
                 let gap = plots[b].along - plots[b].body.front / 2.0 - plots[a].along - plots[a].body.front / 2.0;
-                if gap < 0.4 && joins(plots[a].body.style) && joins(plots[b].body.style) { (plots[a].joined[1], plots[b].joined[0]) = (true, true); }
+                // Where one of them has fallen the other has an end wall again.
+                let stand = plots[a].fell.is_none() && plots[b].fell.is_none();
+                if gap < 0.4 && joins(plots[a].body.style) && joins(plots[b].body.style) { (plots[a].joined[1], plots[b].joined[0]) = (stand, stand); }
             }
         }
         let Some(market) = self.market else { return plots };
@@ -379,7 +424,9 @@ impl<'a, 'b> Filling<'a, 'b> {
                             let (c, d) = (turn * (back + deep + 2.0), turn * (back + deep + BEYOND_M));
                             let beyond = Oblong { u0: -wide / 2.0, u1: wide / 2.0, v0: c.min(d), v1: c.max(d) };
                             if self.is_free(&frame, &beyond, l, 1) { continue; }
-                            found.push((i, frame, ground));
+                            // Its name is where it lies, so that it is the same one whatever becomes of others.
+                            let name = self.here.sight.land.streets[l.id].key.and(0x09e4).and(n as u64).and(m as u64).and((turn * back).to_bits());
+                            found.push((i, name, frame, ground));
                         }
                     }
                     m += (wide * 0.5).max(10.0);
@@ -391,16 +438,15 @@ impl<'a, 'b> Filling<'a, 'b> {
             let each = self.lanes.len().div_ceil(8).max(200);
             let all: Vec<usize> = (0..self.lanes.len()).collect();
             let look = &look;
-            let found: Vec<(usize, Frame, Oblong)> = std::thread::scope(|s| {
+            let found: Vec<(usize, Key, Frame, Oblong)> = std::thread::scope(|s| {
                 let parts: Vec<_> = all.chunks(each).map(|part| s.spawn(move || part.iter().flat_map(|i| look(*i)).collect::<Vec<_>>())).collect();
                 parts.into_iter().flat_map(|p| p.join().unwrap_or_default()).collect()
             });
-            for (k, (i, frame, ground)) in found.into_iter().enumerate() {
+            for (i, key, frame, ground) in found {
                 if !self.is_free(&frame, &ground, &self.lanes[i], 1) { continue; }
                 self.near.put(box4(&frame.ring(ground).bounds()), self.shut.len() as u32);
                 self.shut.push(Shut::House(frame, ground));
-                let street = self.lanes[i].id;
-                out.push(Open { key: self.here.sight.land.streets[street].key.and(0x09e4).and((n * 100_000 + k) as u64), street, frame, ground });
+                out.push(Open { key, street: self.lanes[i].id, frame, ground });
             }
         }
         out
@@ -412,11 +458,10 @@ impl<'a, 'b> Filling<'a, 'b> {
         let shape = body(all, g.build);
         let lane = &mut self.lanes[g.street];
         if lane.full.iter().any(|f| shape.front >= f.0 && shape.reach >= f.1) { return; }
-        // How many roofs that makes, reckoned for the street and not for the go.
-        lane.real += g.count as f64 * shape.homes;
-        let upto = (lane.real / LARGE).round().max(1.0) as u32;
-        let mut left = upto.saturating_sub(lane.drawn);
-        lane.drawn += left;
+        // How many roofs that makes, and how many of them are still on.
+        let over = luck(g.key, "a roof more").unit();
+        let roofs = |houses: u32| ((houses as f64 * shape.homes / LARGE + over).floor() as u32).max((g.first && houses > 0) as u32);
+        let (mut left, stand) = (roofs(g.count), roofs(g.stand));
         let (long, sides) = (lane.long, lane.sides.len() as u64);
         let mut number = 0u64;
         let mut run = 0i64;
@@ -424,7 +469,8 @@ impl<'a, 'b> Filling<'a, 'b> {
             let own = luck(g.key, "a few of them").nth(run);
             let most = if joins(shape.style) && shape.style != kit::Style::CourtBlock { if g.built >= 1830 { 5 + own.why("how many wall to wall").below(9) as u32 } else { 1 + own.why("how many wall to wall").below(4) as u32 } } else { 1 };
             let mut n = most.min(left);
-            let best = long * maths::pow(own.why("how far along").unit(), 1.35);
+            // It begins where it began as long as there is anything of it, whether its last house still stands or not.
+            let best = long * maths::pow(own.why("how far along").unit(), 1.35) - most as f64 * shape.front / 2.0;
             let first = own.why("which side").below(sides) as usize;
             let found = loop {
                 if let Some(f) = self.find(g.street, first, best, n, &shape) { break Some(f); }
@@ -444,7 +490,9 @@ impl<'a, 'b> Filling<'a, 'b> {
                 number += 1;
                 let m = from + shape.front * (k as f64 + 0.5);
                 let plot = self.plot(g, &shape, side, row, m, key, row_key, [k > 0, k + 1 < n]);
-                let Some(plot) = plot else { continue };
+                let Some(mut plot) = plot else { continue };
+                // The last of them fell first.
+                if number > stand as u64 { plot.fell = g.fell.get((((number - 1 - stand as u64) as f64 * LARGE) as usize).min(g.fell.len().saturating_sub(1))).copied(); }
                 let (frame, ground) = (plot.frame(), plot.ground());
                 let b = frame.ring(ground).bounds();
                 self.near.put(box4(&b), self.shut.len() as u32);
@@ -466,10 +514,10 @@ impl<'a, 'b> Filling<'a, 'b> {
         let turn = l.sides[side];
         let joined = if joins(shape.style) { joined } else { [false; 2] };
         let behind = l.behind(side, row, m - shape.front / 2.0, m + shape.front / 2.0);
-        Some(Plot { fell: g.fell, key, row: row_key, street: l.id, build: g.build, material: g.material, built: g.built, storeys: g.storeys, body: *shape, at: at.step(angle + turn * QUARTER, l.half), angle, side: turn, behind, joined, along: m, deep: l.deep, from_market: 0, rising: g.rising })
+        Some(Plot { fell: None, key, row: row_key, street: l.id, build: g.build, material: g.material, built: g.built, storeys: g.storeys, body: *shape, at: at.step(angle + turn * QUARTER, l.half), angle, side: turn, behind, joined, along: m, deep: l.deep, from_market: 0, rising: g.rising })
     }
 
-    /// A stretch for so many houses side by side: which side, which row, and where it begins.
+    /// A stretch for so many houses side by side, where they would like best to begin: which side, which row, and where it does.
     fn find(&self, street: usize, first_side: usize, best: f64, n: u32, shape: &Body) -> Option<(usize, usize, f64)> {
         let lane = &self.lanes[street];
         let need = n as f64 * shape.front;
@@ -481,11 +529,11 @@ impl<'a, 'b> Filling<'a, 'b> {
                 let mut free: Vec<(f64, f64, f64)> = without(lane.long, &lane.used[side][row])
                     .into_iter()
                     .filter(|(a, b)| b - a >= need)
-                    .map(|(a, b)| ((best.min(b - need / 2.0).max(a + need / 2.0) - best).abs(), a, b))
+                    .map(|(a, b)| ((best.min(b - need).max(a) - best).abs(), a, b))
                     .collect();
                 free.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.total_cmp(&y.1)));
                 for (_, a, b) in free {
-                    if let Some(from) = self.within(street, side, row, a, b, best - need / 2.0, n, shape) { return Some((side, row, from)); }
+                    if let Some(from) = self.within(street, side, row, a, b, best, n, shape) { return Some((side, row, from)); }
                 }
             }
         }

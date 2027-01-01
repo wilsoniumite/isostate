@@ -61,11 +61,20 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
 
 /// So many people standing about a spot, each looking at it.
 pub(super) fn about(b: &mut Bench, middle: Spot, from_m: f64, to_m: f64, many: usize, state: PersonState, key: Key, level: Option<f32>, of: Thing) {
+    about_where(b, middle, [from_m, to_m], many, state, key, level, of, &|_| true);
+}
+
+/// The same where not every spot will do. Whoever finds none in a few tries stays at home.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn about_where(b: &mut Bench, middle: Spot, reach: [f64; 2], many: usize, state: PersonState, key: Key, level: Option<f32>, of: Thing, will_do: &dyn Fn(Spot) -> bool) {
     let dress = dress(seen::year(&b.bounds, b.when.day));
     for i in 0..many {
         let own = luck(key, "somebody standing there").nth(i as i64);
-        let angle = maths::TAU * (i as f64 + own.why("where").unit() * 0.7) / many as f64;
-        let at = middle.step(angle, own.why("how far").between(from_m, to_m));
+        let spot = |own: Chance| {
+            let angle = maths::TAU * (i as f64 + own.why("where").unit() * 0.7) / many as f64;
+            (angle, middle.step(angle, own.why("how far").between(reach[0], reach[1])))
+        };
+        let Some((angle, at)) = std::iter::once(own).chain((1..5).map(|k| own.nth(k))).map(spot).find(|s| will_do(s.1)) else { continue };
         let mut item = Item::new(PieceWhat::Person { dress, state }, at, angle + maths::PI, of).turn(turn_of(own));
         if let Some(z) = level { item = item.level(z); }
         item.put(b);

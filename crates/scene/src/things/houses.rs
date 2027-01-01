@@ -15,7 +15,7 @@ use base::*;
 use board::{ProjectState, Thing};
 use facts::{Build, BuildKind, Catalogue};
 use kit::{Detail, FarmPart, FieldPart, House, PieceWhat, State, Style, Vehicle, VehicleWhat};
-use land::StreetPlan;
+use land::{Houses, Street, StreetPlan};
 
 /// The forms of design page 17, by the names the facts give them. A house that is in the
 /// facts and not here is drawn as whatever it is most like.
@@ -153,33 +153,49 @@ pub(super) fn may_have_shop(all: &Catalogue, build: BuildId) -> bool {
     all.builds.get(build).is_some_and(|b: &Build| b.kind == BuildKind::Home && b.yard_m2 < 3.0 * b.floor_m2 && b.storeys[1] >= 2)
 }
 
+/// The houses of one sort in a street.
+type Sort = (BuildId, i32, u8);
+
+/// Houses of each sort that were let go: the share of them, and how far gone they are. A house that waits for its next tenant
+/// looks like those next door, whoever owns it keeps it up, and who is at home one cannot see from the street. Where nobody is
+/// expected any more it is mended no longer, and after some years it is further gone than the worst of those that are lived in.
+/// How many are that far gone does not change when one more is let or left, for that is one of the better ones. By all that
+/// stand empty a house was boarded up and lived in by turns.
+pub(super) fn let_go(here: &Here, s: &Street) -> Vec<(Sort, f64, f64)> {
+    // Where the town is gone nobody comes back.
+    let ended = here.sight.board.towns.get(s.town).is_some_and(|t| t.gone.is_some_and(|g| g <= here.sight.day));
+    // A street may stand empty altogether for a fortnight, between those who moved out and those who move in. There is nobody
+    // next door to hold its houses against, and they show it when they are half gone.
+    let bare = s.houses.iter().all(|h| h.empty >= h.count);
+    let gone = |h: &Houses| h.empty as f64 * if ended { 1.0 } else { h.past(1, if bare { Houses::UNLIKE } else { h.worn[0] as f64 } + Houses::UNLIKE) };
+    let mut out: Vec<(Sort, f64, u32, f64)> = Vec::new();
+    for h in &s.houses {
+        let sort = (h.build, h.built, h.storeys);
+        let n = out.iter().position(|e| e.0 == sort).unwrap_or_else(|| { out.push((sort, 0.0, 0, 0.0)); out.len() - 1 });
+        let (_, many, count, worn) = &mut out[n];
+        *count += h.count;
+        if gone(h) > 0.0 {
+            *many += gone(h);
+            *worn = worn.max(seen::share(h.worn[1] as f32 / 1000.0) as f64);
+        }
+    }
+    out.into_iter().map(|(sort, many, count, worn)| (sort, seen::share((many / count.max(1) as f64) as f32) as f64, worn)).filter(|e| e.1 > 0.0).collect()
+}
+
 /// What a street tells of its houses today.
-pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, worn: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
+pub(super) struct Today { let_go: Vec<(Sort, f64, f64)>, shops: u32 }
 
 impl Today {
     pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
-        let s = &here.sight.land.streets[id];
-        let mut empty: Vec<((BuildId, i32, u8), (u32, u32))> = Vec::new();
-        for h in &s.houses {
-            let k = (h.build, h.built, h.storeys);
-            match empty.iter_mut().find(|e| e.0 == k) {
-                Some(e) => e.1 = (e.1.0 + h.empty, e.1.1 + h.count),
-                None => empty.push((k, (h.empty, h.count))),
-            }
-        }
-        let worn = s.houses.iter().filter(|h| h.empty > 0).map(|h| ((h.build, h.built, h.storeys), seen::share(h.worn[1] as f32 / 1000.0) as f64)).collect();
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
-        Today { worn, empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
+        Today { let_go: let_go(here, &here.sight.land.streets[id]), shops }
     }
-    pub fn is_empty(&self, p: &Plot) -> bool {
-        let share = self.empty.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
-        p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < share
-    }
+    fn of_sort(&self, p: &Plot) -> (f64, f64) { self.let_go.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or((0.0, 0.0), |e| (e.1, e.2)) }
+    pub fn is_empty(&self, p: &Plot) -> bool { p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < self.of_sort(p).0 }
     /// How far gone an empty house is, from sound to fallen: the middle of its row, and it is a
     /// little better or worse than that.
     fn worn(&self, p: &Plot, own: Chance) -> f64 {
-        let row = self.worn.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
-        row + own.why("how it is falling in").between(-1.0, 1.0) * land::Houses::UNLIKE / 1000.0
+        self.of_sort(p).1 + own.why("how it is falling in").between(-1.0, 1.0) * land::Houses::UNLIKE / 1000.0
     }
     /// The shops of a street are in the houses nearest to the market place.
     fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.fell.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
@@ -217,8 +233,8 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plo
     Item::new(PieceWhat::House(what), block.at, block.faces, of).turn(own % 4).sized([block.long / wide, high, block.deep / HOUSE_M[1]]).put(b);
 }
 
-/// Puts up a house.
-pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot) {
+/// Puts up a house. `free`: may something small stand on a spot of its yard?
+pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot, free: &dyn Fn(Spot) -> bool) {
     let at = p.stands();
     if !b.mine(at) { return; }
     let all = &*here.sight.facts;
@@ -265,7 +281,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
         if !left { super::scaffolds::round(b, at, faces, [p.body.wide, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of); }
         return;
     }
-    if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own); }
+    if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own, free); }
 }
 
 /// A street empties before its houses go, and a house that nobody has lived in for long
@@ -325,7 +341,8 @@ pub(super) fn garage(b: &Bench, here: &Here, face: Option<&Face>, p: &Plot) -> O
 }
 
 /// Hedge, shed, woodpile, privy and car.
-fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance) {
+#[allow(clippy::too_many_arguments)]
+fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance, free: &dyn Fn(Spot) -> bool) {
     if p.behind > 0.0 { return; }
     let street = p.street;
     let of = Thing::Street(street);
@@ -358,12 +375,14 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
     }
     if let Some(g) = garage(b, here, face, p) { Item::new(PieceWhat::Farm(FarmPart::Garage { decade: g.decade }), f.spot(g.u, side * g.v), if g.aside { p.angle } else { to_street }, of).turn(turn_of(own.why("which garage"))).put(b); }
     if b.detail != Detail::Near || gap < 3.2 { return; }
-    let behind = side * (p.body.reach - 3.0);
-    if year < 1930 && face.is_none_or(|f| f.piped < 0.5) && lived_in {
-        Item::new(PieceWhat::Farm(FarmPart::Privy), f.spot(-half + 1.8, behind), to_street, of).turn(turn_of(own)).level(level).put(b);
+    // At a corner the one side of the house is a street, or a brook runs there: then it stands on the other, if there is room.
+    let beside = |u: f64, v: f64| [u, -u].into_iter().map(|u| f.spot(u, side * v)).find(|s| free(*s));
+    // Water comes to one street after the other, and stays there.
+    if year < 1930 && !here.ix.watered.contains(&street) && lived_in {
+        if let Some(at) = beside(-half + 1.8, p.body.reach - 3.0) { Item::new(PieceWhat::Farm(FarmPart::Privy), at, to_street, of).turn(turn_of(own)).level(level).put(b); }
     }
     if matches!(p.body.style, Style::Cabin | Style::Sod | Style::Cottage | Style::SteepNorth) && year < 1950 && lived_in {
-        Item::new(PieceWhat::Farm(FarmPart::Woodpile), f.spot(half - 1.6, side * (p.body.back + 5.0)), p.angle, of).turn(turn_of(own)).put(b);
+        if let Some(at) = beside(half - 1.6, p.body.back + 5.0) { Item::new(PieceWhat::Farm(FarmPart::Woodpile), at, p.angle, of).turn(turn_of(own)).put(b); }
     }
 }
 

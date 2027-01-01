@@ -25,6 +25,7 @@ use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
 use facts::{BuildKind, Good};
 use kit::{Detail, Ink, Load, PersonState, Piece, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
+use std::sync::Arc;
 
 /// One part of the plant, as it was built at one time.
 struct Wing<'a> {
@@ -235,7 +236,10 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
         m.wing(w, n, v, site.edge.area_m2() * share);
     }
     m.stocks(&lines, id);
-    if runs && m.b.detail != Detail::Far { m.sending(&lines, id); }
+    if runs && m.b.detail != Detail::Far {
+        m.wharf(id);
+        m.sending(&lines, id);
+    }
     if runs && m.b.detail != Detail::Far { m.cars(hands as f64, id); }
     // An outline with hardly anything in it, like a field of panels, has no wall.
     // Whoever writes and sells has a door on the street and no wall.
@@ -248,6 +252,66 @@ fn lay_out(b: &mut Bench, here: &Here, id: SiteId, site: &Site, wings: Vec<Wing>
         let gate = m.yard.frame.spot(0.0, turn_m * 0.6);
         people::about(m.b, gate, 1.5, turn_m * 0.4, (hands as f64 / 30.0).clamp(1.0, 7.0) as usize, PersonState::Carrying, site.key, Some(site.level_m), Thing::Site(id));
     }
+}
+
+/// The place in a yard nearest to a river, a lake or the sea, if one is close.
+fn water_side(land: &land::Land, site: &Site) -> Option<Spot> {
+    let r = &site.edge.0;
+    let middle = site.edge.middle();
+    let mut best: Option<(f64, Spot)> = None;
+    for i in 0..r.len() {
+        let half = r[i].toward(r[(i + 1) % r.len()], 0.5);
+        let out = toward(middle, half);
+        for k in 1..=6 {
+            let m = 6.0 * k as f64;
+            let wet = land.under(half.step(out, m)).is_some_and(|u| u.wet != Wet::Dry);
+            if wet && best.is_none_or(|b| m < b.0) { best = Some((m, half)); }
+        }
+    }
+    Some(best?.1.toward(middle, 0.06))
+}
+
+/// The berth of the boat at the wharf of a works: her middle and the way she lies, along the bank, in water from stem to stern
+/// and nowhere else.
+fn berth(land: &land::Land, site: &Site, [wide, long]: [f64; 2]) -> Option<(Spot, f64)> {
+    let edge = water_side(land, site)?;
+    let out = toward(site.edge.middle(), edge);
+    let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
+    let floats = |at: &Spot| [-0.48, -0.25, 0.0, 0.25, 0.48].iter().all(|t| { let s = at.step(out + QUARTER, long * t); wet(s) && wet(s.step(out, -wide / 2.0)) && wet(s.step(out, wide / 2.0)) });
+    (1..32).map(|m| edge.step(out, 2.5 * m as f64)).find(floats).map(|at| (at, out + QUARTER))
+}
+
+/// The barge that a works sends its goods by, and what she carries, if it sends any by water.
+fn barge(here: &Here, id: SiteId) -> Option<PieceWhat> {
+    let all = &here.sight.facts;
+    let sent = here.ix.works_on.get(&id)?.iter().map(|w| &here.sight.board.works[*w]).filter(|w| matches!(w.state, WorksState::Running | WorksState::Slack));
+    let first = sent.filter_map(|w| w.makes.iter().max_by(|a, b| a.a_month.total_cmp(&b.a_month))).find(|m| m.sent == SentBy::Boat)?;
+    Some(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(here.year.min(1949)), load: inks::load(all, all.recipes.get(first.recipe)?.main(), here.year) }))
+}
+
+/// A boat at the wharf of a works: her middle, the way she lies, and how broad and long she is.
+pub(super) struct Berth { boat: PieceWhat, at: Spot, along: f64, size: [f64; 2] }
+
+impl Berth {
+    fn hull(&self) -> Ring { Frame::new(self.at, self.along).ring(Oblong::about(0.0, 0.0, self.size[1] + 2.0, self.size[0] + 2.0)) }
+}
+
+/// Where the boat of a works lies. Works that stand side by side on a bank have one berth between them where there is no room for
+/// two, and she that lies there belongs to the one that came first. Each asks those before it, and so is asked once and remembered:
+/// along a river front of a dozen works everybody would ask everybody over again.
+fn berthed(b: &Bench, here: &Here, id: SiteId) -> Option<Arc<Berth>> {
+    if let Ok(known) = here.ix.berths.lock() && let Some(found) = known.get(&id) { return found.clone(); }
+    let land = &here.sight.land;
+    let found = barge(here, id).and_then(|boat| {
+        let size = takes(b, &boat);
+        let (at, along) = berth(land, &land.sites[id], size)?;
+        let mine = Berth { boat, at, along, size };
+        let hull = mine.hull();
+        let taken = land.sites_in(&hull.bounds().grown(size[1]), here.sight.day).into_iter().filter(|o| *o < id).any(|o| berthed(b, here, o).is_some_and(|o| o.hull().overlaps(&hull)));
+        (!taken).then(|| Arc::new(mine))
+    });
+    if let Ok(mut known) = here.ix.berths.lock() { known.insert(id, found.clone()); }
+    found
 }
 
 /// How deep a building of a kind is in life, and how long one may get before another is
@@ -584,23 +648,7 @@ impl Making<'_, '_, '_> {
     }
 
     /// The place in the yard nearest to a river, a lake or the sea, if one is close.
-    fn water_side(&self) -> Option<[f64; 2]> {
-        let land = &self.here.sight.land;
-        let r = &self.site.edge.0;
-        let middle = self.site.edge.middle();
-        let mut best: Option<(f64, Spot)> = None;
-        for i in 0..r.len() {
-            let half = r[i].toward(r[(i + 1) % r.len()], 0.5);
-            let out = toward(middle, half);
-            for k in 1..=6 {
-                let m = 6.0 * k as f64;
-                let wet = land.under(half.step(out, m)).is_some_and(|u| u.wet != Wet::Dry);
-                if wet && best.is_none_or(|b| m < b.0) { best = Some((m, half)); }
-            }
-        }
-        let at = best?.1;
-        Some(self.yard.frame.uv(at.toward(middle, 0.06)))
-    }
+    fn water_side(&self) -> Option<[f64; 2]> { water_side(&self.here.sight.land, self.site).map(|s| self.yard.frame.uv(s)) }
 
     /// Does a railway end here?
     fn has_rails(&self) -> bool {
@@ -746,8 +794,7 @@ impl Making<'_, '_, '_> {
                 SentBy::Lorry if tonnes < 60.0 && matches!(load, Load::Crates | Load::Sacks) => (VehicleWhat::Van, 1.0),
                 SentBy::Lorry => (VehicleWhat::Lorry, if year < 1955 { 4.0 } else { 14.0 }),
                 SentBy::Cart => (if year < 1790 { VehicleWhat::Cart } else { VehicleWhat::Wagon }, if year < 1790 { 0.5 } else { 2.0 }),
-                SentBy::Boat => { self.wharf(load, id); continue; }
-                SentBy::Rail | SentBy::Pipe => continue,
+                SentBy::Boat | SentBy::Rail | SentBy::Pipe => continue,
             };
             // Each stands there for about two hours of a working day.
             let there = (tonnes / 26.0 / carries / 5.0).ceil().clamp(1.0, 7.0) as usize;
@@ -763,28 +810,20 @@ impl Making<'_, '_, '_> {
         }
     }
 
-    fn wharf(&mut self, load: Load, id: SiteId) {
+    /// The crane on the bank, and the boat under it.
+    fn wharf(&mut self, id: SiteId) {
+        if barge(self.here, id).is_none() { return; }
         let Some(near) = self.water_side() else { return };
-        let land = &self.here.sight.land;
         let year = self.year();
         let of = Thing::Site(id);
-        let edge = self.yard.frame.spot(near[0], near[1]);
-        let out = toward(self.site.edge.middle(), edge);
         if let Some(o) = self.yard.take(12.0, 8.0, near, 0.0) {
             // The great crane for steel boxes belongs to a port and to no works.
             self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
-        // The boat lies along the bank, in water and nowhere else, her sails furled as they are drawn in the second half of the turns.
-        for m in 1..14 {
-            let at = edge.step(out, 5.0 * m as f64);
-            let along = out + QUARTER;
-            let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
-            if wet(at) && wet(at.step(along, 20.0)) && wet(at.step(along, -20.0)) && wet(at.step(out, 4.0)) {
-                let level = afloat(self.b, at).unwrap_or(0.0);
-                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
-                return;
-            }
-        }
+        // Her sails are furled, as they are drawn in the second half of the turns.
+        let Some(her) = berthed(self.b, self.here, id) else { return };
+        let level = afloat(self.b, her.at).unwrap_or(0.0);
+        Item::new(her.boat.clone(), her.at, her.along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
     }
 
     /// Those who come to work by car leave it by the gate.

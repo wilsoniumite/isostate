@@ -501,6 +501,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         trees: Vec::new(),
         fronts: Vec::new(),
         quays: Vec::new(),
+        tipped: Vec::new(),
         towns: Vec::new(),
         moved: None,
         steads: Vec::new(),

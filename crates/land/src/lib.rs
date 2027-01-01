@@ -336,6 +336,11 @@ impl Reach {
     /// and the picture fills them with water. The banks of a brook are as wide as the brook;
     /// those of a river that carries boats are nothing beside it.
     pub fn bed_m(&self) -> f32 { given::bed_of(self.wide_m) }
+    /// Is it so narrow from bank to bank that a street goes over it without a bridge? It is led under the paving there.
+    pub fn is_led_under(&self) -> bool {
+        const WIDEST_M: f32 = 9.0;
+        self.bed_m() <= WIDEST_M
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

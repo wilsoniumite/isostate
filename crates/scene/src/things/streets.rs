@@ -5,11 +5,12 @@
 //! deep on either side. All of it is drawn as the town's, so that no field comes up to a back
 //! door, and whatever is not built on is somebody's yard or garden.
 
+use super::around::Around;
 use super::index::{Face, Here};
 use super::places::{self, Place};
 use super::afar::{self, Seen};
 use super::put::*;
-use super::{houses, people, public, quays};
+use super::{houses, inks, people, public, quays};
 use crate::GroundInk;
 use crate::inner::{Bench, Tree};
 use base::geo::Bounds;
@@ -38,7 +39,10 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         let d = doors.entry(p.street).or_insert([f64::MAX, f64::MIN]);
         *d = [d[0].min(p.along - half), d[1].max(p.along + half)];
     }
-    for id in &streets { pave(b, *id, here, doors.get(id).copied()); }
+    // And where two streets share ground the better paved one, and the market place on all of them.
+    let mut by_worth = streets.clone();
+    by_worth.sort_by_cached_key(|id| { let s = &land.streets[*id]; (inks::worth(paving(here, s)), s.plan == StreetPlan::Market, *id) });
+    for id in &by_worth { pave(b, *id, here, doors.get(id).copied()); }
     for id in &streets { if land.streets[*id].plan == StreetPlan::Quay { quays::put(b, here, *id); } }
     for id in &streets { front(b, here, *id); }
 }
@@ -46,13 +50,17 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
 /// The houses of a place that a patch has to put up.
 fn stand(b: &mut Bench, here: &Here, place: &Place, reach: &Bounds) {
     let mut today: BTreeMap<StreetId, (houses::Today, Option<std::sync::Arc<Face>>, usize)> = BTreeMap::new();
+    // What stands in a yard is seen from near by only, and there it is asked what runs past.
+    let near = (b.detail == Detail::Near).then(|| Around::of(here, &b.bounds.grown(20.0)));
+    const ROOM_M: f64 = 1.5;
     for p in &place.plots {
         if !reach.holds(p.at) { continue; }
+        let free = |at: Spot| near.as_ref().is_some_and(|n| n.is_free(here.sight, at, at, &|s| s.half_m + ROOM_M)) && !place.is_built(at, ROOM_M, p.key);
         let (t, face, lived_in) = today.entry(p.street).or_insert_with(|| {
             let face = here.face(here.sight.land.streets[p.street].town);
             (houses::Today::of(here, p.street, face.as_deref()), face, 0)
         });
-        houses::put(b, here, face.as_deref(), t, p);
+        houses::put(b, here, face.as_deref(), t, p, &free);
         if p.rising.is_none() && !t.is_empty(p) { *lived_in += 1; }
     }
     if b.detail == Detail::Near { for (id, (_, _, n)) in today { people::in_the_street(b, here, id, n); } }
@@ -135,6 +143,9 @@ fn ground(b: &mut Bench, here: &Here, id: StreetId) {
     }
 }
 
+/// How far the crown of a garden tree reaches from its trunk, beside its height.
+const CROWN: f64 = 0.3;
+
 /// Yards and gardens from the paving to the end of the plots.
 fn yards(b: &mut Bench, here: &Here, place: &Place) {
     let near = b.bounds.grown(90.0);
@@ -191,7 +202,10 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
             if let Some(g) = &garage { let [u, v] = f.uv(at); if (u - g.u).abs() < g.size[0] / 2.0 + 1.5 && (v.abs() - g.v).abs() < g.size[1] / 2.0 + 1.5 { continue; } }
-            b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 }), larger: 1.0 });
+            let tall_m = own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 });
+            // The house of the next street may stand there, and no crown grows through a roof.
+            if place.is_built(at, CROWN * tall_m * LARGE, p.key) { continue; }
+            b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m, larger: 1.0 });
         }
     }
 }
@@ -204,7 +218,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
     let near = b.bounds.grown(40.0);
     for o in &place.open {
         let middle = { let [u, v] = o.ground.middle(); o.frame.spot(u, v) };
-        if !near.holds(middle) { continue; }
+        if !near.holds(middle) || b.tipped.iter().any(|h| h.overlaps(&o.frame.ring(o.ground))) { continue; }
         let Some(face) = here.face(here.sight.land.streets[o.street].town) else { continue };
         let own = luck(o.key, "what is made of open ground");
         let out = middle.far(place.reach.middle) / place.reach.round_m.max(1.0);
@@ -373,17 +387,20 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
     let half = s.half_m as f64;
     let (line, goes_on) = paved(here, id, doors);
     if line.0.len() < 2 { return; }
-    let ring = line.strip(half * 2.0);
+    let mut ring = line.strip(half * 2.0);
     if ring.0.len() < 3 || !ring.bounds().grown(half).meets(&b.bounds) { return; }
     // Round where another begins, so that no gap is left where two of them meet at an angle; and at
-    // the end of a close, where cars turn.
+    // the end of a close, where cars turn. All of it is one outline: a round of its own would lie as a disc on a wider street.
     if b.detail != Detail::Far && s.plan != StreetPlan::Market {
-        for (end, goes_on) in [line.0.first(), line.0.last()].into_iter().flatten().zip(goes_on) {
-            if !goes_on && s.plan != StreetPlan::Close { continue; }
-            b.taken.push((Ring((0..10).map(|k| end.step(maths::TAU * k as f64 / 10.0, half)).collect()), ink));
-        }
+        let n = line.0.len();
+        let is_round = |k: usize| goes_on[k] || s.plan == StreetPlan::Close;
+        // The outline goes along the right side and comes back along the left one, so it turns left round either end.
+        let round = |end: Spot, from: f64| (1..5).map(move |k| end.step(from + maths::PI * k as f64 / 5.0, half));
+        if is_round(0) { ring.0.extend(round(line.0[0], toward(line.0[0], line.0[1]) + QUARTER)); }
+        if is_round(1) { ring.0.splice(n..n, round(line.0[n - 1], toward(line.0[n - 2], line.0[n - 1]) - QUARTER)); }
     }
     b.taken.push((ring, ink));
+    if b.detail != Detail::Far { over_brooks(b, here, &line, half, ink); }
     // Lamps, each on its own side by turns.
     let Some(kind) = here.face(s.town).and_then(|f| f.lamp) else { return };
     if b.detail == Detail::Far || s.houses.is_empty() { return; }
@@ -401,6 +418,49 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
         m += APART_M * 2.0;
         n += 1;
     }
+}
+
+/// Where a street comes to a brook this is led under it (`towns` lays streets over those and over no wider water): its paving
+/// goes on from bank to bank, on two walls. Where a road runs along the street its bridge is the ways' own.
+fn over_brooks(b: &mut Bench, here: &Here, line: &Line, half: f64, ink: GroundInk) {
+    let (land, ways) = (&here.sight.land, &here.sight.ways);
+    let courses = b.courses;
+    let m = |s: Spot| { let (x, y) = s.m(); [x, y] };
+    for c in courses.list.iter().filter(|c| land.reaches[c.reach].is_led_under()) {
+        for w in line.0.windows(2) {
+            for (k, r) in c.line.windows(2).enumerate() {
+                let Some((t, u)) = where_crossed(m(w[0]), m(w[1]), r[0], r[1]) else { continue };
+                let at = w[0].toward(w[1], t);
+                if ways.links_in(&Bounds::of(&[at]).grown(half), here.sight.day).into_iter().any(|l| !ways.is_natural(l) && super::around::half_way(here.sight, l) > 0.0 && ways.links[l].line.nearest_within(at, half).is_some()) { continue; }
+                let along = toward(w[0], w[1]);
+                // The more aslant it comes, the longer is the way over it from side to side.
+                let turn = maths::atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) - along;
+                let across = maths::sin(turn).abs().max(0.4);
+                let long = (c.half + 0.6 + half * maths::cos(turn).abs()) / across;
+                let water = maths::lerp(c.level[k], c.level[k + 1], u) as f32;
+                let f = Frame::new(at, along);
+                let corners = [(-long, -half), (long, -half), (long, half), (-long, half)].map(|(u, v)| f.spot(u, v));
+                if !touches(b, &corners) { continue; }
+                let tract = tract_of(b, at);
+                let top = corners.map(|s| at_level(b, s, (b.ground(s) + 0.05).max(water + 0.5)));
+                face(&mut b.shaped, &top, ink, tract, glam::Vec3::Y);
+                // At either end it goes down into the bank, in the same stuff, so that no edge shows across the street.
+                for (p, q, out, ink) in [(0, 1, along - QUARTER, GroundInk::Masonry), (3, 2, along + QUARTER, GroundInk::Masonry), (1, 2, along, ink), (3, 0, along + maths::PI, ink)] {
+                    let down = |p: [f32; 3]| [p[0], water - 0.4, p[2]];
+                    face(&mut b.shaped, &[down(top[p]), down(top[q]), top[q], top[p]], ink, tract, glam::Vec3::new(maths::cos(out) as f32, 0.0, -maths::sin(out) as f32));
+                }
+            }
+        }
+    }
+}
+
+/// How far along each of two stretches they cross, 0 to 1, if they do.
+fn where_crossed(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<(f64, f64)> {
+    let (p, q, r) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]], [c[0] - a[0], c[1] - a[1]]);
+    let det = p[0] * q[1] - p[1] * q[0];
+    if det.abs() < 1.0e-9 { return None; }
+    let (t, u) = ((r[0] * q[1] - r[1] * q[0]) / det, (r[0] * p[1] - r[1] * p[0]) / det);
+    ((0.0..1.0).contains(&t) && (0.0..1.0).contains(&u)).then_some((t, u))
 }
 
 // ---------------------------------------------------------------- from afar

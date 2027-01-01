@@ -14,7 +14,7 @@ use facts::{BuildKind, Medium, Travels};
 use kit::Ink;
 use land::SiteUse;
 use record::Sight;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A part of a plant: what it is, the year it was built and how large it is.
@@ -35,6 +35,8 @@ pub(super) struct Index {
     /// somebody goes on from their walls or the frost has them.
     pub rising_in: BTreeMap<StreetId, Vec<(ProjectId, u32)>>,
     pub rising_ways: Vec<ProjectId>,
+    /// Rows of houses that are done, by the street for which they were ordered.
+    pub built_in: BTreeMap<StreetId, Vec<ProjectId>>,
     /// Which build stands on a site, how much of it and since when, where nobody but its
     /// builders ever said so.
     pub built_on: BTreeMap<SiteId, (BuildId, f32, i32)>,
@@ -54,6 +56,10 @@ pub(super) struct Index {
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
+    /// Boats at the wharves of works, as far as somebody has asked (`works::berthed`).
+    pub berths: Mutex<BTreeMap<SiteId, Option<Arc<super::works::Berth>>>>,
+    /// Streets that have a main under them. It stays there, though in some months the pumps bring less than is wanted.
+    pub watered: BTreeSet<StreetId>,
 }
 
 /// The index of the last few sights. A sight never changes, and the board is held here by a
@@ -103,12 +109,15 @@ impl Index {
                     _ => {}
                 }
                 if let Some(site) = p.site { ix.rising_on.entry(site).or_default().push(id); }
+            } else if let (ProjectState::Finished, ProjectWhat::Homes { street: Some(s), .. }) = (p.state, &p.what) {
+                ix.built_in.entry(*s).or_default().push(id);
             } else if let (ProjectState::Finished, Some(site)) = (p.state, p.site) {
                 if let ProjectWhat::Plant { build, size, .. } | ProjectWhat::Public { build, size } = &p.what {
                     ix.built_on.insert(site, (*build, *size, p.ready.year()));
                 }
             }
         }
+        ix.watered = board.nets.iter().filter(|n| sight.facts.builds.get(n.build).is_some_and(|b| b.name == "water_main_metre")).flat_map(|n| n.streets.iter().copied()).collect();
         for w in &board.half_built { ix.rising_in.entry(w.street).or_default().push((w.project, w.count)); }
         for (id, s) in land.streets.iter() {
             if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
@@ -211,7 +220,8 @@ pub(super) struct Face {
     /// What its streets are laid with: the same as the best road that comes to it.
     pub paving: GroundInk,
     pub lamp: Option<u8>,
-    pub piped: f32,
+    /// A council has laid water on: what runs in the market place stays there, though in a month the pumps bring less than is wanted.
+    pub runs: bool,
     /// Roofs are split from slate here and not fired from clay.
     pub slates: bool,
     /// What a works of an age before steel is built of, as its houses are.
@@ -340,6 +350,6 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, runs: council.is_some_and(|c| c.public.iter().any(|p| all.builds[p.0].name == "water_works")), slates, wall })
     }
 }
