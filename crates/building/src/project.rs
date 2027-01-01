@@ -940,8 +940,9 @@ impl Project {
         } else {
             tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes: lays, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
         }
-        // What the machines burnt and the horses ate is in no wall, nor is the iron that came off a shovel.
-        if !wears.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: wears, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
+        // What the machines burnt and the horses ate is in no wall, nor is the iron that came off a shovel. Each thing by itself: oats and coal do not need one another, and a run does only as
+        // much of all as there is of the scarcest when the walls and the hands have had theirs.
+        for one in wears { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: vec![one], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     }
 
     /// The books have said which share of the week's goods really went in.
