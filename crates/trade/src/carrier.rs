@@ -165,8 +165,6 @@ struct Needs {
     goods: Vec<(GoodId, f64, f64)>,
 }
 
-/// Below this part of its fuel a train is held to stand for want of it.
-const NO_FUEL: f32 = 0.5;
 /// Hours a day for which a yard has carts on its first day, before anybody has looked it over: more than it ever has hands for.
 const ALL_THERE_IS: f32 = 1.0e9;
 /// A hair more than anything he bids himself, so that he never buys his own horse.
@@ -404,7 +402,7 @@ impl Carrier {
                 w.inn.room_h[n] = (able * clears - before[n]).min(could * clears - here).max(0.0) as f32;
                 w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).clamp(0.0, rate::YEAR) as f32 } else { 0.0 };
             }
-            w.inn.few = could * clears - line[0].0 < able * clears - before[0] || *fed < NO_FUEL;
+            w.inn.few = could * clears - line[0].0 < able * clears - before[0] || (*fed as f64) < look.given(&NO_FUEL);
             if w.waits_h <= 0.0 {
                 w.wait_days = 0.0;
                 continue;

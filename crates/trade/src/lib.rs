@@ -171,10 +171,9 @@ impl Trade {
         let (common, carriers) = (&self.common, &mut self.carriers);
         let Some(leg) = common.goes(look, from, to, good) else { return };
         // So many tonnes would have gone by rail or by water, and did not because nobody has a train or a boat for them there. Where it was hands that were lacking an
-        // engine would not have helped.
-        // And nobody buys one without coal for it.
+        // engine would not have helped; and nobody buys one where there is no coal for it at any price.
         let sure = |k: WayKindId| common.drives.get(from).and_then(|d| d.get(k.index())).is_some_and(|d| d.fare.sure);
-        let few = |k: WayKindId| common.driver(from, k).is_none() && sure(k) || common.inns.get(from).and_then(|i| i.get(k.index())).is_some_and(|i| i.few);
+        let few = |k: WayKindId| if common.driver(from, k).is_none() { sure(k) } else { common.inns.get(from).and_then(|i| i.get(k.index())).is_some_and(|i| i.few) };
         for (kind, km, _) in leg.on.iter().filter(|on| few(on.0) && !cost::by_anybody(look, from, on.0)) {
             if let Some(h) = common.hauler(common.who_buys(from, *kind)) { carriers[h.at as usize].misses(*kind, tonnes * *km as f64); }
         }
@@ -357,12 +356,14 @@ impl Trade {
         // The same ways cost something else when the carriers have reckoned afresh.
         let common = &self.common;
         let (fresh, detours) = (&self.fresh.routes, &self.fresh.detours);
-        let again: Vec<TownId> = self.carriers.iter().filter(|c| c.gone.is_none() && (c.repriced || other.binary_search(&c.town).is_ok())).map(|c| c.town).collect();
+        let again: Vec<(TownId, &[fares::Fare])> = self.carriers.iter().filter(|c| c.gone.is_none() && (c.repriced || other.binary_search(&c.town).is_ok())).map(|c| (c.town, c.fares.as_slice())).collect();
         #[allow(clippy::type_complexity)]
         let found: Vec<(TownId, Vec<legs::Leg>, Vec<legs::Leg>, (Vec<f32>, f32))> = again
             .par_iter()
-            .map(|town| {
-                let fares = &common.fares_of(*town);
+            .map(|(town, own)| {
+                // Before the first day nobody has a yard yet, and each reckons with what he would ask.
+                let theirs = common.fares_of(*town);
+                let fares = if theirs.is_empty() { own } else { theirs.as_slice() };
                 let new = fresh.iter().find(|f| f.0 == *town).map(|f| &f.1);
                 let usual = new.or_else(|| look.board.routes.get(*town));
                 let today = detours.iter().find(|d| d.0 == *town).map(|d| &d.1).or_else(|| look.board.detours.get(*town)).map(|d| &**d);
