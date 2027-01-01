@@ -191,7 +191,7 @@ fn mark(here: &Here, streets: &[StreetId], around: &Bounds, groups: &[Group]) ->
     let sight = here.sight;
     let mut k = Key(0x9ace);
     for s in streets { let s = &sight.land.streets[*s]; k = k.and(s.key.0).and(s.half_m.to_bits() as u64).and(s.deep_m.to_bits() as u64); }
-    for g in groups { k = g.fell.iter().fold(k.and(g.key.0).and(g.built as i64 as u64).and(g.count as u64).and(g.stand as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)), |k, y| k.and(*y as i64 as u64)); }
+    for g in groups { k = g.fell.iter().fold(k.and(g.key.0).and(g.since.0 as i64 as u64).and(g.built as i64 as u64).and(g.count as u64).and(g.stand as u64).and(g.rising.map_or(0, |p| p.0 as u64 + 1)), |k, y| k.and(*y as i64 as u64)); }
     for id in sight.land.sites_in(around, sight.day) {
         let s = &sight.land.sites[id];
         if !matches!(s.what, SiteUse::Way(_)) { k = k.and(s.key.0).and(s.edge.twice_area() as u64); }

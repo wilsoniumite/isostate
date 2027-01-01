@@ -41,7 +41,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     }
     // And where two streets share ground the better paved one, and the market place on all of them.
     let mut by_worth = streets.clone();
-    by_worth.sort_by_key(|id| { let s = &land.streets[*id]; (inks::worth(paving(here, s)), s.plan == StreetPlan::Market, *id) });
+    by_worth.sort_by_cached_key(|id| { let s = &land.streets[*id]; (inks::worth(paving(here, s)), s.plan == StreetPlan::Market, *id) });
     for id in &by_worth { pave(b, *id, here, doors.get(id).copied()); }
     for id in &streets { if land.streets[*id].plan == StreetPlan::Quay { quays::put(b, here, *id); } }
     for id in &streets { front(b, here, *id); }
