@@ -56,6 +56,8 @@ pub struct OldYear {
     need: Vec<Vec<f64>>,
     make: Vec<Vec<f64>>,
     beside: Vec<Vec<f64>>,
+    /// Of what is wanted, what the halls sell ([`board::Sold`]). Only what they cannot give is made by anybody else.
+    halls: Vec<Vec<f64>>,
     /// What each pit gives, in the order of the outcrops of that good.
     digs: Vec<Vec<f64>>,
     /// Tonnes that are dug in a year at each spot of a bed.
@@ -138,6 +140,7 @@ impl OldYear {
             need: none(),
             make: none(),
             beside: none(),
+            halls: none(),
             digs: Vec::new(),
             dug_at: Default::default(),
             folk: opening.towns.iter().enumerate().map(|(t, first)| all_livings(look, folk, TownId::new(t), first)).collect(),
@@ -257,10 +260,10 @@ impl OldYear {
         }).collect()
     }
 
-    /// What is asked of the land in a year, by town and good: all that is used and is not made, dug
-    /// or left over from anything.
+    /// What is asked of the land in a year, by town and good: all that is used and is not made, dug,
+    /// sold by a hall or left over from anything.
     pub fn asks_of_the_land(&self) -> Vec<Vec<f64>> {
-        self.need.iter().zip(&self.make).zip(&self.beside).map(|((need, make), beside)| need.iter().zip(make).zip(beside).map(|((n, m), b)| (n - m - b).max(0.0)).collect()).collect()
+        self.need.iter().zip(&self.make).zip(&self.beside).zip(&self.halls).map(|(((need, make), beside), halls)| need.iter().zip(make).zip(beside).zip(halls).map(|(((n, m), b), h)| (n - m - b - h).max(0.0)).collect()).collect()
     }
 
     /// Of what only falls off beside something else, or lies in few places: how many times what there
@@ -312,7 +315,7 @@ impl OldYear {
     fn there(&self, asks: &YearAsks) -> Vec<f64> {
         let goods = self.need.first().map_or(0, Vec::len);
         let mut out = vec![0.0; goods];
-        for row in self.make.iter().chain(&self.beside) { out.iter_mut().zip(row).for_each(|(a, x)| *a += x); }
+        for row in self.make.iter().chain(&self.beside).chain(&self.halls) { out.iter_mut().zip(row).for_each(|(a, x)| *a += x); }
         for (g, digs) in self.digs.iter().enumerate() { out[g] += digs.iter().sum::<f64>(); }
         for (g, n) in asks.land.iter().flat_map(|l| &l.gives) { out[g.index()] += n.0; }
         out
@@ -506,11 +509,13 @@ impl<'a> Plan<'a> {
                 self.y.need[t][g] = half(self.y.need[t][g], need[t][g]);
                 self.y.beside[t][g] = half(self.y.beside[t][g], beside[t][g]);
             }
+            self.y.halls[t].fill(0.0);
+            for s in &self.asks.sold[t] { let g = s.good.index(); self.y.halls[t][g] = (self.y.halls[t][g] + s.much.0).min(self.y.need[t][g]); }
         }
     }
 
-    /// What comes off the land of a town, and what falls off beside other things made there.
-    fn comes(&self, t: usize, g: usize) -> f64 { of(&self.asks.land[t].gives, GoodId::new(g)).0 + self.y.beside[t][g] }
+    /// What comes off the land of a town, what falls off beside other things made there, and what its hall sells.
+    fn comes(&self, t: usize, g: usize) -> f64 { of(&self.asks.land[t].gives, GoodId::new(g)).0 + self.y.beside[t][g] + self.y.halls[t][g] }
 
     /// How much of a good has to be made in each town, and at each of its pits.
     fn made_of(&self, good: GoodId) -> (Vec<f64>, Vec<f64>) {
@@ -677,7 +682,7 @@ impl<'a> Plan<'a> {
                     wanted: a_year(wanted),
                     had: a_year(had),
                     at_home: a_year(at_home),
-                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).map(|(g, n)| (g, ByYear::of(n))).collect(),
+                    land: self.look.facts.goods.ids().map(|g| (g, (self.y.need[t][g.index()] - self.y.make[t][g.index()] - self.y.beside[t][g.index()] - self.y.halls[t][g.index()]).max(0.0))).filter(|g| g.1 > 0.0 && self.pits[g.0.index()].is_empty() && self.felled[g.0.index()] <= 0.0).map(|(g, n)| (g, ByYear::of(n))).collect(),
                     uses: list(&self.y.need[t]),
                     makes: list(&makes),
                     larder,

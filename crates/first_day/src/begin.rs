@@ -180,10 +180,10 @@ fn differ(a: &[f64], b: &[f64]) -> f64 {
 }
 
 /// What each part says of a usual year, at one set of prices.
-struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, mended: Vec<board::Takes>, carts: board::Takes<f64> }
+struct Asks { folk: people::Folk, land: Vec<board::LandYear>, upkeep: Vec<board::Takes>, sold: Vec<Vec<board::Sold>>, mended: Vec<board::Takes>, carts: board::Takes<f64> }
 
 impl Asks {
-    fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, mended: &self.mended, carts: &self.carts } }
+    fn with(&self) -> board::YearAsks<'_> { board::YearAsks { folk: &self.folk, land: &self.land, upkeep: &self.upkeep, sold: &self.sold, mended: &self.mended, carts: &self.carts } }
 }
 
 /// Is it carted to town, so that a tonne of it is dearer where corn is?
@@ -479,7 +479,7 @@ impl Eve<'_> {
         let look = look!(self);
         cost::make_ready(&look);
         // Farmers need no answer from the others, and theirs takes as long as all of those together.
-        let (land, ((mut upkeep, mended), folk)) = rayon::join(
+        let (land, (((mut upkeep, sold), mended), folk)) = rayon::join(
             || country.year(&look, wanted, all),
             || rayon::join(|| rayon::join(|| state::usual(&look, opening), || building::usual(&look, opening)), || people::Folk::of(&look, opening)),
         );
@@ -493,7 +493,7 @@ impl Eve<'_> {
             all.goods.extend(carts.goods.iter().map(|(g, n)| (*g, ByYear::of(n * km))));
             all.hours.extend(carts.hours.iter().map(|(t, n)| (*t, ByYear::of(n * km))));
         }
-        Asks { folk, land, upkeep, mended, carts }
+        Asks { folk, land, upkeep, sold, mended, carts }
     }
 
     /// What is dug costs in each town what it costs to bring it there.

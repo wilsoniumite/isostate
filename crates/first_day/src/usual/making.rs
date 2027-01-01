@@ -401,7 +401,8 @@ impl Plan<'_> {
     /// What a measure of each good costs in each town by the ways in which this plan makes it: the mean of them all, each by how much comes that way, so that whoever makes it has
     /// his costs and no more. Current out of a dam costs next to nothing, and there is only so much of it, so its price is made by those who burn coal; whoever lives by the cheaper
     /// way has the difference. What is sent from town to town costs the same in all of them, and the rest what it costs where it is used. What nobody makes yet costs
-    /// what the cheapest way would. Nought for what nobody here knows how to make.
+    /// what the cheapest way would. What a hall sells ([`board::Sold`]) is one of those ways: when it was left out the water of a town with
+    /// pumps at work stood at what carriers ask for it by the pail, ten times as much, and hardly anybody opened a tap. Nought for what nobody here knows how to make.
     ///
     /// The first prices once went by the cheapest way that was known in any town, as if there were as much as one likes of all that goes into it, and nobody heard what the plan
     /// itself made it for. Paper stood at a pound, by the wood pulp that one town knew, while the others made it of hemp at thirteen thousand pounds and wanted more hemp at any price.
@@ -423,13 +424,23 @@ impl Plan<'_> {
                 parts
             }).collect();
             let could: Vec<Option<&Way>> = self.ways.iter().map(|t| t[g].iter().min_by(|a, b| a.each.total_cmp(&b.each))).collect();
+            // And by the halls: pounds for one, and measures.
+            let halls: Vec<Option<(f64, f64)>> = self.asks.sold.iter().zip(&self.y.halls).map(|(sold, n)| {
+                let (sum, all) = sold.iter().filter(|s| s.good.index() == g).fold((0.0, 0.0), |x, s| (x.0 + s.each * s.much.0, x.1 + s.much.0));
+                (all > 0.0).then(|| (sum / all, if first { 0.0 } else { n[g] }))
+            }).collect();
             // Whoever has a plant and few customers asks for it what those who need none would ask at the most. Where nobody can do without one nobody reckons with that.
             let benches: Vec<bool> = self.ways.iter().map(|t| t[g].iter().any(|w| self.least(w) <= 0.0)).collect();
             let gone: Vec<Vec<(&Way, f64, f64)>> = gone.into_iter().zip(&benches).map(|(p, bench)| p.into_iter().map(|(w, n)| (w, n, if *bench { self.for_so_few(w, n) } else { w.each })).collect()).collect();
             let mean = |parts: &mut dyn Iterator<Item = &(&Way, f64, f64)>| { let (sum, all) = parts.fold((0.0, 0.0), |s, (_, n, each)| (s.0 + each * n, s.1 + n)); (all > 0.0).then(|| sum / all) };
             let best = could.iter().flatten().min_by(|a, b| a.each.total_cmp(&b.each)).copied();
             let Some(country) = mean(&mut gone.iter().flatten()).or(best.map(|w| w.each)) else { return (vec![0.0; towns], Vec::new()) };
-            let here = (0..towns).map(|t| if self.travels(g) { country } else { mean(&mut gone[t].iter()).or(could[t].map(|w| w.each)).unwrap_or(country) }).collect();
+            let in_town = |t: usize| {
+                let (made, much) = (mean(&mut gone[t].iter()), gone[t].iter().map(|p| p.1).sum::<f64>());
+                let Some((each, n)) = halls[t] else { return made.or(could[t].map(|w| w.each)).unwrap_or(country) };
+                if much + n > 0.0 { (made.unwrap_or(0.0) * much + each * n) / (much + n) } else { could[t].map_or(each, |w| w.each.min(each)) }
+            };
+            let here = (0..towns).map(|t| if self.travels(g) { country } else { in_town(t) }).collect();
             let all: Vec<(&Way, f64, f64)> = if gone.iter().all(|p| p.is_empty()) { best.map(|w| (w, 1.0, w.each)).into_iter().collect() } else { gone.into_iter().flatten().collect() };
             let (mut goes_in, much) = (Vec::new(), all.iter().map(|p| p.1).sum::<f64>());
             for (w, n, _) in all.into_iter().filter(|p| !p.0.paid_for) {
