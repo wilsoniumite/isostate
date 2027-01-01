@@ -399,7 +399,7 @@ impl Carrier {
             for (n, (here, ahead)) in line.into_iter().enumerate() {
                 let left = |does: f64, passes: f64| (does - passes).max(0.05 * does);
                 w.inn.room_h[n] = (able * clears - before[n]).min(could * clears - here).max(0.0) as f32;
-                w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).max(0.0) as f32 } else { 0.0 };
+                w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).clamp(0.0, rate::YEAR) as f32 } else { 0.0 };
             }
             w.inn.few = could * clears - line[0].0 < able * clears - before[0];
             if w.waits_h <= 0.0 {
@@ -424,7 +424,8 @@ impl Carrier {
                 goes -= now;
             }
             w.waits_h = w.queue.iter().sum();
-            w.wait_days = if w.waits_h > 0.0 { (days - 1.0).max(0.0) as f32 } else { 0.0 };
+            // With nothing to go with it waits until it is given away to somebody else.
+            w.wait_days = if w.waits_h > 0.0 { (days - 1.0).clamp(0.0, rate::YEAR) as f32 } else { 0.0 };
         }
         self.waits_h = (self.work.iter().map(|w| w.waits_h as f64).sum::<f64>() + self.drove_h as f64) as f32;
         self.wait_days = (self.waits_h as f64 / self.able(look, self.fed as f64)) as f32;

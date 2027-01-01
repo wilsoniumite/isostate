@@ -139,9 +139,12 @@ impl Common {
     /// Does somebody drive for the carriers of a town on every kind of way that a leg goes over?
     fn is_driven(&self, by: TownId, on: &[(WayKindId, f32, f32)]) -> bool { self.drives.get(by).is_none_or(|d| on.iter().all(|on| d.get(on.0.index()).is_none_or(|d| d.loads.is_some()))) }
 
-    /// Is there nobody who would drive on the usual way, and a road beside it?
-    pub fn has_to_go_round(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> bool {
-        self.by_road(from, to, from).is_some() && self.as_reckoned(look, from, to, from, good).is_some_and(|(leg, _)| !self.is_driven(from, &leg.on))
+    /// Does what somebody has bought for himself in another town go home by the usual way, or round by the roads? None where nobody drives and there is no road: then he has it with
+    /// him in the boat in which he came.
+    pub fn goes_home(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<bool> {
+        let (leg, turned) = self.as_reckoned(look, from, to, from, good)?;
+        if self.is_driven(from, if turned { &leg.home.on } else { &leg.on }) { return Some(false); }
+        self.by_road(from, to, from).map(|_| true)
     }
 
     /// The leg a good would take: oil by pipe or in tank wagons, whichever is cheaper, all

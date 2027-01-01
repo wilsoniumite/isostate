@@ -569,8 +569,7 @@ impl Trade {
             let ware = look.facts.wares[t.ware];
             // People go to the market of a larger town for what they buy once a year, and its carriers bring it home to them.
             if let (Party::Group(who), Ware::Good(good)) = (t.buyer, ware) && let Some(home) = look.board.groups.get(who).map(|g| g.town).filter(|home| *home != t.town) {
-                let round = self.common.has_to_go_round(look, t.town, home, good);
-                self.hear_errand(look, &Errand { who: t.buyer, from: t.town, to: home, good, much: t.amount, coin: t.coin, freight: Coin::NONE, by: t.town, place: 0, home: false, round }, passing);
+                if let Some(round) = self.common.goes_home(look, t.town, home, good) { self.hear_errand(look, &Errand { who: t.buyer, from: t.town, to: home, good, much: t.amount, coin: t.coin, freight: Coin::NONE, by: t.town, place: 0, home: false, round }, passing); }
             }
             if let Party::Merchant(id) = t.seller {
                 match (self.seats.get(id).copied(), ware) {
