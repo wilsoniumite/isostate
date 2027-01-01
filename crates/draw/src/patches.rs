@@ -337,6 +337,12 @@ impl Patches {
     /// Where something lies that has come all the way: also under what is just taking its place no hole is seen.
     fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
 
+    /// Does something lie wherever the stage has anything to show?
+    pub fn is_laid(&self) -> bool {
+        let lies: Vec<Square> = self.on_card.iter().flat_map(|o| &o.places).map(|p| p.at).collect();
+        !self.next.is_empty() && self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
+    }
+
     /// Are any patches just changing places?
     pub fn is_passing(&self) -> bool { self.on_card.iter().any(|o| o.passing) }
 

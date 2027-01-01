@@ -248,6 +248,7 @@ impl Inside {
         let (sheet, mut again) = self.go_on(painter.dots(), seconds);
         let st = &mut self.st;
         painter.paint(&st.drawn(&sheet));
+        st.look_at_the_card(painter);
         again |= st.take_pictures(painter, &sheet);
         if again { st.restless = st.clock; }
         // After any change a card may still be asked for and shapes be on their way to the
@@ -268,7 +269,9 @@ impl Inside {
     pub fn film(&mut self, painter: &mut Painter, seconds: f32, bare: bool, wide: u32, high: u32) -> draw::OfAFilm {
         let (mut sheet, _) = self.go_on(1.0, seconds);
         if bare { sheet.shapes.clear(); }
-        painter.film(&self.st.drawn(&sheet), wide, high)
+        let picture = painter.film(&self.st.drawn(&sheet), wide, high);
+        self.st.look_at_the_card(painter);
+        picture
     }
 
     /// All that the pages say just now, with what their tooltips would.
@@ -502,7 +505,9 @@ impl State {
             let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
             return Frame { what: region(run, hills, chosen, true), seconds, sheet };
         }
-        let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye });
+        // The land that is gone down to is laid meanwhile.
+        let next = self.coming.as_ref().filter(|_| self.at == Where::Loading).and_then(|c| c.land()).map(|run| (&run.stage, run.camera.now, hills));
+        let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye, next });
         Frame { what, seconds, sheet }
     }
 
@@ -513,7 +518,7 @@ impl State {
             if let Some((ball, eye)) = self.globe.shown() {
                 let empty = draw::Sheet { scale: 1.0, ..Default::default() };
                 let eye = scene::ball::BallEye { far_km: self.globe.radius_km() * 2.35, flat: false, ..eye };
-                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye }, seconds: 0.0, sheet: &empty }, 480, 400);
+                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, sheet: &empty }, 480, 400);
                 write(&picture, &png);
                 self.globe.wants_picture = false;
                 self.globe.kept = self.shelf.planets();
