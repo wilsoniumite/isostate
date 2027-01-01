@@ -53,9 +53,12 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
             (Party::Bank(b), Terms::Loan { owed, .. }) if look.board.banks.get(b).is_some_and(|b| b.town == p.town) => Some(owed.to_f64()),
             _ => None,
         }).sum::<f64>();
-        let may = if matches!(p.for_whom, Party::Council(_) | Party::State) { till } else { (one - lent()).max(0.0) };
+        let on_taxes = matches!(p.for_whom, Party::Council(_) | Party::State);
+        let may = if on_taxes { till } else { (one - lent()).max(0.0) };
         let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.can_pay(x).to_f64()).sum();
         let wants = rest - has;
+        // And what the one hall will have out of it is not there for the next.
+        if let (true, Some(n)) = (on_taxes, theirs.get_mut(p.town.index())) { n.1 -= wants.min(may).max(0.0); }
         if wants <= may { continue; }
         let kind = cost::lent_on_as(p.for_whom, &p.what);
         match out.iter_mut().find(|l| l.town == p.town && l.kind == kind) {
