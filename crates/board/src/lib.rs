@@ -234,6 +234,8 @@ pub struct Done {
     pub errands: Vec<Errand>,
     /// Promises that fell due this morning.
     pub kept: Vec<Kept>,
+    /// And those that somebody has ended today, with what was paid for the days since they last fell due: the last wages of whoever was sent home or has left.
+    pub ended: Vec<Kept>,
     /// Coin that came into a purse today by whatever way, sorted by who was paid.
     pub received: Vec<Received>,
     /// What other parts called yesterday, and the world's own calls.

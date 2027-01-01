@@ -157,6 +157,7 @@ impl World {
             crowd: &self.bench.crowd,
             received: &mut self.bench.received,
             calls: Vec::new(),
+            ended: Vec::new(),
             facts: &self.facts,
             board: &self.board,
             heaps: &mut self.heaps,
@@ -192,7 +193,7 @@ impl World {
                         (who, tag, done)
                     })
                     .collect();
-                (answers, std::mem::take(&mut clerk.calls), std::mem::take(&mut clerk.weighed))
+                (answers, std::mem::take(&mut clerk.calls), std::mem::take(&mut clerk.weighed), std::mem::take(&mut clerk.ended))
             },
             || {
                 rayon::join(
@@ -214,6 +215,7 @@ impl World {
         );
         done.book.append(&mut on_book.0);
         done.calls.append(&mut on_book.1);
+        done.ended.append(&mut on_book.3);
         done.ground.extend(on_ground.0);
         done.calls.extend(on_ground.1);
         weighed.join(on_book.2);
@@ -287,6 +289,7 @@ struct Clerk<'w> {
     crowd: &'w Crowd,
     received: &'w mut Vec<Received>,
     calls: Vec<Call>,
+    ended: Vec<books::Kept>,
     facts: &'w facts::Catalogue,
     board: &'w board::Board,
     heaps: &'w mut crate::leavings::Heaps,
@@ -383,8 +386,9 @@ impl Clerk<'_> {
         match (watch, done) {
             (Watch::Opens(owner), BookDone::Opened(purse, store)) => self.calls.push(Call::Opened { owner, purse: *purse, store: *store }),
             (Watch::Pays { from, to, purse, why }, BookDone::Paid(coin)) => self.note(from, to, purse, why, *coin),
-            (Watch::PaysOn { deal, asked }, BookDone::Paid(coin)) => {
-                let deal = self.books.deal(deal);
+            (Watch::PaysOn { deal: id, asked }, BookDone::Paid(coin)) => {
+                let deal = self.books.deal(id);
+                if asked.is_none() && matches!(deal.terms, Terms::Job { .. } | Terms::Lease { .. } | Terms::Dues { .. }) { self.ended.push(books::Kept { deal: id, due: *coin + deal.behind, paid: *coin }); }
                 let forth = (deal.from, deal.to, deal.to_purse, [deal.terms.why(), paid_for(self.facts, self.board, deal)]);
                 let back = |why| (deal.to, deal.from, deal.from_purse, [why; 2]);
                 let (from, to, purse, [why, sums]) = match (&deal.terms, asked) {

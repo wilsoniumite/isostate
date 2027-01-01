@@ -173,7 +173,8 @@ impl Building {
         for e in &done.errands {
             if let Party::Project(id) = e.who && let Some(p) = self.project_mut(id) { p.spent += e.freight; }
         }
-        for kept in &done.kept {
+        // Also for the days since the last payday of those who have gone today. Until 1 January 2027 nobody entered these: they were paid for and had neither laid a stone nor cost anything.
+        for kept in done.kept.iter().chain(&done.ended) {
             let deal = look.books.deal(kept.deal);
             let Party::Project(id) = deal.from else { continue };
             match &deal.terms {

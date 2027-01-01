@@ -207,6 +207,7 @@ impl World {
         done.ways.clear();
         done.calls.clear();
         done.kept.clear();
+        done.ended.clear();
         done.errands.clear();
         self.bench.done = done;
         drop(clearing);
