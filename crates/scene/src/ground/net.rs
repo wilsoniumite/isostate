@@ -231,10 +231,15 @@ fn knot(scope: &Scope, spot: Spot, hint: Option<u32>, shortest: f64) -> Knot {
     let lean = |k: usize| (0..3).map(|i| scope.relief.lean[c[i] as usize][k] as f64 * w[i]).sum::<f64>();
     let (mut east, mut north) = (lean(0), lean(1));
     let steep = maths::hypot(east, north);
-    if (up - natural).abs() > 0.02 {
-        // What people and rivers have cut has a light of its own.
-        let d = shortest.max(3.0) / 2.0;
-        let high = |dx: f64, dy: f64| scope.height([x + dx, y + dy]);
+    // What people and rivers have cut has a light of its own. A river counts by its water and not by its bed, which nobody sees, and the slope of its bank is shared by every corner
+    // that stands as near to it as the next one may be: the net does not run along a bank, so one stands on it and the next on the level, and the light between them had teeth that
+    // were plain to see on snow.
+    let river = |at: [f64; 2]| scope.courses.bank(at).filter(|b| b.off <= 0.0);
+    let (near, beside) = (shortest.max(3.0) / 2.0, shortest.max(3.0) * 1.5);
+    let by_a_bank = scope.courses.bank(at).is_some_and(|b| b.off < beside);
+    if (by_a_bank || (up - natural).abs() > 0.02) && river(at).is_none() {
+        let d = if by_a_bank { beside } else { near };
+        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; river(at).map_or_else(|| scope.height(at), |b| b.level) };
         east = (high(d, 0.0) - high(-d, 0.0)) / (2.0 * d);
         north = (high(0.0, d) - high(0.0, -d)) / (2.0 * d);
     }
