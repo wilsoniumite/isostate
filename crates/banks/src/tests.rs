@@ -323,3 +323,24 @@ fn taxes_are_promised_once() {
     lent(&mut small, [site, Party::Group(GroupId(0))], [builders, town], Pledge::Taxes);
     assert_eq!(crate::papers::on_taxes(&small.look(11), council), Coin(10 * ONE));
 }
+
+#[test]
+fn a_bill_that_goes_back_costs_the_bank_nothing() {
+    for passed_on in [true, false] {
+        let mut small = Small::default();
+        let [debtor, seller, bank] = [Party::Works(WorksId(0)), Party::Merchant(MerchantId(0)), Party::Bank(BankId(0))];
+        let [from_purse, _, to_purse] = [debtor, seller, bank].map(|p| small.books.open_purse(p, TownId(0)));
+        let terms = Terms::Trust { owed: Coin(10 * ONE), good: GoodId(0), backs: if passed_on { vec![seller] } else { Vec::new() } };
+        let bill = Deal { key: Key(7), from: debtor, from_purse, to: bank, to_purse, terms, since: Day(0), until: Some(Day(30)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+        let BookDone::Agreed(id) = small.books.act(BookAct::Agree(bill), Day(0)) else { panic!("the books refuse a bill") };
+        let mut banks = houses(&[0]);
+        let b = &mut banks.banks[BankId(0)];
+        b.loans.insert(id, Note { key: Key(7), ..Note::default() });
+        // Nobody pays it on its day, and a month later the merchant who passed it on owes it.
+        small.books.fall_due(Day(30));
+        b.look_through(&small.look(35), BankId(0), &mut Tray::new());
+        assert_eq!(b.lost[0], if passed_on { 0.0 } else { 10.0 });
+        small.books.fall_due(Day(60));
+        assert_eq!(small.books.deal(id).to, if passed_on { seller } else { bank });
+    }
+}
