@@ -36,22 +36,24 @@ const ASKED_LONG: i32 = 60;
 
 /// Which plans of which towns are too large for the bank there. Looked up once for all banks that count on a day.
 pub(crate) fn large(look: &Look) -> Vec<Large> {
-    let mut one_name = vec![0.0f64; look.board.towns.len()];
+    // What the bank of a town lends to one name, and what lies in its till.
+    let mut theirs = vec![(0.0f64, 0.0f64); look.board.towns.len()];
     for (_, b) in look.board.banks.iter().filter(|(_, b)| b.serves()) {
-        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(cost::to_one_name(look, b.own)); }
+        if let Some(n) = theirs.get_mut(b.town.index()) { *n = (n.0.max(cost::to_one_name(look, b.own)), n.1.max(b.till.to_f64())); }
     }
     let mut out: Vec<Large> = Vec::new();
     for (id, p) in look.board.projects_alive().filter(|(_, p)| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
         let rest = (p.bill - p.spent).to_f64();
-        let one = one_name.get(p.town.index()).copied().unwrap_or(0.0);
+        let (one, till) = theirs.get(p.town.index()).copied().unwrap_or_default();
         // Most things that are built are small, and their purses need not be looked into.
         if p.bill.to_f64() <= one.max(cost::least_deed(look) * 10.0) { continue; }
-        // What the bank of the place has lent it is gone from what it may.
-        let lent: f64 = look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
+        // What the bank of the place has lent it is gone from what it may. On taxes it lends as much as they bear, whatever it owns (`papers`), and only its till sets an
+        // end to that: coin of other banks would lie in the town for years beside a hall for which the bank there pays.
+        let lent = || look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
             (Party::Bank(b), Terms::Loan { owed, .. }) if look.board.banks.get(b).is_some_and(|b| b.town == p.town) => Some(owed.to_f64()),
             _ => None,
-        }).sum();
-        let may = (one - lent).max(0.0);
+        }).sum::<f64>();
+        let may = if matches!(p.for_whom, Party::Council(_) | Party::State) { till } else { (one - lent()).max(0.0) };
         let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.can_pay(x).to_f64()).sum();
         let wants = rest - has;
         if wants <= may { continue; }
