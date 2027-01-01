@@ -43,16 +43,13 @@ const USUAL: f64 = 0.74;
 /// figs, baobabs and palms have no timber that anybody counts, and so are sown with the shrubs.
 const TREE_TALL_M: f64 = 6.0;
 /// °C at which what sleeps through the winter wakes, and lets its leaves go again.
-const AWAKE_C: f32 = 5.5;
+pub(crate) const AWAKE_C: f32 = 5.5;
 
-/// What a piece will be once the month is known.
+/// What a piece will be once the month is known. A tree is no such thing: it stands there with all its year, and the drawing
+/// looks up which of it the weather shows ([`TreeState::Year`]).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) enum Costume {
-    /// The same all year.
     Same(Piece),
-    /// A tree under the sky of a tract: in leaf, turning, or bare.
-    /// `blooms` is the month of its flowers, for a kind that is seen to flower from afar.
-    Tree { key: Key, shape: PlantShape, tall: u16, hard: bool, sheds: bool, blooms: Option<u8>, tract: TractId, turn: u8 },
     /// A beast, which has a thicker coat in the cold and young ones in spring.
     Beast { key: Key, male: bool, state: AnimalState, tract: TractId, turn: u8 },
 }
@@ -61,44 +58,12 @@ impl Costume {
     pub fn on(&self, sight: &Sight, when: When) -> Piece {
         match self {
             Costume::Same(p) => p.clone(),
-            Costume::Tree { key, shape, tall, hard, sheds, blooms, tract, turn } => {
-                let t = sight.land.tracts.get(*tract);
-                let state = match t {
-                    Some(t) if blooms.is_some_and(|m| in_flower(t, m, when, *turn)) => TreeState::InFlower,
-                    Some(t) if *sheds => leaves(t, when, *turn),
-                    _ => TreeState::Leaf,
-                };
-                Piece { what: PieceWhat::Tree { key: *key, shape: *shape, tall: *tall, hard: *hard, state }, turn: *turn }
-            }
             Costume::Beast { key, male, state, tract, turn } => {
                 let state = sight.land.tracts.get(*tract).map_or(*state, |t| coat(t, when, *state, *turn));
                 Piece { what: PieceWhat::Animal { key: *key, male: *male, state }, turn: *turn }
             }
         }
     }
-}
-
-/// Trees do not all turn in one week: in what month it is for one of them.
-fn month_of(when: When, turn: u8) -> f32 { when.season * 12.0 + (turn % 4) as f32 * 0.22 - 0.33 }
-
-/// Leaves come when the days grow warm and go when they grow cold, and in a country without
-/// winter they fall in the dry months.
-fn leaves(t: &Tract, when: When, turn: u8) -> TreeState {
-    let month = month_of(when, turn);
-    let now = by_month(&t.warmth_c, month - 0.4);
-    let (coldest, warmest) = t.warmth_c.iter().fold((f32::MAX, f32::MIN), |(lo, hi), c| (lo.min(*c), hi.max(*c)));
-    if coldest > 9.0 {
-        // The rain of three months, or a wet fortnight in the dry time would bring the leaves back. One
-        // bears less of it than the next, so no line runs through a wood where a tract ends.
-        let rain = [1.8, 0.8, -0.2].map(|ago| by_month(&t.rain_mm, month - ago)).iter().sum::<f32>() / 3.0;
-        let bears = 18.0 * (0.7 + 0.2 * (turn % 4) as f32);
-        return if rain < bears && now > 12.0 { TreeState::Bare } else { TreeState::Leaf };
-    }
-    let falling = by_month(&t.warmth_c, month + 0.6) < by_month(&t.warmth_c, month - 0.6);
-    // They turn on the last part of the way from summer down to the cold, which is short where the
-    // summer is cool: there eleven degrees are as warm as it ever gets.
-    let turns = (AWAKE_C + 0.4 * (warmest - AWAKE_C)).min(11.0);
-    if now < AWAKE_C { TreeState::Bare } else if falling && now < turns { TreeState::Autumn } else { TreeState::Leaf }
 }
 
 /// The middle of the weeks in which something flowers here, in months from the first of January. It is the
@@ -109,12 +74,6 @@ pub(crate) fn flowers(t: &Tract, month: f32, half: f32) -> Option<f32> {
     let month = month + if crate::fields::crops::is_south(t) { 6.0 } else { 0.0 };
     let later = (0..360).map(|k| k as f32 * A_DAY).find(|k| by_month(&t.warmth_c, month + k - half - 0.4) >= AWAKE_C)?;
     Some((month + later).rem_euclid(12.0))
-}
-
-/// Four weeks of it.
-fn in_flower(t: &Tract, month: u8, when: When, turn: u8) -> bool {
-    const HALF: f32 = 0.5;
-    flowers(t, month as f32 + 0.5, HALF).is_some_and(|m| { let off = (month_of(when, turn) - m).rem_euclid(12.0); off.min(12.0 - off) <= HALF })
 }
 
 fn coat(t: &Tract, when: When, state: AnimalState, turn: u8) -> AnimalState {
@@ -217,15 +176,10 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
     // and not a chequerboard.
     let turn = ((g.plant.key.0 >> 7) % 4) as u8;
     let turn = if unit(g.key, 81) < 0.12 { (turn + 1) % 4 } else { turn };
-    let costume = match g.state {
-        Some(state) => Costume::Same(Piece { what: PieceWhat::Tree { key: g.plant.key, shape: g.plant.shape, tall, hard: g.plant.hard, state }, turn }),
-        None => {
-            // What only shows in its month is put down in its month, below. The rest keep standing
-            // and change what they wear.
-            let blooms = g.plant.flowers.filter(|_| g.plant.shape != PlantShape::Flower).map(|m| m.0);
-            Costume::Tree { key: g.plant.key, shape: g.plant.shape, tall, hard: g.plant.hard, sheds: g.plant.sheds, blooms, tract: g.tract, turn }
-        }
-    };
+    // What only shows in its month is put down in its month, below. The rest keep standing and change what they wear.
+    let blooms = g.plant.flowers.filter(|_| g.plant.shape != PlantShape::Flower).map(|m| m.0);
+    let state = g.state.unwrap_or(if g.plant.sheds || blooms.is_some() { TreeState::Year { sheds: g.plant.sheds, blooms } } else { TreeState::Leaf });
+    let costume = Costume::Same(Piece { what: PieceWhat::Tree { key: g.plant.key, shape: g.plant.shape, tall, hard: g.plant.hard, state }, turn });
     let piece = out.piece(costume);
     let own = 0.88 + 0.26 * unit(g.key, 82);
     // Seen from afar one crown stands for several: it is wider and not as much taller.
@@ -256,6 +210,11 @@ pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     if scope.size <= LAST_FINE { shrubs(scope, &mut stands, out); }
 }
 
+/// A tree that somebody planted for what it bears, which has no name of its own here and flowers in this month.
+fn fruit_tree(tall_m: f64, blooms: u8, turn: u8) -> Costume {
+    Costume::Same(Piece { what: PieceWhat::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(tall_m), hard: true, state: TreeState::Year { sheds: true, blooms: Some(blooms) } }, turn })
+}
+
 /// Trees that somebody planted by his house: apples and pears where it is cool, and whatever is
 /// broad and gives shade elsewhere.
 fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
@@ -263,7 +222,7 @@ fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
         let (x, y) = t.at.m();
         if !scope.is_mine([x, y]) || scope.is_beyond([x, y], 2.0 * t.larger) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0 * t.larger) { continue; }
         let Some(tract) = scope.sight.land.tract_at(t.at) else { continue };
-        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, blooms: Some(3), tract, turn: (unit(t.key, 2) * 4.0) as u8 };
+        let costume = fruit_tree(t.tall_m, 3, (unit(t.key, 2) * 4.0) as u8);
         let piece = out.piece(costume);
         let size = LARGER as f64 * (0.8 + 0.25 * unit(t.key, 3));
         let (wide, high) = ((size * t.larger) as f32, (size * maths::pow(t.larger, 0.7)) as f32);
@@ -532,7 +491,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let size = (LARGER as f64 * every) as f32;
                         out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size * long, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
                     } else {
-                        let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
+                        let costume = fruit_tree(set.tall, set.blooms, if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 });
                         let piece = out.piece(costume);
                         let size = LARGER as f64 * every * (0.9 + 0.2 * unit(key, 3));
                         let (wide, high) = ((size * set.wide) as f32, size as f32);
@@ -589,60 +548,4 @@ fn shrubs(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let tall_m = plant.tall_m * (0.7 + 0.4 * unit(key, 10)) * up;
         put(scope, Growing { id, plant, at, key, tall_m, state: None, tract: plan.tract, larger }, out);
     });
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn under(warmth_c: [f32; 12], rain_mm: [f32; 12]) -> Tract {
-        Tract {
-            key: Key(0), edge: Ring(Vec::new()), area_m2: 0, middle: Spot::default(), beside: Vec::new(), rock: RockId(0), soil: 0.5, slope: 0.0, height_m: 0.0, wet: 0.0, warmth_c, rain_mm,
-            river: None, by_sea: false, old_land: 0, held: Vec::new(), homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
-        }
-    }
-    const DAYS: i32 = calendar::DAYS_IN_YEAR;
-    fn on(day: i32) -> When { When { day: Day(day), season: day as f32 / DAYS as f32, hour: None } }
-    /// What a tree goes through in a year, one state after the other, and for how many days.
-    fn year(state: impl Fn(When) -> TreeState) -> Vec<(TreeState, i32)> {
-        let mut out: Vec<(TreeState, i32)> = Vec::new();
-        for day in 0..DAYS {
-            let now = state(on(day));
-            match out.last_mut() { Some(l) if l.0 == now => l.1 += 1, _ => out.push((now, 1)) }
-        }
-        // The turn of the year is in the middle of something.
-        if out.len() > 1 && out[0].0 == out[out.len() - 1].0 { let last = out.remove(out.len() - 1); out[0].1 += last.1; }
-        out
-    }
-
-    /// In cold high country the warmest month has ten degrees. The woods turned orange in July.
-    #[test]
-    fn leaves_turn_in_the_last_weeks_before_the_cold() {
-        let cold = under([-9.0, -8.0, -4.0, 0.0, 4.0, 8.0, 10.0, 9.5, 6.0, 1.0, -4.0, -8.0], [50.0; 12]);
-        for turn in 0..4 {
-            let of = year(|when| leaves(&cold, when, turn));
-            let days = |s| of.iter().filter(|o| o.0 == s).map(|o| o.1).sum::<i32>();
-            assert_eq!(of.len(), 3, "{of:?}");
-            assert!(days(TreeState::Leaf) > 2 * days(TreeState::Autumn) && days(TreeState::Autumn) > 7, "{of:?}");
-        }
-    }
-
-    /// Months that lie close to one another about what a tree can bear brought its leaves back between them.
-    #[test]
-    fn leaves_fall_once_in_a_dry_time() {
-        let dry = under([22.0; 12], [90.0, 80.0, 60.0, 40.0, 21.0, 15.0, 20.0, 16.0, 19.0, 14.0, 35.0, 70.0]);
-        for turn in 0..4 { assert!(year(|when| leaves(&dry, when, turn)).len() <= 2); }
-    }
-
-    /// An apple tree flowers in April, and where there is still snow then it waits for the warmth that brings its leaves.
-    #[test]
-    fn nothing_flowers_in_the_snow() {
-        let cold = under([-9.0, -8.0, -4.0, 0.0, 4.0, 8.0, 10.0, 9.5, 6.0, 1.0, -4.0, -8.0], [50.0; 12]);
-        let mild = under([6.0, 7.0, 9.0, 11.0, 14.0, 17.0, 19.0, 19.0, 16.0, 13.0, 9.0, 7.0], [50.0; 12]);
-        let first = |t: &Tract| (0..DAYS).find(|d| in_flower(t, 3, on(*d), 1));
-        for day in 0..DAYS { assert!(!in_flower(&cold, 3, on(day), 1) || leaves(&cold, on(day + 2), 1) != TreeState::Bare, "{day}"); }
-        // The first of April is the ninetieth day, and no tree is a fortnight off its month.
-        assert!(first(&cold) > Some(120) && first(&mild).is_some_and(|d| (80..104).contains(&d)));
-        assert_eq!(flowers(&under([1.0; 12], [50.0; 12]), 3.5, 0.5), None);
-    }
 }

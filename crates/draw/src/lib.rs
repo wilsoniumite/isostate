@@ -12,6 +12,7 @@
 //! | `eye` | where the eye is; everything is measured from it, so nothing trembles 300 km out |
 //! | `card`, `pipes` | the card, and the programs that run on it (`shaders/`) |
 //! | `inks`, `sun` | the one small set of colours by season, drought and snow; light and shadows |
+//! | `season` | the weather of the whole land, and how it goes from one week to the next |
 //! | `patches`, `making`, `pieces`, `lists` | the land, and all equal pieces of it drawn at once |
 //! | `layers`, `above` | what a map view lays over the ground |
 //! | `face`, `ball` | the cut through the ground; the planet |
@@ -44,6 +45,7 @@ mod patches;
 mod pieces;
 mod pipes;
 mod ready;
+mod season;
 mod shot;
 mod sun;
 mod told;

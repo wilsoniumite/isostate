@@ -144,7 +144,7 @@ pub(super) fn sails(b: &mut Bench, boat: Mover, at: Spot) {
     let on = match b.sight.land.wet(at) {
         Some(Wet::River(reach)) => On::Open(Cloth::River { reach, tract }),
         Some(Wet::Lake(_)) => On::Open(Cloth::Lake { tract }),
-        Some(Wet::Sea) => On::Open(Cloth::Sea { tract, open: false }),
+        Some(Wet::Sea) => On::Open(Cloth::Sea { tract }),
         _ => On::Always,
     };
     b.boats.push((boat, on));

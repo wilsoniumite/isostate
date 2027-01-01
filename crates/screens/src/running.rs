@@ -669,7 +669,10 @@ impl Running {
     pub fn when(&self) -> When { self.on(self.day()) }
     /// For the sun over it, the sky and the colour of the leaves, which glide from one day on show to the next.
     pub fn light(&self) -> When { self.on(self.today()) }
-    fn on(&self, day: Day) -> When { When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: self.hour } }
+    fn on(&self, day: Day) -> When {
+        let season = self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32);
+        When { day, season, fields: season, hour: self.hour }
+    }
 
     // ---------------------------------------------------------------- what is chosen
 

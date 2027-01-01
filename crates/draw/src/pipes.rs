@@ -8,11 +8,11 @@ const COMMON: &str = include_str!("shaders/common.wgsl");
 
 /// What each program is handed, by its groups.
 pub(crate) struct Layouts {
-    /// The scene and the inks.
+    /// The scene, the inks and the weather.
     pub told: wgpu::BindGroupLayout,
     /// Shadows and the maps laid over the land.
     pub maps: wgpu::BindGroupLayout,
-    /// Patches, things, smoke, a row for each tract, and what is seen of a patch in part.
+    /// Patches, things, smoke, a row for each tract, what is seen of a patch in part, and what its fields wear.
     pub things: wgpu::BindGroupLayout,
     pub overlay: wgpu::BindGroupLayout,
     pub fall: wgpu::BindGroupLayout,
@@ -23,6 +23,8 @@ pub(crate) struct Layouts {
     pub finish: wgpu::BindGroupLayout,
     pub sheet: wgpu::BindGroupLayout,
     pub ball: wgpu::BindGroupLayout,
+    /// The weather of the last week and of the next.
+    pub mixing: wgpu::BindGroupLayout,
 }
 
 fn numbers(kind: Kind, dynamic: bool) -> B { B::Buffer { ty: kind, has_dynamic_offset: dynamic, min_binding_size: None } }
@@ -49,7 +51,8 @@ impl Layouts {
         };
         let shadow = B::Texture { sample_type: wgpu::TextureSampleType::Depth, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false };
         Layouts {
-            told: layout("told", &[(both, numbers(Kind::Uniform, false)), (both, numbers(Kind::Uniform, false))]),
+            told: layout("told", &[(both, numbers(Kind::Uniform, false)), (both, numbers(Kind::Uniform, false)), (both, texture(true, true)), (both, sampler())]),
+            mixing: layout("mixing", &[(Stage::FRAGMENT, numbers(Kind::Uniform, false)), (Stage::FRAGMENT, texture(true, false))]),
             maps: layout("maps", &[
                 (Stage::FRAGMENT, shadow),
                 (Stage::FRAGMENT, B::Sampler(wgpu::SamplerBindingType::Comparison)),
@@ -59,7 +62,7 @@ impl Layouts {
                 (Stage::FRAGMENT, texture(true, true)),
                 (both, texture(true, false)),
             ]),
-            things: layout("things", &[(Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (both, list())]),
+            things: layout("things", &[(Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (Stage::VERTEX, list()), (both, list()), (Stage::VERTEX, list())]),
             overlay: layout("overlay", &[(Stage::VERTEX, list()), (Stage::VERTEX, list())]),
             fall: layout("fall", &[(both, numbers(Kind::Uniform, false))]),
             pools: layout("pools", &[(Stage::VERTEX, list())]),
@@ -95,8 +98,7 @@ pub(crate) const MARK_BYTES: u64 = 112;
 
 const fn part(format: V, offset: u64, shader_location: u32) -> wgpu::VertexAttribute { wgpu::VertexAttribute { format, offset, shader_location } }
 
-const GROUND: [wgpu::VertexAttribute; 5] =
-    [part(V::Float32x3, 0, 0), part(V::Snorm8x4, 12, 1), part(V::Uint8x4, 16, 2), part(V::Unorm8x4, 20, 3), part(V::Uint32, 24, 4)];
+const GROUND: [wgpu::VertexAttribute; 4] = [part(V::Float32x3, 0, 0), part(V::Snorm8x4, 12, 1), part(V::Uint16x4, 16, 2), part(V::Uint32, 24, 4)];
 const SLOT: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 5)];
 const PIECE: [wgpu::VertexAttribute; 3] = [part(V::Float32x3, 0, 0), part(V::Uint32, 12, 1), part(V::Unorm8x4, 16, 3)];
 const WHICH: [wgpu::VertexAttribute; 1] = [part(V::Uint32, 0, 2)];
@@ -190,6 +192,7 @@ pub(crate) const FIGURES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float
 pub(crate) const VALUES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 pub(crate) const HATCHING: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub(crate) const HEIGHTS: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
+pub(crate) const SEASON: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 pub(crate) const CHOSEN: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 pub(crate) struct Pipes {
@@ -225,6 +228,7 @@ pub(crate) struct Pipes {
     pub heights: wgpu::RenderPipeline,
     pub hatch: wgpu::RenderPipeline,
     pub blur: wgpu::RenderPipeline,
+    pub mix: wgpu::RenderPipeline,
 }
 
 fn module(card: &Card, name: &str, with_common: bool, text: &str) -> wgpu::ShaderModule {
@@ -247,6 +251,7 @@ impl Pipes {
         let lamps = module(card, "lamps", true, include_str!("shaders/lamps.wgsl"));
         let lines = module(card, "lines", true, include_str!("shaders/lines.wgsl"));
         let ball = module(card, "ball", false, include_str!("shaders/ball.wgsl"));
+        let mix = module(card, "mix", false, include_str!("shaders/mix.wgsl"));
         let blur = module(card, "blur", false, include_str!("shaders/blur.wgsl"));
 
         let main = joined(card, "main", &[Some(&l.told), Some(&l.maps), Some(&l.things), Some(&l.look)]);
@@ -257,6 +262,7 @@ impl Pipes {
         let raining = joined(card, "raining", &[Some(&l.told), Some(&l.maps), Some(&l.fall), Some(&l.look)]);
         let pooling = joined(card, "pooling", &[Some(&l.told), Some(&l.maps), Some(&l.pools), Some(&l.look)]);
         let alone = joined(card, "ball", &[Some(&l.ball)]);
+        let mixing = joined(card, "mixing", &[Some(&l.mixing)]);
         let blurring = joined(card, "blur", &[Some(&l.blur)]);
 
         let ground_in = [by_corner(GROUND_BYTES, &GROUND), by_turn(4, &SLOT)];
@@ -304,6 +310,7 @@ impl Pipes {
             heights: build(d, "heights", &ground, "stand_above", Some("write_height"), &making, &ground_in, &heights, in_front(true), 1),
             hatch: build(d, "hatch", &lines, "lay_hatch", Some("write_hatch"), &hatching, &hatch_in, &hatched, None, 1),
             blur: build(d, "blur", &blur, "whole", Some("soften"), &blurring, &[], &figures, None, 1),
+            mix: build(d, "mix", &mix, "whole", Some("mix_both"), &mixing, &[], &[solid(SEASON), solid(SEASON), solid(SEASON)], None, 1),
         }
     }
 }

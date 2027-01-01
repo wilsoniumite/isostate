@@ -9,10 +9,12 @@ use crate::Quality;
 use crate::card::{Card, Growing};
 use crate::eye::View;
 use crate::patches::{MOVING, OnCard, Patches, Plume, Throws, plumes, raised};
-use crate::pieces::{Pieces, Shape, Thing};
+use crate::pieces::{ALL, Pieces, Shape, Thing};
+use crate::season::Dress;
 use crate::sun::Shade;
 use glam::Vec3;
 use scene::LARGER;
+use scene::season::DUST;
 
 /// One order to the card: a shape, and which part of the list says where it stands.
 #[derive(Clone, Copy, Debug)]
@@ -21,11 +23,12 @@ pub(crate) struct Order { pub shape: Shape, pub from: u32, pub to: u32 }
 /// A stretch of equal things that lie next to one another in the long list of things.
 /// `passing`: they belong to a patch that comes or goes just now, or of which only a part is seen.
 #[derive(Clone, Copy)]
-struct Run { row: u32, detail: u8, first: u32, many: u32, passing: bool }
+struct Run { row: u32, detail: u8, first: u32, many: u32, passing: bool, /// Which parts of a plant are there ([`Shape::part`]).
+    wears: u8 }
 
 impl Run {
     /// In what order they are drawn, in one number: thousands of them are sorted for each picture, five times over.
-    fn turn(&self) -> u64 { (self.passing as u64) << 63 | (self.row as u64 & 0x7FFF_FFFF) << 34 | (self.detail as u64 & 3) << 32 | self.first as u64 }
+    fn turn(&self) -> u64 { (self.passing as u64) << 63 | (self.wears as u64 & 7) << 60 | (self.row as u64 & 0x3FF_FFFF) << 34 | (self.detail as u64 & 3) << 32 | self.first as u64 }
 }
 
 struct OnTheMove { row: u32, detail: u8, at: Vec3, round: f32, passing: bool }
@@ -100,6 +103,7 @@ impl Lists {
         seconds: f64,
         chosen: Option<board::Thing>,
         now: u64,
+        dress: &Dress,
     ) -> Orders {
         let mut out = Orders::default();
         self.numbers.clear();
@@ -112,19 +116,19 @@ impl Lists {
             let (middle, round) = o.round(view);
             let in_view = view.sees(middle, round);
             if in_view {
-                out.ground.push(n);
-                plumes(o, view, &mut self.plumes);
+                if o.all > 0 { out.ground.push(n); }
+                plumes(o, view, dress, &mut self.plumes);
                 self.see(o, view, quality);
                 out.water |= o.all > o.ground;
             }
-            self.go(o, view, seconds, chosen, in_view);
+            self.go(o, view, seconds, chosen, in_view, dress);
         }
         out.water &= view.far < 9000.0;
         out.under = patches.under(view);
         out.moves = !self.movers.is_empty() || !self.plumes.is_empty();
         patches.things.write(card, patches.moving_at, bytemuck::cast_slice(&self.moving));
         for (k, m) in self.movers.iter().enumerate() {
-            self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: m.passing });
+            self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: m.passing, wears: 0 });
         }
         [out.pieces, out.passing] = self.order(pieces, now);
 
@@ -138,13 +142,13 @@ impl Lists {
                     let (middle, round) = o.round(view);
                     let throws = if i < 2 { Throws::AsSeen } else { throws.get(n).copied().unwrap_or(Throws::AsSeen) };
                     if throws == Throws::Nothing || !shade.wants(view, smaller, middle, round) { continue; }
-                    if throws == Throws::Whole { out.shade_whole[i].push(n); } else { out.shade_ground[i].push(n); }
+                    if o.all > 0 { if throws == Throws::Whole { out.shade_whole[i].push(n); } else { out.shade_ground[i].push(n); } }
                     self.throw_shade(o, view, shade, smaller, quality, throws == Throws::Whole);
                 }
                 // From further off a cart's shadow is not seen.
                 if i < 2 {
                     for (k, m) in self.movers.iter().enumerate() {
-                        if shade.wants(view, smaller, m.at, m.round) { self.runs.push(Run { row: m.row, detail: m.detail.max(1), first: patches.moving_at + k as u32, many: 1, passing: m.passing }); }
+                        if shade.wants(view, smaller, m.at, m.round) { self.runs.push(Run { row: m.row, detail: m.detail.max(1), first: patches.moving_at + k as u32, many: 1, passing: m.passing, wears: 0 }); }
                     }
                 }
                 [out.shade_pieces[i], out.shade_passing[i]] = self.order(pieces, now);
@@ -153,9 +157,9 @@ impl Lists {
 
         if let Some(of) = chosen {
             self.runs.clear();
-            for (row, first) in patches.owned_by(of) { self.runs.push(Run { row, detail: 1, first, many: 1, passing: false }); }
+            for (row, first) in patches.owned_by(of) { self.runs.push(Run { row, detail: 1, first, many: 1, passing: false, wears: ALL }); }
             for (k, m) in self.movers.iter().enumerate() {
-                if self.moving[k].spare == 1 { self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: false }); }
+                if self.moving[k].spare == 1 { self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: false, wears: ALL }); }
             }
             [out.chosen, _] = self.order(pieces, now);
         }
@@ -175,7 +179,7 @@ impl Lists {
             // By how large it looks where it is nearest.
             let nearest = (middle.length() - round).max(view.near);
             if let Some(d) = detail(2.0 * g.looks * view.dots_a_metre(nearest)) {
-                self.runs.push(Run { row: g.row, detail: d as u8, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() });
+                self.runs.push(Run { row: g.row, detail: d as u8, first: o.things_at + g.first, many: g.many, passing: o.is_in_part(), wears: g.wears });
             }
         }
     }
@@ -191,12 +195,12 @@ impl Lists {
             if dots < 2.0 { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
             if !shade.wants(view, smaller, middle, g.round * tall) { continue; }
-            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() && !whole });
+            self.runs.push(Run { row: g.row, detail: if dots > 24.0 { 1 } else { 2 }, first: o.things_at + g.first, many: g.many, passing: o.is_in_part() && !whole, wears: g.wears });
         }
     }
 
     /// Whatever moves in one patch, where it is by now.
-    fn go(&mut self, o: &OnCard, view: &View, seconds: f64, chosen: Option<board::Thing>, in_view: bool) {
+    fn go(&mut self, o: &OnCard, view: &View, seconds: f64, chosen: Option<board::Thing>, in_view: bool, dress: &Dress) {
         if o.movers.is_empty() || (!in_view && view.far > 4000.0) { return; }
         let corner = o.corner(view);
         // A cart that is less than a dot is no cart.
@@ -215,9 +219,10 @@ impl Lists {
                 let Some(d) = detail(dots) else { return };
                 if !view.sees(at, own * 4.0) && view.far > 1500.0 { return; }
                 // Its dust is seen as long as the cart is more than a few dots.
-                if n == 0 && m.dust > 0.02 && in_view && dots > 7.0 {
+                let dust = if n == 0 && m.dust > 0.02 && in_view && dots > 7.0 { m.dust * dress.at([o.patch.from[0] + thing.at[0] as f64, o.patch.from[1] - thing.at[2] as f64], DUST) } else { 0.0 };
+                if dust > 0.02 {
                     let way = thing.turn + std::f32::consts::FRAC_PI_2;
-                    plumes.push(raised(at, Vec3::new(way.cos(), 0.0, -way.sin()) * m.pace(), m.dust, thing.size[0] / LARGER, (thing.more >> 16 & 0xFF) as f32 / 255.0, 1.0 - much));
+                    plumes.push(raised(at, Vec3::new(way.cos(), 0.0, -way.sin()) * m.pace(), dust, thing.size[0] / LARGER, (thing.more >> 16 & 0xFF) as f32 / 255.0, 1.0 - much));
                 }
                 thing.spare = mark;
                 moving.push(thing);
@@ -231,19 +236,19 @@ impl Lists {
     fn order(&mut self, pieces: &mut Pieces, now: u64) -> [Vec<Order>; 2] {
         self.runs.sort_unstable_by_key(Run::turn);
         let mut out = [Vec::new(), Vec::new()];
-        let mut last: Option<(u32, u8, bool, Option<Shape>)> = None;
+        let mut last: Option<(u32, u8, bool, u8, Option<Shape>)> = None;
         for r in &self.runs {
             let orders: &mut Vec<Order> = &mut out[r.passing as usize];
-            let same = last.is_some_and(|l| (l.0, l.1, l.2) == (r.row, r.detail, r.passing));
+            let same = last.is_some_and(|l| (l.0, l.1, l.2, l.3) == (r.row, r.detail, r.passing, r.wears));
             if !same {
-                let shape = pieces.shape(r.row, r.detail as usize, now).map(|s| s.1);
-                last = Some((r.row, r.detail, r.passing, shape));
+                let shape = pieces.shape(r.row, r.detail as usize, now).map(|s| s.1.part(r.wears)).filter(|s| s.corners > 0);
+                last = Some((r.row, r.detail, r.passing, r.wears, shape));
                 if let Some(shape) = shape {
                     let at = self.numbers.len() as u32;
                     orders.push(Order { shape, from: at, to: at });
                 }
             }
-            if last.is_some_and(|l| l.3.is_none()) { continue; }
+            if last.is_some_and(|l| l.4.is_none()) { continue; }
             self.numbers.extend(r.first..r.first + r.many);
             if let Some(o) = orders.last_mut() { o.to = self.numbers.len() as u32; }
         }

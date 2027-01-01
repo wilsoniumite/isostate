@@ -50,6 +50,8 @@ pub(crate) fn tree_size(shape: PlantShape, tall: u16, state: TreeState) -> [f32;
 pub(crate) fn tree(b: &mut Blocks, shape: PlantShape, tall: u16, hard: bool, state: TreeState, turn: u8) {
     let [w, d, t] = tree_size(shape, tall, state);
     let o = Vec3::ZERO;
+    // Whoever puts a whole year together asks for its parts one by one.
+    let state = if let TreeState::Year { .. } = state { TreeState::Leaf } else { state };
     match state {
         TreeState::Stump => return b.drum(o, w, w * 0.85, t, b.sides(6), Ink::Bark, Some(Ink::Timber)),
         TreeState::Stack => {

@@ -7,7 +7,7 @@ use crate::digest::Digest;
 use crate::eye::View;
 use crate::face::{self, Face};
 use crate::inks::{Palette, light as to_light};
-use crate::inside::{FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group};
+use crate::inside::{FallRow, Inside, PoolRow, STEP, Targets, maps_group, overlay_group, things_group, told_group};
 use crate::letters::PAINTED;
 use crate::lists::Orders;
 use crate::marks::{Mark, Marks};
@@ -61,7 +61,9 @@ impl Inside {
                 self.pieces.take_in(&self.card);
                 let hills = hills.clamp(0.1, 20.0);
                 let ground = stage.stands_at() as f32;
+                let turns = self.dress.follow(&self.card, &self.layouts, stage.season(), wait);
                 self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, ground, hills, dots), wait);
+                self.patches.wear(&self.card, stage, &self.dress, turns);
                 let view = View::of(eye, ground, hills, dots);
 
                 let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
@@ -84,6 +86,8 @@ impl Inside {
                 d.numbers(&[sun.dark, sun.up, sun.latitude]);
                 d.add(self.patches.version);
                 d.add(self.pieces.version);
+                d.add(self.dress.to.number);
+                d.number(self.dress.share);
                 d.add(self.layers.digest());
                 d.add(slice.map_or(0, face::digest));
                 let mut hasher = std::collections::hash_map::DefaultHasher::new();
@@ -140,7 +144,7 @@ impl Inside {
         let light = sun::light(sun);
         let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.patches.lowest(&view), self.shades.dots));
         let (shades, stays) = self.take_turns(shades, &view, whole);
-        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, *chosen, self.count);
+        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, *chosen, self.count, &self.dress);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 
         // A row for each patch: where its corner lies, and how wide it is. Only of those of which a part is
@@ -170,6 +174,7 @@ impl Inside {
         if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
         row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
         if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
+        [row.weather_at, row.season] = self.dress.rows(&view);
         row.side = [self.layers.halves[0].row, self.layers.halves[1].row];
 
         let nets = self.layers.any.then(|| Nets::of(&view, &self.patches, &self.layers));
@@ -272,7 +277,8 @@ impl Inside {
     /// Whoever points at a buffer that has been replaced has to be pointed at the new one.
     pub(crate) fn bind_again(&mut self) {
         let (c, l) = (&self.card, &self.layouts);
-        let now = [self.patches.things.version, self.plumes.version, self.layers.tracts.version, 0];
+        if self.dress.version != self.told.1 { self.told = (told_group(c, l, &self.scene, &self.inks, &self.dress, &self.even), self.dress.version); }
+        let now = [self.patches.things.version, self.plumes.version, self.layers.tracts.version, self.patches.worn.version];
         if now != self.things.1 { self.things = (things_group(c, l, &self.slots, &self.cells, &self.patches, &self.plumes, &self.layers), now); }
         let now = [self.layers.stretches.version, self.layers.rounds.version];
         if now != self.overlay.1 { self.overlay = (overlay_group(c, l, &self.layers), now); }

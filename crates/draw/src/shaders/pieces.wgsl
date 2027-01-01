@@ -10,11 +10,12 @@ struct Thing {
     slot: u32,
     // How far it leans up a slope, for whatever drives along a road. Of what stands, how steep its ground is.
     tip: f32,
-    // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
+    // Two bytes nobody uses, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
     // them what the rooms are lit with: candles, oil, gas, electric light. And whether they are at
     // work all night (32), and whether its tip is a slope (64), or that of a fence along its length (128).
     more: u32,
-    spare: u32,
+    // Of a plant that is seen to flower one more than its month, 1 for January.
+    blooms: u32,
 }
 
 @group(2) @binding(0) var<storage, read> slots: array<vec4<f32>>;
@@ -24,7 +25,8 @@ struct PieceIn {
     @location(0) at: vec3<f32>,
     @location(1) face: u32,   // which way it faces, three bytes, and its ink or how it behaves
     @location(2) which: u32,
-    @location(3) own: vec4<f32>,   // its own colour, if it has one
+    // Its own colour, if it has one. Of a plant that stands there with all its year: when this part of it is there (`Mesh::numbers`).
+    @location(3) own: vec4<f32>,
 }
 
 // From here on the ink of a corner is no ink but says how its own colour behaves.
@@ -36,6 +38,10 @@ const GLOWING: u32 = 132u;
 const BARE: u32 = 133u;
 const FREEZES: u32 = 134u;
 const NEEDLES: u32 = 135u;
+// A leaf that falls, by the colour it turns before that.
+const FALLS: u32 = 136u;
+const FALLS_LAST: u32 = 139u;
+const PETAL: u32 = 140u;
 
 struct PieceOut {
     @builtin(position) spot: vec4<f32>,
@@ -50,6 +56,30 @@ struct PieceOut {
     @location(7) @interpolate(flat) how: vec2<f32>,
 }
 
+// Numbers of a part that is always there, of what is there while the plant has leaves, and while it has none.
+const ALWAYS: f32 = 254.5;
+const IN_LEAF: f32 = 253.5;
+const OUT_OF_LEAF: f32 = 252.5;
+
+// Is a part of a plant there in this week? One tree is ahead of the next, and one leaf of the other.
+fn is_there(in: PieceIn) -> bool {
+    let number = in.own.w * 255.0;
+    if (number > ALWAYS) { return true; }
+    let t = things[in.which];
+    let s = slots[t.slot];
+    let rel = vec2<f32>(s.x + t.at.x, s.z + t.at.z);
+    let chance = f32((t.more >> 16u) & 0xFFu) / 255.0;
+    if ((in.face >> 24u) == PETAL) {
+        if (t.blooms == 0u) { return false; }
+        // From the one that flowers first to the last it is a fortnight.
+        let share = in_flower(f32(t.blooms) - 0.5 + (chance - 0.5) * 0.6, weather_at(rel, 2).x);
+        return share * 253.0 > number;
+    }
+    let w = weather_at(rel, 1);
+    if (number > OUT_OF_LEAF) { return (min(w.z, 1.0 - w.w) > chance * 0.98 + 0.01) == (number > IN_LEAF); }
+    return w.z > mix(number / 253.0, chance, 0.6) * 0.98 + 0.01;
+}
+
 struct Dyed { colour: vec3<f32>, how: vec2<f32> }
 
 // From a colour as it is written on a page to amounts of light.
@@ -58,7 +88,18 @@ fn to_light(c: vec3<f32>) -> vec3<f32> {
 }
 
 // What a corner looks like in this month, and how it behaves.
-fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
+// Before it falls a leaf goes over into a colour of its kind, as light as it was.
+fn turned_leaf(c: vec3<f32>, kind: u32, share: f32) -> vec3<f32> {
+    var toward = vec3<f32>(0.62, 0.36, 0.07);
+    if (kind == 1u) { toward = vec3<f32>(0.66, 0.24, 0.06); }
+    if (kind == 2u) { toward = vec3<f32>(0.72, 0.50, 0.12); }
+    if (kind == 3u) { toward = vec3<f32>(0.50, 0.17, 0.06); }
+    let weigh = vec3<f32>(0.2126, 0.7152, 0.0722);
+    let t = c * vec3<f32>(1.83, 0.93, 0.77);
+    return mix(c, t * 0.4 + toward * (dot(t, weigh) / dot(toward, weigh)) * 0.6, share);
+}
+
+fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32, turned: f32) -> Dyed {
     var out: Dyed;
     if (ink < OWN) {
         let row = palette.pieces[ink];
@@ -68,7 +109,8 @@ fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
     }
     out.colour = to_light(own);
     out.how = vec2<f32>(1.0, 0.0);
-    if (ink == LEAF) {
+    let falls = ink >= FALLS && ink <= FALLS_LAST;
+    if (ink == LEAF || falls) {
         // As light as it is of its own, and nearer to the green of the month.
         let turn = palette.pieces[53];
         let weigh = vec3<f32>(0.2126, 0.7152, 0.0722);
@@ -76,7 +118,9 @@ fn dyed(ink: u32, own: vec3<f32>, snow: f32, dry: f32) -> Dyed {
         out.colour = mix(out.colour, turn.now.rgb * (light / dot(turn.now.rgb, weigh)), turn.now.w);
         out.colour = mix(out.colour, turn.dry.rgb * (light * 1.12 / dot(turn.dry.rgb, weigh)), turn.dry.w * dry);
         out.how.x = 0.6;
+        if (falls && turned > 0.0) { out.colour = mix(out.colour, turned_leaf(to_light(own), ink - FALLS, 1.0), turned); }
     }
+    if (ink == PETAL) { out.how.x = 0.6; }
     if (ink == GLASS) { out.how = vec2<f32>(0.3, 0.5); }
     if (ink == METAL) { out.how = vec2<f32>(0.8, 0.22); }
     if (ink == GLOWING) { out.how = vec2<f32>(0.0, -1.0); }
@@ -175,15 +219,22 @@ fn stood(in: PieceIn) -> PieceOut {
     out.rel = p.rel;
     out.up = p.up;
     out.own = p.own;
-    out.weather = vec3<f32>(f32(t.more & 0xFFu), f32((t.more >> 8u) & 0xFFu), f32((t.more >> 16u) & 0xFFu)) / 255.0;
+    let air = weather_at(s_of(t), 0);
+    let chance = f32((t.more >> 16u) & 0xFFu) / 255.0;
+    out.weather = vec3<f32>(snow_at(air, t.at.y), air.w, chance);
     out.ink = in.face >> 24u;
     out.more = t.more;
-    let d = dyed(out.ink, in.own.rgb, out.weather.x, out.weather.y);
+    var turned = 0.0;
+    if (out.ink >= FALLS && out.ink <= FALLS_LAST) {
+        let begins = mix(chance, in.own.w, 0.35) * 0.7;
+        turned = smoothstep(begins, begins + 0.3, weather_at(s_of(t), 1).w);
+    }
+    let d = dyed(out.ink, in.own.rgb, out.weather.x, out.weather.y, turned);
     out.dye = d.colour;
     out.how = d.how;
     // A thing before the line of a cut is taken away whole. No house is sliced in two, and a
     // winding tower stays over its own shaft.
-    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { out.spot = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0 || !is_there(in)) { out.spot = vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return out;
 }
 
@@ -194,7 +245,7 @@ fn s_of(t: Thing) -> vec2<f32> {
 
 fn in_the_sun(in: PieceIn) -> vec4<f32> {
     let t = things[in.which];
-    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0) { return vec4<f32>(0.0, 0.0, -1.0, 1.0); }
+    if (behind_cut(vec3<f32>(s_of(t).x, 0.0, s_of(t).y)) < -14.0 || !is_there(in)) { return vec4<f32>(0.0, 0.0, -1.0, 1.0); }
     return look.to_window * vec4<f32>(stand_piece(in).rel, 1.0);
 }
 

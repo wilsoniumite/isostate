@@ -97,7 +97,7 @@ impl Inside {
             let (view, _) = self.bring(frame, dots, true);
             if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
                 let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
-                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, *chosen, self.count);
+                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, *chosen, self.count, &self.dress);
             }
             if !self.pieces.is_waiting() { break; }
             self.pieces.wait(&self.card);
@@ -216,6 +216,7 @@ impl Inside {
         }
 
         let mut words = self.card.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("picture") });
+        if region.is_some() { self.dress.mix(&self.card, &mut words, &self.pipes); }
         if let Some(r) = &region {
             self.draw_maps(&mut words, r);
             self.draw_shades(&mut words, r, whole);
@@ -263,7 +264,7 @@ impl Inside {
             &self.layers,
             nets,
             &self.patches,
-            &self.told,
+            &self.told.0,
             &self.things.0,
             &self.overlay.0,
             &|run, n| self.look(run, FIRST_ABOVE + n),
@@ -282,6 +283,7 @@ impl Inside {
             d.numbers(&[r.view.far, r.view.hills, r.view.dots[0], r.view.dots[1]]);
             d.add(self.patches.version);
             d.add(self.pieces.version);
+            d.add(self.dress.steps());
             d.numbers(&r.sun.to_array());
             for o in r.orders.shade_pieces[i].iter().chain(&r.orders.shade_passing[i]) { d.add((o.from as u64) << 32 | o.to as u64); }
             for n in &r.orders.shade_whole[i] { d.add(*n as u64); }
@@ -303,7 +305,7 @@ impl Inside {
                 }),
                 ..Default::default()
             });
-            run.set_bind_group(0, &self.told, &[]);
+            run.set_bind_group(0, &self.told.0, &[]);
             run.set_bind_group(2, &self.things.0, &[]);
             self.look(&mut run, 1 + i as u32);
             self.put_ground(&mut run, &r.orders.shade_ground[i], false, [&self.pipes.shade_ground, &self.pipes.shade_ground_passing]);
@@ -328,7 +330,7 @@ impl Inside {
             })],
             ..Default::default()
         });
-        run.set_bind_group(0, &self.told, &[]);
+        run.set_bind_group(0, &self.told.0, &[]);
         run.set_bind_group(2, &self.things.0, &[]);
         self.look(&mut run, 0);
         run.set_pipeline(&self.pipes.mark);
@@ -358,7 +360,7 @@ impl Inside {
         if let Shown::Planet { .. } = &frame.what { self.globe.draw(&mut run, &self.pipes); }
         let Some(r) = region else { return };
         let p = &self.pipes;
-        run.set_bind_group(0, &self.told, &[]);
+        run.set_bind_group(0, &self.told.0, &[]);
         run.set_bind_group(1, &self.maps.0, &[]);
         run.set_bind_group(2, &self.things.0, &[]);
         self.look(&mut run, 0);

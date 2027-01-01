@@ -235,10 +235,11 @@ fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {
 
 /// The sea begins to freeze along the shore when the weeks are this cold. Boats lie still there from
 /// about then on (`ways::Cold`).
-pub(crate) const FREEZES_C: f32 = -4.0;
+const FREEZES_C: f32 = -4.0;
 
 /// Is a river, lake or shore covered with ice? Large and moving water freezes last, the sea
-/// last of all. `warmth` is the mean of the last weeks.
+/// last of all. `warmth` is the mean of the last weeks. The drawing has the same figures for lakes and for the sea
+/// (`iced` in `ground.wgsl`).
 pub(crate) fn frozen(warmth: f32, wide_m: f32, sea: bool) -> bool {
     warmth < if sea { FREEZES_C } else { -2.0 - (wide_m / 60.0).min(4.0) }
 }

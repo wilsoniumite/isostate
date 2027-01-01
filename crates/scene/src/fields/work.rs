@@ -327,7 +327,7 @@ impl Work {
     }
 }
 
-struct Crew<'a> { all: &'a Catalogue, out: Work, rows: BTreeMap<Piece, u32>, first: u32, year: i32, size: u8 }
+struct Crew<'a> { all: &'a Catalogue, out: Work, rows: BTreeMap<Piece, u32>, year: i32, size: u8 }
 
 /// So many of something, when there is half of one now and then: over many places the sum is right.
 fn count(x: f32, luck: f64, most: usize) -> usize { ((x.max(0.0) as f64 + luck) as usize).min(most) }
@@ -370,7 +370,7 @@ impl Crew<'_> {
     fn row(&mut self, what: PieceWhat, turn: u8) -> u32 {
         let piece = Piece { what, turn };
         if let Some(n) = self.rows.get(&piece) { return *n; }
-        let n = self.first + self.out.pieces.len() as u32;
+        let n = self.out.pieces.len() as u32;
         self.out.pieces.push(piece.clone());
         self.rows.insert(piece, n);
         n
@@ -716,7 +716,7 @@ impl Crew<'_> {
 /// Everybody who is out in the fields and yards of a patch on a day.
 pub(crate) fn hands(laid: &Laid, sight: &Sight, when: When, years: &BTreeMap<TractId, Option<Year>>, snow: &dyn Fn(TractId) -> f32) -> Work {
     let size = laid.patch.key.size;
-    let mut crew = Crew { all: &sight.facts, out: Work::default(), rows: BTreeMap::new(), first: laid.pieces.len() as u32, year: when.day.year(), size };
+    let mut crew = Crew { all: &sight.facts, out: Work::default(), rows: BTreeMap::new(), year: when.day.year(), size };
     if size > SEEN { return crew.out; }
     let board = &sight.board;
     let yard_of = |t: TractId| board.tracts.get(t).and_then(|l| l.market).and_then(|m| board.yards.get(m));

@@ -13,6 +13,7 @@ use crate::names::Names;
 use crate::patches::{CELLS, Patches, SLOTS};
 use crate::pieces::Pieces;
 use crate::pipes::{Finals, LUMP_BYTES, Layouts, Pipes, bound};
+use crate::season::Dress;
 use crate::sun::SHADES;
 use crate::told::{LookRow, SceneRow};
 use crate::{NoCard, Quality};
@@ -64,7 +65,9 @@ pub(crate) struct Inside {
     pub scene: wgpu::Buffer,
     pub inks: wgpu::Buffer,
     pub painted_with: Option<Palette>,
-    pub told: wgpu::BindGroup,
+    pub told: (wgpu::BindGroup, u64),
+    /// What the land wears.
+    pub dress: Dress,
     pub looks: wgpu::Buffer,
     pub look: wgpu::BindGroup,
     pub slots: wgpu::Buffer,
@@ -135,7 +138,8 @@ impl Inside {
         let beyond = sampler(Some(wgpu::CompareFunction::LessEqual));
         let scene = card.room("scene", size_of::<SceneRow>() as u64, uniform);
         let inks = card.room("inks", Palette::BYTES, uniform);
-        let told = bound(&card, "told", &layouts.told, &[scene.as_entire_binding(), inks.as_entire_binding()]);
+        let dress = Dress::new(&card, &layouts);
+        let told = (told_group(&card, &layouts, &scene, &inks, &dress, &even), dress.version);
         let looks = card.room("looks", STEP * 16, uniform);
         let look_row = wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &looks, offset: 0, size: wgpu::BufferSize::new(size_of::<LookRow>() as u64) });
         let look = bound(&card, "look", &layouts.look, &[look_row]);
@@ -171,6 +175,7 @@ impl Inside {
             inks,
             painted_with: None,
             told,
+            dress,
             looks,
             look,
             slots,
@@ -252,7 +257,7 @@ impl Inside {
     }
 
     /// Is something still on its way to the card?
-    pub fn is_waiting(&self) -> bool { self.patches.is_waiting() || self.pieces.is_waiting() || self.shades_old }
+    pub fn is_waiting(&self) -> bool { self.patches.is_waiting() || self.pieces.is_waiting() || self.shades_old || self.dress.is_changing() }
     pub fn moves(&self) -> bool { self.last.as_ref().is_some_and(|l| l.moves || l.calm) }
 }
 
@@ -270,6 +275,10 @@ impl ShadeMaps {
         let texture = card.texture("shadows", [dots, dots], SHADES as u32, 1, DEPTH, wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING);
         ShadeMaps { dots, layers: (0..SHADES as u32).map(|n| one_layer(&texture, n)).collect(), all: all_layers(&texture) }
     }
+}
+
+pub(crate) fn told_group(card: &Card, layouts: &Layouts, scene: &wgpu::Buffer, inks: &wgpu::Buffer, dress: &Dress, even: &wgpu::Sampler) -> wgpu::BindGroup {
+    bound(card, "told", &layouts.told, &[scene.as_entire_binding(), inks.as_entire_binding(), wgpu::BindingResource::TextureView(&dress.map()), wgpu::BindingResource::Sampler(even)])
 }
 
 pub(crate) fn maps_group(card: &Card, layouts: &Layouts, shades: &ShadeMaps, beyond: &wgpu::Sampler, even: &wgpu::Sampler, above: &Above) -> wgpu::BindGroup {
@@ -292,6 +301,7 @@ pub(crate) fn things_group(card: &Card, layouts: &Layouts, slots: &wgpu::Buffer,
         plumes.buffer.as_entire_binding(),
         layers.tracts.buffer.as_entire_binding(),
         cells.as_entire_binding(),
+        patches.worn.buffer.as_entire_binding(),
     ])
 }
 

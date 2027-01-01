@@ -47,6 +47,8 @@ pub(crate) struct SceneRow {
     pub figure_at: [[f32; 4]; 2],
     pub above_at: [[f32; 4]; 2],
     pub side: [SideRow; 2],
+    pub weather_at: [f32; 4],
+    pub season: [f32; 4],
 }
 
 /// From where one part of a picture is seen.
@@ -97,6 +99,8 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades:
         figure_at: [[0.0, 0.0, 1.0, 1.0]; 2],
         above_at: [[0.0, 0.0, 1.0, 1.0]; 2],
         side: [SideRow::default(); 2],
+        weather_at: [0.0; 4],
+        season: [0.0; 4],
     };
     if let Some(shades) = shades {
         for (i, shade) in shades.iter().enumerate() {

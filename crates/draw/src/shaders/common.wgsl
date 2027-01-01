@@ -38,6 +38,8 @@ struct Scene {
     figure_at: array<vec4<f32>, 2>,   // where the maps of the figures lie: corner, side, one dot
     above_at: array<vec4<f32>, 2>,    // the same for heights and hatching
     side: array<Side, 2>,
+    weather_at: vec4<f32>,   // the map of the weather: its corner, east and south; what goes across it in a metre
+    season: vec4<f32>,       // how far the next one has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }
@@ -47,6 +49,8 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 
 @group(0) @binding(0) var<uniform> scene: Scene;
 @group(0) @binding(1) var<uniform> palette: Palette;
+@group(0) @binding(2) var weather_map: texture_2d_array<f32>;
+@group(0) @binding(3) var evenly: sampler;
 
 @group(1) @binding(0) var shadows: texture_depth_2d_array;
 @group(1) @binding(1) var beyond: sampler_comparison;
@@ -59,6 +63,24 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 @group(3) @binding(0) var<uniform> look: Look;
 
 const SNOW: vec3<f32> = vec3<f32>(0.875, 0.905, 0.945);
+
+// ---------------------------------------------------------------- the weather
+
+// What the time of the year has made of the land at a spot (`season.rs` of `scene` says what stands where). First how near to snow it is, at
+// which height, how much there can be, and the drought; then how warm the sea and the lakes are, leaves, and which share of them has
+// turned; then the months since the leaves came, and dust.
+fn weather_at(rel: vec2<f32>, which: i32) -> vec4<f32> {
+    return textureSampleLevel(weather_map, evenly, (rel - scene.weather_at.xy) * scene.weather_at.zw, which, 0.0);
+}
+
+// Snow at a height, 0 to 1, in metres as tall as life.
+fn snow_at(w: vec4<f32>, high: f32) -> f32 { return clamp(w.x + (high - w.y) * scene.season.z, 0.0, 1.0) * w.z; }
+
+// Is something in flower whose month is this? `season.rs` of `scene` has the same sum.
+fn in_flower(month: f32, awake: f32) -> f32 {
+    let off = scene.season.y - month + 6.0;
+    return 1.0 - smoothstep(0.35, 0.65, abs(min(off - floor(off / 12.0) * 12.0 - 6.0, awake - 0.9)));
+}
 
 // ---------------------------------------------------------------- chance and grain
 

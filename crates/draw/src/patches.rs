@@ -16,6 +16,12 @@
 //! ([`scene::Stage::under`]): their ground alone, drawn far behind everything else, so that they fill holes and
 //! stand in nothing.
 //!
+//! What goes on upon the land in a week, hands at work, beasts and stooks, lies in patches of its own over those of the land
+//! ([`scene::Stage::doings`]), which change places among themselves in the same way.
+//!
+//! What the fields of a patch wear is a list of its own on the card, for the last week and for the next. When the whole land turns to
+//! another week ([`crate::season`]) only these lists are written anew ([`Patches::wear`]).
+//!
 //! A patch of which all is there is drawn as it is, and that is nearly every one. Of the others the card
 //! is told for each eighth of their side, across and down, which numbers they have there.
 
@@ -23,12 +29,14 @@ use crate::card::Card;
 use crate::eye::View;
 use crate::inks;
 use crate::making::{Going, Group, Pool, Ready, Tall, chance_at, make_ready};
-use crate::pieces::{Long, Pieces, THING_BYTES};
+use crate::pieces::{ALL, BARE, LEAFY, Long, PETALS, Pieces, THING_BYTES};
+use crate::season::Dress;
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 use kit::{Ink, Piece};
-use scene::{LARGER, Part, Patch, Stage};
+use scene::season::{AWAKE, DUST, LEAVES, TURNED};
+use scene::{LARGER, Part, Patch, Stage, Worn};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
@@ -67,6 +75,14 @@ pub(crate) struct OnCard {
     owners: Vec<(Of, u32, u8)>,
     pub movers: Vec<Going>,
     pub pools: Vec<Pool>,
+    /// What its fields wore and what they come to, and where that lies in the long list.
+    was: Arc<Vec<Worn>>,
+    wears: Arc<Vec<Worn>>,
+    worn_at: u32,
+    /// It is no land but what goes on upon it.
+    doing: bool,
+    /// Nobody has looked yet which parts of its plants are there.
+    fresh: bool,
     tall: Tall,
     /// Where it is seen, or was a moment ago. Nowhere as long as it waits for others, to change places with
     /// an old one.
@@ -89,6 +105,8 @@ struct Place { at: Square, came: f64, goes: Option<f64> }
 pub(crate) struct Patches {
     pub on_card: Vec<OnCard>,
     pub things: Long,
+    /// For each slot where the list of its patch begins, and after that the lists.
+    pub worn: Long,
     pub moving_at: u32,
     pub slot_numbers: wgpu::Buffer,
     free_slots: Vec<u32>,
@@ -97,8 +115,8 @@ pub(crate) struct Patches {
     wanted: BTreeSet<usize>,
     /// Those that are seen wherever nothing else lies.
     under: BTreeSet<usize>,
-    /// Which patch is to be seen where.
-    next: Vec<(usize, Square)>,
+    /// Which patch is to be seen where, and whether it is land or what goes on upon it.
+    next: Vec<(usize, Square, bool)>,
     /// The stage's pieces as they were when they were last looked at.
     rows: Arc<Vec<Piece>>,
     out: Sender<Ready>,
@@ -118,9 +136,13 @@ impl Patches {
         let numbers: Vec<u32> = (0..=SLOTS).collect();
         let mut things = Long::new(card, "things", THING_BYTES, MOVING + (1 << 15), wgpu::BufferUsages::STORAGE);
         let moving_at = things.reserve(card, MOVING).unwrap_or(0);
+        let mut worn = Long::new(card, "what fields wear", 4, SLOTS + 1 + (1 << 15), wgpu::BufferUsages::STORAGE);
+        // Nothing else has been laid there yet, so it begins at nought.
+        worn.reserve(card, SLOTS + 1);
         Patches {
             on_card: Vec::new(),
             things,
+            worn,
             moving_at,
             slot_numbers: card.buffer("numbers of patches", bytemuck::cast_slice(&numbers), wgpu::BufferUsages::VERTEX),
             free_slots: (0..SLOTS).rev().collect(),
@@ -149,8 +171,8 @@ impl Patches {
         let mut under: BTreeSet<usize> = stage.under().iter().map(name_of).collect();
         // One of the largest stays until what came over it is there, all of it: under what is half there one sees it still.
         if !wait { under.extend(self.on_card.iter().filter(|o| self.under.contains(&name_of(&o.patch)) && is_bare(Square::of(&o.patch), &self.all_there(), &|_| true)).map(|o| name_of(&o.patch))); }
-        let wanted: BTreeSet<usize> = stage.patches().iter().map(name_of).chain(under.iter().copied()).collect();
-        let next: Vec<(usize, Square)> = stage.parts().iter().map(|p| (name_of(&p.patch), Square::part(p))).collect();
+        let wanted: BTreeSet<usize> = stage.patches().iter().chain(stage.doings().iter().map(|d| &d.patch)).map(name_of).chain(under.iter().copied()).collect();
+        let next: Vec<(usize, Square, bool)> = stage.parts().iter().map(|p| (p, false)).chain(stage.doings().iter().map(|p| (p, true))).map(|(p, doing)| (name_of(&p.patch), Square::part(p), doing)).collect();
         if next == self.next && under == self.under && self.asked.is_empty() && self.ready.is_empty() && !self.is_passing() { return; }
         if under != self.under { self.version += 1; }
         self.under = under;
@@ -177,7 +199,7 @@ impl Patches {
         while !self.ready.is_empty() && (wait || spent < most) {
             let ready = self.ready.remove(0);
             spent += ready.points.len() * 28 + ready.corners.len() * 4 + ready.things.len() * THING_BYTES as usize;
-            if !self.put_down(card, pieces, ready) { break; }
+            if !self.put_down(card, pieces, stage, ready) { break; }
         }
         self.change_places(wait);
         self.tidy(card);
@@ -187,7 +209,7 @@ impl Patches {
         let have: BTreeSet<usize> = self.on_card.iter().map(|o| name_of(&o.patch)).chain(self.ready.iter().map(|r| name_of(&r.patch))).collect();
         let mut fresh: Vec<&Arc<Patch>> = {
             let mut met = BTreeSet::new();
-            stage.under().iter().chain(stage.patches()).filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p)) && met.insert(name_of(p))).collect()
+            stage.under().iter().chain(stage.patches()).chain(stage.doings().iter().map(|d| &d.patch)).filter(|p| !have.contains(&name_of(p)) && !self.asked.contains(&name_of(p)) && met.insert(name_of(p))).collect()
         };
         if fresh.is_empty() { return; }
         fresh.sort_by_cached_key(|p| soon(p, view));
@@ -204,7 +226,7 @@ impl Patches {
     }
 
     /// False if the card is full.
-    fn put_down(&mut self, card: &Card, pieces: &mut Pieces, mut r: Ready) -> bool {
+    fn put_down(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, mut r: Ready) -> bool {
         let Some(slot) = self.free_slots.pop() else { return false };
         for t in &mut r.things { t.slot = slot; }
         let Some(things_at) = self.things.put(card, bytemuck::cast_slice(&r.things)) else {
@@ -212,6 +234,12 @@ impl Patches {
             self.free_slots.push(slot);
             return false;
         };
+        // It comes in what the land wears already, and goes on with it from the next week on.
+        let wears = stage.worn(&r.patch).cloned().unwrap_or_default();
+        let worn_at = self.worn.reserve(card, wears.len() as u32).unwrap_or(0);
+        self.worn.write(card, slot, bytemuck::bytes_of(&worn_at));
+        self.worn.write(card, worn_at, bytemuck::cast_slice(&packed(&wears, &wears)));
+        let doing = self.next.iter().any(|n| n.2 && n.0 == name_of(&r.patch));
         for g in &mut r.groups { g.row = self.rows.get(g.row as usize).map_or(u32::MAX, |p| pieces.row(p)); }
         for m in &mut r.movers {
             for row in m.rows.iter_mut().chain(&mut m.home) { *row = self.rows.get(*row as usize).map_or(u32::MAX, |p| pieces.row(p)); }
@@ -228,6 +256,11 @@ impl Patches {
             owners: r.owners,
             movers: r.movers,
             pools: r.pools,
+            was: wears.clone(),
+            wears,
+            worn_at,
+            doing,
+            fresh: true,
             tall: r.tall,
             places: Vec::new(),
             between: None,
@@ -251,7 +284,7 @@ impl Patches {
         // it goes, and comes again after that.
         let here: BTreeMap<usize, usize> = self.on_card.iter().enumerate().map(|(n, o)| (name_of(&o.patch), n)).collect();
         let on_card = &self.on_card;
-        let can: Vec<bool> = self.next.iter().map(|(name, at)| here.get(name).is_some_and(|n| !on_card[*n].places.iter().any(|p| p.goes.is_some() && p.at.meets(at)))).collect();
+        let can: Vec<bool> = self.next.iter().map(|(name, at, _)| here.get(name).is_some_and(|n| !on_card[*n].places.iter().any(|p| p.goes.is_some() && p.at.meets(at)))).collect();
 
         // What is no longer wanted where it is goes as soon as everybody can come who is wanted there.
         for o in &mut self.on_card {
@@ -260,7 +293,7 @@ impl Patches {
             let mut open: Vec<Place> = std::mem::take(&mut o.places);
             while let Some(mut p) = open.pop() {
                 if p.goes.is_some() { o.places.push(p); continue; }
-                let there: Vec<usize> = (0..self.next.len()).filter(|i| self.next[*i].1.meets(&p.at)).collect();
+                let there: Vec<usize> = (0..self.next.len()).filter(|i| self.next[*i].2 == o.doing && self.next[*i].1.meets(&p.at)).collect();
                 if there.iter().any(|i| self.next[*i].0 == name && self.next[*i].1.holds(&p.at)) { o.places.push(p); continue; }
                 let own = there.iter().any(|i| self.next[*i].0 == name);
                 if !own && there.iter().all(|i| can[*i]) {
@@ -277,8 +310,8 @@ impl Patches {
         }
         // One comes where nothing lies any more that has to stay. Where nothing lies at all it is there at once:
         // nobody wants to look into a hole for longer than he has to.
-        let lies: Vec<(Square, bool)> = self.on_card.iter().flat_map(|o| o.places.iter().map(|p| (p.at, p.goes.is_some()))).collect();
-        for ((name, at), _) in self.next.iter().zip(&can).filter(|c| *c.1) {
+        let lies: Vec<(Square, bool, bool)> = self.on_card.iter().flat_map(|o| o.places.iter().map(|p| (p.at, p.goes.is_some(), o.doing))).collect();
+        for ((name, at, doing), _) in self.next.iter().zip(&can).filter(|c| *c.1) {
             let Some(o) = here.get(name).map(|n| &mut self.on_card[*n]) else { continue };
             let mut open = vec![*at];
             while let Some(at) = open.pop() {
@@ -287,7 +320,7 @@ impl Patches {
                     if !own.any(|p| p.at.holds(&at)) { open.extend(at.quarters()); }
                     continue;
                 }
-                let mut under = lies.iter().filter(|q| q.0.meets(&at)).peekable();
+                let mut under = lies.iter().filter(|q| q.2 == *doing && q.0.meets(&at)).peekable();
                 let came = if at_once || under.peek().is_none() { LONG_AGO } else if under.all(|q| q.1) { now } else { continue };
                 o.places.push(Place { at, came, goes: None });
                 changed = true;
@@ -298,6 +331,7 @@ impl Patches {
             if o.places.is_empty() && !self.wanted.contains(&name_of(&o.patch)) {
                 // Its buffers go with it.
                 self.things.give(o.things_at, o.things);
+                self.worn.give(o.worn_at, o.wears.len() as u32);
                 self.free_slots.push(o.slot);
                 changed = true;
             } else {
@@ -307,6 +341,30 @@ impl Patches {
         }
         self.on_card = kept;
         if changed { self.version += 1; }
+    }
+
+    /// Lets the fields go on to what the stage says they wear now, where the whole land does (`turns`), and plants to the parts of them that
+    /// are there then.
+    pub fn wear(&mut self, card: &Card, stage: &Stage, dress: &Dress, turns: bool) {
+        // Until the land turns to the next week what the stage says already is not worn yet.
+        let as_told = dress.to.number == stage.season().number;
+        for o in &mut self.on_card {
+            if as_told && !o.doing && !o.wears.is_empty() {
+                let now = stage.worn(&o.patch).filter(|w| w.len() == o.wears.len()).unwrap_or(&o.wears).clone();
+                let another = !Arc::ptr_eq(&now, &o.wears);
+                if another || turns && !Arc::ptr_eq(&o.was, &o.wears) {
+                    let before = std::mem::replace(&mut o.wears, now);
+                    o.was = if turns { before } else { o.wears.clone() };
+                    self.worn.write(card, o.worn_at, bytemuck::cast_slice(&packed(&o.was, &o.wears)));
+                    if another { self.version += 1; }
+                }
+            }
+            if turns || o.fresh {
+                o.fresh = false;
+                let from = o.patch.from;
+                for g in o.groups.iter_mut().filter(|g| g.year.is_some()) { g.wears = parts_of(g, from, dress); }
+            }
+        }
     }
 
     /// After a crowded view the long list of things is mostly empty: give the room back.
@@ -341,16 +399,16 @@ impl Patches {
     }
 
     /// Where something lies that has come all the way: also under what is just taking its place no hole is seen.
-    fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
+    fn all_there(&self) -> Vec<Square> { self.shown().filter(|o| !o.doing).flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
 
     /// Does something of this stage lie wherever it has anything to show? What another one has left here does not count.
     /// While nothing is painted, since there is no window or it is folded away, no stage is followed and nothing will come:
     /// then nobody is to wait for it.
     pub fn is_laid(&self, stage: &Stage) -> bool {
-        if !self.next.iter().map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch))) { return true; }
-        let own = self.on_card.iter().filter(|o| self.wanted.contains(&name_of(&o.patch)));
+        if !self.next.iter().filter(|n| !n.2).map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch))) { return true; }
+        let own = self.on_card.iter().filter(|o| !o.doing && self.wanted.contains(&name_of(&o.patch)));
         let lies: Vec<Square> = own.flat_map(|o| if self.under.contains(&name_of(&o.patch)) { vec![Square::of(&o.patch)] } else { o.places.iter().map(|p| p.at).collect() }).collect();
-        self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
+        self.next.iter().filter(|n| !n.2).all(|(_, at, _)| !is_bare(*at, &lies, &|_| true))
     }
 
     /// Are any patches just changing places?
@@ -360,7 +418,7 @@ impl Patches {
     /// is another when the patch was made anew, and the side of the patch. For whoever looks at a film for what jumps.
     pub fn told(&self) -> Vec<[f64; 5]> {
         let mut out = Vec::new();
-        for o in &self.on_card {
+        for o in self.on_card.iter().filter(|o| !o.doing) {
             for p in o.places.iter().filter(|p| p.goes.is_none()) { out.push([p.at.lo[0], p.at.lo[1], p.at.side(), (name_of(&o.patch) >> 4 & 0xFFFF_FFFF) as f64, o.patch.wide_m as f64]); }
         }
         out
@@ -378,7 +436,7 @@ impl Patches {
         self.on_card.iter().enumerate().map(|(n, o)| {
             if whole[n] { return Throws::Whole; }
             // It goes, all of it, and only such come in its place as throw the whole of their own.
-            let gone = o.places.iter().all(|p| p.goes.is_some() && self.on_card.iter().zip(&whole).all(|(c, whole)| *whole || !c.is_in_part() || !c.places.iter().any(|q| q.goes.is_none() && q.at.meets(&p.at))));
+            let gone = o.places.iter().all(|p| p.goes.is_some() && self.on_card.iter().zip(&whole).all(|(c, whole)| *whole || c.doing != o.doing || !c.is_in_part() || !c.places.iter().any(|q| q.goes.is_none() && q.at.meets(&p.at))));
             if gone && !o.places.is_empty() { Throws::Nothing } else { Throws::AsSeen }
         }).collect()
     }
@@ -415,6 +473,34 @@ impl Patches {
         }
         out
     }
+}
+
+/// What fields wear now and next, and how high it stands, in the way `ground.wgsl` reads it.
+fn packed(was: &[Worn], wears: &[Worn]) -> Vec<u32> {
+    let high = |w: &Worn| (w.high * 64.0).round().clamp(0.0, 255.0) as u32;
+    was.iter().zip(wears).map(|(a, b)| a.ink as u32 | (b.ink as u32) << 8 | high(a) << 16 | high(b) << 24).collect()
+}
+
+/// Which parts of the plants of a group may be seen on the way from the last week to the next. The card finds out for each leaf
+/// whether it is there; here one only leaves out what is there nowhere.
+fn parts_of(g: &Group, from: [f64; 2], dress: &Dress) -> u8 {
+    let Some((sheds, blooms)) = g.year else { return ALL };
+    let (x, y, r) = (from[0] + g.middle.x as f64, from[1] - g.middle.z as f64, g.round as f64);
+    let (mut leaves, mut turned, mut out) = ([1.0f32, 0.0f32], 0.0f32, 0);
+    for season in [&dress.from, &dress.to] {
+        for p in [[x, y], [x - r, y - r], [x + r, y - r], [x - r, y + r], [x + r, y + r]] {
+            let a = season.airs.at(p);
+            leaves = [leaves[0].min(a[LEAVES]), leaves[1].max(a[LEAVES])];
+            turned = turned.max(a[TURNED]);
+            // A little more than the fortnight and the weeks that `in_flower` and `is_there` give it.
+            let off = |m: u8| ((season.month - m as f32 - 0.5 + 6.0).rem_euclid(12.0) - 6.0).min(a[AWAKE] - 0.9);
+            if blooms.is_some_and(|m| off(m).abs() < 1.6) { out |= PETALS; }
+        }
+    }
+    if !sheds { return out | LEAFY; }
+    if leaves[1] > 0.005 { out |= LEAFY; }
+    if leaves[0] < 0.995 || turned > 0.005 { out |= BARE; }
+    out
 }
 
 /// How soon a patch is to lie on the card: those in view before the rest, and first what fills the most of it.
@@ -522,7 +608,7 @@ impl Square {
 pub(crate) struct Plume { at: [f32; 3], much: f32, ink: [f32; 3], chance: f32, larger: f32, thinner: f32, trail: [f32; 2], low: f32, spare: [f32; 3] }
 
 /// The smoke of one patch. From far off a plume is less than a dot and is left out.
-pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
+pub(crate) fn plumes(o: &OnCard, view: &View, dress: &Dress, out: &mut Vec<Plume>) {
     let corner = o.corner(view);
     let wide = o.patch.wide_m.max(1.0);
     for s in &o.patch.smoke {
@@ -532,8 +618,10 @@ pub(crate) fn plumes(o: &OnCard, view: &View, out: &mut Vec<Plume>) {
         // out at its top, so the height above the ground is taken as it is.
         let ground = o.tall.at(s.at[0] / wide, s.at[2] / wide);
         let at = corner + Vec3::new(s.at[0], ground * view.hills + (s.at[1] - ground), s.at[2]);
-        if s.much <= 0.0 || !view.sees(at, 90.0 * s.larger) || view.dots_a_metre(at.length()) * 10.0 * s.larger < 1.5 { continue; }
-        out.push(Plume { at: at.to_array(), much: s.much, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, trail: [0.0; 2], low: if s.ink == Ink::Dust { 1.0 } else { 0.0 }, spare: [0.0; 3] });
+        // What is raised at a dig is none in the wet.
+        let puffs = if s.ink == Ink::Dust { s.much * dress.at([o.patch.from[0] + s.at[0] as f64, o.patch.from[1] - s.at[2] as f64], DUST) } else { s.much };
+        if puffs <= 0.0 || !view.sees(at, 90.0 * s.larger) || view.dots_a_metre(at.length()) * 10.0 * s.larger < 1.5 { continue; }
+        out.push(Plume { at: at.to_array(), much: puffs, ink: inks::of_piece(s.ink), chance: chance_at(s.at) as f32 / 255.0, larger: s.larger, thinner: 1.0 - much, trail: [0.0; 2], low: if s.ink == Ink::Dust { 1.0 } else { 0.0 }, spare: [0.0; 3] });
     }
 }
 

@@ -154,7 +154,7 @@ fn whole(sight: &Sight, of: Thing, far: f64) -> Thing {
 /// The nearest piece the ray goes through, before it comes to the ground.
 fn stands_there(stage: &Stage, aim: &Aim, way: DVec3, hills: f64, most: f64) -> Option<(f64, Thing, Spot)> {
     let mut best: Option<(f64, Thing, Spot)> = None;
-    for part in &stage.parts {
+    for part in stage.parts.iter().chain(&stage.doings) {
         let p = &part.patch;
         // Nothing that is built reaches further from its own spot, and from afar all of it is
         // larger.

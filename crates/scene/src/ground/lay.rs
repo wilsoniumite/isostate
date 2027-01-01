@@ -2,8 +2,8 @@
 //! yards, tracts, fields and plain materials, until each piece has one ink.
 //!
 //! What a piece is made of is written down as a [`Cloth`] and not as an ink, because corn
-//! ripens and rivers freeze. The ink follows from the cloth and the month when the patch is
-//! dressed.
+//! ripens and rivers freeze. The ink of such a piece follows from the cloth and the month, and is told beside the patch
+//! (`stage::dress`).
 
 use super::near::{self, Near, round};
 use super::net::{self, Facet, Net};
@@ -14,11 +14,11 @@ use super::{Scope, TakenRing, holds, side_m};
 use crate::fields::{On, Seasonal};
 use crate::fields::fence::Fence;
 use crate::fields::plan::{Lot, Path, Plan, shade};
-use crate::inner::Bench;
-use crate::water::{FREEZES_C, SHELVES_M};
+use crate::inner::{Bench, Made};
+use crate::water::SHELVES_M;
 use crate::woods::Costume;
 use crate::woods::stands::SHADE_YEARS;
-use crate::{GroundInk, GroundMesh, Mover, Patch, PatchKey, Weather};
+use crate::{GroundInk, GroundMesh, Mover, Patch, PatchKey};
 use base::*;
 use land::Use;
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,10 +31,23 @@ pub(crate) enum Cloth {
     /// its field, in 255ths: the plough and the scythe have come so far or not.
     Plough { tract: TractId, place: u16, within: u8 },
     Meadow { tract: TractId, place: u16, within: u8 },
-    /// Water that may freeze or dry up, under the sky of a tract.
+    /// A river may freeze or dry up, each at a cold or a drought of its own. Ice on lakes and on the sea is a matter of the
+    /// weather alone, which the drawing looks up.
     River { reach: ReachId, tract: TractId },
     Lake { tract: TractId },
-    Sea { tract: TractId, open: bool },
+    Sea { tract: TractId },
+}
+
+impl Cloth {
+    /// What it is all year, if it is the same.
+    fn lasts(&self) -> Option<GroundInk> {
+        match self {
+            Cloth::Plain(ink) => Some(*ink),
+            Cloth::Lake { .. } => Some(GroundInk::Lake),
+            Cloth::Sea { .. } => Some(GroundInk::Deep),
+            Cloth::Plough { .. } | Cloth::Meadow { .. } | Cloth::River { .. } => None,
+        }
+    }
 }
 
 pub(crate) const NO_TRACT: TractId = TractId(u32::MAX);
@@ -45,16 +58,12 @@ pub(crate) const BAND_M: f64 = 17.0;
 /// A stretch on which a fence stands, in the patch's own metres east and north.
 pub(crate) struct Run { pub a: [f64; 2], pub b: [f64; 2], pub up: [f64; 2], pub fence: Fence, pub tract: TractId }
 
-/// A patch in which everything has its place, before it is dressed for a month.
+/// A patch in which everything has its place.
 pub(crate) struct Laid {
-    /// The inks of its ground and water are missing, and the numbers of its pieces are
-    /// places in `pieces`.
+    /// The numbers of its pieces are places in `pieces`.
     pub patch: Patch,
-    pub ground_cloth: Vec<u32>,
-    pub water_cloth: Vec<u32>,
-    pub cloths: Vec<Cloth>,
-    /// By point of the ground: 1 where it goes up as the corn does, 0 where it stays.
-    pub lifts: Vec<u8>,
+    /// What goes by the calendar in it, in the order of the numbers that its ground has for that ([`GroundMesh::wears`]).
+    pub worn: Vec<Cloth>,
     /// The fields of each tract in the order in which they are worked, and the last of them that was
     /// won from the wild; those fields of which this
     /// patch shows the hands, and the farmsteads.
@@ -63,14 +72,13 @@ pub(crate) struct Laid {
     pub acres: Vec<crate::fields::work::Acre>,
     pub steads: Vec<crate::fields::work::Stead>,
     pub posts: Vec<crate::fields::work::Post>,
-    cloth_of: BTreeMap<Cloth, u32>,
+    wear_of: BTreeMap<Cloth, u16>,
     pub pieces: Vec<Costume>,
     piece_of: BTreeMap<Costume, u32>,
+    /// What stands or grazes here as long as it is out.
     pub seasonal: Vec<Seasonal>,
     /// Beasts that walk about, while they are out, and boats while there is no ice.
     pub roaming: Vec<(Mover, On)>,
-    /// Whose snow and drought lie on it.
-    pub tracts: Vec<TractId>,
     /// The tone of the ground that is being put down ([`GroundMesh::tone`]).
     tone: [u8; 2],
 }
@@ -91,23 +99,18 @@ impl Laid {
                 smoke: Vec::new(),
                 wide_m: side_m(key.size) as f32,
                 tall_m: [f32::MAX, f32::MIN],
-                weather: Weather::default(),
             },
-            ground_cloth: Vec::new(),
-            water_cloth: Vec::new(),
-            cloths: Vec::new(),
-            lifts: Vec::new(),
+            worn: Vec::new(),
             order: BTreeMap::new(),
             newest: BTreeMap::new(),
             acres: Vec::new(),
             steads: Vec::new(),
             posts: Vec::new(),
-            cloth_of: BTreeMap::new(),
+            wear_of: BTreeMap::new(),
             pieces: Vec::new(),
             piece_of: BTreeMap::new(),
             seasonal: Vec::new(),
             roaming: Vec::new(),
-            tracts: Vec::new(),
             tone: [0; 2],
         }
     }
@@ -124,18 +127,38 @@ impl Laid {
         self.pieces.push(costume.clone());
         self.piece_of.entry(costume).or_insert(n);
     }
-    fn cloth(&mut self, cloth: Cloth) -> u32 {
-        if let Some(n) = self.cloth_of.get(&cloth) { return *n; }
-        let n = self.cloths.len() as u32;
-        self.cloths.push(cloth);
-        self.cloth_of.insert(cloth, n);
+    /// The land of it, with everything that stands there all year. What is left here is what has to be known to say what goes on upon it.
+    pub fn land(&mut self) -> Made {
+        let bare = self.nothing_on_it();
+        let mut patch = std::mem::replace(&mut self.patch, bare);
+        let (mut pieces, mut found) = (Vec::new(), BTreeMap::new());
+        let mut number = |n: u32| *found.entry(n).or_insert_with(|| {
+            if let Some(Costume::Same(p)) = self.pieces.get(n as usize) { pieces.push(p.clone()); pieces.len() as u32 - 1 } else { u32::MAX }
+        });
+        for p in &mut patch.placed { p.piece = number(p.piece); }
+        for m in &mut patch.movers { for n in m.pieces.iter_mut().chain(&mut m.home) { *n = number(*n); } }
+        Made { patch, pieces }
+    }
+    /// The same square without anything.
+    pub fn nothing_on_it(&self) -> Patch {
+        let p = &self.patch;
+        Patch { key: p.key, from: p.from, ground: GroundMesh::default(), water: GroundMesh::default(), placed: Vec::new(), movers: Vec::new(), smoke: Vec::new(), wide_m: p.wide_m, tall_m: p.tall_m }
+    }
+    /// Is there ever anything on it that comes and goes with the weeks?
+    pub fn goes_by_the_week(&self) -> bool { !(self.acres.is_empty() && self.steads.is_empty() && self.posts.is_empty() && self.seasonal.is_empty() && self.roaming.is_empty()) }
+    /// The number under which the ground of this patch knows a cloth ([`GroundMesh::wears`]).
+    fn cloth(&mut self, cloth: Cloth) -> u16 {
+        if let Some(ink) = cloth.lasts() { return ink as u16; }
+        if let Some(n) = self.wear_of.get(&cloth) { return *n; }
+        let n = GroundMesh::WORN + self.worn.len() as u16;
+        // More fields than can be told apart in one patch there are not. If there ever were, the rest would be grass.
+        if n >= GroundMesh::LIFTED - 1 { return GroundInk::Meadow as u16; }
+        self.worn.push(cloth);
+        self.wear_of.insert(cloth, n);
         n
     }
-    fn corner(&mut self, on: Sheet, at: [f32; 3], looks: [f32; 3], cloth: u32, tone: [u8; 2], tract: TractId) -> u32 {
-        let (mesh, cloths) = match on {
-            Sheet::Ground => (&mut self.patch.ground, &mut self.ground_cloth),
-            Sheet::Water => (&mut self.patch.water, &mut self.water_cloth),
-        };
+    fn corner(&mut self, on: Sheet, at: [f32; 3], looks: [f32; 3], cloth: u16, tone: [u8; 2], tract: TractId) -> u32 {
+        let mesh = match on { Sheet::Ground => &mut self.patch.ground, Sheet::Water => &mut self.patch.water };
         // The water counts as much as its bed. Over a deep sea it lies far above it, and by the bed alone a
         // patch was taken to be out of view while its water was in the middle of it: a hole in the sea.
         self.patch.tall_m = [self.patch.tall_m[0].min(at[1]), self.patch.tall_m[1].max(at[1])];
@@ -143,10 +166,8 @@ impl Laid {
         mesh.faces.push(looks);
         mesh.tract.push(tract.0);
         mesh.tone.push(tone);
-        cloths.push(cloth);
-        let n = mesh.points.len() as u32 - 1;
-        if matches!(on, Sheet::Ground) { self.lifts.push(0); }
-        n
+        mesh.wears.push(cloth);
+        mesh.points.len() as u32 - 1
     }
     /// Ground of its own height, put up by `things`.
     fn join(&mut self, mesh: &GroundMesh) {
@@ -561,14 +582,9 @@ impl Cutting<'_, '_> {
                 self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
                 continue;
             }
-            // Where the sea may freeze, what lies along the shore does so first.
-            let cold = self.scope.sight.land.tracts.get(tract).is_some_and(|t| t.warmth_c.iter().any(|c| *c < FREEZES_C));
-            let (open, near) = if cold { wet.cut(&deep.plus(-14.0), Side::Zone) } else { (None, Some(wet)) };
-            for (p, open) in [(near, false), (open, true)] {
-                let Some(p) = p else { continue };
-                let cloth = out.cloth(Cloth::Sea { tract, open });
-                self.put_water(&p, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
-            }
+            // What lies along the shore freezes first: the drawing knows that as well.
+            let cloth = out.cloth(Cloth::Sea { tract });
+            self.put_water(&wet, &level, &|c| GroundMesh::off_shore(deep.at(c), off(c)), cloth, tract, out);
         }
         dry
     }
@@ -895,22 +911,22 @@ impl Cutting<'_, '_> {
     /// Ground on which something may stand high. Near by it goes up with it, and where it ends it has
     /// a side: one sees how tall the corn is where it has been cut.
     fn stand(&self, piece: &Poly, cloth: Cloth, tract: TractId, out: &mut Laid) {
-        let first = out.lifts.len();
+        let first = out.patch.ground.wears.len();
         self.put(piece, cloth, tract, out);
         if self.scope.size > 1 { return; }
-        for l in &mut out.lifts[first..] { *l = 1; }
+        for w in &mut out.patch.ground.wears[first..] { *w |= GroundMesh::LIFTED; }
         let cloth = out.cloth(cloth);
         let tone = out.tone;
         for (a, b, made) in piece.edges() {
             if matches!(made, Side::Net | Side::Patch | Side::Region) { continue; }
             let looks = outward(a, b);
             let (ua, ub) = (self.up.at(a), self.up.at(b));
-            let at = |out: &mut Laid, p: [f64; 2], up: f64, lift: u8| {
+            let at = |out: &mut Laid, p: [f64; 2], up: f64, lift: bool| {
                 let n = out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, tone, tract);
-                out.lifts[n as usize] = lift;
+                if lift { out.patch.ground.wears[n as usize] |= GroundMesh::LIFTED; }
                 n
             };
-            let c = [at(out, a, ua, 1), at(out, a, ua, 0), at(out, b, ub, 0), at(out, b, ub, 1)];
+            let c = [at(out, a, ua, true), at(out, a, ua, false), at(out, b, ub, false), at(out, b, ub, true)];
             out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
         }
     }
@@ -968,12 +984,12 @@ impl Cutting<'_, '_> {
         }
     }
 
-    fn put_water(&self, piece: &Poly, level: &Lean, tone: &dyn Fn([f64; 2]) -> [u8; 2], cloth: u32, tract: TractId, out: &mut Laid) {
+    fn put_water(&self, piece: &Poly, level: &Lean, tone: &dyn Fn([f64; 2]) -> [u8; 2], cloth: u16, tract: TractId, out: &mut Laid) {
         flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, tone, tract, out);
     }
 
     /// The face of the cut round the region, down to below the sea.
-    fn cliff(&self, a: [f64; 2], b: [f64; 2], cloth: u32, tract: TractId, out: &mut Laid) {
+    fn cliff(&self, a: [f64; 2], b: [f64; 2], cloth: u16, tract: TractId, out: &mut Laid) {
         const FOOT_M: f64 = -60.0;
         let looks = outward(a, b);
         let mut at = |p: [f64; 2], up: f64| out.corner(Sheet::Ground, [p[0] as f32, up as f32, -p[1] as f32], looks, cloth, [0; 2], tract);
@@ -997,7 +1013,7 @@ impl Cutting<'_, '_> {
 /// Puts a piece down as a fan of triangles. Each has corners of its own, so that no ink runs
 /// into the next.
 #[allow(clippy::too_many_arguments)]
-fn flat(on: Sheet, piece: &Poly, up: &Lean, looks: &dyn Fn([f64; 2]) -> [f32; 3], cloth: u32, tone: &dyn Fn([f64; 2]) -> [u8; 2], tract: TractId, out: &mut Laid) {
+fn flat(on: Sheet, piece: &Poly, up: &Lean, looks: &dyn Fn([f64; 2]) -> [f32; 3], cloth: u16, tone: &dyn Fn([f64; 2]) -> [u8; 2], tract: TractId, out: &mut Laid) {
     let mut first = 0;
     let n = piece.corners().len() as u32;
     for (i, p) in piece.corners().iter().enumerate() {

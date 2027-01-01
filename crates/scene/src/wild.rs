@@ -83,7 +83,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
     }
     let size = LARGER * (0.9 + 0.2 * unit(b.own, 6) as f32);
     let placed = Placed { piece, at, turn: facing as f32, size: [size; 3], of: b.of, risen: 1.0, lit: Lit::default(), climbs: 0.0 };
-    if b.kept { out.seasonal.push(Seasonal { placed, on: On::Out { tract: b.tract } }) } else { out.patch.placed.push(placed) }
+    out.seasonal.push(Seasonal { placed, on: if b.kept { On::Out { tract: b.tract } } else { On::Always } });
 }
 
 // ---------------------------------------------------------------- kept

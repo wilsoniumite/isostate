@@ -355,7 +355,8 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     let changed = camera.as_if.as_deref().map(|to| as_if(sight, to)).transpose()?;
     let sight = changed.as_ref().unwrap_or(sight);
     let eye = eye_of(sight, camera, [wide, high])?;
-    let when = When { day: sight.day, season: camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: camera.hour };
+    let season = camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32);
+    let when = When { day: sight.day, season, fields: season, hour: camera.hour };
 
     if camera.fields {
         let at = Spot::from_m(eye.at[0], eye.at[1]);
