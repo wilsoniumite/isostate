@@ -172,7 +172,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // Nobody asks the full price again because the roof has fallen in meanwhile.
             let empty = if w.state() == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
             let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), empty);
-            if !w.small && asked <= broken_up(w, look) { return vec![Step::Fold]; }
+            // But a mine with ore in it waits for a better price or a better pump, whatever its engine would fetch.
+            if !w.small && !ore_left && asked <= broken_up(w, look) { return vec![Step::Fold]; }
             steps.push(Step::AskLess { coin: Coin::from_f64(asked) });
         }
         return steps;
