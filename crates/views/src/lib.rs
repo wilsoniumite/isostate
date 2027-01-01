@@ -192,7 +192,10 @@ pub struct KeyCard {
     pub unit: Unit,
     pub ends: Option<(f32, f32)>,
     pub middle: Option<(f32, Said)>,
-    pub steps: Vec<(f32, scene::Colour)>,
+    /// Round figures between the ends: where lines of equal value are drawn.
+    pub steps: Vec<f32>,
+    /// The colours of the map from the lower end to the upper.
+    pub bar: Vec<scene::Colour>,
     pub kinds: Vec<(Said, scene::Colour)>,
     /// How much of the whole the drawn flows are.
     pub shown: Option<f32>,

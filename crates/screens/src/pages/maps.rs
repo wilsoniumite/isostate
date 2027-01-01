@@ -141,8 +141,8 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
     ])];
     if let Some(what) = what { out.push(small(what)); }
     if let Some(why) = &k.empty_because { out.push(El::Text { text: c.say(why), look: TextLook::Faint }); return column(3.0, out); }
-    if !k.steps.is_empty() {
-        out.push(El::Bar { parts: k.steps.iter().map(|s| (1.0 / k.steps.len() as f32, s.1, None)).collect(), high: 10.0 });
+    if !k.bar.is_empty() {
+        out.push(El::Bar { parts: k.bar.iter().map(|ink| (1.0 / k.bar.len() as f32, *ink, None)).collect(), high: 10.0 });
         if let Some((lo, hi)) = k.ends {
             let mut ends = vec![faint(num(lo)), spring()];
             if let Some((m, _)) = &k.middle { ends.push(faint(num(*m))); ends.push(spring()); }

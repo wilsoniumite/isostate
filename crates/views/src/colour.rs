@@ -126,6 +126,8 @@ impl Shades {
         let (a, b, t) = (self.row[i], self.row[i + 1], at - i as f32);
         [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3]]
     }
+    /// The whole row from the lower end to the upper, in so few blocks that one can point at each.
+    pub fn bar(&self) -> Vec<Colour> { self.row.iter().step_by(Self::STEPS / 8).copied().collect() }
     /// As a mark of its own on the map, where nothing has to shine through.
     pub fn mark(&self, value: f32) -> Colour { solid(self.of(value), 0.94) }
 }

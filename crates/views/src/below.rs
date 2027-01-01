@@ -165,7 +165,7 @@ pub(crate) fn height(asked: &Asked) -> Laid {
     let values = by_tract(asked, &numbers);
     let mut key = key::bare(asked);
     key::scale(&mut key, &shades, ends, false, Unit::Metres);
-    let steps = key.steps.iter().map(|s| s.0).collect();
+    let steps = key.steps.clone();
     let tint = lay::ground_layer(&values, &shades, 700.0);
     let lines = Layer::Contours { by_tract: values, steps, colour: colour::hex(0x6b4a2f, 0.8) };
     Laid { layers: vec![tint, lines], key, towns: Vec::new() }

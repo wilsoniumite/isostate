@@ -15,6 +15,7 @@ pub(crate) fn bare(asked: &Asked) -> KeyCard {
         ends: None,
         middle: None,
         steps: Vec::new(),
+        bar: Vec::new(),
         kinds: Vec::new(),
         shown: None,
         movers: Vec::new(),
@@ -28,13 +29,21 @@ pub(crate) fn bare(asked: &Asked) -> KeyCard {
     }
 }
 
-/// The scale of a key: round figures, each with the colour it really has on the map.
+/// The scale of a key: round figures at its ends, and the colours that the map has between them.
 pub(crate) fn scale(key: &mut KeyCard, shades: &Shades, ends: (f32, f32), ratio: bool, unit: Unit) {
     key.unit = unit;
     // Years are said as they are: 1787 and not 1800.
-    let steps = if unit == Unit::Year { years(ends) } else { round_steps(ends, ratio) };
-    key.ends = Some(if unit == Unit::Year { (ends.0.round(), ends.1.round()) } else { (round_to(ends.0, 2, false), round_to(ends.1, 2, true)) });
-    key.steps = steps.into_iter().map(|v| (v, shades.of(v))).collect();
+    key.steps = if unit == Unit::Year { years(ends) } else { round_steps(ends, ratio) };
+    // Each of a few years has a colour of its own. Everything else goes evenly from the palest to the darkest that there is on the land.
+    key.bar = if unit == Unit::Year { key.steps.iter().map(|v| shades.of(*v)).collect() } else { shades.bar() };
+    key.ends = Some(round_ends(ends, ratio, unit));
+}
+
+/// The figures at the two ends. A millionth of a tree, where the other end of an even scale is at 240, is none.
+pub(crate) fn round_ends((lo, hi): (f32, f32), ratio: bool, unit: Unit) -> (f32, f32) {
+    if unit == Unit::Year { return (lo.round(), hi.round()); }
+    let lo = if !ratio && lo > 0.0 && lo < hi / 100.0 { 0.0 } else { lo };
+    (round_to(lo, 2, false), round_to(hi, 2, true))
 }
 
 /// What the middle of a scale with two sides stands for.

@@ -111,7 +111,7 @@ pub(crate) fn ground_layer(values: &[f32], shades: &Shades, soft_m: f32) -> Laye
 
 /// Lines of equal value at the round figures of the key.
 fn contours(values: Vec<f32>, key: &KeyCard) -> Layer {
-    Layer::Contours { by_tract: values, steps: key.steps.iter().map(|s| s.0).collect(), colour: colour::charcoal(0.75) }
+    Layer::Contours { by_tract: values, steps: key.steps.clone(), colour: colour::charcoal(0.75) }
 }
 
 /// A disc at each town, its area as large as the number.
