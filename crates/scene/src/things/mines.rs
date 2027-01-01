@@ -78,23 +78,25 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     Some(Mine { works: None, way: way_of(here, *build, good, site.what), size: *size as f64, year: p.ready.year(), state: State::InUse, good, rising: Some(Rise::of(p)), of: Thing::Project(*pid), sends: None, runs: false, hole_m3: 0.0, thrown_m3: 0.0 })
 }
 
-/// Pits where the villages round about dig for themselves.
+/// Pits where the villages round about dig for themselves, or dug once: those that they have left are on no page, and the holes are there until
+/// they are filled, as many as the fence has room for.
 fn common_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
-    let c = here.sight.board.commons.iter().find(|c| c.site == Some(id))?;
-    let ore = here.sight.land.beds.get(c.bed)?.bed.ore;
+    let dug = here.sight.board.commons.iter().find(|c| c.site == Some(id));
+    if dug.is_none() && site.what != SiteUse::Pit { return None; }
+    let ore = dug.and_then(|c| here.sight.land.beds.get(c.bed)).map(|l| l.bed.ore);
     Some(Mine {
         works: None,
         way: Way::Diggings,
         size: 0.5,
         year: site.since.year(),
         state: State::InUse,
-        good: here.sight.facts.ores.get(ore).map(|o| o.good),
+        good: ore.and_then(|o| here.sight.facts.ores.get(o)).map(|o| o.good),
         rising: None,
         of: Thing::Site(id),
         sends: None,
-        runs: true,
-        hole_m3: seen::steps(c.hole_m3 as f64),
-        thrown_m3: seen::steps(c.tip_m3 as f64),
+        runs: dug.is_some(),
+        hole_m3: dug.map_or(site.edge.area_m2() * ONE_PIT_DEEP_M, |c| seen::steps(c.hole_m3 as f64)),
+        thrown_m3: dug.map_or(0.0, |c| seen::steps(c.tip_m3 as f64)),
     })
 }
 
@@ -344,6 +346,7 @@ fn out_of_the_gate(b: &mut Bench, here: &Here, site: &Site, yard: &mut Yard, m: 
 /// Cubic metres that one of the small pits holds as it is drawn: some ten metres across at the
 /// top and half of that at the foot, three deep.
 const ONE_PIT_M3: f64 = 140.0;
+const ONE_PIT_DEEP_M: f64 = 3.0;
 
 /// Small pits and heaps of a few hands each, here and there over a vein: as many as the hole is
 /// large that was dug there, old ones and new.
@@ -367,8 +370,9 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         let ring = |r: f64| -> Vec<Spot> { (0..7).map(|k| at.step(maths::TAU * k as f64 / 7.0, r * own.why("its edge").nth(k).between(0.8, 1.0))).collect() };
         let (outer, inner) = (ring(wide / 2.0), ring(wide / 4.0));
         if touches(b, &outer) {
-            between(b, &outer, level, &inner, level - 3.0, GroundInk::Mud, tract);
-            floor(b, &Ring(inner), level - 3.0, GroundInk::Mud, tract);
+            let foot = level - ONE_PIT_DEEP_M as f32;
+            between(b, &outer, level, &inner, foot, GroundInk::Mud, tract);
+            floor(b, &Ring(inner), foot, GroundInk::Mud, tract);
         }
         b.taken.push((Ring(outer), GroundInk::Mud));
         if let Some(h) = yard.take(6.0, 6.0, [u + wide, v], 0.3) {
@@ -378,7 +382,7 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         if m.runs && i < worked.min(3) { dust(b, at, level - 1.5, 0.35); }
         if m.runs && i < worked && b.detail == Detail::Near { 
             let hand = |state| PieceWhat::Person { dress: people::dress(here.year), state };
-            Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - 3.0).put(b);
+            Item::new(hand(PersonState::Digging), at, own.between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level - ONE_PIT_DEEP_M as f32).put(b);
             Item::new(hand(PersonState::Barrow), at.step(own.why("where the barrow goes").between(0.0, maths::TAU), wide * 0.62), own.why("which way it goes").between(0.0, maths::TAU), m.of).turn(turn_of(own)).level(level).put(b);
         }
     }
