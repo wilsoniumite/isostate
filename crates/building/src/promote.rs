@@ -382,10 +382,13 @@ impl Building {
             // One man walks each stretch, all on the same day.
             let walks: Vec<_> = stops.par_windows(2).with_max_len(1).map(|pair| { let mut learnt = Vec::new(); (walk(pair, &mut learnt, true), learnt) }).collect();
             for (leg, by_him) in walks {
-                learnt.extend(by_him);
                 match leg {
                     Ok(leg) => legs.push(leg),
-                    Err(why) => stuck = stuck.or(Some(why)),
+                    // Of a stretch for which he has a line, its own price counts, and not that of a dearer course which he looked at as well.
+                    Err(why) => {
+                        learnt.extend(by_him);
+                        stuck = stuck.or(Some(why));
+                    }
                 }
             }
             let key: Looking = looking(here, idea.to, idea.kind);
