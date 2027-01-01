@@ -125,7 +125,7 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
             let coach = riders.iter().filter(|c| c.seats >= 4.0).last();
             if let Some(c) = coach {
                 let v = drawn_by(c).unwrap_or(VehicleWhat::Coach);
-                out.push(Stream { what: What::Alone(v, since(here, c)), a_day: by(rides, c.seats), stands_for: CARTS.value * 0.5, pace: pace(v), load: nothing() });
+                out.push(Stream { what: What::Alone(v, since(here, c)), a_day: by(rides, c.seats), stands_for: if v == VehicleWhat::Bus { LORRIES.value } else { CARTS.value }, pace: pace(v), load: nothing() });
             }
             let walks = (1.0 - drives) * if coach.is_none() { 1.0 } else if far { 0.1 } else { 0.65 };
             out.push(Stream { what: What::Walker, a_day: by(walks, 1.0), stands_for: WALKERS.value, pace: 2.2, load: nothing() });
