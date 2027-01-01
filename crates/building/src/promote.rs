@@ -803,7 +803,7 @@ impl Building {
         // What the rest of the journey costs, and what the stretch on the new road. From a gate one comes on to a road somewhere in its middle, and only the part that one goes along gets
         // cheaper: with the whole of it taken off, a pit was to send its stone for nothing, and the county laid a road for it that was to save more than any coin there is.
         let (mut rest, mut over) = (case.now, [0.0; 2]);
-        let mut hours = case.hours;
+        let (mut rest_h, mut over_h) = (case.hours, 0.0);
         for (id, _) in &chain {
             let l = &look.ways.links[*id];
             let part = route.iter().position(|r| r.0 == *id).map_or(1.0, |n| parts[n]);
@@ -814,14 +814,15 @@ impl Building {
             let slow = ways::Ways::slowed(look.ways.full_as(*id, kind, l.lanes, rate.carrier));
             // Between houses he goes no faster on the new one, and that is in what the journey costs now.
             let (held, was_held) = (rate.among(case.hour), was.among(case.hour));
-            hours += rate.hours_km * km * slow - was.hours_km * km * l.felt as f64 + (rate.hours_among - was.hours_among) * among_km;
+            rest_h -= was.hours_km * km * l.felt as f64 + was.hours_among * among_km;
+            over_h += rate.hours_km * km * slow + rate.hours_among * among_km;
             for i in 0..2 {
                 if !old[i].is_finite() || !then[i].is_finite() { continue; }
                 rest[i] -= old[i] * l.felt as f64 + was_held[i] * among_km;
                 over[i] += then[i] * slow + held[i] * among_km;
             }
         }
-        Some((line, Goes { pays: [0, 1].map(|i: usize| rest[i].max(0.0) + over[i]), hours: hours.max(0.0) }))
+        Some((line, Goes { pays: [0, 1].map(|i: usize| rest[i].max(0.0) + over[i]), hours: rest_h.max(0.0) + over_h }))
     }
 
     /// The links that loads take now between two ends, and which part of each. None where they go over open ground.
