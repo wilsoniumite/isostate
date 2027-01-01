@@ -39,6 +39,8 @@ pub(crate) const OF_A_WOOD: u32 = 1 << 28;
 pub(crate) const AT_WORK_ALL_NIGHT: u32 = 1 << 29;
 /// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle.
 pub(crate) const CLIMBS: u32 = 1 << 30;
+/// The same of a fence: it climbs along its length, and its posts stay upright.
+pub(crate) const CLIMBS_ALONG: u32 = 1 << 31;
 /// Higher than anything is built.
 pub(crate) const NO_TOP: f32 = 1e6;
 
@@ -391,6 +393,9 @@ pub(crate) fn never_rests(piece: &Piece) -> bool {
 
 /// People and single plants: the first to go on a slow computer.
 pub(crate) fn is_tree(piece: &Piece) -> bool { matches!(&piece.what, PieceWhat::Tree { .. }) }
+pub(crate) fn is_fence(piece: &Piece) -> bool {
+    matches!(&piece.what, PieceWhat::Field(FieldPart::Hedge | FieldPart::StoneWall | FieldPart::Rails | FieldPart::Wire | FieldPart::Gate))
+}
 pub(crate) fn is_small_life(piece: &Piece) -> bool {
     matches!(&piece.what, PieceWhat::Person { .. } | PieceWhat::Field(FieldPart::Row { .. }))
 }
