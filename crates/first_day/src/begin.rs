@@ -53,10 +53,6 @@ const A_LITTLE: f64 = 0.03;
 /// And no price moves by more than about a fifth from one round to the next: with a pace of a half alone the first rounds threw barley from 300 hours a tonne to
 /// 3,000 and back to 200, and the ground went over with it each time.
 const AT_ONCE: f64 = 0.2;
-/// So many rounds running the ground has borne less than one measure for so many that were wanted, while the price climbed to some
-/// hundred times what it had been: then nobody here lives by having it.
-const IN_VAIN: u32 = 5;
-const FOR_ONE: f64 = 100.0;
 /// How far what corn costs more in one town than in another goes at once to where each town has what it eats.
 const APART: f64 = 0.3;
 /// How often the year goes round its ring each time that prices have moved, and how often all of it is done once more when they stand. When it went round three times it had not
@@ -333,8 +329,7 @@ impl Eve<'_> {
         }
         let ground = country.by_the_ground(&look!(self));
         self.put_worth(&here, &apart, &never, &fetch, &ground);
-        let mut vain = vec![0u32; goods];
-        self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground);
+        self.leave_out(&mut country, &year, opening, &here, &apart, &mut never, &fetch, &ground);
         // Of what there is only so much, and of what is made.
         let (mut paces, mut made_at) = (Paces::of(goods), Paces::of(goods));
         let sums = |year: &OldYear| year.asks_of_the_land().into_iter().fold(vec![0.0f64; goods], |mut all, t| { all.iter_mut().zip(t).for_each(|(a, x)| *a += x); all });
@@ -387,7 +382,6 @@ impl Eve<'_> {
             for g in (0..goods).filter(|g| to_make[*g] > 0.0) { if !falls.iter().chain(&scarce).any(|f| f.0.index() == g) { fetch[g] = None; } }
             let (mut lacks, mut worth) = (0.0, 0.0);
             for (g, over) in scarce {
-                vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };
                 let now = self.in_the_middle(g, &ground, &fetch);
                 // What can be dug or caught by whoever will pay for the work is worth no less than that.
                 // And wood that stands in anybody's way no less than the axe.
@@ -422,10 +416,6 @@ impl Eve<'_> {
                 if fetch[g.index()].is_none() { alone[g.index()] = self.in_the_middle(g, &[], &[]); }
                 fetch[g.index()] = Some(hours).filter(|h| *h > alone[g.index()]);
             }
-            // The rubber tree bears a little on the warmest slope of a cold country. For whoever wants a tyre that is none, but its price went on
-            // climbing as long as anybody counted on one: a tonne stood at 87 million pounds on the first day of 1900, orchards were let by that, and
-            // the ground for a quarry came to 250 million.
-            if vain.iter().zip(&never).any(|(n, never)| *n == IN_VAIN && !never) { self.leave_out(&mut country, &year, opening, &vain, &here, &apart, &mut never, &fetch, &ground); }
             if tried == 0 { continue; }
             let grown: Vec<f64> = asks.land.iter().map(|l| l.gives.iter().map(|(g, n)| n.0 * on_table[g.index()]).sum()).collect();
             let eats = self.givens.get(&cost::EATS);
@@ -461,14 +451,14 @@ impl Eve<'_> {
         Ok(Found { apart, fetch, alone, wanted, made, danger: year.dangers(opening) })
     }
 
-    /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
+    /// Says of every good that nobody here can have that it has no price: what no ground bears and no pit gives; and what hangs
     /// from that, for it is not to be had either.
     #[allow(clippy::too_many_arguments)]
-    fn leave_out(&mut self, country: &mut fields::Country, year: &OldYear, opening: &Opening, vain: &[u32], here: &Catalogue, apart: &[f64], never: &mut [bool], fetch: &[Option<f64>], ground: &[GoodId]) {
+    fn leave_out(&mut self, country: &mut fields::Country, year: &OldYear, opening: &Opening, here: &Catalogue, apart: &[f64], never: &mut [bool], fetch: &[Option<f64>], ground: &[GoodId]) {
         loop {
-            let bears: Vec<bool> = country.bears(&look!(self)).into_iter().zip(vain).map(|(bears, vain)| bears && *vain < IN_VAIN).collect();
+            let bears = country.bears(&look!(self));
             let lost = {
-                let asks = self.asks(opening, country, &vec![0.0; vain.len()], false);
+                let asks = self.asks(opening, country, &vec![0.0; never.len()], false);
                 year.not_to_be_had(&look!(self), opening, &asks.with(), &bears)
             };
             if lost.is_empty() { break; }
