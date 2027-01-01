@@ -774,14 +774,14 @@ impl Making<'_, '_, '_> {
             // The great crane for steel boxes belongs to a port and to no works.
             self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
-        // The boat lies along the bank, in water and nowhere else.
+        // The boat lies along the bank, in water and nowhere else, her sails furled as they are drawn in the second half of the turns.
         for m in 1..14 {
             let at = edge.step(out, 5.0 * m as f64);
             let along = out + QUARTER;
             let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
             if wet(at) && wet(at.step(along, 20.0)) && wet(at.step(along, -20.0)) && wet(at.step(out, 4.0)) {
                 let level = afloat(self.b, at).unwrap_or(0.0);
-                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).level(level).put(self.b);
+                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
                 return;
             }
         }
