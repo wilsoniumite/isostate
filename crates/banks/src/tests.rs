@@ -308,6 +308,27 @@ fn a_plan_in_another_town_is_paid_what_it_was_promised() {
 }
 
 #[test]
+fn a_road_for_the_state_is_promised_its_bill_and_not_all_taxes() {
+    let mut small = Small::default();
+    let p = hall(&mut small, Party::State, ProjectState::Rising);
+    let bill = small.board.projects[p].bill;
+    let (bank, site) = (Party::Bank(BankId(0)), Party::Project(p));
+    let [till, builders] = [bank, site].map(|who| small.books.open_purse(who, TownId(0)));
+    // It asked twice for the coin of a quarter, and nothing of that is spent yet.
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    for _ in 0..2 {
+        let id = lent(&mut small, [site, bank], [builders, till], Pledge::Taxes);
+        b.loans.insert(id, Note { key: Key(7), read: true, project: Some(p), most: Coin(1_000_000 * ONE), ..Note::default() });
+    }
+    assert_eq!(b.promises(&small.look(10)), bill);
+    small.books.act(BookAct::Coin { purse: builders, coin: Coin(20 * ONE) }, Day(0));
+    assert_eq!(b.promises(&small.look(10)), bill - Coin(20 * ONE));
+    small.board.projects[p].state = ProjectState::Finished;
+    assert_eq!(b.promises(&small.look(10)), Coin::NONE);
+}
+
+#[test]
 fn a_plan_in_another_town_waits_for_those_at_the_counter() {
     // Savers ask for forty pounds. The till has a hundred of silver and may write a thousand in notes; or it has ten, and somebody with fifty is out.
     for (silver, out, notes, [builds, left_with_him, left]) in [(100, 0, 1000, [60, 0, 40]), (10, 50, 0, [20, 30, 10])] {

@@ -368,7 +368,10 @@ fn bought_from_the_bank() -> Result<String, String> {
     let ((with, pounds), (without, fewer)) = (bought(false)?, bought(true)?);
     let still = with.intersection(&without).count();
     let said = format!("{} groups with more at a bank than in the drawer buy {} things for {pounds:.0} pounds in a week, and {still} of them, for {fewer:.0}, when nothing lies there", savers.len(), with.len());
-    if 10 * still < 8 * with.len() { Err(said) } else { Ok(said) }
+    // Whoever has just lost what was in his drawer leaves the cupboard and the paint for another month, and not what is on his table.
+    let on_table = cost::eaten_at_home(&setup.facts);
+    let hungry: Vec<&str> = with.difference(&without).filter_map(|w| if let facts::Ware::Good(g) = setup.facts.wares[*w] { Some(g) } else { None }).filter(|g| on_table[g.index()] > 0.0).map(|g| &*setup.facts.goods[g].name).collect();
+    if !hungry.is_empty() || 2 * still < with.len() { Err(format!("{said}; of what they ate they no longer buy {hungry:?}")) } else { Ok(said) }
 }
 
 /// A widow with two hundred pounds loses a loan of fifty. No world: only the sum by which everybody judges how likely a loss is.

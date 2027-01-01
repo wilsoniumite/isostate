@@ -172,9 +172,9 @@ fn prices(world: &World, ware: WareId, only: Option<&str>) {
         .towns_alive()
         .map(|(t, l)| {
             let pounds = |x: Option<Price>| x.map_or("-".to_string(), |p| format!("{:.2}", p.to_f64()));
-            let now = board.wares[(t, ware)].price;
+            let now = board.wares[(t, ware)].went_for();
             let heard = board.ware_heard(here, LivesOn::Business, t, ware);
-            format!("{} {}{}", l.name, pounds(now), if t == here { String::new() } else { format!(" (heard {}, {:.0} d)", pounds(heard.price), board.news_takes(here, LivesOn::Business, t).unwrap_or(f64::NAN)) })
+            format!("{} {}{}", l.name, pounds(now), if t == here { String::new() } else { format!(" (heard {}, {:.0} d)", pounds(heard.went_for()), board.news_takes(here, LivesOn::Business, t).unwrap_or(f64::NAN)) })
         })
         .collect();
     println!("{}-{:02}-{:02} as heard in {}: {}", d.year, d.month.0 + 1, d.day, board.towns[here].name, said.join("; "));

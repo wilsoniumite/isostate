@@ -226,6 +226,11 @@ pub struct Tale {
     pub since: Day,
 }
 
+impl Tale {
+    /// Weeks in a year for which it was short, over all the years that they tell of. `weeks` is the sum of those years, and grows with them.
+    pub fn a_year(&self) -> f64 { if self.years > 0.0 { self.weeks / self.years } else { 0.0 } }
+}
+
 /// What the people of a town tell of what they have been through ([`judging::Told`]), once a week.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Telling {
