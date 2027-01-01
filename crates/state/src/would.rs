@@ -11,8 +11,8 @@
 //! ([`Sum::moves`]), for some of it passes between two who live alike: a wife's wage from her husband's
 //! purse into her own is a great deal of coin and makes no way of living richer.
 //!
-//! The taxes, and what becomes of what they leave, are held against the year as it was: the government is paid for in any case, and without any tax there would be none. As long as each of
-//! these answers was charged with all that is raised, everybody lost by every one of them, by "no tax" and by the one in force as well.
+//! The taxes are held against those of last year: the government is paid for in any case, and without any tax there would be none. As long as each of these answers was charged with all that is
+//! raised, everybody lost by every one of them, by "no tax" and by the one in force as well. And what becomes of the money that is left over is held against taxes so low that none is.
 //!
 //! Only who has a voice has no sum: it decides who decides, and moves no coin by itself.
 
@@ -209,12 +209,15 @@ fn reckon(s: &State, look: &Look, seen: &Seen, law: LawId, answer: usize) -> Sum
     }
     let is_tax = look.facts.laws[law].answers.iter().flat_map(|a| &a.effects).any(|e| e.what.starts_with("law.tax."));
     if is_tax || about("law.left_over") {
-        // The same money raised in this way, and what is left of it, beside how it was raised last year.
-        let was = raised(s, look, &s.book.in_force(look.facts), &by_head).leaves;
+        // The same money raised in this way, and what is left of it, beside how it was raised last year; or beside as little as can be raised, where the law asks what becomes of the rest.
+        let mut was = s.book.in_force(look.facts);
+        if !is_tax { was.left_over = 0; }
+        let was = raised(s, look, &was, &by_head).leaves;
         let differs: [f64; KINDS] = std::array::from_fn(|i| leaves[i] - was[i]);
         for i in 0..KINDS { pays[i] += differs[i]; }
-        // What one pays less another pays more.
-        moves += if is_tax { differs.iter().map(|x| x.abs()).sum::<f64>() / 2.0 } else { over };
+        // What one pays less another pays more, or, where debts are paid with it, nobody.
+        let [more, less] = [1.0, -1.0].map(|side| differs.iter().map(|x| (x * side).max(0.0)).sum::<f64>());
+        moves += if is_tax { more.max(less) } else { over };
     }
     if about("law.day_hours") || about("law.free_days") {
         // Last year's pay was for the year of the law in force. Each answer is held against a
