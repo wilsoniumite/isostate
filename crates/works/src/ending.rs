@@ -198,13 +198,15 @@ impl Works {
     fn could_begin_again(&self, id: WorksId, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
         if !w.stands() || w.has_homes() || w.is_shut() || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
-        let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
+        // At the pace of a usual year, and not at the one at which it stands still.
+        let costs = |l: &Line| l.costs_at(look.given(&USE), look.facts).max(1e-9);
+        let pays = |l: &Line| crate::sums::brings(l, w, look) / costs(l);
         // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
         let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(!l.is_lit() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
-        let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
+        let needs = (l.costs_at(look.given(&FIRST_SALES), look.facts) - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }
-        Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * rate::WEEKS_IN_YEAR))
+        Some((n, needs, (pays(l) - 1.0) * costs(l) * sells * rate::WEEKS_IN_YEAR))
     }
 
     /// A sound firm whose purse is empty asks its town for more. In a country of 1839 more than four in ten of all larger works that could have run at a profit stood still, and six in ten of those for want of a first few pounds, though five in six of them owed

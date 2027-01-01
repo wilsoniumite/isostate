@@ -184,7 +184,7 @@ impl Workplace {
 
     // ------------------------------------------------------------ single plants
 
-    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does, and what it makes has waited for no buyer yet.
+    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does and reckons its runs by that, and what it makes has waited for no buyer yet.
     fn warm(&mut self, n: usize, look: &Look) {
         let l = &mut self.lines[n];
         l.fire = Fire(None);
@@ -192,6 +192,7 @@ impl Workplace {
         l.wished = look.given(&FIRST_SALES) * l.most(look.facts);
         let main = l.main(look.facts);
         if let Some(s) = self.shelf(main) { self.shelves[s].last = look.day; }
+        if let Some((sum, fuel)) = crate::sums::reckon(&self.lines[n], self, look) { (self.lines[n].sum, self.lines[n].fuel) = (sum, fuel); }
     }
 
     /// One plant is let go cold, whatever becomes of the others: on the day for large decisions, or because its ore has gone deeper than it can follow. Nothing is made there from today, its hands go home when the hours are counted again

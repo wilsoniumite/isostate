@@ -279,6 +279,11 @@ impl RunSum {
     pub fn at_pace(&self, pace: f64) -> f64 { if self.pace > 0.0 && pace > 0.0 { self.crew * (1.0 / pace - 1.0 / self.pace) } else { 0.0 } }
 }
 
+impl Line {
+    /// Pounds for one run in a year in which it does such a part of all that it could.
+    pub fn costs_at(&self, part: f64, facts: &Catalogue) -> f64 { self.sum.gross + self.sum.at_pace(part * self.full(facts)) }
+}
+
 /// One good as a works sees it.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Shelf {
