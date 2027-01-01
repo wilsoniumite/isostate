@@ -15,6 +15,7 @@
 use super::Case;
 use super::bends::Course;
 use super::bill::Cross;
+use super::pieces::from_shore_to_shore;
 use super::tracks::How;
 use crate::ground::usual_deep;
 use crate::given::*;
@@ -110,12 +111,19 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
         c.relief.rivers(c.land, w[0], w[1], &mut over);
         for o in &over {
             let along = course.along[k] + o.at * (course.along[k + 1] - course.along[k]);
-            let s = &mut out[nearest(along)];
+            let s = &out[nearest(along)];
             if s.on.is_some_and(|h| h != How::Street) || s.afloat { continue; }
-            // Out in the bay or the lake into which it runs there is no river any more.
-            if matches!(c.land.wet(w[0].toward(w[1], o.at)), Some(Wet::Sea | Wet::Lake(_))) { continue; }
             let r = &c.land.reaches[o.reach];
-            meets(s, River { along, wide: r.wide_m as f64 * o.slant, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value });
+            let mut river = River { along, wide: r.wide_m as f64 * o.slant, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value };
+            // Out in the bay or the lake into which it runs there is no river any more for whoever wades or goes by boat. A bridge over it goes from the one shore to the
+            // other, or stands in the bank on which a made way goes through the shallows.
+            if matches!(c.land.wet(w[0].toward(w[1], o.at)), Some(Wet::Sea | Wet::Lake(_))) {
+                let (from, to) = from_shore_to_shore(c, course, (along, along), long);
+                if worn { (river.along, river.wide) = ((from + to) / 2.0, river.wide.max(to - from)); }
+                let by_boat = out.iter().any(|s| s.afloat && from <= s.along && s.along <= to);
+                if by_boat || matches!(c.bill.over_river(0.0, river.wide, river.deep, river.wades), Some((_, Cross::Ford | Cross::Ferry))) { continue; }
+            }
+            meets(&mut out[nearest(along)], river);
         }
     }
     // And of an old way those over which it has no bridge.

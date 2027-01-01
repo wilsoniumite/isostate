@@ -159,8 +159,10 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         out.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
         out.into_iter().map(|w| from_shore_to_shore(c, course, w, each / 2.0)).collect::<Vec<_>>()
     };
-    // Carts go through a shallow bay as they do through a river, with their wheels in the water.
-    for (from, to) in waters(&|i| st[i].wades && !by_boat[i], &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
+    // Carts go through a shallow bay as they do through a river, with their wheels in the water, unless a bridge goes over all of it.
+    let bridges: Vec<Run> = runs.iter().filter(|r| r.what == PieceWhat::Bridge).copied().collect();
+    let bridged = |m: f64| bridges.iter().any(|r| r.from <= m && m <= r.to);
+    for (from, to) in waters(&|i| st[i].wades && !by_boat[i] && !bridged(st[i].along), &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
     for (from, to) in waters(&|i| by_boat[i], &course.afloat) {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
@@ -211,7 +213,7 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
 
 /// Where the water begins and ends on a stretch that lies in the sea or in a lake. The stations stand up to a hundred metres apart, and what
 /// one of them has under it says nothing of where the shore is. As it came, where the land knows of no water there.
-fn from_shore_to_shore(c: &Case, course: &Course, (from, to): (f64, f64), beyond: f64) -> (f64, f64) {
+pub(super) fn from_shore_to_shore(c: &Case, course: &Course, (from, to): (f64, f64), beyond: f64) -> (f64, f64) {
     const STEP_M: f64 = 2.0;
     let strip = Strip { line: course.line.clone(), level: vec![0.0; course.line.len()], pieces: Vec::new() };
     let wet = |m: f64| matches!(c.land.wet(strip.at(&course.along, m).0), Some(Wet::Sea | Wet::Lake(_)));
