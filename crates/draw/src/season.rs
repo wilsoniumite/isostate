@@ -117,7 +117,7 @@ impl Dress {
         let corner = view.from_eye(a.from[0], 0.0, a.from[1]);
         let off = (self.to.month - self.from.month + 6.0).rem_euclid(12.0) - 6.0;
         let month = (self.from.month + off * self.share).rem_euclid(12.0);
-        [[corner.x, corner.z, (1.0 / (a.step_m * a.wide as f64)) as f32, (1.0 / (a.step_m * a.high as f64)) as f32], [self.share, month, SNOW_A_METRE, 0.0]]
+        [[corner.x, corner.z, (1.0 / (a.step_m * a.wide as f64)) as f32, (1.0 / (a.step_m * a.high as f64)) as f32], [self.share, month, SNOW_A_METRE, if self.to.south { -1.0 } else { 1.0 }]]
     }
 
     pub fn is_changing(&self) -> bool { self.share < 1.0 }

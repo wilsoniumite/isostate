@@ -313,7 +313,7 @@ fn painted(in: GroundOut) -> Painted {
     }
     // Rain darkens the ground.
     col = col * (1.0 - 0.18 * scene.air.x);
-    col = snowed(col, ink.w, n, snow_at(air, in.tone.z));
+    col = snowed_ground(col, ink.w, n, snow_at(air, in.tone.z), in.rel, dot_m);
 
     // What a map view does to the land. It is done to the ground alone, before the light
     // falls on it, so shade stays shade and the hills can still be seen.
@@ -416,12 +416,12 @@ fn watered(in: GroundOut) -> Painted {
     // Only a river wears ice by itself, for each has a cold of its own. It may be dry as well.
     let river = was == 34u || what == 34u || ((was == 36u || was == 5u) && (what == 36u || what == 5u));
     let water = weather_at(in.rel.xz, 1);
-    let ice = select(iced(what == 35u, deep, water, in.rel), mix(f32(was == 36u), f32(what == 36u), scene.season.x), river);
+    let ice = select(select(iced(what == 35u, deep, water, in.rel), 0.0, what == 32u), mix(f32(was == 36u), f32(what == 36u), scene.season.x), river);
     let bare = mix(f32(was == 5u), f32(what == 5u), scene.season.x);
     // Toward its mouth a river becomes the sea or the lake that it runs into, by degrees.
     let to_lake = in.tone.y > 0.5;
     let joins = select(0.0, clamp(select(in.tone.y, in.tone.y - 128.0 / 255.0, to_lake) * 2.0, 0.0, 1.0), river);
-    let own = mix(palette.ground[select(what, 34u, river)].now.rgb, palette.ground[select(33u, 35u, to_lake)].now.rgb, joins);
+    let own = mix(palette.ground[select(select(what, 33u, what == 32u), 34u, river)].now.rgb, palette.ground[select(33u, 35u, to_lake)].now.rgb, joins);
     let runs = f32(river) * (1.0 - joins);
     // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
     var col = mix(pale, own, mix(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
@@ -447,7 +447,7 @@ fn watered(in: GroundOut) -> Painted {
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);
     col = mix(col, scene.haze.rgb, pow(along, 5.0) * 0.55);
     col *= mix(water_at_night(), 1.0, max(ice, bare));
-    col = snowed(col, max(ice, bare), n, snow_at(weather_at(in.rel.xz, 0), in.tone.z));
+    col = mix(col, snowed_ground(col, 1.0, n, snow_at(weather_at(in.rel.xz, 0), in.tone.z), in.rel, dot_m), max(ice, bare));
     // Shade lies on water more faintly than on land.
     let shade_now = mix(lit(col, n, in.rel), col * (scene.sunlight.rgb * scene.sun.y + scene.skylight.rgb), 0.35);
     var out: Painted;

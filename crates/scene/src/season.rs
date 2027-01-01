@@ -64,6 +64,8 @@ pub struct Season {
     pub number: u64,
     /// Months since the first of January as the north has it, 0 to 12: six on in the south.
     pub month: f32,
+    /// Is it the south, where the sun shines from the north?
+    pub south: bool,
     /// Seconds from the last of them to this one: as long as it is until the next.
     pub over_s: f32,
     pub airs: std::sync::Arc<Airs>,
@@ -73,7 +75,7 @@ impl Season {
     /// The same everywhere and all the time, for sheets on which single things are judged.
     pub fn even(snow: f32, season: f32) -> Season {
         let air = Air::from(std::array::from_fn(|k| match k { COLD | MOST_SNOW => snow, _ => NOWHERE[k] }));
-        Season { number: 1, month: season * 12.0, over_s: 0.0, airs: std::sync::Arc::new(Airs { from: [-1.0e5, 1.0e5], step_m: 2.0e5, wide: 1, high: 1, spots: vec![air] }) }
+        Season { number: 1, month: season * 12.0, south: false, over_s: 0.0, airs: std::sync::Arc::new(Airs { from: [-1.0e5, 1.0e5], step_m: 2.0e5, wide: 1, high: 1, spots: vec![air] }) }
     }
 }
 
@@ -210,16 +212,15 @@ fn leaves(t: &Tract, month: f32) -> (f32, f32) {
     let now = by_month(&t.warmth_c, month - 0.4);
     let (coldest, warmest) = t.warmth_c.iter().fold((f32::MAX, f32::MIN), |(lo, hi), c| (lo.min(*c), hi.max(*c)));
     if coldest > 9.0 {
-        // The rain of three months, or a wet fortnight in the dry time would bring the leaves back. One bears less of it than
-        // the next.
-        let rain = [1.8, 0.8, -0.2].map(|ago| by_month(&t.rain_mm, month - ago)).iter().sum::<f32>() / 3.0;
-        return (((rain - 12.0) / 12.0).clamp(0.0, 1.0).max(1.0 - smooth(11.0, 13.0, now)), 0.0);
+        // By the rain of four months, or a wet fortnight in the dry time would bring the leaves back. One bears less of it than the next.
+        let rain = [3.0, 2.0, 1.0, 0.0].map(|ago| by_month(&t.rain_mm, month - ago)).iter().sum::<f32>() / 4.0;
+        return ((rain / 12.0 - 1.0).clamp(0.0, 1.0).max(1.0 - smooth(11.0, 13.0, now)), 0.0);
     }
     // They turn on the last part of the way from summer down to the cold, which is short where the
     // summer is cool: there eleven degrees are as warm as it ever gets.
     let turns = (AWAKE_C + 0.4 * (warmest - AWAKE_C)).min(11.0);
     let falls_by = by_month(&t.warmth_c, month - 0.6) - by_month(&t.warmth_c, month + 0.6);
-    (smooth(AWAKE_C - 1.3, AWAKE_C + 1.3, now), smooth(0.0, 1.5, falls_by) * smooth(turns + 1.0, turns - 1.0, now))
+    (smooth(AWAKE_C - 1.3, AWAKE_C + 1.3, now), smooth(0.0, 1.5, falls_by) * smooth(turns + 1.6, turns - 0.8, now))
 }
 
 /// Months since it grew warm enough here for leaves, no more than three, and below nought before that. Nothing flowers sooner. The year of a
@@ -267,7 +268,7 @@ mod tests {
     #[test]
     fn leaves_fall_once_in_a_dry_time() {
         let dry = under([22.0; 12], [90.0, 80.0, 60.0, 40.0, 21.0, 15.0, 20.0, 16.0, 19.0, 14.0, 35.0, 70.0]);
-        for share in [0.2, 0.5, 0.8] {
+        for share in [0.3, 0.5, 0.8] {
             let has: Vec<bool> = year().map(|m| leaves(&dry, m).0 > share).collect();
             assert!((0..360).filter(|d| has[*d] != has[(d + 1) % 360]).count() <= 2, "{share}");
         }

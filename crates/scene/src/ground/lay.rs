@@ -1030,14 +1030,14 @@ fn outward(a: [f64; 2], b: [f64; 2]) -> [f32; 3] {
 }
 
 /// The sea round the region. It is like a model on a table: where the land was cut out the
-/// water begins, pale along the cut and dark beyond.
+/// water begins, pale along the cut and dark beyond. Nobody knows what weather there is, and it never freezes.
 fn beyond(scope: &Scope, rim: &TakenRing, out: &mut Laid) {
     let side = side_m(scope.size);
     let here = [0.0, -side, side, 0.0];
     let close = rim.sides().any(|(a, b)| near::meet(round(a, b, 4000.0), here));
     let n = if close { 32 } else { 1 };
     let step = side / n as f64;
-    let sea = out.cloth(Cloth::Plain(GroundInk::Deep));
+    let sea = out.cloth(Cloth::Plain(GroundInk::Shallow));
     for j in 0..n {
         for i in 0..n {
             let (x, y) = (i as f64 * step, -((j + 1) as f64) * step);

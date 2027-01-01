@@ -338,8 +338,8 @@ fn put_on(stage: &mut Stage) -> bool {
         any = true;
         stage.inside.dressing = false;
         let (number, sight, when) = (c.dress.number, &c.dress.sight, c.dress.when);
-        let south = if sight.land.region.middle.lat < 0.0 { 6.0 } else { 0.0 };
-        stage.season = Arc::new(Season { number, month: (when.season * 12.0 + south) % 12.0, over_s: c.dress.over_s, airs: Arc::new(c.airs) });
+        let south = sight.land.region.middle.lat < 0.0;
+        stage.season = Arc::new(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s: c.dress.over_s, airs: Arc::new(c.airs) });
         for (key, laid, dressed) in c.patches { if let Some(d) = dressed { dress_up(stage, key, &laid, d, number); } }
         stage.inside.dress = Some(c.dress);
     }

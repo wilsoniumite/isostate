@@ -205,6 +205,8 @@ impl GroundMesh {
 /// what is loose), 7 red. The ores and the coal are those on the face of a cut. Masonry is
 /// what walls, quays and footings are laid of, and spoil is a tip that has grown over.
 ///
+/// `Shallow` is the sea round the land that was cut out, of which nobody knows the weather.
+///
 /// New ones go at the end: the drawing knows water, ice and what it blends from afar by their numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]

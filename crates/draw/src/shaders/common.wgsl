@@ -39,7 +39,7 @@ struct Scene {
     above_at: array<vec4<f32>, 2>,    // the same for heights and hatching
     side: array<Side, 2>,
     weather_at: vec4<f32>,   // the map of the weather: its corner, east and south; what goes across it in a metre
-    season: vec4<f32>,       // how far the next one has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up
+    season: vec4<f32>,       // how far the next one has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up; 1 in the north, -1 in the south
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }
@@ -62,7 +62,8 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 
 @group(3) @binding(0) var<uniform> look: Look;
 
-const SNOW: vec3<f32> = vec3<f32>(0.875, 0.905, 0.945);
+// Snow in the sun: a little blue, and not as white as paper, or no shape is left in it.
+const SNOW: vec3<f32> = vec3<f32>(0.76, 0.82, 0.91);
 
 // ---------------------------------------------------------------- the weather
 
@@ -219,6 +220,27 @@ fn snow_on(holds: f32, n: vec3<f32>, snow: f32) -> f32 {
 }
 fn snowed(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32) -> vec3<f32> {
     return mix(ink, SNOW, snow_on(holds, n, snow));
+}
+
+// Snow on the ground. It does not thin out like a veil but lies in patches that grow together: it stays longest on slopes turned from
+// the sun and in hollows, and is gone first from those that face it. What holds it badly, a yard or a road, has bare tracks.
+fn snowed_ground(ink: vec3<f32>, holds: f32, n: vec3<f32>, snow: f32, rel: vec3<f32>, dot_m: f32) -> vec3<f32> {
+    if (snow <= 0.0) { return ink; }
+    // Measured from the corner of the region and turned, so that no row of them lies along anything, and pushed about, or one sees squares.
+    let a = rel.xz - scene.weather_at.xy;
+    let b = vec2<f32>(a.x * 0.829 + a.y * 0.559, a.y * 0.829 - a.x * 0.559) + vec2<f32>(3.0e5, 3.0e5);
+    let p = b + (vec2<f32>(swell(b / 430.0, 65536.0), swell(b / 430.0 + 91.7, 65536.0)) - 0.5) * 420.0;
+    // Each size of patch is there as long as it is more than some dots.
+    let seen = 1.0 - smoothstep(vec3<f32>(3.0, 9.0, 26.0), vec3<f32>(9.0, 27.0, 80.0), vec3<f32>(dot_m));
+    let drifts = (swell(p / 31.0, 65536.0) - 0.5) * 0.16 * seen.x + (swell(p / 97.0, 65536.0) - 0.5) * 0.24 * seen.y + (swell(p / 310.0, 65536.0) - 0.5) * 0.40 * seen.z;
+    let sunny = n.z * scene.season.w * scene.bounce.w * 0.30;
+    // All of it is covered when there is as much as there can be, and nothing where there is none.
+    let much = snow + (drifts - sunny) * 4.0 * snow * (1.0 - min(snow, 1.0));
+    let soft = 0.16;
+    let lies = smoothstep(0.42 - soft, 0.42 + soft, much) * smoothstep(0.30, 0.62, n.y);
+    let tracks = smoothstep(0.30, 0.70, holds + (swell((scene.fine.xy + rel.xz) / 4.0, 256.0) - 0.5) * 0.9);
+    let on = mix(holds, tracks, 1.0 - smoothstep(0.6, 2.4, dot_m));
+    return mix(ink, SNOW, lies * select(on, 1.0, holds >= 1.0));
 }
 
 // Snow on a slope, lit as if it lay level. A slope turned from the sun is in no shadow but its
