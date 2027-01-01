@@ -2,9 +2,10 @@
 //! streams, with a ring where it is used up.
 
 use crate::colour::{self, Shades};
-use crate::lay::{self, LARGEST_DISC, LARGEST_SQUARE, Laid, THINNEST, across, nearness, top_of, wide};
+use crate::lay::{self, LARGEST_DISC, Laid, THINNEST, across, nearness, top_of, wide};
 use crate::journeys::{Leg, legs};
 use crate::numbers::{fetch, shown};
+use crate::places::{NEAR_POINTS, says_number};
 use crate::streams::{Load, aside, gather};
 use crate::{Asked, ends, key};
 use base::*;
@@ -43,38 +44,62 @@ pub(crate) fn who_makes(asked: &Asked) -> Laid {
     let mut layers = vec![Layer::Discs { discs }];
 
     if near {
-        let ware = &sight.facts;
-        // Everything of it that leaves one works, by whichever of its recipes.
-        let makes = |w: &board::WorksLine| {
-            let of = |o: &board::Output| {
-                let r = ware.recipes.get(o.recipe)?;
-                let main = r.makes.first()?;
-                let mine = r.makes.iter().find(|m| m.0 == good)?;
-                Some(o.a_month.to_f64().0 * mine.1 / main.1.max(1e-12))
-            };
-            w.makes.iter().filter_map(of).sum::<f64>() as f32
-        };
-        let works: Vec<(WorksId, f32, bool)> = sight
-            .board
-            .works
-            .iter()
-            .filter(|(_, w)| w.site.is_some() && !matches!(w.state, WorksState::Gone | WorksState::Rising))
-            .map(|(id, w)| (id, makes(w), w.lode.is_some()))
-            .filter(|w| w.1 > 0.0)
-            .collect();
-        let most = top_of(works.iter().map(|w| w.1), 5);
+        let works = makers(asked, good);
         let squares = works
             .iter()
-            .filter_map(|(id, v, dug)| {
-                let ink = if *dug { colour::charcoal(0.92) } else { colour::solid(shades.of(ends.1), 0.94) };
-                Some(Disc { at: lay::works_at(asked, *id)?, across: across(*v, most, LARGEST_SQUARE).max(4.0), square: true, ring: false, colour: ink, of: Some(Thing::Works(*id)) })
+            .map(|m| {
+                let ink = if m.dug { colour::charcoal(0.92) } else { colour::solid(shades.of(ends.1), 0.94) };
+                Disc { at: m.at, across: (across(m.a_year, top, LARGEST_DISC) * AS_LARGE).max(4.0), square: true, ring: false, colour: ink, of: Some(m.of) }
             })
             .collect();
         layers.push(Layer::Discs { discs: squares });
-        if works.iter().any(|w| !w.2) { key.kinds.push((Said::new("view.kind.works"), colour::solid(shades.of(ends.1), 1.0))); }
-        if works.iter().any(|w| w.2) { key.kinds.push((Said::new("view.kind.mines"), colour::charcoal(1.0))); }
+        if works.iter().any(|w| !w.dug) { key.kinds.push((Said::new("view.kind.works"), colour::solid(shades.of(ends.1), 1.0))); }
+        if works.iter().any(|w| w.dug) { key.kinds.push((Said::new("view.kind.mines"), colour::charcoal(1.0))); }
     }
     Laid { layers, key, towns: rows }
+}
+
+/// A square this much less wide than a disc covers as much, so that one scale in the key holds for both.
+const AS_LARGE: f32 = 0.886_227;
+
+/// Whoever makes a good: a works on its own ground, or all those together that have none and stand in the town.
+struct Maker { of: Thing, at: Spot, a_year: f32, dug: bool }
+
+fn makers(asked: &Asked, good: GoodId) -> Vec<Maker> {
+    let (board, facts) = (&asked.sight.board, &asked.sight.facts);
+    // Everything of it that leaves one works, by whichever of its recipes.
+    let makes = |w: &board::WorksLine| {
+        let of = |o: &board::Output| {
+            let r = facts.recipes.get(o.recipe)?;
+            let main = r.makes.first()?;
+            let mine = r.makes.iter().find(|m| m.0 == good)?;
+            Some(o.a_month.to_f64().0 * mine.1 / main.1.max(1e-12))
+        };
+        12.0 * w.makes.iter().filter_map(of).sum::<f64>() as f32
+    };
+    let mut out = Vec::new();
+    let mut in_town: BTreeMap<TownId, Maker> = BTreeMap::new();
+    for (id, w) in board.works.iter().filter(|(_, w)| !matches!(w.state, WorksState::Gone | WorksState::Rising)) {
+        let a_year = makes(w);
+        let Some(at) = lay::works_at(asked, id).filter(|_| a_year > 0.0) else { continue };
+        let maker = Maker { of: Thing::Works(id), at, a_year, dug: w.lode.is_some() };
+        if w.site.is_some() { out.push(maker); continue; }
+        in_town.entry(w.town).and_modify(|m| { m.of = Thing::Town(w.town); m.a_year += a_year; }).or_insert(maker);
+    }
+    out.extend(in_town.into_values());
+    out
+}
+
+/// Of a works that one points at what it makes, and elsewhere what the town does.
+pub(crate) fn says_maker(asked: &Asked, at: Spot) -> Option<Said> {
+    let plain = asked.since().is_none() && !asked.chosen.against && asked.metres_a_point < WORKS_FROM_M;
+    let here = asked.good().filter(|_| plain).and_then(|good| {
+        let near = |m: &Maker| m.at.far(at) / asked.metres_a_point;
+        makers(asked, good).into_iter().filter(|m| near(m) <= NEAR_POINTS).min_by(|a, b| near(a).total_cmp(&near(b)))
+    });
+    let (Some(Maker { of: Thing::Works(w), a_year, .. }), Some(m)) = (here, MeasureId::of("made")) else { return says_number(asked, at) };
+    let unit = m.unit_at(At::Ware(asked.chosen.ware?), &asked.sight.facts);
+    Some(Said::new("view.says.maker").with(Arg::Works(w)).with(Arg::Number(a_year as f64, unit)))
 }
 
 /// So much from one town to another, by the year.

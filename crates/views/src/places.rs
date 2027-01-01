@@ -74,8 +74,10 @@ pub(crate) fn under(asked: &Asked, at: Spot) -> Option<(Figure, f32)> {
     value.filter(|v| !v.is_nan()).map(|v| (figure, v))
 }
 
-pub(crate) fn says(asked: &Asked, at: Spot) -> Option<Said> {
-    if let Some(says) = asked.view().hooks.says { return says(asked, at); }
+pub(crate) fn says(asked: &Asked, at: Spot) -> Option<Said> { asked.view().hooks.says.unwrap_or(says_number)(asked, at) }
+
+/// The number that the view has there, and of what it is.
+pub(crate) fn says_number(asked: &Asked, at: Spot) -> Option<Said> {
     let shown = shown(asked, asked.view())?;
     let changed = shown.change.is_some();
     let numbers = shown.numbers();

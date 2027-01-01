@@ -83,7 +83,7 @@ use Fold as F;
 
 pub(crate) static VIEWS: &[View] = &[
     // A good. The three asked for most stand first (Stella, 20 Dec 2026).
-    view("made", F::Good, D::Discs).needs(Needs::Good).of("made").ink(2).whole(drawn!(goods::who_makes)).empty("view.empty.nobody_makes"),
+    view("made", F::Good, D::Discs).needs(Needs::Good).of("made").ink(2).whole(drawn!(goods::who_makes)).says(goods::says_maker).empty("view.empty.nobody_makes"),
     view("goes", F::Good, D::Flows).needs(Needs::Good).of("went").may(TOWN).whole(drawn!(goods::where_goes)).empty("view.empty.no_trade"),
     view("price", F::Good, D::Ground).needs(Needs::Good).of("price").ink(0).empty("view.empty.nobody_sells"),
     view("cost", F::Good, D::Ground).needs(Needs::Good).of("cost").ink(0).empty("view.empty.nobody_can"),
