@@ -92,6 +92,9 @@ pub(crate) struct Inside {
     wears: Option<(Arc<Sight>, When)>,
     weather: Track,
     fields: Track,
+    /// The day and the season of the last weather that was begun; and somebody waits for a picture of the land as it is, and not on its way there.
+    worn: (i32, f32),
+    whole: bool,
     /// The day and the season for which the patches were dressed last.
     dress: Option<Arc<Dress>>,
     came: Arc<Mutex<Vec<(u64, Came)>>>,
@@ -142,7 +145,8 @@ impl Track {
 
 /// What has been worked out.
 enum Came {
-    Weather(Season),
+    /// And whether that is what it comes to, or only on the way there ([`Airs::comes_from`]).
+    Weather(Season, bool),
     /// The order of trees, which is the same for ever and worked out once.
     Grain(Grain),
     /// What each patch wears that was seen when this was begun.
@@ -246,6 +250,8 @@ impl Inside {
             wears: None,
             weather: Track::default(),
             fields: Track::default(),
+            worn: (0, 0.0),
+            whole: false,
             came: Arc::default(),
             dressers: rayon::ThreadPoolBuilder::new().num_threads(2).thread_name(|i| format!("seasons {i}")).build().ok(),
             since: None,
@@ -341,16 +347,24 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     if weather || fields { inside.wears = Some((sight.clone(), when)); }
     inside.weather.another |= weather;
     inside.fields.another |= fields;
+    // Whoever holds the season by hand moves it without a day passing.
+    let shown = inside.wears.as_ref().map_or(0.0, |_| { let off = (when.season - inside.worn.1).rem_euclid(1.0); off.min(1.0 - off) * 365.0 });
     let (region, out) = (inside.region, inside.came.clone());
     let tell = move |what: Came| if let Ok(mut out) = out.lock() { out.push((region, what)); };
     let start = |task: Box<dyn FnOnce() + Send>| match &inside.dressers { Some(pool) => pool.spawn(task), None => rayon::spawn(task) };
     if inside.weather.begins(leaps, days) {
         let (sight, tell) = (sight.clone(), tell.clone());
         let (number, over_s, grain) = (stage.season.number + 1, inside.weather.over_s.unwrap_or(LEAPS_S), stage.season.grain.clone());
+        // No fewer days than make a step that one sees, for what is still on its way while the clock stands.
+        let days_on = ((sight.day.0 - inside.worn.0).max(0) as f32).max(shown).max(4.0);
+        inside.worn = (sight.day.0, when.season);
+        let before = (!leaps && !inside.whole).then(|| stage.season.airs.clone());
         start(Box::new(move || {
             let south = sight.land.region.middle.lat < 0.0;
-            let airs = Arc::new(Airs::of(&sight, when));
-            tell(Came::Weather(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s, airs: airs.clone(), grain }));
+            let mut airs = Airs::of(&sight, when);
+            let there = before.is_none_or(|b| airs.comes_from(&b, days_on));
+            let airs = Arc::new(airs);
+            tell(Came::Weather(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s, airs: airs.clone(), grain }, there));
             if first { tell(Came::Grain(Grain::of(&airs))); }
         }));
     }
@@ -378,8 +392,9 @@ fn put_on(stage: &mut Stage) -> bool {
         if region != stage.inside.region { continue; }
         any = true;
         match what {
-            Came::Weather(season) => {
+            Came::Weather(season, there) => {
                 stage.inside.weather.busy = false;
+                stage.inside.weather.another |= !there;
                 let grain = if season.grain.spots.len() < stage.season.grain.spots.len() { stage.season.grain.clone() } else { season.grain.clone() };
                 stage.season = Arc::new(Season { grain, ..season });
             }
@@ -656,15 +671,18 @@ pub(crate) fn finish(stage: &mut Stage) {
         look_at(stage, &sight, &eye, when);
     }
     stage.inside.stands.settle();
+    stage.inside.whole = true;
+    stage.inside.weather.another |= stage.season.airs.spots.len() > 1;
     loop {
         take_in(stage, usize::MAX);
         show(stage, true);
         let most = stage.inside.threads * 4;
         hand_out(stage, most, true);
         if let Some((sight, when)) = stage.inside.wears.clone() { wear(stage, &sight, when); }
-        if stage.inside.in_work.is_empty() && !stage.inside.weather.busy && !stage.inside.fields.busy { break; }
+        if stage.inside.in_work.is_empty() && !stage.inside.weather.busy && !stage.inside.fields.busy && !stage.inside.weather.another { break; }
         std::thread::sleep(std::time::Duration::from_millis(1));
     }
+    stage.inside.whole = false;
 }
 
 /// Patches that nobody could lay, since whoever tried ran into a fault. Where one belongs there is a hole in the land.

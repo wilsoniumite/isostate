@@ -154,6 +154,22 @@ impl Airs {
         Airs { from: [w, n], step_m: step, wide, high, spots }
     }
 
+    /// From what was shown `days` ago the land comes no faster to this than snow melts and leaves fall. The books know of a tract that it was
+    /// white last week and is bare this week, and in a second of the picture that would be a blow. True if it has come to it everywhere.
+    pub(crate) fn comes_from(&mut self, before: &Airs, days: f32) -> bool {
+        /// By so much a day, in the measure of each.
+        const A_DAY: [(usize, f32); 5] = [(COLD, 0.05), (LEAVES, 0.04), (TURNED, 0.04), (SEA_C, 0.5), (FRESH_C, 0.5)];
+        if (self.wide, self.high, self.from) != (before.wide, before.high, before.from) { return true; }
+        let mut there = true;
+        for (now, was) in self.spots.iter_mut().zip(&before.spots) {
+            for (k, by) in A_DAY {
+                let off = now[k] - was[k];
+                if off.abs() > by * days { now[k] = was[k] + (by * days).copysign(off); there = false; }
+            }
+        }
+        there
+    }
+
     /// Metres east and north on the region's sheet.
     pub fn at(&self, p: [f64; 2]) -> Air {
         let (x, y) = (((p[0] - self.from[0]) / self.step_m - 0.5) as f32, ((self.from[1] - p[1]) / self.step_m - 0.5) as f32);
@@ -204,10 +220,10 @@ fn cold(t: &Tract, month: f32, snow: Option<f32>) -> (f32, f32) {
     let (warm, wet) = (by_month(&t.warmth_c, month - 0.6), by_month(&t.rain_mm, month - 0.6));
     let (cold, wet) = ((1.0 - warm) / SNOW_IN_C, (wet / 25.0).clamp(0.0, 1.0));
     match snow.map(|s| s.clamp(0.0, 1.0)) {
-        None => (cold.clamp(-2.0, 2.0), wet),
+        None => (cold.clamp(-1.0, 1.5), wet),
         // It tells no more of a tract without any snow than that it has none. Whether the hills above it are white goes by how warm it is.
-        Some(s) if s <= 0.0 => (cold.clamp(-2.0, 0.0), wet),
-        Some(s) if s >= 1.0 => (cold.clamp(1.0, 2.0), 1.0),
+        Some(s) if s <= 0.0 => (cold.clamp(-1.0, 0.0), wet),
+        Some(s) if s >= 1.0 => (cold.clamp(1.0, 1.5), 1.0),
         Some(s) => (s / wet.max(s), wet.max(s)),
     }
 }
@@ -309,6 +325,23 @@ mod tests {
         assert!(first(&cold) > 120 && (80..104).contains(&first(&mild)), "{} {}", first(&cold), first(&mild));
         let icy = under([1.0; 12], [50.0; 12]);
         assert!(year().all(|m| !out(&icy, m)));
+    }
+
+    /// What was white last week and is bare in the books thaws for some weeks, and gets there.
+    #[test]
+    fn snow_takes_its_time() {
+        let map = |cold: f32| { let mut a = (*Season::even(0.0, 0.5).airs).clone(); a.spots[0][COLD] = cold; a };
+        let mut shown = map(1.0);
+        let mut weeks = 0;
+        loop {
+            let mut next = map(-0.5);
+            let there = next.comes_from(&shown, 7.0);
+            assert!(next.spots[0][COLD] < shown.spots[0][COLD]);
+            shown = next;
+            weeks += 1;
+            if there { break; }
+        }
+        assert!((4..8).contains(&weeks) && shown.spots[0][COLD] == -0.5, "{weeks}");
     }
 
     /// The hills over a valley without snow are white as soon as it is cold enough up there, and never in summer.
