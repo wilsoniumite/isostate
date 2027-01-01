@@ -429,6 +429,7 @@
 "view.says.owner" = "{0}, {1} of the ground"
 "view.says.owner_near" = "{0}, {1} of the ground, near {2}"
 "view.says.works" = "{0}: {1} workers, {2} in use"
+"view.says.workshops" = "{1} in {0}: {2} workers in small works"
 "view.says.lending" = "{0}: {1} saved, {2} lent, a venture loan costs {3}"
 "view.says.lending_safe" = "{0}: {1} saved, {2} lent, nobody makes venture loans"
 "view.says.way" = "{0}, {3}: {1} a year, {2} full"

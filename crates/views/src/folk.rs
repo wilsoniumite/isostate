@@ -349,15 +349,20 @@ pub(crate) fn lot_of_family(family: &str) -> usize {
 }
 pub(crate) fn lot_name(lot: usize) -> &'static str { LOTS[lot.min(5)] }
 
-/// A square for each works on its own ground. The small ones that have none are one square
-/// for each lot, in a row under the middle of their town.
-pub(crate) fn works(asked: &Asked) -> Laid {
+/// The small works of one lot in a town, which have no ground of their own: one square for all of them.
+struct Workshops { town: TownId, lot: usize, hands: f32, at: Spot, across: f32 }
+
+/// The works as the map has them. `all` is how large those of each town are together, and `top` what the largest square stands for.
+struct Squares { on_ground: Vec<(Spot, f32, usize, bool, WorksId)>, shops: Vec<Workshops>, all: BTreeMap<TownId, f32>, top: f32 }
+
+fn squares(asked: &Asked) -> Squares {
     let sight = asked.sight;
     let only = asked.good();
     let mine = |w: &WorksLine| only.is_none_or(|g| w.makes.iter().any(|o| sight.facts.recipes.get(o.recipe).is_some_and(|r| r.makes.iter().any(|m| m.0 == g))));
     let stands = |w: &WorksLine| !matches!(w.state, WorksState::Gone | WorksState::Rising);
     let mut on_ground: Vec<(Spot, f32, usize, bool, WorksId)> = Vec::new();
-    let mut in_town: BTreeMap<(TownId, usize), f32> = BTreeMap::new();
+    // How large they are, and how many work there.
+    let mut in_town: BTreeMap<(TownId, usize), (f32, f32)> = BTreeMap::new();
     let mut all: BTreeMap<TownId, f32> = BTreeMap::new();
     let large = |w: &WorksLine| match asked.chosen.count {
         crate::Count::Usual => w.hands,
@@ -369,26 +374,37 @@ pub(crate) fn works(asked: &Asked) -> Laid {
         *all.entry(w.town).or_default() += size;
         match w.site.and_then(|s| sight.land.sites.get(s)) {
             Some(site) => on_ground.push((site.edge.middle(), size, lot, matches!(w.state, WorksState::Cold | WorksState::Derelict), id)),
-            None => *in_town.entry((w.town, lot)).or_default() += size,
+            None => { let sum = in_town.entry((w.town, lot)).or_default(); *sum = (sum.0 + size, sum.1 + w.hands); }
         }
     }
-    let top = top_of(on_ground.iter().map(|w| w.1).chain(in_town.values().copied()), 8);
-    if all.is_empty() { return Laid::nothing(asked); }
-    let mut there = [false; 6];
-    let mut squares = Vec::new();
-    // The small ones first, so that a large works is never hidden by a row of shops.
+    let top = top_of(on_ground.iter().map(|w| w.1).chain(in_town.values().map(|s| s.0)), 8);
+    let mut shops = Vec::new();
     let mut row: Option<(TownId, f64)> = None;
-    for ((town, lot), n) in &in_town {
+    for ((town, lot), (n, hands)) in &in_town {
         let size = across(*n, top, LARGEST_SQUARE);
         let Some(t) = sight.board.towns.get(*town).filter(|_| size >= 2.0) else { continue };
-        there[*lot] = true;
         // Side by side under the middle of the town, so many points from one to the next.
         let along = match row { Some((of, x)) if of == *town => x, _ => 0.0 };
         let (x, y) = t.middle.m();
         let step = asked.metres_a_point;
         let at = Spot::from_m(x + (along + size as f64 / 2.0) * step, y - (LARGEST_SQUARE as f64 * 0.6) * step);
         row = Some((*town, along + size as f64 + 2.0));
-        squares.push(Disc { at, across: size, square: true, ring: false, colour: tint(LOT_TINTS[*lot], 0.8), of: Some(Thing::Town(*town)) });
+        shops.push(Workshops { town: *town, lot: *lot, hands: *hands, at, across: size });
+    }
+    Squares { on_ground, shops, all, top }
+}
+
+/// A square for each works on its own ground. The small ones that have none are one square
+/// for each lot, in a row under the middle of their town.
+pub(crate) fn works(asked: &Asked) -> Laid {
+    let Squares { mut on_ground, shops, all, top } = squares(asked);
+    if all.is_empty() { return Laid::nothing(asked); }
+    let mut there = [false; 6];
+    let mut squares = Vec::new();
+    // The small ones first, so that a large works is never hidden by a row of shops.
+    for s in shops {
+        there[s.lot] = true;
+        squares.push(Disc { at: s.at, across: s.across, square: true, ring: false, colour: tint(LOT_TINTS[s.lot], 0.8), of: Some(Thing::Town(s.town)) });
     }
     on_ground.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.4.cmp(&b.4)));
     for (at, n, lot, cold, id) in on_ground {
@@ -404,7 +420,12 @@ pub(crate) fn works(asked: &Asked) -> Laid {
     laid
 }
 
+/// Of the square under the pointer: the works that stands there, or the workshops of its lot in that town.
 pub(crate) fn says_works(asked: &Asked, at: Spot) -> Option<Said> {
+    let inside = |s: &&Workshops| { let ((x, y), (a, b)) = (at.m(), s.at.m()); (x - a).abs().max((y - b).abs()) <= s.across as f64 / 2.0 * asked.metres_a_point };
+    if let Some(s) = squares(asked).shops.iter().find(inside) {
+        return Some(Said::new("view.says.workshops").with(Arg::Town(s.town)).with(Arg::Phrase(Word::new(LOTS[s.lot]))).with(Arg::Number(s.hands as f64, Unit::Count)));
+    }
     let id = works_near(asked, at)?;
     let w = &asked.sight.board.works[id];
     Some(Said::new("view.says.works").with(Arg::Works(id)).with(Arg::Number(w.hands as f64, Unit::Count)).with(Arg::Number(w.busy as f64, Unit::Share)))
