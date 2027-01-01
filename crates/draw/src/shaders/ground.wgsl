@@ -134,14 +134,23 @@ fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32) -> vec4<f32> {
     if (inks.x == inks.y && inks.y == inks.z) { return a; }
     let b = ground_ink(inks.y, dry);
     let c = ground_ink(inks.z, dry);
+    let k = zone(inks, share, soft);
+    return a * k.x + b * k.y + c * k.z;
+}
+
+// How much of a dot each of the three has.
+fn zone(inks: vec3<u32>, share: vec3<f32>, soft: f32) -> vec3<f32> {
     var w = share;
     if (inks.x == inks.y) { w = vec3<f32>(w.x + w.y, 0.0, w.z); }
     else if (inks.x == inks.z) { w = vec3<f32>(w.x + w.z, w.y, 0.0); }
     else if (inks.y == inks.z) { w = vec3<f32>(w.x, w.y + w.z, 0.0); }
     let most = max(w.x, max(w.y, w.z));
     let k = clamp((w - vec3<f32>(most - soft)) / soft, vec3<f32>(0.0), vec3<f32>(1.0));
-    return (a * k.x + b * k.y + c * k.z) / max(k.x + k.y + k.z, 1e-4);
+    return k / max(k.x + k.y + k.z, 1e-4);
 }
+
+// What ways are made of: setts, earth, gravel, tar and the bed of a railway.
+fn of_a_way(inks: vec3<u32>) -> vec3<f32> { return vec3<f32>(inks >= vec3<u32>(18u)) * vec3<f32>(inks <= vec3<u32>(22u)); }
 
 // One of two maps laid over the land: the near one where it reaches, the wide one beyond.
 struct Spread { near: vec2<f32>, wide: vec2<f32>, beyond: f32 }
@@ -258,7 +267,9 @@ fn painted(in: GroundOut) -> Painted {
         let grey = dot(col, vec3<f32>(0.30, 0.52, 0.18));
         let pale = vec3<f32>(0.80, 0.745, 0.62) * (0.90 + 0.16 * smoothstep(0.1, 0.8, grey));
         col = mix(col, pale, side.land.x);
-        col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y);
+        // On a relief map lie the water and the ways.
+        let ways = dot(zone(in.inks, in.share, soft), of_a_way(in.inks));
+        col = mix(col, vec3<f32>(0.80, 0.755, 0.65), side.land.y * (1.0 - ways));
     }
     if (side.land.z > 0.0) {
         let f = read_spread(figures, on_figures, half);
