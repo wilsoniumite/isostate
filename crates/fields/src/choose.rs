@@ -959,7 +959,10 @@ impl Eye<'_> {
         if area < 0.5 { return; }
         let spread = self.look.given(&GROUND_SPREAD);
         let pace = 1.0 / self.look.given(&COURSE_YEARS);
-        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost;
+        // The common is grass as well, and the best of it went to that as much as to his own. The plan of an old country parts all grass in two halves, one
+        // of them common: for as long as each farmer saw only his own, the whole country ran to clear as much again in its first year, and its woods went with it.
+        let has = |g: &Ground, u: usize| (if u == PASTURE { g[PASTURE] + g[COMMON] } else { g[u] }) as f64;
+        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * has(g, u) / area) - r.uses[u].cost;
         let woods = &self.f.woods[self.i];
         let stand: f64 = woods.ages.iter().sum::<f32>() as f64;
         let could = (g[WILD] + g[IDLE] + g[WOOD]) as f64;
