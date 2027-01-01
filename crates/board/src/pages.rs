@@ -1864,8 +1864,6 @@ pub struct TreasuryLine {
     pub owes: Coin,
     pub took: Vec<(Why, ByMonth<Coin>)>,
     pub spent: Vec<(Why, ByMonth<Coin>)>,
-    /// What it gives back, to each head alike, where it asks for no tax and more lies in the chest than a year asks of it.
-    pub gives_back: ByYear<Coin>,
     pub seat: Option<TownId>,
     pub hands: f32,
     /// How far people can count on a court to make somebody pay or hand over: 1 where there are
@@ -1888,7 +1886,7 @@ pub struct CouncilLine {
     pub rate: f32,
     /// Pounds that this brings, by what of it comes in. Whoever lends to the town goes by it.
     pub brings: ByYear<Coin>,
-    /// And what it gives back, to each head alike, where the rate is nothing and more lies in the chest than a year asks of it.
+    /// What it gives back, to each head alike, where the rate is nothing and more lies in the chest than a year asks of it.
     pub gives_back: ByYear<Coin>,
     pub poor: PoorLine,
     pub water: f32,

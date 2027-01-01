@@ -480,7 +480,6 @@ impl Part for State {
                 .sum(),
             took: self.hall.took.a_month(),
             spent: self.hall.spent.a_month(),
-            gives_back: ByYear::of(Coin::from_f64(self.hall.back)),
             seat: self.hall.town.filter(|_| self.stands),
             court: self.court as f32,
             mint: mints(night.givens, night.facts).filter(|_| self.stands),
