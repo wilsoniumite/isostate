@@ -85,8 +85,8 @@ pub struct Small {
     /// How much it was when the town last talked of it.
     pub eaten_told: f32,
     /// Dry tonnes of hay and straw in their stacks. And corn that they keep for the beasts, in the order of [`Lay::corn`]: measures that lie in the bin, and those
-    /// that the beasts eat out of it in a month. None of it ever leaves the farmyard, so the books do not know of it; what is bought for the bin they do, and it does
-    /// not count as eaten a second time. And tonnes of corn a day that they have to buy for horses and cows, if what lies there is to last until there is new.
+    /// that the beasts eat out of it in a month. None of it ever leaves the farmyard, so the books do not know of it. Taken off it is what the books have as used and is
+    /// no use of the town ([`Small::no_use`]). And tonnes of corn a day that they have to buy for horses and cows, if what lies there is to last until there is new.
     pub rough: f32,
     pub bin: Vec<[f32; 2]>,
     pub lacks: f32,
@@ -215,7 +215,10 @@ impl Small {
     }
     /// Dry tonnes of corn that lie in the bin.
     pub fn in_bin(&self, lay: &Lay) -> f32 { self.bin.iter().zip(&lay.corn).map(|(b, (_, dry))| b[0] * dry).sum() }
-    /// Measures of a good that lie in the bin, and those that go out of it in a month.
+    /// So much of a good has left the great farm's store and stands in the books as used: for the bin, out of which it will be eaten, or for seed, which is off what the fields bear already
+    /// ([`CropLay::leaves`]). Neither counts a second time in what goes in a year.
+    pub fn no_use(&mut self, lay: &Lay, k: u16, n: f32) { if let Some(at) = lay.corn.iter().position(|r| r.0 == k) { self.bin[at][1] -= n; } }
+    /// Measures of a good that lie in the bin, and those that go out of it in a month beside what the books know.
     pub fn bin_of(&self, lay: &Lay, k: u16) -> [f32; 2] { lay.corn.iter().position(|r| r.0 == k).and_then(|n| self.bin.get(n)).copied().unwrap_or_default() }
     /// The beasts want so many dry tonnes out of the bin, and eat of each kind by how much there is of it. Tells which part of it they get.
     fn eats_of_bin(&mut self, lay: &Lay, wanted: f32) -> f32 {

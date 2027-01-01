@@ -499,9 +499,11 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
         let a_year = |month: ByMonth<f64>| month.0 * (rate::MONTHS_IN_YEAR / known_for);
         // What somebody would have to lie in his store is no use of a year: he wants it once ([`board::WareLine::needed_for_years`]).
         let lacks = line.map_or(0.0, |l| a_year(l.needed_for_years()));
-        // And what the beasts of families eat of their own, of which the books know nothing: it is in what the fields bear, and lies in the ricks and the bins.
+        // And what the beasts of families eat of their own, of which the books know nothing: it is in what the fields bear, and lies in the ricks and the bins. Without the
+        // seed, which is in neither.
         let bins = a_year(ByMonth::of(tf.small.bin_of(lay, k as u16)[1] as f64));
-        let takes = line.map_or(0.0, |l| a_year(l.used.to_f64().max((l.used + l.went - l.came).to_f64()))) + lacks + bins;
+        // The books and the bins are not counted on the same hour: of what is only sown a crumb below nought can be left.
+        let takes = (line.map_or(0.0, |l| a_year(l.used.to_f64().max((l.used + l.went - l.came).to_f64()))) + lacks + bins).max(0.0);
         let brings = line.map_or(0.0, |l| a_year((l.came - l.went).to_f64()));
         // Hay is eaten in the winter and plums in the week in which they fall, so a month says little of the year, and it is the mean of the
         // last that counts, or of the weeks that there have been. What the plan of the first day has for a year nobody has lived, so it counts for no more

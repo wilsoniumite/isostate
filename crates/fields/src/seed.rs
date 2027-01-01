@@ -202,6 +202,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
                 tf.small.owes += lends * price * (1.0 + look.given(&SEED_LENT) as f32);
                 tf.lent += lends;
                 tf.account.add(Way::Lent, k as usize, lends);
+                tf.small.no_use(lay, k, lends);
                 lacks[1] -= lends;
             }
         }
