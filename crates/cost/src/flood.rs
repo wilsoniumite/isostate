@@ -39,9 +39,14 @@ fn deep(look: &Look, r: &land::Reach, at: Spot, rise_m: f64) -> Option<(f64, f64
     // A long way over flat ground takes something off as well.
     let deep = deep.min(rise_m) - far * look.given(&FLOOD_FALLS);
     if deep <= 0.0 { return None; }
-    let ahead = r.line.at((along + 5.0).min(r.line.length_m())).map_or(spot, |a| a.0);
-    let side = (ahead.x as f64 - spot.x as f64) * (at.y as f64 - spot.y as f64) - (ahead.y as f64 - spot.y as f64) * (at.x as f64 - spot.x as f64);
-    Some((deep, along, side > 0.0))
+    Some((deep, along, is_left(&r.line, spot, along, at)))
+}
+
+/// Does a place lie on the left of a river, seen from the spot of it that is nearest? By the way the line runs there, which it has at its last point too: past the lower end, where two
+/// rivers meet, there is nothing ahead to look at, and everybody there was taken to live on the right bank.
+fn is_left(river: &Line, spot: Spot, along_m: f64, at: Spot) -> bool {
+    let angle = river.at(along_m).map_or(0.0, |a| a.1);
+    maths::cos(angle) * (at.y as f64 - spot.y as f64) - maths::sin(angle) * (at.x as f64 - spot.x as f64) > 0.0
 }
 
 /// Streets with houses that would stand in the water if nothing kept it out.
@@ -112,3 +117,20 @@ pub fn bridge_hurt(look: &Look, rise_m: f64) -> f64 { (rise_m * look.given(&BRID
 /// How much further gone a house is, in thousandths (`land::Houses::worn`), that has so much of its
 /// cost to be made good. `towns` lets the water at it, and `building` takes that off when it is mended.
 pub fn wet_wear(wet: f64) -> i32 { (wet * 1000.0).round() as i32 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn past_the_end_of_a_river_there_are_two_banks() {
+        let at = |x: f64, y: f64| Spot::from_m(x, y);
+        // It flows east, and then a little to the north.
+        let river = Line(vec![at(0.0, 0.0), at(1000.0, 0.0), at(2000.0, 300.0)]);
+        let left = |s: Spot| { let (spot, along, _) = river.nearest(s).unwrap(); is_left(&river, spot, along, s) };
+        assert!(left(at(500.0, 200.0)) && !left(at(500.0, -200.0)));
+        assert!(left(at(1000.0, 200.0)) && !left(at(1000.0, -200.0)));
+        // Nearest to the last point of it, and on either side of the way that it came.
+        assert!(left(at(2300.0, 600.0)) && !left(at(2300.0, 200.0)));
+    }
+}

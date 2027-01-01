@@ -1682,8 +1682,14 @@ pub struct WallLine {
 impl WallLine {
     /// Does whatever lies so far along the river, on that side of it, stand behind this wall?
     pub fn guards(&self, along_m: f64, left: bool) -> bool {
-        self.stands.is_none_or(|(m, side)| side == left && (m[0] as f64..=m[1] as f64).contains(&along_m))
+        is_behind(self.stands, along_m, left)
     }
+}
+
+/// The same of a wall that stands so along its river ([`WallLine::stands`]). In the figures in which its ends are written: a street past the lower end of the river lies at the very end of
+/// the line, and that is some millimetres more than the same length written shorter.
+pub fn is_behind(stands: Option<([f32; 2], bool)>, along_m: f64, left: bool) -> bool {
+    stands.is_none_or(|(m, side)| side == left && (m[0]..=m[1]).contains(&(along_m as f32)))
 }
 
 /// What a tract bears and who gets it.

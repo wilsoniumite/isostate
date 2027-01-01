@@ -384,7 +384,7 @@ impl Building {
     fn collect(&self, look: &Look, tray: &mut Tray, w: &Wall, town: TownId) {
         let Some(to) = prices::purse_of(look.books, w.holder, town) else { return };
         let mut owners: BTreeMap<Party, f64> = BTreeMap::new();
-        let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && w.stands.is_none_or(|(m, left)| l.left == left && (m[0] as f64..=m[1] as f64).contains(&l.along_m));
+        let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && board::is_behind(w.stands, l.along_m, l.left);
         for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(behind) {
             for h in &look.land.streets[low.what].houses {
                 *owners.entry(h.owner).or_default() += look.facts.builds.get(h.build).map_or(0.0, |b| b.rooms) * h.count as f64 * h.storeys.max(1) as f64;
