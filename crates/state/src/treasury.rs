@@ -239,8 +239,10 @@ fn set_taxes(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let grants = grants(s, look);
     let brings: f64 = laid.iter().map(|l| l.brings(look, s.level)).sum();
     let parts = [p.pensions, p.relief, p.care, p.grants + grants, s.hall.need, s.hall.mending(look), s.hall.debts(look.books), chest, brings * (1.0 / s.hall.comes_in() - 1.0)];
+    // What is taken of a pound, all four together, and not the level: that goes down when a law writes larger numbers, and nobody pays less for it.
+    let taken = brings / laid.iter().map(|l| l.base).sum::<f64>().max(1e-9);
     // That nothing is taxed is no news of a lower tax: whoever set the law knows it, and what comes of it is told when it comes ([`by_law`]).
-    if by_law(force).is_none() { s.told.moved(look, tray, None, s.level, brings, parts); }
+    if by_law(force).is_none() { s.told.moved(look, tray, None, taken, brings, parts); }
     // What cannot be had at any height is not paid out: everybody it was promised to gets
     // the same share of it.
     let could = sums::most(look, &laid);
@@ -258,22 +260,37 @@ fn aims_at(look: &Look, force: &InForce, laid: &[sums::Laid], need: f64, owes: f
     }
 }
 
+/// How high the four taxes would stand under other numbers of the law: as far on their way to where they should be as they are today.
+fn level_under(s: &State, look: &Look, today: &InForce) -> impl Fn(&InForce) -> f64 {
+    let (part, need) = (s.hall.comes_in(), raises(s, look, today).all());
+    let owes = owes(s, look);
+    let aims = move |force: &InForce| aims_at(look, force, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need, owes);
+    let on_its_way = match aims(today) { aim if aim > 0.0 && s.level > 0.0 => s.level / aim, _ => 1.0 };
+    move |force| aims(force) * on_its_way
+}
+
+/// A law has given the four taxes other numbers (`was` and `now`: the laws before and after it). They say how the burden is shared and not how heavy it is, so the
+/// level goes to where as much comes in as the day before. It once stayed where it was until the next reviews, and from one morning in 1965 on, when the number for pay
+/// went from 0.04 to 0.15, nearly four times as much was taken of every pay.
+pub(crate) fn shared_anew(s: &mut State, look: &Look, was: &InForce, now: &InForce) {
+    let now = InForce { tax_pay: now.tax_pay, tax_rent: now.tax_rent, tax_sales: now.tax_sales, tax_works: now.tax_works, ..*was };
+    if now == *was || !s.stands || s.sums.heads() <= 0.0 { return; }
+    let level = level_under(s, look, was)(&now);
+    s.level = level;
+}
+
 /// What it still owes on all its loans.
 pub(crate) fn owes(s: &State, look: &Look) -> f64 { s.hall.owes(look.books) }
 
 /// What each of the four taxes would take of a pound under each of its answers. If one is laid heavier the other three become lighter, and so does the one itself where it stood alone: that no button says by its name.
 fn would_take(s: &State, look: &Look, force: &InForce) -> Vec<(String, f64)> {
-    let (part, need) = (s.hall.comes_in(), raises(s, look, force).all());
-    let owes = owes(s, look);
-    let aims = |force: &InForce| aims_at(look, force, &sums::laid(&s.sums, force, &s.wide).map(|l| l.comes(part)), need, owes);
-    // The taxes of today are still on their way to where they should be, so the others are shown as far on theirs.
-    let on_its_way = match aims(force) { aim if aim > 0.0 && s.level > 0.0 => s.level / aim, _ => 1.0 };
+    let level = level_under(s, look, force);
     let mut out = Vec::new();
     for (id, law) in look.facts.laws.iter() {
         if !law.answers.iter().all(|a| a.effects.len() == 1 && a.effects[0].what.starts_with("law.tax.")) { continue; }
         for (n, a) in law.answers.iter().enumerate() {
             let rate = a.effects[0].to.unwrap_or(0.0);
-            out.push((board::would_take(&law.name, &a.name), (rate * aims(&s.book.if_were(look.facts, Some((id, n)))) * on_its_way).min(1.0)));
+            out.push((board::would_take(&law.name, &a.name), (rate * level(&s.book.if_were(look.facts, Some((id, n))))).min(1.0)));
         }
     }
     out

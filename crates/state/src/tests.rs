@@ -4,6 +4,8 @@ use crate::build::{Sum, hears, saving, think};
 use crate::chores::Reach;
 use crate::hall::{Hall, Raises, Wish, Wished};
 use crate::laws::InForce;
+use crate::sums::{self, Kind};
+use crate::{State, treasury};
 use base::*;
 use board::{Board, Look, TownWork, TownWorkWhat, Tray};
 use books::{BookAct, Books, Deal, Pledge, Terms, Why};
@@ -118,4 +120,29 @@ fn whoever_owes_pays_that_back_before_he_gives_anything() {
     let mut tray = Tray::new();
     hall.pays_back(&look, &mut tray, -raises.all());
     assert!(matches!(tray.book[..], [(who, _, BookAct::Settle { coin, .. })] if who == me && (coin.to_f64() - over).abs() < 1e-3), "{:?}", tray.book);
+}
+
+/// A government that needs a thousand pounds a year, and what it takes at its level of today under other numbers of the law.
+fn governs() -> State {
+    let mut s = State { stands: true, level: 0.25, ..State::default() };
+    s.hall = Hall { need: 1000.0, ..Hall::new(Party::State, Key(1), TOWN) };
+    s.sums.kinds[0] = Kind { heads: 1000.0, taxed_wages: 10_000.0, bought: 15_000.0, ..Kind::default() };
+    s
+}
+
+#[test]
+fn a_law_that_writes_other_numbers_takes_no_more_than_the_day_before() {
+    let small = Small::default();
+    let look = small.look();
+    let takes = |s: &State, force: &InForce| sums::laid(&s.sums, force, &s.wide).iter().map(|l| l.brings(&look, s.level)).sum::<f64>();
+    let was = InForce { tax_pay: 0.04, tax_sales: 0.07, ..InForce::default() };
+    // "Twice of each is the same as once of each" (facts/laws.toml).
+    let (mut s, twice) = (governs(), InForce { tax_pay: 0.08, tax_sales: 0.14, ..was });
+    treasury::shared_anew(&mut s, &look, &was, &twice);
+    assert!((s.level - 0.125).abs() < 1e-9, "{}", s.level);
+    // And whoever takes more of every pay takes less of what is bought.
+    let (mut s, other) = (governs(), InForce { tax_pay: 0.15, ..was });
+    let before = takes(&s, &was);
+    treasury::shared_anew(&mut s, &look, &was, &other);
+    assert!((takes(&s, &other) / before - 1.0).abs() < 0.05, "{} pounds after {before}", takes(&s, &other));
 }

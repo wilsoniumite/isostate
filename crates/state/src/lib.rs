@@ -459,7 +459,10 @@ impl Part for State {
 
     fn act(&mut self, look: &Look, tray: &mut Tray) {
         self.book.forced = look.given(&given::LAWS_FORCED) > 0.5;
+        let was = self.book.in_force(look.facts);
         self.book.today(look, tray);
+        let now = self.book.in_force(look.facts);
+        treasury::shared_anew(self, look, &was, &now);
         council::keep_up(self, look);
         order::today(self, look, tray);
         self.book.nobody = !self.stands;
@@ -491,7 +494,13 @@ impl Part for State {
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         match edit {
-            EditWhat::Law { law, answer } => self.book.set(look, tray, *law, *answer, true),
+            EditWhat::Law { law, answer } => {
+                let was = self.book.in_force(look.facts);
+                let heard = self.book.set(look, tray, *law, *answer, true);
+                let now = self.book.in_force(look.facts);
+                treasury::shared_anew(self, look, &was, &now);
+                heard
+            }
             // A public building put down or pulled down by the player is `building`'s to make.
             // It is heard of when it stands, or missed when it is gone.
             _ => false,
