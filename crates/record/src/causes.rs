@@ -244,13 +244,18 @@ fn moves(span: &Span, t: TownId, people: f32, out: &mut Reasons) {
     let (by_moving, by_birth) = ((moved.1 - moved.0) * sign, (born.1 - born.0) * sign);
     // Fewer than one in two hundred a year is not what turned it.
     if by_moving < people * 0.005 || by_moving < by_birth { return; }
-    let said = if span.up { Said::new("story.why.people_came").with(number(moved.0, Unit::Count)).with(number(moved.1, Unit::Count)) } else {
+    let both = |word: &'static str| Said::new(word).with(number(moved.0.abs(), Unit::Count)).with(number(moved.1.abs(), Unit::Count));
+    // A town that falls more slowly than before still loses people, and one that grows more slowly still gains them.
+    let said = if span.up {
+        both(if moved.0 >= 0.0 { "story.why.people_came" } else if moved.1 > 0.0 { "story.why.people_turned" } else { "story.why.fewer_left" })
+    } else {
         let to = span
             .everywhere("moved", At::Town(t), |at| matches!(at, At::Between(from, _, ALL) if *from == t))
             .into_iter()
             .max_by(|a, b| a.1.1.total_cmp(&b.1.1));
         match to {
             Some((At::Between(_, to, _), n)) if n.1 >= 1.0 => Said::new("story.why.people_left_for").with(Arg::Town(to)).with(number(n.1, Unit::Count)),
+            _ if moved.1 >= 0.0 => both("story.why.fewer_came"),
             _ => Said::new("story.why.people_left").with(number(-moved.1, Unit::Count)),
         }
     };
