@@ -409,7 +409,8 @@ impl Plan<'_> {
     /// Whoever reckons for the first time takes each thing at what it costs where enough of it is bought: at the price of a copyist nobody asks for so many books that one could see
     /// whether a press would live.
     ///
-    /// Beside it stands what goes into a measure of each, on the mean of the country.
+    /// Beside it stands what goes into a measure of each, on the mean of the country. What falls off beside it is heard of a round later and not at once: indium pays for the zinc
+    /// beside it and the zinc for the indium, 25,000 measures of the one for each of the other, and followed round at once that ran away.
     pub(super) fn costs(&self) -> (Vec<Vec<f64>>, Vec<Vec<(GoodId, f64)>>) {
         let (towns, facts) = (self.towns(), self.look.facts);
         let first = self.y.costs.iter().all(|t| t.iter().all(|x| *x <= 0.0));
@@ -435,7 +436,6 @@ impl Plan<'_> {
                 let makes = &facts.recipes[w.recipe].makes;
                 let runs = n / much / makes[0].1;
                 for (x, n) in &w.takes { put(&mut goes_in, *x, n * runs); }
-                for (x, n) in &makes[1..] { put(&mut goes_in, *x, -n * runs * self.y.taken[x.index()]); }
             }
             (here, goes_in)
         };

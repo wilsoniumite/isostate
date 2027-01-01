@@ -85,7 +85,7 @@ pub struct OldYear {
     could_dig: Vec<f64>,
     /// By town and good: pounds for which a measure is to be had there, as this plan makes it ([`Plan::costs`]).
     costs: Vec<Vec<f64>>,
-    /// By good: what goes into a measure of it by those ways, on the mean of the country, less what falls off beside it and is taken.
+    /// By good: what goes into a measure of it by those ways, on the mean of the country.
     goes_in: Vec<Vec<(GoodId, f64)>>,
     pub harvests: Harvests,
 }
@@ -207,7 +207,7 @@ impl OldYear {
 
     /// By how many pounds a measure of everything is dearer or cheaper when some of it is by so many already (`by`), and with it whatever is made of that. Those of `fixed` stay as they were said.
     pub fn dearer_with(&self, by: &mut [f64], fixed: &[bool]) {
-        // Longer than any chain of real making, and what comes round again in a ring is less each time.
+        // Longer than any chain of real making, and what comes round again in a ring is less each time: nobody goes a way that takes as much of a thing as it makes ([`making::leave_out_rings`]).
         const STEPS: usize = 16;
         let first = by.to_vec();
         for _ in 0..STEPS {
