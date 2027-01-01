@@ -41,6 +41,8 @@ base::givens! { pub GIVENS:
     QUEUES = 0.03, "share a week", ReadBefore, "comparison/reading/banks.md: 6 to 7 in a hundred accounts were closed in 19 days of a run in 1854, 12 in a month in 1857 (O Grada and White 2003, pp. 219-227)";
     /// What people ask for coin they can have back on any day: the patience of savers.
     SAVERS_ASK = 0.03, "a year", Unchecked, "comparison/reading/banks.md: savings banks paid 3 to 4 before 1861, the Post Office 2.5 after, London bankers nothing on current accounts; three lies in the middle and nothing read is good enough to move it";
+    /// The share of a plant that whoever founds one, or digs a pond, counts on borrowing.
+    LENT = 0.5, "share", Unchecked, "design page 11: the owner puts up what a lender would lose by selling in a hurry";
     /// For less than this nobody writes a deed.
     LEAST_LOAN = 5.0, "pounds of 1750", Chosen, "a guess: two months of a labourer's pay";
     /// Of what a bank owns, the most that it lends to one and the same borrower. More than one country

@@ -6,7 +6,7 @@
 //! for the next boat, so boats go out as long as a day's catch pays for the day, and no
 //! further thought is given to next year. That is why a sea can be emptied.
 
-use crate::gather::wanted_a_day;
+use crate::gather::{bought_a_day, wanted_a_day};
 use crate::given::*;
 use crate::lay::*;
 use crate::plot::*;
@@ -17,6 +17,7 @@ use crate::week::{Rows, held};
 use base::*;
 use board::{Call, Look, Plan, ProjectState, ProjectWhat, Tray};
 use books::{BookAct, Why};
+use judging::Ahead;
 use serde::{Deserialize, Serialize};
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -253,7 +254,7 @@ pub fn plan(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u
         }
 
         if !thinks { continue; }
-        grow_one(look, town, tf, kind as u16, yard, recipe.runs_a_year, wants * harder.min(1.0), brings, harder, &ask, patience, out);
+        grow_one(look, lay, town, tf, kind as u16, harder, &ask, patience, out);
     }
 
     // Trades of the yards that farm hands are not.
@@ -278,8 +279,15 @@ fn goes_out(times: f64, differ: f64) -> f64 {
 }
 
 /// Would one more yard of this kind pay, with its building, for what is wanted in vain?
+///
+/// It stands for longer than a good stays dear, so he goes by what its fish or ice will fetch from then on, as whoever plants an orchard does ([`judging::Ahead`]), and by
+/// what is bought at that in a year: what is to lie ready for some weeks is made once and not every month. And he asks for no more of it than he can pay for, with what a
+/// lender gives for his part; next year he may add to it. In a country of 50,000 people with a quarter of a million pounds a pond of a hundred hectares was asked
+/// for once, and for three years all that the farms had to spare lay in its purse.
 #[allow(clippy::too_many_arguments)]
-fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &YardLay, runs_a_year: f64, wants: f64, brings: f64, harder: f64, ask: &dyn Fn(bool, f64) -> cost::RunAsk<'static>, patience: f64, out: &mut Tray) {
+fn grow_one(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, kind: u16, harder: f64, ask: &dyn Fn(bool, f64) -> cost::RunAsk<'static>, patience: f64, out: &mut Tray) {
+    let yard = &lay.yards[kind as usize];
+    let runs_a_year = look.facts.recipes[yard.recipe].runs_a_year;
     let build = &look.facts.builds[yard.build];
     let y = place(tf, kind);
     let (size, rising) = (y.size as f64, y.rising as f64);
@@ -291,6 +299,15 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
             && matches!(&p.what, ProjectWhat::Plant { build, .. } if *build == yard.build)
     });
     if rising > 0.0 || on_board { return; }
+    let Some(purse) = tf.purse else { return };
+    let habit = prices::habit(look, tf.key, patience);
+    let fetches = |k: u16| {
+        let (now, seen) = (tf.price(k), prices::seen(look, town, look.facts.ware(facts::Ware::Good(lay.goods[k as usize]))));
+        Ahead { now, usual: Ahead::of(&habit, &seen, None).map_or(now, |a| a.usual) }.from_then_on(look.givens, 0.0, patience)
+    };
+    let brings: f64 = yard.gives.iter().map(|(k, n)| fetches(*k) * *n as f64).sum();
+    let main = yard.gives[0];
+    let wants = bought_a_day(look, town, lay.goods[main.0 as usize], fetches(main.0)).0 / main.1.max(1e-6) as f64 * harder.min(1.0);
     let lacks = wants * rate::YEAR / runs_a_year.max(1e-6) - size;
     let new = lacks.min(build.sizes[1]);
     if new < build.sizes[0].max(0.02) || new < size * 0.15 { return; }
@@ -298,12 +315,15 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
     let whole = (c.whole + c.beside) * harder;
     if brings <= whole { return; }
     let Some(bill) = cost::build(look, town, yard.build, new) else { return };
+    let own = look.books.can_pay(purse).to_f64() * 0.1;
+    let could = own / (1.0 - look.given(&cost::given::LENT)).max(1e-3);
+    let new = new * (could / bill.coin.max(1e-9)).min(1.0);
+    if new < build.sizes[0].max(0.02) { return; }
+    let Some(bill) = cost::build(look, town, yard.build, new) else { return };
     let Some(run) = cost::run(look, &ask(true, new)) else { return };
     let a_year = ByYear::of((brings - (run.whole + run.beside) * harder) * new * runs_a_year);
     let hope = cost::Hope { a_year, grows: 0.0, years: 20.0, wait: bill.months / 12.0, scrap: 0.0, patience };
     if hope.worth() <= bill.coin { return; }
-    let Some(purse) = tf.purse else { return };
-    let own = (look.books.can_pay(purse).to_f64() * 0.1).min(bill.coin);
     place(tf, kind).rising = new as f32;
     out.call(Call::Build(Box::new(Plan {
         for_whom: Party::Farms(town),
@@ -313,7 +333,7 @@ fn grow_one(look: &Look, town: TownId, tf: &mut TownFarm, kind: u16, yard: &Yard
         plot: None,
         cost: Coin::from_f64(bill.coin),
         a_year: a_year.kept(),
-        own: Coin::from_f64(own),
+        own: Coin::from_f64(own.min(bill.coin)),
         why: Said::new("fields.builds.yard").with(Arg::Build(yard.build)).with(Arg::Town(town)),
     })));
 }
