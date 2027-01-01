@@ -197,8 +197,7 @@ fn banks(c: &Ctx) -> El<Act> {
     let shut = now("savings_shut");
     if shut >= 1.0 { out.push(pair(term(c.w("measure.savings_shut"), TextLook::Body, tip("measure.savings_shut").figure(at("savings_shut"))), El::Text { text: c.num(shut, Unit::Pounds), look: TextLook::Bad })); }
     out.push(pair(term(c.w("measure.lent_anew"), TextLook::Body, tip("measure.lent_anew").figure(at("lent_anew"))), El::Text { text: c.num(now("lent_anew"), Unit::PoundsAYear), look: TextLook::Number }));
-    out.push(fill(El::Table(Table { id: held::name(table, 0, by), heads, rows, row_high: 24.0 })));
-    column(6.0, out)
+    super::over_a_list(c, "money.banks", out, El::Table(Table { id: held::name(table, 0, by), heads, rows, row_high: 24.0 }))
 }
 
 fn firms(c: &Ctx) -> El<Act> {

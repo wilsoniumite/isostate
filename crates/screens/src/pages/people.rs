@@ -209,12 +209,12 @@ fn groups(c: &Ctx, f: &Folk) -> El<Act> {
             }
         })
         .collect();
-    column(6.0, vec![
+    let above = vec![
         on_the_land(c),
         term(c.w("folk.from"), TextLook::Faint, tip("folk.from")),
         bar(f.from.iter().enumerate().map(|(i, n)| (*n, inks::part(i), Some(tip(SOURCES[i].0).number(*n, Unit::PoundsAYear)))).collect(), 10.0),
-        fill(El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 })),
-    ])
+    ];
+    super::over_a_list(c, "people.groups", above, El::Table(Table { id: held::name(table, of, by), heads, rows, row_high: 25.0 }))
 }
 
 /// How many are out of the fields: by what people are called, and by what they do all day, which is not the same.
