@@ -84,7 +84,7 @@ fn built(here: &Here, link: &Link, by: Option<BuildId>, high: bool) -> Built {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half: f64, of: Thing) {
+pub(super) fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half: f64, of: Thing) {
     let land = &here.sight.land;
     let long = s.to - s.from;
     let middle = ((s.from + s.to) / 2.0) as f32;
@@ -121,7 +121,7 @@ fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, half
         // Its deck lies just where the way does.
         let along = toward(p, q);
         stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], of);
-        if course.medium == Medium::Canal {
+        if course.medium == Medium::Canal && link.closed.is_none_or(|c| c > here.sight.day) {
             // An aqueduct: the water goes over in a trough.
             let trough = PlantPart { what: PlantWhat::Pond, decade: 180, wide: l, deep: dm(half * 1.4, 0.1), tall: 6, wall: Ink::GreyStone, state: State::InUse };
             let at = at_level(b, middle, level);

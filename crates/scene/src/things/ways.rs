@@ -349,9 +349,9 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
                 for m in [s.from, s.to] { if come >= m { bridges::mouth(b, here, None, &course, m, half.min(25.0), of); } }
             }
         }
+        // The piers of a bridge stand in the valley before anything lies on them, and go on standing under what does.
+        if half > 0.0 { for s in course.spans.iter().filter(|s| matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && s.to - s.from > 40.0 && come > s.from - 150.0) { bridges::piers(b, here, &course, s, half, of); } }
         if !matches!(p.state, ProjectState::Rising) { continue; }
-        // The piers of a bridge stand in the valley before anything lies on them.
-        if half > 0.0 { for s in course.spans.iter().filter(|s| matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && s.to - s.from > 40.0 && come > s.from - 150.0 && come < s.to) { bridges::piers(b, here, &course, s, half, of); } }
 
         // Where they are at work, and which way the bed they came on lies.
         let under = course.spans.iter().find(|s| come > s.from && come < s.to);
@@ -384,11 +384,27 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
 }
 
 /// A railway or a canal that was given up: its bed in the grass, for as long as one can
-/// find it.
+/// find it, and its bridges, for nobody pays to have them pulled down. One over which a path goes by now is that
+/// path's, and is drawn with it.
 fn old_line(b: &mut Bench, here: &Here, id: LinkId, reach: &Bounds) {
-    let l = &here.sight.ways.links[id];
+    let sight = here.sight;
+    let l = &sight.ways.links[id];
     if !l.line.bounds().meets(reach) { return; }
-    let Some(course) = Course::plain(here.sight, id) else { return };
-    let laid = Laid { ink: if course.medium == Medium::Canal { GroundInk::Mud } else { GroundInk::Scree }, half: half_way(here.sight, id) * 0.8, medium: Medium::Road, rails: 0, line: false, parted: false, paved: Vec::new() };
-    lay(b, here, &course, &laid, reach, [0.0, course.long]);
+    let Some(course) = Course::plain(sight, id) else { return };
+    let half = half_way(sight, id) * 0.8;
+    let laid = Laid { ink: if course.medium == Medium::Canal { GroundInk::Mud } else { GroundInk::Scree }, half, medium: Medium::Road, rails: 0, line: false, parted: false, paved: Vec::new() };
+    let is_bridge = |what: PieceWhat| matches!(what, PieceWhat::Bridge | PieceWhat::Viaduct);
+    let is_anothers = |at: Spot| sight.ways.links_in(&Bounds::of(&[at]).grown(half), sight.day).into_iter().map(|o| &sight.ways.links[o]).any(|o| {
+        o.line.nearest_within(at, half + 4.0).is_some_and(|(_, m, _)| o.pieces.iter().any(|p| is_bridge(p.what) && p.from_m as f64 <= m && m <= p.to_m as f64))
+    });
+    let mut from = 0.0;
+    for s in course.spans.iter().filter(|s| is_bridge(s.what)) {
+        if is_anothers(course.at((s.from + s.to) / 2.0).0) {
+            if s.from - from > 1.0 { lay(b, here, &course, &laid, reach, [from, s.from]); }
+            from = s.to;
+        } else {
+            bridges::over(b, here, l, &course, s, half.min(25.0), Thing::Link(id));
+        }
+    }
+    if course.long - from > 1.0 { lay(b, here, &course, &laid, reach, [from, course.long]); }
 }
