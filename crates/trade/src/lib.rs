@@ -473,11 +473,12 @@ impl Trade {
         }
     }
 
-    /// Coin that partners put into a house is no gain of it.
+    /// Coin that partners put into a house is no gain of it, nor is what comes back to it out of a road for which it had signed: when it went there it was no loss.
     fn hear_partners(&mut self, done: &Done) {
-        for h in self.houses.iter_mut().filter(|h| h.asked.is_some()) {
-            let put_in: Coin = done.came_to(h.party()).iter().filter(|r| r.why == Why::Founded).map(|r| r.coin).sum();
-            h.paid_out -= put_in.to_f64() as f32;
+        for h in self.houses.iter_mut().filter(|h| h.gone.is_none()) {
+            let put_in = |r: &&board::Received| match r.why { Why::Founded => h.asked.is_some(), Why::WoundUp => matches!(r.from, Party::Project(_)), _ => false };
+            let coin: Coin = done.came_to(h.party()).iter().filter(put_in).map(|r| r.coin).sum();
+            h.paid_out -= coin.to_f64() as f32;
         }
     }
 
