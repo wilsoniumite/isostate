@@ -141,7 +141,7 @@ impl<Act: Clone> Show<'_, Act> {
             self.pen.label(text, TextLook::Faint, Look::faint(), rect(at.x, y - line_high / 2.0, left, line_high), Side::Right);
         }
         if !bare {
-            self.years_below(&f, g.small, line_high);
+            self.years_below(&f, g.small, line_high, at.x + at.w);
         }
         self.ticks_above(&g.ticks, &f, at.y);
 
@@ -233,7 +233,8 @@ impl<Act: Clone> Show<'_, Act> {
         marks.at.iter().map(|v| (*v, self.words.on_a_scale(*v as f64, unit, marks.step as f64, *v == top))).collect()
     }
 
-    fn years_below(&mut self, f: &Field, small: bool, high: f32) {
+    /// `edge` is where the room of the graph ends at the right, beyond the names.
+    fn years_below(&mut self, f: &Field, small: bool, high: f32, edge: f32) {
         let z = self.z;
         let y = f.at.y + f.at.h + z;
         if small {
@@ -256,7 +257,7 @@ impl<Act: Clone> Show<'_, Act> {
             let text = if months { self.words.date(day) } else { day.year().to_string() };
             let wide = self.pen.wide(&text, TextLook::Faint);
             self.pen.upright(x, f.at.y + f.at.h, 3.0 * z, self.pen.hair(), Look::edge());
-            let from = (x - wide / 2.0).max(f.at.x - 4.0 * z).min(f.at.x + f.at.w - wide / 2.0);
+            let from = (x - wide / 2.0).max(f.at.x - 4.0 * z).min(edge - wide);
             if from < free { continue; }
             free = from + wide + 6.0 * z;
             self.pen.label(&text, TextLook::Faint, Look::faint(), rect(from, y, wide + 1.0, high), Side::Left);

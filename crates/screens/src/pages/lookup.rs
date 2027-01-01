@@ -157,12 +157,12 @@ const FRONT: [(&str, Option<&str>); 7] = [
 
 fn front(c: &Ctx) -> El<Act> {
     let begun = c.record.first();
-    let col = 44.0;
-    let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
+    // As wide as four figures and a sign want it, and wider in the one row that says "93 of 148": then its short name gives way and no other.
+    let end = |text: String, look: TextLook| right(c.st.ruler.wide(&text, look).ceil().max(44.0), El::Text { text, look });
     let mut out = vec![row(6.0, vec![
         fill(term(c.w("figures.front"), TextLook::Heading, tip("figures.front"))),
-        right(faint(begun.map_or_else(String::new, |d| d.year().to_string()))),
-        right(faint(c.day().year().to_string())),
+        end(begun.map_or_else(String::new, |d| d.year().to_string()), TextLook::Faint),
+        end(c.day().year().to_string(), TextLook::Faint),
     ])];
     for (key, of) in FRONT {
         let Some(s) = Series::of(key) else { continue };
@@ -179,8 +179,8 @@ fn front(c: &Ctx) -> El<Act> {
         let (first, now) = (known(line.iter().find(|p| p.1.is_some())), known(line.iter().rev().find(|p| p.0 <= c.day() && p.1.is_some())));
         out.push(row(6.0, vec![
             fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: tip(s.about().word()).title(Arg::Name(name_of(c, s))).figure(Some(figure)), act: Some(Act::Put("figures.first".to_string(), s.write())) }),
-            right(small(shown(first.0, first.1))),
-            right(El::Text { text: shown(now.0, now.1), look: TextLook::Number }),
+            end(shown(first.0, first.1), TextLook::Small),
+            end(shown(now.0, now.1), TextLook::Number),
         ]));
     }
     out.push(El::Rule);
