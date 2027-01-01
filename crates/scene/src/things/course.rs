@@ -262,8 +262,8 @@ impl Course {
     /// Where it meets water. A road that comes to a river aslant is over it for longer than the river is wide. So every
     /// crossing goes on until both edges of the road lie on dry land, or its bank would run out into the
     /// stream; and a bridge stays as high as it is over the river until it is over all of it. But the ways look at
-    /// a line every so many metres, and a ferry of theirs may begin a good way up the beach: it is drawn from
-    /// where the water is.
+    /// a line every so many metres, and a ferry or a ford of theirs may begin some way up the beach: it is drawn
+    /// from where the water is.
     fn to_the_banks(&mut self, land: &land::Land, half: f64) {
         const STEP_M: f64 = 2.0;
         const MOST_M: f64 = 200.0;
@@ -274,7 +274,7 @@ impl Course {
         for i in 0..self.spans.len() {
             let Span { what, mut from, mut to, .. } = self.spans[i];
             if !matches!(what, PieceWhat::Bridge | PieceWhat::Ford | PieceWhat::Ferry) { continue; }
-            if what == PieceWhat::Ferry {
+            if what != PieceWhat::Bridge {
                 while to - from > STEP_M && !afloat(self, from) { from += STEP_M; }
                 while to - from > STEP_M && !afloat(self, to) { to -= STEP_M; }
             }

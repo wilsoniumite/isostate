@@ -228,8 +228,10 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
         (at.step(angle, m - m.clamp(0.0, course.long)), angle)
     };
     let wet = |m: f64| { let (x, y) = place(m).0.m(); b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) };
-    let ashore = |mut m: f64, by: f64| { for _ in 0..60 { if !wet(m + by) { break; } m += by; } m };
-    let (from, to) = (ashore(s.from, -1.5), ashore(s.to, 1.5));
+    // Where she only meets another way out on the water there is no shore, and she goes as far as they do.
+    let ashore = |end: f64, by: f64| (0..60).map(|k| end + by * k as f64).find(|m| !wet(m + by));
+    let shores = [ashore(s.from, -1.5), ashore(s.to, 1.5)];
+    let (from, to) = (shores[0].unwrap_or(s.from), shores[1].unwrap_or(s.to));
     let over = to - from;
     // A landing stage on either bank, smaller by a narrow water, with its top a step over that. She turns round before it and not on it.
     let stage = (over / 60.0).clamp(0.35, 1.0);
@@ -239,7 +241,8 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + keeps + (over - 2.0 * keeps) * k as f64 / steps as f64).0, level)).collect();
     if b.detail != Detail::Far {
         let middle = (reach - ASHORE_M) / 2.0;
-        for (m, back) in [(from + middle, maths::PI), (to - middle, 0.0)] {
+        for (m, back, shore) in [(from + middle, maths::PI, shores[0]), (to - middle, 0.0, shores[1])] {
+            if shore.is_none() { continue; }
             let (at, angle) = place(m);
             let long = if what == VehicleWhat::Ferry { 90 } else { 40 };
             // The water is as high as the hills are drawn, and the stage itself is not.
