@@ -5,7 +5,7 @@ use crate::colour::{self, Shades};
 use crate::lay::{self, LARGEST_DISC, Laid, THINNEST, across, nearness, top_of, wide};
 use crate::journeys::{Leg, legs};
 use crate::numbers::{fetch, shown};
-use crate::places::{NEAR_POINTS, says_number};
+use crate::places::{mark_at, says_number};
 use crate::streams::{Load, aside, gather};
 use crate::{Asked, ends, key};
 use base::*;
@@ -94,8 +94,8 @@ fn makers(asked: &Asked, good: GoodId) -> Vec<Maker> {
 pub(crate) fn says_maker(asked: &Asked, at: Spot) -> Option<Said> {
     let plain = asked.since().is_none() && !asked.chosen.against && asked.metres_a_point < WORKS_FROM_M;
     let here = asked.good().filter(|_| plain).and_then(|good| {
-        let near = |m: &Maker| m.at.far(at) / asked.metres_a_point;
-        makers(asked, good).into_iter().filter(|m| near(m) <= NEAR_POINTS).min_by(|a, b| near(a).total_cmp(&near(b)))
+        let of = mark_at(asked, &who_makes(asked).layers, at)?.of?;
+        makers(asked, good).into_iter().find(|m| m.of == of)
     });
     let (Some(Maker { of: Thing::Works(w), a_year, .. }), Some(m)) = (here, MeasureId::of("made")) else { return says_number(asked, at) };
     let unit = m.unit_at(At::Ware(asked.chosen.ware?), &asked.sight.facts);

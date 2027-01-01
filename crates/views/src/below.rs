@@ -6,7 +6,7 @@ use crate::ground::{SOFT_TRACTS_M, by_tract};
 use crate::lay::{self, LARGEST_DISC, Laid, THINNEST, WIDEST, across, nearness, thinned, top_of};
 use crate::numbers::{Numbers, shown};
 use crate::outlines::cross;
-use crate::places::{NEAR_POINTS, known};
+use crate::places::{known, mark_at};
 use crate::{Asked, ends, key};
 use base::*;
 use board::{Power, Thing, What, WorksState};
@@ -405,13 +405,10 @@ pub(crate) fn says_ore(asked: &Asked, at: Spot) -> Option<Said> {
     says_bed(asked, here.min_by(|a, b| a.1.bed.top_m.total_cmp(&b.1.bed.top_m).then(a.0.cmp(&b.0)))?.0, at)
 }
 
-/// Of the bed whose disc one points at, of several the smallest, which lies on the others. What lies elsewhere under the land
-/// nobody digs, and this view does not show it.
+/// Of the bed whose disc one points at. What lies elsewhere under the land nobody digs, and this view does not show it.
 pub(crate) fn says_left(asked: &Asked, at: Spot) -> Option<Said> {
-    let layers = what_is_left(asked).layers;
-    let discs = layers.iter().filter_map(|l| if let Layer::Discs { discs } = l { Some(discs) } else { None }).flatten();
-    let here = discs.filter(|d| d.at.far(at) <= (d.across as f64 / 2.0).max(NEAR_POINTS) * asked.metres_a_point);
-    let disc = here.min_by(|a, b| a.across.total_cmp(&b.across))?;
+    let laid = what_is_left(asked);
+    let disc = mark_at(asked, &laid.layers, at)?;
     if let Some(Thing::Bed(id)) = disc.of { says_bed(asked, id, disc.at) } else { None }
 }
 
