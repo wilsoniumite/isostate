@@ -242,6 +242,11 @@ pub(crate) struct Wish {
     pub why: Said,
 }
 
+impl Clearing {
+    /// Is it of these houses that some are to be pulled down? Each of them has so many rooms.
+    pub fn is_of(&self, h: &Houses, rooms_each: f64) -> bool { h.build == self.build && h.built == self.built && h.owner == self.then.who && rooms_each as f32 == self.rooms_each }
+}
+
 impl Wish {
     /// So many fewer of them.
     pub fn without(&mut self, houses: u32) {

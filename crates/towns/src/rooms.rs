@@ -97,7 +97,7 @@ impl Row<'_> {
     /// to fall down (`wear`).
     fn fit(&self) -> f64 { self.free * wear::fit(self.houses) }
     /// Is it of the houses that are to be pulled down for something better?
-    fn makes_way(&self, c: &Clearing) -> bool { self.houses.build == c.build && self.houses.built == c.built && self.houses.owner == c.then.who && self.rooms_each as f32 == c.rooms_each }
+    fn makes_way(&self, c: &Clearing) -> bool { c.is_of(self.houses, self.rooms_each) }
 }
 
 /// Houses that were to make way, as things stand today: under the name by which their owner goes now, and only as many as are still his. Some may have gone to an heir or
