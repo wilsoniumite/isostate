@@ -851,7 +851,7 @@ mod tests {
         let old = road(&mut w, line, vec![piece(PieceWhat::Ferry, 4.0, 4990.0), piece(PieceWhat::Level, 4990.0, 5000.0)]);
         let strip = Strip { line: vec![metres(10.0, 1.0), metres(4980.0, 1.0)], level: vec![0.0; 2], pieces: vec![piece(PieceWhat::Level, 0.0, 4970.0)] };
         let (mut on, mut marks) = (Vec::new(), Vec::new());
-        follow(&mut w, old, WayKindId(0), &strip, &Steps::of(&strip), FOLLOWS_M, 50.0, &mut on, &mut marks, Day(1));
+        follow(&mut w, old, WayKindId(0), &strip, &Steps::of(&strip, 25.0), FOLLOWS_M, 50.0, &mut on, &mut marks, Day(1));
         assert_eq!(on.iter().map(|o| (o.link, o.stays)).collect::<Vec<_>>(), [(old, true)]);
     }
 
