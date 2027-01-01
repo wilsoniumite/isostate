@@ -85,7 +85,7 @@ fn ways(world: &World, facts: &facts::Catalogue) -> BTreeMap<String, Vec<f64>> {
         for (name, x) in world.thinks(Party::Farms(t)) {
             let Some(rest) = name.strip_prefix("account.") else { continue };
             // The longest name of a way first: `reaped.own.wheat` is not `reaped` of an `own.wheat`.
-            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "bucket", "churned", "made_up"] {
+            for way in ["reaped.own", "herds.own", "churned.own", "sown.stacks", "sown.store", "reaped", "herds", "lent", "bin", "fed", "teams", "slops", "bucket", "drowned", "churned", "made_up"] {
                 if let Some(g) = rest.strip_prefix(way).and_then(|r| r.strip_prefix('.')).and_then(|n| by_name.get(n)) {
                     out.entry(way.to_string()).or_insert_with(|| vec![0.0; facts.goods.len()])[g.index()] += x;
                     break;
@@ -435,7 +435,7 @@ fn table(facts: &facts::Catalogue, food: &[f64], which: &[bool], title: &str, be
             way("reaped"), way("reaped.own"), way("herds") + way("herds.own"), farms_made,
             -(way("sown.stacks") + way("sown.store")), -way("fed"), -way("bin"), -way("teams"), -way("slops"),
             way("made_up") - way("churned") + way("churned.own"), works, benches, others + farms_used + explained,
-            rots[0], rots[1], rots[2], rest, eaten, offland, offbook,
+            rots[0] - way("drowned"), rots[1], rots[2], rest, eaten, offland, offbook,
         ];
         show(&m.name, &row);
         for (k, x) in row.iter().enumerate() { total[k] += x; half[k] += x; }
@@ -458,7 +458,7 @@ fn off(ways: &Went, sums: &Sums, before: &Lies, after: &Lies, kcal: &dyn Fn(&[f6
     let whole = |l: &Lies| l.values().map(|r| kcal(r)).sum::<f64>();
     let outside = |l: &Lies| ["ricks", "lofts", "barn.own", "gate"].iter().map(|p| l.get(*p).map_or(0.0, |r| kcal(r))).sum::<f64>();
     let (land, stores) = (outside(after) - outside(before), whole(after) - outside(after) - whole(before) + outside(before));
-    let came = way("reaped") + way("reaped.own") + way("herds") + way("herds.own") + way("made_up") + way("churned.own") + way("lent") - way("sown.stacks") - way("bin") - grown;
+    let came = way("reaped") + way("reaped.own") + way("herds") + way("herds.own") + way("made_up") + way("churned.own") + way("lent") - way("sown.stacks") - way("bin") - way("drowned") - grown;
     [land - came, stores - books]
 }
 
