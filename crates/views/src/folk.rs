@@ -217,14 +217,14 @@ pub(crate) fn hears(asked: &Asked) -> Laid {
 }
 
 /// What a merchant of the chosen town has heard that a thing costs in each of the others. Laid beside what it does cost there, it
-/// says how old his news is.
+/// says how old his news is. Both are what was paid over a month: at the last market alone somebody may have given the price of a cartload for a handful.
 pub(crate) fn price_told(asked: &Asked, _: Day) -> Numbers {
     let board = &asked.sight.board;
     let mut at = Vec::new();
     if let (Some(here), Some(ware)) = (asked.chosen.town, asked.chosen.ware) {
         for (t, _) in board.towns_alive() {
             let line = board.ware_heard(here, board::LivesOn::Business, t, ware);
-            if let Some(p) = line.price { at.push((At::Town(t), p.to_f64() as f32)); }
+            if let Some(p) = line.went_for() { at.push((At::Town(t), p.to_f64() as f32)); }
         }
         at.sort_by_key(|a| a.0);
     }
