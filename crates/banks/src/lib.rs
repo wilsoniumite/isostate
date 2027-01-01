@@ -148,9 +148,9 @@ impl Bank {
                     self.may_fail(look, me, tray);
                     if self.door == Door::Shut { return; }
                     self.write_notes(look, me, tray);
-                    self.keep_promises(look, me, waiting, tray);
-                    self.call_home(look, me, tray);
-                    self.send_agents(look, me, large, tray);
+                    let goes = self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, &goes, tray);
+                    self.send_agents(look, me, large, &goes, tray);
                 }
                 if month {
                     self.call_in(look, me, tray);
@@ -170,8 +170,8 @@ impl Bank {
             }
             Door::Shut => {
                 if counts {
-                    self.keep_promises(look, me, waiting, tray);
-                    self.call_home(look, me, tray);
+                    let goes = self.keep_promises(look, me, waiting, tray);
+                    self.call_home(look, me, &goes, tray);
                 }
                 if month {
                     self.call_in(look, me, tray);

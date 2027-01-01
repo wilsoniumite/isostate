@@ -28,6 +28,7 @@
 use crate::found::nearness;
 use crate::given;
 use crate::memory::{Bank, Counted, Note, ShutIn, at, on, told};
+use crate::papers::Goes;
 use crate::worth::line;
 use base::*;
 use board::{Door, Look, Tray};
@@ -397,7 +398,7 @@ impl Bank {
             if metal > 3.0 * week {
                 self.put_with(look, me, purse, there, to, Coin::from_f64(metal - 2.0 * week), tray);
             } else if metal < week {
-                self.fetch(look, me, Coin::from_f64(2.0 * week - metal), tray);
+                self.fetch(look, me, Coin::from_f64(2.0 * week - metal), &Goes::default(), tray);
             }
             return;
         }
@@ -469,9 +470,9 @@ impl Bank {
 
     /// Sends for coin that lies at other banks, at the one that has most of it first. Before that whoever is out with some to lend
     /// comes home with it.
-    fn fetch(&self, look: &Look, me: BankId, mut lacks: Coin, tray: &mut Tray) {
+    fn fetch(&self, look: &Look, me: BankId, mut lacks: Coin, goes: &Goes, tray: &mut Tray) {
         for (purse, _) in self.purses_away(look, me) {
-            let coin = lacks.min(look.books.coin(purse));
+            let coin = lacks.min(look.books.coin(purse) - goes.there.get(&purse).copied().unwrap_or_default());
             if let (true, Some(till)) = (coin.is_some(), self.purse) {
                 tray.book(Party::Bank(me), 0, BookAct::Pay { from: purse, to: till, most: coin, why: Why::Moved });
                 lacks -= coin;
@@ -511,19 +512,24 @@ impl Bank {
 
     /// When savers or builders stand waiting and the till is empty, or people bring notes and there is no coin,
     /// what other banks owe is asked for at once. A house that is shut asks for all of it.
-    pub fn call_home(&self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub fn call_home(&self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         let c = &self.counted;
         // The paper of other houses that has come in goes home to them, for coin.
         if let Some(purse) = self.purse {
             let paper: Coin = look.books.get_purse(purse).map_or(Coin::NONE, |p| p.paper.iter().map(|n| n.1).sum());
             if paper.is_some() { tray.book(Party::Bank(me), 0, BookAct::Cash { purse, of: None, most: paper }); }
         }
-        if self.door == Door::Shut { return self.fetch(look, me, c.to_banks, tray); }
-        let week = Coin::from_f64(c.on_demand().to_f64() * maths::sqrt(self.unrest));
-        let metal = self.purse.map_or(Coin::NONE, |p| look.books.metal(p));
-        let lacks = (c.claims + c.soon - self.purse.map_or(Coin::NONE, |p| look.books.can_pay(p))).max(c.claims + week - metal);
-        if lacks.is_some() { self.fetch(look, me, lacks, tray); }
+        if self.door == Door::Shut { return self.fetch(look, me, c.to_banks, goes, tray); }
+        // Silver for a week of savers; and where some has to go to another town, for which no note will do, as much as stays at home before any of it is sent
+        // (`keep_promises`).
+        let silver = if goes.to_send.is_some() { Coin::from_f64(self.restless()) + goes.to_send } else { Coin::from_f64(c.on_demand().to_f64() * maths::sqrt(self.unrest)) };
+        let has = self.purse.map_or(Coin::NONE, |p| look.books.can_pay(p)) - goes.out;
+        let lacks = (c.claims + c.soon - has).max(c.claims + silver - self.metal_left(look, goes));
+        if lacks.is_some() { self.fetch(look, me, lacks, goes, tray); }
     }
+
+    /// Silver in the till when today's builders are paid, those of the town in notes as long as there are any.
+    pub fn metal_left(&self, look: &Look, goes: &Goes) -> Coin { self.purse.map_or(Coin::NONE, |p| (look.books.metal(p) - goes.sent).min(look.books.can_pay(p) - goes.out)) }
 
     /// Pounds of loans agreed in this town.
     fn lent_there(&self, look: &Look) -> ByMonth<f64> {

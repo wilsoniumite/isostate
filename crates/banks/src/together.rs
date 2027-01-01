@@ -14,6 +14,7 @@
 //! comes to the counter today: if there is too little for them it is sent for ([`Bank::call_home`]).
 
 use crate::memory::{Bank, at};
+use crate::papers::Goes;
 use base::*;
 use board::{Look, ProjectState, Tray};
 use books::{BookAct, Terms, Why};
@@ -85,26 +86,26 @@ impl Bank {
     }
 
     /// Once a week: who is sent where with how much, and who comes home.
-    pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], tray: &mut Tray) {
+    pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], goes: &Goes, tray: &mut Tray) {
         let (Some(till), who) = (self.purse, Party::Bank(me)) else { return };
         let away = self.purses_away(look, me);
         // However far it is, as long as a road leads there and the ride is paid for. A longer one is a dearer loan, so whoever is near
         // is asked first.
         // Nobody rides before he has heard of it.
         let heard = |l: &Large| look.board.has_heard(self.town, board::LivesOn::Business, l.town, l.since);
-        let goes = |l: &Large| l.town != self.town && heard(l) && self.asks_there(look, l.town, l.kind).is_some();
+        let rides = |l: &Large| l.town != self.town && heard(l) && self.asks_there(look, l.town, l.kind).is_some();
         let sound = cost::fear_for(look, me) <= 0.0;
         // Coin that is not wanted there any more, and what was paid back there.
         for (purse, town) in &away {
-            let wanted: f64 = if sound { large.iter().filter(|l| l.town == *town && goes(l)).map(|l| l.wants).sum() } else { 0.0 };
+            let wanted: f64 = if sound { large.iter().filter(|l| l.town == *town && rides(l)).map(|l| l.wants).sum() } else { 0.0 };
             let over = look.books.coin(*purse) - Coin::from_f64(wanted);
             if over.is_some() { tray.book(who, 0, BookAct::Pay { from: *purse, to: till, most: over, why: Why::Moved }); }
         }
         if !sound { return; }
         // The coin that a usual month at home does not ask for, and half of that at once at the most.
         let c = self.counted;
-        let mut idle = (look.books.metal(till) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
-        let mut plans: Vec<&Large> = large.iter().filter(|l| goes(l)).collect();
+        let mut idle = (self.metal_left(look, goes) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
+        let mut plans: Vec<&Large> = large.iter().filter(|l| rides(l)).collect();
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
         let one_name = cost::to_one_name(look, self.counted.own());
         for l in plans {

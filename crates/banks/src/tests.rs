@@ -330,6 +330,30 @@ fn a_plan_in_another_town_waits_for_those_at_the_counter() {
 }
 
 #[test]
+fn silver_for_a_plan_in_another_town_is_fetched_although_notes_could_be_written() {
+    let mut small = Small::default();
+    let p = hall(&mut small, Party::Firm(FirmId(0)), ProjectState::Rising);
+    let (bank, other, site) = (Party::Bank(BankId(0)), Party::Bank(BankId(1)), Party::Project(p));
+    let [till, with_him, builders, theirs] = [(bank, 0), (bank, 1), (site, 1), (other, 2)].map(|(who, town)| small.books.open_purse(who, TownId(town)));
+    for (purse, pounds) in [(till, 550), (with_him, 20)] { small.books.act(BookAct::Coin { purse, coin: Coin(pounds * ONE) }, Day(0)); }
+    small.books.act(BookAct::Paper { bank: BankId(0), till, most: Coin(1000 * ONE), passes: vec![TownId(0)] }, Day(0));
+    let keeps = Deal { key: Key(8), from: other, from_purse: theirs, to: bank, to_purse: till, terms: Terms::Savings { owed: Coin(500 * ONE) }, since: Day(0), until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    small.books.act(BookAct::Agree(keeps), Day(0));
+    let id = lent(&mut small, [site, bank], [builders, with_him], Pledge::Project(p));
+    let mut banks = houses(&[0, 2]);
+    let b = &mut banks.banks[BankId(0)];
+    (b.door, b.purse) = (board::Door::Open, Some(till));
+    b.loans.insert(id, Note { key: Key(7), read: true, project: Some(p), most: Coin(300 * ONE), ..Note::default() });
+    for (day, builds) in [(10, 70), (17, 200)] {
+        let mut tray = Tray::new();
+        let goes = b.keep_promises(&small.look(day), BankId(0), &Waiting::default(), &mut tray);
+        b.call_home(&small.look(day), BankId(0), &goes, &mut tray);
+        for (_, _, act) in tray.book { small.books.act(act, Day(day)); }
+        assert_eq!(small.books.coin(builders), Coin(builds * ONE));
+    }
+}
+
+#[test]
 fn an_attorney_takes_nothing_for_what_goes_back() {
     let mut small = Small::default();
     let [council, lender, attorney] = [Party::Council(TownId(0)), Party::Group(GroupId(0)), Party::Bank(BankId(0))];
