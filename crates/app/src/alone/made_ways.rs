@@ -733,6 +733,11 @@ fn standing(world: &World, setup: &Setup) {
         );
     }
     if !any { println!("    none"); }
+    // A line is worth something only with an engine on it.
+    for y in world.yards().iter().filter(|y| !matches!(setup.facts.way_kinds[y.way].medium, Medium::Road)) {
+        let by = y.by.map_or(String::new(), |t| format!(", and with the vehicles of {}", world.board().towns[t].name));
+        println!("    {}  carriers of {} on {}: {:.0} t km a day{by}, {:.0} in 100 of the vehicles for it, {:.0} t km a day found no room", written(world.today()), world.board().towns[y.town].name, setup.facts.way_kinds[y.way].name, y.km, 100.0 * y.sound, y.lost);
+    }
 }
 
 /// Lines that were walked, by kind and year and what came of them; and how each company for ways stands.
