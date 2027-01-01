@@ -144,18 +144,19 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
     let mut soon = vec![[0.0f32; 2]; lay.crops.len()];
     // And of that what goes into the ground this week or is waiting for it.
     let mut now = vec![0.0f32; lay.crops.len()];
-    let opens = look.given(&SOW_DAYS) as i32 * 2 / 3;
+    let sow_days = look.given(&SOW_DAYS) as i32;
     let mut most: Vec<Option<(f32, usize)>> = vec![None; lay.crops.len()];
     for i in list.iter().map(|i| *i as usize) {
         for s in rows.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && matches!(s.stage, Stage::Bare | Stage::Sowing)) {
             let c = s.crop as usize;
             let (to_sow, to_reap) = ((s.sow as i32 - today).rem_euclid(DAYS), (s.reap as i32 - today).rem_euclid(DAYS));
             let sowing = s.stage == Stage::Sowing;
-            if !sowing && (to_sow > to_reap || to_sow > ahead) { continue; }
+            let opens = sowing || s.opens_in(today, sow_days) == 0;
+            if !opens && (to_sow > to_reap || to_sow > ahead) { continue; }
             let ha = if sowing { s.todo } else { s.ha };
             let own = rows.farms[i].own;
             soon[c] = [soon[c][0] + ha * (1.0 - own) * lay.crops[c].seed.1, soon[c][1] + ha * own * lay.crops[c].seed.1];
-            if sowing || to_sow <= opens { now[c] += ha * lay.crops[c].seed.1; }
+            if opens { now[c] += ha * lay.crops[c].seed.1; }
             if most[c].is_none_or(|m| ha > m.0) { most[c] = Some((ha, i)); }
         }
     }
@@ -222,7 +223,7 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
 /// sows something else there of which he has. Without oats he sows barley, and without wheat in autumn
 /// more of both in spring. Only what no other crop of his can take lies bare.
 pub(crate) fn sow_others(f: &mut Fields, look: &Look) {
-    let opens = look.given(&SOW_DAYS) as i32 * 2 / 3;
+    let sow_days = look.given(&SOW_DAYS) as i32;
     let today = look.day.of_year();
     let Fields { farms, slots, towns, town_of, lay, .. } = f;
     for i in (look.day.of_week() as usize..farms.len()).step_by(7) {
@@ -233,7 +234,7 @@ pub(crate) fn sow_others(f: &mut Fields, look: &Look) {
             great + (own - great) * farm.own
         };
         // How long until the ground is opened for it. None if it stands already, or was sown.
-        let waits = |c: u16| slots[i][..FIELDS_KEPT].iter().find(|s| s.crop == c && s.stage == Stage::Bare).map(|s| (s.sow as i32 - opens - today).rem_euclid(DAYS));
+        let waits = |c: u16| slots[i][..FIELDS_KEPT].iter().find(|s| s.crop == c && s.stage == Stage::Bare).map(|s| s.opens_in(today, sow_days));
         let mut plan = farm.plan;
         let mut free = 0.0;
         for p in plan.iter_mut().filter(|p| p.0 != NONE && p.1 > 0.0) {

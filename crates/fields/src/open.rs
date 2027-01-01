@@ -923,8 +923,7 @@ fn plant(f: &mut Fields, look: &Look, i: usize, v: choose::Verdict) {
             s.theirs = f.farms[i].own;
         } else if yearly && f.lay.crops[crop as usize].hours[PLOUGHING] > 0.0 {
             // The ground for spring corn has been open since the autumn, as far as it is by this day.
-            let waits = (sow as i32 - sow_days * 2 / 3 - today).rem_euclid(DAYS);
-            let open = ha * if waits >= DAYS - sow_days / 2 { 1.0 } else { (1.0 - waits as f32 / opens_ahead).clamp(0.0, 1.0) };
+            let open = ha * (1.0 - s.opens_in(today, sow_days) as f32 / opens_ahead).clamp(0.0, 1.0);
             s.opened = [open * (1.0 - f.farms[i].own), open * f.farms[i].own];
         }
         f.slots[i][n] = s;

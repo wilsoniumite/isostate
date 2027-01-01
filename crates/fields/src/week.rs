@@ -308,8 +308,7 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
             let reap_now = if to_reap < AHEAD { ((AHEAD - to_reap) as f32 / reap_days).min(1.0) } else { 0.0 };
             let (hours, rest) = match s.stage {
                 Stage::Bare => {
-                    let since = (today - sow + sow_days * 2 / 3).rem_euclid(DAYS);
-                    let begins = if since < sow_days / 2 { 0 } else { DAYS - since };
+                    let begins = s.opens_in(today, sow_days);
                     let part = ((AHEAD - begins) as f32 / sow_days as f32).clamp(0.0, 1.0);
                     let opens = if begins < opens_ahead { (ahead / begins.max(1) as f32).min(1.0) } else { 0.0 };
                     (s.ha * (hand(SOWING) * part + hand(PLOUGHING) * open * opens.max(part)), sows + minds + reaps * heavy + thresh)

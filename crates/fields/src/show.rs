@@ -145,7 +145,7 @@ fn machines_do(lay: &Lay, tf: &TownFarm, level: f32) -> f32 {
 fn harvest(f: &Fields, lay: &Lay, day: Day, i: usize) -> f64 {
     let (mut sum, mut ha) = (0.0, 0.0);
     let works = f.farms[i].works(tilled(&f.ground[i]));
-    for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.days > 20) {
+    for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.stage != Stage::Sowing && s.days > 20) {
         let sky = if s.stage == Stage::Growing { grow::served(lay, day, i, works[1], s).map_or(1.0, |x| x.sky) } else { s.sky as f64 };
         sum += s.ha as f64 * sky;
         ha += s.ha as f64;
