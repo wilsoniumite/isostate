@@ -901,7 +901,7 @@ impl Project {
         self.in_hand.makes_do(look, &mut hours);
         let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut left: Vec<(GoodId, f64)> = Vec::new();
-        let mut takes: Vec<(GoodId, f64)> = Vec::new();
+        let (mut lays, mut wears): (Vec<(GoodId, f64)>, Vec<(GoodId, f64)>) = (Vec::new(), Vec::new());
         // Where the stage at hand is not far enough yet, what follows it there has to wait.
         let mut waits = vec![false; self.stages.places()];
         for (i, stage) in self.stages.iter().enumerate() {
@@ -919,9 +919,9 @@ impl Project {
             if share > 1e-6 {
                 for (g, n) in &stage.goods {
                     if let Some(l) = left.iter_mut().find(|l| l.0 == *g) { l.1 -= n * share; }
-                    put(&mut takes, *g, n * share);
+                    put(&mut lays, *g, n * share);
                 }
-                stage.wear.iter().for_each(|(g, n)| put(&mut takes, *g, n * share * (1.0 - stage.lacks)));
+                stage.wear.iter().for_each(|(g, n)| put(&mut wears, *g, n * share * (1.0 - stage.lacks)));
                 spend_hours(&mut hours, &needs, share, shift);
                 needs.iter().for_each(|(t, h)| put(&mut worked, *t, h * share));
                 self.doing.push((i as u32, share));
@@ -933,16 +933,15 @@ impl Project {
         self.rested = hours;
         if self.doing.is_empty() { return; }
         self.in_hand.use_up(look, tray, Party::Project(self.id), yard, &worked);
-        let takes: Vec<(GoodId, Amount)> = takes
-            .into_iter()
-            .map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g))))
-            .filter(|t| t.1.is_some())
-            .collect();
-        if takes.is_empty() {
+        let there = |all: Vec<(GoodId, f64)>| all.into_iter().map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g)))).filter(|t| t.1.is_some()).collect::<Vec<(GoodId, Amount)>>();
+        let (lays, wears) = (there(lays), there(wears));
+        if lays.is_empty() {
             self.did(look, tray, 1.0);
         } else {
-            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
+            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes: lays, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
         }
+        // What the machines burnt and the horses ate is in no wall, nor is the iron that came off a shovel.
+        if !wears.is_empty() { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: wears, gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     }
 
     /// The books have said which share of the week's goods really went in.
