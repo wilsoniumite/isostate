@@ -249,11 +249,14 @@ struct Lines {
     near_border: bool,
     ponds: Vec<(f64, TakenRing)>,
     /// Earthworks that go down into the land: over them the ground is taken away.
-    works: Vec<TakenRing>,
+    works: Vec<Dug>,
     works_near: Option<Near>,
     borders: Vec<([f64; 2], [f64; 2])>,
     borders_near: Option<Near>,
 }
+
+/// A face of somebody's making under which the land is taken away: its outline, and how high it lies.
+struct Dug { ring: TakenRing, up: Lean }
 
 /// Lays the ground and the water of a patch, and tells where fences stand.
 pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
@@ -336,13 +339,15 @@ impl Lines {
                 }))
             };
             if !low(middle, ups.iter().sum::<f64>() / 3.0) && !c.iter().zip(&ups).any(|(p, up)| low(*p, up + 0.35)) && !looks_out() { continue; }
+            let Some(up) = Flat::of([c[0], c[1], c[2]]).map(|f| f.lean([ups[0], ups[1], ups[2]])) else { continue };
             if twice < 0.0 { c.swap(1, 2); }
-            works.push(TakenRing { around: super::around(&c), corners: c, ink: GroundInk::Dirt });
+            let ink = mesh.inks.get(t[0] as usize).copied().unwrap_or_default();
+            works.push(Dug { ring: TakenRing { around: super::around(&c), corners: c, ink }, up });
         }
         let step = (side / 48.0).max(16.0);
         let works_near = (!works.is_empty()).then(|| {
             let mut n = Near::over(here, step);
-            for (i, w) in works.iter().enumerate() { n.put(w.around, i as u32); }
+            for (i, w) in works.iter().enumerate() { n.put(w.ring.around, i as u32); }
             n
         });
 
@@ -432,7 +437,9 @@ impl Cutting<'_, '_> {
 
         // What people have dug, heaped up and built on
         if let Some(near) = &lines.works_near {
-            for w in near.meeting(self.around(&ground)) { ground = part_by(ground, &lines.works[w as usize], Side::Taken).1; }
+            let dug: Vec<&Dug> = near.meeting(self.around(&ground)).into_iter().map(|w| &lines.works[w as usize]).collect();
+            for w in &dug { ground = part_by(ground, &w.ring, Side::Taken).1; }
+            self.steps(&ground, &dug, out);
         }
         for ring in self.scope.taken.meeting(self.around(&ground)) {
             if ground.is_empty() { return; }
@@ -602,6 +609,39 @@ impl Cutting<'_, '_> {
             face([(b, self.up.at(b) - FOOT_M), (a, self.up.at(a) - FOOT_M), (a, top(a)), (b, top(b))], out_of);
             face([(a, top(a)), (back(a), top(a)), (back(b), top(b)), (b, top(b))], [0.0, 1.0, 0.0]);
             face([(back(a), self.up.at(a) - 0.5), (back(b), self.up.at(b) - 0.5), (back(b), top(b)), (back(a), top(a))], into);
+        }
+    }
+
+    /// Where the land ends at a floor that somebody has dug into it, or at a road that lies a little over it or under it, there
+    /// is a step: a side from the one to the other, or one looks through between them at the sky.
+    fn steps(&self, pieces: &[Poly], dug: &[&Dug], out: &mut Laid) {
+        /// Less than this nobody sees.
+        const STEP_M: f64 = 0.02;
+        if dug.is_empty() { return; }
+        for (a, b, made) in pieces.iter().flat_map(|p| p.edges()) {
+            if made != Side::Taken { continue; }
+            let Some(inward) = Lean::left_of(a, b) else { continue };
+            // A hand's breadth across the edge: what lies there, the highest of it. Nothing does where the cut only ran on.
+            let over = [(a[0] + b[0]) / 2.0 - inward.east * 0.05, (a[1] + b[1]) / 2.0 - inward.north * 0.05];
+            let Some(there) = dug.iter().filter(|w| w.ring.holds(over)).max_by(|x, y| x.up.at(over).total_cmp(&y.up.at(over))) else { continue };
+            // How much higher the land stands at either end. Where that changes its sign the two sides look different ways.
+            let high = |p: [f64; 2]| self.up.at(p) - there.up.at(p);
+            let (ha, hb) = (high(a), high(b));
+            if ha.abs().max(hb.abs()) < STEP_M { continue; }
+            let ink = match there.ring.ink { GroundInk::River | GroundInk::Lake => GroundInk::Masonry, ink => ink };
+            let cloth = out.cloth(Cloth::Plain(ink));
+            let t = ha / (ha - hb);
+            let turns = [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)];
+            let parts = if ha * hb < 0.0 { vec![(a, turns), (turns, b)] } else { vec![(a, b)] };
+            for (p, q) in parts {
+                let from = |s: [f64; 2]| self.up.at(s).min(there.up.at(s));
+                let to = |s: [f64; 2]| self.up.at(s).max(there.up.at(s));
+                let falls = high(p) + high(q) > 0.0;
+                let (p, q) = if falls { (p, q) } else { (q, p) };
+                let looks = outward(p, q);
+                let c = [(q, from(q)), (p, from(p)), (p, to(p)), (q, to(q))].map(|(s, up)| out.corner(Sheet::Ground, [s[0] as f32, up as f32, -s[1] as f32], looks, cloth, [0; 2], self.tract));
+                out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
+            }
         }
     }
 
@@ -918,7 +958,7 @@ impl Cutting<'_, '_> {
     /// cuts miss each other by a hair one sees earth and not the sky.
     fn below(&self, pieces: &[Poly], lines: &Lines, out: &mut Laid) {
         // Where somebody dug, it would lie in the hole.
-        let dug = lines.works_near.as_ref().is_some_and(|n| n.meeting(self.around(pieces)).iter().any(|w| near::meet(lines.works[*w as usize].around, self.around(pieces))));
+        let dug = lines.works_near.as_ref().is_some_and(|n| n.meeting(self.around(pieces)).iter().any(|w| near::meet(lines.works[*w as usize].ring.around, self.around(pieces))));
         if dug { return; }
         let cloth = out.cloth(Cloth::Plain(GroundInk::Dirt));
         let up = self.up.plus(-0.7 * (1u32 << self.scope.size) as f64);
