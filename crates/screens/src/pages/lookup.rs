@@ -243,8 +243,10 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     for (n, s) in lines.iter().enumerate() {
         // A long line ends with the mean of twelve months, and not with its last one.
         let of_year = by_years && all.lines[n].about().months != record::Sum::Last;
+        // And that of the last one that is over.
+        let month = |day: Day| c.month(if day.is_month_end() || !(of_year || all.over_a_year) { day } else { Day::of_month_count(day.month_count()) - 1 });
         let (value, when, change) = match last(s) {
-            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(c.month(if day.is_month_end() { day } else { Day::of_month_count(day.month_count()) - 1 })))) } else { c.month(day) }, change),
+            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(month(day)))) } else { month(day) }, change),
             None => ("–".to_string(), String::new(), None),
         };
         let change = change.filter(|_| all.how != Turned::Change).map(|by| c.say(&Said::new("figures.on_a_year").with(Arg::Name(c.st.words.change(f64::from(by), Unit::Share)))));
