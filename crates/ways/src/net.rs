@@ -496,6 +496,22 @@ mod tests {
         assert!((40.0..=80.0).contains(&one), "{one}");
     }
 
+    /// A short cut from one leg of a hairpin to the other is not the road that goes round by it.
+    #[test]
+    fn a_hairpin_is_laid_past_a_short_cut() {
+        let mut w = Ways::new();
+        let lay = |w: &mut Ways, line: &[(i32, i32)], on: Vec<LinkId>| {
+            let line: Vec<Spot> = line.iter().map(|(x, y)| Spot { x: x * 100, y: y * 100 }).collect();
+            let ends = [line[0], line[line.len() - 1]].map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+            let plan = crate::LinePlan { kind: WayKindId(0), level_m: vec![0.0; line.len()], length_m: Line(line.clone()).length_m(), line: Line(line), pieces: Vec::new(), climb_m: [0.0; 2], work: Default::default(), on, in_place: false, via: Vec::new(), guess: 0.0 };
+            w.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }, Day(1)).unwrap();
+        };
+        lay(&mut w, &[(200, 0), (200, 20)], Vec::new());
+        lay(&mut w, &[(0, 0), (400, 0), (400, 20), (0, 20)], vec![LinkId(0)]);
+        let long: f64 = w.links.rows().iter().filter(|l| l.closed.is_none()).map(|l| l.length_m).sum();
+        assert!(long > 820.0, "{long}");
+    }
+
     /// A market that opens where one has ended stands at the end of the same road.
     #[test]
     fn a_second_market_has_the_roads_of_the_first() {

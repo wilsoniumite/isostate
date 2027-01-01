@@ -670,8 +670,8 @@ fn all_along(old: &Link, strip: &Strip, close_m: f64) -> Option<[(f64, f64); 2]>
     let new = Line(strip.line.clone());
     let place = |m: f64| Some((new.nearest_within(old.line.at(m)?.0, close_m)?.1, m));
     let (a, _, b) = (place(0.0)?, place(whole / 2.0)?, place(whole)?);
-    // And not across it.
-    ((b.0 - a.0).abs() >= whole * 0.8).then_some(if a.0 <= b.0 { [a, b] } else { [b, a] })
+    // And not across it, nor round by a hairpin whose two legs it joins.
+    (whole * 0.8..=whole * 1.25).contains(&(b.0 - a.0).abs()).then_some(if a.0 <= b.0 { [a, b] } else { [b, a] })
 }
 
 fn strip_nearest(strip: &Strip, at: Spot) -> Option<f64> {
