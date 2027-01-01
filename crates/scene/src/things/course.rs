@@ -150,7 +150,7 @@ impl Course {
         self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
         // One that ends at its roundabout beside a motorway is as high as the others, and has no bridge.
         if o.half > 0.0 {
-            self.spans.push(Span { what: PieceWhat::Bridge, from, to, by_a_way: true });
+            self.spans.push(Span { what: PieceWhat::Bridge, from, to, by_a_way: !o.small });
             self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
         }
     }

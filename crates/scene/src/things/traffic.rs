@@ -303,14 +303,16 @@ fn lane(course: &Course, kind: &WayKind, half: f64, tracks: usize, one_track: bo
 pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
     let land = &b.sight.land;
     let level = course.level(m);
+    // Nearer to the land than this a way lies on it, but for where it has a bed of its own all the same, before a roundabout and a gate.
+    let lies = (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() && !course.formed.iter().any(|f| f[0] < m && m < f[1]);
     let up = match course.medium {
         // Water is as high as it is drawn, and a boat floats on it.
         Medium::Canal => level,
         Medium::Sea => level.max(0.0),
         // The ways know the height of the banks; the water stands a little below it.
         Medium::River => (level - 0.45).max(0.0),
-        Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
-        _ => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.12 } else { level + 0.1 },
+        Medium::Rail => if lies { land.height(at) + 0.25 } else { level + 0.2 },
+        _ => if lies { land.height(at) + 0.12 } else { level + 0.1 },
     };
     at_level(b, at, up)
 }

@@ -10,7 +10,8 @@
 //! | A road and a motorway that goes on | the road goes over it on a bridge. On either side is a small roundabout on the road, and from there slip roads go down to the motorway |
 //! | A third road that comes to the same place | it ends at a roundabout of its own beside the motorway, with slip roads like the others |
 //! | A road or a railway that only crosses it, and nobody can turn | one of them goes over the other on a bridge |
-//! | A road that goes over rails on a low bank, through a gate | it comes up to them |
+//! | A road that goes over rails on a bank, through a gate | it comes up to them, or down from a bank of its own |
+//! | A track that carts have worn across a deep cutting | it goes over on a small bridge |
 //!
 //! Whatever finds no room between houses, yards and water is left out, and a crossing among houses stays level.
 //! No road is moved for any of it: its line stays where the ways have it, and only its height changes
@@ -47,9 +48,9 @@ pub(super) const SLIP_M: f64 = 5.5;
 pub(super) const GOES_ON_M: f64 = 9.0;
 
 /// A road goes over something at so many metres along: held by a bridge so far to either side, as high as that
-/// for a while longer, and then down again.
+/// for a while longer, and then down again. `small`: a few beams over a cutting, and not a bridge over a motorway.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Over { pub at: f64, pub half: f64, pub flat: f64, pub level: f32 }
+pub(super) struct Over { pub at: f64, pub half: f64, pub flat: f64, pub level: f32, pub small: bool }
 
 /// `leaves` says in which directions roads leave it, and half of how wide each is.
 /// `lies`: it lies on the ground as that is, and is not cut into it or banked up.
@@ -61,7 +62,7 @@ struct Round { middle: Spot, radius: f64, wide: f64, level: f32, lies: bool, key
 #[derive(Clone, Copy)]
 struct On { round: usize, at: f64, shut: [f64; 2], rim: [f64; 2] }
 
-/// A road crosses rails through a gate, and comes up to them for that: where, how far to either side they and their
+/// A road crosses rails through a gate, and comes up or down to them for that: where, how far to either side they and their
 /// stones reach, how high they lie, and between where and where of the road they are and not the road.
 struct Gate { at: Spot, half: f64, level: f32, shut: [f64; 2] }
 
@@ -134,8 +135,8 @@ impl Junctions {
         j
     }
 
-    /// Where a road goes over the rails of a line on the level. They often lie a little over the land, and their bank
-    /// would stand across the road.
+    /// Where a road goes over the rails of a line on the level. They often lie a little over the land, and their bank would stand
+    /// across the road, or that of the road across them.
     fn through_gates(&mut self, here: &Here, rails: LinkId) {
         let sight = here.sight;
         let Some(own) = Course::plain(sight, rails) else { return };
@@ -144,10 +145,21 @@ impl Junctions {
             let Some(course) = Course::plain(sight, c.other) else { continue };
             let level = own.level(c.on);
             let apart = (level - course.level(c.along)) as f64;
-            // Within a hand's breadth nobody sees a step, and what lies further above has a bridge.
-            if apart < 0.3 || apart > ::ways::GATE_M.value || course.span(c.along).is_some() { continue; }
+            // Within a hand's breadth nobody sees a step. Where they lie further apart than a gate is laid out for one of the two has a bridge, but
+            // for a track that carts have worn across the rails since.
+            if apart.abs() < 0.3 || course.span(c.along).is_some() { continue; }
             let half = half_way(sight, rails);
-            let wide = half / maths::sin(c.angle).abs().max(0.2);
+            let aslant = maths::sin(c.angle).abs().max(0.2);
+            let deep = (sight.land.height(c.at) - level) as f64;
+            if apart < 0.0 && deep > 0.3 {
+                // The rails lie in a cutting. Into a shallow one the gate goes down; over a deep one a track goes on a few beams.
+                if deep > ::ways::GATE_M.value {
+                    let over = (half + deep * super::given::LEANS.value) / aslant;
+                    self.over.entry(c.other).or_default().push(Over { at: c.along, half: over, flat: over, level: course.level(c.along), small: true });
+                }
+                continue;
+            }
+            let wide = half / aslant;
             self.gates.entry(c.other).or_default().push(Gate { at: c.at, half, level, shut: [c.along - wide, c.along + wide] });
         }
     }
@@ -331,7 +343,7 @@ impl Junctions {
             if !around.is_free(here.sight, at, at, &|s| if matches!(s.of, Runs::Street(_)) { all_of(s) + 10.0 } else { 0.0 }) { return false; }
             m += 22.0;
         }
-        self.over.entry(a.id).or_default().push(Over { at: a.m(at_out), half, flat, level });
+        self.over.entry(a.id).or_default().push(Over { at: a.m(at_out), half, flat, level, small: false });
         true
     }
 
@@ -468,6 +480,7 @@ impl Junctions {
             for o in self.over(*id) { out.extend([o.at.to_bits(), o.half.to_bits(), o.flat.to_bits(), o.level.to_bits() as u64]); }
             for (middle, radius, level, lies) in self.rings(*id) { out.extend([spot(middle, level), radius.to_bits() | lies as u64]); }
             if let Some(e) = self.ends.get(id) { out.extend(e.map(f64::to_bits)); }
+            for (at, _, level) in self.gates(*id) { out.push(spot(at, level)); }
         }
         for s in self.slips.iter().filter(|s| s.line.iter().any(|x| near.holds(x.0))) { for x in &s.line { out.push(spot(x.0, x.1)); } }
         for r in self.rounds.iter().filter(|r| near.holds(r.middle)) {

@@ -353,8 +353,9 @@ fn past_others(c: &Case, course: &Course, strip: &Strip, runs: &mut Vec<Run>) ->
             if course.track_at(here).is_some() { continue; }
             let theirs = l.strip();
             let apart = (strip.at(&along, here).1 - theirs.at(&theirs.alongs(), there).1).abs() as f64;
-            // Over a line of rails a lane goes on the level, with a gate. But no carter gets up a bank, and where the rails lie on one it has to have an arch for him.
-            if by_a_gate && apart <= GATE_M.value { continue; }
+            // Over a line of rails a lane goes on the level, with a gate. But no carter gets up a bank, and where the rails are laid on one they have to have an arch for him.
+            // Carts that wear a track across a line that lies there already have nobody who builds them one: they climb to the rails as they can.
+            if by_a_gate && (apart <= GATE_M.value || c.bill.bridge.is_none()) { continue; }
             let held = runs.iter().any(|r| r.from <= here && here <= r.to && matches!(r.what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel));
             if held || l.pieces.iter().any(|p| bridged(p, there)) { continue; }
             let high = apart.max(PASSES_M.value);
