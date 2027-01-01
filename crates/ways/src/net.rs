@@ -441,6 +441,7 @@ fn key_of_second(first: Key, at: Spot) -> Key { first.and(at.x as i64 as u64).an
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::{WayAct, WayDone};
 
     /// Whoever cuts a line, and cuts it again on either side of that, leaves pieces that all lead back to the first.
     #[test]
@@ -455,5 +456,20 @@ mod tests {
         let (between, _) = w.cut(first, 700.0, None, Day(2));
         let (last, _) = w.cut(second, 700.0, None, Day(3));
         assert_eq!([first, second, between, last].map(|l| w.cut_from(l)), [None, Some(first), Some(first), Some(second)]);
+    }
+
+    /// A market that opens where one has ended stands at the end of the same road.
+    #[test]
+    fn a_second_market_has_the_roads_of_the_first() {
+        let mut w = Ways::new();
+        let spots = [0, 300_000].map(|x| Spot { x, y: 0 });
+        let ask = |w: &mut Ways, town: u32, day: i32| match w.act(WayAct::Node { at: spots[0], what: NodeWhat::Town(TownId(town)) }, Day(day)) { Ok(WayDone::Node(n)) => n, other => panic!("{other:?}") };
+        let first = ask(&mut w, 0, 0);
+        let far = w.add_node(spots[1], NodeWhat::Junction, Day(0));
+        let strip = Strip { line: spots.to_vec(), level: vec![0.0; 2], pieces: Vec::new() };
+        let link = w.new_link(WayKindId(0), [first, far], strip, [0.0; 2], Party::State, 1, Day(0));
+        let road = w.add_link(link);
+        let again = ask(&mut w, 1, 5000);
+        assert_eq!((again, w.nodes[again].what, &w.nodes[again].links[..]), (first, NodeWhat::Town(TownId(1)), &[road][..]));
     }
 }

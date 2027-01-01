@@ -313,8 +313,9 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
         let n = &w.nodes[n];
         let gives = n.what == what || match n.what {
             NodeWhat::Junction | NodeWhat::Ford => true,
-            // A village that is given a market.
-            NodeWhat::Village(_) => matches!(what, NodeWhat::Town(_)),
+            // A village that is given a market, or given one again after the last has ended: that was another town, and all roads lead to where it stood. No two that live
+            // are so near to one another.
+            NodeWhat::Village(_) | NodeWhat::Town(_) => matches!(what, NodeWhat::Town(_)),
             NodeWhat::Landing => matches!(what, NodeWhat::Quay(_)),
             _ => false,
         };
