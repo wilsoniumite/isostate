@@ -180,10 +180,10 @@ impl Works {
     pub(crate) fn hand_on(&mut self, look: &Look, tray: &mut Tray) {
         for id in self.firms.ids().collect::<Vec<_>>() {
             let f = &self.firms[id];
-            if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) { continue; }
+            if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) || self.has_a_list_out(id) { continue; }
             // Shops with masters in them are handed on at home (`people/shop.rs`).
             let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small && !self.works[*w].has_masters());
-            let Some(purse) = f.purse.filter(|_| small && f.sells.is_none() && f.worth > f.owes) else { continue };
+            let Some(purse) = f.purse.filter(|_| small && f.worth > f.owes) else { continue };
             let who = Party::Firm(id);
             let owners = look.books.owners(who);
             let whole: u32 = owners.iter().map(|o| o.3).sum();

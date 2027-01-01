@@ -1,7 +1,7 @@
 //! How a works ends, passes to somebody else, or comes under another town.
 
 use crate::Works;
-use crate::begin::{own_deal, weight};
+use crate::begin::{Stage, own_deal, weight};
 use crate::given::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::{Lean, Line};
@@ -83,6 +83,12 @@ impl Works {
         // Nobody takes over a firm that is no more.
         if to == who || to == Party::Firm(id) || self.firms[id].gone.is_some() { return; }
         if self.some_of_them_fail(id, look, tray) { return; }
+        // Every list that it has out is taken in before new owners are looked for. Nobody builds on for a firm that is not theirs any more, and whoever was about to leave it has lost his part with the others.
+        while let Some(at) = self.begun.iter().position(|b| b.firm == id && b.stage != Stage::Digs) {
+            let b = self.begun.remove(at);
+            self.abandon(b, look, tray);
+        }
+        self.firms[id].sells = None;
         let of = Party::Firm(id);
         // Owners come last, and there was nothing left for them.
         for (deal, owner, ..) in look.books.owners(of) {
@@ -215,7 +221,7 @@ impl Works {
             let id = FirmId(n as u32);
             let f = &self.firms[id];
             if f.gone.is_some() || f.works.is_empty() || !look.turn(f.key, 91, "asks its town for more") { continue; }
-            let Some(purse) = f.purse.filter(|_| !self.begun.iter().any(|b| b.firm == id) && !self.adrift.iter().any(|a| a.firm == id)) else { continue };
+            let Some(purse) = f.purse.filter(|_| !self.begun.iter().any(|b| b.firm == id) && !self.has_a_list_out(id)) else { continue };
             let (needs, earns) = f.works.iter().filter_map(|w| self.could_begin_again(*w, look)).fold((0.0, 0.0), |s, x| (s.0 + x.1, s.1 + x.2));
             if needs <= 0.0 || earns <= 0.0 { continue; }
             let lacks = needs - f.free(look);

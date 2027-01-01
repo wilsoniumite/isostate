@@ -212,14 +212,19 @@ impl Works {
         });
     }
 
-    /// Lays out the list, once there is a purse to pay into. What comes in is known by the
-    /// firm it comes to, so a firm has one list out at a time.
+    /// Has a firm a list out? What comes in is known by the firm it comes to and by nothing else, so it has one at a time, and whoever means to lay out another waits until that is settled: for a plan, for an owner who wants to be
+    /// out of it ([`Works::hand_on`]), or for coin to go on with (`ending.rs`). As long as each of them asked only for some of the others, a family that paid for a shop of its own had paid an owner for his part in the old ones.
+    pub(crate) fn has_a_list_out(&self, firm: FirmId) -> bool {
+        self.firms[firm].sells.is_some() || self.adrift.iter().any(|a| a.firm == firm) || self.begun.iter().any(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_)))
+    }
+
+    /// Lays out the list, once there is a purse to pay into and no other list of the firm is out.
     fn gather(&mut self, at: usize, look: &Look, tray: &mut Tray) {
         let b = &self.begun[at];
         let firm = b.firm;
         let Some(purse) = self.firms[firm].purse else { return };
         if self.works[b.works].purse.is_none() || b.mines.iter().any(|m| self.works[m.0].purse.is_none()) { return; }
-        if self.begun.iter().any(|o| o.firm == firm && matches!(o.stage, Stage::Gathering(_))) { return; }
+        if self.has_a_list_out(firm) { return; }
         let others = b.means.others();
         let parts = self.parts_for(firm, others.to_f64(), b.means.whose.map(|_| b.prospect.size), look);
         let until = look.day + look.given(&LIST_OPEN) as i32;
