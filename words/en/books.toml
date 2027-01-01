@@ -2,6 +2,7 @@
 # the program has a fault, and the region stops on that day.
 
 "books.fault.purse_below_nought" = "A purse holds less than nothing"
+"books.fault.more_coin_than_can_be_counted" = "There is more coin than can be counted: a price has run away"
 "books.fault.coin_in_closed_purse" = "Coin was left in a purse that is closed"
 "books.fault.coin_out_of_nowhere" = "All purses together do not hold the coin there is"
 "books.fault.goods_in_closed_store" = "Goods were left in a store that is closed"
