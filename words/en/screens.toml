@@ -1103,6 +1103,7 @@
 "way.sound" = "Condition"
 "tip.way.sound" = "Full is new. What nobody mends grows over or falls in."
 "way.toward" = "Toward"
+"way.away" = "Away from"
 "tip.way.toward" = "What passes in this direction in a year, and people in a day."
 "way.passes" = "{0}, {1} people a day"
 "way.boats" = "A boat can load"
