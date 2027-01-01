@@ -384,7 +384,7 @@ pub fn stands(id: WorksId, w: &mut Workplace, n: usize, share: f64, look: &Look,
                 what: What::WorksChanged,
                 of: vec![Thing::Works(id), Thing::Town(w.town), Thing::Good(good), Thing::Trade(trade)],
                 at: Some(w.at),
-                said: Said::new("works.machine").with(Arg::Works(id)).with(Arg::Good(good)).with(Arg::Trade(trade)).with(Arg::Number(hands, Unit::Count)),
+                said: Said::new("works.machine").with(Arg::Works(id)).with(Arg::Good(good)).with(Arg::Trade(trade)).with(Arg::Number(hands.round(), Unit::Count)),
                 because: Some(
                     Said::new("works.why.machine_cheaper")
                         .with(Arg::Good(good))
