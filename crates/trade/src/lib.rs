@@ -664,7 +664,8 @@ impl House {
             self.look_round(look, common, out);
         }
         // Last of all, for whoever gives up puts up no shelf after that. Somebody who has asked the whole town for partners in vain gives up too.
-        if self.venture.is_some() && look.day - self.since > look.given(&given::STAKE_DAYS) as i32 + 14 {
+        // But not he who has found some since he last went through his books.
+        if self.venture.is_some() && look.day - self.since > look.given(&given::STAKE_DAYS) as i32 + 14 && look.books.owners(self.party()).is_empty() {
             out.events.push(Event::Ends { house: self.id, why: Said::new("merchant.house.ended.no_partners") });
         } else if turns[1].is(self.key) {
             let _step = base::watch!("act/trade/houses/mind/stock taking");

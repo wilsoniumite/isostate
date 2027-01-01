@@ -120,6 +120,8 @@ impl House {
         // A new house has nothing to show but what its founder thinks.
         if self.venture.is_some() && !look.books.owners(me).is_empty() { self.venture = None; }
         if let Some(v) = self.venture {
+            // The town is asked once. Whoever signed a second list, in the last days before he gives up, would have paid into a shop that was gone.
+            if self.asked.is_some_and(|until| look.day > until) { return; }
             let asks = Partners { me, key: self.key, town: self.home(), purse: home, since: self.since, wants: v.coin as f64, gains: (v.coin * v.earns) as f64 };
             return seek_owners(look, common, &asks, &mut self.asked, out);
         }

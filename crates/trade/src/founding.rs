@@ -304,8 +304,9 @@ impl Trade {
                 let same = |i: usize| self.houses[i].families.iter().any(|f| families.contains(f));
                 near(*a).cmp(&near(*b)).then(same(*a).cmp(&same(*b))).then(self.houses[*a].worth.total_cmp(&self.houses[*b].worth)).then(b.cmp(a))
             });
-        // The last merchant of a town that lives on stays, poor as it is.
+        // The last merchant of a town that lives on stays, poor as it is, and asks for partners as any other does.
         if heir.is_none() && into.is_none() {
+            self.houses[at].venture = None;
             return;
         }
         let me = self.houses[at].party();
