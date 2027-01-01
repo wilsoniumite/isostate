@@ -306,8 +306,9 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
     }
     if state == TreeState::InFlower {
         if green.blossom.is_empty() {
-            // Its flowers were never drawn: they lie on the crown.
-            let petals = |c: Rgba| [c[0] * 0.35 + 0.52, c[1] * 0.35 + 0.36, c[2] * 0.35 + 0.38, 1.0];
+            // Its flowers were never drawn: they lie on the crown, as light as each leaf was. Mixed with
+            // its green they came out as grey as stones.
+            let petals = |c: Rgba| { let l = 0.6 * (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722); [0.62 + l, 0.44 + l, 0.50 + l, 1.0].map(|x: f32| x.min(1.0)) };
             if key == Key(0) { out = Mesh::default(); taking.plain(&green.evergreen, &mut out); taking.add(&green.leaves, &mut out, petals, |_| true); }
         } else {
             taking.plain(&green.blossom, &mut out);
