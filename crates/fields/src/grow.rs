@@ -526,7 +526,8 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     if yearly {
                         s.stands = 0.0;
                     } else {
-                        s.care = 0.0;
+                        // A rich year that somebody has given by hand is over with its harvest.
+                        (s.care, s.bears) = (0.0, s.bears.min(1.0));
                         s.stands = s.ha;
                     }
                 }
