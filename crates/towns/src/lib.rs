@@ -162,7 +162,10 @@ pub struct Towns {
     /// Pounds of those who would build with them if only they could have doors, straw or glass for it: they ask again on every market day.
     would_build: BTreeMap<Party, f32>,
     /// Works that stand cold, and what is asked for them.
+    #[serde(skip)]
     old_works: BTreeMap<WorksId, Coin>,
+    /// Walls that somebody has bought and that still stand on the board as for sale: he pays today, and whoever has them hears of it tomorrow.
+    walls_bought: Vec<(WorksId, Day)>,
     /// Where the player has ended a town.
     shut: Vec<Spot>,
     /// The day the old country was laid out, and evenings since then on which its houses have not yet all
@@ -200,9 +203,12 @@ impl Towns {
         tray.ground(who, tag, GroundAct::LayStreet { town, line, plan, half_m, deep_m });
     }
 
-    fn enter_deed(&mut self, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
+    fn enter_deed(&mut self, day: Day, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
         tray.join(d.tray);
-        for w in d.walls { self.old_works.remove(&w); }
+        for w in d.walls {
+            self.old_works.remove(&w);
+            self.walls_bought.push((w, day));
+        }
         self.called.extend(d.called);
         for (who, line, new) in d.lay { self.lay(tray, who, line, new); }
         if let (Some(id), Some(c)) = (id, d.clearing) {
@@ -274,7 +280,7 @@ impl Towns {
                 (s.gone.is_none() && year.is(s.key)).then(|| (id, streets::turn(me, look, today, id)))
             })
             .collect();
-        for (id, d) in deeds { self.enter_deed(Some(id), d, tray); }
+        for (id, d) in deeds { self.enter_deed(look.day, Some(id), d, tray); }
     }
 
     fn villages_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
@@ -506,18 +512,13 @@ impl Part for Towns {
                         gone_over.extend(self.villages.iter().filter(|(_, v)| v.tract == *tract && v.stands()).map(|v| (v.0, *to)));
                     }
                 }
-                Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
                 Call::GivenUp { project, what: what @ ProjectWhat::Homes { .. }, town, .. } => self.remembers(look, *project, what, *town, false),
                 Call::Cabins { by, town, build, material, count } => if let Some(town) = self.standing(*town) { put.push(farmsteads::Cabins { by: *by, town, build: *build, material: *material, count: *count }); },
                 Call::FarmsLivedIn { town, rooms } => if self.towns.get(*town).is_some_and(|t| t.stands()) { lived.push((*town, *rooms)); },
                 Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
-                Call::WorksClosed { works, firm, town, .. } => {
-                    // One that is for sale says so after this. What the player closes is not, though it may have stood cold and been offered for years.
-                    self.old_works.remove(works);
-                    self.out_of_the_cottages(look, *firm, *works, *town, tray);
-                }
+                Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { what: ProjectWhat::Farmhouse { build, tract, count, storeys }, town, .. } => if let Some(town) = self.standing(*town) { self.farmhouse_stands(look, town, *build, *tract, *count, *storeys, tray); },
                 Call::Built { project, for_whom, what, town, .. } => {

@@ -1405,6 +1405,9 @@ pub struct WorksNow {
     pub earns: ByYear<f32>,
     /// How often it had no coin for what it meant to do.
     pub broke: judging::Short,
+    /// What is asked for it, walls, ground and all, if it stands empty and is for sale. None for whatever nobody can buy: a works that runs, a row of small shops, a pit without ore, and
+    /// what the player has closed.
+    pub asks: Option<Coin>,
     /// What those of whom it is could do there with their own hands. Nothing for a works that is no small shop.
     pub own: OwnShop,
 }

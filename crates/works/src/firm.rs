@@ -6,7 +6,7 @@ use crate::given::*;
 use crate::market_day::{owed, unpaid};
 use crate::memory::{Firm, Sells, Workplace};
 use base::*;
-use board::{LivesOn, Look, Tray, WorksState};
+use board::{LivesOn, Look, Tray};
 use books::{After, BookAct, Terms, Why};
 use cost::Hope;
 use judging::On;
@@ -130,26 +130,29 @@ impl Works {
         }
     }
 
-    /// What it has put into its works was at risk for another quarter. Of one that was let go cold it gives up all that
-    /// still stood, as a banker does with a debt that is not paid (`banks::ledger`); if somebody lights it again it is back.
+    /// What it has put into those of its works that do not stand empty was at risk for another quarter. What it loses with one is written down on the day on which that goes cold ([`Works::gives_up`]).
     fn goes_through(&mut self, id: FirmId, look: &Look) {
-        let f = &self.firms[id];
-        let (mut risked, mut lost, mut given_up) = (0.0, 0.0, Vec::new());
-        for w in &f.works {
-            let had = f.given_up.iter().find(|g| g.0 == *w).map_or(0.0, |g| g.1);
-            let works = &self.works[*w];
-            if matches!(works.state, WorksState::Cold | WorksState::Derelict) {
-                let gone = if had > 0.0 { had } else { works.standing() };
-                lost += gone - had;
-                given_up.push((*w, gone));
-            } else {
-                risked += works.standing() / 4.0;
-                lost -= had;
-            }
-        }
-        let f = &mut self.firms[id];
-        f.given_up = given_up;
-        f.lived.risks(look.givens, look.day, On::Share, risked, lost);
+        let risked = self.firms[id].works.iter().map(|w| &self.works[*w]).filter(|w| !w.stands_empty()).map(|w| w.standing() / 4.0).sum();
+        self.firms[id].lived.risks(look.givens, look.day, On::Share, risked, 0.0);
+    }
+
+    /// One of its works goes cold, and it gives up all that still stood there, as a banker does with a debt that is not paid (`banks::ledger`).
+    pub(crate) fn gives_up(&mut self, works: WorksId, look: &Look) {
+        let w = &self.works[works];
+        let (f, stood) = (&mut self.firms[w.firm], w.standing());
+        if stood <= 0.0 || f.given_up.iter().any(|g| g.0 == works) { return; }
+        f.given_up.push((works, stood));
+        f.lived.risks(look.givens, look.day, On::Share, 0.0, stood);
+        f.touched = look.day;
+    }
+
+    /// It burns there again under the same firm, and what that had given up is back.
+    pub(crate) fn is_back(&mut self, works: WorksId, look: &Look) {
+        let f = &mut self.firms[self.works[works].firm];
+        let Some(n) = f.given_up.iter().position(|g| g.0 == works) else { return };
+        let gone = f.given_up.remove(n).1;
+        f.lived.risks(look.givens, look.day, On::Share, 0.0, -gone);
+        f.touched = look.day;
     }
 
     /// Somebody has paid for one of its works. Of one that it had given up for lost so much has come back after all.

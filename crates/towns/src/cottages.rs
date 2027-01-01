@@ -31,7 +31,7 @@ impl Towns {
     pub(crate) fn cottages_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
         for n in std::mem::take(&mut self.needs) {
             let Some(d) = self.cottages(look, today, &n) else { continue };
-            self.enter_deed(None, d, tray);
+            self.enter_deed(look.day, None, d, tray);
         }
     }
 

@@ -13,7 +13,7 @@ use crate::bill::Stage;
 use crate::project::{Project, tag};
 use crate::{Building, begin, given, prices};
 use base::*;
-use board::{Call, Look, Night, Plan, ProjectWhat, Tray};
+use board::{Call, Look, Night, Plan, ProjectWhat, Tray, WorksState};
 use books::{BookAct, Why};
 use land::{Down, GroundAct, HeapPlace, Use};
 use serde::{Deserialize, Serialize};
@@ -134,10 +134,13 @@ impl Building {
         if !p.ground.is_had { p.give_back(look, tray); }
         // Where hardly a stone was laid, the ground is ground again.
         let stands = p.has_walls();
+        // A step of a works that was sooner ready than the plant for which the ground was staked stands there already, or is still being built there, and the yard is the works' whatever becomes of the rest.
+        let another = self.live.iter().any(|q| q.id != p.id && q.over.is_none() && q.plan.for_whom == p.plan.for_whom && matches!(q.plan.what, ProjectWhat::Plant { onto: Some(_), .. }));
+        let its_yard = |site: SiteId| matches!(p.plan.for_whom, Party::Works(w) if look.board.works.get(w).is_some_and(|l| l.site == Some(site) && match l.state { WorksState::Gone => false, WorksState::Rising => another, _ => true }));
         for s in &p.stakes {
             let Some(site) = s.site else { continue };
             if s.grows.is_some() { continue; }
-            let act = if stands && !s.for_now {
+            let act = if stands && !s.for_now || its_yard(site) {
                 GroundAct::Hand { site, to: p.plan.for_whom }
             } else {
                 GroundAct::Leave { site, to: (Use::Idle, p.plan.for_whom) }
@@ -155,7 +158,7 @@ impl Building {
         // Houses have no outline of their own: they stand along their street. And what was to be put up in the yard of a works that stands
         // is nobody's to take on: that yard is the works', and once it was handed to the next founder of such a works with everybody in it.
         let row = matches!(p.plan.what, ProjectWhat::Homes { street: Some(_), .. });
-        let site = p.stakes.iter().filter(|s| !s.for_now && s.grows.is_none()).find_map(|s| s.site);
+        let site = p.stakes.iter().filter(|s| !s.for_now && s.grows.is_none()).find_map(|s| s.site).filter(|s| !its_yard(*s));
         if stands && (row || site.is_some()) {
             self.ruins.push(Ruin {
                 project: p.id,

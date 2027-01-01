@@ -8,9 +8,8 @@ use crate::memory::{Lean, Line};
 use crate::sums::{day_hours, if_kept};
 use crate::{road, water, week};
 use base::*;
-use board::{Happening, Look, Thing, Tray, What, WorksState};
+use board::{Happening, Look, Thing, Tray, What};
 use books::{BookAct, Why};
-use land::{GroundAct, Use};
 use market::Ask;
 use serde::{Deserialize, Serialize};
 
@@ -25,54 +24,6 @@ pub(crate) struct Adrift {
 }
 
 impl Works {
-    /// The end of a works: whoever builds for it is called off, the ground is given back, what
-    /// is in its store and its purse and what it owes goes to its firm, and a firm without any
-    /// works is wound up.
-    pub(crate) fn fold(&mut self, id: WorksId, to: Option<Party>, look: &Look, tray: &mut Tray) {
-        let who = Party::Works(id);
-        if self.works[id].state == WorksState::Gone { return; }
-        self.call_off(id, &Said::new("works.why.gone"), look, tray);
-        let w = &mut self.works[id];
-        crate::market_day::let_all_go(id, w, tray);
-        crate::premises::gives_back(id, w, look, tray);
-        crate::mend::sell_worn(id, w, look, tray);
-        for line in std::mem::take(&mut w.lines) {
-            crate::mend::take_down(id, w, &line, false, look, tray);
-        }
-        w.mends.clear();
-        w.for_sale = None;
-        // One that has grown over its first yard has a second beside it, and a mill its pond, and it knows by heart only the first. Every other was once left to its firm and then to the council, fence and all: in a country
-        // of 1836 nine hundred yards stood in and about the towns with nothing in them, 640 hectares, and nobody could build there.
-        let first = w.site.take();
-        let mut others: Vec<SiteId> = look.land.sites.iter().filter(|(id, s)| s.gone.is_none() && s.holder == who && Some(*id) != first).map(|(id, _)| id).collect();
-        // Where somebody else is at work in halls of his, the ground goes with them to whoever has them now.
-        if !others.is_empty() { for w in self.works.rows().iter().filter(|w| w.stands_or_rises()) { others.retain(|s| w.site != Some(*s)); } }
-        for site in first.into_iter().chain(others) { tray.ground(who, 0, GroundAct::Leave { site, to: (Use::Idle, to.unwrap_or(Party::Nobody)) }); }
-        let w = &mut self.works[id];
-        let was = w.state;
-        w.change(WorksState::Gone, look.day);
-        (w.purse, w.store) = (None, None);
-        let (firm, town, at, small, good) = (w.firm, w.town, w.at, w.small, w.good);
-        // Scrap and coin take their last way in some days, when everything that was asked
-        // for until now has been done and the builders have brought back what they have left.
-        self.leaving.push(id);
-        if let Some(list) = self.by_town.get_mut(town.index()) { list.retain(|x| *x != id); }
-        let f = &mut self.firms[firm];
-        f.works.retain(|x| *x != id);
-        f.touched = look.day;
-        if was == WorksState::Derelict && !small {
-            tray.tell(Happening {
-                day: look.day,
-                what: What::WorksClosed,
-                of: vec![Thing::Works(id), Thing::Town(town), Thing::Good(good)],
-                at: Some(at),
-                said: Said::new("works.cleared").with(Arg::Works(id)),
-                because: None,
-                weight: 0.3,
-            });
-        }
-    }
-
     /// Firms that have nothing left to run. What a works leaves that is no more goes to its firm, and whatever comes to it later (`world::over`).
     pub(crate) fn see_off(&mut self, look: &Look, tray: &mut Tray) {
         self.leaving.retain(|id| !look.books.purses_of(Party::Works(*id)).is_empty());
@@ -170,7 +121,7 @@ impl Works {
     fn some_of_them_fail(&mut self, id: FirmId, look: &Look, tray: &mut Tray) -> bool {
         let f = &self.firms[id];
         let rows: Vec<WorksId> = f.works.iter().copied().filter(|w| self.works[*w].has_masters()).collect();
-        let shops = |w: &crate::memory::Workplace| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>();
+        let shops = |w: &crate::memory::Workplace| w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>();
         let all: u32 = rows.iter().map(|w| shops(&self.works[*w])).sum();
         if rows.len() != f.works.len() || all < 2 { return false; }
         for id in rows {
@@ -188,7 +139,7 @@ impl Works {
     /// for whoever has them now (`to`) to sell.
     fn ask_for_owners(&mut self, id: FirmId, to: Party, look: &Look, tray: &mut Tray) {
         let f = &self.firms[id];
-        let runs = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.stands() && !w.is_cold() && !w.shut).flat_map(|w| w.lines.iter().filter(|l| l.cold.is_none()).map(move |l| (w, l)));
+        let runs = || f.works.iter().map(|w| &self.works[*w]).filter(|w| w.stands() && !w.is_cold() && !w.is_shut()).flat_map(|w| w.lines.iter().filter(|l| l.is_lit()).map(move |l| (w, l)));
         // What it lays out in its first weeks, as a founder reckons it, and what it would leave in a year.
         let needs: f64 = runs().map(|(w, l)| (l.sum.gross - l.sum.own) * l.most(look.facts) * look.given(&FIRST_SALES) * w.purse_weeks.max(look.given(&FIRST_STOCK))).sum();
         let earns: f64 = runs().map(|(w, l)| (crate::sums::brings(l, w, look) - l.sum.gross) * l.most(look.facts) * look.given(&FIRST_SALES) * rate::WEEKS_IN_YEAR).sum();
@@ -246,10 +197,10 @@ impl Works {
     /// The first weeks of a works that stands still though a run of it would pay, for want of the coin for the first cart of stuff and the first Saturday's wages: its best plant, what it takes to begin, and what it would leave in a year.
     fn could_begin_again(&self, id: WorksId, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
-        if !w.stands() || w.homes || w.shut || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
+        if !w.stands() || w.has_homes() || w.is_shut() || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
         let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
         // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
-        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(l.cold.is_some() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if l.cold.is_some() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
+        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(!l.is_lit() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }

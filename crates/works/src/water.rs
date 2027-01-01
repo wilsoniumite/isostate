@@ -16,7 +16,7 @@ use crate::Works;
 use crate::given::*;
 use crate::memory::*;
 use base::*;
-use board::{Look, MillLine, Power, WorksState};
+use board::{Look, MillLine, Power};
 use land::Reach;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -172,7 +172,7 @@ fn wants(w: &Workplace, look: &Look) -> f64 {
     let hours = cost::year_hours(look, w.town).0;
     w.lines
         .iter()
-        .filter(|l| l.cold.is_none())
+        .filter(|l| l.is_lit())
         .map(|l| {
             let r = &look.facts.recipes[l.recipe];
             let runs = r.runs_a_year * l.size;
@@ -196,7 +196,7 @@ struct Stretch { all: f64, one: f64, left: f64 }
 impl Works {
     /// Every morning: each mill has what its river has left for it, the oldest first.
     pub(crate) fn share_rivers(&mut self, look: &Look) {
-        let mut by: Vec<(Day, WorksId)> = self.works.iter().filter(|(_, w)| w.state != WorksState::Gone && w.river.is_some()).map(|(id, w)| (w.founded, id)).collect();
+        let mut by: Vec<(Day, WorksId)> = self.works.iter().filter(|(_, w)| !w.is_gone() && w.river.is_some()).map(|(id, w)| (w.founded, id)).collect();
         by.sort_unstable();
         self.mills.clear();
         let mut found: BTreeMap<ReachId, Stretch> = BTreeMap::new();
@@ -214,7 +214,7 @@ impl Works {
             let (reaches, mut places) = if w.has_ground() {
                 (&own[..], 1)
             } else {
-                (self.streams.get(&w.town).map_or(&[][..], |v| v), w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>().max(1))
+                (self.streams.get(&w.town).map_or(&[][..], |v| v), w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>().max(1))
             };
             let mut has: Vec<(ReachId, f64)> = Vec::new();
             for reach in reaches {
