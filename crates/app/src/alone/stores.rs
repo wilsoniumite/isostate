@@ -69,7 +69,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     if food {
         let table = cost::food_in(world.facts());
         let mut why: BTreeMap<String, f64> = BTreeMap::new();
-        for ((who, what, good), n) in world.sums() { if (who == "all" && what == "spoiled") || what == "eaten" { *why.entry(what).or_default() -= n * table[good.index()]; } }
+        for ((_, what, good), n) in world.sums() { if what == "spoiled" || what == "eaten" { *why.entry(what).or_default() -= n * table[good.index()]; } }
         let heads: f64 = world.board().towns_alive().map(|t| t.1.everybody() as f64).sum::<f64>().max(1.0) * ((world.today() - begun).max(1) as f64 / rate::YEAR);
         println!("a head and year, million kilocalories: {}", why.iter().map(|(what, n)| format!("{what} {:.3}", n / heads)).collect::<Vec<_>>().join(", "));
     }
