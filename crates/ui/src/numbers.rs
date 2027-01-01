@@ -25,7 +25,7 @@ pub(crate) enum Write {
 impl Words {
     /// A number as people write it: "£1.20", "12,400 t", "3.1%", "1 in 2,000".
     pub fn number(&self, value: f64, unit: Unit) -> String { self.write(value, unit, Write::Usual) }
-    /// The same where it stands by itself beside its name: "£61.3M".
+    /// The same where it stands by itself beside its name: "£61.3M", "0.05%".
     pub fn alone(&self, value: impl Counted, of: Unit) -> String { let (value, unit) = value.counted(of); self.write(value, unit, Write::Alone) }
     /// The same for a narrow place: "£867k", "24.3M".
     pub fn short(&self, value: impl Counted, of: Unit) -> String { let (value, unit) = value.counted(of); self.write(value, unit, Write::Short) }
@@ -78,7 +78,7 @@ impl Words {
                 if matches!(how, Write::Usual | Write::Alone) && hundred > 0.0 && hundred < 0.01 {
                     return if value < 0.0 { "−<0.01%".to_string() } else { self.with_unit(unit_key, &format!("<{}", self.grouped("0.01")), size) };
                 }
-                if matches!(how, Write::Usual | Write::Alone) && hundred > 0.0 && hundred < 0.1 {
+                if how == Write::Usual && hundred > 0.0 && hundred < 0.1 {
                     let one_in = self.found("number.one_in", "1 in {0}").replace("{0}", &self.grouped(&plain(two_figures(1.0 / size), 0)));
                     return if value < 0.0 { format!("−{one_in}") } else { one_in };
                 }
@@ -101,7 +101,8 @@ impl Words {
             return self.grouped(&plain(hundred, p));
         }
         if hundred > 0.0 && hundred < 0.1 {
-            return format!("<{}", self.grouped("0.1"));
+            // In a column of them "1 in 5,200" has no room, and nobody can set it beside 3%.
+            return if how == Write::Alone { self.grouped(&trimmed(plain(hundred, 2))) } else { format!("<{}", self.grouped("0.1")) };
         }
         // Not quite all is never written as all.
         if hundred < 100.0 && hundred >= 99.5 {
@@ -300,4 +301,17 @@ fn two_figures(value: f64) -> f64 {
         by *= 10.0;
     }
     (value / by).round() * by
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_small_share_has_room_in_a_column() {
+        let words = Words::default();
+        assert_eq!(words.number(1.0 / 5200.0, Unit::Share), "1 in 5,200");
+        assert_eq!(words.alone(1.0 / 5200.0, Unit::Share), "0.02");
+        assert_eq!(words.alone(-1.0 / 5200.0, Unit::Share), "−0.02");
+    }
 }
