@@ -155,6 +155,18 @@ fn drawn(size: u8) -> (u32, f64, f64) {
     }
 }
 
+/// The giants of a rainforest have crowns two and three times as wide as those of other woods. Where one tree stands for hundreds that made blots of them, larger
+/// than the villages beside them, which shrank as one came near. From afar more of them are drawn, and each as wide as any other tree: so much of its width is left.
+fn among_others(plant: &Plant, size: u8) -> f64 {
+    /// The crown of a usual tree of a wood, in metres of life.
+    const USUAL_CROWN_M: f64 = 15.0;
+    let wide = crown(plant.shape) * plant.tall_m;
+    let share = (USUAL_CROWN_M / wide.max(1.0)).min(1.0);
+    // Near by each is as large as it is, and it comes to that by degrees. The higher one of them stands, the wider it spreads beside its height, so from
+    // afar more than the share is taken off.
+    maths::pow(share, match size { 0..=2 => 0.0, 3 => 0.6, 4 => 1.1, _ => 1.5 })
+}
+
 /// The stands met so far in a patch, by their place in the net of stands.
 struct Stands<'a, 's> { scope: &'a Scope<'s>, trees: BTreeMap<(i64, i64), Stand>, plants: BTreeMap<(i64, i64), Stand>, likes: BTreeMap<(TractId, bool), Vec<(PlantId, f64)>>, next_door: BTreeMap<(i64, i64), Stand> }
 
@@ -419,10 +431,11 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let Some(id) = stand.kind(key) else { return };
         let plant = &all.plants[id];
         // Large crowns leave fewer places for others.
-        let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64;
+        let slim = among_others(plant, scope.size);
+        let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64 * slim;
         let spread = (TREE_M / room.max(1.0)).min(1.0);
         if unit(key, 6) >= (spread * spread * 1.25).max(0.12) { return; }
-        let larger = if let Grown::Tree(_, thick) = what { stands_for(larger, thick) } else { larger };
+        let larger = slim * if let Grown::Tree(_, thick) = what { stands_for(larger, thick) } else { larger };
         // From afar it is so large that it would hide the roofs of a town it stands by.
         if scope.near_town(at, 6.0) || !has_room(scope, at, room, larger) { return; }
         let (tall, state) = match what {
