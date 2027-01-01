@@ -249,18 +249,38 @@ impl Building {
         })
     }
 
+    /// Of all who would ride on lines like this one in its town, the part for whom the carriers have a vehicle in their yard.
+    fn has_seats(&self, look: &Look, carriers: PurseId, t: &Tram) -> f64 {
+        let Some(yard) = look.books.get_purse(carriers).and_then(|p| look.books.store_at(p.owner, t.town)) else { return 0.0 };
+        let kind = |t: &Tram| t.links.iter().find_map(|l| look.ways.links.get(*l)).map(|l| l.kind);
+        let Some(k) = kind(t).and_then(|k| look.facts.way_kinds.get(k)) else { return 0.0 };
+        // Kilometres a day in the seats that stand there, if they went wherever these do.
+        let goes = |v: GoodId, k: &WayKind| k.carriers.iter().any(|c| c.seats > 0.0 && c.vehicle == Some(v));
+        let part = |c: &facts::Carrier| {
+            let v = c.vehicle.filter(|_| c.seats > 0.0 && prices::knows(look, t.town, &c.knows))?;
+            let can = look.books.has(yard, v).to_f64() * c.seats * c.km_an_hour * c.hours_a_day * look.given(&cost::given::UNDER_WAY);
+            let all: f64 = self.trams.iter().chain(&self.buses).filter(|o| o.town == t.town && kind(o).and_then(|k| look.facts.way_kinds.get(k)).is_some_and(|k| goes(v, k))).map(|o| o.km as f64).sum();
+            Some(can / all.max(1e-9))
+        };
+        k.carriers.iter().filter_map(part).fold(0.0, f64::max).min(1.0)
+    }
+
     /// A week of rides: they pass over the rails, and everybody who lives in the town pays for them.
     pub(crate) fn fares(&self, look: &Look, tray: &mut Tray, t: &Tram) {
-        // Where nobody drives a car nobody rides in one.
+        // Where nobody drives a car nobody rides in one, and where there are cars for a tenth of them a tenth do. While only the carriers were asked for and not their cars, whole towns
+        // paid every week for buses that nobody had ever seen.
         let Some(carriers) = look.board.carters.get(t.town).and_then(|c| c.rides) else { return };
+        let there = self.has_seats(look, carriers, t);
+        if there <= 0.0 { return; }
+        let km_a_day = t.km as f64 * there;
         let (mut due, mut for_the_ride) = (0.0, 0.0);
         let long: f64 = t.links.iter().filter_map(|l| look.ways.links.get(*l)).map(|l| l.length_m).sum::<f64>().max(1.0);
         for id in &t.links {
             let Some(l) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
             // As many over the whole length as make up all the kilometres that were ridden.
-            let through = t.km as f64 * 1000.0 / long;
+            let through = km_a_day * 1000.0 / long;
             for forth in [true, false] { tray.way(SELF, tag::OTHER, WayAct::Pass { link: *id, forth, tonnes: 0.0, people: (through * 7.0 / 2.0) as f32, near: true }); }
-            let km = t.km as f64 * l.length_m / long * 7.0;
+            let km = km_a_day * l.length_m / long * 7.0;
             due += km * l.toll[1].to_f64();
             for_the_ride += km * roads::rate(look, t.town, l.kind).map_or(0.0, |r| r.person_km);
         }

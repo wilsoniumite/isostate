@@ -950,9 +950,11 @@ impl Carrier {
             let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
             if self.sends(look, k, true).is_none() { continue; }
             self.today[k].people += t.km.0;
+            // By that he knows what cars he lacks. Those that stand in the yard are driven and wear, and no others.
+            let km = t.km.to_f64().0 * self.week[k].sound as f64;
             let mut takes = Vec::new();
-            for (c, part) in self.teams(look, common, k, true) {
-                for (g, n) in used_up(look, common, store, c, part * t.km.to_f64().0 / c.seats.max(1e-6), &mut self.owed) { add(&mut takes, g, n); }
+            for (c, part) in self.teams(look, common, k, true).into_iter().filter(|_| km > 0.0) {
+                for (g, n) in used_up(look, common, store, c, part * km / c.seats.max(1e-6), &mut self.owed) { add(&mut takes, g, n); }
             }
             let gives = from_the_butcher(common, &takes);
             if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }

@@ -2112,7 +2112,7 @@ fn by_their_work() -> Result<String, String> {
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so
 /// small that nobody would wait for a tram, so here everybody does who lives a hundred metres out. The
-/// town's carriers run the cars, so there are riders only where the board says who is paid for it.
+/// town's carriers run the cars: until they have one nobody rides, and nobody pays. Then the town knows how they are made, and a merchant has one for sale.
 fn a_tram() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
     for (key, value) in [("building::given::TRAM_FROM_KM", 0.0), ("building::given::TRAM_ALL_KM", 0.1)] { setup.givens.set(key, value); }
@@ -2131,11 +2131,26 @@ fn a_tram() -> Result<String, String> {
     }
     let link = lies.ok_or("no rails lie in any street")?;
     live(&mut world, 45, &setup)?;
-    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km.0);
+    let seen = |world: &World| {
+        let l = &world.ways().links[link];
+        (world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km.0), l.people[0] + l.people[1])
+    };
+    let (km, rides) = seen(&world);
+    if km <= 0.0 || rides > 0.0 { return Err(format!("there is no car, {km:.0} km a day would be ridden, and {rides:.1} people pass on the rails")); }
+    let carriers = world.board().carters.get(town).and_then(|c| c.rides).and_then(|p| world.books().get_purse(p)).map(|p| p.owner).ok_or("nobody would drive the cars")?;
+    // Nobody can say what a car costs who cannot say it of its motor, so the town hears of all that is ever known.
+    let day = world.today() + 1;
+    let taught: Vec<Edit> = setup.facts.ideas.iter().map(|(idea, _)| Edit { day, what: EditWhat::Teach { town, idea }, off: false }).collect();
+    world.day(&taught).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 14, &setup)?;
+    let car = setup.facts.good("electric_train").ok_or("there are no cars")?;
+    let day = world.today() + 1;
+    let given = [EditWhat::GiveCoin { to: carriers, coin: Coin::from_f64(50_000.0) }, EditWhat::GiveGoods { town, good: car, amount: Amount::from_f64(1.0) }];
+    world.day(&given.map(|what| Edit { day, what, off: false })).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 45, &setup)?;
+    let (km, rides) = seen(&world);
+    if km <= 0.0 || rides <= 0.0 { return Err(format!("a car is for sale, {km:.0} km a day would be ridden, and {rides:.1} people pass on the rails")); }
     let l = &world.ways().links[link];
-    let rides = l.people[0] + l.people[1];
-    if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
-    if world.board().carters.get(town).is_none_or(|c| c.rides.is_none()) { return Err("nobody drives the cars, and people ride in them".to_string()); }
     Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
 }
 
