@@ -216,6 +216,8 @@ pub(super) struct Face {
     pub paving: GroundInk,
     pub lamp: Option<u8>,
     pub piped: f32,
+    /// A council has laid water on: what runs in the market place stays there, though in a month the pumps bring less than is wanted.
+    pub runs: bool,
     /// Roofs are split from slate here and not fired from clay.
     pub slates: bool,
     /// What a works of an age before steel is built of, as its houses are.
@@ -344,6 +346,6 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), slates, wall })
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), runs: council.is_some_and(|c| c.public.iter().any(|p| all.builds[p.0].name == "water_works")), slates, wall })
     }
 }

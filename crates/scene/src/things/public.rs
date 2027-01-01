@@ -14,7 +14,8 @@ use land::{Site, SiteUse, StreetPlan};
 // ---------------------------------------------------------------- the market place
 
 /// Every town meets somewhere. In the middle of the place stands the cross and round it the
-/// stalls, more of them in a larger town, until shops have taken their trade.
+/// stalls, more of them in a larger town, until shops have taken their trade. Where a road goes
+/// through, all of that stands beside it.
 pub(super) fn markets(b: &mut Bench, here: &Here) {
     let sight = here.sight;
     let land = &sight.land;
@@ -35,35 +36,62 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
         let free = |at: Spot| land.under(at).is_some_and(|u| u.wet == land::Wet::Dry) && !land.sites_in(&base::geo::Bounds::of(&[at]), sight.day).into_iter().any(|s| { let s = &land.sites[s]; !matches!(s.what, SiteUse::Way(_)) && s.edge.holds(at) });
         if !free(at) { continue; }
         let of = Thing::Town(id);
-        Item::new(PieceWhat::Public(if face.piped > 0.6 && here.year > 1860 { Public::Fountain } else { Public::Cross }), at, angle, of).put(b);
+        let f = Frame::new(at, angle);
+        // Half of what is kept free for those who drive through: as far from the middle as they keep (`traffic`), and half of a lorry.
+        const DRIVES_M: f64 = 6.5;
+        let roads: Vec<Vec<Spot>> = sight.ways.links_in(&base::geo::Bounds::of(&[at]).grown(long / 2.0 + half), sight.day).into_iter()
+            .filter(|l| !sight.ways.is_natural(*l) && super::around::half_way(sight, *l) > 0.0)
+            .flat_map(|l| super::around::above_ground(&sight.ways.links[l]))
+            .collect();
+        let off_the_road = |at: Spot, room: f64| roads.iter().flat_map(|l| l.windows(2)).all(|w| super::around::off_stretch(w[0], w[1], at) >= DRIVES_M + room);
+        // Cross or fountain: in the middle, or else between the road and the houses, as near to the middle as may be and no larger
+        // than there is room for. Where there is none the town does without.
+        let heart = PieceWhat::Public(if face.runs { Public::Fountain } else { Public::Cross });
+        let wide = takes(b, &heart)[0];
+        // Behind it people go along the houses.
+        const PASSES_M: f64 = 3.0;
+        let beside = ((half - DRIVES_M - PASSES_M) / wide).clamp(0.4, 1.0);
+        let side = if luck(t.key, "on which side of the road").happens(0.5) { 1.0 } else { -1.0 };
+        let along = (0..).map(|k| 6.0 * k as f64).take_while(|u| *u < (long - wide * beside) / 2.0).flat_map(|u| [(u, side), (u, -side), (-u, side), (-u, -side)]);
+        let places = std::iter::once((at, 1.0)).chain(along.map(|(u, s)| (f.spot(u, s * (half - PASSES_M - wide * beside / 2.0)), beside)));
+        let cross = places.into_iter().find(|(at, fit)| free(*at) && off_the_road(*at, wide * fit / 2.0)).map(|(at, fit)| (at, wide * fit / 2.0, fit));
+        if let Some((at, _, fit)) = cross { Item::new(heart, at, angle, of).scaled(fit).put(b); }
+        // Nobody stands on its steps or in its basin.
+        let off_the_cross = |at: Spot, room: f64| cross.is_none_or(|(c, round, _)| at.far(c) > round + room);
         if b.detail == Detail::Far { continue; }
         // One stall for every few hundred people who have no shop to go to.
         let shops: u32 = face.shops.values().sum();
         let stalls = ((face.people as f64 / 250.0).sqrt() * 2.0 - shops as f64 / 60.0).clamp(2.0, 16.0) as usize;
-        // In two rows along the place, with room between them and past them for carts.
-        let f = Frame::new(at, angle);
+        // In two rows along the place, with room between them for carts and past them for people.
         const EACH_M: f64 = 11.0;
-        let across = (half * 0.42).min(8.5);
+        let stall = PieceWhat::Way(WayPart::MarketStall);
+        let [broad, deep] = takes(b, &stall);
+        let across = (half * 0.42).min(8.5).max((DRIVES_M + deep / 2.0 + 0.2).min(half - deep / 2.0));
         let columns = (((long - 24.0) / EACH_M).floor() as usize).max(2);
-        for i in 0..stalls.min(columns * 2) {
+        let mut left = stalls;
+        for i in 0..columns * 2 {
+            if left == 0 { break; }
             let own = luck(t.key, "a stall").nth(i as i64);
             // From the cross outward, now on this side and now on that.
             let step = (i / 4) as f64 + 0.9;
             let (u, v) = (EACH_M * step * if i % 4 < 2 { 1.0 } else { -1.0 }, across * if i % 2 == 0 { 1.0 } else { -1.0 });
             let spot = f.spot(u + own.why("a little to the side").between(-1.2, 1.2), v);
-            if !free(spot) { continue; }
+            if !free(spot) || !off_the_road(spot, deep / 2.0) || !off_the_cross(spot, broad / 2.0) { continue; }
+            left -= 1;
             let looks = angle + QUARTER * if v > 0.0 { -1.0 } else { 1.0 };
-            Item::new(PieceWhat::Way(WayPart::MarketStall), spot, looks, of).turn(turn_of(own)).put(b);
+            Item::new(stall.clone(), spot, looks, of).turn(turn_of(own)).put(b);
             // Whoever sells stands behind the table, and looks out over it.
             if b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Selling }, spot.step(looks, -0.9 * LARGE), looks, of).turn(turn_of(own.why("who sells there"))).put(b); }
         }
         if b.detail == Detail::Near {
-            people::about(b, at, 5.0, half * 0.9, stalls * 2, PersonState::Carrying, t.key, None, of);
+            let will_do = |s: Spot| off_the_cross(s, 0.8) && off_the_road(s, 0.5) && free(s);
+            people::about_where(b, at, [5.0, half * 0.9], stalls * 2, PersonState::Carrying, t.key, None, of, &will_do);
             // Those who came hungry and on foot sit round the cross with their bags, until they have
             // found something: a month or so. One is drawn for a family.
             let came = sight.board.living.get(id).map_or(ByYear::NONE, |l| l.in_a_year[board::BY_ROAD]).a_month();
             let families = (came.0 as f32 / 5.0).round().clamp(0.0, 14.0) as usize;
-            if families > 0 { people::about(b, at, 3.6, 5.4, families, PersonState::Sitting, t.key.and(9), None, of); }
+            let (cross, round, _) = cross.unwrap_or((at, 3.0, 1.0));
+            if families > 0 { people::about_where(b, cross, [round + 0.8, round + 2.6], families, PersonState::Sitting, t.key.and(9), None, of, &|s| off_the_road(s, 0.5)); }
         }
     }
 }
