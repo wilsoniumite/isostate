@@ -161,13 +161,18 @@ pub(crate) fn taught(asked: &Asked) -> Laid {
         other => other,
     };
     laid.key.widths.clear();
-    // A town that had it from nobody found it by itself: a ring round it.
-    let first_hand = knows.iter().filter(|(_, k)| k.from.is_none());
-    let rings: Vec<Disc> = first_hand
-        .map(|(t, k)| Disc { at: board.towns[*t].middle, across: 18.0, square: false, ring: true, colour: shades.mark(k.since.year() as f32), of: Some(Thing::Town(*t)) })
-        .collect();
-    if !rings.is_empty() { laid.key.kinds.push((Said::new("view.kind.first_hand"), shades.mark(first))); }
-    laid.layers = vec![layer, Layer::Discs { discs: rings }];
+    // A town that had it from nobody found it by itself: a ring round it. But what is older than the calendar was there on the first
+    // day, and who taught it is not written down anywhere: a small disc.
+    let began = asked.record.first().filter(|_| asked.sight.facts.ideas.get(idea).is_some_and(|i| i.year <= calendar::FIRST_YEAR));
+    let old = |k: &board::Known| began.is_some_and(|b| k.since < b);
+    let alone: Vec<&(TownId, board::Known)> = knows.iter().filter(|(_, k)| k.from.is_none()).collect();
+    let discs = alone.iter().map(|(t, k)| {
+        let (across, ring) = if old(k) { (9.0, false) } else { (18.0, true) };
+        Disc { at: board.towns[*t].middle, across, square: false, ring, colour: shades.mark(k.since.year() as f32), of: Some(Thing::Town(*t)) }
+    });
+    laid.layers = vec![layer, Layer::Discs { discs: discs.collect() }];
+    if alone.iter().any(|(_, k)| !old(k)) { laid.key.kinds.push((Said::new("view.kind.first_hand"), shades.mark(first))); }
+    if let Some(b) = began.filter(|_| alone.iter().any(|(_, k)| old(k))) { laid.key.kinds.push((Said::new("view.kind.of_old").with(Arg::Year(b.year())), shades.mark(first))); }
     key::scale(&mut laid.key, &shades, ends, false, Unit::Year);
     laid.towns = knows.iter().map(|(t, k)| (*t, k.since.year() as f32)).collect();
     laid
