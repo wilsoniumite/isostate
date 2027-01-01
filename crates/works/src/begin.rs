@@ -395,6 +395,8 @@ impl Works {
             free -= stock;
             rest -= stock;
             m.pledged += stock;
+            // It opens before there is anything above it, and lives on this until then. What is not said to be its first coin goes up to the firm in its first month.
+            if stock.is_some() { m.lean = Some(Lean { coin: stock.to_f64(), years: look.given(&GIVEN_TIME), since: None }); }
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: stock, why: Why::Moved });
             let onto = (!m.has_ground()).then_some(*id);
             let found = step.lode.and_then(|l| crate::mine::ground_for(look, step.town, step.build, step.size, step.recipe, l.bed, step.at, &self.dug, look.luck(m.key, "a pit of its own")));
