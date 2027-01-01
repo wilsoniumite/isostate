@@ -231,7 +231,7 @@
 "tip.view.rain" = "Rain and snow that fall in the month in a usual year."
 "view.snow" = "Snow"
 "view.snow.asks" = "Where does snow lie?"
-"tip.view.snow" = "Snow on the ground now, as water."
+"tip.view.snow" = "How much of the ground is under snow now."
 "view.rivers" = "Rivers"
 "view.rivers.asks" = "Can a boat use it?"
 "tip.view.rivers" = "The water in each river this month in a usual year. The dark line is where boats go, darker the fuller they can load. Low water and ice stop them."
