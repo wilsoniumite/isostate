@@ -469,7 +469,8 @@ impl Part for State {
         order::today(self, look, tray);
         self.book.nobody = !self.stands;
         let force = self.book.in_force(look.facts);
-        self.roads.today(look);
+        let councils = &self.councils;
+        self.roads.today(look, &|t| councils.get(t).is_some_and(|c| c.stands));
         self.spare = self.hall.for_others(look.books, look.givens);
         visits::today(self, look, tray, &force);
         firms::today(self, look, tray, &force);
