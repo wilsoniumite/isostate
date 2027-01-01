@@ -204,7 +204,8 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
                 flat(b, laid, &mut run);
                 let end = |s: &Section, beside: Option<Option<Does>>, out: f64| match beside {
                     Some(Some(Does::Lies)) => End::Lies,
-                    Some(Some(Does::Held)) => End::Stops(course.span(s.m + out)),
+                    // A lock has walls of its own.
+                    Some(Some(Does::Held)) => course.span(s.m + out).map_or(End::GoesOn, |by| End::Stops(Some(by))),
                     Some(_) => End::GoesOn,
                     // Where the whole way ends it comes to the land if its middle nearly does, and so does whatever goes on from there,
                     // in whichever direction that runs.

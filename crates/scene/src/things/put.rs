@@ -199,10 +199,13 @@ pub(super) fn hem(b: &mut Bench, [from, to]: [(Spot, f32); 2], open: Open, ink: 
         (s, line, match open { Open::Both => ground, Open::Below => ground.min(line), Open::Above => ground.max(line) })
     }).collect();
     if all.iter().all(|p| (p.1 - p.2).abs() < SEEN_M) { return; }
+    let first = b.shaped.faces.len();
     for w in all.windows(2) {
         let quad = [at_level(b, w[0].0, w[0].1), at_level(b, w[1].0, w[1].1), at_level(b, w[1].0, w[1].2), at_level(b, w[0].0, w[0].2)];
         face(&mut b.shaped, &quad, ink, tract, Vec3::Y);
     }
+    // Grass and paving take light and snow there like the ground beside them: a crack is closed, and nobody is to see a wall.
+    if ink != GroundInk::Masonry { b.shaped.faces[first..].fill(Vec3::Y.to_array()); }
 }
 
 /// A box of masonry from one height to another.
