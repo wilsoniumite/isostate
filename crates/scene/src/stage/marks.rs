@@ -36,6 +36,8 @@ pub(crate) fn shape(sight: &Sight, relief: &Relief, key: PatchKey, when: When) -
             // What grows up is looked at again every other year.
             if fine && matches!(h.what, Use::Planted | Use::Idle) { mark = stir(mark, (when.day.years_since(h.since) / 2.0) as i64 as u64); }
         }
+        // A month later the stumps are forgotten, and rails go where the wood for them has gone.
+        if fine { mark = stir(mark, (board.afield.get(id).map_or(0.0, |a| a.felled.0) as f64 * 10_000.0 / t.area_m2.max(1) as f64 * 40.0).round() as u64); }
         let Some(l) = board.tracts.get(id) else { continue };
         let ha = t.area_m2 as f64 / 10_000.0;
         mark = stir(mark, step(l.timber_m3 as f64 / ha + 1.0, if fine { 1.05 } else { 1.25 }));

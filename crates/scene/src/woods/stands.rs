@@ -82,12 +82,16 @@ pub(crate) struct Stock {
     pub held: f32,
     /// Share of all the land.
     pub share: f32,
+    /// Share of the open ground whose trees were felled in the last month, gliding. The books fell for a
+    /// week at once, and what is seen of it goes bit by bit.
+    pub cut: f32,
 }
 
 /// A wood is of all ages, and holds so much of what a grown one would.
 const MIXED: f64 = 0.62;
 
-pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>) -> Stock {
+/// `felled_ha` is what was felled here in the last month.
+pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled_ha: f64) -> Stock {
     let ha = |of: &[Use]| t.held.iter().filter(|h| of.contains(&h.what)).map(|h| h.m2 as f64).sum::<f64>() / 10_000.0;
     let (kept, open, rows) = (ha(&[Use::Wood]), ha(&[Use::Wild, Use::Idle, Use::Common]), ha(&[Use::Planted]));
     let Some((_, m3)) = line.filter(|l| l.timber_m3 > 0.0).and_then(|_| timber_tree(all, t)) else { return Stock { share: share_of(rows, t), ..Stock::default() } };
@@ -98,8 +102,10 @@ pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>) -> Sto
     let held = if kept > 0.0 { (covers / kept).min(1.0) } else { 0.0 };
     covers -= held * kept;
     // Young trees cover the ground long before they are worth much.
-    let of_open = if open > 0.0 { maths::pow((covers / open).clamp(0.0, 1.0), 0.8) } else { 0.0 };
-    Stock { open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t) }
+    let on_open = |covers: f64| if open > 0.0 { maths::pow((covers / open).clamp(0.0, 1.0), 0.8) } else { 0.0 };
+    let of_open = on_open(covers);
+    let cut = if held < 1.0 && kept > 0.0 { 0.0 } else { on_open(covers + felled_ha) - of_open };
+    Stock { open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t), cut: cut as f32 }
 }
 
 fn share_of(ha: f64, t: &Tract) -> f32 { (ha * 10_000.0 / (t.area_m2 as f64).max(1.0)).clamp(0.0, 1.0) as f32 }

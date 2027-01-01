@@ -290,12 +290,7 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
         Use::Wood => {
             if foot.grain < plan.stock.held as f64 { return Grown::Tree(age, 1.0); }
             // What is missing from a wood that somebody keeps was felled.
-            match luck {
-                l if l < 0.20 => Grown::Stump,
-                l if l < 0.44 => Grown::Sapling,
-                l if l > 0.985 => Grown::Stack,
-                _ => Grown::Nothing,
-            }
+            felled(luck)
         }
         Use::Wild | Use::Common | Use::Idle => {
             if foot.grain < foot.cover { return Grown::Tree(age, 1.0); }
@@ -303,6 +298,9 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
                 // Scrub first, then trees, on ground nobody farms any longer.
                 let years = scope.sight.land.tracts.get(plan.tract).map_or(0.0, |t| years_idle(t, scope.when));
                 if foot.cover > 0.02 && luck < 0.4 * maths::ease(2.0, 25.0, years) * clump() { return Grown::Sapling; }
+            } else if foot.grain < foot.cover + plan.stock.cut as f64 {
+                // Trees stood here until last month.
+                return felled(luck);
             }
             // A few stand by themselves on open ground.
             let thick = 0.05 * foot.cover.max(0.0) * clump();
@@ -320,6 +318,16 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
 
 /// So many of the places in a field have a tree.
 const ALONE: f64 = 0.0035;
+
+/// What is found at a spot where the woodcutters have been.
+fn felled(luck: f64) -> Grown {
+    match luck {
+        l if l < 0.20 => Grown::Stump,
+        l if l < 0.44 => Grown::Sapling,
+        l if l > 0.985 => Grown::Stack,
+        _ => Grown::Nothing,
+    }
+}
 
 /// How much larger a tree is drawn where they stand so thick: from afar it stands for as many as there are
 /// round it, and one in the middle of a field for none but itself.
