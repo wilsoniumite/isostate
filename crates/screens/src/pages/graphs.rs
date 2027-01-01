@@ -265,13 +265,15 @@ pub(crate) fn streams(c: &Ctx, p: &Plotted, high: f32) -> El<Act> {
 pub(crate) fn rings(c: &Ctx, p: &Plotted) -> El<Act> {
     let kinds = [(Use::Orchard, "use.orchard"), (Use::Plough, "use.plough"), (Use::Meadow, "use.meadow"), (Use::Pasture, "use.pasture"), (Use::Common, "use.common"), (Use::Wood, "use.wood"), (Use::Planted, "use.planted"), (Use::Idle, "use.idle"), (Use::Wild, "use.wild")];
     let place = |u: Use| kinds.iter().position(|k| k.0 == u);
+    // There are nine of them and eight inks. What nobody uses has none of those.
+    let ink = |i: usize| if kinds[i].0 == Use::Wild { inks::faint(inks::grey(), 0.35) } else { inks::part(i) };
     let dearest = p.outward.iter().map(|r| r.1).fold(1e-9f32, f32::max);
     let mut out = vec![flowing(8.0, 54, kinds.iter().enumerate().map(|(i, k)| {
         let text = c.w(k.1);
-        (format!("{text}--"), row(4.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(text)]))
+        (format!("{text}--"), row(4.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, ink(i), None)], high: 10.0 }), small(text)]))
     }).collect())];
     for (km, rent, uses) in &p.outward {
-        let parts = uses.iter().filter_map(|(u, share)| { let i = place(*u)?; Some((f64::from(*share), inks::part(i), Some(tip(kinds[i].1).number(f64::from(*share), Unit::Share)))) }).collect();
+        let parts = uses.iter().filter_map(|(u, share)| { let i = place(*u)?; Some((f64::from(*share), ink(i), Some(tip(kinds[i].1).number(f64::from(*share), Unit::Share)))) }).collect();
         out.push(row(6.0, vec![
             wide(46.0, faint(num(c, *km, Some(Unit::Kilometres)))),
             fill(bar(parts, 11.0)),
