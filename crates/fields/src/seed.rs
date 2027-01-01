@@ -209,10 +209,9 @@ pub(crate) fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, li
         let lies = now[c].min(lacks[0] + lacks[1]) / seed;
         bare += lies;
         if lies > mostly.0 { mostly = (lies, c); }
-        // The rest is sent for, half of it in a week, for both of them: the families have no cart.
+        // The rest is sent for, half of it in a week, for both of them: the families have no cart. What beasts are to eat of the same corn stands beside it, at its own price.
         let wants = (lacks[0] + lacks[1]) * A_WEEK;
         if wants > 1e-3 && worth > 0.0 {
-            tf.wants.retain(|w| w.good != good);
             tf.wants.push(Want { good, amount: there + wants, worth, day: 0, sows: true });
         }
     }

@@ -115,7 +115,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
         let there = &(*there - seed);
         let held = Amount::from_f64(tf.hold[k] as f64).min(*there);
         // What the farms would buy themselves they do not sell, but for what the beasts have.
-        let buys = tf.wants.iter().find(|w| w.good == *good).map(|w| w.worth);
+        let buys = tf.wants.iter().filter(|w| w.good == *good).map(|w| w.worth).reduce(f32::max);
         let spare = if buys.is_some() { Amount::NONE } else { *there - held };
         if spare.is_some() {
             let lasts = prices::lasts(look, lay, tf, k, (spare + seed).to_f64());
