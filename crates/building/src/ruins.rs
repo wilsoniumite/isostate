@@ -2,6 +2,8 @@
 //! same town takes them on for less than new ones cost. Otherwise frost and rain take them
 //! in a generation.
 //!
+//! A hall or a well is for the place that asked for it: walls for one in another village are of no use to those who pay.
+//!
 //! Houses are taken on with their street. Whoever means to build such houses in that street or in one
 //! next to it goes to where the walls stand, and builds as many as he meant to: the rest of the row waits
 //! for the next.
@@ -46,16 +48,17 @@ impl Ruin {
 }
 
 impl Building {
-    /// A half-built thing of the kind that a plan asks for, in its town.
+    /// A half-built thing of the kind that a plan asks for, in its town, and what is not for a works in the same village.
     pub(crate) fn ruin_for(&self, look: &Look, plan: &Plan) -> Option<usize> {
         if let ProjectWhat::Homes { build, street: Some(street), storeys, count, .. } = &plan.what { return self.row_for(look, plan.town, *build, *storeys, *count, *street); }
+        let meant = plan.plot.as_ref().map(|p| p.gate).or_else(|| look.board.towns.get(plan.town).map(|t| t.middle))?;
+        let stands = |r: &Ruin| r.site.and_then(|s| look.land.sites.get(s)).map(|s| s.gate);
         self.ruins.iter().position(|r| {
             r.town == plan.town
-                && r.site.is_some()
                 && !r.yard_is_gone(look)
                 && match (&r.what, &plan.what) {
-                    (ProjectWhat::Plant { build: a, lode: l, .. }, ProjectWhat::Plant { build: b, lode: m, onto: None, .. }) => a == b && l == m,
-                    (ProjectWhat::Public { build: a, .. }, ProjectWhat::Public { build: b, .. }) => a == b,
+                    (ProjectWhat::Plant { build: a, lode: l, .. }, ProjectWhat::Plant { build: b, lode: m, onto: None, .. }) => r.site.is_some() && a == b && l == m,
+                    (ProjectWhat::Public { build: a, .. }, ProjectWhat::Public { build: b, .. }) => a == b && stands(r).is_some_and(|at| place_of(look, at) == place_of(look, meant)),
                     _ => false,
                 }
         })
@@ -213,5 +216,37 @@ impl Building {
     }
 }
 
+/// The middle of the town or of the village in which a spot lies, or to which it is nearest.
+fn place_of(look: &Look, at: Spot) -> Option<Spot> {
+    let all = look.board.towns_alive().map(|t| t.1.middle).chain(look.board.villages_alive().map(|v| v.1.at));
+    all.min_by(|a, b| a.far(at).total_cmp(&b.far(at)).then(a.cmp(b)))
+}
+
 /// From the middle of one street to that of another which is as good as the same.
 const NEXT_STREET_M: f64 = 400.0;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::Small;
+    use land::{Plot, Site, SiteUse};
+
+    /// Two villages of one town, and half a hall in the first of them.
+    #[test]
+    fn a_hall_is_built_in_the_village_that_asked() {
+        let (mut small, _) = Small::with_days(1, 3);
+        let [here, there] = [Spot::new(0, 0), Spot::new(500_000, 0)];
+        for (n, at) in [here, there].into_iter().enumerate() {
+            small.board.villages.add(board::VillageLine { key: Key(n as u64), name: String::new(), at, tract: TractId(0), town: Some(TownId(0)), market: None, people: 100, on_farms: 0, roofless: 0, began: Day(0), gone: None, saves: ByYear::NONE, keep: ByYear::NONE });
+        }
+        let edge = |at: Spot| Ring::rectangle(at, 10.0, 10.0, 0.0);
+        let site = small.land.sites.add(Site { key: Key(9), holder: Party::Nobody, what: SiteUse::Public(BuildId(0)), edge: edge(here), gate: here, level_m: 0.0, tract: TractId(0), on: Vec::new(), town: Some(TownId(0)), since: Day(0), gone: None });
+        let what = ProjectWhat::Public { build: BuildId(0), size: 1.0 };
+        let ruin = Ruin { project: ProjectId(1), site: Some(site), what: what.clone(), town: TownId(0), holder: Party::Nobody, stages: Vec::new(), spent: 1.0, size: 1.0, since: Day(0), laid_t: 0.0 };
+        let me = Building { ruins: vec![ruin], ..Building::default() };
+        let plan = |at: Spot| Plan { for_whom: Party::Council(TownId(0)), purse: PurseId(0), town: TownId(0), what: what.clone(), plot: Some(Plot { edge: edge(at), gate: at, tract: TractId(0), work: Default::default(), to_boats_m: None, to_river_m: None }), cost: Coin::NONE, a_year: ByYear::NONE, own: Coin::NONE, why: Said::new("building.why.by_hand") };
+        let look = small.look(10);
+        assert_eq!(me.ruin_for(&look, &plan(Spot::new(20_000, 0))), Some(0));
+        assert_eq!(me.ruin_for(&look, &plan(there)), None);
+    }
+}
