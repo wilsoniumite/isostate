@@ -38,6 +38,9 @@ use works::plan::{FIRST_BUDGET, FIRST_FULL, Outcrop, Workings, good_line, known,
 
 /// Steps down the chain in each of them. The next round goes on where this one stopped.
 const STEPS: usize = 4;
+/// Measures a year that nobody can write down ([`Amount`]). What is no longer wanted is less by seven tenths in each step and would never be gone: a town that wanted a spinning wheel
+/// forty rounds ago wanted a number too small to divide by, and what one wheel costs there was nought, or none at all.
+const CRUMB: f64 = 1e-6;
 /// How much of a gap between hands and work is made good in one round.
 const TOWARDS: f64 = 0.4;
 /// A year stands still when less than this part of all that is wanted in it, by worth, has moved in a round.
@@ -499,8 +502,9 @@ impl<'a> Plan<'a> {
         // Half of the way, or two goods that go into each other would chase each other.
         for t in 0..towns {
             for g in 0..goods {
-                self.y.need[t][g] += (need[t][g] - self.y.need[t][g]) * 0.7;
-                self.y.beside[t][g] += (beside[t][g] - self.y.beside[t][g]) * 0.7;
+                let half = |was: f64, now: f64| { let next = was + (now - was) * 0.7; if next < CRUMB { 0.0 } else { next } };
+                self.y.need[t][g] = half(self.y.need[t][g], need[t][g]);
+                self.y.beside[t][g] = half(self.y.beside[t][g], beside[t][g]);
             }
         }
     }
