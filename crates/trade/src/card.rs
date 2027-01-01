@@ -23,7 +23,7 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block {
 }
 
 /// What carriers ask on a kind of way, and a kilometre taken apart as the carriers of the
-/// largest town reckon it, with what the others ask above or below that.
+/// largest town reckon it, with how far it costs those of other towns more or less, and what all of them ask beyond their costs while vehicles are short.
 fn of_way(trade: &Trade, look: &Look, kind: WayKindId) -> Option<Vec<Block>> {
     let way = look.facts.way_kinds.get(kind)?;
     let rate = trade.common.rates.by_kind.get(kind)?;
@@ -52,9 +52,9 @@ fn of_way(trade: &Trade, look: &Look, kind: WayKindId) -> Option<Vec<Block>> {
             (Word::new("merchant.part.keeps"), each(k.keeps)),
         ]
     });
-    if !parts.is_empty() {
-        let rest = rate.tonne_km - parts.iter().map(|p| p.1).sum::<f64>();
-        parts.push((Word::new("merchant.part.others"), rest));
+    if let Some(costs) = trade.common.costs.by_kind.get(kind).filter(|_| !parts.is_empty()) {
+        let here = parts.iter().map(|p| p.1).sum::<f64>();
+        parts.extend([(Word::new("merchant.part.others"), costs.tonne_km - here), (Word::new("merchant.part.short"), rate.tonne_km - costs.tonne_km)]);
     }
     if carrier.carries_t > 0.0 && goes(rate.tonne_km) {
         blocks.push(Block::Fact(Fact { term: Word::new("merchant.tonne_km"), value: Value::Number(rate.tonne_km, Unit::PoundsATonneKm), parts, measure: None }));
