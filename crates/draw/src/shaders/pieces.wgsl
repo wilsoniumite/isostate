@@ -116,7 +116,9 @@ fn stand_piece(in: PieceIn) -> Stood {
     if ((t.more & 0x1000000u) != 0u) { size.y = size.y * scene.bounce.w; }
     if ((t.more & 0x10000000u) != 0u) { size = size * woods_left(); }
     var own = in.at * size;
-    own.y = min(own.y, t.top);
+    // What is higher than it has got so far lies on top as a lid, nearly flat: pressed into one plane the roof and
+    // its windows fought for every dot.
+    own.y = min(own.y, t.top + max(own.y - t.top, 0.0) * 0.03);
     let tip = select(t.tip, atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
     let up = unpack4x8snorm(in.face).xyz;
     var out: Stood;
