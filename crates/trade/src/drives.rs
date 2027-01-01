@@ -1,6 +1,6 @@
 //! Who drives: one place where it is settled whose train, barge, ship or lorry takes what a town sends on a kind of way.
 //!
-//! A carrier goes with what stands in his own yard. What a family can own he can have from a neighbour, and a pair of feet he has himself, so no town is
+//! A carrier goes with what stands in his own yard. What a family can go with alone he can have from a neighbour, and a pair of feet he has himself, so no town is
 //! without a cart ([`cost::lent`]). For everything else somebody has to have an engine: his load goes with the nearest yard on the same rails, or on the same
 //! water, that has one with room. That yard burns the coal, wears out the engine and has the freight for that part of the way ([`Aside`]). Where none has, nothing
 //! goes there. The load goes round by the roads ([`crate::common::Common::round`]), and if it would have gone by rail for less, whoever could have sent it

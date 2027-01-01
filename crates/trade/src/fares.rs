@@ -74,7 +74,7 @@ pub(crate) struct Sees<'a> {
     /// Could he buy one within the season?
     pub sold: &'a dyn Fn(GoodId) -> bool,
     /// Or would a neighbour lend him one ([`lent`])?
-    pub lent: &'a dyn Fn(GoodId) -> bool,
+    pub lent: &'a dyn Fn(&Kind) -> bool,
     pub hour: f64,
     pub patience: f64,
     pub work_days: f64,
@@ -236,7 +236,7 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
     let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, buys: [NOBODY; 2], rather: [NOBODY; 2], km_day: 10.0, carries_t: 1.0, ..Fare::default() };
     // What he asks goes by what he can go with today. What somebody has heard of and nobody here has is a reason to buy one, and none to stand still beside a
     // sound cart: as long as the newest engine was taken for the one that stands in the yard, every yard with an older one counted as having none.
-    let to_hand = |c: &Kind| c.vehicle.is_none_or(|v| (sees.has)(v) || (sees.lent)(v));
+    let to_hand = |c: &Kind| c.vehicle.is_none_or(|v| (sees.has)(v) || (sees.lent)(c));
     let known = || kind.carriers.iter().filter(|c| goes_here(sees, c));
     let stands = [known().any(|c| c.carries_t > 0.0 && to_hand(c)), known().any(|c| c.vehicle.is_some() && is_for(sees, kind, c, true) && to_hand(c))];
     let mut least = f64::INFINITY;
@@ -355,7 +355,7 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         load: &load,
         has,
         sold: &|g| cost::is_to_be_had(look, town, g),
-        lent: &|g| cost::lent(look, town, g),
+        lent: &|c| cost::lent(look, c),
         hour,
         patience,
         work_days: cost::WORK_DAYS,

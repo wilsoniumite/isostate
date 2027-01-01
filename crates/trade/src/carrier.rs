@@ -527,7 +527,8 @@ impl Carrier {
         let of_old = Fleet { on: self.fares.iter().map(|f| f.buys.map(|at| if at == NOBODY { Vec::new() } else { vec![(at, 1.0)] })).collect(), takes: Vec::new() };
         // Whoever keeps an engine or a ship keeps a whole one, if it stands idle for most of the week, and lends it out. A country that had as many hundredths of one as its usual loads take
         // had no boat for the first load more than usual, and nobody builds a hundredth of a ship.
-        let whole = |g: GoodId, n: f64| if common.manger.vehicles().contains(&g) && n > 0.0 && !cost::lent(look, self.town, g) { n.ceil() } else { n };
+        let lent = |g: GoodId| look.facts.way_kinds.rows().iter().flat_map(|k| &k.carriers).any(|c| c.vehicle == Some(g) && cost::lent(look, c));
+        let whole = |g: GoodId, n: f64| if common.manger.vehicles().contains(&g) && n > 0.0 && !lent(g) { n.ceil() } else { n };
         let gives: Vec<(GoodId, Amount)> = self.needs(look, common, &of_old).goods.iter().map(|(good, a_day, stands)| (*good, Amount::from_f64(whole(*good, a_day * 7.0 * weeks + stands)))).filter(|g| g.1.is_some()).collect();
         if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
     }
@@ -1329,8 +1330,8 @@ impl Carrier {
         for k in 0..self.work.len() {
             let there = |u: usize| fleet.on[k][u].iter().map(|p| p.1).sum::<f64>().min(1.0);
             let fare = self.fares.get(k).copied().unwrap_or_default();
-            let vehicle = self.sends(look, k, false).and_then(|c| c.vehicle);
-            let borrows = vehicle.is_some_and(|v| cost::lent(look, self.town, v));
+            let sends = self.sends(look, k, false);
+            let (vehicle, borrows) = (sends.and_then(|c| c.vehicle), sends.is_some_and(|c| cost::lent(look, c)));
             self.work[k].sound = if vehicle.is_none() && fare.stands[0] { 1.0 } else { there(0) as f32 };
             self.work[k].could_h = if vehicle.is_none() && fare.stands[0] { ALL_THERE_IS } else {
                 (self.could_km(look, common, fleet, &same, k, false) * hours_of_km(look, &fare)).max(if borrows { family } else { 0.0 }).min(ALL_THERE_IS as f64) as f32

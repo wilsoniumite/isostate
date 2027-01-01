@@ -15,7 +15,7 @@ use board::{Look, Tray};
 use facts::Ware;
 use market::Ask;
 
-/// The vehicles that the first loads on a line take, whole ones: none where carts and barges come by themselves, and none where a line of its kind leads on from one of its ends, since those who drive there
+/// The vehicles that the first loads on a line take, whole ones: none where carts go, and none where a line of its kind leads on from one of its ends, since those who drive there
 /// come here too. `loads` are tonnes and travellers in a year. None where it takes an engine and nobody could make one or drive it at any price.
 pub(crate) fn first(me: &Building, look: &Look, town: TownId, kind: WayKindId, towns: [TownId; 2], km: f64, loads: [f64; 2]) -> Option<Vec<(GoodId, f64)>> {
     let leads_on = |(l, t): (&LinkId, &[TownId; 2])| t.iter().any(|t| towns.contains(t)) && look.ways.links.get(*l).is_some_and(|l| l.closed.is_none() && l.kind == kind);
