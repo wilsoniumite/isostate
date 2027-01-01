@@ -92,7 +92,7 @@ pub struct Dwelling {
     /// Rooms in the streets and in the lanes, and pounds a year for one of them, on the mean of the rooms.
     pub rooms: [f64; 2],
     pub rents: [f64; 2],
-    /// Pounds a year that a room at the edge of a town has to let for if building one is to pay.
+    /// Pounds a year for which the usual room in the streets of a town has to let if building one at its edge is to pay.
     pub has_to_bring: f64,
     /// Of the rooms in the streets, those in houses that need a mason and a joiner: whoever can lay sods or logs puts up the others by himself (`own_hands` in the facts).
     pub of_masons: f64,

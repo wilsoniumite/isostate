@@ -23,8 +23,8 @@ pub struct RoomsPay {
     pub waiting: f64,
     pub given_up: f64,
     pub counted: f64,
-    /// What a room is let for, as a builder counts with it; the mean of three years; and what it has to bring
-    /// at the edge for a house there to pay.
+    /// What a room is let for, as a builder counts with it; the mean of three years; and what it would have to be let for, the usual one of these streets,
+    /// so that a house at the edge pays. The tenant's fire is in none of the three.
     pub rent: f64,
     pub slow: f64,
     pub pays_from: f64,
@@ -59,7 +59,8 @@ impl Towns {
                 counted: today.rising.get(id.index()).map_or(0.0, |r| r[0]),
                 rent,
                 slow: seen.slow.map_or(0.0, |p| p.to_f64() * 12.0),
-                pays_from: t.curve.edge_room as f64,
+                // The curve has his fire in it, and is of a room at the edge, from which the ways are longer.
+                pays_from: (t.curve.edge_room - t.usual_warm + t.usual_saves) as f64,
                 ..RoomsPay::default()
             };
             let least = |a: &&Home, b: &&Home| a.a_year(rate).total_cmp(&b.a_year(rate));
