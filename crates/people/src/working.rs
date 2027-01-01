@@ -122,9 +122,9 @@ pub(crate) fn at_bench(g: &Group) -> (f64, bool) {
     let hours = g.at_benches();
     if hours <= 0.0 { return (0.0, false); }
     let [own, other] = g.free();
-    // What one's own ground wants comes first: a bench can wait for a wet day.
+    // What one's own ground and a roof want comes first: a bench can wait for a wet day.
     let [at_home, out] = g.on_ground();
-    let (free, kitchen, bench) = ((own + other) as f64 - out, g.between_meals() as f64 - at_home, hours / books::WORKING_DAYS as f64);
+    let (free, kitchen, bench) = (((own + other - g.sums.roofs.raises) as f64 - out).max(0.0), g.between_meals() as f64 - at_home, hours / books::WORKING_DAYS as f64);
     ((bench - kitchen).clamp(0.0, free), bench > 0.9 * (free + kitchen))
 }
 

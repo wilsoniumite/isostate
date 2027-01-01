@@ -1048,10 +1048,10 @@ pub(crate) fn burns(who: GroupId, store: StoreId, s: &Step, runs: f64, tray: &mu
     }
 }
 
-/// Hours a week that nobody pays for and the house does not take.
+/// Hours a week that nobody pays for and the house does not take, nor the ground or the roof that they are putting up.
 pub(crate) fn spare_hours(g: &Group) -> f64 {
     let free = g.free();
-    ((g.between_meals() + free[0] + free[1]) as f64 - g.on_ground().iter().sum::<f64>()).max(0.0) * DAYS_AT_WORK
+    ((g.between_meals() + free[0] + free[1] - g.sums.roofs.raises) as f64 - g.on_ground().iter().sum::<f64>()).max(0.0) * DAYS_AT_WORK
 }
 
 /// A service is made while the buyer waits, so it is made on its market day.
