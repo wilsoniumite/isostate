@@ -112,9 +112,9 @@ impl Promised {
         for j in &come { self.and(j); }
     }
 
-    /// So large a part of what stands there is no more. What still rises is not touched by it.
+    /// So large a part of what stands there is no more, and as large a part of what the row has kept until today was theirs: or the others would be told as having done the better for it. What still rises is not touched by it.
     fn shrinks(&mut self, part: f64, rises: impl Fn(Day) -> bool) {
-        let less = |p: &mut Promised| if !rises(p.since) { for x in [&mut p.plant, &mut p.outlay, &mut p.earns, &mut p.takes, &mut p.machines] { *x *= 1.0 - part; } };
+        let less = |p: &mut Promised| if !rises(p.since) { for x in [&mut p.plant, &mut p.outlay, &mut p.earns, &mut p.takes, &mut p.machines, &mut p.kept, &mut p.in_all.0] { *x *= 1.0 - part; } };
         self.joins.iter_mut().for_each(less);
         less(self);
     }
@@ -169,7 +169,8 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
 pub(crate) fn shops_go(w: &mut Workplace, paid: f64) {
     let all: f64 = w.lines.iter().map(|l| l.paid).sum();
     if !w.small || all <= 0.0 { return; }
-    if let Some(p) = &mut w.promised { p.shrinks((paid / all).min(1.0), |since| w.coming.iter().any(|c| c.since == since)); }
+    // What a pit has kept belongs to the sum of the works for which it was dug, and that one goes on.
+    if let Some(p) = w.promised.as_mut().filter(|p| p.with.is_none()) { p.shrinks((paid / all).min(1.0), |since| w.coming.iter().any(|c| c.since == since)); }
 }
 
 impl Works {
@@ -209,8 +210,9 @@ impl Works {
             let w = &mut self.works[w];
             let Some(p) = &mut w.promised else { continue };
             let held_to = p.on(look.day);
-            if p.years <= 0.0 || held_to.takes <= 0.0 || p.with.is_some() { continue; }
+            // Also where nothing is promised just now, for the last shop of a row has closed and the next is not ready: those months are not for him to answer for.
             let (kept, years) = (std::mem::take(&mut p.kept), std::mem::take(&mut p.years));
+            if years <= 0.0 || held_to.takes <= 0.0 || p.with.is_some() { continue; }
             let beside = (kept / years - held_to.earns) / held_to.takes;
             let out = held_to.outlay * years;
             self.firms[id].lived.sees(look.givens, look.day, key_of(&look.facts.goods[w.good].family), out, out * beside);
@@ -241,7 +243,8 @@ mod tests {
     fn shop(since: i32, from: i32) -> Promised { Promised { since: Day(since), from: Day(from), plant: 100.0, outlay: 150.0, earns: 30.0, takes: 100.0, ..Promised::default() } }
     fn is(p: &Promised, shops: f64) -> bool { [(p.plant, 100.0), (p.outlay, 150.0), (p.earns, 30.0), (p.takes, 100.0)].iter().all(|(x, one)| (x - one * shops).abs() < 1e-6) }
 
-    /// Thirty families open shops in a row over the years, and twenty of the shops close. One more is being built, and is none of those that close.
+    /// Thirty families open shops in a row over the years, and twenty of the shops close. One more is being built, and is none of those that close. What those keep that are left is what was promised of them, though they
+    /// had twenty beside them for most of the quarter.
     #[test]
     fn a_shop_that_has_closed_is_promised_no_more() {
         let rises = |since: Day| since == Day(90);
@@ -250,8 +253,10 @@ mod tests {
         row.joins.push(shop(90, 110));
         row.grows_together(Day(100), rises);
         assert!(row.joins.len() == 1 && is(&row.on(Day(100)), 30.0));
+        (row.kept, row.years) = (30.0 * 30.0 * 0.25, 0.25);
         for left in (11..=30).rev() { row.shrinks(1.0 / left as f64, rises); }
         assert!(is(&row.on(Day(100)), 10.0) && is(&row.on(Day(111)), 11.0));
+        assert!((row.kept / row.years - row.on(Day(100)).earns).abs() < 1e-6);
     }
 
     /// Three plans of which the builders give up the last, though its day has come, and then the first. A plan that is late is held to its day until then.
