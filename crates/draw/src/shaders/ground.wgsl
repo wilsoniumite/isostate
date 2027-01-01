@@ -388,6 +388,15 @@ fn watered(in: GroundOut) -> Painted {
         let foam = (1.0 - smoothstep(5.5, 9.0, off - breath * 2.0)) * calm * f32(!river);
         col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
     }
+    // A river that runs down a slope is white with air, in streaks that run down with it.
+    let falls = smoothstep(0.16, 0.55, length(n.xz) / max(n.y, 0.05)) * f32(river) * (1.0 - ice);
+    if (falls > 0.0) {
+        let down = normalize(n.xz + vec2<f32>(1e-5, 0.0));
+        // So fast that they come round again in the ten minutes after which the seconds do.
+        let flows = vec2<f32>(dot(p, down) - scene.skylight.w * 6.8266667, dot(p, vec2<f32>(-down.y, down.x)) * 4.0);
+        let streak = mix(0.55, swell(flows / 8.0, 128.0), calm);
+        col = mix(col, vec3<f32>(0.90, 0.94, 0.95), falls * (0.55 + 0.4 * streak));
+    }
     // Seen along the water, it gives back the sky.
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);
     col = mix(col, scene.haze.rgb, pow(along, 5.0) * 0.55);

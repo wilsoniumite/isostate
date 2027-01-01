@@ -3,6 +3,7 @@
 //! the land was cut off.
 
 use super::near::off_stretch;
+use crate::water::Run;
 use base::geo::Bounds;
 use base::*;
 use land::{Land, Terrain, Wet};
@@ -22,6 +23,8 @@ pub(crate) struct Relief {
     pub lean: Vec<[f32; 2]>,
     /// The box round every river, in the order of their ids.
     pub rivers: Vec<Bounds>,
+    /// How each of them is drawn, in the same order.
+    pub runs: Vec<Run>,
     pub rim: Rim,
 }
 
@@ -94,9 +97,10 @@ impl Relief {
         let t: &Terrain = &land.terrain;
         let all = t.outer.unwrap_or_else(|| Bounds::of(&t.points));
         let rim = Rim::of(land);
+        let runs = crate::water::runs(land);
         let rivers = land.reaches.iter().map(|(_, r)| r.line.bounds().grown(r.wide_m as f64)).collect();
         if t.triangles.is_empty() || all.lo.x > all.hi.x {
-            return Relief { lo: Spot::default(), wide: 0, tall: 0, starts: vec![0], list: Vec::new(), reach: 0, lean: vec![[0.0; 2]; t.points.len()], rivers, rim };
+            return Relief { lo: Spot::default(), wide: 0, tall: 0, starts: vec![0], list: Vec::new(), reach: 0, lean: vec![[0.0; 2]; t.points.len()], rivers, runs, rim };
         }
         let wide = (all.hi.x as i64 - all.lo.x as i64) / BOX_CM + 1;
         let tall = (all.hi.y as i64 - all.lo.y as i64) / BOX_CM + 1;
@@ -137,7 +141,7 @@ impl Relief {
             }
         }
         let lean = sum.into_iter().map(|s| if s[2] > 0.0 { [s[0] / s[2], s[1] / s[2]] } else { [0.0; 2] }).collect();
-        Relief { lo: all.lo, wide, tall, starts, list, reach, lean, rivers, rim }
+        Relief { lo: all.lo, wide, tall, starts, list, reach, lean, rivers, runs, rim }
     }
 
     /// The triangles of the land that touch a box, in the order the land has them.
