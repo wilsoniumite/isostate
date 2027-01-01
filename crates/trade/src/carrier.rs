@@ -1166,11 +1166,15 @@ fn used_up(look: &Look, common: &Common, store: StoreId, c: &Kind, drives: f64, 
             add(&mut takes, *g, Amount::from_f64(now));
             continue;
         }
+        // Each team is written out with its own beast.
+        if common.manger.is_beast(*g) { add(&mut takes, *g, Amount::from_f64(n * drives)); continue; }
         // Hay that does for oats is not there for the hay a second time.
         let has = |g: GoodId| (look.books.has(store, g) - takes.iter().find(|t| t.0 == g).map_or(Amount::NONE, |t| t.1)).at_least_none().to_f64();
         for (g, n) in common.manger.takes(*g, n * drives, has) { add(&mut takes, g, n); }
     }
-    if let Some(v) = c.vehicle { add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0))); }
+    // Under a pack go whatever beasts stand in the yard, as they are counted when it is looked over, and each grows old by its part. While only a horse
+    // was taken for it, a yard of oxen had none to take: not a sack left by the path, and nobody saw that anything was lacking.
+    if let Some(v) = c.vehicle { for (g, n) in common.manger.takes(v, drives / c.life_km.max(1.0), |g| look.books.has(store, g).to_f64()) { add(&mut takes, g, n); } }
     takes.retain(|t| t.1.is_some());
     takes
 }
