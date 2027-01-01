@@ -291,7 +291,6 @@ fn earned(r: &Record, h: &Happening, first: bool) -> Said {
             let (most, now) = (counts.next().unwrap_or(0.0), counts.next().unwrap_or(0.0));
             number("news.earned.fewer", (most - now).max(0.0), Unit::Count)
         }
-        TownOvertook if h.said.word.0.starts_with("record.once.town_f") => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.people", n, Unit::Count)),
         Hunger => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.hungry", n, Unit::Count)),
         Settlers => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.settlers", n, Unit::Count)),
         HarvestPoor | HarvestGood if h.said.word.0.starts_with("fields.harvest.") => said(Unit::Share).map_or_else(by_size, |n| number("news.earned.harvest", n, Unit::Share)),
