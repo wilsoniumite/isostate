@@ -213,13 +213,13 @@ impl Works {
     }
 
     /// Lays out the list, once there is a purse to pay into. What comes in is known by the
-    /// firm it comes to, so a firm has one list out at a time.
+    /// firm it comes to, so a firm has one list out at a time: for a plan, for the part of an owner who wants to be out of it, or for coin to go on with.
     fn gather(&mut self, at: usize, look: &Look, tray: &mut Tray) {
         let b = &self.begun[at];
         let firm = b.firm;
         let Some(purse) = self.firms[firm].purse else { return };
         if self.works[b.works].purse.is_none() || b.mines.iter().any(|m| self.works[m.0].purse.is_none()) { return; }
-        if self.begun.iter().any(|o| o.firm == firm && matches!(o.stage, Stage::Gathering(_))) { return; }
+        if self.begun.iter().any(|o| o.firm == firm && matches!(o.stage, Stage::Gathering(_))) || self.firms[firm].sells.is_some() || self.adrift.iter().any(|a| a.firm == firm) { return; }
         let others = b.means.others();
         let parts = self.parts_for(firm, others.to_f64(), b.means.whose.map(|_| b.prospect.size), look);
         let until = look.day + look.given(&LIST_OPEN) as i32;
