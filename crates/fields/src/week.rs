@@ -480,7 +480,7 @@ fn crowds(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32
             let heads = b.heads.max(b.want);
             let all_born = (heads * herd.born * tf.meat[b.kind as usize]) as f64 * live;
             let born = all_born * tf.rears[b.kind as usize] as f64;
-            for (k, n) in &herd.gives { bears[*k as usize] += (heads * n) as f64; }
+            for (k, n) in &herd.gives { bears[*k as usize] += (heads * n * tf.gives[b.kind as usize]) as f64; }
             for (k, n) in &herd.killed { bears[*k as usize] += born * *n as f64; }
             for (k, n) in &herd.calf { bears[*k as usize] += (all_born - born) * *n as f64; }
             bears[herd.good as usize] += born;

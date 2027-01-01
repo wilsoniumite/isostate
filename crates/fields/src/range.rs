@@ -35,12 +35,12 @@ use books::{BookAct, Why};
 #[derive(Clone, Copy, Debug)]
 struct Range { an_hour: f64, kind: u16, heads_ha: f64 }
 
-/// Million kilocalories that a grown one of each kind gives in a year, with its young.
-fn feeds(look: &Look, lay: &Lay) -> Vec<f64> {
+/// Million kilocalories that a grown one of each kind gives in a year, with its young, as they are bred in the town from which the heifers come.
+fn feeds(look: &Look, lay: &Lay, tf: &TownFarm) -> Vec<f64> {
     let food = cost::eaten_at_home(look.facts);
     let live = look.given(&YOUNG_LIVE);
     let of = |list: &[(u16, f32)]| list.iter().map(|(k, n)| food[lay.goods[*k as usize].index()] * *n as f64).sum::<f64>();
-    lay.herds.iter().map(|h| if h.shed { 0.0 } else { of(&h.gives) + live * (h.young as f64 * of(&h.killed) + (h.born - h.young) as f64 * of(&h.calf)) }).collect()
+    lay.herds.iter().zip(&tf.gives).zip(&tf.meat).map(|((h, gives), meat)| if h.shed { 0.0 } else { *gives as f64 * of(&h.gives) + live * *meat as f64 * (h.young as f64 * of(&h.killed) + (h.born - h.young) as f64 * of(&h.calf)) }).collect()
 }
 
 /// The kind that feeds most for an hour on a tract, of those that would live there and have a place: a tract keeps no more than a few kinds, and one that came to be the fourth was paid for
@@ -83,7 +83,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         if price <= 0.0 { 0.0 } else { (*heads as f64 * SPARES).min(coin / price) }
     }).collect();
     if !can.iter().any(|n| *n >= FIRST_BEASTS) { return 0.0; }
-    let feeds = feeds(look, &f.lay);
+    let feeds = feeds(look, &f.lay, tf);
     let near = look.given(&HEARD_OF_KM);
     let mut found: Option<(f64, usize, Range)> = None;
     for i in 0..f.farms.len() {
