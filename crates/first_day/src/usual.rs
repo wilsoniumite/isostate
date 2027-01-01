@@ -531,13 +531,18 @@ impl<'a> Plan<'a> {
             if dug >= all * 0.999 { return (out, digs); }
         }
         if self.y.not_worth_making[g] { return (out, digs); }
-        // Who uses much of it makes much of it, and more where hands are to be had. What goes sour
-        // within the week is made where it is eaten.
+        // Who uses much of it makes much of it, and more where hands are to be had and where it can be made for less: towns are held against each other like ways of making, and where it
+        // costs far more than elsewhere it is bought. What goes sour within the week is made where it is eaten.
         let near = quick(&self.look.facts.goods[good]);
         let still = all - digs.iter().sum::<f64>();
         let mut weights: Vec<f64> = (0..towns)
             .map(|t| if !self.ways[t][g].is_empty() { if near { lacks[t].max(0.0) } else { self.y.need[t][g] * self.y.drawn[t] } } else { 0.0 })
             .collect();
+        if !near && self.travels(g) {
+            let costs: Vec<f64> = (0..towns).map(|t| if weights[t] > 0.0 { self.costs_in(t, g, still * weights[t] / weights.iter().sum::<f64>()) } else { f64::INFINITY }).collect();
+            let (cheapest, sharply, hardly) = (costs.iter().copied().fold(f64::INFINITY, f64::min), self.look.given(&works::plan::SHARPLY), self.look.given(&works::plan::HARDLY));
+            for (w, costs) in weights.iter_mut().zip(costs).filter(|w| w.1.is_finite()) { let part = maths::pow(cheapest / costs, sharply); *w *= if part < hardly { 0.0 } else { part }; }
+        }
         let least = |t: usize| self.ways[t][g].iter().filter(|w| w.dam.is_none()).map(|w| self.least(w)).fold(f64::INFINITY, f64::min);
         // Where too little of it would be made to keep the smallest plant busy half of the time it
         // comes from a larger town.

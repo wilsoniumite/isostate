@@ -392,6 +392,12 @@ impl Plan<'_> {
         }
     }
 
+    /// Pounds for a measure of a good where so much of it is made in a town, on the mean of the ways that are gone there. Never where nobody knows how.
+    pub(super) fn costs_in(&self, t: usize, g: usize, much: f64) -> f64 {
+        let (sum, all) = self.parts(t, g, much).iter().fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
+        if all > 0.0 { sum / all } else { f64::INFINITY }
+    }
+
     /// What a measure of each good costs in each town by the ways in which this plan makes it: the mean of them all, each by how much comes that way, so that whoever makes it has
     /// his costs and no more. Current out of a dam costs next to nothing, and there is only so much of it, so its price is made by those who burn coal; whoever lives by the cheaper
     /// way has the difference. What is sent from town to town costs the same in all of them, and the rest what it costs where it is used. What nobody makes yet costs
