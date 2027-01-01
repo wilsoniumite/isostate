@@ -10,10 +10,12 @@ use crate::bill::{Heap, months};
 use crate::given::*;
 use crate::sum::{Patience, Size};
 use crate::town::{HECTARE_M2, Shelf, Town, line};
+use base::geo::Bounds;
 use base::*;
-use board::WorksState;
-use facts::{GroundKind, Task, Ware};
+use board::{Look, WorksState};
+use facts::{GroundKind, Medium, Task, Ware};
 use land::{Clears, GroundWork, SiteUse, Use};
+use ways::{NodeWhat, PieceWhat};
 
 /// Hours by hand for a cubic metre of a rock, and tonnes of powder.
 ///
@@ -188,6 +190,34 @@ pub(crate) fn clearing(town: &Town, work: &GroundWork, asker: Party, forced: boo
         };
     }
     Some(all)
+}
+
+/// [`crate::is_crossed`].
+pub(crate) fn is_crossed(look: &Look, yard: &Ring) -> bool {
+    // A twentieth of its breadth is a corner, for a smithy as for an airfield.
+    let corner_m = maths::sqrt(yard.area_m2()) / 20.0;
+    let each_m = corner_m.clamp(2.0, 25.0);
+    let round = yard.bounds();
+    look.ways.links_in(&round, look.day).into_iter().any(|id| {
+        let l = &look.ways.links[id];
+        if !look.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal | Medium::River)) { return false; }
+        // The track to a gate that leads nowhere else ends there and does not go through: when a works moves its fence outward the last steps to its own gate lie inside.
+        let is_at_a_gate = |n: &NodeId| {
+            let n = &look.ways.nodes[*n];
+            matches!(n.what, NodeWhat::Gate(_)) && yard.holds(n.at) && n.links.iter().filter(|l| look.ways.links[**l].closed.is_none()).count() == 1
+        };
+        if l.ends.iter().any(is_at_a_gate) { return false; }
+        let mut inside = 0;
+        let mut along = 0.0;
+        for w in l.line.0.windows(2) {
+            let long = w[0].far(w[1]);
+            let n = (long / each_m).ceil().max(1.0);
+            let under = |m: f64| l.pieces.iter().any(|p| p.what == PieceWhat::Tunnel && p.from_m as f64 <= m && m <= p.to_m as f64);
+            if Bounds::of(w).meets(&round) { inside += (0..n as usize).filter(|i| { let t = *i as f64 / n; yard.holds(w[0].toward(w[1], t)) && !under(along + long * t) }).count(); }
+            along += long;
+        }
+        inside as f64 * each_m > corner_m
+    })
 }
 
 /// What a pound a year for as long as anybody thinks ahead is worth to an owner.

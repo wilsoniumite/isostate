@@ -2115,7 +2115,8 @@ fn houses_to_let() -> Result<String, String> {
 }
 
 /// Two months in an old country. Whoever is hired in the town lives there sooner than a farmhand does; the count of the streets on the
-/// board is that of the groups taken one by one; and both kinds of rooms have a rent. How many live in a town is not asked.
+/// board is that of the groups taken one by one; both kinds of rooms have a rent; and the ground on which the streets of a town run
+/// is that town's, with the fields of whatever village stands there. How many live in a town is not asked.
 fn by_their_work() -> Result<String, String> {
     let setup = common()?.starting(Start::Settled);
     let mut world = begun(&setup)?;
@@ -2138,6 +2139,14 @@ fn by_their_work() -> Result<String, String> {
         if !(0.0..=1.001).contains(&(g.works_at[0] + g.works_at[1])) || !(0.0..=1.001).contains(&g.inside) { return Err(format!("of a group {:?} have their work somewhere and {} live in the streets", g.works_at, g.inside)); }
         let to = if g.works_at[0] > 0.7 { &mut town } else if g.works_at[1] > 0.7 { &mut land } else { continue };
         *to = [to[0] + n * g.inside as f64, to[1] + n];
+    }
+    for (_, s) in world.land().streets.iter().filter(|(id, s)| s.gone.is_none() && board.lane_of.get(*id).is_some_and(|v| v.is_none())) {
+        let Some(on) = s.line.at(s.line.length_m() / 2.0).and_then(|m| world.land().tract_at(m.0)).filter(|t| !world.land().tracts[*t].is_water()) else { continue };
+        if !board.belongs[on].is_some_and(|v| board.villages[v].market.is_some()) { return Err(format!("the ground under a street of {} belongs to no town", board.towns[s.town].name)); }
+    }
+    for v in board.belongs.iter().filter_map(|(_, v)| *v) {
+        let stands_on = board.belongs[board.villages[v].tract];
+        if stands_on.is_some_and(|w| w != v && board.villages[w].market.is_some()) { return Err(format!("{} is a quarter of a town and has fields of its own", board.villages[v].name)); }
     }
     let [there, out] = [town, land].map(|x| x[0] / x[1].max(1.0));
     if town[1] < 1.0 || land[1] < 1.0 { return Err(format!("{:.0} people have their work in a town and {:.0} on the land", town[1], land[1])); }

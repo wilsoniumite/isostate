@@ -55,7 +55,7 @@ impl Layouts {
                 (Stage::FRAGMENT, B::Sampler(wgpu::SamplerBindingType::Comparison)),
                 (Stage::FRAGMENT, sampler()),
                 (Stage::FRAGMENT, texture(true, true)),
-                (Stage::FRAGMENT, texture(true, true)),
+                (Stage::FRAGMENT, texture(true, false)),
                 (Stage::FRAGMENT, texture(true, true)),
                 (both, texture(true, false)),
             ]),
@@ -67,7 +67,7 @@ impl Layouts {
             blur: layout("blur", &[
                 (Stage::FRAGMENT, numbers(Kind::Uniform, false)),
                 (Stage::FRAGMENT, texture(false, true)),
-                (Stage::FRAGMENT, texture(false, true)),
+                (Stage::FRAGMENT, texture(false, false)),
                 (Stage::FRAGMENT, sampler()),
             ]),
             finish: layout("finish", &[
@@ -185,6 +185,9 @@ fn added(format: wgpu::TextureFormat) -> Option<wgpu::ColorTargetState> {
 }
 
 pub(crate) const FIGURES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
+/// How far up the lines of equal value a spot stands. In halves of this the fourth line lay on a stair of steps forty
+/// dots wide, and the edge of every step was drawn as a line.
+pub(crate) const VALUES: wgpu::TextureFormat = wgpu::TextureFormat::Rgba32Float;
 pub(crate) const HATCHING: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 pub(crate) const HEIGHTS: wgpu::TextureFormat = wgpu::TextureFormat::R32Float;
 pub(crate) const CHOSEN: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -266,7 +269,7 @@ impl Pipes {
         let light = [solid(LIGHT)];
         let glass = [over(LIGHT, wgpu::ColorWrites::COLOR)];
         let glow = [added(LIGHT)];
-        let figures = [solid(FIGURES), solid(FIGURES)];
+        let figures = [solid(FIGURES), solid(VALUES)];
         let heights = [solid(HEIGHTS)];
         let hatched = [over(HATCHING, wgpu::ColorWrites::ALL).map(|t| wgpu::ColorTargetState { blend: Some(wgpu::BlendState::PREMULTIPLIED_ALPHA_BLENDING), ..t })];
         let chosen = [solid(CHOSEN)];

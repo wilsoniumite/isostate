@@ -64,7 +64,8 @@ fn heaps(b: &mut Bench, here: &Here) {
         };
         let largest = (left / (0.3 * steep)).cbrt().clamp(2.0, 26.0);
         let whole = geo::Bounds::of(&[0, 1, 2, 3].map(|k| h.at.step(maths::TAU * k as f64 / 4.0, 4.0 * largest * LARGE)));
-        if !whole.meets(&b.bounds) { continue; }
+        // One that lies in the next patch may keep a garden away that reaches into this one.
+        if !whole.grown(70.0).meets(&b.bounds) { continue; }
         // Not on a road and not in a yard: where there is no room for a large one there are several small ones, further round.
         let near = Around::of(here, &whole);
         let mut lie: Vec<(Spot, f64)> = Vec::new();
@@ -82,6 +83,7 @@ fn heaps(b: &mut Bench, here: &Here) {
         }
         for (n, (at, wide)) in lie.into_iter().enumerate() {
             let foot = Ring((0..8).map(|i| at.step(maths::TAU * i as f64 / 8.0, wide * LARGE / 2.0)).collect());
+            b.tipped.push(foot.clone());
             if !touches(b, &foot.0) { continue; }
             b.taken.push((foot, GroundInk::Scree));
             let own = own.nth(n as i64);
@@ -108,7 +110,7 @@ fn flooded(b: &mut Bench, site: &Site) {
     let low = rim.iter().map(|s| b.ground(*s)).fold(f32::MAX, f32::min);
     let tract = tract_of(b, middle);
     between(b, &rim, low, &water, low - 3.5, GroundInk::Scree, tract);
-    floor(b, &Ring(water), low - 3.2, GroundInk::Lake, tract);
+    round_floor(b, middle, &water, low - 3.2, GroundInk::Lake, tract);
 }
 
 /// A tip that birches have taken, and four walls beside it.

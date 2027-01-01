@@ -9,7 +9,7 @@ use super::grain::{patches, sway};
 use super::net::{Facet, Knot, LAST_FINE, Net};
 use super::poly::{Flat, Lean, Poly, Side};
 use super::relief::weights;
-use super::sky::{FARMED, HOT, OPEN_SEA, RAINY, TREES, WOODED};
+use super::sky::{HOT, OPEN_SEA, RAINY, TREES};
 use super::{Scope, side_m};
 use crate::GroundInk;
 use crate::woods::WAVE_M;
@@ -28,18 +28,15 @@ pub(crate) const HEATH: usize = 6;
 /// Where trees come first: ground is wooded where this is below the share under trees.
 pub(crate) const GRAIN: usize = 7;
 pub(crate) const COVER: usize = 8;
-/// From afar: farmed country, and wide woods.
-pub(crate) const COUNTRY: usize = 9;
-pub(crate) const FAR_WOODS: usize = 10;
 /// Metres from the edge of a lake or the sea, and from the edge of a river.
-pub(crate) const SHORE: usize = 11;
-pub(crate) const BANK: usize = 12;
+pub(crate) const SHORE: usize = 9;
+pub(crate) const BANK: usize = 10;
 /// How lush open ground is beside the ground round about: high where it lies wet.
-pub(crate) const LUSH: usize = 13;
+pub(crate) const LUSH: usize = 11;
 /// Above nought where ice lies all year and flows, and where it is torn open.
-pub(crate) const GLACIER: usize = 14;
-pub(crate) const TORN: usize = 15;
-const HOW_MANY: usize = 16;
+pub(crate) const GLACIER: usize = 12;
+pub(crate) const TORN: usize = 13;
+const HOW_MANY: usize = 14;
 
 /// Further than anybody asks.
 pub(crate) const FAR_OFF: f64 = 1.0e4;
@@ -98,10 +95,8 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     // A few cracks here and a few there, each group no longer than a street.
     score[TORN] = if iced > 0.0 { whim(150.0, "crevasses, small") + 0.5 * whim(900.0, "crevasses") - 0.60 } else { -1.0 };
 
-    let kept_off = keeps_off(bare, score[FROSTY]) + 6.0 * iced;
-    score[COVER] = sky[TREES] as f64 - kept_off;
+    score[COVER] = sky[TREES] as f64 - keeps_off(bare, score[FROSTY]) - 6.0 * iced;
     score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
-    if scope.size > LAST_FINE { [score[COUNTRY], score[FAR_WOODS]] = from_afar(k.at, &sky, kept_off); }
 
     let wide = if scope.size > LAST_FINE { side_m(scope.size) / 14.0 } else { 620.0 };
     score[LUSH] = 0.85 * whim(wide, "lush") + 0.45 * whim(wide / 2.9, "lush, small") + 1.2 * (damp - 0.45);
@@ -117,29 +112,8 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     Traits { score, rock: family, desert }
 }
 
-/// Above nought where the land is farmed, and where it is wooded, for whoever sees it from high
-/// up: only wide woods and wide country can be told there.
-fn from_afar(at: [f64; 2], sky: &super::sky::Sky, kept_off: f64) -> [f64; 2] {
-    // The same for all sizes of patches, or the farmland would break off in a straight line
-    // where a nearer one meets one further away.
-    let wave = 1700.0;
-    let country = sky[FARMED] as f64 * 1.12 - patches(at, wave * 1.3, key_of("country"));
-    let free = (1.0 - sky[FARMED] as f64).max(0.05);
-    // Woods by the same chance as from near by, so that one seen from forty kilometres lies where it is found when one comes closer.
-    [country, (sky[WOODED] as f64 / free).min(1.0) * 1.05 - kept_off - patches(at, WAVE_M, key_of("woods"))]
-}
-
 /// How much of a triangle's corners lie under ice, by how near they are to a spot in it.
 fn icy(t: &land::Terrain, corners: &[u32; 3], weigh: &[f64; 3]) -> f64 { (0..3).filter(|i| t.under_ice(corners[*i] as usize)).map(|i| weigh[i]).sum() }
-
-/// Does a tree stand here, seen from high up? By the same scores by which the ground is laid.
-pub(crate) fn is_far_wood(scope: &Scope, at: [f64; 2]) -> bool {
-    let Some(sky) = scope.skies.at(at) else { return false };
-    if sky[WOODED] < 0.02 { return false; }
-    let Some(foot) = footing(scope, at) else { return false };
-    let [country, woods] = from_afar(at, &sky, sky[TREES] as f64 - foot.cover);
-    country < 0.0 && woods > 0.0
-}
 
 /// How well the ground is held together by what grows on it, 0 to 1.
 fn greenness(hot: f64, rainy: f64) -> f64 { ((rainy - 7.0) / 16.0).clamp(0.0, 1.0) * ((hot - 4.0) / 8.0).clamp(0.0, 1.0) }

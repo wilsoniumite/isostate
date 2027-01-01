@@ -191,6 +191,11 @@ impl MeasureId {
         let (At::Ware(w) | At::TownWare(_, w)) = at else { return m.unit };
         match (m.unit, all.wares.get(w)) {
             // By the good's own measure, so that every screen says tonnes where it means them.
+            (unit @ (Unit::OfGood | Unit::OfGoodAYear | Unit::PoundsEach), Some(Ware::Good(g))) if all.goods.get(*g).is_some_and(facts::Good::by_the_thousand) => match unit {
+                Unit::OfGood => Unit::ThousandCubicMetres,
+                Unit::OfGoodAYear => Unit::ThousandCubicMetresAYear,
+                _ => Unit::PoundsAThousandCubicMetres,
+            },
             (unit @ (Unit::OfGood | Unit::OfGoodAYear | Unit::PoundsEach), Some(Ware::Good(g))) => match (unit, all.goods.get(*g).map(|g| g.measure)) {
                 (Unit::OfGood, Some(Counted::Tonne)) => Unit::Tonnes,
                 (Unit::OfGood, Some(Counted::CubicMetre)) => Unit::CubicMetres,

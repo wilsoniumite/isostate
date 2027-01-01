@@ -161,10 +161,12 @@ impl<Act: Clone> Show<'_, Act> {
                 // On the left it may take the whole width, so that a bar in it lines up with those
                 // above and below. On the right it is as wide as it is, and pushed over.
                 let across = if side == Side::Right { Across::Start } else { Across::Stretch };
+                self.in_cell = true;
                 let (laid, size) = self.alone(el, old, Form { across, wide: Some(at.w), ..Form::default() });
                 let x = if side == Side::Right { at.x + (at.w - size[0]).max(0.0) } else { at.x };
                 let y = at.y + ((at.h - size[1]) / 2.0).max(0.0);
                 self.kids(std::slice::from_ref(el), &laid, [x, y], id);
+                self.in_cell = false;
                 self.memory.cells.insert(id, (laid, self.picture));
             }
         }
@@ -226,5 +228,44 @@ impl<Act: Clone> Show<'_, Act> {
             };
         }
         order
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{El, Head, Place, Table, TableRow, TextLook, Ui, Words};
+    use base::key_of;
+    use draw::Rect;
+
+    fn one(text: &str) -> El<u8> { El::Text { text: text.to_string(), look: TextLook::Body } }
+    fn drawn(el: El<u8>, wide: f32) -> Ui {
+        let mut ui = Ui::new(Words::default());
+        ui.note(true);
+        ui.show(vec![Place { at: Rect { x: 0.0, y: 0.0, w: wide, h: 200.0 }, el, shown: 1.0, named: None }], 0.02, &mut |_| El::Nothing);
+        ui
+    }
+
+    /// A name that is too long for its cell is cut, and does not run into the row below.
+    #[test]
+    fn a_cell_keeps_to_its_row() {
+        let heads = vec![Head { text: "Good".to_string(), wide: 110.0, right: false, sort: None, tip: None, spare: 0 }];
+        let pictured = || El::Row { gap: 5.0, kids: vec![El::Space(17.0), El::Fill(Box::new(one("Salted and smoked fish")))] };
+        let over = || El::Column { gap: 0.0, kids: vec![one("Cement works, Acaciakopje"), one("Cement")] };
+        let rows = [pictured(), over(), pictured()].into_iter().enumerate().map(|(n, cell)| TableRow { key: key_of(&n.to_string()), cells: vec![cell], act: None, grey: false, moved: 0, chosen: false }).collect();
+        let ui = drawn(El::Table(Table { id: 1, heads, rows, row_high: 40.0 }), 133.0);
+        let of: Vec<_> = ui.written().iter().skip(1).collect();
+        assert!(of.iter().all(|w| w.at.h < 25.0), "{of:?}");
+        assert!(of.iter().any(|w| w.text == "Cement"), "{of:?}");
+    }
+
+    /// What is pushed to the other side goes into a second line where there is no room for it.
+    #[test]
+    fn a_row_with_a_spring_turns() {
+        let row = || El::Row { gap: 8.0, kids: vec![one("Outward from a town"), El::Fill(Box::new(El::Nothing)), one("The country in figures")] };
+        let places = |wide: f32| { let ui = drawn(row(), wide); let w = ui.written(); [w[0].at, w[1].at] };
+        let [a, b] = places(400.0);
+        assert!(a.y == b.y && b.x + b.w > 398.0, "{a:?} {b:?}");
+        let [a, b] = places(200.0);
+        assert!(b.y > a.y && b.x + b.w <= 200.0, "{a:?} {b:?}");
     }
 }

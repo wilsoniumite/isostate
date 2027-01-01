@@ -122,6 +122,9 @@ pub(crate) fn small_graph(c: &Ctx, figure: Figure) -> Graph {
     // Sums over the whole region would press the line of one town flat.
     if wanted.len() > 1 && matches!(figure.measure.measure().places, record::Sum::Add) { wanted.truncate(1); }
     let mut g = graph(c, wanted, None, false);
+    // What is made, wanted and left over stands on every page over twelve months, and so it is drawn.
+    let key = figure.measure.measure().key;
+    if [figures::MADE, figures::DEMAND, figures::BALANCE].iter().any(|m| m.contains(&key)) { for l in &mut g.lines { l.points = views::figures::over_a_year(&l.points, 1); } }
     g.small = true;
     g.ticks.retain(|t| t.edit);
     g

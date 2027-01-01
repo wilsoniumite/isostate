@@ -160,7 +160,7 @@ impl Inside {
         OfAFilm {
             dots: crate::shot::read(&self.card, &onto, size),
             stands: view.map_or([0.0; 3], |v| v.stands.to_array()),
-            level: view.map_or(0.0, |v| self.ground * v.hills),
+            level: if let Shown::Region { stage, hills, .. } = &frame.what { stage.stands_at() as f32 * hills } else { 0.0 },
             to_window: view.map_or([0.0; 16], |v| v.to_window.to_cols_array()),
             patches: self.patches.told(),
         }

@@ -141,8 +141,8 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
     ])];
     if let Some(what) = what { out.push(small(what)); }
     if let Some(why) = &k.empty_because { out.push(El::Text { text: c.say(why), look: TextLook::Faint }); return column(3.0, out); }
-    if !k.steps.is_empty() {
-        out.push(El::Bar { parts: k.steps.iter().map(|s| (1.0 / k.steps.len() as f32, s.1, None)).collect(), high: 10.0 });
+    if !k.bar.is_empty() {
+        out.push(El::Bar { parts: k.bar.iter().map(|ink| (1.0 / k.bar.len() as f32, *ink, None)).collect(), high: 10.0 });
         if let Some((lo, hi)) = k.ends {
             let mut ends = vec![faint(num(lo)), spring()];
             if let Some((m, _)) = &k.middle { ends.push(faint(num(*m))); ends.push(spring()); }
@@ -160,9 +160,12 @@ fn key(c: &Ctx, n: usize, k: &KeyCard, whole: bool) -> El<Act> {
         });
         out.push(flowing(8.0, 38, kinds.collect()));
     }
-    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: points.clamp(1.0, 14.0) }), faint(sized(*stands))])); }
+    // As large as on the land, which does not grow with the letters, and a square where the land has squares.
+    let on_land = |points: f32| points / c.st.settings.text.max(1.0);
+    for (points, stands) in &k.widths { out.push(row(8.0, vec![wide(44.0, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: on_land(points.max(1.0)) }), faint(sized(*stands))])); }
     if !k.discs.is_empty() {
-        let discs = k.discs.iter().map(|(across, stands)| row(4.0, vec![El::Icon { icon: c.icon("disc"), size: across.clamp(4.0, 30.0), tip: None, act: None }, faint(sized(*stands))]));
+        let mark = |across: f32| if view.drawn == Drawn::Squares { wide(across, El::Bar { parts: vec![(1.0, inks::grey(), None)], high: across }) } else { El::Icon { icon: c.icon("disc"), size: across, tip: None, act: None } };
+        let discs = k.discs.iter().map(|(across, stands)| row(4.0, vec![mark(on_land(*across)), faint(sized(*stands))]));
         out.push(row(8.0, discs.collect()));
     }
     if let Some(s) = k.shown.filter(|s| *s < 0.995) { out.push(faint(c.say(&Said::new("maps.shown").with(Arg::Number(f64::from(s), Unit::Share))))); }
@@ -208,8 +211,7 @@ fn finer(c: &Ctx, v: &Chosen, k: &KeyCard) -> El<Act> {
     let view = v.view.view();
     let with = |new: Chosen| Act::Swap(Box::new(v.clone()), Box::new(new));
     let mut out = Vec::new();
-    let ranged = matches!(view.drawn, Drawn::Ground | Drawn::Contours | Drawn::Hatch);
-    if ranged {
+    if k.by_years {
         out.push(faint(c.w("maps.range")));
         out.push(choices(&format!("range.{}", view.key), [(Range::ThisYear, "maps.range.year"), (Range::ThirtyYears, "maps.range.thirty"), (Range::WholeGame, "maps.range.game")]
             .into_iter()
@@ -328,13 +330,13 @@ fn views_there(c: &Ctx) -> Vec<Chosen> {
 
 /// What is asked of the map under the pointer: of the day and the history that lie there.
 fn asked<'b>(c: &'b Ctx, chosen: &'b Chosen) -> Asked<'b> {
-    let metres_a_point = c.run.camera.now.far / 1000.0;
+    let metres_a_point = c.run.laid_by;
     match (beyond(c), c.other()) {
         (Some(Beside::Year(day)), other) => return Asked { chosen, sight: c.run.sight_beyond().unwrap_or(c.sight), record: c.record, other: other.map(|o| (&*o.sight, &*o.record)), day, metres_a_point },
         (Some(Beside::History), Some(o)) => return Asked { chosen, sight: &o.sight, record: &o.record, other: Some((c.sight, c.record)), day: c.day().min(o.sight.day), metres_a_point },
         _ => {}
     }
-    Asked { chosen, sight: c.sight, record: c.record, other: c.other().map(|o| (&*o.sight, &*o.record)), day: c.day(), metres_a_point: c.run.camera.now.far / 1000.0 }
+    Asked { chosen, sight: c.sight, record: c.record, other: c.other().map(|o| (&*o.sight, &*o.record)), day: c.day(), metres_a_point }
 }
 
 /// "Coal £0.41 · 12 km to market", for every view that is on.
@@ -346,12 +348,13 @@ pub(crate) fn pointer(c: &Ctx) -> Option<Place<Act>> {
     let at = pointed(c)?;
     let views = views_there(c);
     let side = beyond(c).map_or(0, |b| key_of(&format!("{b:?}")).0);
-    let asked_at = views.iter().fold(key_of("pointed").and(side).and(at.x as u32 as u64).and(at.y as u32 as u64), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
+    let asked_at = views.iter().fold(key_of("pointed").and(side).and(at.x as u32 as u64).and(at.y as u32 as u64).and(c.run.laid_by.to_bits()), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
     let says = c.run.worked.pointed.get(c.number, asked_at, || views.iter().filter_map(|v| views::says(&asked(c, v), at)).map(|s| c.say(&s)).collect());
     if says.is_empty() { return None; }
     let k = c.st.settings.text.max(1.0);
     let long = says.iter().map(|s| c.st.ruler.wide(s, TextLook::Small)).fold(0.0, f32::max);
-    let (w, h) = ((long + 13.0) * k, (says.len() as f32 * 17.0 + 10.0) * k);
+    // The ruler adds up single letters, and of a long sentence it is some points short: a box as narrow as that breaks the sentence in two.
+    let (w, h) = ((long * 1.03 + 13.0) * k, (says.len() as f32 * 17.0 + 10.0) * k);
     let [x, y] = c.st.mouse.at;
     let rect = Rect { x: (x + 18.0).min(c.st.size[0] - w - 4.0), y: (y + 16.0).min(c.st.size[1] - h - 4.0), w, h };
     Some(place(rect, El::Panel { pad: 5.0, kid: Box::new(column(1.0, says.iter().map(|s| small(s.clone())).collect())) }))

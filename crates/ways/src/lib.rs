@@ -69,7 +69,7 @@ mod trip;
 mod water;
 mod words;
 
-pub use given::{FERRY_KM, GIVENS};
+pub use given::{ABUT_M, FERRY_KM, GATE_M, GIVENS};
 pub use ground::wade_km;
 pub use ice::{Cold, sky_over};
 pub use reach::Sends;
@@ -233,6 +233,11 @@ pub struct Piece {
     /// What it was built as, where it is not what the kind of way usually has there: a bridge of long spans
     /// over a great river.
     pub by: Option<BuildId>,
+}
+
+impl Piece {
+    /// Is the way over water there, or in it? Nobody turns off in the middle of that.
+    pub(crate) fn is_over_water(&self) -> bool { matches!(self.what, PieceWhat::Ford | PieceWhat::Ferry | PieceWhat::Bridge) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
@@ -435,6 +440,13 @@ impl Ways {
     /// The same, for whoever reckons with its links one by one.
     pub fn trip(&self, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Trip> {
         trip::trip(self, land, from, to, rates, travels, all)
+    }
+    /// About where one goes from one node to another over open ground, round whatever water lies between: for whoever draws it.
+    pub fn over_open(&self, from: NodeId, to: NodeId) -> Line {
+        let [a, b] = [from, to].map(|n| self.nodes[n].at);
+        let spot = |n: NodeId| self.near().home.get(n.index()).copied().flatten().map(|h| h.0);
+        let walk = spot(from).zip(spot(to)).and_then(|(a, b)| self.ground.walk(a, b)).unwrap_or_default();
+        Line(std::iter::once(a).chain(walk.into_iter().map(|s| self.ground.spots[s as usize])).chain([b]).collect())
     }
     /// The nearest node that a cart can start from.
     pub fn nearest(&self, at: Spot) -> Option<NodeId> {

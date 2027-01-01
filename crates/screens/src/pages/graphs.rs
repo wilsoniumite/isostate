@@ -70,7 +70,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(6.0, vec![
             choices("graphs.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect()),
             spring(),
-            toggle(c.w("graph.by_ratio"), c.run.by_ratio, Act::ByRatio(!c.run.by_ratio), Some(tip("graph.by_ratio"))),
+            // Of the graphs on this page only these have a scale that can go by ratio, and they do so to begin with.
+            if spec.kind == GraphKind::FromOneStart { toggle(c.w("graph.by_ratio"), by_ratio(c, spec), Act::ByRatio(!c.run.by_ratio), Some(tip("graph.by_ratio"))) } else { El::Nothing },
         ]),
     ];
     out.push(match about(c, spec) {
@@ -84,6 +85,9 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     });
     column(8.0, out)
 }
+
+/// Is it drawn by ratio? The button turns round what a graph is by itself.
+fn by_ratio(c: &Ctx, spec: &GraphSpec) -> bool { spec.by_ratio != c.run.by_ratio }
 
 /// What it tells of just now.
 fn about_line(c: &Ctx, spec: &GraphSpec) -> El<Act> {
@@ -127,7 +131,7 @@ fn ink(c: &Ctx, of: Option<&Option<Thing>>, n: usize) -> inks::Ink {
 fn over_time(c: &Ctx, spec: &GraphSpec, p: &Plotted, high: f32) -> El<Act> {
     let stacked = spec.kind == GraphKind::SharesOverTime;
     let mut g: Graph = super::timeline::graph(c, Vec::new(), c.run.span, false);
-    g.by_ratio = !stacked && (spec.by_ratio != c.run.by_ratio);
+    g.by_ratio = !stacked && by_ratio(c, spec);
     g.from_nought = spec.from_nought && !g.by_ratio;
     g.stacked = stacked;
     g.unit = p.unit;
@@ -143,10 +147,10 @@ fn over_time(c: &Ctx, spec: &GraphSpec, p: &Plotted, high: f32) -> El<Act> {
     El::Graph { graph: g, high, pick: Some(|d| Act::ChooseDay(Some(d))) }
 }
 
-/// A name that opens its card, where it is the name of something.
+/// A name that opens its card, where it is the name of something. It stands in a place of a given width.
 fn name(c: &Ctx, said: &Said, of: Option<&Option<Thing>>) -> El<Act> {
     match of.copied().flatten() {
-        Some(t) if t != Thing::Region => cards::thing_link(c, t),
+        Some(t) if t != Thing::Region => cards::thing_link_in(c, t),
         _ => small(c.say(said)),
     }
 }
@@ -261,13 +265,15 @@ pub(crate) fn streams(c: &Ctx, p: &Plotted, high: f32) -> El<Act> {
 pub(crate) fn rings(c: &Ctx, p: &Plotted) -> El<Act> {
     let kinds = [(Use::Orchard, "use.orchard"), (Use::Plough, "use.plough"), (Use::Meadow, "use.meadow"), (Use::Pasture, "use.pasture"), (Use::Common, "use.common"), (Use::Wood, "use.wood"), (Use::Planted, "use.planted"), (Use::Idle, "use.idle"), (Use::Wild, "use.wild")];
     let place = |u: Use| kinds.iter().position(|k| k.0 == u);
+    // There are nine of them and eight inks. What nobody uses has none of those.
+    let ink = |i: usize| if kinds[i].0 == Use::Wild { inks::faint(inks::grey(), 0.35) } else { inks::part(i) };
     let dearest = p.outward.iter().map(|r| r.1).fold(1e-9f32, f32::max);
     let mut out = vec![flowing(8.0, 54, kinds.iter().enumerate().map(|(i, k)| {
         let text = c.w(k.1);
-        (format!("{text}--"), row(4.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), small(text)]))
+        (format!("{text}--"), row(4.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, ink(i), None)], high: 10.0 }), small(text)]))
     }).collect())];
     for (km, rent, uses) in &p.outward {
-        let parts = uses.iter().filter_map(|(u, share)| { let i = place(*u)?; Some((f64::from(*share), inks::part(i), Some(tip(kinds[i].1).number(f64::from(*share), Unit::Share)))) }).collect();
+        let parts = uses.iter().filter_map(|(u, share)| { let i = place(*u)?; Some((f64::from(*share), ink(i), Some(tip(kinds[i].1).number(f64::from(*share), Unit::Share)))) }).collect();
         out.push(row(6.0, vec![
             wide(46.0, faint(num(c, *km, Some(Unit::Kilometres)))),
             fill(bar(parts, 11.0)),

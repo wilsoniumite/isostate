@@ -33,10 +33,8 @@ fn owner(w: &World, of: Thing) -> usize {
 pub(crate) fn card(w: &World, of: Thing) -> Option<Card> {
     if let Thing::Heap(id) = of { return heap(w, id); }
     let look = look!(w);
+    // An empty card where no part has anything to say: of nothing at all whoever asked could not tell that it has been answered.
     let cards = w.parts.cards(&look, of, owner(w, of));
-    if cards.is_empty() {
-        return None;
-    }
     let mut blocks = Vec::new();
     let mut story = false;
     for block in cards.into_iter().flat_map(|c| c.blocks) {

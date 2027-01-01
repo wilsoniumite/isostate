@@ -32,20 +32,21 @@ const ASKED: [&str; 14] = [
 ];
 
 impl Record {
+    /// A figure in the first year beside the last, each the whole of its year; or, until two years are over, in the first month beside the last. Every page that sets then beside now
+    /// asks here: the first month of a country is far from its first year, and two pages once had people per farm worker falling on the one and rising on the other.
+    pub fn beside(&self, f: Figure) -> Beside {
+        let line: Vec<Option<f32>> = if self.years.len() < 2 { self.line(f).into_iter().map(|p| p.1).collect() } else { self.yearly(f).into_iter().map(|y| y.1).collect() };
+        let (first, last) = (line.first().copied().flatten(), line.last().copied().flatten());
+        Beside { measure: f.measure, at: f.at, first, last }
+    }
     /// The region's story on one page: its first year beside its last, or, until two years are over,
     /// its first month beside its last. None before there are two.
     pub fn chronicle(&self) -> Option<Chronicle> {
         let (from, to) = (self.first()?, self.last()?);
         if to - from < 28 { return None; }
-        let by_months = self.years.len() < 2;
-        let ends = |f: Figure| {
-            let line: Vec<Option<f32>> = if by_months { self.line(f).into_iter().map(|p| p.1).collect() } else { self.yearly(f).into_iter().map(|y| y.1).collect() };
-            let (first, last) = (line.first().copied().flatten(), line.last().copied().flatten());
-            Beside { measure: f.measure, at: f.at, first, last }
-        };
         let asked = ASKED.iter().filter_map(|key| Figure::of(key, At::Region));
         let farmers = Figure::of("group_share", At::Living(WHOLE, LivesOn::Land as u8));
-        let beside = asked.chain(farmers).map(ends).filter(|b| b.first.is_some() || b.last.is_some()).collect();
+        let beside = asked.chain(farmers).map(|f| self.beside(f)).filter(|b| b.first.is_some() || b.last.is_some()).collect();
         let mut items = self.greats();
         // Between the great ones what the player did, for that is part of the history too.
         let before = Day(from.0 - calendar::DAYS_IN_YEAR);

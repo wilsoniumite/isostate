@@ -13,7 +13,7 @@
 //! houses together, and nothing lies in something else.
 //!
 //! Where the eye turns to before anything lies there, the largest patches of all are seen, if there are any
-//! ([`scene::Stage::under`]): their ground alone, drawn some way behind everything else, so that they fill holes and
+//! ([`scene::Stage::under`]): their ground alone, drawn far behind everything else, so that they fill holes and
 //! stand in nothing.
 //!
 //! A patch of which all is there is drawn as it is, and that is nearly every one. Of the others the card
@@ -325,7 +325,13 @@ impl Patches {
     pub fn under(&self, view: &View) -> Vec<usize> {
         if self.under.is_empty() { return Vec::new(); }
         let there = self.all_there();
-        let in_view = |o: &OnCard, at: Square| { let (middle, round) = ball_round(at, o.patch.tall_m, view); view.sees(middle, round) };
+        // By the land of that square alone: the whole patch has valleys and summits.
+        let in_view = |o: &OnCard, at: Square| {
+            let (own, side) = (Square::of(&o.patch), o.patch.wide_m as f64);
+            let share = |p: [f64; 2]| [0, 1].map(|i| ((p[i] - own.lo[i]) / side) as f32);
+            let (middle, round) = ball_round(at, o.tall.of_part(share(at.lo), share(at.hi)), view);
+            view.sees(middle, round)
+        };
         self.on_card
             .iter()
             .enumerate()
@@ -336,6 +342,16 @@ impl Patches {
 
     /// Where something lies that has come all the way: also under what is just taking its place no hole is seen.
     fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
+
+    /// Does something of this stage lie wherever it has anything to show? What another one has left here does not count.
+    /// While nothing is painted, since there is no window or it is folded away, no stage is followed and nothing will come:
+    /// then nobody is to wait for it.
+    pub fn is_laid(&self, stage: &Stage) -> bool {
+        if !self.next.iter().map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch))) { return true; }
+        let own = self.on_card.iter().filter(|o| self.wanted.contains(&name_of(&o.patch)));
+        let lies: Vec<Square> = own.flat_map(|o| if self.under.contains(&name_of(&o.patch)) { vec![Square::of(&o.patch)] } else { o.places.iter().map(|p| p.at).collect() }).collect();
+        self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
+    }
 
     /// Are any patches just changing places?
     pub fn is_passing(&self) -> bool { self.on_card.iter().any(|o| o.passing) }
@@ -369,26 +385,6 @@ impl Patches {
 
     /// Is anything still on its way?
     pub fn is_waiting(&self) -> bool { !self.asked.is_empty() || !self.ready.is_empty() || self.is_passing() }
-
-    /// How high the ground is at a place, as tall as life. A near patch and a far one do not follow the land
-    /// equally closely. While they change places it is between the two, or the whole picture would leap: the
-    /// eye stands on it.
-    pub fn height(&self, east: f64, north: f64) -> Option<f32> {
-        let there: Vec<(&OnCard, f32, f32)> = self
-            .shown()
-            .map(|o| { let (u, v) = o.share(east, north); (o, u, v) })
-            .filter(|(_, u, v)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(v))
-            .collect();
-        // Just on an edge the finest of those that meet there tells it.
-        if !there.iter().any(|o| o.0.is_in_part()) { return there.iter().min_by(|a, b| a.0.patch.wide_m.total_cmp(&b.0.patch.wide_m)).map(|(o, u, v)| o.tall.at(*u, *v)); }
-        let (mut sum, mut all) = (0.0, 0.0);
-        for (o, u, v) in there {
-            let much = o.much_at(u, v);
-            sum += o.tall.at(u, v) * much;
-            all += much;
-        }
-        (all > 0.0).then(|| sum / all)
-    }
 
     /// The square of land that patches cover: its corner in the north-west and its side.
     pub fn reach(&self) -> Option<([f64; 2], f64)> {
@@ -428,11 +424,16 @@ fn soon(p: &Patch, view: &View) -> (bool, i64) {
 }
 
 /// Is there a spot in a square on which none of these lies, and which is in view?
+///
+/// The ball round a wide square reaches into view where nothing of the square does. So one that is empty is looked at in
+/// parts as well: for a piece of sea far beside the picture the coarse ground stood before a mountain in the middle of
+/// it, until that sea was made as well.
 fn is_bare(at: Square, there: &[Square], in_view: &dyn Fn(Square) -> bool) -> bool {
     if !in_view(at) { return false; }
     let here: Vec<Square> = there.iter().filter(|q| q.meets(&at)).copied().collect();
     if here.iter().any(|q| q.holds(&at)) { return false; }
-    here.is_empty() || at.quarters().into_iter().any(|q| is_bare(q, &here, in_view))
+    const SMALL_M: f64 = 1100.0;
+    here.is_empty() && at.side() < SMALL_M || at.quarters().into_iter().any(|q| is_bare(q, &here, in_view))
 }
 
 /// The ball round what stands on a square, measured from the eye.
@@ -487,10 +488,6 @@ impl OnCard {
         std::array::from_fn(|n| { let [from, to] = b[n].map(|v| (v * 255.0).round() as u32); from << 8 | to })
     }
 
-    fn share(&self, east: f64, north: f64) -> (f32, f32) {
-        let wide = self.patch.wide_m.max(1.0) as f64;
-        (((east - self.patch.from[0]) / wide) as f32, ((self.patch.from[1] - north) / wide) as f32)
-    }
     /// Its corner, measured from the eye, with nought metres above the sea.
     pub fn corner(&self, view: &View) -> Vec3 { view.from_eye(self.patch.from[0], 0.0, self.patch.from[1]) }
     /// The ball round all of it, measured from the eye.

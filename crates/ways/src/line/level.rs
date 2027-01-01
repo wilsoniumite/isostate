@@ -15,6 +15,7 @@
 use super::Case;
 use super::bends::Course;
 use super::bill::Cross;
+use super::pieces::from_shore_to_shore;
 use super::tracks::How;
 use crate::ground::usual_deep;
 use crate::given::*;
@@ -36,6 +37,8 @@ pub(crate) struct Station {
     pub on: Option<How>,
     pub river: Option<River>,
     pub afloat: bool,
+    /// In the sea or in a lake, and so shallow that carts go through it.
+    pub wades: bool,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -56,6 +59,7 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
             let heading = [(after.x as f64 - before.x as f64) / far, (after.y as f64 - before.y as f64) / far];
             let mut look = c.relief.look(at.x as f64, at.y as f64);
             let ground = c.land.height(at) as f64;
+            let mut shoal = false;
             if worn {
                 // The sheet was good enough to look for a course on, but a square of it at the shore is all wet or all
                 // dry. For a cart the land itself says where the water begins, and what is no deeper than a ford
@@ -67,7 +71,8 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
                 };
                 look.what &= !WET;
                 (look.high, look.deep) = (ground, 0.0);
-                if let Some((what, level)) = water.filter(|w| !c.bill.ford || w.1 - ground > FORD_M.value) {
+                shoal = water.is_some_and(|w| c.bill.ford && w.1 - ground <= FORD_M.value);
+                if let Some((what, level)) = water.filter(|_| !shoal) {
                     (look.what, look.high, look.deep) = (look.what | what, level, level - ground);
                 }
             } else if look.what & WET == 0 {
@@ -79,6 +84,7 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
                 look.high = high;
                 look.what = 0;
                 side = 0.0;
+                shoal = false;
             }
             let on = track.map(|t| t.0.how);
             let land = if How::is_bought(on) {
@@ -94,7 +100,7 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
             // afar, there is a boat as well.
             let ferry = || course.afloat.get(course.afloat.partition_point(|(_, b)| *b < along)).is_some_and(|(a, _)| *a <= along);
             let afloat = look.what & WET != 0 && (worn && c.bill.ferry.is_some() || ferry());
-            Station { at, along, look, side, land, on, river: None, afloat }
+            Station { at, along, look, side, land, on, river: None, afloat, wades: shoal }
         })
         .collect();
     // Each river is crossed at the station nearest to it.
@@ -105,10 +111,19 @@ pub(crate) fn stations(c: &Case, course: &Course) -> Vec<Station> {
         c.relief.rivers(c.land, w[0], w[1], &mut over);
         for o in &over {
             let along = course.along[k] + o.at * (course.along[k + 1] - course.along[k]);
-            let s = &mut out[nearest(along)];
+            let s = &out[nearest(along)];
             if s.on.is_some_and(|h| h != How::Street) || s.afloat { continue; }
             let r = &c.land.reaches[o.reach];
-            meets(s, River { along, wide: r.wide_m as f64, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value });
+            let mut river = River { along, wide: r.wide_m as f64 * o.slant, deep: r.deep_m as f64, wades: usual_deep(r) <= FORD_M.value };
+            // Out in the bay or the lake into which it runs there is no river any more for whoever wades or goes by boat. A bridge over it goes from the one shore to the
+            // other, or stands in the bank on which a made way goes through the shallows.
+            if matches!(c.land.wet(w[0].toward(w[1], o.at)), Some(Wet::Sea | Wet::Lake(_))) {
+                let (from, to) = from_shore_to_shore(c, course, (along, along), long);
+                if worn { (river.along, river.wide) = ((from + to) / 2.0, river.wide.max(to - from)); }
+                let by_boat = out.iter().any(|s| s.afloat && from <= s.along && s.along <= to);
+                if by_boat || matches!(c.bill.over_river(0.0, river.wide, river.deep, river.wades), Some((_, Cross::Ford | Cross::Ferry))) { continue; }
+            }
+            meets(&mut out[nearest(along)], river);
         }
     }
     // And of an old way those over which it has no bridge.

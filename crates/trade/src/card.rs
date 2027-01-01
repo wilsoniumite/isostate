@@ -3,7 +3,7 @@
 
 use crate::Trade;
 use crate::common::heads;
-use crate::fares::{driven, seen_from};
+use crate::fares::{NO_WAY, driven, seen_from};
 use crate::house::Seat;
 use base::*;
 use board::{Block, Card, Fact, Look, Thing, Value};
@@ -23,18 +23,24 @@ fn number(term: &'static str, value: f64, unit: Unit) -> Block {
 }
 
 /// What carriers ask on a kind of way, and a kilometre taken apart as the carriers of the
-/// largest town reckon it.
+/// largest town reckon it, with how far it costs those of other towns more or less, and what all of them ask beyond their costs while vehicles are short.
 fn of_way(trade: &Trade, look: &Look, kind: WayKindId) -> Option<Vec<Block>> {
     let way = look.facts.way_kinds.get(kind)?;
     let rate = trade.common.rates.by_kind.get(kind)?;
     let carrier = way.carriers.get(rate.carrier as usize)?;
     let mut blocks = vec![Block::Heading(Word::new("merchant.carriers"))];
+    // Where nobody has a carrier for it the rate is a stand-in and no price. It is a mean by ratio, and so not to the last bit what it was made of.
+    let goes = |rate: f64| rate < NO_WAY / 2.0;
+    if !goes(rate.tonne_km) && !goes(rate.person_km) {
+        blocks.push(Block::Fact(Fact { term: Word::new("merchant.carrier"), value: Value::Said(Said::new("merchant.nobody")), parts: Vec::new(), measure: None }));
+        return Some(blocks);
+    }
     blocks.push(Block::Fact(Fact { term: Word::new("merchant.carrier"), value: Value::Said(Said::new(format!("carrier.{}", carrier.name))), parts: Vec::new(), measure: None }));
     if let Some(vehicle) = carrier.vehicle {
         blocks.push(Block::Fact(Fact { term: Word::new("merchant.vehicle"), value: Value::Thing(Thing::Good(vehicle)), parts: Vec::new(), measure: None }));
     }
     let town = look.board.towns_alive().max_by(|a, b| heads(look, a.0).total_cmp(&heads(look, b.0)).then(b.0.cmp(&a.0))).map(|t| t.0);
-    let parts = town.map_or(Vec::new(), |town| {
+    let mut parts = town.map_or(Vec::new(), |town| {
         let drawn = trade.carriers.iter().find(|c| c.town == town && c.stands()).map_or(Vec::new(), |c| c.drawn(look, &trade.common));
         let k = seen_from(look, &trade.common, town, look.given(&cost::WAITING), &|_| false, &drawn, |sees| driven(sees, kind.index(), rate.carrier as usize, carrier));
         let each = |x: f64| x / carrier.carries_t.max(1e-6);
@@ -46,14 +52,18 @@ fn of_way(trade: &Trade, look: &Look, kind: WayKindId) -> Option<Vec<Block>> {
             (Word::new("merchant.part.keeps"), each(k.keeps)),
         ]
     });
-    if carrier.carries_t > 0.0 {
+    if let Some(costs) = trade.common.costs.by_kind.get(kind).filter(|_| !parts.is_empty()) {
+        let here = parts.iter().map(|p| p.1).sum::<f64>();
+        parts.extend([(Word::new("merchant.part.others"), costs.tonne_km - here), (Word::new("merchant.part.short"), rate.tonne_km - costs.tonne_km)]);
+    }
+    if carrier.carries_t > 0.0 && goes(rate.tonne_km) {
         blocks.push(Block::Fact(Fact { term: Word::new("merchant.tonne_km"), value: Value::Number(rate.tonne_km, Unit::PoundsATonneKm), parts, measure: None }));
         blocks.push(number("merchant.climb", carrier.climb, Unit::Metres));
         blocks.push(number("merchant.load", rate.tonne_load, Unit::Pounds));
         blocks.push(number("merchant.carries", carrier.carries_t, Unit::Tonnes));
     }
     blocks.push(number("merchant.km_day", carrier.km_an_hour * carrier.hours_a_day, Unit::Kilometres));
-    blocks.push(number("merchant.person_km", rate.person_km, Unit::Pounds));
+    if goes(rate.person_km) { blocks.push(number("merchant.person_km", rate.person_km, Unit::Pounds)); }
     Some(blocks)
 }
 

@@ -165,7 +165,7 @@ impl Terrain {
         Some(self.height_on(self.triangle_at(at)?, at))
     }
     /// The same on a triangle that has been found already.
-    pub(crate) fn height_on(&self, triangle: usize, at: Spot) -> f64 {
+    pub fn height_on(&self, triangle: usize, at: Spot) -> f64 {
         let (w, h) = (self.weights(triangle, at), self.heights(triangle));
         w[0] * h[0] + w[1] * h[1] + w[2] * h[2]
     }

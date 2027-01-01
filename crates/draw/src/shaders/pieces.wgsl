@@ -12,7 +12,7 @@ struct Thing {
     tip: f32,
     // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
     // them what the rooms are lit with: candles, oil, gas, electric light. And whether they are at
-    // work all night (32), and whether its tip is a slope (64).
+    // work all night (32), and whether its tip is a slope (64), or that of a fence along its length (128).
     more: u32,
     spare: u32,
 }
@@ -116,12 +116,21 @@ fn stand_piece(in: PieceIn) -> Stood {
     if ((t.more & 0x1000000u) != 0u) { size.y = size.y * scene.bounce.w; }
     if ((t.more & 0x10000000u) != 0u) { size = size * woods_left(); }
     var own = in.at * size;
-    own.y = min(own.y, t.top);
-    let tip = select(t.tip, atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
-    let up = unpack4x8snorm(in.face).xyz;
+    // What is higher than it has got so far lies on top as a lid, nearly flat: pressed into one plane the roof and
+    // its windows fought for every dot.
+    own.y = min(own.y, t.top + max(own.y - t.top, 0.0) * 0.03);
+    // What climbs is pushed up more and more along its way and not leant over: its masts, piers and posts stay upright.
+    // A fence does so toward its right, and a bridge as well; wires toward their front.
+    let fence = (t.more & 0x80000000u) != 0u;
+    let climbs = (t.more & 0x40000000u) != 0u;
+    let up_in_one = t.tip * scene.bounce.w;
+    let along = select(vec2<f32>(0.0, 0.0), select(vec2<f32>(0.0, -up_in_one), vec2<f32>(up_in_one, 0.0), fence || (t.more & 0x1000000u) != 0u), fence || climbs);
+    let tip = select(t.tip, 0.0, fence || climbs);
+    let up = unpack4x8snorm(in.face).xyz / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0);
     var out: Stood;
     out.own = own;
-    out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, tip);
+    out.up = turned(normalize(up - vec3<f32>(along.x * up.y, 0.0, along.y * up.y)), t.turn, tip);
+    own.y += dot(along, own.xz);
     out.rel = turned(own, t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
     return out;
 }

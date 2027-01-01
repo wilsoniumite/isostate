@@ -62,6 +62,7 @@ pub enum Block {
 pub struct Fact {
     pub term: Word,
     pub value: Value,
+    /// What the value is made of, or stands beside: counted in the unit of the value, and bare where that is no number.
     pub parts: Vec<(Word, f64)>,
     /// How it has moved can be read from the record under this name.
     pub measure: Option<Word>,

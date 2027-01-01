@@ -458,6 +458,60 @@ mod tests {
         assert_eq!([first, second, between, last].map(|l| w.cut_from(l)), [None, Some(first), Some(first), Some(second)]);
     }
 
+    /// Who plans a road where one as good lies already lays nothing there, in however short pieces that lies.
+    #[test]
+    fn nothing_is_laid_on_a_road_in_short_pieces() {
+        let mut w = Ways::new();
+        let spots = [0, 2_100, 5_900, 9_900, 17_800, 30_000].map(|x| Spot { x, y: 0 });
+        let nodes = spots.map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+        let on: Vec<LinkId> = (1..spots.len())
+            .map(|i| {
+                let strip = Strip { line: vec![spots[i - 1], spots[i]], level: vec![0.0; 2], pieces: Vec::new() };
+                let link = w.new_link(WayKindId(0), [nodes[i - 1], nodes[i]], strip, [0.0; 2], Party::State, 1, Day(0));
+                w.add_link(link)
+            })
+            .collect();
+        let plan = crate::LinePlan { kind: WayKindId(0), line: Line(vec![spots[0], spots[5]]), level_m: vec![0.0; 2], pieces: Vec::new(), length_m: 300.0, climb_m: [0.0; 2], work: Default::default(), on, in_place: false, via: Vec::new(), guess: 0.0 };
+        let laid = w.act(WayAct::Open { plan: Box::new(plan), ends: [nodes[0], nodes[5]], owner: Party::State, lanes: 1 }, Day(1));
+        assert_eq!((laid, w.links.len()), (Err(crate::WayRefused::Same), spots.len() - 1));
+    }
+
+    /// A lane that goes by another for its last steps into a village is that one from there on.
+    #[test]
+    fn two_lanes_come_into_a_village_as_one() {
+        let mut w = Ways::new();
+        let spot = |(x, y): (i32, i32)| Spot { x: x * 100, y: y * 100 };
+        let [west, south, village] = [(-2000, 900), (-1500, -1400), (0, 0)].map(|s| w.add_node(spot(s), NodeWhat::Junction, Day(0)));
+        let lay = |w: &mut Ways, line: &[(i32, i32)], ends: [NodeId; 2]| {
+            let line: Vec<Spot> = line.iter().map(|s| spot(*s)).collect();
+            let plan = crate::LinePlan { kind: WayKindId(0), level_m: vec![0.0; line.len()], length_m: Line(line.clone()).length_m(), line: Line(line), pieces: Vec::new(), climb_m: [0.0; 2], work: Default::default(), on: Vec::new(), in_place: false, via: Vec::new(), guess: 0.0 };
+            w.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }, Day(1))
+        };
+        let last = [(-75, 0), (-46, 0), (0, 0)];
+        lay(&mut w, &[&[(-2000, 900)][..], &last].concat(), [west, village]).unwrap();
+        lay(&mut w, &[&[(-1500, -1400)][..], &last].concat(), [south, village]).unwrap();
+        // To where they meet from either side, and from there on together.
+        assert_eq!(w.links.len(), 3);
+        let one = w.links[LinkId(1)].length_m;
+        assert!((40.0..=80.0).contains(&one), "{one}");
+    }
+
+    /// A short cut from one leg of a hairpin to the other is not the road that goes round by it.
+    #[test]
+    fn a_hairpin_is_laid_past_a_short_cut() {
+        let mut w = Ways::new();
+        let lay = |w: &mut Ways, line: &[(i32, i32)], on: Vec<LinkId>| {
+            let line: Vec<Spot> = line.iter().map(|(x, y)| Spot { x: x * 100, y: y * 100 }).collect();
+            let ends = [line[0], line[line.len() - 1]].map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+            let plan = crate::LinePlan { kind: WayKindId(0), level_m: vec![0.0; line.len()], length_m: Line(line.clone()).length_m(), line: Line(line), pieces: Vec::new(), climb_m: [0.0; 2], work: Default::default(), on, in_place: false, via: Vec::new(), guess: 0.0 };
+            w.act(WayAct::Open { plan: Box::new(plan), ends, owner: Party::Nobody, lanes: 1 }, Day(1)).unwrap();
+        };
+        lay(&mut w, &[(200, 0), (200, 20)], Vec::new());
+        lay(&mut w, &[(0, 0), (400, 0), (400, 20), (0, 20)], vec![LinkId(0)]);
+        let long: f64 = w.links.rows().iter().filter(|l| l.closed.is_none()).map(|l| l.length_m).sum();
+        assert!(long > 820.0, "{long}");
+    }
+
     /// A market that opens where one has ended stands at the end of the same road.
     #[test]
     fn a_second_market_has_the_roads_of_the_first() {

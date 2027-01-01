@@ -235,10 +235,10 @@ impl<'a> Names<'a> {
 
     /// So much of a good, by its own measure.
     pub fn amount(&self, good: GoodId, n: f64) -> String {
-        let measure = self.facts.and_then(|f| f.goods.get(good)).map_or(Measure::Piece, |g| g.measure);
-        match measure {
+        let g = self.facts.and_then(|f| f.goods.get(good));
+        match g.map_or(Measure::Piece, |g| g.measure) {
             Measure::Tonne => self.words.number(n, Unit::Tonnes),
-            Measure::CubicMetre => self.words.number(n, Unit::CubicMetres),
+            Measure::CubicMetre => self.words.number(n, if g.is_some_and(facts::Good::by_the_thousand) { Unit::ThousandCubicMetres } else { Unit::CubicMetres }),
             Measure::Hour => self.words.number(n, Unit::Hours),
             Measure::Piece => self.words.number(n, Unit::Count),
             Measure::Mwh => self.say(Said::new("amount.mwh").with(Arg::Number(n, Unit::OfGood))),

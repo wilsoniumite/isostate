@@ -105,6 +105,18 @@ pub type Looking = (u64, u64, WayKindId);
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Payer { Company, State }
 
+impl Payer {
+    /// What a line is laid for, in words: tolls, or on a public road, where nobody asks for one, what everybody saves.
+    pub fn hopes(self, to_works: bool) -> &'static str {
+        match (self, to_works) {
+            (Payer::Company, false) => "building.line.between",
+            (Payer::Company, true) => "building.line.to_works",
+            (Payer::State, false) => "building.line.between.saves",
+            (Payer::State, true) => "building.line.to_works.saves",
+        }
+    }
+}
+
 pub struct Found {
     pub looked: Vec<(Looking, Looked)>,
     pub venture: Option<(Venture, Payer)>,
@@ -438,7 +450,7 @@ impl Building {
             first.a_year += whole_way * first.line.length_m / metres.max(1.0);
             first.reckons.beside = company::beside(look, &first.gains);
             if matches!(payer, Payer::Company) && self.hope(look, town, first.a_year + first.reckons.beside, first.weeks).worth() < first.cost { continue; }
-            let why = Said::new(if idea.to.works.is_some() { "building.line.to_works" } else { "building.line.between" })
+            let why = Said::new(payer.hopes(idea.to.works.is_some()))
                 .with(Arg::WayKind(idea.kind))
                 .with(Arg::Town(town))
                 .with(idea.to.works.map_or(Arg::Town(idea.to.town), Arg::Works))
@@ -782,33 +794,41 @@ impl Building {
     #[allow(clippy::too_many_arguments)]
     fn where_it_lies(&self, look: &Look, town: TownId, kind: WayKindId, rate: &Rate, a: End, b: End, case: &Case) -> Option<(LinePlan, Goes)> {
         let k = look.facts.way_kinds.get(kind)?;
-        let route = self.route_of(look, a, b)?;
+        let (route, parts) = self.route_of(look, a, b)?;
         let chain = stretch::of_route(look, &route, kind)?;
         if stretch::steepest(look, &chain) > k.steepest * 1.5 { return None; }
         let line = stretch::in_place(look, &chain, kind)?;
         let whole: f64 = route.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(|l| l.length_m).sum();
         if line.length_m < whole * 0.4 { return None; }
-        let mut new = case.now;
-        let mut hours = case.hours;
+        // What the rest of the journey costs, and what the stretch on the new road. From a gate one comes on to a road somewhere in its middle, and only the part that one goes along gets
+        // cheaper: with the whole of it taken off, a pit was to send its stone for nothing, and the county laid a road for it that was to save more than any coin there is.
+        let (mut rest, mut over) = (case.now, [0.0; 2]);
+        let (mut rest_h, mut over_h) = (case.hours, 0.0);
         for (id, _) in &chain {
             let l = &look.ways.links[*id];
-            let (km, climb) = (l.length_m / 1000.0, (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0);
+            let part = route.iter().position(|r| r.0 == *id).map_or(1.0, |n| parts[n]);
+            let (km, climb, among_km) = (l.length_m / 1000.0 * part, (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0 * part, l.among_km() * part);
             let was = roads::rate(look, town, l.kind)?;
             let old = roads::over(&was, km, climb, case.hour);
             let then = roads::over(rate, km, climb, case.hour);
             let slow = ways::Ways::slowed(look.ways.full_as(*id, kind, l.lanes, rate.carrier));
             // Between houses he goes no faster on the new one, and that is in what the journey costs now.
             let (held, was_held) = (rate.among(case.hour), was.among(case.hour));
-            hours += rate.hours_km * km * slow - was.hours_km * km * l.felt as f64 + (rate.hours_among - was.hours_among) * l.among_km();
-            for i in 0..2 { if old[i].is_finite() && then[i].is_finite() { new[i] += then[i] * slow - old[i] * l.felt as f64 + (held[i] - was_held[i]) * l.among_km(); } }
+            rest_h -= was.hours_km * km * l.felt as f64 + was.hours_among * among_km;
+            over_h += rate.hours_km * km * slow + rate.hours_among * among_km;
+            for i in 0..2 {
+                if !old[i].is_finite() || !then[i].is_finite() { continue; }
+                rest[i] -= old[i] * l.felt as f64 + was_held[i] * among_km;
+                over[i] += then[i] * slow + held[i] * among_km;
+            }
         }
-        Some((line, Goes { pays: new.map(|x| x.max(0.0)), hours: hours.max(0.0) }))
+        Some((line, Goes { pays: [0, 1].map(|i: usize| rest[i].max(0.0) + over[i]), hours: rest_h.max(0.0) + over_h }))
     }
 
-    /// The links that loads take now between two ends. None where they go over open ground.
-    fn route_of(&self, look: &Look, a: End, b: End) -> Option<Vec<(LinkId, bool)>> {
-        if b.works.is_some() { return look.ways.route(look.land, b.spot, a.spot, &look.board.rates, Travels::Loose, look.facts).map(|r| r.links); }
-        look.board.routes.get(a.town).and_then(|r| r.loads.get(b.town)).and_then(Option::as_ref).map(|r| r.links.clone())
+    /// The links that loads take now between two ends, and which part of each. None where they go over open ground.
+    fn route_of(&self, look: &Look, a: End, b: End) -> Option<(Vec<(LinkId, bool)>, Vec<f64>)> {
+        if b.works.is_some() { return look.ways.trip(look.land, b.spot, a.spot, &look.board.rates, Travels::Loose, look.facts).map(|t| (t.route.links, t.parts)); }
+        look.board.routes.get(a.town).and_then(|r| r.loads.get(b.town)).and_then(Option::as_ref).map(|r| (r.links.clone(), vec![1.0; r.links.len()]))
     }
 
     /// The same for a line that somebody else draws to a town.
@@ -844,16 +864,14 @@ impl Building {
             let plots = |again: i64| begin::plots(look, end.town, b, size, near, if n == 0 { within } else { begin::BESIDE_M }, false, None, Party::Nobody, look.luck(key, "where to stop").nth(n as i64 + 100 * again));
             // What stands beside it stays beside it, wherever that is.
             let elsewhere = |p: &land::Plot| n > 0 || !shuns.iter().any(|s| s.far(p.gate) < begin::SHUNS_M);
-            // Nobody drives over a runway.
-            let in_one_piece = |p: &land::Plot| kind.medium != Medium::Air || !is_crossed(look, &p.edge);
-            // A handful of plots is offered at a time. A mile of ground without a lane is not among each, nor is a level field by a town in the hills; and
+            // A handful of plots is offered at a time. A mile of ground without a lane, for an airfield, is not among each, nor is a level field by a town in the hills; and
             // whoever means to lay thirty miles of line walks round the town for more than a day.
             const LOOKS_AGAIN: i64 = 8;
             let plot = (0..LOOKS_AGAIN).find_map(|again| {
                 plots(again)
                     .into_iter()
                     // The goods yard beside the station and not on it: once both were planned on one spot, and a line whose own station stood in its way was given up.
-                    .filter(|(_, p)| elsewhere(p) && in_one_piece(p) && !out.iter().any(|a| a.plot.edge.overlaps(&p.edge)))
+                    .filter(|(_, p)| elsewhere(p) && !out.iter().any(|a| a.plot.edge.overlaps(&p.edge)))
                     .map(|(coin, p)| (coin + p.gate.far(end.spot) * far_costs, p))
                     .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.gate.cmp(&b.1.gate)))
                     .map(|p| p.1)
@@ -869,19 +887,6 @@ impl Building {
     }
 }
 
-/// Does a way on the ground run through a yard, and not only along its edge?
-pub fn is_crossed(look: &Look, yard: &Ring) -> bool {
-    const EACH_M: f64 = 25.0;
-    const INSIDE_M: f64 = 100.0;
-    let round = yard.bounds();
-    look.ways.links_in(&round, look.day).into_iter().any(|id| {
-        let l = &look.ways.links[id];
-        if !look.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal | Medium::River)) { return false; }
-        let inside: usize = l.line.0.windows(2).map(|w| { let n = (w[0].far(w[1]) / EACH_M).ceil().max(1.0); (0..n as usize).map(|i| w[0].toward(w[1], i as f64 / n)).filter(|s| round.holds(*s) && yard.holds(*s)).count() }).sum();
-        inside as f64 * EACH_M > INSIDE_M
-    })
-}
-
 /// Tonnes that go in and out at the gate of a works in a year, and pounds that what it makes is worth. None
 /// where nothing does.
 pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
@@ -892,7 +897,8 @@ pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
         let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
         // The board counts what comes out of it, and one run may make a thousand of that or a thousandth.
         tonnes += (one / r.makes[0].1.max(1e-9) * o.a_month.to_f64()).a_year().0;
-        coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month.to_f64().0 * 12.0;
+        // By what it goes for these weeks, and not by the last market alone: stone of which none was sold that week is worth as much as the week before.
+        coin += prices::good(look, w.town, r.main()).unwrap_or(0.0) * o.a_month.to_f64().a_year().0;
     }
     (tonnes > 0.0).then_some([tonnes, coin])
 }

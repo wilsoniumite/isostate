@@ -4,8 +4,8 @@
 //! First every element that is watched, by the place in which it is now; then one of them by itself, with the largest heaps that hold
 //! it; and the goods of which the most had been something else before.
 
-use super::cards::thing_link;
-use super::{Ctx, pictured};
+use super::cards::{thing_link, thing_link_in};
+use super::Ctx;
 use crate::act::{Act, Side};
 use crate::inks;
 use crate::parts::*;
@@ -81,7 +81,7 @@ fn old_goods(c: &Ctx) -> El<Act> {
     all.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
     let mut out = vec![term(c.w("matter.old_goods"), TextLook::Heading, tip("matter.old_goods"))];
     out.extend(all.into_iter().take(16).map(|(x, g)| {
-        row(8.0, vec![wide(150.0, pictured::filled(c, Thing::Good(g), 18.0, thing_link(c, Thing::Good(g)))), fill(gauge(x as f64, inks::part(2), 8.0)), right(54.0, small(c.num(x as f64, Unit::Share)))])
+        row(8.0, vec![wide(150.0, thing_link_in(c, Thing::Good(g))), fill(gauge(x as f64, inks::part(2), 8.0)), right(54.0, small(c.num(x as f64, Unit::Share)))])
     }));
     column(3.0, out)
 }

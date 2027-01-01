@@ -163,7 +163,7 @@ pub(crate) fn blocks(c: &Ctx, card: &Card) -> El<Act> {
         let row = match b {
             Block::Fact(f) => Some(fact(c, card.of, f)),
             Block::Sum { term: w, lines, beside, unit } => Some(sum(c, w, lines, beside.as_ref(), *unit)),
-            Block::Links { term: w, to } if to.len() == 1 && to[0].1.is_none() => Some(pair(term(name(c, w), TextLook::Body, tip(w.clone())), thing_link(c, to[0].0))),
+            Block::Links { term: w, to } if to.len() == 1 && to[0].1.is_none() => Some(pair(named(c, w, tip(w.clone())), thing_link(c, to[0].0))),
             _ => None,
         };
         if let Some(row) = row { rows.push(row); continue; }
@@ -187,6 +187,11 @@ fn name(c: &Ctx, w: &Word) -> String {
     match w.0.split_once('.') { Some((family, rest)) => c.names.key(family, rest), None => crate::naming::plain(&w.0) }
 }
 
+/// Does a tooltip say more than the word it hangs on? For many a plain fact nobody has anything to add, and a box that opens with the same word in it once more only stands in the way.
+fn says_more(c: &Ctx, about: &ui::Tip) -> bool { about.figure.is_some() || !about.parts.is_empty() || !about.about.is_empty() || c.st.words.has(&format!("tip.{}", about.term.0)) }
+/// The name of what stands beside it.
+fn named(c: &Ctx, w: &Word, about: ui::Tip) -> El<Act> { if says_more(c, &about) { term(name(c, w), TextLook::Body, about) } else { body(name(c, w)) } }
+
 fn fact(c: &Ctx, of: Thing, f: &Fact) -> El<Act> {
     // Its line is in the record under the name of its measure.
     let at = record_at(of);
@@ -196,14 +201,15 @@ fn fact(c: &Ctx, of: Thing, f: &Fact) -> El<Act> {
     for (w, n) in &f.parts { about = about.part(w.clone(), *n, unit); }
     let value = match &f.value {
         // The number answers as well as its name.
-        Value::Number(n, u) => term(number(c, of, *n, *u), TextLook::Number, about.clone()),
+        Value::Number(n, u) if says_more(c, &about) => term(number(c, of, *n, *u), TextLook::Number, about.clone()),
+        Value::Number(n, u) => text(number(c, of, *n, *u), TextLook::Number),
         Value::Said(s) => said(c, s),
         Value::Thing(t) => thing_link(c, *t),
         Value::Unknown => term(c.w("card.unknown"), TextLook::Faint, tip("card.unknown")),
     };
     // A long sentence goes on a line of its own.
     let long = matches!(&f.value, Value::Said(s) if c.say(s).chars().count() > 34);
-    let label = term(name(c, &f.term), TextLook::Body, about);
+    let label = named(c, &f.term, about);
     let value = match SET_BY.iter().find(|s| s.0 == f.term.0) { Some((_, by)) => super::editing::change(c, of, by, None, value), None => value };
     if long { column(1.0, vec![label, value]) } else { pair(label, value) }
 }
@@ -244,7 +250,11 @@ fn said(c: &Ctx, s: &Said) -> El<Act> {
 }
 
 /// A name that can be clicked: a place is gone to, a term opens its card.
-pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> {
+pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> { pictured::before(c, t, 17.0, link(c, t)) }
+/// The same in a place of a given width: a long name goes on beside its picture, and not under it.
+pub(crate) fn thing_link_in(c: &Ctx, t: Thing) -> El<Act> { pictured::filled(c, t, 17.0, link(c, t)) }
+
+fn link(c: &Ctx, t: Thing) -> El<Act> {
     let about = match t {
         Thing::Good(g) => tips::good(c, g),
         Thing::Idea(i) => tips::idea(c, i),
@@ -255,7 +265,7 @@ pub(crate) fn thing_link(c: &Ctx, t: Thing) -> El<Act> {
         other => match arg_of(other) { Some(a) => tip(super::frame::kind_word(other)).title(a), None => tip(super::frame::kind_word(other)) },
     };
     let place = c.run.place_of(t).is_some();
-    pictured::before(c, t, 17.0, El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) })
+    El::Link { text: c.thing(t), kind: if place { LinkKind::Place } else { LinkKind::Term }, act: Act::Choose(t), tip: Some(about) }
 }
 
 fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
@@ -265,7 +275,7 @@ fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
         pair(row(6.0, vec![wide(10.0, El::Bar { parts: vec![(1.0, inks::part(i), None)], high: 10.0 }), said(c, &p.0)]), small(c.num(p.1 / whole, Unit::Share)))
     };
     let mut out = vec![
-        term(name(c, w), TextLook::Body, tip(w.clone())),
+        named(c, w, tip(w.clone())),
         bar(parts.iter().enumerate().map(|(i, p)| (p.1, inks::part(i), Some(tip("share").title(Arg::Name(c.say(&p.0))).number(p.1 / whole, Unit::Share)))).collect(), 10.0),
     ];
     out.extend(parts.iter().enumerate().take(5).map(|(i, p)| row_of(i, p)));
@@ -278,7 +288,7 @@ fn shares(c: &Ctx, w: &Word, parts: &[(Said, f64)], n: usize) -> El<Act> {
 
 /// A bar for each figure, full where it is 1. What is more than that fills no more than its bar.
 fn bars(c: &Ctx, w: &Word, parts: &[(Said, f64)]) -> El<Act> {
-    let mut out = vec![term(name(c, w), TextLook::Body, tip(w.clone()))];
+    let mut out = vec![named(c, w, tip(w.clone()))];
     out.extend(parts.iter().map(|(s, n)| {
         let low = *n < 0.5;
         row(8.0, vec![
@@ -310,7 +320,7 @@ fn links(c: &Ctx, w: &Word, to: &[(Thing, Option<Said>)]) -> El<Act> {
         }
         None => thing_link(c, *t),
     };
-    let mut out = vec![term(name(c, w), TextLook::Body, tip(w.clone()))];
+    let mut out = vec![named(c, w, tip(w.clone()))];
     out.push(striped(to.iter().take(8).map(one).collect()));
     if to.len() > 8 { out.push(fold(&format!("links {}", w.0), faint(c.say(&Said::new("and_more").with(Arg::Number((to.len() - 8) as f64, Unit::Count)))), false, column(2.0, to.iter().skip(8).map(one).collect()))); }
     column(2.0, out)

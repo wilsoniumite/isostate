@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 /// Since when the land has been there: before anybody counted. Far enough back for every
 /// question and near enough that days can still be taken from one another.
-pub(crate) const LONG_AGO: Day = Day(-1_000_000);
+pub const LONG_AGO: Day = Day(-1_000_000);
 
 pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     let radius_km = planet.settings.radius_km;
@@ -30,6 +30,7 @@ pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     if s.triangles.is_empty() { return land; }
     while s.side_m() > NET_M.value * std::f64::consts::SQRT_2 { s.finer(all, chance); }
     s.arrange(FINE_BOX_CM);
+    s.dry_the_tips();
 
     let mesh = Mesh::of(&s);
     let inside: Vec<bool> = mesh.middle.par_iter().map(|m| region.outline.holds(*m)).collect();

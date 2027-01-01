@@ -81,8 +81,8 @@ impl Line {
 
     fn took(&mut self, begun: Instant) { if let Some(counting) = &mut self.counting { counting.day(begun.elapsed().as_secs_f64()); } }
 
-    /// Shows the region as it stands, in the middle of a month.
-    pub fn show(&mut self) -> Result<(), Stopped> { self.hand(false) }
+    /// Shows the region as it stands, in the middle of a month. One that has stopped may be half done, and what was there before stays.
+    pub fn show(&mut self) -> Result<(), Stopped> { if self.broken { Ok(()) } else { self.hand(false) } }
 
     fn hand(&mut self, month_end: bool) -> Result<(), Stopped> {
         let sight = sight_of(&self.world, self.lived);
