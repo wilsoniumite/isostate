@@ -139,7 +139,8 @@ fn better_there(me: &Towns, look: &Look, today: &Today, (sid, a, s): (StreetId, 
     let since = s.fallen.iter().map(|f| f.fell).chain(a.empty_since).fold(s.laid, Day::max);
     // While the walls stand in the grass one still sees that there was a street between them.
     let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
-    if s.houses.is_empty() && walls(look, sid).is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
+    // Until the next market day for rooms it still says since when one of the houses stood empty that were there.
+    if s.houses.is_empty() && a.rooms <= 0.0 && walls(look, sid).is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {
         tray.ground(Party::Council(a.town), NO_ANSWER, GroundAct::EndStreet { street: sid });
         return None;
     }
