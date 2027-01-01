@@ -90,7 +90,8 @@ pub(crate) fn hours_in(all: &Catalogue, knew: &dyn Fn(IdeaId) -> bool) -> Vec<f6
         for id in &known {
             let r = &all.recipes[*id];
             let work: f64 = r.hours.iter().map(|h| h.hours).sum();
-            let goods: f64 = r.takes.iter().chain(&r.wears).map(|t| before[t.0.index()] * t.1).sum();
+            // Not the hammer: everything is made with one, so nothing would have a cost here before tools have, and half of the steps were gone by then.
+            let goods: f64 = all.begins_with(r).map(|t| before[t.0.index()] * t.1).sum();
             let fuel = if r.heat_mj > 0.0 && !r.fuels.is_empty() {
                 let of = |g: &GoodId| all.goods[*g].burns.filter(|b| b.mj > 0.0).map_or(f64::INFINITY, |b| before[g.index()] / b.mj);
                 r.fuels.iter().map(of).fold(f64::INFINITY, f64::min) * r.heat_mj

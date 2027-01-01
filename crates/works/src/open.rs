@@ -438,7 +438,8 @@ impl<'a> Guess<'a> {
         if r.electric_kwh > 0.0 && self.year < WIRES_FROM { return f64::INFINITY; }
         let turning = if self.year >= WIRES_FROM { r.power_kwh * 0.02 } else if self.year >= STEAM_FROM { r.power_kwh * 0.2 } else { r.power_kwh };
         let current = r.electric_kwh * 0.01;
-        let goods = |list: &[(GoodId, f64)]| list.iter().filter(|x| x.1 > 0.0).map(|(g, a)| a * self.hours[*g]).sum::<f64>();
+        // The hammer with which all of it is made is left out, or nothing could be reckoned before tools are.
+        let goods = f.begins_with(r).filter(|x| x.1 > 0.0).map(|(g, a)| a * self.hours[*g]).sum::<f64>();
         let heat = if r.heat_mj > 0.0 {
             r.fuels.iter().filter_map(|g| f.goods[*g].burns.filter(|b| b.mj > 0.0).map(|b| self.hours[*g] / b.mj)).fold(f64::INFINITY, f64::min) * r.heat_mj
         } else {
@@ -446,7 +447,7 @@ impl<'a> Guess<'a> {
         };
         let hands: f64 = r.hours.iter().map(|h| h.hours).sum();
         let plant = r.plant.map_or(0.0, |b| if r.runs_a_year > 0.0 { self.plant[b] / r.runs_a_year } else { 0.0 });
-        goods(&r.takes) + goods(&r.wears) + heat + hands + turning + current + plant
+        goods + heat + hands + turning + current + plant
     }
 
     /// Goes over every way once, with what the round before found.
