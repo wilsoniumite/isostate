@@ -567,7 +567,8 @@ fn off_the_line(w: &mut Ways, strip: &Strip, day: Day) {
 fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> {
     let (link, along) = way_at(w, spot, FOLLOWS_M * 2.0, |k| w.joins(k, kind) || k == kind)?;
     let l = &w.links[link];
-    let along = water_at(&l.pieces, along).map_or(along, |[a, b]| if along - a < b - along { a } else { b });
+    // On its bank where it is in the water, if that is not too far to go.
+    let along = water_at(&l.pieces, along).map(|[a, b]| if along - a < b - along { a } else { b }).filter(|m| (m - along).abs() <= LED_M).unwrap_or(along);
     if along <= END_M.min(l.length_m / 2.0) { return Some(l.ends[0]); }
     if along >= l.length_m - END_M { return Some(l.ends[1]); }
     Some(w.cut(link, along, None, day).1)
@@ -719,7 +720,8 @@ fn water_at(pieces: &[Piece], m: f64) -> Option<[f64; 2]> {
 }
 
 /// The place on either of two ways at which they join that cross at so many metres along each: there, or where both come out of the
-/// water in which they cross, on that bank on which they are nearer to each other. None where one of them is all water.
+/// water in which they cross, on that bank on which they are nearer to each other. None where one of them is all water, and where they have no bank in common, as two boats
+/// that pass each other out at sea.
 fn on_the_bank(a: (&Line, &[Piece], f64), b: (&Line, &[Piece], f64)) -> Option<(f64, f64)> {
     let over = |(line, pieces, m): (&Line, &[Piece], f64)| -> Vec<(f64, Spot)> {
         let long = line.length_m();
@@ -728,7 +730,7 @@ fn on_the_bank(a: (&Line, &[Piece], f64), b: (&Line, &[Piece], f64)) -> Option<(
     };
     let (on_a, on_b) = (over(a), over(b));
     let pairs = on_a.iter().flat_map(|p| on_b.iter().map(move |q| (p.1.far(q.1), p.0, q.0)));
-    pairs.min_by(|x, y| x.0.total_cmp(&y.0)).map(|p| (p.1, p.2))
+    pairs.min_by(|x, y| x.0.total_cmp(&y.0)).filter(|p| p.0 <= LED_M).map(|p| (p.1, p.2))
 }
 
 /// Where two lines cross: metres along the one and along the other. `boxes` are those of the first.
@@ -799,7 +801,8 @@ mod tests {
         let (on_a, on_b) = ([piece(PieceWhat::Ford, 490.0, 510.0)], [piece(PieceWhat::Ford, 390.0, 411.0)]);
         let (here, there) = on_the_bank((&a, &on_a, 500.0), (&b, &on_b, 400.5)).expect("there are banks");
         assert!(water_at(&on_a, here).is_none() && water_at(&on_b, there).is_none(), "{here} {there}");
-        assert_eq!(on_the_bank((&a, &[], 300.0), (&b, &[], 200.0)), Some((300.0, 200.0)));
+        assert_eq!(on_the_bank((&a, &[], 500.0), (&b, &[], 400.5)), Some((500.0, 400.5)));
         assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Bridge, 0.0, 1000.0)], 500.0), (&b, &[], 400.0)), None);
+        assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Ferry, 100.0, 900.0)], 500.0), (&b, &[piece(PieceWhat::Ferry, 50.0, 750.0)], 400.0)), None);
     }
 }
