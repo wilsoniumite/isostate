@@ -224,23 +224,22 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
 /// What lies in the streets of the towns: one line beside the other in each of them.
 pub(crate) fn in_the_streets(asked: &Asked) -> Laid {
     let sight = asked.sight;
-    // Flame, spark, voice, water, what comes after it, and warmth.
-    const INKS: [u32; 7] = [0xd9772b, 0xe2b714, 0x8a5aa5, 0x3f77b5, 0x7a5a3c, 0x2b2724, 0xb03a48];
+    // Flame, spark, voice, water, what comes after it, and warmth. What nobody has given an ink is black.
+    let ink = |build: BuildId| {
+        let name = sight.facts.builds.get(build).map_or("", |b| b.name.as_str());
+        colour::hex(match name {
+            "gas_main_metre" => 0xd9772b,
+            "street_wire_metre" => 0xe2b714,
+            "telephone_line_metre" => 0x8a5aa5,
+            "water_main_metre" => 0x3f77b5,
+            "sewer_metre" => 0x7a5a3c,
+            "heat_main_metre" => 0xb03a48,
+            _ => 0x2b2724,
+        }, 0.95)
+    };
     let mut builds: Vec<BuildId> = sight.board.nets.iter().map(|n| n.build).collect();
     builds.sort_unstable();
     builds.dedup();
-    let ink = |build: BuildId| {
-        let good = sight.facts.goods.iter().find(|(_, g)| g.laid_as == Some(build)).map(|g| g.1);
-        let of = match good.map(|g| g.travels) {
-            Some(facts::Travels::Pipe) => 0,
-            Some(facts::Travels::Wire) => 1,
-            Some(facts::Travels::Never) => 6,
-            Some(_) => 2,
-            // What nobody buys by the home, the council has laid: first what comes, then what goes.
-            None => 3 + builds.iter().filter(|b| !sight.facts.goods.iter().any(|(_, g)| g.laid_as == Some(**b))).position(|b| *b == build).unwrap_or(0).min(2),
-        };
-        colour::hex(INKS[of], 0.95)
-    };
     let closer = nearness(asked).sqrt();
     let mut key = key::bare(asked);
     let mut lines = Vec::new();
