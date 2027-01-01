@@ -350,8 +350,8 @@ impl Works {
         if was_empty {
             let good = w.good;
             let l = &w.lines[line];
-            let price = Price::from_f64(brings(l, w, look) / l.out(look.facts));
-            let each = Price::from_f64(l.sum.each);
+            // At the pace by which it was thought over, and not at that of its first weeks: these two are what it was lit for.
+            let [price, each] = [brings(l, w, look), l.costs_at(look.given(&USE), look.facts)].map(|run| Price::from_f64(run / l.out(look.facts)));
             if !w.small {
                 tray.tell(Happening {
                     day: look.day,
