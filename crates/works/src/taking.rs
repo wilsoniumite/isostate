@@ -268,7 +268,7 @@ fn of_a_plant(look: &Look, w: &Workplace, line: &Line, recipe: RecipeId, build: 
     let laid_out = whole.each - run.each;
     let weighs = cost::build_by(look, w.town, build, size, w.mind.patience)?.coin * n / owns;
     // The landlord has the same from the one as from the other.
-    let [full, each] = [line.sum.full, line.sum.each].map(|x| x * keeps_of_a_pound(look, w.lode.as_ref()));
+    let [full, each] = [line.sum.full, line.sum.each].map(|x| x * keeps_of_a_pound(look, w.lode.as_ref(), w.at));
     let gain = Gain::of(look.givens, full, whole.each, laid_out, weighs);
     Some((gain, whole.each < each || line.left() < 0.1))
 }

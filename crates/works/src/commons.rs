@@ -98,10 +98,10 @@ pub fn spots(look: &Look, bed: BedId) -> Vec<Spot> {
 /// Whose what is dug there is: whoever owns the heap, or holds the ground over the bed.
 fn whose(look: &Look, bed: BedId, at: Spot) -> Party { look.last_of(look.land.beds.get(bed).and_then(|l| look.land.heaps.get(l.heap?)).map_or_else(|| owner(look, at), |h| h.owner)) }
 
-/// Whoever holds most of the ground at a spot, and is paid for what is dug from under it.
+/// Whoever holds most of the ground at a spot, and is paid for what is dug from under it. That is no works: it holds its yard and no land, and a pit owes nothing to itself or to the next one. Where the land is nobody's nobody is paid.
 pub fn owner(look: &Look, at: Spot) -> Party {
     let Some(tract) = look.land.tract_at(at).and_then(|t| look.land.tracts.get(t)) else { return Party::Nobody };
-    tract.held.iter().filter(|h| h.holder != Party::Nobody).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map_or(Party::Nobody, |h| h.holder)
+    tract.held.iter().filter(|h| !matches!(h.holder, Party::Nobody | Party::Works(_))).max_by_key(|h| (h.m2, std::cmp::Reverse(h.holder))).map_or(Party::Nobody, |h| h.holder)
 }
 
 /// Pounds a year for a square metre at a spot: what the town asks in its middle, less and less towards its edge, and beyond that what its edge costs.

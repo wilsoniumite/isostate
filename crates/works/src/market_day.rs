@@ -121,8 +121,9 @@ fn adds_alone(w: &Workplace, s: usize, look: &Look) -> f64 {
 /// of its works stood still for want of oil.
 fn floor(w: &Workplace, good: GoodId, look: &Look) -> Price {
     let warm = || w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == good);
-    // With the crew that is there anyway shared out as among the runs of a usual year.
-    let each = |l: &Line| l.sum.each + l.sum.at_pace(l.sum.pace.max(l.full(look.facts) * look.given(&USE))) / l.out(look.facts);
+    // With the crew that is there anyway shared out as among the runs of a usual year. In `each` is what the landlord of a pit has, so it is in this as well.
+    let keeps = keeps_of_a_pound(look, w.lode.as_ref(), w.at);
+    let each = |l: &Line| l.sum.each + l.sum.at_pace(l.sum.pace.max(l.full(look.facts) * look.given(&USE))) / l.out(look.facts) / keeps;
     let wanted = warm().filter(|l| l.wished > 0.05 * l.most(look.facts)).map(each).reduce(f64::max);
     // Where none of them is, the cheapest: what little it makes is only to be seen.
     let costs = wanted.or_else(|| warm().map(each).reduce(f64::min));
