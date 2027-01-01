@@ -67,7 +67,7 @@ pub(crate) fn plan(ctx: &Ctx, town: &Town, groups: &[Group]) -> Option<Fair> {
     let usual = groups.iter().map(|g| g.sums.spends as f64).sum::<f64>() / homes;
     // Those who go already buy nothing at home of what the fair sells, so what is sold here of that is what the others have: by what each of them spends, so large a part.
     let spent = |of: fn(&Group) -> f64| groups.iter().map(|g| g.sums.spends as f64 * of(g)).sum::<f64>();
-    let stay = (spent(|g| 1.0 - g.habits.goes as f64) / spent(|_| 1.0).max(1e-9)).max(1e-9);
+    let stay = if usual > 0.0 { (spent(|g| 1.0 - g.habits.goes as f64) / (usual * homes)).max(1e-9) } else { 1.0 };
     let rare = ctx.given(&BOUGHT_SELDOM);
     let lasting: Vec<usize> = (0..ctx.kit.goods.len()).filter(|h| { let k = &ctx.kit.goods[*h]; k.lasts >= rare && k.cure.is_none() && !k.seat && !k.fresh }).collect();
     let of = |there: TownId| -> Option<(f64, Fair)> {
