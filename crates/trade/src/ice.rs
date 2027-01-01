@@ -2,7 +2,7 @@
 //! had better be laid in before they come.
 //!
 //! A town looks over its ways when one that it uses has frozen or run low, on that very day; and in the
-//! week after a thaw all of them do, each on a day of its own. Between those nothing changes, so a
+//! week after a thaw all of them do, each on its own day of the week. Between those nothing changes, so a
 //! winter costs a few looks and not one for every day.
 
 use crate::Trade;
@@ -43,7 +43,9 @@ pub(crate) fn other_ways(look: &Look, common: &mut Common) -> BTreeSet<TownId> {
         }
     }
     if common.thaws.is_some_and(|d| look.day - d < WORD_DAYS) {
-        out.extend(look.board.towns_alive().filter(|(_, t)| look.turn(t.key, WORD_DAYS, "word of a thaw")).map(|t| t.0));
+        // Always the same one: a day that is drawn afresh in each round can lie before the thaw in the one and after that week in the next, and a town in six went by its winter ways
+        // until its turn for all of them came.
+        out.extend(look.board.towns_alive().filter(|(_, t)| (t.key.0 % WORD_DAYS as u64) as i32 == look.day.of_week()).map(|t| t.0));
     }
     out
 }
