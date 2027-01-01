@@ -246,8 +246,8 @@ impl Common {
         let (tonne, days, hours, on) = if turned { (leg.home.tonne, leg.home.days, leg.home.hours, &leg.home.on) } else { (leg.tonne - leg.toll, leg.days, leg.hours, &leg.on) };
         let (tonne, put_on) = (tonne.max(0.0) as f64, leg.put_on.min(tonne.max(0.0)) as f64);
         let hauler = self.hauler(by)?;
-        // Where nobody has an engine nothing goes by rail.
-        if !on_foot && !self.is_driven(by, on) { return None; }
+        // Where nobody has an engine or a ship there is a way all the same, without room for a sack ([`Inn`]): whoever would send something there by the only way that there is says so, and somebody
+        // hears that a ship is wanted. As long as it was no way at all a land beyond the sea had no merchant, no ship, and nobody who missed one.
         let said = self.inns.get(by).map_or(&[][..], |inns| inns.as_slice());
         let inns = || on.iter().filter_map(|on| said.get(on.0.index()));
         // What is asked because carts are short is asked neither of a drover nor for a cart that goes home empty.
