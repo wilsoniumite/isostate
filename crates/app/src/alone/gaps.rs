@@ -93,8 +93,9 @@ struct Sum {
     sent: f64,
     /// Price over the middle one of the towns that sell, by good: weeks, dearest over cheapest, and the spread.
     apart: BTreeMap<GoodId, (f64, f64, f64, f64)>,
-    /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted, coin and how many times the cost, of each yard.
-    yards: BTreeMap<(TownId, WayKindId), [f64; 11]>,
+    /// Weeks, tonne-kilometres, fare, waiting, waiting of droves, sound, fed, hired, wanted, coin and how many times the cost, of each yard; and tonne-kilometres that
+    /// found no room, and that went without a vehicle.
+    yards: BTreeMap<(TownId, WayKindId), [f64; 13]>,
     /// By town: weeks, tonnes a day that went home in half empty carts, times the part of the fare that was asked, the part of the
     /// hours that paid for a better place, and of the work that was done by beasts other than horses.
     home: BTreeMap<TownId, [f64; 5]>,
@@ -193,7 +194,7 @@ fn look(world: &World, asked: &Asked, since: &mut BTreeMap<(GoodId, TownId, Town
     let mut seen: Vec<TownId> = Vec::new();
     for y in world.yards() {
         let row = sum.yards.entry((y.town, y.way)).or_default();
-        for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin, y.dear]) { *sum += x; }
+        for (sum, x) in row.iter_mut().zip([1.0, y.km, y.asks, y.waits, y.drove_waits, y.sound, y.fed, y.hired, y.wants, y.coin, y.dear, y.lost, y.bare]) { *sum += x; }
         if !seen.contains(&y.town) {
             seen.push(y.town);
             let row = sum.home.entry(y.town).or_default();
@@ -262,13 +263,19 @@ fn tell(world: &World, setup: &Setup, asked: &Asked, since: &BTreeMap<(GoodId, T
     if !far.is_empty() { println!("  how far prices lie apart, spread of their logarithm (dearest over cheapest):\n    {}", far.join("\n    ")); }
 
     sent(world);
-    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7}  lacks today", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin");
+    println!("  the carriers, on the mean of the year:\n    {:<14} {:<12} {:>9} {:>8} {:>5} {:>10} {:>11} {:>7} {:>5} {:>7} {:>7} {:>7} {:>8} {:>7}  lacks today", "town", "way", "t km/day", "GBP/t km", "times", "waits days", "droves wait", "carts", "feed", "hired h", "wanted", "coin", "no room", "bare");
     let today = world.yards();
     for ((town, way), y) in &sum.yards {
-        let lacks = today.iter().find(|t| (t.town, t.way) == (*town, *way)).and_then(|t| t.lacks).map_or("", |g| facts.goods[g].name.as_str());
+        let now = today.iter().find(|t| (t.town, t.way) == (*town, *way));
+        let lacks = now.and_then(|t| t.lacks).map_or("", |g| facts.goods[g].name.as_str());
+        let by = now.and_then(|t| t.by).map_or(String::new(), |t| format!(" (goes with {})", world.board().towns[t].name));
         let m = |n: usize| y[n] / y[0];
-        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0}  {lacks}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9));
+        println!("    {:<14} {:<12} {:>9.0} {:>8.4} {:>5.1} {:>10.1} {:>11.1} {:>6.0}% {:>4.0}% {:>7.0} {:>7.0} {:>7.0} {:>8.0} {:>7.0}  {lacks}{by}", world.board().towns[*town].name, facts.way_kinds[*way].name, m(1), m(2), m(10), m(3), m(4), 100.0 * m(5), 100.0 * m(6), m(7), m(8), m(9), m(11), m(12));
     }
+    // By everything on which no neighbour's cart can help out: what went there, and how much of it without a vehicle.
+    let mut by_way: BTreeMap<WayKindId, [f64; 3]> = BTreeMap::new();
+    for ((_, way), y) in &sum.yards { let b = by_way.entry(*way).or_default(); for (b, n) in b.iter_mut().zip([1, 11, 12]) { *b += y[n] / sum.weeks; } }
+    for (way, [km, lost, bare]) in &by_way { println!("    all yards      {:<12} {km:>9.0} t km/day, {bare:.0} of them without a vehicle; {lost:.0} more found no room", facts.way_kinds[*way].name); }
     for (town, h) in &sum.home {
         println!("    {:<14} home in half empty carts {:.1} t/day at {:.2} of the fare; {:.0} in 100 of its loads paid for a better place; {:.0} in 100 drawn by other beasts than horses", world.board().towns[*town].name, h[1] / h[0], if h[1] > 0.0 { h[2] / h[1] } else { 1.0 }, 100.0 * h[3] / h[0], 100.0 * h[4] / h[0]);
     }

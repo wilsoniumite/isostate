@@ -1,0 +1,158 @@
+//! Who drives: one place where it is settled whose train, barge, ship or lorry takes what a town sends on a kind of way.
+//!
+//! A carrier goes with what stands in his own yard. What a family can own he can have from a neighbour, and a pair of feet he has himself, so no town is
+//! without a cart ([`crate::fares::lent`]). For everything else somebody has to have an engine: his load goes with the nearest yard on the same rails, or on the same
+//! water, that has one with room. That yard burns the coal, wears out the engine and has the freight for that part of the way ([`Aside`]). Where none has, nothing
+//! goes there. The load goes round by the roads ([`crate::common::Common::round`]), and if it would have gone by rail for less, whoever could have sent it
+//! remembers what he lost by having no engine, and buys one for so much ([`crate::carrier::Work::lost`]).
+
+use crate::carrier::Carrier;
+use crate::common::Common;
+use crate::fares::{Fare, NOBODY, by_anybody};
+use crate::given::*;
+use crate::legs::Inn;
+use base::*;
+use board::Look;
+use rayon::prelude::*;
+use serde::{Deserialize, Serialize};
+
+/// What a town can count on for one kind of way: by whose vehicles loads go there, and by whose people, and what those ask. None where nobody drives.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub(crate) struct Driver {
+    pub loads: Option<TownId>,
+    pub people: Option<TownId>,
+    /// Kilometres of people that they could still take in a day, beside their own.
+    pub seats_km: f32,
+    pub fare: Fare,
+}
+
+/// A part of a load, or of a journey, that goes with the vehicles of another yard than that which was paid for the whole way.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Aside {
+    pub by: TownId,
+    pub kind: WayKindId,
+    /// Kilometres, climbing put in as length, for loads or for people; how many tonnes are put on or taken off, and hands' hours of it all.
+    pub km: f64,
+    pub loads: f64,
+    pub hours: f64,
+    pub place: u8,
+    pub people: bool,
+}
+
+impl Common {
+    /// What the carriers of a town go by on each kind of way: what they ask themselves, or those whose trains they use.
+    pub fn fares_of(&self, town: TownId) -> Vec<Fare> { self.drives.get(town).map_or(Vec::new(), |d| d.iter().map(|d| d.fare).collect()) }
+    /// By whose vehicles the loads of a town go on a kind of way.
+    pub fn driver(&self, town: TownId, kind: WayKindId) -> Option<TownId> { self.drives.get(town)?.get(kind.index())?.loads }
+
+    /// Every morning, when each yard has been looked over: whose vehicles go for each town, and what is said at its inn for them. Names the towns for which that is another than yesterday, or
+    /// asks something else.
+    pub fn who_drives(&mut self, look: &Look, carriers: &[Carrier]) -> Vec<TownId> {
+        let kinds = look.facts.way_kinds.len();
+        self.drives.grow_to(look.board.towns.len(), Vec::new());
+        let yards: Vec<&Carrier> = carriers.iter().filter(|c| c.stands() && !c.fares.is_empty()).collect();
+        // Where each town comes on to each kind of way: by that one knows whether two of them are on the same rails.
+        let nets = Nets::of(look, &yards);
+        let common = &*self;
+        let new: Vec<(TownId, Vec<Driver>, Vec<Inn>)> = yards.par_iter().map(|c| {
+            let own: Vec<Inn> = c.work.iter().map(|w| Inn { dear: w.dear, ..w.inn }).collect();
+            let mut inns = own.clone();
+            let drives = (0..kinds).map(|k| {
+                let mut d = Driver { loads: c.drives(k).then_some(c.town), people: c.seats_on(k).then_some(c.town), seats_km: 0.0, fare: c.fares[k] };
+                if by_anybody(look, common, c.town, k) { d.loads = Some(c.town); return d; }
+                let goes = common.legs.get(c.town).is_some_and(|l| l.iter().any(|l| l.on.iter().any(|on| on.0.index() == k)));
+                if goes && !(d.loads.is_some() && c.has_room(look, k)) {
+                    // The nearest of those with room for a sack; and where all of them are full, whoever has an engine at all.
+                    let others = || yards.iter().filter(|o| o.town != c.town && o.drives(k) && nets.joined(c.town, o.town, k));
+                    if let Some(o) = nearest(look, c.town, others().filter(|o| o.has_room(look, k))).or_else(|| if d.loads.is_none() { nearest(look, c.town, others()) } else { None }) {
+                        let (people, mine) = (d.people, d.fare);
+                        (d.loads, d.fare) = (Some(o.town), o.fares[k]);
+                        // Who rides goes on as he did.
+                        d.fare.of_people(&mine);
+                        d.people = people;
+                        let w = &o.work[k];
+                        // It has to come here first.
+                        let comes = (far(look, c.town, o.town) / 1000.0 / (d.fare.km_day as f64).max(1.0)) as f32;
+                        inns[k] = Inn { dear: w.dear, wait_days: w.inn.wait_days.map(|d| d + comes), ..w.inn };
+                    } else if d.loads.is_none() { inns[k] = Inn { dear: 1.0, ..Inn::default() }; }
+                }
+                // And so with whoever wants to travel. He has to buy a seat in the train that there is.
+                if c.week[k].sound < 1.0 && c.fares[k].buys[1] != NOBODY {
+                    let others = yards.iter().filter(|o| o.town != c.town && o.seats_on(k) && o.week[k].idle > 0.0 && nets.joined(c.town, o.town, k));
+                    if let Some(o) = nearest(look, c.town, others) {
+                        (d.people, d.seats_km) = (Some(o.town), o.week[k].idle);
+                        if !c.seats_on(k) { let theirs = o.fares[k]; d.fare.of_people(&theirs); }
+                    }
+                }
+                d
+            }).collect();
+            (c.town, drives, inns)
+        }).collect();
+        let mut others = Vec::new();
+        for (town, drives, inns) in new {
+            let was = &self.drives[town];
+            if was.len() != drives.len() || was.iter().zip(&drives).any(|(a, b)| (a.loads, a.fare) != (b.loads, b.fare)) { others.push(town); }
+            self.drives[town] = drives;
+            if let Some(row) = self.inns.get_mut(town) { *row = inns; }
+        }
+        others
+    }
+}
+
+fn far(look: &Look, a: TownId, b: TownId) -> f64 { look.board.towns[a].middle.far(look.board.towns[b].middle) }
+fn nearest<'a, 'b: 'a>(look: &Look, town: TownId, of: impl Iterator<Item = &'a &'b Carrier>) -> Option<&'a Carrier> {
+    of.map(|o| (far(look, town, o.town), *o)).min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.town.cmp(&b.1.town))).map(|o| o.1)
+}
+
+/// Which towns can send a vehicle to one another over the ways on which it goes.
+struct Nets {
+    /// For each kind of way that somebody without an engine uses: the piece of net on which each town comes on to it.
+    of: Vec<Option<Vec<Option<u32>>>>,
+}
+
+impl Nets {
+    fn of(look: &Look, yards: &[&Carrier]) -> Nets {
+        let kinds = look.facts.way_kinds.rows();
+        let towns = look.board.towns.len();
+        let of = (0..kinds.len()).map(|k| {
+            // Only where somebody drives there and somebody else does not.
+            let drives = yards.iter().filter(|c| c.drives(k) || c.seats_on(k)).count();
+            if drives == 0 || yards.len() < 2 || kinds[k].carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t > 0.0) { return None; }
+            // A steamer goes from the river into the lake, and an engine wherever its own rails go.
+            let vehicles: Vec<GoodId> = kinds[k].carriers.iter().filter_map(|c| c.vehicle).collect();
+            let goes: Vec<bool> = kinds.iter().map(|o| o.carriers.iter().any(|c| c.vehicle.is_some_and(|v| vehicles.contains(&v)))).collect();
+            let mut up: Vec<u32> = (0..look.ways.nodes.len() as u32).collect();
+            for (_, l) in look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && goes[l.kind.index()]) {
+                let (a, b) = (top(&mut up, l.ends[0].0), top(&mut up, l.ends[1].0));
+                if a != b { up[a.max(b) as usize] = a.min(b); }
+            }
+            let mut piece = vec![None; towns];
+            for c in yards {
+                // Where its loads come on to these ways; and at the town itself if none do.
+                let first = look.board.routes.get(c.town).and_then(|r| r.loads.rows().iter().flatten().flat_map(|r| &r.links).find_map(|(id, _)| look.ways.links.get(*id).filter(|l| l.closed.is_none() && goes[l.kind.index()])).map(|l| l.ends[0]));
+                let node = first.unwrap_or(look.board.towns[c.town].node);
+                piece[c.town.index()] = Some(top(&mut up, node.0));
+            }
+            Some(piece)
+        }).collect();
+        Nets { of }
+    }
+    fn joined(&self, a: TownId, b: TownId, kind: usize) -> bool { self.of[kind].as_ref().is_some_and(|p| p[a.index()].is_some() && p[a.index()] == p[b.index()]) }
+}
+
+/// The name of the piece to which a node belongs: the lowest number in it.
+fn top(up: &mut [u32], mut at: u32) -> u32 {
+    while up[at as usize] != at { let next = up[up[at as usize] as usize]; up[at as usize] = next; at = next; }
+    at
+}
+
+impl Carrier {
+    /// Does anything stand in this yard that goes there with loads, and with it enough beasts to move it?
+    pub fn drives(&self, kind: usize) -> bool { self.ranks.get(kind).is_some_and(|r| !r[0].is_empty()) && self.work[kind].sound > 0.0 }
+    pub fn seats_on(&self, kind: usize) -> bool { self.ranks.get(kind).is_some_and(|r| !r[1].is_empty()) && self.week[kind].sound > 0.0 }
+    /// Would it take another sack today?
+    fn has_room(&self, look: &Look, kind: usize) -> bool {
+        let f = &self.fares[kind];
+        self.work[kind].inn.room_h[0] as f64 > look.given(&HANDFUL_T) * (look.given(&HAUL_KM) * f.hours_km as f64 + 2.0 * f.hours_load as f64)
+    }
+}

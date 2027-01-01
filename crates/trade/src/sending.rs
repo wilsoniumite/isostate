@@ -74,6 +74,7 @@ impl House {
                     coin: Coin::from_f64(landed * amount),
                     // It leaves tomorrow.
                     comes: look.day + 1 + (way.weeks * 7.0).ceil().max(1.0) as i32,
+                    round: way.round,
                     ice: way.ice,
                     left: false,
                 };
@@ -102,6 +103,7 @@ impl House {
                 let load = Load { to, good: here.good, from, sent: look.day, comes: trip.comes, by: self.id, trip: trip.id, much: amount as f32 };
                 out.events.push(Event::Sent { load, way, tonnes: amount * common.load_t[here.good] as f64 });
             }
+            if rest > crumb && coin > 0.0 { out.events.push(Event::Stays { from, to, good: here.good, tonnes: rest * common.load_t[here.good] as f64 }); }
         }
     }
 }

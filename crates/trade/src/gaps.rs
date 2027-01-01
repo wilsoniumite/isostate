@@ -126,6 +126,11 @@ pub struct Yard {
     pub hurried: f64,
     /// Which part of the work its beasts do that are no horses.
     pub others: f64,
+    /// The town whose trains or boats take its loads, where that is another. Tonne-kilometres a day that went by a dearer way or stayed at home because nobody had room for them
+    /// here; and those of last week for which it had neither a vehicle nor a neighbour's: none on rails or at sea, or something is wrong.
+    pub by: Option<TownId>,
+    pub lost: f64,
+    pub bare: f64,
 }
 
 /// The merchant houses of a country: how many there are, who set up those that somebody opened on his own, how many have ended, and how many
@@ -145,9 +150,12 @@ impl Trade {
             let (all, better) = c.work.iter().flat_map(|w| w.comes.iter().enumerate()).fold((0.0, 0.0), |s, (n, h)| (s.0 + *h as f64, s.1 + if n > 0 { *h as f64 } else { 0.0 }));
             let hurried = if all > 0.0 { better / all } else { 0.0 };
             let others = c.drawn(look, &self.common).iter().skip(1).sum();
-            for (k, w) in c.work.iter().enumerate().filter(|(_, w)| w.km > 0.5) {
+            for (k, w) in c.work.iter().enumerate() {
+                let by = self.common.driver(c.town, WayKindId::new(k)).filter(|t| *t != c.town);
+                let goes = self.common.legs.get(c.town).is_some_and(|l| l.iter().any(|l| l.on.iter().any(|on| on.0.index() == k && on.1 > 0.0)));
+                if !(w.km > 0.5 || w.lost > 0.5 || by.is_some() && goes) { continue; }
                 let asks = c.fares.get(k).map_or(0.0, |f| f.rate.tonne_km);
-                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin, homeward: back, home_part, hurried, others });
+                out.push(Yard { town: c.town, way: WayKindId::new(k), km: w.km as f64, asks, dear: w.dear as f64, waits: w.wait_days as f64, drove_waits: c.drove_days as f64, sound: w.sound as f64, fed: c.fed_on[k] as f64, lacks: c.lacks(look, &self.common, k), hired, wants, coin, homeward: back, home_part, hurried, others, by, lost: w.lost as f64, bare: w.bare as f64 / 7.0 });
             }
         }
         out
