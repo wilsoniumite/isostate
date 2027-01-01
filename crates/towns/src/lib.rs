@@ -103,7 +103,7 @@ pub use tally::{Tally, TownTally};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Happening, Look, Night, Opening, Part, ProjectWhat, Thing, TownLine, Tray, VillageLine, What};
+use board::{Call, Card, Done, EditWhat, GroupLine, Happening, Look, Night, Opening, Part, ProjectWhat, Thing, TownLine, TownsPages, Tray, VillageLine, What};
 use land::{GroundAct, GroundDone, Houses};
 use memory::*;
 use rayon::prelude::*;
@@ -162,7 +162,10 @@ pub struct Towns {
     /// Pounds of those who would build with them if only they could have doors, straw or glass for it: they ask again on every market day.
     would_build: BTreeMap<Party, f32>,
     /// Works that stand cold, and what is asked for them.
+    #[serde(skip)]
     old_works: BTreeMap<WorksId, Coin>,
+    /// Walls that somebody has bought and that still stand on the board as for sale: he pays today, and whoever has them hears of it tomorrow.
+    walls_bought: Vec<(WorksId, Day)>,
     /// Where the player has ended a town.
     shut: Vec<Spot>,
     /// The day the old country was laid out, and evenings since then on which its houses have not yet all
@@ -200,9 +203,12 @@ impl Towns {
         tray.ground(who, tag, GroundAct::LayStreet { town, line, plan, half_m, deep_m });
     }
 
-    fn enter_deed(&mut self, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
+    fn enter_deed(&mut self, day: Day, id: Option<StreetId>, d: streets::Deed, tray: &mut Tray) {
         tray.join(d.tray);
-        for w in d.walls { self.old_works.remove(&w); }
+        for w in d.walls {
+            self.old_works.remove(&w);
+            self.walls_bought.push((w, day));
+        }
         self.called.extend(d.called);
         for (who, line, new) in d.lay { self.lay(tray, who, line, new); }
         if let (Some(id), Some(c)) = (id, d.clearing) {
@@ -274,7 +280,7 @@ impl Towns {
                 (s.gone.is_none() && year.is(s.key)).then(|| (id, streets::turn(me, look, today, id)))
             })
             .collect();
-        for (id, d) in deeds { self.enter_deed(Some(id), d, tray); }
+        for (id, d) in deeds { self.enter_deed(look.day, Some(id), d, tray); }
     }
 
     fn villages_day(&mut self, look: &Look, today: &Today, tray: &mut Tray) {
@@ -437,6 +443,94 @@ impl Towns {
     }
 }
 
+impl Towns {
+    /// Its pages of the board. `groups` are those of last night, for `people` writes after it, and the seat of the government is that of tonight.
+    pub fn post(&self, night: &Night, mine: &mut TownsPages, groups: &Table<GroupId, GroupLine>, seat: Option<TownId>) {
+        mine.live.clone_from(&self.live);
+        if !Arc::ptr_eq(mine.belongs, &self.belongs) { *mine.belongs = Arc::clone(&self.belongs); }
+        mine.cabins.clone_from(&self.cabins);
+        mine.houses_for_sale.clone_from(&self.for_sale);
+        *mine.farm_homes = farmsteads::farm_homes(self, night.land, night.facts);
+        sale::at_home(night, mine, groups);
+        mine.lane_of.grow_to(self.streets.len(), None);
+        for (id, a) in self.streets.iter() { mine.lane_of[id] = a.as_ref().and_then(|a| a.village); }
+        let mut villages = vec![0u32; self.towns.len()];
+        for (id, v) in self.villages.iter() {
+            let town = self.sells.get(v.tract).copied().flatten();
+            if let Some(t) = town.filter(|_| v.stands() && v.market.is_none() && v.everybody() > 0) { villages[t.index()] += 1; }
+            match mine.villages.get_mut(id) {
+                Some(line) => {
+                    if line.name != v.name { line.name = v.name.clone(); }
+                    (line.tract, line.town, line.market, line.people, line.gone) = (v.tract, town, v.market, v.people, v.gone);
+                    (line.on_farms, line.roofless) = (v.on_farms, v.roofless);
+                    (line.saves, line.keep) = (ByYear::of(v.saves), ByYear::of(v.keep));
+                }
+                None => {
+                    mine.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, on_farms: v.on_farms, roofless: v.roofless, began: v.began, gone: v.gone, saves: ByYear::of(v.saves), keep: ByYear::of(v.keep) });
+                }
+            }
+        }
+        for (id, t) in self.towns.iter() {
+            // One asked for on the very day it is posted may have no point on the roads yet.
+            let node = t.node.or_else(|| night.ways.nearest(t.at)).unwrap_or(NodeId(0));
+            if id.index() >= mine.towns.len() {
+                mine.towns.add(TownLine {
+                    key: t.key,
+                    name: t.name.clone(),
+                    node,
+                    middle: t.at,
+                    founded: t.founded,
+                    gone: None,
+                    why_here: t.why.clone(),
+                    what: t.what,
+                    people: 0,
+                    country: 0,
+                    out: [0.0; board::LIVINGS.len()],
+                    way_km: 0.0,
+                    journeys: ByYear::NONE,
+                    reach: 1.0,
+                    area_km2: 0.0,
+                    built_m2: 0,
+                    streets_m: 0.0,
+                    ground: [ByYear::NONE; 2],
+                    rooms: 0,
+                    rooms_empty: 0,
+                    lane_rooms: 0,
+                    lane_rooms_empty: 0,
+                    on_lease: (0.0, ByMonth::NONE),
+                    walk: ByYear::NONE,
+                    near: 0.0,
+                    villages: 0,
+                    harbour: t.harbour,
+                    seat: false,
+                });
+            }
+            let is_seat = seat == Some(id);
+            let line = &mut mine.towns[id];
+            if line.name != t.name { line.name = t.name.clone(); }
+            line.node = node;
+            line.gone = t.gone;
+            line.what = t.what;
+            // Those in the town itself, and those on the land that sells here (treaty 45).
+            (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
+            line.out = t.out;
+            (line.way_km, line.journeys) = (t.way_km, ByYear::of(t.trips * line.country as f32));
+            line.reach = t.reach;
+            line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
+            line.built_m2 = t.built_m2;
+            line.streets_m = t.streets_m;
+            line.ground = [t.curve.middle(), t.curve.edge()].map(|rent| ByYear::of(rent).kept());
+            line.rooms = t.rooms.max(0.0) as u32;
+            line.rooms_empty = t.empty.max(0.0) as u32;
+            (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
+            line.on_lease = t.on_lease;
+            (line.walk, line.near, line.villages) = (ByYear::of(t.walk + t.lane_warm - t.usual_warm), t.near, villages[id.index()]);
+            line.harbour = t.harbour;
+            line.seat = is_seat;
+        }
+    }
+}
+
 impl Part for Towns {
     fn name(&self) -> &'static str { "towns" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
@@ -506,18 +600,13 @@ impl Part for Towns {
                         gone_over.extend(self.villages.iter().filter(|(_, v)| v.tract == *tract && v.stands()).map(|v| (v.0, *to)));
                     }
                 }
-                Call::ForSale { works, least } => { self.old_works.insert(*works, *least); }
                 Call::GivenUp { for_whom: by @ Party::Group(_), what: ProjectWhat::Public { .. }, town, .. } => self.hall_given_up(look, *by, *town),
                 Call::GivenUp { project, what: what @ ProjectWhat::Homes { .. }, town, .. } => self.remembers(look, *project, what, *town, false),
                 Call::Cabins { by, town, build, material, count } => if let Some(town) = self.standing(*town) { put.push(farmsteads::Cabins { by: *by, town, build: *build, material: *material, count: *count }); },
                 Call::FarmsLivedIn { town, rooms } => if self.towns.get(*town).is_some_and(|t| t.stands()) { lived.push((*town, *rooms)); },
                 Call::HouseBought { by, street, row, count } => sale::changes_hands(look, *by, *street, *row, *count, tray),
                 Call::NeedsRooms { works, firm, town, lacks, all } => self.needs.push(cottages::Needs { works: *works, firm: *firm, town: *town, lacks: *lacks, all: *all }),
-                Call::WorksClosed { works, firm, town, .. } => {
-                    // One that is for sale says so after this. What the player closes is not, though it may have stood cold and been offered for years.
-                    self.old_works.remove(works);
-                    self.out_of_the_cottages(look, *firm, *works, *town, tray);
-                }
+                Call::WorksClosed { works, firm, town, .. } => self.out_of_the_cottages(look, *firm, *works, *town, tray),
                 Call::WouldDeal { village, .. } => if let Some(r) = self.villages.get_mut(*village).and_then(|v| v.ready.as_mut()) { r.dealers = r.dealers.saturating_add(1); },
                 Call::Built { what: ProjectWhat::Farmhouse { build, tract, count, storeys }, town, .. } => if let Some(town) = self.standing(*town) { self.farmhouse_stands(look, town, *build, *tract, *count, *storeys, tray); },
                 Call::Built { project, for_whom, what, town, .. } => {
@@ -555,91 +644,6 @@ impl Part for Towns {
     }
 
     fn house(&mut self, look: &Look, _opening: &Opening, tray: &mut Tray) { first::lets(self, look, tray); }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        board.live.clone_from(&self.live);
-        if !Arc::ptr_eq(&board.belongs, &self.belongs) { board.belongs = Arc::clone(&self.belongs); }
-        board.cabins.clone_from(&self.cabins);
-        board.houses_for_sale.clone_from(&self.for_sale);
-        board.farm_homes = farmsteads::farm_homes(self, night.land, night.facts);
-        sale::at_home(night, board);
-        board.lane_of.grow_to(self.streets.len(), None);
-        for (id, a) in self.streets.iter() { board.lane_of[id] = a.as_ref().and_then(|a| a.village); }
-        let mut villages = vec![0u32; self.towns.len()];
-        for (id, v) in self.villages.iter() {
-            let town = self.sells.get(v.tract).copied().flatten();
-            if let Some(t) = town.filter(|_| v.stands() && v.market.is_none() && v.everybody() > 0) { villages[t.index()] += 1; }
-            match board.villages.get_mut(id) {
-                Some(line) => {
-                    if line.name != v.name { line.name = v.name.clone(); }
-                    (line.tract, line.town, line.market, line.people, line.gone) = (v.tract, town, v.market, v.people, v.gone);
-                    (line.on_farms, line.roofless) = (v.on_farms, v.roofless);
-                    (line.saves, line.keep) = (ByYear::of(v.saves), ByYear::of(v.keep));
-                }
-                None => {
-                    board.villages.add(VillageLine { key: v.key, name: v.name.clone(), at: v.at, tract: v.tract, town, market: v.market, people: v.people, on_farms: v.on_farms, roofless: v.roofless, began: v.began, gone: v.gone, saves: ByYear::of(v.saves), keep: ByYear::of(v.keep) });
-                }
-            }
-        }
-        for (id, t) in self.towns.iter() {
-            // One asked for on the very day it is posted may have no point on the roads yet.
-            let node = t.node.or_else(|| night.ways.nearest(t.at)).unwrap_or(NodeId(0));
-            if id.index() >= board.towns.len() {
-                board.towns.add(TownLine {
-                    key: t.key,
-                    name: t.name.clone(),
-                    node,
-                    middle: t.at,
-                    founded: t.founded,
-                    gone: None,
-                    why_here: t.why.clone(),
-                    what: t.what,
-                    people: 0,
-                    country: 0,
-                    out: [0.0; board::LIVINGS.len()],
-                    way_km: 0.0,
-                    journeys: ByYear::NONE,
-                    reach: 1.0,
-                    area_km2: 0.0,
-                    built_m2: 0,
-                    streets_m: 0.0,
-                    ground: [ByYear::NONE; 2],
-                    rooms: 0,
-                    rooms_empty: 0,
-                    lane_rooms: 0,
-                    lane_rooms_empty: 0,
-                    on_lease: (0.0, ByMonth::NONE),
-                    walk: ByYear::NONE,
-                    near: 0.0,
-                    villages: 0,
-                    harbour: t.harbour,
-                    seat: false,
-                });
-            }
-            let seat = board.treasury.seat == Some(id);
-            let line = &mut board.towns[id];
-            if line.name != t.name { line.name = t.name.clone(); }
-            line.node = node;
-            line.gone = t.gone;
-            line.what = t.what;
-            // Those in the town itself, and those on the land that sells here (treaty 45).
-            (line.people, line.country) = if t.stands() { (t.own(), t.country) } else { (0, 0) };
-            line.out = t.out;
-            (line.way_km, line.journeys) = (t.way_km, ByYear::of(t.trips * line.country as f32));
-            line.reach = t.reach;
-            line.area_km2 = (t.area_m2 as f64 / 1.0e6) as f32;
-            line.built_m2 = t.built_m2;
-            line.streets_m = t.streets_m;
-            line.ground = [t.curve.middle(), t.curve.edge()].map(|rent| ByYear::of(rent).kept());
-            line.rooms = t.rooms.max(0.0) as u32;
-            line.rooms_empty = t.empty.max(0.0) as u32;
-            (line.lane_rooms, line.lane_rooms_empty) = (t.lanes[0].max(0.0) as u32, t.lanes[1].max(0.0) as u32);
-            line.on_lease = t.on_lease;
-            (line.walk, line.near, line.villages) = (ByYear::of(t.walk + t.lane_warm - t.usual_warm), t.near, villages[id.index()]);
-            line.harbour = t.harbour;
-            line.seat = seat;
-        }
-    }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }

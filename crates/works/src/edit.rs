@@ -9,7 +9,7 @@ use crate::memory::Line;
 use crate::sums::*;
 use crate::{machine, mend, mine};
 use base::*;
-use board::{EditWhat, Happening, Look, Thing, Tray, What, WorksState};
+use board::{EditWhat, Happening, Look, Thing, Tray, What};
 use land::{GroundAct, PlotWant, SiteUse};
 
 /// Makes a change that belongs to works. False where there was nothing of ours to change: a
@@ -46,7 +46,7 @@ pub fn edit(all: &mut Works, look: &Look, what: &EditWhat, tray: &mut Tray) -> b
     }
 }
 
-fn on_site(all: &Works, site: SiteId) -> Option<WorksId> { all.works.iter().find(|(_, w)| w.site == Some(site) && w.state != WorksState::Gone).map(|(id, _)| id) }
+fn on_site(all: &Works, site: SiteId) -> Option<WorksId> { all.works.iter().find(|(_, w)| w.site == Some(site) && !w.is_gone()).map(|(id, _)| id) }
 
 /// None where things are missing in this history. Then the change does nothing.
 fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tray: &mut Tray) -> Option<()> {
@@ -58,7 +58,7 @@ fn found(all: &mut Works, look: &Look, at: Spot, recipe: RecipeId, size: f64, tr
         None => look.board.towns.get(w.town).is_some_and(|t| t.middle == at),
     };
     // A town may have several rows of one kind. Where more than one of them was closed all open, for nobody could say which is meant.
-    let shut: Vec<WorksId> = all.works.iter().filter(|(_, w)| w.shut && w.state != WorksState::Gone && w.lines.iter().any(|l| l.recipe == recipe) && is_here(w)).map(|w| w.0).collect();
+    let shut: Vec<WorksId> = all.works.iter().filter(|(_, w)| w.is_shut() && w.lines.iter().any(|l| l.recipe == recipe) && is_here(w)).map(|w| w.0).collect();
     if !shut.is_empty() {
         for id in shut { all.unshut(id, look, tray); }
         return Some(());
@@ -164,7 +164,8 @@ pub fn stand_up(all: &mut Works, id: WorksId, recipe: RecipeId, build: BuildId, 
         }
     }
     let weeks = look.given(&FIRST_STOCK);
-    w.change(WorksState::Running, look.day);
+    all.opens(id, n, look);
+    let w = &mut all.works[id];
     crate::week::set_out(w, look);
     // What it would keep by its own sum, which it goes by from the first market on, and something of the last lot that it bought: one has just been to
     // market and another goes tomorrow. When all of them began with the same four weeks nobody bought anything for a month. The spinners of 1950 sold no yarn for five

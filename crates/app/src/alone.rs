@@ -62,6 +62,7 @@ mod showroom;
 mod small;
 pub mod smoke;
 mod sounds;
+mod stands;
 mod stopwatch;
 mod stores;
 mod streams;
@@ -107,6 +108,7 @@ static COMMANDS: &[Command] = &[
     run::RUN,
     rows::ROWS,
     dead::DEAD,
+    stands::STANDS,
     run::CHECK,
     morning::MORNING,
     purse::PURSE,

@@ -69,7 +69,7 @@ impl Works {
             let deals = look.books.owes(of).into_iter().map(|d| (d, look.books.deal(d))).filter(|(_, d)| matches!(d.terms, Terms::Loan { .. }) && d.ended.is_none());
             deals.fold((0.0, 0.0), |s, (id, d)| (s.0 + owed(look, id), s.1 + d.behind.to_f64()))
         };
-        let (of_works, behind) = if w.state == WorksState::Gone { (0.0, 0.0) } else { loans(who) };
+        let (of_works, behind) = if w.is_gone() { (0.0, 0.0) } else { loans(who) };
         // What the firm owes itself falls on each of its works alike.
         let (of_firm, late) = if f.gone.is_none() { loans(Party::Firm(w.firm)) } else { (0.0, 0.0) };
         let many = f.works.len().max(1) as f64;
@@ -79,8 +79,8 @@ impl Works {
             good: w.good,
             town: w.town,
             small: w.small,
-            shops: w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum(),
-            state: w.state,
+            shops: w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum(),
+            state: w.state(),
             origin: w.origin,
             promised: w.promised.clone(),
             mine: w.lode.is_some(),
@@ -101,10 +101,10 @@ impl Works {
             paid: w.lines.iter().map(|l| l.paid).sum(),
             earns: w.accounts.earns(),
             sales: w.accounts.year.sales,
-            owes: [of_works + of_firm / many, w.tab.owes, if w.state == WorksState::Gone { 0.0 } else { unpaid(look, who) }],
+            owes: [of_works + of_firm / many, w.tab.owes, if w.is_gone() { 0.0 } else { unpaid(look, who) }],
             behind: behind + late / many,
             rising: w.is_half_done(),
-            whole: w.lines.iter().any(|l| l.cold.is_none() && l.main(look.facts) == w.good),
+            whole: w.lines.iter().any(|l| l.is_lit() && l.main(look.facts) == w.good),
             beside: w.lines.iter().map(|l| l.recipe).chain(w.coming.iter().map(|c| c.recipe)).chain(w.later.iter().map(|l| l.step.recipe)).filter(|r| look.facts.recipes[*r].main() != w.good).collect(),
         }
     }

@@ -7,7 +7,7 @@
 
 use crate::{Knowing, seen::ROUND};
 use base::*;
-use board::{Board, Change, Look, Night};
+use board::{Change, EffectLines, Look, Night};
 use facts::{Effect, Idea};
 use serde::{Deserialize, Serialize};
 
@@ -27,9 +27,6 @@ pub(crate) struct Posted {
 /// to the other.
 const COMMON_FROM: f64 = 0.9;
 const COMMON_TO: f64 = 0.8;
-
-/// Laws are posted by `state` on the same page, under names that begin so.
-const OF_LAWS: &str = "law.";
 
 /// The effects of one idea at some skill, in the hands of that share of all who go by it. A multiplier
 /// works as far as people can do it and as many as do; a setting holds once half of that is there ([`SETS_FROM`]).
@@ -59,23 +56,11 @@ impl Posted {
         self.towns_new.grow_to(towns, day);
     }
 
-    pub fn post(&self, night: &Night, board: &mut Board) {
-        let page = &mut board.effects;
-        let mine = page.region.iter().filter(|l| !l.0.starts_with(OF_LAWS)).count();
-        if self.region_new >= night.day - 1i32 || mine != self.region.len() {
-            page.region.retain(|l| l.0.starts_with(OF_LAWS));
-            page.region.extend(self.region.iter().cloned());
-            // Even: two settings of one name stay in the order of the ideas.
-            page.region.sort_by(|a, b| a.0.cmp(&b.0));
-        }
-        page.towns.grow_to(self.towns.len(), Vec::new());
+    pub fn post(&self, night: &Night, mut page: EffectLines) {
+        if self.region_new >= night.day - 1i32 || page.many(None) != self.region.len() { page.put(None, self.region.iter().cloned()); }
+        page.grow_to(self.towns.len());
         for (t, lines) in self.towns.iter() {
-            let here = &mut page.towns[t];
-            if self.towns_new[t] >= night.day - 1i32 || here.iter().filter(|l| !l.0.starts_with(OF_LAWS)).count() != lines.len() {
-                here.retain(|l| l.0.starts_with(OF_LAWS));
-                here.extend(lines.iter().cloned());
-                here.sort_by(|a, b| a.0.cmp(&b.0));
-            }
+            if self.towns_new[t] >= night.day - 1i32 || page.many(Some(t)) != lines.len() { page.put(Some(t), lines.iter().cloned()); }
         }
     }
 }

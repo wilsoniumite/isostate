@@ -21,6 +21,7 @@
 //!   `trust`: goods let go and had before they are paid for.
 //!   `month`: wages, debts, what goes up to the owners. `year`: the large decisions.
 //!   `masters`: small shops, and those whose own they are. `premises`: the rooms that these hire.
+//! * `doors`: how a works stands, and everything that can happen to it, one door for each: nobody else sets it.
 //! * `found`: who looks about, and what they see. `begin`: from the sum to the builders.
 //!   `ending`: closing, failing, changing hands. `refit`: old walls put to another use. `mine`: ore. `commons`: where villages dig.
 //!   `firm`: owners and shares.
@@ -56,11 +57,13 @@
 //! * **All closing in one bad year.** A plant goes cold only after many poor weeks, small ones
 //!   give up a part at a time, and a cold one is lit again before a new one pays.
 
+mod agree;
 mod begin;
 mod came;
 mod card;
 mod commons;
 mod demand;
+mod doors;
 mod dug_of_old;
 mod edit;
 mod ending;
@@ -98,6 +101,7 @@ mod water;
 mod week;
 mod year;
 
+pub use agree::Apart;
 pub use given::GIVENS;
 /// A founder's judgement, for whoever lives a country of his own with it (`iso-run together`).
 pub use {demand::{Buyers, Outlet}, found::joins, given::{FIRST_STOCK, HORIZON, OTHERS_BEND, PROMISED, SEES_FAR, USE}};
@@ -111,7 +115,7 @@ pub use water::{Valley, valleys};
 use base::keep::Unreadable;
 use base::*;
 use begin::Founding;
-use board::{Board, Call, Card, Done, EditWhat, Halt, Look, Night, Opening, Part, ProjectState, ProjectWhat, Thing, Tray, WorksState};
+use board::{Call, Card, Done, EditWhat, Halt, Look, Opening, Part, ProjectState, ProjectWhat, Thing, Tray};
 use memory::{Firm, Workplace};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -168,6 +172,8 @@ pub struct Works {
     pub(crate) made: Table<GoodId, bool>,
     /// Works that are no more, and the day their last things are passed on.
     pub(crate) leaving: Vec<WorksId>,
+    /// Who had flats begun in walls that somebody else had bought on the same day, until his builders are called off.
+    pub(crate) too_late: Vec<Party>,
     /// Whoever took a firm over from owners who failed, until the shares are written.
     pub(crate) owned_by: Vec<(FirmId, Party)>,
     /// Firms that failed and look for whoever would go on with them.
@@ -269,23 +275,21 @@ impl Works {
     }
     /// What all works that stand are built of, with the machines in them.
     pub fn stands(&self, look: &Look) -> Vec<(GoodId, f64)> {
-        self.works.rows().iter().filter(|w| w.state != WorksState::Gone).flat_map(|w| w.lines.iter().flat_map(|l| mend::all_of(look, w.town, l, w.mind.patience))).collect()
+        self.works.rows().iter().filter(|w| !w.is_gone()).flat_map(|w| w.lines.iter().flat_map(|l| mend::all_of(look, w.town, l, w.mind.patience))).collect()
     }
     pub fn how_they_stand(&self, look: &Look) -> Vec<String> {
         let mut out = Vec::new();
-        let wrong = self.works.rows().iter().filter(|w| month::said_cold_and_lit(w)).count();
-        if wrong > 0 { out.push(format!("WRONG: {wrong} works are called cold or derelict and are at work")); }
         for small in [true, false] {
             let there: Vec<&Workplace> = self.works.rows().iter().filter(|w| w.small == small && w.stands() && !w.is_cold() && w.lines.iter().any(|l| l.count > 0)).collect();
             let idle: Vec<&&Workplace> = there.iter().filter(|w| w.busy(look.facts) < 0.1).collect();
             let of = |f: &dyn Fn(&Workplace) -> bool| idle.iter().filter(|w| f(w)).count();
-            let no_goods = |w: &Workplace| w.lines.iter().any(|l| l.cold.is_none() && l.fed < 0.1);
+            let no_goods = |w: &Workplace| w.lines.iter().any(|l| l.is_lit() && l.fed < 0.1);
             let no_coin = |w: &Workplace| w.free(look) < w.keeps() * 0.25;
-            let no_pay = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.poor > 8);
-            let no_buyers = |w: &Workplace| w.lines.iter().filter(|l| l.cold.is_none()).all(|l| l.wished < 0.1 * l.most(look.facts));
+            let no_pay = |w: &Workplace| w.lines.iter().filter(|l| l.is_lit()).all(|l| l.poor > 8);
+            let no_buyers = |w: &Workplace| w.lines.iter().filter(|l| l.is_lit()).all(|l| l.wished < 0.1 * l.most(look.facts));
             out.push(format!(
                 "{}: {} works with {} shops at work, {} of them idle; of those {} without goods to work up, {} with less than a quarter of their coin ({} with neither), {} that a run has not paid, {} that hardly want to make any",
-                if small { "Small" } else { "With ground of their own" }, there.len(), there.iter().map(|w| w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>()).sum::<u32>(),
+                if small { "Small" } else { "With ground of their own" }, there.len(), there.iter().map(|w| w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>()).sum::<u32>(),
                 idle.len(), of(&no_goods), of(&no_coin), of(&|w| no_goods(w) && no_coin(w)), of(&no_pay), of(&no_buyers)
             ));
             let sum = |f: &dyn Fn(&Workplace) -> f64| there.iter().map(|w| f(w)).sum::<f64>();
@@ -301,7 +305,7 @@ impl Works {
             }
             lack.sort_by(|a, b| b.cmp(a));
             for w in &idle {
-                let l = w.lines.iter().filter(|l| l.cold.is_none()).max_by(|a, b| a.paid.total_cmp(&b.paid));
+                let l = w.lines.iter().filter(|l| l.is_lit()).max_by(|a, b| a.paid.total_cmp(&b.paid));
                 let Some(l) = l else { continue };
                 let good = l.main(look.facts);
                 let line = &look.board.wares[(w.town, look.facts.find.good_ware[good])];
@@ -331,7 +335,7 @@ impl Works {
         let most = self.works.rows().iter().map(|w| w.town.index() + 1).max().unwrap_or(0).max(towns);
         if self.by_town.len() < most { self.by_town.resize(most, Vec::new()); }
         for (id, w) in self.works.iter() {
-            if w.state != WorksState::Gone { self.by_town[w.town.index()].push(id); }
+            if !w.is_gone() { self.by_town[w.town.index()].push(id); }
         }
     }
 
@@ -342,15 +346,22 @@ impl Works {
         for n in self.read_to as usize..lines.len() {
             let id = ProjectId(n as u32);
             let line = &lines[id];
+            if let ProjectWhat::Homes { build, .. } = &line.what
+                && look.facts.builds[*build].within
+                && let Some(at) = self.too_late.iter().position(|by| *by == line.for_whom)
+            {
+                self.too_late.remove(at);
+                tray.call(Call::Halt { project: id, how: Halt::GiveUp, why: Said::new("works.why.walls_are_sold") });
+            }
             let ProjectWhat::Plant { recipes, .. } = &line.what else { continue };
             match line.for_whom {
                 Party::Works(w) if self.works.get(w).is_some() => {
                     let w = &mut self.works[w];
                     if let Some(c) = w.coming.iter_mut().find(|c| c.project.is_none() && recipes.contains(&c.recipe)) {
                         c.project = Some(id);
-                    } else if w.shut || w.state == WorksState::Gone {
+                    } else if w.is_shut() || w.is_gone() {
                         // It was closed while the plan was on its way to the builders.
-                        let why = if w.shut { "works.closed.by_hand" } else { "works.why.gone" };
+                        let why = if w.is_shut() { "works.closed.by_hand" } else { "works.why.gone" };
                         tray.call(Call::Halt { project: id, how: Halt::GiveUp, why: Said::new(why) });
                     }
                 }
@@ -358,6 +369,8 @@ impl Works {
             }
         }
         self.read_to = lines.len() as u32;
+        // Whoever has no builders by now never called any.
+        self.too_late.clear();
         let rising = |id: &ProjectId| matches!(lines[*id].state, ProjectState::Waiting | ProjectState::Rising);
         self.others_open.retain(rising);
         self.others_rising.clear();
@@ -371,7 +384,7 @@ impl Works {
         let waiting: Vec<WorksId> = self.works.iter().filter(|(_, w)| !w.later.is_empty()).map(|(id, _)| id).collect();
         for id in waiting {
             let w = &mut self.works[id];
-            if w.site.is_none() { w.site = w.coming.iter().filter_map(|c| c.project).filter_map(|p| lines.get(p)).find_map(|l| l.site); }
+            if w.site.is_none() && let Some(site) = w.coming.iter().filter_map(|c| c.project).filter_map(|p| lines.get(p)).find_map(|l| l.site) { (w.site, w.touched) = (Some(site), look.day); }
             self.begin_later(id, look, tray);
         }
     }
@@ -459,9 +472,11 @@ impl Works {
     /// A day in the life of one works. Tells whether it sits down with its books today, and
     /// whether it makes its large decisions.
     fn pass(id: WorksId, w: &mut Workplace, dug: &mine::Workings, look: &Look, tray: &mut Tray) -> (bool, bool) {
-        if w.state == WorksState::Gone { return (false, false); }
+        if w.is_gone() { return (false, false); }
+        // Whoever has bought the ground from under it does not wait for its day with the books ([`Works::loses_ground`]).
+        if month::ground_is_gone(w, look) { return (true, false); }
         // Old walls in which people live are nobody's day's work.
-        if w.homes && !look.turn(w.key, 30, "sits down with the books") { return (false, false); }
+        if w.has_homes() && !look.turn(w.key, 30, "sits down with the books") { return (false, false); }
         let today = look.day.of_week() as u8;
         if w.purse.is_some() && w.store.is_some() {
             if look.day == w.founded + 1 {
@@ -501,8 +516,7 @@ impl Works {
         let new = look.day - w.founded < 60 && w.lines.iter().any(|l| l.sum.gross <= 0.0);
         let month = new || look.turn(w.key, 30, "sits down with the books");
         if month { base::timed!("act/works/each by itself/the month", month::look_again(id, w, dug, look, tray)); }
-        // Where the ground was bought from under a house of flats it ends on the day on which that is seen (`year::look`). Its day for large decisions and its day with the books fall together once in thirty years.
-        (month, w.homes && w.site.is_none() || look.turn(w.key, 365, "large decisions"))
+        (month, look.turn(w.key, 365, "large decisions"))
     }
 }
 
@@ -557,7 +571,11 @@ impl Part for Works {
             years.extend(y);
         }
         self.dug = dug;
-        base::timed!("act/works/handed up", for id in months { self.hand_up(id, look, tray); });
+        base::timed!("act/works/handed up", for id in months {
+            if month::ground_is_gone(&self.works[id], look) { self.loses_ground(id, look, tray); }
+            self.closes_with_its_last_fire(id, None, look, tray);
+            self.hand_up(id, look, tray);
+        });
         let today = look.day.of_week() as u64;
         let shops: Vec<WorksId> = self.works.iter().filter(|(_, w)| w.has_masters() && w.key.0 % 7 == today).map(|(id, _)| id).collect();
         base::timed!("act/works/masters take home", for id in shops { self.takes_home(id, look, tray); });
@@ -603,16 +621,16 @@ impl Part for Works {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) { hear::hear(self, look, done, tray) }
-    fn post(&self, night: &Night, board: &mut Board) { page::post(self, night, board) }
+
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { edit::edit(self, look, edit, tray) }
     fn card(&self, look: &Look, thing: Thing) -> Option<Card> { card::card(self, look, thing) }
     fn thinks(&self, look: &Look, who: Party) -> Vec<(String, f64)> { card::thinks(self, look, who) }
 
     fn check(&self, look: &Look) -> Vec<String> {
-        let mut wrong = Vec::new();
+        let mut wrong = doors::refused();
+        wrong.extend(self.apart(look).into_iter().map(|a| format!("works {}: {}: {}", a.works.0, a.what, a.more)));
         for (id, w) in self.works.iter() {
-            if w.state == WorksState::Gone { continue; }
-            if self.firms.get(w.firm).is_none_or(|f| f.gone.is_some() || !f.works.contains(&id)) { wrong.push(format!("works {} stands in no firm's list", id.0)); }
+            if w.is_gone() { continue; }
             for l in &w.lines {
                 let sound = [l.size, l.wished, l.runs, l.able, l.fed].iter().all(|x| x.is_finite() && *x >= 0.0);
                 if !sound { wrong.push(format!("works {} has a plant of size {} that wants {} runs a week and does {}, able to {:e} and fed for {:e} of them", id.0, l.size, l.wished, l.runs, l.able, l.fed)); }
@@ -642,7 +660,6 @@ impl Part for Works {
             ("works.rows.joined", "who opened the last shops of the row"),
             ("works.rows.road.links", "the way that its carts went last: it is looked up again before one goes out"),
             ("works.rows.promised.with", "the furnace for which a pit was sunk: without it the pit goes on by itself"),
-            ("firms.rows.given_up", "what a firm lost with works of its own that are gone"),
         ]
     }
     fn keep(&self) -> Vec<u8> { base::keep::to_bytes(self) }

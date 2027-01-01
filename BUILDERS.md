@@ -196,7 +196,7 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   starved in a year: the rich of 1990 have more than they
   care to spend, and a rule that made them spend it laid the country out for nurses and tutors.
 - **When a town begins or ends, everything told by town goes along:** larders, purses, stores, places at work,
-  leases, fields, the births of the year. Twelve faults, and thousands of dead, were something that stayed behind. `iso-run dead --days N` lists whose names stand where though they are gone (*Who is that now*, `TREATIES.md`).
+  leases, fields, the births of the year. Twelve faults, and thousands of dead, were something that stayed behind. `iso-run dead --days N` lists whose names stand where though they are gone (*Who is that now*, `TREATIES.md`). What happens to a works goes through its door in `works/doors.rs`, and `iso-run stands --days N` says whether all that is written of each agrees (*How a works stands*).
 - **Do not let a run wait for a trifle.** A run in the books does as much as its scarcest thing allows. Things that do
   not need one another are runs of their own, and what only wears out is not waited for (`cost::needed`).
 - **Not as in life? Say which of four it is:** broken, small, hard ground, or not there yet (end of `TOY.md`), and how you

@@ -162,7 +162,7 @@ fn lets_in(all: &Works, look: &Look, founder: &Founder, town: TownId, recipe: Re
     if look.board.groups[id].trade != Some(trade) { return false; }
     let good = look.facts.recipes[recipe].main();
     let (busy, shops) = all.works_in(town).iter().map(|w| &all.works[*w]).filter(|w| w.small && w.good == good && w.stands() && !w.is_cold()).fold((0.0, 0.0), |s, w| {
-        let n = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count as f64).sum::<f64>();
+        let n = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count as f64).sum::<f64>();
         (s.0 + w.busy(look.facts) * n, s.1 + n)
     });
     shops <= 0.0 || busy / shops >= look.given(&SLACK)
@@ -244,7 +244,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         // An old works that somebody wants to be rid of may be the cheapest way in. Nobody buys his own: a firm lights that again without a price (`year`, `ending`).
         for id in all.works_in(place.town) {
             let w = &all.works[*id];
-            if w.good == good && w.for_sale.is_some() && founder.whose != Whose::Firm(w.firm) { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
+            if w.good == good && w.asks().is_some() && founder.whose != Whose::Firm(w.firm) { sums.extend(weigh_old(&eye, &place, &buyers, *id)); }
         }
         first_look(&eye, place, buyers, good, &mut rough);
         (sums, rough)

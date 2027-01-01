@@ -142,7 +142,7 @@ pub fn think(all: &Works, look: &Look, id: WorksId) -> (Vec<Took>, Vec<(GoodId, 
         out.push(now);
     }
     // A plant that stands cold beside others has its machines in it and is lit with them. What only it had taken to was forgotten here once: its looms stood idle while hands wove, and were sold for old iron a year later.
-    let cold = |t: &&Took| t.share > 0.0 && w.lines.iter().filter(|l| l.cold.is_some()).any(|l| helpers_for(look, l.recipe).any(|(_, h)| newest(look.facts, &h.knows) == Some(t.idea)));
+    let cold = |t: &&Took| t.share > 0.0 && w.lines.iter().filter(|l| !l.is_lit()).any(|l| helpers_for(look, l.recipe).any(|(_, h)| newest(look.facts, &h.knows) == Some(t.idea)));
     let kept: Vec<Took> = w.took.iter().filter(|t| !out.iter().any(|o| o.idea == t.idea)).filter(cold).copied().collect();
     out.extend(kept);
     out.sort_by_key(|t| t.idea);
@@ -168,7 +168,7 @@ fn further(look: &Look, w: &Workplace, share: f64, likely: f64, idea: IdeaId, ma
 fn first_try(look: &Look, machines: f64) -> f64 { if machines > 1.0 { look.given(&TRIES_FIRST) } else { 1.0 } }
 
 /// How many think for themselves in it.
-fn shops_in(w: &Workplace) -> u32 { if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>().max(1) } else { 1 } }
+fn shops_in(w: &Workplace) -> u32 { if w.small { w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>().max(1) } else { 1 } }
 
 /// By which ways an idea would change what a works does.
 pub struct By {
@@ -196,7 +196,7 @@ fn concerns(look: &Look, w: &Workplace) -> Vec<(IdeaId, By)> {
     for (recipe, build) in ways_here(look, w) {
         if let Some(idea) = newest(facts, &ideas_of(look, recipe, Some(build))) { enter(idea, Some((recipe, build)), None); }
     }
-    for l in w.lines.iter().filter(|l| l.cold.is_none()) {
+    for l in w.lines.iter().filter(|l| l.is_lit()) {
         for (n, h) in helpers_for(look, l.recipe) {
             if known(look, w.town, &h.knows)
                 && let Some(idea) = newest(facts, &h.knows)
@@ -222,8 +222,8 @@ fn would(look: &Look, w: &Workplace, idea: IdeaId, by: &By, owns: f64) -> Would 
     let none = |why: WhyNot| Would { gain: Gain { pays: 0.0, weighs: 0.0 }, why, machines: 0.0, kinds: Vec::new() };
     // Beside the old way, where some of the small ones go by the new one already.
     let is_it = |l: &&Line| by.recipes.iter().any(|r| r.0 == l.recipe);
-    let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(look.facts) == w.good).max_by(|a, b| is_it(b).cmp(&is_it(a)).then(a.runs.total_cmp(&b.runs)));
-    let Some(line) = main.or_else(|| w.lines.iter().find(|l| l.cold.is_none())) else { return none(WhyNot::NotThought) };
+    let main = w.lines.iter().filter(|l| l.is_lit() && l.main(look.facts) == w.good).max_by(|a, b| is_it(b).cmp(&is_it(a)).then(a.runs.total_cmp(&b.runs)));
+    let Some(line) = main.or_else(|| w.lines.iter().find(|l| l.is_lit())) else { return none(WhyNot::NotThought) };
     let at = |skill: Option<f64>| {
         let plants = by.recipes.iter().filter_map(|(r, b)| of_a_plant(look, w, line, *r, *b, skill, owns));
         let best = plants.max_by(|a, b| a.0.pays.total_cmp(&b.0.pays)).map(|(g, at_once)| (g, at_once, 1.0, Vec::new()));
@@ -336,7 +336,7 @@ impl Works {
     /// pays him. The rest come to it by themselves or by looking over his wall.
     pub(crate) fn first_hears(&mut self, look: &Look, town: TownId, idea: IdeaId) {
         if town.index() >= look.board.known.rows() { return; }
-        let here: Vec<WorksId> = self.works_in(town).iter().copied().filter(|id| self.works[*id].stands() && !self.works[*id].is_cold() && !self.works[*id].shut).collect();
+        let here: Vec<WorksId> = self.works_in(town).iter().copied().filter(|id| self.works[*id].stands() && !self.works[*id].is_cold() && !self.works[*id].is_shut()).collect();
         let mut could: Vec<(WorksId, By)> = Vec::new();
         for id in here {
             if let Some((_, by)) = concerns(look, &self.works[id]).into_iter().find(|c| c.0 == idea) { could.push((id, by)); }
@@ -359,12 +359,12 @@ impl Works {
         let mut out: Vec<UseLine> = Vec::new();
         for id in self.works_in(town) {
             let w = &self.works[*id];
-            if !w.stands() || w.is_cold() || w.shut { continue; }
-            let many = if w.small { w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.count).sum::<u32>().max(1) as f64 } else { 1.0 };
+            if !w.stands() || w.is_cold() || w.is_shut() { continue; }
+            let many = if w.small { w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum::<u32>().max(1) as f64 } else { 1.0 };
             let hands = (w.hours() / day_hours(look, town)).max(0.0);
             if hands <= 0.0 { continue; }
             let size = size_of(hands / many, SIZE_HANDS);
-            let made: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).map(|l| l.runs * l.out(facts)).sum();
+            let made: f64 = w.lines.iter().filter(|l| l.is_lit() && l.main(facts) == w.good).map(|l| l.runs * l.out(facts)).sum();
             // Each idea once for each works, by whichever of its ways goes furthest.
             let mut each: Vec<(IdeaId, f64, WhyNot)> = Vec::new();
             let mut enter = |ideas: &[IdeaId], share: &dyn Fn(IdeaId) -> f64, why: WhyNot| {
@@ -382,14 +382,14 @@ impl Works {
                 let (meant, why) = took.map_or((0.0, WhyNot::NotThought), |t| (t.share as f64, t.why));
                 // Of what it makes, the part that is made by any way that has the idea in it.
                 let made_by = |i: IdeaId| {
-                    let by_it: f64 = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good && ideas_of(look, l.recipe, Some(l.build)).contains(&i)).map(|l| l.runs * l.out(facts)).sum();
+                    let by_it: f64 = w.lines.iter().filter(|l| l.is_lit() && l.main(facts) == w.good && ideas_of(look, l.recipe, Some(l.build)).contains(&i)).map(|l| l.runs * l.out(facts)).sum();
                     if made > 0.0 { by_it / made } else { 0.0 }
                 };
                 for (r, b) in &by.recipes { enter(&ideas_of(look, *r, Some(*b)), &made_by, why); }
                 for h in &by.helpers {
                     let h = &facts.helpers[*h];
                     // Machines that a newer kind has taken the place of are not missed.
-                    let there = w.lines.iter().filter(|l| l.cold.is_none()).filter_map(|l| l.sum.helps.iter().find(|x| x.good == h.good)).map(|x| x.there).fold(0.0, f64::max);
+                    let there = w.lines.iter().filter(|l| l.is_lit()).filter_map(|l| l.sum.helps.iter().find(|x| x.good == h.good)).map(|x| x.there).fold(0.0, f64::max);
                     // Of the part that is meant to go by it, as much as has come.
                     enter(&h.knows, &|_| meant * there.min(1.0), why);
                 }

@@ -39,10 +39,11 @@ The least share of a partner (5 pounds), the least loan (5), the least savings b
 |---|---|---|---|---|---|---|
 | luck 1, mended | 117 | 1,835 | 4,064 | 8,740 | 17,110 | 17,610 |
 | luck 1, mended, coin a head held as well | 878 | 5,601 | 8,518 | 12,000 | 17,950 | 17,570 |
+| luck 2, mended (program of 0.18.37) | 50 | 1,118 | 5,236 | 12,400 | 15,010 | 16,010 |
 | luck 3, mended | 115 | 1,421 | 5,254 | 15,300 | 15,780 | 15,920 |
 | luck 3, mended, coin a head held as well | 147 | 3,786 | 10,920 | 18,680 | 16,970 | 14,480 |
 
-Luck 1 has twice the hands of section 1 in 1880, and more coin adds nothing there any more. Until 1830 more coin still doubles them. The banks hold 79 and 87 in 100 of all coin in 1880, so the second fault stands. Luck 2 came to an end in 1808 with an outline as wide as the planet: a crumb of soap whose record said tonnes had been multiplied every week (`world/weighed.rs`, `Kind::shares`); that is mended too. `money-that-stands.md` has the rest.
+Luck 1 has twice the hands of section 1 in 1880, and more coin adds nothing there any more. Until 1830 more coin still doubles them. The banks hold 79 and 87 in 100 of all coin in 1880, so the second fault stands. Luck 2, which had 805 hands in 1850 and 2,053 in 1880 and never found silver, now has 12,400 and 16,010, and its coin goes from 17,000 pounds in 1830 to 94,000 in 1850 (silver, by the look of it; not followed). With the program before it came to an end in 1808 with an outline as wide as the planet: a crumb of soap whose record said tonnes had been multiplied every week (`world/weighed.rs`, `Kind::shares`); that is mended too. `money-that-stands.md` has the rest.
 
 ## What to be careful with
 

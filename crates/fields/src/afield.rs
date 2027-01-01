@@ -12,7 +12,7 @@ use crate::plot::*;
 use crate::tools::*;
 use crate::town::TownFarm;
 use base::{ByMonth, rate};
-use board::{AfieldLine, AtWork, Board, FARM_WORK, Growth, Night, Standing, Stubble, YardLine};
+use board::{AfieldLine, AtWork, FARM_WORK, FieldsPages, Growth, Night, Standing, Stubble, YardLine};
 use facts::FarmWork;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -75,15 +75,15 @@ pub(crate) fn fade(f: &mut Fields) {
 pub(crate) fn felled(f: &mut Fields, tract: u32, ha: f32) { if let Some(l) = f.lately.get_mut(tract as usize) { l.felled += ha; } }
 pub(crate) fn cleared(f: &mut Fields, tract: usize, ha: f32) { if let Some(l) = f.lately.get_mut(tract) { l.cleared += ha; } }
 
-pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
+pub(crate) fn post(f: &Fields, night: &Night, mine: &mut FieldsPages, day_hours: f64) {
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
     let (sow_days, reap_days) = (night.givens.get(&SOW_DAYS) as f32, night.givens.get(&REAP_DAYS) as f32);
-    let day_hours = cost::usual_day(night.givens, board) as f32;
+    let day_hours = day_hours as f32;
     let more = 1.0 + night.givens.get(&SMALL_HOURS) as f32;
     let weekday = night.day.of_week() as usize;
-    board.afield.grow_to(ready, AfieldLine::default());
-    board.afield.rows_mut().par_iter_mut().enumerate().take(ready).with_min_len(ROWS).for_each(|(i, line)| {
+    mine.afield.grow_to(ready, AfieldLine::default());
+    mine.afield.rows_mut().par_iter_mut().enumerate().take(ready).with_min_len(ROWS).for_each(|(i, line)| {
         // While nobody ploughs or reaps there one day is like the next: such a tract is written afresh
         // once a week, a seventh of them each night.
         let busy = f.slots[i].iter().any(|s| !s.is_free() && matches!(s.stage, Stage::Sowing | Stage::Ripe));
@@ -101,8 +101,8 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         line.crops.extend(f.slots[i].iter().enumerate().filter(|(_, s)| !s.is_free() && s.ha > 0.01).map(|(n, s)| standing(lay, tf, level, [if n == COPPICE { 0.0 } else if s.stage == Stage::Sowing { own } else { s.families(n < FIELDS_KEPT, own) }, more], (n, s), sow_days, reap_days, day_hours)));
     });
 
-    board.yards.grow_to(f.towns.len(), YardLine::default());
-    for (tf, line) in f.towns.iter().zip(board.yards.rows_mut()) {
+    mine.yards.grow_to(f.towns.len(), YardLine::default());
+    for (tf, line) in f.towns.iter().zip(mine.yards.rows_mut()) {
         if !tf.alive {
             if line.farmed_ha > 0.0 { *line = YardLine::default(); }
             continue;
@@ -115,7 +115,7 @@ pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
         sum[0] += f.ground[i][PLOUGH];
         sum[1] += f.lately.get(i).map_or(0.0, |l| l.felled);
     }
-    for (sum, line) in sums.into_iter().zip(board.yards.rows_mut()) { (line.tilled_ha, line.felled_ha) = (sum[0], ByMonth::of(sum[1])); }
+    for (sum, line) in sums.into_iter().zip(mine.yards.rows_mut()) { (line.tilled_ha, line.felled_ha) = (sum[0], ByMonth::of(sum[1])); }
 }
 
 /// So many hours of a job, as if all of them were done by hand, in people and teams: those of the farm

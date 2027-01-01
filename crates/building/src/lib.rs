@@ -106,7 +106,7 @@ use account::Account;
 use base::keep::Unreadable;
 use base::*;
 use bill::Stage;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Plan, ProjectWhat, Thing, Tray};
+use board::{Call, Card, Done, EditWhat, Look, Opening, Part, Plan, ProjectWhat, Thing, Tray};
 use company::{Company, Stop};
 use joins::Join;
 use links::Tolling;
@@ -500,7 +500,7 @@ impl Part for Building {
         self.hear_markets(look, done);
     }
 
-    fn post(&self, night: &Night, board: &mut Board) { self.write_lines(night, board); }
+
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool { self.by_hand(look, edit, tray) }
 

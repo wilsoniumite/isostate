@@ -8,7 +8,7 @@ use crate::page::hands;
 use crate::prospect::Not;
 use crate::sums::*;
 use base::*;
-use board::{Block, Card, Fact, Look, Thing, Value, WhyNot, WorksState};
+use board::{Block, Card, Fact, Look, Thing, Value, WhyNot};
 
 pub fn card(all: &Works, look: &Look, thing: Thing) -> Option<Card> {
     match thing {
@@ -44,8 +44,8 @@ const SUM: [&str; 9] = [
 /// are what it lacks: its card names those by themselves.
 pub(crate) fn holds_back(w: &Workplace, look: &Look) -> Option<Said> {
     let facts = look.facts;
-    if !w.stands() || w.shut || w.homes || w.busy(facts) >= look.given(&SLACK) { return None; }
-    let l = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).max_by(|a, b| a.most(facts).total_cmp(&b.most(facts)))?;
+    if !w.stands() || w.is_shut() || w.has_homes() || w.busy(facts) >= look.given(&SLACK) { return None; }
+    let l = w.lines.iter().filter(|l| l.is_lit() && l.main(facts) == w.good).max_by(|a, b| a.most(facts).total_cmp(&b.most(facts)))?;
     if !may_run(look, w.town, l.recipe) { return Some(Said::new("works.why.barred").with(Arg::Good(w.good))); }
     if w.lacks.is_some() && l.fed < 0.8 { return None; }
     if w.free(look) < w.keeps() * 0.25 { return Some(Said::new("works.idle.no_coin")); }
@@ -69,7 +69,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     out.push(number("works.hands", hands(w, look), Unit::Count));
     out.push(number("works.busy", w.busy(facts), Unit::Share));
     out.extend(crate::masters::card(w, look));
-    if w.shut { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
+    if w.is_shut() { out.push(fact("works.shut", Value::Said(Said::new("works.closed.by_hand")))); }
     // Of a works that has gone cold this is the last thing that it lacked, and nobody knows whether it still would.
     if let Some(good) = w.lacks.filter(|_| !w.is_cold()) { out.push(fact("works.lacks", Value::Thing(Thing::Good(good)))); }
     if let Some(why) = holds_back(w, look) { out.push(fact("works.idle", Value::Said(why))); }
@@ -95,7 +95,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
 
     // What a measure of the main product brings and takes today, in the plant that makes
     // most of it.
-    let main = w.lines.iter().filter(|l| l.cold.is_none() && l.main(facts) == w.good).max_by(|a, b| a.runs.total_cmp(&b.runs));
+    let main = w.lines.iter().filter(|l| l.is_lit() && l.main(facts) == w.good).max_by(|a, b| a.runs.total_cmp(&b.runs));
     if let Some(l) = main {
         let price = expects(look, &w.mind, w.town, w.good, None).unwrap_or(0.0);
         let p = &l.sum.parts;
@@ -113,7 +113,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
     }
     for l in &w.lines {
         out.push(Block::Fact(Fact {
-            term: Word::new(if l.cold.is_some() { "works.plant_cold" } else { "works.plant" }),
+            term: Word::new(if l.is_lit() { "works.plant" } else { "works.plant_cold" }),
             value: Value::Said(Said::new("works.plant_of").with(Arg::Build(l.build)).with(Arg::Recipe(l.recipe)).with(Arg::Year(l.year as i32))),
             parts: vec![(Word::new("works.size"), l.size), (Word::new("works.worn"), 1.0 - l.left()), (Word::new("works.run_cost"), l.sum.each)],
             measure: None,
@@ -200,7 +200,7 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         }));
     }
     if let Some(old) = w.walls.first() { out.push(fact("works.walls", Value::Said(Said::new("works.walls_of").with(Arg::Build(old.build)).with(Arg::Year(old.year as i32))))); }
-    if let Some(coin) = w.for_sale { out.push(number("works.for_sale", coin.to_f64(), Unit::Pounds)); }
+    if let Some(coin) = w.asks() { out.push(number("works.for_sale", coin.to_f64(), Unit::Pounds)); }
 
     if let Some(t) = &w.told {
         out.push(Block::Heading(Word::new("works.founders_sum")));
@@ -214,14 +214,14 @@ fn works(all: &Works, look: &Look, id: WorksId) -> Option<Vec<Block>> {
         out.push(number("works.price_then", t.price_now, Unit::PoundsEach));
         out.push(number("works.outlay", t.outlay, Unit::Pounds));
         out.push(number("works.back", t.back, Unit::ShareAYear));
-        if w.state != WorksState::Gone { out.push(number("works.patience", w.mind.patience, Unit::ShareAYear)); }
+        if !w.is_gone() { out.push(number("works.patience", w.mind.patience, Unit::ShareAYear)); }
         // What is told of it: what it has kept since the day on which it was to stand, beside what was promised.
         if let Some(p) = w.promised.as_ref().filter(|p| p.in_all.1 > 0.25 && p.takes > 0.0) {
             out.push(number("works.was_to_keep", p.earns, Unit::PoundsAYear));
             out.push(number("works.has_kept", p.in_all.0 / p.in_all.1, Unit::PoundsAYear));
         }
     }
-    if w.state != WorksState::Gone { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
+    if !w.is_gone() { out.push(Block::Links { term: Word::new("works.firm"), to: vec![(Thing::Firm(w.firm), None)] }); }
     out.push(Block::Story);
     Some(out)
 }

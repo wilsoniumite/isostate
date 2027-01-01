@@ -59,7 +59,7 @@ pub fn week(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
         coin: w.free(look),
         stock,
         plant: w.standing() * look.given(&PLANT_SEEN),
-        a_month: if w.stands() && !w.shut { a_month } else { ByMonth::NONE },
+        a_month: if w.stands() && !w.is_shut() { a_month } else { ByMonth::NONE },
         keeps: 0.0,
         patience: w.mind.patience,
         slate: 0,

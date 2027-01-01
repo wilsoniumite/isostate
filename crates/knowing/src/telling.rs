@@ -12,7 +12,7 @@
 
 use crate::Knowing;
 use base::*;
-use board::{BankLine, Board, HasHeard, LIVINGS, LivesOn, Look, Telling};
+use board::{BankLine, HasHeard, Hearing, LIVINGS, LivesOn, Look, Telling};
 use facts::Ware;
 use judging::{Of, On, REMEMBERS, Risked, Short, Tells, Told};
 use rayon::prelude::*;
@@ -103,15 +103,14 @@ fn homes_and_houses(look: &Look, t: TownId, houses: &Houses) -> [Told; LIVINGS.l
 }
 
 /// At night all of it goes on the board, for whoever hears of it next.
-pub(crate) fn post(k: &Knowing, day: Day, board: &mut Board) {
-    let towns = board.towns.len();
-    board.hearing.told.grow_to(towns, Default::default());
-    board.hearing.heard.grow_to(towns, HasHeard::default());
-    let until = day - (board.hearing.oldest().ceil() as i32 + WEEK);
+pub(crate) fn post(k: &Knowing, day: Day, hearing: &mut Hearing, towns: usize) {
+    hearing.told.grow_to(towns, Default::default());
+    hearing.heard.grow_to(towns, HasHeard::default());
+    let until = day - (hearing.oldest().ceil() as i32 + WEEK);
     for (t, told, heard) in &k.tells {
-        let stood = &mut board.hearing.told[*t];
+        let stood = &mut hearing.told[*t];
         stood.write(day, told.clone());
         stood.forget_before(until);
-        board.hearing.heard[*t] = heard.clone();
+        hearing.heard[*t] = heard.clone();
     }
 }

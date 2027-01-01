@@ -22,13 +22,13 @@ use facts::Catalogue;
 /// chemist in an acid works, or an engineer.
 fn learned(w: &Workplace, facts: &Catalogue) -> Option<TradeId> {
     let studied = |t: &TradeId| facts.trades[*t].study_years > 0.0;
-    w.lines.iter().filter(|l| l.cold.is_none()).flat_map(|l| &facts.recipes[l.recipe].hours).map(|h| h.trade).find(studied).or_else(|| facts.trade("engineer").filter(studied))
+    w.lines.iter().filter(|l| l.is_lit()).flat_map(|l| &facts.recipes[l.recipe].hours).map(|h| h.trade).find(studied).or_else(|| facts.trade("engineer").filter(studied))
 }
 
 /// How many hands an engineer's work reaches: with one to so many a works has half of all that study
 /// can do for it.
 fn reached(w: &Workplace, look: &Look) -> f64 {
-    let hours: f64 = w.lines.iter().filter(|l| l.cold.is_none()).map(|l| l.runs * l.sum.hands.iter().map(|h| h.1).sum::<f64>()).sum();
+    let hours: f64 = w.lines.iter().filter(|l| l.is_lit()).map(|l| l.runs * l.sum.hands.iter().map(|h| h.1).sum::<f64>()).sum();
     hours / DAYS / cost::day_hours(look, w.town).max(1e-9) / look.given(&HANDS_AN_ENGINEER)
 }
 
@@ -41,7 +41,7 @@ pub fn keeps(w: &Workplace, look: &Look) -> Option<(TradeId, f64)> {
     let saves: f64 = w
         .lines
         .iter()
-        .filter(|l| l.cold.is_none() && l.runs > 0.0)
+        .filter(|l| l.is_lit() && l.runs > 0.0)
         .filter_map(|l| {
             let year = l.runs * rate::WEEKS_IN_YEAR;
             let kw = w.river.map_or(0.0, |r| r.1 as f64);
