@@ -35,6 +35,8 @@ pub(super) struct Index {
     /// somebody goes on from their walls or the frost has them.
     pub rising_in: BTreeMap<StreetId, Vec<(ProjectId, u32)>>,
     pub rising_ways: Vec<ProjectId>,
+    /// Rows of houses that are done, by the street for which they were ordered.
+    pub built_in: BTreeMap<StreetId, Vec<ProjectId>>,
     /// Which build stands on a site, how much of it and since when, where nobody but its
     /// builders ever said so.
     pub built_on: BTreeMap<SiteId, (BuildId, f32, i32)>,
@@ -103,6 +105,8 @@ impl Index {
                     _ => {}
                 }
                 if let Some(site) = p.site { ix.rising_on.entry(site).or_default().push(id); }
+            } else if let (ProjectState::Finished, ProjectWhat::Homes { street: Some(s), .. }) = (p.state, &p.what) {
+                ix.built_in.entry(*s).or_default().push(id);
             } else if let (ProjectState::Finished, Some(site)) = (p.state, p.site) {
                 if let ProjectWhat::Plant { build, size, .. } | ProjectWhat::Public { build, size } = &p.what {
                     ix.built_on.insert(site, (*build, *size, p.ready.year()));
