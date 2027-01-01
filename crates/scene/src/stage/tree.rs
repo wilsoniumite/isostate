@@ -65,10 +65,12 @@ impl Watch {
         let b = bounds_of(k);
         let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());
         let side = e - w;
-        let middle = dvec3((w + e) / 2.0, self.ground, (s + n) / 2.0) - self.stands;
-        // Mountains stand higher than the ground looked at, and by more the wider the patch.
+        let at = |up: f64| dvec3((w + e) / 2.0, up, (s + n) / 2.0) - self.stands;
+        // Mountains stand higher than the ground looked at, and by more the wider the patch. And from a mountain one
+        // looks down into valleys: what would be above the picture if it lay as high as this is in it down there.
         let round = side * 0.71 + side.min(4000.0) * 0.4;
-        self.sides.iter().all(|o| o.dot(middle) + round > 0.0)
+        let (here, by_the_sea) = (at(self.ground), at(0.0));
+        self.sides.iter().all(|o| o.dot(here).max(o.dot(by_the_sea)) + round > 0.0)
     }
     /// How soon a patch is wanted: what is in view first, and what fills the most of the picture first.
     pub fn urgent(&self, k: PatchKey) -> (bool, i64) {
