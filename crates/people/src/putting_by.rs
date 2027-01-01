@@ -46,18 +46,19 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
         let fills = all.goods[good].serves.iter().find(|s| Some(s.0.index()) == ctx.kit.food).map_or(0.0, |s| s.1 * filling);
         price_of(ctx, town.id, good).unwrap_or(0.0).max(fills)
     };
+    // Not the salt and the wood that lie there for the benches.
+    let has = |good: GoodId| { let there = books.has(store, good).to_f64(); there - g.benched(good, there) };
     let known: Vec<(RecipeId, GoodId)> = ctx.kit.puts_by.iter().copied().filter(|w| crate::making::may_make(ctx, town.id, w.0)).collect();
     // Salt and wood that have gone into something else this week.
     let mut gone: Vec<(GoodId, f64)> = Vec::new();
     for (n, &(_, main)) in known.iter().enumerate() {
         // Each thing once a week, first in the way that leaves most, and then in the others: nobody drinks as much cider as he has plums.
         if known[..n].iter().any(|w| w.1 == main) { continue; }
-        let has = books.has(store, main).to_f64();
-        let mut spare = has - g.benched(main, has);
+        let mut spare = has(main);
         if spare <= 1e-6 { continue; }
         let mut ways: Vec<Way> = known.iter().filter(|w| w.1 == main).filter_map(|w| {
             let r = &all.recipes[w.0];
-            let (takes, left) = takes(ctx, books, store, w.0);
+            let (takes, left) = takes(ctx, &has, w.0);
             let run = crate::making::hours_of(ctx, g, w.0).filter(|h| *h > 0.0)?;
             let per = r.takes.iter().find(|t| t.0 == main).map(|t| t.1).filter(|x| *x > 0.0)?;
             let stuff: f64 = takes.iter().filter(|t| t.0 != main).map(|(good, much)| much * costs_here(ctx, town.id, *good).unwrap_or(0.0)).sum();
@@ -75,7 +76,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
                 let like = if Some(w) == ctx.kit.food { ctx.given(&OF_ONE_THING) } else { 1.0 };
                 g.sums.wants[w].plan as f64 * like / gives.max(1e-12) - books.has(store, makes[0].0).to_f64()
             })).unwrap_or(0.0);
-            let runs = ((spare - eats * days) / way.per).min(hours / way.run).min(lies(books, store, &way.takes, &gone)).min(room / makes[0].1);
+            let runs = ((spare - eats * days) / way.per).min(hours / way.run).min(lies(&has, &way.takes, &gone)).min(room / makes[0].1);
             if runs <= 1e-9 { continue; }
             (hours, spare) = (hours - runs * way.run, spare - runs * way.per);
             gone.extend(way.takes.iter().map(|(good, much)| (*good, much * runs)));
@@ -92,15 +93,15 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
 struct Way { id: RecipeId, takes: Vec<(GoodId, f64)>, left: f64, run: f64, per: f64, kept: f64 }
 
 /// What a run takes, with the wood for the fire that lies in the house, and without the pinch of salt that does not; and what is left then of what it makes.
-fn takes(ctx: &Ctx, books: &books::Books, store: StoreId, id: RecipeId) -> (Vec<(GoodId, f64)>, f64) {
+fn takes(ctx: &Ctx, has: &dyn Fn(GoodId) -> f64, id: RecipeId) -> (Vec<(GoodId, f64)>, f64) {
     let r = &ctx.look.facts.recipes[id];
     let weight = |t: &(GoodId, f64)| ctx.look.facts.goods[t.0].weight_t * t.1;
     let whole: f64 = r.takes.iter().map(weight).sum();
-    let mut takes: Vec<(GoodId, f64)> = r.takes.iter().copied().filter(|t| books.has(store, t.0).is_some() || weight(t) >= ctx.given(&A_PINCH) * whole).collect();
+    let mut takes: Vec<(GoodId, f64)> = r.takes.iter().copied().filter(|t| has(t.0) > 0.0 || weight(t) >= ctx.given(&A_PINCH) * whole).collect();
     let left = if takes.len() < r.takes.len() { ctx.given(&UNSALTED) } else { 1.0 };
     if r.heat_mj > 0.0 {
         let burns = |f: &GoodId| ctx.look.facts.goods[*f].burns.as_ref().map(|b| (*f, r.heat_mj / b.mj.max(1e-9)));
-        let there = |f: &(GoodId, f64)| books.has(store, f.0).to_f64() / f.1;
+        let there = |f: &(GoodId, f64)| has(f.0) / f.1;
         if let Some(f) = r.fuels.iter().filter_map(burns).max_by(|a, b| there(a).total_cmp(&there(b)).then(b.0.cmp(&a.0))) {
             match takes.iter_mut().find(|t| t.0 == f.0) { Some(t) => t.1 += f.1, None => takes.push(f) }
         }
@@ -110,7 +111,7 @@ fn takes(ctx: &Ctx, books: &books::Books, store: StoreId, id: RecipeId) -> (Vec<
 }
 
 /// Runs for which everything is in the house, when so much of it has gone into something else already.
-fn lies(books: &books::Books, store: StoreId, takes: &[(GoodId, f64)], gone: &[(GoodId, f64)]) -> f64 {
-    let has = |good: GoodId| books.has(store, good).to_f64() * 0.98 - gone.iter().filter(|x| x.0 == good).map(|x| x.1).sum::<f64>();
-    takes.iter().filter(|t| t.1 > 0.0).map(|(good, much)| has(*good).max(0.0) / much).fold(f64::INFINITY, f64::min)
+fn lies(has: &dyn Fn(GoodId) -> f64, takes: &[(GoodId, f64)], gone: &[(GoodId, f64)]) -> f64 {
+    let left = |good: GoodId| has(good) * 0.98 - gone.iter().filter(|x| x.0 == good).map(|x| x.1).sum::<f64>();
+    takes.iter().filter(|t| t.1 > 0.0).map(|(good, much)| left(*good).max(0.0) / much).fold(f64::INFINITY, f64::min)
 }

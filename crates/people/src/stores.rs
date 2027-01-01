@@ -303,7 +303,7 @@ pub(crate) fn thinks(ctx: &Ctx, town: &Town, g: &Group) -> Vec<(String, f64)> {
         b.asks_for(ctx, town, g, |good, a_week, hurt, _| {
             let Some(usual) = usual(ctx, town.id, g, good) else { return };
             let price = crate::shelf::price_of(ctx, town.id, good).unwrap_or(usual);
-            tell("bench", &ctx.look.facts.goods[good].name, a_week, books.has(store, good).to_f64() * usual / a_week.max(1e-12), price / usual, at_the_bench(ctx, town.id, g, good, hurt, usual));
+            tell("bench", &ctx.look.facts.goods[good].name, a_week, b.has(ctx, store, good) * usual / a_week.max(1e-12), price / usual, at_the_bench(ctx, town.id, g, good, hurt, usual));
         });
     }
     let coin = lacks(ctx, g, Of::Coin);

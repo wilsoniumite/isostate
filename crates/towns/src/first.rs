@@ -259,11 +259,16 @@ pub(crate) fn lets(me: &Towns, look: &Look, tray: &mut Tray) {
             rows.extend((0..land.houses.len()).map(|n| (lane, if lane { luck.nth(n as i64).draw() } else { middle.far(t.at) as u64 }, *s, n)));
         }
         rows.sort_unstable();
+        // Rooms are let whole. What is over of one row goes to the next of the street, or a street of many rows would let more of them than it has.
+        let mut so_far: BTreeMap<StreetId, [f64; 2]> = BTreeMap::new();
         for (lane, _, street, n) in rows {
             let h = &look.land.streets[street].houses[n];
             let Some(purse) = crate::today::purse_in(look, h.owner, id) else { continue };
-            let rooms = (crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).round();
+            let [there, named] = so_far.entry(street).or_default();
+            *there += crate::homes::rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64;
+            let rooms = (*there + 1.0e-6).floor() - *named;
             if rooms < 1.0 { continue; }
+            *named += rooms;
             tray.ask(id, ware(lane), market::Ask { who: h.owner, purse, store: None, amount: Amount::from_f64(rooms), least: Price(1), each: None, what: Some(books::Leased::Rooms { street, rooms: rooms as u32 }) });
         }
     }

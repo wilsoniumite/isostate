@@ -280,6 +280,8 @@ pub struct TradeDone {
     pub later: Coin,
     /// For hours, rooms, ground and loans, and for goods had on trust: the promise that came of it.
     pub deal: Option<DealId>,
+    /// Of goods: whoever bought them keeps house as well, and bought these for the work that he does at home (`market::TO_WORK_UP`).
+    pub to_work_up: bool,
 }
 
 /// One part of the economy. `world` holds one of each and knows nothing else of them.

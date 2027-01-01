@@ -9,9 +9,8 @@
 //! well-to-do go from every town with a good fair within a day, and a labourer goes when he marries.
 //!
 //! As large a part of a group as goes buys its clocks, coats and ploughs there and not at home
-//! ([`buy`]), out of a purse that is filled for the week ([`week`]) and emptied again. It brings the things
-//! home itself, pays the carrier of its own town for what is heavy, and is on the road like anybody
-//! who walks from town to town. So what is rare is sold where many come for it, and not in every town.
+//! ([`buy`]), out of a purse that is filled for the week ([`week`]) and emptied again. It is on the road like anybody
+//! who walks from town to town, and what it has bought comes after it on the carts of the town where it was bought. So what is rare is sold where many come for it, and not in every town.
 
 use crate::TAG_USE;
 use crate::buying::wanted;
@@ -167,17 +166,15 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
         tray.book(who, TAG_USE, BookAct::Open { owner: who, town: fair.town });
         return;
     };
-    // What was bought there comes home. The carrier has his part for what is no load for a back.
-    let (mut tonnes, mut freight) = (0.0, 0.0);
+    // What was bought there comes home, and the carriers of that town are paid for it. They took it on when it was sold (`trade`, `hear_trades`).
+    let mut freight = 0.0;
     for &(good, most) in &books.store(there).goods {
         if !most.is_some() { continue; }
         tray.book(who, TAG_USE, BookAct::Move { from: there, to: store, good, most, why: Why::Moved });
-        let much = most.to_f64();
-        tonnes += much * ctx.look.facts.goods[good].weight_t;
-        freight += ctx.kit.place(good).and_then(|h| fair.goods.iter().find(|f| f.h as usize == h)).map_or(0.0, |f| f.way * much);
+        freight += ctx.kit.place(good).and_then(|h| fair.goods.iter().find(|f| f.h as usize == h)).map_or(0.0, |f| f.way * most.to_f64());
     }
     let freight = Coin::from_f64(freight);
-    if let Some(to) = ctx.look.board.carters.get(town.id).and_then(|c| c.purse).filter(|_| freight.is_some()) { tray.book(who, TAG_USE, BookAct::Pay { from: home, to, most: freight, why: Why::Freight }); }
+    if let Some(to) = ctx.look.board.carters.get(fair.town).and_then(|c| c.rides).filter(|_| freight.is_some()) { tray.book(who, TAG_USE, BookAct::Pay { from: home, to, most: freight, why: Why::Freight }); }
     // What this week may take. What is left of it is sent home with the next (`purse::promises`), on this morning and before the market of today: so that is paid for
     // anew, and the same day in a week too, or they would not see then that they have anything there ([`buy`]).
     let mut takes = 0.0;
@@ -199,7 +196,7 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     if let Some(Some(r)) = ctx.look.board.routes.get(town.id).and_then(|r| r.people.get(fair.town)) {
         for (link, forth) in &r.links {
             tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: *forth, tonnes: 0.0, people, near: false });
-            tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: !*forth, tonnes: tonnes as f32, people, near: false });
+            tray.way(who, TAG_USE, WayAct::Pass { link: *link, forth: !*forth, tonnes: 0.0, people, near: false });
         }
     }
 }

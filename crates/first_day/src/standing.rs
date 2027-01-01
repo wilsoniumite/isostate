@@ -142,7 +142,7 @@ impl Eve<'_> {
             ended: None,
         };
         let BookDone::Agreed(id) = self.books.act(BookAct::Agree(deal), self.day) else { return None };
-        Some(TradeDone { town: one.town, ware: one.ware, buyer: one.bid.who, seller: one.ask.who, amount: one.much, coin: one.price.of(one.much), later: Coin::NONE, deal: Some(id) })
+        Some(TradeDone { town: one.town, ware: one.ware, buyer: one.bid.who, seller: one.ask.who, amount: one.much, coin: one.price.of(one.much), later: Coin::NONE, deal: Some(id), to_work_up: false })
     }
 }
 

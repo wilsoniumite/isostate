@@ -638,6 +638,7 @@ impl Town {
         drop(step);
         let step = watch!("act/people/journeys and rooms");
         crate::journeys::buy(ctx, self, &groups, &mut out.tray);
+        crate::roofs::into_their_own(ctx, self, &mut groups, &mut out.tray);
         rooms::look_for(ctx, self, &groups, &mut out.tray);
         crate::roofs::buys_for_it(ctx, self, &groups, &mut out.tray);
         drop(step);

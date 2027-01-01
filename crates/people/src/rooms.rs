@@ -70,19 +70,24 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &mut Group, tray: &mut Tray) {
     let moves = lasting[1 - place] >= 1.0 && over > wish * 0.02;
     let gives_up = if moves { ctx.luck(g.key, "moves out").happens(1.0 / 3.0) } else { over > wish * 0.1 && ctx.luck(g.key, "give up rooms").happens(1.0 / 13.0) };
     if !gives_up { return; }
-    let Some((id, each, rooms)) = dearest[place] else { return };
+    let Some((id, _, rooms)) = dearest[place] else { return };
     let less = (over.min(too_far(place)).floor() as u32).min(rooms);
-    if less == 0 { return; }
-    let deal = books.deal(id);
-    if less == rooms {
+    if less > 0 { move_out(ctx, g, id, less, tray); }
+}
+
+/// Some of the families who rent by one agreement go, and the others stay for the rent that they have agreed on. When all of them go it is over.
+pub(crate) fn move_out(ctx: &Ctx, g: &mut Group, id: DealId, less: u32, tray: &mut Tray) {
+    let deal = ctx.look.books.deal(id);
+    let Terms::Lease { what: Leased::Rooms { street, rooms }, a_month } = deal.terms else { return };
+    let stays = rooms.saturating_sub(less);
+    if stays == 0 {
         tray.book(g.party(), TAG_ROOMS, BookAct::End { deal: id });
         g.holds.leases.retain(|l| *l != id);
-    } else if let Terms::Lease { what: Leased::Rooms { street, .. }, .. } = deal.terms {
-        // Some of the families go, and the others stay for the rent that they have agreed on.
-        let stays = rooms - less;
+    } else {
+        let each = a_month.to_f64().0 / rooms as f64;
         tray.book(g.party(), TAG_ROOMS, BookAct::Alter { deal: id, terms: Terms::Lease { what: Leased::Rooms { street, rooms: stays }, a_month: ByMonth::of(each * stays as f64).kept() }, until: deal.until });
     }
-    let less = less as f32;
+    let (less, place) = ((rooms - stays) as f32, near::place_of(&ctx.look, street));
     (g.sums.rooms, g.sums.lasting, g.sums.leased[place]) = ((g.sums.rooms - less).max(0.0), (g.sums.lasting - less).max(0.0), (g.sums.leased[place] - less).max(0.0));
 }
 
@@ -117,13 +122,9 @@ fn look_in(ctx: &Ctx, town: &Town, groups: &[Group], place: usize, ware: WareId,
         let part = crate::roofs::tenants(g);
         let come = crate::roofs::moves_to_work(ctx, g)[place];
         let (own, wish) = (g.sums.roofs.rooms() as f64, now.plan as f64);
-        // A house of theirs that stands empty comes first, where they could go to their work from it.
-        let more = wish * (1.0 - part) - own;
-        let lacks = if more > 0.0 { more } else { wish - g.sums.lasting as f64 } * (1.0 - g.means.near[1 - place] as f64);
-        let moves = if lacks > 0.0 { crate::roofs::into_his_own(ctx, town.id, g, place, lacks, tray) } else { 0.0 };
         if part + come <= 0.0 { continue; }
         let least = least * part;
-        let have = (g.sums.lasting as f64 - own + moves).max(0.0);
+        let have = (g.sums.lasting as f64 - own).max(0.0);
         // Those without a roof look every week, the others about once in two months.
         if have >= least && !ctx.luck(g.key, "look for rooms").happens(1.0 / 8.0) {
             continue;
