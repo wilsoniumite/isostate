@@ -343,10 +343,7 @@ impl State {
     // ---------------------------------------------------------------- keys
 
     fn key(&mut self, key: KeyName, down: bool, shift: bool, ctrl: bool) {
-        if !down {
-            if let Some(what) = keys::does(&self.settings.keys, &key, false, false).map(str::to_string) { self.down.lift(&what); }
-            return;
-        }
+        if !down { self.down.lift(&key); return; }
         // The page of settings waits for a key to give to something.
         if let Some(what) = self.key_for.take() {
             if key != KeyName::Escape {
@@ -367,7 +364,7 @@ impl State {
         }
         if key == KeyName::Escape { self.act(Act::Close); return; }
         let Some(what) = keys::does(&self.settings.keys, &key, shift, ctrl).map(str::to_string) else { return };
-        if self.down.press(&what) { return; }
+        if self.down.press(&what, key) { return; }
         self.pressed(&what);
     }
 

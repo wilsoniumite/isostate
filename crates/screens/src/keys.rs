@@ -1,6 +1,6 @@
 //! Which key does what. The player can change every one of them on the page of settings.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use ui::KeyName;
 
 /// What a key can do, and the key it has until the player gives it another. The words for
@@ -63,20 +63,38 @@ pub(crate) fn does<'a>(keys: &'a BTreeMap<String, String>, key: &KeyName, shift:
     find(written(key, shift, ctrl)).or_else(|| if shift { find(written(key, false, ctrl)) } else { None })
 }
 
-/// The keys that are down now, by what they do.
+/// What the keys that are down now do, each with its key. That alone says when it is let go of: Shift may have come up
+/// before it, and the page of settings may have given it to something else meanwhile.
 #[derive(Default)]
-pub(crate) struct Down { on: BTreeSet<String> }
+pub(crate) struct Down { on: BTreeMap<String, KeyName> }
 
 impl Down {
-    pub fn press(&mut self, what: &str) -> bool {
+    pub fn press(&mut self, what: &str, key: KeyName) -> bool {
         if !HELD.contains(&what) { return false; }
-        self.on.insert(what.to_string());
+        self.on.insert(what.to_string(), key);
         true
     }
-    pub fn lift(&mut self, what: &str) { self.on.remove(what); }
+    pub fn lift(&mut self, key: &KeyName) { self.on.retain(|_, k| k != key); }
     pub fn clear(&mut self) { self.on.clear(); }
     /// Minus one, nought or one, for two keys that pull against each other.
     pub fn pull(&self, less: &str, more: &str) -> f64 {
-        f64::from(self.on.contains(more) as i8 - self.on.contains(less) as i8)
+        f64::from(self.on.contains_key(more) as i8 - self.on.contains_key(less) as i8)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A key that was given with Shift is let go of without it.
+    #[test]
+    fn a_key_with_shift_comes_up_again() {
+        let keys = BTreeMap::from([("north".to_string(), written(&KeyName::Letter('w'), true, false))]);
+        let mut down = Down::default();
+        let what = does(&keys, &KeyName::Letter('w'), true, false).expect("it has a key");
+        assert!(down.press(what, KeyName::Letter('w')));
+        assert_eq!(down.pull("south", "north"), 1.0);
+        down.lift(&KeyName::Letter('w'));
+        assert_eq!(down.pull("south", "north"), 0.0);
     }
 }
