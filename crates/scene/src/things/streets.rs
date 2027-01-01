@@ -10,7 +10,7 @@ use super::index::{Face, Here};
 use super::places::{self, Place};
 use super::afar::{self, Seen};
 use super::put::*;
-use super::{houses, people, public, quays};
+use super::{houses, inks, people, public, quays};
 use crate::GroundInk;
 use crate::inner::{Bench, Tree};
 use base::geo::Bounds;
@@ -39,7 +39,10 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         let d = doors.entry(p.street).or_insert([f64::MAX, f64::MIN]);
         *d = [d[0].min(p.along - half), d[1].max(p.along + half)];
     }
-    for id in &streets { pave(b, *id, here, doors.get(id).copied()); }
+    // And where two streets share ground the better paved one, and the market place on all of them.
+    let mut by_worth = streets.clone();
+    by_worth.sort_by_key(|id| { let s = &land.streets[*id]; (inks::worth(paving(here, s)), s.plan == StreetPlan::Market, *id) });
+    for id in &by_worth { pave(b, *id, here, doors.get(id).copied()); }
     for id in &streets { if land.streets[*id].plan == StreetPlan::Quay { quays::put(b, here, *id); } }
     for id in &streets { front(b, here, *id); }
 }
@@ -384,15 +387,17 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
     let half = s.half_m as f64;
     let (line, goes_on) = paved(here, id, doors);
     if line.0.len() < 2 { return; }
-    let ring = line.strip(half * 2.0);
+    let mut ring = line.strip(half * 2.0);
     if ring.0.len() < 3 || !ring.bounds().grown(half).meets(&b.bounds) { return; }
     // Round where another begins, so that no gap is left where two of them meet at an angle; and at
-    // the end of a close, where cars turn.
+    // the end of a close, where cars turn. All of it is one outline: a round of its own would lie as a disc on a wider street.
     if b.detail != Detail::Far && s.plan != StreetPlan::Market {
-        for (end, goes_on) in [line.0.first(), line.0.last()].into_iter().flatten().zip(goes_on) {
-            if !goes_on && s.plan != StreetPlan::Close { continue; }
-            b.taken.push((Ring((0..10).map(|k| end.step(maths::TAU * k as f64 / 10.0, half)).collect()), ink));
-        }
+        let n = line.0.len();
+        let is_round = |k: usize| goes_on[k] || s.plan == StreetPlan::Close;
+        // The outline goes along the right side and comes back along the left one, so it turns left round either end.
+        let round = |end: Spot, from: f64| (1..5).map(move |k| end.step(from + maths::PI * k as f64 / 5.0, half));
+        if is_round(0) { ring.0.extend(round(line.0[0], toward(line.0[0], line.0[1]) + QUARTER)); }
+        if is_round(1) { ring.0.splice(n..n, round(line.0[n - 1], toward(line.0[n - 2], line.0[n - 1]) - QUARTER)); }
     }
     b.taken.push((ring, ink));
     // Lamps, each on its own side by turns.
