@@ -194,9 +194,12 @@ impl<'a> Scope<'a> {
         let known = self.squares.get(of(at[1], self.area[1]) * net::STREWN as usize + of(at[0], self.area[0]));
         known.copied().flatten().and_then(|k| self.lot_of(k)).or_else(|| self.lot_at(at))
     }
-    /// Is this dry ground on which nobody has put anything, so many metres each way?
+    /// Is this dry ground on which nobody has put anything, so many metres each way? The net of the land goes on a little
+    /// beyond the line along which the region was cut out of it, and there is no ground there any more.
     pub fn is_free(&self, at: [f64; 2], room_m: f64) -> bool {
-        if self.taken.near(self.local(at), room_m) { return false; }
+        let p = self.local(at);
+        if self.rim.as_ref().is_some_and(|r| !r.holds(p) || r.sides().any(|(a, b)| off_stretch(a, b, p).0 < room_m.min(NEAR_RIM_M))) { return false; }
+        if self.taken.near(p, room_m) { return false; }
         if self.courses.bank(at).is_some_and(|b| b.off < room_m + 1.0) { return false; }
         !self.is_wet(at)
     }
