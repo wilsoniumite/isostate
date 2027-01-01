@@ -848,7 +848,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     // Nobody buys pits for ore that they do not reach. What it takes to get at that is for
     // whoever has the mine to find out (`year`).
     let r = &look.facts.recipes[line.recipe];
-    if r.digs.is_some() && !w.lode.is_some_and(|l| facts::load::suits(r, l.depth_m as f64, l.grade as f64) && l.depth_m as f64 <= cost::winds_to(look, w.town, line.build)) { return None; }
+    if r.digs.is_some() && !w.lode.is_some_and(|l| l.is_won_by(r, look) && l.depth_m as f64 <= cost::winds_to(look, w.town, line.build)) { return None; }
     let out = line.out(look.facts);
     let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
@@ -918,7 +918,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
 
 /// Goes out and looks for the ground: the plot on which walls, neighbours and the carting
 /// of a lifetime come to least. False when there is none, or when it eats up the gain.
-pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> bool {
+pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot) -> bool {
     let look = eye.look;
     let facts = look.facts;
     let b = &facts.builds[p.build];
@@ -957,7 +957,6 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
         on_water: on_water.clone(),
         over: p.lode.map(|l| l.bed),
         within_m,
-        mine: mine_,
     };
     // Every tonne that comes in or goes out has to be carted from the gate to the market
     // or from it, year after year.

@@ -378,9 +378,10 @@ fn died(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     // Each of the two by itself: a hungry year is a year of fevers as well, and a history that names only the worse of them
     // leaves out half of its dead.
     let each = |[hunger, fever, people, _]: [f32; 4]| [(What::Hunger, hunger, hunger / people.max(1.0)), (What::Sickness, fever, fever / people.max(1.0))];
-    // What share was told of it last, if that was not long ago.
+    // What share of the people was told of it last, if that was not long ago. The toll of a year tells a share of all deaths.
     let told = |thing: Thing, what: What| {
-        r.told.about(thing).iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).find(|h| h.what == what && h.said.word.0.starts_with("record.died")).map(|h| {
+        let of_the_people = |h: &Happening| h.said.word.0.starts_with("record.died") && !h.said.word.0.starts_with(scale::OF_A_YEAR);
+        r.told.about(thing).iter().rev().take_while(|h| s.day - h.day < 2 * DAYS_IN_YEAR).find(|h| h.what == what && of_the_people(h)).map(|h| {
             h.said.args.iter().find_map(|a| if let Arg::Number(v, Unit::Share) = a { Some(*v as f32) } else { None }).unwrap_or(0.0)
         })
     };
@@ -494,7 +495,8 @@ fn died_hungry(r: &Record, s: &Sight, new: &mut Vec<Happening>) {
     let (Some(hungry), Some(deaths), Some(people)) = (of("died_hungry"), of("deaths"), of("all_people")) else { return };
     if hungry < LEAST * people || deaths <= 0.0 { return; }
     // Where the end of it was told in the same twelve months, that says it all.
-    if r.told.about(Thing::Region).iter().rev().take_while(|h| s.day - h.day < DAYS_IN_YEAR).any(|h| h.said.word.0 == "record.died.region.hunger") { return; }
+    let tells = |h: &Happening| h.said.word.0 == "record.died.region.hunger";
+    if new.iter().any(tells) || r.told.about(Thing::Region).into_iter().rev().take_while(|h| s.day - h.day < DAYS_IN_YEAR).any(tells) { return; }
     let said = Said::new(scale::OF_A_YEAR).with(count(hungry)).with(part(hungry / deaths)).with(Arg::Year(s.day.year()));
     new.push(tell(s, What::Hunger, vec![Thing::Region], None, said, None, scale::thousands(hungry)));
 }

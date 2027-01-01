@@ -90,11 +90,10 @@ pub(crate) struct Moved { pub from: TownId, pub to: TownId, pub tracts: Vec<Trac
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct SomeHouses {
     pub street: StreetId,
-    pub build: BuildId,
-    pub built: i32,
+    pub row: land::Row,
     pub count: u32,
     /// They live in these themselves, and so do those who get them.
-    pub home: Option<land::Row>,
+    pub home: bool,
 }
 
 /// Income that goes with those who move or take up another trade. Rents and shares stay with whoever owns something; only those who come along with their land have a part of these too
@@ -205,10 +204,10 @@ pub(crate) fn some_houses(ctx: &Ctx, g: &Group, [part, lived_in]: [f64; 2], luck
         let Some(s) = ctx.look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
         for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
             let luck = luck.nth(1000 * (street.0 as i64 + 1) + n as i64);
-            let some = SomeHouses { street, build: h.build, built: h.built, count: 0, home: None };
+            let some = SomeHouses { street, row: h.row(), count: 0, home: false };
             let let_out = whole(h.for_others() as f64 * part, luck).min(h.for_others());
             let theirs = whole(h.own as f64 * lived_in, luck.why("their own")).min(h.own);
-            if theirs > 0 { houses.push(SomeHouses { count: theirs, home: Some(h.row()), ..some }); }
+            if theirs > 0 { houses.push(SomeHouses { count: theirs, home: true, ..some }); }
             if let_out > 0 { houses.push(SomeHouses { count: let_out, ..some }); }
         }
     }
@@ -572,11 +571,9 @@ impl People {
             }
             if let Some(g) = self.group_mut(w.to).filter(|g| g.coming.unpacks.is_some_and(|d| d > look.day)) { g.coming.unpacks = Some(look.day); }
             for h in w.houses {
-                let [from, to] = [w.from, w.to].map(Party::Group);
-                let act = match h.home {
-                    Some(row) => GroundAct::HomesPass { street: h.street, row: land::Row { owner: from, ..row }, count: h.count, to },
-                    None => GroundAct::HandHouses { street: h.street, build: h.build, built: h.built, count: h.count, from, to },
-                };
+                let (street, count, to) = (h.street, h.count, Party::Group(w.to));
+                let row = land::Row { owner: Party::Group(w.from), ..h.row };
+                let act = if h.home { GroundAct::HomesPass { street, row, count, to } } else { GroundAct::HandHouses { street, row, count, to } };
                 tray.ground(Party::Group(w.from), TAG_PASS, act);
             }
             for (id, part) in w.deals {

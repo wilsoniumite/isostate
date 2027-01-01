@@ -18,7 +18,6 @@ use crate::mine::{self, Workings};
 use crate::tag;
 use base::*;
 use board::{Call, CommonLine, Done, Look, Tray};
-use facts::load::suits;
 use land::{GroundAct, GroundDone, Refused, SiteUse, Use};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -60,7 +59,7 @@ impl Common {
 fn by_hand(look: &Look, lode: &Working) -> Option<f64> {
     let ore = look.land.beds[lode.bed].bed.ore;
     let good = look.facts.ores[ore].good;
-    let ways = look.facts.find.made_by[good].iter().map(|r| &look.facts.recipes[*r]).filter(|r| r.at_home && !r.forbidden && r.digs == Some(ore) && suits(r, lode.depth_m as f64, lode.grade as f64));
+    let ways = look.facts.find.made_by[good].iter().map(|r| &look.facts.recipes[*r]).filter(|r| r.at_home && !r.forbidden && r.digs == Some(ore) && lode.is_won_by(r, look));
     ways.map(|r| r.hours.iter().map(|h| h.hours).sum::<f64>() / (r.makes[0].1 * mine::tonnes(look, good)).max(1e-12)).min_by(f64::total_cmp)
 }
 

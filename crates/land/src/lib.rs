@@ -565,8 +565,6 @@ pub struct PlotWant {
     pub over: Option<BedId>,
     /// Metres round the starting spot to look in.
     pub within_m: f64,
-    /// Sites that count as empty ground because the asker owns them.
-    pub mine: Option<Party>,
 }
 
 /// What water a plot has to lie on.
@@ -722,10 +720,9 @@ pub enum GroundAct {
     /// So many houses of a row in which their owner lives himself become those of somebody else who lives there from
     /// now on: an heir, or those of a group who go another way and keep their roof.
     HomesPass { street: StreetId, row: Row, count: u32, to: Party },
-    /// So many houses of one kind, year and owner get another owner, and with them their
-    /// share of those that stand empty. As many as `from` has there, if that is fewer. Those in which he lives
-    /// himself go last.
-    HandHouses { street: StreetId, build: BuildId, built: i32, count: u32, from: Party, to: Party },
+    /// So many houses of a row get another owner, and with them their share of those that stand empty. As many as
+    /// there are in it, if that is fewer. Those in which whoever had them lives himself go last.
+    HandHouses { street: StreetId, row: Row, count: u32, to: Party },
     /// A street comes under another town, with everything along it: its houses, and the sites
     /// whose gate stands there.
     StreetTo { street: StreetId, town: TownId },

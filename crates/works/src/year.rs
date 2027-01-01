@@ -140,7 +140,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             Some(since) => {
                 let years = look.day.years_since(since);
                 // A plant that cannot get at the ore any more is not lit for that.
-                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| facts::load::suits(&facts.recipes[l.recipe], x.depth_m as f64, x.grade as f64) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))) {
+                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| x.is_won_by(&facts.recipes[l.recipe], look) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))) {
                     if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
                     continue;
                 }
@@ -382,20 +382,20 @@ fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Opt
     // A pit lies where the ore is, and is a works by itself.
     if p.lode.is_some_and(|l| w.lode.is_none_or(|own| own.bed != l.bed)) {
         let near = p.at;
-        return stake(eye, &mut p, near, None).then(|| Step::Build { prospect: Box::new(p), change: false, apart: true });
+        return stake(eye, &mut p, near).then(|| Step::Build { prospect: Box::new(p), change: false, apart: true });
     }
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
         if !w.site.is_some_and(|site| wider(look, &mut p, site)) {
             apart = true;
-            if !stake(eye, &mut p, w.at, None) { return None; }
+            if !stake(eye, &mut p, w.at) { return None; }
         }
     } else if p.hands >= look.given(&SEEN_FROM) {
         // In a trade of many small ones, a plan for a large plant is a works of its own.
         apart = true;
         let near = p.at;
-        if !stake(eye, &mut p, near, None) { return None; }
+        if !stake(eye, &mut p, near) { return None; }
     } else if let Some(site) = w.site {
         // A few pits more, beside those that are there.
         let _ = wider(look, &mut p, site);

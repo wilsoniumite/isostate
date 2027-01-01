@@ -197,10 +197,8 @@ fn say_month(world: &World) {
     lines.sort_by(|a, b| b.0.total_cmp(&a.0));
     // Weeks of sale on each shelf, as they are and as the merchant means it for the winter. Every shelf counts alike.
     let (mut laid, mut has, mut shelves) = (0.0, 0.0, 0.0);
-    for n in 0.. {
-        let who = Party::Merchant(MerchantId(n));
-        if world.books().purses_of(who).is_empty() { break; }
-        let thinks = world.thinks(who);
+    for shop in world.shops() {
+        let thinks = world.thinks(Party::Merchant(shop.id));
         let of = |shelf: &str, what: &str| thinks.iter().find(|t| t.0 == format!("{shelf}.{what}")).map_or(0.0, |t| t.1);
         for shelf in thinks.iter().filter_map(|t| t.0.strip_suffix(".laid")).filter(|s| of(s, "seasonal") > 0.0) {
             let weeks = |much: f64| (much / of(shelf, "sells").max(1.0e-9)).min(52.0);

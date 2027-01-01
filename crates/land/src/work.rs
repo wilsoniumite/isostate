@@ -239,7 +239,7 @@ pub fn carry_hours(givens: &Givens, metres: f64) -> f64 {
 }
 
 /// Hours of work in all this, to put plots in order.
-pub(crate) fn hours(work: &GroundWork, all: &Catalogue, mine: Option<Party>, land: &Land) -> f64 {
+pub(crate) fn hours(work: &GroundWork, all: &Catalogue, land: &Land) -> f64 {
     let cut: f64 = work.cut_m3.iter().map(|(r, m3)| digging(all, *r).hours * m3).sum();
     let cut_m3: f64 = work.cut_m3.iter().map(|c| c.1).sum();
     let carried = cut_m3.min(work.fill_m3) * carry_hours(&Givens::default(), work.carried_m);
@@ -250,8 +250,8 @@ pub(crate) fn hours(work: &GroundWork, all: &Catalogue, mine: Option<Party>, lan
         .iter()
         .map(|c| match c {
             Clears::Houses { count, .. } => *count as f64 * HOUSE_HOURS.value,
-            // Nobody can be made to take down a works; what is one's own comes down.
-            Clears::Site(id) if mine != Some(land.sites[*id].holder) && !matches!(land.sites[*id].what, SiteUse::Way(_)) => f64::INFINITY,
+            // Nobody can be made to take down a works, and what stands of one's own stays too.
+            Clears::Site(id) if !matches!(land.sites[*id].what, SiteUse::Way(_)) => f64::INFINITY,
             Clears::Site(_) | Clears::Field { .. } => 0.0,
         })
         .sum();

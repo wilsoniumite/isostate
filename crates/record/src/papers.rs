@@ -6,7 +6,7 @@ use crate::known::BEGINS;
 use crate::lately::PAPERS;
 use crate::scale::{FED, FLOOD, Touches};
 use crate::told::TOP;
-use crate::{At, Figure, Item, Record, Sight, ask};
+use crate::{At, Figure, Item, Record, ask};
 use base::*;
 use board::{Happening, Thing, What};
 use std::collections::BTreeSet;
@@ -25,7 +25,7 @@ const SLIDE_IN_A_YEAR: usize = 4;
 /// And no more than so many of one kind in one year. When all prices run at once, the first few say it.
 const SLIDE_OF_ONE_KIND: usize = 3;
 
-pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
+pub(crate) fn news(r: &Record, from: Day, to: Day) -> Vec<Item> {
     let told = r.told.between(from, to);
     if told.is_empty() { return Vec::new(); }
     let last = r.months.last().or(r.years.last()).map_or(0, |p| p.id);
@@ -44,20 +44,20 @@ pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
         let slides = size >= slides_from.1 && h.what != What::ByHand && slid.iter().filter(|w| **w == h.what).count() < SLIDE_OF_ONE_KIND;
         if slides { slid.push(h.what); }
         if h.day <= from { continue; }
-        out.push(item(r, s, h, r.told.is_first(i as usize), slides, great.contains(&i)));
+        out.push(item(r, h, r.told.is_first(i as usize), slides, great.contains(&i)));
     }
     r.lately.desk().papers.put(name, Arc::new(out.clone()), PAPERS);
     out
 }
 
-pub(crate) fn greats(r: &Record, s: &Sight) -> Vec<Item> {
+pub(crate) fn greats(r: &Record) -> Vec<Item> {
     let all = r.told.all();
     let (Some(first), Some(last)) = (all.first(), all.last()) else { return Vec::new() };
     great_ones(r, first.day.year(), last.day.year())
         .into_iter()
         .map(|i| {
             let i = i as usize;
-            item(r, s, &all[i], r.told.is_first(i), r.told.size(i) >= SLIDES, true)
+            item(r, &all[i], r.told.is_first(i), r.told.size(i) >= SLIDES, true)
         })
         .collect()
 }
@@ -195,7 +195,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     })
 }
 
-fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
+fn item(r: &Record, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
     // What the record tells of deaths is a headline as it stands.
     let as_it_stands = h.said.word.0.starts_with("record.died");
     let own = match (heads(h).filter(|_| !as_it_stands), head_args(h)) {
@@ -230,7 +230,7 @@ fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: 
         body,
         to: leads_to(h),
         at: h.at,
-        earned: earned(r, s, h, first),
+        earned: earned(r, h, first),
         slides,
         great,
     }
@@ -263,7 +263,7 @@ fn beside_the_usual(h: &Happening) -> Option<f64> {
 }
 
 /// The number that earned a thing its place.
-fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
+fn earned(r: &Record, h: &Happening, first: bool) -> Said {
     use What::*;
     let number = |word: &'static str, n: f64, unit: Unit| Said::new(word).with(Arg::Number(n, unit));
     let said = |unit: Unit| h.said.args.iter().find_map(|a| match a {
@@ -291,7 +291,6 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
             let (most, now) = (counts.next().unwrap_or(0.0), counts.next().unwrap_or(0.0));
             number("news.earned.fewer", (most - now).max(0.0), Unit::Count)
         }
-        TownOvertook if h.said.word.0.starts_with("record.once.town_f") => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.people", n, Unit::Count)),
         Hunger => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.hungry", n, Unit::Count)),
         Settlers => said(Unit::Count).map_or_else(by_size, |n| number("news.earned.settlers", n, Unit::Count)),
         HarvestPoor | HarvestGood if h.said.word.0.starts_with("fields.harvest.") => said(Unit::Share).map_or_else(by_size, |n| number("news.earned.harvest", n, Unit::Share)),
@@ -306,10 +305,8 @@ fn earned(r: &Record, s: &Sight, h: &Happening, first: bool) -> Said {
             });
             hands.map_or_else(by_size, |n| number("news.earned.hands", n as f64, Unit::Count))
         }
-        WayOpened | WayBettered | WayClosed => {
-            let link = h.of.iter().find_map(|t| if let Thing::Link(l) = t { s.ways.links.get(*l) } else { None });
-            link.map_or_else(by_size, |l| number("news.earned.km", l.length_m / 1000.0, Unit::Kilometres))
-        }
+        // Of all its pieces together, as it was told then: the one that it names may have been cut since.
+        WayOpened | WayBettered | WayClosed => said(Unit::Kilometres).map_or_else(by_size, |n| number("news.earned.km", n, Unit::Kilometres)),
         TownOvertook | TownGone | TownFounded | Sickness => {
             let people = h.of.iter().find_map(|t| if let Thing::Town(t) = t { Some(*t) } else { None });
             let before = if h.what == TownGone { h.day - 365 } else { h.day };

@@ -650,7 +650,7 @@ fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
         // The board says four times a year which part of the bed is dug there. That may be gone since, and whoever stands in the pit takes the next.
         let lode = ctx.look.land.beds.get(c.bed)?;
         let (class, grade) = lode.next()?;
-        let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(lode.bed.ore) && facts::load::suits(&all.recipes[*r], c.depth_m as f64, grade))?;
+        let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(lode.bed.ore) && facts::load::suits(&all.recipes[*r], lode.bed.origin, c.depth_m as f64, grade))?;
         let r = &all.recipes[recipe];
         let sent = ctx.look.board.towns.get(town).filter(|t| t.is_out(c.at)).map_or(1.0, |t| t.sent_in(&all.goods[r.main()]));
         Some(Dig { recipe, bed: c.bed, class: class as u8, cart: c.cart as f64 * r.makes[0].1 * all.goods[r.main()].weight_t, sent, owner: c.owner })

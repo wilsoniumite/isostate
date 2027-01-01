@@ -17,19 +17,49 @@ const HAPPENINGS: usize = 14;
 pub(crate) fn story(r: &Record, s: &Sight, of: Thing) -> Story {
     let figure = chief(s, of);
     let line = match of {
-        // What all its works earn, together.
-        Thing::Firm(f) => r.sum_line(&s.board.firms.get(f).map_or(Vec::new(), |f| f.works.iter().filter_map(|w| Figure::of("earns", At::Works(*w))).collect())),
+        Thing::Firm(f) => s.board.firms.get(f).map_or(Vec::new(), |line| firm_earned(r, f, line, |list| r.sum_line(list))),
         _ => figure.map_or(Vec::new(), |f| r.line(f)),
     };
     let mut turns = match of {
         Thing::Town(t) => town(r, s, t, figure),
         Thing::Good(g) => good(r, s, g, figure),
-        Thing::Region => region(r, s, figure),
+        Thing::Region => region(r, figure),
         Thing::Idea(i) => idea(r, s, i),
         _ => told(r, of),
     };
     turns.sort_by_key(|t| t.day);
     Story { of, line, turns }
+}
+
+/// What all works of a firm earned together, each as long as it was the firm's: an old mill has its losses under those who had it then, and whoever sold it has them still.
+pub(crate) fn firm_earned(r: &Record, id: FirmId, firm: &board::FirmLine, line: impl Fn(&[Figure]) -> Vec<(Day, Option<f32>)>) -> Vec<(Day, Option<f32>)> {
+    // Each sale names who bought before who sold. A firm that puts something new into empty walls of its own is told of as both, and has had them all along.
+    let sales: Vec<(WorksId, Day, bool)> = r
+        .told
+        .about(Thing::Firm(id))
+        .into_iter()
+        .filter(|h| h.what == What::WorksSold)
+        .filter_map(|h| {
+            let works = h.of.iter().find_map(|t| if let Thing::Works(w) = t { Some(*w) } else { None })?;
+            let mut firms = h.of.iter().filter(|t| matches!(t, Thing::Firm(_)));
+            let (bought, sold) = (firms.next()?, firms.next()?);
+            (bought != sold).then_some((works, h.day, *bought == Thing::Firm(id)))
+        })
+        .collect();
+    let mut all: Vec<WorksId> = firm.works.iter().copied().chain(sales.iter().map(|s| s.0)).collect();
+    all.sort_unstable();
+    all.dedup();
+    let mut out = line(&[]);
+    for works in all {
+        let Some(earns) = Figure::of("earns", At::Works(works)) else { continue };
+        let of_it: Vec<(Day, bool)> = sales.iter().filter(|s| s.0 == works).map(|s| (s.1, s.2)).collect();
+        let had = |day: Day| match of_it.partition_point(|s| s.0 <= day) {
+            0 => day >= firm.founded && of_it.first().is_none_or(|s| !s.1),
+            n => of_it[n - 1].1,
+        };
+        for (to, (day, v)) in out.iter_mut().zip(line(&[earns])) { if let Some(v) = v.filter(|_| had(day)) { *to.1.get_or_insert(0.0) += v; } }
+    }
+    out
 }
 
 /// The figure that tells most about a thing.
@@ -155,8 +185,8 @@ fn good(r: &Record, s: &Sight, g: GoodId, figure: Option<Figure>) -> Vec<Turn> {
     out
 }
 
-fn region(r: &Record, s: &Sight, figure: Option<Figure>) -> Vec<Turn> {
-    let mut out: Vec<Turn> = r.greats(s).into_iter().map(|i| Turn { day: i.day, said: i.head, because: i.body.into_iter().collect() }).collect();
+fn region(r: &Record, figure: Option<Figure>) -> Vec<Turn> {
+    let mut out: Vec<Turn> = r.greats().into_iter().map(|i| Turn { day: i.day, said: i.head, because: i.body.into_iter().collect() }).collect();
     if let Some(f) = figure { out.extend(people_turned(r, f).iter().map(|b| turn(None, f, b, causes::region(r, b)))); }
     out
 }
@@ -189,4 +219,27 @@ fn told(r: &Record, of: Thing) -> Vec<Turn> {
         all.extend(largest);
     }
     all.into_iter().map(as_told).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A mill of 1780 is sold in 1790, and both firms have its years as long as it was theirs. In 1795 the buyer puts something new into the same walls, and has lost none of it by that.
+    #[test]
+    fn a_mill_earns_for_whoever_has_it() {
+        let (mill, old, new) = (WorksId(0), FirmId(0), FirmId(1));
+        let firm = |founded: i32, works: Vec<WorksId>| board::FirmLine {
+            key: Key::default(), name: String::new(), home: TownId(0), founded: year_end(founded), gone: None, lived: Default::default(), had: 0.0, came: Vec::new(),
+            now: Life::new(board::FirmNow { works, ..Default::default() }),
+        };
+        let sold = |year: i32, to: FirmId, from: FirmId| Happening { day: year_end(year), what: What::WorksSold, of: vec![Thing::Works(mill), Thing::Firm(to), Thing::Firm(from)], at: None, said: Said::new("works.sold"), because: None, weight: 1.0 };
+        let mut r = Record::default();
+        r.told.add(vec![sold(1790, new, old), sold(1795, new, new)]);
+        let years = [1785, 1789, 1792, 1797];
+        let line = |list: &[Figure]| years.iter().map(|y| (year_end(*y), (!list.is_empty()).then_some(*y as f32))).collect::<Vec<_>>();
+        let has = |id: FirmId, f: &board::FirmLine| firm_earned(&r, id, f, line).into_iter().map(|p| p.1.is_some()).collect::<Vec<_>>();
+        assert_eq!(has(old, &firm(1780, Vec::new())), [true, true, false, false]);
+        assert_eq!(has(new, &firm(1788, vec![mill])), [false, false, true, true]);
+    }
 }

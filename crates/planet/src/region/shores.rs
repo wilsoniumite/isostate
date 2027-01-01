@@ -9,7 +9,7 @@
 //!
 //! No rule of a game asks for it. `iso-run shores` does, for whoever looks for ground to try things on.
 
-use super::card::{PITS_REACH_M, bears, ploughs, refusal, under};
+use super::card::{bears, in_reach, ploughs, refusal, under};
 use super::{Sheet, off_the_poles, reaches_km, rectangle};
 use crate::place::{V3, climate, dot, lat_lon, rain_of, v3, warmth_of};
 use crate::{Climate, LatLon, Planet, Region, Water, Way};
@@ -336,7 +336,7 @@ fn closely(planet: &Planet, all: &Catalogue, ask: &ShoresAsk, middle: LatLon, [w
         climates.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
         let round = Bounds::of(&dry.iter().map(|d| d.1).collect::<Vec<_>>());
         let mut beds: BTreeMap<OreId, (Vec<u32>, f64)> = BTreeMap::new();
-        for bed in planet.beds.rows().iter().filter(|b| b.top_m as f64 <= PITS_REACH_M.value) {
+        for bed in planet.beds.rows().iter().filter(|b| in_reach(b, all)) {
             let points = under(bed, &sheet, &round, dry);
             if points.is_empty() { continue; }
             let b = beds.entry(bed.ore).or_default();

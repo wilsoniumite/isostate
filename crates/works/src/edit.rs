@@ -214,7 +214,6 @@ pub fn take_free_ground(all: &mut Works, id: WorksId, near: Spot, size: f64, rec
         on_water: None,
         over: w.lode.map(|l| l.bed),
         within_m,
-        mine: None,
     };
     let luck = look.luck(w.key, "ground by hand");
     let bed = w.lode.map(|l| l.bed);

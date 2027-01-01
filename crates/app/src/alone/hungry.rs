@@ -78,6 +78,14 @@ fn run(args: &mut Args) -> Result<(), String> {
     let (on_table, at_home) = (world.food_in(), world.eaten_at_home());
     let mut parish: BTreeMap<TownId, [f64; 4]> = BTreeMap::new();
     while world.today() + 1 < Day::of(to, Month(0), 1) {
+        // On the evening before, for whoever begins to listen forgets what was heard.
+        if (world.today() + 1).0 % 7 == 0 || since == 0 {
+            let groups: Vec<GroupId> = world.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(id, _)| id).collect();
+            thin = groups.iter().filter(|g| world.thinks(Party::Group(**g)).iter().any(|t| t.0 == "body" && t.1 < 1.0)).map(|g| g.0).collect();
+            let eaten: Vec<WareId> = setup.facts.goods.iter().filter(|(g, x)| on_table[g.index()] > 0.0 && at_home[g.index()] > 0.0 && x.lasts_years <= 0.0).map(|(g, _)| setup.facts.ware(Ware::Good(g))).collect();
+            let booths = world.board().towns_alive().flat_map(|(t, _)| eaten.iter().map(move |w| (t, *w))).collect();
+            world.listen(Some(Ear::new(groups.into_iter().map(Party::Group).collect(), booths)));
+        }
         world.day(&[]).map_err(|why| super::run::why_stopped(&why, &setup, world.board()))?;
         for (what, of, list) in base::toll::take() {
             if what == "stalls" { let s = &mut stalls[usize::from(list[3] > 0.0)]; (s[0], s[1], s[2]) = (s[0] + list[0], s[1] + list[0] * list[1], s[2] + list[0] * list[2]); }
@@ -87,13 +95,6 @@ fn run(args: &mut Args) -> Result<(), String> {
             *e = (e.0 + list[1..].iter().sum::<f64>(), e.1 + list[1 + 4]);
             for (y, n) in year.iter_mut().zip(&list[1..]) { *y += n; }
             bodies[((list[0] * 10.0) as usize).min(10)] += list[1 + 4];
-        }
-        if world.today().0 % 7 == 0 || since == 0 {
-            let groups: Vec<GroupId> = world.board().groups.iter().filter(|(_, g)| g.gone.is_none()).map(|(id, _)| id).collect();
-            thin = groups.iter().filter(|g| world.thinks(Party::Group(**g)).iter().any(|t| t.0 == "body" && t.1 < 1.0)).map(|g| g.0).collect();
-            let eaten: Vec<WareId> = setup.facts.goods.iter().filter(|(g, x)| on_table[g.index()] > 0.0 && at_home[g.index()] > 0.0 && x.lasts_years <= 0.0).map(|(g, _)| setup.facts.ware(Ware::Good(g))).collect();
-            let booths = world.board().towns_alive().flat_map(|(t, _)| eaten.iter().map(move |w| (t, *w))).collect();
-            world.listen(Some(Ear::new(groups.into_iter().map(Party::Group).collect(), booths)));
         }
         let heard = world.heard();
         for (town, ware, a) in &heard.asks {

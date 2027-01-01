@@ -431,7 +431,7 @@ impl<'a> Seen<'a> {
         if beds.is_empty() { return "none lies here".to_string(); }
         if found.is_empty() { return "it lies here, and nobody has found it".to_string(); }
         // Where it comes to the surface it is begun there.
-        let suits = |l: &&&land::Lode| ways.iter().map(|r| &facts.recipes[*r]).any(|r| r.digs == Some(l.bed.ore) && l.bed.grade.iter().any(|g| facts::load::suits(r, if l.bed.shows { 0.0 } else { f64::from(l.bed.top_m) }, f64::from(*g))));
+        let suits = |l: &&&land::Lode| ways.iter().map(|r| &facts.recipes[*r]).any(|r| r.digs == Some(l.bed.ore) && l.bed.grade.iter().any(|g| facts::load::suits(r, l.bed.origin, if l.bed.shows { 0.0 } else { f64::from(l.bed.top_m) }, f64::from(*g))));
         match found.iter().filter(suits).count() { 0 => "the lodes that are known are begun another way", _ => "the large towns know of no lode that it could dig" }.to_string()
     }
 
@@ -712,11 +712,11 @@ impl<'a> Seen<'a> {
         for g in board.groups.rows().iter().filter(|g| g.gone.is_none()) { if let Some(t) = g.trade { people[t.index()] += f64::from(g.at_work + g.looking); } }
         let mut out: Vec<Line> = facts.trades.iter().map(|(id, t)| {
             let sold = &self.sold[facts.ware(Ware::Hours(id)).index()];
-            // A hand's month: less is no living for anybody.
-            let mut years: BTreeMap<i32, f64> = sold.iter().filter(|y| *y.1 >= HANDS_MONTH).map(|(y, x)| (*y, *x)).collect();
+            // Hours are sold by the day under a promise that goes on, and less than one hand's day is no living for anybody.
+            let mut years: BTreeMap<i32, f64> = sold.iter().filter(|y| *y.1 >= self.last.usual_day()).map(|(y, x)| (*y, *x)).collect();
             for g in &makes[id.index()] { for (y, _) in self.made(*g) { years.entry(*y).or_insert(0.0); } }
             if people[id.index()] > 0.0 { years.entry(self.years[1]).or_insert(0.0); }
-            let mut line = Line { of: if t.school_years >= LEARNED { Of::Learned } else { Of::Trade }, name: format!("the trade of a {}", t.name), could: could[id.index()], was: ends(&years), much: format!("{:.0} hands now, {} hours sold in the last year", people[id.index()], few(sold.values().next_back().copied().unwrap_or(0.0))), gate: Gate::None, says: String::new(), size: people[id.index()] };
+            let mut line = Line { of: if t.school_years >= LEARNED { Of::Learned } else { Of::Trade }, name: format!("the trade of a {}", t.name), could: could[id.index()], was: ends(&years), much: format!("{:.0} hands now, {} hours a day newly hired in the last year", people[id.index()], few(sold.values().next_back().copied().unwrap_or(0.0))), gate: Gate::None, says: String::new(), size: people[id.index()] };
             let (mut offered, mut taken, mut lacking, mut asks, mut gives) = (0.0, 0.0, 0.0, f64::INFINITY, 0.0f64);
             for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
                 let l = &board.wares[(town, facts.ware(Ware::Hours(id)))];
@@ -816,8 +816,6 @@ impl<'a> Seen<'a> {
 const LEARNED: f64 = 5.0;
 /// So many times as much was made of it once: that is no bad year.
 const DWINDLED: f64 = 20.0;
-/// Hours of somebody who has work for a month.
-const HANDS_MONTH: f64 = 200.0;
 
 fn because(w: WhyNot) -> &'static str {
     match w { WhyNot::NotThought => "nobody has given it a thought", WhyNot::TooDear => "it would not pay", WhyNot::Unskilled => "nobody is good enough at it", WhyNot::OldStands => "the old plant is still good", WhyNot::Waits => "they want it and wait", WhyNot::Law => "a law keeps the work for people" }

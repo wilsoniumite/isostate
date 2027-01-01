@@ -886,7 +886,7 @@ impl World {
             let had = self.ledger.lodes.get(&(id, ore_id)).copied();
             let (tonnes, grade) = self.lies_of(&h, ore, all).unwrap_or((0.0, 0.0));
             // Nobody has a way of finding it where it is thinner than any way was written for.
-            let found = facts.find.made_by[ore.good].iter().any(|r| facts.recipes[*r].digs == Some(ore_id) && facts.recipes[*r].lies.is_some_and(|l| l.holds(0.0, grade)));
+            let found = facts.find.made_by[ore.good].iter().any(|r| facts.recipes[*r].digs == Some(ore_id) && facts.recipes[*r].lies.is_some_and(|l| l.holds(facts::Origin::LeftByPeople, 0.0, grade)));
             let least = least[usize::from(ore.old == Some(Old::Whole))];
             let worth = tonnes >= if had.is_some() { 0.1 * least } else { least } && found;
             if !worth {

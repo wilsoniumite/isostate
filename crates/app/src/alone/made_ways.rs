@@ -69,7 +69,6 @@ fn run(args: &mut Args) -> Result<(), String> {
     let edits = Edits::from(args)?;
     let to = args.number("to", 1752)?;
     let years: Option<i32> = args.text("years")?.map(|y| y.parse::<i32>().map_err(|e| format!("--years {y}: {e}"))).transpose()?;
-    let to = years.map_or(to, |y| calendar::FIRST_YEAR + y);
     let why = args.text("why")?;
     let quiet = args.flag("quiet");
     let net = args.flag("net");
@@ -93,6 +92,7 @@ fn run(args: &mut Args) -> Result<(), String> {
     }
 
     let mut world = begin(&setup)?;
+    let to = years.map_or(to, |y| (world.today() + 1).year() + y);
     let b = world.land().region.outline.bounds();
     println!("The region is {:.0} by {:.0} km round {:.2},{:.2}", (b.hi.m().0 - b.lo.m().0) / 1000.0, (b.hi.m().1 - b.lo.m().1) / 1000.0, setup.region.middle.lat, setup.region.middle.lon);
     let mut trial = match asked {

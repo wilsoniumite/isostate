@@ -61,10 +61,10 @@ impl<'a> Sums<'a> {
         let there = *self.brings.entry((town, good)).or_insert_with(|| worth(look, town, good, self.always));
         there.map(|w| (w - far_m / 1000.0 * self.km) * (1.0 - cost::royalty(look, ore)))
     }
-    /// The way by which it is dug for least from so deep, in rock with so much of it. None where no rope reaches.
-    fn way(&mut self, town: TownId, ore: OreId, deep_m: f64, rock: f64) -> Option<&Way> {
-        let look = self.look;
-        self.ways.entry((town, ore)).or_insert_with(|| ways_of(look, town, ore)).iter().filter(|w| w.lies.holds(deep_m, rock) && deep_m <= w.rope_m).min_by(|a, b| a.each.total_cmp(&b.each))
+    /// The way by which a bed is dug for least from so deep, in rock with so much of the ore. None where no rope reaches.
+    fn way(&mut self, town: TownId, lode: &land::Lode, deep_m: f64, rock: f64) -> Option<&Way> {
+        let (look, ore) = (self.look, lode.bed.ore);
+        self.ways.entry((town, ore)).or_insert_with(|| ways_of(look, town, ore)).iter().filter(|w| w.lies.holds(lode.bed.origin, deep_m, rock) && deep_m <= w.rope_m).min_by(|a, b| a.each.total_cmp(&b.each))
     }
 }
 
@@ -103,7 +103,7 @@ pub fn dug_of_old(look: &Look, opening: &Opening, carts: &Takes<f64>, always: &[
                 let Some(part) = (0..3).find(|c| left[*c] > 1.0 && lode.bed.grade[*c] > 0.0).filter(|_| so_far < near) else { break };
                 deep = top + span * so_far / near;
                 let rock = lode.rock(part);
-                let Some(way) = sums.way(id, ore, deep, rock).filter(|w| w.each <= brings) else { break };
+                let Some(way) = sums.way(id, lode, deep, rock).filter(|w| w.each <= brings) else { break };
                 // It costs as much down to where this way of digging ends, or as long as the richer ore lasts.
                 let down = (way.lies.to_m.min(way.rope_m) + BEYOND_M - deep) / span * near;
                 let takes = down.min(near - so_far).min(left[part]);
@@ -137,7 +137,7 @@ impl crate::Works {
                 let Some((town, far)) = look.board.towns_alive().map(|(id, t)| (id, t.middle.far(at))).min_by(|a, b| a.1.total_cmp(&b.1)).filter(|t| known || t.1 <= FAR_M && one_walks(look, &lands, look.board.towns[t.0].middle, at)) else { continue };
                 let Some(next) = mine::next_ore(look, bed, at, dug.near(look, bed, at)) else { continue };
                 let (deep_m, rock) = (next.depth_m as f64, next.grade as f64);
-                let (Some(brings), Some(way)) = (sums.brings(town, lode.bed.ore, far), sums.way(town, lode.bed.ore, deep_m, rock)) else { continue };
+                let (Some(brings), Some(way)) = (sums.brings(town, lode.bed.ore, far), sums.way(town, lode, deep_m, rock)) else { continue };
                 if way.each < brings { out.push(Bonanza { town, bed, at, deep_m, rock, each: way.each, brings }); }
             }
         }

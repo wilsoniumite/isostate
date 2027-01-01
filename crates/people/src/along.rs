@@ -179,7 +179,7 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, left: f64, land: &Grou
     let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share * left))).filter(|x| x.1.is_some()).collect();
     let own = own_homes(look, g, land);
     let homes = homes_of(look, g, &own, land, share);
-    let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
+    let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, row: h.row(), count: h.own, home: true }).collect();
     let (deals, lets) = owned(look, g, to, share);
     houses.extend(lets);
     let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, deals, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
@@ -204,7 +204,7 @@ fn owned(look: &Look, g: &Group, to: TownId, share: f64) -> (Vec<(DealId, f32)>,
         let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { continue };
         for (n, h) in s.houses.iter().enumerate().filter(|(_, h)| h.owner == g.party()) {
             let count = whole(h.for_others() as f64 * share, luck.why("houses").nth(1000 * (street.0 as i64 + 1) + n as i64)).min(h.for_others());
-            if count > 0 { houses.push(SomeHouses { street, build: h.build, built: h.built, count, home: None }); }
+            if count > 0 { houses.push(SomeHouses { street, row: h.row(), count, home: false }); }
         }
     }
     (deals, houses)

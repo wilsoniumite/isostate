@@ -5,12 +5,12 @@
 use crate::net::LOT;
 use crate::net::spread::round_about;
 use crate::place::{far_km, lies_under};
-use crate::region::card::PITS_REACH_M;
+use crate::region::card::in_reach;
 use crate::strata::Rocks;
 use crate::work::Marks;
 use crate::{Bed, Counted, CountedAge, Laid, Planet, Water};
 use base::*;
-use facts::{Catalogue, Origin};
+use facts::Catalogue;
 use rayon::prelude::*;
 
 /// Sides of the heights that are told apart, in metres.
@@ -132,7 +132,7 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
         .par_iter()
         .map(|ore| {
             let beds: Vec<&Bed> = planet.beds.iter().map(|(_, b)| b).filter(|b| b.ore == *ore).collect();
-            (*ore, beds.len(), in_reach(planet, &beds, &on_land) / whole)
+            (*ore, beds.len(), reached_km2(planet, all, &beds, &on_land) / whole)
         })
         .collect();
 
@@ -161,12 +161,12 @@ pub(crate) fn count(planet: &Planet, all: &Catalogue) -> Counted {
 /// Square kilometres of land that have one of these beds under them within reach of a pit,
 /// or of a well for what flows. A bed smaller than what one point stands for counts with
 /// its own size.
-fn in_reach(planet: &Planet, beds: &[&Bed], on_land: &[bool]) -> f64 {
+fn reached_km2(planet: &Planet, all: &Catalogue, beds: &[&Bed], on_land: &[bool]) -> f64 {
     let (old, radius) = (&planet.old_net, planet.settings.radius_km);
     let held: Vec<Vec<(u32, f64)>> = beds
         .par_iter()
         .map(|bed| {
-            if bed.top_m as f64 > PITS_REACH_M.value && bed.origin != Origin::ShutInSeaMud { return Vec::new(); }
+            if !in_reach(bed, all) { return Vec::new(); }
             let from = old.nearest(bed.middle);
             let off = |w: &crate::Way| {
                 let (a, b) = (w.0, bed.middle.0);

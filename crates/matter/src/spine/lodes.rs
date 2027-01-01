@@ -130,16 +130,22 @@ impl Way {
     }
 }
 
-/// For what a recipe was reckoned: which way, how deep, how rich, and whether for gravel
-/// that a river or the sea has washed together.
+/// For what a recipe was reckoned: which way, how deep, how rich, and how the ore was formed. Of tin there is as much in
+/// gravel as in granite, and what was written for the one goes neither by the hardness nor by the thickness of the other.
 #[derive(Clone, Copy)]
-struct Meant {
+struct Meant<'a> {
     way: Way,
     deep_m: f64,
     grade: f64,
-    washed: bool,
+    /// The commonest of the ways of being formed that the recipe serves: gravel that a river or the sea has washed together, or all others.
+    formed: &'a raw::Formed,
     /// Whether it asks for the idea of boring deep. Then there is a rig, or else a spring pole.
     rig: bool,
+}
+
+impl Meant<'_> {
+    /// Metres of bed, all its layers together, in the middle between thin and thick.
+    fn thick_m(&self) -> f64 { maths::sqrt(self.formed.thick_m[0].max(0.1) * self.formed.thick_m[1].max(0.1)) }
 }
 
 /// One way of digging one ore at one depth and richness.
@@ -173,7 +179,8 @@ fn by_wedge(hard: f64) -> f64 {
 pub(crate) fn without_powder(file: &mut raw::File) {
     let mut hard: BTreeMap<&str, f64> = BTreeMap::new();
     for ore in file.ore.iter().filter(|o| in_ground(o)) {
-        let this = rock_of(ore, commonest(ore));
+        // Sand and gravel are never blasted: whoever wrote of powder had the ore in mind that lies in rock.
+        let this = rock_of(ore, commonest_of(ore, |f| !is_loose(f)).unwrap_or_else(|| commonest(ore)));
         // Where two ores are sold as one good, the harder one: nobody is promised too much.
         hard.entry(ore.good.as_str()).and_modify(|h| *h = h.max(this)).or_insert(this);
     }
@@ -190,8 +197,12 @@ pub(crate) fn without_powder(file: &mut raw::File) {
 
 /// The way of being formed that most of an ore owes itself to.
 fn commonest(ore: &raw::Ore) -> &raw::Formed {
-    let best = ore.formed.iter().reduce(|best, f| if f.share > best.share { f } else { best });
-    best.expect("an ore that never says how it came to lie there is set aside")
+    commonest_of(ore, |_| true).expect("an ore that never says how it came to lie there is set aside")
+}
+
+/// The same among some of them.
+fn commonest_of(ore: &raw::Ore, like: impl Fn(&raw::Formed) -> bool) -> Option<&raw::Formed> {
+    ore.formed.iter().filter(|f| like(f)).reduce(|best, f| if f.share > best.share { f } else { best })
 }
 
 /// Sand, gravel, soil: it is shovelled, and its hardness is that of the grains.
@@ -242,7 +253,7 @@ pub(crate) fn spread(file: &raw::File, here: &Here) -> (Vec<Digging>, BTreeSet<S
             ground.by_hired_hands(recipe, meant, HAND, &which, file, &mut all);
         }
         for way in ground.tried().into_iter().filter(|_| nobody_wrote) {
-            let meant = Meant { way, deep_m: way.usual_m(), grade: ground.commonest.grade[1], washed: washed(ground.commonest), rig: true };
+            let meant = Meant { way, deep_m: way.usual_m(), grade: ground.commonest.grade[1], formed: ground.commonest, rig: true };
             for recipe in ground.unwritten(way, file) {
                 ground.write_out(&recipe, meant, NATURE, &which, &mut all, None);
                 ground.by_hired_hands(&recipe, meant, NATURE, &which, file, &mut all);
@@ -293,12 +304,7 @@ impl<'a> Ground<'a> {
         }
     }
 
-    /// Metres of bed, all its layers together, in the middle between thin and thick.
-    fn thick_m(&self) -> f64 {
-        maths::sqrt(self.commonest.thick_m[0].max(0.1) * self.commonest.thick_m[1].max(0.1))
-    }
-
-    fn meant(&self, recipe: &raw::Recipe, file: &raw::File) -> Meant {
+    fn meant(&self, recipe: &raw::Recipe, file: &raw::File) -> Meant<'a> {
         let climbs = recipe.moves.iter().map(|m| m.up_m).fold(0.0, f64::max);
         let plant = recipe.plant.as_ref().and_then(|key| file.build.iter().find(|b| b.key == *key));
         let mine = plant.and_then(|b| b.mine);
@@ -330,7 +336,8 @@ impl<'a> Ground<'a> {
         });
         let (formed, grade) = nearest.unwrap_or((self.commonest, self.commonest.grade[1]));
         let rig = recipe.knows.iter().chain(plant.into_iter().flat_map(|b| &b.knows)).any(|idea| idea == DEEP);
-        Meant { way, deep_m, grade, washed: washed(formed), rig }
+        let formed = commonest_of(self.ore, |f| washed(f) == washed(formed)).unwrap_or(formed);
+        Meant { way, deep_m, grade, formed, rig }
     }
 
     /// Ways that somebody would try here if nobody had written any.
@@ -354,7 +361,7 @@ impl<'a> Ground<'a> {
     }
 
     /// What homes dig, dug in a row of small pits by whoever hires hands.
-    fn by_hired_hands(&self, recipe: &raw::Recipe, meant: Meant, level: usize, which: &str, file: &raw::File, all: &mut Vec<Digging>) {
+    fn by_hired_hands(&self, recipe: &raw::Recipe, meant: Meant<'a>, level: usize, which: &str, file: &raw::File, all: &mut Vec<Digging>) {
         if meant.way != Way::Gathered || !recipe.at_home { return; }
         let Some((build, hours)) = file.build.iter().filter_map(|b| Some((b, b.mine?.hand_hours))).find(|x| x.1 > 0.0) else { return };
         let mut row = recipe.clone();
@@ -365,12 +372,12 @@ impl<'a> Ground<'a> {
         self.write_out(&row, Meant { way: Way::Row, ..meant }, level, which, all, Some(hours));
     }
 
-    fn write_out(&self, recipe: &raw::Recipe, meant: Meant, level: usize, which: &str, all: &mut Vec<Digging>, hand_hours: Option<f64>) {
+    fn write_out(&self, recipe: &raw::Recipe, meant: Meant<'a>, level: usize, which: &str, all: &mut Vec<Digging>, hand_hours: Option<f64>) {
         let way = meant.way;
         let mut depths: Vec<(f64, f64, f64)> =
             way.depths().iter().copied().filter(|(from, to, _)| *from < self.deepest_m && *to > self.top_m).collect();
         // Sand has no roof that would stand over a bell.
-        if way == Way::Row && self.loose { depths.truncate(1); }
+        if way == Way::Row && is_loose(meant.formed) { depths.truncate(1); }
         if depths.is_empty() {
             depths.extend(way.depths().first());
         }
@@ -382,7 +389,7 @@ impl<'a> Ground<'a> {
             last.1 = BOTTOMLESS;
         }
         // What was written for gravel says nothing of a vein, nor the other way about.
-        let formed = self.ore.formed.iter().filter(|f| washed(f) == meant.washed);
+        let formed = self.ore.formed.iter().filter(|f| washed(f) == washed(meant.formed));
         // And where it is thinner than whoever digs it, leaner rock has to be broken than the ore lies in.
         let mut grades: Vec<f64> = formed.flat_map(|f| f.grade.into_iter().flat_map(|g| [g, broken(g, f.thick_m[0], f.origin)])).filter(|g| *g > 0.0).collect();
         // Where an element is common its ores are richer, and so are there ways to dig those.
@@ -401,9 +408,9 @@ impl<'a> Ground<'a> {
             let at_m = if (from_m..to_m).contains(&meant.deep_m) { meant.deep_m } else { at_m };
             for (from_grade, to_grade, grade) in &classes {
                 let mut one = self.at(recipe, meant, at_m, *grade);
-                let lies = Lies { from_m, to_m, from_grade: *from_grade, to_grade: *to_grade };
+                let lies = Lies { from_m, to_m, from_grade: *from_grade, to_grade: *to_grade, loose: washed(meant.formed) };
                 one.key = format!("{}{which}{}", recipe.key, lies.written());
-                let buried = if way == Way::Open { at_m / self.thick_m() } else { 0.0 };
+                let buried = if way == Way::Open { at_m / meant.thick_m() } else { 0.0 };
                 // From a well comes what was wanted, and the rock stays below.
                 let spoil_t = if self.flows || way == Way::Well { 0.0 } else { (1.0 + buried) / grade - 1.0 };
                 all.push(Digging { recipe: one, level, ore: self.ore.key.clone(), lies, spoil_t: spoil_t.max(0.0), hand_hours });
@@ -417,7 +424,7 @@ impl<'a> Ground<'a> {
         let deeper = at_m / from_m;
         // Rock to be broken for a tonne of ore, beside what the recipe reckoned with.
         let leaner = meant.grade / grade;
-        let thick_m = self.thick_m();
+        let thick_m = meant.thick_m();
         let rock = match way {
             Way::Open => leaner * (1.0 + at_m / thick_m) / (1.0 + from_m / thick_m),
             _ => leaner,
@@ -649,5 +656,26 @@ mod tests {
             }
         }
         assert!(lean > 0);
+    }
+
+    /// Tin and gold lie in gravel and in granite. Whoever breaks the granite with wedges takes as much longer as the granite is hard, however much of it there is in the gravel.
+    #[test]
+    fn a_lode_is_not_broken_like_gravel() {
+        let mut file = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len())).facts;
+        without_powder(&mut file);
+        for name in ["cassiterite.shaft", "native_gold.shaft", "chalcopyrite.shaft"] {
+            let r = file.recipe.iter().find(|r| r.key == name).unwrap_or_else(|| panic!("{name} is not in the facts"));
+            assert!((r.instead[BREAKS].hours.hauling / r.hours.hauling - (BY_WEDGE.value - 1.0)).abs() < 1e-9, "{name}");
+        }
+    }
+
+    /// The leanest vein has no more gold in it than the best gravel. A sluice wins that out of gravel alone, and a shaft does it in rock.
+    #[test]
+    fn a_sluice_wins_nothing_out_of_a_vein() {
+        let file = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len())).facts;
+        let (all, _) = spread(&file, &Here::default());
+        let wins = |name: &str, origin: Origin| all.iter().any(|d| d.recipe.key.starts_with(name) && d.lies.holds(origin, 20.0, 2.5e-6));
+        assert_eq!(["native_gold.sluiced", "native_gold.shaft"].map(|n| wins(n, Origin::Vein)), [false, true]);
+        assert!(wins("native_gold.sluiced", Origin::RiverGravel));
     }
 }

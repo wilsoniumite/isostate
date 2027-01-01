@@ -102,6 +102,15 @@ pub(crate) fn finish(work: &Work, all: &Catalogue) -> Soils {
     }
 }
 
+/// How high a point stands, or the water over it: the bed of a lake and the floor of the sea lie deeper.
+fn surface_m(work: &Work, p: usize) -> f64 {
+    match work.water.get(p).copied().unwrap_or_default() {
+        Water::Sea => work.sea_m,
+        Water::Lake(id) => work.lakes.get(id).map_or(work.height[p], |l| work.sea_m + l.level_m as f64),
+        _ => work.height[p],
+    }
+}
+
 /// Follows every point down to the first water worth the name. The order of the rivers
 /// puts each point after the one it flows into, so once through it is enough.
 fn lie_to_water(work: &Work) -> Vec<Lies> {
@@ -118,7 +127,7 @@ fn lie_to_water(work: &Work) -> Vec<Lies> {
             _ if down == p => Lies { up_m: 0.0, far_km: 0.0, root, salt: true },
             _ if work.flow[p] >= STREAM_M3_S.value => Lies { up_m: 0.0, far_km: 0.0, root, salt: below.salt },
             _ => Lies {
-                up_m: below.up_m + (work.height[p] - work.height[down]).max(0.0) as f32,
+                up_m: below.up_m + (work.height[p] - surface_m(work, down)).max(0.0) as f32,
                 far_km: below.far_km + far_km(&work.net, radius_km, p, down) as f32,
                 ..below
             },
@@ -206,15 +215,15 @@ fn ground(work: &Work, all: &Catalogue, kinds: &Kinds, lies: Lies, dust: f64, p:
     (cover as f32, good.clamp(0.0, 1.0) as f32, wet as f32, top)
 }
 
-/// Rise over run, the steepest there is to any neighbour above the sea.
+/// Rise over run, the steepest there is to any neighbour, or to the water that it lies under.
 fn steepness(work: &Work, p: usize) -> f64 {
-    let here = work.height[p].max(work.sea_m);
+    let here = surface_m(work, p);
     work.net
         .around(p)
         .iter()
         .map(|o| {
             let q = *o as usize;
-            let rise = (work.height[q].max(work.sea_m) - here).abs();
+            let rise = (surface_m(work, q) - here).abs();
             rise / (far_km(&work.net, work.settings.radius_km, p, q) * 1000.0)
         })
         .fold(0.0, f64::max)

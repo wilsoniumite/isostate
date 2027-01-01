@@ -461,7 +461,7 @@ fn lies_across_a_street(look: &Look, edge: &Ring) -> bool {
 /// The cheapest ground near the middle of the town, with what it costs to have and level.
 fn ground_for(hall: &Hall, look: &Look, town: TownId, build: BuildId, size: f64, force: &InForce) -> Option<(Plot, f64)> {
     let b = &look.facts.builds[build];
-    let want = plot_want(b, size, look.given(&LOOKS_WITHIN), hall.who);
+    let want = plot_want(b, size, look.given(&LOOKS_WITHIN));
     let middle = look.board.towns.get(town)?.middle;
     plots_near(look, middle, &want, look.luck(hall.key, "a place for a public building"))
         .into_iter()
@@ -472,7 +472,7 @@ fn ground_for(hall: &Hall, look: &Look, town: TownId, build: BuildId, size: f64,
         .min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.gate.cmp(&b.0.gate)))
 }
 
-fn plot_want(b: &facts::Build, size: f64, within_m: f64, who: Party) -> PlotWant {
+fn plot_want(b: &facts::Build, size: f64, within_m: f64) -> PlotWant {
     PlotWant {
         floor_m2: b.floor_m2 * size,
         yard_m2: b.yard_m2 * size,
@@ -481,7 +481,6 @@ fn plot_want(b: &facts::Build, size: f64, within_m: f64, who: Party) -> PlotWant
         on_water: None,
         over: None,
         within_m,
-        mine: Some(who),
     }
 }
 
@@ -613,7 +612,7 @@ pub(crate) fn of_old(state: &mut State, look: &Look, tray: &mut Tray, old: &OfOl
         let luck = look.chance.who(key).why("built before the game").who(b.key);
         // Between the oldest church and yesterday, each somewhen.
         let built = luck.between(1150.0, look.day.year() as f64) as i16;
-        let want = plot_want(b, size, look.given(&LOOKS_WITHIN), old.whose);
+        let want = plot_want(b, size, look.given(&LOOKS_WITHIN));
         let mut plots = plots_near(look, old.at, &want, look.luck(key, "ground of old").who(b.key));
         // Two asked for on one evening do not know of each other.
         plots.retain(|p| taken.iter().all(|t| !t.bounds().grown(4.0).meets(&p.edge.bounds())));
@@ -641,9 +640,9 @@ pub(crate) fn village_churches(state: &mut State, look: &Look, tray: &mut Tray) 
         .collect();
     let plots: Vec<Option<Plot>> = villages
         .par_iter()
-        .map(|(town, v)| {
+        .map(|(_, v)| {
             let size = (look.given(seats) * v.everybody() as f64 / 1000.0 / b.rooms.max(1.0)).clamp(b.sizes[0], b.sizes[1]);
-            let want = plot_want(b, size, look.given(&LOOKS_WITHIN) / 2.0, Party::Council(*town));
+            let want = plot_want(b, size, look.given(&LOOKS_WITHIN) / 2.0);
             let plots = plots_near(look, v.at, &want, look.luck(v.key, "where the church stands"));
             plots.into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
         })

@@ -72,7 +72,7 @@ pub(crate) fn plots(land: &Land, near: Spot, want: &PlotWant, all: &Catalogue, c
     let measure = |(_, stake): &(f64, Stake)| {
         let edge = stake.ring();
         let work = work::ground_work(land, &edge, want.weighs_t_m2, all);
-        let hours = work::hours(&work, all, want.mine, land) + search.sinking(stake.middle);
+        let hours = work::hours(&work, all, land) + search.sinking(stake.middle);
         (*stake, edge, work, hours)
     };
     let measured: Vec<_> = judged.par_iter().with_max_len(1).map(measure).collect();
@@ -278,8 +278,8 @@ impl Search<'_> {
         if let Some(bed) = self.want.over {
             if !self.land.beds.get(bed)?.edge.holds(stake.middle) { return None; }
         }
-        let mine = |id: SiteId| self.want.mine.is_some_and(|m| self.land.sites[id].holder == m);
-        if ask::stands_on(self.land, &edge, Some(SiteUse::Works), mine).is_some() { return None; }
+        // What one holds oneself stands there as well, and the land gives no plot over it.
+        if ask::stands_on(self.land, &edge, Some(SiteUse::Works), |_| false).is_some() { return None; }
         let near = edge.bounds();
         let mut streets = self.land.near.streets.meeting(&near.grown(work::DEEPEST_M));
         streets.retain(|id| {
@@ -336,7 +336,7 @@ impl Search<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Reach, ReachEnd};
+    use crate::{GroundAct, Holding, Reach, ReachEnd, Terrain, Tract, Use};
 
     /// A yard lies on a river when it comes down to its bank, and not when the river can only be seen from it.
     #[test]
@@ -350,5 +350,38 @@ mod tests {
         let yard = |from_bank: f64| Ring::rectangle(Spot::from_m(300.0, bank_m + from_bank + 25.0), 100.0, 50.0, 0.0);
         assert_eq!([FROM_BANK_M, 300.0].map(|m| land.river_along(&yard(m))), [Some(river), None]);
         assert_eq!(river_along(&land, &yard(FROM_BANK_M), |r| r != river), None);
+    }
+
+    /// A hillside with one level place on it, and on that stands the council's own church. Its next hall goes beside it, and the land gives the ground.
+    #[test]
+    fn nobody_is_sent_to_build_over_his_own_church() {
+        let edge = Ring::rectangle(Spot::default(), 4000.0, 4000.0, 0.0);
+        let mut land = Land::default();
+        land.region.outline = edge.clone();
+        land.terrain = std::sync::Arc::new(Terrain {
+            points: edge.0.clone(),
+            height_m: edge.0.iter().map(|s| 200.0 + s.m().0 as f32 * 0.05).collect(),
+            rock: vec![RockId(0); 4],
+            cover_m: vec![5.0; 4],
+            water: vec![Wet::Dry; 4],
+            soil: vec![100; 4],
+            damp: vec![0; 4],
+            triangles: vec![[0, 1, 2], [0, 2, 3]],
+            tract: vec![TractId(0); 2],
+            ..Terrain::default()
+        });
+        land.tracts.add(Tract {
+            key: Key(1), edge, area_m2: 16_000_000, middle: Spot::default(), beside: Vec::new(), rock: RockId(0), soil: 0.4, slope: 0.05, height_m: 200.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12],
+            river: None, by_sea: false, old_land: 0, held: vec![Holding { what: Use::Wild, m2: 16_000_000, holder: Party::Nobody, since: Day(0) }], homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+        });
+        land.wake();
+        let council = Party::Council(TownId(0));
+        let of = |edge: Ring| GroundAct::Take { holder: council, what: SiteUse::Public(BuildId(0)), gate: edge.0[0], edge, level_m: 200.0, town: Some(TownId(0)) };
+        let yard = Ring::rectangle(Spot::default(), 60.0, 40.0, 0.0);
+        assert!(land.act(of(yard.clone()), Day(1)).is_ok());
+        let want = PlotWant { floor_m2: 200.0, yard_m2: 200.0, within_m: 180.0, ..PlotWant::default() };
+        let plots = land.plots(Spot::default(), &want, &Catalogue::default(), Chance::new(1));
+        assert!(!plots.is_empty() && plots.iter().all(|p| shapes::common_m2(&p.edge, &yard) < 1.0));
+        assert!(land.act(of(plots[0].edge.clone()), Day(2)).is_ok());
     }
 }

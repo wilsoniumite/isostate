@@ -151,7 +151,7 @@ Read `facts/README.md`, `facts/KEYS.md` and the heads of the files you use. Wort
   Mines can buy explosives or take longer with wedges. Keep both ways open. Code must
   take any good, recipe or idea as possibly missing, and never stop for it.
 - A digging recipe is written out by depth and richness. Whoever picks one for a lode asks
-  `facts::load::suits(recipe, depth, grade)`; never take the cheapest recipe for an ore.
+  `facts::load::suits(recipe, origin, depth, grade)`; never take the cheapest recipe for an ore.
 - What one unit of a want is, and how the wants' numbers are meant, stands at the head of
   `facts/people/wants.toml`. Use that formula.
 - Recipes whose plant is of kind `farm` belong to whoever holds the tract (`fields`), and are
