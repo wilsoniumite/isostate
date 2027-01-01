@@ -19,7 +19,6 @@ How a price comes about, runs away or is told; goods on trust; who knows what a 
 * **The alarm for mad prices lives two years, and the program it was made against passes it** | `app/alone/smoke.rs`, `no_mad_prices` | small | `iso-run check`; long lives show it in `iso-run coin` | mad_prices; read-tests
 * **A maker looks at the mean price of his town and not at each rival's door, so of two unlike sellers the dear one learns slowly** | `works/market_day.rs` (`next_among`) | small | read in the code, 28 Dec | money; look-works: glut-without-a-fall-in-price
 * **After a loss the same sellers let the same shop have goods again, a fifth of what an old customer gets** | `cost/trust.rs`, `trusted_by` (`FIRST_TRUST`) | small | one firm failed fourteen times in five years | on_credit
-* **Two houses that meet in two towns on one day can let one another have goods on trust twice over, each time as much as the one would have in all** | `world/market_day.rs`, `between` | small | read in the code, 1 January 2027; what the seller lets stand out in all still holds | fleet_2
 * **That somebody is behind with a debt today is seen in every town at once** | `cost/trust.rs`, `buyer` | small | read in the code, 28 Dec | who_hears
 * **What bills came to beyond the plan is known everywhere at once** | `board/pages.rs`, `came_to`; `building/company.rs` | small | read in the code, 28 Dec | fear_and_hope
 * **Small works are owed 7 to 18 in 100 of what they have, where it was 37 to 47 around 1700** | `cost/trust.rs` | small | 24 Dec; comparison/reading/trust.md | on_credit
