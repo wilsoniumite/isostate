@@ -98,7 +98,8 @@ pub(crate) fn offer(ctx: &Ctx, groups: &[Group], tray: &mut Tray) {
         let ware = ctx.kit.trade(a.trade).ware;
         if a.town.index() >= ctx.look.board.towns.len() || !ctx.look.meets(a.town, ware) { continue; }
         let Some(purse) = ctx.look.books.purse_at(g.party(), a.town) else { continue };
-        let (amount, least) = (Amount::from_f64(a.hours as f64), Price::from_f64(a.least as f64));
+        // Some of them may have found work at home since they made up their minds.
+        let (amount, least) = (Amount::from_f64((a.hours as f64).min(g.idle())), Price::from_f64(a.least as f64));
         if amount.is_some() && least.0 > 0 { tray.ask(a.town, ware, Ask { who: g.party(), purse, store: None, amount, least, each: None, what: None }); }
     }
 }
