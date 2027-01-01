@@ -46,15 +46,16 @@ pub(crate) fn week(ctx: &Ctx, town: &Town, g: &Group, tray: &mut Tray) {
         let fills = all.goods[good].serves.iter().find(|s| Some(s.0.index()) == ctx.kit.food).map_or(0.0, |s| s.1 * filling);
         price_of(ctx, town.id, good).unwrap_or(0.0).max(fills)
     };
+    let known: Vec<(RecipeId, GoodId)> = ctx.kit.puts_by.iter().copied().filter(|w| crate::making::may_make(ctx, town.id, w.0)).collect();
     // Salt and wood that have gone into something else this week.
     let mut gone: Vec<(GoodId, f64)> = Vec::new();
-    for (n, &(_, main)) in ctx.kit.puts_by.iter().enumerate() {
+    for (n, &(_, main)) in known.iter().enumerate() {
         // Each thing once a week, first in the way that leaves most, and then in the others: nobody drinks as much cider as he has plums.
-        if ctx.kit.puts_by[..n].iter().any(|w| w.1 == main) { continue; }
+        if known[..n].iter().any(|w| w.1 == main) { continue; }
         let has = books.has(store, main).to_f64();
         let mut spare = has - g.benched(main, has);
         if spare <= 1e-6 { continue; }
-        let mut ways: Vec<Way> = ctx.kit.puts_by.iter().filter(|w| w.1 == main).filter_map(|w| {
+        let mut ways: Vec<Way> = known.iter().filter(|w| w.1 == main).filter_map(|w| {
             let r = &all.recipes[w.0];
             let (takes, left) = takes(ctx, books, store, w.0);
             let run = crate::making::hours_of(ctx, g, w.0).filter(|h| *h > 0.0)?;

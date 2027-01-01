@@ -520,17 +520,19 @@ fn fetches(ctx: &Ctx, town: TownId, good: GoodId, asks: Option<f64>) -> Option<f
 /// a woman who thought of teaching reckoned with less than lessons fetched already, and a third fewer were given.
 fn asked_in_vain(line: &board::WareLine) -> Option<f64> { if line.lacking() > line.sold { judging::would_pay(line.keenest(), line.went_for().or(line.short_at).map(Price::to_f64)) } else { None } }
 
+/// Whether anybody in a town may work so: nobody has forbidden it, and it is known there.
+pub(crate) fn may_make(ctx: &Ctx, town: TownId, recipe: RecipeId) -> bool {
+    let (r, board) = (&ctx.look.facts.recipes[recipe], ctx.look.board);
+    !r.forbidden && r.knows.iter().all(|i| town.index() < board.known.rows() && board.knows(town, *i))
+}
+
 /// What the hands of this town could make, once a week.
 pub(crate) fn reckon(ctx: &Ctx, town: &mut Town, groups: &[Group]) {
     let all = ctx.look.facts;
     let board = ctx.look.board;
     let prices: Vec<Option<f64>> = all.goods.ids().map(|g| price_of(ctx, town.id, g)).collect();
     let an_hour = common_hour(ctx, town) * ctx.given(&HOME_HOUR);
-    let row = town.id.index() < board.known.rows();
-    let can = |r: &RecipeId| {
-        let r = &all.recipes[*r];
-        !r.forbidden && r.knows.iter().all(|i| row && board.knows(town.id, *i))
-    };
+    let can = |r: &RecipeId| may_make(ctx, town.id, *r);
     let mut known: Vec<RecipeId> = ctx.kit.crafts.iter().copied().filter(can).collect();
     town.digs = places(ctx, town.id).filter(|d| can(&d.recipe)).collect();
     known.extend(town.digs.iter().map(|d| d.recipe));
