@@ -165,6 +165,8 @@ struct Needs {
     goods: Vec<(GoodId, f64, f64)>,
 }
 
+/// Below this part of its fuel a train is held to stand for want of it.
+const NO_FUEL: f32 = 0.5;
 /// Hours a day for which a yard has carts on its first day, before anybody has looked it over: more than it ever has hands for.
 const ALL_THERE_IS: f32 = 1.0e9;
 /// A hair more than anything he bids himself, so that he never buys his own horse.
@@ -376,7 +378,8 @@ impl Carrier {
         self.drove_h = (self.drove_h as f64 - walks).max(0.0) as f32;
         let rest = 1.0 - walks / hands;
         let whole = carts;
-        let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
+        // The family pulls a cart itself when the oats are gone. Without coal nobody moves a train.
+        let able: Vec<f64> = self.fed_on.iter().enumerate().map(|(k, fed)| if self.burns_fuel(look, k).is_empty() { self.able(look, *fed as f64) * rest } else { self.able(look, 1.0) * (*fed as f64).max(1e-6) * rest }).collect();
         let clears = look.given(&CLEARS_DAYS);
         // Whoever has paid for a better place goes first, today and on every day until the others are gone. So a load at the end of the line waits
         // for all that stand before it, and for those that will still come and go past it. Hours that wait at each place or before it, on all ways.
@@ -389,7 +392,7 @@ impl Carrier {
         let on_them = |k: usize, of: &dyn Fn(&Work) -> f64| self.work.iter().zip(&same).filter(|(_, s)| **s == same[k]).map(|(w, _)| of(w)).sum::<f64>();
         let sum = |q: &[f32]| q.iter().map(|q| *q as f64).sum::<f64>();
         let line: Vec<[(f64, f64); PLACES]> = (0..self.work.len()).map(|k| std::array::from_fn(|n| (on_them(k, &|w| sum(&w.queue[n..])), on_them(k, &|w| sum(&w.comes[n + 1..]))))).collect();
-        for ((w, able), line) in self.work.iter_mut().zip(able).zip(line) {
+        for (((w, able), line), fed) in self.work.iter_mut().zip(able).zip(line).zip(&self.fed_on) {
             for (c, new) in w.comes.iter_mut().zip(std::mem::take(&mut w.new)) { *c += (new - *c) / rate::MONTH as f32; }
             let could = w.could_h as f64;
             // Hands go where the loads are. So he can promise what all of them do in those days less all that waits, and
@@ -401,7 +404,7 @@ impl Carrier {
                 w.inn.room_h[n] = (able * clears - before[n]).min(could * clears - here).max(0.0) as f32;
                 w.inn.wait_days[n] = if here > 0.0 { ((before[n] / left(able, passes[n])).max(here / left(could, ahead)) - 1.0).clamp(0.0, rate::YEAR) as f32 } else { 0.0 };
             }
-            w.inn.few = could * clears - line[0].0 < able * clears - before[0];
+            w.inn.few = could * clears - line[0].0 < able * clears - before[0] || *fed < NO_FUEL;
             if w.waits_h <= 0.0 {
                 w.wait_days = 0.0;
                 continue;
@@ -570,6 +573,9 @@ impl Carrier {
         if at == NOBODY { None } else { facts.way_kinds.rows().get(kind)?.carriers.get(at as usize) }
     }
 
+    /// Coal, oil or whatever else its vehicles burn on a kind of way. None for a horse, which eats one thing or another.
+    fn burns_fuel(&self, look: &Look, kind: usize) -> Vec<GoodId> { self.sends(look, kind, false).map_or(Vec::new(), |c| c.burns.iter().map(|b| b.0).filter(|g| look.facts.goods[*g].burns.is_some() && keeps(look, *g)).collect()) }
+
     /// Which part of the work each kind of beast does that stands in the yard.
     pub fn drawn(&self, look: &Look, common: &Common) -> Vec<f64> { self.store.map_or(Vec::new(), |s| common.manger.drawn(|g| look.books.has(s, g).to_f64())) }
 
@@ -697,7 +703,7 @@ impl Carrier {
                 let goes = self.goes(look, common, fleet, k, false);
                 for (c, part) in &goes {
                     let of = |km: f64| part * km / c.carries_t.max(1e-6);
-                    n.runs(look, &common.manger, c, of(w.km as f64 + waits), of(w.km as f64 * grows) * sound);
+                    n.runs(look, &common.manger, c, of(w.km as f64 + waits + w.lost as f64), of(w.km as f64 * grows) * sound);
                 }
                 // Beasts and vehicles stand there for more than goes today, and for what went by others because he has none.
                 for (c, part, again) in self.ought(look, common, fleet, k, false) {
@@ -1185,7 +1191,12 @@ impl Carrier {
         for k in 0..self.week.len() {
             let km = std::mem::take(&mut self.week[k].km);
             self.work[k].bare = 0.0;
-            if km <= 0.0 { continue; }
+            if km <= 0.0 {
+                // A train that stood for want of coal goes again when some lies in the yard.
+                let fuel = self.burns_fuel(look, k);
+                if !fuel.is_empty() && fuel.iter().all(|g| look.books.has(store, *g).is_some()) { self.ran(k, 1.0); }
+                continue;
+            }
             let teams = self.goes(look, common, fleet, k, false);
             // That went with what a neighbour has lent, who feeds his own horse, and nothing was lacking here. Whoever had lost his last horse in a hungry winter went on at its
             // pace, and one who never had a horse did not.

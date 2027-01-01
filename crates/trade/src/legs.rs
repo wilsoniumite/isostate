@@ -149,7 +149,9 @@ impl Common {
 
     /// The leg a good would take: oil by pipe or in tank wagons, whichever is cheaper, all
     /// else by the ordinary ways.
-    pub fn goes(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<&Leg> { self.goes_by(look, good, |pipe| self.leg(from, to, pipe)) }
+    pub fn goes(&self, look: &Look, from: TownId, to: TownId, good: GoodId) -> Option<&Leg> { self.goes_by(look, good, |pipe| self.leg(from, to, pipe).filter(|l| self.is_pumped(from, l))) }
+    /// A pipe without pumps is none, and oil goes in tank wagons.
+    fn is_pumped(&self, by: TownId, l: &Leg) -> bool { !l.pipe || self.is_driven(by, &l.on) }
     fn goes_by<'a>(&self, look: &Look, good: GoodId, leg: impl Fn(bool) -> Option<&'a Leg>) -> Option<&'a Leg> {
         match look.facts.goods[good].travels {
             Travels::Never | Travels::Wire | Travels::Signal => None,
@@ -163,8 +165,8 @@ impl Common {
     }
     /// The way from one town to another as the carriers of one of the two reckon it, and whether they reckon it backwards.
     pub fn as_reckoned(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId) -> Option<(&Leg, bool)> {
-        let there = || self.goes_by(look, good, |pipe| self.one(from, to, pipe)).map(|l| (l, false));
-        let back = || self.goes_by(look, good, |pipe| self.one(to, from, pipe)).map(|l| (l, true));
+        let there = || self.goes_by(look, good, |pipe| self.one(from, to, pipe).filter(|l| self.is_pumped(by, l))).map(|l| (l, false));
+        let back = || self.goes_by(look, good, |pipe| self.one(to, from, pipe).filter(|l| self.is_pumped(by, l))).map(|l| (l, true));
         if by == from { there().or_else(back) } else { back().or_else(there) }
     }
 
