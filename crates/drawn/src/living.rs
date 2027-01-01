@@ -556,15 +556,20 @@ fn forms() -> &'static BTreeMap<Key, A> {
 }
 pub(crate) fn flies(key: Key) -> bool { forms().get(&key).is_some_and(|f| f.flies()) }
 
+/// Metres from the ground to the top of a beast.
+pub(crate) fn tall(key: Key) -> f32 {
+    static HEIGHTS: OnceLock<BTreeMap<Key, f32>> = OnceLock::new();
+    let told = HEIGHTS.get_or_init(|| TALL.iter().map(|(n, m)| (key_of(n), *m)).collect()).get(&key).copied();
+    told.unwrap_or_else(|| high(&Plain.make(&Piece { what: PieceWhat::Animal { key, male: false, state: AnimalState::Standing }, turn: 1 }, Detail::Far)))
+}
+
 pub(crate) fn beast(key: Key, male: bool, state: AnimalState, turn: u8, detail: Detail) -> Option<Mesh> {
     let known = forms();
     let sheep = key == key_of("sheep") || key == key_of("wild_sheep");
     let form = match known.get(&key) { Some(form) => *form, None if sheep => A::GoiteredGazelle, None => return None };
     let pal: &Palette = coats().get(&key).map_or_else(|| palette(), |p| &**p);
     let site = Site::level(Vec3::ZERO, 0.0);
-    static HEIGHTS: OnceLock<BTreeMap<Key, f32>> = OnceLock::new();
-    let told = HEIGHTS.get_or_init(|| TALL.iter().map(|(n, m)| (key_of(n), *m)).collect()).get(&key).copied();
-    let plain = told.unwrap_or_else(|| high(&Plain.make(&Piece { what: PieceWhat::Animal { key, male: false, state: AnimalState::Standing }, turn: 1 }, Detail::Far)));
+    let plain = tall(key);
     let build = |a: &Animal| { let mut b = MeshBuf::default(); if sheep { fleece(&mut b, a, key == key_of("sheep")); } else { animal(&mut b, &site, a, pal); } b };
     let usual = build(&Animal::standing(form));
     let high = usual.bounds()?.1.y;

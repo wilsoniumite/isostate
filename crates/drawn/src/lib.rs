@@ -97,6 +97,9 @@ impl Kit for Drawn {
 /// cranes and storks are.
 pub fn flies(key: base::Key) -> bool { living::flies(key) }
 
+/// Metres from the ground to the top of a beast, as in life.
+pub fn tall(key: base::Key) -> f32 { living::tall(key) }
+
 /// Sizes come in decimetres, and nought is the usual one.
 fn dm(v: u16, usual: f32) -> f32 { if v > 0 { f32::from(v) / 10.0 } else { usual } }
 

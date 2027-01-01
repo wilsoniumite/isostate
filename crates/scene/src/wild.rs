@@ -30,6 +30,12 @@ use std::sync::Arc;
 const HAUNT_M: f64 = 760.0;
 /// Below so many kilograms nobody sees it in the grass.
 const SEEN_KG: f64 = 2.5;
+/// A beast is drawn so long that nearer than this to a fence it would stand in it.
+const BEAST_M: f64 = 4.0;
+/// Metres of water in which whatever lives in it still has ground under its feet. None is met further out.
+const WADES_M: f64 = 1.5;
+/// So much of its height is under water at most: one that could not stand there any more swims.
+const SINKS: f64 = 0.35;
 
 pub(crate) fn animals(scope: &Scope, out: &mut Laid) {
     if scope.size > 1 { return; }
@@ -55,7 +61,7 @@ fn put(scope: &Scope, b: Beast, out: &mut Laid) {
         let mut line = Vec::with_capacity(6);
         let (mut p, mut angle) = (b.at, facing);
         for k in 0..6 {
-            if !scope.is_free(p, 2.0) && b.up_m.is_none() { break; }
+            if b.up_m.is_none() && (!scope.is_free(p, 2.0) || scope.by_a_fence(p, BEAST_M)) { break; }
             line.push(stand(p));
             angle += (unit(b.own, 10 + k) - 0.5) * 1.6;
             p = [p[0] + maths::cos(angle) * 9.0, p[1] + maths::sin(angle) * 9.0];
@@ -122,7 +128,7 @@ fn herd_of(scope: &Scope, tract: TractId, plan: &Plan, lot: Key, middle: [f64; 2
         // Near each other, but not in rows.
         let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
         let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
-        if !scope.is_mine(at) || !scope.is_free(at, 3.0) || !scope.is_of(at, tract) { continue; }
+        if !scope.is_mine(at) || !scope.is_free(at, 3.0) || !scope.is_of(at, tract) || scope.by_a_fence(at, BEAST_M) { continue; }
         let Some((_, natural)) = scope.natural(at) else { continue };
         if plan.lot(plan.uv(at, natural)).is_none_or(|l| l.key != lot) { continue; }
         let wanders = scope.size == 0 && unit(own, 22) < 0.35;
@@ -155,9 +161,9 @@ fn haunts(scope: &Scope, out: &mut Laid) {
         for i in cell(w - margin)..=cell(e + margin) {
             let key = key_of("haunt").and(i as u64).and(j as u64);
             let middle = [(i as f64 + unit(key, 1)) * HAUNT_M, (j as f64 + unit(key, 2)) * HAUNT_M];
+            let Some((middle, ground)) = Ground::met(scope, middle) else { continue };
             let Some(tract) = land.tract_at(Spot::from_m(middle[0], middle[1])) else { continue };
             let Some(t) = land.tracts.get(tract) else { continue };
-            let ground = Ground::at(scope, middle);
             let sky = Clime::of(&t.warmth_c, &t.rain_mm);
             // One draw for each kind that could be met here; the luckiest shows itself.
             let mut best: Option<(f64, AnimalId)> = None;
@@ -178,12 +184,13 @@ fn haunts(scope: &Scope, out: &mut Laid) {
                 let (angle, far) = (unit(own, 20) * maths::TAU, maths::sqrt(unit(own, 21)) * wide);
                 let at = [middle[0] + maths::cos(angle) * far, middle[1] + maths::sin(angle) * far];
                 if !scope.is_mine(at) { continue; }
-                // The herd keeps to its ground: none in the water unless it swims, none on a road.
-                let up_m = if ground.level.is_some() {
-                    let Some(level) = Ground::at(scope, at).level else { continue };
-                    Some(level - 0.1)
+                // The herd keeps to its ground: none in the water unless it lives there, none on a road or
+                // in a hedge.
+                let up_m = if ground.water.is_some() {
+                    let Some(w) = Ground::at(scope, at).water.filter(|w| w.deep_m <= WADES_M) else { continue };
+                    Some(w.level - w.deep_m.min(SINKS * drawn::tall(a.key) as f64 * (LARGER / 1.6) as f64))
                 } else {
-                    if !scope.is_free(at, 3.0) { continue; }
+                    if !scope.is_free(at, 3.0) || scope.by_a_fence(at, BEAST_M) { continue; }
                     None
                 };
                 let wanders = scope.size == 0 && unit(own, 22) < 0.5;
@@ -247,22 +254,34 @@ fn overhead(scope: &Scope, out: &mut Laid) {
 }
 
 /// What kind of ground a spot is to an animal.
-struct Ground { level: Option<f64>, foot: Option<Footing> }
+struct Ground { water: Option<Water>, foot: Option<Footing> }
+
+/// A lake or the sea: how high it stands, and how deep it is here.
+struct Water { level: f64, deep_m: f64, salt: bool }
 
 impl Ground {
     fn at(scope: &Scope, p: [f64; 2]) -> Ground {
-        let level = scope.natural(p).and_then(|(t, natural)| basin(&scope.sight.land, t).filter(|b| natural < b.level - 0.3)).map(|b| b.level);
-        Ground { level, foot: if level.is_none() { footing(scope, p) } else { None } }
+        let water = scope.natural(p).and_then(|(t, natural)| basin(&scope.sight.land, t).map(|b| Water { level: b.level, deep_m: b.level - natural, salt: b.lake.is_none() })).filter(|w| w.deep_m > 0.3);
+        Ground { foot: if water.is_none() { footing(scope, p) } else { None }, water }
+    }
+    /// Where whoever lives about here is met. In deep water that is on the nearest flat by the shore.
+    fn met(scope: &Scope, p: [f64; 2]) -> Option<([f64; 2], Ground)> {
+        let here = Ground::at(scope, p);
+        if here.water.as_ref().is_none_or(|w| w.deep_m <= WADES_M) { return Some((p, here)); }
+        (1..=4).flat_map(|far| (0..8).map(move |way| (far as f64 * HAUNT_M / 8.0, way as f64 * maths::TAU / 8.0)))
+            .map(|(far, way)| [p[0] + far * maths::cos(way), p[1] + far * maths::sin(way)])
+            .map(|q| (q, Ground::at(scope, q)))
+            .find(|g| g.1.water.as_ref().is_some_and(|w| w.deep_m <= WADES_M))
     }
     fn suits(&self, a: &Animal, t: &Tract) -> bool {
         let wooded = self.foot.as_ref().is_some_and(|f| f.grain < f.cover);
         let damp = self.foot.as_ref().map_or(1.0, |f| f.damp);
         a.lives.iter().any(|l| match l.as_str() {
-            "water" => self.level.is_some(),
-            "woods" => self.level.is_none() && wooded,
-            "open" => self.level.is_none() && !wooded,
-            "shore" => self.level.is_none() && t.by_sea,
-            "marsh" => self.level.is_none() && damp > 0.7,
+            "water" => self.water.as_ref().is_some_and(|w| !w.salt || a.limits.bears_salt),
+            "woods" => self.water.is_none() && wooded,
+            "open" => self.water.is_none() && !wooded,
+            "shore" => self.water.is_none() && t.by_sea,
+            "marsh" => self.water.is_none() && damp > 0.7,
             _ => false,
         })
     }

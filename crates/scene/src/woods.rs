@@ -179,6 +179,9 @@ impl Stands<'_, '_> {
     }
 }
 
+/// Metres from the middle of a stack of logs to its end, as it is drawn.
+const STACK_M: f64 = 8.5;
+
 /// One plant about to be put down.
 struct Growing<'a> { id: PlantId, plant: &'a Plant, at: [f64; 2], key: Key, tall_m: f64, state: Option<TreeState>, tract: TractId, larger: f64 }
 
@@ -343,6 +346,7 @@ fn spills_over(scope: &Scope, at: [f64; 2], foot: &Footing) -> bool {
 fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let (level, few, larger) = drawn(scope.size);
     let all = &scope.sight.facts;
+    let (mut stacks, mut low): (Vec<[f64; 2]>, Vec<Growing>) = (Vec::new(), Vec::new());
     places(scope, TREE_M, level, key_of("trees"), |at, key| {
         if few < 1.0 && unit(key, 5) >= few { return; }
         let Some((plan, lot)) = scope.lot_at(at) else { return };
@@ -371,8 +375,22 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         };
         // Stumps and saplings are nothing to be seen from afar.
         if state.is_some() && scope.size > 2 { return; }
-        put(scope, Growing { id, plant, at, key, tall_m: tall, state, tract: plan.tract, larger }, out);
+        let growing = Growing { id, plant, at, key, tall_m: tall, state, tract: plan.tract, larger };
+        match state {
+            None => put(scope, growing, out),
+            // Nobody piles logs across a wall.
+            Some(TreeState::Stack) => {
+                if scope.by_a_fence(at, STACK_M) { return; }
+                stacks.push(at);
+                put(scope, growing, out);
+            }
+            Some(_) => low.push(growing),
+        }
     });
+    // Nor onto the stumps.
+    for g in low {
+        if stacks.iter().all(|s| maths::hypot(s[0] - g.at[0], s[1] - g.at[1]) > STACK_M + 2.0) { put(scope, g, out); }
+    }
 }
 
 /// The woods of a whole country, seen from so high that nobody can tell one field from the
