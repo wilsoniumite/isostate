@@ -367,19 +367,23 @@ fn make(look: &Look, id: ProjectId, key: Key, mut plan: Plan, extra: Extra) -> R
 
 /// Something the player puts there: no bill, no purse and nobody to ask.
 pub fn by_hand(look: &Look, id: ProjectId, key: Key, plan: Plan, also: Vec<Also>) -> Project {
-    let (stakes, floods, works) = lay_out(look, &plan, &also).unwrap_or_default();
-    // Its ground is entered when it is there; nothing has to be held for it before.
-    let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
+    let laid_out = but_for_the_line(lay_out(look, &plan, &also).unwrap_or_default());
     // Nobody is asked, and still whatever stands in its way has to go. A railway of 1874 was once laid through nineteen works and eleven streets that way, and as they stood on its ground none of it was ever
     // entered as its own: for seventy years people went on building on the rails.
-    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, (stakes, floods, works), (0.0, false), Drawn::default())
+    assemble(look, id, key, plan, Extra { also, ..Extra::default() }, laid_out, (0.0, false), Drawn::default())
 }
 
 /// The same for a way that was laid before anybody can remember, with its toll.
 pub fn of_old(look: &Look, id: ProjectId, key: Key, plan: Plan, extra: Extra) -> Project {
-    let (stakes, floods, _) = lay_out(look, &plan, &extra.also).unwrap_or_default();
-    let stakes = stakes.into_iter().filter(|s| !s.for_now).collect();
+    let (stakes, floods, _) = but_for_the_line(lay_out(look, &plan, &extra.also).unwrap_or_default());
     assemble(look, id, key, plan, extra, (stakes, floods, Vec::new()), (0.0, false), Drawn::default())
+}
+
+/// The ground of a line that is laid in a day is entered when it is there, and nothing has to be held for it before. Without those stakes a dam has another number among the others,
+/// and its lake goes by that.
+fn but_for_the_line((stakes, mut floods, works): LaidOut) -> LaidOut {
+    for f in &mut floods { f.0 -= stakes.iter().take(f.0 as usize).filter(|s| s.for_now).count() as u32; }
+    (stakes.into_iter().filter(|s| !s.for_now).collect(), floods, works)
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -613,5 +617,19 @@ pub(crate) fn choose_bridges(look: &Look, town: TownId, line: &mut LinePlan) {
     let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| !k.wider.is_empty()) else { return };
     for p in line.pieces.iter_mut().filter(|p| p.what == ways::PieceWhat::Bridge && p.by.is_none()) {
         p.by = cost::bridge_for(look, town, kind, (p.to_m - p.from_m).max(1.0) as f64, p.high_m.max(0.0) as f64).filter(|b| Some(*b) != kind.bridge);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lake_keeps_its_dam() {
+        let stake = |what: SiteUse, for_now: bool| Stake { what, edge: Ring::default(), gate: Spot::default(), level_m: 0.0, site: None, for_now, grows: None, stood: false };
+        let line = || stake(SiteUse::Way(LinkId(0)), true);
+        let (stakes, floods, _) = but_for_the_line((vec![line(), line(), stake(SiteUse::Harbour, false), stake(SiteUse::Reservoir, false)], vec![(3, Ring::default(), 1.0)], Vec::new()));
+        assert_eq!(stakes.len(), 2);
+        assert_eq!(stakes[floods[0].0 as usize].what, SiteUse::Reservoir);
     }
 }
