@@ -363,7 +363,8 @@ pub(crate) fn lot_name(lot: usize) -> &'static str { LOTS[lot.min(5)] }
 /// The small works of one lot in a town, which have no ground of their own: one square for all of them.
 struct Workshops { town: TownId, lot: usize, hands: f32, at: Spot, across: f32 }
 
-/// The works as the map has them. `all` is how large those of each town are together, and `top` what the largest square stands for.
+/// The works as the map has them. Those on ground of their own: where, how many points across, which lot, whether they stand still; the largest
+/// first, so that the small ones lie on top. `all` is how large those of each town are together, and `top` what the largest square stands for.
 struct Squares { on_ground: Vec<(Spot, f32, usize, bool, WorksId)>, shops: Vec<Workshops>, all: BTreeMap<TownId, f32>, top: f32 }
 
 fn squares(asked: &Asked) -> Squares {
@@ -389,6 +390,8 @@ fn squares(asked: &Asked) -> Squares {
         }
     }
     let top = top_of(on_ground.iter().map(|w| w.1).chain(in_town.values().map(|s| s.0)), 8);
+    on_ground.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.4.cmp(&b.4)));
+    on_ground.iter_mut().for_each(|w| w.1 = across(w.1, top, LARGEST_SQUARE).max(3.5));
     let mut shops = Vec::new();
     let mut row: Option<(TownId, f64)> = None;
     for ((town, lot), (n, hands)) in &in_town {
@@ -408,7 +411,7 @@ fn squares(asked: &Asked) -> Squares {
 /// A square for each works on its own ground. The small ones that have none are one square
 /// for each lot, in a row under the middle of their town.
 pub(crate) fn works(asked: &Asked) -> Laid {
-    let Squares { mut on_ground, shops, all, top } = squares(asked);
+    let Squares { on_ground, shops, all, top } = squares(asked);
     if all.is_empty() { return Laid::nothing(asked); }
     let mut there = [false; 6];
     let mut squares = Vec::new();
@@ -417,10 +420,9 @@ pub(crate) fn works(asked: &Asked) -> Laid {
         there[s.lot] = true;
         squares.push(Disc { at: s.at, across: s.across, square: true, ring: false, colour: tint(LOT_TINTS[s.lot], 0.8), of: Some(Thing::Town(s.town)) });
     }
-    on_ground.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.4.cmp(&b.4)));
-    for (at, n, lot, cold, id) in on_ground {
+    for (at, across, lot, cold, id) in on_ground {
         there[lot] = true;
-        squares.push(Disc { at, across: across(n, top, LARGEST_SQUARE).max(3.5), square: true, ring: cold, colour: tint(LOT_TINTS[lot], 0.96), of: Some(Thing::Works(id)) });
+        squares.push(Disc { at, across, square: true, ring: cold, colour: tint(LOT_TINTS[lot], 0.96), of: Some(Thing::Works(id)) });
     }
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs: squares }]);
     laid.key.unit = match asked.chosen.count { crate::Count::Usual => Unit::Count, crate::Count::Tonnes => Unit::TonnesAYear, crate::Count::Pounds => Unit::PoundsAYear };
@@ -431,13 +433,15 @@ pub(crate) fn works(asked: &Asked) -> Laid {
     laid
 }
 
-/// Of the square under the pointer: the works that stands there, or the workshops of its lot in that town.
+/// Of the square under the pointer: the works that stands there, or the workshops of its lot in that town. Where two lie on one another it is the upper.
 pub(crate) fn says_works(asked: &Asked, at: Spot) -> Option<Said> {
-    let inside = |s: &&Workshops| { let ((x, y), (a, b)) = (at.m(), s.at.m()); (x - a).abs().max((y - b).abs()) <= s.across as f64 / 2.0 * asked.metres_a_point };
-    if let Some(s) = squares(asked).shops.iter().find(inside) {
+    let inside = |middle: Spot, across: f32| { let ((x, y), (a, b)) = (at.m(), middle.m()); (x - a).abs().max((y - b).abs()) <= across as f64 / 2.0 * asked.metres_a_point };
+    let Squares { on_ground, shops, .. } = squares(asked);
+    let works = on_ground.iter().rev().find(|w| inside(w.0, w.1)).map(|w| w.4);
+    if works.is_none() && let Some(s) = shops.iter().find(|s| inside(s.at, s.across)) {
         return Some(Said::new("view.says.workshops").with(Arg::Town(s.town)).with(Arg::Phrase(Word::new(LOTS[s.lot]))).with(Arg::Number(s.hands as f64, Unit::Count)));
     }
-    let id = works_near(asked, at)?;
+    let id = works.or_else(|| works_near(asked, at))?;
     let w = &asked.sight.board.works[id];
     Some(Said::new("view.says.works").with(Arg::Works(id)).with(Arg::Number(w.hands as f64, Unit::Count)).with(Arg::Number(w.busy as f64, Unit::Share)))
 }

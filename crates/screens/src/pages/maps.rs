@@ -330,13 +330,13 @@ fn views_there(c: &Ctx) -> Vec<Chosen> {
 
 /// What is asked of the map under the pointer: of the day and the history that lie there.
 fn asked<'b>(c: &'b Ctx, chosen: &'b Chosen) -> Asked<'b> {
-    let metres_a_point = c.run.camera.now.far / 1000.0;
+    let metres_a_point = c.run.laid_by;
     match (beyond(c), c.other()) {
         (Some(Beside::Year(day)), other) => return Asked { chosen, sight: c.run.sight_beyond().unwrap_or(c.sight), record: c.record, other: other.map(|o| (&*o.sight, &*o.record)), day, metres_a_point },
         (Some(Beside::History), Some(o)) => return Asked { chosen, sight: &o.sight, record: &o.record, other: Some((c.sight, c.record)), day: c.day().min(o.sight.day), metres_a_point },
         _ => {}
     }
-    Asked { chosen, sight: c.sight, record: c.record, other: c.other().map(|o| (&*o.sight, &*o.record)), day: c.day(), metres_a_point: c.run.camera.now.far / 1000.0 }
+    Asked { chosen, sight: c.sight, record: c.record, other: c.other().map(|o| (&*o.sight, &*o.record)), day: c.day(), metres_a_point }
 }
 
 /// "Coal £0.41 · 12 km to market", for every view that is on.
@@ -348,7 +348,7 @@ pub(crate) fn pointer(c: &Ctx) -> Option<Place<Act>> {
     let at = pointed(c)?;
     let views = views_there(c);
     let side = beyond(c).map_or(0, |b| key_of(&format!("{b:?}")).0);
-    let asked_at = views.iter().fold(key_of("pointed").and(side).and(at.x as u32 as u64).and(at.y as u32 as u64), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
+    let asked_at = views.iter().fold(key_of("pointed").and(side).and(at.x as u32 as u64).and(at.y as u32 as u64).and(c.run.laid_by.to_bits()), |k, v| k.and(key_of(&format!("{v:?}")).0)).0;
     let says = c.run.worked.pointed.get(c.number, asked_at, || views.iter().filter_map(|v| views::says(&asked(c, v), at)).map(|s| c.say(&s)).collect());
     if says.is_empty() { return None; }
     let k = c.st.settings.text.max(1.0);
