@@ -11,7 +11,7 @@ use base::*;
 use board::{GroupLine, Look};
 use books::{BookAct, Leased, Terms};
 use land::Row;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Where somebody has his bed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -95,6 +95,16 @@ impl Own {
     }
 }
 
+/// Rooms of a street in which nobody lives: those of all houses without their owner in them, less all that are let there by this morning. Which houses stand empty is written down on the days on
+/// which rooms are let, before that market, so for some days after it a house may stand there as empty that has a tenant.
+pub fn not_let(look: &Look, street: StreetId) -> f64 {
+    let Some(s) = look.land.streets.get(street).filter(|s| s.gone.is_none()) else { return 0.0 };
+    let all: f64 = s.houses.iter().map(|h| rooms_in(look.facts, h.build, h.storeys) * h.for_others() as f64).sum();
+    let landlords: BTreeSet<Party> = s.houses.iter().map(|h| h.owner).collect();
+    let here = |id: DealId| match look.books.deal(id).terms { Terms::Lease { what: Leased::Rooms { street: of, rooms }, .. } if of == street => rooms as f64, _ => 0.0 };
+    all - landlords.into_iter().flat_map(|l| look.books.is_owed(l)).map(here).sum::<f64>()
+}
+
 /// What is to be written in the books when a river or a new way takes houses of a street, so many of each of these rows (`down`). Their landlord has fewer rooms there from
 /// then on. Where he has let more than he has left, the youngest of his leases end, the last of them in part, and whoever lived there looks for a room elsewhere: for a long
 /// time they went on paying for one that was not there. Each with the landlord, who is to ask for it.
@@ -173,6 +183,7 @@ mod tests {
         }
         let (givens, board, ways) = (Givens::default(), board::Board::default(), ways::Ways::default());
         let look = Look { day: Day(4), facts: &facts, givens: &givens, board: &board, books: &books, land: &land, ways: &ways, chance: Chance::new(1) };
+        assert_eq!(not_let(&look, street), 4.0);
         let acts: Vec<BookAct> = tenants_go(&look, street, &[(houses.row(), 3)]).into_iter().map(|a| a.1).collect();
         let [BookAct::End { deal: youngest }, BookAct::Alter { deal: before, terms: Terms::Lease { what: Leased::Rooms { rooms: 2, .. }, a_month }, .. }] = acts[..] else { panic!("{acts:?}") };
         assert_eq!([youngest, before].map(|d| books.deal(d).since), [Day(3), Day(2)]);
