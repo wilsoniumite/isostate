@@ -40,7 +40,12 @@ pub(crate) struct Targets {
 pub(crate) struct ShadeMaps { pub dots: u32, pub layers: Vec<wgpu::TextureView>, all: wgpu::TextureView }
 
 /// The last picture, to tell whether the next would be the same.
-pub(crate) struct Last { pub digest: u64, pub marks: Vec<Mark>, pub at: Instant, pub seconds: f32, pub moves: bool, pub calm: bool }
+/// What goes on by itself in a picture: people, carts and the goods on a map, which stop with the calendar; smoke and rain; and water, which glitters
+/// so slowly that fewer pictures do.
+#[derive(Clone, Copy, Default)]
+pub(crate) struct Stirs { pub people: bool, pub smoke: bool, pub water: bool }
+
+pub(crate) struct Last { pub digest: u64, pub marks: Vec<Mark>, pub at: Instant, pub seconds: f32, pub air: f32, pub stirs: Stirs }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -253,7 +258,8 @@ impl Inside {
 
     /// Is something still on its way to the card?
     pub fn is_waiting(&self) -> bool { self.patches.is_waiting() || self.pieces.is_waiting() || self.shades_old }
-    pub fn moves(&self) -> bool { self.last.as_ref().is_some_and(|l| l.moves || l.calm) }
+    pub fn moves(&self) -> bool { self.last.as_ref().is_some_and(|l| l.stirs.people) || self.blows() }
+    pub fn blows(&self) -> bool { self.last.as_ref().is_some_and(|l| l.stirs.smoke || l.stirs.water) }
 }
 
 /// Two places in a dot cannot be had on every card, and eight cost more than they show.

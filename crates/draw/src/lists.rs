@@ -121,7 +121,7 @@ impl Lists {
         }
         out.water &= view.far < 9000.0;
         out.under = patches.under(view);
-        out.moves = !self.movers.is_empty() || !self.plumes.is_empty();
+        out.moves = !self.movers.is_empty();
         patches.things.write(card, patches.moving_at, bytemuck::cast_slice(&self.moving));
         for (k, m) in self.movers.iter().enumerate() {
             self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: m.passing });

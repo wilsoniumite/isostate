@@ -141,7 +141,7 @@ fn look(args: &mut Args) -> Result<(), String> {
     let ball = Arc::new(scene::ball::ball(&planet, age, layer, if bare { 4.0 } else { 1.0 }, flat, 6.0, if bare { None } else { Some(&region) }));
     let eye = BallEye { at: middle, far_km: planet.settings.radius_km * if flat { 6.0 } else if bare { 2.35 } else { 2.6 }, flat, month: 6.0 };
     let mut painter = Painter::without_window(fine()).map_err(|e| e.0)?;
-    let png = painter.picture(&Frame { what: Shown::Planet { ball: &ball, eye, next: None }, seconds: 0.0, sheet: &Sheet { scale: 1.0, ..Default::default() } }, wide as u32, high as u32);
+    let png = painter.picture(&Frame { what: Shown::Planet { ball: &ball, eye, next: None }, seconds: 0.0, air: 0.0, sheet: &Sheet { scale: 1.0, ..Default::default() } }, wide as u32, high as u32);
     save(Path::new(&file), &png)
 }
 

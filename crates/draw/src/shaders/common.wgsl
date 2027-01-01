@@ -19,11 +19,11 @@ struct Scene {
     eye: vec4<f32>,          // x, y, z on the region's sheet; w the metres to what is looked at
     fine: vec4<f32>,         // x and z within 1024 m; the window in dots
     ahead: vec4<f32>,        // w: the nearest that is drawn
-    right: vec4<f32>,        // as long as half the window at a distance of one
+    right: vec4<f32>,        // as long as half the window at a distance of one; w: seconds of people and goods, which stand still with the calendar
     up: vec4<f32>,
     sun: vec4<f32>,          // whence it shines; w how dark shadows are
     sunlight: vec4<f32>,     // w: 0 by day to 1 at night
-    skylight: vec4<f32>,     // w: seconds, begun again every ten minutes
+    skylight: vec4<f32>,     // w: seconds of water, smoke and rain, begun again every ten minutes
     bounce: vec4<f32>,       // w: how many times too tall the land is
     haze: vec4<f32>,         // w: how thick, for each metre
     air: vec4<f32>,          // rain, snowfall, clouds, metres before haze begins

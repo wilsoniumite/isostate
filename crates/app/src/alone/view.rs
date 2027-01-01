@@ -398,12 +398,13 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
         what: Shown::Region { stage, eye, when, sun: screens::sky(sight, &eye, when), hills: camera.hills, layers: &layers, labels: &labels, slice: None, chosen: None },
         // Carts and smoke stand where they stood in the last picture of this view.
         seconds: 40.0,
+        air: 40.0,
         sheet: &Sheet { scale: 1.0, ..Default::default() },
     };
     let face = camera.cut.map(|times| screens::cut(sight, &eye, times, true));
     let frame = match (&face, frame) {
-        (Some(face), Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, chosen, .. }, seconds, sheet }) => {
-            Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, slice: Some(face), chosen }, seconds, sheet }
+        (Some(face), Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, chosen, .. }, seconds, air, sheet }) => {
+            Frame { what: Shown::Region { stage, eye, when, sun, hills, layers, labels, slice: Some(face), chosen }, seconds, air, sheet }
         }
         (_, frame) => frame,
     };
@@ -469,6 +470,7 @@ fn fly(painter: &mut Painter, stage: &mut Stage, sight: &Arc<Sight>, camera: &Ca
         let frame = Frame {
             what: Shown::Region { stage, eye, when, sun: screens::sky(sight, &eye, when), hills: camera.hills, layers: &[], labels: &labels, slice: None, chosen: None },
             seconds: 40.0 + through * 6.0,
+            air: 40.0 + through * 6.0,
             sheet: &Sheet { scale: 1.0, ..Default::default() },
         };
         let [brought, told, drawn] = painter.one(&frame, size[0], size[1]);

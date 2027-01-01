@@ -101,8 +101,8 @@ pub(crate) struct State {
     pub physics: Physics,
 
     /// The window, in points, and the seconds since the program began. `moves` stands still
-    /// while a game is paused, and carts, water and smoke with it: a paused region is a
-    /// picture, and the computer has peace.
+    /// while a game is paused, and people and carts with it, for they are the economy. Rain falls, smoke
+    /// rises and water glitters by the clock all the same.
     pub size: [f32; 2],
     pub clock: f64,
     pub moves: f32,
@@ -252,9 +252,10 @@ impl Inside {
         again |= st.take_pictures(painter, &sheet);
         if again { st.restless = st.clock; }
         // After any change a card may still be asked for and shapes be on their way to the
-        // graphics card, so a moment more is drawn. Then a paused region is left in peace.
+        // graphics card, so a moment more is drawn. Then a paused region in which there is neither
+        // water nor smoke nor rain is left in peace.
         let since = st.clock - st.restless;
-        again || st.lives() || st.waits() || since < 1.5 || (since < 4.0 && painter.wants_more())
+        again || (st.at == Where::Game && painter.blows()) || st.lives() || st.waits() || since < 1.5 || (since < 4.0 && painter.wants_more())
     }
 
     /// What would be painted now, as bytes of a png file of this size, with a dot for each
@@ -492,7 +493,7 @@ impl State {
 
     /// The land, the planet or nothing, with the pages over it.
     fn drawn<'a>(&'a self, sheet: &'a draw::Sheet) -> Frame<'a> {
-        let seconds = self.moves;
+        let (seconds, air) = (self.moves, self.clock as f32);
         let hills = self.settings.hills;
         let run = match self.at {
             Where::Game => self.run.as_ref(),
@@ -503,12 +504,12 @@ impl State {
             && run.ready()
         {
             let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
-            return Frame { what: region(run, hills, chosen, true), seconds, sheet };
+            return Frame { what: region(run, hills, chosen, true), seconds, air, sheet };
         }
         // The land that is gone down to is laid meanwhile.
         let next = self.coming.as_ref().filter(|_| self.at == Where::Loading).and_then(|c| c.land()).map(|run| (&run.stage, run.camera.now, hills));
         let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye, next });
-        Frame { what, seconds, sheet }
+        Frame { what, seconds, air, sheet }
     }
 
     fn take_pictures(&mut self, painter: &mut Painter, pages: &draw::Sheet) -> bool {
@@ -518,7 +519,7 @@ impl State {
             if let Some((ball, eye)) = self.globe.shown() {
                 let empty = draw::Sheet { scale: 1.0, ..Default::default() };
                 let eye = scene::ball::BallEye { far_km: self.globe.radius_km() * 2.35, flat: false, ..eye };
-                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, sheet: &empty }, 480, 400);
+                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, air: 0.0, sheet: &empty }, 480, 400);
                 write(&picture, &png);
                 self.globe.wants_picture = false;
                 self.globe.kept = self.shelf.planets();
@@ -527,7 +528,7 @@ impl State {
         let Some(run) = &mut self.run else { self.shots = Shots::default(); return false };
         if !run.ready() { return false; }
         let empty = draw::Sheet { scale: 1.0, ..Default::default() };
-        let (hills, seconds) = (self.settings.hills, self.moves);
+        let (hills, seconds, air) = (self.settings.hills, self.moves, self.clock as f32);
         // How it looks now, for the list of kept games: soon after it was opened, and then every
         // two minutes while somebody is at it.
         const AGAIN_S: f64 = 120.0;
@@ -535,25 +536,25 @@ impl State {
             let last = *run.pictured.get_or_insert(self.clock - AGAIN_S + 6.0);
             if self.clock - last > AGAIN_S {
                 run.pictured = Some(self.clock);
-                let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, 480, 300);
+                let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, 480, 300);
                 write(&run.player.picture_path(), &png);
             }
         }
         for path in std::mem::take(&mut self.shots.of_view) {
-            let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, 1280, 720);
+            let png = painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, 1280, 720);
             write(&path, &png);
         }
         for path in std::mem::take(&mut self.shots.with_pages) {
             // The pages were laid out in the dots of this screen, so the picture has as many.
             let dots = self.size.map(|s| (s * pages.scale).round() as u32);
-            let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, sheet: pages }, dots[0], dots[1]);
+            let png = painter.picture(&Frame { what: region(run, hills, None, true), seconds, air, sheet: pages }, dots[0], dots[1]);
             write(&path, &png);
         }
         let film = crate::film::next(&mut self.shots.film, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, wide, high)
         });
         film || maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false), seconds, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false), seconds, air, sheet: &empty }, wide, high)
         })
     }
 

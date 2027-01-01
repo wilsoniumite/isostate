@@ -1,8 +1,7 @@
 //! When the next picture is due.
 //!
 //! A picture is drawn when something moves or somebody has done something, never oftener
-//! than the player allows, and otherwise only now and then: a paused region is a picture,
-//! and the computer has peace.
+//! than the player allows, and otherwise only now and then, and the computer has peace.
 
 use crate::behind::Seen;
 use std::time::{Duration, Instant};
