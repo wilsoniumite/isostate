@@ -237,8 +237,8 @@ impl<'a> Scales<'a> {
         let t = &*self.board.stuffs;
         let weighs = |g: &GoodId| self.facts.goods[*g].weight_t > 0.0;
         // What burns and is used up was burnt, whatever word whoever used it up had for it. So is what a pit takes that burns, for its engines, its lamps and its
-        // fires: all but the props, which go on lying there.
-        let is_burnt = |g: GoodId| self.facts.goods[g].burns.is_some() && (why == Why::UsedUp || why == Why::Dug && Some(g) != self.facts.good(facts::load::TIMBER));
+        // fires: all but the props, which go on lying there. What went into peat that has yet to dry is in hand until then, whatever it was.
+        let is_burnt = |g: GoodId| self.facts.goods[g].burns.is_some() && (why == Why::UsedUp || why == Why::Dug && *rest != Rest::InHand && Some(g) != self.facts.good(facts::load::TIMBER));
         let (mut left, mut burnt, mut old, mut all) = (NOTHING, NOTHING, 0.0, 0.0);
         for (g, a) in takes.iter().filter(|x| weighs(&x.0)) {
             let n = *a;
@@ -262,7 +262,8 @@ impl<'a> Scales<'a> {
                 for (g, a) in of.iter().filter(|x| weighs(&x.0)) {
                     let (row, was_old) = self.made_of(*g, *a, taken[g.index()]);
                     slip.put(To::Of(Account::InHand), &row, -1.0);
-                    for (a, b) in left.iter_mut().zip(&row) { *a += b; }
+                    let into = if is_burnt(*g) { &mut burnt } else { &mut left };
+                    for (a, b) in into.iter_mut().zip(&row) { *a += b; }
                     old += was_old;
                     all += a * self.facts.goods[*g].weight_t;
                 }
