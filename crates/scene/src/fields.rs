@@ -10,7 +10,7 @@ pub(crate) mod work;
 
 use crate::ground::Scope;
 use crate::ground::grain::unit;
-use crate::ground::lay::{Laid, Run};
+use crate::ground::lay::{Cloth, Laid, Run};
 use crate::woods::Costume;
 use crate::{LARGER, Lit, Placed};
 use base::*;
@@ -32,6 +32,8 @@ pub(crate) enum On {
     Out { tract: TractId },
     /// Flowers, while they are out.
     Blooms { tract: TractId, month: f32 },
+    /// Whatever goes on this water, while it is not ice.
+    Open(Cloth),
     Always,
 }
 

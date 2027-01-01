@@ -62,6 +62,9 @@ pub(crate) struct Place {
     beside: [u32; 2],
     /// The line has to come here at just this height.
     fixed: bool,
+    /// The old way is in the water here, and one goes on along it. As long as one could change from a boat to another way out at sea, three
+    /// ferries met in the middle of a bay, and no bridge could be built at the end of any of them.
+    adrift: bool,
     /// What a square metre costs here, once somebody has asked; not a number until then.
     price: Cell<f64>,
 }
@@ -332,6 +335,7 @@ fn bare_ways(c: &Case, places: &[Place], boxes: &Boxes, goal: u32) -> Vec<f64> {
 #[inline]
 fn round(boxes: &Boxes, places: &[Place], p: u32, go: &mut impl FnMut(u32)) {
     let from = &places[p as usize];
+    if from.adrift { return; }
     let Some((i, j)) = boxes.box_of(from.x, from.y) else { return };
     for dj in -2i64..=2 {
         for di in -2i64..=2 {
@@ -344,7 +348,7 @@ fn round(boxes: &Boxes, places: &[Place], p: u32, go: &mut impl FnMut(u32)) {
             while q != NONE {
                 let same = from.on.is_some() && from.on.map(|o| o.0) == places[q as usize].on.map(|o| o.0);
                 let hops = || { let to = &places[q as usize]; crowded && to.on.is_some() && maths::hypot(from.x - to.x, from.y - to.y) >= geo::CM_IN_M };
-                if q != p && !same && !hops() { go(q); }
+                if q != p && !same && !places[q as usize].adrift && !hops() { go(q); }
                 q = boxes.next[q as usize];
             }
         }
@@ -400,7 +404,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
     for (k, e) in c.ends.iter().enumerate() {
         ends[k] = places.len() as u32;
         let (x, y) = (e.at.x as f64, e.at.y as f64);
-        places.push(Place { x, y, high: e.high, wet: false, on: None, beside: [NONE; 2], fixed: true, price: Cell::new(f64::NAN) });
+        places.push(Place { x, y, high: e.high, wet: false, on: None, beside: [NONE; 2], fixed: true, adrift: false, price: Cell::new(f64::NAN) });
         boxes.put(boxes.box_of(x, y)?, ends[k]);
     }
     // From afar the lowest spot of each box: whoever crosses a range looks for the pass, and
@@ -421,7 +425,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
             }
             if let Some((wet, high, x, y)) = best {
                 boxes.put((i, j), places.len() as u32);
-                places.push(Place { x, y, high, wet, on: None, beside: [NONE; 2], fixed: false, price: Cell::new(f64::NAN) });
+                places.push(Place { x, y, high, wet, on: None, beside: [NONE; 2], fixed: false, adrift: false, price: Cell::new(f64::NAN) });
             }
         }
     }
@@ -440,6 +444,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
         let mut before = NONE;
         for (along, just) in stops {
             let (s, level) = track.at(along);
+            let adrift = just.is_none() && track.in_water(along);
             let s = just.unwrap_or(s);
             let (x, y) = (s.x as f64, s.y as f64);
             let at = boxes.box_of(x, y).filter(|(i, j)| open[j * wide + i]);
@@ -450,7 +455,7 @@ fn strew(c: &Case, step: f64, within: &Within, last: bool) -> Option<(Vec<Place>
             let id = places.len() as u32;
             let high = level.unwrap_or_else(|| c.relief.high(x, y));
             boxes.put(at, id);
-            places.push(Place { x, y, high, wet: false, on: Some((t as u32, along as f32)), beside: [before, NONE], fixed: track.how == How::There, price: Cell::new(f64::NAN) });
+            places.push(Place { x, y, high, wet: false, on: Some((t as u32, along as f32)), beside: [before, NONE], fixed: track.how == How::There, adrift, price: Cell::new(f64::NAN) });
             if before != NONE { places[before as usize].beside[1] = id; }
             before = id;
         }
@@ -587,7 +592,17 @@ fn look_between(c: &Case, a: &Place, b: &Place, last: bool, out: &mut Between) -
         c.relief.rivers(c.land, Spot::new(a.x as i32, a.y as i32), Spot::new(b.x as i32, b.y as i32), &mut out.over);
         for o in &out.over {
             let r = &c.land.reaches[o.reach];
-            out.rivers.push((o.at, r.wide_m as f64, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+            out.rivers.push((o.at, r.wide_m as f64 * o.slant, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+        }
+        // And whoever goes along in the bed of one is in the water at every look, as if he came over it there. The valley floor is the easiest
+        // ground there is, and as long as this cost nothing roads ran for hundreds of metres in the river.
+        if last && c.relief.may_be([a.x, a.y], [b.x, b.y], crate::relief::STREAM) {
+            for k in 0..n {
+                let t = (k as f64 + 0.5) / n as f64;
+                if out.rivers.iter().any(|r| (r.0 - t).abs() * n as f64 <= 1.0) { continue; }
+                let Some(r) = c.relief.bed_at(c.land, spot(t)).map(|r| &c.land.reaches[r]) else { continue };
+                out.rivers.push((t, out.long / n as f64, r.deep_m as f64, usual_deep(r) <= FORD_M.value));
+            }
         }
     }
     true
@@ -656,7 +671,7 @@ fn guessed_worth(c: &Case) -> f64 {
 // ---------------------------------------------------------------- for pulling it straight
 
 fn place_of(m: &Mark) -> Place {
-    Place { x: m.at.x as f64, y: m.at.y as f64, high: m.ground, wet: m.afloat, on: m.on, beside: [NONE; 2], fixed: false, price: Cell::new(f64::NAN) }
+    Place { x: m.at.x as f64, y: m.at.y as f64, high: m.ground, wet: m.afloat, on: m.on, beside: [NONE; 2], fixed: false, adrift: false, price: Cell::new(f64::NAN) }
 }
 
 /// Pounds from one mark straight to another, a corner apart. None where no line can go.

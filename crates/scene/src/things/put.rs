@@ -1,8 +1,10 @@
 //! Standing pieces on the ground, and laying ground of one's own: the few moves that every
 //! part of `things` is made of.
 
+use crate::fields::On;
+use crate::ground::lay::Cloth;
 use crate::inner::Bench;
-use crate::{GroundInk, GroundMesh, LARGER, Lit, Placed, Smoke};
+use crate::{GroundInk, GroundMesh, LARGER, Lit, Mover, Placed, Smoke};
 use base::*;
 use board::Thing;
 use glam::Vec3;
@@ -135,6 +137,17 @@ pub(super) fn afloat(b: &Bench, at: Spot) -> Option<f32> {
 pub(super) fn is_under_water(b: &Bench, at: Spot) -> bool {
     let (x, y) = at.m();
     b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) || b.sight.land.wet(at).is_some_and(|w| matches!(w, Wet::Sea | Wet::Lake(_)))
+}
+/// Puts a boat on the water there, which she leaves when it freezes.
+pub(super) fn sails(b: &mut Bench, boat: Mover, at: Spot) {
+    let tract = TractId(tract_of(b, at));
+    let on = match b.sight.land.wet(at) {
+        Some(Wet::River(reach)) => On::Open(Cloth::River { reach, tract }),
+        Some(Wet::Lake(_)) => On::Open(Cloth::Lake { tract }),
+        Some(Wet::Sea) => On::Open(Cloth::Sea { tract, open: false }),
+        _ => On::Always,
+    };
+    b.boats.push((boat, on));
 }
 
 /// The tract a spot lies in, which tells the map views how to colour ground of one's own.

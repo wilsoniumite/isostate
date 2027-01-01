@@ -4,6 +4,8 @@
 //! A harbour with a yard of its own is drawn in `stations`. This is what a town had before it
 //! built one: carts drew up between the houses and the boats.
 
+use super::around::{apart, half_way};
+use super::course::Course;
 use super::index::Here;
 use super::places;
 use super::put::*;
@@ -11,6 +13,7 @@ use crate::GroundInk;
 use crate::inner::Bench;
 use base::*;
 use board::Thing;
+use facts::Medium;
 use kit::{Load, PieceWhat, Vehicle, VehicleWhat, WayPart};
 use land::Wet;
 
@@ -37,6 +40,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: StreetId) {
     let side = -places::dry_side(here, &s.line);
     let half = s.half_m as f64 - 0.5;
     let wet = |at: Spot| land.under(at).is_some_and(|u| u.wet != Wet::Dry);
+    let over = Crossings::near(here, &s.line.bounds().grown(FAR_M + 40.0));
     let many = (s.line.length_m() / EACH_M) as usize;
     let at = |i: usize| -> Option<At> {
         let (on, along) = s.line.at(i as f64 * EACH_M)?;
@@ -46,6 +50,8 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: StreetId) {
         while !wet(on.step(out, far)) { far += 1.0; if far > half + FAR_M { return None; } }
         // The wall stands a little way out, where a boat still floats at low water.
         let outer = on.step(out, far + 2.0);
+        // A road goes down to its bridge or its ford there.
+        if over.comes_near(inner, outer, EACH_M / 2.0) { return None; }
         let water = afloat(b, on.step(out, far + 6.0)).or_else(|| afloat(b, outer))?;
         Some(At { inner, outer, along, level: (0..=4).map(|k| b.ground(on.step(out, maths::lerp(half, far, k as f64 / 4.0)))).fold(water + 1.6, f32::max) + 0.12, water })
     };
@@ -76,10 +82,41 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: StreetId) {
         }
     }
     let people = here.sight.board.towns.get(s.town).map_or(0.0, |t| t.people as f64);
-    furnish(b, here, id, &rows, side, people);
+    furnish(b, here, id, &rows, side, people, &over);
 }
 
-fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], side: f64, people: f64) {
+/// Roads and rails where they go over water near a quay, on a bridge, on a boat or through it, each with half its width.
+struct Crossings(Vec<(Spot, Spot, f64)>);
+
+impl Crossings {
+    fn near(here: &Here, box_: &base::geo::Bounds) -> Crossings {
+        let sight = here.sight;
+        let mut out = Vec::new();
+        for id in sight.ways.links_in(box_, sight.day) {
+            if !sight.facts.way_kinds.get(sight.ways.links[id].kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail)) { continue; }
+            let Some(course) = Course::of(here, id) else { continue };
+            let half = half_way(sight, id);
+            for s in course.spans.iter().filter(|s| !s.by_a_way && s.what != ::ways::PieceWhat::Tunnel) {
+                // Of a ferry only where she lands.
+                if s.what == ::ways::PieceWhat::Ferry {
+                    const LANDS_M: f64 = 25.0;
+                    let far = LANDS_M.min((s.to - s.from) / 2.0);
+                    out.extend([(s.from, s.from + far), (s.to, s.to - far)].map(|(a, z)| (course.at(a).0, course.at(z).0, half)));
+                    continue;
+                }
+                let n = s.bays.max(((s.to - s.from) / 50.0).ceil() as usize).max(1);
+                let at = |k: usize| course.at(maths::lerp(s.from, s.to, k as f64 / n as f64)).0;
+                out.extend((0..n).map(|k| (at(k), at(k + 1), half)));
+            }
+        }
+        Crossings(out)
+    }
+    /// Does one of them come so near to a stretch, over and above its own width?
+    fn comes_near(&self, p: Spot, q: Spot, by: f64) -> bool { self.0.iter().any(|(a, b, half)| apart(p, q, *a, *b) < half + by) }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], side: f64, people: f64, over: &Crossings) {
     let Some(row) = rows.iter().max_by_key(|r| r.len()) else { return };
     let row: Vec<At> = row.iter().flatten().copied().collect();
     let (land, year) = (&here.sight.land, here.year);
@@ -121,7 +158,9 @@ fn furnish(b: &mut Bench, here: &Here, id: StreetId, rows: &[&[Option<At>]], sid
         let out = along + side * QUARTER;
         let at = p.outer.step(out, wide / 2.0 + 1.5 + bow);
         let floats = [-0.48, -0.25, 0.0, 0.25, 0.48].iter().all(|t| land.under(at.step(along, whole * t)).is_some_and(|u| u.wet != Wet::Dry));
-        if floats {
+        // Where a bridge lands, or a ferry, nobody makes fast.
+        let clear = !over.comes_near(at.step(along, -whole / 2.0), at.step(along, whole / 2.0), wide / 2.0 + 1.0);
+        if floats && clear {
             let turned = own.why("which way she lies").nth(i as i64).happens(0.5);
             // With her sails furled, if she has any: they are drawn so in the second half of the turns.
             Item::new(boat, at, along + if turned { maths::PI } else { 0.0 }, of).turn(4 + i as u8 % 4).level(p.water).put(b);

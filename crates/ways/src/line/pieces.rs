@@ -15,7 +15,7 @@ use crate::{LinePlan, Piece, PieceWhat};
 use base::geo::{Bounds, Boxed};
 use base::*;
 use facts::Medium;
-use land::{Clears, GroundWork, SiteUse, Use};
+use land::{Clears, GroundWork, SiteUse, Use, Wet};
 use std::collections::BTreeMap;
 
 /// How far a street's plots reach on each side, and its own paving.
@@ -148,11 +148,22 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
             _ => 0.0,
         };
     }
-    let mut ferries: Vec<(f64, f64)> = course.afloat.clone();
-    ferries.extend(st.iter().filter(|s| s.afloat).map(|s| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
-    ferries.sort_by(|a, b| a.0.total_cmp(&b.0));
-    ferries.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
-    for (from, to) in ferries {
+    // Where the water is deep further out the boat comes to the shore, and nobody wades to meet it.
+    let mut by_boat: Vec<bool> = st.iter().map(|s| s.afloat).collect();
+    for i in 1..n { by_boat[i] |= by_boat[i - 1] && st[i].wades; }
+    for i in (1..n).rev() { by_boat[i - 1] |= by_boat[i] && st[i - 1].wades; }
+    let waters = |of: &dyn Fn(usize) -> bool, begun: &[(f64, f64)]| {
+        let mut out: Vec<(f64, f64)> = begun.to_vec();
+        out.extend(st.iter().enumerate().filter(|s| of(s.0)).map(|(_, s)| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
+        out.sort_by(|a, b| a.0.total_cmp(&b.0));
+        out.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
+        out.into_iter().map(|w| from_shore_to_shore(c, course, w, each / 2.0)).collect::<Vec<_>>()
+    };
+    // Carts go through a shallow bay as they do through a river, with their wheels in the water, unless a bridge goes over all of it.
+    let bridges: Vec<Run> = runs.iter().filter(|r| r.what == PieceWhat::Bridge).copied().collect();
+    let bridged = |m: f64| bridges.iter().any(|r| r.from <= m && m <= r.to);
+    for (from, to) in waters(&|i| st[i].wades && !by_boat[i] && !bridged(st[i].along), &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
+    for (from, to) in waters(&|i| by_boat[i], &course.afloat) {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
     }
@@ -198,6 +209,22 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
         via: c.via.clone(),
         guess: pounds,
     }
+}
+
+/// Where the water begins and ends on a stretch that lies in the sea or in a lake. The stations stand up to a hundred metres apart, and what
+/// one of them has under it says nothing of where the shore is. As it came, where the land knows of no water there.
+pub(super) fn from_shore_to_shore(c: &Case, course: &Course, (from, to): (f64, f64), beyond: f64) -> (f64, f64) {
+    const STEP_M: f64 = 2.0;
+    let strip = Strip { line: course.line.clone(), level: vec![0.0; course.line.len()], pieces: Vec::new() };
+    let wet = |m: f64| matches!(c.land.wet(strip.at(&course.along, m).0), Some(Wet::Sea | Wet::Lake(_)));
+    let shore = |mut m: f64, out: f64, other: f64| {
+        let end = (m + out * beyond).clamp(0.0, course.long());
+        if wet(m) { while (end - m) * out > 0.0 && wet(m) { m += out * STEP_M; } return m.clamp(0.0, course.long()); }
+        while (other - m) * out < 0.0 { if wet(m) { return m; } m -= out * STEP_M; }
+        f64::NAN
+    };
+    let (a, b) = (shore(from, -1.0, to), shore(to, 1.0, from));
+    if a < b { (a, b) } else { (from, to) }
 }
 
 /// By what each station is held. A tunnel has two mouths and a viaduct two ends, and they

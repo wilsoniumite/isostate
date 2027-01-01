@@ -67,7 +67,7 @@ pub(crate) struct Laid {
     pub pieces: Vec<Costume>,
     piece_of: BTreeMap<Costume, u32>,
     pub seasonal: Vec<Seasonal>,
-    /// Beasts that walk about, while they are out.
+    /// Beasts that walk about, while they are out, and boats while there is no ice.
     pub roaming: Vec<(Mover, On)>,
     /// Whose snow and drought lie on it.
     pub tracts: Vec<TractId>,

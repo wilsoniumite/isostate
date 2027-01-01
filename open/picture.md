@@ -4,7 +4,6 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 
 * **A built quay is drawn as a paved yard behind the beach: no wall in the water, no crane, no ship** | `scene/things/stations.rs`, `harbour`, `water_side` | broken | pictures of Dunerwood and Eelbridge, 25 December | great_works
 * **A straight line runs through a large city where one size of patch meets the next** | `scene/things/afar.rs`, the roofs | broken | 300,000 people in 2040, from 8 and 15 km, without leaves | town_look
-* **Carts drive over the water beside the ferry where a road crosses a bay** | `scene/things/traffic.rs`, `without_ferries` | broken | Cypresshaven, planet 7; not looked at since 24 December | town_look
 * **A picture costs some two fifths more while the eye moves, and one in twenty takes 25 ms** | `draw/patches.rs`; `draw/lists.rs` | hard ground | `iso-run view --flight`, the largest town | drawn_rest
 * **A great turn of the wheel in 1950 shows large coarse houses for up to a second** | `scene/stage/tree.rs` | hard ground | `iso-run view --script`, `looks/the_eye_moves.txt`; a patch is 4 MB | pop_in
 * **A patch of 8 km takes 130 ms to be made in 1750 and 330 in 1950, five times one of 16 km** | `scene/stage.rs` | hard ground | `iso-run view --flight` | pop_in
@@ -49,3 +48,4 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 * **Nobody is seen building a cabin: it stands there on one evening** | `towns/farmsteads.rs`; `scene/things/farms.rs` | wish | read in the code | own_roof
 * **The relief of a planet hardly shows on the globe, and trees hide tablelands from afar** | `scene/ball/layers.rs`; `draw/shaders/ball.wgsl` | wish | a stronger shade of the hills would show it | none
 * **Where a house stands along its street is written nowhere: the picture works it out from the older ones, so when an old house is pulled down or a road beside it is widened a few younger ones in that street still move** | `scene/things/places.rs` | small | the plots of Averil's largest town month by month, 1 Jan 2027: mostly none of 2,500, at the most some thirty | none
+* **Where a road comes to a bridge through a cutting, the meadow lies over the end of the bridge, for nobody takes the ground away above it** | `scene/things/ways.rs`, `lay`, `decked` | small | kept country of 1910, near -42.755,19.888 of the one cut 160,200 | look-crossings

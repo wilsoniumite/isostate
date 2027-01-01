@@ -64,6 +64,10 @@ use std::sync::{Arc, OnceLock};
 /// stands for.
 pub const LARGER: f32 = 2.5;
 
+/// How many times too tall the land is drawn as long as nobody asked for anything else. What stands on it is not, and has to reckon with that
+/// where it reaches from one height of the land to another.
+pub const HILLS: f32 = 1.6;
+
 /// How many times as wide as life roads and rivers are drawn. A bridge spans the river as
 /// it is drawn.
 pub const WIDER: f32 = 2.0;
@@ -249,9 +253,9 @@ pub struct Placed {
     pub risen: f32,
     /// What its rooms are lit with after dark, if it has any.
     pub lit: Lit,
-    /// How many metres it goes up in one toward its front, as tall as life: wires that follow a line up a
-    /// valley. Of a fence, toward its right-hand end, and its posts stay upright. Nought for nearly
-    /// everything, which stands upright on any slope.
+    /// How many metres it goes up in one, as tall as life: wires toward their front, which follow a line up a
+    /// valley, a bridge along itself and a fence toward its right-hand end. Masts, piers and posts stand upright for all that.
+    /// Nought for nearly everything, which stands upright on any slope.
     pub climbs: f32,
 }
 

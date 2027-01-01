@@ -495,6 +495,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         pieces: PieceBook::default(),
         placed: Vec::new(),
         movers: Vec::new(),
+        boats: Vec::new(),
         smoke: Vec::new(),
         taken: Vec::new(),
         shaped: GroundMesh::default(),
@@ -517,6 +518,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     for p in std::mem::take(&mut bench.pieces.rows) { out.numbered(Costume::Same(p)); }
     out.patch.placed.append(&mut bench.placed);
     out.patch.movers.append(&mut bench.movers);
+    out.roaming.append(&mut bench.boats);
     out.patch.smoke.append(&mut bench.smoke);
     let runs = lay(&scope, &bench, &mut out);
     fields::fences(&scope, kit, &runs, &mut out);

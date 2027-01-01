@@ -2,6 +2,7 @@
 //! `woods`, `wild` and `slice` hold the patches, the land and what grows on it, and the cut;
 //! `things` puts up whatever people have built and whatever moves.
 
+use crate::fields::On;
 use crate::fields::work::Stead;
 use crate::water::Courses;
 use crate::{GroundInk, GroundMesh, Mover, Patch, Placed, Smoke, When};
@@ -28,6 +29,8 @@ pub(crate) struct Bench<'a> {
     pub pieces: PieceBook,
     pub placed: Vec<Placed>,
     pub movers: Vec<Mover>,
+    /// Boats, as long as the water on which they go is open.
+    pub boats: Vec<(Mover, On)>,
     pub smoke: Vec<Smoke>,
     /// Outlines nothing else may stand in, with the ink their ground has: yards, streets,
     /// beds of rails, roads. `things` fills it first; the country keeps fields, trees and

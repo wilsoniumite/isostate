@@ -68,7 +68,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
 /// The street or the road by which people come to a gate: how near it is, where it is nearest and how far
 /// along that is, how long all of it is, and how far from its middle one walks.
 struct Comes { far: f64, at: Spot, along: f64, long: f64, side: f64, by: By }
-enum By { Street(StreetId), Road(Course) }
+enum By { Street(StreetId), Road(Arc<Course>) }
 
 impl Comes {
     /// A pit lies out on the land, where there is a road and no street.

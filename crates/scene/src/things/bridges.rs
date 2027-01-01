@@ -24,6 +24,8 @@ use ::ways::{Link, NodeWhat, PieceWhat as Holds};
 /// The deck of the kit's bridges, and the size of its lock, in metres.
 const DECK_M: f64 = 6.0;
 const LOCK_M: [f64; 2] = [30.0, 9.0];
+/// So far up the bank a landing stage begins.
+const ASHORE_M: f64 = 2.5;
 /// The dark arch of its tunnel mouth, and how high the wall round it stands: for a railway, and for the lower one of whatever else.
 const ARCH_M: f64 = 7.0;
 const FACE_M: [f64; 2] = [7.4, 3.8];
@@ -33,7 +35,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
     let link = &here.sight.ways.links[id];
     for s in &course.spans {
         match s.what {
-            Holds::Bridge | Holds::Viaduct => over(b, here, link, course, s, half, of),
+            Holds::Bridge | Holds::Viaduct => if !s.on_another { over(b, here, link, course, s, half, of) },
             Holds::Tunnel => {
                 mouth(b, here, Some(link), course, s.from, half, of);
                 mouth(b, here, Some(link), course, s.to, half, of);
@@ -55,11 +57,13 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
 }
 
 /// A piece with a height of the land in it: sizes in true metres, not larger than life.
-fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, size: [f32; 3], of: Thing) {
+/// `climbs`: how many metres it goes up in one along itself.
+#[allow(clippy::too_many_arguments)]
+fn stand_true(b: &mut Bench, what: WayPart, at: Spot, base: f32, along: f64, size: [f32; 3], climbs: f32, of: Thing) {
     if !b.mine(at) { return; }
     let place = at_level(b, at, base);
     let piece = b.pieces.row(Piece { what: PieceWhat::Way(what), turn: 0 });
-    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default(), climbs: 0.0 });
+    b.placed.push(Placed { piece, at: place, turn: along as f32, size, of, risen: 1.0, lit: Lit::default(), climbs });
 }
 
 // ---------------------------------------------------------------- over
@@ -95,25 +99,29 @@ pub(super) fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: 
     // Over wide water, where no pier can stand, a road hangs on cables.
     let deep = |m: f64| land.under(course.at(m).0).is_some_and(|u| u.wet != land::Wet::Dry);
     let wet = (0..12).filter(|k| deep(s.from + long * (*k as f64 + 0.5) / 12.0)).count() as f64 / 12.0 * long;
-    let how = if matches!(how, Built::Truss | Built::Concrete) && course.medium == Medium::Road && wet > 190.0 && link.opened.year() >= 1880 { Built::Hung } else { how };
-    // One piece reaches about so far; a line that bends takes shorter ones.
+    let how = if matches!(how, Built::Truss | Built::Concrete) && course.medium == Medium::Road && wet > 190.0 && s.bays < 2 && link.opened.year() >= 1880 { Built::Hung } else { how };
+    // One piece reaches about so far. Where the bridge bends they end at its joints.
     let each: f64 = match how { Built::Timber => 24.0, Built::Stone => 48.0, Built::Iron => 32.0, Built::Truss => 44.0, Built::Concrete => 44.0, Built::Hung => long.min(420.0) };
-    let n = (long / each).ceil().max(1.0) as usize;
+    let bays = s.bays.max(1);
+    let n = bays * (long / bays as f64 / each).ceil().max(1.0) as usize;
     let step = long / n as f64;
     let wide = (half * 2.0 / DECK_M) as f32;
+    // All of it is built of one stone, whatever lies under its far end.
+    let arches = inks::arches(here, course.at(middle as f64).0, link.opened.year().min(1929));
     for i in 0..n {
         let (m0, m1) = (s.from + step * i as f64, s.from + step * (i + 1) as f64);
         let (p, q) = (course.at(m0).0, course.at(m1).0);
         let middle = p.toward(q, 0.5);
         if !b.mine(middle) { continue; }
-        let level = (course.level(m0) + course.level(m1)) / 2.0;
-        // Down to the lowest ground under it, and a little way into that.
-        let foot = (0..=6).map(|k| land.height(p.toward(q, k as f64 / 6.0))).fold(f32::MAX, f32::min) - 1.0;
-        let high = ((level - foot).max(2.0) * 2.0).ceil() / 2.0;
+        let (a, z) = (course.level(m0), course.level(m1));
+        let (level, climbs) = ((a + z) / 2.0, (z - a) / p.far(q).max(1.0) as f32);
+        // Down to the ground where that is deepest under it, and a little way into it.
+        let deepest = (0..=6).map(|k| { let t = k as f64 / 6.0; a + (z - a) * t as f32 - land.height(p.toward(q, t)) }).fold(f32::MIN, f32::max) + 1.0;
+        let high = (deepest.max(2.0) * 2.0).ceil() / 2.0;
         let (l, h) = (dm(p.far(q) + 0.4, 0.1), dm(high as f64, 0.5));
         let what = match how {
             Built::Timber => WayPart::TimberBridge { long: l, high: h },
-            Built::Stone => WayPart::StoneArch { long: l, high: h, ink: inks::arches(here, middle, link.opened.year().min(1929)) },
+            Built::Stone => WayPart::StoneArch { long: l, high: h, ink: arches },
             Built::Iron => WayPart::IronBridge { long: l, high: h },
             Built::Truss => WayPart::Truss { long: l, high: h },
             Built::Concrete => WayPart::ConcreteBridge { long: l, high: h },
@@ -121,7 +129,7 @@ pub(super) fn over(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: 
         };
         // Its deck lies just where the way does.
         let along = toward(p, q);
-        stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], of);
+        stand_true(b, what, middle, level + 0.05 - high, along, [1.0, 1.0, wide], climbs, of);
         if course.medium == Medium::Canal && link.closed.is_none_or(|c| c > here.sight.day) {
             // An aqueduct: the water goes over in a trough.
             let trough = PlantPart { what: PlantWhat::Pond, decade: 180, wide: l, deep: dm(half * 1.4, 0.1), tall: 6, wall: Ink::GreyStone, state: State::InUse };
@@ -142,7 +150,7 @@ pub(super) fn piers(b: &mut Bench, here: &Here, course: &Course, s: &Span, half:
         let (at, angle) = course.at(m);
         let foot = land.height(at) - 1.0;
         let high = ((course.level(m) - foot).max(2.0) * 2.0).floor() / 2.0;
-        stand_true(b, WayPart::Pier { high: dm(high as f64, 0.5), ink: inks::arches(here, at, here.year) }, at, foot, angle, [1.0, 1.0, (half * 2.0 / DECK_M) as f32], of);
+        stand_true(b, WayPart::Pier { high: dm(high as f64, 0.5), ink: inks::arches(here, at, here.year) }, at, foot, angle, [1.0, 1.0, (half * 2.0 / DECK_M) as f32], 0.0, of);
     }
 }
 
@@ -198,7 +206,7 @@ fn lock(b: &mut Bench, here: &Here, link: &Link, course: &Course, l: &Lock, n: u
             face(&mut b.shaped, &quad, crate::GroundInk::Grass, tract, glam::Vec3::Y);
         }
     }
-    stand_true(b, WayPart::Lock { high: dm(rise as f64, 0.1) }, at, low - 0.25, uphill, size, of);
+    stand_true(b, WayPart::Lock { high: dm(rise as f64, 0.1) }, at, low - 0.25, uphill, size, 0.0, of);
     if n % 3 != 0 { return; }
     let side = if luck(link.key, "the keeper's side").happens(0.5) { 1.0 } else { -1.0 };
     let door = f.spot(l.half * 0.5, side * (half + 14.0));
@@ -215,7 +223,8 @@ fn link_of(of: Thing) -> LinkId { if let Thing::Link(l) = of { l } else { LinkId
 fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of: Thing) {
     let long = s.to - s.from;
     let middle = course.at((s.from + s.to) / 2.0).0;
-    if !b.mine(middle) || long < 12.0 { return; }
+    // Each landing stage belongs to the patch in which it lies, and the boat to that of the middle of the water.
+    if long < 12.0 || !(b.mine(middle) || touches(b, &[course.at(s.from).0]) || touches(b, &[course.at(s.to).0])) { return; }
     let year = here.year;
     let what = if long < 400.0 || year < 1830 { VehicleWhat::Rowboat } else { VehicleWhat::Ferry };
     let boat = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty });
@@ -231,25 +240,32 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
         (at.step(angle, m - m.clamp(0.0, course.long)), angle)
     };
     let wet = |m: f64| { let (x, y) = place(m).0.m(); b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) };
-    let ashore = |mut m: f64, by: f64| { for _ in 0..60 { if !wet(m + by) { break; } m += by; } m };
-    let (from, to) = (ashore(s.from, -1.5), ashore(s.to, 1.5));
+    // Where she only meets another way out on the water there is no shore, and she goes as far as they do.
+    let ashore = |end: f64, by: f64| (0..60).map(|k| end + by * k as f64).find(|m| !wet(m + by));
+    let shores = [ashore(s.from, -1.5), ashore(s.to, 1.5)];
+    let (from, to) = (shores[0].unwrap_or(s.from), shores[1].unwrap_or(s.to));
     let over = to - from;
-    // She turns round before the stage and not on it.
-    let keeps = (whole * larger * 0.55).max((over * 0.3).min(16.0)).min(over * 0.3);
+    // A landing stage on either bank, smaller by a narrow water, with its top a step over that. She turns round before it and not on it.
+    let stage = (over / 60.0).clamp(0.35, 1.0);
+    let reach = takes(b, &PieceWhat::Way(WayPart::Quay { long: 40 }))[1] * stage - ASHORE_M;
+    let keeps = (whole * larger * 0.55 + reach).min(over * 0.42);
     let steps = (over / 25.0).ceil().max(2.0) as usize;
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + keeps + (over - 2.0 * keeps) * k as f64 / steps as f64).0, level)).collect();
-    // A landing stage on either bank.
     if b.detail != Detail::Far {
-        for (m, back) in [(from + 3.0, maths::PI), (to - 3.0, 0.0)] {
+        let middle = (reach - ASHORE_M) / 2.0;
+        for (m, back, shore) in [(from + middle, maths::PI, shores[0]), (to - middle, 0.0, shores[1])] {
+            if shore.is_none() { continue; }
             let (at, angle) = place(m);
             let long = if what == VehicleWhat::Ferry { 90 } else { 40 };
-            Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).level(level - 1.4 * LARGE as f32).put(b);
+            // The water is as high as the hills are drawn, and the stage itself is not.
+            Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).scaled(stage).level(level - 1.4 * (LARGE * stage) as f32 / crate::HILLS).put(b);
         }
     }
-    let piece = b.pieces.row(Piece { what: boat, turn: 0 });
-    let mut pieces = vec![piece];
-    super::traffic::white_water(b, Medium::River, over / 2.0, &mut pieces);
-    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, fades: [false; 2], larger: larger as f32, home: Vec::new(), dust: 0.0, of });
+    if !b.mine(middle) { return; }
+    // She draws no wake: it would lie on the quay behind her whenever she sets out.
+    let pieces = vec![b.pieces.row(Piece { what: boat, turn: 0 })];
+    let boat = Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, fades: [false; 2], larger: larger as f32, home: Vec::new(), dust: 0.0, of };
+    sails(b, boat, middle);
 }
 
 // ---------------------------------------------------------------- beside

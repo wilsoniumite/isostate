@@ -58,7 +58,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     found.sort_unstable();
     for (_, id) in &here.ix.closed { old_line(b, here, *id, &reach); }
     for (_, id) in found {
-        let Some(course) = Course::of(here, id) else { continue };
+        let Some(course) = (if b.detail == Detail::Far { Course::from_afar(here, id) } else { Course::of(here, id) }) else { continue };
         let laid = how(b, here, id);
         let [own, rest] = here.ix.junctions(here).parts(id, course.long);
         // A canal ends in the basin before its wharf.
@@ -67,11 +67,26 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         // Between the last roundabout and the town a motorway is a road like any other.
         for part in rest { lay(b, here, &course, &Laid { half: laid.half.min(junctions::GOES_ON_M), parted: false, paved: laid.paved.clone(), ..laid }, &reach, part); }
         // Not as wide as the line is drawn from very far, or a brook would lie under a roof.
+        opens_the_wall(b, &course, laid.half);
         bridges::put(b, here, id, &course, laid.half.min(25.0));
     }
     let line = b.detail == Detail::Near;
     let slip = Laid { ink: GroundInk::Tar, half: junctions::SLIP_M, medium: Medium::Road, rails: 0, line, parted: false, paved: Vec::new() };
     here.ix.junctions(here).put(b, here, &mut |b, course| lay(b, here, course, &slip, &reach, [0.0, course.long]));
+}
+
+/// Where a way comes to the water in a town nobody has put the town's wall across it.
+fn opens_the_wall(b: &mut Bench, course: &Course, half: f64) {
+    /// The wall is as straight between two spots as the net of the ground is fine.
+    const BESIDE_M: f64 = 2.0;
+    const ALONG_M: f64 = 12.0;
+    if b.size > 3 { return; }
+    for m in course.spans.iter().filter(|s| !s.by_a_way && s.what != PieceWhat::Tunnel).flat_map(|s| [s.from, s.to]) {
+        let (at, along) = course.at(m);
+        let f = Frame::new(at, along);
+        let ring = f.ring(Oblong { u0: -ALONG_M, u1: ALONG_M, v0: -half - BESIDE_M, v1: half + BESIDE_M });
+        if touches(b, &ring.0) { b.quays.push(ring); }
+    }
 }
 
 /// Half the width that a railway has at least in a patch of a size.
@@ -108,7 +123,7 @@ fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
 #[derive(Clone, Copy)]
 struct Section { m: f64, at: Spot, angle: f64, level: f32, half: f64, feet: [(Spot, f32); 2], off: f32, paving: Option<GroundInk> }
 
-fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
+fn section(b: &Bench, here: &Here, course: &Course, m: f64, half: f64) -> Section {
     let land = &here.sight.land;
     let (at, angle) = course.at(m);
     // Between the houses of a street a road is no wider than the street, and nobody has left it as mud there
@@ -116,7 +131,7 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
     let street = in_a_street(here, at);
     let half = half.min(street.map_or(f64::INFINITY, |s| s.0));
     let paving = street.and_then(|s| here.face(s.1)).map(|f| f.paving);
-    let level = course.level(m);
+    let level = level_at(b, course, m);
     let ground = land.height(at);
     // Within a metre of the land a canal is said to lie on it, and the land is as it was before anybody dug. It would lie over the water, so that stands a hand higher.
     let level = if course.medium == Medium::Canal {
@@ -127,14 +142,36 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
     };
     let feet = [1.0, -1.0].map(|side| {
         let out = angle + side * QUARTER;
+        // On the ground as it is drawn: beside a river that is its bank.
         let mut far = half + 0.5;
-        for _ in 0..3 { far = half + 0.5 + ((level - land.height(at.step(out, far))).abs() as f64 * given::LEANS.value).min(70.0); }
+        for _ in 0..3 { far = half + 0.5 + ((level - b.ground(at.step(out, far))).abs() as f64 * given::LEANS.value).min(70.0); }
         let foot = at.step(out, far);
-        (foot, land.height(foot))
+        (foot, b.ground(foot))
     });
     let edges = [1.0, -1.0].map(|side| level - land.height(at.step(angle + side * QUARTER, half)));
     let off = [level - ground, edges[0], edges[1]].into_iter().fold(0.0f32, |a, b| if b.abs() > a.abs() { b } else { a });
     Section { m, at, angle, level, half, feet, off, paving }
+}
+
+/// How high a way is at a place. To a boat and into a ford a road comes down the bank, which is lower as it is drawn than the land
+/// knows, and it begins with that early enough that a cart can do it.
+pub(super) fn level_at(b: &Bench, course: &Course, m: f64) -> f32 {
+    const GENTLE: f64 = 1.0 / 8.0;
+    const STEEP: f64 = 0.4;
+    const FAR_M: f64 = 90.0;
+    let mut level = course.level(m);
+    if course.medium != Medium::Road { return level; }
+    for (i, s) in course.spans.iter().enumerate().filter(|s| matches!(s.1.what, PieceWhat::Ferry | PieceWhat::Ford)) {
+        for (shore, out) in [(s.from, -1.0), (s.to, 1.0)] {
+            let (far, end) = ((m - shore) * out, if out < 0.0 { i.checked_sub(1).map_or(0.0, |k| course.spans[k].to) } else { course.spans.get(i + 1).map_or(course.long, |n| n.from) });
+            let room = (end - shore).abs();
+            if !(0.0..=FAR_M.min(room)).contains(&far) || room < 1.0 { continue; }
+            let foot = b.ground(course.at(shore).0);
+            let slope = GENTLE.max((course.level(end) - foot) as f64 / room);
+            if slope < STEEP { level = level.min(foot + (far * slope) as f32); }
+        }
+    }
+    level
 }
 
 /// Half of the street that runs here, if one does, and whose street it is.
@@ -159,9 +196,10 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
     let count = (course.long / step).ceil().max(1.0) as usize;
     let step = course.long / count as f64;
     // It is looked at every so many metres, and just where a bridge or a tunnel begins and ends, and the walls before that: from the
-    // last step before a tunnel to its mouth there would be a hole.
+    // last step before a tunnel to its mouth there would be a hole. And it is cut at each joint of a bridge, for what lies on that runs
+    // just as it does.
     let ends = |s: &Span| [Some(s.from), Some(s.to), (s.what == PieceWhat::Tunnel).then_some(s.from - WALLED_M), (s.what == PieceWhat::Tunnel).then_some(s.to + WALLED_M)];
-    let ends: Vec<f64> = if b.detail == Detail::Far { Vec::new() } else { course.spans.iter().flat_map(ends).flatten().collect() };
+    let ends: Vec<f64> = if b.detail == Detail::Far { Vec::new() } else { course.spans.iter().flat_map(|s| ends(s).into_iter().flatten().chain((1..s.bays).map(|k| maths::lerp(s.from, s.to, k as f64 / s.bays as f64)))).collect() };
     let steps = (0..=count).map(|k| step * k as f64).filter(|m| ends.iter().all(|e| (e - m).abs() > 1.0));
     let mut at: Vec<f64> = steps.chain(ends.iter().copied()).filter(|m| begins < *m && *m < upto).chain([begins, upto.max(begins)]).collect();
     at.sort_by(f64::total_cmp);
@@ -170,7 +208,7 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
     let mut sections: Vec<(usize, Section)> = Vec::new();
     for (k, m) in at.into_iter().enumerate() {
         if !reach.holds(course.at(m).0) { continue; }
-        let mut now = section(here, course, m, laid.half);
+        let mut now = section(b, here, course, m, laid.half);
         now.paving = now.paving.or(laid.paved.iter().find(|p| p.0[0] as f64 <= m && m <= p.0[1] as f64).map(|p| p.1));
         sections.push((k, now));
     }
@@ -179,7 +217,7 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
         if w[1].0 != w[0].0 + 1 { return None; }
         let (before, now) = (&w[0].1, &w[1].1);
         let middle = (before.m + now.m) / 2.0;
-        if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ferry)) || course.locks.iter().any(|l| (l.at - middle).abs() < l.half) { return Some(Does::Held); }
+        if matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ferry | PieceWhat::Ford)) || course.locks.iter().any(|l| (l.at - middle).abs() < l.half) { return Some(Does::Held); }
         // Before a roundabout it leaves the land by so little at first that nobody sees a step there.
         const NO_STEP_M: f32 = 0.15;
         let formed = course.formed.iter().any(|f| f[0] < middle && middle < f[1]);
@@ -218,19 +256,23 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
                 flat(b, laid, &mut run);
                 let middle = (before.m + now.m) / 2.0;
                 // What is laid on the land goes on over a bridge, as wide and in the same bend.
-                if held.is_some() && matches!(course.span(middle), Some(PieceWhat::Bridge | PieceWhat::Viaduct)) && laid.medium != Medium::Canal && b.detail != Detail::Far { decked(b, laid, before, now, course.steps_up(middle)); }
+                let on_a_deck = course.spans.iter().any(|s| s.from < middle && middle < s.to && matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && !s.on_another);
+                if held.is_some() && on_a_deck && laid.medium != Medium::Canal && b.detail != Detail::Far { decked(b, laid, before, now); }
             }
         }
     }
     flat(b, laid, &mut run);
 }
 
-/// The bed of a way on its bridge, `over` the line of the way by as much as the bays stand out of it.
-fn decked(b: &mut Bench, laid: &Laid, from: &Section, to: &Section, over: f32) {
+/// The bed of a way on its bridge.
+fn decked(b: &mut Bench, laid: &Laid, from: &Section, to: &Section) {
     if !touches(b, &[from.at, to.at]) { return; }
-    let edge = |s: &Section, side: f64| s.at.step(s.angle + QUARTER, side * s.half * 0.93);
-    let (la, lb) = (from.level + 0.12 + over, to.level + 0.12 + over);
-    let quad = [at_level(b, edge(from, 1.0), la), at_level(b, edge(to, 1.0), lb), at_level(b, edge(to, -1.0), lb), at_level(b, edge(from, -1.0), la)];
+    // A bay is straight, and turns only where the next begins.
+    let along = toward(from.at, to.at);
+    let edge = |s: &Section, by: f64| s.at.step(along + QUARTER, by);
+    let half = from.half.min(to.half) * 0.93;
+    let (la, lb) = (from.level + 0.12, to.level + 0.12);
+    let quad = [at_level(b, edge(from, half), la), at_level(b, edge(to, half), lb), at_level(b, edge(to, -half), lb), at_level(b, edge(from, -half), la)];
     face(&mut b.shaped, &quad, laid.ink, u32::MAX, Vec3::Y);
     on_top(b, laid, from, to, |_, _, t, _| la + (lb - la) * t as f32 + 0.08);
 }
@@ -402,7 +444,8 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
     // One that is bettered where it lies goes on being used, and nothing new is dug.
     for (pid, kind, plan, half) in rising(here, &reach) {
         let p = &sight.board.projects[pid];
-        let Some(course) = Course::planned(sight, plan) else { continue };
+        let Some(mut course) = Course::planned(sight, plan) else { continue };
+        if kind.worn { course.wades(here); }
         let of = Thing::Project(pid);
         let come = course.long * seen::done(p.share_done) as f64;
         // Wires and what goes through the air have no bed.

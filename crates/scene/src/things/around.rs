@@ -205,7 +205,7 @@ pub(super) fn off_stretch(a: Spot, b: Spot, s: Spot) -> f64 {
 }
 
 /// Metres between two stretches where they come nearest; nought where they cross.
-fn apart(p: Spot, q: Spot, a: Spot, b: Spot) -> f64 {
+pub(super) fn apart(p: Spot, q: Spot, a: Spot, b: Spot) -> f64 {
     if cross(p, q, a, b) { return 0.0; }
     off_stretch(a, b, p).min(off_stretch(a, b, q)).min(off_stretch(p, q, a)).min(off_stretch(p, q, b))
 }

@@ -42,6 +42,8 @@ pub(crate) struct Track {
     /// The rivers that its own carts wade or cross on a boat. Whoever makes something better of it has to come over them as anywhere; over all others it has a bridge, which
     /// the new way takes over (`act.rs`, `takes_over`).
     pub rivers: Vec<River>,
+    /// From where to where it is in the water or over it. Nobody turns off there.
+    waters: Vec<[f32; 2]>,
 }
 
 /// Where a way goes through a river. A ferry over a lake or along a coast has no depth.
@@ -68,6 +70,9 @@ impl Track {
         self.rivers.iter().filter(move |r| from.min(to) <= r.along && r.along < from.max(to)).map(move |r| ((r.along - from) / (to - from), *r))
     }
 
+    /// Is it in the water there, or on a bridge? Its own ends may be: who comes to one of them is where he wanted to go.
+    pub fn in_water(&self, metres: f64) -> bool { self.waters.iter().any(|w| (w[0] as f64) < metres && metres < w[1] as f64) }
+
     /// The spots from one place on it to another, in the order one passes them.
     pub fn between(&self, from: f64, to: f64) -> Vec<Spot> {
         let strip = Strip { line: self.line.clone(), level: vec![0.0; self.line.len()], pieces: Vec::new() };
@@ -78,7 +83,7 @@ impl Track {
 
     fn of(line: Vec<Spot>, level: Vec<f32>, link: Option<LinkId>, how: How) -> Option<Track> {
         let along = alongs(&line);
-        (line.len() > 1 && along.last().is_some_and(|l| *l > 1.0)).then_some(Track { line, level, along, link, how, rivers: Vec::new() })
+        (line.len() > 1 && along.last().is_some_and(|l| *l > 1.0)).then_some(Track { line, level, along, link, how, rivers: Vec::new(), waters: Vec::new() })
     }
 }
 
@@ -107,7 +112,7 @@ pub(crate) fn near(w: &Ways, land: &Land, all: &Catalogue, ask: &LineAsk, bill: 
             };
             // On a way that serves as it is nobody has to come over anything.
             let rivers = if how == How::There { Vec::new() } else { waded(l) };
-            out.extend(Track::of(l.line.0.clone(), l.level_m.clone(), Some(id), how).map(|t| Track { rivers, ..t }));
+            out.extend(Track::of(l.line.0.clone(), l.level_m.clone(), Some(id), how).map(|t| Track { rivers, waters: l.pieces.iter().filter(|p| p.is_over_water()).map(|p| [p.from_m, p.to_m]).collect(), ..t }));
         }
     }
     // Rails and roads can lie in a street if they get round its corners.

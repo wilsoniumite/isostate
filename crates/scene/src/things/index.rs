@@ -4,6 +4,7 @@
 //! to one patch while it is being made, and remembers what was found for the streets and
 //! towns in it.
 
+use super::course::Course;
 use super::{houses, inks, places, seen};
 use crate::GroundInk;
 use crate::ground::near::{Box4, Near};
@@ -11,7 +12,7 @@ use base::geo::Bounds;
 use base::*;
 use board::{Board, ProjectLine, ProjectState, ProjectWhat, WorksState};
 use facts::{BuildKind, Medium, Travels};
-use kit::Ink;
+use kit::{Detail, Ink, Kit, Piece};
 use land::SiteUse;
 use record::Sight;
 use std::collections::{BTreeMap, BTreeSet};
@@ -55,6 +56,10 @@ pub(super) struct Index {
     carried: OnceLock<BTreeMap<LinkId, [[f32; 12]; 2]>>,
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
+    /// Ways as they are drawn ([`Course::of`]), those that somebody has asked about.
+    courses: Mutex<BTreeMap<(LinkId, bool), Option<Arc<Course>>>>,
+    /// How tall a piece is made, from its foot.
+    talls: Mutex<BTreeMap<Piece, f32>>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
     /// Boats at the wharves of works, as far as somebody has asked (`works::berthed`).
@@ -173,6 +178,21 @@ impl Index {
     /// The parts of all plants that stand on a yard.
     pub fn parts_on<'a>(&'a self, board: &'a Board, id: SiteId) -> impl Iterator<Item = &'a Part> {
         self.works_on.get(&id).into_iter().flatten().flat_map(|w| self.at_first(board, *w)).chain(self.beside.get(&id).map(|b| &b.1))
+    }
+
+    /// A way as it is drawn. It is laid out once for all patches that it runs through, and for whatever goes on it.
+    pub fn course(&self, id: LinkId, near: bool, made: impl FnOnce() -> Option<Course>) -> Option<Arc<Course>> {
+        if let Ok(all) = self.courses.lock() && let Some(c) = all.get(&(id, near)) { return c.clone(); }
+        let new = made().map(Arc::new);
+        if let Ok(mut all) = self.courses.lock() { all.insert((id, near), new.clone()); }
+        new
+    }
+
+    pub fn tall(&self, kit: &dyn Kit, piece: &Piece) -> f32 {
+        if let Ok(all) = self.talls.lock() && let Some(t) = all.get(piece) { return *t; }
+        let tall = kit.make(piece, Detail::Far).points.iter().map(|p| p[1]).fold(0.0, f32::max);
+        if let Ok(mut all) = self.talls.lock() { all.insert(piece.clone(), tall); }
+        tall
     }
 
     /// Where motorways end, meet and are crossed.

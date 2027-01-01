@@ -71,7 +71,7 @@ fn stepped(x: f32) -> f32 { (x * 24.0).round() / 24.0 }
 
 /// The land is drawn taller than life and people larger, and corn has to reach up to their chests.
 /// This is what is left to do where the hills are drawn as they usually are.
-const CORN_TALLER: f32 = crate::LARGER / 1.6;
+const CORN_TALLER: f32 = crate::LARGER / crate::HILLS;
 
 /// The fields of the tracts of a patch on a day.
 type Years<'a> = BTreeMap<TractId, Option<Year<'a>>>;
@@ -109,6 +109,7 @@ fn plain(sight: &Sight, cloth: &Cloth, when: When) -> GroundInk {
 fn is_out(sight: &Sight, on: On, when: When) -> bool {
     match on {
         On::Always => true,
+        On::Open(water) => plain(sight, &water, when) != GroundInk::Ice,
         On::Out { tract } => sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
         On::Blooms { tract, month } => {
             const HALF: f32 = 0.9;

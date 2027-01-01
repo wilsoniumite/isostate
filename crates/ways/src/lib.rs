@@ -69,7 +69,7 @@ mod trip;
 mod water;
 mod words;
 
-pub use given::{FERRY_KM, GATE_M, GIVENS};
+pub use given::{ABUT_M, FERRY_KM, GATE_M, GIVENS};
 pub use ground::wade_km;
 pub use ice::{Cold, sky_over};
 pub use reach::Sends;
@@ -233,6 +233,11 @@ pub struct Piece {
     /// What it was built as, where it is not what the kind of way usually has there: a bridge of long spans
     /// over a great river.
     pub by: Option<BuildId>,
+}
+
+impl Piece {
+    /// Is the way over water there, or in it? Nobody turns off in the middle of that.
+    pub(crate) fn is_over_water(&self) -> bool { matches!(self.what, PieceWhat::Ford | PieceWhat::Ferry | PieceWhat::Bridge) }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]

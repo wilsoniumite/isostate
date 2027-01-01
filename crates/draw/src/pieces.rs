@@ -21,8 +21,8 @@ pub(crate) struct Thing {
     pub size: [f32; 3],
     pub top: f32,
     pub slot: u32,
-    /// Of what moves, the angle by which it leans up its way as it is drawn; of what stands, how many metres its
-    /// ground climbs in one, as tall as life (`pieces.wgsl` makes an angle of it).
+    /// Of what moves, the angle by which it leans up its way as it is drawn; of what stands, how many metres it
+    /// climbs in one, as tall as life ([`CLIMBS`]).
     pub tip: f32,
     pub more: u32,
     pub spare: u32,
@@ -37,7 +37,7 @@ pub(crate) const LIT_BY: u32 = 26;
 pub(crate) const OF_A_WOOD: u32 = 1 << 28;
 /// A works whose fires may not go out: its windows are lit all night.
 pub(crate) const AT_WORK_ALL_NIGHT: u32 = 1 << 29;
-/// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle.
+/// It climbs with the ground it hangs over: what stands in `tip` is a slope and not an angle, along itself for what grows with the hills and toward its front for the rest.
 pub(crate) const CLIMBS: u32 = 1 << 30;
 /// The same of a fence: it climbs along its length, and its posts stay upright.
 pub(crate) const CLIMBS_ALONG: u32 = 1 << 31;

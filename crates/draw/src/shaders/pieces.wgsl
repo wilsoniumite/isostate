@@ -119,14 +119,19 @@ fn stand_piece(in: PieceIn) -> Stood {
     // What is higher than it has got so far lies on top as a lid, nearly flat: pressed into one plane the roof and
     // its windows fought for every dot.
     own.y = min(own.y, t.top + max(own.y - t.top, 0.0) * 0.03);
+    // What climbs is pushed up more and more along its way and not leant over: its masts, piers and posts stay upright.
+    // A fence does so toward its right, and a bridge as well; wires toward their front.
     let fence = (t.more & 0x80000000u) != 0u;
-    let along = select(0.0, t.tip * scene.bounce.w, fence);
-    let tip = select(select(t.tip, 0.0, fence), atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
+    let climbs = (t.more & 0x40000000u) != 0u;
+    let up_in_one = t.tip * scene.bounce.w;
+    let along = select(vec2<f32>(0.0, 0.0), select(vec2<f32>(0.0, -up_in_one), vec2<f32>(up_in_one, 0.0), fence || (t.more & 0x1000000u) != 0u), fence || climbs);
+    let tip = select(t.tip, 0.0, fence || climbs);
     let up = unpack4x8snorm(in.face).xyz / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0);
     var out: Stood;
     out.own = own;
-    out.up = turned(normalize(up - vec3<f32>(along * up.y, 0.0, 0.0)), t.turn, tip);
-    out.rel = turned(own + vec3<f32>(0.0, own.x * along, 0.0), t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
+    out.up = turned(normalize(up - vec3<f32>(along.x * up.y, 0.0, along.y * up.y)), t.turn, tip);
+    own.y += dot(along, own.xz);
+    out.rel = turned(own, t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
     return out;
 }
 
