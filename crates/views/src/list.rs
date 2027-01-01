@@ -22,6 +22,8 @@ pub(crate) struct Hooks {
     pub scale: Option<Scale>,
     /// The scale goes from the first to the last there is, whatever the player chose: years.
     pub whole_extent: bool,
+    /// A share of something more or less: it can be many times as much, and never less by more than all of it.
+    pub of_itself: bool,
     /// What is under the pointer, in words.
     pub says: Option<fn(&Asked, Spot) -> Option<Said>>,
     /// What the key says when there is nothing.
@@ -35,6 +37,7 @@ const NOTHING_MORE: Hooks = Hooks {
     more: None,
     scale: None,
     whole_extent: false,
+    of_itself: false,
     says: None,
     empty: "view.empty.nothing",
 };
@@ -52,6 +55,7 @@ impl View {
     const fn even(self) -> View { View { hooks: Hooks { scale: Some(Scale::Even), ..self.hooks }, ..self } }
     const fn by_ratio(self) -> View { View { hooks: Hooks { scale: Some(Scale::Ratio), ..self.hooks }, ..self } }
     const fn all_years(self) -> View { View { hooks: Hooks { scale: Some(Scale::Even), whole_extent: true, ..self.hooks }, ..self } }
+    const fn of_itself(self) -> View { View { hooks: Hooks { of_itself: true, ..self.hooks }, ..self } }
     const fn own(self, own: fn(&Asked, Day) -> Numbers) -> View { View { hooks: Hooks { own: Some(own), ..self.hooks }, ..self } }
     const fn more(self, more: fn(&Asked, Day, &mut Numbers)) -> View { View { hooks: Hooks { more: Some(more), ..self.hooks }, ..self } }
     const fn says(self, says: fn(&Asked, Spot) -> Option<Said>) -> View { View { hooks: Hooks { says: Some(says), ..self.hooks }, ..self } }
@@ -88,7 +92,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("price", F::Good, D::Ground).needs(Needs::Good).of("price").ink(0).empty("view.empty.nobody_sells"),
     view("cost", F::Good, D::Ground).needs(Needs::Good).of("cost").ink(0).empty("view.empty.nobody_can"),
     view("price_told", F::Good, D::Ground).needs(Needs::GoodAndTown).own(folk::price_told).ink(0).by_ratio().empty("view.empty.nobody_told"),
-    view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().empty("view.empty.no_gap"),
+    view("price_over_cost", F::Good, D::Ground).needs(Needs::Good).of("price_over_cost").sides().of_itself().empty("view.empty.no_gap"),
     view("use", F::Good, D::Ground).needs(Needs::Good).of("use_a_head").ink(1).empty("view.empty.nobody_uses"),
     view("surplus", F::Good, D::Discs).needs(Needs::Good).of("surplus").sides().empty("view.empty.nobody_uses"),
     view("want", F::Good, D::Ground).needs(Needs::Good).of("want").ink(2).even().empty("view.empty.no_want"),

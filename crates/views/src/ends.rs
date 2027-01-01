@@ -41,19 +41,24 @@ pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f
     let found = settle(found?, scale, middle(now), ratio);
     let found = match scale {
         _ if ratio => found,
-        Scale::Sides => { let far = found.1.max(told_apart(now.unit).unwrap_or(0.0)); (-far, far) }
+        Scale::Sides => sides(found.1, now.unit, view.hooks.of_itself),
         _ => no_narrower(found, now.unit),
     };
     Some((found, ratio))
 }
 
-/// The ends for change: as far to the one side as to the other, from today alone.
-pub(crate) fn of_change(change: &Numbers) -> (f32, f32) {
+/// The ends for change, from today alone. `of_itself`: each place by a share of what it was.
+pub(crate) fn of_change(change: &Numbers, of_itself: bool) -> (f32, f32) {
     let sizes = change.at.iter().map(|a| a.1.abs()).filter(|v| v.is_finite());
-    let most = of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1);
-    // A change too small to be told from none is not blown up into red and blue.
-    let most = most.max(told_apart(change.unit).unwrap_or(1e-6));
-    (-most, most)
+    sides(of_values(sizes, false, LEFT_OUT).map_or(0.0, |e| e.1), change.unit, of_itself)
+}
+
+/// Two ends as far to the one side as to the other. But a thing that grows eight times over can never lose more than all of itself: there the one
+/// side ends, and its colours are spread over what there can be ([`crate::colour`]).
+fn sides(far: f32, unit: Unit, of_itself: bool) -> (f32, f32) {
+    // What is too small to be told from none is not blown up into red and blue.
+    let far = far.max(told_apart(unit).unwrap_or(1e-6));
+    (if of_itself { -far.min(1.0) } else { -far }, far)
 }
 
 /// The least by which two figures of a unit have to differ for a map to paint the one pale and the other dark: of shares one in a hundred, since

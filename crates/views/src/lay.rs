@@ -11,7 +11,7 @@ use crate::numbers::{Numbers, can_change, shown};
 use crate::{Asked, Chosen, Drawn, KeyCard, ViewId, ends, ground, key};
 use base::*;
 use board::Thing;
-use record::{At, Over};
+use record::{At, Over, Scale};
 use scene::{Colour, Disc, FlowLine, Layer};
 
 /// One view laid out: what is drawn, its key, and the number each town has in it.
@@ -67,7 +67,7 @@ pub(crate) fn plain(asked: &Asked, drawn: Drawn) -> Laid {
     if colours.at.is_empty() { return Laid::nothing(asked); }
 
     let (ends, ratio, inks) = if changed {
-        (ends::of_change(colours), false, Inks::Trend)
+        (ends::of_change(colours, level.scale == Scale::Ratio), false, Inks::Trend)
     } else {
         let Some((e, ratio)) = ends::ends(asked, view, level) else { return Laid::nothing(asked) };
         (e, ratio, view.hooks.inks)
