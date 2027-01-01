@@ -191,4 +191,7 @@ fn bread_that_a_family_owes_is_no_firms_debt() {
     assert_eq!(passed.lost.iter().sum::<f64>(), 0.0);
     passed.hear(&small.look(), &Done { calls: vec![call(Party::Firm(FirmId(0)))], ..Done::default() });
     assert_eq!(passed.lost.iter().sum::<f64>(), 5.0);
+    // The great farm is held in parts as a firm is.
+    passed.hear(&small.look(), &Done { calls: vec![call(Party::Farms(TOWN))], ..Done::default() });
+    assert!(passed.lost.iter().sum::<f64>() > 9.9);
 }
