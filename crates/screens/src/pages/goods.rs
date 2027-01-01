@@ -243,9 +243,14 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         if c.st.is_low(c.run.graph_out) { El::Nothing } else { largest(c, &rows, town) },
         // Both hang in lists: side by side they would take the room of six rows.
         row(6.0, {
-            // Large letters leave room for the lists alone.
-            let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
-            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.count"), hanging("goods.count", count_by(c)), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+            // Large letters leave room for the lists alone. In a narrow panel each name stands over its list.
+            let narrow = c.st.panel_inside(c.run.graph_out) < 480.0;
+            let named = |word: &'static str, list: El<Act>| {
+                if c.st.settings.text > 1.3 { return list; }
+                let name = term(c.w(word), TextLook::Faint, tip(word));
+                if narrow { column(0.0, vec![name, list]) } else { row(6.0, vec![name, list]) }
+            };
+            vec![named("goods.family", hanging("goods.families", families)), spring(), named("goods.count", hanging("goods.count", count_by(c))), spring(), named("goods.sort", hanging("goods.sort", sorts))]
         }),
         fill(list(c, shown, town, table, by, family)),
     ])
