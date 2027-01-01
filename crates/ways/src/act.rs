@@ -34,12 +34,11 @@ pub(crate) fn act(w: &mut Ways, act: WayAct, day: Day) -> Answer {
         WayAct::Open { plan, ends, owner, lanes } => open(w, *plan, ends, owner, lanes, day),
         WayAct::Branch { link, at } => {
             let id = standing(w, link)?;
-            let l = &w.links[id];
-            let (_, along, _) = l.line.nearest(at).ok_or(WayRefused::NoSuch)?;
-            if along <= END_M.min(l.length_m / 2.0) { return Ok(WayDone::Node(l.ends[0])); }
-            if along >= l.length_m - END_M { return Ok(WayDone::Node(l.ends[1])); }
-            let (second, _) = w.cut(id, along, None, day);
-            Ok(WayDone::Two(id, second))
+            let (_, along, _) = w.links[id].line.nearest(at).ok_or(WayRefused::NoSuch)?;
+            Ok(match forks(w, id, along, day) {
+                (node, None) => WayDone::Node(node),
+                (_, Some(second)) => WayDone::Two(id, second),
+            })
         }
         WayAct::Better { link, kind } => {
             let id = standing(w, link)?;
@@ -566,12 +565,20 @@ fn off_the_line(w: &mut Ways, strip: &Strip, day: Day) {
 /// A node at a spot where a way of the same sort runs or ends.
 fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> {
     let (link, along) = way_at(w, spot, FOLLOWS_M * 2.0, |k| w.joins(k, kind) || k == kind)?;
-    let l = &w.links[link];
-    // On its bank where it is in the water, if that is not too far to go.
-    let along = water_at(&l.pieces, along).map(|[a, b]| if along - a < b - along { a } else { b }).filter(|m| (m - along).abs() <= LED_M).unwrap_or(along);
-    if along <= END_M.min(l.length_m / 2.0) { return Some(l.ends[0]); }
-    if along >= l.length_m - END_M { return Some(l.ends[1]); }
-    Some(w.cut(link, along, None, day).1)
+    Some(forks(w, link, along, day).0)
+}
+
+/// The node at which one turns off a link so far along, and what was cut off behind it if it is new: at the end of the link if that is near, and on its bank where the
+/// place lies in the water, if that is not too far to go.
+fn forks(w: &mut Ways, id: LinkId, along: f64, day: Day) -> (NodeId, Option<LinkId>) {
+    let l = &w.links[id];
+    let far = |m: &f64| (m - along).abs();
+    let bank = water_at(&l.pieces, l.length_m, along, true).and_then(|w| w.into_iter().flatten().min_by(|a, b| far(a).total_cmp(&far(b))));
+    let along = bank.filter(|m| far(m) <= LED_M).unwrap_or(along);
+    if along <= END_M.min(l.length_m / 2.0) { return (l.ends[0], None); }
+    if along >= l.length_m - END_M { return (l.ends[1], None); }
+    let (second, node) = w.cut(id, along, None, day);
+    (node, Some(second))
 }
 
 /// Spots along a new way at which one looks whether it keeps to an old one, and how far along
@@ -637,10 +644,15 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     // In the order of the old link: where on it, and where on the new way.
     let (mut lo, mut hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
     let whole = w.links[old].length_m;
-    // Who leaves it in the water has left it on the bank before, if they have been together on land at all.
-    let bank = |m: f64, k: usize| if m > END_M && whole - m > END_M { water_at(&w.links[old].pieces, m).map_or(m, |w| w[k]) } else { m };
+    // Who leaves it in the water has left it on the bank before. If they have been together on no land two boats went side by side for a while, and neither follows the other.
+    let water = |m: f64, banks: bool| if m > END_M && whole - m > END_M { water_at(&w.links[old].pieces, whole, m, banks) } else { None };
+    let bank = |m: f64, k: usize| water(m, true).and_then(|w| w[k]).unwrap_or(m);
     let (begins, ends) = (bank(lo.1, 1), bank(hi.1, 0));
-    if ends - begins >= least_m / 2.0 { (lo.1, hi.1) = (begins, ends); }
+    if ends - begins >= least_m / 2.0 {
+        (lo.1, hi.1) = (begins, ends);
+    } else if water(lo.1, false).or(water(hi.1, false)).is_some() {
+        return rest;
+    }
     let mut covered = old;
     let mut cut_off = 0.0;
     if lo.1 > END_M && whole - lo.1 > END_M {
@@ -712,12 +724,18 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
     }
 }
 
-/// If a way is over water there, or in it: where it comes out of that on either bank.
-fn water_at(pieces: &[Piece], m: f64) -> Option<[f64; 2]> {
-    /// The river stands over the foot of its banks in winter.
-    const BANK_M: f64 = 8.0;
-    let p = pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry | PieceWhat::Bridge) && p.from_m as f64 <= m && m <= p.to_m as f64)?;
-    Some([p.from_m as f64 - BANK_M, p.to_m as f64 + BANK_M])
+/// If a way is over water there, or in it, or with `banks` on the bank itself: where it comes out of that on either side. None for the one where it ends in the water. A bridge has its feet on the land,
+/// and a link that is nothing but that has its two ends there.
+fn water_at(pieces: &[Piece], long: f64, m: f64, banks: bool) -> Option<[Option<f64>; 2]> {
+    /// The books have a river as wide as it runs, and its banks stand under water in winter: on either side up to half as much again, and never more than six metres of
+    /// them (`land::bed_of`), or three times that where the road goes down them aslant. Beside that a step of dry ground.
+    const BANK_M: f64 = 18.0;
+    const STEP_M: f64 = 2.0;
+    let bank = |p: &Piece| ((p.to_m - p.from_m) as f64 / 2.0).min(BANK_M) + STEP_M;
+    let p = pieces.iter().find(|p| { let by = if banks { bank(p) } else { 0.0 }; p.is_over_water() && p.from_m as f64 - by <= m && m <= p.to_m as f64 + by })?;
+    let comes_out = |rest: f64| p.what == PieceWhat::Bridge || rest > 1.0;
+    let (from, to) = (p.from_m as f64, p.to_m as f64);
+    Some([comes_out(from).then(|| (from - bank(p)).max(0.0)), comes_out(long - to).then(|| (to + bank(p)).min(long))])
 }
 
 /// The place on either of two ways at which they join that cross at so many metres along each: there, or where both come out of the
@@ -725,8 +743,7 @@ fn water_at(pieces: &[Piece], m: f64) -> Option<[f64; 2]> {
 /// that pass each other out at sea.
 fn on_the_bank(a: (&Line, &[Piece], f64), b: (&Line, &[Piece], f64)) -> Option<(f64, f64)> {
     let over = |(line, pieces, m): (&Line, &[Piece], f64)| -> Vec<(f64, Spot)> {
-        let long = line.length_m();
-        let places = water_at(pieces, m).map_or(vec![m], |w| w.into_iter().filter(|m| (0.0..=long).contains(m)).collect());
+        let places = water_at(pieces, line.length_m(), m, false).map_or(vec![m], |w| w.into_iter().flatten().collect());
         places.into_iter().filter_map(|m| line.at(m).map(|s| (m, s.0))).collect()
     };
     let (on_a, on_b) = (over(a), over(b));
@@ -783,6 +800,15 @@ mod tests {
         assert_eq!(w.nodes[there].links.iter().filter(|l| w.links[**l].closed.is_none()).count(), 3);
     }
 
+    /// A lane that comes to a road where that is in the water forks from it on the bank.
+    #[test]
+    fn a_branch_in_a_ford_is_on_the_bank() {
+        let mut w = Ways::new();
+        let link = road(&mut w, [metres(0.0, 0.0), metres(1000.0, 0.0)], vec![piece(PieceWhat::Ford, 410.0, 430.0)]);
+        let Ok(WayDone::Two(_, second)) = act(&mut w, WayAct::Branch { link, at: metres(425.0, 3.0) }, Day(1)) else { panic!("it is cut") };
+        assert_eq!(w.nodes[w.links[second].ends[0]].at, metres(442.0, 0.0));
+    }
+
     /// A road laid over an old one has the boat of that and the ford before it, though the one begins where the other ends.
     #[test]
     fn a_new_road_keeps_the_ford_and_the_ferry_of_the_old() {
@@ -813,7 +839,10 @@ mod tests {
         let (a, b) = (Line(vec![metres(0.0, 0.0), metres(1000.0, 0.0)]), Line(vec![metres(480.0, -400.0), metres(520.0, 400.0)]));
         let (on_a, on_b) = ([piece(PieceWhat::Ford, 490.0, 510.0)], [piece(PieceWhat::Ford, 390.0, 411.0)]);
         let (here, there) = on_the_bank((&a, &on_a, 500.0), (&b, &on_b, 400.5)).expect("there are banks");
-        assert!(water_at(&on_a, here).is_none() && water_at(&on_b, there).is_none(), "{here} {there}");
+        assert!(water_at(&on_a, 1000.0, here, false).is_none() && water_at(&on_b, 801.0, there, false).is_none(), "{here} {there}");
+        // The bank is there as well where somebody has turned off on it before and the road is cut just there, and at the foot of a bridge that is a link of its own.
+        assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Ford, 500.0, 992.0)], 980.0), (&Line(vec![metres(980.0, -5.0), metres(980.0, 5.0)]), &[], 5.0)), Some((1000.0, 5.0)));
+        assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Bridge, 0.0, 1000.0)], 30.0), (&Line(vec![metres(30.0, -5.0), metres(30.0, 5.0)]), &[], 5.0)), Some((0.0, 5.0)));
         assert_eq!(on_the_bank((&a, &[], 500.0), (&b, &[], 400.5)), Some((500.0, 400.5)));
         assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Bridge, 0.0, 1000.0)], 500.0), (&b, &[], 400.0)), None);
         assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Ferry, 100.0, 900.0)], 500.0), (&b, &[piece(PieceWhat::Ferry, 50.0, 750.0)], 400.0)), None);

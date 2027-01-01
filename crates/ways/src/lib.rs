@@ -235,6 +235,11 @@ pub struct Piece {
     pub by: Option<BuildId>,
 }
 
+impl Piece {
+    /// Is the way over water there, or in it? Nobody turns off in the middle of that.
+    pub(crate) fn is_over_water(&self) -> bool { matches!(self.what, PieceWhat::Ford | PieceWhat::Ferry | PieceWhat::Bridge) }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PieceWhat {
     Level, Cutting, Bank, Bridge, Viaduct, Tunnel, Lock, Ford, Ferry,
