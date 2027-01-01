@@ -275,7 +275,14 @@ impl Works {
 
     /// Somebody has paid into a firm that has a list out.
     pub(crate) fn paid_in(&mut self, firm: FirmId, from: Party, coin: Coin, look: &Look, tray: &mut Tray) {
-        let Some(at) = self.begun.iter().position(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_))) else { return };
+        let Some(at) = self.begun.iter().position(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_))) else {
+            // It is to go on with, and neither owners nor lenders are paid from it on a day that falls into these weeks.
+            if let Some(a) = self.adrift.iter_mut().find(|a| a.firm == firm) {
+                a.paid += coin;
+                self.firms[firm].pledged += coin;
+            }
+            return;
+        };
         let Some(theirs) = look.books.purses_of(from).first().copied() else { return };
         let b = &mut self.begun[at];
         match b.backers.iter_mut().find(|x| x.who == from) {

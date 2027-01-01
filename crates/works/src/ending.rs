@@ -21,6 +21,8 @@ pub(crate) struct Adrift {
     pub to: Party,
     pub needs: f64,
     pub until: Day,
+    /// What people have paid in until now. It lies in the purse of the firm and is spoken for, like coin for a plan, until the list closes.
+    pub paid: Coin,
 }
 
 impl Works {
@@ -151,7 +153,7 @@ impl Works {
             let why = Said::new("works.stake.taken_over").with(Arg::Firm(id));
             tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: self.where_it_sits(id), coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
         }
-        self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day } });
+        self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day }, paid: Coin::NONE });
     }
 
     /// Who would have a small shop that has lost its master: a family that lives by the trade and has as much put by as it takes, the likelier the more there are of them.
@@ -167,9 +169,10 @@ impl Works {
     pub(crate) fn settle_adrift(&mut self, look: &Look, tray: &mut Tray) {
         let due: Vec<Adrift> = self.adrift.extract_if(.., |a| look.day >= a.until).collect();
         for a in due {
-            let Some(f) = self.firms.get(a.firm).filter(|f| f.gone.is_none()) else { continue };
+            let Some(f) = self.firms.get_mut(a.firm).filter(|f| f.gone.is_none()) else { continue };
+            f.pledged = (f.pledged - a.paid).at_least_none();
             let who = Party::Firm(a.firm);
-            let (ids, has) = (f.works.clone(), f.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()));
+            let (ids, has) = (f.works.clone(), f.free(look));
             if a.to == who {
                 if has >= a.needs * look.given(&PROMISED) * 0.5 { self.begins_again(a.firm, has, look, tray); }
                 continue;
@@ -224,7 +227,7 @@ impl Works {
             let (home, until) = (f.home, look.day + look.given(&LIST_OPEN) as i32);
             let parts = self.parts_for(id, lacks, None, look);
             tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: home, coin: Coin::from_f64(lacks), earns: earns / needs, parts, until, why: Said::new("works.stake.begins_again").with(Arg::Firm(id)), gains: None, whose: None });
-            self.adrift.push(Adrift { firm: id, to: Party::Firm(id), needs, until: until + 2 });
+            self.adrift.push(Adrift { firm: id, to: Party::Firm(id), needs, until: until + 2, paid: Coin::NONE });
         }
     }
 
