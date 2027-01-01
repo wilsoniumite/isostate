@@ -30,6 +30,7 @@ pub(crate) fn cut(planet: &Planet, region: &Region, all: &Catalogue) -> Land {
     if s.triangles.is_empty() { return land; }
     while s.side_m() > NET_M.value * std::f64::consts::SQRT_2 { s.finer(all, chance); }
     s.arrange(FINE_BOX_CM);
+    s.dry_the_tips();
 
     let mesh = Mesh::of(&s);
     let inside: Vec<bool> = mesh.middle.par_iter().map(|m| region.outline.holds(*m)).collect();

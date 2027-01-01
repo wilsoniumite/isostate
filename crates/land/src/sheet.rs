@@ -20,6 +20,7 @@
 use crate::Finder;
 use crate::finder::{lean, side_cm};
 use crate::given::*;
+use crate::pieces::water_of;
 use crate::shapes::{self, halfway, turn};
 use base::*;
 use facts::Catalogue;
@@ -425,6 +426,53 @@ impl Sheet {
         }
     }
 
+    /// The planet says of a point that a lake lies there, and a lake of the land is the triangles that lie under its level. In the tip of an arm, or where the
+    /// lake runs out, there are points of it without one such triangle round them. Those are dry ground as high as the water, and a river goes
+    /// on over them: as long as they counted as the lake, rivers ended in the grass half a kilometre short of it and began again some way below it.
+    pub fn dry_the_tips(&mut self) {
+        /// How much of the fall from the lake to the next point is left for the ground below where it runs out.
+        const SILL: f64 = 0.9;
+        let mut wet = vec![false; self.at.len()];
+        for (t, c) in self.triangles.iter().enumerate() {
+            if water_of(self, t) > 1 { for v in c { wet[*v as usize] = true; } }
+        }
+        let tips: Vec<usize> = (0..self.at.len()).filter(|v| matches!(self.water[*v], Water::Lake(_)) && !wet[*v]).collect();
+        let mut waits = vec![false; self.at.len()];
+        for v in &tips { waits[*v] = self.down[*v] != NONE; }
+        // The lowest of a row of them first, since each has to lie above the next.
+        for first in &tips {
+            let mut row = Vec::new();
+            let mut at = *first;
+            while waits[at] {
+                waits[at] = false;
+                row.push(at);
+                at = self.down[at] as usize;
+            }
+            for v in row.into_iter().rev() {
+                let (level, next) = (self.surface(v), self.surface(self.down[v] as usize));
+                self.water[v] = Water::Dry;
+                self.height[v] = if next < level { maths::lerp(next, level, SILL) } else { next + LEAST_FALL_M };
+            }
+        }
+        for v in &tips { self.water[*v] = Water::Dry; }
+        // Whatever comes down to one of them has to lie above it as well.
+        let mut risen = vec![false; self.at.len()];
+        for v in &tips { risen[*v] = true; }
+        loop {
+            let low: Vec<(usize, f64)> = (0..self.at.len())
+                .filter(|v| self.down[*v] != NONE && risen[self.down[*v] as usize] && !self.is_wet(*v))
+                .map(|v| (v, self.height[self.down[v] as usize]))
+                .filter(|(v, next)| self.height[*v] <= *next)
+                .collect();
+            if low.is_empty() { break; }
+            risen.fill(false);
+            for (v, next) in low {
+                self.height[v] = next + LEAST_FALL_M;
+                risen[v] = true;
+            }
+        }
+    }
+
     /// Puts points and triangles in an order in which neighbours lie near each other in
     /// the computer too, and triangles in the order the finder wants.
     pub fn arrange(&mut self, box_cm: i32) {
@@ -472,4 +520,41 @@ pub(crate) fn in_boxes(points: &[Spot], mut triangles: Vec<[u32; 3]>, box_cm: i3
 /// The four triangles that one becomes, with a new point on each side.
 fn four(c: &[u32; 3], ab: u32, bc: u32, ca: u32) -> [[u32; 3]; 4] {
     [[c[0], ab, ca], [ab, c[1], bc], [ca, bc, c[2]], [ab, bc, ca]]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A lake at 10 metres with two points in the tip of its arm, round which the ground is high. A river comes down to them from above, or the lake runs out over them. Either way it is
+    /// one river, from the ground to the open lake or from there to the ground, and falls all the way.
+    #[test]
+    fn a_river_reaches_the_lake_it_runs_into() {
+        for (runs_out, below) in [(false, 12.0), (true, 9.0)] {
+            // Three points of the lake, two of its tip and one beyond, with a bank on either side of them.
+            let at = [(-200, 100), (-200, -100), (0, 0), (100, 0), (200, 0), (300, 0), (100, 150), (100, -150), (250, 150), (250, -150)].map(|(x, y)| Spot::from_m(x as f64, y as f64)).to_vec();
+            let lake = Water::Lake(LakeId(0));
+            let (mut down, mut flow) = (vec![NONE; 10], vec![0.0; 10]);
+            for (a, b) in [(2, 3), (3, 4), (4, 5)] {
+                let (from, to) = if runs_out { (a, b) } else { (b, a) };
+                down[from] = to as u32;
+                flow[from] = 2.0;
+            }
+            let mut s = Sheet {
+                key: (0..10).map(Key).collect(),
+                at,
+                height: vec![5.0, 5.0, 9.0, 9.5, 9.5, below, 40.0, 40.0, 40.0, 40.0],
+                water: vec![lake, lake, lake, lake, lake, Water::Dry, Water::Dry, Water::Dry, Water::Dry, Water::Dry],
+                down,
+                flow,
+                triangles: vec![[0, 1, 2], [2, 3, 6], [2, 7, 3], [3, 4, 6], [3, 7, 4], [4, 8, 6], [4, 7, 9], [4, 5, 8], [4, 9, 5]],
+                lakes: vec![10.0],
+                ..Sheet::default()
+            };
+            s.dry_the_tips();
+            assert_eq!((2..5).map(|v| s.is_wet(v)).collect::<Vec<_>>(), [true, false, false]);
+            let way = if runs_out { [2, 3, 4, 5] } else { [5, 4, 3, 2] };
+            assert!(way.windows(2).all(|w| s.runs(w[0]) && s.surface(w[0]) > s.surface(w[1])), "{:?}", way.map(|v| s.surface(v)));
+        }
+    }
 }
