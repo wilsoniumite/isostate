@@ -560,9 +560,11 @@ fn tract(c: &Ctx, id: TractId, out: &mut Vec<El<Act>>) {
     for lie in [names.point(land, id), names.country(land, id), names.island(land, id)].into_iter().flatten() { out.push(pair(small(c.w(lie.kind.word())), term(c.names.lie(&lie.name), TextLook::Small, lie_tip(c, lie)))); }
     let mut held: Vec<_> = t.held.iter().filter(|h| h.m2 > 0).collect();
     held.sort_by_key(|h| std::cmp::Reverse(h.m2));
+    // What has been so for longer than anybody remembers has no year.
+    let since = |about: ui::Tip, day: Day| if day <= land::LONG_AGO { about } else { about.says(Said::new("tract.since").with(Arg::Year(day.year()))) };
     out.push(bar(held.iter().enumerate().map(|(i, h)| (h.m2 as f64, inks::part(i), Some(tip(used(h.what)).number(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share)))).collect(), 12.0));
     // Whose it is, and since when.
-    out.extend(held.iter().take(5).map(|h| pair(term(c.w(used(h.what)), TextLook::Body, tip(used(h.what)).says(Said::new("tract.since").with(Arg::Year(h.since.year())))), row(8.0, vec![thing_of_party(h.holder).map_or_else(|| faint(c.say(&party(h.holder))), |p| thing_link(c, p)), small(c.num(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share))]))));
+    out.extend(held.iter().take(5).map(|h| pair(term(c.w(used(h.what)), TextLook::Body, since(tip(used(h.what)), h.since)), row(8.0, vec![thing_of_party(h.holder).map_or_else(|| faint(c.say(&party(h.holder))), |p| thing_link(c, p)), small(c.num(h.m2 as f64 / t.area_m2.max(1) as f64, Unit::Share))]))));
     let under = land.under(spot);
     out.push(pair(term(c.w("tract.height"), TextLook::Small, tip("tract.height")), small(c.num(under.map_or(f64::from(t.height_m), |u| f64::from(u.height_m)), Unit::Metres))));
     out.push(pair(term(c.w("tract.slope"), TextLook::Small, tip("tract.slope")), small(c.num(under.map_or(f64::from(t.slope), |u| f64::from(u.slope)), Unit::Share))));

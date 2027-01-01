@@ -129,7 +129,7 @@ fn moved(c: &Ctx) -> El<Act> {
     for l in c.board().living.rows() {
         for (n, v) in n.iter_mut().zip(l.in_a_year) { *n += v.to_f64().0; }
     }
-    let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v, Unit::Count)), TextLook::Small, tip(word));
+    let one = |word: &'static str, v: f64| term(format!("{} {}", c.w(word), c.st.words.short(v.round(), Unit::Count)), TextLook::Small, tip(word));
     let mut kids = vec![one("all_towns.born", n[0]), one("all_towns.died", n[1]), one("all_towns.moved", n[2])];
     if n[4] > 0.5 { kids.push(one("all_towns.from_sea", n[4])); }
     if n[5] > 0.5 { kids.push(one("all_towns.to_sea", n[5])); }

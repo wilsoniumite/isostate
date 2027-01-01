@@ -11,10 +11,10 @@
 //! | `{0\|person\|people}` | the word that goes with so many |
 //! | `[{0} bridges hurt. ]` | nothing at all, where its first argument is nought or was not given |
 //!
-//! Two things are put right by themselves, as far as the language's own file asks for it.
+//! Three things are put right by themselves, as far as the language's own file asks for it.
 //! A common noun loses its capital inside a sentence ("opened, making Wheat" becomes
-//! "making wheat"), and a word after the number one stands in the singular if the file has
-//! a line `one.<word>`.
+//! "making wheat"), a word after the number one stands in the singular if the file has
+//! a line `one.<word>`, and "a" before a name that begins with a vowel becomes "an".
 
 use base::*;
 use std::borrow::Cow;
@@ -120,6 +120,7 @@ impl Words {
             let after = &rest[open + long + 1..];
             match self.hole(hole, args, named, begins(&out)) {
                 Some(text) => {
+                    self.goes_before(&text, &mut out);
                     out.push_str(&text);
                     rest = self.one_of_it(hole, args, after, &mut out);
                 }
@@ -132,6 +133,20 @@ impl Words {
         }
         out.push_str(rest);
         out
+    }
+
+    /// The article that stands before a name goes by how the name begins: "work on a mill", "work on an engine works".
+    fn goes_before(&self, text: &str, out: &mut String) {
+        let Some(article) = self.all.get("grammar.article") else { return };
+        let Some(so_far) = out.strip_suffix(' ') else { return };
+        let Some(before) = so_far.len().checked_sub(article.len()).filter(|n| so_far.is_char_boundary(*n)) else { return };
+        if !so_far[before..].eq_ignore_ascii_case(article) || so_far[..before].ends_with(char::is_alphanumeric) { return; }
+        let begins = text[after_marks(text)..].to_lowercase();
+        let any = |key: &str| self.all.get(key).is_some_and(|all| all.split_whitespace().any(|b| begins.starts_with(b)));
+        if !any("grammar.article.vowels") || any("grammar.article.but") { return; }
+        out.truncate(before + article.len());
+        out.push_str(self.get("grammar.article.adds"));
+        out.push(' ');
     }
 
     /// After "1", "people" becomes "person" where the language's file says so.
@@ -313,4 +328,32 @@ fn with_large(text: &str) -> String {
     let (marks, text) = text.split_at(after_marks(text));
     let mut c = text.chars();
     c.next().map_or_else(String::new, |f| marks.chars().chain(f.to_uppercase()).chain(c).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_article_goes_by_the_name_that_follows() {
+        let text = r#"
+            "grammar.article" = "a"
+            "grammar.article.adds" = "n"
+            "grammar.article.vowels" = "a e i o u"
+            "grammar.article.but" = "uni"
+            "one.storeys" = "storey"
+            "stopped" = "Work on a {0} in {1} has stopped"
+            "here" = "A {0} here"
+            "gives" = "Tea {0}"
+            "house" = "{0}, {1} storeys"
+        "#;
+        let words = Words::load(&[("test".to_string(), text.to_string())], "en").unwrap();
+        let say = |key: &str, args: &[&str]| words.say(&args.iter().fold(Said::new(Word::from(key.to_string())), |s, a| s.with(Arg::Name(a.to_string()))), &Nameless);
+        assert_eq!(say("stopped", &["engine works", "Ash"]), "Work on an engine works in Ash has stopped");
+        assert_eq!(say("stopped", &["mill", "Ash"]), "Work on a mill in Ash has stopped");
+        assert_eq!(say("here", &["ice house"]), "An ice house here");
+        assert_eq!(say("here", &["university"]), "A university here");
+        assert_eq!(say("gives", &["inns"]), "Tea inns");
+        assert_eq!(words.say(&Said::new("house").with(Arg::Name("Cottage".to_string())).with(Arg::Number(1.0, Unit::Count)), &Nameless), "Cottage, 1 storey");
+    }
 }

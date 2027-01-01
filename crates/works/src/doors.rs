@@ -405,7 +405,7 @@ impl Works {
                 what: if spent { What::MineSpent } else { What::WorksClosed },
                 of: vec![Thing::Works(id), Thing::Firm(firm), Thing::Town(w.town), Thing::Good(w.good)],
                 at: Some(w.at),
-                said: Said::new("works.closed").with(Arg::Works(id)).with(Arg::Town(w.town)).with(Arg::Number(hands, Unit::Count)),
+                said: Said::new("works.closed").with(Arg::Works(id)).with(Arg::Town(w.town)).with(Arg::Number(hands.round(), Unit::Count)),
                 because: Some(why.clone()),
                 weight: weight(hands),
             });

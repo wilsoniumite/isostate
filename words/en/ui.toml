@@ -114,6 +114,12 @@
 # Unless it begins with one of these.
 "grammar.proper" = "January February March April May June July August September October November December Portland Bessemer German Dutch English Chinese Indian Turkey Prussian Haber"
 
+# "A" before a name that begins with one of these letters becomes "an": "work on an engine works". But not before these, which are spoken otherwise.
+"grammar.article" = "a"
+"grammar.article.adds" = "n"
+"grammar.article.vowels" = "a e i o u"
+"grammar.article.but" = "uni ura use eu one"
+
 # After the number one these words change: "1 people" is put right to "1 person".
 "one.people" = "person"
 "one.towns" = "town"
@@ -137,6 +143,8 @@
 "one.pupils" = "pupil"
 "one.others" = "other"
 "one.bridges" = "bridge"
+"one.storeys" = "storey"
+"one.floods" = "flood"
 
 # ------------------------------------------------------------------ on the screen
 
