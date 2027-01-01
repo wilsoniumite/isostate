@@ -255,6 +255,40 @@ pub(crate) fn from_bank(land: &Land, reach: ReachId, at: Spot) -> f64 {
     (shapes::off_line_m(&r.line, at) - r.bed_m() as f64 / 2.0).max(0.0)
 }
 
+/// An outline as far as one gets from a spot inside it with dry feet: each corner that lies beyond a bank comes back to it, and where a side runs
+/// through water it is led along the bank. None where the spot itself lies in water.
+pub(crate) fn up_to_the_water(land: &Land, from: Spot, edge: &Ring) -> Option<Ring> {
+    /// How close to the bank one goes, and how long a side may be that nobody looks along.
+    const STEP_M: f64 = 1.0;
+    const SIDE_M: f64 = 25.0;
+    let dry = |at: Spot| wet(land, at).is_none_or(|w| w == Wet::Dry);
+    if !dry(from) { return None; }
+    let around = edge.bounds();
+    if land.near.reaches.meeting(&around).is_empty() && land.near.shore.meeting(&around).is_empty() && land.near.ponds.meeting(&around).is_empty() { return Some(edge.clone()); }
+    let back = |to: Spot| {
+        let steps = (from.far(to) / STEP_M).ceil() as i32;
+        (1..=steps).find(|k| !dry(from.toward(to, *k as f64 / steps as f64))).map(|k| from.toward(to, (k - 1) as f64 / steps as f64))
+    };
+    fn along(a: Spot, b: Spot, back: &dyn Fn(Spot) -> Option<Spot>, out: &mut Vec<Spot>) {
+        if a.far(b) < SIDE_M { return; }
+        let middle = shapes::halfway(a, b);
+        let m = back(middle);
+        along(a, m.unwrap_or(middle), back, out);
+        out.extend(m);
+        along(m.unwrap_or(middle), b, back, out);
+    }
+    let corners: Vec<Spot> = edge.0.iter().map(|s| back(*s).unwrap_or(*s)).collect();
+    let mut out = Vec::with_capacity(corners.len());
+    for (i, a) in corners.iter().enumerate() {
+        out.push(*a);
+        along(*a, corners[(i + 1) % corners.len()], &back, &mut out);
+    }
+    Some(Ring(out))
+}
+
+/// Does a river run through this ground?
+pub(crate) fn river_through(land: &Land, edge: &Ring) -> bool { land.near.reaches.meeting(&edge.bounds()).into_iter().any(|r| shapes::line_meets(&land.reaches[r].line, edge)) }
+
 pub(crate) fn carries_boats(land: &Land, reach: ReachId) -> bool {
     let r = &land.reaches[reach];
     r.deep_m as f64 >= BOATS_DEEP_M.value && r.wide_m as f64 >= BOATS_WIDE_M.value

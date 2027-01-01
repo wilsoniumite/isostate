@@ -644,6 +644,9 @@ impl Land {
     /// The river to whose bank a yard comes down, as one does that was sought there.
     pub fn river_along(&self, edge: &Ring) -> Option<ReachId> { plots::river_along(self, edge, |_| true) }
 
+    /// An outline that stops at the water, for whoever moves a fence outward from a spot within it. None if that spot lies in water itself.
+    pub fn up_to_the_water(&self, from: Spot, edge: &Ring) -> Option<Ring> { ask::up_to_the_water(self, from, edge) }
+
     /// What it would take to make this outline ready, at the best level.
     pub fn ground_work(&self, edge: &Ring, weighs_t_m2: f64, all: &Catalogue) -> GroundWork {
         work::ground_work(self, edge, weighs_t_m2, all)

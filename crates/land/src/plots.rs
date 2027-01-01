@@ -289,6 +289,8 @@ impl Search<'_> {
         // Nobody shuts a street, and a yard keeps off its paving.
         let shuts = |s: &crate::Street| shapes::line_meets(&s.line, &edge) || looks.iter().any(|l| shapes::off_line_m(&s.line, *l) < s.half_m as f64);
         if streets.iter().any(|id| shuts(&self.land.streets[*id])) { return None; }
+        // A river may pass between the nine spots that are looked at below.
+        if ask::river_through(self.land, &edge) { return None; }
         let mut high = [0.0f64; 9];
         let (mut hours_m3, mut damp) = (0.0f64, 0.0f64);
         for (i, at) in looks.iter().enumerate() {
@@ -350,6 +352,51 @@ mod tests {
         let yard = |from_bank: f64| Ring::rectangle(Spot::from_m(300.0, bank_m + from_bank + 25.0), 100.0, 50.0, 0.0);
         assert_eq!([FROM_BANK_M, 300.0].map(|m| land.river_along(&yard(m))), [Some(river), None]);
         assert_eq!(river_along(&land, &yard(FROM_BANK_M), |r| r != river), None);
+    }
+
+    /// A level land four kilometres wide with a river through its middle, from west to east.
+    fn by_a_river() -> (Land, f64) {
+        let edge = Ring::rectangle(Spot::default(), 4000.0, 4000.0, 0.0);
+        let mut land = Land::default();
+        land.region.outline = edge.clone();
+        land.terrain = std::sync::Arc::new(Terrain {
+            points: edge.0.clone(), height_m: vec![20.0; 4], rock: vec![RockId(0); 4], cover_m: vec![5.0; 4], water: vec![Wet::Dry; 4], soil: vec![100; 4], damp: vec![0; 4],
+            triangles: vec![[0, 1, 2], [0, 2, 3]], tract: vec![TractId(0); 2], ..Terrain::default()
+        });
+        land.tracts.add(Tract {
+            key: Key(1), edge, area_m2: 16_000_000, middle: Spot::default(), beside: Vec::new(), rock: RockId(0), soil: 0.4, slope: 0.0, height_m: 20.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12],
+            river: None, by_sea: false, old_land: 0, held: vec![Holding { what: Use::Wild, m2: 16_000_000, holder: Party::Nobody, since: Day(0) }], homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+        });
+        let line = Line(vec![Spot::from_m(-2000.0, 0.0), Spot::from_m(2000.0, 0.0)]);
+        let river = land.reaches.add(Reach { key: Key(1), line, down: None, ends: ReachEnd::LeavesRegion, flow: [1.0; 12], wide_m: 20.0, deep_m: 1.0, fall_m: 2.0, tidal: false, salt: false });
+        land.wake();
+        let bank_m = land.reaches[river].bed_m() as f64 / 2.0;
+        (land, bank_m)
+    }
+
+    /// A works as wide as a street is long got ground on both banks: the river ran between the nine spots that are looked at, and its halls stood in the water.
+    #[test]
+    fn no_yard_lies_across_a_river() {
+        let (land, bank_m) = by_a_river();
+        let (want, all) = (PlotWant::default(), Catalogue::default());
+        let search = Search { land: &land, want: &want, all: &all, near: Spot::default(), m2: 40_000.0, soft_hours: 1.0 };
+        let stake = |north: f64| Stake { middle: Spot::from_m(0.0, north), along: 200.0, across: 200.0, angle: 0.0 };
+        assert!(search.judge(&stake(50.0)).is_none());
+        assert!(search.judge(&stake(bank_m + 104.0)).is_some());
+    }
+
+    /// The fence round a pit beside a river comes down to the bank and no further, and goes round it where nothing is in its way.
+    #[test]
+    fn a_fence_stops_at_the_bank() {
+        let (land, bank_m) = by_a_river();
+        let fence = |at: Spot| Ring((0..7).map(|k| at.step(maths::TAU * k as f64 / 7.0, 120.0)).collect());
+        let by_it = Spot::from_m(0.0, 50.0);
+        let stops = land.up_to_the_water(by_it, &fence(by_it)).unwrap();
+        assert!(stops.0.iter().all(|s| s.m().1 >= bank_m - 0.1) && stops.0.iter().any(|s| s.m().1 < bank_m + 1.5), "{stops:?}");
+        assert!(stops.holds(by_it) && !ask::river_through(&land, &stops));
+        let off_it = Spot::from_m(0.0, 400.0);
+        assert_eq!(land.up_to_the_water(off_it, &fence(off_it)), Some(fence(off_it)));
+        assert_eq!(land.up_to_the_water(Spot::default(), &fence(Spot::default())), None);
     }
 
     /// A hillside with one level place on it, and on that stands the council's own church. Its next hall goes beside it, and the land gives the ground.
