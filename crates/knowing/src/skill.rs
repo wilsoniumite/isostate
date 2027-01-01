@@ -158,14 +158,24 @@ pub(crate) fn month(k: &mut Knowing, look: &Look, tray: &mut Tray, t: TownId) {
     }
 }
 
-/// Is it something that everybody has about them? That is so of an idea that opens no
-/// recipe at all (a cure, a rotation), and of one whose goods, which cannot be had without
-/// it, are made or used here: a loom keeps its idea alive in the town that weaves on it.
+/// What people do for themselves once they know how, and borers with their rods: nothing has to be bought for it.
+const BY_THEMSELVES: [&str; 2] = ["deaths.", "find."];
+
+/// Does somebody here do it, beside the works that say so themselves ([`practise`])? Everybody has about them what opens no recipe at all (a cure, a rotation),
+/// and what goes into goods that cannot be had without it and are made or used here: a loom keeps its idea alive in the town that weaves on it. Of an idea that
+/// helps to make a thing which is made without it as well, that says nothing; but what it changes beside ([`facts::Effect`]) is done by people all the same: they
+/// wash their hands whether or not anybody makes medicines of tar. What it changes of a thing that is bought is done where that is had, a nurse's rules on a
+/// ward. What comes by a machine that cannot be built without it is done where such a machine is, and nobody loads quicker for having heard of a fork lift.
 fn at_hand(k: &Knowing, look: &Look, t: TownId, id: IdeaId) -> bool {
-    let opens = &look.facts.ideas[id].opens_recipes;
-    if opens.is_empty() { return true; }
-    opens.iter().any(|r| {
-        let Some((good, _)) = look.facts.recipes[*r].makes.first() else { return false };
-        k.seen.makes(t, *good) > 0.0 && look.facts.find.made_by[*good].iter().all(|o| look.facts.recipes[*o].knows.contains(&id))
-    })
+    let (facts, idea) = (look.facts, &look.facts.ideas[id]);
+    if idea.opens_recipes.is_empty() { return true; }
+    let here = |good: GoodId| k.seen.makes(t, good) > 0.0;
+    let only_by_it = |good: &GoodId| facts.find.made_by[*good].iter().all(|o| facts.recipes[*o].knows.contains(&id));
+    let mut things = idea.opens_recipes.iter().filter_map(|r| Some(facts.recipes[*r].makes.first()?.0)).filter(only_by_it).peekable();
+    let by_people = things.peek().is_none();
+    things.any(here)
+        || idea.effects.iter().any(|e| match e.of.as_deref().and_then(|g| facts.good(g)) {
+            Some(good) if cost::comes_in_a_good(facts, idea, e) => here(good),
+            _ => by_people || BY_THEMSELVES.iter().any(|b| e.what.starts_with(b)),
+        })
 }
