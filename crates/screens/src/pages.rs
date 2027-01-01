@@ -695,6 +695,11 @@ impl<'a> Ctx<'a> {
         let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
         self.run.lines.drawn(history, self.record, figure, years, self.st.clock)
     }
+    /// A figure by whole years.
+    pub fn yearly(&self, figure: Figure) -> Arc<figures::Years> {
+        let history = self.run.read.as_ref().map_or(0, |r| r.history.0);
+        self.run.lines.yearly(history, self.record, figure, self.st.clock)
+    }
     pub fn drawn_beside(&self, figure: Figure, years: Option<i32>) -> Option<Arc<Points>> {
         let (o, figure) = (self.other()?, self.twin(figure)?);
         Some(self.run.lines.drawn(o.id.0, &o.record, figure, years, self.st.clock))

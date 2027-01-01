@@ -170,9 +170,12 @@ fn of_the_trade(c: &Ctx, id: TradeId, town: Option<TownId>) -> Vec<El<Act>> {
     let mut out = Vec::new();
     if now <= 0.0 && known.iter().all(|p| p.1 <= 0.0) { return vec![small(c.w("trade.nobody"))]; }
     out.push(pair(term(c.w("trade.workers"), TextLook::Body, tip("trade.workers").figure(Some(figure))), row(8.0, vec![El::Text { text: c.num(now, Unit::Count), look: TextLook::Number }, super::timeline::since(c, Some(now), c.ago(Some(figure), 10))])));
-    // Its best year, if that is over: then the trade has a story.
-    if let Some((day, most)) = known.iter().copied().max_by(|a, b| a.1.total_cmp(&b.1)).filter(|m| m.1 > now * 1.25 && m.1 >= 5.0) {
-        out.push(pair(small(c.w("trade.most")), row(6.0, vec![small(c.num(most, Unit::Count)), El::Link { text: day.year().to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(day)), tip: Some(tip("card.to_year")) }])));
+    // Its best year, if that is over: then the trade has a story. Of whole years, so that what was the best stays so.
+    let years = c.yearly(figure);
+    let best = years.iter().filter(|y| y.0 < c.day().year()).filter_map(|y| Some((y.0, f64::from(y.1?)))).max_by(|a, b| a.1.total_cmp(&b.1).then(b.0.cmp(&a.0)));
+    if let Some((year, most)) = best.filter(|m| m.1 > now * 1.25 && m.1 >= 5.0) {
+        let day = Day::of(year + 1, Month(0), 1) - 1;
+        out.push(pair(small(c.w("trade.most")), row(6.0, vec![small(c.num(most.round(), Unit::Count)), El::Link { text: year.to_string(), kind: ui::LinkKind::Term, act: Act::ChooseDay(Some(day)), tip: Some(tip("card.to_year")) }])));
     }
     if known.len() > 1 {
         out.push(El::Graph { graph: graph(c, vec![Wanted { name: c.w("trade.workers"), figure, ink: inks::part(2), behind: false }], c.run.span, false), high: 84.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
