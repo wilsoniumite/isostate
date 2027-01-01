@@ -76,8 +76,10 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         }
     }
     let coin = look.books.can_pay(purse).to_f64() * look.given(&STAKES_ON_BEASTS);
-    let can: Vec<f64> = f.lay.herds.iter().zip(&from).map(|(k, (heads, _))| {
-        let price = tf.price(k.good) * look.given(&HEIFERS_COST);
+    // By the head: at the market one that is better bred counts for more than one.
+    let costs = |h: usize| tf.price(f.lay.herds[h].good) * (tf.meat[h] as f64 * look.given(&HEIFERS_COST));
+    let can: Vec<f64> = from.iter().enumerate().map(|(h, (heads, _))| {
+        let price = costs(h);
         if price <= 0.0 { 0.0 } else { (*heads as f64 * SPARES).min(coin / price) }
     }).collect();
     if !can.iter().any(|n| *n >= FIRST_BEASTS) { return 0.0; }
@@ -112,7 +114,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
     // As much land as his hours would ever mind the beasts of, or as there is.
     let ha = (hours as f64 / (r.heads_ha * f.lay.herds[h].hours as f64).max(1e-3)).min(crate::held::nobodys(f, i) as f64 * 0.8) as f32;
     if ha < 20.0 { return 0.0; }
-    let price = f.towns[town.index()].price(f.lay.herds[h].good) * look.given(&HEIFERS_COST);
+    let price = costs(h);
     let ware = look.facts.ware(facts::Ware::Good(f.lay.goods[f.lay.herds[h].good as usize]));
     tray.book(who, TAG_PAY, BookAct::Pay { from: purse, to: farm, most: Coin::from_f64(price * n), why: Why::Bought(ware) });
     for b in f.lives[from[h].1].herds.iter_mut().filter(|b| b.kind == r.kind) { b.heads = (b.heads - n as f32).max(0.0); }
@@ -135,7 +137,7 @@ pub(crate) fn take_up(f: &mut Fields, look: &Look, by: GroupId, town: TownId, ho
         b.want = b.want.max(r.heads_ha as f32 * turned * 0.5).max(b.heads);
     }
     // What he has paid for is his own. Of the herd that grazed there before he has nothing by coming to its grass.
-    let his = n as f32 * crate::takes::goes_for(look, &f.lay, town, &f.towns[town.index()], f.lay.herds[h].good);
+    let his = n as f32 * crate::takes::a_head(look, &f.lay, town, &f.towns[town.index()], h);
     let shifts = crate::takes::beasts_on(look, f, i, town, f.farms[i].own) - grazed - his;
     let s = &mut f.towns[town.index()].small;
     s.ha += turned;
