@@ -108,6 +108,8 @@ struct Plan<'a> {
     felled: Vec<f64>,
     /// By good: is it sent from town to town?
     sent: Vec<bool>,
+    /// Pounds for a tonne and a kilometre of road.
+    cart: f64,
     /// What a plant of size 1 wears away in a year, by town and build.
     kept: Vec<Vec<Option<Takes<f64>>>>,
     wages: Vec<f64>,
@@ -364,6 +366,7 @@ impl<'a> Plan<'a> {
             look,
             asks,
             sent: loads::sent(look, asks, &at),
+            cart: loads::tonne_km(look, asks),
             people: opening.towns.iter().map(|t| (t.people + t.country_people) as f64).collect(),
             at,
             ways,
@@ -530,8 +533,8 @@ impl<'a> Plan<'a> {
             if dug >= all * 0.999 { return (out, digs); }
         }
         if self.y.not_worth_making[g] { return (out, digs); }
-        // Who uses much of it makes much of it, and more where hands are to be had and where it can be made for less: towns are held against each other like ways of making, and where it
-        // costs far more than elsewhere it is bought. What goes sour within the week is made where it is eaten.
+        // Who uses much of it makes much of it, and more where hands are to be had. Where it costs more than having it brought from another town less is made, as of two ways of making it,
+        // and where it costs far more it is bought. What goes sour within the week is made where it is eaten.
         let near = quick(&self.look.facts.goods[good]);
         let still = all - digs.iter().sum::<f64>();
         let mut weights: Vec<f64> = (0..towns)
@@ -539,8 +542,13 @@ impl<'a> Plan<'a> {
             .collect();
         if !near && self.travels(g) {
             let costs: Vec<f64> = (0..towns).map(|t| if weights[t] > 0.0 { self.costs_in(t, g, still * weights[t] / weights.iter().sum::<f64>()) } else { f64::INFINITY }).collect();
-            let (cheapest, sharply, hardly) = (costs.iter().copied().fold(f64::INFINITY, f64::min), self.look.given(&works::plan::SHARPLY), self.look.given(&works::plan::HARDLY));
-            for (w, costs) in weights.iter_mut().zip(costs).filter(|w| w.1.is_finite()) { let part = maths::pow(cheapest / costs, sharply); *w *= if part < hardly { 0.0 } else { part }; }
+            let (sharply, hardly) = (self.look.given(&works::plan::SHARPLY), self.look.given(&works::plan::HARDLY));
+            let a_km = self.cart * self.look.given(&works::plan::WINDS) * self.look.facts.goods[good].weight_t / 1000.0;
+            for t in (0..towns).filter(|t| costs[*t].is_finite()) {
+                let brought = (0..towns).map(|s| costs[s] + a_km * self.at[s].far(self.at[t])).fold(f64::INFINITY, f64::min);
+                let part = maths::pow(brought / costs[t], sharply);
+                weights[t] *= if part < hardly { 0.0 } else { part };
+            }
         }
         let least = |t: usize| self.ways[t][g].iter().filter(|w| w.dam.is_none()).map(|w| self.least(w)).fold(f64::INFINITY, f64::min);
         // Where too little of it would be made to keep the smallest plant busy half of the time it
