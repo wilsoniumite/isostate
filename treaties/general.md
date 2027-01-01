@@ -6,7 +6,7 @@ Whoever writes any part reads this first: the order of a day, ids, of which day 
 
 | Matter | Settled |
 |---|---|
-| **Who paid me, and why** (5) | `Done::received`: coin by purse, payer and reason. `people` tells dividends, relief, pensions and gifts apart by it, and guesses nothing |
+| **Who paid me, and why** (5) | `Done::received`: coin by purse, payer and reason. `people` tells dividends, relief, pensions and gifts apart by it, and guesses nothing. Whoever pays hears of a promise by `Done::kept` when it fell due and by `Done::ended` when somebody ended it: the last wages of whoever has left stand only there |
 | **Edits that belong to no part** (8) | `world` carries out `Shape`, `LayOre`, `TakeOre`, `Forbid`, `Recipe`, `Given`, `OneCoin` and `GiveCoin` itself: they change a ledger, the facts or the givens. Every other edit is shown to all parts, and nobody stops at the first who says yes. An edit nobody could make is told as such |
 | **The order of acts** (11) | Shuffled by asker each day. What one asker puts on the tray is carried out in the order it was put there. All acts come before that day's markets |
 | **A week of hired work** (18) | Six days |
