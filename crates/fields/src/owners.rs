@@ -16,6 +16,7 @@
 
 use crate::estates;
 use crate::given::*;
+use crate::held::Small;
 use crate::lay::Lay;
 use crate::prices;
 use crate::town::*;
@@ -181,7 +182,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
 
     // What the month has really left, as a year of such months, gliding over a year.
     let a_year = (std::mem::take(&mut tf.took) as f64 - wages * 4.0) * rate::YEAR / 28.0;
-    let hoped = (tf.rent * pays_ha(tf)) as f64;
+    let hoped = (tf.rent * pays_ha(tf, &tf.small)) as f64;
     tf.left = if tf.left == 0.0 { hoped as f32 } else { tf.left + ((a_year - tf.left as f64) * 28.0 / rate::YEAR) as f32 };
 
     // A tenant who has not in his purse what it takes to come to the next harvest goes to his
@@ -225,7 +226,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     // is ground.
     let store = tf.store.map_or(0.0, |s| books.store(s).goods.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.price(k)) * n.to_f64()).sum::<f64>());
     tf.barn_worth = (store * 0.6) as f32;
-    tf.borrow = if coin < reserve * look.given(&SHORT_OF_COIN) { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
+    tf.borrow = if coin < reserve * look.given(&SHORT_OF_COIN) { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf, &tf.small)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
 
     barns(look, lay, town, tf, purse, coin, out);
     estates::month(look, town, tf, out);
@@ -233,13 +234,16 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
 
 /// Hectares from which the farms' purse has anything: what the great farm works and what it lets to
 /// families. What families own brings it nothing, nor does a common on which their cows stand.
-fn pays_ha(tf: &TownFarm) -> f32 { (tf.farmed_ha - tf.small.owned() - tf.small.grazes).max(0.1) }
+fn pays_ha(tf: &TownFarm, small: &Small) -> f32 { (tf.farmed_ha - small.owned() - small.grazes).max(0.1) }
 
 /// What a square metre leaves in a year when everything but its owner is paid: what the farmers
 /// hope for, and no more than what it has left of late.
-pub fn leaves_m2(tf: &TownFarm) -> f64 {
+pub fn leaves_m2(tf: &TownFarm) -> f64 { leaves_beside(tf, &tf.small) }
+
+/// The same beside what the families have by this, for whoever has taken that out of the town.
+pub fn leaves_beside(tf: &TownFarm, small: &Small) -> f64 {
     let hoped = tf.rent as f64;
-    let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / pays_ha(tf)) as f64 } else { hoped };
+    let left = if tf.left != 0.0 && tf.farmed_ha > 0.0 { (tf.left / pays_ha(tf, small)) as f64 } else { hoped };
     hoped.min(left).max(0.0) / 10_000.0
 }
 

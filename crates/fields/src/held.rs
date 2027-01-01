@@ -883,7 +883,8 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
     // Nobody pays more for a field than it would take him to make one as good out of the wild, while
     // there is enough of that for all who look for ground.
     let clearing = clears(look, 1.0).iter().sum::<f32>() as f64 * s.hour.max(tf.wage * 0.2) as f64 * look.given(&cost::WAITING) / 10_000.0;
-    let fair = crate::owners::leaves_m2(tf);
+    // Their ground is in `s` and not in `tf` while their week is reckoned.
+    let fair = crate::owners::leaves_beside(tf, s);
     let fair = if s.free > s.wish { fair.min(clearing) } else { fair };
     let Some(tract) = crate::owners::home_tract(look, town) else { return };
     for h in &mut s.held {
