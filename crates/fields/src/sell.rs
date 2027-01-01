@@ -100,7 +100,7 @@ fn sells(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, purse: PurseId, st
     let who = Party::Farms(town);
     let patience = prices::patience(look, tf.key);
     // What lacks in the purse to come through the next weeks, beside all that lies in the barn.
-    let lacks = (tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64) * look.given(&SHORT_OF_COIN) - look.books.can_pay(purse).to_f64();
+    let lacks = tf.reserve(look) * look.given(&SHORT_OF_COIN) - look.books.can_pay(purse).to_f64();
     let pressed = if lacks > 0.0 { (lacks / (tf.barn_worth as f64).max(1e-9)).min(1.0) } else { 0.0 };
     for (good, there) in &look.books.store(store).goods {
         let Some(k) = lay.good(*good).map(|k| k as usize) else { continue };
@@ -259,14 +259,16 @@ pub(crate) fn keeps(f: &Fields, look: &Look, out: &mut Tray) {
 }
 
 fn borrows(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: StoreId, out: &mut Tray) {
-    if tf.borrow < 1.0 { return; }
     let ware = look.facts.ware(Ware::Loan(LoanKind::Safe));
-    if !look.meets(town, ware) { return; }
+    if tf.borrow < 1.0 || !look.meets(town, ware) { return; }
+    // Loans are met once a week and the month is counted once in four: what came last week is in the purse.
+    let lacks = tf.borrows(look, look.books.can_pay(purse).to_f64());
+    if lacks < 1.0 { return; }
     let patience = prices::patience(look, tf.key);
-    let step = |rate: f64, share: f64| (Price::from_f64(patience * rate), Amount::from_f64(tf.borrow as f64 * share));
+    let step = |rate: f64, share: f64| (Price::from_f64(patience * rate), Amount::from_f64(lacks * share));
     // Corn if there is enough of it in the barn, or else the best of the ground.
     let pledge = match tf.best_ground {
-        Some(tract) if tf.borrow > tf.barn_worth => books::Pledge::Ground(tract),
+        Some(tract) if lacks > tf.barn_worth as f64 => books::Pledge::Ground(tract),
         _ => books::Pledge::Goods(store),
     };
     out.bid(town, ware, Bid {
@@ -274,7 +276,7 @@ fn borrows(look: &Look, town: TownId, tf: &TownFarm, purse: PurseId, store: Stor
         purse,
         store: None,
         steps: [step(1.3, 0.4), step(1.0, 0.3), step(0.7, 0.2), step(0.5, 0.1)],
-        spend: Coin::from_f64(tf.borrow as f64),
+        spend: Coin::from_f64(lacks),
         // From one harvest to the next, and not from the same day for all.
         days: (300.0 * look.luck(tf.key, "borrowed for").between(0.8, 1.2)) as i32,
         pledge: Some(pledge),

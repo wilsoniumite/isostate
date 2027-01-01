@@ -170,8 +170,7 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     // whole team, and by what was lacking alone for tractors that nobody had for sale. Its owners and landlords went without.
     let outlay = wages + (rents + tf.trust.a_month.to_f64()).0 / rate::WEEKS_IN_MONTH;
     tf.outlay = if tf.outlay <= 0.0 { outlay as f32 } else { tf.outlay + (outlay as f32 - tf.outlay) * 0.3 };
-    // What is due for goods that were had on trust is not theirs to share out.
-    let reserve = tf.outlay as f64 * look.given(&KEEP_WEEKS) + tf.bound as f64;
+    let reserve = tf.reserve(look);
 
     // Who cannot pay next month's hands lets some of them go now, the last hired first.
     if wages > 0.0 && coin < wages * 2.0 {
@@ -226,10 +225,20 @@ pub fn month(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, notary: &m
     // is ground.
     let store = tf.store.map_or(0.0, |s| books.store(s).goods.iter().map(|(g, n)| lay.good(*g).map_or(0.0, |k| tf.price(k)) * n.to_f64()).sum::<f64>());
     tf.barn_worth = (store * 0.6) as f32;
-    tf.borrow = if coin < reserve * look.given(&SHORT_OF_COIN) { (reserve * 0.6 - coin).min(store * 0.6 + (tf.rent * pays_ha(tf, &tf.small)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
+    tf.borrow = if coin < reserve * look.given(&SHORT_OF_COIN) { (reserve * BORROWS_UP_TO - coin).min(store * 0.6 + (tf.rent * pays_ha(tf, &tf.small)) as f64 * 0.5).max(0.0) as f32 } else { 0.0 };
 
     barns(look, lay, town, tf, purse, coin, out);
     estates::month(look, town, tf, out);
+}
+
+/// The part of its reserve up to which a farm borrows.
+const BORROWS_UP_TO: f64 = 0.6;
+
+impl TownFarm {
+    /// Pounds that go out in the weeks for which the farms keep coin. What is due for goods that were had on trust is not theirs to share out.
+    pub fn reserve(&self, look: &Look) -> f64 { self.outlay as f64 * look.given(&KEEP_WEEKS) + self.bound as f64 }
+    /// Pounds of the loan for which they have asked since the month was counted that they still lack today.
+    pub fn borrows(&self, look: &Look, coin: f64) -> f64 { (self.borrow as f64).min(self.reserve(look) * BORROWS_UP_TO - coin) }
 }
 
 /// Hectares from which the farms' purse has anything: what the great farm works and what it lets to
