@@ -64,7 +64,7 @@ fn kept(st: &State) -> El<Act> {
             El::Picture { picture: st.gallery.carried(p.key, p.picture), wide: 35.0, high: 28.0, on: here, tip: Some(tip(word)), act: (ready || st.facts().is_none()).then_some(Act::Ready(n)) }
         }).collect()),
         faint(st.w("planet.ready_made")),
-        lines_of(5.0, 2, PRESETS.iter().enumerate().map(|(n, p)| tipped(st.w(p.0), Act::Preset(n), tip(p.0))).collect()),
+        lines_of(5.0, 2, PRESETS.iter().enumerate().map(|(n, p)| toggle(st.w(p.0), g.is_set_as(p.1), Act::Preset(n), Some(tip(p.0).says(Said::new("planet.preset.tries"))))).collect()),
         El::Rule,
         faint(st.w("planet.kept")),
     ];
@@ -209,7 +209,7 @@ fn making(st: &State) -> El<Act> {
     let mut kids = vec![tipped(st.w("planet.make"), Act::MakePlanet, tip("planet.make")), tipped(st.w("planet.try"), Act::TryPlanet, tip("planet.try"))];
     if let (Some(age), true) = (g.age, changed) { kids.push(tipped(st.w("planet.run_on"), Act::RemakeFrom(age), tip("planet.run_on"))); }
     let mut out = vec![row(6.0, kids)];
-    if changed && g.planet.is_some() { out.push(faint(st.w(moves(st)))); }
+    if g.is_trial() { out.push(small(st.w("planet.trial"))); } else if changed && g.planet.is_some() { out.push(faint(st.w(moves(st)))); }
     column(6.0, out)
 }
 
@@ -232,7 +232,10 @@ fn ages(st: &State) -> El<Act> {
     let g = &st.globe;
     if let Some(m) = &g.making {
         let (said, share) = m.said().unwrap_or((Said::new("planet.stage.begins"), 0.0));
-        return column(8.0, vec![heading(st.say(&said)), gauge(f64::from(share), inks::navy(), 8.0)]);
+        return column(6.0, vec![
+            row(10.0, vec![heading(st.say(&said)), fill(small(st.w(if m.trial { "planet.making.trial" } else { "planet.making.now" })))]),
+            gauge(f64::from(share), inks::navy(), 8.0),
+        ]);
     }
     let Some(p) = &g.planet else { return small(st.w(if g.wanted.is_some() { "start.physics" } else { "planet.nothing_yet" })) };
     let n = p.ages.len();
@@ -246,8 +249,15 @@ fn ages(st: &State) -> El<Act> {
         }
         None => (st.w("planet.today"), st.w("planet.today.said")),
     };
+    // A film of it is made before it begins, and that is said as long as it takes.
+    let what = match g.film.as_ref().and_then(|f| f.being_made()) {
+        Some((made, all)) => st.say(&Said::new("planet.film.making").with(Arg::Number(made as f64, Unit::Count)).with(Arg::Number(all as f64, Unit::Count))),
+        None => what,
+    };
+    let plays = g.film.is_some();
+    let play = El::Button { text: st.w(if plays { "time.pause" } else { "time.play" }), icon: Some(st.icons.find(if plays { "pause" } else { "play" })), on: plays, off: false, act: Act::PlayAges, tip: Some(tip("planet.play")) };
     // Its last stop is today.
-    let at = g.age.map_or(n as f64, |a| a as f64);
+    let at = g.film.as_ref().map_or_else(|| g.age.map_or(n as f64, |a| a as f64), |f| f64::from(f.at()));
     let ticks = (0..=n).map(|i| (i as f64, if i == n { inks::navy() } else { inks::gold() })).collect();
     let step = |by: i64| {
         let to = (at as i64 + by).clamp(0, n as i64) as usize;
@@ -258,7 +268,7 @@ fn ages(st: &State) -> El<Act> {
         tip("planet.age.about").part("planet.age.sea", f64::from(age.sea_m), Unit::Metres).part("planet.age.warmer", f64::from(age.warmer_c), Unit::Degrees)
     };
     column(6.0, vec![
-        row(10.0, vec![term(when, TextLook::Heading, facts(g.age.unwrap_or(n - 1))), fill(small(what)), button("‹", step(-1)), button("›", step(1)), toggle(st.w("planet.today"), g.age.is_none(), Act::PlanetAge(None), None)]),
+        row(10.0, vec![play, term(when, TextLook::Heading, facts(g.age.unwrap_or(n - 1))), fill(small(what)), button("‹", step(-1)), button("›", step(1)), toggle(st.w("planet.today"), g.age.is_none(), Act::PlanetAge(None), None)]),
         El::Slider { id: id("planet.ages"), lo: 0.0, hi: n as f64, at, ticks, act: |to| Act::PlanetAge(Some(to.round().max(0.0) as usize)) },
     ])
 }

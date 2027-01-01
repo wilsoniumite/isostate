@@ -363,7 +363,7 @@ impl State {
             Where::Game => self.run.as_ref().is_some_and(|r| r.playing() || r.over_and_over.is_some() || r.camera.follow.is_some()),
             Where::Loading => true,
             Where::Start => self.behind.run.is_some() || self.globe.making.is_some(),
-            Where::Planets | Where::Beginning => self.globe.making.is_some(),
+            Where::Planets | Where::Beginning => self.globe.making.is_some() || self.globe.film.is_some(),
             _ => false,
         }
     }
@@ -408,7 +408,7 @@ impl State {
         let facts = self.facts().cloned();
         if facts.is_some() && let Some(n) = self.globe.wanted.take() { self.act(Act::Ready(n)); new = true; }
         new |= self.globe.take_in(facts.as_ref(), self.clock);
-        if self.globe.making.is_none() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
+        if facts.is_some() && self.globe.is_free() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
         // One that comes with the game goes on the shelf as soon as it is there, whole and as it
         // was asked for: next time it opens in a moment.
         if !self.globe.busy() && let Some(name) = self.globe.keep_as.clone() {

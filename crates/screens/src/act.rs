@@ -48,6 +48,8 @@ pub enum Act {
     Ready(usize),
     /// The same settings on a coarse net, made in seconds, to see what they do.
     TryPlanet,
+    /// The past of the planet goes by as a film, or stops.
+    PlayAges,
     ClearRegion,
     /// Asks first; the word is the question.
     Sure(Box<Act>, Said),
