@@ -162,6 +162,22 @@ impl<'a> Names<'a> {
         Some(self.say(Said::new("name.works").with(what).with(Arg::Town(w.town))))
     }
 
+    /// What brings a works most of its coin, or what it was built to make while it sells nothing.
+    pub fn main_good(&self, id: WorksId) -> Option<GoodId> {
+        let (f, b) = (self.facts?, &self.sight?.board);
+        let w = b.works.get(id)?;
+        let sells = views::gate::gate(f, b, w).sells;
+        let most = sells.into_iter().filter(|s| s.2 > 0.0).max_by(|a, b| a.2.total_cmp(&b.2).then(b.0.cmp(&a.0))).map(|s| s.0);
+        most.or_else(|| Some(f.recipes.get(w.makes.first()?.recipe)?.main()))
+    }
+    /// "Barnlow, books". A works has the name of its owner, which alone could be that of a village; and whoever meets one wants to know what it makes.
+    /// One without a name is called by that already.
+    pub fn works_in_full(&self, id: WorksId) -> String {
+        let name = self.thing(Thing::Works(id));
+        let named = self.sight.and_then(|s| s.board.works.get(id)).is_some_and(|w| !w.name.is_empty());
+        match self.main_good(id).filter(|_| named) { Some(g) => self.say(Said::new("name.works.makes").with(Arg::Name(name)).with(Arg::Good(g))), None => name }
+    }
+
     fn site(&self, id: SiteId) -> Option<String> {
         let sight = self.sight?;
         let site = sight.land.sites.get(id)?;

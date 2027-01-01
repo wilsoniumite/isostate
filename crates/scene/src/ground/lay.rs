@@ -603,7 +603,7 @@ impl Cutting<'_, '_> {
                 let joins = |c: [f64; 2]| if course.out_there { 1.0 } else { mouth.map_or(0.0, |m| 1.0 - maths::ease(course.half * 2.2, course.half * 8.0 + 60.0, maths::hypot(c[0] - m[0], c[1] - m[1]))).max(low(c)) };
                 self.put_water(&bed, &level, &|c| {
                     let share = joins(c);
-                    let river = -bank.at(c) * 0.12;
+                    let river = -bank.at(c) * 0.12 * (1.0 - self.scope.shallow(self.scope.sheet(c)));
                     // As deep as the sea it meets, and along its banks as even as a river.
                     let real = (level.at(c) - self.up.at(c)).max(0.0);
                     GroundMesh::joins(maths::lerp(maths::lerp(river, real.min(river.max(0.0)), share), real, low(c)), share, course.into_lake)
@@ -630,7 +630,7 @@ impl Cutting<'_, '_> {
             let m = [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
             // A brook runs through a town in its own bed.
             let at = self.scope.sheet(m);
-            if self.scope.courses.bank(at).is_some_and(|k| k.off < 3.0 && self.scope.courses.list[k.course].half < 9.0) { continue; }
+            if self.scope.courses.bank(at).is_some_and(|k| k.off < 3.0 && k.half < 9.0) { continue; }
             if !self.in_a_town(m) || self.scope.quays.iter().any(|r| r.holds(m)) { continue; }
             let Some(inward) = Lean::left_of(a, b) else { continue };
             let cloth = *cloth.get_or_insert_with(|| out.cloth(Cloth::Plain(GroundInk::Masonry)));
@@ -703,7 +703,7 @@ impl Cutting<'_, '_> {
         if !pieces.iter().any(|p| p.corners().iter().any(|c| bank.at(*c) < 12.0)) { return pieces; }
         let knots = self.facet.knots.map(|k| &self.net.knots[k as usize]);
         let nearest = knots.iter().filter_map(|k| self.scope.courses.bank(k.at)).min_by(|a, b| a.off.total_cmp(&b.off));
-        let Some(half) = nearest.map(|n| self.scope.courses.list[n.course].half) else { return pieces };
+        let Some(half) = nearest.map(|n| n.half) else { return pieces };
         let rim = (1.2 + half * 0.12).min(9.0);
         let cloth = Cloth::Plain(if half > 14.0 { GroundInk::Beach } else { GroundInk::Meadow });
         let mut dry = Vec::new();
@@ -969,7 +969,10 @@ impl Cutting<'_, '_> {
     }
 
     fn put_water(&self, piece: &Poly, level: &Lean, tone: &dyn Fn([f64; 2]) -> [u8; 2], cloth: u32, tract: TractId, out: &mut Laid) {
-        flat(Sheet::Water, piece, level, &|_| [0.0, 1.0, 0.0], cloth, tone, tract, out);
+        // A river down a slope looks the way the slope does, and is white where that is steep.
+        let long = maths::hypot(maths::hypot(level.east, level.north), 1.0);
+        let looks = [(-level.east / long) as f32, (1.0 / long) as f32, (level.north / long) as f32];
+        flat(Sheet::Water, piece, level, &|_| looks, cloth, tone, tract, out);
     }
 
     /// The face of the cut round the region, down to below the sea.

@@ -432,11 +432,14 @@ fn over_brooks(b: &mut Bench, here: &Here, line: &Line, half: f64, ink: GroundIn
                 let Some((t, u)) = where_crossed(m(w[0]), m(w[1]), r[0], r[1]) else { continue };
                 let at = w[0].toward(w[1], t);
                 if ways.links_in(&Bounds::of(&[at]).grown(half), here.sight.day).into_iter().any(|l| !ways.is_natural(l) && super::around::half_way(here.sight, l) > 0.0 && ways.links[l].line.nearest_within(at, half).is_some()) { continue; }
+                // Where none of it is to be seen nothing is led under.
+                let wide = c.half_at(k, u);
+                if wide <= 0.0 { continue; }
                 let along = toward(w[0], w[1]);
                 // The more aslant it comes, the longer is the way over it from side to side.
                 let turn = maths::atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) - along;
                 let across = maths::sin(turn).abs().max(0.4);
-                let long = (c.half + 0.6 + half * maths::cos(turn).abs()) / across;
+                let long = (wide + 0.6 + half * maths::cos(turn).abs()) / across;
                 let water = maths::lerp(c.level[k], c.level[k + 1], u) as f32;
                 let f = Frame::new(at, along);
                 let corners = [(-long, -half), (long, -half), (long, half), (-long, half)].map(|(u, v)| f.spot(u, v));

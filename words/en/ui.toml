@@ -93,7 +93,6 @@
 # {0} the year, {1} the month, {2} the day or the week of the month
 "date.month" = "{1} {0}"
 "date.day" = "{2} {1} {0}"
-"date.week" = "{1} {0} · week {2}"
 
 "month.january" = "January"
 "month.february" = "February"

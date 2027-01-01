@@ -306,10 +306,13 @@ pub(crate) fn tree(key: Key, shape: PlantShape, tall: u16, state: TreeState, tur
     }
     if state == TreeState::InFlower {
         if green.blossom.is_empty() {
-            // Its flowers were never drawn: they lie on the crown, as light as each leaf was. Mixed with
-            // its green they came out as grey as stones.
-            let petals = |c: Rgba| { let l = 0.6 * (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722); [0.62 + l, 0.44 + l, 0.50 + l, 1.0].map(|x: f32| x.min(1.0)) };
-            if key == Key(0) { out = Mesh::default(); taking.plain(&green.evergreen, &mut out); taking.add(&green.leaves, &mut out, petals, |_| true); }
+            // Its flowers were never drawn: they lie on the crown, nearly white with a touch of pink, as light as each leaf was. Mixed with its green they
+            // came out as grey as stones, and all over it in pink it was taken for a boulder. So its young leaves look out below and here and there between them.
+            let petals = |c: Rgba| { let l = 0.5 * (c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722); [0.86 + l, 0.71 + l, 0.74 + l, 1.0].map(|x: f32| x.min(1.0)) };
+            let young = |c: Rgba| [c[0] * 0.75 + 0.20, c[1] * 0.75 + 0.27, c[2] * 0.75 + 0.14, marks::LEAF];
+            let (low, high) = green.leaves.bounds().map_or((0.0, 1.0), |b| (b.0.y, b.1.y));
+            let green_still = |at: &[[f32; 3]; 3]| { let m = at.iter().fold([0.0f32; 3], |m, p| [m[0] + p[0], m[1] + p[1], m[2] + p[2]]); (m[0] * 911.7 + m[1] * 357.3 + m[2] * 631.1 + f32::from(turn) * 0.37).rem_euclid(1.0) < 0.14 || m[1] / 3.0 < low + (high - low) * 0.34 };
+            if key == Key(0) { out = Mesh::default(); taking.plain(&green.evergreen, &mut out); taking.add(&green.leaves, &mut out, petals, |at| !green_still(at)); taking.add(&green.leaves, &mut out, young, green_still); }
         } else {
             taking.plain(&green.blossom, &mut out);
         }

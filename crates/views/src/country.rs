@@ -28,9 +28,9 @@ pub(crate) fn kind_of_use(what: Use) -> Option<usize> {
         Use::Water => return None,
     })
 }
-/// Which tint each of them has: brick-rose for towns, straw for corn, umber for wood, sky
-/// for grass. Wild land has none: the ground is left as it is.
-const USE_TINTS: [Option<usize>; 5] = [Some(1), Some(0), Some(4), Some(2), None];
+/// Which tint each of them has: brick-rose for towns, straw for corn, umber for wood, and a
+/// pale grey-green of its own for grass. Wild land has none: the ground is left as it is.
+const USE_TINTS: [Option<fn(f32) -> Colour>; 5] = [Some(|solid| tint(1, solid)), Some(|solid| tint(0, solid)), Some(|solid| tint(4, solid)), Some(colour::grassland), None];
 
 /// Shares of a tract by kind of use, water left out.
 pub(crate) fn uses(tract: &Tract) -> [f32; 5] {
@@ -55,7 +55,7 @@ pub(crate) fn land_use(asked: &Asked) -> Laid {
         let had = then.get(id.index()).map(|v| use_of(*v).filter(|_| !v.is_nan()).and_then(kind_of_use).map(|k| (k, 0.7)));
         let Some((k, share)) = had.unwrap_or_else(|| most(&uses(t))) else { continue };
         there[k] = true;
-        if let Some(n) = USE_TINTS[k] { by_tract[id.index()] = tint(n, 0.45 + 0.45 * share); }
+        if let Some(tint) = USE_TINTS[k] { by_tract[id.index()] = tint(0.45 + 0.45 * share); }
     }
     let mut laid = Laid::new(asked, vec![Layer::Ground { by_tract, soft_m: SOFT_TRACTS_M * 0.5 }]);
     laid.key.unit = Unit::Share;
@@ -64,7 +64,7 @@ pub(crate) fn land_use(asked: &Asked) -> Laid {
         .zip(USE_TINTS)
         .zip(there)
         .filter(|(_, there)| *there)
-        .map(|((name, n), _)| (Said::new(*name), n.map_or([1.0, 1.0, 1.0, 0.0], |n| tint(n, 1.0))))
+        .map(|((name, n), _)| (Said::new(*name), n.map_or([1.0, 1.0, 1.0, 0.0], |tint| tint(1.0))))
         .collect();
     laid
 }

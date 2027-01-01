@@ -86,7 +86,7 @@ impl Kit for Drawn {
         // is as large as it was drawn.
         let own = match &piece.what {
             PieceWhat::Vehicle(_) | PieceWhat::Mine(_) | PieceWhat::Farm(_) | PieceWhat::Public(_) => true,
-            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed | WayPart::HarbourCrane { .. } | WayPart::SignalBox | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::MarketStall | WayPart::LockCottage | WayPart::Substation | WayPart::RoadSign { .. }),
+            PieceWhat::Way(w) => matches!(w, WayPart::Station { .. } | WayPart::WindingHouse | WayPart::EngineShed | WayPart::HarbourCrane { .. } | WayPart::SignalBox | WayPart::TollHouse | WayPart::PetrolStation { .. } | WayPart::MarketStall | WayPart::StallPacked | WayPart::LockCottage | WayPart::Substation | WayPart::RoadSign { .. }),
             _ => false,
         };
         if own { measured(piece) } else { Plain.stands_on(piece) }

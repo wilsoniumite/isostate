@@ -38,6 +38,8 @@ pub(crate) struct Lists {
     moving: Vec<Thing>,
     /// What moves, by its row, for the shadows.
     movers: Vec<OnTheMove>,
+    /// The rows of what is not there at this hour.
+    away: Vec<u32>,
 }
 
 /// The orders of one picture. `which` is the buffer they point into.
@@ -81,7 +83,7 @@ impl Lists {
             runs: Vec::new(),
             plumes: Vec::new(),
             moving: Vec::new(),
-            movers: Vec::new(),
+            movers: Vec::new(), away: Vec::new(),
         }
     }
     pub fn which(&self) -> &wgpu::Buffer { &self.which.buffer }
@@ -98,11 +100,14 @@ impl Lists {
         stays: [bool; 4],
         quality: &Quality,
         seconds: f64,
+        // From 0 by day to 1 at night.
+        dark: f32,
         chosen: Option<board::Thing>,
         now: u64,
     ) -> Orders {
         let mut out = Orders::default();
         self.numbers.clear();
+        self.away = pieces.away(dark);
         self.plumes.clear();
         self.moving.clear();
         self.movers.clear();
@@ -121,7 +126,7 @@ impl Lists {
         }
         out.water &= view.far < 9000.0;
         out.under = patches.under(view);
-        out.moves = !self.movers.is_empty() || !self.plumes.is_empty();
+        out.moves = !self.movers.is_empty();
         patches.things.write(card, patches.moving_at, bytemuck::cast_slice(&self.moving));
         for (k, m) in self.movers.iter().enumerate() {
             self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: m.passing });
@@ -153,7 +158,7 @@ impl Lists {
 
         if let Some(of) = chosen {
             self.runs.clear();
-            for (row, first) in patches.owned_by(of) { self.runs.push(Run { row, detail: 1, first, many: 1, passing: false }); }
+            for (row, first) in patches.owned_by(of) { if self.away.binary_search(&row).is_ok() { continue; } self.runs.push(Run { row, detail: 1, first, many: 1, passing: false }); }
             for (k, m) in self.movers.iter().enumerate() {
                 if self.moving[k].spare == 1 { self.runs.push(Run { row: m.row, detail: m.detail, first: patches.moving_at + k as u32, many: 1, passing: false }); }
             }
@@ -168,7 +173,7 @@ impl Lists {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
-            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !o.sees_quarter(g.quarter) { continue; }
+            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !o.sees_quarter(g.quarter) || self.away.binary_search(&g.row).is_ok() { continue; }
             let middle = corner + Vec3::new(g.middle.x, g.middle.y * view.hills, g.middle.z);
             let round = g.round * tall;
             if !view.sees(middle, round) { continue; }
@@ -184,7 +189,7 @@ impl Lists {
         let corner = o.corner(view);
         let tall = view.hills.max(1.0);
         for g in &o.groups {
-            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !(whole || o.sees_quarter(g.quarter)) { continue; }
+            if g.row == u32::MAX || (g.small_life && !quality.grass_and_people) || !(whole || o.sees_quarter(g.quarter)) || self.away.binary_search(&g.row).is_ok() { continue; }
             // A shadow of less than two dots of the map is not worth drawing, and its outline
             // needs no more corners than a middling detail has.
             let dots = 2.0 * g.looks / shade.dot;
@@ -204,9 +209,9 @@ impl Lists {
         if view.dots_a_metre((middle.length() - round).max(view.near)) * 6.0 * LARGER < LEAST { return; }
         for m in &o.movers {
             let mark = u32::from(chosen == Some(m.of));
-            let (moving, movers, plumes) = (&mut self.moving, &mut self.movers, &mut self.plumes);
+            let (moving, movers, plumes, away) = (&mut self.moving, &mut self.movers, &mut self.plumes, &self.away);
             m.now(seconds, view.hills, o.slot, |n, row, mut thing| {
-                if row == u32::MAX || moving.len() as u32 >= MOVING { return; }
+                if row == u32::MAX || moving.len() as u32 >= MOVING || away.binary_search(&row).is_ok() { return; }
                 let much = o.much_at(thing.at[0] / o.patch.wide_m, thing.at[2] / o.patch.wide_m);
                 if much <= 0.0 { return; }
                 let at = corner + Vec3::new(thing.at[0], thing.at[1] * view.hills, thing.at[2]);

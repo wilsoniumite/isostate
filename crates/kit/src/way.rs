@@ -43,7 +43,7 @@ pub(crate) fn size(p: &WayPart) -> [f32; 3] {
         WayPart::Lamp { .. } => [0.5, 0.5, 4.5],
         WayPart::TollHouse => [5.5, 5.5, 2.8],
         WayPart::PetrolStation { .. } => [18.0, 14.0, 5.0],
-        WayPart::MarketStall => [2.6, 2.0, 2.4],
+        WayPart::MarketStall | WayPart::StallPacked => [2.6, 2.0, 2.4],
         WayPart::CoalDrops { bays, .. } => [f32::from((*bays).max(1)) * DROPS[0] + DROPS[3], DROPS[2], DROPS[1]],
         WayPart::Overhead { reach, .. } => [2.0 * dm(*reach, 3.0), crate::OVERHEAD_M, 8.0],
         WayPart::RoadSign { wide } => [dm(*wide, 3.0), 0.4, 3.6],
@@ -299,6 +299,10 @@ pub(crate) fn make(b: &mut Blocks, p: &WayPart, turn: u8) {
             let (lo, hi) = (vec3(-w * 0.35, 0.0, d * 0.2), vec3(w * 0.35, t * 0.65, d * 0.5));
             b.cube(lo, hi, Ink::Limewash);
             b.pane(walls(lo, hi)[0], 0.6, 0.5, [w * 0.7 - 1.2, 2.0], Ink::Glass);
+        }
+        WayPart::StallPacked => {
+            b.cube(vec3(-w * 0.45, 0.0, -0.25), vec3(w * 0.45, 0.22, 0.25), Ink::Timber);
+            b.cube(vec3(-w * 0.4, 0.22, -0.15), vec3(w * 0.4, 0.42, 0.15), [Ink::Paint1, Ink::Paint2, Ink::Limewash, Ink::Paint3][turn as usize % 4]);
         }
         WayPart::MarketStall => {
             for x in [-0.45, 0.45] {

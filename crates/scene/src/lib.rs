@@ -418,6 +418,10 @@ pub struct SliceFace {
     pub labels: Vec<Label>,
     /// Shafts, galleries and tunnels, a hand before the face. Dark: they are air.
     pub tunnels: Vec<GroundMesh>,
+    /// How high its foot lies, which is straight, as the heights of the land are; and how many times too deep it is drawn. So
+    /// under ground of a height one sees `(height - foot_m) / times` metres down.
+    pub foot_m: f64,
+    pub times: f64,
 }
 /// Cuts the land along a line, so deep, drawn so many times too deep. `from` is at the left
 /// hand of whoever looks at the face.

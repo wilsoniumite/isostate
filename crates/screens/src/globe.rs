@@ -2,6 +2,7 @@
 //! new one on a thread of its own, the ages that can be pulled back and forth, and the
 //! outline of a region on it.
 
+use crate::ages::{AgesFilm, Cast};
 use crate::camera::FIELD;
 use crate::keys::Down;
 use crate::later::{Come, Later, take};
@@ -150,6 +151,8 @@ pub(crate) struct Globe {
     pub wants_picture: bool,
 
     pub age: Option<usize>,
+    /// Its past goes by as a film.
+    pub film: Option<AgesFilm>,
     pub layer: BallLayer,
     pub flat: bool,
     pub heights: f32,
@@ -198,6 +201,7 @@ impl Globe {
             wanted: None,
             wants_picture: false,
             age: None,
+            film: None,
             layer: BallLayer::Ground,
             flat: false,
             heights: 4.0,
@@ -225,9 +229,21 @@ impl Globe {
     pub fn radius_km(&self) -> f64 { self.planet.as_ref().map_or(self.settings.radius_km, |p| p.settings.radius_km) }
     pub fn shown(&self) -> Option<(&Arc<Ball>, BallEye)> { self.ball.as_ref().map(|b| (b, self.eye)) }
     pub fn busy(&self) -> bool { self.next.is_some() || self.making.is_some() || self.opening.is_some() || self.keeping.is_some() }
+    /// Nothing stands in the way of the next one that was asked for.
+    pub fn is_free(&self) -> bool { self.making.is_none() && self.opening.is_none() && self.keeping.is_none() }
+    /// Is this how the planet is set, whatever its number and however fine it is?
+    pub fn is_set_as(&self, turned: &[(&str, f64)]) -> bool {
+        let usual = Settings::default();
+        planet::knobs().iter().filter(|k| k.name != "spacing_km").all(|k| {
+            let wants = turned.iter().find(|t| t.0 == k.name).map_or_else(|| (k.get)(&usual), |t| t.1);
+            ((k.get)(&self.settings) - wants).abs() <= (k.hi - k.lo) * 1e-6
+        })
+    }
+    /// The planet on show was made on a coarse net, and its settings ask for a finer one.
+    pub fn is_trial(&self) -> bool { self.planet.as_ref().is_some_and(|p| p.settings.spacing_km > self.settings.spacing_km && Settings { spacing_km: p.settings.spacing_km, ..self.settings.clone() } == p.settings) }
     pub fn opening(&self) -> bool { self.opening.is_some() }
     pub fn keeping(&self) -> bool { self.keeping.is_some() }
-    pub fn waits(&self) -> bool { self.busy() || self.coming.is_some() || self.reckoning() }
+    pub fn waits(&self) -> bool { self.busy() || self.film.is_some() || self.coming.is_some() || self.reckoning() }
     pub fn reckoning(&self) -> bool { self.region_coming.is_some() || self.offer_coming.is_some() }
 
     // ---------------------------------------------------------------- making
@@ -266,6 +282,9 @@ impl Globe {
         self.making = Some(Making { watch, done: Later::start(move || work(&theirs)), trial });
         self.glimpse_shown = 0;
         self.age = None;
+        self.film = None;
+        // What is on the shelf is another one.
+        self.path = None;
         self.trouble = None;
         self.clear_region();
         self.place = None;
@@ -305,9 +324,11 @@ impl Globe {
     }
 
     pub fn put_on_show(&mut self, planet: Arc<Planet>) {
-        self.settings = planet.settings.clone();
+        // Where another has been asked for meanwhile, the settings are already those of that one.
+        if self.next.is_none() { self.settings = planet.settings.clone(); }
         self.name = planet.name.clone();
         self.age = None;
+        self.film = None;
         self.planet = Some(planet);
         self.drawn = None;
         self.offered = false;
@@ -363,10 +384,49 @@ impl Globe {
         new
     }
 
+    // ---------------------------------------------------------------- its past as a film
+
+    /// Plays the past from the age on show, and from its beginning if that is today. Or stops there.
+    pub fn play_ages(&mut self) {
+        if let Some(film) = self.film.take() {
+            // Where it stands between two ages the nearer one is taken, and worked out as it is.
+            let at = film.at().round() as usize;
+            self.age = self.planet.as_ref().and_then(|p| (at < p.ages.len()).then_some(at));
+            self.drawn = None;
+            return;
+        }
+        if self.busy() { return; }
+        let from = self.age.map_or(-1.0, |a| a as f32);
+        self.begin_film(from);
+    }
+    fn begin_film(&mut self, from: f32) {
+        let Some(planet) = self.planet.as_ref().filter(|p| !p.ages.is_empty()) else { return };
+        let of = self.cast(planet);
+        self.film = Some(AgesFilm::begin(planet, of, from));
+    }
+    fn cast(&self, planet: &Arc<Planet>) -> Cast { Cast { planet: Arc::as_ptr(planet) as usize, layer: self.layer, heights: self.heights, flat: self.flat } }
+
+    /// True if a film is on, or being made.
+    fn film_on(&mut self, seconds: f32) -> bool {
+        // Another layer or other heights: the same past, and the film is made anew from where it stood.
+        if let (Some(film), Some(planet)) = (&self.film, &self.planet) && film.of != self.cast(planet) { let at = film.at(); self.begin_film(at); }
+        let Some(film) = &mut self.film else { return false };
+        let next = film.go_on(seconds);
+        self.age = Some(film.age());
+        if let Some((ball, last)) = next {
+            self.ball = Some(ball);
+            self.drawn = None;
+            if last { self.film = None; self.age = None; }
+        }
+        true
+    }
+
     // ---------------------------------------------------------------- drawing
 
     fn draw_ball(&mut self) -> bool {
         let mut new = false;
+        // A film has its own.
+        if self.film.as_ref().is_some_and(|f| f.being_made().is_none()) { self.coming = None; return new; }
         if let Some((what, later)) = &self.coming {
             match later.come() {
                 Come::NotYet => return false,
@@ -509,7 +569,8 @@ impl Globe {
         self.turn(east * step, north * step);
         let nearer = down.pull("nearer", "further");
         if nearer != 0.0 { self.zoom((nearer * f64::from(seconds) * 1.6).exp()); }
-        self.ease(seconds)
+        let plays = self.film_on(seconds);
+        self.ease(seconds) || plays
     }
     /// While a planet is made and behind the first page it turns by itself.
     pub fn drift(&mut self, seconds: f32) { self.turn(f64::from(seconds) * 2.0, 0.0); }

@@ -567,6 +567,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
         trees: Vec::new(),
         fronts: Vec::new(),
         quays: Vec::new(),
+        fords: Vec::new(),
         tipped: Vec::new(),
         towns: Vec::new(),
         moved: None,
@@ -576,6 +577,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     scope.taken = Taken::new(&bench.taken, scope.from, side_m(key.size));
     let local = |list: &[base::Ring]| list.iter().map(|r| TakenRing::of(r, GroundInk::Masonry, scope.from)).collect::<Vec<_>>();
     (scope.fronts, scope.quays) = (local(&bench.fronts), local(&bench.quays));
+    scope.fords = std::mem::take(&mut bench.fords);
     scope.towns = bench.towns.iter().map(|r| TakenRing::of(r, GroundInk::Town, scope.from)).collect();
 
     let mut out = Laid::new(key, scope.from);

@@ -33,6 +33,7 @@ pub(crate) fn make(w: &WayPart, turn: u8, detail: Detail) -> Option<Mesh> {
         WayPart::Lamp { kind } => lamp(&mut h, *kind),
         WayPart::PetrolStation { decade } => petrol(&mut h, *decade),
         WayPart::MarketStall => stall(&mut h),
+        WayPart::StallPacked => packed(&mut h),
         _ => return None,
     }
     h.done()
@@ -709,6 +710,20 @@ fn petrol(h: &mut Hand, decade: u8) {
             h.plate([10.0, 0.0, 5.0], [1.7, 0.5], BACK, [-0.85, 0.85], [4.6, 6.4], 0.05, hue);
         }
     }
+}
+
+/// Trestles, boards and poles laid on one another, with the cloth rolled up on top, and a basket that somebody forgot.
+fn packed(h: &mut Hand) {
+    let p = h.pal;
+    let (w, d) = (3.0f32, 2.1f32);
+    let wood = *p.timber.planks;
+    let k = usize::from(h.turn);
+    let cloth = *p.roofs.awnings[k % 4];
+    for x in [-0.3f32, 0.3] { h.block([x * w, 0.0, 0.0], [0.16, d * 0.34, 0.16], shade(wood, 0.85)); }
+    for i in 0..h.by(3, 2, 1) { h.block([0.03 * i as f32, 0.16 + 0.07 * i as f32, 0.0], [w * (0.92 - 0.05 * i as f32), d * 0.3, 0.07], shade(wood, 1.0 + 0.05 * i as f32)); }
+    let top = 0.16 + 0.07 * h.by(3, 2, 1) as f32;
+    for (i, z) in [-0.14f32, 0.12].into_iter().enumerate() { h.tube([-w * 0.4, top + 0.13, z], [w * 0.4, top + 0.13, z], 0.13, 0.13, h.by(8, 6, 4), if i == 0 { cloth } else { shade(cloth, 0.9) }, Some(shade(cloth, 1.15))); }
+    if h.near() && k % 3 == 0 { h.drum([w * 0.56, 0.0, 0.3], 0.26, 0.3, 0.34, 8, *p.thatch.farmhouse, None); }
 }
 
 /// Cloth over a table: what is on it is the only way to know one from the next.

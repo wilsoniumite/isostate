@@ -18,6 +18,9 @@ pub enum Inks { Amount(u8), Sides, Kinds, Trend }
 
 /// How solid a colour lies on the ground. The shape of the land still shows through it.
 pub(crate) const ON_GROUND: f32 = 0.84;
+/// And how solid the darkest does. Of pale ground a sixth is enough to make brick red and navy into mud and slate, which nobody finds in the key. The hills are
+/// still seen, by the light on them.
+const DARKEST_ON_GROUND: f32 = 0.985;
 /// Nothing at all: the ground stays bare.
 pub(crate) const BARE: Colour = [0.0, 0.0, 0.0, 0.0];
 
@@ -36,6 +39,8 @@ const SIDES: [u32; 5] = [0x8f1f24, 0xd8776a, 0xf1ebde, 0x6d9dcb, 0x1d4a86];
 /// Straw, rose, sky, plum, umber, slate. They stay apart for eyes that do not see red from
 /// green, because they differ in how light they are as well.
 const TINTS: [u32; 6] = [0xf2d987, 0xe2937d, 0xa2ceee, 0xa37fc6, 0x8a521c, 0x3a5a80];
+/// Grass on the map of land use: a pale grey-green, lighter than any field. In sky blue a country of meadows looked flooded, for blue is water.
+const GRASSLAND: u32 = 0xc3d0b6;
 /// Lines in graphs. Neighbours in this row are easy to tell apart, so a graph takes them
 /// from the front.
 const LINES: [u32; 8] = [0x2f62a8, 0xc2572b, 0x7a4a86, 0x00928a, 0xb8801a, 0xa33a5c, 0x4f58ab, 0x8a4f16];
@@ -70,7 +75,7 @@ pub(crate) fn red_side(solid: f32) -> Colour { hex(0xb23a33, solid) }
 pub fn ink(inks: Inks, value: f32, ends: (f32, f32), ratio: bool) -> Colour {
     if value.is_nan() { return BARE; }
     match inks {
-        Inks::Kinds => tint(value.max(0.0) as usize, ON_GROUND),
+        Inks::Kinds => { let c = tint(value.max(0.0) as usize, 1.0); solid(c, on_ground(lab([c[0], c[1], c[2]])[0])) }
         Inks::Trend if value == f32::INFINITY => saffron(ON_GROUND),
         Inks::Trend if value == f32::NEG_INFINITY => charcoal(0.7),
         _ => along(inks, place(inks, value, ends, ratio)),
@@ -95,6 +100,8 @@ pub(crate) fn share(value: f32, (lo, hi): (f32, f32), ratio: bool) -> f32 {
     if t.is_nan() { 0.5 } else { t.clamp(0.0, 1.0) }
 }
 
+pub(crate) fn grassland(solid: f32) -> Colour { hex(GRASSLAND, solid) }
+
 /// One of six soft tints.
 pub fn tint(kind: usize, solid: f32) -> Colour { hex(TINTS[kind % TINTS.len()], solid) }
 pub const TINTS_THERE_ARE: usize = TINTS.len();
@@ -113,8 +120,11 @@ fn between(row: &[u32], t: f32) -> Colour {
     let (a, b, t) = (lab(rgb(row[i])), lab(rgb(row[i + 1])), at - i as f32);
     let m = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
     let c = unlab(m);
-    [c[0], c[1], c[2], ON_GROUND]
+    [c[0], c[1], c[2], on_ground(m[0])]
 }
+
+/// How solid a colour so light lies on the ground.
+fn on_ground(light: f32) -> f32 { ON_GROUND + (DARKEST_ON_GROUND - ON_GROUND) * ((0.78 - light) / 0.38).clamp(0.0, 1.0) }
 
 /// The inks of one view, worked out once for the sixty thousand places that want one.
 pub(crate) struct Shades { inks: Inks, ends: (f32, f32), ratio: bool, row: Vec<Colour> }

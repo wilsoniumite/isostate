@@ -194,6 +194,8 @@ pub(crate) struct Pieces {
     pub measures: Measures,
     rows: BTreeMap<Piece, u32>,
     kept: Vec<Kept>,
+    /// The rows of all that are there only by day or only at night.
+    by_the_hour: Vec<u32>,
     pub points: Long,
     pub corners: Long,
     out: Sender<Finished>,
@@ -212,6 +214,7 @@ impl Pieces {
             measures: Measures::default(),
             rows: BTreeMap::new(),
             kept: Vec::new(),
+            by_the_hour: Vec::new(),
             points: Long::new(card, "corners of pieces", PIECE_BYTES, 1 << 16, wgpu::BufferUsages::VERTEX),
             corners: Long::new(card, "faces of pieces", 4, 1 << 17, wgpu::BufferUsages::INDEX),
             out,
@@ -245,9 +248,13 @@ impl Pieces {
         if let Some(n) = self.rows.get(piece) { return *n; }
         let n = self.kept.len() as u32;
         self.rows.insert(piece.clone(), n);
+        if piece.hours() != kit::Hours::Always { self.by_the_hour.push(n); }
         self.kept.push(Kept { piece: piece.clone(), shapes: [Made::Not; 3], seen: 0 });
         n
     }
+
+    /// The rows that are not there when it is so dark, in order.
+    pub fn away(&self, dark: f32) -> Vec<u32> { self.by_the_hour.iter().copied().filter(|n| !self.kept[*n as usize].piece.is_there(dark)).collect() }
 
     /// The shape to draw a piece with at a detail, 0 the finest: the one wished for, or the
     /// nearest to it that is ready. The number says which it is.

@@ -20,8 +20,9 @@ use record::Sight;
 use std::collections::BTreeMap;
 use ways::PieceWhat;
 
-/// Columns along the cut, at least and at most, and metres between them in between.
-const COLUMNS: [usize; 2] = [40, 280];
+/// Columns along the cut, at the most. They stand as many metres from one another as this, or twice or half as many and so on,
+/// and always at the same spots of the land, so that the face stays as it is while the eye goes along it.
+const COLUMNS: f64 = 280.0;
 const APART_M: f64 = 30.0;
 /// A seam thinner than this share of the depth shown is drawn as thick as this, or nobody
 /// would see it.
@@ -38,21 +39,27 @@ struct Column {
     /// How high the sea or a lake stands over it.
     water: Option<Basin>,
     layers: Vec<Layer>,
+    /// A dashed line has a gap here. That hangs on the land as well, or the dashes would run along it with the eye.
+    gap: bool,
 }
 
 /// How far it is from the first column to the last.
 fn long_of(columns: &[Column]) -> f64 { columns[columns.len() - 1].along - columns[0].along }
 
 /// The plane of the cut: how to get from metres along and metres down to a point.
-struct Face { from: Spot, angle: f64, times: f64, deep: f64 }
+///
+/// `deep` is how far down one sees under the lowest ground of it. The foot is straight, so under a hill one sees further.
+struct Face { from: Spot, angle: f64, times: f64, deep: f64, foot: f64 }
 
 impl Face {
+    /// How far down one sees under ground so high.
+    fn deep_at(&self, top: f64) -> f64 { (top - self.foot) / self.times }
     /// `before` is how far a thing lies before the face, toward whoever looks.
     fn point(&self, along: f64, top: f64, down: f64, before: f64) -> [f32; 3] {
         let (c, s) = (maths::cos(self.angle), maths::sin(self.angle));
         // The right hand of the line is where the player stands.
         let (east, north) = (along * c + before * s, along * s - before * c);
-        [east as f32, (top - down.min(self.deep) * self.times) as f32, -north as f32]
+        [east as f32, (top - down.min(self.deep_at(top)) * self.times) as f32, -north as f32]
     }
     /// How far before the plane of the cut a thing lies, so that no two flicker through each other: the rock a hand, since
     /// the edge of a patch of land may hang down in that very plane, the ores two, and what is hollow four.
@@ -60,7 +67,7 @@ impl Face {
     fn looks(&self) -> [f32; 3] { [maths::sin(self.angle) as f32, 0.0, maths::cos(self.angle) as f32] }
     fn on_sheet(&self, along: f64, top: f64, down: f64) -> [f64; 3] {
         let (x, y) = self.from.m();
-        [x + along * maths::cos(self.angle), y + along * maths::sin(self.angle), top - down.min(self.deep) * self.times]
+        [x + along * maths::cos(self.angle), y + along * maths::sin(self.angle), top - down.min(self.deep_at(top)) * self.times]
     }
     /// Four corners as one sees them: upper left, lower left, lower right, upper right.
     fn quad(&self, mesh: &mut GroundMesh, corners: [[f32; 3]; 4], ink: GroundInk) {
@@ -78,22 +85,25 @@ impl Face {
 pub(crate) fn slice(sight: &Sight, from: Spot, to: Spot, deep_m: f32, times: f32, unknown_too: bool) -> SliceFace {
     let long = from.far(to);
     let ends = [from.m(), to.m()].map(|(x, y)| [x, y]);
-    let mut out = SliceFace { ends, ground: GroundMesh::default(), labels: Vec::new(), tunnels: Vec::new() };
+    let mut out = SliceFace { ends, ground: GroundMesh::default(), labels: Vec::new(), tunnels: Vec::new(), foot_m: 0.0, times: times.max(0.1) as f64 };
     if long < 1.0 || deep_m <= 0.0 { return out; }
     let angle = maths::atan2(to.y as f64 - from.y as f64, to.x as f64 - from.x as f64);
-    let face = Face { from, angle, times: times.max(0.1) as f64, deep: deep_m as f64 };
     let land = &*sight.land;
     let Some([begins, ends]) = over_land(&land.region.outline, from, to) else { return out };
-    let n = (((ends - begins) * long / APART_M) as usize).clamp(COLUMNS[0], COLUMNS[1]);
-    let columns: Vec<Column> = (0..=n)
-        .map(|i| {
-            let t = maths::lerp(begins, ends, i as f64 / n as f64);
+    let columns: Vec<Column> = standing(from, angle, [begins * long, ends * long])
+        .into_iter()
+        .map(|(along, gap)| {
+            let t = along / long;
             let at = from.toward(to, t);
             let top = land.height(at) as f64;
             let water = land.terrain.triangle_at(at).and_then(|t| basin(land, t as u32)).filter(|b| b.level > top);
-            Column { at, along: long * t, top, water, layers: land.layers(at) }
+            Column { at, along: long * t, top, water, layers: land.layers(at), gap }
         })
         .collect();
+    let (times, deep) = (out.times, deep_m as f64);
+    let foot = columns.iter().map(|c| c.top).fold(f64::INFINITY, f64::min) - deep * times;
+    out.foot_m = foot;
+    let face = Face { from, angle, times, deep, foot };
     let mut names = Names { long, list: Vec::new() };
     ores(sight, &face, &columns, unknown_too, &mut out, &mut names);
     layers(sight, &face, &columns, &mut out, &mut names);
@@ -104,6 +114,20 @@ pub(crate) fn slice(sight: &Sight, from: Spot, to: Spot, deep_m: f32, times: f32
     out.labels.extend(names.list.into_iter().map(|n| n.label));
     out
 }
+
+/// Where the columns stand, in metres along the line: at both its ends, and between them at spots that hang on the land and not on the line's first end.
+fn standing(from: Spot, angle: f64, [begins, ends]: [f64; 2]) -> Vec<(f64, bool)> {
+    let (x, y) = from.m();
+    let first = x * maths::cos(angle) + y * maths::sin(angle);
+    let mut apart = APART_M / 64.0;
+    while (ends - begins) / apart > COLUMNS { apart *= 2.0; }
+    let (a, b) = (((first + begins) / apart).floor() as i64 + 1, ((first + ends) / apart).ceil() as i64);
+    let at = |k: i64| (k as f64 * apart - first, k.rem_euclid(4) >= 2);
+    std::iter::once((begins, at(a - 1).1)).chain((a..b).map(at)).chain(std::iter::once((ends, at(b).1))).collect()
+}
+
+/// How good a place is for a name, 0 to 1, so far along: in the middle of the view it is read best, and it stays there while the eye goes on.
+fn reads(face_long: f64, along: f64) -> f64 { let off = 2.0 * along / face_long - 1.0; 1.0 - 0.75 * off * off }
 
 /// From where to where the line runs over the region, in shares of it. Beyond its edge there is no land to be cut.
 fn over_land(region: &Ring, from: Spot, to: Spot) -> Option<[f64; 2]> {
@@ -172,7 +196,7 @@ fn layers(sight: &Sight, face: &Face, columns: &[Column], out: &mut SliceFace, n
     let inks = rock_inks(&sight.facts);
     let ink = |r: RockId| inks.get(r.index()).copied().unwrap_or(GroundInk::Rock3);
     let before = face.hands(1.0);
-    // The thickest place of every layer, for its name.
+    // For the name of every layer a place where it is thick, and how well it reads there.
     let mut thickest: Vec<(Known, f64, usize)> = Vec::new();
     for (c, w) in columns.windows(2).enumerate() {
         let (a, b) = (&w[0], &w[1]);
@@ -182,12 +206,12 @@ fn layers(sight: &Sight, face: &Face, columns: &[Column], out: &mut SliceFace, n
         let (mut l, mut r) = ([0.0; 2], [0.0; 2]);
         for (i, j) in together(a, b) {
             let Some(k) = i.map(|i| known(&a.layers, i)).or(j.map(|j| known(&b.layers, j))) else { continue };
-            l = [l[1], i.map_or(l[1], |i| foot(a, i).min(face.deep).max(l[1]))];
-            r = [r[1], j.map_or(r[1], |j| foot(b, j).min(face.deep).max(r[1]))];
+            l = [l[1], i.map_or(l[1], |i| foot(a, i).min(face.deep_at(a.top)).max(l[1]))];
+            r = [r[1], j.map_or(r[1], |j| foot(b, j).min(face.deep_at(b.top)).max(r[1]))];
             if (l[1] - l[0]).max(r[1] - r[0]) <= 0.0 { continue; }
             let corners = [face.point(a.along, a.top, l[0], before), face.point(a.along, a.top, l[1], before), face.point(b.along, b.top, r[1], before), face.point(b.along, b.top, r[0], before)];
             face.quad(&mut out.ground, corners, ink(k.1));
-            let left = l[1] - l[0];
+            let left = (l[1] - l[0]) * reads(names.long, a.along);
             match thickest.iter_mut().find(|t| t.0 == k) {
                 Some(t) if t.1 >= left => {}
                 Some(t) => (t.1, t.2) = (left, c),
@@ -196,13 +220,14 @@ fn layers(sight: &Sight, face: &Face, columns: &[Column], out: &mut SliceFace, n
         }
     }
     thickest.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    for (k, thick, c) in thickest {
-        // A name has to have room in what it names.
-        if thick < face.deep * 0.035 { continue; }
+    for (k, _, c) in thickest {
         let at = &columns[c];
         let Some(rock) = sight.facts.rocks.get(k.1) else { continue };
         let Some(i) = (0..at.layers.len()).find(|i| known(&at.layers, *i) == k) else { continue };
-        let (from, to) = (at.layers[i].from_m as f64, foot(at, i).min(face.deep));
+        let (from, to) = (at.layers[i].from_m as f64, foot(at, i).min(face.deep_at(at.top)));
+        // A name has to have room in what it names.
+        let thick = to - from;
+        if thick < face.deep * 0.035 { continue; }
         let label = Label { at: [0.0; 3], text: format!("rock.{}", rock.name), of: Thing::Region, weight: (thick / face.deep) as f32, under: Some(metres(from, to)), lie: None };
         names.put(face, at.along, at.top, (from + to) / 2.0, label);
     }
@@ -272,10 +297,11 @@ fn ores(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: 
         let mut middle: Option<(f64, usize)> = None;
         for (i, w) in there.windows(2).enumerate() {
             let (Some(a), Some(b)) = (w[0], w[1]) else { continue };
-            if a[0] >= face.deep && b[0] >= face.deep { continue; }
-            if middle.is_none_or(|m| a[1] - a[0] > m.0) { middle = Some((a[1] - a[0], i)); }
+            if a[0] >= face.deep_at(columns[i].top) && b[0] >= face.deep_at(columns[i + 1].top) { continue; }
+            let thick = (a[1] - a[0]) * reads(names.long, columns[i].along);
+            if middle.is_none_or(|m| thick > m.0) { middle = Some((thick, i)); }
             // Dashed where nobody has found it.
-            if !found && i % 4 >= 2 { continue; }
+            if !found && columns[i].gap { continue; }
             let (l, r) = (&columns[i], &columns[i + 1]);
             face.quad(
                 &mut out.ground,
@@ -299,9 +325,8 @@ fn beside(columns: &[Column], at: Spot) -> Option<(f64, f64)> {
 }
 
 fn column_at(columns: &[Column], along: f64) -> &Column {
-    let n = columns.len() - 1;
-    let i = ((along - columns[0].along) / long_of(columns).max(1.0) * n as f64).round().clamp(0.0, n as f64) as usize;
-    &columns[i]
+    let n = columns.partition_point(|c| c.along < along).min(columns.len() - 1);
+    if n > 0 && along - columns[n - 1].along < columns[n].along - along { &columns[n - 1] } else { &columns[n] }
 }
 
 /// How far beside the cut a shaft may stand that is drawn in it.
@@ -354,7 +379,7 @@ fn shafts(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out
         let Some((along, off)) = beside(columns, site.edge.middle()) else { continue };
         if off > near_to(columns) || w.state == WorksState::Rising || (sight.board.lodes.get(bed).is_none_or(|b| b.found.is_none()) && !unknown_too) { continue; }
         let here = column_at(columns, along);
-        let down = (w.depth_m as f64).min(face.deep);
+        let down = (w.depth_m as f64).min(face.deep_at(here.top));
         if down > 1.0 {
             let mut mesh = GroundMesh::default();
             face.quad(
@@ -412,7 +437,7 @@ mod tests {
         let column = |rocks: &[(u8, u32, f32)]| {
             let mut from_m = 0.0;
             let layers = rocks.iter().map(|(age, rock, thick)| { let l = Layer { rock: RockId(*rock), from_m, to_m: from_m + thick, age: *age }; from_m = l.to_m; l }).collect();
-            Column { at: Spot::default(), along: 0.0, top: 0.0, water: None, layers }
+            Column { at: Spot::default(), along: 0.0, top: 0.0, water: None, layers, gap: false }
         };
         let (a, b) = (column(&[(5, 1, 40.0), (4, 2, 60.0), (3, 7, 10.0), (1, 9, 50.0)]), column(&[(5, 1, 20.0), (4, 3, 80.0), (3, 2, 5.0), (3, 7, 30.0), (1, 9, 50.0)]));
         let all = together(&a, &b);

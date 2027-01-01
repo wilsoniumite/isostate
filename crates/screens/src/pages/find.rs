@@ -89,7 +89,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .map(|h| {
             let kind = if h.kind == "kind.town" || h.kind == "kind.post" || h.kind == "kind.works" { LinkKind::Place } else { LinkKind::Term };
             let of = pictured::goes_to(&h.act);
-            let name = El::Link { text: h.name, kind, act: h.act, tip: Some(h.tip) };
+            let text = if let Some(Thing::Works(w)) = of { c.names.works_in_full(w) } else { h.name };
+            let name = El::Link { text, kind, act: h.act, tip: Some(h.tip) };
             pair(match of { Some(t) => pictured::before(c, t, 17.0, name), None => name }, faint(c.w(h.kind)))
         })
         .collect();
