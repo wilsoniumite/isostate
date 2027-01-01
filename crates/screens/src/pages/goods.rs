@@ -60,8 +60,8 @@ pub(crate) fn counted(c: &Ctx) -> Count { COUNTS.iter().find(|x| x.1 == c.st.put
 pub(crate) fn count_by(c: &Ctx) -> Vec<(String, Act, bool)> {
     COUNTS.iter().map(|(n, key, w)| (c.w(w), Act::Put("goods.count".to_string(), key.to_string()), counted(c) == *n)).collect()
 }
-/// In what an amount is written then, where `own` is the measure of the good itself.
-pub(crate) fn unit_of(count: Count, own: Unit) -> Unit { match count { Count::Usual => own, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds } }
+/// In what an amount is written then, where `own` is the measure of the good itself. [`GoodRow::each`] says how many of that one measure is.
+pub(crate) fn unit_of(count: Count, own: Unit) -> Unit { match count { Count::Usual => own.written().1, Count::Tonnes => Unit::Tonnes, Count::Pounds => Unit::Pounds } }
 
 impl GoodRow {
     /// Supply less demand. The record is right to a thousandth part, so what two of its figures differ by less is nothing: silver that was all used stood there with a balance of a few grams.
@@ -73,7 +73,7 @@ impl GoodRow {
     /// By what an amount of it is to be multiplied: tonnes in one, or the pounds that one costs today. Nothing where it has neither: a kilowatt hour weighs nothing.
     pub(crate) fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
         match count {
-            Count::Usual => Some(1.0),
+            Count::Usual => Some(c.unit_of(figures::MADE, self.good).written().0),
             Count::Tonnes => Some(c.facts().goods[self.good].weight_t).filter(|t| *t > 0.0),
             Count::Pounds => self.price,
         }
@@ -346,10 +346,10 @@ fn list(c: &Ctx, rows: Vec<&GoodRow>, town: Option<TownId>, table: u64, by: (usi
         spare(head(c, "", 20.0, false, None), 5),
         spare(head(c, "", 30.0, false, None), 4),
         head(c, "goods.good", 112.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.supply", 62.0, true, Some(Act::Sort(table, 1))),
+        head(c, "term.supply", 70.0, true, Some(Act::Sort(table, 1))),
         head(c, "term.demand", 52.0, true, Some(Act::Sort(table, 2))),
         head(c, "term.balance", 56.0, true, Some(Act::Sort(table, BALANCE))),
-        spare(head(c, "term.price", 72.0, true, Some(Act::Sort(table, 4))), 3),
+        spare(head(c, "term.price", 84.0, true, Some(Act::Sort(table, 4))), 3),
     ];
     // In a market goods are given or taken where their number stands. Of the whole region nothing can be set there.
     let set = |g: GoodId, el: El<Act>| match town { Some(t) => change(c, Thing::Town(t), "goods", Some(crate::act::Pick::Good(g)), el), None => result("change.result.region", el) };

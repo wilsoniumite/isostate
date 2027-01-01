@@ -45,6 +45,8 @@ impl Words {
     ///
     /// Only the topmost says all of the unit.
     pub(crate) fn on_a_scale(&self, value: f64, unit: Unit, step: f64, topmost: bool) -> String {
+        let (times, unit) = unit.written();
+        let (value, step) = (value * times, step * times);
         let unit = if topmost { unit } else { on_the_axis(unit) };
         let step = if matches!(unit, Unit::Share | Unit::ShareAYear) { step * 100.0 } else { step };
         if value.abs() >= 10_000.0 {
@@ -67,6 +69,8 @@ impl Words {
         if unit == Unit::Year {
             return format!("{}", value.round() as i64);
         }
+        let (times, unit) = unit.written();
+        let value = value * times;
         let (size, unit_key) = in_its_measure(value.abs(), unit, how);
         let other = match how { Write::Short => ".short", Write::Alone => ".alone", _ => "" };
         let other = format!("{unit_key}{other}");
@@ -199,7 +203,7 @@ impl Words {
 fn is_money(unit: Unit) -> bool {
     matches!(
         unit,
-        Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm
+        Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAThousandCubicMetres | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm
     )
 }
 
@@ -240,7 +244,7 @@ fn unit_key(unit: Unit) -> &'static str {
         Unit::PerSquareKm => "unit.per_square_km",
         Unit::PerHead => "unit.per_head",
         Unit::PerHectare => "unit.per_hectare",
-        Unit::CubicMetres => "unit.cubic_metres",
+        Unit::CubicMetres | Unit::ThousandCubicMetres => "unit.cubic_metres",
         Unit::CubicMetresASecond => "unit.cubic_metres_a_second",
         Unit::Degrees => "unit.degrees",
         Unit::Millimetres => "unit.millimetres",
@@ -250,9 +254,10 @@ fn unit_key(unit: Unit) -> &'static str {
         Unit::Year => "unit.year",
         Unit::Kilowatts => "unit.kilowatts",
         Unit::TonnesAYear => "unit.tonnes_a_year",
-        Unit::CubicMetresAYear => "unit.cubic_metres_a_year",
+        Unit::CubicMetresAYear | Unit::ThousandCubicMetresAYear => "unit.cubic_metres_a_year",
         Unit::PoundsATonne => "unit.pounds_a_tonne",
         Unit::PoundsACubicMetre => "unit.pounds_a_cubic_metre",
+        Unit::PoundsAThousandCubicMetres => "unit.pounds_a_thousand_cubic_metres",
         Unit::PoundsAnHour => "unit.pounds_an_hour",
         Unit::PoundsAHead => "unit.pounds_a_head",
         Unit::PoundsAHectare => "unit.pounds_a_hectare",
@@ -264,7 +269,7 @@ fn unit_key(unit: Unit) -> &'static str {
 /// and "an hour" on every one of them.
 fn on_the_axis(unit: Unit) -> Unit {
     match unit {
-        Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsATonneKm | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm => Unit::Pounds,
+        Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAThousandCubicMetres | Unit::PoundsAnHour | Unit::PoundsATonneKm | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm => Unit::Pounds,
         Unit::TonnesAYear => Unit::Tonnes,
         Unit::CubicMetresAYear => Unit::CubicMetres,
         Unit::OfGoodAYear => Unit::OfGood,
@@ -313,5 +318,12 @@ mod tests {
         assert_eq!(words.number(1.0 / 5200.0, Unit::Share), "1 in 5,200");
         assert_eq!(words.alone(1.0 / 5200.0, Unit::Share), "0.02");
         assert_eq!(words.alone(-1.0 / 5200.0, Unit::Share), "−0.02");
+    }
+
+    #[test]
+    fn gas_is_counted_by_the_thousand() {
+        let words = Words::default();
+        assert_eq!(words.short(19_000.0, Unit::ThousandCubicMetresAYear), words.short(19_000_000.0, Unit::CubicMetresAYear));
+        assert_eq!(words.on_a_scale(5.0, Unit::ThousandCubicMetres, 5.0, false), "5,000");
     }
 }

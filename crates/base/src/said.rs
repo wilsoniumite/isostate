@@ -84,6 +84,10 @@ pub enum Unit {
     PoundsAHead,
     PoundsAHectare,
     PoundsASquareKm,
+    /// A gas, of which one measure is a thousand cubic metres ([`Unit::written`]).
+    ThousandCubicMetres,
+    ThousandCubicMetresAYear,
+    PoundsAThousandCubicMetres,
 }
 
 impl Unit {
@@ -95,7 +99,16 @@ impl Unit {
             Unit::OfGood => Unit::OfGoodAYear,
             Unit::Tonnes => Unit::TonnesAYear,
             Unit::CubicMetres => Unit::CubicMetresAYear,
+            Unit::ThousandCubicMetres => Unit::ThousandCubicMetresAYear,
             other => other,
+        }
+    }
+    /// In what it is written, and how many of that one of it is: nineteen thousand measures of gas are nineteen million cubic metres.
+    pub const fn written(self) -> (f64, Unit) {
+        match self {
+            Unit::ThousandCubicMetres => (1000.0, Unit::CubicMetres),
+            Unit::ThousandCubicMetresAYear => (1000.0, Unit::CubicMetresAYear),
+            other => (1.0, other),
         }
     }
 }
