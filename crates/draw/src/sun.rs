@@ -26,6 +26,9 @@ const LOWEST_BY_THE_HOUR: f64 = 0.085;
 /// night: some three degrees above the edge of the land and nine below it.
 const DUSK: [f64; 2] = [0.05, -0.16];
 
+/// So near to that hour, in hours, one light goes over into the other.
+const BESIDE_IT: f64 = 1.5;
+
 /// How far north the sun stands overhead at a time of the year, in radians.
 fn leaning(season: f64) -> f64 { -(LEAN * PI / 180.0) * (TAU * (season + 10.0 / 365.0)).cos() }
 
@@ -36,49 +39,67 @@ impl Sun {
     /// month's weather puts it in afterwards.
     pub fn over(latitude: f64, season: f32, at: Option<f32>) -> Sun {
         let after_noon = at.map_or(AFTERNOON, |h| h.rem_euclid(24.0) as f64 - 12.0);
+        // By the hour it may stand low and set. In the afternoon that is always shown it does not, and between the two there is no step.
+        let by_hour = smooth(((after_noon - AFTERNOON).abs() / BESIDE_IT) as f32);
         let (lat, lean, hour) = (latitude * PI / 180.0, leaning(season as f64), after_noon * PI / 12.0);
         let mut from = DVec3::new(
             -lean.cos() * hour.sin(),
             lat.sin() * lean.sin() + lat.cos() * lean.cos() * hour.cos(),
             lat.sin() * lean.cos() * hour.cos() - lat.cos() * lean.sin(),
         );
-        let dark = if at.is_some() { smooth(((DUSK[0] - from.y) / (DUSK[0] - DUSK[1])) as f32) } else { 0.0 };
+        let dark = smooth(((DUSK[0] - from.y) / (DUSK[0] - DUSK[1])) as f32) * by_hour;
+        // It grows red some fifteen degrees over the edge of the land, and the last of it is gone when it is as far under it as it is then dark.
+        let low = smooth(((0.27 - from.y) / 0.22) as f32) * smooth(((from.y + 0.20) / 0.16) as f32) * by_hour;
+        let flat = (from.x * from.x + from.z * from.z).sqrt().max(1e-6);
+        let sets = [(from.x / flat) as f32, (from.z / flat) as f32];
+        let moves = at.is_some();
         let up = at.map_or(1.0, up_at);
         if dark > 0.5 {
             // A moon that lights the land from the other side, high and cool.
             let south = if latitude < 0.0 { -1.0 } else { 1.0 };
             let from = vec3(0.42, 0.74, 0.5 * south).normalize();
-            return Sun { from: from.to_array(), warm: 1.0, haze: 0.75 - 0.4 * dark, rain: 0.0, snow: 0.0, dark, up, latitude: latitude as f32 };
+            return Sun { from: from.to_array(), warm: 1.0, haze: 0.75 - 0.4 * dark, rain: 0.0, snow: 0.0, grey: 0.0, low, sets, dark, up, moves, latitude: latitude as f32 };
         }
-        let lowest = if at.is_some() { LOWEST_BY_THE_HOUR } else { LOWEST };
+        let lowest = LOWEST + (LOWEST_BY_THE_HOUR - LOWEST) * by_hour as f64;
         if from.y < lowest {
-            let flat = (from.x * from.x + from.z * from.z).sqrt().max(1e-6);
             let along = (1.0 - lowest * lowest).sqrt() / flat;
             from = DVec3::new(from.x * along, lowest, from.z * along);
         }
         let from = from.normalize().as_vec3();
-        let low = 1.0 - (from.y / 0.8).clamp(0.0, 1.0);
-        Sun { from: from.to_array(), warm: 0.5 + 0.5 * low, haze: 0.4 + 0.35 * low, rain: 0.0, snow: 0.0, dark, up, latitude: latitude as f32 }
+        let down = 1.0 - (from.y / 0.8).clamp(0.0, 1.0);
+        Sun { from: from.to_array(), warm: 0.5 + 0.5 * down, haze: 0.4 + 0.35 * down, rain: 0.0, snow: 0.0, grey: 0.0, low, sets, dark, up, moves, latitude: latitude as f32 }
     }
 
-    /// The same sky in a month with so many millimetres of rain and so many degrees ([`scene::falls`]). In the
-    /// cold it comes down as snow, and about nought as some of each.
-    pub fn weather(self, rain_mm: f32, warmth_c: f32) -> Sun {
-        let falls = scene::falls(rain_mm);
+    /// The same sky in a month with so many millimetres of rain and so many degrees, at a moment of it: `seconds` go by the clock on the
+    /// wall. It rains in showers, with fair weather between them, for as much of the time as such a month has days with rain. In the cold it comes down as
+    /// snow, and about nought as some of each. Clouds come before the rain and go after it, but for a shower here and there that falls in full sun.
+    pub fn weather(self, rain_mm: f32, warmth_c: f32, seconds: f64) -> Sun {
+        // A month of sixty millimetres has some nine days with rain in it, and one of two hundred hardly a dry one, but it does not rain all day.
+        let share = ((rain_mm - 8.0) / 400.0).clamp(0.0, 0.5);
+        if share <= 0.0 { return self; }
+        let now = share - even(slow(seconds / 24.0, 1) * 0.7 + slow(seconds / 9.0, 2) * 0.3);
+        let falls = smooth(now / 0.10) * (0.35 + 0.65 * scene::falls(rain_mm));
+        let sunny = smooth((slow(seconds / 60.0, 3) - 0.66) / 0.08);
         let snows = ((2.0 - warmth_c) / 3.0).clamp(0.0, 1.0);
-        Sun { rain: falls * (1.0 - snows), snow: falls * snows, ..self }
+        Sun { rain: falls * (1.0 - snows), snow: falls * snows, grey: smooth((now + 0.14) / 0.22) * (1.0 - 0.9 * sunny * (1.0 - snows)) * (0.55 + 0.45 * scene::falls(rain_mm)), ..self }
+    }
+
+    /// How strong a rainbow is: there has to be rain and sun, and the sun low enough for the bow to rise above the land.
+    pub(crate) fn bow(&self) -> f32 {
+        let high = self.from[1].clamp(0.0, 1.0).asin();
+        smooth(self.rain / 0.3) * (1.0 - smooth(self.grey / 0.45)) * smooth((0.733 - high) / 0.12) * (1.0 - self.dark * 2.0).max(0.0)
     }
 
     /// Whence it shines, in small steps of less than half a degree. On a planet as small as
     /// this the sun stands otherwise after a walk of an hour, and if it followed every move
     /// of the eye all shadows would crawl. A step moves the shadow of a house by a hand.
     pub(crate) fn way(&self) -> Vec3 {
-        const STEPS: f32 = 128.0;
+        let steps: f32 = if self.moves { 1024.0 } else { 128.0 };
         let v = Vec3::from_array(self.from);
         if v.length_squared() < 1e-6 { return Vec3::Y; }
         let v = v.normalize();
-        let round = (v.x.atan2(v.z) * STEPS).round() / STEPS;
-        let high = (v.y.clamp(-1.0, 1.0).asin() * STEPS).round() / STEPS;
+        let round = (v.x.atan2(v.z) * steps).round() / steps;
+        let high = (v.y.clamp(-1.0, 1.0).asin() * steps).round() / steps;
         vec3(round.sin() * high.cos(), high.sin(), round.cos() * high.cos())
     }
 
@@ -89,6 +110,19 @@ impl Sun {
         if self.latitude >= 0.0 { (season, strong) } else { ((season + 0.5).fract(), strong) }
     }
 }
+
+/// Slow hills and hollows along the time, 0 to 1, one in each.
+fn slow(t: f64, of: u32) -> f32 {
+    let knot = |k: i64| {
+        let h = (k as u32).wrapping_mul(0x9E37_79B1) ^ of.wrapping_mul(0x85EB_CA77);
+        let h = (h ^ (h >> 15)).wrapping_mul(0x2C1B_3C6D);
+        ((h ^ (h >> 13)) & 0xFFFF) as f32 / 65535.0
+    };
+    let k = t.floor();
+    knot(k as i64) + (knot(k as i64 + 1) - knot(k as i64)) * smooth((t - k) as f32)
+}
+/// Such sums heap up round their middle. This spreads them evenly again, so that they are below a third for about a third of the time.
+fn even(sum: f32) -> f32 { 1.0 / (1.0 + (-1.7 * (sum - 0.5) / 0.19).exp()) }
 
 fn smooth(t: f32) -> f32 {
     let t = t.clamp(0.0, 1.0);
@@ -125,7 +159,7 @@ pub(crate) fn light(sun: &Sun) -> Light {
     // The sun fades out before the moon comes up, so that no shadow leaps from one side to the
     // other. Between them all light comes from the sky, which is red low down.
     let clear = (2.0 * k - 1.0).abs();
-    let glow = (1.0 - clear) * (1.0 - sun.rain.max(sun.snow).clamp(0.0, 1.0) * 0.8);
+    let glow = (1.0 - clear) * (1.0 - sun.grey.clamp(0.0, 1.0) * 0.8);
     Light {
         sun: if k < 0.5 { day.sun.lerp(vec3(1.05, 0.52, 0.26) * day.sun.x, 0.7 * glow) * clear } else { night.sun * clear },
         sky: day.sky.lerp(night.sky, k) + vec3(0.05, 0.025, 0.035) * glow,
@@ -136,31 +170,35 @@ pub(crate) fn light(sun: &Sun) -> Light {
     }
 }
 
+/// By the moon. The eye sees next to no colour then (`lit` in `common.wgsl`).
 const NIGHT: Light = Light {
-    sun: vec3(0.20, 0.26, 0.42),
-    sky: vec3(0.075, 0.105, 0.195),
-    bounce: vec3(0.05, 0.06, 0.10),
-    haze: vec3(0.035, 0.05, 0.10),
+    sun: vec3(0.140, 0.180, 0.285),
+    sky: vec3(0.050, 0.068, 0.125),
+    bounce: vec3(0.033, 0.040, 0.066),
+    haze: vec3(0.024, 0.034, 0.068),
     dark: 0.85,
     clouds: 0.2,
 };
 
 fn by_day(sun: &Sun) -> Light {
-    let (warm, wet) = (sun.warm.clamp(0.0, 1.0), sun.rain.max(sun.snow * 0.7).clamp(0.0, 1.0));
+    let (warm, wet) = (sun.warm.clamp(0.0, 1.0), sun.grey.clamp(0.0, 1.0));
+    // Behind clouds one sees little of a sunset.
+    let red = sun.low * (1.0 - 0.85 * wet);
     let mut sky = vec3(0.60, 0.70, 0.86) * 0.52;
     let high = sun.way().y.max(0.42);
     let tint = vec3(1.0, 0.97, 0.91).lerp(vec3(1.0, 0.87, 0.67), warm);
+    let tint = tint.lerp(vec3(1.0, 0.56, 0.27), 0.85 * red);
     let left = 1.0 - (sky.x + sky.y + sky.z) / 3.0;
     let mut strong = (left / high).min(1.3);
     // Under rain clouds the light is greyer and comes from everywhere.
     strong *= 1.0 - 0.5 * wet;
-    sky = sky.lerp(vec3(0.52, 0.55, 0.60), wet * 0.7);
+    sky = sky.lerp(vec3(0.52, 0.55, 0.60), wet * 0.7).lerp(vec3(0.36, 0.30, 0.44), 0.75 * red);
     let clear = vec3(0.66, 0.77, 0.86).lerp(vec3(0.90, 0.80, 0.66), warm * 0.55);
     Light {
         sun: tint * strong,
         sky,
         bounce: vec3(0.40, 0.35, 0.28),
-        haze: clear.lerp(vec3(0.62, 0.66, 0.70), wet * 0.8),
+        haze: clear.lerp(vec3(0.62, 0.66, 0.70), wet * 0.8).lerp(vec3(0.74, 0.47, 0.42), 0.8 * red),
         dark: 1.0 - 0.45 * wet,
         clouds: (0.22 + 0.5 * wet + 0.1 * sun.haze.clamp(0.0, 1.0)).min(0.8),
     }

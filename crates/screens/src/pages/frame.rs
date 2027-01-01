@@ -201,7 +201,7 @@ fn date(c: &Ctx) -> El<Act> {
     let run = c.run;
     let date = run.today().date();
     let playing = run.playing();
-    let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
+    let when = c.say(&Said::new("date.day").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.day), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
     // By the people and not by their towns: those of a market that was given up yesterday are still somewhere.
     let [people, towns] = *run.worked.heads.get(c.number, 0, || {
@@ -210,7 +210,7 @@ fn date(c: &Ctx) -> El<Act> {
     });
     let mut kids = vec![
         row(8.0, vec![
-            fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date"), act: None }),
+            fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date").part("date.of_year", f64::from(run.today().of_year() + 1), Unit::Count), act: None }),
             row(4.0, vec![
                 El::Icon { icon: c.icon("people"), size: 13.0, tip: None, act: None },
                 term(c.st.words.short(f64::from(people), Unit::Count), TextLook::Small, tip("term.all_people").figure(c.figure(crate::figures::ALL_PEOPLE, record::At::Region)).part("towns.card.people.town", f64::from(towns), Unit::Count).part("towns.card.people.land", f64::from(people - towns), Unit::Count)),

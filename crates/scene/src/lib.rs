@@ -109,6 +109,9 @@ pub struct When {
     /// The same for the crops. It is another where the years go by too fast for anybody to follow the work in the
     /// fields: these stand in early summer then, while snow and leaves still come and go.
     pub fields: f32,
+    /// The season is held still or is another than the day's, though it may fall upon it: then the land wears what a usual year has at
+    /// that time and not what it has today.
+    pub held: bool,
     /// The hour of the day the light is of, 0 to 24. None is the light of an afternoon, as it
     /// is as long as nobody asks for another: a day is too short to be seen at the speed of the
     /// calendar (design page 16).
@@ -370,6 +373,8 @@ impl Stage {
     /// of a spot for which there is nothing yet, or only what is too coarse to be told by an eighth, as long as it is
     /// out of view. An eye that turns there sees these until something better lies ready, and never a hole.
     pub fn under(&self) -> &[Arc<Patch>] { &self.under }
+    /// All patches of which anything is seen, the land and what goes on upon it, for whoever looks for a thing.
+    pub fn with_doings(&self) -> impl Iterator<Item = &Arc<Patch>> { self.patches.iter().chain(self.doings.iter().map(|d| &d.patch)) }
     /// What goes on upon the land in this week and is gone in another, in patches without ground: hands at work, stooks, beasts
     /// at grass, boats. They come and go by themselves and never make the land anew.
     pub fn doings(&self) -> &[Part] { &self.doings }

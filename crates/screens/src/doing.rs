@@ -650,6 +650,8 @@ impl State {
             "papers" => s.papers = value.to_string(),
             "apart" => s.apart = value == "yes",
             "narrow_focus" => s.narrow_focus = value == "yes",
+            "seasons" => s.seasons = value == "yes",
+            "days" => s.days = value == "yes",
             "speed" => {
                 s.speed = value.to_string();
                 if let Some(run) = &mut self.run { run.speed = crate::speed_named(value); }

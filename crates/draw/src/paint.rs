@@ -420,6 +420,10 @@ impl Inside {
             }
             run.set_scissor_rect(0, 0, wide, high);
         }
+        if r.bow {
+            run.set_pipeline(&p.rainbow);
+            run.draw(0..3, 0..1);
+        }
         if r.falls > 0 {
             run.set_pipeline(&p.falling);
             run.set_bind_group(2, &self.falling, &[]);

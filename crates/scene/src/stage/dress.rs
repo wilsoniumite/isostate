@@ -97,7 +97,7 @@ fn all_out(sight: &Sight, list: impl Iterator<Item = On>, when: When) -> Vec<boo
 /// `was` is what the same patch wore until now, and its mark.
 pub(crate) fn dress(laid: &Laid, sight: &Sight, when: When, was: Option<(&[Worn], u64)>) -> Dressed {
     // The crops go by a year of their own where time flies.
-    let crops = When { season: when.fields, ..when };
+    let crops = When { season: when.fields, held: when.held || when.fields != when.season, ..when };
     let mut years: Years = BTreeMap::new();
     for t in laid.worn.iter().filter_map(|c| match c { Cloth::Plough { tract, .. } | Cloth::Meadow { tract, .. } => Some(*tract), _ => None }).chain(laid.acres.iter().map(|a| a.tract)) {
         years.entry(t).or_insert_with(|| Year::of(sight, t, crops, laid.order.get(&t)).map(|y| y.won(laid.newest.get(&t).copied())));

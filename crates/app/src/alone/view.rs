@@ -356,7 +356,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     let sight = changed.as_ref().unwrap_or(sight);
     let eye = eye_of(sight, camera, [wide, high])?;
     let season = camera.season.unwrap_or(sight.day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32);
-    let when = When { day: sight.day, season, fields: season, hour: camera.hour };
+    let when = When { day: sight.day, season, fields: season, held: camera.season.is_some(), hour: camera.hour };
 
     if camera.fields {
         let at = Spot::from_m(eye.at[0], eye.at[1]);
@@ -433,7 +433,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
 fn find(stage: &Stage, word: &str) {
     let named: Vec<bool> = stage.pieces().iter().map(|p| format!("{:?}", p.what).contains(word)).collect();
     let mut found: std::collections::BTreeMap<(i64, i64), usize> = std::collections::BTreeMap::new();
-    for p in stage.patches() {
+    for p in stage.with_doings() {
         let going = p.movers.iter().flat_map(|m| m.pieces.iter().map(|r| (*r, m.line[m.line.len() / 2])));
         for (_, at) in p.placed.iter().map(|x| (x.piece, x.at)).chain(going).filter(|x| named.get(x.0 as usize) == Some(&true)) {
             let hundreds = |m: f64| (m / 100.0).round() as i64;
@@ -545,7 +545,7 @@ fn who_is_there(stage: &Stage, eye: &Eye) {
         n.0 += 1;
         if far < n.1 { (n.1, n.2) = (far, at); }
     };
-    for p in stage.patches() {
+    for p in stage.with_doings() {
         for x in &p.placed { see(x.piece, p, x.at, false); }
         // Where it is after the seconds that the picture is taken at.
         for m in &p.movers {

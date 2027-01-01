@@ -160,8 +160,9 @@ pub(crate) struct Running {
     pub maps_out: bool,
 
     pub season: Option<f32>,
-    /// The hour of the day whose light lies over the land. None: that of an afternoon.
+    /// The hour of the day whose light lies over the land. None: as the pace has it.
     pub hour: Option<f32>,
+    pub pace: crate::pace::Pace,
     pub speed: Speed,
     /// The year the timeline is being pulled to, while the button is held.
     pub pulled: Option<f64>,
@@ -237,6 +238,7 @@ impl Running {
             maps_out: true,
             season: None,
             hour: None,
+            pace: crate::pace::Pace::default(),
             speed,
             pulled: None,
             over_and_over: None,
@@ -670,8 +672,20 @@ impl Running {
     /// For the sun over it, the sky and the colour of the leaves, which glide from one day on show to the next.
     pub fn light(&self) -> When { self.on(self.today()) }
     fn on(&self, day: Day) -> When {
-        let season = self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32);
-        When { day, season, fields: season, hour: self.hour }
+        // What the player holds by hand he sees at any pace.
+        if let Some(season) = self.season { return When { day, season, fields: season, held: true, hour: self.hour.or(self.pace.hour()) }; }
+        let south = self.sight.as_ref().is_some_and(|s| s.land.region.middle.lat < 0.0);
+        let ([season, fields], held) = self.pace.season(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32, south);
+        When { day, season, fields, held, hour: self.hour.or(self.pace.hour()) }
+    }
+
+    /// Lets what is told of the day and the year go on with the pace at which they pass. `wants`: seasons, and night and day.
+    pub fn tell_the_time(&mut self, seconds: f32, wants: [bool; 2]) -> bool {
+        // In the past a year only has to be fetched. Of the present the clock says how long the last ones took, and it is never less than what was asked for.
+        let asked = self.speed.seconds_a_year().unwrap_or(0.0);
+        let really = if self.standing.looking_at.is_some() { 0.0 } else { self.standing.seconds_a_year };
+        let now = crate::pace::Now { a_year: self.playing().then_some(asked.max(really)), day: self.today().0, wants };
+        self.pace.go_on(&now, seconds)
     }
 
     // ---------------------------------------------------------------- what is chosen

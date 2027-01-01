@@ -53,6 +53,7 @@ mod later;
 mod leaving;
 mod naming;
 pub mod pages;
+mod pace;
 mod parts;
 mod pointer;
 mod running;
@@ -74,13 +75,14 @@ pub enum Page { Goods, Towns, People, Ideas, Money, Government, News, Edits, Rul
 pub const EVENING: f32 = 21.5;
 
 /// The speeds by the names they have in the settings and, after `speed.`, among the words.
-pub(crate) const SPEEDS: [(&str, game::Speed); 5] =
-    [("slow", game::Speed::Slow), ("steady", game::Speed::Steady), ("quick", game::Speed::Quick), ("fast", game::Speed::Fast), ("as_fast", game::Speed::AsFastAsItGoes)];
+pub(crate) const SPEEDS: [(&str, game::Speed); 6] =
+    [("days", game::Speed::Days), ("slow", game::Speed::Slow), ("steady", game::Speed::Steady), ("quick", game::Speed::Quick), ("fast", game::Speed::Fast), ("as_fast", game::Speed::AsFastAsItGoes)];
 pub(crate) fn speed_named(name: &str) -> game::Speed { SPEEDS.iter().find(|s| s.0 == name).map_or(game::Speed::Steady, |s| s.1) }
 pub(crate) fn name_of_speed(speed: game::Speed) -> &'static str { SPEEDS.iter().find(|s| s.1 == speed).map_or("steady", |s| s.0) }
 
-/// The sun over a place of the region, with the rain or the snow of that month.
-pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when) }
+/// The sun over a place of the region, with the rain or the snow of that month, for pictures by command: on one day of a wet month it
+/// rains, and on another it is fair.
+pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::Sun { pages::sky(sight, eye, when, f64::from(when.season) * 365.0 * 16.0) }
 
 /// The planets that come with the game, by the key of their name in the words and with their
 /// settings, for whoever packs a copy that has them made.
@@ -126,6 +128,9 @@ pub struct Settings {
     pub apart: bool,
     /// Only what is looked at is sharp, which makes the land look like a photographed model.
     pub narrow_focus: bool,
+    /// Whether snow and leaves come and go, and whether it grows dark, where the years pass slowly enough to see it.
+    pub seasons: bool,
+    pub days: bool,
     /// How fast a game runs when it is begun or opened: as it was last wanted. By the names of
     /// [`speed_named`].
     pub speed: String,
@@ -147,6 +152,8 @@ impl Default for Settings {
             papers: "day".to_string(),
             apart: false,
             narrow_focus: false,
+            seasons: true,
+            days: true,
             speed: "steady".to_string(),
             loud: pages::settings::LOUD.iter().map(|k| (k.to_string(), 0.7)).collect(),
             news: pages::news::KINDS.iter().map(|k| k.to_string()).collect(),

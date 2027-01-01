@@ -49,6 +49,7 @@ pub(crate) struct SceneRow {
     pub side: [SideRow; 2],
     pub weather_at: [f32; 4],
     pub season: [f32; 4],
+    pub dusk: [f32; 4],
 }
 
 /// From where one part of a picture is seen.
@@ -70,7 +71,7 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades:
     let far = view.far.max(900.0);
     // The nearer the player looks, the less air there is before what they look at. From high
     // above the haze would lie over everything, so it always begins behind the middle.
-    let thick = (0.02 + 0.11 * sun.haze.clamp(0.0, 1.5) + 0.28 * sun.rain.max(sun.snow).clamp(0.0, 1.0)) / far;
+    let thick = (0.02 + 0.11 * sun.haze.clamp(0.0, 1.5) + 0.28 * sun.grey.clamp(0.0, 1.0)) / far;
     let mut row = SceneRow {
         eye: [s.x as f32, s.y as f32, s.z as f32, view.far],
         fine: [fine(s.x), fine(s.z), view.dots[0], view.dots[1]],
@@ -101,6 +102,8 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades:
         side: [SideRow::default(); 2],
         weather_at: [0.0; 4],
         season: [0.0; 4],
+        // Red where the sun sets, as long as there is light in the sky, and how strong a rainbow is.
+        dusk: [sun.sets[0], sun.sets[1], sun.low * (1.0 - 0.85 * sun.grey.clamp(0.0, 1.0)), sun.bow()],
     };
     if let Some(shades) = shades {
         for (i, shade) in shades.iter().enumerate() {

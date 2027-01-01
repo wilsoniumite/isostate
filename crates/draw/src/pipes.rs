@@ -214,6 +214,7 @@ pub(crate) struct Pipes {
     pub beyond: wgpu::RenderPipeline,
     pub falling: wgpu::RenderPipeline,
     pub lamps: wgpu::RenderPipeline,
+    pub rainbow: wgpu::RenderPipeline,
     pub line: wgpu::RenderPipeline,
     pub round: wgpu::RenderPipeline,
     pub ball: wgpu::RenderPipeline,
@@ -249,6 +250,7 @@ impl Pipes {
         let beyond = module(card, "beyond", true, include_str!("shaders/beyond.wgsl"));
         let falling = module(card, "falling", true, include_str!("shaders/falling.wgsl"));
         let lamps = module(card, "lamps", true, include_str!("shaders/lamps.wgsl"));
+        let rainbow = module(card, "rainbow", true, include_str!("shaders/rainbow.wgsl"));
         let lines = module(card, "lines", true, include_str!("shaders/lines.wgsl"));
         let ball = module(card, "ball", false, include_str!("shaders/ball.wgsl"));
         let mix = module(card, "mix", false, include_str!("shaders/mix.wgsl"));
@@ -261,6 +263,7 @@ impl Pipes {
         let hatching = joined(card, "hatching", &[Some(&l.told), None, Some(&l.overlay), Some(&l.look)]);
         let raining = joined(card, "raining", &[Some(&l.told), Some(&l.maps), Some(&l.fall), Some(&l.look)]);
         let pooling = joined(card, "pooling", &[Some(&l.told), Some(&l.maps), Some(&l.pools), Some(&l.look)]);
+        let bowing = joined(card, "rainbow", &[Some(&l.told)]);
         let alone = joined(card, "ball", &[Some(&l.ball)]);
         let mixing = joined(card, "mixing", &[Some(&l.mixing)]);
         let blurring = joined(card, "blur", &[Some(&l.blur)]);
@@ -296,6 +299,7 @@ impl Pipes {
             beyond: build(d, "beyond", &beyond, "whole", Some("paint"), &main, &[], &light, in_front(true), many),
             falling: build(d, "falling", &falling, "drop_down", Some("paint"), &raining, &[], &glass, in_front(false), many),
             lamps: build(d, "lamps", &lamps, "spread_out", Some("paint"), &pooling, &[], &glow, in_front(false), many),
+            rainbow: build(d, "rainbow", &rainbow, "whole", Some("paint"), &bowing, &[], &glow, whatever_stands_there(), many),
             line: build(d, "line", &lines, "draw_line", Some("paint_line"), &overlay, &[], &glass, in_front(false), many),
             round: build(d, "round", &lines, "draw_round", Some("paint_round"), &overlay, &[], &glass, whatever_stands_there(), many),
             ball: build(d, "ball", &ball, "stand", Some("paint"), &alone, &ball_in, &light, in_front(true), many),

@@ -40,6 +40,7 @@ struct Scene {
     side: array<Side, 2>,
     weather_at: vec4<f32>,   // the map of the weather: its corner, east and south; what goes across it in a metre
     season: vec4<f32>,       // how far what the fields wear next has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up; 1 in the north, -1 in the south
+    dusk: vec4<f32>,         // where the sun sets, east and south; how red it is there, and how strong a rainbow is
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }
@@ -202,6 +203,11 @@ fn under_clouds(rel: vec3<f32>) -> f32 {
     return 1.0 - 0.42 * cloud * scene.sun.w;
 }
 
+// By the light of the moon the eye tells light from dark and hardly one colour from the other, red least of all.
+fn in_the_dark(ink: vec3<f32>) -> vec3<f32> {
+    return mix(ink, vec3<f32>(dot(ink, vec3<f32>(0.16, 0.62, 0.22))) * vec3<f32>(0.92, 0.98, 1.10), 0.72 * scene.sunlight.w);
+}
+
 fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     let facing = dot(n, scene.sun.xyz);
     var sun = 0.0;
@@ -210,7 +216,7 @@ fn lit(ink: vec3<f32>, n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
         sun = facing * open * under_clouds(rel);
     }
     let above = mix(scene.bounce.rgb, scene.skylight.rgb, n.y * 0.5 + 0.5);
-    return ink * (scene.sunlight.rgb * sun + above);
+    return in_the_dark(ink) * (scene.sunlight.rgb * sun + above);
 }
 
 // Snow lies on what faces up, and on some things better than on others. What holds more than all of
@@ -252,9 +258,16 @@ fn lit_snow(n: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     return SNOW * (scene.sunlight.rgb * scene.sun.y * open * under_clouds(rel) + scene.skylight.rgb);
 }
 
+// The colour of the air far off: where the sun goes down it is on fire.
+fn air_toward(rel: vec3<f32>) -> vec3<f32> {
+    if (scene.dusk.z <= 0.0) { return scene.haze.rgb; }
+    let toward = max(dot(normalize(rel.xz + vec2<f32>(1e-4, 0.0)), scene.dusk.xy), 0.0);
+    return mix(scene.haze.rgb, vec3<f32>(1.15, 0.50, 0.20), toward * toward * toward * 0.75 * scene.dusk.z);
+}
+
 fn hazy(col: vec3<f32>, rel: vec3<f32>) -> vec3<f32> {
     let gone = max(length(rel) - scene.air.w, 0.0) * scene.haze.w;
-    return mix(scene.haze.rgb, col, exp(-gone));
+    return mix(air_toward(rel), col, exp(-gone));
 }
 
 // How far out of focus: below nought nearer, above it further. It travels beside the colour.

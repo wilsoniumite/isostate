@@ -327,11 +327,12 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     let inside = &mut stage.inside;
     let step = |s: f32| (s * SEASONS).floor() as i32;
     let same = |s: &Arc<Sight>| Arc::ptr_eq(s, sight);
+    let held = inside.wears.as_ref().is_some_and(|w| w.1.held != when.held);
     let first = inside.wears.is_none();
     let leaps = inside.wears.as_ref().is_none_or(|(s, _)| !(0..=NEXT_DAYS).contains(&(sight.day.0 - s.day.0)));
     let (weather, fields) = inside.wears.as_ref().map_or((true, true), |(s, w)| {
-        let fields = !same(s) || step(w.fields) != step(when.fields) || w.day.0.div_euclid(365) != when.day.0.div_euclid(365) || step(w.season) != step(when.season);
-        (!same(s) || step(w.season) != step(when.season), fields)
+        let fields = !same(s) || step(w.fields) != step(when.fields) || w.day.0.div_euclid(365) != when.day.0.div_euclid(365) || step(w.season) != step(when.season) || held;
+        (!same(s) || step(w.season) != step(when.season) || held, fields)
     });
     if weather || fields { inside.wears = Some((sight.clone(), when)); }
     inside.weather.another |= weather;

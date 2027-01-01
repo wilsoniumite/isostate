@@ -23,10 +23,12 @@ use std::sync::Arc;
 
 /// So dark it has to be before the lamps in the streets are lit.
 const LAMPS_FROM: f32 = 0.25;
+/// Dots from the middle of a light to its edge, at the least.
+const LEAST_LIGHT: f32 = 1.7;
 
 /// What a picture of the region needs once everything lies ready.
 pub(crate) struct Region { pub view: View, pub sun: Vec3, pub orders: Orders, pub nets: Option<Nets>, /// Sheets of shadow that are as they were in the last picture.
-    pub stays: [bool; SHADES], pub falls: u32, pub pools: u32, pub plumes: u32 }
+    pub stays: [bool; SHADES], pub falls: u32, pub bow: bool, pub pools: u32, pub plumes: u32 }
 
 impl Inside {
     pub(crate) fn take_letters(&mut self, frame: &Frame) {
@@ -82,7 +84,7 @@ impl Inside {
                 for v in [eye.at[0], eye.at[1], eye.far] { d.long(v); }
                 d.numbers(&[eye.turn, eye.tip, hills, ground, when.season]);
                 d.numbers(&sun.from);
-                d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow]);
+                d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow, sun.grey, sun.low]);
                 d.numbers(&[sun.dark, sun.up, sun.latitude]);
                 d.add(self.patches.version);
                 d.add(self.pieces.version);
@@ -201,7 +203,7 @@ impl Inside {
         let falls = self.let_fall(&view, sun, seconds);
         let pools = if sun.dark > LAMPS_FROM { self.light_lamps(&view, &orders, ((sun.dark - LAMPS_FROM) / 0.3).min(1.0)) } else { 0 };
         self.bind_again();
-        Some(Region { view, sun: sun.way(), orders, nets, stays, falls, pools, plumes: self.lists.plumes.len() as u32 })
+        Some(Region { view, sun: sun.way(), orders, nets, stays, falls, bow: sun.bow() > 0.01, pools, plumes: self.lists.plumes.len() as u32 })
     }
 
     /// The two wide sheets take the most to sort and to draw, and hold what is far away. While the eye moves only
@@ -264,10 +266,18 @@ impl Inside {
             let o = &self.patches.on_card[*n];
             let (corner, wide) = (o.corner(view), o.patch.wide_m.max(1.0));
             for p in &o.pools {
-                let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + 0.25, p.at[2]);
-                let much = o.much_at(p.at[0] / wide, p.at[2] / wide);
-                if bright * much <= 0.0 || !view.sees(at, p.wide) || p.wide * view.dots_a_metre(at.length()) < 1.0 { continue; }
-                rows.push(PoolRow { at: at.to_array(), wide: p.wide, ink: p.ink.map(|v| to_light(v) * bright * much), spare: 0.0 });
+                // Over its roof, or nobody who looks down would see it.
+                let at = corner + Vec3::new(p.at[0], p.at[1] * view.hills + if p.windows || o.patch.key.size > 2 { p.wide * 2.0 } else { 0.25 }, p.at[2]);
+                // The further off, the darker is all between the lights, and they shine the more.
+                let far = ((at.length() - 1200.0) / 1800.0).clamp(0.0, 1.0);
+                let seen = if p.windows { far * 3.0 } else { 1.0 + 2.0 * far };
+                let much = seen * o.much_at(p.at[0] / wide, p.at[2] / wide);
+                if bright * much <= 0.0 || !view.sees(at, p.wide) { continue; }
+                // A light is seen from further off than what it shines on: it never grows smaller than a dot or two, only fainter.
+                let dots = p.wide * view.dots_a_metre(at.length());
+                if dots < 0.08 { continue; }
+                let larger = (LEAST_LIGHT / dots).max(1.0);
+                rows.push(PoolRow { at: at.to_array(), wide: p.wide * larger, ink: p.ink.map(|v| to_light(v) * bright * much / larger.sqrt()), spare: 0.0 });
             }
         }
         self.pools.write(&self.card, bytemuck::cast_slice(&rows));
