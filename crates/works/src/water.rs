@@ -196,7 +196,9 @@ struct Stretch { all: f64, one: f64, left: f64 }
 impl Works {
     /// Every morning: each mill has what its river has left for it, the oldest first.
     pub(crate) fn share_rivers(&mut self, look: &Look) {
-        let mut by: Vec<(Day, WorksId)> = self.works.iter().filter(|(_, w)| !w.is_gone() && w.river.is_some()).map(|(id, w)| (w.founded, id)).collect();
+        // A dam asks nobody for water. Where the mills of a stretch had taken all of it, or a wheel would have found none, one had no river from its first day, was passed over every morning, and never turned.
+        let dams = |w: &Workplace| w.lines.iter().any(|l| is_dam(look, l.recipe, l.build));
+        let mut by: Vec<(Day, WorksId)> = self.works.iter().filter(|(_, w)| !w.is_gone() && (w.river.is_some() || dams(w))).map(|(id, w)| (w.founded, id)).collect();
         by.sort_unstable();
         self.mills.clear();
         let mut found: BTreeMap<ReachId, Stretch> = BTreeMap::new();

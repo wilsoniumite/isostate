@@ -2399,8 +2399,8 @@ fn a_dam() -> Result<String, String> {
             stand[n] = lakes(&world).len() - was;
         }
         if stand[0] > 0 && stand[1] > 0 {
-            let works = |w: &World| w.board().works.iter().find(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).map(|w| (w.1.site, w.1.power));
-            let Some((Some(site), _)) = works(&world) else { return Err("the power dam has a lake and no works".to_string()) };
+            let works = |w: &World| w.board().works.iter().find(|(_, w)| w.makes.iter().any(|m| m.recipe == falls) && w.site.is_some()).map(|w| (w.1.site, w.1.power, w.0));
+            let Some((Some(site), _, dam)) = works(&world) else { return Err("the power dam has a lake and no works".to_string()) };
             // A month's end, so that the ledgers of the ground are looked through.
             live(&mut world, 35, &setup)?;
             // The river turns it, by as much as the lake is deep. Until this was asked every dam that stood burnt oil, and none had more than a metre of fall.
@@ -2408,7 +2408,9 @@ fn a_dam() -> Result<String, String> {
             let lake = land.lakes.iter().find(|(_, l)| l.dam == Some(site)).ok_or("the lake of the power dam is gone")?.1;
             let fall = cost::fall_behind(land, &land.sites[site].edge, &lake.edge, lake.level_m).map_or(0.0, |f| f.1);
             if fall < 3.0 { return Err(format!("the water of the power dam falls {fall:.1} m")); }
-            if let Some((_, by)) = works(&world).filter(|w| w.1 != board::Power::Water) { return Err(format!("a power dam is turned by {by:?}")); }
+            if let Some((_, by, _)) = works(&world).filter(|w| w.1 != board::Power::Water) { return Err(format!("a power dam is turned by {by:?}")); }
+            // All that falls there is its own, whatever the mills of that stretch have taken.
+            if !world.thinks(Party::Works(dam)).iter().any(|t| t.0 == "river.kw" && t.1 > 0.0) { return Err("no river turns the power dam".to_string()); }
             // The council's lake lets water down to its works in the dry months.
             let kept = world.board().town_lakes.iter().map(|l| f64::from(l.1)).sum::<f64>();
             if kept <= 0.0 { return Err("a council has a lake, and no water works counts on it".to_string()); }
