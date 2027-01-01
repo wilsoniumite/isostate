@@ -1,6 +1,6 @@
 # The kit of hands and beasts
 
-31 December 2026. A rule changes, so lane B. After piece A of `what_a_thing_is_worth.md`, never before it: as long as a tool of stone is as good as one of steel, all that is asked for here would be made of sticks and stones.
+31 December 2026, in `main` since 1 January. A rule changes, so lane B. After piece A of `what_a_thing_is_worth.md`, never before it: as long as a tool of stone is as good as one of steel, all that is asked for here would be made of sticks and stones.
 
 **What is wrong.** For machines, plants and houses the game asks who replaces what wears out. For hands and beasts it does not. A farm has no line for a spade or a scythe; a settler clears a forest with bare hands; a builder and a navvy wear nothing; no horse is ever shod. So homes buy nearly all tools, as things for the house, and the village smith has nobody to work for. The third report in `.claude/reports/day-31-dec/the-same-thing-by-two-ways.md` has it with file and line, and with what it ought to be.
 
