@@ -16,6 +16,7 @@ use facts::Catalogue;
 use land::Lode;
 use planet::Layer;
 use record::Sight;
+use std::collections::BTreeMap;
 use ways::PieceWhat;
 
 /// Columns along the cut, at least and at most, and metres between them in between.
@@ -83,7 +84,8 @@ pub(crate) fn slice(sight: &Sight, from: Spot, to: Spot, deep_m: f32, times: f32
     let mut names = Names { long, list: Vec::new() };
     ores(sight, &face, &columns, unknown_too, &mut out, &mut names);
     layers(sight, &face, &columns, &mut out, &mut names);
-    dug(sight, &face, &columns, unknown_too, &mut out);
+    worked_out(sight, &face, &columns, unknown_too, &mut out);
+    shafts(sight, &face, &columns, unknown_too, &mut out);
     tunnels(sight, &face, &columns, to, &mut out);
     out.labels.extend(names.list.into_iter().map(|n| n.label));
     out
@@ -257,45 +259,65 @@ fn column_at(columns: &[Column], along: f64) -> &Column {
     &columns[i]
 }
 
-/// Shafts, and the part of a seam that has been taken out round them.
-fn dug(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: &mut SliceFace) {
-    let long = columns[columns.len() - 1].along;
-    let near = (long * 0.012).clamp(60.0, 700.0);
+/// How far beside the cut a shaft may stand that is drawn in it.
+fn near_to(columns: &[Column]) -> f64 { (columns[columns.len() - 1].along * 0.012).clamp(60.0, 700.0) }
+
+/// What has been taken out of each seam, dark: over as much of its ground as ore is missing from it, whoever dug there. It lies round the mines that
+/// stand on it, or the pits of the villages; and round its middle where nobody digs any more, for where the old shafts were is on no page.
+fn worked_out(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: &mut SliceFace) {
+    let near = near_to(columns);
     let before = (face.deep * face.times * 0.0012).clamp(0.6, 8.0);
     let least = face.deep * THINNEST;
-    let wide = (3.0 * LARGER as f64).max(long / 700.0);
+    let (mut mines, mut pits): (BTreeMap<BedId, Vec<(Spot, f64)>>, BTreeMap<BedId, Vec<(Spot, f64)>>) = Default::default();
+    for w in sight.board.works.rows().iter().filter(|w| w.state != WorksState::Rising) {
+        if let (Some(bed), Some(site)) = (w.lode, w.site.and_then(|s| sight.land.sites.get(s))) { mines.entry(bed).or_default().push((site.edge.middle(), w.depth_m as f64)); }
+    }
+    for c in &sight.board.commons { pits.entry(c.bed).or_default().push((c.at, c.depth_m as f64)); }
+    let mut mesh = GroundMesh::default();
+    for (bed, l) in beds(sight, columns) {
+        if sight.board.lodes.get(bed).is_none_or(|b| b.found.is_none()) && !unknown_too { continue; }
+        let left = l.left.iter().map(|a| a.to_f64()).sum::<f64>();
+        let gone = if l.had_t > 0.0 { (1.0 - left / l.had_t).clamp(0.0, 1.0) } else { 0.0 };
+        if gone <= 0.0 { continue; }
+        let from = mines.remove(&bed).or_else(|| pits.remove(&bed)).unwrap_or_else(|| vec![(l.edge.middle(), f64::INFINITY)]);
+        let half = maths::sqrt(l.edge.area_m2() * gone / maths::PI / from.len() as f64);
+        for (at, down) in from {
+            let Some((along, off)) = beside(columns, at) else { continue };
+            for pair in columns.windows(2) {
+                let (a, b) = (&pair[0], &pair[1]);
+                let reaches = if off <= near { b.along >= along - half && a.along <= along + half } else { a.at.far(at).min(b.at.far(at)) <= half };
+                if !reaches { continue; }
+                let (Some(sa), Some(sb)) = (seam(sight, bed, l, a.at, least), seam(sight, bed, l, b.at, least)) else { continue };
+                // Nobody has been deeper than the shaft.
+                if sa[0].max(sb[0]) > down + 5.0 { continue; }
+                let part = |s: [f64; 2]| [maths::lerp(s[0], s[1], 0.15), maths::lerp(s[0], s[1], 0.85)];
+                let (sa, sb) = (part(sa), part(sb));
+                face.quad(&mut mesh, [face.point(a.along, a.top, sa[0], before), face.point(a.along, a.top, sa[1], before), face.point(b.along, b.top, sb[1], before), face.point(b.along, b.top, sb[0], before)], GroundInk::Tar);
+            }
+        }
+    }
+    if !mesh.points.is_empty() { out.tunnels.push(mesh); }
+}
+
+/// The shafts of the mines that stand at the cut.
+fn shafts(sight: &Sight, face: &Face, columns: &[Column], unknown_too: bool, out: &mut SliceFace) {
+    let before = (face.deep * face.times * 0.0012).clamp(0.6, 8.0);
+    let wide = (3.0 * LARGER as f64).max(columns[columns.len() - 1].along / 700.0);
     for (id, w) in sight.board.works.iter() {
         let (Some(bed), Some(site)) = (w.lode, w.site.and_then(|s| sight.land.sites.get(s))) else { continue };
-        let Some(l) = sight.land.beds.get(bed) else { continue };
         let Some((along, off)) = beside(columns, site.edge.middle()) else { continue };
-        if off > near || w.state == WorksState::Rising || (sight.board.lodes.get(bed).is_none_or(|b| b.found.is_none()) && !unknown_too) { continue; }
-        let mut mesh = GroundMesh::default();
+        if off > near_to(columns) || w.state == WorksState::Rising || (sight.board.lodes.get(bed).is_none_or(|b| b.found.is_none()) && !unknown_too) { continue; }
         let here = column_at(columns, along);
         let down = (w.depth_m as f64).min(face.deep);
         if down > 1.0 {
+            let mut mesh = GroundMesh::default();
             face.quad(
                 &mut mesh,
                 [face.point(along - wide / 2.0, here.top, 0.0, before), face.point(along - wide / 2.0, here.top, down, before), face.point(along + wide / 2.0, here.top, down, before), face.point(along + wide / 2.0, here.top, 0.0, before)],
                 GroundInk::Tar,
             );
+            out.tunnels.push(mesh);
         }
-        // The seam is worked outward from the shaft, over as much of its ground as ore is
-        // missing from it.
-        let (had, left) = (l.had_t, l.left.iter().map(|a| a.to_f64()).sum::<f64>());
-        let gone = if had > 0.0 { (1.0 - left / had).clamp(0.0, 1.0) } else { 0.0 };
-        let half = maths::sqrt(l.edge.area_m2() * gone / maths::PI);
-        for pair in columns.windows(2) {
-            let (a, b) = (&pair[0], &pair[1]);
-            if b.along < along - half || a.along > along + half { continue; }
-            let (Some(sa), Some(sb)) = (seam(sight, bed, l, a.at, least), seam(sight, bed, l, b.at, least)) else { continue };
-            // Nobody has been deeper than the shaft.
-            if sa[0].max(sb[0]) > down + 5.0 { continue; }
-            let part = |s: [f64; 2]| [maths::lerp(s[0], s[1], 0.15), maths::lerp(s[0], s[1], 0.85)];
-            let (sa, sb) = (part(sa), part(sb));
-            face.quad(&mut mesh, [face.point(a.along, a.top, sa[0], before), face.point(a.along, a.top, sa[1], before), face.point(b.along, b.top, sb[1], before), face.point(b.along, b.top, sb[0], before)], GroundInk::Tar);
-        }
-        if mesh.points.is_empty() { continue; }
-        out.tunnels.push(mesh);
         out.labels.push(Label { at: face.on_sheet(along, here.top, 0.0), text: w.name.clone(), of: Thing::Works(id), weight: 1.0, under: (down > 1.0).then(|| format!("{:.0} m", w.depth_m)), lie: None });
     }
 }
