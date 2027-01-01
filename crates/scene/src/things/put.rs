@@ -131,6 +131,12 @@ pub(super) fn afloat(b: &Bench, at: Spot) -> Option<f32> {
     }
 }
 
+/// Does a spot lie under water, as that is drawn?
+pub(super) fn is_under_water(b: &Bench, at: Spot) -> bool {
+    let (x, y) = at.m();
+    b.courses.bank([x, y]).is_some_and(|k| k.off < 0.0) || b.sight.land.wet(at).is_some_and(|w| matches!(w, Wet::Sea | Wet::Lake(_)))
+}
+
 /// The tract a spot lies in, which tells the map views how to colour ground of one's own.
 pub(super) fn tract_of(b: &Bench, at: Spot) -> u32 { b.sight.land.tract_at(at).map_or(u32::MAX, |t| t.0) }
 
