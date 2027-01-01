@@ -634,12 +634,13 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     let stays = w.as_good(w.links[old].kind, kind);
     if stays && bridged && waded { return rest; }
     if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return rest; }
-    // In the order of the old link: where on it, and where on the new way. Who leaves it in the water has left it on the bank before.
+    // In the order of the old link: where on it, and where on the new way.
     let (mut lo, mut hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
-    if let Some([_, to]) = water_at(&w.links[old].pieces, lo.1) { lo.1 = to; }
-    if let Some([from, _]) = water_at(&w.links[old].pieces, hi.1) { hi.1 = from; }
-    if hi.1 - lo.1 < least_m / 2.0 { return rest; }
     let whole = w.links[old].length_m;
+    // Who leaves it in the water has left it on the bank before, if they have been together on land at all.
+    let bank = |m: f64, k: usize| if m > END_M && whole - m > END_M { water_at(&w.links[old].pieces, m).map_or(m, |w| w[k]) } else { m };
+    let (begins, ends) = (bank(lo.1, 1), bank(hi.1, 0));
+    if ends - begins >= least_m / 2.0 { (lo.1, hi.1) = (begins, ends); }
     let mut covered = old;
     let mut cut_off = 0.0;
     if lo.1 > END_M && whole - lo.1 > END_M {
@@ -792,6 +793,18 @@ mod tests {
         let planned = strip.pieces.clone();
         takes_over(&w.links[old], &mut strip, &planned);
         assert_eq!(strip.pieces.iter().map(|p| p.what).collect::<Vec<_>>(), [PieceWhat::Level, PieceWhat::Ford, PieceWhat::Ferry, PieceWhat::Level]);
+    }
+
+    /// A road that goes the whole way of another, most of which is a ferry, is no second road beside it.
+    #[test]
+    fn a_road_that_is_all_ferry_is_followed() {
+        let mut w = Ways::new();
+        let line = [metres(0.0, 0.0), metres(5000.0, 0.0)];
+        let old = road(&mut w, line, vec![piece(PieceWhat::Ferry, 4.0, 4990.0), piece(PieceWhat::Level, 4990.0, 5000.0)]);
+        let strip = Strip { line: vec![metres(10.0, 1.0), metres(4980.0, 1.0)], level: vec![0.0; 2], pieces: vec![piece(PieceWhat::Level, 0.0, 4970.0)] };
+        let (mut on, mut marks) = (Vec::new(), Vec::new());
+        follow(&mut w, old, WayKindId(0), &strip, &Steps::of(&strip), FOLLOWS_M, 50.0, &mut on, &mut marks, Day(1));
+        assert_eq!(on.iter().map(|o| (o.link, o.stays)).collect::<Vec<_>>(), [(old, true)]);
     }
 
     /// Two tracks that cross in a river meet on one of its banks.
