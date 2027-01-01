@@ -140,7 +140,7 @@ The region's story is its **chronicle,** which opens by itself when 2050 is over
 
 ## Time
 
-The date shows year, month and week. The speed is one word with slower and faster beside it. If the computer cannot keep it up, the pace it does keep stands underneath. A click on the timeline ahead of the present runs on to that year and stops.
+The date shows day, month and year, and its tooltip the day of the year. The speed is one word with slower and faster beside it. If the computer cannot keep it up, the pace it does keep stands underneath. A click on the timeline ahead of the present runs on to that year and stops.
 
 Pulling the timeline back shows an earlier year at once, with its map, cards and prices. Letting go returns to the present. The player can also stay, and let the years run on as they did or change something.
 
