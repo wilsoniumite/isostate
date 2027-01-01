@@ -162,7 +162,7 @@ pub fn asks(look: &Look, plan: &Plan, works: &[GroundWork]) -> Option<(f64, bool
 }
 
 /// Under what name the ground of something is entered.
-pub fn site_use(look: &Look, build: BuildId, recipes: &[RecipeId]) -> SiteUse {
+pub fn site_use(look: &Look, build: BuildId) -> SiteUse {
     let named = Named::of(look.facts);
     let Some(b) = look.facts.builds.get(build) else { return SiteUse::Works };
     if named.is_station(build) { return SiteUse::Station; }
@@ -171,13 +171,8 @@ pub fn site_use(look: &Look, build: BuildId, recipes: &[RecipeId]) -> SiteUse {
         BuildKind::Public if b.floor_m2 <= 0.0 => SiteUse::Park,
         BuildKind::Public | BuildKind::WayPiece | BuildKind::Net => SiteUse::Public(build),
         BuildKind::Farm => SiteUse::Farm,
-        BuildKind::Mine => {
-            // Whoever digs from the grass down opens a hole; a shaft or a well does not.
-            let from_the_top = recipes.iter().filter_map(|r| look.facts.recipes.get(*r)).any(|r| {
-                r.digs.is_some() && [0.6, 0.2, 0.05, 0.01, 0.001].iter().any(|grade| facts::load::suits(r, 1.0, *grade)) && !facts::load::suits(r, 400.0, 0.2)
-            });
-            if from_the_top { SiteUse::Pit } else { SiteUse::Mine }
-        }
+        // Whoever digs from the grass down opens a hole; a shaft or a well does not.
+        BuildKind::Mine => if b.mine.is_some_and(|m| m.worked == facts::Worked::FromAbove) { SiteUse::Pit } else { SiteUse::Mine },
         BuildKind::Plant | BuildKind::Home | BuildKind::Shop | BuildKind::Office | BuildKind::Water => SiteUse::Works,
     }
 }
@@ -273,13 +268,13 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
     let mut works = Vec::new();
     let stake = |p: &Plot, what: SiteUse, grows: Option<SiteId>| Stake { what, edge: p.edge.clone(), gate: p.gate, level_m: p.work.level_m, site: None, for_now: false, grows, stood: false };
     match &plan.what {
-        ProjectWhat::Plant { build, size, recipes, onto, .. } => {
+        ProjectWhat::Plant { build, size, onto, .. } => {
             if let Some(p) = &plan.plot {
                 // It grows round its own yard. A plot found elsewhere, because a neighbour has built there meanwhile, is a second one beside that: it was once entered as the yard itself, which moved there, and
                 // a gasworks of 1917 stood on open field while its thirty square metres lay under a shed three kilometres away.
                 let round_it = |s: &SiteId| look.land.sites.get(*s).is_some_and(|s| s.gone.is_none() && p.edge.holds(s.edge.middle()));
                 let grows = onto.and_then(|w| look.board.works.get(w)).and_then(|w| w.site).filter(round_it);
-                stakes.push(stake(p, site_use(look, *build, recipes), grows));
+                stakes.push(stake(p, site_use(look, *build), grows));
                 works.push(p.work.clone());
                 // A works that is a dam has its lake behind it, and that land is bought first.
                 if let Some(lake) = water::behind_a_works(look, *build, p) {
@@ -291,7 +286,7 @@ pub(crate) fn lay_out(look: &Look, plan: &Plan, also: &[Also]) -> Option<LaidOut
         }
         ProjectWhat::Public { build, .. } => {
             if let Some(p) = &plan.plot {
-                stakes.push(stake(p, site_use(look, *build, &[]), None));
+                stakes.push(stake(p, site_use(look, *build), None));
                 works.push(p.work.clone());
             }
         }

@@ -279,7 +279,7 @@ impl Building {
             // Still being built, or a ruin that nobody keeps.
             if matches!(s.holder, Party::Project(p) if self.live.iter().any(|x| x.id == p)) || self.ruins.iter().any(|r| r.site == Some(id)) { continue; }
             let built = self.of_site.get(&id).and_then(|p| self.past.get(p));
-            let main = built.and_then(|a| begin::main_part(look, &a.what)).filter(|(b, _)| begin::site_use(look, *b, &[]) == s.what);
+            let main = built.and_then(|a| begin::main_part(look, &a.what)).filter(|(b, _)| begin::site_use(look, *b) == s.what);
             let also = self.also_built.get(&id).copied();
             let Some((build, size)) = also.or(main).or_else(|| by_its_ground(look, s)) else { continue };
             let Some(town) = s.town.filter(|t| prices::stands(look, *t)).or_else(|| town_near(look, s.gate)) else { continue };
