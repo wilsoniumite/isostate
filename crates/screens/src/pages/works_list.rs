@@ -124,7 +124,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
             TableRow {
                 key: w.key,
                 cells: vec![
-                    column(0.0, vec![body(c.thing(thing)), faint(under)]),
+                    column(0.0, vec![term(c.thing(thing), TextLook::Body, tip("kind.works").title(Arg::Name(c.thing(thing)))), faint(under)]),
                     El::Text { text: c.st.words.short(w.earns, Unit::Pounds), look: look(w.earns) },
                     term(if w.margin.is_finite() { c.num(w.margin, Unit::Share) } else { "–".to_string() }, look(w.margin), tip("great.margin").part("term.earns", w.earns, Unit::PoundsAYear).part("great.makes", w.makes, Unit::PoundsAYear)),
                     term(c.st.words.short(w.comes + w.goes, Unit::Tonnes), TextLook::Small, tonnes),
