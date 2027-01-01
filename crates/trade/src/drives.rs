@@ -101,11 +101,12 @@ impl Common {
             }).collect();
             (c.town, drives)
         }).collect();
-        // What a yard has room for it promises to all who use its engines together, or four towns would each fill the same train.
+        // What a yard has room for it promises to its own town, and once more to all the others together who use its engines, or four towns would each fill the same train.
+        // (Shared out among its own and the others alike every town was promised a fifth of what its own trains could take, mostly for the sake of some who never came.)
         let mut users: Cross<TownId, WayKindId, [u16; 2]> = Cross::new(look.board.towns.len(), kinds);
         for (town, drives) in &new {
             for (k, d) in drives.iter().enumerate() {
-                for by in [d.loads, d.then].into_iter().flatten() { users[(by, WayKindId::new(k))][0] += 1; }
+                for by in [d.loads, d.then].into_iter().flatten().filter(|by| by != town) { users[(by, WayKindId::new(k))][0] += 1; }
                 if let Some(by) = d.people.filter(|by| by != town) { users[(by, WayKindId::new(k))][1] += 1; }
             }
         }
@@ -115,7 +116,7 @@ impl Common {
             let inns: Vec<Inn> = drives.iter().enumerate().map(|(k, d)| {
                 // It has to come here first.
                 let comes = |o: &Carrier| (far(look, town, o.town) / 1000.0 / (o.fares[k].km_day as f64).max(1.0)) as f32;
-                let of = |by: TownId| yard(by).map(|o| { let w = &o.work[k]; let n = users[(by, WayKindId::new(k))][0].max(1) as f32; Inn { dear: w.dear, wait_days: w.inn.wait_days.map(|d| d + comes(o)), room_h: w.inn.room_h.map(|h| h / n), ..w.inn } });
+                let of = |by: TownId| yard(by).map(|o| { let w = &o.work[k]; let n = if by == town { 1.0 } else { users[(by, WayKindId::new(k))][0].max(1) as f32 }; Inn { dear: w.dear, wait_days: w.inn.wait_days.map(|d| d + comes(o)), room_h: w.inn.room_h.map(|h| h / n), ..w.inn } });
                 match (d.loads.and_then(of), d.then.and_then(of)) {
                     (Some(first), Some(then)) => Inn { room_h: std::array::from_fn(|n| first.room_h[n] + then.room_h[n]), few: first.few && then.few, ..first },
                     (Some(first), None) => first,
