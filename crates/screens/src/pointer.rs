@@ -15,6 +15,7 @@ use base::*;
 use board::{EditWhat, Thing};
 use draw::{Rect, Shape, Sheet};
 use game::Order;
+use scene::{Disc, Layer};
 use ui::{Button, Doing, KeyName};
 
 #[derive(Default)]
@@ -231,7 +232,11 @@ impl State {
         let moves = self.moves;
         let Some(run) = &mut self.run else { return };
         let Some(sight) = run.sight.clone() else { return };
-        let hit = run.stage.pick(&sight, &run.camera.now, at);
+        // The marks of a map view lie over the land and stand for something: whoever clicks on one means that.
+        let free = run.placing.is_none() && run.tool.is_none();
+        let marked = if free { self.mark_under(at) } else { None };
+        let Some(run) = &mut self.run else { return };
+        let hit = marked.or_else(|| run.stage.pick(&sight, &run.camera.now, at));
         let Some((thing, spot)) = hit else { return };
         if run.placing.is_some() { self.place_at(spot, twice); return; }
         // Choosing the other end of a way, or whatever a tool asks for.
@@ -243,13 +248,35 @@ impl State {
             return;
         }
         run.spot = Some(spot);
-        run.mover = moving_at(run, spot, moves);
+        run.mover = if marked.is_some() { None } else { moving_at(run, spot, moves) };
         let thing = run.mover.as_ref().map_or(thing, |m| m.of);
         let thing = meant(&sight, thing);
         let changing = self.mouse.changing;
         self.act(Act::Choose(thing));
         // On the map as on a card: with the key for changing held, all that can be changed about the thing.
         if changing { self.act(Act::ChangeHere(thing, "", None)); } else if twice { self.act(Act::GoTo(thing)); }
+    }
+
+    /// The disc or the square of a map view that lies under the pointer, the smallest of several, as they lie on one another: what it
+    /// stands for, and where. A ring is open, and through it one points at the land.
+    fn mark_under(&self, at: [f32; 2]) -> Option<(Thing, Spot)> {
+        let run = self.run.as_ref()?;
+        let mut there: Vec<&Disc> = Vec::new();
+        for l in &run.layers {
+            match l {
+                Layer::Discs { discs } => there.extend(discs),
+                Layer::Parted { at: line, left, right } => for l in if at[0] < *line { left } else { right } {
+                    if let Layer::Discs { discs } = l { there.extend(discs); }
+                },
+                _ => {}
+            }
+        }
+        let p = [at[0] * self.size[0], at[1] * self.size[1]];
+        let under = |d: &&Disc| !d.ring && self.seen(run, d.at, 0.0).is_some_and(|s| {
+            let off = [(s[0] - p[0]).abs(), (s[1] - p[1]).abs()];
+            (if d.square { off[0].max(off[1]) } else { off[0].hypot(off[1]) }) <= (d.across / 2.0).max(TREMBLES)
+        });
+        there.into_iter().filter(under).min_by(|a, b| a.across.total_cmp(&b.across)).and_then(|d| Some((d.of?, d.at)))
     }
 
     /// Puts down what is in the hand.
