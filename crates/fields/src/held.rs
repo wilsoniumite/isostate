@@ -213,6 +213,24 @@ impl Small {
         for h in &mut self.held { h.clears += hours * h.ha / ha; }
     }
     fn holds(&self) -> f32 { self.held.iter().map(|h| h.ha).sum() }
+    /// So many hectares fewer are in the hands of families. What nobody holds goes first, then what they have on lease, and what is their own only when all of
+    /// that is gone. It once went by all that each held: leases run out somewhere every week, and with them went the families' own fields, unpaid.
+    fn loses(&mut self, ha: f32) {
+        let open = [(self.open[0] - self.open[1]).max(0.0), self.open[1]];
+        let of_let = ha.min(open[0]);
+        let of_own = (ha - of_let).min(open[1]);
+        self.open = [(self.open[0] - of_let - of_own).max(0.0), open[1] - of_own];
+        let ha = ha - of_let - of_own;
+        let rows = || self.held.iter().chain(self.comes.iter().map(|c| &c.1));
+        let lets: f32 = rows().map(|h| (h.ha - h.owned).max(0.0)).sum();
+        let owns: f32 = rows().map(|h| h.owned.min(h.ha)).sum();
+        let left = |goes: f32, of: f32| if of > 0.0 { (1.0 - goes / of).max(0.0) } else { 1.0 };
+        let (lets, owns) = (left(ha, lets), left((ha - lets).max(0.0), owns));
+        for h in self.held.iter_mut().chain(self.comes.iter_mut().map(|c| &mut c.1)) {
+            let own = h.owned.min(h.ha) * owns;
+            (h.ha, h.owned) = ((h.ha - h.owned).max(0.0) * lets + own, own);
+        }
+    }
 }
 
 impl Held {
@@ -704,12 +722,7 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
         // Laid out for the first time: what no landlord has is their own.
         if !s.shared { s.open[1] = s.open[0] * (1.0 - tf.let_share); }
     } else if there > 0.0 {
-        let less = there - s.ha;
-        let of_open = less.min(s.open[0]);
-        if s.open[0] > 0.0 { s.open[1] *= 1.0 - of_open / s.open[0]; }
-        s.open[0] -= of_open;
-        let by = (1.0 - (less - of_open) / (s.holds() + coming).max(1e-6)).max(0.0);
-        for h in s.held.iter_mut().chain(s.comes.iter_mut().map(|c| &mut c.1)) { (h.ha, h.owned) = (h.ha * by, h.owned * by); }
+        s.loses(there - s.ha);
     }
 
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
@@ -1361,4 +1374,21 @@ pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     if !s.turned.is_finite() { out.push(format!("fields: what town {t}'s families and its great farm owe one another for beasts is no number")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
     if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// When leases run out what nobody holds goes first, and then what is let, and nobody loses a field of his own.
+    #[test]
+    fn only_leases_run_out() {
+        let mut s = Small { open: [3.0, 1.0], ..Small::default() };
+        for (group, ha, owned) in [(0, 60.0, 50.0), (1, 40.0, 0.0)] { (s.row(GroupId(group)).ha, s.row(GroupId(group)).owned) = (ha, owned); }
+        s.loses(13.0);
+        assert_eq!((s.open, s.held[0].ha, s.held[0].owned, s.held[1].ha), ([0.0, 0.0], 58.0, 50.0, 32.0));
+        // A street is built over more than is let.
+        s.loses(65.0);
+        assert_eq!((s.held[0].ha, s.held[0].owned, s.held[1].ha), (25.0, 25.0, 0.0));
+    }
 }
