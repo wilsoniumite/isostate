@@ -610,7 +610,7 @@ impl Town {
         self.shelf.refresh(ctx, self.id, &self.warmth);
         drop(step);
         self.fade(ctx);
-        self.askers_leave(ctx.day);
+        self.askers_leave(&ctx.look);
         // The groups are taken out for the day, so that each can be changed while the rest
         // of the town is looked at.
         let mut groups = std::mem::take(&mut self.groups);

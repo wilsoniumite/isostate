@@ -334,6 +334,8 @@ impl Banks {
             return true;
         };
         if door == Door::Notary {
+            // Coin that partners have brought him for a bank is theirs, and there will be none.
+            if let (Some(_), Some(purse)) = (self.banks[from].asks_until.take(), self.banks[from].purse) { self.gives_back(look, from, purse, tray); }
             // Whoever minded the papers of a town that is gone hands them to the next, and his few shillings with them.
             tray.book(Party::Bank(from), 0, BookAct::PassOn { from: Party::Bank(from), to: Party::Bank(to), home: self.banks[to].town });
             let b = &mut self.banks[from];

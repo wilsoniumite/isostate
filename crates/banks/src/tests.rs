@@ -357,3 +357,22 @@ fn a_loss_is_measured_by_what_was_there_before_it() {
     b.loses_on(facts::LoanKind::Venture, 1000.0);
     assert_eq!(b.had(), 10_000.0);
 }
+
+#[test]
+fn partners_of_a_bank_that_never_opened_have_their_coin_back_when_its_town_ends() {
+    let mut small = with_farmland();
+    let [house, next, partner] = [Party::Bank(BankId(0)), Party::Bank(BankId(1)), Party::Group(GroupId(0))];
+    let [purse, till, theirs] = [house, next, partner].map(|p| small.books.open_purse(p, TownId(0)));
+    small.books.act(BookAct::Coin { purse, coin: Coin(103 * ONE) }, Day(0));
+    let share = Deal { key: Key(7), from: house, from_purse: purse, to: partner, to_purse: theirs, terms: Terms::Owned { of: house, parts: 10 }, since: Day(0), until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    small.books.act(BookAct::Agree(share), Day(0));
+    let mut banks = houses(&[0, 1]);
+    banks.banks[BankId(1)].purse = Some(till);
+    let b = &mut banks.banks[BankId(0)];
+    (b.purse, b.asks_until, b.wants, b.put_in) = (Some(purse), Some(Day(60)), Coin(500 * ONE), Coin(100 * ONE));
+    let mut tray = Tray::new();
+    banks.hear(&small.look(20), &Done { calls: vec![Call::TownGone { town: TownId(0), into: Some(TownId(1)) }], ..Done::default() }, &mut tray);
+    for (_, _, act) in tray.book { small.books.act(act, Day(21)); }
+    // Three pounds of it were his own.
+    assert_eq!([purse, theirs, till].map(|p| small.books.coin(p)), [Coin::NONE, Coin(100 * ONE), Coin(3 * ONE)]);
+}
