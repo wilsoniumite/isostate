@@ -95,7 +95,7 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye, cut: bool) -> Vec<
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
     let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
-    let watch = Watch::of(eye, land, stage.inside.hills);
+    let watch = Watch::of(eye, land, stage.inside.hills, &stage.inside.highs);
     // A cut runs across the spot looked at, and what is nearer has been taken away.
     let (east, north) = (maths::sin(eye.turn as f64), maths::cos(eye.turn as f64));
     let is_there = |p: [f64; 2]| !cut || (p[0] - eye.at[0]) * east + (p[1] - eye.at[1]) * north >= 0.0;

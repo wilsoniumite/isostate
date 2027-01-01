@@ -31,7 +31,7 @@ use record::Sight;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, OnceLock};
-use tree::Watch;
+use tree::{Highs, Watch};
 
 /// Patches kept though they are not shown, for an eye that turns back.
 const SPARE: usize = 160;
@@ -62,6 +62,7 @@ pub(crate) struct Inside {
     pool: Option<rayon::ThreadPool>,
     threads: usize,
     ground: Option<(Arc<Terrain>, Lasting)>,
+    pub highs: Arc<Highs>,
     last: Option<Last>,
     /// Goes up whenever the sight or the season is another.
     news: u64,
@@ -163,6 +164,7 @@ impl Inside {
             pool,
             threads,
             ground: None,
+            highs: Arc::default(),
             last: None,
             news: 0,
             region: 0,
@@ -200,6 +202,7 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     if inside.ground.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.0, &sight.land.terrain)) {
         inside.forget();
         inside.ground = Some((sight.land.terrain.clone(), Lasting::default()));
+        inside.highs = Arc::new(Highs::of(&sight.land.terrain));
         inside.roots = tree::roots(&sight.land);
         inside.last = None;
     }
@@ -210,14 +213,14 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
     let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
     if moved {
-        let watch = Watch::of(eye, &sight.land, inside.hills);
+        let watch = Watch::of(eye, &sight.land, inside.hills, &inside.highs);
         inside.wanted = tree::wanted(&inside.roots, &watch);
         // A picture of the whole comes first, however coarse, so that there is always
         // something behind what is still missing.
         inside.wanted.sort_by_cached_key(|k| (watch.urgent(*k), *k));
         inside.behind = tree::behind(&inside.wanted);
         inside.ahead = goal.map_or(Vec::new(), |goal| {
-            let watch = Watch::of(&goal, &sight.land, inside.hills);
+            let watch = Watch::of(&goal, &sight.land, inside.hills, &inside.highs);
             let mut all = tree::wanted(&inside.roots, &watch);
             all.retain(|k| watch.sees(*k));
             all.sort_by_cached_key(|k| (watch.urgent(*k), *k));
