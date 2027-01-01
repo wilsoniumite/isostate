@@ -32,16 +32,20 @@ fn rank(what: Use, holder: Party) -> Option<u8> {
     }
 }
 
-/// Turns ground into town ground for somebody. With a purse and a price they pay whoever
-/// had it.
-pub(crate) fn take(look: &Look, tray: &mut Tray, ground: &[(TractId, i64)], to: Party, pays: Option<(PurseId, f64)>) {
+/// What has been asked for of each holding this evening. The land shows it tomorrow, so whoever takes ground for many
+/// streets of one tract keeps count. When each street looked at the land alone, all of them asked for the same pasture, the
+/// land refused what was not there any more, and the middle of a city of 1990 stayed a field of corn.
+pub(crate) type Taken = BTreeMap<(TractId, Use, Party), i64>;
+
+/// Turns ground into town ground for somebody.
+pub(crate) fn take(look: &Look, tray: &mut Tray, ground: &[(TractId, i64)], to: Party, taken: &mut Taken) {
     for (tract, m2) in ground {
         let t = &look.land.tracts[*tract];
         if !t.into.is_empty() {
             // Cut since somebody walked over it: each child gives its part.
             let parts = share_out(*m2, &t.into.iter().map(|c| look.land.tracts[*c].area_m2 as f64).collect::<Vec<_>>());
             let parts: Vec<(TractId, i64)> = t.into.iter().copied().zip(parts).collect();
-            take(look, tray, &parts, to, pays);
+            take(look, tray, &parts, to, taken);
             continue;
         }
         let mut held: Vec<_> = t.held.iter().filter_map(|h| rank(h.what, h.holder).map(|r| (r, h.what, h.holder, h.m2))).collect();
@@ -49,10 +53,12 @@ pub(crate) fn take(look: &Look, tray: &mut Tray, ground: &[(TractId, i64)], to: 
         let mut left = *m2;
         for (_, what, holder, there) in held {
             if left <= 0 { break; }
-            let n = left.min(there);
+            let asked = taken.entry((*tract, what, holder)).or_default();
+            let n = left.min(there - *asked);
+            if n <= 0 { continue; }
             left -= n;
+            *asked += n;
             tray.ground(to, NO_ANSWER, GroundAct::Turn { tract: *tract, from: (what, holder), to: (Use::Town, to), m2: n });
-            if let Some((purse, price_m2)) = pays { pay(look, tray, to, purse, holder, n as f64 * price_m2); }
         }
     }
 }
