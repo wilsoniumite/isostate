@@ -7,11 +7,31 @@ use land::{Land, Tract};
 use rayon::prelude::*;
 use scene::Colour;
 use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
 
 /// A tract that belongs to no area.
 pub(crate) const NO_AREA: u32 = u32::MAX;
 
 type Edge = (u32, Spot, Spot);
+/// From corner to corner.
+type Side = (Spot, Spot);
+
+/// The sides of each tract that no other shares, along the end of the region, and for which land that is.
+static ENDS: Mutex<Option<(u64, Arc<Vec<Vec<Side>>>)>> = Mutex::new(None);
+
+/// They stay as they are until a tract is cut in two.
+fn ends(land: &Land) -> Arc<Vec<Vec<Side>>> {
+    let name = land.tracts.rows().iter().fold(land.tracts.len() as u64, |n, t| n.rotate_left(5).wrapping_mul(0x9e37_79b9_7f4a_7c15) ^ t.key.0 ^ ((t.area_m2 as u64) << 1) ^ t.into.len() as u64);
+    if let Ok(last) = ENDS.lock()
+        && let Some((n, ends)) = last.as_ref()
+        && *n == name
+    {
+        return ends.clone();
+    }
+    let ends = Arc::new(land.tracts.rows().par_iter().map(|t| if t.into.is_empty() { rim(land, t, &|_| true) } else { Vec::new() }).collect());
+    if let Ok(mut last) = ENDS.lock() { *last = Some((name, Arc::clone(&ends))); }
+    ends
+}
 
 /// Rings round every area. `area` says for each tract, by its number, which area it belongs
 /// to. Only edges between two areas are followed, and those along the sea and the end of the
@@ -22,8 +42,14 @@ type Edge = (u32, Spot, Spot);
 /// of it looks anything up twice.
 pub(crate) fn rings(land: &Land, area: &[u32], ink: &dyn Fn(u32) -> Colour) -> Vec<(Ring, Colour)> {
     let of = |t: TractId| area.get(t.index()).copied().unwrap_or(NO_AREA);
-    let tracts: Vec<(u32, &Tract)> = land.in_use().map(|(id, t)| (of(id), t)).filter(|t| t.0 != NO_AREA && t.1.edge.0.len() >= 3).collect();
-    let mut edges: Vec<Edge> = tracts.par_iter().map(|(mine, t)| rim(land, *mine, t, &of)).collect::<Vec<_>>().concat();
+    let tracts: Vec<(u32, TractId, &Tract)> = land.in_use().map(|(id, t)| (of(id), id, t)).filter(|t| t.0 != NO_AREA && t.2.edge.0.len() >= 3).collect();
+    let ends = ends(land);
+    let sides = |mine: u32, id: TractId, t: &Tract| -> Vec<Edge> {
+        // Mostly every neighbour is in the same area, and what none of them shares is known from the last time.
+        let own = |s: &Side| (mine, s.0, s.1);
+        if t.beside.iter().all(|b| of(b.tract) == mine) { ends[id.index()].iter().map(own).collect() } else { rim(land, t, &|o| of(o) == mine).iter().map(own).collect() }
+    };
+    let mut edges: Vec<Edge> = tracts.par_iter().map(|(mine, id, t)| sides(*mine, *id, t)).collect::<Vec<_>>().concat();
     edges.par_sort_unstable();
     // Each edge goes on from where another ends, inside the same area.
     let next: Vec<u32> = edges.par_iter().map(|e| edges.partition_point(|o| (o.0, o.1) < (e.0, e.2)) as u32).collect();
@@ -52,12 +78,11 @@ pub(crate) fn rings(land: &Land, area: &[u32], ink: &dyn Fn(u32) -> Colour) -> V
     out
 }
 
-/// The edges of a tract that no neighbour in the same area shares. Each is looked at: by how long the borders are it
+/// The sides of a tract that none of these neighbours shares. Each is looked at: by how long the borders are it
 /// cannot be told whether any is left, for they were measured on the crooked net, and a short side at the end of the
 /// region was lost.
-fn rim(land: &Land, mine: u32, tract: &Tract, of: &dyn Fn(TractId) -> u32) -> Vec<Edge> {
+fn rim(land: &Land, tract: &Tract, with: &dyn Fn(TractId) -> bool) -> Vec<Side> {
     let p = &tract.edge.0;
-    let within = || tract.beside.iter().filter(|b| of(b.tract) == mine);
     // The tract's own edges in small drawers, so that an edge of a neighbour finds its twin
     // at the first look or the second.
     let size = (p.len() * 2).next_power_of_two();
@@ -71,7 +96,7 @@ fn rim(land: &Land, mine: u32, tract: &Tract, of: &dyn Fn(TractId) -> u32) -> Ve
         drawers[at] = i as u32;
     }
     let mut inside = vec![false; p.len()];
-    for b in within() {
+    for b in tract.beside.iter().filter(|b| with(b.tract)) {
         let q = &land.tracts[b.tract].edge.0;
         for i in 0..q.len() {
             // A neighbour goes along the shared border the other way.
@@ -84,7 +109,7 @@ fn rim(land: &Land, mine: u32, tract: &Tract, of: &dyn Fn(TractId) -> u32) -> Ve
             }
         }
     }
-    (0..p.len()).filter(|i| !inside[*i]).map(edge).filter(|e| e.0 != e.1).map(|(a, b)| (mine, a, b)).collect()
+    (0..p.len()).filter(|i| !inside[*i]).map(edge).filter(|e| e.0 != e.1).collect()
 }
 
 /// A tint for each area so that no two that touch have the same, the older one choosing
