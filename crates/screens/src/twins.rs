@@ -52,6 +52,7 @@ pub(crate) fn is_to_come(sight: &Sight, thing: Thing) -> bool {
         Thing::Street(s) => l.streets.get(s).is_none(),
         Thing::Bed(d) => l.beds.get(d).is_none(),
         Thing::Heap(h) => l.heaps.get(h).is_none(),
+        Thing::Lake(k) => l.lakes.get(k).is_none(),
         Thing::Link(w) => sight.ways.links.get(w).is_none(),
         _ => false,
     }
