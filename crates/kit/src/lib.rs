@@ -288,11 +288,11 @@ pub const OVERHEAD_M: f32 = 50.0;
 pub enum Hours { Always, Day, Night }
 
 impl Piece {
-    /// A market is over in the evening. The drawing shows such a piece by how dark it is and not by the day of the patch, so that nothing is laid anew at
+    /// A market is over in the evening, and children are at home. The drawing shows such a piece by how dark it is and not by the day of the patch, so that nothing is laid anew at
     /// dusk; and not all at one moment, but by how each is turned.
     pub fn hours(&self) -> Hours {
         match &self.what {
-            PieceWhat::Way(WayPart::MarketStall) | PieceWhat::Person { state: PersonState::Selling | PersonState::Buying | PersonState::Passing, .. } => Hours::Day,
+            PieceWhat::Way(WayPart::MarketStall) | PieceWhat::Person { state: PersonState::Selling | PersonState::Buying | PersonState::Passing | PersonState::Playing, .. } => Hours::Day,
             PieceWhat::Way(WayPart::StallPacked) | PieceWhat::Person { state: PersonState::Late, .. } => Hours::Night,
             _ => Hours::Always,
         }

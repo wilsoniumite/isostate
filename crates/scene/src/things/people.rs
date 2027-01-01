@@ -17,6 +17,16 @@ pub(crate) fn dress(year: i32) -> u8 { match year { ..1815 => 0, 1815..1914 => 1
 /// Metres a second that people are drawn to walk: larger than life they take larger steps.
 const WALKS: f32 = 1.35 * 1.6;
 
+/// How somebody goes along: one in four carries something, and one in four is still out at night.
+pub(super) fn on_foot(own: Chance) -> PersonState {
+    match (own.why("carries something").happens(0.25), own.why("out late").happens(0.25)) {
+        (true, true) => PersonState::Carrying,
+        (false, true) => PersonState::Walking,
+        (true, false) => PersonState::Buying,
+        (false, false) => PersonState::Passing,
+    }
+}
+
 /// Walkers along both sides of a street, going to its end and back.
 pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: usize) {
     let s = &here.sight.land.streets[id];
@@ -43,9 +53,7 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
         // The patch in which a walker sets out has the whole walk.
         let Some((from, _)) = s.line.at(long * begins) else { continue };
         if !b.mine(from) || lines[i % 2].len() < 2 { continue; }
-        // One in four is still out at night.
-        let state = match (own.why("carries something").happens(0.25), own.why("out late").happens(0.25)) { (true, true) => PersonState::Carrying, (false, true) => PersonState::Walking, (true, false) => PersonState::Buying, (false, false) => PersonState::Passing };
-        let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress: dress(seen::year(&b.bounds, b.when.day)), state }, turn: turn_of(own) });
+        let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress: dress(seen::year(&b.bounds, b.when.day)), state: on_foot(own) }, turn: turn_of(own) });
         b.movers.push(Mover {
             pieces: vec![piece],
             line: lines[i % 2].clone(),
