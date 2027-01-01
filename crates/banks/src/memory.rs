@@ -117,6 +117,7 @@ pub(crate) struct Bank {
     pub refused: Option<(Party, f32)>,
     /// Since when savers have been asking in vain.
     pub short_since: Option<Day>,
+    /// The day on which it failed. A house that was closed by somebody's hand or with its town has not, and does not open again.
     pub failed: Option<Day>,
 }
 
