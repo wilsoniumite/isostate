@@ -265,6 +265,8 @@ fn landlords(look: &Look, town: TownId, tf: &mut TownFarm, purse: PurseId, lease
         }
         return;
     }
+    // What a family has sold or let this morning has its landlord already.
+    let m2 = m2 - notary.new.values().map(|n| n.1).sum::<i64>();
     if m2 <= 0 { return; }
     let lords = groups(look, town, LivesOn::Property);
     let Some(tract) = home_tract(look, town) else { return };
