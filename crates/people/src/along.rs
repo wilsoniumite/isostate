@@ -379,7 +379,10 @@ pub(crate) fn follow_their_work(look: &Look, w: &Will, g: &Group, purse: PurseId
         if !goes.is_some() { continue; }
         let stays = hours_a_day - goes;
         left.insert(id, stays);
-        let new = Deal { key: deal.key.and(w.to.0 as u64).and(look.day.0 as i64 as u64), from: pays, from_purse, to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since: look.day, behind: Coin::NONE, missed: 0, ..deal.clone() };
+        // Where some of it stays, the old promise asks on its next payday for the whole week, for fewer hours: so the new one has the same payday, and asks for these. One that ends
+        // is paid up to today.
+        let since = if stays.is_some() { deal.since } else { look.day };
+        let new = Deal { key: deal.key.and(w.to.0 as u64).and(look.day.0 as i64 as u64), from: pays, from_purse, to, to_purse: purse, terms: Terms::Job { trade: *trade, hours_a_day: goes, wage: *wage }, since, behind: Coin::NONE, missed: 0, ..deal.clone() };
         tray.book(from, TAG_PASS, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade: *trade, hours_a_day: stays, wage: *wage }, until: deal.until } } else { BookAct::End { deal: id } });
         tray.book(to, TAG_PASS, BookAct::Agree(new));
     }

@@ -580,8 +580,11 @@ impl People {
                     if *m2 <= 0 { continue; }
                 }
                 match &new.terms {
+                    // What goes of it is paid for from the day on which all of it was last paid for: on its next day the old lease asks less for the whole quarter. One that ends is
+                    // paid up to today.
                     Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if stays => {
                         tray.book(Party::Group(w.from), TAG_PASS, BookAct::Fields { deal: id, m2: -*m2, a_month: -*a_month, until: None });
+                        new.since = deal.since;
                     }
                     _ => tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id }),
                 }
