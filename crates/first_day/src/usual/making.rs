@@ -325,7 +325,7 @@ impl Plan<'_> {
     }
 
     /// Of everything that can only fall off beside something else and is parted among those who make a thing of it ([`Plan::ration`]): at how many times its price they
-    /// would as soon make their thing in another way. Whoever only wants a fire goes by its price, so what burns is not among them.
+    /// would as soon make their thing in another way, or buy it where it is made for less. Whoever only wants a fire goes by its price, so what burns is not among them.
     pub(super) fn rationed(&self) -> Vec<(GoodId, f64)> {
         let look = self.look;
         (0..self.falls_off.len()).filter(|g| self.falls_off[*g] && self.look.facts.goods[GoodId::new(*g)].burns.is_none()).filter_map(|g| {
@@ -334,12 +334,13 @@ impl Plan<'_> {
             for (t, ways) in self.ways.iter().enumerate() {
                 let price = self.price(t, good);
                 if price <= 0.0 { continue; }
-                let worth = |list: &Vec<Way>| {
+                let worth = |(makes, list): (usize, &Vec<Way>)| {
                     let other = list.iter().filter(|w| !w.hangs).map(|w| w.each).fold(f64::INFINITY, f64::min);
+                    let other = if other.is_finite() && self.travels(makes) { other.min(self.price(t, GoodId::new(makes))) } else { other };
                     let by = list.iter().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(good) && other.is_finite());
                     by.filter_map(|w| { let n = of(&w.takes, good); (n > 0.0).then(|| (1.0 + (other - w.each) * look.facts.recipes[w.recipe].makes[0].1 / (n * price), self.y.fed[w.recipe.index()])) }).max_by(|a, b| a.0.total_cmp(&b.0))
                 };
-                if let Some((times, gets)) = ways.iter().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
+                if let Some((times, gets)) = ways.iter().enumerate().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
             }
             (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
         }).collect()
