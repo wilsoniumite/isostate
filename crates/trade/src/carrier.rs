@@ -647,7 +647,10 @@ impl Carrier {
     fn could_km(&self, look: &Look, common: &Common, fleet: &Fleet, same: &[usize], kind: usize, people: bool) -> f64 {
         let Some(store) = self.store else { return 0.0 };
         let elsewhere = |good: GoodId| -> f64 { fleet.takes.iter().filter(|t| t.people != people || same[t.kind] != same[kind]).map(|t| t.part * t.takes.iter().filter(|g| g.0 == good).map(|g| g.1).sum::<f64>()).sum() };
-        self.ranks[kind][people as usize].iter().map(|at| self.takes(look, common, kind, *at, people).into_iter().map(|(g, n)| (stands(look, common, store, g) - elsewhere(g)).max(0.0) / n.max(1e-12)).fold(f64::INFINITY, f64::min)).filter(|km| km.is_finite()).sum()
+        // And never less than what it has of them for the work that is there: a way with little work loses nothing to coaches that want more horses than there are.
+        let has_work: f64 = (0..same.len()).filter(|k| same[*k] == same[kind]).map(|k| self.yard_km(look, k, people) * fleet.on[k][people as usize].iter().map(|p| p.1).sum::<f64>().min(1.0)).sum();
+        let idle: f64 = self.ranks[kind][people as usize].iter().map(|at| self.takes(look, common, kind, *at, people).into_iter().map(|(g, n)| (stands(look, common, store, g) - elsewhere(g)).max(0.0) / n.max(1e-12)).fold(f64::INFINITY, f64::min)).filter(|km| km.is_finite()).sum();
+        idle.max(has_work)
     }
 
     /// Who goes on a kind of way today, each with its part of what goes there.
