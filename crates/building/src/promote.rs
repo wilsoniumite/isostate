@@ -517,12 +517,14 @@ impl Building {
 
     /// Kilometres of the way that loads take now between two ends, and how many of them are as
     /// good already as a way of some kind would be. None where they go over open ground.
-    fn as_good(&self, look: &Look, kind: WayKindId, a: End, b: End) -> Option<(f64, f64)> {
+    fn as_good(&self, look: &Look, kind: WayKindId, a: End, b: End) -> Option<(f64, f64)> { self.as_good_or(look, kind, a, b, |_| false) }
+    /// The same with those links that will do for another reason.
+    fn as_good_or(&self, look: &Look, kind: WayKindId, a: End, b: End, will_do: impl Fn(LinkId) -> bool) -> Option<(f64, f64)> {
         let new = look.facts.way_kinds.get(kind)?;
         // Beside a common road a motorway is another thing. Of the others, what this one would
         // better is not as good, and the rest is.
         let good = |id: WayKindId| look.facts.way_kinds.get(id).is_some_and(|k| k.medium == new.medium && !k.worn && (id == kind || k.medium != Medium::Road || !roads::is_own_line(new) && !new.betters.contains(&id)));
-        let sum = |r: &ways::Route| (r.km as f64, r.links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).filter(|l| good(l.kind)).map(|l| l.length_m / 1000.0).sum::<f64>());
+        let sum = |r: &ways::Route| (r.km as f64, r.links.iter().filter_map(|(l, _)| Some((*l, look.ways.links.get(*l)?))).filter(|(id, l)| good(l.kind) || will_do(*id)).map(|(_, l)| l.length_m / 1000.0).sum::<f64>());
         if b.works.is_some() { return look.ways.route(look.land, b.spot, a.spot, &look.board.rates, Travels::Loose, look.facts).map(|r| sum(&r)); }
         look.board.routes.get(a.town).and_then(|r| r.loads.get(b.town)).and_then(Option::as_ref).map(sum)
     }
@@ -540,7 +542,8 @@ impl Building {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
-        self.as_good(look, kind, a, b).is_some_and(|(km, good)| good > km * 0.6)
+        // Where somebody takes a toll on a lesser one it is for him to better it, and nobody lays his own over that.
+        self.as_good_or(look, kind, a, b, |id| links::is_anothers_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
     }
 
     /// Is somebody at it already, or about to be?
@@ -732,6 +735,8 @@ impl Building {
         let as_it_lies = if is_road && !roads::is_own_line(k) { self.where_it_lies(look, town, kind, &rate, ends[0], ends[1], case) } else { None };
         let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone(), loads).ok());
         let afresh = found.and_then(|line| {
+            // Whoever opened it would take the bed of somebody else's line from him.
+            if line.on.iter().any(|id| links::is_anothers_to_better(look, *id, kind)) { return Err(EndOfIt::NotToBeHad); }
             let mut also = also;
             // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
             let mut dry: Option<Loads> = None;

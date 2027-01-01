@@ -6,7 +6,7 @@ use crate::bill::{self, Drawn};
 use crate::ground::{self, Ground, Stake};
 use crate::names::Named;
 use crate::project::{Also, Phase, Project, Reckons};
-use crate::{Building, given, prices, promote, roads, stretch, water};
+use crate::{Building, given, links, prices, promote, roads, stretch, water};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::{Build, BuildKind, Medium};
@@ -520,7 +520,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             known: roads::known_builds(look, p.town),
         };
         let seen = cost::Prices::new(*look, p.town);
-        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen) else { return false };
+        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen).filter(|new| !new.on.iter().any(|id| links::is_anothers_to_better(look, *id, new.kind))) else { return false };
         p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
     }
     true

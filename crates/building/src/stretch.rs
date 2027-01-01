@@ -2,6 +2,7 @@
 //! ford has cut it into links, some of them only a few metres long, and nobody paves a road from
 //! one gate to the next. So whoever betters a way takes all of it that carries about the same.
 
+use crate::links;
 use base::*;
 use board::Look;
 use land::GroundWork;
@@ -51,10 +52,11 @@ pub fn along(look: &Look, id: LinkId) -> Chain {
 }
 
 /// The part of a route that such a kind of way would better, where it lies: the longest piece of
-/// it without a break. None where none of it goes by what this kind can take the place of.
+/// it without a break. None where none of it goes by what this kind can take the place of. What somebody
+/// else takes a toll on is for him to better: until 1 January 2027 the whole of it was paid for and built, and on the last day he was found to own it.
 pub fn of_route(look: &Look, route: &[(LinkId, bool)], kind: WayKindId) -> Option<Chain> {
     let new = look.facts.way_kinds.get(kind)?;
-    let lesser = |id: LinkId| look.ways.links.get(id).is_some_and(|l| l.closed.is_none() && new.betters.contains(&l.kind));
+    let lesser = |id: LinkId| look.ways.links.get(id).is_some_and(|l| l.closed.is_none() && new.betters.contains(&l.kind) && !links::is_private(l.owner));
     let long = |c: &[(LinkId, bool)]| c.iter().map(|(l, _)| look.ways.links[*l].length_m).sum::<f64>();
     route.split(|(l, _)| !lesser(*l)).filter(|c| !c.is_empty()).max_by(|a, b| long(a).total_cmp(&long(b))).map(<[_]>::to_vec)
 }

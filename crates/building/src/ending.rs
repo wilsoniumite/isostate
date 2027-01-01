@@ -69,7 +69,7 @@ impl Project {
                     // The same line with another surface, another track, or another owner. What has
                     // meanwhile become as good, or somebody else's who takes a toll there, is left.
                     let betters = |k: WayKindId| k == line.kind || look.facts.way_kinds.get(line.kind).is_some_and(|n| n.betters.contains(&k));
-                    let theirs = |p: Party| p != owner && matches!(p, Party::Project(_) | Party::Firm(_) | Party::Works(_));
+                    let theirs = |p: Party| p != owner && links::is_private(p);
                     let mut lie = stretch::lies_under(look, line);
                     lie.retain(|l| { let l = &look.ways.links[*l]; betters(l.kind) && !theirs(l.owner) });
                     let Some(first) = lie.first().copied() else {

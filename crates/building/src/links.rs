@@ -132,6 +132,15 @@ pub fn line_of(look: &Look, id: LinkId) -> Vec<LinkId> {
 /// All ways of an owner that lie open, by their numbers.
 pub(crate) fn pieces_of(look: &Look, owner: Party) -> Vec<LinkId> { look.ways.links.iter().filter(|(_, l)| l.closed.is_none() && l.owner == owner).map(|l| l.0).collect() }
 
+/// Is a way the business of whoever owns it? He lives by its toll, or sends his own loads over it, and whether it is bettered he says himself ([`Building::better_it`]).
+pub fn is_private(owner: Party) -> bool { matches!(owner, Party::Project(_) | Party::Firm(_) | Party::Works(_)) }
+
+/// Would such a kind take the place of a link that is its owner's own business? Then nobody else lays it there.
+pub fn is_anothers_to_better(look: &Look, id: LinkId, kind: WayKindId) -> bool {
+    let betters = |old: WayKindId| look.facts.way_kinds.get(kind).is_some_and(|k| k.betters.contains(&old));
+    look.ways.links.get(id).is_some_and(|l| l.closed.is_none() && is_private(l.owner) && betters(l.kind))
+}
+
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     let [tonnes, people] = l.a_day().map(|x| x * rate::YEAR);
     Case { tonnes, people, worth_t: now[0] * 4.0, now, hours: 0.0, hour: roads::travellers_hour(look, town) }
