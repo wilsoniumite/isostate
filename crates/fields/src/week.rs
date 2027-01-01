@@ -888,17 +888,9 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     tf.could[0] = ((paid - waits[0]).max(0.0) * crate::breaks::SEASON + idle - lacks - tf.breaks[0]).max(0.0);
 
     w.coming.retain(|c| c.1 > 0.0 && c.0.is_finite() && c.0 > 0.0);
-    w.coming.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
     let whole: f32 = w.coming.iter().map(|c| c.1).sum();
-    let mut steps = [(0.0f32, 0.0f32); 4];
-    let mut n = 0;
-    for (pays, hours) in &w.coming {
-        // A little is kept for whoever lays out the wage before the crop is sold.
-        let pays = pays * 0.92;
-        steps[n].0 = if steps[n].1 == 0.0 { pays } else { steps[n].0.min(pays) };
-        steps[n].1 += hours / WORKING;
-        if steps[n].1 * WORKING >= whole / 4.0 && n < 3 { n += 1; }
-    }
+    // A little is kept for whoever lays out the wage before the crop is sold.
+    let steps = in_four(w.coming.iter().map(|(pays, hours)| (pays * 0.92, hours / WORKING)).collect());
 
     // Work there is in the slackest season is work for the whole year.
     let slack = w.hands.iter().copied().fold(f32::INFINITY, f32::min) / rate::MONTH as f32;
@@ -924,12 +916,27 @@ fn hire(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, mut w: Work) 
     }
     for h in hires {
         match tf.hire.iter_mut().find(|o| o.trade == h.trade) {
-            // A trade that a yard needs all year is asked for already.
             Some(o) if h.trade == trade => *o = h,
-            Some(_) => {}
+            // Boats and ice houses have asked for the same people this week. It is one bid for both, and who is hired is shared out by `yards::leaves`.
+            Some(o) => o.steps = in_four([o.steps, h.steps].concat()),
             None => tf.hire.push(h),
         }
     }
+}
+
+/// Hours a day and up to what wage each of them is wanted, as the four steps of one bid, the best paid first.
+fn in_four(mut asks: Vec<(f32, f32)>) -> [(f32, f32); 4] {
+    asks.retain(|a| a.1 > 0.0);
+    asks.sort_by(|a, b| b.0.total_cmp(&a.0).then(b.1.total_cmp(&a.1)));
+    let whole: f32 = asks.iter().map(|a| a.1).sum();
+    let mut steps = [(0.0f32, 0.0f32); 4];
+    let mut n = 0;
+    for (pays, hours) in asks {
+        steps[n].0 = if steps[n].1 == 0.0 { pays } else { steps[n].0.min(pays) };
+        steps[n].1 += hours;
+        if steps[n].1 >= whole / 4.0 && n < 3 { n += 1; }
+    }
+    steps
 }
 
 /// Hours a day of a trade that are promised to the farms of a town for longer than until
@@ -988,4 +995,17 @@ fn tell(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
         because: because.map(Said::new),
         weight: weight as f32,
     });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bid for the boats and the harvest together asks for all the hours that both want, and for none at a better wage than either would pay.
+    #[test]
+    fn one_bid_for_two() {
+        let boats = [(0.04, 9.0), (0.03, 6.0), (0.02, 5.0), (0.015, 7.0)];
+        let harvest = [(0.035, 20.0), (0.025, 20.0), (0.0, 0.0), (0.0, 0.0)];
+        assert_eq!(in_four([boats, harvest].concat()), [(0.035, 29.0), (0.025, 26.0), (0.015, 12.0), (0.0, 0.0)]);
+    }
 }
