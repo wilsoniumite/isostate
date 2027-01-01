@@ -1,6 +1,6 @@
 # Shares that a small purse can buy, and public purses that give back
 
-31 December 2026, lane B. Written by the judge of `.claude/reports/day-31-dec/money-that-stands.md`; the last part is by the manager.
+31 December 2026, lane B, in `main` since 1 January. Written by the judge of `.claude/reports/day-31-dec/money-that-stands.md`; the last part is by the manager.
 
 The goal it serves: works are built and invested in, in a new land too, and nobody goes hungry because one purse holds the country's coin.
 Yours: state/src/build.rs, council.rs, treasury.rs and visits.rs; people/src/stakes.rs, telling.rs and given.rs; works/src/found.rs and firm.rs; banks/src/ledger.rs, memory.rs, till.rs, fail.rs and tests.rs; the idea joint_stock in facts/ideas/organising.toml with its line in facts/README.md; the table Whose a purse is in treaties/money-and-banks.md.
