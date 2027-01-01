@@ -512,7 +512,7 @@ impl Works {
             match step {
                 Step::Mend => {
                     let w = &mut self.works[id];
-                    machine::clear_out(w);
+                    machine::clear_out(id, w, tray);
                     mend_what_is_due(w, look);
                     mine::wider(id, w, look, tray);
                 }
