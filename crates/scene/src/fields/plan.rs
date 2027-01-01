@@ -152,7 +152,7 @@ impl Plan {
                 })
                 .collect()
         };
-        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock: stock(&sight.facts, t, line) };
+        let mut plan = Plan { tract: id, frame: frame.clone(), cuts: Vec::new(), first: Next::Lot(0), lots: Vec::new(), stock: stock(&sight.facts, t, line, sight.board.afield.get(id).map_or(0.0, |a| a.felled.0 as f64), when.day) };
         let mine = corners(&t.edge);
         let farmed = share(t, &FARMS);
         let settled = farmed + share(t, &[Use::Planted, Use::Common, Use::Wood, Use::Town]);
@@ -385,7 +385,7 @@ impl Plan {
             }
         }
         let town = sight.board.towns.iter().filter(|(_, o)| o.gone.is_none()).map(|(_, o)| (o.middle.far(t.middle), o)).min_by(|a, b| a.0.total_cmp(&b.0)).map(|o| o.1);
-        let fences = Fences::of(sight, t, ways.size_ha, ways.farmed, self.stock.open, when);
+        let fences = Fences::of(sight, t, ways.size_ha, ways.farmed, self.stock.open + self.stock.cut, when);
         for l in &mut self.lots {
             if ways.strips && l.what == Use::Plough {
                 l.strips = Some([unit(l.key, 41) * 20.0, 13.0 + 9.0 * unit(l.key, 42)]);

@@ -56,7 +56,7 @@ pub(crate) fn heard(stage: &Stage, sight: &Sight, eye: &Eye) -> Heard {
                 if tract.by_sea { out.sea += much } else { out.river += much * 0.5 }
                 continue;
             }
-            let trees = *stocks.entry(id).or_insert_with(|| stock(&sight.facts, tract, board.tracts.get(id)).share);
+            let trees = *stocks.entry(id).or_insert_with(|| stock(&sight.facts, tract, board.tracts.get(id), 0.0, sight.day).share);
             out.woods += much * trees;
             out.fields += much * share(tract, &FARMS);
             out.town += much * share(tract, &[Use::Town, Use::Site]);

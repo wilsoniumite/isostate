@@ -223,6 +223,7 @@ pub struct Holding {
     pub what: Use,
     pub m2: i64,
     pub holder: Party,
+    /// Since when it is used so, whoever has held it. Of what is planted or idle, and grows, it is the mean of its hectares.
     pub since: Day,
 }
 

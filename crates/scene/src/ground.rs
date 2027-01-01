@@ -80,6 +80,26 @@ pub(crate) struct Scope<'a> {
     pub fronts: Vec<TakenRing>,
     pub quays: Vec<TakenRing>,
     pub rocks: Vec<GroundInk>,
+    /// Where fences stand, once the ground is laid.
+    pub fenced: Fenced,
+}
+
+/// Stretches along which fences run, in the patch's own metres.
+#[derive(Default)]
+pub(crate) struct Fenced { runs: Vec<([f64; 2], [f64; 2])>, near: Option<Near> }
+
+impl Fenced {
+    /// Nobody asks for more room than this.
+    const ROOM_M: f64 = 12.0;
+    pub fn new(runs: &[lay::Run], side: f64) -> Fenced {
+        let runs: Vec<_> = runs.iter().filter(|r| r.fence.part().is_some()).map(|r| (r.a, r.b)).collect();
+        let near = (!runs.is_empty()).then(|| {
+            let mut near = Near::over([0.0, -side, side, 0.0], 32.0f64.max(side / 48.0));
+            for (i, (a, b)) in runs.iter().enumerate() { near.put(round(*a, *b, Fenced::ROOM_M), i as u32); }
+            near
+        });
+        Fenced { runs, near }
+    }
 }
 
 impl<'a> Scope<'a> {
@@ -112,6 +132,7 @@ impl<'a> Scope<'a> {
             fronts: Vec::new(),
             quays: Vec::new(),
             rocks: sky::rock_inks(&sight.facts),
+            fenced: Fenced::default(),
         };
         if key.size <= net::LAST_FINE {
             let near = bounds.grown(250.0);
@@ -172,6 +193,11 @@ impl<'a> Scope<'a> {
         if self.taken.near(self.local(at), room_m) { return false; }
         if self.courses.bank(at).is_some_and(|b| b.off < room_m + 1.0) { return false; }
         !self.is_wet(at)
+    }
+    /// Does a fence run past within so many metres, 12 at most?
+    pub fn by_a_fence(&self, at: [f64; 2], room_m: f64) -> bool {
+        let p = self.local(at);
+        self.fenced.near.as_ref().is_some_and(|n| n.at(p).iter().any(|i| { let (a, b) = self.fenced.runs[*i as usize]; off_stretch(a, b, p).0 < room_m }))
     }
     /// Does the outline of a town come so near?
     pub fn near_town(&self, at: [f64; 2], room_m: f64) -> bool {

@@ -249,7 +249,8 @@ pub struct Placed {
     /// What its rooms are lit with after dark, if it has any.
     pub lit: Lit,
     /// How many metres it goes up in one toward its front, as tall as life: wires that follow a line up a
-    /// valley. Nought for nearly everything, which stands upright on any slope.
+    /// valley. Of a fence, toward its right-hand end, and its posts stay upright. Nought for nearly
+    /// everything, which stands upright on any slope.
     pub climbs: f32,
 }
 

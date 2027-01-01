@@ -2,7 +2,7 @@
 //! put together, everything that moves measured, and the heights that others stand on.
 
 use crate::patches::CELLS as SQUARES;
-use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
+use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, CLIMBS_ALONG, GROWS_WITH_HILLS, LIT_BY, Measures, NO_TOP, OF_A_WOOD, SOMEBODY_IN, Thing, snorm};
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -160,7 +160,7 @@ fn arrange(patch: &Patch, rows: &[Piece], sizes: &[pieces::Measure], wide: f32) 
         let [snow, dry] = sky(&patch.weather, p.at, wide);
         let mut more = snow | dry << 8 | chance_at(p.at) << 16;
         if pieces::grows_with_hills(&rows[row as usize]) { more |= GROWS_WITH_HILLS; }
-        if p.climbs != 0.0 { more |= CLIMBS; }
+        if p.climbs != 0.0 { more |= if pieces::is_fence(&rows[row as usize]) { CLIMBS_ALONG } else { CLIMBS }; }
         if pieces::is_tree(&rows[row as usize]) { more |= OF_A_WOOD; }
         if pieces::is_lived_in(&rows[row as usize]) && p.risen >= 1.0 { more |= SOMEBODY_IN | (p.lit as u32) << LIT_BY | if all_night.contains(&p.of) { AT_WORK_ALL_NIGHT } else { 0 }; }
         let top = if p.risen >= 1.0 { NO_TOP } else { (size.high * p.size[1] * p.risen.max(0.0)).max(0.05) };

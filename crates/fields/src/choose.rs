@@ -959,7 +959,10 @@ impl Eye<'_> {
         if area < 0.5 { return; }
         let spread = self.look.given(&GROUND_SPREAD);
         let pace = 1.0 / self.look.given(&COURSE_YEARS);
-        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * g[u] as f64 / area) - r.uses[u].cost;
+        let leaves = |u: usize, ha: f32| r.uses[u].gross * (1.0 - 2.0 * spread * ha as f64 / area) - r.uses[u].cost;
+        // The common is grass as well, and the best of it went to that as much as to his own. The plan of an old country parts all grass in two halves, one
+        // of them common: for as long as each farmer saw only his own, the whole country ran to clear as much again in its first year, and its woods went with it.
+        let margin = |g: &Ground, u: usize| leaves(u, if u == PASTURE { g[PASTURE] + g[COMMON] } else { g[u] });
         let woods = &self.f.woods[self.i];
         let stand: f64 = woods.ages.iter().sum::<f32>() as f64;
         let could = (g[WILD] + g[IDLE] + g[WOOD]) as f64;
@@ -981,6 +984,9 @@ impl Eye<'_> {
         // Families keep the fields that they have their bread from, whatever tea would bring.
         let bread = g[PLOUGH] as f64 * (1.0 - held::to_spare(self.f, self.i, self.farm.own, gate.tf.small.eats));
 
+        // What of each use is free this year, whatever it is turned to. Counted anew for each of five uses, a quarter at a time, an orchard of
+        // thirty hectares was down to seven in one night.
+        let mut frees: [f64; COVERS] = std::array::from_fn(|u| g[u] as f64 * pace);
         let mut done: Vec<(usize, usize, usize)> = Vec::new();
         for _ in 0..6 {
             // Which of the breakers, where it is new ground.
@@ -997,6 +1003,8 @@ impl Eye<'_> {
                     // The law keeps a common open.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&p, from) };
+                    // What he hedges in is grass already, as good as his own, and there is no more grass for it than before.
+                    let gets = if (from, to) == (COMMON, PASTURE) { leaves(PASTURE, p[PASTURE]) } else { gets };
                     let hours = self.work_to_turn(from, to, thick);
                     if !wild {
                         let gain = gets - gives - hours * gate.hour[OTHER] * self.patience;
@@ -1021,7 +1029,7 @@ impl Eye<'_> {
             let settled = !matches!(from, WILD | IDLE | COMMON | WOOD);
             // Only what is a field today is laid out for something else, and not what somebody has yet to break.
             let there = if settled { g[from] } else { p[from] } as f64;
-            let free = there * if settled { pace } else { 1.0 };
+            let free = if settled { frees[from].min(there) } else { there };
             let free = if from == PLOUGH { free.min(there - bread) } else { free };
             let ha = (gain / bend * area * pace).min(free);
             if ha < 0.1 { continue; }
@@ -1047,6 +1055,7 @@ impl Eye<'_> {
                 continue;
             }
             (g[from], g[to]) = (g[from] - ha as f32, g[to] + ha as f32);
+            frees[from] -= ha;
             if to == PLANTED && r.plant.is_some() { v.rows = r.plant; }
             v.turns.push((from, to, ha as f32, hours as f32));
         }

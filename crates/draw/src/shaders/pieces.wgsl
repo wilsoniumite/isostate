@@ -12,7 +12,7 @@ struct Thing {
     tip: f32,
     // Snow, drought, chance, marks: grows with the hills (1), somebody is in (2), a tree (16); and over
     // them what the rooms are lit with: candles, oil, gas, electric light. And whether they are at
-    // work all night (32), and whether its tip is a slope (64).
+    // work all night (32), and whether its tip is a slope (64), or that of a fence along its length (128).
     more: u32,
     spare: u32,
 }
@@ -119,12 +119,14 @@ fn stand_piece(in: PieceIn) -> Stood {
     // What is higher than it has got so far lies on top as a lid, nearly flat: pressed into one plane the roof and
     // its windows fought for every dot.
     own.y = min(own.y, t.top + max(own.y - t.top, 0.0) * 0.03);
-    let tip = select(t.tip, atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
-    let up = unpack4x8snorm(in.face).xyz;
+    let fence = (t.more & 0x80000000u) != 0u;
+    let along = select(0.0, t.tip * scene.bounce.w, fence);
+    let tip = select(select(t.tip, 0.0, fence), atan(t.tip * scene.bounce.w), (t.more & 0x40000000u) != 0u);
+    let up = unpack4x8snorm(in.face).xyz / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0);
     var out: Stood;
     out.own = own;
-    out.up = turned(normalize(up / max(size, vec3<f32>(1e-3)) + vec3<f32>(0.0, 1e-6, 0.0)), t.turn, tip);
-    out.rel = turned(own, t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
+    out.up = turned(normalize(up - vec3<f32>(along * up.y, 0.0, 0.0)), t.turn, tip);
+    out.rel = turned(own + vec3<f32>(0.0, own.x * along, 0.0), t.turn, tip) + vec3<f32>(s.x + t.at.x, s.y + t.at.y * scene.bounce.w, s.z + t.at.z);
     return out;
 }
 

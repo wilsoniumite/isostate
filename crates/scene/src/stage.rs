@@ -21,7 +21,7 @@ pub(crate) mod tree;
 
 use crate::ground::lay::{Laid, lay};
 use crate::ground::relief::Relief;
-use crate::ground::{LARGEST, Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
+use crate::ground::{Fenced, LARGEST, Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
 use crate::{Eye, GroundInk, GroundMesh, Part, Patch, PatchKey, Stage, When, fields, things, wild, woods};
@@ -514,6 +514,7 @@ fn laid(sight: &Sight, relief: &Relief, key: PatchKey, when: When, kit: &dyn Kit
     out.patch.smoke.append(&mut bench.smoke);
     let runs = lay(&scope, &bench, &mut out);
     fields::fences(&scope, kit, &runs, &mut out);
+    scope.fenced = Fenced::new(&runs, side_m(key.size));
     let clearings = fields::work::survey(&scope, &bench.taken, std::mem::take(&mut bench.steads), &mut out);
     if !clearings.is_empty() {
         // Trees keep off them as they do off a yard.
