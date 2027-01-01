@@ -365,28 +365,11 @@ impl Lay {
         let straw = all.good("straw");
         let manure = all.good("manure");
 
-        let heavy = look.given(&HEAVY_T_HA);
         for (id, c) in all.crops.iter() {
             let gives: Vec<(u16, f32)> = c.gives.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let Some((main, _)) = c.gives.first().copied() else { continue };
-            // Whatever leaves straw is cut as corn is; what weighs many tonnes is lifted; the
-            // rest is picked.
-            let corn = c.gives.iter().any(|(g, _)| Some(*g) == straw);
-            let reap = if corn { REAPING } else if c.yields_t_ha > heavy && c.waits_years <= 0.0 { LIFTING } else { PICKING };
             let mut hours = [0.0f32; JOBS];
-            let mut hoed = 0.0;
-            for (work, h) in &c.hours {
-                let job = match work {
-                    FieldWork::Plough => PLOUGHING,
-                    FieldWork::Sow => SOWING,
-                    FieldWork::Weed => { hoed = *h; WEEDING }
-                    FieldWork::Water => WATERING,
-                    FieldWork::Reap => reap,
-                    FieldWork::Thresh => THRESHING,
-                    FieldWork::Hay => HAYING,
-                };
-                hours[job] += *h as f32;
-            }
+            for (work, h) in &c.hours { hours[job_of(c.on_farm(*work, straw))] += *h as f32; }
             let only_hay = c.hours.iter().all(|(w, _)| *w == FieldWork::Hay);
             let cover = if all.goods[main].family == "wood" {
                 PLANTED
@@ -411,7 +394,7 @@ impl Lay {
                 npk: c.takes_npk.map(|x| x as f32),
                 waits: c.waits_years as f32,
                 limits: c.limits,
-                rests: c.takes_npk[0] < 0.0 || hoed >= look.given(&CLEANS_FROM_H),
+                rests: c.takes_npk[0] < 0.0 || hours[WEEDING] as f64 >= look.given(&CLEANS_FROM_H),
             });
         }
         self.lucks = season::kinds(self.crops.iter().map(|c| all.crops[c.id].key));

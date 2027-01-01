@@ -59,7 +59,7 @@ pub fn order(woods: f32, fields: f32) -> [usize; JOBS] { if woods > fields && fi
 pub const IN_SEASON: [usize; 9] = [BEASTS, PLOUGHING, SOWING, WEEDING, WATERING, REAPING, LIFTING, PICKING, HAYING];
 
 /// The job that the facts mean by a part of a farm's work. Each helper names those it takes.
-fn job_of(work: FarmWork) -> usize {
+pub(crate) fn job_of(work: FarmWork) -> usize {
     match work {
         FarmWork::Plough => PLOUGHING,
         FarmWork::Sow => SOWING,

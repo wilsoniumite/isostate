@@ -9,7 +9,7 @@ use crate::sum::{NEVER, Sum};
 use crate::town::{HECTARE_M2, Shelf};
 use crate::whole::Closing;
 use base::*;
-use facts::{Crop, FarmWork, FieldWork, GroundKind, Limits};
+use facts::{FarmWork, GroundKind, Limits};
 use land::Tract;
 
 /// A farm with a handful of hands (the second of `packed::SCALES`): a team of horses, and
@@ -28,7 +28,7 @@ pub(crate) fn reap(closing: &mut Closing) {
     let tract = look.board.towns.get(town.id).and_then(|t| look.land.tract_at(t.middle)).and_then(|t| look.land.tracts.get(t));
     let Some(tract) = tract else { return };
     let grows = look.given(&GROWS_C);
-    let (straw, heavy) = (facts.good("straw"), look.given(&HEAVY_T_HA));
+    let straw = facts.good("straw");
 
     let ground = |hectares: f64| Sum { ground: hectares * HECTARE_M2 * town.rent(GroundKind::Farm), ..Sum::default() };
     // Everything is laid out in spring and comes back after the harvest, or years later.
@@ -40,7 +40,7 @@ pub(crate) fn reap(closing: &mut Closing) {
     for crop in facts.crops.rows().iter().filter(|c| town.knows(&c.knows) && bears(tract, &c.limits, grows)) {
         let mut sum = ground(1.0);
         for (work, hours) in &crop.hours {
-            sum += hands(closing, on_farm(*work, crop, straw, heavy), *hours);
+            sum += hands(closing, crop.on_farm(*work, straw), *hours);
         }
         let harvest = crop.yields_t_ha * effects.times(Some(town.id), "crop.yield", Some(&crop.name));
         let gives: Vec<(GoodId, f64)> = crop.leaves(harvest).into_iter().filter(|g| g.1 > 0.0).collect();
@@ -102,22 +102,6 @@ pub(crate) fn reap(closing: &mut Closing) {
 /// share of that part and of no other.
 fn hands(closing: &Closing, work: FarmWork, hours: f64) -> Sum {
     closing.town.packed.on_farm(work).map_or(Sum::default(), |kind| closing.hour(kind, FARM).times(hours))
-}
-
-/// Which part of a farm's work something is that a crop asks for. Whatever leaves straw is
-/// cut as corn is, what weighs many tonnes is lifted, and the rest is picked. As in `fields`.
-fn on_farm(work: FieldWork, crop: &Crop, straw: Option<GoodId>, heavy: f64) -> FarmWork {
-    match work {
-        FieldWork::Plough => FarmWork::Plough,
-        FieldWork::Sow => FarmWork::Sow,
-        FieldWork::Weed => FarmWork::Weed,
-        FieldWork::Thresh => FarmWork::Thresh,
-        FieldWork::Hay => FarmWork::Hay,
-        FieldWork::Water => FarmWork::Water,
-        FieldWork::Reap if crop.gives.iter().any(|g| Some(g.0) == straw) => FarmWork::Reap,
-        FieldWork::Reap if crop.yields_t_ha > heavy && crop.waits_years <= 0.0 => FarmWork::Lift,
-        FieldWork::Reap => FarmWork::Pick,
-    }
 }
 
 /// Is a tract within what a plant or a beast bears? A pair of noughts in the facts says

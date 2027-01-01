@@ -692,6 +692,7 @@ fn crop(c: &raw::Crop, keys: &Keys) -> Crop {
         seed_t_ha: keys.goods(&c.seed_t_ha),
         fears: c.fears.iter().map(|f| fear(f, c)).collect(),
         hours: WORKS.iter().filter_map(|w| Some((*w, c.hours.get(w).copied().filter(|h| *h > 0.0)?))).collect(),
+        lifts: c.lifts,
         sown: month(c.sown),
         reaped: month(c.reaped),
         takes_npk: c.takes_npk,
