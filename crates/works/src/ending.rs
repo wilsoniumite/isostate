@@ -25,6 +25,8 @@ pub(crate) struct Adrift {
     pub parts: u32,
     pub asks: f64,
     pub backers: Vec<Backer>,
+    /// Those of its works for which a sound firm asks. One that has failed asks for all that burn there.
+    pub works: Vec<WorksId>,
 }
 
 impl Works {
@@ -160,7 +162,7 @@ impl Works {
             let why = Said::new("works.stake.taken_over").with(Arg::Firm(id));
             tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: self.where_it_sits(id), coin: Coin::from_f64(needs), earns: earns / needs, parts: 1000, until, why, gains: None, whose });
         }
-        self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day }, parts: 1000, asks: needs, backers: Vec::new() });
+        self.adrift.push(Adrift { firm: id, to, needs, until: if asks.is_some() { until + 2 } else { look.day }, parts: 1000, asks: needs, backers: Vec::new(), works: Vec::new() });
     }
 
     /// Who would have a small shop that has lost its master: a family that lives by the trade and has as much put by as it takes, the likelier the more there are of them.
@@ -184,7 +186,7 @@ impl Works {
             let has = f.free(look) + had.to_f64();
             let enough = has >= a.needs * look.given(&PROMISED) * 0.5;
             // Whose it is now is asked of the list and not of the books: where none was laid out it closes on the morning after, and there those who have lost it are still written down.
-            let goes = enough && if a.to == who { self.begins_again(a.firm, has, look, tray) } else { !a.backers.is_empty() && self.goes_on(a.firm, has, look, tray) };
+            let goes = enough && if a.to == who { self.begins_again(a.firm, has, self.ready(&a.works, false, look), look, tray) } else { !a.backers.is_empty() && self.goes_on(a.firm, has, look, tray) };
             if goes {
                 let f = &mut self.firms[a.firm];
                 f.pledged = (f.pledged - had).at_least_none();
@@ -219,20 +221,26 @@ impl Works {
     }
 
     /// The first weeks of a works that stands still though a run of it would pay, for want of the coin for the first cart of stuff and the first Saturday's wages: its best plant, what it takes to begin, and what it would leave in a year.
-    fn could_begin_again(&self, id: WorksId, look: &Look) -> Option<(usize, f64, f64)> {
+    ///
+    /// Whoever `asks` others for it has to see a good price, and that it stands still with next to nothing in its purse. When the coin has come it is enough that a run still pays and that the works has not got as much together by itself, whoever
+    /// may sit in it by then. As long as all of it was asked a second time, 20 of 74 lists that had filled in four years lit nothing: a run brought a seventh more than it cost and no longer a sixth, or the mill turned for four hours a week and no longer for three.
+    fn could_begin_again(&self, id: WorksId, asks: bool, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
-        if !w.stands() || w.has_homes() || w.is_shut() || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
+        if !w.stands() || w.has_homes() || w.is_shut() || asks && w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
         let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
         // Nor is a cold one lit that cannot get at its ore any more, or where those that run have the market filled: the same questions as once a year (`year`). As long as nobody asked for the ore a mine that had closed for its depth was
         // lit every quarter with new coin, and closed within the month.
         // And none for which there is no leave: a mill that a law had stopped hired hands again and again, and made nothing.
         let in_vain = |l: &Line| !may_run(look, w.town, l.recipe) || !l.is_lit() && (!crate::mine::gets_at_it(w, l, look) || crate::year::for_nobody(w, l, look, self, id));
-        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !in_vain(l) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
+        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !in_vain(l) && pays(l) > if asks { 1.0 + look.given(&EITHER_WAY) } else { 1.0 } * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
-        if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }
+        if asks && l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * if asks { look.given(&HELPED_FROM) } else { 1.0 } { return None; }
         Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * rate::WEEKS_IN_YEAR))
     }
+
+    /// Those of some works that could, each with that.
+    fn ready(&self, works: &[WorksId], asks: bool, look: &Look) -> Vec<(WorksId, (usize, f64, f64))> { works.iter().filter_map(|w| Some((*w, self.could_begin_again(*w, asks, look)?))).collect() }
 
     /// A sound firm whose purse is empty asks its town for more. In a country of 1839 more than four in ten of all larger works that could have run at a profit stood still, and six in ten of those for want of a first few pounds, though five in six of them owed
     /// nobody anything: who has no coin buys no stuff, who has no stuff sells nothing, and who sells nothing has no coin. Whoever had failed could lay out a list for new owners, and whoever had not could not.
@@ -242,25 +250,24 @@ impl Works {
             let f = &self.firms[id];
             if f.gone.is_some() || f.works.is_empty() || !look.turn(f.key, 91, "asks its town for more") { continue; }
             let Some(purse) = f.purse.filter(|_| !self.begun.iter().any(|b| b.firm == id) && !self.has_a_list_out(id)) else { continue };
-            let (needs, earns) = f.works.iter().filter_map(|w| self.could_begin_again(*w, look)).fold((0.0, 0.0), |s, x| (s.0 + x.1, s.1 + x.2));
+            let ready = self.ready(&f.works, true, look);
+            let (needs, earns) = ready.iter().fold((0.0, 0.0), |s, (_, x)| (s.0 + x.1, s.1 + x.2));
             if needs <= 0.0 || earns <= 0.0 { continue; }
             let lacks = needs - f.free(look);
-            if lacks <= needs * look.given(&HELPED_FROM) { self.begins_again(id, needs, look, tray); continue; }
+            if lacks <= needs * look.given(&HELPED_FROM) { self.begins_again(id, needs, ready, look, tray); continue; }
             let (home, until) = (f.home, look.day + look.given(&LIST_OPEN) as i32);
             let parts = self.parts_for(id, lacks, None, look);
             tray.call(board::Call::Stake { by: Party::Firm(id), purse, town: home, coin: Coin::from_f64(lacks), earns: earns / needs, parts, until, why: Said::new("works.stake.begins_again").with(Arg::Firm(id)), gains: None, whose: None });
-            self.adrift.push(Adrift { firm: id, to: Party::Firm(id), needs, until: until + 2, parts, asks: lacks, backers: Vec::new() });
+            self.adrift.push(Adrift { firm: id, to: Party::Firm(id), needs, until: until + 2, parts, asks: lacks, backers: Vec::new(), works: ready.iter().map(|r| r.0).collect() });
         }
     }
 
-    /// The coin is there: each of its works that could run has its part of it, keeps it for the first years as a new one does, and the fire is lit. False where none could by now.
-    fn begins_again(&mut self, id: FirmId, has: f64, look: &Look, tray: &mut Tray) -> bool {
-        let f = &self.firms[id];
-        let Some(from) = f.purse else { return false };
-        let ready: Vec<(WorksId, usize, f64)> = f.works.iter().filter_map(|w| self.could_begin_again(*w, look).map(|x| (*w, x.0, x.1))).collect();
-        let all: f64 = ready.iter().map(|r| r.2).sum();
+    /// The coin is there: each of its works that is ready has its part of it, keeps it for the first years as a new one does, and the fire is lit. False where none is.
+    fn begins_again(&mut self, id: FirmId, has: f64, ready: Vec<(WorksId, (usize, f64, f64))>, look: &Look, tray: &mut Tray) -> bool {
+        let Some(from) = self.firms[id].purse else { return false };
+        let all: f64 = ready.iter().map(|r| r.1.1).sum();
         let some = !ready.is_empty();
-        for (works, line, needs) in ready {
+        for (works, (line, needs, _)) in ready {
             let gets = needs * (has / all.max(1e-9)).min(1.0);
             let w = &mut self.works[works];
             let Some(to) = w.purse else { continue };
