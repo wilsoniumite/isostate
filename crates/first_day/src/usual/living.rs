@@ -192,11 +192,11 @@ impl Plan<'_> {
                     income = [income[0] + (h.own * (1.0 - bench) - spins).max(0.0) * self.wages[k.index()], income[1] + h.own * bench * at_home(k.index()) + spins * home_pays, left];
                 }
                 w.income = income;
-                earned += w.share * income.iter().sum::<f64>();
+                if w.trade.is_some() { earned += w.share * income.iter().sum::<f64>(); }
                 out.left = (w.hours.own + w.hours.other + w.hours.kitchen - out.bench - out.hire - out.land).max(0.0);
                 w.spent = out;
             }
-            // Those at rest live on what the others give up, by the law or for their parents.
+            // Those at rest live on what those who work give up, by the law or for their parents.
             let [_, lives_on] = asks.folk.at_rest(look, TownId::new(t));
             let at_rest: f64 = folk.iter().filter(|w| w.lives == LivesOn::Savings).map(|w| w.share).sum();
             let gives = (at_rest * lives_on / earned.max(1e-9)).min(0.5);
