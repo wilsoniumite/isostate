@@ -258,10 +258,9 @@ fn signals(b: &mut Bench, here: &Here, link: &Link, course: &Course, half: f64, 
     for (end, m) in [(0usize, 40.0f64), (1, course.long - 40.0)] {
         if course.long < 200.0 { continue; }
         let node = &ways.nodes[link.ends[end]];
-        let rails = node.links.iter().filter(|l| ways.links[**l].closed.is_none_or(|c| c > here.sight.day) && here.sight.facts.way_kinds.get(ways.links[**l].kind).is_some_and(|k| k.medium == Medium::Rail && k.wide_m > 5.0)).count();
+        let rails = || node.links.iter().filter(|l| ways.links[**l].closed.is_none_or(|c| c > here.sight.day) && here.sight.facts.way_kinds.get(ways.links[**l].kind).is_some_and(|k| k.medium == Medium::Rail && k.wide_m > 5.0));
         // Only one of the lines that meet there has it.
-        let first = node.links.iter().copied().filter(|l| ways.links[*l].closed.is_none()).min();
-        if rails < 3 || first != Some(link_of(of)) || here.year > 1985 { continue; }
+        if rails().count() < 3 || rails().min() != Some(&link_of(of)) || here.year > 1985 { continue; }
         let (at, angle) = course.at(m);
         Item::new(PieceWhat::Way(WayPart::SignalBox), at.step(angle + QUARTER, half + 8.0), angle - QUARTER, of).level(course.level(m)).put(b);
     }
