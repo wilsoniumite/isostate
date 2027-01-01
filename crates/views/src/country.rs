@@ -135,6 +135,8 @@ fn kind_of_owner(asked: &Asked, h: &Holding) -> Option<usize> {
 
 /// The kind that holds most of a tract, and its share of all that is held there.
 fn owner_of(asked: &Asked, tract: &Tract) -> Option<(usize, f32)> {
+    // Who has a mole in a bay does not hold the bay.
+    if tract.is_water() { return None; }
     let mut m2 = [0i64; 6];
     for h in &tract.held {
         if let Some(k) = kind_of_owner(asked, h) { m2[k] += h.m2; }
