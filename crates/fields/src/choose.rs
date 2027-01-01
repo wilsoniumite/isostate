@@ -959,10 +959,10 @@ impl Eye<'_> {
         if area < 0.5 { return; }
         let spread = self.look.given(&GROUND_SPREAD);
         let pace = 1.0 / self.look.given(&COURSE_YEARS);
+        let leaves = |u: usize, ha: f32| r.uses[u].gross * (1.0 - 2.0 * spread * ha as f64 / area) - r.uses[u].cost;
         // The common is grass as well, and the best of it went to that as much as to his own. The plan of an old country parts all grass in two halves, one
         // of them common: for as long as each farmer saw only his own, the whole country ran to clear as much again in its first year, and its woods went with it.
-        let has = |g: &Ground, u: usize| (if u == PASTURE { g[PASTURE] + g[COMMON] } else { g[u] }) as f64;
-        let margin = |g: &Ground, u: usize| r.uses[u].gross * (1.0 - 2.0 * spread * has(g, u) / area) - r.uses[u].cost;
+        let margin = |g: &Ground, u: usize| leaves(u, if u == PASTURE { g[PASTURE] + g[COMMON] } else { g[u] });
         let woods = &self.f.woods[self.i];
         let stand: f64 = woods.ages.iter().sum::<f32>() as f64;
         let could = (g[WILD] + g[IDLE] + g[WOOD]) as f64;
@@ -986,7 +986,8 @@ impl Eye<'_> {
 
         // What of each use is free this year, whatever it is turned to. Counted anew for each of five uses, a quarter at a time, an orchard of
         // thirty hectares was down to seven in one night.
-        let mut frees: [f64; COVERS] = std::array::from_fn(|u| g[u] as f64 * pace);
+        let mut frees: [f64; COVERS] = std::array::from_fn(|u| (g[u] as f64 * pace).min(if u == PLOUGH { g[u] as f64 - bread } else { f64::MAX }));
+        let settled = |u: usize| !matches!(u, WILD | IDLE | COMMON | WOOD);
         let mut done: Vec<(usize, usize, usize)> = Vec::new();
         for _ in 0..6 {
             // Which of the breakers, where it is new ground.
@@ -995,7 +996,8 @@ impl Eye<'_> {
                 let gets = if to == IDLE { 0.0 } else { margin(&p, to) };
                 if to != IDLE && r.uses[to].gross <= 0.0 { continue; }
                 for from in 0..COVERS {
-                    if from == to || p[from] < 0.05 || done.contains(&(from, to, 0)) { continue; }
+                    // Where nothing more is free this year nobody asks again, or all his rounds would go by over one bad orchard.
+                    if from == to || p[from] < 0.05 || settled(from) && frees[from] < 0.1 || done.contains(&(from, to, 0)) { continue; }
                     let wild = matches!(from, WILD | IDLE | WOOD);
                     if to == IDLE && wild { continue; }
                     // Nobody clears what the state's foresters keep.
@@ -1003,6 +1005,8 @@ impl Eye<'_> {
                     // The law keeps a common open.
                     if from == COMMON && (common_open || to == IDLE) { continue; }
                     let gives = match from { WILD | IDLE | COMMON => 0.0, _ => margin(&p, from) };
+                    // What he hedges in is grass already, as good as his own, and there is no more grass for it than before.
+                    let gets = if (from, to) == (COMMON, PASTURE) { leaves(PASTURE, p[PASTURE]) } else { gets };
                     let hours = self.work_to_turn(from, to, thick);
                     if !wild {
                         let gain = gets - gives - hours * gate.hour[OTHER] * self.patience;
@@ -1024,12 +1028,9 @@ impl Eye<'_> {
             let Some((gain, from, to, hours, by)) = best else { break };
             done.push((from, to, by));
             let bend = 2.0 * spread * (r.uses[from].gross.max(0.0) + r.uses[to].gross).max(1e-6);
-            let settled = !matches!(from, WILD | IDLE | COMMON | WOOD);
             // Only what is a field today is laid out for something else, and not what somebody has yet to break.
-            let there = if settled { g[from] } else { p[from] } as f64;
-            let free = if settled { frees[from].min(there) } else { there };
-            let free = if from == PLOUGH { free.min(there - bread) } else { free };
-            let ha = (gain / bend * area * pace).min(free);
+            let there = if settled(from) { g[from] } else { p[from] } as f64;
+            let ha = (gain / bend * area * pace).min(if settled(from) { frees[from] } else { there });
             if ha < 0.1 { continue; }
             // The last corner goes with the rest.
             let ha = if there - ha < 0.3 && (from != PLOUGH || bread <= 0.0) { there } else { ha };
