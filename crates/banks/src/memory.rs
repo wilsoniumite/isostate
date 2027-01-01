@@ -8,7 +8,7 @@
 //! counts on (`Note::counts`). The rest it has lost already, though the borrower owes it as before.
 
 use base::*;
-use board::{BankLine, Door, Look};
+use board::{Door, Look};
 use cost::roll::Roll;
 use books::Pledge;
 use facts::{LoanKind, Ware};
@@ -176,9 +176,10 @@ impl Bank {
 
     /// All it owned before it lost any of it, as far as it remembers that, and no less than its partners have in it. By this a loss is measured, by the
     /// bank and by whoever hears of it: beside what it has left it would count twice.
-    pub fn had(&self) -> f64 {
-        let lost = BankLine::RISKS.iter().map(|on| self.lived.risked(*on).gone()).sum::<f64>() + self.lost.iter().sum::<f64>() + self.lost_there;
-        (self.counted.own().at_least_none().to_f64() + lost).max(self.put_in.to_f64())
+    pub fn had(&self, givens: &Givens, day: Day) -> f64 {
+        // What it has lost since it last closed a month. With its doors shut it closes none, and nobody is told what it loses then.
+        let new = if self.door == Door::Open { self.lost.iter().sum::<f64>() + self.lost_there } else { 0.0 };
+        (self.counted.own().at_least_none().to_f64() + self.lived.lost_in_all(givens, day) + new).max(self.put_in.to_f64())
     }
 
     /// So many pounds of loans of a kind are lost, or below nothing: have come back.

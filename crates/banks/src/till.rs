@@ -262,7 +262,7 @@ impl Bank {
             let got = (left - part - self.lost[0] - self.lost[1] - self.lost_there) / own * rate::YEAR / days;
             self.owners_got += (got - self.owners_got) * (days / rate::YEAR).min(1.0);
         }
-        let had = self.had();
+        let had = self.had(look.givens, look.day);
         let lost_there = std::mem::take(&mut self.lost_there);
 
         // What other bankers told him when he began counts for as much as his own money lent out for as long as he
@@ -452,7 +452,7 @@ impl Bank {
     /// Of a pound that lies with another bank for a year, what it reckons to lose.
     fn fears_for_what_lies_there(&self, look: &Look) -> f64 {
         let said = look.board.first_lost(look.givens, self.town, board::LivesOn::Business, On::Bank, 0.0, self.lived.risked(On::Bank));
-        self.lived.loses(look.givens, look.day, On::Bank, said, self.had())
+        self.lived.loses(look.givens, look.day, On::Bank, said, self.had(look.givens, look.day))
     }
 
     /// The bank with which it keeps its balance: the largest that it knows and trusts, if that is larger than itself.

@@ -354,10 +354,14 @@ fn a_loss_is_measured_by_what_was_there_before_it() {
     let mut banks = houses(&[0]);
     let b = &mut banks.banks[BankId(0)];
     // Of ten thousand it has three left, and counts only those as put in when it looks for partners.
-    (b.counted.till, b.put_in) = (Coin(3000 * ONE), Coin(3000 * ONE));
+    (b.door, b.counted.till, b.put_in) = (board::Door::Open, Coin(3000 * ONE), Coin(3000 * ONE));
     b.lived.risks(look.givens, look.day, judging::On::Safe, 0.0, 6000.0);
     b.loses_on(facts::LoanKind::Venture, 1000.0);
-    assert_eq!(b.had(), 10_000.0);
+    assert_eq!(b.had(look.givens, look.day), 10_000.0);
+    // When its doors are shut and nothing is left, what it had is as much as is still told of it, and no dead house is heard for ever.
+    (b.door, b.counted.till, b.put_in) = (board::Door::Shut, Coin::NONE, Coin::NONE);
+    assert_eq!(b.had(look.givens, look.day), 6000.0);
+    assert!(b.had(look.givens, Day(40 + 100 * 365)) < 1.0);
 }
 
 #[test]

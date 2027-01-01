@@ -52,7 +52,7 @@ impl Risked {
     /// Pounds that were out for a year, and pounds of them lost.
     pub fn of(day: Day, risked: f64, lost: f64) -> Risked { Risked { risked: risked.max(0.0), lost: lost.max(0.0), day } }
     pub(crate) fn out(&self) -> f64 { self.risked }
-    pub fn gone(&self) -> f64 { self.lost }
+    pub(crate) fn gone(&self) -> f64 { self.lost }
     pub(crate) fn is_none(&self) -> bool { self.risked <= 0.0 && self.lost <= 0.0 }
     /// Without what is one's own in it, both as of the same day.
     pub(crate) fn but(&self, mine: &Risked) -> Risked { Risked { risked: (self.risked - mine.risked).max(0.0), lost: (self.lost - mine.lost).max(0.0), day: self.day } }
