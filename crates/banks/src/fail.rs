@@ -64,6 +64,7 @@ use board::{Call, Door, Happening, LivesOn, Look, Thing, Tray, What};
 use books::{BookAct, BookDone, Pledge, Terms, Why};
 use cost::OwnersOwe;
 use cost::roll::Roll;
+use std::collections::BTreeMap;
 
 /// Tag of a debt that is written off: this, and the number of the promise. The answer says how
 /// much it really was. The world uses it as well, for what a bank was owed by somebody who is no more.
@@ -478,6 +479,8 @@ impl Bank {
     pub fn call_in(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
         let who = Party::Bank(me);
         let years = look.given(&given::WINDS_UP);
+        // Whoever owned two things that failed can spare his coin once.
+        let mut gave: BTreeMap<Party, Coin> = BTreeMap::new();
         for c in &mut self.called {
             // What a lender has lost who has moved in with others is theirs, and so is what an owner owed who has. Where nobody goes on in a lender's place his part is asked of
             // nobody any more, and is no other lender's.
@@ -501,8 +504,10 @@ impl Bank {
             for (owner, part, most) in &mut c.owners {
                 let theirs = Coin::from_f64(left * *part as f64 / parts.max(1) as f64);
                 let Some((from, spares)) = can_spare(look, *owner) else { continue };
-                let pays = theirs.min(spares).min(most.unwrap_or(Coin(i64::MAX)));
+                let gave = gave.entry(*owner).or_default();
+                let pays = theirs.min(spares - *gave).min(most.unwrap_or(Coin(i64::MAX)));
                 if !pays.is_some() { continue; }
+                *gave += pays;
                 let shares = share_out(pays.0, &c.lenders.iter().map(|l| l.1).collect::<Vec<_>>());
                 for ((to, _), share) in c.lenders.iter().zip(shares) {
                     if let (true, Some(to)) = (share > 0, look.books.purses_of(*to).first().copied()) { tray.book(who, 0, BookAct::Pay { from, to, most: Coin(share), why: Why::Called }); }

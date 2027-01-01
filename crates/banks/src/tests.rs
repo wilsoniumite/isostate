@@ -376,3 +376,17 @@ fn partners_of_a_bank_that_never_opened_have_their_coin_back_when_its_town_ends(
     // Three pounds of it were his own.
     assert_eq!([purse, theirs, till].map(|p| small.books.coin(p)), [Coin::NONE, Coin(100 * ONE), Coin(3 * ONE)]);
 }
+
+#[test]
+fn whoever_is_called_on_for_two_debts_spares_his_coin_once() {
+    let mut small = Small::default();
+    let [owner, lender] = [Party::Firm(FirmId(0)), Party::Merchant(MerchantId(0))];
+    let [purse, _] = [owner, lender].map(|p| small.books.open_purse(p, TownId(0)));
+    small.books.act(BookAct::Coin { purse, coin: Coin(50 * ONE) }, Day(0));
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    for _ in 0..2 { b.called.push(Called { since: Day(0), left: Coin(40 * ONE), owners: vec![(owner, 10, None)], lenders: vec![(lender, 1.0)] }); }
+    b.call_in(&small.look(40), BankId(0), &mut Tray::new());
+    // The first is paid, and what he could not pay of the second is still asked of him.
+    assert_eq!(b.called.iter().map(|c| c.left).collect::<Vec<_>>(), vec![Coin(30 * ONE)]);
+}
