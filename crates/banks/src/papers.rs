@@ -19,7 +19,7 @@
 //! If the bank's till is empty the builders wait. A work that has come to a stand for want of
 //! coin is still promised the rest, and is served before any new plan as soon as there is
 //! coin again. Once a year the plan is read again, on what is still to pay. When the thing
-//! stands, the loan is agreed anew against it, and is paid back out of what it earns.
+//! stands, the loan is agreed anew against it, and is paid back out of what it earns. What was lent on taxes stays lent on taxes.
 
 use crate::given;
 use crate::memory::{Bank, Note, Waiting, at};
@@ -371,6 +371,12 @@ fn settle_down(look: &Look, me: BankId, id: DealId, note: &mut Note, tray: &mut 
         Party::Works(id) => {
             note.site = None;
             Pledge::Works(id)
+        }
+        // What was lent on taxes stands on them when the thing is built as well: a road without a toll pays nobody, and next to a debt that was
+        // called one on the road the same taxes were promised once more.
+        _ if against == Pledge::Taxes => {
+            note.site = None;
+            against
         }
         _ => note.becomes.unwrap_or(against),
     };
