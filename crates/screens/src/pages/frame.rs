@@ -324,7 +324,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let named = Some(id(&format!("flow {} {:?}", l.out, l.town)));
         out.push(Place { named, ..place(rect, El::Panel { pad: 1.0, kid: Box::new(row(0.0, vec![spring(), El::Term { text, look, tip: about, act: Some(Act::GoTo(Thing::Town(l.town))) }, spring()])) }) });
     }
-    let mut names = run.stage.labels(sight, &run.camera.now);
+    let mut names = run.stage.labels(sight, &run.camera.now, run.cut.is_some());
     let chosen = run.choice.place;
     names.sort_by(|a, b| (Some(b.of) == chosen).cmp(&(Some(a.of) == chosen)).then(b.weight.total_cmp(&a.weight)));
     // A view may put a number under each name; side by side there is another one beyond the

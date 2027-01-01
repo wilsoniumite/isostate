@@ -392,7 +392,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     let (layers, keys) = views::lay(&asked);
     for key in keys.iter().filter(|k| k.empty_because.is_some()) { eprintln!("the view {} has nothing to show on this day", key.view.view().key); }
 
-    let labels = if camera.bare { Vec::new() } else { stage.labels(sight, &eye) };
+    let labels = if camera.bare { Vec::new() } else { stage.labels(sight, &eye, camera.cut.is_some()) };
     let frame = Frame {
         what: Shown::Region { stage, eye, when, sun: screens::sky(sight, &eye, when), hills: camera.hills, layers: &layers, labels: &labels, slice: None, chosen: None },
         // Carts and smoke stand where they stood in the last picture of this view.
@@ -462,7 +462,7 @@ fn fly(painter: &mut Painter, stage: &mut Stage, sight: &Arc<Sight>, camera: &Ca
         let eye = out_of_the_hill(stage, sight, eye);
         stage.look(sight, &eye, when);
         let seen = begun.elapsed();
-        let labels = stage.labels(sight, &eye);
+        let labels = stage.labels(sight, &eye, false);
         let named = begun.elapsed() - seen;
         let frame = Frame {
             what: Shown::Region { stage, eye, when, sun: screens::sky(sight, &eye, when), hills: camera.hills, layers: &[], labels: &labels, slice: None, chosen: None },

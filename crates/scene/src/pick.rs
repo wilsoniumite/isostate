@@ -66,6 +66,16 @@ pub(crate) fn least_tip(land: &Land, eye: &Eye, stands_m: f64, hills: f64) -> f3
     (maths::atan2((1..=STEPS).map(rises).fold(f64::MIN, f64::max), 1.0) + CLEAR).min(std::f64::consts::FRAC_PI_2) as f32
 }
 
+/// Does land stand clearly before a place, as an eye sees it? `is_there` says where there is land, for some of it may be
+/// cut away.
+pub(crate) fn is_behind_land(land: &Land, aim: &Aim, place: DVec3, hills: f64, is_there: &dyn Fn([f64; 2]) -> bool) -> bool {
+    const STEPS: usize = 24;
+    let way = place - aim.stands;
+    // A knoll that covers it by a hair does not count, or names would come and go with each of them.
+    let clearly = way.length() * 0.01;
+    (1..STEPS).any(|n| { let p = aim.stands + way * (n as f64 / STEPS as f64); is_there([p.x, p.z]) && ground_m(land, [p.x, p.z]) * hills > p.y + clearly })
+}
+
 /// Where a ray from the eye comes down on the land: metres along it, and the spot.
 fn comes_down(land: &Land, aim: &Aim, way: DVec3, hills: f64) -> Option<(f64, [f64; 2])> {
     let over = |t: f64| {

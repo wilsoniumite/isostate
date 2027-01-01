@@ -356,7 +356,8 @@ impl Stage {
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }
     pub fn kit(&self) -> &Arc<dyn Kit> { &self.kit }
-    pub fn labels(&self, sight: &Sight, eye: &Eye) -> Vec<Label> { labels::labels(self, sight, eye) }
+    /// The names that are to be seen. `cut`: the land is cut open across the spot looked at ([`slice`]).
+    pub fn labels(&self, sight: &Sight, eye: &Eye, cut: bool) -> Vec<Label> { labels::labels(self, sight, eye, cut) }
     /// What a click hits: the thing itself, before the ground it stands on. `screen` runs
     /// from 0 to 1, from the left of the window to its right and from its top to its foot.
     pub fn pick(&self, sight: &Sight, eye: &Eye, screen: [f32; 2]) -> Option<(Thing, Spot)> { pick::pick(self, sight, eye, screen) }
