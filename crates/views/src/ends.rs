@@ -111,7 +111,11 @@ fn over_years(asked: &Asked, view: &View, ratio: bool) -> Option<(f32, f32)> {
                     // How old this year is, counted with the days, so that nothing happens on
                     // the first of January.
                     let old = if ago == 0 { 0.0 } else { (day - d) as f32 / calendar::DAYS_IN_YEAR as f32 };
-                    let weight = ((old + 1.0) / 3.0).min((30.0 - old) / 10.0).clamp(0.0, 1.0);
+                    // And how long the country had been lived by then. In its first two years people still leave the places where the plan of the
+                    // first day put them, by 60 in a hundred a year out of some towns: no year after them is like that, and for thirty years
+                    // the map of growth was white.
+                    let lived = (d - first) as f32 / calendar::DAYS_IN_YEAR as f32;
+                    let weight = ((old + 1.0) / 3.0).min((30.0 - old) / 10.0).min(lived - 2.0).clamp(0.0, 1.0);
                     of_year(asked, view, ratio, d).map(|e| (weight, e))
                 })
                 .collect();
