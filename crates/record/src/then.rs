@@ -74,7 +74,8 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     of.towns("town_rent_edge", |t, v| if let Some(l) = b.towns.get_mut(t) { l.ground[1] = ByYear::of(v / HECTARE).kept(); });
 
     for l in b.living.rows_mut() {
-        (l.hungry, l.students, l.away) = (0, 0, 0);
+        // Nobody writes down a nought of these.
+        (l.hungry, l.students, l.away, l.roofless) = (0, 0, 0, 0);
         l.moved_to.clear();
     }
     of.each("moved", At::Region, |at, v| if let At::Between(from, to, _) = at && let Some(l) = b.living.get_mut(from) { l.moved_to.push((to, ByYear::of(v).a_month().kept())); });
@@ -345,6 +346,8 @@ fn ground(of: &Of, later: &Sight, b: &mut Board) {
 /// laid and closed they know by themselves.
 fn ways_of(record: &Record, later: &Sight, day: Day) -> Ways {
     let mut ways = Ways::clone(&later.ways);
+    // Where nothing was asked no toll is written down.
+    for l in ways.links.rows_mut() { l.toll[0] = Price::default(); }
     let of = Of { record, day };
     let days = f64::from(calendar::DAYS_IN_YEAR);
     let mut link = |key: &str, put: &dyn Fn(&mut ways::Link, f64)| of.each(key, At::Region, |at, v| if let At::Link(x) = at && let Some(l) = ways.links.get_mut(x) { put(l, v); });
