@@ -294,19 +294,22 @@ impl Towns {
         }
         let since = *t.poor_since.get_or_insert(look.day);
         if !nobody && look.day.years_since(since) < look.given(&LAST_YEARS) { return; }
+        // Is it those who keep it who are lacking, whatever it would save?
+        let left = dealers == 0 || there(what) < Towns::hands_needed(full, what, true, look.givens);
+        let lacks = if left { "towns.gone.dealers" } else { "towns.gone.market" };
         if what == Market::Town && may_be_post && holds(Market::Post, true) {
             // Too few are left for a full market, and there is no other for them to go to.
             t.what = Market::Post;
             t.poor_since = None;
             let at = t.at;
-            tray.tell(Happening { day: look.day, what: What::PostFounded, of: vec![Thing::Town(id)], at: Some(at), said: Said::new("towns.shrunk").with(Arg::Town(id)), because: Some(Said::new("towns.gone.market")), weight: 1.0 });
+            self.large.retain(|t| *t != id);
+            tray.tell(Happening { day: look.day, what: What::PostFounded, of: vec![Thing::Town(id)], at: Some(at), said: Said::new("towns.shrunk").with(Arg::Town(id)), because: Some(Said::new(lacks)), weight: 1.0 });
             return;
         }
         // The last town of a region is where its last people are.
         let others = self.towns.iter().any(|(o, t)| o != id && t.stands());
         if !others && !nobody { return; }
-        let left = dealers == 0 || there(what) < Towns::hands_needed(full, what, true, look.givens);
-        let why = if nobody { "towns.gone.nobody" } else if what == Market::Post && !may_be_post { "towns.gone.better_near" } else if left { "towns.gone.dealers" } else { "towns.gone.market" };
+        let why = if nobody { "towns.gone.nobody" } else if what == Market::Post && !may_be_post { "towns.gone.better_near" } else { lacks };
         self.end(look, id, Said::new(why), tray);
     }
 
