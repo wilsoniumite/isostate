@@ -182,8 +182,8 @@ pub(crate) fn cede(b: &mut Books, debt: DealId, with: DealId, much: Coin, day: D
     let much = much.0.min(there).min(open(b, debt));
     if much <= 0 { return None; }
     if by == taker {
-        if matches!(b.deals[with].terms, Terms::Trust { .. }) { crate::trust::paid_before(b, with, Coin(much), day); }
         off(b, with, much, day);
+        if matches!(b.deals[with].terms, Terms::Trust { .. }) { crate::trust::paid_before(b, with, Coin(much), day); }
     } else {
         // The part that goes is a promise of its own, with as much of what was lent and of what is behind.
         let part = |c: Coin| Coin((c.0 as i128 * much as i128 / there as i128) as i64);
@@ -217,7 +217,7 @@ pub(crate) fn cede(b: &mut Books, debt: DealId, with: DealId, much: Coin, day: D
             }
         }
     }
-    if matches!(b.deals[debt].terms, Terms::Trust { .. }) { crate::trust::paid_before(b, debt, Coin(much), day); }
     off(b, debt, much, day);
+    if matches!(b.deals[debt].terms, Terms::Trust { .. }) { crate::trust::paid_before(b, debt, Coin(much), day); }
     Some(Coin(much))
 }
