@@ -19,8 +19,8 @@
 //!
 //! # Drifting and not jumping
 //!
-//! Everything here follows smoothly from the figures. The ends of a scale are taken over
-//! years, and an extreme year comes in and goes out of them by degrees. Widths and discs
+//! Everything here follows smoothly from the figures. The ends of a scale on the ground are taken
+//! over years, and an extreme year comes in and goes out of them by degrees. Widths and discs
 //! are measured by the mean of the few largest, never by a round figure that would flip
 //! from one to the next. Only what the key *says* is round.
 

@@ -1,5 +1,8 @@
 //! The two ends of a scale: this year's, those of thirty years, or of the whole game.
 //!
+//! A disc or a line goes by today alone: it is as large as today's figure, and no darker than it is large. So does what only ever spreads, which
+//! would always be ahead of the years before.
+//!
 //! The few most extreme places are left out, so that one very dear town does not flatten
 //! the rest. Over thirty years each year counts in full only once it is two years old, and
 //! counts less and less in its last ten, so an extreme year comes into the scale and leaves
@@ -72,9 +75,12 @@ fn told_apart(unit: Unit) -> Option<f32> { matches!(unit, Unit::Share | Unit::Sh
 /// and every label said the same.
 fn no_narrower((lo, hi): (f32, f32), unit: Unit) -> (f32, f32) {
     let Some(least) = told_apart(unit).filter(|l| hi - lo < *l) else { return (lo, hi) };
-    let from = ((lo + hi - least) / 2.0).max(if lo >= 0.0 { 0.0 } else { f32::MIN });
+    let from = not_below_nought((lo + hi - least) / 2.0, lo);
     (from, from + least)
 }
+
+/// An end moved down to make room for a scale: of what is never less than nought it stays there. Where nobody rode a tram yet the key began at minus 0.5%.
+fn not_below_nought(moved: f32, was: f32) -> f32 { if was >= 0.0 { moved.max(0.0) } else { moved } }
 
 /// What lies between the two sides: 1 for a number beside another, else nought.
 pub(crate) fn middle(numbers: &Numbers) -> f32 { if numbers.unit == Unit::Ratio { 1.0 } else { 0.0 } }
@@ -222,7 +228,7 @@ fn settle((lo, hi): (f32, f32), scale: Scale, middle: f32, ratio: bool) -> (f32,
             if hi >= lo * 1.2 { (lo, hi) } else { let mid = (lo * hi).sqrt(); (mid / 1.1, mid * 1.1) }
         }
         _ if hi - lo > 1e-6 * hi.abs().max(1e-6) => (lo, hi),
-        _ => (lo - 0.05 * lo.abs().max(1e-3), hi + 0.05 * hi.abs().max(1e-3)),
+        _ => (not_below_nought(lo - 0.05 * lo.abs().max(1e-3), lo), hi + 0.05 * hi.abs().max(1e-3)),
     }
 }
 
@@ -247,6 +253,11 @@ mod tests {
         assert_eq!(round_ends((-1.0, 140.0), false, Unit::Share), (-1.0, 140.0));
         assert_eq!(round_ends((0.005, 0.28), false, Unit::Share), (0.005, 0.28));
         assert_eq!(round_ends((1.9, 440.0), true, Unit::PerSquareKm), (1.9, 440.0));
+    }
+
+    #[test]
+    fn a_share_that_is_nought_everywhere_has_a_key_from_nought() {
+        assert_eq!(no_narrower(settle((0.0, 0.0), Scale::Even, 0.0, false), Unit::Share), (0.0, 0.01));
     }
 
     /// Steel at seventy times its cost made a key that ran down to minus 7,200 per cent, and a loss of a tenth was white on it.
