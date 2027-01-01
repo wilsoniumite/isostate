@@ -302,9 +302,9 @@ fn count_work(look: &Look, rows: &Rows, town: TownId, tf: &TownFarm, list: &[u32
                 sown += s.ha;
                 if !crop.rests { corn_worth += worth * s.ha as f64; }
             }
-            let more = tonnes as f32 / crop.yields.max(1e-6);
-            let heavy = 0.4 + 0.6 * more;
-            let thresh = hand(THRESHING) * more;
+            let full = tonnes as f32 / crop.yields.max(1e-6);
+            let heavy = 0.4 + 0.6 * full;
+            let thresh = hand(THRESHING) * full;
 
             // Hours in the next four weeks, and all that are still to come before it is sold.
             let to_reap = (reap - today).rem_euclid(DAYS);
