@@ -27,9 +27,16 @@ pub(crate) struct Coming {
     years_before: i32,
     /// Seconds since everything was ready, while the view goes down.
     down: f32,
+    /// Is its land on the card already?
+    laid: bool,
 }
 
-/// The way down takes this long.
+impl Coming {
+    /// Its first day with its land, as soon as there is one.
+    pub fn land(&self) -> Option<&Running> { self.run.as_ref().filter(|r| r.ready()) }
+}
+
+/// The way down takes this long, and longer where the land is not laid by then.
 const DOWN_S: f32 = 1.6;
 
 impl State {
@@ -49,6 +56,7 @@ impl State {
             plays: true,
             years_before,
             down: 0.0,
+            laid: false,
         });
         self.at = Where::Loading;
     }
@@ -68,6 +76,7 @@ impl State {
             plays: false,
             years_before: 0,
             down: 0.0,
+            laid: false,
         });
         self.at = Where::Loading;
     }
@@ -110,6 +119,11 @@ impl State {
         new
     }
 
+    /// What the card has of the land that is coming. Whoever went down sooner would see the blue of the open sea.
+    pub(crate) fn look_at_the_card(&mut self, painter: &draw::Painter) {
+        if let Some(coming) = &mut self.coming { coming.laid = coming.land().is_some_and(|r| r.stage.has_land() && painter.has_land(&r.stage)); }
+    }
+
     pub(crate) fn move_coming(&mut self, seconds: f32) -> bool {
         let Some(coming) = &mut self.coming else { return false };
         let still = crate::keys::Down::default();
@@ -131,7 +145,7 @@ impl State {
             run.stage.hills(self.settings.hills);
             run.stage.look(&sight, &run.camera.now, run.when());
         }
-        if coming.down < DOWN_S { return true; }
+        if coming.down < DOWN_S || !coming.laid { return true; }
         let Some(Coming { run: Some(mut run), plays, .. }) = self.coming.take() else { return true };
         super::start::first_look(&mut run);
         super::surprise::begun(&mut run);

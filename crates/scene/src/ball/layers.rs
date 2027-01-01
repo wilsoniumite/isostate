@@ -5,6 +5,7 @@ use super::BallLayer;
 use super::shape::Spread;
 use super::state::{State, step_between};
 use crate::GroundInk;
+use crate::ground::grain::unit;
 use base::*;
 use planet::{Bed, Climate, Net, Planet, Water, Way};
 use rayon::prelude::*;
@@ -138,16 +139,26 @@ fn between(months: &[f32; 12], month: f32) -> f32 {
     months[i] + (months[(i + 1) % 12] - months[i]) * at.fract()
 }
 
+/// Warmth at a time of the year, from the mean of the year and its one swing. The planet keeps each month in whole
+/// degrees, and with those of one month every degree was a ring of its own round the frozen sea. Of all twelve together
+/// most of that is gone.
+fn warm_at(months: &[f32; 12], month: f32) -> f32 {
+    let weigh = |m: usize| 1.0 + 2.0 * ((m as f32 + 0.5 - month) / 12.0 * std::f32::consts::TAU).cos();
+    months.iter().enumerate().map(|(m, c)| c * weigh(m)).sum::<f32>() / 12.0
+}
+
 fn ground(state: &State, p: usize, water: Water, month: f32) -> (Rgb, GroundInk) {
     let (warmth, rain) = state.sky(p);
-    let now = between(&warmth, month);
+    let now = warm_at(&warmth, month);
     match water {
         Water::Ice => return (mix(ICE, SNOW, ease(4.0, -8.0, now)), GroundInk::Ice),
         Water::Sea => {
             let deep = (state.sea_m - state.height[p]).max(0.0);
             let open = sea(deep);
             // The sea freezes later than a pond, and first where it is shallow.
-            let frozen = ease(-4.0, -12.0, now + ease(0.0, 400.0, deep) * 3.0);
+            // Where the whole year was rounded alike, far out by the ice, a step of a degree is left: it lies there in floes.
+            let floes = unit(key_of("floes"), p as u64) as f32 - 0.5;
+            let frozen = ease(-4.0, -12.0, now + floes + ease(0.0, 400.0, deep) * 3.0);
             let ink = if frozen > 0.5 { GroundInk::Ice } else if deep < 200.0 { GroundInk::Shallow } else { GroundInk::Deep };
             return (mix(open, ICE, frozen * 0.92), ink);
         }

@@ -126,7 +126,8 @@ pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tra
 /// Gives back the clearings that the woodcutters have made, on which no tree is to be planted.
 pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut steads: Vec<Stead>, out: &mut Laid) -> Vec<Ring> {
     let mut clearings = Vec::new();
-    for (id, plan) in &scope.plans {
+    // From afar the fields of a tract are not told from one another (`Year::of`).
+    for (id, plan) in scope.plans.iter().filter(|_| scope.size <= crate::ground::net::LAST_FINE) {
         out.order.insert(*id, plan.order());
         if let Some(l) = plan.lots.iter().find(|l| l.newest && l.what == Use::Plough) { out.newest.insert(*id, l.at()); }
     }
@@ -134,7 +135,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
     let side = crate::ground::side_m(scope.size);
     // Fields reach over the edge of the patch, so what stands there is looked up as well.
     let taken = Taken::over(taken, scope.from, [-400.0, -side - 400.0, side + 400.0, 400.0]);
-    let free = |at: [f64; 2], room: f64| !taken.near(scope.local(at), room) && !scope.is_wet(at) && scope.courses.bank(at).is_none_or(|b| b.off > room + 1.0);
+    let free = |at: [f64; 2], room: f64| !taken.near(scope.local(at), room) && !scope.is_beyond(at, room) && !scope.is_wet(at) && scope.courses.bank(at).is_none_or(|b| b.off > room + 1.0);
     // A way over open ground in short steps, if nothing is in it. It ends before the yard and not
     // in the middle of it.
     let way = |a: [f64; 2], b: [f64; 2], before: f64| -> Option<Arc<Vec<At>>> {

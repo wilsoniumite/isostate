@@ -435,6 +435,11 @@ pub(crate) fn finish(stage: &mut Stage) {
 /// Patches that nobody could lay, since whoever tried ran into a fault. Where one belongs there is a hole in the land.
 pub(crate) fn given_up(stage: &Stage) -> usize { stage.inside.failed.keys().filter(|k| !stage.inside.ready.contains_key(*k)).count() }
 
+pub(crate) fn has_land(stage: &Stage) -> bool {
+    let inside = &stage.inside;
+    inside.last.as_ref().is_some_and(|last| inside.roots.iter().filter(|k| last.watch.sees(**k)).all(|k| inside.ready.contains_key(k) || inside.failed.contains_key(k)))
+}
+
 pub(crate) fn waiting(stage: &Stage) -> usize {
     let inside = &stage.inside;
     let Some(last) = &inside.last else { return 0 };

@@ -45,8 +45,12 @@ impl Inside {
         d.numbers(&dots);
         match &frame.what {
             Shown::Nothing => { d.add(1); (None, d.done()) }
-            Shown::Planet { ball, eye } => {
+            Shown::Planet { ball, eye, next } => {
                 self.globe.follow(&self.card, ball, eye, dots, frame.sheet.scale);
+                if let Some((stage, eye, hills)) = next {
+                    self.pieces.take_in(&self.card);
+                    self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, stage.stands_at() as f32, hills.clamp(0.1, 20.0), dots), wait);
+                }
                 d.add(2);
                 d.add(Arc::as_ptr(ball) as usize as u64);
                 for v in [eye.at.lat, eye.at.lon, eye.far_km] { d.long(v); }

@@ -179,7 +179,8 @@ pub struct GroundMesh {
     pub tract: Vec<u32>,
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
-    /// shade among its neighbours, 1 to 255 (nought is no field). Of water: how deep it is, by
+    /// shade among its neighbours, 1 to 255 (nought is no field). Of the foot of a hedge one more than the number of
+    /// the ink beside it, in which it is lost from afar, and nought. Of water: how deep it is, by
     /// [`GroundMesh::deep`]; of the sea or a lake how far off its shore is as well, by
     /// [`GroundMesh::off_shore`]; and of a river how far it has become the sea or the lake that it
     /// runs into, by [`GroundMesh::joins`].
@@ -208,7 +209,7 @@ impl GroundMesh {
 /// what is loose), 7 red. The ores and the coal are those on the face of a cut. Masonry is
 /// what walls, quays and footings are laid of, and spoil is a tip that has grown over.
 ///
-/// New ones go at the end: the drawing knows water and ice by their numbers.
+/// New ones go at the end: the drawing knows water, ice and what it blends from afar by their numbers.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
 #[repr(u8)]
 pub enum GroundInk {
@@ -218,7 +219,7 @@ pub enum GroundInk {
     /// A town from so high up that no house can be told from the next.
     Roofs,
     /// Streets, yards and all else between the roofs of a town, seen from afar; and a wood seen from
-    /// so high that no ground shows between its trees.
+    /// so high that no ground shows between its trees: the drawing itself turns the floor of a wood into it.
     Town, Woods,
     /// The gardens and greens of a town, seen from so high that yards and paths lie in one colour with them.
     TownGreen,
@@ -346,6 +347,8 @@ impl Stage {
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.
     pub fn waiting(&self) -> usize { stage::waiting(self) }
+    /// Is there land by now, however coarse, wherever the eye looks?
+    pub fn has_land(&self) -> bool { stage::has_land(self) }
     /// Patches that could not be laid because of a fault in this program: where they belong there is a hole in the land. For
     /// pictures and checks that are taken by command.
     pub fn given_up(&self) -> usize { stage::given_up(self) }

@@ -661,20 +661,45 @@ pub(crate) fn on_window(eye: &BallEye, radius_km: f64, shape: f32, at: LatLon) -
 pub(crate) fn outline(region: &Region, eye: &BallEye, radius_km: f64, shape: f32) -> Vec<Vec<[f32; 2]>> {
     let ring = &region.outline.0;
     let mut out: Vec<Vec<[f32; 2]>> = vec![Vec::new()];
+    let mut from_the_start = false;
     for i in 0..ring.len() {
         let (a, b) = (ring[i], ring[(i + 1) % ring.len()]);
         for step in 0..24 {
             let mut at = region.to_way(a.toward(b, f64::from(step) / 24.0), radius_km).lat_lon();
             // The flat map goes round and round: the nearest of the places where the region lies on it, and that in one piece.
             if eye.flat { at.lon = eye.at.lon + around(region.middle.lon - eye.at.lon) + around(at.lon - region.middle.lon); }
-            match on_window(eye, radius_km, shape, at) {
+            let seen = on_window(eye, radius_km, shape, at);
+            if i == 0 && step == 0 { from_the_start = seen.is_some(); }
+            match seen {
                 Some(p) => out.last_mut().expect("there is always one").push(p),
                 None => if out.last().is_some_and(|l| !l.is_empty()) { out.push(Vec::new()); },
             }
         }
     }
-    // Closed, where nothing of it is hidden.
-    if out.len() == 1 && let Some(first) = out[0].first().copied() { out[0].push(first); }
+    // It is a ring: where its first spot and its last are both seen, the last piece goes on into the first.
+    if from_the_start && out.last().is_some_and(|l| !l.is_empty()) {
+        if out.len() == 1 { let first = out[0][0]; out[0].push(first); } else if let Some(mut last) = out.pop() {
+            last.append(&mut out[0]);
+            out[0] = last;
+        }
+    }
     out.retain(|l| l.len() > 1);
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The south-west corner, where the ring begins, was left open as soon as another part of the region lay behind the ball.
+    #[test]
+    fn the_first_corner_is_closed_though_a_part_is_hidden() {
+        let region = Region::rectangle(LatLon { lat: 0.0, lon: 0.0 }, 300.0, 200.0);
+        // Seen so far from the west that its eastern side lies behind the rim.
+        let eye = BallEye { at: LatLon { lat: 0.0, lon: -70.0 }, far_km: 1000.0, flat: false, month: 0.0 };
+        let first = on_window(&eye, 350.0, 1.5, region.to_way(region.outline.0[0], 350.0).lat_lon()).expect("it is in sight");
+        let pieces = outline(&region, &eye, 350.0, 1.5);
+        assert!(pieces.iter().all(|l| l.first() != l.last()), "none of it is hidden");
+        assert!(pieces.iter().any(|l| l[1..l.len() - 1].contains(&first)), "the line stops at the first corner");
+    }
 }

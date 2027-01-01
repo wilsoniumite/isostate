@@ -13,7 +13,7 @@
 //! houses together, and nothing lies in something else.
 //!
 //! Where the eye turns to before anything lies there, the largest patches of all are seen, if there are any
-//! ([`scene::Stage::under`]): their ground alone, drawn some way behind everything else, so that they fill holes and
+//! ([`scene::Stage::under`]): their ground alone, drawn far behind everything else, so that they fill holes and
 //! stand in nothing.
 //!
 //! A patch of which all is there is drawn as it is, and that is nearly every one. Of the others the card
@@ -342,6 +342,16 @@ impl Patches {
 
     /// Where something lies that has come all the way: also under what is just taking its place no hole is seen.
     fn all_there(&self) -> Vec<Square> { self.shown().flat_map(|o| &o.places).filter(|p| self.clock - p.came >= PASSES_S).map(|p| p.at).collect() }
+
+    /// Does something of this stage lie wherever it has anything to show? What another one has left here does not count.
+    /// While nothing is painted, since there is no window or it is folded away, no stage is followed and nothing will come:
+    /// then nobody is to wait for it.
+    pub fn is_laid(&self, stage: &Stage) -> bool {
+        if !self.next.iter().map(|n| n.0).eq(stage.parts().iter().map(|p| name_of(&p.patch))) { return true; }
+        let own = self.on_card.iter().filter(|o| self.wanted.contains(&name_of(&o.patch)));
+        let lies: Vec<Square> = own.flat_map(|o| if self.under.contains(&name_of(&o.patch)) { vec![Square::of(&o.patch)] } else { o.places.iter().map(|p| p.at).collect() }).collect();
+        self.next.iter().all(|(_, at)| !is_bare(*at, &lies, &|_| true))
+    }
 
     /// Are any patches just changing places?
     pub fn is_passing(&self) -> bool { self.on_card.iter().any(|o| o.passing) }

@@ -13,7 +13,7 @@ use facts::{Catalogue, Limits, Plant};
 use land::{Tract, Use};
 
 /// Metres from one stand to the next, about.
-const STAND_M: f64 = 520.0;
+pub(crate) const STAND_M: f64 = 520.0;
 /// Shrubs and flowers grow in smaller drifts.
 const DRIFT_M: f64 = 130.0;
 /// What a plant loses on a rock it does not like. The same figure as `fields` has.
@@ -83,7 +83,7 @@ pub(crate) struct Stock {
     pub come_up: f32,
     /// Share of the woods that somebody keeps.
     pub held: f32,
-    /// Share of all the land.
+    /// Share of all the land that is wood, planted or not.
     pub share: f32,
     /// Share of the open ground whose trees were felled in the last month, gliding. The books fell for a
     /// week at once, and what is seen of it goes bit by bit.
@@ -93,13 +93,20 @@ pub(crate) struct Stock {
 /// A wood is of all ages, and holds so much of what a grown one would.
 const MIXED: f64 = 0.62;
 
+/// Seedlings are set in grass, and it is so many years before they shade it out. Until then nobody would call it a wood.
+pub(crate) const SHADE_YEARS: f64 = 9.0;
+
+/// Years since trees were planted in rows on a tract: the mean of its hectares.
+pub(crate) fn planted_years(t: &Tract, day: Day) -> f64 { super::years(t, Use::Planted, day) }
+
 /// `felled_ha` is what was felled here in the last month, in planted rows or out of them: of that so much is told off as there are rows beside the
 /// trees that came by themselves.
 pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled_ha: f64, day: Day) -> Stock {
     let ha = |of: &[Use]| t.held.iter().filter(|h| of.contains(&h.what)).map(|h| h.m2 as f64).sum::<f64>() / 10_000.0;
     let up = come_up(t, day);
     let (kept, open, rows) = (ha(&[Use::Wood]), ha(&[Use::Wild, Use::Common]) + up * ha(&[Use::Idle]), ha(&[Use::Planted]));
-    let Some((_, m3)) = line.filter(|l| l.timber_m3 > 0.0).and_then(|_| timber_tree(all, t)) else { return Stock { share: share_of(rows, t), come_up: up as f32, ..Stock::default() } };
+    let shaded = if planted_years(t, day) < SHADE_YEARS { 0.0 } else { rows };
+    let Some((_, m3)) = line.filter(|l| l.timber_m3 > 0.0).and_then(|_| timber_tree(all, t)) else { return Stock { share: share_of(shaded, t), come_up: up as f32, ..Stock::default() } };
     let full = m3 * MIXED;
     // Hectares it would cover, less what stands in planted rows.
     let mut covers = (line.map_or(0.0, |l| l.timber_m3 as f64) / full - rows * 0.6).max(0.0);
@@ -110,7 +117,7 @@ pub(crate) fn stock(all: &Catalogue, t: &Tract, line: Option<&TractLine>, felled
     let on_open = |covers: f64| if open > 0.0 { maths::pow((covers / open).clamp(0.0, 1.0), 0.8) } else { 0.0 };
     let of_open = on_open(covers);
     let cut = if held < 1.0 && kept > 0.0 { 0.0 } else { on_open(covers + felled_ha * if rows > 0.0 { covers / (covers + rows) } else { 1.0 }) - of_open };
-    Stock { come_up: up as f32, open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + rows, t), cut: cut as f32 }
+    Stock { come_up: up as f32, open: of_open as f32, held: held as f32, share: share_of(held * kept + of_open * open + shaded, t), cut: cut as f32 }
 }
 
 fn share_of(ha: f64, t: &Tract) -> f32 { (ha * 10_000.0 / (t.area_m2 as f64).max(1.0)).clamp(0.0, 1.0) as f32 }

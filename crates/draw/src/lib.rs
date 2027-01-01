@@ -85,7 +85,9 @@ pub enum Shown<'a> {
     /// on the face of a cut and the figures of a map view. Whoever hands over none writes all
     /// three on the sheet, where they can be clicked.
     Region { stage: &'a Stage, eye: Eye, when: When, sun: Sun, hills: f32, layers: &'a [Layer], labels: &'a [Label], slice: Option<&'a SliceFace>, chosen: Option<board::Thing> },
-    Planet { ball: &'a Arc<Ball>, eye: BallEye },
+    /// `next` is the land that will be seen in its place in a moment: the stage, its eye and how many times too tall. Its
+    /// patches are laid on the card while the planet is still to be seen ([`Painter::has_land`]).
+    Planet { ball: &'a Arc<Ball>, eye: BallEye, next: Option<(&'a Stage, Eye, f32)> },
 }
 
 /// Where the sun stands, from the latitude and the time of year, and how the air is.
@@ -156,6 +158,9 @@ impl Painter {
     /// Paints the next picture as a window would show it, without one, and hands it over: with nothing in
     /// it that is still on its way. For films, on which one can see what jumps.
     pub fn film(&mut self, frame: &Frame, wide: u32, high: u32) -> OfAFilm { self.inside.film(frame, wide, high) }
+    /// Does the land of a stage lie on the card wherever it has some? For whoever waits for it: where nothing is painted it is
+    /// never laid, and the answer is yes.
+    pub fn has_land(&self, stage: &Stage) -> bool { self.inside.patches.is_laid(stage) }
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.
     pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }
