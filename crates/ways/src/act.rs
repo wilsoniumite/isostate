@@ -334,9 +334,11 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
             w.nodes[id].what = what;
             w.joined_anew();
         }
-        return id;
+        // Another road that runs past this one's crossroads is joined to it as well. As long as it was not, a bridge beside its ford led
+        // from the crossroads to the other bank, the ford stayed, and every year or two the parish laid one more bridge in the same place.
+        if !matches!(what, NodeWhat::Junction) { return id; }
     }
-    let id = w.add_node(at, what, day);
+    let id = there.map_or_else(|| w.add_node(at, what, day), |t| t.0);
     // Where a way runs past, it is part of that way from now on. A town beside a river is not
     // on it: whoever wants to load there has to come down to the bank, or build a quay.
     let passing = way_at(w, at, within, |k| match what {
@@ -345,8 +347,8 @@ fn node(w: &mut Ways, at: Spot, what: NodeWhat, day: Day) -> NodeId {
         _ => true,
     });
     if let Some((link, along)) = passing {
-        let long = w.links[link].length_m;
-        if along > ON_IT_M && along < long - ON_IT_M { w.cut(link, along, Some(id), day); }
+        let (long, joined) = (w.links[link].length_m, w.links[link].ends.contains(&id));
+        if !joined && along > ON_IT_M && along < long - ON_IT_M { w.cut(link, along, Some(id), day); }
     }
     if matches!(what, NodeWhat::Quay(_)) { onto_water(w, id, day); }
     if matches!(what, NodeWhat::Town(_)) { w.joined_anew(); }
@@ -463,7 +465,8 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
     let on_ground = w.kinds.get(kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail));
     let beds = if on_ground { w.near().links.meeting(&Bounds::of(&strip.line)) } else { Vec::new() };
     let olds: Vec<LinkId> = on.iter().filter(|o| !o.stays).map(|o| o.link).chain(beds.into_iter().filter(dead).rev()).collect();
-    for old in olds { takes_over(&w.links[old], &mut strip); }
+    let planned = strip.pieces.clone();
+    for old in olds { takes_over(&w.links[old], &mut strip, &planned); }
     if w.kinds.get(kind).is_some_and(|k| k.bed && k.medium != Medium::Road) { off_the_line(w, &strip, day); }
 
     marks.sort_by(|a, b| a.along.total_cmp(&b.along).then(a.node.cmp(&b.node)));
@@ -529,8 +532,9 @@ fn open(w: &mut Ways, plan: LinePlan, ends: [NodeId; 2], owner: Party, lanes: u8
 
 /// What carries an old way over a river or through a hill carries the new one too that lies on its course, and where its carts went over a lake on a boat they still do. Whoever
 /// drew the new one took that for given (`line/search.rs`), so it stands in no plan and on no bill: without this a road that was laid along an old one went through the river
-/// as if it were dry land. Not where the plan has something of its own there.
-fn takes_over(old: &Link, strip: &mut Strip) {
+/// as if it were dry land. Not where the plan has something of its own there, nor where another old one has given it something; but a ford and the ferry behind it are two
+/// things, though they touch.
+fn takes_over(old: &Link, strip: &mut Strip, planned: &[Piece]) {
     let over = |what: PieceWhat| matches!(what, PieceWhat::Bridge | PieceWhat::Viaduct | PieceWhat::Tunnel | PieceWhat::Ford | PieceWhat::Ferry);
     if !old.pieces.iter().any(|p| over(p.what)) { return; }
     let course = Line(strip.line.clone());
@@ -540,7 +544,8 @@ fn takes_over(old: &Link, strip: &mut Strip) {
         let (from_m, to_m) = (a.min(b), a.max(b));
         // Along it, and not across.
         if to_m - from_m < (p.to_m - p.from_m) / 2.0 { continue; }
-        let own = strip.pieces.iter().any(|q| over(q.what) && (q.from_m as f64) < to_m as f64 + END_M && q.to_m as f64 + END_M > from_m as f64);
+        let meets = |q: &Piece, by: f64| over(q.what) && (q.from_m as f64) < to_m as f64 + by && q.to_m as f64 + by > from_m as f64;
+        let own = planned.iter().any(|q| meets(q, END_M)) || strip.pieces.iter().any(|q| meets(q, -1.0));
         if !own { strip.lay_over(Piece { from_m, to_m, ..*p }); }
     }
 }
@@ -562,6 +567,7 @@ fn off_the_line(w: &mut Ways, strip: &Strip, day: Day) {
 fn joint(w: &mut Ways, spot: Spot, kind: WayKindId, day: Day) -> Option<NodeId> {
     let (link, along) = way_at(w, spot, FOLLOWS_M * 2.0, |k| w.joins(k, kind) || k == kind)?;
     let l = &w.links[link];
+    let along = water_at(&l.pieces, along).map_or(along, |[a, b]| if along - a < b - along { a } else { b });
     if along <= END_M.min(l.length_m / 2.0) { return Some(l.ends[0]); }
     if along >= l.length_m - END_M { return Some(l.ends[1]); }
     Some(w.cut(link, along, None, day).1)
@@ -627,8 +633,11 @@ fn follow(w: &mut Ways, old: LinkId, kind: WayKindId, strip: &Strip, steps: &Ste
     let stays = w.as_good(w.links[old].kind, kind);
     if stays && bridged && waded { return rest; }
     if !stays && !w.kinds.get(kind).is_some_and(|k| k.betters.contains(&w.links[old].kind)) { return rest; }
-    // In the order of the old link: where on it, and where on the new way.
-    let (lo, hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
+    // In the order of the old link: where on it, and where on the new way. Who leaves it in the water has left it on the bank before.
+    let (mut lo, mut hi) = if a.1 <= b.1 { (a, b) } else { (b, a) };
+    if let Some([_, to]) = water_at(&w.links[old].pieces, lo.1) { lo.1 = to; }
+    if let Some([from, _]) = water_at(&w.links[old].pieces, hi.1) { hi.1 = from; }
+    if hi.1 - lo.1 < least_m / 2.0 { return rest; }
     let whole = w.links[old].length_m;
     let mut covered = old;
     let mut cut_off = 0.0;
@@ -686,6 +695,9 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
             // No train turns off where wagons hang on a rope. Whatever meets such a slope goes over or under it.
             let on_a_rope = |pieces: &[crate::Piece], m: f64| pieces.iter().any(|p| p.what == PieceWhat::Rope && (p.from_m as f64) < m && m < p.to_m as f64);
             if on_a_rope(&strip.pieces, here) || on_a_rope(&theirs.pieces, there) { continue; }
+            // Two tracks that meet in a river meet on its bank: nobody turns off in the middle of a ford or of a bridge.
+            let Some((here, there)) = on_the_bank((&line, &strip.pieces, here), (&o.line, &theirs.pieces, there)) else { continue };
+            if here < END_M || here > long - END_M || marks.iter().any(|m| (m.along - here).abs() < END_M) { continue; }
             let node = if there <= END_M.min(o.length_m / 2.0) {
                 o.ends[0]
             } else if there >= o.length_m - END_M {
@@ -696,6 +708,27 @@ fn cross(w: &mut Ways, kind: WayKindId, strip: &Strip, on: &[On], marks: &mut Ve
             marks.push(Mark { along: here, node });
         }
     }
+}
+
+/// If a way is over water there, or in it: where it comes out of that on either bank.
+fn water_at(pieces: &[Piece], m: f64) -> Option<[f64; 2]> {
+    /// The river stands over the foot of its banks in winter.
+    const BANK_M: f64 = 8.0;
+    let p = pieces.iter().find(|p| matches!(p.what, PieceWhat::Ford | PieceWhat::Ferry | PieceWhat::Bridge) && p.from_m as f64 <= m && m <= p.to_m as f64)?;
+    Some([p.from_m as f64 - BANK_M, p.to_m as f64 + BANK_M])
+}
+
+/// The place on either of two ways at which they join that cross at so many metres along each: there, or where both come out of the
+/// water in which they cross, on that bank on which they are nearer to each other. None where one of them is all water.
+fn on_the_bank(a: (&Line, &[Piece], f64), b: (&Line, &[Piece], f64)) -> Option<(f64, f64)> {
+    let over = |(line, pieces, m): (&Line, &[Piece], f64)| -> Vec<(f64, Spot)> {
+        let long = line.length_m();
+        let places = water_at(pieces, m).map_or(vec![m], |w| w.into_iter().filter(|m| (0.0..=long).contains(m)).collect());
+        places.into_iter().filter_map(|m| line.at(m).map(|s| (m, s.0))).collect()
+    };
+    let (on_a, on_b) = (over(a), over(b));
+    let pairs = on_a.iter().flat_map(|p| on_b.iter().map(move |q| (p.1.far(q.1), p.0, q.0)));
+    pairs.min_by(|x, y| x.0.total_cmp(&y.0)).map(|p| (p.1, p.2))
 }
 
 /// Where two lines cross: metres along the one and along the other. `boxes` are those of the first.
@@ -721,4 +754,52 @@ pub(crate) fn crossings(a: &Line, along_a: &[f64], boxes: &Boxed, b: &Line) -> V
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn metres(x: f64, y: f64) -> Spot { Spot::from_m(x, y) }
+    fn piece(what: PieceWhat, from_m: f32, to_m: f32) -> Piece { Piece { what, from_m, to_m, high_m: 1.0, material: None, by: None } }
+    fn road(w: &mut Ways, line: [Spot; 2], pieces: Vec<Piece>) -> LinkId {
+        let ends = line.map(|s| w.add_node(s, NodeWhat::Junction, Day(0)));
+        let link = w.new_link(WayKindId(0), ends, Strip { line: line.to_vec(), level: vec![0.0; 2], pieces }, [0.0; 2], Party::Nobody, 1, Day(0));
+        w.add_link(link)
+    }
+
+    /// Whoever asks for a place on a road beside which another has its crossroads gets that, and the road comes to it. Without it a bridge was laid beside a ford that stayed.
+    #[test]
+    fn a_road_is_joined_to_the_crossroads_it_runs_past() {
+        let mut w = Ways::new();
+        let mine = road(&mut w, [metres(0.0, 0.0), metres(1000.0, 0.0)], vec![piece(PieceWhat::Ford, 410.0, 430.0)]);
+        let other = road(&mut w, [metres(500.0, 3.0), metres(500.0, 900.0)], Vec::new());
+        let there = w.links[other].ends[0];
+        assert_eq!(act(&mut w, WayAct::Node { at: metres(500.0, 0.0), what: NodeWhat::Junction }, Day(1)), Ok(WayDone::Node(there)));
+        assert_eq!(w.links[mine].ends[1], there);
+        assert_eq!(w.nodes[there].links.iter().filter(|l| w.links[**l].closed.is_none()).count(), 3);
+    }
+
+    /// A road laid over an old one has the boat of that and the ford before it, though the one begins where the other ends.
+    #[test]
+    fn a_new_road_keeps_the_ford_and_the_ferry_of_the_old() {
+        let mut w = Ways::new();
+        let line = [metres(0.0, 0.0), metres(5000.0, 0.0)];
+        let old = road(&mut w, line, vec![piece(PieceWhat::Level, 0.0, 1000.0), piece(PieceWhat::Ford, 1000.0, 1060.0), piece(PieceWhat::Ferry, 1060.0, 4000.0), piece(PieceWhat::Level, 4000.0, 5000.0)]);
+        let mut strip = Strip { line: line.to_vec(), level: vec![0.0; 2], pieces: vec![piece(PieceWhat::Level, 0.0, 5000.0)] };
+        let planned = strip.pieces.clone();
+        takes_over(&w.links[old], &mut strip, &planned);
+        assert_eq!(strip.pieces.iter().map(|p| p.what).collect::<Vec<_>>(), [PieceWhat::Level, PieceWhat::Ford, PieceWhat::Ferry, PieceWhat::Level]);
+    }
+
+    /// Two tracks that cross in a river meet on one of its banks.
+    #[test]
+    fn nobody_turns_off_in_the_middle_of_a_ford() {
+        let (a, b) = (Line(vec![metres(0.0, 0.0), metres(1000.0, 0.0)]), Line(vec![metres(480.0, -400.0), metres(520.0, 400.0)]));
+        let (on_a, on_b) = ([piece(PieceWhat::Ford, 490.0, 510.0)], [piece(PieceWhat::Ford, 390.0, 411.0)]);
+        let (here, there) = on_the_bank((&a, &on_a, 500.0), (&b, &on_b, 400.5)).expect("there are banks");
+        assert!(water_at(&on_a, here).is_none() && water_at(&on_b, there).is_none(), "{here} {there}");
+        assert_eq!(on_the_bank((&a, &[], 300.0), (&b, &[], 200.0)), Some((300.0, 200.0)));
+        assert_eq!(on_the_bank((&a, &[piece(PieceWhat::Bridge, 0.0, 1000.0)], 500.0), (&b, &[], 400.0)), None);
+    }
 }
