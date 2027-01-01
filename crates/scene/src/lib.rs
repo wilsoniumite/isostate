@@ -266,7 +266,7 @@ pub struct Mover {
     pub pieces: Vec<u32>,
     pub line: Arc<Vec<[f32; 3]>>,
     pub metres_a_second: f32,
-    /// Where on the line it starts, 0 to 1, and whether it turns round at the end.
+    /// Where on the line it starts, 0 to 1, and whether it turns round at the end: then 1 to 2 is its way back.
     pub begins: f32,
     pub back: bool,
     /// How many times as large as from near by: a train seen from afar stands for several.
