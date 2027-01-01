@@ -190,10 +190,9 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
         Side::Surprise => add(small(c.w("page.surprise"))),
         Side::Area => add(small(c.w("area"))),
     }
-    kids.push(spring());
-    if !c.run.before.is_empty() { kids.push(mark(c.icon("back"), 16.0, Act::Back, tip("back"))); }
-    kids.push(mark(c.icon("close"), 16.0, Act::Close, tip("close")));
-    row(6.0, kids)
+    // A long trail goes on in a second line, and the two marks stay where they are.
+    let back = if c.run.before.is_empty() { El::Nothing } else { mark(c.icon("back"), 16.0, Act::Back, tip("back")) };
+    row(6.0, vec![fill(row(6.0, kids)), back, mark(c.icon("close"), 16.0, Act::Close, tip("close"))])
 }
 
 // ---------------------------------------------------------------- date and speed

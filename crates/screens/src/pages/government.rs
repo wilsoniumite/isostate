@@ -171,7 +171,8 @@ fn forced(c: &Ctx) -> El<Act> {
     let on = super::rules::given(c, KEY).is_some_and(|x| x > 0.5);
     let set = |value: f64| Act::Edit(EditWhat::Given { key: KEY.to_string(), value });
     row(8.0, vec![
-        fill(term(c.w("law.forced"), TextLook::Small, tip("law.forced"))),
+        term(c.w("law.forced"), TextLook::Small, tip("law.forced")),
+        spring(),
         choices("law.forced", vec![(c.w("law.forced.no"), set(0.0), !on), (c.w("law.forced.yes"), set(1.0), on)]),
     ])
 }
