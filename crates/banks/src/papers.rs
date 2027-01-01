@@ -207,6 +207,10 @@ impl Bank {
         let mut rising: Vec<(Day, DealId)> = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, _)| (look.books.deal(*id).since, *id)).collect();
         rising.sort_unstable();
         let mut served: Vec<ProjectId> = Vec::new();
+        // What lent a plan in another town is the purse of somebody of its own there, and the promise is paid out of that. What he lacks for it is sent to
+        // him first, in coin, since there are no notes of a house on itself.
+        let mut coin = self.purse.map_or(Coin::NONE, |p| look.books.coin(p));
+        let mut with_him: BTreeMap<PurseId, Coin> = BTreeMap::new();
         for (_, id) in rising {
             self.read_again(look, me, id, tray);
             let deal = look.books.deal(id);
@@ -250,10 +254,21 @@ impl Bank {
             served.push(p);
             let may = (note.most - *lent - others_on(look, deal.from, *against, id).1).at_least_none();
             let want = Coin::from_f64((rest * (ahead / days).min(1.0) - has).max(0.0)).min(may);
-            let give = want.min(till);
+            let (give, out_of_till) = match self.purse.filter(|p| *p != deal.to_purse) {
+                None => (want.min(till), want.min(till)),
+                Some(home) => {
+                    let there = with_him.entry(deal.to_purse).or_insert_with(|| look.books.coin(deal.to_purse));
+                    let sends = (want - *there).at_least_none().min(till).min(coin);
+                    if sends.is_some() { tray.book(who, 0, BookAct::Pay { from: home, to: deal.to_purse, most: sends, why: books::Why::Moved }); }
+                    let give = want.min(*there + sends);
+                    *there += sends - give;
+                    coin -= sends;
+                    (give, sends)
+                }
+            };
             if give.is_some() {
                 tray.book(who, 0, BookAct::Settle { deal: id, coin: -give });
-                till -= give;
+                till -= out_of_till;
                 // What is paid out today lies in the builders' purse, and is not lost with the rest.
                 if let Some(counts) = &mut note.counts { *counts += give; note.owed += give; }
             }
