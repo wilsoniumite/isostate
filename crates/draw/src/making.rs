@@ -386,6 +386,12 @@ impl Tall {
         for c in &mut cells { if *c == f32::MIN { *c = 0.0; } }
         Tall { cells }
     }
+    /// The lowest and the highest of a part of the patch, from one corner to the other.
+    pub fn of_part(&self, from: [f32; 2], to: [f32; 2]) -> [f32; 2] {
+        let last = (KNOTS - 1) as f32;
+        let over = |i: usize| (from[i].clamp(0.0, 1.0) * last).floor() as usize..=(to[i].clamp(0.0, 1.0) * last).ceil() as usize;
+        over(1).flat_map(|j| over(0).map(move |i| self.cells[j * KNOTS + i])).fold([f32::MAX, f32::MIN], |h, c| [h[0].min(c), h[1].max(c)])
+    }
     /// By shares of the way across the patch and down it.
     pub fn at(&self, u: f32, v: f32) -> f32 {
         let last = (KNOTS - 1) as f32;

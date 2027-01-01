@@ -325,7 +325,13 @@ impl Patches {
     pub fn under(&self, view: &View) -> Vec<usize> {
         if self.under.is_empty() { return Vec::new(); }
         let there = self.all_there();
-        let in_view = |o: &OnCard, at: Square| { let (middle, round) = ball_round(at, o.patch.tall_m, view); view.sees(middle, round) };
+        // By the land of that square alone: the whole patch has valleys and summits.
+        let in_view = |o: &OnCard, at: Square| {
+            let (own, side) = (Square::of(&o.patch), o.patch.wide_m as f64);
+            let share = |p: [f64; 2]| [0, 1].map(|i| ((p[i] - own.lo[i]) / side) as f32);
+            let (middle, round) = ball_round(at, o.tall.of_part(share(at.lo), share(at.hi)), view);
+            view.sees(middle, round)
+        };
         self.on_card
             .iter()
             .enumerate()
@@ -408,11 +414,16 @@ fn soon(p: &Patch, view: &View) -> (bool, i64) {
 }
 
 /// Is there a spot in a square on which none of these lies, and which is in view?
+///
+/// The ball round a wide square reaches into view where nothing of the square does. So one that is empty is looked at in
+/// parts as well: for a piece of sea far beside the picture the coarse ground stood before a mountain in the middle of
+/// it, until that sea was made as well.
 fn is_bare(at: Square, there: &[Square], in_view: &dyn Fn(Square) -> bool) -> bool {
     if !in_view(at) { return false; }
     let here: Vec<Square> = there.iter().filter(|q| q.meets(&at)).copied().collect();
     if here.iter().any(|q| q.holds(&at)) { return false; }
-    here.is_empty() || at.quarters().into_iter().any(|q| is_bare(q, &here, in_view))
+    const SMALL_M: f64 = 1100.0;
+    here.is_empty() && at.side() < SMALL_M || at.quarters().into_iter().any(|q| is_bare(q, &here, in_view))
 }
 
 /// The ball round what stands on a square, measured from the eye.
