@@ -36,6 +36,8 @@ const SIDES: [u32; 5] = [0x8f1f24, 0xd8776a, 0xf1ebde, 0x6d9dcb, 0x1d4a86];
 /// Straw, rose, sky, plum, umber, slate. They stay apart for eyes that do not see red from
 /// green, because they differ in how light they are as well.
 const TINTS: [u32; 6] = [0xf2d987, 0xe2937d, 0xa2ceee, 0xa37fc6, 0x8a521c, 0x3a5a80];
+/// Grass on the map of land use: a pale grey-green, lighter than any field. In sky blue a country of meadows looked flooded, for blue is water.
+const GRASSLAND: u32 = 0xc3d0b6;
 /// Lines in graphs. Neighbours in this row are easy to tell apart, so a graph takes them
 /// from the front.
 const LINES: [u32; 8] = [0x2f62a8, 0xc2572b, 0x7a4a86, 0x00928a, 0xb8801a, 0xa33a5c, 0x4f58ab, 0x8a4f16];
@@ -94,6 +96,8 @@ pub(crate) fn share(value: f32, (lo, hi): (f32, f32), ratio: bool) -> f32 {
     };
     if t.is_nan() { 0.5 } else { t.clamp(0.0, 1.0) }
 }
+
+pub(crate) fn grassland(solid: f32) -> Colour { hex(GRASSLAND, solid) }
 
 /// One of six soft tints.
 pub fn tint(kind: usize, solid: f32) -> Colour { hex(TINTS[kind % TINTS.len()], solid) }
