@@ -17,7 +17,7 @@ Houses, shelves, carts and loads (`trade`).
 * **Works, offices and merchants buy letters or none, and no telegrams** | `trade/common.rs`, `services` | not there yet | read in the code, 28 Dec | who_hears
 * **A yard short of horses sends nothing by hand: handcarts take over a whole kind of way or only cap the fare** | `trade/carrier.rs`, `by_hand`, `sends` | not there yet | read in the code | mad_prices; look-merchants, horses_gone_men_pull
 * **Thieves take from merchants alone; works, homes and barns lose nothing** | `trade/thieves.rs`, `week` | not there yet | read in the code | begins_together
-* **Printing presses, pumps, cotton and antimony go through several merchants for each one used** | `trade/mouths.rs`, `common.rs` | small | `iso-run echo`: some hundred pounds a year | no_echo
+* **Printing presses, pumps, cotton and antimony go through several merchants for each one used** | `trade/mouths.rs`, `common.rs` | small | `iso-run echo`: some hundred pounds a year; of thirteen kinds of luck on planet 7 (1750 to 1751) one had antimony nine times round for 660 pounds on 1 January 2027, which is over the line of the smoke test `nothing_runs_away` | no_echo, priced-as-made
 * **When a merchant follows his customers to a new market his stalls stand empty for a week or two** | `trade/stalls.rs` | small | read in the code | few_markets
 * **A market hall may stand unfinished for years, for want of timber or because the rest is not worth its cost** | `towns/villages.rs`; `building/review.rs` | small | `iso-run towns` | few_markets
 * **A carrier short of beasts asks for all he lacks in horses, oxen and camels at once, so one want is counted several times** | `trade/carrier.rs`, `fill_yard` | small | read in the code | carts_and_horses

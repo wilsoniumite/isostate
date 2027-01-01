@@ -143,6 +143,10 @@ impl Past {
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Takes<T = ByYear<f64>> { pub goods: Vec<(GoodId, T)>, pub hours: Vec<(TradeId, T)> }
 
+/// What a house of the town's sells in a usual year: measures of it that it gives, and pounds that one costs the hall, which asks no more.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sold { pub good: GoodId, pub much: ByYear<f64>, pub each: f64 }
+
 /// What the land that sells in a town gives and takes in a usual year.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct LandYear {
@@ -302,6 +306,8 @@ pub struct YearAsks<'a> {
     pub land: &'a [LandYear],
     /// What halls, houses and roads take to stay as they are, and those who are paid by all.
     pub upkeep: &'a [Takes],
+    /// What halls sell to whoever wants it, and who does it is among those: water, drains, care.
+    pub sold: &'a [Vec<Sold>],
     /// Of that, what the menders of houses and halls do.
     pub mended: &'a [Takes],
     /// What a tonne takes for each kilometre from town to town.

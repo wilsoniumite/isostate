@@ -44,6 +44,7 @@ pub static ALL: &[Smoke] = &[
     Smoke { name: "a region begins settled and lives", run: || lives(Start::Settled) },
     Smoke { name: "a region begins on new land and lives", run: || lives(Start::NewLand) },
     Smoke { name: "a region begins in 1900 and lives", run: later },
+    Smoke { name: "a small country begins in 1865 with a few pounds a head", run: no_dear_hemp },
     Smoke { name: "one way of each kind is laid by hand, and taken up", run: ways_by_hand },
     Smoke { name: "whoever is no more stands in nobody's list a month later but where the dead belong", run: the_dead },
     Smoke { name: "how each works stands goes with its plants, its firm, its ground and the board, also where the player closes and opens some", run: works_agree },
@@ -1739,6 +1740,33 @@ fn no_flood_of_coin(world: &World) -> Result<(), String> {
     let people: f64 = world.board().groups_alive().map(|(_, g)| (g.women + g.men + g.children) as f64).sum();
     if coin > 200.0 * people.max(1.0) { return Err(format!("{:.0} pounds of coin a head lie in the purses of the first evening", coin / people.max(1.0))); }
     Ok(())
+}
+
+/// A thing is as dear as what goes into it. Of twenty-four small countries that began in 1865 nineteen once opened with millions of pounds a head: paper was made of hemp for thousands of
+/// pounds and sold for one, so everybody went on asking for paper, and the plan for hemp.
+fn no_dear_hemp() -> Result<String, String> {
+    let mut setup = common()?.starting(Start::HalfSettled);
+    setup.beginning.year = 1865;
+    setup.region = super::setup::cut_from(&setup.planet, &setup.facts, 60.0, 80.0);
+    let world = begun_anew(&setup)?;
+    no_flood_of_coin(&world)?;
+    nothing_out_of_nowhere(&world)?;
+    Ok(format!("fields off what is wanted of them by {:.0} in 100", grown_as_wanted(&world)? * 100.0))
+}
+
+/// What the plan of a first day uses somebody in it grows, catches, digs or makes. For an hour on 1 January 2027 no plan had a fisherman, and everybody in it ate fish.
+/// A good of which less than a hundredth part of all is used, by worth, is not asked for: in one plan of eight nobody has taken up hens yet, and eggs are two thirds of that.
+fn nothing_out_of_nowhere(world: &World) -> Result<(), String> {
+    let mut all: BTreeMap<GoodId, (f64, f64)> = BTreeMap::new();
+    if world.planned().is_empty() { return Err("the plan of the first day is not kept".to_string()); }
+    for year in world.planned() {
+        for (g, n) in &year.uses { all.entry(*g).or_default().0 += n.0; }
+        for (g, n) in &year.makes { all.entry(*g).or_default().1 += n.0; }
+    }
+    let worth = |g: GoodId, n: f64| n * world.board().wares[(TownId(0), world.facts().find.good_ware[g])].price.map_or(0.0, Price::to_f64);
+    let much = all.iter().map(|(g, n)| worth(*g, n.0)).sum::<f64>() / 100.0;
+    let none: Vec<&str> = all.iter().filter(|(g, (uses, makes))| *makes < 0.01 * uses && worth(**g, *uses) > much).map(|(g, _)| world.facts().goods[*g].name.as_str()).collect();
+    if none.is_empty() { Ok(()) } else { Err(format!("the plan of the first day uses what nobody in it has: {}", none.join(", "))) }
 }
 
 /// The farmers of the first morning grow what is wanted of them, by worth: the search for the first prices has come near enough to standing still. Where it has not the second

@@ -4,14 +4,14 @@
 use crate::given::*;
 use crate::services::{self, SERVICES, Size};
 use base::*;
-use board::{Look, Market, Opening, Start, Takes};
+use board::{Look, Market, Opening, Sold, Start, Takes};
 use facts::{Grows, Task};
 
 /// What the mint gives for a measure of silver, today and always and to anybody ([`board::Board::mints`]).
 pub fn mints(givens: &Givens, facts: &facts::Catalogue) -> Option<(GoodId, Price)> { facts.good(crate::services::SILVER).map(|g| (g, crate::treasury::mint_pays(givens, facts, g))) }
 
-/// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town.
-pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
+/// Hours a year of clerks, watchmen, clergy, professors and whoever minds a hall, in each town; and what is sold there for those of them that serve a want.
+pub fn usual(look: &Look, opening: &Opening) -> (Vec<Takes>, Vec<Vec<Sold>>) {
     let all = look.facts;
     let year = cost::usual_day(look.givens, look.board) * cost::WORK_DAYS;
     let seat = crate::seat_of(opening);
@@ -24,6 +24,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
         .map(|(n, first)| {
             let mut out = Takes::default();
             let mut goods: Vec<(GoodId, ByYear<f64>)> = Vec::new();
+            let mut sold: Vec<Sold> = Vec::new();
             let mut put = |trade: Option<TradeId>, hours: f64| {
                 let Some(trade) = trade.filter(|_| hours > 0.0) else { return };
                 match out.hours.iter_mut().find(|h| h.0 == trade) {
@@ -31,7 +32,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                     None => out.hours.push((trade, ByYear::of(hours))),
                 }
             };
-            if opening.beginning.start == Start::NewLand || first.what != Market::Town { return out; }
+            if opening.beginning.start == Start::NewLand || first.what != Market::Town { return (out, sold); }
             let people = first.people as f64;
             put(services::usual(all, Task::Clerking), look.given(&CLERKS) * people / 1000.0 * year);
             put(services::usual(all, Task::BeingThere), look.given(&CONSTABLES) * people / 1000.0 * year);
@@ -50,6 +51,8 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 let runs = all.recipes[id].runs_a_year * p.size * look.given(&USUALLY_FULL);
                 for (t, h) in &run.hands { put(Some(*t), h * runs); }
                 for (g, a) in &run.takes { goods.push((*g, ByYear::of(a * runs))); }
+                let (good, makes) = all.recipes[id].makes[0];
+                if crate::chores::is_sold(all, good) { sold.push(Sold { good, much: ByYear::of(makes * runs), each: run.each }); }
             }
             let of_size = |key: &str, rooms: f64, put: &mut dyn FnMut(Option<TradeId>, f64)| {
                 let Some(build) = SERVICES.iter().find(|s| s.key == key).and_then(|s| all.build(s.build)) else { return };
@@ -64,7 +67,7 @@ pub fn usual(look: &Look, opening: &Opening) -> Vec<Takes> {
                 put(services::usual(all, Task::Clerking), dues * look.given(&HOURS_A_DUE));
             }
             out.goods.extend(goods);
-            out
+            (out, sold)
         })
-        .collect()
+        .unzip()
 }

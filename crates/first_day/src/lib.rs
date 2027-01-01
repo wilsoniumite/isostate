@@ -37,9 +37,11 @@
 //! * the prices go on the board (`put_worth`, `put_dug`, `put_made`) and everybody is asked (`asks`);
 //! * the year goes some times round its ring (`usual`): what is bought has to be made, that takes hours, those who have the hours are
 //!   paid for them, and buy;
-//! * what is made costs the work, the waiting and what goes into it. What comes off the land fetches as much as makes its farmers grow what is wanted of it: one farmer in
+//! * what is made costs what the plan itself makes it for, by the ways that are really gone in the towns where it is made (`OldYear::costs`): the work, the waiting and what goes into
+//!   it, at the prices of the same turn. No other sum says what a made thing costs. Whenever there were two, shortages did not end: what was made did not grow dearer with its stuff, so everybody
+//!   went on asking for it, and hemp came to 4,000 million pounds. What comes off the land fetches as much as makes its farmers grow what is wanted of it: one farmer in
 //!   five is asked in each turn, by the rule by which he thinks on every other evening, and what there is too little of grows dearer and what there is too much of cheaper, never by more than a
-//!   fifth at once. What the ground is let for is what it then leaves. What falls off beside something else, is dug, caught or felled is as dear as makes enough of it;
+//!   fifth at once. What the ground is let for is what it then leaves. What falls off beside something else, is dug, caught or felled is as dear as makes enough of it, and no dearer than making it on purpose;
 //! * between the towns a tonne off the land is dearer where the country round about does not feed them, and by no more than the way costs;
 //! * with that go what an hour of rest is worth, the year of work, and how old the people are, who marry and die by how they live.
 //!
