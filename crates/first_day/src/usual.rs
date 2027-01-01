@@ -82,10 +82,10 @@ pub struct OldYear {
     rationed: Vec<(GoodId, f64)>,
     /// Measures a year of each good that all pits together could give for as long as anybody reckons ahead, whether or not anybody digs so much.
     could_dig: Vec<f64>,
-    /// By town and good: pounds for a measure of current and gas, by the ways in which works make them there ([`Plan::made_at`]).
-    made_at: Vec<Vec<f64>>,
-    /// By good: pounds for which it is made on purpose by the cheapest way in the cheapest town. Nought for what nobody makes.
-    to_make: Vec<f64>,
+    /// By town and good: pounds for which a measure is to be had there, as this plan makes it ([`Plan::costs`]).
+    costs: Vec<Vec<f64>>,
+    /// By good: what goes into a measure of it by those ways, on the mean of the country, less what falls off beside it and is taken.
+    goes_in: Vec<Vec<(GoodId, f64)>>,
     pub harvests: Harvests,
 }
 
@@ -146,8 +146,8 @@ impl OldYear {
             can_make: vec![false; facts.goods.len()],
             rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
-            made_at: none(),
-            to_make: vec![0.0; facts.goods.len()],
+            costs: none(),
+            goes_in: vec![Vec::new(); facts.goods.len()],
             harvests: Harvests::of(look, opening),
         }
     }
@@ -180,14 +180,13 @@ impl OldYear {
             beds_of(look, pits, tonne).into_iter().map(|(bed, gives)| pits.iter().filter(|p| p.at.bed == bed).map(|p| p.could).sum::<f64>().min(gives)).sum()
         }).collect();
         let rationed = plan.rationed();
-        let made_at = plan.made_at();
-        let to_make = (0..plan.falls_off.len()).map(|g| plan.ways.iter().flat_map(|t| &t[g]).filter(|w| !w.hangs).map(|w| w.each).fold(f64::INFINITY, f64::min)).map(|x| if x.is_finite() { x } else { 0.0 }).collect();
+        let (costs, goes_in) = plan.costs();
         // How deep they have got is asked again in the next round.
         let dug: Vec<((BedId, Spot), f64)> = plan.pits.iter().enumerate().flat_map(|(g, pits)| {
             let tonne = tonnes(look, GoodId::new(g));
             pits.iter().enumerate().map(move |(k, p)| (g, k, (p.at.bed, p.at.at), tonne))
         }).map(|(g, k, spot, tonne)| (spot, plan.y.digs.get(g).and_then(|d| d.get(k)).copied().unwrap_or(0.0) * tonne)).collect();
-        (self.left_to_burn, self.can_make, self.could_dig, self.rationed, self.made_at, self.to_make) = (left_to_burn, can_make, could_dig, rationed, made_at, to_make);
+        (self.left_to_burn, self.can_make, self.could_dig, self.rationed, self.costs, self.goes_in) = (left_to_burn, can_make, could_dig, rationed, costs, goes_in);
         if opening.beginning.start != board::Start::NewLand {
             for (spot, tonnes) in dug { let was = self.dug_at.entry(spot).or_insert(0.0); *was += (tonnes - *was) * TOWARDS; }
         }
@@ -198,11 +197,22 @@ impl OldYear {
         }
     }
 
-    /// Pounds for a measure of what comes by wire or pipe alone, in each town, as works make it there in this plan. Nought for all else.
-    pub fn made_at(&self) -> &[Vec<f64>] { &self.made_at }
+    /// Pounds for which a measure of each good is to be had in each town as it is made in this plan, or would be if anybody wanted some: at the last prices of all that goes into it.
+    /// Nought for what nobody here knows how to make.
+    pub fn costs(&self) -> &[Vec<f64>] { &self.costs }
 
-    /// Pounds for which somebody here would make a measure of each good on purpose, at the last prices of all that goes into it. Nought for what nobody makes.
-    pub fn to_make(&self) -> &[f64] { &self.to_make }
+    /// By how many pounds a measure of everything is dearer or cheaper when some of it is by so many already (`by`), and with it whatever is made of that. Those of `fixed` stay as they were said.
+    pub fn dearer_with(&self, by: &mut [f64], fixed: &[bool]) {
+        // Longer than any chain of real making, and what comes round again in a ring is less each time.
+        const STEPS: usize = 16;
+        let first = by.to_vec();
+        for _ in 0..STEPS {
+            for g in (0..by.len()).filter(|g| !fixed[*g] && !self.goes_in[*g].is_empty()) { by[g] = first[g] + self.goes_in[g].iter().map(|(x, n)| n * by[x.index()]).sum::<f64>(); }
+        }
+    }
+
+    /// Measures a year of each good that are wanted in the whole country.
+    pub fn wanted(&self) -> Vec<f64> { (0..self.can_make.len()).map(|g| self.need.iter().map(|t| t[g]).sum()).collect() }
 
     /// How much likelier the small, the grown and the old of this country die than in the best conditions, on the mean of its people.
     pub fn dangers(&self, opening: &Opening) -> [f64; 3] {

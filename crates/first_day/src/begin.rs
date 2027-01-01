@@ -173,10 +173,9 @@ fn first_guess(givens: &Givens, year: i32) -> f64 { maths::lerp(givens.get(&town
 
 /// How far the plan has got: by how many hours a tonne off the land is dearer in each town than in the middle of them; what the
 /// things fetch, in hours, that nobody can have more of by making more of them, and what one of them costs of
-/// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, how many times what a thing costs by the best way of the
-/// country it costs there, if it cannot be sent ([`Eve::put_made`]); what fell off beside something else in the last round, and has its price by that; and how much likelier than
-/// in the best conditions the small, the grown and the old die.
-struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, dearer: Vec<Vec<f64>>, fell: Vec<GoodId>, danger: [f64; 3] }
+/// which there is only so much, but as many as anybody asked for; what is wanted of the land; by town and good, the pounds for which it is made there ([`Eve::put_made`]); and how much
+/// likelier than in the best conditions the small, the grown and the old die.
+struct Found { apart: Vec<f64>, fetch: Vec<Option<f64>>, alone: Vec<f64>, wanted: Vec<f64>, made: Vec<Vec<f64>>, danger: [f64; 3] }
 
 /// How far apart two tables of ages are: the part of the people who would have to be of another age.
 fn differ(a: &[f64], b: &[f64]) -> f64 {
@@ -200,6 +199,33 @@ fn goes(pace: &mut [f64], went: &mut [f64], g: GoodId, over: f64, at_once: f64) 
     *pace = (*pace * if off * *went < 0.0 { TOO_FAR } else { NOT_YET }).clamp(A_LITTLE, SCARCE);
     *went = off;
     maths::exp((off * *pace).clamp(-at_once, at_once))
+}
+
+/// Goes a part of the way to what each thing costs as the plan makes it (`made`, in pounds by town and good), since that was reckoned with the last prices of all that goes into it (`was`, in the
+/// middle of the country), and all the way with what has got dearer since (`fetch`): bread is as dear as the corn of today. A step behind, people heard of a dearth when it was over.
+/// Tells how far off they were: by worth, on the mean of all that is wanted.
+fn made_for(made: &mut [Vec<f64>], year: &OldYear, was: &[f64], fetch: &[Option<f64>]) -> f64 {
+    let (wanted, towns) = (year.wanted(), made.len() as f64);
+    let (mut off, mut all) = (0.0, 0.0);
+    for (row, costs) in made.iter_mut().zip(year.costs()) {
+        for (((now, costs), wanted), fetch) in row.iter_mut().zip(costs).zip(&wanted).zip(fetch) {
+            if *now <= 0.0 || *costs <= 0.0 { *now = *costs; continue; }
+            let step = maths::ln(costs / *now);
+            *now *= maths::exp(step * LAST);
+            if fetch.is_none() { (off, all) = (off + step.abs().min(1.0) * *now * wanted / towns, all + *now * wanted / towns); }
+        }
+    }
+    let mut by: Vec<f64> = (0..was.len()).map(|g| fetch[g].or_else(|| Some(made.iter().map(|t| t[g]).sum::<f64>() / towns).filter(|x| *x > 0.0)).filter(|_| was[g] > 0.0).map_or(0.0, |x| x - was[g])).collect();
+    let first = by.clone();
+    year.dearer_with(&mut by, &fetch.iter().map(|f| f.is_some()).collect::<Vec<_>>());
+    for row in made.iter_mut() {
+        // So much dearer in parts of what it is: a town where it costs less pays less for what goes into it too.
+        for (g, now) in row.iter_mut().enumerate().filter(|(g, _)| fetch[*g].is_none() && was[*g] > 0.0) {
+            let by = (by[g] - first[g]) / (was[g] + first[g]);
+            *now *= if by > 0.0 { 1.0 + by } else { maths::exp(by) };
+        }
+    }
+    if all > 0.0 { off / all } else { 0.0 }
 }
 
 impl Eve<'_> {
@@ -251,13 +277,12 @@ impl Eve<'_> {
         let on_table = cost::food_in(&self.facts);
         let found = from.filter(|f| f.apart.len() == opening.towns.len());
         let known = found.is_some();
-        let Found { mut apart, mut fetch, mut alone, mut wanted, mut dearer, mut fell, .. } = found.unwrap_or_else(|| Found {
+        let Found { mut apart, mut fetch, mut alone, mut wanted, mut made, .. } = found.unwrap_or_else(|| Found {
             apart: vec![0.0; opening.towns.len()],
             fetch: vec![None; goods],
             alone: vec![0.0; goods],
             wanted: vec![0.0; goods],
-            dearer: vec![vec![1.0; goods]; opening.towns.len()],
-            fell: Vec::new(),
+            made: vec![vec![0.0; goods]; opening.towns.len()],
             danger: people::USUAL,
         });
         let mut never = vec![false; goods];
@@ -305,16 +330,20 @@ impl Eve<'_> {
         // What is made of coal and ore pays for the pits of this country, and not for the shaft that the facts have in mind: by that one coal cost half of
         // what the black coal did that it was sorted out of.
         let mut at_the_pit = vec![0.0; goods];
-        let with_pits = |fetch: &[Option<f64>], pits: &[f64]| -> Vec<Option<f64>> { fetch.iter().zip(pits).map(|(f, pit)| if *pit > 0.0 { Some(f.unwrap_or(0.0).max(*pit)) } else { *f }).collect() };
+        // And what is made of anything pays for that as the plan makes it. Only what nobody here can make or dig has the price that the facts alone would give it.
+        let hour = self.givens.get(&cost::FIRST_WAGE);
+        let in_all = |fetch: &[Option<f64>], pits: &[f64], made: &[Vec<f64>]| -> Vec<Option<f64>> {
+            let each = |g: usize| made.iter().map(|t| t[g]).sum::<f64>() / made.len().max(1) as f64 / hour;
+            fetch.iter().zip(pits).enumerate().map(|(g, (f, pit))| if *pit > 0.0 { Some(f.unwrap_or(0.0).max(*pit)) } else { f.or_else(|| Some(each(g)).filter(|x| *x > 0.0)) }).collect()
+        };
         for tried in 0..TRIED {
             told.laying(Said::new("world.begin.prices"), bar[0] + (bar[1] - bar[0]) * maths::sqrt(tried as f64 / TRIED as f64) as f32)?;
-            self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
+            self.put_worth(&here, &apart, &never, &in_all(&fetch, &at_the_pit, &made), &ground);
+            self.put_made(&made, &fetch);
             at_the_pit = self.put_dug(&year, opening, &fetch);
-            self.put_made(&dearer, &fetch);
             let asks = self.asks(opening, &mut country, &wanted, false);
             // The people were parted anew, and first have to find what they lived from.
             year.go_on(&look!(self), opening, &asks.with(), CLOSES);
-            let moved = if opening.beginning.start == board::Start::NewLand { 0.0 } else { self.made_dearer(&year, &mut dearer, &fetch, &wanted) };
             // Rest and a clean house are weighed against an hour's pay in this country, and how much people work and
             // earn for it goes by that in its turn: so the two are looked for together until they agree.
             let own = year.an_hour_is_worth(self.givens.get(&cost::FIRST_WAGE), opening).map_or(self.board.measure.hour, |now| now / was);
@@ -333,18 +362,11 @@ impl Eve<'_> {
             // for the usual rent; and what there is too little of here says nothing yet. Looked for as in an old country, a tonne of wool
             // came to seven hundred thousand pounds, since nobody could have more sheep than had come with the ships.
             if opening.beginning.start == board::Start::NewLand { if tried + 1 < LANDED { continue } else { break } }
-            let hour = self.givens.get(&cost::FIRST_WAGE);
-            // Where none falls off any more it costs what making it takes. The honey of the first rounds had set a price for sugar that stood when there was no hive left and all of it was
-            // boiled of beets, whatever those cost.
+            let was: Vec<f64> = self.facts.goods.ids().map(|g| self.in_the_middle(g, &ground, &fetch) * hour).collect();
+            // What somebody can make costs what making it takes, unless some of it falls off or grows as well: the honey of the first rounds had set a price for sugar that stood when
+            // there was no hive left and all of it was boiled of beets, whatever those cost.
             let falls = year.falls_beside(&asks.with());
-            for g in fell.drain(..).filter(|g| !falls.iter().any(|f| f.0 == *g)) { fetch[g.index()] = None; }
-            fell.extend(falls.iter().map(|f| f.0));
-            // What a hive or a cow would give of it for how much counts only where there is one. In one country of 1840 sugar stood at the price of honey while nobody kept a hive
-            // and all of it was boiled of beets: everybody went on asking for it, and by the last round a tonne of beets came to 2.7 million pounds.
-            for g in ground.iter().filter(|g| !falls.iter().any(|f| f.0 == **g)) {
-                let made = year.to_make()[g.index()] / hour;
-                if made > 0.0 { fetch[g.index()] = Some(made); }
-            }
+            for (g, costs) in year.costs().first().into_iter().flatten().enumerate() { if *costs > 0.0 && !falls.iter().any(|f| f.0.index() == g) { fetch[g] = None; } }
             let (mut lacks, mut worth) = (0.0, 0.0);
             for (g, over) in year.wanted_over(&asks.with(), &ground, &caught) {
                 vain[g.index()] = if over > FOR_ONE && ground.contains(&g) { vain[g.index()] + 1 } else { 0 };
@@ -369,9 +391,10 @@ impl Eve<'_> {
                 // It is never dearer than that. As far as it goes up at once it can come down: when it went most of the way to what making it takes as soon as too little fell off, and came
                 // down by a fifth a round, petrol went to and fro without end in the plan of 1900. For next to nothing every engine burned it, so spirit had to be made into it out
                 // of four times the maize that there was; and at that price nobody wanted any.
-                let (made, times) = (year.to_make()[g.index()] / hour, goes(&mut pace, &mut went, g, over, f64::INFINITY));
-                if now > 0.0 { fetch[g.index()] = Some((now * times).min(made)).filter(|x| *x > 0.0); }
+                let (makes, times) = (made.iter().map(|t| t[g.index()]).sum::<f64>() / made.len() as f64 / hour, goes(&mut pace, &mut went, g, over, f64::INFINITY));
+                if now > 0.0 { fetch[g.index()] = Some(now * times).filter(|x| *x > 0.0 && *x < makes); }
             }
+            let moved = made_for(&mut made, &year, &was, &fetch.iter().map(|f| f.map(|h| h * hour)).collect::<Vec<_>>());
             // A beast is worth no less than its meat and its hide.
             for (g, hours) in country.killed_for(&look!(self), &|g| fetch[g.index()].unwrap_or_else(|| self.in_the_middle(g, &[], &[])), 1.0) {
                 // Those that draw are as dear as makes farmers rear as many as are wanted, and never less than that.
@@ -394,9 +417,9 @@ impl Eve<'_> {
             let corn = self.corn_costs(&never, &fetch);
             apart = country.dearer(&apart, corn, &grown, &eaten, APART);
         }
-        self.put_worth(&here, &apart, &never, &with_pits(&fetch, &at_the_pit), &ground);
+        self.put_worth(&here, &apart, &never, &in_all(&fetch, &at_the_pit, &made), &ground);
+        self.put_made(&made, &fetch);
         self.put_dug(&year, opening, &fetch);
-        self.put_made(&dearer, &fetch);
         self.board.day = last_night;
         for _ in 0..CLOSED {
             let asks = self.asks(opening, &mut country, &wanted, false);
@@ -415,7 +438,7 @@ impl Eve<'_> {
         opening.past.off = if all > 0.0 { off / all } else { 0.0 };
         let years = year.write(&look, opening, &asks.with());
         (opening.year, opening.holds) = (years, country.holds());
-        Ok(Found { apart, fetch, alone, wanted, dearer, fell, danger: year.dangers(opening) })
+        Ok(Found { apart, fetch, alone, wanted, made, danger: year.dangers(opening) })
     }
 
     /// Says of every good that nobody here can have that it has no price: what no ground bears, or next to none (`vain`), and no pit gives; and what hangs
@@ -488,39 +511,21 @@ impl Eve<'_> {
         least
     }
 
-    /// Current and gas fetch in each town what they cost there, by the ways in which works make them there ([`OldYear::made_at`]).
-    ///
-    /// The first prices are those of the cheapest way in the whole country ([`Eve::put_worth`]), with coal at the mouth of the pit. In 1900 current stood in every town at what it
-    /// cost beside the coal mine. Where wood and peat were burnt for it, it cost twice that, so on the first morning two power stations in three stood still, and with them within
-    /// weeks whoever lacked current.
-    fn put_made(&mut self, dearer: &[Vec<f64>], fetch: &[Option<f64>]) {
+    /// What is made fetches in each town what it costs there by the ways in which the plan makes it ([`OldYear::costs`]), but for that of which so much falls off or grows that it is
+    /// worth less.
+    fn put_made(&mut self, made: &[Vec<f64>], fetch: &[Option<f64>]) {
         self.board.day = self.board.day + 1;
-        for (t, row) in dearer.iter().enumerate() {
-            for (g, times) in row.iter().enumerate().filter(|(g, x)| **x != 1.0 && fetch[*g].is_none()) {
+        for (t, row) in made.iter().enumerate() {
+            for (g, costs) in row.iter().enumerate().filter(|(g, x)| **x > 0.0 && fetch[*g].is_none()) {
                 let (town, ware) = (TownId::new(t), self.facts.find.good_ware[GoodId::new(g)]);
                 let line = &mut self.board.wares[(town, ware)];
-                let Some(price) = line.price.map(|p| Price::from_f64(p.to_f64() * times).max(Price(1))) else { continue };
+                // What is not to be had here has no price, whoever would know how to make it.
+                if line.price.is_none() { continue; }
+                let price = Price::from_f64(*costs).max(Price(1));
                 (line.price, line.slow) = (Some(price), Some(price));
                 self.figures.guess(town, ware, price);
             }
         }
-    }
-
-    /// Goes a part of the way to what the plan says that each thing costs where it is made, since that was reckoned with the last prices of all that goes into it. Tells how
-    /// far off they still are: by worth, on the mean of all that is wanted.
-    fn made_dearer(&self, year: &OldYear, dearer: &mut [Vec<f64>], fetch: &[Option<f64>], wanted: &[f64]) -> f64 {
-        let (mut off, mut all) = (0.0, 0.0);
-        for (t, (row, costs)) in dearer.iter_mut().zip(year.made_at()).enumerate() {
-            for (g, times) in row.iter_mut().enumerate() {
-                // What nobody makes there any more has the price of the country again, and not the last that it had.
-                if fetch[g].is_some() || costs[g] <= 0.0 { *times = 1.0; continue; }
-                let Some(now) = self.board.wares[(TownId::new(t), self.facts.find.good_ware[GoodId::new(g)])].price.map(Price::to_f64).filter(|p| *p > 0.0) else { continue };
-                let step = maths::ln(costs[g] / now);
-                *times *= maths::exp(step * LAST);
-                (off, all) = (off + step.abs().min(1.0) * now * wanted[g], all + now * wanted[g]);
-            }
-        }
-        if all > 0.0 { off / all } else { 0.0 }
     }
 
     /// Puts on the board what everything fetches in each town where a tonne off the land (`ground`) is dearer than in the middle by so many hours
