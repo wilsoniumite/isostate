@@ -125,7 +125,7 @@ pub(crate) fn other_history(asked: &Asked) -> Laid {
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs }]);
     laid.key.unit = Unit::Count;
     laid.key.middle = Some((0.0, Said::new("view.middle.alike")));
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
     laid.key.kinds = vec![(Said::new("view.kind.more_here"), side_ink(1.0, 1.0)), (Said::new("view.kind.more_there"), side_ink(-1.0, 1.0))];
     if rows.iter().any(|r| r.3) { laid.key.kinds.push((Said::new("view.kind.in_one_alone"), charcoal(0.6))); }
     rows.sort_by(|a, b| b.2.total_cmp(&a.2));

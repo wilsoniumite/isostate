@@ -158,10 +158,12 @@ pub(crate) fn nice(v: f32) -> f32 {
     [1.0, 2.0, 2.5, 5.0, 10.0].into_iter().map(|n| n * ten).find(|n| *n >= v * 0.999).unwrap_or(10.0 * ten)
 }
 
-/// Three round figures from large to small, to show what a width or a disc stands for.
-pub(crate) fn three_sizes(top: f32) -> [f32; 3] {
-    // The largest round figure that still fits.
-    let ten = 10f32.powf(top.max(f32::MIN_POSITIVE).log10().floor());
-    let most = [5.0, 2.0, 1.0].into_iter().map(|n| n * ten).find(|n| *n <= top * 1.001).unwrap_or(ten);
-    [most, nice(most / 4.0).min(most / 2.0), nice(most / 20.0)]
+/// Three round figures from large to small, each with the size that it has on the land: what a width or a disc stands for. Near by the
+/// widest lines are all cut to one width, and two figures of the same width can neither of them be read. So the largest is the most
+/// there is, or the least that is as wide as anything gets.
+pub(crate) fn sizes(top: f32, of: impl Fn(f32) -> f32) -> Vec<(f32, f32)> {
+    let mut cut = top;
+    while cut > 0.0 && of(cut * 0.95) >= of(top) { cut *= 0.95; }
+    let most = Some(round_to(cut, 1, true)).filter(|m| cut < top && *m <= top).unwrap_or(round_to(top, 1, false));
+    [most, nice(most / 4.0).min(most / 2.0), nice(most / 20.0)].map(|v| (of(v), v)).to_vec()
 }

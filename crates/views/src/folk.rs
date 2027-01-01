@@ -25,7 +25,7 @@ pub(crate) fn people(asked: &Asked) -> Laid {
         .map(|(t, v)| Disc { at: asked.sight.board.towns[*t].middle, across: across(*v, top, LARGEST_DISC).max(3.0), square: false, ring: false, colour: colour::charcoal(0.55), of: Some(Thing::Town(*t)) })
         .collect();
     laid.layers.push(Layer::Discs { discs });
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
     // The colour counts people to the km², and the discs count people.
     laid.key.sizes = Unit::Count;
     laid.key.empty_because = None;
@@ -69,7 +69,7 @@ pub(crate) fn arcs(asked: &Asked, mut all: Vec<Arc>, key: &mut crate::KeyCard) -
         lines.push(FlowLine { line: vec![a.from, a.to], wide: [w.max(1.0), (w * 0.35).max(0.7)], colour: a.ink, moving: true, arc: true, of: a.of });
     }
     key.shown = (whole > 0.0).then_some(drawn / whole);
-    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    key.widths = key::sizes(top, |v| wide(v, top, closer));
     Layer::Flows { lines }
 }
 
@@ -422,7 +422,7 @@ pub(crate) fn works(asked: &Asked) -> Laid {
     let mut laid = Laid::new(asked, vec![Layer::Discs { discs: squares }]);
     laid.key.unit = match asked.chosen.count { crate::Count::Usual => Unit::Count, crate::Count::Tonnes => Unit::TonnesAYear, crate::Count::Pounds => Unit::PoundsAYear };
     laid.key.sizes = laid.key.unit;
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_SQUARE), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_SQUARE));
     laid.key.kinds = (0..6).filter(|l| there[*l]).map(|l| (Said::new(LOTS[l]), tint(LOT_TINTS[l], 1.0))).collect();
     laid.towns = all.into_iter().collect();
     laid
@@ -453,7 +453,7 @@ pub(crate) fn looking(asked: &Asked) -> Laid {
         .filter(|d| d.across >= 3.0)
         .collect();
     laid.layers.push(Layer::Discs { discs: rings });
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC * 0.8), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC * 0.8));
     // The colour is a share, and the rings are places for so many people.
     laid.key.sizes = Unit::Count;
     laid.key.kinds.push((Said::new("view.kind.places"), colour::blue_side(1.0)));
@@ -507,7 +507,7 @@ pub(crate) fn lending(asked: &Asked) -> Laid {
     }
     if all.values().any(|b| b.lent > 0.0 && b.asks.is_none()) { laid.key.kinds.push((Said::new("view.kind.lent_safe"), grey)); }
     laid.key.kinds.push((Said::new("view.kind.saved"), colour::charcoal(1.0)));
-    laid.key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    laid.key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
     laid.key.sizes = Unit::Pounds;
     laid.towns = all.iter().filter_map(|(t, b)| Some((*t, b.asks?))).collect();
     laid

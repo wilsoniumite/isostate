@@ -118,7 +118,7 @@ fn contours(values: Vec<f32>, key: &KeyCard) -> Layer {
 fn discs(asked: &Asked, level: &Numbers, colours: &Numbers, shades: &Shades, key: &mut KeyCard) -> Vec<Disc> {
     let rows: Vec<(TownId, f32)> = level.towns().filter(|(_, v)| v.abs() > 0.0).collect();
     let top = top_of(rows.iter().map(|r| r.1.abs()), 3);
-    key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC), v)).to_vec();
+    key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC));
     rows.into_iter()
         .filter_map(|(t, v)| {
             let at = asked.sight.board.towns.get(t)?.middle;
@@ -133,7 +133,7 @@ fn discs(asked: &Asked, level: &Numbers, colours: &Numbers, shades: &Shades, key
 /// A square at each works.
 fn marks(asked: &Asked, level: &Numbers, colours: &Numbers, shades: &Shades, key: &mut KeyCard) -> Vec<Layer> {
     let top = top_of(level.at.iter().map(|a| a.1.abs()), 5);
-    key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_SQUARE), v)).to_vec();
+    key.discs = key::sizes(top, |v| across(v, top, LARGEST_SQUARE));
     let discs = level
         .at
         .iter()
@@ -161,7 +161,7 @@ fn lines(asked: &Asked, level: &Numbers, colours: &Numbers, shades: &Shades, key
     let ways = &asked.sight.ways;
     let top = top_of(level.at.iter().map(|a| a.1.abs()), 12);
     let closer = nearness(asked);
-    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    key.widths = key::sizes(top, |v| wide(v, top, closer));
     let lines = level
         .at
         .iter()

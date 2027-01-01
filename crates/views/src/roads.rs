@@ -86,7 +86,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         key.unit = if pounds { Unit::PoundsAYear } else { Unit::TonnesAYear };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
-        key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+        key.widths = key::sizes(top, |v| wide(v, top, closer));
         return Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() };
     }
     // All goods: what the record has for the day.
@@ -117,7 +117,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
     key.unit = shown.level.unit;
     key.sizes = key.unit;
     key.shown = (all_km > 0.0).then_some((drawn_km / all_km) as f32);
-    key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+    key.widths = key::sizes(top, |v| wide(v, top, closer));
     Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
 }
 

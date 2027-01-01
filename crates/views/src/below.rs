@@ -58,7 +58,7 @@ pub(crate) fn rivers(asked: &Asked) -> Laid {
     let mut laid = Laid::new(asked, vec![Layer::Flows { lines }]);
     laid.key.unit = Unit::CubicMetresASecond;
     laid.key.sizes = laid.key.unit;
-    laid.key.widths = key::three_sizes(top).map(|v| (width(v), v)).to_vec();
+    laid.key.widths = key::sizes(top, width);
     laid.key.kinds = vec![(Said::new("view.kind.water"), colour::hex(0x86b3dc, 1.0)), (Said::new("view.kind.boats"), shades.mark(1.0))];
     if lines_of_ice(sight) { laid.key.kinds.push((Said::new("view.kind.ice"), ice())); }
     laid
@@ -136,7 +136,7 @@ pub(crate) fn river_power(asked: &Asked) -> Laid {
     let mut key = key::bare(asked);
     key::scale(&mut key, &shades, ends, false, Unit::Share);
     key.sizes = Unit::Kilowatts;
-    key.widths = key::three_sizes(top).map(|v| (width(v), v)).to_vec();
+    key.widths = key::sizes(top, width);
     let all: f32 = rows.iter().map(|r| r.2).sum();
     let used: f32 = rows.iter().map(|r| taken.get(&r.0).map_or(0.0, |t| t.min(r.2))).sum();
     key.kinds = vec![(Said::new("view.kind.power_used").with(Arg::Number((used / all) as f64, Unit::Share)), shades.mark(1.0))];
@@ -384,7 +384,7 @@ pub(crate) fn what_is_left(asked: &Asked) -> Laid {
     let mut key = key::bare(asked);
     key::scale(&mut key, &shades, ends, true, Unit::Years);
     key.sizes = Unit::Tonnes;
-    key.discs = key::three_sizes(top).map(|v| (across(v, top, LARGEST_DISC * 0.8), v)).to_vec();
+    key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC * 0.8));
     Laid { layers: vec![Layer::Discs { discs }], key, towns: Vec::new() }
 }
 
