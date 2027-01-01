@@ -62,9 +62,10 @@ impl People {
                 let there = land.has(look, g);
                 let all = if custom > 0.0 && AFTER_CUSTOM.contains(&g.kind.lives) { there + in_the_streets(look, g) * custom } else { there };
                 let before = gone.entry(g.id).or_default();
-                let part = (all / (1.0 - *before).max(1e-9)).min(1.0);
+                let left = 1.0 - *before;
+                let part = (all / left.max(1e-9)).min(1.0);
                 *before = (*before + all).min(1.0);
-                if part > 0.0 { parts.extend(cut(look, g, to, part, &land)); }
+                if part > 0.0 { parts.extend(cut(look, g, to, part, left, &land)); }
             }
             // The town they leave adds up its people once a week, and the new one tomorrow. Until then
             // they would stand on both lines.
@@ -162,8 +163,8 @@ fn in_the_streets(look: &Look, g: &Group) -> f64 {
     cost::beds(look, g.id).into_iter().filter(|(bed, _)| matches!(bed, Bed::Street(s) if street(*s))).map(|b| b.1).sum()
 }
 
-/// Cuts a group in two. None if nobody goes.
-fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Option<Part> {
+/// Cuts a group in two. None if nobody goes. `left` is what others have left of it who went to another town this evening: its larder stands in the books as it was this morning.
+fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, left: f64, land: &Ground) -> Option<Part> {
     let all = g.grown_ups().max(1);
     let (grown, kids) = g.take(crate::town::year_of(look.day), |_| part, true, look.luck(g.key, "district"));
     if grown.is_empty() { return None; }
@@ -175,7 +176,7 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Opti
     // Fewer live here from tonight, and the board has to say so: those who came are
     // on it already in the other town.
     g.days.touched = look.day;
-    let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share))).filter(|x| x.1.is_some()).collect();
+    let goods = look.books.stores_of(g.party()).into_iter().flat_map(|s| look.books.store(s).goods.iter()).map(|(good, n)| (*good, n.share(share * left))).filter(|x| x.1.is_some()).collect();
     let own = own_homes(look, g, land);
     let homes = homes_of(look, g, &own, land, share);
     let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
