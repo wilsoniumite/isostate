@@ -246,7 +246,6 @@ fn a_face(here: &Here, id: TownId, n: &mut Number) {
     let Some(f) = here.face(id) else { return };
     n.put(f.people as u64);
     n.put(f.cars.to_bits() as u64 | (f.coaches.to_bits() as u64) << 32);
-    n.put(f.piped.to_bits() as u64);
     n.put(f.paving as u64 | (f.wall as u64) << 8 | (f.slates as u64) << 16 | (f.lamp.map_or(0, |l| l as u64 + 1)) << 24 | (f.runs as u64) << 40);
     n.put(f.shops.values().map(|s| *s as u64).sum());
 }
@@ -260,6 +259,7 @@ fn streets_of(here: &Here, bounds: &Bounds, n: &mut Number) {
         if town != Some(s.town) { a_face(here, s.town, n); }
         town = Some(s.town);
         n.share(s.built_m / s.front_m.max(1.0));
+        n.put(here.ix.watered.contains(&id) as u64);
         for h in &s.houses {
             n.put(h.build.0 as u64 | (h.count as u64) << 32);
             n.add(h.built);

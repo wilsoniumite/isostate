@@ -14,7 +14,7 @@ use facts::{BuildKind, Medium, Travels};
 use kit::Ink;
 use land::SiteUse;
 use record::Sight;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
 
 /// A part of a plant: what it is, the year it was built and how large it is.
@@ -58,6 +58,8 @@ pub(super) struct Index {
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
     /// Boats at the wharves of works, as far as somebody has asked (`works::berthed`).
     pub berths: Mutex<BTreeMap<SiteId, Option<Arc<super::works::Berth>>>>,
+    /// Streets that have a main under them. It stays there, though in some months the pumps bring less than is wanted.
+    pub watered: BTreeSet<StreetId>,
 }
 
 /// The index of the last few sights. A sight never changes, and the board is held here by a
@@ -115,6 +117,7 @@ impl Index {
                 }
             }
         }
+        ix.watered = board.nets.iter().filter(|n| sight.facts.builds.get(n.build).is_some_and(|b| b.name == "water_main_metre")).flat_map(|n| n.streets.iter().copied()).collect();
         for w in &board.half_built { ix.rising_in.entry(w.street).or_default().push((w.project, w.count)); }
         for (id, s) in land.streets.iter() {
             if s.gone.is_none_or(|g| g > sight.day) && s.laid <= sight.day { ix.streets_of.entry(s.town).or_default().push(id); }
@@ -217,7 +220,6 @@ pub(super) struct Face {
     /// What its streets are laid with: the same as the best road that comes to it.
     pub paving: GroundInk,
     pub lamp: Option<u8>,
-    pub piped: f32,
     /// A council has laid water on: what runs in the market place stays there, though in a month the pumps bring less than is wanted.
     pub runs: bool,
     /// Roofs are split from slate here and not fired from clay.
@@ -348,6 +350,6 @@ impl<'a> Here<'a> {
             Ink::Limewash | Ink::Plaster | Ink::DarkTimber | Ink::Timber => Ink::RedBrick,
             other => other,
         };
-        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, piped: council.map_or(0.0, |c| seen::share(c.water)), runs: council.is_some_and(|c| c.public.iter().any(|p| all.builds[p.0].name == "water_works")), slates, wall })
+        Some(Face { middle: t.middle, luck, people: people as u32, shops, cars, coaches, paving, lamp, runs: council.is_some_and(|c| c.public.iter().any(|p| all.builds[p.0].name == "water_works")), slates, wall })
     }
 }

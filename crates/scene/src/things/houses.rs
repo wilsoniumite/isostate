@@ -377,9 +377,8 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
     if b.detail != Detail::Near || gap < 3.2 { return; }
     // At a corner the one side of the house is a street, or a brook runs there: then it stands on the other, if there is room.
     let beside = |u: f64, v: f64| [u, -u].into_iter().map(|u| f.spot(u, side * v)).find(|s| free(*s));
-    // Water comes to one house after the other, and it is always the same ones that have it first.
-    let has_water = face.is_some_and(|f| own.why("water in the house").unit() < f.piped as f64);
-    if year < 1930 && !has_water && lived_in {
+    // Water comes to one street after the other, and stays there.
+    if year < 1930 && !here.ix.watered.contains(&street) && lived_in {
         if let Some(at) = beside(-half + 1.8, p.body.reach - 3.0) { Item::new(PieceWhat::Farm(FarmPart::Privy), at, to_street, of).turn(turn_of(own)).level(level).put(b); }
     }
     if matches!(p.body.style, Style::Cabin | Style::Sod | Style::Cottage | Style::SteepNorth) && year < 1950 && lived_in {
