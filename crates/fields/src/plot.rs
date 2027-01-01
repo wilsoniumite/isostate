@@ -78,7 +78,7 @@ pub struct Slot {
     /// The part of what is sown and stands that is the families' own. It is reaped by whoever sowed
     /// it, whatever becomes of the leases in between.
     pub theirs: f32,
-    /// Share of the hoeing and watering that was done, summed over its days.
+    /// Share of the hoeing and watering that was done, summed over its days ([`Slot::minded`]).
     pub care: f32,
     /// For what stands for years: the share that is old enough to bear.
     pub bears: f32,
@@ -97,6 +97,9 @@ impl Slot {
     /// The part of it that is the families', where they hold `own` of the tract. Hay and trees are not
     /// sown, and go with the ground.
     pub fn families(&self, yearly: bool, own: f32) -> f32 { if yearly && self.stage != Stage::Bare { self.theirs } else { own } }
+    /// The part of its hoeing and watering that is done: on a mean of its days so far, of the last crop as long as the new one is not sown, and all of it where there was
+    /// none before.
+    pub fn minded(&self) -> f32 { if self.days == 0 { 1.0 } else { (self.care / self.days as f32).clamp(0.0, 1.0) } }
     /// Of so many hectares sown by either side, those that have to be ploughed first.
     pub fn to_open(&self, sown: [f32; 2]) -> [f32; 2] { [0, 1].map(|n| (sown[n] - self.opened[n]).max(0.0)) }
     /// Ground it keeps others from using now.
@@ -289,5 +292,17 @@ impl Farm {
     pub fn works(&self, tilled: f32) -> [f64; 3] {
         let of = |ha: f32| if ha <= 0.0 { 0.0 } else { (ha / tilled.max(ha)) as f64 };
         [of(self.drained), of(self.watered), of(self.stepped)]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What nobody could hoe yet is not badly hoed.
+    #[test]
+    fn not_hoed_yet() {
+        assert_eq!(Slot::default().minded(), 1.0);
+        assert_eq!(Slot { days: 10, care: 5.0, ..Slot::default() }.minded(), 0.5);
     }
 }

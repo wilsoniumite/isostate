@@ -212,9 +212,8 @@ pub fn stands_for(rules: &SoilRules, lay: &Lay, day: Day, tract: usize, works: [
     let c = s.crop as usize;
     let crop = &lay.crops[c];
     let b = soil::bears(rules, lay, tract, works, soil, c, tf.yields.get(c).copied().unwrap_or(1.0) as f64);
-    let n = s.days.max(1) as f64;
     let sky = served(lay, day, tract, works[1], s).map_or(1.0, |x| x.sky);
-    let tended = 1.0 - rules.weeds * (1.0 - s.care as f64 / n).clamp(0.0, 1.0);
+    let tended = 1.0 - rules.weeds * (1.0 - s.minded() as f64);
     let again = if crop.cover == PLOUGH { 1.0 - rules.again * share as f64 } else { 1.0 };
     let usual = b.tonnes * again * s.bears as f64;
     (usual * sky * tended, usual)
@@ -478,7 +477,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     s.todo = s.stands;
                     s.stage = Stage::Ripe;
                     if yearly {
-                        let tended = 1.0 - r.soil.weeds * (1.0 - s.care as f64 / s.days.max(1) as f64).clamp(0.0, 1.0);
+                        let tended = 1.0 - r.soil.weeds * (1.0 - s.minded() as f64);
                         let again = if crop.cover == PLOUGH { 1.0 - r.soil.again * share as f64 } else { 1.0 };
                         let soil = tonnes / (f64::from(s.sky) * tended * again * f64::from(s.bears)).max(1e-6);
                         let row = &mut sum.sides[0].turned;
