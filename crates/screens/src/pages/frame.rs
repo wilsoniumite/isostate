@@ -300,7 +300,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let free = c.st.free_window(run);
     if !run.hidden {
         panels.extend([room.find, room.rail, room.date, room.foot]);
-        if run.side.is_some() { panels.push(room.panel); }
+        if run.side.is_some() { panels.push(room.panel); } else if pages::questions::shown(c) { panels.push(pages::questions::card(c, room.panel).at); }
         if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
         panels.extend(pages::news::slides(c, room.maps.x - 12.0, 12.0).iter().map(|p| p.at));
