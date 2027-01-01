@@ -721,7 +721,7 @@ fn standing(world: &World, setup: &Setup) {
         // What is more than a line from town to town says so, and where it is.
         let names = Plain { board: Some(world.board()), ..setup.names() };
         let at = l.line.at(l.length_m / 2.0).map_or((0.0, 0.0), |s| s.0.km());
-        let why = world.why_laid(id).map(|w| if w.word == Word::new("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
+        let why = world.why_laid(id).map(|w| if w.word.0.starts_with("building.line.between") { format!("; at {:.2},{:.2}", at.0, at.1) } else { format!("; at {:.2},{:.2}: {}", at.0, at.1, names.say(w)) }).unwrap_or_default();
         let ropes: Vec<String> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Rope).map(|p| { let at = l.line.at((p.from_m + p.to_m) as f64 / 2.0).map_or((0.0, 0.0), |s| s.0.km()); format!("; a rope of {:.0} m, {:.0} m up, at {:.2},{:.2}", p.to_m - p.from_m, p.high_m, at.0, at.1) }).collect();
         let locks: Vec<f32> = l.pieces.iter().filter(|p| p.what == ways::PieceWhat::Lock).map(|p| p.high_m).collect();
         let locks = if locks.is_empty() { String::new() } else { format!("; {} locks, {:.0} m in all, the highest of {:.1} m", locks.len(), locks.iter().sum::<f32>(), locks.iter().copied().fold(0.0, f32::max)) };

@@ -162,7 +162,7 @@ impl Building {
                 Payer::State => Party::State,
                 Payer::Company => { let medium = look.facts.way_kinds.get(leg.line.kind).map_or(Medium::Road, |k| k.medium); self.company_of_old(look, leg.towns[0], medium, leg, tray) }
             };
-            let why = Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year)));
+            let why = Said::new(payer.hopes(false)).with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year)));
             self.lay_at_once(look, owner, leg.clone(), why, tray);
         }
         if !legs.is_empty() { return true; }
