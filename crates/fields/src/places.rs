@@ -84,9 +84,11 @@ pub(crate) fn hand_over(f: &mut Fields, look: &Look, tray: &mut Tray) {
             } else if look.luck(key, "whose place it is").nth(n as i64).happens(p.share as f64) { hours_a_day } else { Amount::NONE };
             if !goes.is_some() { continue; }
             let part = goes.to_f64() / all;
-            // Paid on the same day of the week, and for the whole of this week.
-            let new = Deal { key: key.and(p.town.0 as u64).and(look.day.0 as i64 as u64), from: Party::Farms(p.town), from_purse: pays, to: Party::Group(p.to), to_purse: paid, terms: Terms::Job { trade, hours_a_day: goes, wage }, behind: d.behind.share(part), missed: d.missed, ..d.clone() };
             let stays = hours_a_day - goes;
+            // Of a place that is parted both pay on the same day of the week, each his part and for the whole of it. One that goes whole is ended here, and ending it
+            // pays it up to today.
+            let since = if stays.is_some() { d.since } else { look.day };
+            let new = Deal { key: key.and(p.town.0 as u64).and(look.day.0 as i64 as u64), from: Party::Farms(p.town), from_purse: pays, to: Party::Group(p.to), to_purse: paid, terms: Terms::Job { trade, hours_a_day: goes, wage }, since, behind: d.behind.share(part), missed: d.missed, ..d.clone() };
             left.insert(id, stays);
             tray.book(d.from, TAG_DEAL, if stays.is_some() { BookAct::Alter { deal: id, terms: Terms::Job { trade, hours_a_day: stays, wage }, until: d.until } } else { BookAct::End { deal: id } });
             let farmhand = f.lay.ids.farmhand == Some(trade);
