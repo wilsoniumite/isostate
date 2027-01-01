@@ -193,6 +193,8 @@ pub struct Errand {
     pub by: TownId,
     pub place: u8,
     pub home: bool,
+    /// It went round by the roads, for want of a train or a boat.
+    pub round: bool,
 }
 
 impl Tray {

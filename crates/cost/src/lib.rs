@@ -52,6 +52,7 @@ mod ground;
 mod hands;
 pub mod hiring;
 mod kept;
+mod lent;
 mod line;
 pub mod more;
 pub mod masters;
@@ -83,6 +84,7 @@ pub use flood::{Low, bank_of, bridge_hurt, bridges, flooded_sites, flooded_stree
 pub use food::{eaten_at_home, fills_at_home, food_in, ground_at_home};
 pub use given::{BAD_DEBTS, BLUNT, EATS, FETCHES_HOURS, FIRST_WAGE, GIVENS, HOUR_RIDING, HOUR_WALKING, LEARNING, LOSES_SAFE, LOSES_VENTURE, MAKES_DO, MINE_REACH, PUBLIC_WAITS, PUT_OFF, ROOM_M3, SAVERS_ASK, SEASON_MONTHS, STANDS_OUT, TRUST_DAYS, WAITING, WALKS_KMH, WORKED_DAY, WRONG_HAND, YEAR_HOURS};
 pub use kept::{a_room, if_kept, lies, room_comes_for, wastes};
+pub use lent::{by_anybody, lent};
 pub use line::{Prices, bridge_for, may_force, slopes};
 pub use power::{Engine, Turner};
 pub use sending::{Sends, sends_for};

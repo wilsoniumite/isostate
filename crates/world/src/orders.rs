@@ -49,13 +49,13 @@ impl World {
         let (mut today, mut stay): (Vec<Order>, Vec<Order>) = std::mem::take(&mut self.board.orders).into_iter().partition(|o| o.due <= self.day && sent_for.binary_search(&(o.from, ware(o))).is_ok());
         today.sort_by(|a, b| (a.from, a.good).cmp(&(b.from, b.good)).then(b.most.cmp(&a.most)).then(a.who.cmp(&b.who)));
         // Tonnes that a carrier has promised room for already, by whose cart it is, from where and to where.
-        let mut taken: Vec<((TownId, bool, TownId, TownId), f64)> = Vec::new();
+        let mut taken: Vec<((TownId, bool, bool, TownId, TownId), f64)> = Vec::new();
         for order in today {
             let stands = self.books.get_store(order.store).is_some_and(|s| !s.closed && s.owner == order.who) && self.books.get_purse(order.purse).is_some_and(|p| !p.closed && p.owner == order.who);
             if !stands { continue; }
             let Some(cart) = self.parts.trade.fetches(&look!(self), order.from, order.home, order.good, order.most.to_f64()) else { continue };
             let weighs = cart.load.max(1e-9);
-            let key = (cart.by, cart.home, order.from, order.home);
+            let key = (cart.by, cart.home, cart.round, order.from, order.home);
             let gone = taken.iter().find(|t| t.0 == key).map_or(0.0, |t| t.1);
             let room = Amount::from_f64((cart.room - gone / weighs).clamp(0.0, 1e9));
             if !room.is_some() {
@@ -90,7 +90,7 @@ impl World {
             if much.is_some() {
                 let freight = match self.books.act(BookAct::Pay { from: order.purse, to: cart.purse, most: Coin::from_f64(much.to_f64() * cart.pounds), why: Why::Freight }, self.day) { BookDone::Paid(p) => p, _ => Coin::NONE };
                 if let Some(owner) = self.books.get_purse(cart.purse).map(|p| p.owner) { hall.paid(owner, cart.purse, order.who, Why::Freight, freight, &self.bench.crowd, &mut coins); }
-                errands.push(Errand { who: order.who, from: order.from, to: order.home, good: order.good, much, coin: cost, freight, by: cart.by, place: cart.place, home: cart.home });
+                errands.push(Errand { who: order.who, from: order.from, to: order.home, good: order.good, much, coin: cost, freight, by: cart.by, place: cart.place, home: cart.home, round: cart.round });
                 match taken.iter_mut().find(|t| t.0 == key) { Some(t) => t.1 += much.to_f64() * weighs, None => taken.push((key, much.to_f64() * weighs)) }
             }
             hall.coin.append(&mut coins.0);

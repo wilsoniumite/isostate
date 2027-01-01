@@ -85,13 +85,15 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     // there. Here a rate without hours carries no travellers, and one without a price for a
     // tonne no loads; whoever walks pays with time alone.
     let real = |x: f64| x < 1.0e5;
+    // And where nobody has coal at any price no engine goes, whatever a carrier would ask who had some. On such a guess railways were laid in countries without a pit.
+    let kind = look.facts.way_kinds.get(id)?;
+    if !kind.carriers.iter().any(|c| prices::knows(look, town, &c.knows) && has_fuel(look, town, c)) { return None; }
     if let Some(r) = look.board.rates.by_kind.get(id) {
         let (loads, people) = (r.tonne_km > 0.0 && real(r.tonne_km), r.hours_km > 0.0 && real(r.person_km));
         if loads || people {
             return Some(Rate { tonne_km: if loads { r.tonne_km } else { 0.0 }, person_km: if people { r.person_km } else { 0.0 }, hours_km: if people { r.hours_km } else { 0.0 }, ..*r });
         }
     }
-    let kind = look.facts.way_kinds.get(id)?;
     let mut best = Rate::default();
     let labour = prices::common(look, town).map_or(0.0, |c| c.1);
     for (i, c) in kind.carriers.iter().enumerate() {
@@ -122,8 +124,11 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
     (best.tonne_km > 0.0 || best.hours_km > 0.0).then_some(best)
 }
 
+/// Is what it burns to be had here, at whatever price? A horse eats one thing or another.
+pub(crate) fn has_fuel(look: &Look, town: TownId, c: &Carrier) -> bool { c.burns.iter().filter(|(g, _)| look.facts.goods[*g].burns.is_some()).all(|(g, _)| prices::good(look, town, *g).is_some()) }
+
 /// A kilometre of one carrier: crew, fuel or feed, and the vehicle's share.
-fn a_km(look: &Look, town: TownId, c: &Carrier) -> Option<f64> {
+pub(crate) fn a_km(look: &Look, town: TownId, c: &Carrier) -> Option<f64> {
     let crew: f64 = c.crew.iter().map(|(t, n)| n * prices::wage(look, town, *t)).sum::<f64>() / c.km_an_hour.max(0.5);
     let mut all = crew;
     for (g, n) in &c.burns { all += prices::good(look, town, *g).or(look.facts.is_kit(*g).then_some(0.0))? * n; }
