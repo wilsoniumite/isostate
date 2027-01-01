@@ -48,12 +48,14 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     if let Some(wid) = here.ix.works_on.get(&id).and_then(|w| w.first()) {
         let w = &sight.board.works[*wid];
         let first = w.makes.first().and_then(|m| all.recipes.get(m.recipe));
-        let build = w.plant.or(first.and_then(|r| r.plant))?;
+        // The plant that most comes from may stand on a second yard elsewhere.
+        let here_alone = here.ix.largest_at_first(*wid);
+        let build = here_alone.map(|p| p.0).or(w.plant).or(first.and_then(|r| r.plant))?;
         return Some(Mine {
             works: Some(w),
             way: way_of(here, build, first.map(|r| r.main()), site.what),
-            size: w.size.max(0.05) as f64,
-            year: w.parts.last().map_or(site.since.year(), |p| p.1 as i32),
+            size: here_alone.map_or(w.size, |p| p.2).max(0.05) as f64,
+            year: here_alone.or(w.parts.last()).map_or(site.since.year(), |p| p.1 as i32),
             state: works::state_of(w, here.year),
             good: first.map(|r| r.main()),
             rising: None,
@@ -79,7 +81,7 @@ fn mine_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
 }
 
 /// Pits where the villages round about dig for themselves, or dug once: those that they have left are on no page, and the holes are there until
-/// they are filled, as many as the fence has room for.
+/// they are filled, as many as the fence has room for. So it is where a works has given up one of its pits and kept the ground.
 fn common_of<'a>(here: &Here<'a>, id: SiteId, site: &Site) -> Option<Mine<'a>> {
     let dug = here.sight.board.commons.iter().find(|c| c.site == Some(id));
     if dug.is_none() && site.what != SiteUse::Pit { return None; }
@@ -363,7 +365,9 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     for i in 0..many {
         let own = luck(site.key, "a small pit").nth(i as i64);
         let near = [own.why("along").between(whole.u0, whole.u1), own.why("in").between(whole.v0, whole.v1)];
-        let wide = own.why("how wide").between(7.0, 13.0);
+        let mut wide = own.why("how wide").between(7.0, 13.0);
+        // Behind a narrow fence there is one at least, as wide as there is room for.
+        while i == 0 && wide > 3.0 && yard.find(wide, wide, near, 0.8).is_none() { wide *= 0.85; }
         let Some(o) = yard.take(wide, wide, near, 0.8) else { continue };
         let [u, v] = o.middle();
         let at = yard.frame.spot(u, v);

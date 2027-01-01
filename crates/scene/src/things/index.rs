@@ -126,11 +126,13 @@ impl Index {
             if s.gone.is_none_or(|g| g > sight.day) && let Party::Works(w) = s.holder && let Some((build, size, year)) = ix.built_on.get(&id)
                 && let Some(l) = board.works.get(w).filter(|l| l.state != WorksState::Gone && l.site.is_some_and(|first| first != id))
             {
-                // A plant that has been pulled down is not on its list any more. Small pits are one part together, of the year of the first, and some of them may be gone.
+                // A plant that has been pulled down is not on its list any more. Small pits are one part together, of the year of the first, and some of them may be
+                // gone: as many yards are dug as there are pits, and one of them is that with the gate.
                 let parts = ix.at_first.entry(w).or_insert_with(|| l.parts.clone());
+                let one = if l.how_many > 1 { l.size / l.how_many as f32 } else { 0.0 };
                 let off = |p: &Part| (p.1 as i32 - year).abs();
-                if let Some(p) = parts.iter_mut().filter(|p| p.0 == *build && p.2 > 0.0 && (off(p) <= 1 || l.how_many > 1)).min_by_key(|p| off(p)) {
-                    let here = size.min(p.2);
+                if let Some(p) = parts.iter_mut().filter(|p| p.0 == *build && p.2 > 1.5 * one && (off(p) <= 1 || l.how_many > 1)).min_by_key(|p| off(p)) {
+                    let here = size.min(p.2 - one);
                     p.2 -= here;
                     ix.beside.insert(id, (w, (p.0, p.1, here)));
                 }
@@ -154,6 +156,9 @@ impl Index {
 
     /// What of a works stands on its first yard.
     pub fn at_first<'a>(&'a self, board: &'a Board, id: WorksId) -> impl Iterator<Item = &'a Part> { self.at_first.get(&id).unwrap_or(&board.works[id].parts).iter().filter(|p| p.2 > 0.0) }
+
+    /// The largest part on the first yard of a works that has others elsewhere.
+    pub fn largest_at_first(&self, id: WorksId) -> Option<&Part> { self.at_first.get(&id)?.iter().filter(|p| p.2 > 0.0).max_by(|a, b| a.2.total_cmp(&b.2)) }
 
     /// The parts of all plants that stand on a yard.
     pub fn parts_on<'a>(&'a self, board: &'a Board, id: SiteId) -> impl Iterator<Item = &'a Part> {
