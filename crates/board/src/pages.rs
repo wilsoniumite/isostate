@@ -1510,7 +1510,7 @@ pub struct FirmNow {
     pub coin: Coin,
     pub owes: Coin,
     pub worth: Coin,
-    /// All its works together.
+    /// Coin that its works sent up to it in a year and that came in on its shares in others, less what it sent down. Not its profit: that is the sum of what its works earn (`WorksLine::earns`).
     pub earned: ByYear<Coin>,
     pub owners: Vec<(Party, u32)>,
 }

@@ -35,6 +35,10 @@ pub(crate) fn card(c: &Ctx, t: Thing) -> El<Act> {
 
 pub(crate) fn fact(c: &Ctx, word: &'static str, n: f64, unit: Unit) -> El<Act> { pair(term(c.w(word), TextLook::Body, tip(word)), El::Text { text: c.num(n, unit), look: TextLook::Number }) }
 
+/// What the works of a firm earned in the last year, as the line over the years adds it up (`Record::firm_earned`). Not [`board::FirmNow::earned`]: that is the coin they sent up to it, looked at once a
+/// quarter, and it leaves out what they keep.
+pub(crate) fn profit(c: &Ctx, f: &board::FirmNow) -> f64 { f.works.iter().filter_map(|w| c.board().works.get(*w)).filter(|w| w.state != WorksState::Gone).map(|w| w.earns.to_f64().0).sum() }
+
 fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
     let b = c.board();
     let Some(f) = b.firms.get(id) else { return };
@@ -46,7 +50,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         tile(c.w(word), c.st.words.short(n, of), if n.counted(of).0 < 0.0 { TextLook::Bad } else { TextLook::Heading }, tip(word).number(n, of))
     }
     out.push(row(6.0, vec![
-        super::editing::result("change.result.works", one(c, "term.earns", f.earned, Unit::Pounds)),
+        super::editing::result("change.result.works", one(c, "term.earns", profit(c, f), Unit::Pounds)),
         one(c, "firm.worth", f.worth.to_f64(), Unit::Pounds),
         super::editing::change(c, Thing::Firm(id), "coin", None, one(c, "firm.coin", f.coin.to_f64(), Unit::Pounds)),
         one(c, "firm.owes", f.owes.to_f64(), Unit::Pounds),
@@ -60,7 +64,7 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
         g.lines.push(GraphLine { name: c.w("term.earns"), points, colour: inks::navy(), dashed: false, faint: false, wide: 2.0 });
-        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(f.earned, Unit::Pounds)));
+        out.push(term(c.w("firm.earned"), TextLook::Body, tip("firm.earned").number(profit(c, f), Unit::Pounds)));
         out.push(El::Graph { graph: g, high: 96.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     }
     let whole: f64 = f.owners.iter().map(|o| f64::from(o.1)).sum();
