@@ -743,9 +743,21 @@ impl People {
             for list in [&mut t.kin, &mut t.roots] {
                 let Some(at) = list.iter().position(|k| k.0 == town) else { continue };
                 let (_, n) = list.remove(at);
-                if t.id == next { continue; }
-                match list.iter_mut().find(|k| k.0 == next) { Some(k) => k.1 += n, None => list.push((next, n)) }
+                if t.id != next { more(list, next, n); }
             }
+        }
+        // Its own people take along where their kin live and where they come from. Those of them who have sailed come home to the next town, and whoever has kin among its settlers
+        // comes there.
+        let old = &mut self.towns[town.index()];
+        let (kin, roots) = (std::mem::take(&mut old.kin), std::mem::take(&mut old.roots));
+        let goes_to = &mut self.towns[next.index()];
+        for (list, theirs) in [(&mut goes_to.kin, kin), (&mut goes_to.roots, roots)] {
+            for (t, n) in theirs.into_iter().filter(|k| k.0 != next) { more(list, t, n); }
+        }
+        for list in [&mut self.sea.gone, &mut self.sea.came] {
+            list.resize(self.towns.len(), 0.0);
+            let n = std::mem::take(&mut list[town.index()]);
+            list[next.index()] += n;
         }
         // And whoever studies elsewhere comes home to where his people live by then.
         for s in self.studies.under_way.iter_mut().filter(|s| s.from == town) { s.from = next; }
