@@ -258,6 +258,30 @@ struct Lines {
 /// A face of somebody's making under which the land is taken away: its outline, and how high it lies.
 struct Dug { ring: TakenRing, up: Lean }
 
+/// A step between the land and such a face that is less than this nobody sees.
+const STEP_M: f64 = 0.02;
+
+impl Dug {
+    /// Along which part of a stretch it lies, or under it: from what share of its length to what share. Its three corners turn left.
+    fn along(&self, a: [f64; 2], b: [f64; 2]) -> Option<[f64; 2]> {
+        /// The stretch is mostly one of its own sides, or a part of one, and a hair beside it. What only touches it with a corner does not lie along it.
+        const BESIDE_M: f64 = 0.02;
+        const TOUCHES_M: f64 = 0.1;
+        if !near::meet(round(a, b, BESIDE_M), self.ring.around) { return None; }
+        let (mut from, mut to) = (0.0f64, 1.0f64);
+        for (p, q) in self.ring.sides() {
+            let inside = Lean::left_of(p, q)?;
+            let (ha, hb) = (inside.at(a) + BESIDE_M, inside.at(b) + BESIDE_M);
+            if ha <= 0.0 && hb <= 0.0 { return None; }
+            if ha < 0.0 { from = from.max(ha / (ha - hb)); } else if hb < 0.0 { to = to.min(ha / (ha - hb)); }
+        }
+        ((to - from) * maths::hypot(b[0] - a[0], b[1] - a[1]) > TOUCHES_M).then_some([from, to])
+    }
+}
+
+/// So much of the way from one spot to another.
+fn at_share(a: [f64; 2], b: [f64; 2], share: f64) -> [f64; 2] { [maths::lerp(a[0], b[0], share), maths::lerp(a[1], b[1], share)] }
+
 /// Lays the ground and the water of a patch, and tells where fences stand.
 pub(crate) fn lay(scope: &Scope, bench: &Bench, out: &mut Laid) -> Vec<Run> {
     let net = net::net(scope);
@@ -615,33 +639,48 @@ impl Cutting<'_, '_> {
     /// Where the land ends at a floor that somebody has dug into it, or at a road that lies a little over it or under it, there
     /// is a step: a side from the one to the other, or one looks through between them at the sky.
     fn steps(&self, pieces: &[Poly], dug: &[&Dug], out: &mut Laid) {
-        /// Less than this nobody sees.
-        const STEP_M: f64 = 0.02;
         if dug.is_empty() { return; }
         for (a, b, made) in pieces.iter().flat_map(|p| p.edges()) {
             if made != Side::Taken { continue; }
-            let Some(inward) = Lean::left_of(a, b) else { continue };
-            // A hand's breadth across the edge: what lies there, the highest of it. Nothing does where the cut only ran on.
-            let over = [(a[0] + b[0]) / 2.0 - inward.east * 0.05, (a[1] + b[1]) / 2.0 - inward.north * 0.05];
-            let Some(there) = dug.iter().filter(|w| w.ring.holds(over)).max_by(|x, y| x.up.at(over).total_cmp(&y.up.at(over))) else { continue };
-            // How much higher the land stands at either end. Where that changes its sign the two sides look different ways.
-            let high = |p: [f64; 2]| self.up.at(p) - there.up.at(p);
-            let (ha, hb) = (high(a), high(b));
-            if ha.abs().max(hb.abs()) < STEP_M { continue; }
-            let ink = match there.ring.ink { GroundInk::River | GroundInk::Lake => GroundInk::Masonry, ink => ink };
-            let cloth = out.cloth(Cloth::Plain(ink));
-            let t = ha / (ha - hb);
-            let turns = [maths::lerp(a[0], b[0], t), maths::lerp(a[1], b[1], t)];
-            let parts = if ha * hb < 0.0 { vec![(a, turns), (turns, b)] } else { vec![(a, b)] };
-            for (p, q) in parts {
-                let from = |s: [f64; 2]| self.up.at(s).min(there.up.at(s));
-                let to = |s: [f64; 2]| self.up.at(s).max(there.up.at(s));
-                let falls = high(p) + high(q) > 0.0;
-                let (p, q) = if falls { (p, q) } else { (q, p) };
-                let looks = outward(p, q);
-                let c = [(q, from(q)), (p, from(p)), (p, to(p)), (q, to(q))].map(|(s, up)| out.corner(Sheet::Ground, [s[0] as f32, up as f32, -s[1] as f32], looks, cloth, [0; 2], self.tract));
-                out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
+            // A cut runs on through the land past the face that it was made for, and may go along more than one of them. So each
+            // stretch of it is asked what lies there, and where nothing does the land goes on.
+            let there: Vec<(&Dug, [f64; 2])> = dug.iter().filter_map(|w| Some((*w, w.along(a, b)?))).collect();
+            let mut marks: Vec<f64> = there.iter().flat_map(|t| t.1).collect();
+            marks.sort_by(f64::total_cmp);
+            let mut stretches: Vec<(f64, f64, &Dug)> = Vec::new();
+            for w in marks.windows(2).filter(|w| w[1] - w[0] > 1.0e-6) {
+                let middle = (w[0] + w[1]) / 2.0;
+                let at = at_share(a, b, middle);
+                // The highest of it is what one sees.
+                let Some((lies, _)) = there.iter().filter(|t| t.1[0] < middle && middle < t.1[1]).max_by(|x, y| x.0.up.at(at).total_cmp(&y.0.up.at(at))) else { continue };
+                // A road is laid in many faces that go on from one another, and has one side.
+                match stretches.last_mut().filter(|s| s.1 == w[0] && s.2.ring.ink == lies.ring.ink && w.iter().map(|t| at_share(a, b, *t)).all(|p| (s.2.up.at(p) - lies.up.at(p)).abs() < STEP_M)) {
+                    Some(s) => s.1 = w[1],
+                    None => stretches.push((w[0], w[1], lies)),
+                }
             }
+            for (from, to, lies) in stretches { self.step(at_share(a, b, from), at_share(a, b, to), lies, out); }
+        }
+    }
+
+    /// The side between the land and what lies beyond its edge, along a stretch of it.
+    fn step(&self, a: [f64; 2], b: [f64; 2], there: &Dug, out: &mut Laid) {
+        // How much higher the land stands at either end. Where that changes its sign the two sides look different ways.
+        let high = |p: [f64; 2]| self.up.at(p) - there.up.at(p);
+        let (ha, hb) = (high(a), high(b));
+        if ha.abs().max(hb.abs()) < STEP_M { return; }
+        let ink = match there.ring.ink { GroundInk::River | GroundInk::Lake => GroundInk::Masonry, ink => ink };
+        let cloth = out.cloth(Cloth::Plain(ink));
+        let turns = at_share(a, b, ha / (ha - hb));
+        let parts = if ha * hb < 0.0 { vec![(a, turns), (turns, b)] } else { vec![(a, b)] };
+        for (p, q) in parts {
+            let from = |s: [f64; 2]| self.up.at(s).min(there.up.at(s));
+            let to = |s: [f64; 2]| self.up.at(s).max(there.up.at(s));
+            let falls = high(p) + high(q) > 0.0;
+            let (p, q) = if falls { (p, q) } else { (q, p) };
+            let looks = outward(p, q);
+            let c = [(q, from(q)), (p, from(p)), (p, to(p)), (q, to(q))].map(|(s, up)| out.corner(Sheet::Ground, [s[0] as f32, up as f32, -s[1] as f32], looks, cloth, [0; 2], self.tract));
+            out.patch.ground.corners.extend([c[0], c[1], c[2], c[0], c[2], c[3]]);
         }
     }
 
@@ -1013,5 +1052,21 @@ fn beyond(scope: &Scope, lines: &Lines, out: &mut Laid) {
                 flat(Sheet::Water, &p, &Lean::even(0.0), &|_| [0.0, 1.0, 0.0], sea, &|c| GroundMesh::deep(deep(c)), NO_TRACT, out);
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A cut runs on through the land past the face that it was made for: a side hung from all of it stood in the grass by itself.
+    #[test]
+    fn a_step_is_as_long_as_what_was_dug() {
+        let corners = vec![[0.0, 0.0], [10.0, 0.0], [0.0, 6.0]];
+        let dug = Dug { ring: TakenRing { around: super::super::around(&corners), corners, ink: GroundInk::Paving }, up: Lean { east: 0.0, north: 0.0, level: 1.0 } };
+        let [from, to] = dug.along([-10.0, 0.0], [30.0, 0.0]).expect("it lies along it");
+        assert!((from - 0.25).abs() < 0.01 && (to - 0.5).abs() < 0.01, "{from} to {to}");
+        // What only ends at it with a corner, or passes it by, has no side there.
+        assert!(dug.along([0.0, 6.0], [-5.0, 9.0]).is_none() && dug.along([-10.0, -1.0], [30.0, -1.0]).is_none());
     }
 }
