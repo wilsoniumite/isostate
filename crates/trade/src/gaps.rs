@@ -275,11 +275,11 @@ impl House {
         found.into_iter().map(|g| (g.good, g.from, g.to)).collect()
     }
 
-    /// What this house says to a gap. None if it has no desk in either town.
+    /// What this house says to a gap, and what it has sold of it there in a week. None if it has no desk in either town.
     fn says(&self, look: &Look, common: &Common, b: &Between) -> Option<(MerchantId, TownId, Says, f64)> {
         let (from, to) = (self.desk_in(b.from), self.desk_in(b.to));
         if from.is_none() && to.is_none() { return None; }
-        let sells = to.and_then(|d| self.find(b.good, d as u8).ok()).map_or(0.0, |s| self.shelves[s].sells as f64);
+        let sells = to.and_then(|d| self.find(b.good, d as u8).ok()).map_or(0.0, |s| self.shelves[s].goes as f64);
         Some((self.id, self.home(), self.why_not(look, common, b, from, to), sells))
     }
 
