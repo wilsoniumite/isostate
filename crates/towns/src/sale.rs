@@ -112,8 +112,10 @@ fn offered(me: &Towns, look: &Look, today: &Today, id: TownId) -> Vec<HouseLine>
         let lane = a.village.is_some();
         let (Some(rent), chance) = (rents[lane as usize], chances[lane as usize]) else { continue };
         for (i, h) in s.houses.iter().enumerate() {
+            // What stands empty is sold first, and only where nothing does a house that brings its rent: both in one line had one price, and a let
+            // house went for what an empty one brings.
             let empty = (h.empty as f64 * wear::fit(h)).floor() as u32;
-            let count = h.let_out() + empty;
+            let count = if empty > 0 { empty } else { h.let_out() };
             if count == 0 || !matches!(h.owner, Party::Group(_) | Party::Firm(_) | Party::Council(_)) { continue; }
             let luck = look.chance.who(s.key).why("would he sell").nth(i as i64).nth(quarter);
             if !luck.happens(look.given(&SELLS_A_QUARTER)) { continue; }
