@@ -21,8 +21,8 @@ use std::collections::BTreeSet;
 /// Where something lies that was left of something else.
 pub(crate) type Heaps = BTreeSet<(TownId, GoodId, StoreId)>;
 
-/// When somebody has thought of a new way to make things, what is left of them may change too.
-/// Asked every night, and reckoned only when more is known than the night before.
+/// When somebody has thought of a new way to make things, what is left of them may change too, and when the player changes what goes into them.
+/// Asked every night, and reckoned only when more is known than the night before or a recipe was changed by hand.
 pub(crate) fn reckon(facts: &Catalogue, board: &mut Board) {
     let anywhere: Vec<bool> = (0..board.known.columns()).map(|i| (0..board.known.rows()).any(|t| board.known[(TownId::new(t), IdeaId::new(i))].skill > 0.0)).collect();
     let many = anywhere.iter().filter(|k| **k).count() as u32 + 1;

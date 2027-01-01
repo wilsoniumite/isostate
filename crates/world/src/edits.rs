@@ -290,6 +290,8 @@ impl World {
         }
         self.changed.push(what);
         self.parts.think_afresh();
+        // What everything is made of and leaves behind follows from what goes into it: it is reckoned anew tonight (`leavings::reckon`).
+        self.board.leaves_by = 0;
         true
     }
 
