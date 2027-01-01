@@ -91,7 +91,7 @@ pub(crate) fn give(land: &mut Land, id: TractId, what: Use, holder: Party, m2: i
         Ok(i) => {
             let h = &mut held[i];
             // What grows up on it is as old as its hectares are on the mean, and not all as old as the first.
-            if matches!(what, Use::Planted | Use::Idle) { h.since = Day(((h.since.0 as i64 * h.m2 + day.0 as i64 * m2) / (h.m2 + m2)) as i32); }
+            h.since = if matches!(what, Use::Planted | Use::Idle) { Day(((h.since.0 as i64 * h.m2 + day.0 as i64 * m2) / (h.m2 + m2)) as i32) } else { h.since.min(day) };
             h.m2 += m2;
         }
         Err(i) => {
@@ -107,6 +107,15 @@ fn draw(tract: &mut Tract, what: Use, holder: Party, m2: i64) -> i64 {
     let n = m2.clamp(0, tract.held[i].m2);
     tract.held[i].m2 -= n;
     if tract.held[i].m2 == 0 { tract.held.remove(i); }
+    n
+}
+
+/// Hands what somebody holds of a tract to somebody else, for the same use. It has been used so for as long as before: when a village went to
+/// sell in another town, its plantations were seedlings the next morning, its hedges gone and its farmhouses new.
+fn pass(land: &mut Land, id: TractId, what: Use, from: Party, to: Party, m2: i64, day: Day) -> i64 {
+    let since = land.tracts[id].held.iter().find(|h| (h.what, h.holder) == (what, from)).map_or(day, |h| h.since);
+    let n = draw(&mut land.tracts[id], what, from, m2);
+    give(land, id, what, to, n, since);
     n
 }
 
@@ -152,9 +161,11 @@ fn turn(land: &mut Land, tract: TractId, from: (Use, Party), to: (Use, Party), m
             let held: i64 = land.tracts[id].held.iter().filter(|h| (h.what, h.holder) == from).map(|h| h.m2).sum();
             most = most.min(held - staked_m2(land, id, Use::Way, from.1));
         }
-        let n = draw(&mut land.tracts[id], from.0, from.1, most);
-        give(land, id, to.0, to.1, n, day);
-        done += n;
+        done += if from.0 == to.0 { pass(land, id, to.0, from.1, to.1, most, day) } else {
+            let n = draw(&mut land.tracts[id], from.0, from.1, most);
+            give(land, id, to.0, to.1, n, day);
+            n
+        };
         if done == m2 { break; }
     }
     if done == 0 { Err(Refused::NotHeld) } else { Ok(GroundDone::M2(done)) }
@@ -323,10 +334,7 @@ fn hand(land: &mut Land, site: SiteId, to: Party, day: Day) -> Answer {
     let s = there(land, site)?;
     let (from, what, on) = (s.holder, use_of(s.what), s.on.clone());
     if from == to { return Ok(GroundDone::Done); }
-    for (t, m2) in on {
-        let n = draw(&mut land.tracts[t], what, from, m2);
-        give(land, t, what, to, n, day);
-    }
+    for (t, m2) in on { pass(land, t, what, from, to, m2, day); }
     land.sites[site].holder = to;
     land.near.put_yard(to, site);
     Ok(GroundDone::Done)
@@ -407,10 +415,7 @@ fn pass_on(land: &mut Land, from: Party, to: Party, day: Day) -> Answer {
         // A tract that was split keeps on record who held it that day.
         if !land.tracts[*t].into.is_empty() { continue; }
         let theirs: Vec<(Use, i64)> = land.tracts[*t].held.iter().filter(|h| h.holder == from).map(|h| (h.what, h.m2)).collect();
-        for (what, m2) in theirs {
-            let n = draw(&mut land.tracts[*t], what, from, m2);
-            give(land, *t, what, to, n, day);
-        }
+        for (what, m2) in theirs { pass(land, *t, what, from, to, m2, day); }
     }
     let who = Arc::make_mut(&mut land.near.who);
     for t in tracts { who.remove(&(from, t)); }
@@ -756,6 +761,11 @@ mod tests {
         let id = land.tracts.add(tract);
         for what in [Use::Plough, Use::Planted] { give(&mut land, id, what, me, 100_000, years(30)); }
         let since = |what: Use| land.tracts[id].held.iter().find(|h| h.what == what).map(|h| h.since);
+        assert_eq!((since(Use::Plough), since(Use::Planted)), (Some(years(0)), Some(years(15))));
+        // And it is no younger for somebody else who holds it now.
+        let you = Party::Group(GroupId(1));
+        for what in [Use::Plough, Use::Planted] { turn(&mut land, id, (what, me), (what, you), 200_000, years(40)).unwrap(); }
+        let since = |what: Use| land.tracts[id].held.iter().find(|h| (h.what, h.holder) == (what, you)).map(|h| h.since);
         assert_eq!((since(Use::Plough), since(Use::Planted)), (Some(years(0)), Some(years(15))));
     }
 

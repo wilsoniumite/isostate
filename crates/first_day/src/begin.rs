@@ -587,14 +587,18 @@ impl Eve<'_> {
         (1.0 - country, opening.year.iter().map(digs).collect())
     }
 
-    /// Fields, meadows and woods have been held since somebody took them up, and not since last night.
+    /// Fields, meadows and woods have been held since somebody took them up, and not since last night. What was planted in the old country has
+    /// been felled and come up again for generations: dated to the evening before, every coppice of 1750 was drawn as seedlings.
     fn date_the_fields(&mut self, opening: &Opening) {
+        const GENERATIONS: i32 = 80 * calendar::DAYS_IN_YEAR;
         let mut since: Vec<Option<Day>> = vec![None; self.land.tracts.len()];
         for t in &opening.old_country { since[t.index()] = Some(Day::FIRST - 1); }
         for (t, year) in &opening.past.settled { since[t.index()] = Some(Day::of(*year, Month(3), 1)); }
         for (id, t) in self.land.tracts.iter_mut() {
             let Some(day) = since[id.index()] else { continue };
-            for h in t.held.iter_mut().filter(|h| h.since == self.day && matches!(h.what, land::Use::Plough | land::Use::Meadow | land::Use::Pasture | land::Use::Orchard | land::Use::Wood | land::Use::Planted | land::Use::Common)) { h.since = day; }
+            for h in t.held.iter_mut().filter(|h| h.since == self.day && matches!(h.what, land::Use::Plough | land::Use::Meadow | land::Use::Pasture | land::Use::Orchard | land::Use::Wood | land::Use::Planted | land::Use::Common)) {
+                h.since = if h.what == land::Use::Planted && day == Day::FIRST - 1 { day - GENERATIONS } else { day };
+            }
         }
     }
 
