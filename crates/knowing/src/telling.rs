@@ -48,14 +48,17 @@ pub(crate) fn today(k: &mut Knowing, look: &Look) {
 #[derive(Default)]
 struct Houses { purses: Tells, lost: Vec<(On, Risked, f64)>, firms: Vec<FirmId> }
 
-/// Of these towns, everybody gone through once. What a house has lost is told for some years after it has shut its doors.
+/// Of these towns, everybody gone through once. What a house has lost is told for some years after it has shut its doors. So is how often its purse was empty: a works that stands cold learns nothing new of that, and is heard less and less as it is forgotten. In
+/// one where people live now nobody remembers it.
 fn houses(look: &Look, towns: &[TownId]) -> Vec<Houses> {
     let mut slot = vec![None; look.board.towns.len()];
     for (n, t) in towns.iter().enumerate() { slot[t.index()] = Some(n); }
     let of = |t: TownId| slot.get(t.index()).copied().flatten();
     let mut out: Vec<Houses> = towns.iter().map(|_| Houses::default()).collect();
-    for w in look.board.works.rows().iter().filter(|w| w.state != board::WorksState::Gone && w.broke.seen()[0] > 0.0) {
-        if let Some(n) = of(w.town) { out[n].purses.short(Of::Coin, &w.broke, w.how_many.max(1) as f64); }
+    for w in look.board.works.rows().iter().filter(|w| !matches!(w.state, board::WorksState::Gone | board::WorksState::Homes) && w.broke.seen()[0] > 0.0) {
+        let Some(n) = of(w.town) else { continue };
+        let (broke, left) = w.broke.on(look.day, look.given(&REMEMBERS));
+        out[n].purses.short(Of::Coin, &broke, w.how_many.max(1) as f64 * left);
     }
     for b in look.board.banks.rows() {
         if let Some(n) = of(b.town) { out[n].lost.extend(BankLine::RISKS.into_iter().zip(b.lived).map(|(on, risked)| (on, risked, b.put_in.to_f64()))); }
