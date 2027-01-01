@@ -116,14 +116,16 @@ pub fn turned(points: &Points, how: Turned) -> Points {
     }
 }
 
-/// The mean of the last twelve months at every month for which `least` of them are there: a line without its seasons. A line is told by its months or
+/// The mean of the last twelve months at every month for which `least` of them are there: a line without its seasons. A month that is still going on has
+/// the mean of those before it, or in its first week the last harvest would be gone and this one not yet in. A line is told by its months or
 /// by its years from end to end (`Record::drawn`), and one told by its years consists of such means already, its last point too.
 pub fn over_a_year(points: &Points, least: usize) -> Points {
     if points.get(1).is_some_and(|p| p.0 - points[0].0 > 45) { return points.clone(); }
     (0..points.len()).map(|i| {
         let (day, now) = points[i];
-        let from = points.partition_point(|p| p.0 <= day - calendar::DAYS_IN_YEAR + 3);
-        let of: Vec<f64> = points[from..=i].iter().filter_map(|p| p.1).map(f64::from).collect();
+        let to = points[..=i].iter().rposition(|p| p.0.is_month_end()).unwrap_or(i);
+        let from = points.partition_point(|p| p.0 <= points[to].0 - calendar::DAYS_IN_YEAR + 3);
+        let of: Vec<f64> = points[from..=to].iter().filter_map(|p| p.1).map(f64::from).collect();
         (day, now.filter(|_| of.len() >= least).map(|_| (of.iter().sum::<f64>() / of.len() as f64) as f32))
     }).collect()
 }
@@ -225,6 +227,11 @@ mod tests {
         let line: Points = (0..36).map(|n| (month(n), Some(if n % 12 == 7 { 120.0 } else { 0.0 }))).collect();
         let of = |least: usize| over_a_year(&line, least).into_iter().map(|p| p.1).collect::<Vec<_>>();
         assert_eq!(of(12), [vec![None; 11], vec![Some(10.0); 25]].concat());
+        // In the middle of a month it is that of the last one that is over, in August as in May.
+        for (n, v) in [(30, 0.0), (31, 60.0)] {
+            let so_far = [&line[..n], &[(month(n as i32) - 20, Some(v))]].concat();
+            assert_eq!(over_a_year(&so_far, 12).last().unwrap().1, Some(10.0));
+        }
         // Or in the first year of as many as there are.
         assert_eq!(of(1)[6..8], [Some(0.0), Some(15.0)]);
     }

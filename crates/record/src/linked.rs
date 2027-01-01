@@ -17,7 +17,7 @@
 //!   some hundredths higher every year, and the next year stands on it: in a hundred years the level had grown fivefold by it alone.
 //! * Their rooms are among it as the bread is: those that they have from somebody else on a lease, at what they pay for them. Counted at what
 //!   a room is let for today, all rooms of a country hung on the three that somebody moved into, and in one town of a hundred people that was 677 pounds a month.
-//! * What is made is told for the last twelve months together, since a year has one harvest.
+//! * What is made is told for the last twelve months together that are over, since a year has one harvest.
 
 use crate::gather::Figures;
 use crate::{At, Figure, MeasureId, Page, Record, Sight, ask};
@@ -94,8 +94,9 @@ pub(crate) fn fill(r: &Record, s: &Sight, all: &mut [Figures]) {
     let is = match last_year {
         None => Some(FIRST),
         Some(year) => {
-            let (mut made, mut adds) = (lists.now(all, "made"), lists.now(all, "adds"));
-            for p in r.months.iter().rev().take(rate::MONTHS_IN_YEAR as usize - 1) {
+            let over = s.day.is_month_end();
+            let [mut made, mut adds] = ["made", "adds"].map(|key| if over { lists.now(all, key) } else { vec![0.0; lists.many + 1] });
+            for p in r.months.iter().rev().take(rate::MONTHS_IN_YEAR as usize - usize::from(over)) {
                 for (sum, key) in [(&mut made, "made"), (&mut adds, "adds")] { for (to, v) in sum.iter_mut().zip(lists.on(r, p, key)) { *to += v; } }
             }
             let (made_then, adds_then) = (lists.on(r, year, "made"), lists.on(r, year, "adds"));

@@ -89,8 +89,7 @@ fn on_day(c: &Ctx, names: &[&str], town: Option<TownId>, day: Day) -> BTreeMap<W
     c.record.everywhere(measure, of, day).into_iter().filter_map(|(at, v)| Some((ware(at)?, f64::from(v)))).collect()
 }
 
-/// The mean of the twelve months up to so many years ago, by the year. Of the first year, that of the months there are; and
-/// before the first of them is over, nothing.
+/// The mean of the last twelve months that were over so many years ago, by the year. Of the first year, that of the months there are.
 fn of_a_year(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> { over_months(c, years, |day| on_day(c, names, town, day)) }
 
 /// The same of one good, in every town.
@@ -112,11 +111,13 @@ fn over_months<K: Ord + Copy>(c: &Ctx, years: i32, of: impl Fn(Day) -> BTreeMap<
     let last = Day::of(last.year - years, last.month, 15);
     let mut all: BTreeMap<K, f64> = BTreeMap::new();
     let mut months = 0;
-    for n in 0..12 {
+    // The month at hand counts when it is over. In its first week it would stand for a whole one, and the harvest of that month a year ago
+    // would be gone. Only where there is no month before it, it has to do.
+    let at_hand = c.record.told_on(c.day()).is_some_and(|d| !d.is_month_end() || d.month_count() < c.day().month_count());
+    let from = i32::from(at_hand && first.month_count() < c.day().month_count());
+    for n in from..from + 12 {
         let day = last - n * calendar::DAYS_IN_YEAR / 12;
         if day.month_count() < first.month_count() { break; }
-        // The month at hand is told when it is over.
-        if n == 0 && years == 0 && !c.record.has_month(day) && c.record.last().is_some_and(|l| l.month_count() < day.month_count()) { continue; }
         months += 1;
         for (k, v) in of(day) { *all.entry(k).or_default() += v; }
     }
