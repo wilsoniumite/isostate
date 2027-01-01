@@ -80,6 +80,9 @@ impl Yard {
 /// Hours a day that the yards of a town want of one trade this week.
 pub fn wants(tf: &TownFarm, trade: TradeId) -> f32 { tf.yards.iter().flat_map(|y| y.hours.iter().map(move |h| (h, y.runs))).filter(|(h, _)| h.0 == trade).map(|(h, runs)| h.1 * runs).sum() }
 
+/// Of so many hands of a trade that the farms hold, those who are left for the fields: whoever was hired for the ice is at the ice.
+pub fn leaves(tf: &TownFarm, trade: TradeId, held: f32) -> f32 { (held - wants(tf, trade) / WORKING).max(0.0) }
+
 /// Share of a yard's runs for which there are hands. Farm hands do what a farm hand can,
 /// when nothing more pressing waits: it stands among the work of the day that is nobody's own. Other trades are hired for it.
 pub fn at_hand(look: &Look, lay: &Lay, tf: &TownFarm, y: &Yard) -> f32 {
