@@ -121,7 +121,7 @@ impl State {
 
     /// What the card has of the land that is coming. Whoever went down sooner would see the blue of the open sea.
     pub(crate) fn look_at_the_card(&mut self, painter: &draw::Painter) {
-        if let Some(coming) = &mut self.coming { coming.laid = coming.land().is_some_and(|r| r.stage.has_land()) && painter.has_land(); }
+        if let Some(coming) = &mut self.coming { coming.laid = coming.land().is_some_and(|r| r.stage.has_land() && painter.has_land(&r.stage)); }
     }
 
     pub(crate) fn move_coming(&mut self, seconds: f32) -> bool {
