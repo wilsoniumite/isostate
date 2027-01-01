@@ -151,10 +151,9 @@ impl Around {
 /// the first spade, and what stood on it was pulled down.
 pub(super) fn rising<'a>(here: &'a Here, box_: &Bounds) -> impl Iterator<Item = (ProjectId, &'a WayKind, &'a ways::LinePlan, f64)> {
     let box_ = *box_;
-    here.ix.rising_ways.iter().filter_map(move |id| {
+    here.ix.rising_ways.iter().filter(move |w| w.1.meets(&box_)).filter_map(move |(id, _)| {
         let project = &here.sight.board.projects[*id];
         let ProjectWhat::Way { line, lanes, .. } = &project.what else { return None };
-        if line.in_place || !line.line.bounds().meets(&box_) { return None; }
         // One that is done stands on the board for some days more, beside the way that it has become.
         let ways = &here.sight.ways;
         let is_open = || line.line.at(line.length_m / 2.0).is_some_and(|(s, _)| ways.links_in(&Bounds::of(&[s]).grown(2.0), here.sight.day).into_iter().any(|l| ways.links[l].kind == line.kind));
