@@ -9,9 +9,9 @@ use board::Look;
 use facts::{Task, Ware};
 
 /// Would a neighbour lend such a vehicle to somebody whose own is broken, or who has none? He can lend something that costs no more than hands like his earn in a year, by
-/// what it has cost for years. That is a cart, a pack horse, and one day a motor car; no engine, no steamer, no ship and no lorry.
+/// what it has cost for years, told in the money of today like the wage: by the mere mean of three years every barge would be lent where money has lost half its worth. That is a cart, a pack horse, and one day a motor car; no engine, no steamer, no ship and no lorry.
 pub fn lent(look: &Look, town: TownId, vehicle: GoodId) -> bool {
-    let costs = town::line(look, town, look.facts.ware(Ware::Good(vehicle))).and_then(|l| l.slow).map(Price::to_f64).or_else(|| to_have(look, town, vehicle));
+    let costs = town::line(look, town, look.facts.ware(Ware::Good(vehicle))).and_then(|l| l.long.or(l.slow)).map(Price::to_f64).or_else(|| to_have(look, town, vehicle));
     let hand = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0);
     hand.is_some_and(|hand| costs.is_some_and(|c| c <= wage(look, town, hand) * year_hours(look, town).0))
 }
