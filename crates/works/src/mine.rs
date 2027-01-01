@@ -92,8 +92,7 @@ pub fn ground_for(look: &Look, town: TownId, build: BuildId, size: f64, recipe: 
     let (floor, yard) = (b.floor_m2 * size, b.yard_m2 * size);
     [4.0 * maths::sqrt(floor + yard), 2.0 * look.given(&MINE_REACH)].into_iter().find_map(|within_m| {
         let want = land::PlotWant { floor_m2: floor, yard_m2: yard, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: None, over: Some(bed), within_m };
-        look.land
-            .plots(at, &want, look.facts, luck.why("which plot"))
+        cost::plots(look, at, &want, luck.why("which plot"))
             .into_iter()
             .filter_map(|plot| {
                 let (lode, shaft) = under(look, town, build, size, recipe, bed, plot.gate, dug)?;

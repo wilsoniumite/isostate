@@ -432,7 +432,7 @@ fn plots_near(look: &Look, at: Spot, want: &PlotWant, chance: Chance) -> Vec<Plo
     const RINGS: [f64; 4] = [0.12, 0.25, 0.5, 1.0];
     for share in RINGS {
         let near = PlotWant { within_m: want.within_m * share, ..want.clone() };
-        let found: Vec<Plot> = look.land.plots(at, &near, look.facts, chance).into_iter().filter(|p| !lies_across_a_street(look, &p.edge) && !lies_over_a_river(look, at, p.gate)).collect();
+        let found: Vec<Plot> = cost::plots(look, at, &near, chance).into_iter().filter(|p| !lies_across_a_street(look, &p.edge) && !lies_over_a_river(look, at, p.gate)).collect();
         if !found.is_empty() { return found; }
     }
     Vec::new()

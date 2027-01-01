@@ -167,7 +167,7 @@ impl Towns {
         // As near to where the lanes meet as there is ground for it.
         let plot = [0.12, 0.25, 0.5, 1.0].iter().find_map(|near| {
             let want = PlotWant { within_m: HALL_WITHIN_M * near, ..want.clone() };
-            look.land.plots(v.at, &want, look.facts, look.luck(v.key, "where the hall stands")).into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
+            cost::plots(look, v.at, &want, look.luck(v.key, "where the hall stands")).into_iter().min_by(|a, b| a.gate.far(v.at).total_cmp(&b.gate.far(v.at)).then(a.gate.cmp(&b.gate)))
         })?;
         let ground = cost::ground(look, town, &plot.work).coin + cost::clearing_for(look, town, &plot.work, who, false)?;
         let cost = Coin::from_f64(bill.coin + ground);
