@@ -533,6 +533,7 @@ impl Part for Building {
             ("companies.next_why", "why it lays the next piece"),
             ("ruins.project", "what was built there"),
             ("wells.have", "a well stays when its village goes"),
+            ("wells.sunk", "which work was the well of a village: by that one sees whether it is still there"),
             ("live.ground.before", "who had the ground before the stakes: whose it is now is asked when it is given back"),
             ("live.ground.works.clears", "what the surveyor found: who has it now is asked when it is paid for"),
             ("live.plan.plot", "the plot as it was walked over"),
