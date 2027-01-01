@@ -251,13 +251,13 @@ pub(crate) fn new_and_gone(asked: &Asked) -> Laid {
 pub(crate) fn tax(asked: &Asked, day: Day) -> Numbers {
     let told = |key: &str, of: At| MeasureId::of(key).map(|id| asked.record.everywhere(id, of, day)).unwrap_or_default();
     let by_kind = |key: &str| {
-        let mut out = [0.0f32; 6];
+        let mut out = [0.0f32; board::LIVINGS.len()];
         for (at, v) in told(key, At::Region) { if let At::Living(_, k) = at { if let Some(o) = out.get_mut(k as usize) { *o = v; } } }
         out
     };
     let (pays, gets, heads) = (by_kind("living_pays"), by_kind("living_gets"), by_kind("living_people"));
     let mut sums: BTreeMap<TownId, (f32, f32)> = BTreeMap::new();
-    for k in 0..6 {
+    for k in 0..heads.len() {
         if heads[k] <= 0.0 { continue; }
         let each = (gets[k] - pays[k]) / heads[k];
         for (at, n) in told("living_people", At::Living(WHOLE, k as u8)) {
