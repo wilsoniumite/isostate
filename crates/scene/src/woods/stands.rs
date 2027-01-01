@@ -131,24 +131,33 @@ pub(crate) fn stand_of(at: [f64; 2], small: bool) -> ((i64, i64), [f64; 2]) {
     (best.1, best.2)
 }
 
-/// Chooses the kinds of a stand by the ground in its middle.
-pub(crate) fn choose(all: &Catalogue, t: &Tract, id: (i64, i64), rock: RockId, wet: f64, slope: f64, trees: bool) -> Stand {
+/// A plant that does worse than this is not there.
+const HARDLY: f64 = 0.04;
+
+/// Everything that could grow under the sky of a tract, trees or what is none, and how well.
+pub(crate) fn likes_it(all: &Catalogue, t: &Tract, trees: bool) -> Vec<(PlantId, f64)> {
     let sky = Clime::of(&t.warmth_c, &t.rain_mm);
+    all.plants.iter().filter(|(_, p)| (p.timber_m3_ha > 0.0) == trees && is_at_home(p, t)).map(|(id, p)| (id, sky.suits(&p.limits))).filter(|l| l.1 >= HARDLY).collect()
+}
+
+/// Chooses the kinds of a stand, among those that like the sky, by the ground in its middle.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn choose(all: &Catalogue, t: &Tract, likes: &[(PlantId, f64)], id: (i64, i64), rock: RockId, wet: f64, slope: f64, trees: bool) -> Stand {
     let own = key_of(if trees { "trees of a stand" } else { "plants of a drift" }).and(id.0 as u64).and(id.1 as u64);
     let mut best: [(f64, Option<PlantId>); 2] = [(0.0, None); 2];
-    for (id, p) in all.plants.iter() {
-        if (p.timber_m3_ha > 0.0) != trees || !is_at_home(p, t) { continue; }
-        let fit = sky.suits(&p.limits) * on_ground(p, rock, wet, slope);
-        if fit < 0.04 { continue; }
+    for (id, sky) in likes {
+        let p = &all.plants[*id];
+        let fit = sky * on_ground(p, rock, wet, slope);
+        if fit < HARDLY { continue; }
         let much = if trees { p.timber_m3_ha / p.grown_years.max(5.0) } else { 1.0 };
         // A little luck decides between kinds that do nearly as well as each other.
         let luck = if trees { 0.75 + 0.5 * unit(own, p.key.0) } else { 0.2 + unit(own, p.key.0) };
         let worth = fit * much * luck;
         if worth > best[0].0 {
             best[1] = best[0];
-            best[0] = (worth, Some(id));
+            best[0] = (worth, Some(*id));
         } else if worth > best[1].0 {
-            best[1] = (worth, Some(id));
+            best[1] = (worth, Some(*id));
         }
     }
     // The books have counted timber here by the ground of the whole tract. Where its trees would
