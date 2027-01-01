@@ -400,6 +400,7 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
         if is_round(1) { ring.0.splice(n..n, round(line.0[n - 1], toward(line.0[n - 2], line.0[n - 1]) - QUARTER)); }
     }
     b.taken.push((ring, ink));
+    if b.detail != Detail::Far { over_brooks(b, here, &line, half, ink); }
     // Lamps, each on its own side by turns.
     let Some(kind) = here.face(s.town).and_then(|f| f.lamp) else { return };
     if b.detail == Detail::Far || s.houses.is_empty() { return; }
@@ -417,6 +418,49 @@ fn pave(b: &mut Bench, id: StreetId, here: &Here, doors: Option<[f64; 2]>) {
         m += APART_M * 2.0;
         n += 1;
     }
+}
+
+/// Where a street comes to a brook this is led under it (`towns` lays streets over those and over no wider water): its paving
+/// goes on from bank to bank, on two walls. Where a road runs along the street its bridge is the ways' own.
+fn over_brooks(b: &mut Bench, here: &Here, line: &Line, half: f64, ink: GroundInk) {
+    let (land, ways) = (&here.sight.land, &here.sight.ways);
+    let courses = b.courses;
+    let m = |s: Spot| { let (x, y) = s.m(); [x, y] };
+    for c in courses.list.iter().filter(|c| land.reaches[c.reach].is_led_under()) {
+        for w in line.0.windows(2) {
+            for (k, r) in c.line.windows(2).enumerate() {
+                let Some((t, u)) = where_crossed(m(w[0]), m(w[1]), r[0], r[1]) else { continue };
+                let at = w[0].toward(w[1], t);
+                if ways.links_in(&Bounds::of(&[at]).grown(half), here.sight.day).into_iter().any(|l| !ways.is_natural(l) && super::around::half_way(here.sight, l) > 0.0 && ways.links[l].line.nearest_within(at, half).is_some()) { continue; }
+                let along = toward(w[0], w[1]);
+                // The more aslant it comes, the longer is the way over it from side to side.
+                let turn = maths::atan2(r[1][1] - r[0][1], r[1][0] - r[0][0]) - along;
+                let across = maths::sin(turn).abs().max(0.4);
+                let long = (c.half + 0.6 + half * maths::cos(turn).abs()) / across;
+                let water = maths::lerp(c.level[k], c.level[k + 1], u) as f32;
+                let f = Frame::new(at, along);
+                let corners = [(-long, -half), (long, -half), (long, half), (-long, half)].map(|(u, v)| f.spot(u, v));
+                if !touches(b, &corners) { continue; }
+                let tract = tract_of(b, at);
+                let top = corners.map(|s| at_level(b, s, (b.ground(s) + 0.05).max(water + 0.5)));
+                face(&mut b.shaped, &top, ink, tract, glam::Vec3::Y);
+                // At either end it goes down into the bank, in the same stuff, so that no edge shows across the street.
+                for (p, q, out, ink) in [(0, 1, along - QUARTER, GroundInk::Masonry), (3, 2, along + QUARTER, GroundInk::Masonry), (1, 2, along, ink), (3, 0, along + maths::PI, ink)] {
+                    let down = |p: [f32; 3]| [p[0], water - 0.4, p[2]];
+                    face(&mut b.shaped, &[down(top[p]), down(top[q]), top[q], top[p]], ink, tract, glam::Vec3::new(maths::cos(out) as f32, 0.0, -maths::sin(out) as f32));
+                }
+            }
+        }
+    }
+}
+
+/// How far along each of two stretches they cross, 0 to 1, if they do.
+fn where_crossed(a: [f64; 2], b: [f64; 2], c: [f64; 2], d: [f64; 2]) -> Option<(f64, f64)> {
+    let (p, q, r) = ([b[0] - a[0], b[1] - a[1]], [d[0] - c[0], d[1] - c[1]], [c[0] - a[0], c[1] - a[1]]);
+    let det = p[0] * q[1] - p[1] * q[0];
+    if det.abs() < 1.0e-9 { return None; }
+    let (t, u) = ((r[0] * q[1] - r[1] * q[0]) / det, (r[0] * p[1] - r[1] * p[0]) / det);
+    ((0.0..1.0).contains(&t) && (0.0..1.0).contains(&u)).then_some((t, u))
 }
 
 // ---------------------------------------------------------------- from afar

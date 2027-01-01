@@ -106,14 +106,12 @@ pub(crate) struct Fitted {
 
 /// Metres between two looks at the ground.
 const LOOK_M: f64 = 12.0;
-/// A brook no wider than this from bank to bank is led under the paving.
-const LED_UNDER_M: f32 = 9.0;
 
 fn wet(land: &Land, at: Spot) -> Wet { land.wet(at).unwrap_or(Wet::Sea) }
 fn dry(land: &Land, at: Spot) -> bool { wet(land, at) == Wet::Dry }
 /// Dry ground, or a brook that a street goes over without a bridge.
 fn passable(land: &Land, at: Spot) -> bool {
-    match wet(land, at) { Wet::Dry => true, Wet::River(r) => land.reaches[r].bed_m() <= LED_UNDER_M, _ => false }
+    match wet(land, at) { Wet::Dry => true, Wet::River(r) => land.reaches[r].is_led_under(), _ => false }
 }
 
 /// From -PI to PI.
