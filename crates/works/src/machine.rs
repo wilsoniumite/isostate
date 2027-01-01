@@ -423,15 +423,12 @@ pub fn wear(line: &mut Line, runs: f64) {
     }
 }
 
-/// Once a year: machines that no run here would use any more are pulled out and sold for
-/// what is in them.
-pub fn clear_out(w: &mut Workplace) {
-    for l in w.lines.iter_mut().filter(|l| l.is_lit()) {
-        for m in &l.machines {
-            if !l.sum.helps.iter().any(|h| h.good == m.good) { put(&mut w.old, m.good, m.count); }
-        }
-        l.machines.retain(|m| l.sum.helps.iter().any(|h| h.good == m.good));
-    }
+/// Once a year: machines that no run here would use any more are pulled out and sold, those that are worn out for
+/// what is in them. As long as all of them went to whoever melts them, a mill that had bought an engine had its horses thrown on the rubbish, and not a penny for them.
+pub fn clear_out(id: WorksId, w: &mut Workplace, tray: &mut Tray) {
+    let mut out: Vec<Machines> = Vec::new();
+    for l in w.lines.iter_mut().filter(|l| l.is_lit()) { out.extend(l.machines.extract_if(.., |m| !l.sum.helps.iter().any(|h| h.good == m.good))); }
+    for (good, many) in crate::mend::taken_out(id, w, &out, tray) { put(&mut w.old, good, many); }
 }
 
 /// A plant that has always stood there has the machines that belong to it.

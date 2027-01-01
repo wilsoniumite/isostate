@@ -35,9 +35,28 @@ pub struct Common {
     pub site: Option<SiteId>,
     /// The villages have moved on to another place. The hole stays.
     pub left: bool,
+    /// Tonnes that had come out of it at each of the last quarterly looks, a year of them and the oldest first, since they last began to dig there.
+    pub looks: Vec<f64>,
 }
 
 impl Common {
+    /// Its yard is no more. Where nobody digs any longer that is because the hole was filled, with rubbish or by whoever levelled the ground to build on it, and a full hole wants no other fence. What was dug there is gone all the same. Where they
+    /// still dig the hole is as large as it was.
+    fn has_no_fence(&mut self) {
+        self.site = None;
+        if self.left { (self.lode.hole_m3, self.lode.tip_m3) = (0.0, 0.0); }
+    }
+    /// A quarter has gone by in which they dug here.
+    fn looked_at(&mut self) {
+        if self.looks.len() > 4 { self.looks.remove(0); }
+        self.looks.push(self.lode.dug_t);
+    }
+    /// Tonnes that came out of it in the last year. None before they have dug there for one.
+    fn a_year(&self) -> Option<f64> { (self.looks.len() > 4).then(|| self.looks[4] - self.looks[0]) }
+    fn is_left(&mut self) {
+        self.left = true;
+        self.looks.clear();
+    }
     pub fn line(&self) -> Option<CommonLine> {
         (!self.left).then_some(CommonLine {
             town: self.town,
@@ -140,13 +159,14 @@ impl Works {
             .into_iter()
             .min_by(|a, b| a.0.total_cmp(&b.0).then(a.3.cmp(&b.3)))?;
         let (sum, cart, bed, at, lode) = one;
-        Some((sum, Common { town, good, bed, at, lode, cart, owner: whose(look, bed, at), site: None, left: false }))
+        Some((sum, Common { town, good, bed, at, lode, cart, owner: whose(look, bed, at), site: None, left: false, looks: Vec::new() }))
     }
 
     /// Would the villages do better to leave a pit of theirs to those who want to build, and dig at the best other place? What its whole yard would bring in rent is shared among the tonnes that come out of it in a year.
     fn ground_is_too_dear(look: &Look, c: &Common, cart: &dyn Fn(Spot) -> Option<f64>, best: impl Fn() -> Option<(f64, Common)>) -> bool {
         let Some(yard) = c.site.and_then(|s| look.land.sites.get(s)).filter(|s| s.gone.is_none()) else { return false };
-        let a_year = c.lode.dug_t / look.day.years_since(yard.since).max(1.0);
+        // Of this year, and not of all those since the hole was begun: most of it was dug before there was a fence, or before the first day.
+        let Some(a_year) = c.a_year() else { return false };
         let ground = yard.edge.area_m2() * rent_at(look, c.town, c.at) / a_year.max(1.0);
         let Some(rest) = cart(c.at).zip(by_hand(look, &c.lode)).map(|(cart, hours)| cart + hours * an_hour(look, c.town)) else { return false };
         if ground < (ground + rest) * look.given(&GROUND_TELLS) { return false; }
@@ -177,6 +197,7 @@ impl Works {
             let find = |all: &[Common], pits: &Pits, is_it: &dyn Fn(&Common) -> bool| pits.0[town.index()].iter().copied().find(|n| is_it(&all[*n]));
             let now = find(&self.commons, pits, &|c| c.good == good && !c.left && old(c.bed) == in_heaps);
             if let Some(n) = now {
+                if !in_heaps { self.commons[n].looked_at(); }
                 // A town grows round its pits, and one day the ground under one is worth more than what comes out of it.
                 let moves = Works::ground_is_too_dear(look, &self.commons[n], &cart, || Works::best_and_its_sum(look, &dug, good, town, beds, &cart));
                 let c = &mut self.commons[n];
@@ -187,7 +208,7 @@ impl Works {
                     c.owner = whose(look, c.bed, c.at);
                     continue;
                 }
-                c.left = true;
+                c.is_left();
             }
             if let Some(new) = Works::best_common(look, &dug, good, town, beds, &cart) {
                 // They come back to a hole they had left, if that is where the ore is.
@@ -219,7 +240,7 @@ impl Works {
         let kind = |c: &Common| (c.good, look.land.beds[c.bed].heap.is_some());
         let has: Vec<(GoodId, bool)> = self.commons.iter().filter(|c| Some(c.town) == into && !c.left).map(kind).collect();
         for c in self.commons.iter_mut().filter(|c| c.town == town) {
-            c.left |= into.is_none() || has.contains(&kind(c));
+            if into.is_none() || has.contains(&kind(c)) { c.is_left(); }
             if let Some(to) = into { (c.town, c.cart) = (to, mine::cart(look, c.at, to)); }
         }
     }
@@ -233,7 +254,7 @@ impl Works {
             for c in &mut self.commons {
                 if c.left { c.owner = Party::Nobody; }
                 if look.board.gone_since(c.owner).is_some() { c.owner = look.who_now(c.owner).unwrap_or_else(|| whose(look, c.bed, c.at)); }
-                if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.site = None; }
+                if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.has_no_fence(); }
             }
         }
         let due = |every: i32, why: &str| -> Vec<TownId> { look.board.towns_alive().filter(|(_, t)| look.turn(t.key, every, why)).map(|t| t.0).collect() };
@@ -270,7 +291,8 @@ impl Works {
                     let luck = look.chance.who(key).why("the edge of the pits");
                     let edge = Ring((0..7).map(|k| c.at.step(maths::TAU * k as f64 / 7.0, wide * luck.nth(k).between(0.85, 1.25))).collect());
                     let level_m = look.land.height(c.at);
-                    tray.ground(who.0, who.1, GroundAct::Take { holder: c.owner, what: SiteUse::Pit, gate: edge.0[0], edge, level_m, town: Some(c.town) });
+                    // The ground stays with whoever has it, also round an old hole from which nobody is paid for anything any more.
+                    tray.ground(who.0, who.1, GroundAct::Take { holder: whose(look, c.bed, c.at), what: SiteUse::Pit, gate: edge.0[0], edge, level_m, town: Some(c.town) });
                 }
             }
         }
@@ -302,4 +324,37 @@ fn found_beds(look: &Look, town: TownId, only_heaps: bool) -> Vec<(BedId, Vec<Sp
     let has = |id: BedId| { let l = &look.land.beds[id]; l.bed.shows && (!only_heaps || l.heap.is_some()) && l.left.iter().any(|a| a.to_f64() > if l.heap.is_some() { 0.0 } else { 1.0 }) };
     let near = |l: &&board::BedLeft| l.off_m(here.middle) <= far_m && has(l.bed) && look.board.has_heard_of_bed(town, board::LivesOn::Land, l.bed);
     look.board.beds_left(look.land).iter().filter(near).map(|l| (l.bed, spots(look, l.bed))).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn pit(left: bool) -> Common {
+        let lode = Working { bed: BedId(0), class: 0, grade: 1.0, depth_m: 4.0, dug_t: 5000.0, hole_m3: 2000.0, tip_m3: 300.0, open: true };
+        Common { town: TownId(0), good: GoodId(0), bed: BedId(0), at: Spot { x: 0, y: 0 }, lode, cart: 0.0, owner: Party::Nobody, site: Some(SiteId(0)), left, looks: Vec::new() }
+    }
+
+    /// A pit that nobody digs in has no hole to be fenced again once its yard is gone, and its ore is gone for good. One that is dug in keeps its hole.
+    #[test]
+    fn a_hole_that_was_filled_stays_filled() {
+        let (mut left, mut used) = (pit(true), pit(false));
+        left.has_no_fence();
+        used.has_no_fence();
+        assert_eq!((left.site, left.lode.hole_m3, left.lode.dug_t), (None, 0.0, 5000.0));
+        assert_eq!((used.site, used.lode.hole_m3), (None, 2000.0));
+    }
+
+    /// What was dug before they came is no part of what comes out of it in a year.
+    #[test]
+    fn a_year_of_digging_is_one_year() {
+        let mut c = pit(false);
+        for quarter in 0..7 {
+            assert_eq!(c.a_year(), (quarter > 4).then_some(200.0));
+            c.looked_at();
+            c.lode.dug_t += 50.0;
+        }
+        c.is_left();
+        assert_eq!(c.a_year(), None);
+    }
 }

@@ -377,11 +377,6 @@ impl Works {
         let p = &b.prospect;
         let Some(purse) = self.works[b.works].purse else { return };
         let bill = p.bill + p.ground;
-        if p.rooms > 0.0 {
-            let w = &mut self.works[b.works];
-            w.rents += p.rooms;
-            if let Some(c) = w.coming.iter_mut().find(|c| c.since == b.since && c.recipe == p.recipe) { c.rooms = p.rooms; }
-        }
         // The first stock stays in the purse; the rest goes into walls, each step by its bill.
         let walls = (had.to_f64() - p.stock).max(had.to_f64() * 0.5);
         let steps: f64 = p.before.iter().map(|s| s.bill).sum::<f64>() + b.mines.iter().map(|m| m.1.bill).sum::<f64>();
@@ -400,6 +395,8 @@ impl Works {
             free -= stock;
             rest -= stock;
             m.pledged += stock;
+            // It opens before there is anything above it, and lives on this until then. What is not said to be its first coin goes up to the firm in its first month.
+            if stock.is_some() { m.lean = Some(Lean { coin: stock.to_f64(), years: look.given(&GIVEN_TIME), since: None }); }
             tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to: theirs, most: stock, why: Why::Moved });
             let onto = (!m.has_ground()).then_some(*id);
             let found = step.lode.and_then(|l| crate::mine::ground_for(look, step.town, step.build, step.size, step.recipe, l.bed, step.at, &self.dug, look.luck(m.key, "a pit of its own")));
@@ -442,6 +439,11 @@ impl Works {
         let steps: f64 = p.before.iter().map(|s| s.bill).sum::<f64>() + b.mines.iter().map(|m| m.1.bill).sum::<f64>();
         let main = (bill - steps).max(bill * 0.05);
         let w = &mut self.works[b.works];
+        // Rooms are looked for from today. A shop that waits for its own pit has no use for any yet, and may never be built.
+        if p.rooms > 0.0 {
+            w.rents += p.rooms;
+            if let Some(c) = w.coming.iter_mut().find(|c| c.since == b.since && c.recipe == p.recipe) { c.rooms = p.rooms; }
+        }
         // Small shops have no ground of their own, and a works that stands has its already.
         let onto = (!w.has_ground() || w.site.is_some()).then_some(b.works);
         // All of its coin is spoken for until the builders have drawn their part and the plant is

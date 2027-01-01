@@ -243,8 +243,8 @@ pub struct Road {
     /// the horse and the cart, which are hired.
     pub hours: f64,
     pub hire: f64,
-    /// The links used on the way out, and whether from first end to second.
-    pub links: Vec<(LinkId, bool)>,
+    /// The links used on the way out, whether from first end to second, and which part of each: a gate lies mostly somewhere along a road.
+    pub links: Vec<(LinkId, bool, f64)>,
 }
 
 /// What one run takes and costs whoever has the plant already.
@@ -277,6 +277,11 @@ pub struct RunSum {
 impl RunSum {
     /// What it is dearer or cheaper, a run, for so many runs a year: the crew is shared out among more or fewer of them.
     pub fn at_pace(&self, pace: f64) -> f64 { if self.pace > 0.0 && pace > 0.0 { self.crew * (1.0 / pace - 1.0 / self.pace) } else { 0.0 } }
+}
+
+impl Line {
+    /// Pounds for one run in a year in which it does such a part of all that it could.
+    pub fn costs_at(&self, part: f64, facts: &Catalogue) -> f64 { self.sum.gross + self.sum.at_pace(part * self.full(facts)) }
 }
 
 /// One good as a works sees it.

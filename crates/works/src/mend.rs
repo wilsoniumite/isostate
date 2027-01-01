@@ -145,29 +145,33 @@ pub fn sell_old(id: WorksId, w: &mut Workplace, goods: &[(GoodId, f64)], look: &
     tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: found, why: Why::Scrapped, rest: books::Rest::Usual });
 }
 
+/// Machines for which a works has no use any more go back into its store as far as they still run, and are sold as what they are. Of many those are as many as have still that part of their life before them. Gives the others, which are old iron.
+pub fn taken_out(id: WorksId, w: &Workplace, machines: &[Machines], tray: &mut Tray) -> Vec<(GoodId, f64)> {
+    let mut runs: Vec<(GoodId, Amount)> = Vec::new();
+    let mut old = Vec::new();
+    for m in machines {
+        let whole = if w.store.is_some() { Amount::from_f64(m.count * (1.0 - m.worn / m.count.max(1e-9)).clamp(0.0, 1.0)) } else { Amount::NONE };
+        if whole.is_some() { runs.push((m.good, whole)); }
+        old.push((m.good, m.count - whole.to_f64()));
+    }
+    old.retain(|o| o.1 > 0.0);
+    if let (Some(store), false) = (w.store, runs.is_empty()) {
+        tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: runs, why: Why::Moved, rest: books::Rest::TakenOut });
+    }
+    old
+}
+
 /// Takes down what a line stood in and what was bought for it since, all of it, or all but the walls, the floors
 /// and the roof. Nothing of it is gone: a loom that still runs is sold as a loom, and all the rest lies there, on ground
 /// that is somebody's. What is worth the hours is picked out by whoever wants it.
 pub fn take_down(id: WorksId, w: &mut Workplace, line: &Line, shell_stays: bool, look: &Look, tray: &mut Tray) {
-    let mut down: Vec<land::Down> = Vec::new();
-    let mut runs: Vec<(GoodId, Amount)> = Vec::new();
-    for m in &line.machines {
-        // Of many, as many as have still that part of their life before them; the others are old iron.
-        let sound = (1.0 - m.worn / m.count.max(1e-9)).clamp(0.0, 1.0);
-        let whole = Amount::from_f64(m.count * sound);
-        if whole.is_some() && w.store.is_some() { runs.push((m.good, whole)); }
-        let rest = m.count - if w.store.is_some() { whole.to_f64() } else { 0.0 };
-        if rest > 0.0 { down.push(land::Down { good: m.good, measures: rest, sound: 0.0 }); }
-    }
+    let mut down: Vec<land::Down> = taken_out(id, w, &line.machines, tray).into_iter().map(|(good, measures)| land::Down { good, measures, sound: 0.0 }).collect();
     for part in 0..line.worn.len() {
         let shell = look.facts.builds[line.build].parts.get(part).is_some_and(|p| p.shell);
         if shell && (shell_stays || line.hired > 0.99) { continue; }
         let Some(bill) = bill_of(look, w.town, line, part, 1.0, w.mind.patience) else { continue };
         let sound = (1.0 - line.worn[part]).clamp(0.0, 1.0);
         down.extend(bill.goods.into_iter().map(|(good, measures)| land::Down { good, measures, sound }));
-    }
-    if let (Some(store), false) = (w.store, runs.is_empty()) {
-        tray.book(Party::Works(id), 0, BookAct::Run { store, takes: Vec::new(), gives: runs, why: Why::Moved, rest: books::Rest::TakenOut });
     }
     pile(id, w, down, tray);
 }

@@ -387,6 +387,7 @@ pub fn thinks(all: &Works, look: &Look, who: Party) -> Vec<(String, f64)> {
         out.push(("own.worth".to_string(), w.own_worth()));
         out.push(("own.rooms".to_string(), w.rents));
     }
+    if let Some((_, kw)) = w.river { out.push(("river.kw".to_string(), kw as f64)); }
     if let Some((_, wants)) = w.studies {
         out.push(("studies.wants".to_string(), wants));
         out.push(("studies.has".to_string(), crate::study::has(w)));

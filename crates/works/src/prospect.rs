@@ -504,6 +504,11 @@ fn otherwise(eye: &Eye, place: &Place, recipe: RecipeId, run: &cost::RunCost, a_
         .collect()
 }
 
+/// What a measure costs with the share of its price that whoever holds the ground above a pit has of all that is sold from it ([`crate::month`]).
+fn with_the_landlords(look: &Look, lode: Option<&Working>, each: f64) -> f64 {
+    lode.and_then(|l| look.land.beds.get(l.bed)).map_or(each, |bed| each / (1.0 - cost::royalty(look, bed.bed.ore)))
+}
+
 /// However much the rest of a run brings, its main product costs whoever makes it so much of the best that anybody pays: it has to be picked up and carried off.
 const PICKED_UP: f64 = 0.01;
 
@@ -532,7 +537,7 @@ pub(crate) fn at_size(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeI
         each -= (m.had - costs) * m.each;
     }
     each = (each + unsold(look, place, r, could) / out + dearer(look, place, &run, could / out, made) / out).max(buyers.best() * PICKED_UP);
-    if let Some(bed) = place.lode.as_ref().and_then(|l| look.land.beds.get(l.bed)) { each /= 1.0 - cost::royalty(look, bed.bed.ore); }
+    each = with_the_landlords(look, place.lode.as_ref(), each);
     // It makes as much as it can, or as much as still pays a run.
     let mut makes = could;
     let mut left = buyers.left(ByYear::of(makes).a_month());
@@ -851,15 +856,16 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     let out = line.out(look.facts);
     let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;
+    let each = with_the_landlords(look, w.lode.as_ref(), sum.each);
     let mending: f64 = (0..line.worn.len())
         .filter(|part| line.worn[*part] > 0.6)
         .map(|part| crate::mend::bill_of(look, w.town, line, part, 1.0, eye.mind.patience).map(|b| b.coin))
         .sum::<Option<f64>>()?;
     let mut makes = could;
     let mut left = buyers.left(ByYear::of(makes).a_month());
-    if left < sum.each * look.given(&LIGHT_AGAIN) {
-        makes = buyers.room(sum.each * look.given(&LIGHT_AGAIN)).a_year().0.clamp(0.0, could);
-        left = sum.each * look.given(&LIGHT_AGAIN);
+    if left < each * look.given(&LIGHT_AGAIN) {
+        makes = buyers.room(each * look.given(&LIGHT_AGAIN)).a_year().0.clamp(0.0, could);
+        left = each * look.given(&LIGHT_AGAIN);
     }
     if makes < could * 0.2 { return None; }
     let bill = cost::build_by(look, w.town, line.build, line.size, eye.mind.patience)?;
@@ -884,19 +890,19 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
         hands: sum.hands.iter().map(|h| h.1).sum::<f64>() * makes / out / year,
         price_now: buyers.best_today(),
         price_left: left,
-        each: sum.each,
+        each,
         parts: sum.parts,
         cartage: 0.0,
         // With the engine, the servers or the coach that it lacks.
         bill: costs + mending + machine::still_to_buy(look, w.town, line, &sum.helps)?,
         ground: 0.0,
         rooms: 0.0,
-        stock: sum.each * makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
+        stock: each * makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK),
         lean: 0.0,
         waits: 0.0,
         upkeep: bill.upkeep.0,
         months: 1.0,
-        earns: (left - sum.each) * makes - bill.upkeep.0,
+        earns: (left - each) * makes - bill.upkeep.0,
         years: look.given(&HORIZON),
         worth: 0.0,
         back: 0.0,

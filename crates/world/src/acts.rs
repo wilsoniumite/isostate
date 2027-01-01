@@ -390,7 +390,7 @@ impl Clerk<'_> {
             (Watch::Pays { from, to, purse, why }, BookDone::Paid(coin)) => self.note(from, to, purse, why, *coin),
             (Watch::PaysOn { deal: id, asked }, BookDone::Paid(coin)) => {
                 let deal = self.books.deal(id);
-                if asked.is_none() && matches!(deal.terms, Terms::Job { .. } | Terms::Lease { .. } | Terms::Dues { .. }) { self.ended.push(books::Kept { deal: id, due: *coin + deal.behind, paid: *coin }); }
+                if asked.is_none() && matches!(deal.terms, Terms::Job { .. } | Terms::Lease { .. } | Terms::Dues { .. }) { self.ended.push(books::Kept { deal: id, due: *coin + deal.behind, paid: *coin, into: deal.to_purse }); }
                 let forth = (deal.from, deal.to, deal.to_purse, [deal.terms.why(), paid_for(self.facts, self.board, deal)]);
                 let back = |why| (deal.to, deal.from, deal.from_purse, [why; 2]);
                 let (from, to, purse, [why, sums]) = match (&deal.terms, asked) {

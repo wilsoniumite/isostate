@@ -148,7 +148,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 }
                 // And only by whoever can pay for the first week.
                 let coin = w.spare(look) + all.firms[w.firm].free(look);
-                let begins = coin > look.given(&FIRST_SALES) * l.most(facts) * gross;
+                let begins = coin > look.given(&FIRST_SALES) * l.most(facts) * l.costs_at(look.given(&FIRST_SALES), facts);
                 if brings > gross * light && begins && may_run(look, w.town, l.recipe) && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
@@ -515,7 +515,7 @@ impl Works {
             match step {
                 Step::Mend => {
                     let w = &mut self.works[id];
-                    machine::clear_out(w);
+                    machine::clear_out(id, w, tray);
                     mend_what_is_due(w, look);
                     mine::wider(id, w, look, tray);
                 }

@@ -102,6 +102,13 @@ impl Short {
         self.day = day;
     }
 
+    /// What he still has of it on a day, and how large a part that is, if he has had no eye on it since the last time.
+    pub fn on(&self, day: Day, years: f64) -> (Short, f64) {
+        let mut now = *self;
+        now.fades(day, years);
+        (now, if self.years > 0.0 { f64::from(now.years / self.years) } else { 0.0 })
+    }
+
     /// So much of it is left. A shortage that goes on today goes on.
     pub(crate) fn dims(&mut self, left: f64) { for x in [&mut self.years, &mut self.times, &mut self.weeks, &mut self.paid, &mut self.worst] { *x *= left as f32; } }
 

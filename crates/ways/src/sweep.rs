@@ -44,11 +44,13 @@ pub(crate) struct Join {
     pub hours: f64,
     pub loads: u32,
     pub links: Vec<(LinkId, bool)>,
+    /// The part of the first of these that is gone along, where one comes on to it from beside.
+    pub part: f64,
 }
 
 impl Join {
     /// Standing at a node, on the ground, for nothing.
-    pub fn at(node: NodeId) -> Join { Join { node, family: None, cost: 0.0, km: 0.0, hours: 0.0, loads: 0, links: Vec::new() } }
+    pub fn at(node: NodeId) -> Join { Join { node, family: None, cost: 0.0, km: 0.0, hours: 0.0, loads: 0, links: Vec::new(), part: 1.0 } }
 }
 
 impl<'a> Swept<'a> {
@@ -122,9 +124,10 @@ impl<'a> Swept<'a> {
         (c != u64::MAX).then(|| c as f64 / 1.0e6)
     }
 
-    /// The whole way to a corner, told from its beginning.
-    pub fn route(&self, corner: u32, family: Option<u8>, joins: &[Join]) -> Option<Route> {
+    /// The whole way to a corner, told from its beginning, and the part of its first link that is gone along.
+    pub fn route(&self, corner: u32, family: Option<u8>, joins: &[Join]) -> Option<(Route, f64)> {
         let mut at = self.state(corner, family);
+        let part;
         let mut r = Route { tonne: self.cost(corner, family)?, ..Route::default() };
         let (mut km, mut hours, mut loads) = (0.0f64, 0.0f64, 0u32);
         // Gone back from the end; what each step passes is put in reversed and turned round
@@ -153,6 +156,7 @@ impl<'a> Swept<'a> {
                     hours += j.hours;
                     loads += j.loads;
                     r.links.extend(j.links.iter().rev().copied());
+                    part = j.part;
                     break;
                 }
             }
@@ -161,7 +165,7 @@ impl<'a> Swept<'a> {
         r.km = km as f32;
         r.hours = hours as f32;
         r.changes = loads.saturating_sub(1).min(255) as u8;
-        Some(r)
+        Some((r, part))
     }
 
     /// Hours to get on or off at a corner, by the quickest of the ways that this vehicle
@@ -255,5 +259,6 @@ pub(crate) fn on_foot(w: &Ways, pack: &Pack, fares: &Fares, at: Spot, back: bool
         hours: fares.far(&weight) * fare.hours_km + if near { 0.0 } else { fare.hours_load },
         loads: u32::from(!near && !back),
         links: Vec::new(),
+        part: 1.0,
     })
 }

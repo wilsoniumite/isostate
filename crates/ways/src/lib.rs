@@ -297,6 +297,20 @@ pub struct Route {
     pub links: Vec<(LinkId, bool)>,
 }
 
+/// A route for one load ([`Ways::trip`]), and which part of each of its links it goes along. One comes on to a road somewhere in its middle and leaves another before its end, so of the first and the last of them that is mostly not all.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Trip { pub route: Route, pub parts: Vec<f64> }
+
+impl Trip {
+    /// Of the first and of the last of its links it goes along so much, and where there is only one along both parts of it.
+    pub(crate) fn of(route: Route, [first, last]: [f64; 2]) -> Trip {
+        let mut parts = vec![1.0; route.links.len()];
+        if let Some(p) = parts.first_mut() { *p *= first; }
+        if let Some(p) = parts.last_mut() { *p *= last; }
+        Trip { route, parts }
+    }
+}
+
 /// From one node to every town, in the mean of a usual year. `None` where nothing leads.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct RoutesFrom {
@@ -416,7 +430,11 @@ impl Ways {
     }
     /// One route, for a question with one answer. Off the ways it goes over open ground.
     pub fn route(&self, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Route> {
-        trip::route(self, land, from, to, rates, travels, all)
+        self.trip(land, from, to, rates, travels, all).map(|t| t.route)
+    }
+    /// The same, for whoever reckons with its links one by one.
+    pub fn trip(&self, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Trip> {
+        trip::trip(self, land, from, to, rates, travels, all)
     }
     /// The nearest node that a cart can start from.
     pub fn nearest(&self, at: Spot) -> Option<NodeId> {

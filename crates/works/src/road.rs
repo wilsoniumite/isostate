@@ -20,17 +20,21 @@ use ways::WayAct;
 /// is.
 pub fn look_up(look: &Look, at: Spot, town: TownId, good: GoodId) -> Road {
     let Some(middle) = look.board.towns.get(town).map(|t| t.middle) else { return Road::default() };
-    let mut road = match look.ways.route(look.land, at, middle, &look.board.rates, by_cart(look, good), look.facts) {
-        Some(route) => {
-            let toll: f64 = route.links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).map(|l| l.toll[0].to_f64() * l.length_m / 1000.0).sum();
-            let hours = hands(look, &route.links, route.km as f64, route.changes);
-            Road { on: Some(look.day), tonne: route.tonne, toll: toll.min(route.tonne), hours, hire: 0.0, links: route.links }
+    let mut road = match look.ways.trip(look.land, at, middle, &look.board.rates, by_cart(look, good), look.facts) {
+        Some(ways::Trip { route, parts }) => {
+            let links: Vec<(LinkId, bool, f64)> = route.links.iter().zip(parts).map(|((l, forth), part)| (*l, *forth, part)).collect();
+            let toll: f64 = links.iter().filter_map(|(l, _, part)| Some(toll(look.ways.links.get(*l)?, *part))).sum();
+            let hours = hands(look, &links, route.km as f64, route.changes);
+            Road { on: Some(look.day), tonne: route.tonne, toll: toll.min(route.tonne), hours, hire: 0.0, links }
         }
         None => Road { on: Some(look.day), tonne: mine::cart(look, at, town), hours: hands(look, &[], at.far(middle) / 1000.0, 0), ..Road::default() },
     };
     road.hire = hire(&road, town, look);
     road
 }
+
+/// Pounds a tonne to the owner of a way for going along a part of it.
+fn toll(link: &ways::Link, part: f64) -> f64 { link.toll[0].to_f64() * link.to_go_m() / 1000.0 * part }
 
 /// How a good goes through a gate. What goes out by a wire needs a cart all the same for what comes in.
 pub fn by_cart(look: &Look, good: GoodId) -> Travels {
@@ -53,7 +57,7 @@ pub fn tonne(look: &Look, at: Spot, town: TownId, travels: Travels) -> f64 {
 /// They follow from how much a cart holds and how fast it goes. Were they reckoned back from
 /// pounds, a town with low wages under a dear country's freight would seem to need a hundred
 /// carters for one cart, and would bid for them.
-fn hands(look: &Look, links: &[(LinkId, bool)], km: f64, changes: u8) -> f64 {
+fn hands(look: &Look, links: &[(LinkId, bool, f64)], km: f64, changes: u8) -> f64 {
     let kinds = &look.facts.way_kinds;
     let on = |kind: WayKindId| {
         let carrier = look.board.rates.by_kind.get(kind).map_or(0, |r| r.carrier as usize);
@@ -63,10 +67,11 @@ fn hands(look: &Look, links: &[(LinkId, bool)], km: f64, changes: u8) -> f64 {
     let mut hours = 0.0;
     let mut by_links = 0.0;
     let mut load = 0.0f64;
-    for l in links.iter().filter_map(|(l, _)| look.ways.links.get(*l)) {
+    for (l, part) in links.iter().filter_map(|(l, _, part)| Some((look.ways.links.get(*l)?, *part))) {
         let Some(c) = on(l.kind) else { continue };
-        by_links += l.to_go_m() / 1000.0;
-        hours += 2.0 * l.to_go_m() / 1000.0 * crew(c) / (c.km_an_hour * c.carries_t);
+        let along = l.to_go_m() / 1000.0 * part;
+        by_links += along;
+        hours += 2.0 * along * crew(c) / (c.km_an_hour * c.carries_t);
         load = load.max(c.load_hours_t);
     }
     // The rest goes over open ground.
@@ -105,16 +110,17 @@ pub fn tell(id: WorksId, w: &mut Workplace, look: &Look, tray: &mut Tray) {
     let [out, back] = std::mem::take(&mut w.passed);
     if out + back <= 0.0 { return; }
     let who = Party::Works(id);
-    for (link, forth) in &w.road.links {
+    for (link, forth, part) in &w.road.links {
         let Some(l) = look.ways.links.get(*link).filter(|l| l.closed.is_none()) else {
             // It is not there any more. The carter has gone round and wants to be asked again.
             w.road.on = None;
             continue;
         };
+        // Traffic is counted by whole links: what goes along a part of one passes there all the same.
         for (tonnes, forth) in [(out, *forth), (back, !*forth)] {
             if tonnes > 0.0 { tray.way(who, 0, WayAct::Pass { link: *link, forth, tonnes: tonnes as f32, people: 0.0, near: true }); }
         }
-        let due = Coin::from_f64(l.toll[0].to_f64() * l.length_m / 1000.0 * (out + back));
+        let due = Coin::from_f64(toll(l, *part) * (out + back));
         if due.is_some()
             && l.owner != Party::Nobody
             && let Some(purse) = w.purse

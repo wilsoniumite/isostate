@@ -243,8 +243,9 @@ pub fn reckon(line: &Line, w: &Workplace, look: &Look) -> Option<(RunSum, Option
     let out = line.out(facts);
     let could = line.full(facts);
     // A plant that does little has its overseers to pay all the same, but nobody would
-    // reckon its bread dear on the one week it stood still.
-    let pace = (line.wished.max(line.runs) * rate::WEEKS_IN_YEAR).clamp(could * 0.25, could.max(1e-6));
+    // reckon its bread dear on the one week it stood still. And one whose fire is out has no pace: whoever thinks of lighting or buying it reckons as he would with a new
+    // one. At the least pace its crew was shared among three and a half times fewer runs than that, so an old power station looked too dear for anybody, for as long as it stood.
+    let pace = if line.is_lit() { (line.wished.max(line.runs) * rate::WEEKS_IN_YEAR).clamp(could * 0.25, could.max(1e-6)) } else { (could * look.given(&USE)).max(1e-6) };
     // Small ones are each as large as they are, however many there are, and the one river
     // turns the wheels of all of them.
     let n = line.count.max(1) as f64;

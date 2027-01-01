@@ -184,7 +184,7 @@ impl Workplace {
 
     // ------------------------------------------------------------ single plants
 
-    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does, and what it makes has waited for no buyer yet. As much as all that are lit mean to make
+    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does and reckons its runs by that, and what it makes has waited for no buyer yet. As much as all that are lit mean to make
     /// of it is asked for in the first weeks. By the sales of its last weeks, which were next to none, it made a tenth of what it could and paid a crew for four times that.
     fn warm(&mut self, n: usize, look: &Look) {
         let facts = look.facts;
@@ -198,6 +198,7 @@ impl Workplace {
             let s = &mut self.shelves[s];
             (s.last, s.flow) = (look.day, s.flow.max(means));
         }
+        if let Some((sum, fuel)) = crate::sums::reckon(&self.lines[n], self, look) { (self.lines[n].sum, self.lines[n].fuel) = (sum, fuel); }
     }
 
     /// One plant is let go cold, whatever becomes of the others: on the day for large decisions, or because its ore has gone deeper than it can follow. Nothing is made there from today, its hands go home when the hours are counted again
@@ -355,8 +356,8 @@ impl Works {
         if was_empty {
             let good = w.good;
             let l = &w.lines[line];
-            let price = Price::from_f64(brings(l, w, look) / l.out(look.facts));
-            let each = Price::from_f64(l.sum.each);
+            // At the pace by which it was thought over, and not at that of its first weeks: these two are what it was lit for.
+            let [price, each] = [brings(l, w, look), l.costs_at(look.given(&USE), look.facts)].map(|run| Price::from_f64(run / l.out(look.facts)));
             if !w.small {
                 tray.tell(Happening {
                     day: look.day,

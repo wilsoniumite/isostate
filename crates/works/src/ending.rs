@@ -229,16 +229,18 @@ impl Works {
     fn could_begin_again(&self, id: WorksId, asks: bool, look: &Look) -> Option<(usize, f64, f64)> {
         let w = &self.works[id];
         if !w.stands() || w.has_homes() || w.is_shut() || asks && w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
-        let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
+        // At the pace of a usual year, and not at the one at which it stands still.
+        let costs = |l: &Line| l.costs_at(look.given(&USE), look.facts).max(1e-9);
+        let pays = |l: &Line| crate::sums::brings(l, w, look) / costs(l);
         // Nor is a cold one lit that cannot get at its ore any more, or where those that run have the market filled: the same questions as once a year (`year`). As long as nobody asked for the ore a mine that had closed for its depth was
         // lit every quarter with new coin, and closed within the month.
         // And none for which there is no leave: a mill that a law had stopped hired hands again and again, and made nothing.
         let in_vain = |l: &Line| !may_run(look, w.town, l.recipe) || !l.is_lit() && (!crate::mine::gets_at_it(w, l, look) || crate::year::for_nobody(w, l, look, self, id));
         let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !in_vain(l) && pays(l) > if asks { 1.0 + look.given(&EITHER_WAY) } else { 1.0 } * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
-        let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
+        let needs = (l.costs_at(look.given(&FIRST_SALES), look.facts) - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if asks && l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * if asks { look.given(&HELPED_FROM) } else { 1.0 } { return None; }
-        Some((n, needs, (pays(l) - 1.0) * l.sum.gross * sells * rate::WEEKS_IN_YEAR))
+        Some((n, needs, (pays(l) - 1.0) * costs(l) * sells * rate::WEEKS_IN_YEAR))
     }
 
     /// Those of some works that could, each with that.

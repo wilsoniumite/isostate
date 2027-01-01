@@ -11,7 +11,7 @@ use crate::pack::{OPEN, Weight, weigh_link};
 use crate::queue::whole;
 use crate::relief::{BEYOND, Over, Relief, WET};
 use crate::sweep::{Join, Swept, on_foot, onto_net};
-use crate::{Rates, Route, Ways};
+use crate::{Rates, Route, Trip, Ways};
 use base::geo::Bounds;
 use base::*;
 use facts::{Catalogue, Travels};
@@ -22,24 +22,25 @@ struct Upon { link: LinkId, along: f64, join: Join }
 
 struct Beside { corners: Vec<Join>, between: Vec<Join>, upon: Vec<Upon> }
 
-pub(crate) fn route(w: &Ways, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Route> {
-    if from == to { return Some(Route::default()); }
+pub(crate) fn trip(w: &Ways, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Trip> {
+    if from == to { return Some(Trip::default()); }
     let fares = Fares::for_loads(rates, travels, all);
     let relief = w.relief(land);
     let begin = beside(w, land, relief, &fares, from, false);
     let end = beside(w, land, relief, &fares, to, true);
 
-    let mut best = straight(land, relief, &fares, from, to);
-    let mut take = |r: Route| if best.as_ref().is_none_or(|b| r.tonne < b.tonne) { best = Some(r); };
+    let mut best = straight(land, relief, &fares, from, to).map(|r| (r, [1.0; 2]));
+    let mut take = |r: Route, parts: [f64; 2]| if best.as_ref().is_none_or(|b| r.tonne < b.0.tonne) { best = Some((r, parts)); };
     // Both beside one way, or on the same stretch between two corners
     for a in &begin.upon {
         for b in end.upon.iter().filter(|b| b.link == a.link) {
             let l = &w.links[a.link];
             let forth = a.along <= b.along;
-            let weight = weigh_link(l, forth).times(l.part_to_go(a.along, b.along));
+            let part = l.part_to_go(a.along, b.along);
+            let weight = weigh_link(l, forth).times(part);
             let mut links = a.join.links.clone();
             links.push((a.link, forth));
-            take(whole_way(&a.join, &b.join, l.kind, &weight, links, &fares));
+            take(whole_way(&a.join, &b.join, l.kind, &weight, links, &fares), [part, 1.0]);
         }
     }
     for a in &begin.between {
@@ -52,15 +53,16 @@ pub(crate) fn route(w: &Ways, land: &Land, from: Spot, to: Spot, rates: &Rates, 
                 hours: (a.hours + b.hours) as f32,
                 changes: (a.loads + b.loads).saturating_sub(1).min(255) as u8,
                 links,
-            });
+            }, [a.part, b.part]);
         }
     }
+    let whole_trip = |best: Option<(Route, [f64; 2])>| best.map(|(r, parts)| Trip::of(r, parts));
     let pack = w.pack();
     let mut to: Vec<u32> = end.corners.iter().filter_map(|j| pack.corner(j.node)).collect();
     to.sort_unstable();
     to.dedup();
-    if to.is_empty() || begin.corners.is_empty() { return best; }
-    let most = best.as_ref().map_or(u64::MAX, |b| whole(b.tonne));
+    if to.is_empty() || begin.corners.is_empty() { return whole_trip(best); }
+    let most = best.as_ref().map_or(u64::MAX, |b| whole(b.0.tonne));
     let swept = Swept::from(pack, &fares, &begin.corners, &to, most);
     // In the vehicle that goes on to the place, or put down at the corner and loaded once more.
     let found = end
@@ -74,16 +76,16 @@ pub(crate) fn route(w: &Ways, land: &Land, from: Spot, to: Spot, rates: &Rates, 
         })
         .flatten()
         .min_by(|a, b| a.0.total_cmp(&b.0).then(a.1.node.cmp(&b.1.node)));
-    let Some((cost, j, standing)) = found else { return best };
-    if best.as_ref().is_some_and(|b| b.tonne <= cost) { return best; }
-    let Some(mut r) = pack.corner(j.node).and_then(|c| swept.route(c, standing, &begin.corners)) else { return best };
+    let Some((cost, j, standing)) = found else { return whole_trip(best) };
+    if best.as_ref().is_some_and(|b| b.0.tonne <= cost) { return whole_trip(best); }
+    let Some((mut r, part)) = pack.corner(j.node).and_then(|c| swept.route(c, standing, &begin.corners)) else { return whole_trip(best) };
     r.tonne = cost;
     r.km += j.km as f32;
     r.hours += j.hours as f32;
     let loaded = j.loads + u32::from(standing.is_none() && j.family.is_some());
     r.changes = r.changes.saturating_add(loaded.min(255) as u8);
     r.links.extend(j.links.iter().rev().copied());
-    Some(r)
+    whole_trip(Some((r, [part, j.part])))
 }
 
 fn whole_way(a: &Join, b: &Join, kind: WayKindId, weight: &Weight, links: Vec<(LinkId, bool)>, fares: &Fares) -> Route {
@@ -157,6 +159,7 @@ fn beside(w: &Ways, land: &Land, relief: &Relief, fares: &Fares, at: Spot, back:
             j.km += weight.km as f64;
             j.hours += fares.hours(kind, &weight);
             j.links.push((u.link, forth));
+            j.part = part;
             seeds.push(j);
         }
     }
