@@ -399,11 +399,15 @@ pub(crate) fn is_small_life(piece: &Piece) -> bool {
 /// spot, gas wider and yellower, electric light the widest and whitest.
 pub(crate) fn lamp(piece: &Piece) -> Option<(f32, [f32; 3])> {
     match &piece.what {
-        PieceWhat::Way(WayPart::Lamp { kind }) => Some(match kind {
-            0 => (5.0, [1.0, 0.52, 0.20]),
-            1 => (7.5, [1.0, 0.72, 0.34]),
-            _ => (11.0, [1.0, 0.86, 0.62]),
-        }),
+        PieceWhat::Way(WayPart::Lamp { kind }) => Some(lamp_light(*kind)),
         _ => None,
+    }
+}
+/// The same of a lamp of oil, of gas or of electric light.
+pub(crate) fn lamp_light(kind: u8) -> (f32, [f32; 3]) {
+    match kind {
+        0 => (5.0, [1.0, 0.52, 0.20]),
+        1 => (7.5, [1.0, 0.72, 0.34]),
+        _ => (11.0, [1.0, 0.86, 0.62]),
     }
 }

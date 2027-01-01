@@ -21,6 +21,8 @@ const NEAREST_M: f64 = 90.0;
 const PAN: f64 = 0.75;
 const TURN: f32 = 1.3;
 const TIP: f32 = 0.7;
+/// It never looks quite straight down.
+const STEEPEST: f32 = 1.55;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Camera {
@@ -30,8 +32,12 @@ pub(crate) struct Camera {
     pub to: Eye,
     /// The player's own tilt, over the one that comes with the distance.
     lean: f32,
-    /// While zooming: the place on the window and the ground that stays under it.
-    anchor: Option<([f32; 2], [f64; 2])>,
+    /// Both together. Where land stands in the way the eye looks more steeply, for as long as it does.
+    pub tip: f32,
+    /// While zooming: the place on the window and the ground that stays under it. And by how much a hill had the eye look
+    /// down more steeply: that goes only when the wheel has come to rest, for with a flatter look the eye would fly off
+    /// over the land to keep the same ground there.
+    anchor: Option<([f32; 2], [f64; 2], f32)>,
     pub follow: Option<Follow>,
     /// Half of the region, west to east and south to north, in metres.
     half: [f64; 2],
@@ -112,14 +118,14 @@ impl Camera {
     pub fn over(half: [f64; 2], shape: f32) -> Camera {
         let far = half[0].max(half[1]) * 2.3;
         let eye = Eye { at: [0.0, 0.0], far, turn: 0.0, tip: tip_at(far), shape };
-        Camera { now: eye, to: eye, lean: 0.0, anchor: None, follow: None, half }
+        Camera { now: eye, to: eye, lean: 0.0, tip: eye.tip, anchor: None, follow: None, half }
     }
 
     /// Puts both eyes somewhere at once.
     pub fn set(&mut self, eye: Eye) {
         self.now = eye;
         self.to = eye;
-        self.lean = eye.tip - tip_at(eye.far);
+        (self.tip, self.lean) = (eye.tip, eye.tip - tip_at(eye.far));
         self.anchor = None;
         self.follow = None;
     }
@@ -165,20 +171,19 @@ impl Camera {
     pub fn zoom(&mut self, times: f64, pointer: Option<[f32; 2]>) {
         let far = (self.to.far * times).clamp(NEAREST_M, self.furthest());
         if self.follow.is_some() {
-            self.to.far = far;
-            self.to.tip = self.tip(far);
+            self.goes_to(far);
             return;
         }
         let pointer = pointer.unwrap_or([0.5, 0.5]);
         // While the eye still comes after an earlier turn of the wheel, the same ground is held.
         let held = match self.anchor {
-            Some((p, g)) if (p[0] - pointer[0]).abs() + (p[1] - pointer[1]).abs() < 0.004 => Some(g),
+            Some((p, g, _)) if (p[0] - pointer[0]).abs() + (p[1] - pointer[1]).abs() < 0.004 => Some(g),
             _ => ground(&self.now, pointer).filter(|g| (g[0] - self.now.at[0]).hypot(g[1] - self.now.at[1]) < self.now.far * 3.0),
         };
-        self.to.far = far;
-        self.to.tip = self.tip(far);
-        self.anchor = held.map(|g| (pointer, g));
-        if let Some(g) = held { self.to.at = under(&self.to, pointer, g); }
+        let steeper = (self.to.tip - self.tip).max(self.anchor.map_or(0.0, |a| a.2));
+        self.goes_to(far);
+        // Where the eye goes from there is reckoned with the next step.
+        self.anchor = held.map(|g| (pointer, g, steeper));
     }
 
     pub fn turn(&mut self, by: f32, lean: f32, seconds: f32) {
@@ -189,7 +194,7 @@ impl Camera {
         self.anchor = None;
         self.to.turn += turn;
         self.lean = (self.lean + lean).clamp(-0.9, 0.9);
-        self.to.tip = self.tip(self.to.far);
+        self.goes_to(self.to.far);
     }
 
     /// Goes to a place, coming nearer if it is too far off to see it, and never leaping back.
@@ -197,8 +202,7 @@ impl Camera {
         self.follow = None;
         self.anchor = None;
         self.to.at = at;
-        if let Some(far) = far { self.to.far = far.clamp(NEAREST_M, self.furthest()); }
-        self.to.tip = self.tip(self.to.far);
+        self.goes_to(far.map_or(self.to.far, |far| far.clamp(NEAREST_M, self.furthest())));
         self.keep_in();
     }
 
@@ -208,16 +212,22 @@ impl Camera {
         self.go([0.0, 0.0], Some(self.half[0].max(self.half[1]) * 2.3));
     }
 
-    fn tip(&self, far: f64) -> f32 { (tip_at(far) + self.lean).clamp(0.16, 1.55) }
+    fn goes_to(&mut self, far: f64) {
+        self.tip = (tip_at(far) + self.lean).clamp(0.16, STEEPEST);
+        (self.to.far, self.to.tip) = (far, self.tip);
+    }
 
     /// A little beyond the edge one may look, and no further.
     fn keep_in(&mut self) {
         for i in 0..2 { self.to.at[i] = self.to.at[i].clamp(-self.half[i] * 1.15, self.half[i] * 1.15); }
     }
 
-    /// A step nearer to where it is going. True while it is still on its way.
-    pub fn step(&mut self, seconds: f32, clock: f32) -> bool {
+    /// A step nearer to where it is going. True while it is still on its way. `least` is how steeply an eye has to
+    /// look down where it stands, so as not to stand within a hill. The tilt follows softly; should the eye come to a
+    /// hill before it is steep enough, the stage lifts it over that ([`scene::Stage::look`]).
+    pub fn step(&mut self, seconds: f32, clock: f32, least: &dyn Fn(&Eye) -> f32) -> bool {
         if let Some(f) = &self.follow { self.to.at = f.at(clock).0; }
+        self.to = self.over_land(least);
         let share = f64::from(1.0 - (-seconds * COMES).exp());
         let off = |c: &Camera| {
             let d = (c.to.at[0] - c.now.at[0]).hypot(c.to.at[1] - c.now.at[1]) / c.now.far;
@@ -234,15 +244,27 @@ impl Camera {
         self.now.turn += (self.to.turn - self.now.turn) * share as f32;
         self.now.tip += (self.to.tip - self.now.tip) * share as f32;
         match self.anchor {
-            Some((p, g)) => {
-                self.now.at = under(&self.now, p, g);
-                self.to.at = under(&self.to, p, g);
-            }
-            None => {
-                for i in 0..2 { self.now.at[i] += (self.to.at[i] - self.now.at[i]) * share; }
-            }
+            Some((p, g, _)) => self.now.at = under(&self.now, p, g),
+            None => for i in 0..2 { self.now.at[i] += (self.to.at[i] - self.now.at[i]) * share; },
         }
         true
+    }
+
+    /// Where it is going: with the tilt of the player, or looking down more steeply if it would stand within a hill there.
+    ///
+    /// While the ground under the pointer is held the eye goes elsewhere as it tips, and there the land is another. So
+    /// tilt and place are looked for together: one after the other they chased each other, and the picture shook for ever.
+    fn over_land(&self, least: &dyn Fn(&Eye) -> f32) -> Eye {
+        let tipped = |tip: f32| { let eye = Eye { tip, ..self.to }; Eye { at: self.anchor.map_or(eye.at, |(p, g, _)| under(&eye, p, g)), ..eye } };
+        // By the tilt of the player, or every answer to a hill would be another question.
+        let needs = |eye: &Eye| least(&Eye { tip: self.tip, ..*eye }).min(STEEPEST);
+        let plain = tipped(self.anchor.map_or(self.tip, |a| (self.tip + a.2).min(STEEPEST)));
+        let enough = needs(&plain);
+        if enough <= plain.tip { return plain; }
+        if self.anchor.is_none() { return tipped(enough); }
+        let (mut low, mut high) = (plain.tip, STEEPEST);
+        for _ in 0..16 { let tip = (low + high) / 2.0; if needs(&tipped(tip)) > tip { low = tip; } else { high = tip; } }
+        tipped(high)
     }
 }
 
@@ -310,3 +332,37 @@ pub(crate) fn on_window(eye: &Eye, at: [f64; 2], up: f64) -> Option<([f32; 2], f
 /// How much of the height of the window the eye takes in, in radians. The same as that of
 /// the drawing and of what a click hits.
 pub(crate) const FIELD: f32 = 0.6;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Beside a mountain the eye looks down more steeply than the player has it, and goes back to his tilt once it is past.
+    #[test]
+    fn the_eye_stays_out_of_hills() {
+        let mut camera = Camera::over([50_000.0; 2], 1.6);
+        camera.set(Eye { at: [0.0; 2], far: 1000.0, turn: 0.0, tip: 0.5, shape: 1.6 });
+        for _ in 0..200 { camera.step(0.03, 0.0, &|_| 0.9); }
+        assert_eq!(camera.now.tip, 0.9);
+        for _ in 0..200 { camera.step(0.03, 0.0, &|_| 0.1); }
+        assert_eq!(camera.now.tip, 0.5);
+        // However steep the land, the eye never looks over its own head.
+        for _ in 0..200 { camera.step(0.03, 0.0, &|_| 3.0); }
+        assert_eq!(camera.now.tip, STEEPEST);
+    }
+
+    /// The wheel holds the ground under the pointer, so the eye moves as a hill tips it. It has to come to rest all the same.
+    #[test]
+    fn the_wheel_beside_a_hill_comes_to_rest() {
+        let mut camera = Camera::over([50_000.0; 2], 1.6);
+        camera.set(Eye { at: [0.0; 2], far: 1000.0, turn: 0.0, tip: 0.5, shape: 1.6 });
+        // The nearer to the hill in the south, the steeper.
+        let least = |eye: &Eye| (1.4 - eye.at[1] / 400.0) as f32;
+        camera.zoom(0.8, Some([0.5, 0.1]));
+        let held = camera.anchor.expect("there is ground under the pointer").1;
+        assert!((0..200).any(|_| !camera.step(0.03, 0.0, &least)), "it is still on its way");
+        assert!(camera.now.tip > camera.tip && camera.now.tip >= least(&camera.now) - 1.0e-2);
+        let there = ground(&camera.now, [0.5, 0.1]).expect("and there still is");
+        assert!((there[0] - held[0]).hypot(there[1] - held[1]) < 5.0, "the ground under the pointer went away: {held:?} {there:?}");
+    }
+}

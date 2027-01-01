@@ -31,7 +31,7 @@ use record::Sight;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, OnceLock};
-use tree::Watch;
+use tree::{Highs, Watch};
 
 /// Patches kept though they are not shown, for an eye that turns back.
 const SPARE: usize = 160;
@@ -50,6 +50,7 @@ type Lasting = Arc<OnceLock<Relief>>;
 /// What the stage keeps between pictures.
 pub(crate) struct Inside {
     pub hills: f32,
+    pub cut: bool,
     /// How large each piece is, for whoever points at one.
     pub sizes: Mutex<BTreeMap<u32, [f32; 3]>>,
     rows: BTreeMap<Piece, u32>,
@@ -62,6 +63,7 @@ pub(crate) struct Inside {
     pool: Option<rayon::ThreadPool>,
     threads: usize,
     ground: Option<(Arc<Terrain>, Lasting)>,
+    pub highs: Arc<Highs>,
     last: Option<Last>,
     /// Goes up whenever the sight or the season is another.
     news: u64,
@@ -87,14 +89,19 @@ struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 
 /// The height of the ground on which the eye stands: it comes after the ground it looks at as if by a spring,
 /// and never swings beyond it.
 #[derive(Default)]
-pub(crate) struct Stands { is: Option<Standing> }
+pub(crate) struct Stands {
+    is: Option<Standing>,
+    /// Lower than this the eye would be within a hill.
+    least: f64,
+}
 struct Standing { eye: Eye, at: f64, there: f64, speed: f64, when: std::time::Instant }
 
 impl Stands {
     /// How stiff the spring is, for each second: half a second and it is there.
     const PULLS: f64 = 10.0;
 
-    pub fn lag(&self) -> f32 { self.is.as_ref().map_or(0.0, |s| (s.at - s.there) as f32) }
+    pub fn lag(&self) -> f64 { self.is.as_ref().map_or(0.0, |s| s.at.max(self.least) - s.there) }
+    pub fn at(&self) -> f64 { self.is.as_ref().map_or(0.0, |s| s.at.max(self.least)) }
 
     /// True while it is on its way.
     // A picture is made for somebody who looks at it, and goes by his clock.
@@ -153,6 +160,7 @@ impl Inside {
         let pool = rayon::ThreadPoolBuilder::new().num_threads(threads).thread_name(|i| format!("scene {i}")).build().ok();
         Inside {
             hills: 1.0,
+            cut: false,
             sizes: Mutex::default(),
             rows: BTreeMap::new(),
             ready: BTreeMap::new(),
@@ -162,6 +170,7 @@ impl Inside {
             pool,
             threads,
             ground: None,
+            highs: Arc::default(),
             last: None,
             news: 0,
             region: 0,
@@ -199,24 +208,26 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     if inside.ground.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.0, &sight.land.terrain)) {
         inside.forget();
         inside.ground = Some((sight.land.terrain.clone(), Lasting::default()));
+        inside.highs = Arc::new(Highs::of(&sight.land.terrain));
         inside.roots = tree::roots(&sight.land);
         inside.last = None;
     }
     let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
     let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
     if fresh { inside.news += 1; }
-    let leans = inside.stands.follow(eye, crate::pick::ground_m(&sight.land, eye.at));
+    let leans = inside.stands.follow(eye, crate::pick::looked_at_m(&sight.land, eye.at));
+    inside.stands.least = if inside.cut { f64::MIN } else { crate::pick::least_height(&sight.land, eye, inside.hills as f64) };
     let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
     let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
     if moved {
-        let watch = Watch::of(eye, &sight.land, inside.hills);
+        let watch = Watch::of(eye, &sight.land, inside.hills, &inside.highs);
         inside.wanted = tree::wanted(&inside.roots, &watch);
         // A picture of the whole comes first, however coarse, so that there is always
         // something behind what is still missing.
         inside.wanted.sort_by_cached_key(|k| (watch.urgent(*k), *k));
         inside.behind = tree::behind(&inside.wanted);
         inside.ahead = goal.map_or(Vec::new(), |goal| {
-            let watch = Watch::of(&goal, &sight.land, inside.hills);
+            let watch = Watch::of(&goal, &sight.land, inside.hills, &inside.highs);
             let mut all = tree::wanted(&inside.roots, &watch);
             all.retain(|k| watch.sees(*k));
             all.sort_by_cached_key(|k| (watch.urgent(*k), *k));

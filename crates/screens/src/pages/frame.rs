@@ -346,10 +346,6 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     for (l, on_face, left) in cut.into_iter().flat_map(|f| f.labels.iter().map(|l| (l, true, None))).chain(names.iter().map(|l| (l, false, None))).chain(goes) {
         if left.is_some_and(|left| left <= 0.0 || here.iter().any(|h| h.0.of == l.of && h.0.text == l.text)) { continue; }
         let at = Spot::from_m(l.at[0], l.at[1]);
-        // What lies nearer than the cut has been taken away, and its name with it.
-        let eye = &run.camera.now;
-        let beyond_cut = (l.at[0] - eye.at[0]) * f64::from(eye.turn.sin()) + (l.at[1] - eye.at[1]) * f64::from(eye.turn.cos());
-        if !on_face && cut.is_some() && beyond_cut < 0.0 { continue; }
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
         let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };

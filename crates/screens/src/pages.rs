@@ -444,8 +444,8 @@ impl State {
         run.camera.turn(down.pull("turn_left", "turn_right") as f32, down.pull("tip_down", "tip_up") as f32, seconds);
         let nearer = down.pull("nearer", "further");
         if nearer != 0.0 { run.camera.zoom((nearer * f64::from(seconds) * 1.6).exp(), None); }
-        let mut again = run.camera.step(seconds, moves);
         run.stage.hills(self.settings.hills);
+        let mut again = run.step(seconds, moves);
         if let Some(sight) = run.sight.clone() {
             run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
@@ -585,15 +585,40 @@ fn chosen_on_map(run: &Running) -> Option<Thing> {
 
 /// The sun over the place looked at, and the rain or snow of the month there, gliding from
 /// one month to the next. Beyond the coast and the edge of the region the sky is fair.
+///
+/// It is the sky of the land round about and not that of one tract. That of the next may be another, and then the light of
+/// the whole picture leaped as the eye went over the line between them.
 pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
     let land = &sight.land;
     let sun = Sun::over(land.region.middle.lat + eye.at[1] / 1000.0 / (land.radius_km * std::f64::consts::PI / 180.0), when.season, when.hour);
-    let Some(tract) = land.tract_at(Spot::from_m(eye.at[0], eye.at[1])).and_then(|t| land.tracts.get(t)) else { return sun };
     // The figure of a month is that of its middle.
     let along = (when.season * 12.0 - 0.5).rem_euclid(12.0);
     let (month, share) = (along as usize % 12, along.fract());
     let on = |of: &[f32; 12]| of[month] * (1.0 - share) + of[(month + 1) % 12] * share;
-    sun.weather(on(&tract.rain_mm), on(&tract.warmth_c))
+    let falls = |at: [f64; 2]| land.tract_at(Spot::from_m(at[0], at[1])).and_then(|t| land.tracts.get(t)).map_or([0.0; 2], |t| { let s = sun.weather(on(&t.rain_mm), on(&t.warmth_c)); [s.rain, s.snow] });
+    // The mean of spots that lie in rows on the land and do not move along with the eye: each counts for nothing when it
+    // comes within reach, and for the more the nearer it is.
+    let within = |reach: f64| {
+        const ROWS: i32 = 3;
+        let apart = reach / f64::from(ROWS);
+        let (mut sum, mut all) = ([0.0f32; 2], 0.0);
+        for (i, j) in (-ROWS..=ROWS + 1).flat_map(|j| (-ROWS..=ROWS + 1).map(move |i| (i, j))) {
+            let at = [((eye.at[0] / apart).floor() + f64::from(i)) * apart, ((eye.at[1] / apart).floor() + f64::from(j)) * apart];
+            let much = 1.0 - ((at[0] - eye.at[0]).powi(2) + (at[1] - eye.at[1]).powi(2)) / (reach * reach);
+            if much <= 0.0 { continue; }
+            let (much, own) = ((much * much) as f32, falls(at));
+            sum = [sum[0] + own[0] * much, sum[1] + own[1] * much];
+            all += much;
+        }
+        sum.map(|s| s / all)
+    };
+    // As far round as one sees. The reach doubles by steps, and between two of them it is some of each.
+    const NEAR_M: f64 = 2000.0;
+    const WIDE_M: f64 = 16_000.0;
+    let steps = ((eye.far * 0.5).clamp(NEAR_M, WIDE_M) / NEAR_M).log2();
+    let [a, b] = [steps.floor(), steps.ceil()].map(|s| within(NEAR_M * s.exp2()));
+    let [rain, snow] = [0, 1].map(|k| a[k] + (b[k] - a[k]) * steps.fract() as f32);
+    Sun { rain, snow, ..sun }
 }
 
 fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {

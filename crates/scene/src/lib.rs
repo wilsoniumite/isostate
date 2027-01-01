@@ -322,6 +322,9 @@ impl Stage {
     /// How many times too tall the land is drawn. What is under the pointer and which names
     /// hide each other depend on it, so tell it whenever the player changes it.
     pub fn hills(&mut self, times: f32) { self.inside.hills = times.clamp(0.1, 20.0); }
+    /// Is the land cut open across the spot looked at ([`slice`])? What lies before the cut is then taken away: it has no
+    /// names, and no eye stands within a hill there. Tell it whenever that changes.
+    pub fn cut_open(&mut self, is: bool) { self.inside.cut = is; }
     /// Where the eye is on its way to, if it is on its way: say it before each [`Stage::look`], and what is
     /// wanted there is made first.
     pub fn heads_for(&mut self, eye: &Eye) { self.inside.goal = Some(*eye); }
@@ -329,13 +332,15 @@ impl Stage {
     /// has become ready, and never waits. Only patches in which something changed are
     /// made again. True if anything new is to be drawn.
     pub fn look(&mut self, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool { stage::look(self, sight, eye, when) }
-    /// How much higher the eye stands than it would by the ground it looks at just now, in metres as tall as
-    /// life. The ground goes up and down under an eye that moves, and it follows softly: with every wall of a
-    /// valley and every cliff the whole picture leaped. Nought as soon as it has been at rest for a moment.
-    pub fn lag(&self) -> f32 { self.inside.stands.lag() }
-    /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks
-    /// at, be it land or water, and its [`Stage::lag`]. For whoever reckons where something is on the window.
-    pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::ground_m(&sight.land, eye.at) + self.lag() as f64 }
+    /// The height from which the eye is reckoned, in metres as tall as life: the surface at the point it looks at, be
+    /// it land or water. The ground goes up and down under an eye that moves, and it follows softly: with every wall
+    /// of a valley and every cliff the whole picture leaped. But never so softly that the eye would be within a hill on
+    /// its way. For whoever reckons where something is on the window.
+    pub fn stands_on(&self, sight: &Sight, eye: &Eye) -> f64 { pick::looked_at_m(&sight.land, eye.at) + self.inside.stands.lag() }
+    /// The same for the eye of the last [`Stage::look`].
+    pub fn stands_at(&self) -> f64 { self.inside.stands.at() }
+    /// How steeply the eye has to look down at the least where it comes to rest, in radians, so as not to stand within a hill.
+    pub fn least_tip(&self, sight: &Sight, eye: &Eye) -> f32 { if self.inside.cut { 0.0 } else { pick::least_tip(&sight.land, eye, self.inside.hills as f64) } }
     /// Waits until everything in view stands. For pictures taken by command.
     pub fn finish(&mut self) { stage::finish(self) }
     /// Patches still being made, for whoever tells the player what is going on.

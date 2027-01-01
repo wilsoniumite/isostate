@@ -618,6 +618,13 @@ impl Running {
         }
     }
 
+    /// Moves the eye a step on, and never into a hill.
+    pub fn step(&mut self, seconds: f32, clock: f32) -> bool {
+        self.stage.cut_open(self.cut.is_some());
+        let (stage, sight) = (&self.stage, self.sight.as_deref());
+        self.camera.step(seconds, clock, &|eye| sight.map_or(0.0, |s| stage.least_tip(s, eye)))
+    }
+
     // ---------------------------------------------------------------- the cut
 
     pub fn open_cut(&mut self, open: bool) {

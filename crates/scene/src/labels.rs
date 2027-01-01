@@ -6,7 +6,7 @@
 //! a family, and holds its place while one moves about.
 
 use crate::pick::aim::Aim;
-use crate::pick::ground_m;
+use crate::pick::{ground_m, is_behind_land};
 use crate::stage::tree::Watch;
 use crate::{Eye, Label, Stage, water};
 use base::*;
@@ -83,22 +83,27 @@ fn thing_there(land: &land::Land, n: &Name) -> Option<Thing> {
 
 /// How much higher the name of a town stands when the town is small on the window, so that it
 /// hides what lies behind the town and not its roofs. From near by there is room between them.
-fn over(people: f64, far_m: f64) -> f64 {
+/// From low down its furthest roofs hide behind the nearest, and as high up as from above the name
+/// would stand over the next town.
+fn over(people: f64, far_m: f64, tip: f32) -> f64 {
     // About as far as its houses reach, at twenty thousand people to a square kilometre.
     let reach = maths::sqrt(people / 20_000.0 / maths::PI) * 1000.0 + 60.0;
-    1.15 * reach * maths::ease(3.0, 8.5, far_m / reach)
+    1.15 * reach * maths::ease(3.0, 8.5, far_m / reach) * (tip.tan() as f64).min(1.0)
 }
 
 pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     let hills = stage.inside.hills as f64;
     let land = &sight.land;
     let aim = Aim::of(eye, stage.stands_on(sight, eye) * hills);
-    let watch = Watch::of(eye, land, stage.inside.hills);
+    let watch = Watch::of(eye, land, stage.inside.hills, &stage.inside.highs);
+    // A cut runs across the spot looked at, and what is nearer has been taken away, and its name with it.
+    let (east, north) = (maths::sin(eye.turn as f64), maths::cos(eye.turn as f64));
+    let is_there = |p: [f64; 2]| !stage.inside.cut || (p[0] - eye.at[0]) * east + (p[1] - eye.at[1]) * north >= 0.0;
     let mut names: Vec<Name> = Vec::new();
     for (id, t) in sight.board.towns_alive() {
         let (x, y) = t.middle.m();
         // A little above the roofs.
-        names.push(Name { at: [x, y], text: &t.name, of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far as f64), lie: None });
+        names.push(Name { at: [x, y], text: &t.name, of: Thing::Town(id), weight: t.people as f64 + if t.seat { 500.0 } else { 0.0 }, key: t.key, up_m: 30.0 + over(t.people as f64, eye.far, eye.tip), lie: None });
     }
     if eye.far < VILLAGES_FROM_M {
         for (id, v) in sight.board.villages_alive() {
@@ -129,6 +134,7 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
     for n in names {
         if out.len() >= MOST { break; }
         if n.lie.is_some() && of_land >= MOST_OF_LAND { continue; }
+        if !is_there(n.at) { continue; }
         let from_m = match n.of { Thing::Works(_) => WORKS_FROM_M, Thing::Village(_) => VILLAGES_FROM_M, _ => f64::INFINITY };
         // A region has thousands of works and villages, and to ask how high each lies would take
         // longer than all the rest of the picture.
@@ -144,6 +150,8 @@ pub(crate) fn labels(stage: &Stage, sight: &Sight, eye: &Eye) -> Vec<Label> {
         let half = n.text.chars().count() as f64 * LETTER * size / 2.0 + 0.008;
         let own = [x - half, y - LINE * size, x + half, y + LINE * size * 0.4];
         if boxes.iter().any(|b| own[0] < b[2] && b[0] < own[2] && own[1] < b[3] && b[1] < own[3]) { continue; }
+        // On a mountain that stands before it a name would tell something untrue.
+        if is_behind_land(land, &aim, dvec3(n.at[0], ground * hills, n.at[1]), hills, &is_there) { continue; }
         let Some(of) = thing_there(land, &n) else { continue };
         boxes.push(own);
         if n.lie.is_some() { of_land += 1; }
