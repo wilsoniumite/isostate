@@ -32,7 +32,7 @@ pub(crate) fn each_has(ctx: &Ctx, g: &Group) -> f64 { holds(ctx, g).map_or(0.0, 
 pub(crate) fn leaves(ctx: &Ctx, g: &mut Group, share: f64, near: bool) -> (Coin, f32) {
     let Some(h) = holds(ctx, g) else { return (Coin::NONE, 0.0) };
     let theirs = h.worth as f64 * share.clamp(0.0, 1.0);
-    let pays = Coin::from_f64(theirs.min(to_spare(ctx.look.givens, g).coin)).min(g.sums.last_coin.at_least_none());
+    let pays = Coin::from_f64(theirs.min(to_spare(ctx.look.givens, g, 0.0).coin)).min(g.sums.last_coin.at_least_none());
     g.sums.last_coin -= pays;
     (pays, if near && theirs > 0.0 { (share * (1.0 - pays.to_f64() / theirs).clamp(0.0, 1.0)) as f32 } else { 0.0 })
 }

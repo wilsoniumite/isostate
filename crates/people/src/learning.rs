@@ -456,7 +456,7 @@ fn change_trade(ctx: &Ctx, town: &Town, g: &mut Group, years: f64, out: &mut Out
     let left = (ctx.given(&RESTS_FROM) - age).max(1.0);
     let homes = g.homes().max(1e-6);
     // Whoever leaves the land can have in coin today what he has in beasts and corn, and not when he is old.
-    let sells = crate::farms::each_has(ctx, g).min(crate::stakes::to_spare(ctx.look.givens, g).coin / homes) * (1.0 - maths::discount(patience, left));
+    let sells = crate::farms::each_has(ctx, g).min(crate::stakes::to_spare(ctx.look.givens, g, 0.0).coin / homes) * (1.0 - maths::discount(patience, left));
     let now = match g.kind.trade {
         Some(t) => couple(ctx, town, t.index()) * maths::annuity(patience, left),
         // Whoever lives on what they own goes to work when it no longer feeds them.

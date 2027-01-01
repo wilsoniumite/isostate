@@ -92,6 +92,8 @@ fn balance(c: &Ctx) -> El<Act> {
     // What is borrowed has not been taken in.
     let took = t.took.iter().filter(|x| why(&x.0) != "lent").map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
     let spent = t.spent.iter().map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
+    // What is given to everybody is what was over, and never empties the chest.
+    let given = t.spent.iter().filter(|x| why(&x.0) == "dividend").map(|x| x.1.to_f64()).sum::<ByMonth<f64>>();
     let one = |word: &'static str, much: ByMonth<f64>, look: TextLook| column(0.0, vec![term(c.w(word), TextLook::Faint, tip(word)), El::Text { text: c.num(much, Unit::Pounds), look }]);
     let left = took - spent;
     let sums = row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < ByMonth::NONE { TextLook::Bad } else { TextLook::Good }))]);
@@ -100,8 +102,9 @@ fn balance(c: &Ctx) -> El<Act> {
     if laid <= 0.0 { return column(3.0, vec![sums, term(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
     // Whoever spends more than he takes in is told how long that can go on.
     const FAR_OFF: f64 = 3.0;
-    let lasts = t.coin.to_f64() / (-left).a_year().0.max(1e-9);
-    if left >= ByMonth::NONE || lasts > FAR_OFF { return sums; }
+    let runs_down = spent - given - took;
+    let lasts = t.coin.to_f64() / runs_down.a_year().0.max(1e-9);
+    if runs_down <= ByMonth::NONE || lasts > FAR_OFF { return sums; }
     column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 

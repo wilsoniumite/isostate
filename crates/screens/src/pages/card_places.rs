@@ -142,6 +142,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
         let share = |w: &'static str, n: f32| pair(term(c.w(w), TextLook::Small, tip(w)), row(6.0, vec![wide(80.0, gauge(f64::from(n), inks::part(2), 6.0)), small(c.num(f64::from(n), Unit::Share))]));
         out.push(fold("town.council", term(c.w("town.council"), TextLook::Heading, tip("town.council")), false, column(3.0, vec![
             pair(term(c.w("council.rate"), TextLook::Small, tip("council.rate")), small(c.num(f64::from(council.rate), Unit::Share))),
+            if council.gives_back.is_some() { pair(term(c.w("council.back"), TextLook::Small, tip("council.back")), small(c.num(council.gives_back.to_f64().0, Unit::PoundsAYear))) } else { El::Nothing },
             pair(term(c.w("council.coin"), TextLook::Small, tip("council.coin")), change(c, Thing::Town(id), "coin", Some(crate::act::Pick::Whom(0)), small(c.num(council.coin.to_f64(), Unit::Pounds)))),
             share("council.water", council.water),
             share("council.drains", council.drains),

@@ -30,8 +30,8 @@ impl People {
             .towns
             .par_iter()
             .flat_map_iter(|t| {
-                let (enough, least) = (&enough, t.times.partner);
-                t.groups.iter().filter(move |g| g.days.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, least, serves, fills)))
+                let (enough, part) = (&enough, t.times.part);
+                t.groups.iter().filter(move |g| g.days.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, part, serves, fills)))
             })
             .collect();
         for (id, line) in lines {
@@ -44,7 +44,7 @@ impl People {
             l.heir = self.places[id].into;
             let l = &mut *l.now;
             (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
-            (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, ByYear::NONE, 0.0, [0.0; 2]);
+            (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.partners, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, 0.0, ByYear::NONE, 0.0, [0.0; 2]);
             (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
         }
         if night.day.of_year() == 0 {
@@ -65,7 +65,7 @@ impl People {
     }
 }
 
-fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves: Option<TradeId>, fills: &[f64]) -> GroupLine {
+fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], part: cost::Part, serves: Option<TradeId>, fills: &[f64]) -> GroupLine {
     let (women, men, children) = (g.women(), g.men(), g.children());
     let heads = (women + men + children).max(1) as f32;
     let able = g.sums.able.own + g.sums.able.other;
@@ -74,6 +74,7 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
     let hands = g.sums.able.hands.min(heads);
     let looking = if able > 0.0 { (hands * idle / able).round() as u32 } else { 0 };
     let coin = g.purse.map_or(Coin::NONE, |p| night.books.coin(p));
+    let puts_in = crate::stakes::at_most(night.givens, night.day, g, part);
     let mut ages = [0; 20];
     for c in &g.grown { ages[step_of(night.day, c.born)] += c.n.iter().sum::<u32>(); }
     GroupLine {
@@ -116,7 +117,8 @@ fn line(night: &Night, g: &Group, rest: f64, enough: &[f64], least: f64, serves:
             hour: g.sums.own.hour,
             rest: crate::working::rest(rest, g) as f32,
             to_spare: crate::stakes::spares(night.givens, g),
-            stakes: crate::stakes::at_most(night.givens, g, least) as f32,
+            stakes: puts_in.coin as f32,
+            partners: puts_in.homes as f32,
             lays_by: if g.kind.lives == LivesOn::Study { ByYear::NONE } else { ByYear::of(g.sums.lays_by) },
             one_home: crate::stakes::one_home(night.givens, g) as f32,
             single: ((women + men) as f32 - 2.0 * g.wed() as f32).max(0.0) / (women + men).max(1) as f32,

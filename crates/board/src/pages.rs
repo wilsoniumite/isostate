@@ -949,10 +949,11 @@ pub struct GroupNow {
     /// Pounds that its homes have beyond what each of them keeps in the drawer, all of them together, and how many homes have any. By this they build houses to let, lend and
     /// put in for what others begin.
     pub to_spare: [f32; 2],
-    /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what it keeps in the drawer, and
-    /// nothing where that is less than a partner brings. By the same sum it gives when it is asked, so whoever
+    /// Pounds that it would put into one thing that earned without end: a part of what lies beyond what each home keeps in the drawer, of those homes
+    /// whose part would be worth the trouble (`cost::parts`), and how many homes these are. By the same sum it gives when it is asked, so whoever
     /// means to begin something can go by it.
     pub stakes: f32,
+    pub partners: f32,
     /// Pounds that it means to lay by. Whoever asks for coin over some years, as a canal does while it is dug, goes by this for the years to come.
     pub lays_by: ByYear<f32>,
     /// Pounds that the best off of its homes could lay out for a shop of its own.
@@ -1893,6 +1894,8 @@ pub struct CouncilLine {
     pub rate: f32,
     /// Pounds that this brings, by what of it comes in. Whoever lends to the town goes by it.
     pub brings: ByYear<Coin>,
+    /// What it gives back, to each head alike, where the rate is nothing and more lies in the chest than a year asks of it.
+    pub gives_back: ByYear<Coin>,
     pub poor: PoorLine,
     pub water: f32,
     pub drains: f32,

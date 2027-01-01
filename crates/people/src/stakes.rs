@@ -5,7 +5,8 @@
 //! that town thinks about it once, on its own day of the week. It joins with a part of what it
 //! has beyond what it keeps in the drawer, if the thing should earn more than the group asks for
 //! waiting: the more it should earn, the larger the part, and never all, so what is to spare
-//! is spread over several of those who ask. Whoever joins pays and has its share written down
+//! is spread over several of those who ask. Those of its homes join whose part brings more, beyond what they ask, than the hours are worth that it costs them
+//! ([`cost::Part`]): the well-off home comes in and its neighbour stays out. Whoever joins pays and has its share written down
 //! on the same day.
 //!
 //! It is told what the thing should earn, and believes it, but for what such promises have cost it so far:
@@ -76,6 +77,7 @@ impl Town {
 /// A group is some hundreds of homes, and of these some have put by ten times as much as others ([`HOMES_DIFFER`]). Reckoned by the mean, nobody in it would have
 /// a pound for a mill until all of them together had more than they keep. So it is added up over all of them, as if what they own lay about the middle one by ratio. What
 /// is out with others already belongs to those who have most, and is no more there.
+#[derive(Clone, Copy, Debug)]
 pub(crate) struct Spare {
     /// Pounds, of all of them together; how many homes that is; and what the best off of them has of it.
     pub coin: f64,
@@ -83,28 +85,38 @@ pub(crate) struct Spare {
     pub most: f64,
 }
 
+impl Spare { pub const NONE: Spare = Spare { coin: 0.0, homes: 0.0, most: 0.0 }; }
+
 /// How likely somebody lies under so many times the usual distance from the middle.
 fn under(x: f64) -> f64 { 1.0 / (1.0 + maths::exp(-1.702 * x)) }
 
-pub(crate) fn to_spare(givens: &Givens, g: &Group) -> Spare {
-    let (homes, coin, keeps) = (g.homes().max(1.0), g.sums.last_coin.to_f64().max(0.0), (g.sums.drawer as f64).max(1e-6));
+/// All that lies in homes of which each has at least so many pounds of it: whether a part in something is worth the trouble everybody asks for his own home, and not for the
+/// mean of his street. With nothing asked of them it is all that anybody has beyond the drawer.
+pub(crate) fn to_spare(givens: &Givens, g: &Group, least: f64) -> Spare {
     let out = g.holds.placed.iter().map(|p| p.coin.to_f64()).sum::<f64>();
+    among([g.homes().max(1.0), g.sums.last_coin.to_f64().max(0.0), out, (g.sums.drawer as f64).max(1e-6)], givens.get(&HOMES_DIFFER).max(0.01), least)
+}
+
+/// So many homes have so many pounds in the purse and out with others, and keep so many in the drawer, all of them together.
+fn among([homes, coin, out, keeps]: [f64; 4], differ: f64, least: f64) -> Spare {
     let own = coin + out;
-    if own <= 0.0 { return Spare { coin: 0.0, homes: 0.0, most: 0.0 }; }
-    let differ = givens.get(&HOMES_DIFFER).max(0.01);
-    let far = (maths::ln(own / keeps) + 0.5 * differ * differ) / differ;
+    if own <= 0.0 { return Spare::NONE; }
+    let far = (maths::ln(own / (keeps + least * homes)) + 0.5 * differ * differ) / differ;
+    let they = homes * under(far - differ);
+    // Less than one home is nobody.
+    if least > 0.0 && they < 1.0 { return Spare::NONE; }
     let beyond = own * under(far) - keeps * under(far - differ);
     let spare = (beyond - out).clamp(0.0, coin);
     // The best off of so many lies about so far from the middle.
     let steps = maths::sqrt(2.0 * maths::ln(homes.max(2.0)));
     let best = own / homes * maths::exp(differ * steps - 0.5 * differ * differ) - keeps / homes;
-    Spare { coin: spare, homes: (homes * under(far - differ)).max(1.0), most: best.clamp(0.0, spare) }
+    Spare { coin: spare, homes: they.max(1.0), most: best.clamp(0.0, spare) }
 }
 
 /// The same for its line on the board: pounds, and how many of its homes have any.
 pub(crate) fn spares(givens: &Givens, g: &Group) -> [f32; 2] {
     if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return [0.0; 2]; }
-    let spare = to_spare(givens, g);
+    let spare = to_spare(givens, g, 0.0);
     [spare.coin, spare.homes].map(|n| n as f32)
 }
 
@@ -112,7 +124,7 @@ pub(crate) fn spares(givens: &Givens, g: &Group) -> [f32; 2] {
 pub(crate) fn into_one(givens: &Givens, g: &Group) -> f64 { (givens.get(&INTO_ONE) * g.temper.bold).min(1.0) }
 
 /// Pounds that the best off of its homes could lay out for a shop of its own ([`GroupLine::one_home`]).
-pub(crate) fn one_home(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g).most } }
+pub(crate) fn one_home(givens: &Givens, g: &Group) -> f64 { if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { 0.0 } else { to_spare(givens, g, 0.0).most } }
 
 /// Of its homes the part that could each lay out so much beyond what it keeps in the drawer, by how homes of one group differ ([`to_spare`]). What is out with others already is
 /// not at hand.
@@ -127,18 +139,14 @@ pub(crate) fn could_lay_out(givens: &Givens, g: &Group, pounds: f64) -> f64 {
     under((maths::ln(coin / needs) - 0.5 * differ * differ) / differ)
 }
 
-/// The least that somebody puts into a firm, for one home.
-pub(crate) fn partner_least(look: &board::Look, town: TownId) -> f64 {
-    cost::of_today(look, look.board.effects.to(Some(town), "share.least", None).unwrap_or(look.given(&SHARE_LEAST)))
-}
-
-/// Pounds that a group would put into one thing that earned without end, for its line on the board. A partner comes with some pounds
-/// (`least` for each home that has any to spare), and whoever has less keeps out.
-pub(crate) fn at_most(givens: &Givens, g: &Group, least: f64) -> f64 {
-    if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return 0.0; }
-    let spare = to_spare(givens, g);
-    let gives = spare.coin * into_one(givens, g);
-    if gives < least * spare.homes { 0.0 } else { gives }
+/// Pounds that a group would put into one thing that earned without end, for its line on the board, and how many of its homes would. Whose part would not be worth
+/// the hours that it costs keeps out ([`cost::Part`]). What a thing earns nobody knows yet, so it is asked of the usual one.
+pub(crate) fn at_most(givens: &Givens, day: Day, g: &Group, part: cost::Part) -> Spare {
+    if g.purse.is_none() || g.kind.lives == board::LivesOn::Study { return Spare::NONE; }
+    let into_one = into_one(givens, g);
+    let least = part.usual(judging::asks(g.temper.patience(), g.fears(givens, day, judging::On::Share)));
+    let spare = to_spare(givens, g, least / (into_one * cost::parts::HALF_JOINS).max(1e-9));
+    Spare { coin: spare.coin * into_one, ..spare }
 }
 
 pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
@@ -149,7 +157,7 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
     // Ground does not fail.
     let (waits, fears) = (g.temper.patience(), g.fears(ctx.look.givens, ctx.day, judging::On::Share));
     let into_one = into_one(ctx.look.givens, g);
-    let Spare { coin: mut spare, homes, most } = to_spare(ctx.look.givens, g);
+    let Spare { coin: mut spare, most, .. } = to_spare(ctx.look.givens, g, 0.0);
     let mut has = ctx.look.books.can_pay(purse);
     let luck = ctx.luck(g.key, "coin for a venture");
     let ground = if town.askers.iter().any(|a| a.along.is_some()) { town.ground.part(&ctx.look, g.id) } else { 0.0 };
@@ -172,11 +180,9 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         }
         // People weigh a plan differently. Not everybody likes the look of it.
         let likes = luck.nth(n as i64).between(0.0, 2.0);
-        let for_its_shares = if his { most } else if earns > asks { spare * into_one * (1.0 - asks / earns) * likes } else { 0.0 };
-        // A partner comes with some pounds, and not with what is left on a Saturday, until firms are cut into shares. A family
-        // that has less keeps out; land it may buy by the acre.
-        let least = town.times.partner;
-        let for_its_shares = if a.m2 <= 0 && !his && for_its_shares < least * homes { 0.0 } else { for_its_shares };
+        let of_it = if earns > asks { into_one * (1.0 - asks / earns) * likes } else { 0.0 };
+        // A home that joins has a part that is worth its hours, and keeps out where it is not. Land it buys by the acre, and one deed is written for all.
+        let for_its_shares = if his { most } else if a.m2 > 0 || of_it <= 0.0 { spare * of_it } else { (to_spare(ctx.look.givens, g, town.times.part.least(asks, earns) / of_it).coin * of_it).min(spare) };
         let for_its_road = if (ground * a.along).is_some() {
             // The list is cried out every fortnight. What they gave the last time they have given.
             let has: u32 = ctx.look.books.owners(a.by).iter().filter(|o| o.1 == g.party()).map(|o| o.3).sum();
@@ -232,5 +238,23 @@ pub(crate) fn week(ctx: &Ctx, town: &mut Town, g: &mut Group, tray: &mut Tray) {
         spare -= pays.to_f64();
         g.holds.owns = true;
         g.holds.put_in.push(PutIn { with: a.by, coin: pays, day: ctx.day });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Three hundred homes that all together have next to nothing beyond their drawers.
+    #[test]
+    fn the_well_off_home_comes_in_and_its_neighbour_stays_out() {
+        let asked = |least: f64| among([300.0, 300.0, 0.0, 290.0], 0.9, least);
+        let (any, one) = (asked(0.0), asked(1.0));
+        assert!(any.coin > 0.0 && any.homes > one.homes && one.homes >= 1.0, "{any:?} {one:?}");
+        assert!(one.coin < any.coin && one.coin >= one.homes, "each of them has a pound: {one:?}");
+        assert_eq!(asked(1000.0).coin, 0.0);
+        // In a land with a thousandth of the coin an hour is worth a thousandth, and the same homes come.
+        let poor = among([300.0, 0.3, 0.0, 0.29], 0.9, 0.001);
+        assert!((poor.homes - one.homes).abs() < 1e-6 && (poor.coin * 1000.0 - one.coin).abs() < 1e-6);
     }
 }

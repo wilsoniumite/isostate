@@ -593,7 +593,11 @@ pub(crate) fn row_out_there(look: &Look, today: &Today, town: TownId, t: &Town, 
     let plan = StreetPlan::Lane;
     let wanted = Wanted { plan, long_m, half_m: plan.half_m() as f64, deep_m, front_m: p.home.front_m() };
     let room = Room { land, day: look.day, laid: &laid, kept: &[], barriers: &[], near: None };
-    let line = r.ways.iter().find_map(|way| room.may_lie(None, layout::road(land, at, *way, long_m, long_m * 0.8, luck)?, &wanted))?.line;
+    let fitted = r.ways.iter().find_map(|way| room.may_lie(None, layout::road(land, at, *way, long_m, long_m * 0.8, luck)?, &wanted))?;
+    let line = fitted.line;
+    // No more than have their front on the lane that was found: it may be far shorter than the one he had in mind.
+    let p = p.at_most((fitted.front_m / p.home.front_m()) as u32);
+    if p.count == 0 { return None; }
     let ground = layout::ground_under(land, &line, plan.half_m() as f64, deep_m, plan.sides());
     let w = wish(who, &p, p.count as f64 * p.home.plot_m2 as f64 * fields, true, r.why.clone());
     let new = NewStreet { town, plan, half_m: plan.half_m(), deep_m: deep_m as f32, belongs: Belongs::Fields, saves: 0.0, first: Vec::new(), ground, price_m2: fields, wish: Some(w) };

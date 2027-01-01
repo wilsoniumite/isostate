@@ -80,9 +80,8 @@ impl Banks {
         match crate::ledger::lent_as(deal) {
             // A part of it may have been given up for lost before.
             Some((kind, owed)) => {
-                let good = |owed: Coin| bank.loans.get(&id).filter(|n| n.key == deal.key).map_or(owed, |n| n.good(owed));
-                let coin = (good(owed + *lost) - good(owed)).to_f64();
-                bank.loses_on(kind, coin);
+                let coin = bank.loans.get_mut(&id).filter(|n| n.key == deal.key).map_or(*lost, |n| n.lets_go(owed + *lost, owed));
+                bank.loses_on(kind, coin.to_f64());
             }
             _ => {
                 bank.lost_there += lost.to_f64();

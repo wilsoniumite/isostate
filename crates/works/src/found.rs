@@ -183,17 +183,17 @@ fn spares(look: &Look, town: TownId) -> f64 { look.board.groups_in(town).map(|(_
 
 /// Where the lists for so much coin are laid out, and for how much in each town: at home for as much as people there would put in for what it earns, and for the rest in the towns within reach, by what each has to spare.
 pub(crate) fn where_from(look: &Look, home: TownId, coin: f64, back: f64) -> Vec<(TownId, f64)> {
-    /// Nobody rides out for a few shillings.
-    const WORTH_A_LIST: f64 = 5.0;
+    // Nobody rides out for less than one part that is worth having there.
+    let least = |t: TownId| cost::Part::of(look, t).least(cost::partners_ask(look, t), back);
     let here = (spares(look, home) * joins(cost::partners_ask(look, home), back)).clamp(0.0, coin);
     let wanting = coin - here;
-    let others: Vec<(TownId, f64)> = reach(look, home).into_iter().filter(|t| *t != home).map(|t| (t, spares(look, t))).filter(|t| t.1 > WORTH_A_LIST).collect();
+    let others: Vec<(TownId, f64)> = reach(look, home).into_iter().filter(|t| *t != home).map(|t| (t, spares(look, t))).filter(|t| t.1.min(wanting) >= least(t.0)).collect();
     let all: f64 = others.iter().map(|t| t.1).sum();
-    if wanting < WORTH_A_LIST || all <= 0.0 { return vec![(home, coin)]; }
+    if all <= 0.0 { return vec![(home, coin)]; }
     let mut out = vec![(home, here)];
     out.extend(others.into_iter().map(|(t, has)| (t, wanting * has / all)));
-    out.retain(|x| x.1 >= 1.0);
-    out
+    out.retain(|x| x.1 >= least(x.0));
+    if out.is_empty() { vec![(home, coin)] } else { out }
 }
 
 /// How much of that comes in for a plan that earns so much a year. People weigh what a thing
@@ -222,7 +222,8 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         Whose::Firm(id) => hoped(all, look, &temper, founder.town, LivesOn::Business, Some(id)),
     };
     let eye = Eye { all, look, mind, coin, asks, luck, but: None, unheard, hoped, itself: look.given(&MAKES_ITSELF) as usize, far: false, alone: false };
-    if eye.coin < 1.0 { return None; }
+    // Whoever cannot bring together so much as one would put in who has nothing else to do with it thinks of nothing.
+    if eye.coin < cost::Part::of(look, founder.town).usual(eye.asks.unwrap_or(mind.patience)) { return None; }
     let home = Place::town(look, founder.town)?;
     let knows: Vec<GoodId> = match founder.whose {
         // A firm knows its own trade, and those before and after it, better than others.

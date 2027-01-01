@@ -40,7 +40,7 @@ pub(crate) fn offer(ctx: &Ctx, town: &Town, groups: &[Group], tray: &mut Tray) {
             let luck = ctx.luck(g.key, "goes to the attorney");
             if !luck.happens(ctx.given(&LENDS_OFTEN) * rate::WEEK_IN_YEARS) || luck.why("on what").happens(0.5) != (kind == LoanKind::Safe) { continue; }
             let coin = look.books.coin(purse).to_f64();
-            let spare = coin.min(crate::stakes::to_spare(ctx.look.givens, g).coin);
+            let spare = coin.min(crate::stakes::to_spare(ctx.look.givens, g, 0.0).coin);
             let some = Coin::from_f64(spare * crate::stakes::into_one(ctx.look.givens, g));
             if some.to_f64() < cost::least_deed(&ctx.look) { continue; }
             // Of all they have, what would be out of reach.

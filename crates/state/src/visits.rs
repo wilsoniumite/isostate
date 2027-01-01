@@ -204,7 +204,8 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
                 s.pot = Coin::from_f64(pot);
                 s.slips.pay(tray, look.day, me, [chest, purse], part, Why::Dividend, 0.0);
             }
-            for (much, why) in [(due.pension, Why::Pension), (due.from_state, Why::Relief)] {
+            // And what the government gives back because it has too much goes by the same rounds.
+            for (much, why) in [(due.pension, Why::Pension), (due.from_state, Why::Relief), (s.hall.hands_back(sums::heads(g), all_heads), Why::Dividend)] {
                 let pays = s.can_pay(much * s.able * seen);
                 s.slips.pay(tray, look.day, me, [chest, purse], pays, why, 0.0);
             }
@@ -214,6 +215,8 @@ fn groups(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
             c.hall.asks += due.to_town;
             if let Some(chest) = hers {
                 s.slips.pay(tray, look.day, council, [purse, chest], due.to_town, Why::Tax, 0.0);
+                let back = c.hall.hands_back(sums::heads(g), s.sums.town(g.town).heads).min(c.hall.at_hand(look));
+                s.slips.pay(tray, look.day, council, [chest, purse], back, Why::Dividend, 0.0);
             }
         }
     }
