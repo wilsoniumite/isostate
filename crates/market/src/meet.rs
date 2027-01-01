@@ -29,9 +29,9 @@ struct Slate {
     /// What is left behind each door, and what each buyer has bought so far and has left to spend.
     left: Vec<i64>,
     got: Vec<(i64, i64)>,
-    /// What each seller still lets stand out, and each two of them between themselves.
+    /// What each seller still lets stand out, and what each two have agreed on between themselves here, at the first of their pairs ([`Trusted::with`]).
     lets: Vec<i64>,
-    trusts: Vec<i64>,
+    agreed: Vec<i64>,
     /// Whoever is trusted at doors that are open today: his luck, his place in the list, the place of the door in the
     /// line and which of the pairs it is. In this order, so that each has his own together, the cheapest first.
     doors: Vec<(u64, u32, u32, u32)>,
@@ -63,9 +63,9 @@ fn held(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, luck: Cha
         return out;
     };
     let among = luck.why("among buyers");
-    let Slate { sources, levels, marks, left, lets, doors, .. } = slate;
+    let Slate { sources, levels, marks, left, lets, agreed, doors, .. } = slate;
     who_is_trusted(doors, left, sources, asks.len(), bids, trust, among);
-    let mut crowd = Crowd { asks, bids, trust, sources, doors, left, lets };
+    let mut crowd = Crowd { asks, bids, trust, sources, doors, left, lets, agreed };
 
     // The first source that is not used up at its own ask. Going up the line, buyers fall
     // away and goods are added, so once it is so it stays so, and the line can be halved. With trust there can be
@@ -166,6 +166,7 @@ struct Crowd<'a> {
     doors: &'a [(u64, u32, u32, u32)],
     left: &'a mut Vec<i64>,
     lets: &'a mut Vec<i64>,
+    agreed: &'a mut Vec<i64>,
 }
 
 impl Crowd<'_> {
@@ -187,14 +188,14 @@ impl Crowd<'_> {
 
     /// What trust adds to what they can pay for.
     fn beside_coin(&mut self, price: i64, mut tells: impl FnMut(usize, i64)) -> i64 {
-        new_day(self.lets, self.asks.len(), self.trust);
+        new_day(self.lets, self.agreed, self.asks.len(), self.trust);
         let mut sum = 0i64;
         for his in self.doors.chunk_by(|a, b| a.1 == b.1) {
             let bid = &self.bids[his[0].1 as usize];
             let all = up_to(bid, price);
             let coin = within(all, bid.spend.0, price);
             let mut trusted = 0;
-            has_on_trust(his, self.sources, self.trust, bid, all, coin, price, self.left, self.lets, |_, amount, _| trusted += amount);
+            has_on_trust(his, self.sources, self.trust, bid, all, coin, price, [&mut *self.left, &mut *self.lets, &mut *self.agreed], |_, amount, _| trusted += amount);
             let more = if bid.pays() == crate::TRUST_FIRST { trusted + (all - trusted).min(coin) - coin } else { trusted };
             if more > 0 {
                 tells(his[0].1 as usize, more);
@@ -211,7 +212,7 @@ impl Crowd<'_> {
 /// more than he would have at the dearer price, in all and not at each door; and nobody sells below his own ask because
 /// he trusts somebody.
 #[allow(clippy::too_many_arguments)]
-fn has_on_trust(his: &[(u64, u32, u32, u32)], sources: &[(i64, u64, u32)], trust: OnTrust, bid: &Bid, all: i64, coin: i64, price: i64, left: &mut [i64], lets: &mut [i64], mut tells: impl FnMut(usize, i64, i64)) {
+fn has_on_trust(his: &[(u64, u32, u32, u32)], sources: &[(i64, u64, u32)], trust: OnTrust, bid: &Bid, all: i64, coin: i64, price: i64, [left, lets, agreed]: [&mut [i64]; 3], mut tells: impl FnMut(usize, i64, i64)) {
     let mut had = if bid.pays() == crate::TRUST_FIRST { 0 } else { coin };
     for (_, _, door, pair) in his {
         let (door, pair) = (*door as usize, *pair as usize);
@@ -220,11 +221,12 @@ fn has_on_trust(his: &[(u64, u32, u32, u32)], sources: &[(i64, u64, u32)], trust
         let dear = t.price(price);
         let amount = all.min(up_to(bid, dear)).saturating_sub(had).min(left[door]);
         if amount <= 0 { continue; }
-        let amount = within(amount, t.most.0.min(lets[t.ask]), dear);
+        let amount = within(amount, (t.most.0 - agreed[t.with]).min(lets[t.ask]), dear);
         if amount <= 0 { continue; }
         let owes = costs(amount, dear);
         if owes < crate::LEAST_BILL.0 { continue; }
         lets[t.ask] -= owes;
+        agreed[t.with] += owes;
         left[door] -= amount;
         had += amount;
         tells(pair, amount, dear);
@@ -232,9 +234,11 @@ fn has_on_trust(his: &[(u64, u32, u32, u32)], sources: &[(i64, u64, u32)], trust
 }
 
 /// What each seller lets stand out in all when nobody has had anything yet.
-fn new_day(lets: &mut Vec<i64>, asks: usize, trust: OnTrust) {
+fn new_day(lets: &mut Vec<i64>, agreed: &mut Vec<i64>, asks: usize, trust: OnTrust) {
     lets.clear();
     lets.extend((0..asks).map(|n| trust.lets.get(n).map_or(0, |c| c.0.max(0))));
+    agreed.clear();
+    agreed.resize(trust.pairs.len(), 0);
 }
 
 /// Puts whoever is trusted at a door that is open today in the order of their luck, each with his doors from the cheapest up.
@@ -431,10 +435,10 @@ fn of_bid(pairs: &[Trusted], bid: usize) -> std::ops::Range<usize> {
 /// The same as [`pair_up`] where some buy on trust. Those go first, each to whoever trusts him, the cheapest source
 /// first; and then everybody goes with his coin to what is left.
 fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, price: i64, trades: &mut Vec<Trade>) -> (i64, Option<i64>) {
-    let Slate { sources, gets, left, lets, doors, .. } = slate;
+    let Slate { sources, gets, left, lets, agreed, doors, .. } = slate;
     left.clear();
     left.extend(sources.iter().map(|s| asks[s.2 as usize].amount.0));
-    new_day(lets, asks.len(), trust);
+    new_day(lets, agreed, asks.len(), trust);
     let mut sold = 0i64;
     // Both lists are in the order of the same luck.
     let mut his = doors.chunk_by(|a, b| a.1 == b.1).peekable();
@@ -446,7 +450,7 @@ fn pair_on_trust(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, 
         let buyer = &bids[*bid as usize];
         let coin = within(*gets, buyer.spend.0, price);
         let mut trusted = 0;
-        has_on_trust(doors, sources, trust, buyer, *gets, coin, price, left, lets, |pair, amount, dear| {
+        has_on_trust(doors, sources, trust, buyer, *gets, coin, price, [&mut *left, &mut *lets, &mut *agreed], |pair, amount, dear| {
             trades.push(Trade { ask: trust.pairs[pair].ask, bid: *bid as usize, amount: Amount(amount), price: Price(dear), later: true });
             trusted += amount;
         });
@@ -523,10 +527,7 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
     slate.left.extend(slate.sources.iter().map(|s| asks[s.2 as usize].amount.0));
     slate.got.clear();
     slate.got.extend(bids.iter().map(|b| (0i64, b.spend.0.max(0))));
-    slate.lets.clear();
-    slate.lets.extend(trust.lets.iter().map(|c| c.0.max(0)));
-    slate.trusts.clear();
-    slate.trusts.extend(trust.pairs.iter().map(|t| t.most.0.max(0)));
+    new_day(&mut slate.lets, &mut slate.agreed, asks.len(), trust);
     let mut at = 0;
     let (mut sold, mut paid) = (0i64, 0i128);
     // The dearest door at which anybody bought, and how many doors anybody has been to.
@@ -568,11 +569,12 @@ fn by_the_door(slate: &mut Slate, asks: &[Ask], bids: &[Bid], trust: OnTrust, lu
                     if on_trust {
                         let Some(n) = here_on_trust else { continue };
                         let dear = trust.pairs[n].price(price);
-                        let room = slate.trusts[n].min(slate.lets[ask as usize]);
+                        let with = trust.pairs[n].with;
+                        let room = (trust.pairs[n].most.0 - slate.agreed[with]).min(slate.lets[ask as usize]);
                         let amount = if dear <= -keen { within(rest, room, dear) } else { 0 };
                         let owes = costs(amount, dear);
                         if amount <= 0 || owes < crate::LEAST_BILL.0 { continue; }
-                        slate.trusts[n] -= owes;
+                        slate.agreed[with] += owes;
                         slate.lets[ask as usize] -= owes;
                         buys_here(amount, dear, true, &mut slate.left[door], &mut here);
                     } else {
@@ -652,7 +654,7 @@ pub(crate) mod tests {
     fn a_house_without_coin_does_not_make_the_price() {
         let asks = [ask(1, 10.0, 3.0)];
         let bids = [bid(1, [(20.0, 30.0), (10.0, 10.0)], 0.0, crate::COIN_FIRST), bid(2, [(6.0, 1.0), (4.0, 1.0)], 50.0, crate::NO_TRUST)];
-        let pairs = [Trusted { bid: 0, ask: 0, most: Coin::from_f64(100.0), adds: Price::from_f64(0.1) }];
+        let pairs = [Trusted { bid: 0, ask: 0, most: Coin::from_f64(100.0), adds: Price::from_f64(0.1), with: 0 }];
         let m = meet(&asks, &bids, OnTrust { pairs: &pairs, lets: &[Coin::from_f64(6.0)] }, Chance::new(7));
         assert_eq!(m.price, Some(Price::from_f64(3.0)));
         assert!((had(&m, 1, false) - 2.0).abs() < 1e-6, "the family got {}", had(&m, 1, false));
@@ -674,14 +676,23 @@ pub(crate) mod tests {
             let bids: Vec<Bid> = (0..buyers).map(|n| {
                 let most = 1.0 + 9.0 * draw("most", n);
                 let coin = if draw("poor", n) < 0.4 { 0.0 } else { 40.0 * draw("coin", n) };
-                bid(n as u32, [(most, 8.0 * draw("wants", n)), (most * 0.6, 8.0 * draw("more", n))], coin, [crate::NO_TRUST, crate::COIN_FIRST, crate::TRUST_FIRST][(draw("days", n) * 3.0) as usize % 3])
+                // Now and then two slips are one buyer's.
+                bid(n as u32 % 5, [(most, 8.0 * draw("wants", n)), (most * 0.6, 8.0 * draw("more", n))], coin, [crate::NO_TRUST, crate::COIN_FIRST, crate::TRUST_FIRST][(draw("days", n) * 3.0) as usize % 3])
             }).collect();
             let mut pairs = Vec::new();
             for (b, _) in bids.iter().enumerate().filter(|b| b.1.pays() != crate::NO_TRUST) {
-                for a in 0..sellers { if draw("trusted", b * 10 + a) < 0.5 { pairs.push(Trusted { bid: b, ask: a, most: Coin::from_f64(30.0 * draw("room", b * 10 + a)), adds: Price::from_f64(0.2 * draw("adds", a)) }); } }
+                for a in 0..sellers { if draw("trusted", b * 10 + a) < 0.5 { pairs.push(Trusted { bid: b, ask: a, most: Coin::from_f64(30.0 * draw("room", b * 10 + a)), adds: Price::from_f64(0.2 * draw("adds", a)), with: 0 }); } }
             }
+            crate::same_two(&mut pairs, &bids, &mut Vec::new());
             let lets: Vec<Coin> = (0..sellers).map(|n| Coin::from_f64(40.0 * draw("lets", n))).collect();
             let m = meet(&asks, &bids, OnTrust { pairs: &pairs, lets: &lets }, Chance::new(round as u64));
+            for m in [&m, &posted(&asks, &bids, OnTrust { pairs: &pairs, lets: &lets }, Chance::new(round as u64))] {
+                for (n, t) in pairs.iter().enumerate().filter(|(n, t)| t.with == *n) {
+                    let two = |of: &&Trade| of.later && of.ask == t.ask && bids[of.bid].who == bids[t.bid].who;
+                    let most = pairs.iter().filter(|p| p.with == n).map(|p| p.most.0).max().unwrap_or(0);
+                    assert!(m.trades.iter().filter(two).map(|t| t.price.of(t.amount).0).sum::<i64>() <= most, "round {round}: whoever comes with two slips has more on trust than anybody would let him have");
+                }
+            }
             for (n, a) in asks.iter().enumerate() {
                 let of = |later: bool| m.trades.iter().filter(move |t| t.ask == n && t.later == later);
                 let goes: i64 = of(true).chain(of(false)).map(|t| t.amount.0).sum();

@@ -275,6 +275,17 @@ pub struct Trusted {
     pub most: Coin,
     /// What he adds for each pound, for the wait and the risk.
     pub adds: Price,
+    /// The place in this list of the first pair of the same two people. One who has come with two slips, one for the week and one for his store, is one buyer to
+    /// whoever trusts him: what he had on the one is off what he may have on the other ([`same_two`]).
+    pub with: usize,
+}
+
+/// Finds for each pair the first of the same two. `who` is to scribble on.
+pub fn same_two(pairs: &mut [Trusted], bids: &[Bid], who: &mut Vec<(Party, usize, usize)>) {
+    who.clear();
+    who.extend(pairs.iter().enumerate().map(|(n, t)| (bids[t.bid].who, t.ask, n)));
+    who.sort_unstable();
+    for two in who.chunk_by(|a, b| (a.0, a.1) == (b.0, b.1)) { for t in two { pairs[t.2].with = two[0].2; } }
 }
 
 /// Nobody writes a bill for less than this, some two pence. Whoever wants a farthing's worth of glue pays for it or goes without.

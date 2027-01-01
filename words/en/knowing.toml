@@ -88,9 +88,9 @@
 "knowing.idea.year" = "Earliest year"
 "tip.knowing.idea.year" = "The year of its first use anywhere in our own history. The region can have it later and never sooner. You can move the year; nobody in the region knows it."
 "knowing.idea.after" = "Builds on"
-"tip.knowing.idea.after" = "Ideas that have to be known before this one can come."
+"tip.knowing.idea.after" = "Ideas that this one builds on. It can come without them, but for each that nobody here knows yet it takes four times as long."
 "knowing.idea.before" = "Leads to"
-"tip.knowing.idea.before" = "Ideas that wait for this one."
+"tip.knowing.idea.before" = "Ideas that build on this one, and come sooner once it is known."
 
 # ------------------------------------------------------------------------ the card of a bed
 

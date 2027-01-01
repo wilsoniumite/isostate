@@ -113,6 +113,8 @@ pub(crate) struct Square<'a> {
     pub interest: Option<Price>,
     /// Who would have goods on trust from whom, stall by stall in the order of towns and wares.
     pub trusts: Vec<Trusts>,
+    /// Whoever lets others wait in more than one town today, town by town: what those who come to him there could have on trust, and those in all his towns.
+    pub parts: Vec<((Party, TownId), [i64; 2])>,
     /// Stalls at which something is to be bought for another town out of what is left (`orders`).
     pub sent_for: &'a [(TownId, WareId)],
     /// Whoever wants to hear of every stall.
@@ -120,8 +122,8 @@ pub(crate) struct Square<'a> {
 }
 
 /// Who would have goods on trust from whom at one stall, how much and for how long: by where the slip of the buyer lies, then that
-/// of the seller.
-pub(crate) struct Trusts { town: TownId, ware: WareId, all: Vec<((u32, u32), (u32, u32), cost::OnTrust)> }
+/// of the seller. And what of each seller all of them together could have.
+pub(crate) struct Trusts { town: TownId, ware: WareId, all: Vec<((u32, u32), (u32, u32), cost::OnTrust)>, sellers: Vec<(Party, i64)> }
 
 impl Square<'_> {
     pub fn asks_for(&self, town: TownId, ware: WareId) -> impl Iterator<Item = Ask> + '_ {
@@ -159,6 +161,9 @@ pub(crate) struct Hall {
     slips: [Vec<(u32, u32)>; 2],
     pairs: Vec<market::Trusted>,
     days: Vec<i32>,
+    /// What each pair has agreed on at a stall, and the two people together ([`market::Trusted::with`]); and who they are, to scribble on.
+    agreed: Vec<[Coin; 2]>,
+    people: Vec<(Party, usize, usize)>,
     /// What each bid got, and what of that was paid today.
     had: Vec<(Amount, Coin)>,
     lets: Vec<Coin>,
@@ -166,6 +171,8 @@ pub(crate) struct Hall {
     /// The same by buyer and seller, in their order: how much somebody trusts somebody holds for all that he fetches there today.
     between: Vec<((Party, Party), Coin)>,
     order: Vec<(u64, WareId)>,
+    /// How much of what each asks for is gone to those before, where only whole ones are given.
+    parted: Vec<Amount>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
     /// What nobody has bought of the wares that somebody in another town has sent for, the cheapest first.
@@ -317,7 +324,9 @@ impl Hall {
         if meeting.price.is_none() { return met; }
         let mut coin = Coins::default();
         let first = self.promised.len();
-        for (n, t) in meeting.trades.iter().enumerate() {
+        self.parted.clear();
+        self.parted.resize(self.asks.len(), Amount::NONE);
+        for t in &meeting.trades {
             let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
             let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None };
             match kind {
@@ -369,9 +378,9 @@ impl Hall {
                     if ask.who == bid.who { continue; }
                     let amount = match (kind, ask.what) {
                         (Ware::Hours(_), _) => t.amount,
-                        // Rooms are let whole. What is over is one more room or none, by
-                        // luck, so that on the whole everybody has what they agreed to.
-                        (Ware::Room(_), Some(Leased::Rooms { .. })) => Amount(whole(t.amount, luck.why("half a room").nth(n as i64)) * ONE),
+                        // Rooms are let whole. What is over is one more room or none, by luck, so that on the whole everybody has what they
+                        // agreed to. It is drawn once for all who share the rooms of one landlord, or two halves would make two rooms.
+                        (Ware::Room(_), Some(Leased::Rooms { .. })) => Amount(whole(&mut self.parted[t.ask], t.amount, luck.why("half a room").nth(t.ask as i64)) * ONE),
                         (Ware::Ground(_), Some(_)) => Amount(t.amount.0 / ONE * ONE),
                         _ => Amount::NONE,
                     };
@@ -387,19 +396,31 @@ impl Hall {
 
     /// Hears those who went home without. What is made is asked for at what it costs to make as well, and so is what nobody has brought today.
     fn told(&mut self, kind: Ware, met: &market::Meeting, costs: Option<Price>, facts: &Catalogue) -> market::Told {
-        let Hall { asks, bids, pairs, lets, had, .. } = self;
+        let Hall { asks, bids, pairs, lets, had, agreed, .. } = self;
         market::had(bids.len(), &met.trades, had);
         let costs = costs.filter(|_| asks.is_empty() || matches!(kind, Ware::Good(good) if !facts.find.raw[good]));
         let stall = market::Stall { paid: met.paid, asked: met.asked, still: met.still, costs };
         if !matches!(kind, Ware::Good(_)) { return market::told(bids, had, stall, |_| market::For::TheWeek, |n| bids[n].spend); }
-        // What those who stand here today would let him have on trust is as good as coin.
-        let trusted = |n: usize| pairs[pairs.partition_point(|p| p.bid < n)..].iter().take_while(|p| p.bid == n).map(|p| p.most.min(lets[p.ask])).sum::<Coin>();
+        // What those who stand here today would let him have on trust is as good as coin, but for what they have let him have on another slip of his.
+        agreed.clear();
+        agreed.resize(pairs.len(), [Coin::NONE; 2]);
+        for t in met.trades.iter().filter(|t| t.later) {
+            let Ok(n) = pairs.binary_search_by_key(&(t.bid, t.ask), |p| (p.bid, p.ask)) else { continue };
+            let owes = t.price.of(t.amount);
+            agreed[n][0] += owes;
+            agreed[pairs[n].with][1] += owes;
+        }
+        let trusted = |n: usize| {
+            let from = pairs.partition_point(|p| p.bid < n);
+            let rest = |(at, p): (usize, &market::Trusted)| (p.most - (agreed[p.with][1] - agreed[from + at][0])).at_least_none().min(lets[p.ask]);
+            pairs[from..].iter().enumerate().take_while(|(_, p)| p.bid == n).map(rest).sum::<Coin>()
+        };
         market::told(bids, had, stall, market::Bid::comes_for, |n| bids[n].spend + trusted(n))
     }
 
     /// Who would have goods on trust from whom at this stall.
     fn who_trusts_whom(&mut self, town: TownId, ware: WareId, sq: &Square) {
-        let Hall { slips, pairs, days, lets, asks, bids, let_out, between, .. } = self;
+        let Hall { slips, pairs, days, lets, asks, bids, let_out, between, people, .. } = self;
         lets.clear();
         let Ok(stall) = sq.trusts.binary_search_by_key(&(town, ware), |t| (t.town, t.ware)) else { return };
         let mut trusts = sq.trusts[stall].all.as_slice();
@@ -412,13 +433,17 @@ impl Hall {
                 let had = between.binary_search_by_key(&(bids[n].who, asks[at].who), |b| b.0).map_or(Coin::NONE, |b| between[b].1);
                 let most = (t.most - had).at_least_none();
                 if !most.is_some() { continue; }
-                pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds) });
+                pairs.push(market::Trusted { bid: n, ask: at, most, adds: Price::from_f64(t.adds), with: 0 });
                 days.push(t.days);
             }
         }
         if pairs.is_empty() { return; }
+        market::same_two(pairs, bids, people);
         lets.extend(asks.iter().map(|a| {
             let all = sq.board.trust.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| sq.board.trust[n].1.lets);
+            // No town sees what is agreed in another while the halls are open. So a house that stands in several of them lets stand out in each its part by
+            // those who come to it there, and in all of them no more than it means to.
+            let all = sq.parts.binary_search_by_key(&(a.who, town), |p| p.0).map_or(all, |n| { let [here, of] = sq.parts[n].1; Coin((all.0 as i128 * here as i128 / of.max(1) as i128) as i64) });
             (all - let_out.binary_search_by_key(&a.who, |l| l.0).map_or(Coin::NONE, |n| let_out[n].1)).at_least_none()
         }));
     }
@@ -479,10 +504,13 @@ impl Coins {
     }
 }
 
-/// So many whole ones of an amount: the part that is over counts by luck.
-fn whole(amount: Amount, luck: Chance) -> i64 {
-    let over = (amount.0 % ONE) as f64 / ONE as f64;
-    amount.0 / ONE + i64::from(luck.happens(over))
+/// So many whole ones of an amount, for the next of those who share something of which so much is `gone`: the part that is over counts by a luck that is one and the same for all of them. All
+/// together have no more than there is, and each on the mean what he agreed to.
+fn whole(gone: &mut Amount, amount: Amount, luck: Chance) -> i64 {
+    let over = luck.below(ONE as u64) as i64;
+    let before = (gone.0 + over) / ONE;
+    *gone += amount;
+    (gone.0 + over) / ONE - before
 }
 
 // ---------------------------------------------------------------- promises
@@ -615,15 +643,32 @@ fn who_trusts_whom(look: &Look, trays: &[Tray], stalls: &Stalls, asks: &[Slip], 
             let mut seen = vec![false; gives.len()];
             there.retain(|a| !std::mem::replace(&mut seen[a.0], true));
             if there.is_empty() { return None; }
-            let mut all = Vec::new();
+            let (mut all, mut sellers) = (Vec::new(), vec![0i64; there.len()]);
             for s in here {
                 let bid = bid_of(s);
                 let Some(buyer) = buyers.binary_search(&bid.who).ok().and_then(|n| buys[n].as_ref()) else { continue };
-                all.extend(there.iter().filter_map(|(n, a)| Some(((s.tray, s.at), (a.tray, a.at), buyer.trusted_by(look, &gives[*n], lasts, bid.pays())?))));
+                for ((n, a), sum) in there.iter().zip(&mut sellers) {
+                    let Some(t) = buyer.trusted_by(look, &gives[*n], lasts, bid.pays()) else { continue };
+                    *sum = sum.saturating_add(t.most.0);
+                    all.push(((s.tray, s.at), (a.tray, a.at), t));
+                }
             }
-            (!all.is_empty()).then_some(Trusts { town, ware, all })
+            let sellers = there.iter().zip(sellers).filter(|s| s.1 > 0).map(|((n, _), sum)| (gives[*n].who, sum)).collect();
+            (!all.is_empty()).then_some(Trusts { town, ware, all, sellers })
         })
         .collect()
+}
+
+/// Who of those who are to let others wait today does so in more than one town, and how much of it in each ([`Square::parts`]).
+fn in_several_towns(trusts: &[Trusts]) -> Vec<((Party, TownId), [i64; 2])> {
+    let mut all: Vec<(Party, TownId, i64)> = trusts.iter().flat_map(|t| t.sellers.iter().map(|(who, most)| (*who, t.town, *most))).collect();
+    all.sort_unstable();
+    let several = all.chunk_by(|a, b| a.0 == b.0).filter(|his| his[0].1 != his[his.len() - 1].1);
+    several.flat_map(|his| {
+        let sum = |some: &[(Party, TownId, i64)]| some.iter().fold(0i64, |sum, x| sum.saturating_add(x.2));
+        let of = sum(his);
+        his.chunk_by(|a, b| a.1 == b.1).map(move |here| ((here[0].0, here[0].1), [sum(here), of]))
+    }).collect()
 }
 
 impl World {
@@ -667,6 +712,7 @@ impl World {
             let look = look!(self);
             who_trusts_whom(&look, trays, &self.bench.stalls, &self.bench.asks, &self.bench.bids)
         };
+        let parts = in_several_towns(&trusts);
         let interest = cost::interest_most(&look!(self)).map(Price::from_f64);
         let mut halls = std::mem::take(&mut self.bench.halls);
         halls.resize_with(towns, Hall::default);
@@ -682,6 +728,7 @@ impl World {
             papers,
             interest,
             trusts,
+            parts,
             sent_for: &sent_for,
             hears: self.bench.at_stalls.as_ref(),
         };
@@ -721,5 +768,33 @@ impl World {
         self.note_served();
         in_order(&self.bench.trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
         self.bench.halls = halls;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A house sells in two towns today and a works in one.
+    #[test]
+    fn what_a_house_lets_stand_out_is_shared_out_among_its_towns() {
+        let (house, works) = (Party::Merchant(MerchantId(1)), Party::Works(WorksId(1)));
+        let at = |town: u32, ware: u32, sellers: &[(Party, i64)]| Trusts { town: TownId(town), ware: WareId(ware), all: Vec::new(), sellers: sellers.to_vec() };
+        let trusts = [at(0, 1, &[(works, 5), (house, 10)]), at(0, 2, &[(works, 5), (house, 20)]), at(3, 1, &[(house, 70)])];
+        assert_eq!(in_several_towns(&trusts), [((house, TownId(0)), [30, 100]), ((house, TownId(3)), [70, 100])]);
+    }
+
+    /// Two families share the last three rooms of a house, and five the last two.
+    #[test]
+    fn no_more_rooms_are_let_than_there_are() {
+        for round in 0..500 {
+            for (rooms, families) in [(3, 2), (2, 5)] {
+                let (mut gone, each) = (Amount::NONE, Amount(rooms * ONE / families));
+                let mut let_to = || whole(&mut gone, each, Chance::new(round));
+                let all: Vec<i64> = (0..families).map(|_| let_to()).collect();
+                assert_eq!(all.iter().sum::<i64>(), rooms, "{all:?}");
+                assert!(all.iter().all(|n| (n * ONE - each.0).abs() < ONE));
+            }
+        }
     }
 }

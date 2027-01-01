@@ -17,6 +17,7 @@ impl World {
         to.take("land.sites", &self.land.sites);
         to.take("land.streets", &self.land.streets);
         to.take("land.beds", &self.land.beds);
+        to.take("land.heaps", &self.land.heaps);
         to.take("figures", &self.figures);
         to.take("coin", &self.coin);
         to.take("heaps", &self.heaps);

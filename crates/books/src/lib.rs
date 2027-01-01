@@ -292,9 +292,10 @@ impl Deal {
 
 /// What came of a promise on the day it fell due. For a job without hours: wages of days long
 /// worked. For savings: coin that a saver had
-/// asked for before, or that was drawn this morning because their purse was short.
+/// asked for before, or that was drawn this morning because their purse was short. `into` is the purse that was paid: when everybody hears of it
+/// the promise may have gone back to the one before, because not all was paid.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Kept { pub deal: DealId, pub due: Coin, pub paid: Coin }
+pub struct Kept { pub deal: DealId, pub into: PurseId, pub due: Coin, pub paid: Coin }
 
 // ---------------------------------------------------------------- acting
 

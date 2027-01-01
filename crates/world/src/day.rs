@@ -304,8 +304,8 @@ impl World {
             self.wake();
         }
 
-        // Each town is counted and reckoned once a week, on a weekday of its own, and a new
-        // one at once.
+        // Each town is counted and reckoned once a week, on a weekday of its own, and a new one at once; and again on the
+        // evening after, when `knowing` has said what its people brought along.
         let chance = Chance::new(self.seed);
         let due: Vec<bool> = self
             .board
@@ -313,7 +313,7 @@ impl World {
             .iter()
             .map(|(id, t)| {
                 let weekday = chance.who(t.key).why("the day on which its costs are reckoned").below(7) as i32;
-                t.gone.is_none() && (first || id.index() >= had || day.of_week() == weekday)
+                t.gone.is_none() && (first || id.index() >= had || cost::knows_since_today(t, day) || day.of_week() == weekday)
             })
             .collect();
         {

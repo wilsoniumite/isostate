@@ -136,6 +136,8 @@ impl Short {
     pub fn hears(&mut self, other: &Short, part: f64) {
         let part = part.clamp(0.0, 1.0) as f32;
         let day = self.day.max(other.day);
+        // The day on which a shortage began goes along with its weeks: that of today as well as the worst.
+        if other.now * part > self.now * (1.0 - part) { self.began = other.began; }
         for (mine, theirs) in [(&mut self.years, other.years), (&mut self.times, other.times), (&mut self.weeks, other.weeks), (&mut self.paid, other.paid), (&mut self.now, other.now)] {
             *mine += (theirs - *mine) * part;
         }
@@ -265,4 +267,23 @@ pub fn divides(givens: &Givens, needs: &[Need], patience: f64, coin: f64, goods:
         if things + coin > has { lo = mid } else { hi = mid }
     }
     (hi, takes(needs, patience + hi, brings).1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Eight weeks without coin, in a household of three that seven people take in who never were without, and two weeks more for all ten.
+    #[test]
+    fn a_shortage_began_when_it_began_whoever_joins() {
+        let givens = Givens::default();
+        let (mut seven, mut three) = (Short::default(), Short::default());
+        for week in 1000..1008 {
+            seven.week(&givens, Day(7 * week), 20.0, 1.0, 1.0);
+            three.week(&givens, Day(7 * week), 20.0, 0.0, 1.0);
+        }
+        seven.hears(&three, 0.3);
+        for week in 1008..1010 { seven.week(&givens, Day(7 * week), 20.0, 0.0, 1.0); }
+        assert_eq!(seven.since(), Some(Day(7000)));
+    }
 }

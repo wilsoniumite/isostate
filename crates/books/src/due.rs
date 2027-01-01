@@ -98,7 +98,7 @@ fn pay_all(b: &mut Books, on: Day, mut deals: Vec<DealId>, kept: &mut Vec<Kept>)
             o.paid = o.paid.min(means(b, o.purse));
             hand(b, o.purse, to, o.paid);
             owe(b, o.deal, -o.paid);
-            kept.push(Kept { deal: o.deal, due: Coin(o.due), paid: Coin(o.paid) });
+            kept.push(Kept { deal: o.deal, into: to, due: Coin(o.due), paid: Coin(o.paid) });
         }
     }
     for purse in owing.chunk_by_mut(|x, y| x.purse == y.purse) {
@@ -286,11 +286,34 @@ fn carry_out(b: &mut Books, o: &Owing, on: Day, kept: &mut Vec<Kept>) {
     }
     hand(b, o.purse, to, paid);
     if o.due > 0 {
-        kept.push(Kept { deal: o.deal, due: Coin(o.due), paid: Coin(paid) });
+        kept.push(Kept { deal: o.deal, into: to, due: Coin(o.due), paid: Coin(paid) });
     }
     let trust = matches!(b.deals[o.deal].terms, Terms::Trust { .. });
     if trust { crate::trust::fell_due(b, o.deal, Coin(o.due), Coin(paid), on); }
     if over {
         finish(b, o.deal, on);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::{BookAct, BookDone, Books, Deal, Terms};
+    use base::*;
+
+    /// A merchant has passed on what a customer owes him, and a month after its day the customer has half of it. The holder gets that half, and the promise goes back.
+    #[test]
+    fn who_was_paid_is_who_got_the_coin() {
+        let mut b = Books::default();
+        let [customer, merchant, holder] = [0, 1, 2].map(|n| Party::Group(GroupId(n)));
+        let [from_purse, to_purse, into] = [customer, merchant, holder].map(|p| b.open_purse(p, TownId(0)));
+        let terms = Terms::Trust { owed: Coin(10 * ONE), good: GoodId(0), backs: Vec::new() };
+        let deal = Deal { key: Key(1), from: customer, from_purse, to: merchant, to_purse, terms, since: Day(0), until: Some(Day(30)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+        let BookDone::Agreed(id) = b.act(BookAct::Agree(deal), Day(0)) else { panic!("the books refuse a promise") };
+        assert_eq!(b.act(BookAct::HandOn { deal: id, purse: into, much: Coin(10 * ONE) }, Day(1)), BookDone::Agreed(id));
+        for day in 2..60 { b.fall_due(Day(day)); }
+        b.act(BookAct::Coin { purse: from_purse, coin: Coin(5 * ONE) }, Day(59));
+        let kept = b.fall_due(Day(60));
+        assert_eq!(kept.iter().map(|k| (k.deal, k.into, k.paid)).collect::<Vec<_>>(), [(id, into, Coin(5 * ONE))]);
+        assert_eq!((b.deal(id).to, b.coin(into)), (merchant, Coin(5 * ONE)));
     }
 }

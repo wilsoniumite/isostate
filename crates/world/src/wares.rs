@@ -36,7 +36,7 @@ use crate::given::{MATTERS, RAN};
 use crate::kept::Weeks;
 use base::*;
 use board::{Happening, Thing, WareLine, What};
-use books::Books;
+use books::{Books, Why};
 use facts::{Catalogue, Ware};
 use first_day::{Remembers, Week};
 use rayon::prelude::*;
@@ -89,9 +89,14 @@ impl Met {
     pub fn all_used(self) -> Met { Met { to_use: self.sold, use_ln: self.price.map_or(0.0, |p| self.sold.to_f64() * maths::ln(p.to_f64().max(1e-9))), ..self } }
 }
 
-/// What happened to goods outside the market.
+/// What happened to goods outside the market. What was laid in or taken out by hand lies there from then on or no longer, and nobody has made or used it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Flow { Made, Used, Came, Went }
+pub(crate) enum Flow { Made, Used, Came, Went, LaidIn, TakenOut }
+
+impl Flow {
+    /// What a run is to the goods that it takes, and to those that it gives.
+    pub fn of_run(why: Why) -> [Flow; 2] { if why == Why::ByHand { [Flow::TakenOut, Flow::LaidIn] } else { [Flow::Used, Flow::Made] } }
+}
 
 /// Made, used, came and went since the ware last met, and what all of it did to the stores.
 type Since = [i64; 5];
@@ -184,9 +189,13 @@ impl Cell {
     /// One more market: what those pay who use it, by this market, by the month where they bought less at it than they are used to, and by the
     /// year where that was so in all of the month.
     fn used(&mut self, had: f64, ln: f64) -> Option<Price> {
-        for (sum, stays) in self.uses.iter_mut().zip([1.0 - rate::WEEK / rate::MONTH, 1.0 - 1.0 / rate::WEEKS_IN_YEAR]) {
+        const STAYS: [f64; 2] = [1.0 - rate::WEEK / rate::MONTH, 1.0 - 1.0 / rate::WEEKS_IN_YEAR];
+        for (sum, stays) in self.uses.iter_mut().zip(STAYS) {
             *sum = [sum[0] * stays as f32 + had as f32, sum[1] * stays as f32 + ln as f32];
         }
+        // After three years in which nobody has bought any to use there is nothing left to be the mean of, as with the slow price. How long ago the last one came tells
+        // the month beside the year: at every market without him the one lets go of so much more than the other.
+        if had <= 0.0 && self.uses[0][0] as f64 <= self.uses[1][0] as f64 * maths::pow(STAYS[0] / STAYS[1], THREE_YEARS as f64) { self.uses = Default::default(); }
         let [month, year] = self.uses.map(|u| u.map(|x| x as f64));
         if year[0] <= 1e-9 { return None; }
         let a_week = year[0] / rate::WEEKS_IN_YEAR;
@@ -325,8 +334,8 @@ impl Figures {
         // A town founded today has its rows from tonight.
         let Some(since) = self.towns.get_mut(town.index()).and_then(|t| t.since.get_mut(good.index())) else { return };
         let amount = amount.max(0);
-        since[what as usize] += amount;
-        since[4] += if matches!(what, Flow::Made | Flow::Came) { amount } else { -amount };
+        if !matches!(what, Flow::LaidIn | Flow::TakenOut) { since[what as usize] += amount; }
+        since[4] += if matches!(what, Flow::Made | Flow::Came | Flow::LaidIn) { amount } else { -amount };
     }
 
     /// Writes the lines of the wares that met today. `met` holds them, town by town. `hand` is the least of a trade that says what it is paid (`cost::a_whole_hand`).
@@ -521,6 +530,28 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The last tanner has given up. For three years people remember what hides were worth to him, and then nobody does; one who buys a press in every other year is remembered.
+    #[test]
+    fn what_nobody_uses_any_more_is_worth_nothing_to_users() {
+        let mut cell = Cell::default();
+        cell.has_used(20.0, Price::from_f64(3.0));
+        let weeks = (0..400).take_while(|_| cell.used(0.0, 0.0).is_some()).count();
+        assert!((140..=156).contains(&weeks), "{weeks}");
+        assert!(cell.of_the_year().is_none() && cell.usually_used().is_none());
+        let mut cell = Cell::default();
+        for week in 0..500 { assert!(cell.used(if week % 104 == 0 { 1.0 } else { 0.0 }, 0.0).is_some()); }
+    }
+
+    /// What is laid into a store on the evening before the first day lies there, and nobody has made it in the week after.
+    #[test]
+    fn what_is_laid_in_by_hand_was_not_made() {
+        let mut figures = Figures { towns: vec![OfTown { since: vec![Since::default()], ..OfTown::default() }] };
+        let [_, gives] = Flow::of_run(Why::ByHand);
+        figures.flow(TownId(0), GoodId(0), gives, 7);
+        figures.flow(TownId(0), GoodId(0), Flow::of_run(Why::Made)[1], 2);
+        assert_eq!(figures.towns[0].since[0], [2, 0, 0, 0, 9]);
+    }
 
     /// A town that has always sold four horses a month at ten pounds, and then for two years a hundredth of one in a week at four thousand.
     #[test]

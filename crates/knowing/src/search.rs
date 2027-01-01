@@ -13,7 +13,7 @@
 //! (`below::notice`), so a hole is hoped to find only what begins deeper than that; and peat, which
 //! never does, is not bored for at all.
 
-use crate::{Knowing, below::Boring, given::*};
+use crate::{Knowing, below::{Boring, goes_into}, given::*};
 use base::*;
 use board::{Call, Look, Plan, ProjectWhat, Tray};
 use facts::Formed;
@@ -232,7 +232,10 @@ fn consider(k: &Knowing, look: &Look, id: TractId, metres: &mut Vec<(TownId, Opt
         if pit <= 0.0 || deepest < 1.0 { continue; }
         // Whoever has not heard of a find thinks no better of his own ground for it: the rush begins next door. A
         // dry hole says something only of the ground round it, and there everybody has seen the derrick.
-        let near = w.known.iter().filter(|k| look.board.has_heard_of_bed(town, board::LivesOn::Property, k.0)).map(|k| k.1.far(at) / 1000.0).fold(f64::INFINITY, f64::min);
+        let heard = |k: &&(BedId, Spot)| look.board.has_heard_of_bed(town, board::LivesOn::Property, k.0);
+        // Whether it lies below him he asks only where he does not know.
+        if w.known.iter().filter(|k| goes_into(look.land, k.0, at, limit)).any(|k| heard(&k)) { continue; }
+        let near = w.known.iter().filter(heard).map(|k| k.1.far(at) / 1000.0).fold(f64::INFINITY, f64::min);
         let field = 1.0 + look.given(&LIKELIER_NEAR) * maths::exp(-near / look.given(&FIELD_KM).max(1e-6));
         let others: f64 = k.below.boring.iter().filter(|b| b.ore == w.ore).map(|b| b.likely as f64).sum();
         for part in [1.0 / 3.0, 2.0 / 3.0, 1.0] {
