@@ -22,7 +22,7 @@ pub(super) const LIST: &[Measure] = &[
     }),
     Measure::passes("made", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.made)).nought(),
     Measure::passes("used", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = a_year(used(s, w, l)) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = a_year(s.used(w, l)) { put(At::TownWare(t, w), v); });
     })
     .nought(),
     Measure::passes("sold", Unit::OfGood, TownWares, Ratio, Mean, Add, |s, put| amounts(s, put, |l| l.sold)).nought(),
@@ -58,7 +58,7 @@ pub(super) const LIST: &[Measure] = &[
     })
     .two("price", "cost", over),
     Measure::passes("surplus", Unit::OfGood, TownWares, Sides, Mean, Add, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = less(bare(l.made), bare(used(s, w, l))) { put(At::TownWare(t, w), ByYear::of(v)); });
+        wares(s, |t, w, l| if let Some(v) = less(bare(l.made), bare(s.used(w, l))) { put(At::TownWare(t, w), ByYear::of(v)); });
     })
     .two("made", "used", less),
     Measure::passes("balance", Unit::OfGood, TownWares, Sides, Mean, Add, |_, _| {}).two("made", "demand", less),
@@ -69,18 +69,18 @@ pub(super) const LIST: &[Measure] = &[
     .two("unmet", "demand", |unmet, all| share(unmet, less(all, unmet))),
     // How long the stores would last.
     Measure::new("stores", Unit::Weeks, TownWares, Ratio, Mean, Mean, |s, put| {
-        wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), bare(l.used)) { put(At::TownWare(t, w), v); });
+        wares(s, |t, w, l| if let Some(v) = weeks(Some(l.stored.to_f64() as f32), bare(s.used(w, l))) { put(At::TownWare(t, w), v); });
     })
     .two("stored", "used", weeks),
     // For each head of all who live in the town and round it.
     Measure::passes("use_a_head", Unit::OfGood, TownWares, Ratio, Mean, Mean, |s, put| {
         let mut all = vec![0.0f32; s.board.towns.len()];
         for (_, g) in s.board.groups_alive() { if let Some(n) = all.get_mut(g.town.index()) { *n += (g.women + g.men + g.children) as f32; } }
-        wares(s, |t, w, l| if let Some(v) = a_head(bare(used(s, w, l)), Some(all[t.index()])) { put(At::TownWare(t, w), ByYear::of(v)); });
+        wares(s, |t, w, l| if let Some(v) = a_head(bare(s.used(w, l)), Some(all[t.index()])) { put(At::TownWare(t, w), ByYear::of(v)); });
     })
     .two("used", "all_people", a_head),
     Measure::passes("made_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |_, l| l.made)).two("made", "price", times).nought(),
-    Measure::passes("used_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |w, l| used(s, w, l))).two("used", "price", times).nought(),
+    Measure::passes("used_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |w, l| s.used(w, l))).two("used", "price", times).nought(),
     Measure::passes("sold_value", Unit::Pounds, TownWares, Ratio, Mean, Add, |s, put| worth(s, put, |_, l| l.sold)).two("sold", "price", times).nought(),
     // ------------------------------------------------------------ the whole region
     // In how many towns somebody makes it.
@@ -140,14 +140,9 @@ fn a_year(much: ByMonth<Amount>) -> Option<ByYear<f32>> { much.is_some().then(||
 /// The same for whoever makes one figure of two, as they are made of two that are kept ([`Measure::two`]).
 fn bare(much: ByMonth<Amount>) -> Option<f32> { a_year(much).map(|x| x.0) }
 
-/// What was used here of a ware. A song, a haircut and electricity are used as they are sold, and nobody writes that down a second time: of these it is
-/// all that was sold and did not go to another town.
-fn used(s: &Sight, w: WareId, l: &WareLine) -> ByMonth<Amount> {
-    match s.facts.wares[w] { Ware::Good(g) if s.facts.goods[g].spoils_a_day > 0.99 => l.used.max(l.sold - l.went), _ => l.used }
-}
-/// The same with hours, rooms and loans. Nobody writes down what these are used for: they are used by whoever has bought them.
+/// What was used here ([`Sight::used`]), with hours, rooms and loans. Nobody writes down what these are used for: they are used by whoever has bought them.
 fn used_up(s: &Sight, w: WareId, l: &WareLine) -> ByMonth<Amount> {
-    match s.facts.wares[w] { Ware::Good(_) => used(s, w, l), _ => l.used.max(l.sold) }
+    match s.facts.wares[w] { Ware::Good(_) => s.used(w, l), _ => l.used.max(l.sold) }
 }
 
 /// Every ware of every town that stands.

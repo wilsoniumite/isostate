@@ -195,13 +195,15 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
     // What the market saw of each good, and what is left when the works are taken off.
     for (t, _) in board.towns_alive().filter(|(t, _)| only.is_none_or(|o| o == *t) && t.index() < board.wares.rows()) {
         for g in all.goods.ids() {
-            let line = &board.wares[(t, all.ware(Ware::Good(g)))];
-            if !(line.made.is_some() || line.used.is_some() || line.came.is_some() || line.went.is_some()) { continue; }
+            let ware = all.ware(Ware::Good(g));
+            let line = &board.wares[(t, ware)];
+            let used = ask.sight.used(ware, line);
+            if !(line.made.is_some() || used.is_some() || line.came.is_some() || line.went.is_some()) { continue; }
             let each = worth(ask, t, g);
             let s = &mut goods[g.index()];
             let rest = (line.made.a_year().0 * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
             if grown.contains(&g) { s.land += rest; } else { s.home += rest; }
-            s.used += line.used.a_year().0 * each;
+            s.used += used.a_year().0 * each;
             s.came += line.came.a_year().0 * each;
             s.went += line.went.a_year().0 * each;
         }

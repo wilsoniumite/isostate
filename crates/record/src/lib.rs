@@ -95,6 +95,11 @@ pub struct Sight {
 }
 
 impl Sight {
+    /// What was used here of a ware. A song, a haircut and electricity are used as they are sold, and nobody writes that down a second time
+    /// ([`board::WareLine::used`] does not know it): of these it is all that was sold and did not go to another town.
+    pub fn used(&self, ware: WareId, l: &board::WareLine) -> ByMonth<Amount> {
+        match self.facts.wares[ware] { facts::Ware::Good(g) if self.facts.goods[g].spoils_a_day > 0.99 => l.used.max(l.sold - l.went), _ => l.used }
+    }
     /// Hours a day of work in a town that nobody was found for, in all trades together. As many as at one market: whoever finds nobody asks for the same hours
     /// again at the next.
     pub fn hours_wanted(&self, town: TownId) -> Option<f64> {
