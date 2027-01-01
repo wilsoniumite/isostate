@@ -157,7 +157,16 @@ pub(super) fn face(mesh: &mut GroundMesh, corners: &[[f32; 3]], ink: GroundInk, 
     }
 }
 
-/// An outline laid flat at one height.
+/// A round outline laid flat at one height, from its middle out. Its edge may go in and out: laid from one of its corners
+/// it would reach out over every dent.
+pub(super) fn round_floor(b: &mut Bench, middle: Spot, ring: &[Spot], level: f32, ink: GroundInk, tract: u32) {
+    for i in 0..ring.len() {
+        let corners = [middle, ring[i], ring[(i + 1) % ring.len()]].map(|s| at_level(b, s, level));
+        face(&mut b.shaped, &corners, ink, tract, Vec3::Y);
+    }
+}
+
+/// An outline without dents laid flat at one height.
 pub(super) fn floor(b: &mut Bench, ring: &Ring, level: f32, ink: GroundInk, tract: u32) {
     let corners: Vec<[f32; 3]> = ring.0.iter().map(|s| at_level(b, *s, level)).collect();
     face(&mut b.shaped, &corners, ink, tract, Vec3::Y);

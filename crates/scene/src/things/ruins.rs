@@ -108,7 +108,7 @@ fn flooded(b: &mut Bench, site: &Site) {
     let low = rim.iter().map(|s| b.ground(*s)).fold(f32::MAX, f32::min);
     let tract = tract_of(b, middle);
     between(b, &rim, low, &water, low - 3.5, GroundInk::Scree, tract);
-    floor(b, &Ring(water), low - 3.2, GroundInk::Lake, tract);
+    round_floor(b, middle, &water, low - 3.2, GroundInk::Lake, tract);
 }
 
 /// A tip that birches have taken, and four walls beside it.

@@ -376,7 +376,7 @@ fn diggings(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
         if touches(b, &outer) {
             let foot = level - ONE_PIT_DEEP_M as f32;
             between(b, &outer, level, &inner, foot, GroundInk::Mud, tract);
-            floor(b, &Ring(inner), foot, GroundInk::Mud, tract);
+            round_floor(b, at, &inner, foot, GroundInk::Mud, tract);
         }
         b.taken.push((Ring(outer), GroundInk::Mud));
         if let Some(h) = yard.take(6.0, 6.0, [u + wide, v], 0.3) {
@@ -437,11 +437,11 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     // A hole that nobody pumps fills with water.
     let left = m.works.is_some_and(|w| matches!(w.state, WorksState::Derelict)) && m.state != State::InUse;
     if owns {
-        floor(b, &Ring(bottom.clone()), floor_level, GroundInk::Dirt, tract);
+        round_floor(b, mouth_middle, &bottom, floor_level, GroundInk::Dirt, tract);
         if left {
             let up = 0.45 * rows as f64 * step_m;
             let water: Vec<Spot> = narrower((out - bench_m).max(0.0) * 0.6);
-            floor(b, &Ring(water), floor_level + up as f32, GroundInk::Lake, tract);
+            round_floor(b, mouth_middle, &water, floor_level + up as f32, GroundInk::Lake, tract);
         }
         road_down(b, &rings, &deep_at, rows, tract);
     }
@@ -532,20 +532,27 @@ fn road_down(b: &mut Bench, rings: &[Vec<Spot>], deep_at: &dyn Fn(usize) -> f32,
     const WIDE_M: f64 = 6.0;
     for k in 0..rows {
         let (outer, inner) = (&rings[k], &rings[k + 1]);
-        // Along two corners of the hole, from the edge of one step to the next below it.
+        // Along two sides of the hole, from the edge of one step to the next below it, and round the corner between them: a hole
+        // in a long yard has sharp ones, and straight from the one end to the other it would leave the face and stand in the air.
         let i = (k * 3) % n;
-        let j = (i + 2) % n;
-        let (top, foot) = (outer[i], inner[j]);
-        let along = toward(top, foot);
-        let side = |s: Spot, by: f64| s.step(along + QUARTER, by);
-        let (z0, z1) = (deep_at(k) + 0.15, deep_at(k + 1) + 0.15);
-        let deck = [at_level(b, side(top, WIDE_M / 2.0), z0), at_level(b, side(top, -WIDE_M / 2.0), z0), at_level(b, side(foot, -WIDE_M / 2.0), z1), at_level(b, side(foot, WIDE_M / 2.0), z1)];
-        face(&mut b.shaped, &deck, GroundInk::Gravel, tract, Vec3::Y);
-        // The earth it lies on, down to the step below.
-        for by in [WIDE_M / 2.0, -WIDE_M / 2.0] {
-            let wall = [at_level(b, side(top, by), z0), at_level(b, side(foot, by), z1), at_level(b, side(top, by), z1)];
-            let away = Vec3::from_array(at_level(b, side(top, by * 2.0), 0.0)) - Vec3::from_array(at_level(b, side(top, 0.0), 0.0));
-            face(&mut b.shaped, &wall, GroundInk::Dirt, tract, away);
+        let bend = outer[(i + 1) % n].toward(inner[(i + 1) % n], 0.5);
+        let line = [outer[i], bend, inner[(i + 2) % n]];
+        let level = [deep_at(k), (deep_at(k) + deep_at(k + 1)) / 2.0, deep_at(k + 1)].map(|z| z + 0.15);
+        let ways = [toward(line[0], line[1]), toward(line[1], line[2])];
+        let half = off(ways[1], ways[0]) / 2.0;
+        // Across it at its ends, and at the bend half way between the two.
+        let across = [(ways[0], WIDE_M / 2.0), (ways[0] + half, WIDE_M / 2.0 / maths::cos(half).max(0.5)), (ways[1], WIDE_M / 2.0)];
+        let side = |p: usize, s: f64| line[p].step(across[p].0 + QUARTER, s * across[p].1);
+        for p in 0..2 {
+            let q = p + 1;
+            let deck = [at_level(b, side(p, 1.0), level[p]), at_level(b, side(p, -1.0), level[p]), at_level(b, side(q, -1.0), level[q]), at_level(b, side(q, 1.0), level[q])];
+            face(&mut b.shaped, &deck, GroundInk::Gravel, tract, Vec3::Y);
+            // The earth it lies on, down to the step below.
+            for s in [1.0, -1.0] {
+                let wall = [at_level(b, side(p, s), level[p]), at_level(b, side(q, s), level[q]), at_level(b, side(q, s), level[2]), at_level(b, side(p, s), level[2])];
+                let away = Vec3::from_array(at_level(b, side(p, s * 2.0), 0.0)) - Vec3::from_array(at_level(b, line[p], 0.0));
+                face(&mut b.shaped, &wall, GroundInk::Dirt, tract, away);
+            }
         }
     }
 }
