@@ -147,7 +147,7 @@ pub(crate) fn region(st: &State) -> El<Act> {
 
     // What can never be made, and why.
     if !of.never.is_empty() {
-        let head = term(st.say(&Said::new("region.never").with(Arg::Number(of.never.len() as f64, Unit::Count))), TextLook::Bad, tip("region.never"));
+        let head = spoken(st.say(&Said::new("region.never").with(Arg::Number(of.never.len() as f64, Unit::Count))), TextLook::Bad, tip("region.never"));
         let rows = of.never.iter().map(|(g, why)| pair(small(names.key("good", &facts.goods[*g].name)), faint(st.say(why)))).collect();
         out.push(fold("region.never", head, false, column(3.0, rows)));
     } else {

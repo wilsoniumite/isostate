@@ -61,7 +61,7 @@ fn answer_word(c: &Ctx, law: LawId, answer: usize) -> Word {
 /// Among how many people a law is kept, if that is not everybody.
 fn upheld(c: &Ctx, line: &board::LawLine) -> Option<El<Act>> {
     let word = || if line.kept > 0.005 { c.say(&Said::new("law.kept").with(Arg::Number(f64::from(line.kept), Unit::Share))) } else { c.w("law.nobody") };
-    (line.kept < 0.995).then(|| term(word(), TextLook::Bad, tip("law.kept")))
+    (line.kept < 0.995).then(|| spoken(word(), TextLook::Bad, tip("law.kept")))
 }
 
 /// What a law is about: what comes in, what goes out, or what people may do.
@@ -99,13 +99,13 @@ fn balance(c: &Ctx) -> El<Act> {
     let sums = row(8.0, vec![fill(one("government.took", took, TextLook::Body)), fill(one("government.spent", spent, TextLook::Body)), fill(one("laws.left", left, if left < ByMonth::NONE { TextLook::Bad } else { TextLook::Good }))]);
     // These are the figures of a year. That from today on nothing will come in they say only when it is too late.
     let laid: f64 = ["law.tax.pay", "law.tax.rent", "law.tax.sales", "law.tax.works"].iter().filter_map(|w| c.board().effects.to(None, w, None)).sum();
-    if laid <= 0.0 { return column(3.0, vec![sums, term(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
+    if laid <= 0.0 { return column(3.0, vec![sums, spoken(c.say(&Said::new("laws.nothing_taxed").with(Arg::Coin(t.coin))), TextLook::Bad, tip("laws.nothing_taxed"))]); }
     // Whoever spends more than he takes in is told how long that can go on.
     const FAR_OFF: f64 = 3.0;
     let runs_down = spent - given - took;
     let lasts = t.coin.to_f64() / runs_down.a_year().0.max(1e-9);
     if runs_down <= ByMonth::NONE || lasts > FAR_OFF { return sums; }
-    column(3.0, vec![sums, term(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
+    column(3.0, vec![sums, spoken(c.say(&Said::new("laws.lasts").with(Arg::Number((lasts * 12.0).round(), Unit::Count))), TextLook::Bad, tip("laws.lasts"))])
 }
 
 /// A law that moves money, with its answers as buttons. For one of the four taxes these are its part in the mix.
@@ -207,7 +207,7 @@ fn answers(c: &Ctx, id: LawId, line: &LawLine, heads: &[f64; LIVINGS.len()]) -> 
                 ]));
             }
         } else if let Some(m) = line.moves.get(n).map(|m| m.to_f64().0).filter(|m| *m >= 1.0) {
-            kids.push(term(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(m)))), TextLook::Faint, tip("law.within")));
+            kids.push(spoken(c.say(&Said::new("law.within").with(Arg::Coin(Coin::from_f64(m)))), TextLook::Faint, tip("law.within")));
         } else if !on {
             kids.push(faint(c.w("law.no_sum")));
         }

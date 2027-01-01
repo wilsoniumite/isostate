@@ -31,6 +31,8 @@ pub(crate) fn small(t: impl Into<String>) -> E { text(t, TextLook::Small) }
 pub(crate) fn faint(t: impl Into<String>) -> E { text(t, TextLook::Faint) }
 
 pub(crate) fn term(t: impl Into<String>, look: TextLook, tip: Tip) -> E { El::Term { text: t.into(), look, tip, act: None } }
+/// A phrase with a number or a name in it. Its tooltip is headed by what stands there: the phrase alone has a gap.
+pub(crate) fn spoken(t: impl Into<String>, look: TextLook, tip: Tip) -> E { let t = t.into(); term(t.clone(), look, tip.title(Arg::Name(t))) }
 pub(crate) fn link(t: impl Into<String>, kind: LinkKind, act: Act) -> E { El::Link { text: t.into(), kind, act, tip: None } }
 pub(crate) fn button(t: impl Into<String>, act: Act) -> E { El::Button { text: t.into(), icon: None, on: false, off: false, act, tip: None } }
 pub(crate) fn tipped(t: impl Into<String>, act: Act, tip: Tip) -> E {

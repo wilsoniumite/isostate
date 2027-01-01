@@ -113,7 +113,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         row(8.0, vec![fill(heading(c.w("page.towns"))), tipped(c.w("chronicle"), Act::Show(Side::Chronicle), tip("chronicle"))]),
         row(12.0, vec![
             small(c.say(&Said::new("all_towns.so_many").with(Arg::Number(rows.len() as f64, Unit::Count)))),
-            term(c.say(&Said::new("all_towns.in_towns").with(Arg::Number(people / country.max(people).max(1.0), Unit::Share))), TextLook::Small, tip("all_towns.in_towns").part("term.people", country, Unit::Count)),
+            spoken(c.say(&Said::new("all_towns.in_towns").with(Arg::Number(people / country.max(people).max(1.0), Unit::Share))), TextLook::Small, tip("all_towns.in_towns").part("term.people", country, Unit::Count)),
             if gone > 0 { small(c.say(&Said::new("all_towns.gone").with(Arg::Number(gone as f64, Unit::Count)))) } else { El::Nothing },
         ]),
         moved(c),

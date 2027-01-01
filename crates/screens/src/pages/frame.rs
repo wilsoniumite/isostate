@@ -233,7 +233,7 @@ fn date(c: &Ctx) -> El<Act> {
         kids.push(small(c.say(said)));
         kids.push(gauge(f64::from(*share), inks::navy(), 4.0));
     } else if playing && wanted.is_none_or(|w| really > w * 1.3) && really > 0.0 {
-        kids.push(term(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
+        kids.push(spoken(c.say(&Said::new("time.really").with(Arg::Number(f64::from(really), Unit::Ratio))), TextLook::Faint, tip("time.really")));
     } else {
         let focus = c.st.settings.narrow_focus;
         kids.push(row(5.0, vec![
@@ -504,7 +504,7 @@ fn a_way(c: &Ctx, p: &crate::tool::Preview) -> El<Act> {
     let of = |what: &[ways::PieceWhat]| s.line.pieces.iter().filter(|x| what.contains(&x.what)).count() as f64;
     let whole = s.cost + s.ground;
     let said = Said::new("way.plan").with(kind).with(Arg::Number(s.line.length_m / 1000.0, Unit::Kilometres)).with(Arg::Number(whole, Unit::Pounds));
-    let line = tip("way.plan")
+    let line = tip("way.plan").title(Arg::Name(c.say(&said)))
         .part("way.climb", f64::from(s.line.climb_m[0]), Unit::Metres)
         .part("way.bridges", of(&[ways::PieceWhat::Bridge, ways::PieceWhat::Viaduct]), Unit::Count)
         .part("way.tunnels", of(&[ways::PieceWhat::Tunnel]), Unit::Count)

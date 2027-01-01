@@ -319,7 +319,7 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
         ));
         // Where its numbers come from, and in how many kinds it can be done.
         let mut under = vec![wide(8.0, El::Nothing), from_where(c, recipe.mark, recipe.told)];
-        if kinds.len() > 1 { under.push(term(c.say(&Said::new("good.recipes.kinds").with(Arg::Number(kinds.len() as f64, Unit::Count))), TextLook::Faint, tip("good.recipes.kinds"))); }
+        if kinds.len() > 1 { under.push(spoken(c.say(&Said::new("good.recipes.kinds").with(Arg::Number(kinds.len() as f64, Unit::Count))), TextLook::Faint, tip("good.recipes.kinds"))); }
         out.push(row(10.0, under));
     }
     if rows.len() > 8 { out.push(faint(c.say(&Said::new("and_more").with(Arg::Number((rows.len() - 8) as f64, Unit::Count))))); }

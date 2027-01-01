@@ -139,8 +139,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
             choices("ideas.as", vec![(c.w("ideas.tree"), Act::Put("ideas.as".to_string(), String::new()), !lines), (c.w("ideas.lines"), Act::Put("ideas.as".to_string(), "lines".to_string()), lines)]),
         ]),
         row(10.0, vec![
-            term(c.say(&Said::new("ideas.known").with(Arg::Number(known as f64, Unit::Count))), TextLook::Small, tip("ideas.known")),
-            term(c.say(&Said::new("ideas.near").with(Arg::Number(near as f64, Unit::Count))), TextLook::Small, tip("ideas.near")),
+            spoken(c.say(&Said::new("ideas.known").with(Arg::Number(known as f64, Unit::Count))), TextLook::Small, tip("ideas.known")),
+            spoken(c.say(&Said::new("ideas.near").with(Arg::Number(near as f64, Unit::Count))), TextLook::Small, tip("ideas.near")),
             spring(),
             choices("ideas.branch", chips),
         ]),

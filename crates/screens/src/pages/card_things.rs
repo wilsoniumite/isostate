@@ -188,7 +188,7 @@ fn gave_up(c: &Ctx, town: TownId, only: Option<WantId>) -> Vec<El<Act>> {
     });
     let list: Vec<&record::GaveUp> = all.iter().filter(|g| only.is_none_or(|w| w == g.want)).take(if only.is_some() { 1 } else { 3 }).collect();
     if list.is_empty() { return Vec::new(); }
-    let mut out = vec![term(c.say(&Said::new("gave_up").with(Arg::Town(town))), TextLook::Heading, tip("gave_up"))];
+    let mut out = vec![spoken(c.say(&Said::new("gave_up").with(Arg::Town(town))), TextLook::Heading, tip("gave_up"))];
     for g in list {
         let amount = |good: GoodId, n: f32| Arg::Amount(good, Amount::from_f64(f64::from(n)));
         out.push(pair(thing_link(c, Thing::Good(g.less)), small(c.say(&Said::new("gave_up.less").with(amount(g.less, g.used[0])).with(amount(g.less, g.used[1]))))));
