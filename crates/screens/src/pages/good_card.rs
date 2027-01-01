@@ -186,7 +186,7 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         let wanted: Vec<Wanted> = lines.into_iter().filter_map(|(w, m, ink)| Some(Wanted { name: c.w(w), figure: c.good_figure(m, good, town)?, ink, behind: false })).collect();
         let times = if count == views::Count::Tonnes { g.weight_t as f32 } else { 1.0 };
         let mut lines = super::timeline::graph_times(c, wanted, c.run.span, c.run.by_ratio, &|_| times);
-        for l in &mut lines.lines { super::goods::over_a_year(&mut l.points); }
+        for l in &mut lines.lines { l.points = views::figures::over_a_year(&l.points, 1); }
         lines.unit = Some(match count { views::Count::Usual => c.unit_of(figures::MADE, good), views::Count::Tonnes => Unit::TonnesAYear, views::Count::Pounds => Unit::PoundsAYear });
         out.push(El::Graph { graph: lines, high: 110.0, pick: Some(|d| Act::ChooseDay(Some(d))) });
     } else if let Some(figure) = c.good_figure(figures::PRICE, good, town) {

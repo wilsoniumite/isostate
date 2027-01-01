@@ -279,32 +279,14 @@ fn largest(c: &Ctx, rows: &[GoodRow], town: Option<TownId>) -> El<Act> {
     // How much is made of each, by what one usually costs: a line rises when more is made, and not when a price goes mad. In pounds it is what each month's making fetched, and then it does both.
     let usual: BTreeMap<Figure, f32> = wanted.iter().zip(&top).map(|(w, r)| (w.figure, if count == Count::Pounds { 1.0 } else { r.ranks(c, count) as f32 })).collect();
     let mut lines = graph_times(c, wanted, c.run.span, c.run.by_ratio, &|f| usual.get(&f).copied().unwrap_or(1.0));
-    for l in &mut lines.lines { over_a_year(&mut l.points); }
+    // In the first year of a country of the months there are.
+    for l in &mut lines.lines { l.points = views::figures::over_a_year(&l.points, 1); }
     lines.unit = Some(if count == Count::Tonnes { Unit::TonnesAYear } else { Unit::PoundsAYear });
     let spans = [(Some(10), "span.10"), (Some(50), "span.50"), (None, "span.all")];
     column(2.0, vec![
         row(6.0, vec![fill(term(c.w("goods.largest"), TextLook::Faint, tip(match count { Count::Usual => "goods.largest", Count::Tonnes => "goods.largest.tonnes", Count::Pounds => "goods.largest.pounds" }))), choices("goods.span", spans.iter().map(|s| (c.w(s.1), Act::Span(s.0), c.run.span == s.0)).collect())]),
         El::Graph { graph: lines, high: 120.0, pick: Some(|d| Act::ChooseDay(Some(d))) },
     ])
-}
-
-/// Each month as the mean of the twelve that end with it. The points of whole years stay as they are.
-pub(crate) fn over_a_year(points: &mut figures::Points) {
-    let was = points.clone();
-    for n in 1..was.len() {
-        let of_a_month = |n: usize| n > 0 && was[n].0 - was[n - 1].0 < 45;
-        if !of_a_month(n) || was[n].1.is_none() { continue; }
-        // A year that is told as one stands for its twelve months.
-        let (mut sum, mut months) = (0.0, 0);
-        for i in (0..=n).rev() {
-            if months == 12 { break; }
-            let Some(v) = was[i].1 else { break };
-            let many = if of_a_month(i) || i == 0 { 1 } else { 12 - months };
-            sum += v * many as f32;
-            months += many;
-        }
-        points[n].1 = Some(sum / months as f32);
-    }
 }
 
 /// What the four numbers of a good answer when the pointer rests on them, and whether it is short.
