@@ -413,6 +413,12 @@ fn paint_water_passing(in: GroundOut, @location(5) at: vec2<f32>, @location(6) @
     return InPart(watered(in).colour, places);
 }
 
+// A swell that lies along the wind, which comes from the west and a little south: of its cells so many lie in 1024 metres along it and across.
+// Half as many across have to be a whole number of times those after which it comes round again, or there would be a seam.
+fn along_the_wind(p: vec2<f32>, cells: vec2<f32>) -> f32 {
+    return swell_by(vec2<f32>(p.x, p.y + 0.5 * p.x) * cells / 1024.0, vec2<f32>(cells.x, cells.y * 0.5));
+}
+
 fn watered(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
     let deep = in.weather.z * in.weather.z * 40.0;
@@ -433,16 +439,27 @@ fn watered(in: GroundOut) -> Painted {
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
 
-    // Two slow swells through one another. Where both are high the sky shows.
+    // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
+    let off = in.weather.w * 255.0;
+    // Out on open water it is a little darker here and a little paler there, in stretches as long as a town, and that is seen from higher up than all else.
+    let wide_water = f32(!river) * smoothstep(60.0, 250.0, off) * (1.0 - ice) * (1.0 - smoothstep(3.0, 9.0, dot_m));
+    if (wide_water > 0.0) { col = col * (1.0 + (along_the_wind(p + scene.wind.zw * 2.0, vec2<f32>(4.0, 12.0)) - 0.5) * 0.14 * wide_water); }
     let calm = 1.0 - smoothstep(1.5, 7.0, dot_m);
     if (calm > 0.0) {
-        let s = swell((p + scene.wind.zw) / 32.0, 32.0) * 0.55 + swell((p + scene.drift.xy) / 16.0, 64.0) * 0.45;
-        let glint = smoothstep(0.72, 0.75, s) * calm;
-        col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.24 * (1.0 - ice));
+        // Two slow swells through one another, long and thin along the wind. Where both are high the sky shows: in streaks out at sea, hardly any by the
+        // shore and in a harbour, and a few small ones on a river. A little way up they are gone.
+        let near = 1.0 - smoothstep(0.35, 1.9, dot_m);
+        if (near > 0.0) {
+            let s = along_the_wind(p + scene.wind.zw, vec2<f32>(16.0, 96.0)) * 0.55 + along_the_wind(p + scene.drift.xy, vec2<f32>(40.0, 144.0)) * 0.45;
+            let open = select(smoothstep(30.0, 240.0, off), 0.35, river);
+            let glint = smoothstep(0.0, 0.035, s - mix(0.86, 0.70, open)) * near;
+            col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.22 * (1.0 - ice));
+            // And small crests between them that come and go.
+            let crest = along_the_wind(p * 4.0 + scene.wind.zw * 4.0, vec2<f32>(64.0, 384.0));
+            col = mix(col, vec3<f32>(0.86, 0.93, 0.95), smoothstep(0.84, 0.90, crest) * 0.16 * (1.0 - ice) * (1.0 - smoothstep(0.12, 0.5, dot_m)) * open);
+        }
         // The rim breathes. It is as many metres wide whether the shore is steep or flat.
         let breath = sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
-        // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
-        let off = in.weather.w * 255.0;
         let foam = (1.0 - smoothstep(5.5, 9.0, off - breath * 2.0)) * calm * f32(!river);
         col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
     }

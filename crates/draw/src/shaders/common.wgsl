@@ -77,7 +77,10 @@ fn hash_of(n: u32) -> f32 {
 }
 
 // Soft swells between 0 and 1 that come round again after so many cells.
-fn swell(p: vec2<f32>, round: f32) -> f32 {
+fn swell(p: vec2<f32>, round: f32) -> f32 { return swell_by(p, vec2<f32>(round)); }
+
+// The same with so many cells along and across.
+fn swell_by(p: vec2<f32>, round: vec2<f32>) -> f32 {
     let cell = floor(p);
     let f = p - cell;
     let k = f * f * (3.0 - 2.0 * f);
