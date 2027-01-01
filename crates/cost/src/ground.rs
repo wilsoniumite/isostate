@@ -15,7 +15,7 @@ use base::*;
 use board::{Look, WorksState};
 use facts::{GroundKind, Medium, Task, Ware};
 use land::{Clears, GroundWork, SiteUse, Use};
-use ways::PieceWhat;
+use ways::{NodeWhat, PieceWhat};
 
 /// Hours by hand for a cubic metre of a rock, and tonnes of powder.
 ///
@@ -201,6 +201,12 @@ pub(crate) fn is_crossed(look: &Look, yard: &Ring) -> bool {
     look.ways.links_in(&round, look.day).into_iter().any(|id| {
         let l = &look.ways.links[id];
         if !look.facts.way_kinds.get(l.kind).is_some_and(|k| matches!(k.medium, Medium::Road | Medium::Rail | Medium::Canal | Medium::River)) { return false; }
+        // The track to a gate that leads nowhere else ends there and does not go through: when a works moves its fence outward the last steps to its own gate lie inside.
+        let is_at_a_gate = |n: &NodeId| {
+            let n = &look.ways.nodes[*n];
+            matches!(n.what, NodeWhat::Gate(_)) && yard.holds(n.at) && n.links.iter().filter(|l| look.ways.links[**l].closed.is_none()).count() == 1
+        };
+        if l.ends.iter().any(is_at_a_gate) { return false; }
         let mut inside = 0;
         let mut along = 0.0;
         for w in l.line.0.windows(2) {
