@@ -452,7 +452,7 @@ impl State {
         if let Some(sight) = run.sight.clone() {
             run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());
-            again |= run.stage.waiting() > 0;
+            again |= run.stage.waiting() > 0 || run.stage.holds_back();
         }
         run.lay(clock, high);
         let chosen = chosen_on_map(run);
@@ -897,7 +897,7 @@ impl State {
             Where::Game => self.run.as_ref().is_some_and(|r| {
                 let wanted = r.choice.day.is_none_or(|d| (r.day() - d).abs() <= calendar::DAYS_IN_YEAR);
                 let month = r.standing.earlier.is_none_or(|e| e.coming.is_none());
-                r.ready() && r.read.is_some() && wanted && month && r.stage.waiting() == 0 && r.standing.busy.is_none()
+                r.ready() && r.read.is_some() && wanted && month && r.stage.waiting() == 0 && (r.playing() || !r.stage.holds_back()) && r.standing.busy.is_none()
             }),
             Where::Planets | Where::Beginning => self.globe.shown().is_some() && !self.globe.busy(),
             Where::Loading => false,

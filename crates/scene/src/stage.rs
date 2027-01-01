@@ -31,6 +31,7 @@ use record::Sight;
 use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 use tree::{Highs, Watch};
 
 /// Patches kept though they are not shown, for an eye that turns back.
@@ -39,6 +40,12 @@ const SPARE: usize = 160;
 const CHECK_EVERY: u64 = 24;
 /// Finished patches taken in for one picture; more would be felt.
 const A_PICTURE: usize = 8;
+/// Days that one sight may be further on than the last and still be the next one of the same years, and no leap.
+const NEXT_DAYS: i32 = 62;
+/// After a week or month has been drawn the makers of land rest for as long as it took them, but no longer than this.
+const REST: Duration = Duration::from_secs(2);
+/// However far behind the land is, it does not stand still for longer than this.
+const STILL: Duration = Duration::from_secs(10);
 /// Steps of a year in which seasons are drawn.
 const SEASONS: f32 = 48.0;
 /// The smallest patch in which no fields are told apart. It is made in a fifth of the time of the next finer one.
@@ -67,6 +74,10 @@ pub(crate) struct Inside {
     last: Option<Last>,
     /// Goes up whenever the sight or the season is another.
     news: u64,
+    /// When the news last went up, and how long it took until all in view showed it.
+    since: Option<(Instant, Option<Duration>)>,
+    /// A newer sight that waits until the last one is drawn.
+    held: Option<(Arc<Sight>, When)>,
     /// Goes up when another region is looked at. What was begun for the old one is dropped.
     region: u64,
     calls: u64,
@@ -173,6 +184,8 @@ impl Inside {
             highs: Arc::default(),
             last: None,
             news: 0,
+            since: None,
+            held: None,
             region: 0,
             calls: 0,
             roots: Vec::new(),
@@ -189,9 +202,31 @@ impl Inside {
     /// The season last drawn, which may be held still.
     pub fn season(&self) -> Option<f32> { self.last.as_ref().map(|l| l.when.season) }
 
+    /// What has to go on being shown, if a new sight comes too early. While the years run a new week or month may come before all patches
+    /// show the last one. If each took the newest, every patch would show another day and the land would change for ever, here and there.
+    fn not_yet(&mut self, sight: &Arc<Sight>) -> Option<(Arc<Sight>, When)> {
+        let last = self.last.as_ref()?;
+        let on = sight.day.0 - last.sight.day.0;
+        if Arc::ptr_eq(&last.sight, sight) || !Arc::ptr_eq(&last.sight.land.terrain, &sight.land.terrain) || !(0..=NEXT_DAYS).contains(&on) { return None; }
+        let (began, took) = self.since?;
+        let took = match took {
+            Some(took) => took,
+            None if behind(self, last) > 0 => {
+                if began.elapsed() > STILL { return None; }
+                return Some((last.sight.clone(), last.when));
+            }
+            None => began.elapsed(),
+        };
+        let rests = began.elapsed() < took + took.min(REST);
+        let shown = rests.then(|| (last.sight.clone(), last.when));
+        self.since = Some((began, Some(took)));
+        shown
+    }
+
     /// Another region: nothing that is there can be used.
     fn forget(&mut self) {
         self.region += 1;
+        self.held = None;
         self.ready.clear();
         self.in_work.clear();
         self.failed.clear();
@@ -203,6 +238,25 @@ impl Inside {
 }
 
 pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool {
+    match stage.inside.not_yet(sight) {
+        Some((shown, its_when)) => {
+            stage.inside.held = Some((sight.clone(), when));
+            look_at(stage, &shown, eye, its_when)
+        }
+        None => {
+            stage.inside.held = None;
+            look_at(stage, sight, eye, when)
+        }
+    }
+}
+
+/// Patches in view that show an earlier day than they should. What is missing altogether does not count: it is made for the right day.
+fn behind(inside: &Inside, last: &Last) -> usize {
+    let old = |k: &&PatchKey| inside.ready.get(*k).is_some_and(|r| r.news != inside.news) && inside.failed.get(*k).is_none_or(|n| *n < inside.news);
+    inside.showing.iter().filter(|k| last.watch.sees(**k)).filter(old).count()
+}
+
+fn look_at(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When) -> bool {
     let inside = &mut stage.inside;
     inside.calls += 1;
     if inside.ground.as_ref().is_none_or(|g| !Arc::ptr_eq(&g.0, &sight.land.terrain)) {
@@ -214,7 +268,10 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     }
     let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
     let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
-    if fresh { inside.news += 1; }
+    if fresh {
+        inside.news += 1;
+        inside.since = Some((Instant::now(), None));
+    }
     let leans = inside.stands.follow(eye, crate::pick::looked_at_m(&sight.land, eye.at));
     inside.stands.least = if inside.cut { f64::MIN } else { crate::pick::least_height(&sight.land, eye, inside.hills as f64) };
     let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
@@ -421,6 +478,11 @@ fn show(stage: &mut Stage, whole: bool) -> bool {
 }
 
 pub(crate) fn finish(stage: &mut Stage) {
+    if let Some((sight, when)) = stage.inside.held.take()
+        && let Some(eye) = stage.inside.last.as_ref().map(|l| l.eye)
+    {
+        look_at(stage, &sight, &eye, when);
+    }
     stage.inside.stands.settle();
     loop {
         take_in(stage, usize::MAX);
@@ -439,6 +501,9 @@ pub(crate) fn has_land(stage: &Stage) -> bool {
     let inside = &stage.inside;
     inside.last.as_ref().is_some_and(|last| inside.roots.iter().filter(|k| last.watch.sees(**k)).all(|k| inside.ready.contains_key(k) || inside.failed.contains_key(k)))
 }
+
+/// Is there a newer sight that waits until the last one is drawn?
+pub(crate) fn holds_back(stage: &Stage) -> bool { stage.inside.held.is_some() }
 
 pub(crate) fn waiting(stage: &Stage) -> usize {
     let inside = &stage.inside;
