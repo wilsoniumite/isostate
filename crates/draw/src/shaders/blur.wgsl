@@ -20,18 +20,31 @@ fn whole(@builtin(vertex_index) i: u32) -> Out {
 
 struct Maps { @location(0) figure: vec4<f32>, @location(1) value: vec4<f32> }
 
+// The values are kept too finely for the card to read between two dots, so that is done by hand.
+fn value_at(spot: vec2<i32>, off: f32) -> vec4<f32> {
+    let top = vec2<i32>(textureDimensions(values)) - 1;
+    let along = vec2<i32>(sign(smoothing.step.xy));
+    let n = i32(floor(off));
+    let a = textureLoad(values, clamp(spot + along * n, vec2<i32>(0, 0), top), 0);
+    let b = textureLoad(values, clamp(spot + along * (n + 1), vec2<i32>(0, 0), top), 0);
+    return mix(a, b, off - floor(off));
+}
+
 @fragment
 fn soften(in: Out) -> Maps {
     var out: Maps;
     out.figure = vec4<f32>(0.0);
     out.value = vec4<f32>(0.0);
     var all = 0.0;
-    for (var k: i32 = -9; k <= 9; k = k + 1) {
+    let dots = dot(smoothing.step.xy, vec2<f32>(textureDimensions(values)));
+    for (var k: i32 = -8; k <= 8; k = k + 1) {
         let t = f32(k) / 9.0;
-        let w = exp(-t * t * 3.2);
+        // It runs out to nought. Cut off while it still weighed something, each jump of a value had an
+        // echo with square corners where the reach ended, and a line of equal value was drawn there too.
+        let w = exp(-t * t * 3.2) - exp(-3.2);
         let uv = in.uv + smoothing.step.xy * t;
         out.figure = out.figure + textureSampleLevel(figures, even, uv, 0.0) * w;
-        out.value = out.value + textureSampleLevel(values, even, uv, 0.0) * w;
+        out.value = out.value + value_at(vec2<i32>(in.spot.xy), t * dots) * w;
         all = all + w;
     }
     out.figure = out.figure / all;

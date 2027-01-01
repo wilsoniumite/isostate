@@ -160,6 +160,24 @@ fn read_spread(map: texture_2d_array<f32>, s: Spread, half: i32) -> vec4<f32> {
     return mix(a, b, s.beyond);
 }
 
+// The values are kept more finely than the card can read between two dots, so that is done by hand.
+fn value_in(uv: vec2<f32>, layer: i32) -> vec4<f32> {
+    let size = vec2<i32>(textureDimensions(values).xy);
+    let p = uv * vec2<f32>(size) - 0.5;
+    let c = vec2<i32>(floor(p));
+    let f = p - floor(p);
+    let top = size - vec2<i32>(1, 1);
+    let a = textureLoad(values, clamp(c, vec2<i32>(0, 0), top), layer, 0);
+    let b = textureLoad(values, clamp(c + vec2<i32>(1, 0), vec2<i32>(0, 0), top), layer, 0);
+    let d = textureLoad(values, clamp(c + vec2<i32>(0, 1), vec2<i32>(0, 0), top), layer, 0);
+    let e = textureLoad(values, clamp(c + vec2<i32>(1, 1), vec2<i32>(0, 0), top), layer, 0);
+    return mix(mix(a, b, f.x), mix(d, e, f.x), f.y);
+}
+
+fn read_values(s: Spread, half: i32) -> vec4<f32> {
+    return mix(value_in(s.near, half * 2), value_in(s.wide, half * 2 + 1), s.beyond);
+}
+
 // From one row of a field to the next. As wide as a plough drawn as large as the houses would
 // throw them, and as one can see them from the height at which one looks at a village.
 const ROW_M: f32 = 9.0;
@@ -192,7 +210,7 @@ fn painted(in: GroundOut) -> Painted {
     let half = select(0, 1, in.spot.x > scene.focus.z);
     let side = scene.side[half];
     let on_figures = spread(in.rel, scene.figure_at[0], scene.figure_at[1]);
-    let value = read_spread(values, on_figures, half);
+    let value = read_values(on_figures, half);
     let step_at = value.x / max(value.y, 1e-4);
     let step_wide = max(fwidth(step_at), 1e-5);
     let line_across = (scene.eye.x + in.rel.x + scene.eye.z + in.rel.z) * 0.70711;
