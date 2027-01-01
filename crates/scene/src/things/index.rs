@@ -56,6 +56,8 @@ pub(super) struct Index {
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
+    /// Boats at the wharves of works, as far as somebody has asked (`works::berthed`).
+    pub berths: Mutex<BTreeMap<SiteId, Option<Arc<super::works::Berth>>>>,
 }
 
 /// The index of the last few sights. A sight never changes, and the board is held here by a

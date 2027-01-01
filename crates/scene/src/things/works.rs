@@ -25,6 +25,7 @@ use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
 use facts::{BuildKind, Good};
 use kit::{Detail, Ink, Load, PersonState, Piece, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
 use land::{Site, Wet};
+use std::sync::Arc;
 
 /// One part of the plant, as it was built at one time.
 struct Wing<'a> {
@@ -288,17 +289,29 @@ fn barge(here: &Here, id: SiteId) -> Option<PieceWhat> {
     Some(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(here.year.min(1949)), load: inks::load(all, all.recipes.get(first.recipe)?.main(), here.year) }))
 }
 
+/// A boat at the wharf of a works: her middle, the way she lies, and how broad and long she is.
+pub(super) struct Berth { boat: PieceWhat, at: Spot, along: f64, size: [f64; 2] }
+
+impl Berth {
+    fn hull(&self) -> Ring { Frame::new(self.at, self.along).ring(Oblong::about(0.0, 0.0, self.size[1] + 2.0, self.size[0] + 2.0)) }
+}
+
 /// Where the boat of a works lies. Works that stand side by side on a bank have one berth between them where there is no room for
-/// two, and she that lies there belongs to the one that came first.
-fn berthed(b: &Bench, here: &Here, id: SiteId) -> Option<(PieceWhat, Spot, f64)> {
+/// two, and she that lies there belongs to the one that came first. Each asks those before it, and so is asked once and remembered:
+/// along a river front of a dozen works everybody would ask everybody over again.
+fn berthed(b: &Bench, here: &Here, id: SiteId) -> Option<Arc<Berth>> {
+    if let Ok(known) = here.ix.berths.lock() && let Some(found) = known.get(&id) { return found.clone(); }
     let land = &here.sight.land;
-    let boat = barge(here, id)?;
-    let size = takes(b, &boat);
-    let (at, along) = berth(land, &land.sites[id], size)?;
-    let hull = |at: Spot, along: f64, [wide, long]: [f64; 2]| Frame::new(at, along).ring(Oblong::about(0.0, 0.0, long + 2.0, wide + 2.0));
-    let mine = hull(at, along, size);
-    let taken = land.sites_in(&mine.bounds().grown(size[1]), here.sight.day).into_iter().filter(|o| *o < id).any(|o| berthed(b, here, o).is_some_and(|(what, at, along)| hull(at, along, takes(b, &what)).overlaps(&mine)));
-    (!taken).then_some((boat, at, along))
+    let found = barge(here, id).and_then(|boat| {
+        let size = takes(b, &boat);
+        let (at, along) = berth(land, &land.sites[id], size)?;
+        let mine = Berth { boat, at, along, size };
+        let hull = mine.hull();
+        let taken = land.sites_in(&hull.bounds().grown(size[1]), here.sight.day).into_iter().filter(|o| *o < id).any(|o| berthed(b, here, o).is_some_and(|o| o.hull().overlaps(&hull)));
+        (!taken).then(|| Arc::new(mine))
+    });
+    if let Ok(mut known) = here.ix.berths.lock() { known.insert(id, found.clone()); }
+    found
 }
 
 /// How deep a building of a kind is in life, and how long one may get before another is
@@ -808,9 +821,9 @@ impl Making<'_, '_, '_> {
             self.piece(PieceWhat::Way(WayPart::HarbourCrane { decade: decade((year - 10).min(1960)) }), o, false, of, 0, 1.0);
         }
         // Her sails are furled, as they are drawn in the second half of the turns.
-        let Some((boat, at, along)) = berthed(self.b, self.here, id) else { return };
-        let level = afloat(self.b, at).unwrap_or(0.0);
-        Item::new(boat, at, along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
+        let Some(her) = berthed(self.b, self.here, id) else { return };
+        let level = afloat(self.b, her.at).unwrap_or(0.0);
+        Item::new(her.boat.clone(), her.at, her.along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
     }
 
     /// Those who come to work by car leave it by the gate.
