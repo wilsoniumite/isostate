@@ -204,8 +204,9 @@ impl Raises {
 }
 
 impl Hall {
-    /// Pounds that came in within a year without a tax: rent of its woods and houses, its part of what its firms earn, and interest on what it has at a bank or has lent.
-    pub fn brings_itself(&self) -> f64 { [Why::Rent, Why::Share, Why::Interest].iter().map(|w| self.took.of(*w)).sum() }
+    /// Pounds that came in within a year without a tax: rent of its woods and houses, its part of what its firms earn, interest on what it has at a bank or has lent, and what
+    /// is paid for the use of its trams and for its river walls.
+    pub fn brings_itself(&self) -> f64 { [Why::Rent, Why::Share, Why::Interest, Why::Toll].iter().map(|w| self.took.of(*w)).sum() }
 
     /// Half of the way (`moves`) to giving back in a year what lies there beyond all that a year asks of it. What it owes is paid back before anybody is given
     /// anything, and `waits` is what somebody else is to have of it first.

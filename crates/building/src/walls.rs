@@ -380,7 +380,7 @@ impl Building {
     }
 
     /// The owners of the houses behind a wall pay what it costs in a year, each by the rooms that
-    /// stay dry.
+    /// stay dry. It is a due for the wall and no rate: by the rates that come in of all that it has asked for a council judges how high the next has to be.
     fn collect(&self, look: &Look, tray: &mut Tray, w: &Wall, town: TownId) {
         let Some(to) = prices::purse_of(look.books, w.holder, town) else { return };
         let mut owners: BTreeMap<Party, f64> = BTreeMap::new();
@@ -395,7 +395,7 @@ impl Building {
             if who == w.holder || who == Party::Nobody || all <= 0.0 { continue; }
             let Some(from) = prices::purse_of(look.books, who, town) else { continue };
             let most = Coin::from_f64(w.a_year * rooms / all);
-            if most.is_some() { tray.book(who, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Tax }); }
+            if most.is_some() { tray.book(who, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Toll }); }
         }
     }
 
