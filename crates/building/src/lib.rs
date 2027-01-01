@@ -81,6 +81,8 @@ mod ruins;
 mod since;
 mod stages;
 mod stretch;
+#[cfg(test)]
+mod tests;
 mod traffic;
 mod unforeseen;
 mod usual;

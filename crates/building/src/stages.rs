@@ -156,6 +156,9 @@ impl Stages {
     /// Does anybody come to be hired today whom the work could use?
     pub fn hires_today(&self, look: &Look, town: TownId) -> bool { self.days(look, town).hired & (1 << look.day.of_week()) != 0 }
 
+    /// The weekdays on which any of its goods is sold, a bit for each, however late it is wanted.
+    pub fn sold_on(&self, look: &Look, town: TownId) -> u8 { self.days(look, town).sells }
+
     /// The weekdays on which it could buy or hire anything, a bit for each, and perhaps some more.
     pub fn market_days(&self, look: &Look, town: TownId) -> u8 {
         let days = self.days(look, town);

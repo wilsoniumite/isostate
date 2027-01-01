@@ -32,6 +32,9 @@ use market::Habit;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+#[cfg(test)]
+mod tests;
+
 pub mod tag {
     //! What an answer is an answer to.
     pub const OPEN: u32 = 1;
@@ -441,7 +444,7 @@ impl Project {
             _ => return Nap::default(),
         };
         if self.over.is_some() || self.fresh { return Nap::default(); }
-        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0)));
+        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0))) | self.orders_on(look);
         // Whoever would rather have something else asks for it every day ([`Project::ask_round`]).
         let markets = if purse.is_none() { 0 } else if self.asks_round() { !0 } else { self.stages.market_days(look, self.town) };
         Nap { sleeps: true, days, markets, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
@@ -459,8 +462,9 @@ impl Project {
         let Some(purse) = self.purse else { return };
         // What was promised is on its way from the asker's purse on the first days.
         if look.day - self.asked < 2 { return; }
-        // It adds up its bill on the days on which it could do something about it.
-        if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
+        // It adds up its bill on the days on which it could do something about it. On the market day of what it waits for it only orders that.
+        let adds_up = self.is_weekday(look.day) || self.is_loan_day(look);
+        if !adds_up && self.orders_on(look) >> look.day.of_week() & 1 == 0 { return; }
         // What can be made in one way only, of something that nobody has, is ordered before anybody
         // breaks ground. The walls would stand in the rain until somebody makes it.
         let nowhere = self.nowhere(look, today);
@@ -476,6 +480,7 @@ impl Project {
             if self.is_weekday(look.day) { self.takes_home(look, tray, purse, nowhere[0].1 * nowhere[0].2); }
             return;
         }
+        if !adds_up { return; }
         self.why = None;
         let needs = self.to_begin(look);
         let has = look.books.can_pay(purse).to_f64();
@@ -494,6 +499,13 @@ impl Project {
                 if self.debts(look) <= 0.0 { self.takes_home(look, tray, purse, 0.0); }
             }
         }
+    }
+
+    /// The weekdays on which a plan that waits for something that nobody has orders it, a bit for each: those on which its goods are sold. Until 1 January 2027 it
+    /// looked only on its own weekday and on the one for loans, so that three plans in four never told anybody that the thing was wanted.
+    fn orders_on(&self, look: &Look) -> u8 {
+        let waits = self.phase == Phase::Gathering && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_good"));
+        if waits { self.stages.sold_on(look, self.town) } else { 0 }
     }
 
     /// No lender has come for a month. What was put together lies idle meanwhile, and whoever wants the
