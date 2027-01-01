@@ -82,7 +82,7 @@ impl Works {
             shops: w.lines.iter().filter(|l| l.is_lit()).map(|l| l.count).sum(),
             state: w.state(),
             origin: w.origin,
-            promised: w.promised.clone(),
+            promised: w.promised.as_ref().map(|p| p.on(look.day)),
             mine: w.lode.is_some(),
             told: w.told.as_ref().map(|t| [t.price_left, t.price_left - t.lines.last().copied().unwrap_or(0.0), t.back]),
             brings: main.map_or(0.0, |l| brings_now(l, w, look) / l.out(look.facts).max(1e-12)),

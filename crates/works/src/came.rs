@@ -30,6 +30,10 @@
 //! small ones with one more. What a works adds by itself is weighed by what it saves and not by what it sells for, and nobody could read in its books whether that came
 //! true. Where a row has old ones in it, or a works has grown, the new plant has so large a part of all it keeps as it has of all that its plants
 //! cost.
+//!
+//! **For as long as it stands or may yet stand.** When a shop of a row closes, as large a part of what was promised of the row goes with it as it had of what stood there: nobody can say
+//! whose shop that was. And what a plan promised goes with the plan if nothing comes of it. While either stayed behind, ten shops that did just as they should were held to the earnings of
+//! thirty that had once stood beside them or were never built, and everybody heard of a disappointment that grew from year to year.
 
 use crate::Works;
 use crate::given::*;
@@ -43,6 +47,8 @@ use serde::{Deserialize, Serialize};
 /// What was promised of a plant, in pounds and pounds a year, and what it has kept since it was last told.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Promised {
+    /// The day of the plan, by which it is found again if nothing comes of it ([`crate::memory::Coming::since`]).
+    since: Day,
     /// From this day on it was to bring it.
     pub from: Day,
     /// What the plant was to cost, and with it its ground and its first stock.
@@ -62,18 +68,19 @@ pub struct Promised {
     years: f64,
     /// It is a pit dug along with this works, and what it keeps was in that one's sum.
     with: Option<WorksId>,
-    /// Others who have joined the row since, until the day on which theirs was to stand.
+    /// Others who have joined the row since, each until his shop stands and its day has come.
     joins: Vec<Promised>,
     /// All that it kept since that day, over how long: for whoever looks on.
     pub in_all: (f64, f64),
 }
 
 impl Promised {
-    pub fn of(p: &Prospect, look: &Look, plant: f64) -> Promised {
+    pub fn of(p: &Prospect, since: Day, look: &Look, plant: f64) -> Promised {
         let hopes = if p.hopes > 0.0 { p.hopes } else { 1.0 };
         let takes = p.price_left / hopes * p.makes;
         let first = p.each * p.makes / rate::WEEKS_IN_YEAR * look.given(&FIRST_STOCK) + p.lean + p.before.iter().map(|b| b.stock).sum::<f64>();
         Promised {
+            since,
             from: look.day + (p.months / 12.0 * rate::YEAR).ceil() as i32,
             plant,
             outlay: p.outlay(),
@@ -88,6 +95,39 @@ impl Promised {
     /// One more in a row of small ones, whose day has come.
     fn and(&mut self, more: &Promised) {
         for (mine, theirs) in [(&mut self.plant, more.plant), (&mut self.outlay, more.outlay), (&mut self.earns, more.earns), (&mut self.takes, more.takes), (&mut self.machines, more.machines)] { *mine += theirs; }
+    }
+
+    /// What it is held to on a day: with what those promised who have joined since and whose day has come, whether their shops stand or not.
+    pub fn on(&self, day: Day) -> Promised {
+        let mut all = Promised { joins: Vec::new(), ..*self };
+        for j in self.joins.iter().filter(|j| j.from < day) { all.and(j); }
+        all
+    }
+
+    /// Those whose shops stand and whose day has come are one with the row. As long as a plan `rises` it may come to nothing, and its promise is kept by itself: also that of the first.
+    fn grows_together(&mut self, day: Day, rises: impl Fn(Day) -> bool) {
+        if rises(self.since) { return; }
+        let (come, joins): (Vec<Promised>, Vec<Promised>) = std::mem::take(&mut self.joins).into_iter().partition(|j| j.from < day && !rises(j.since));
+        self.joins = joins;
+        for j in &come { self.and(j); }
+    }
+
+    /// So large a part of what stands there is no more. What still rises is not touched by it.
+    fn shrinks(&mut self, part: f64, rises: impl Fn(Day) -> bool) {
+        let less = |p: &mut Promised| if !rises(p.since) { for x in [&mut p.plant, &mut p.outlay, &mut p.earns, &mut p.takes, &mut p.machines] { *x *= 1.0 - part; } };
+        self.joins.iter_mut().for_each(less);
+        less(self);
+    }
+
+    /// What is left when nothing comes of the plan of that day. If it was the first, the next of those who have joined is the first now, and what lay on the shelves a month ago is still that.
+    fn without(mut self, since: Day) -> Option<Promised> {
+        if self.since != since {
+            self.joins.retain(|j| j.since != since);
+            return Some(self);
+        }
+        if self.joins.is_empty() { return None; }
+        let next = self.joins.remove(0);
+        Some(Promised { joins: self.joins, stock: self.stock, seen: self.seen, kept_apart: self.kept_apart, ..next })
     }
 
     /// Machines have been bought for so much: as far as they were in a plan they are outlay, and only the rest is a cost.
@@ -108,9 +148,7 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
     // A mill in which people live is held to nothing any more. Else it would be told every quarter for good how badly such works do.
     if w.has_homes() { return; }
     let Some(p) = &mut w.promised else { return };
-    let (come, joins): (Vec<Promised>, Vec<Promised>) = std::mem::take(&mut p.joins).into_iter().partition(|j| j.from < look.day);
-    p.joins = joins;
-    for j in &come { p.and(j); }
+    p.grows_together(look.day, |since| w.coming.iter().any(|c| c.since == since));
     let m = &w.accounts.month;
     let kept = m.sales - m.goods - m.wages - m.own - m.table - m.dues - m.mending + std::mem::take(&mut p.kept_apart) + w.tab.stock - p.stock;
     let years = (look.day - p.seen).max(0) as f64 / rate::YEAR;
@@ -121,21 +159,33 @@ pub(crate) fn month(w: &mut Workplace, look: &Look) {
     // What was promised only from a day in the middle of the month on is held against that part of it.
     let held = if look.day <= p.from { 0.0 } else { ((look.day - p.from) as f64 / (look.day - p.seen).max(1) as f64).min(1.0) };
     (p.stock, p.seen) = (w.tab.stock, look.day);
-    let part = if paid > 0.0 && p.with.is_none() { (p.plant / paid).min(1.0) } else { 1.0 };
+    let part = if paid > 0.0 && p.with.is_none() { (p.on(look.day).plant / paid).min(1.0) } else { 1.0 };
     p.kept += kept * part * held;
     p.years += years * held;
     p.in_all = (p.in_all.0 + kept * part * held, p.in_all.1 + years * held);
 }
 
+/// Shops of a row close, and so many of the pounds that it cost go with them. To be told before they are taken off. What a large works promised it is held to whatever its firm has put in the place of the first plant.
+pub(crate) fn shops_go(w: &mut Workplace, paid: f64) {
+    let all: f64 = w.lines.iter().map(|l| l.paid).sum();
+    if !w.small || all <= 0.0 { return; }
+    if let Some(p) = &mut w.promised { p.shrinks((paid / all).min(1.0), |since| w.coming.iter().any(|c| c.since == since)); }
+}
+
+/// Nothing comes of a plan: its founder has thought better of it, or the builders have given it up. Not of a step that was only to serve it.
+pub(crate) fn comes_to_nothing(w: &mut Workplace, since: Day, recipe: RecipeId, look: &Look) {
+    if look.facts.recipes[recipe].main() == w.good { w.promised = w.promised.take().and_then(|p| p.without(since)); }
+}
+
 impl Works {
-    /// Somebody's plan goes ahead: from here on what comes of it is held against it. `founds`: whoever had the thought is no part of what stands there.
-    pub(crate) fn promises(&mut self, works: WorksId, p: &Prospect, founds: bool, mines: &[WorksId], look: &Look) {
+    /// Somebody's plan of that day goes ahead: from here on what comes of it is held against it. `founds`: whoever had the thought is no part of what stands there.
+    pub(crate) fn promises(&mut self, works: WorksId, p: &Prospect, since: Day, founds: bool, mines: &[WorksId], look: &Look) {
         if !founds { return; }
         let w = &mut self.works[works];
         let stands: f64 = w.lines.iter().map(|l| l.paid).sum();
-        let new = Promised { stock: w.tab.stock, ..Promised::of(p, look, if p.buys.is_some() && !p.refits { stands } else { p.bill }) };
+        let new = Promised { stock: w.tab.stock, ..Promised::of(p, since, look, if p.buys.is_some() && !p.refits { stands } else { p.bill }) };
         match &mut w.promised { Some(old) if p.buys.is_none() => old.joins.push(new), other => *other = Some(new) }
-        for m in mines { self.works[*m].promised = Some(Promised { from: look.day, seen: look.day, with: Some(works), ..Promised::default() }); }
+        for m in mines { self.works[*m].promised = Some(Promised { since, from: look.day, seen: look.day, with: Some(works), ..Promised::default() }); }
     }
 
     /// Once a quarter a firm looks back: each of its works beside what was promised of it.
@@ -152,10 +202,11 @@ impl Works {
         for w in mine {
             let w = &mut self.works[w];
             let Some(p) = &mut w.promised else { continue };
-            if p.years <= 0.0 || p.takes <= 0.0 || p.with.is_some() { continue; }
+            let held_to = p.on(look.day);
+            if p.years <= 0.0 || held_to.takes <= 0.0 || p.with.is_some() { continue; }
             let (kept, years) = (std::mem::take(&mut p.kept), std::mem::take(&mut p.years));
-            let beside = (kept / years - p.earns) / p.takes;
-            let out = p.outlay * years;
+            let beside = (kept / years - held_to.earns) / held_to.takes;
+            let out = held_to.outlay * years;
             self.firms[id].lived.sees(look.givens, look.day, key_of(&look.facts.goods[w.good].family), out, out * beside);
         }
     }
@@ -173,5 +224,41 @@ impl Works {
             Some(f) => look.board.hopes(look.givens, town, lives, kind, &f.lived, f.had(look.givens, look.day, look.books)),
             None => look.board.hopes(look.givens, town, lives, kind, &Lived::default(), 0.0),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A shop that cost a hundred pounds and is to keep thirty of the hundred that it takes in a year.
+    fn shop(since: i32, from: i32) -> Promised { Promised { since: Day(since), from: Day(from), plant: 100.0, outlay: 150.0, earns: 30.0, takes: 100.0, ..Promised::default() } }
+    fn is(p: &Promised, shops: f64) -> bool { [(p.plant, 100.0), (p.outlay, 150.0), (p.earns, 30.0), (p.takes, 100.0)].iter().all(|(x, one)| (x - one * shops).abs() < 1e-6) }
+
+    /// Thirty families open shops in a row over the years, and twenty of the shops close. One more is being built, and is none of those that close.
+    #[test]
+    fn a_shop_that_has_closed_is_promised_no_more() {
+        let rises = |since: Day| since == Day(90);
+        let mut row = shop(0, 10);
+        row.joins.extend((1..30).map(|n| shop(n, n + 10)));
+        row.joins.push(shop(90, 110));
+        row.grows_together(Day(100), rises);
+        assert!(row.joins.len() == 1 && is(&row.on(Day(100)), 30.0));
+        for left in (11..=30).rev() { row.shrinks(1.0 / left as f64, rises); }
+        assert!(is(&row.on(Day(100)), 10.0) && is(&row.on(Day(111)), 11.0));
+    }
+
+    /// Three plans of which the builders give up the last, though its day has come, and then the first. A plan that is late is held to its day until then.
+    #[test]
+    fn a_plan_that_comes_to_nothing_has_promised_nothing() {
+        let mut row = shop(0, 10);
+        row.joins = vec![shop(1, 11), shop(2, 12)];
+        row.grows_together(Day(50), |since| since != Day(1));
+        assert!(is(&row.on(Day(50)), 3.0));
+        let row = row.without(Day(2)).expect("two of them go on");
+        assert!(is(&row.on(Day(50)), 2.0));
+        let row = row.without(Day(0)).expect("the second goes on");
+        assert!(row.from == Day(11) && is(&row.on(Day(50)), 1.0));
+        assert_eq!(row.without(Day(1)), None);
     }
 }
