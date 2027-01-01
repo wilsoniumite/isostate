@@ -239,9 +239,9 @@ impl World {
         for k in kept.iter().filter(|k| k.paid.is_some()) {
             // What has ended this morning can still be looked up.
             let deal = self.books.deal(k.deal);
-            let (from, to, why) = (deal.from, deal.to, deal.terms.why());
+            let (from, to, why) = (deal.from, self.books.get_purse(k.into).map_or(deal.to, |p| p.owner), deal.terms.why());
             self.coin.add(self.bench.crowd.who(from), self.bench.crowd.who(to), paid_for(&self.facts, &self.board, deal), k.paid);
-            self.bench.received.push(Received { to, purse: deal.to_purse, from, why, coin: k.paid });
+            self.bench.received.push(Received { to, purse: k.into, from, why, coin: k.paid });
         }
     }
 }

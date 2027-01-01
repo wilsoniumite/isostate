@@ -53,7 +53,7 @@ fn whoever_pays_a_neighbour_in_full_has_shown_that_he_can() {
     let mut banks = houses(&[0, 1]);
     banks.banks[BankId(1)].loans.insert(id, Note { key: Key(7), minded: true, waits: true, ..Note::default() });
     let mut pays = |paid: i64| {
-        banks.kept(&small.look(30), &Done { kept: vec![Kept { deal: id, due: Coin(10), paid: Coin(paid) }], ..Done::default() });
+        banks.kept(&small.look(30), &Done { kept: vec![Kept { deal: id, into: to_purse, due: Coin(10), paid: Coin(paid) }], ..Done::default() });
         banks.banks[BankId(1)].loans[&id].waits
     };
     assert!(pays(9), "a part of it shows nothing");
