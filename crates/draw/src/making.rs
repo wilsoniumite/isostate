@@ -6,7 +6,7 @@ use crate::pieces::{self, AT_WORK_ALL_NIGHT, CLIMBS, GROWS_WITH_HILLS, LIT_BY, M
 use board::Thing as Of;
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
-use kit::{Kit, Piece};
+use kit::{Detail, Kit, Piece};
 use scene::{GroundMesh, LARGER, Lit, Mover, Patch, Weather};
 use std::collections::BTreeSet;
 use std::sync::Arc;
@@ -70,9 +70,9 @@ pub(crate) struct Ready {
     pub tall: Tall,
 }
 
-/// Light on the ground round a lamp; or, seen from afar, the glow of a house with lights in it.
+/// Light on the ground round a lamp.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3], pub from_afar: bool }
+pub(crate) struct Pool { pub at: [f32; 3], pub wide: f32, pub ink: [f32; 3] }
 
 /// On a thread of its own: works out everything about a patch that does not need the card.
 pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measures: &Measures) -> Ready {
@@ -86,16 +86,18 @@ pub(crate) fn make_ready(patch: Arc<Patch>, rows: &[Piece], kit: &dyn Kit, measu
     let sizes: Vec<pieces::Measure> = used(&patch, rows.len()).into_iter().map(|used| if used.1 { measures.of(kit, &rows[used.0]) } else { Default::default() }).collect();
     let (things, groups, owners) = arrange(&patch, rows, &sizes, wide);
     let movers = patch.movers.iter().filter_map(|m| Going::of(m, rows, &sizes, &patch.weather, wide)).collect();
-    // From so far that no window and no lamp can be told from the next a street with gas or
-    // electric light is a glow, and each of its houses has a share in it.
+    // A patch that is seen from afar has no lamps of its own. There one house in so many has the light of a lamp at its
+    // door, as large as the house is drawn, so that a town does not go dark along the line where the patch begins.
+    const HOUSES_A_LAMP: u32 = 4;
+    let from_afar = patch.key.detail == Detail::Far;
     let pools = patch
         .placed
         .iter()
         .filter_map(|p| {
             let piece = rows.get(p.piece as usize)?;
-            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink, from_afar: false }); }
-            let [w, ink] = [6.5 * p.size[0], if p.lit == Lit::Gas { 0.35 } else { 0.6 }];
-            (p.lit >= Lit::Gas && p.risen >= 1.0 && pieces::is_lived_in(piece)).then_some(Pool { at: p.at, wide: w, ink: [ink, ink * 0.78, ink * 0.46], from_afar: true })
+            if let Some((w, ink)) = pieces::lamp(piece) { return Some(Pool { at: p.at, wide: w * p.size[0], ink }); }
+            let (w, ink) = pieces::lamp_light(match p.lit { Lit::Candles => return None, Lit::Oil => 0, Lit::Gas => 1, Lit::Electric => 2 });
+            (from_afar && p.risen >= 1.0 && pieces::is_lived_in(piece) && chance_at(p.at).is_multiple_of(HOUSES_A_LAMP)).then_some(Pool { at: p.at, wide: w * p.size[0], ink })
         })
         .collect();
     let tall = Tall::of([&patch.ground, &patch.water], wide);
@@ -353,8 +355,7 @@ impl Ground {
 }
 
 impl Tall {
-    /// The surface one sees, land or water. The point the eye looks at lies on it, and a
-    /// click in `scene` reckons with the same.
+    /// The surface one sees, land or water.
     fn of(meshes: [&GroundMesh; 2], wide: f32) -> Tall {
         let step = wide / (KNOTS - 1) as f32;
         let mut cells = vec![f32::MIN; KNOTS * KNOTS];
