@@ -7,7 +7,7 @@ use crate::laws::InForce;
 use crate::sums::{self, Kind};
 use crate::{State, treasury};
 use base::*;
-use board::{Board, Done, Look, TownWork, TownWorkWhat, Tray};
+use board::{Board, Call, Done, Look, TownWork, TownWorkWhat, Tray};
 use books::{BookAct, Books, Deal, Pledge, Terms, Why};
 
 #[derive(Default)]
@@ -171,4 +171,15 @@ fn what_lies_in_a_chest_on_the_first_day_is_no_silver() {
     s.at_mint = 300.0;
     s.received(&small.look(), &Done { received: vec![coin], ..Done::default() });
     assert_eq!(s.hall.took.sum(), 300.0);
+}
+
+#[test]
+fn bread_that_a_family_owes_is_no_firms_debt() {
+    let small = Small::default();
+    let mut passed = crate::passed::Passed::default();
+    let call = |who| Call::NotPaid { who, to: Party::Merchant(MerchantId(0)), lost: Coin(5 * ONE), lent: None };
+    passed.hear(&small.look(), &Done { calls: vec![call(Party::Group(GroupId(0)))], ..Done::default() });
+    assert_eq!(passed.lost.iter().sum::<f64>(), 0.0);
+    passed.hear(&small.look(), &Done { calls: vec![call(Party::Firm(FirmId(0)))], ..Done::default() });
+    assert_eq!(passed.lost.iter().sum::<f64>(), 5.0);
 }
