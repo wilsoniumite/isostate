@@ -48,12 +48,13 @@ impl State {
         let all = self.free_window(run);
         let free = Rect { x: all.x + IN, y: all.y + IN, w: (all.w - 2.0 * IN).max(1.0), h: (all.h - 2.0 * IN).max(1.0) };
         let under = Rect { h: all.h + UNDER, ..all };
+        let mut flows: Vec<&FlowLine> = run.layers.iter().filter_map(|l| if let Layer::Flows { lines } = l { Some(lines) } else { None }).flatten().filter(|l| l.moving && l.wide[0] >= 1.5).collect();
+        if flows.is_empty() { return Vec::new(); }
+        flows.sort_by(|a, b| b.wide[0].total_cmp(&a.wide[0]));
         let named: Vec<TownId> = run.stage.labels(sight, &run.camera.now).iter().filter_map(|l| {
             let (Thing::Town(t), at) = (l.of, Spot::from_m(l.at[0], l.at[1])) else { return None };
             self.seen(run, at, l.at[2] - f64::from(sight.land.height(at))).filter(|p| under.holds(*p)).map(|_| t)
         }).collect();
-        let mut flows: Vec<&FlowLine> = run.layers.iter().filter_map(|l| if let Layer::Flows { lines } = l { Some(lines) } else { None }).flatten().filter(|l| l.moving && l.wide[0] >= 1.5).collect();
-        flows.sort_by(|a, b| b.wide[0].total_cmp(&a.wide[0]));
         let mut out: Vec<Leaving> = Vec::new();
         for f in flows {
             if out.len() >= MOST { break; }

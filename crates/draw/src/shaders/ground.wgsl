@@ -219,7 +219,9 @@ fn painted(in: GroundOut) -> Painted {
     let half = select(0, 1, in.spot.x > scene.focus.z);
     let side = scene.side[half];
     let on_figures = spread(in.rel, scene.figure_at[0], scene.figure_at[1]);
-    let value = read_values(on_figures, half);
+    // To read these by hand takes the card eight looks, so not where no view colours the land or draws lines on it.
+    var value = vec4<f32>(0.0);
+    if (max(scene.side[0].land.z, scene.side[0].land.w) + max(scene.side[1].land.z, scene.side[1].land.w) > 0.0) { value = read_values(on_figures, half); }
     let step_at = value.x / max(value.y, 1e-4);
     let step_wide = max(fwidth(step_at), 1e-5);
     let line_across = (scene.eye.x + in.rel.x + scene.eye.z + in.rel.z) * 0.70711;
