@@ -143,6 +143,8 @@ pub fn read(look: &Look, town: TownId, who: Party, kind: LoanKind, against: Pled
     let others = crate::papers::others_on(look, who, against, DealId(u32::MAX));
     // Of a building that rises only the coin counts that was paid out, as in the promise to it.
     let owed = if matches!(against, Pledge::Project(_)) { others.1 } else { others.0 }.to_f64();
+    // And what others owe on the same taxes, as when they are read the second time: else a bank lends today what it has back tomorrow, every week.
+    let owed = owed + if against == Pledge::Taxes { crate::papers::on_taxes(look, who).to_f64() } else { 0.0 };
     let waits = look.books.owes(who).into_iter().any(|d| {
         let deal = look.books.deal(d);
         matches!(deal.terms, Terms::Loan { .. }) && deal.missed > 0

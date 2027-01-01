@@ -71,6 +71,17 @@ pub(crate) fn others_on(look: &Look, who: Party, against: Pledge, but: DealId) -
     sum
 }
 
+/// What is owed against the taxes behind a loan already, by others than whoever asks: the
+/// town or the state itself, and what else is being built for it, whoever lent the coin.
+pub(crate) fn on_taxes(look: &Look, asks: Party) -> Coin {
+    let behind = match asks {
+        Party::Project(p) => look.board.projects.get(p).map_or(asks, |line| line.for_whom),
+        _ => asks,
+    };
+    let built = look.board.projects_alive().filter(|(_, line)| line.for_whom == behind).map(|(p, _)| Party::Project(p));
+    std::iter::once(behind).chain(built).filter(|who| *who != asks).map(|who| others_on(look, who, Pledge::Taxes, DealId(u32::MAX)).0).sum()
+}
+
 /// Of a plan that is finished: what it was, its ground or its way, and what it came to.
 pub(crate) type Finished<'c> = (&'c ProjectWhat, Option<SiteId>, Option<LinkId>, Coin);
 
@@ -115,7 +126,7 @@ impl Bank {
         let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
         let one_name = cost::to_one_name(look, self.counted.own());
         // One year's taxes can be promised only once, whatever they are to pay for.
-        let promised = if against == Pledge::Taxes { self.on_taxes(look, deal.from).to_f64() } else { 0.0 };
+        let promised = if against == Pledge::Taxes { on_taxes(look, deal.from).to_f64() } else { 0.0 };
         let Some(note) = self.loans.get_mut(&id) else { return };
         let mut bears = match deal.from {
             Party::Project(p) => {
@@ -175,29 +186,6 @@ impl Bank {
             // Only what is still being built may go without a day on which it is to be paid.
             tray.book(who, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(look.day + days.max(30)) });
         }
-    }
-
-    /// What is owed against the taxes behind a loan already, by others than whoever asks: the
-    /// town or the state itself, and what else is being built for it with coin of this bank.
-    pub(crate) fn on_taxes(&self, look: &Look, asks: Party) -> Coin {
-        let whom = |p: ProjectId| look.board.projects.get(p).map(|line| line.for_whom);
-        let behind = match asks {
-            Party::Project(p) => whom(p).unwrap_or(asks),
-            _ => asks,
-        };
-        let mut debts = look.books.owes(behind);
-        debts.extend(self.loans.iter().filter(|(_, n)| n.project.and_then(whom) == Some(behind)).map(|l| *l.0));
-        debts.sort_unstable();
-        debts.dedup();
-        debts
-            .into_iter()
-            .map(|id| look.books.deal(id))
-            .filter(|d| d.from != asks && d.ended.is_none())
-            .map(|d| match d.terms {
-                Terms::Loan { owed, against: Pledge::Taxes, .. } => owed,
-                _ => Coin::NONE,
-            })
-            .sum()
     }
 
     /// Once a week: fills the purses of plants that are rising, the oldest promise first.
