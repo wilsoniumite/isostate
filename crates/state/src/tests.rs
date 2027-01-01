@@ -122,6 +122,19 @@ fn whoever_owes_pays_that_back_before_he_gives_anything() {
     assert!(matches!(tray.book[..], [(who, _, BookAct::Settle { coin, .. })] if who == me && (coin.to_f64() - over).abs() < 1e-3), "{:?}", tray.book);
 }
 
+#[test]
+fn what_a_town_pays_on_its_loan_is_part_interest() {
+    let mut small = Small::default();
+    let [town, me] = [Party::Council(TOWN), Party::State];
+    let [from_purse, to_purse] = [town, me].map(|p| small.books.open_purse(p, TOWN));
+    let terms = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(400 * ONE), owed: Coin(400 * ONE), rate: Price::from_f64(0.05), days: 3650, against: Pledge::Taxes };
+    small.books.act(BookAct::Agree(Deal { key: Key(7), from: town, from_purse, to: me, to_purse, terms, since: Day(0), until: Some(Day(3650)), every: 30, behind: Coin::NONE, missed: 0, ended: None }), Day(0));
+    let mut hall = Hall::new(me, Key(1), TOWN);
+    // All of it comes under one name.
+    hall.took.add(Why::Repaid, 50.0);
+    assert!((hall.brings_itself(&small.books) - 20.0).abs() < 1e-6);
+}
+
 /// A government that needs a thousand pounds a year, and what it takes at its level of today under other numbers of the law.
 fn governs() -> State {
     let mut s = State { stands: true, level: 0.25, ..State::default() };

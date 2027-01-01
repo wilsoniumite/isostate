@@ -90,7 +90,7 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     // Before the first round of counting is over nobody can say.
     if s.sums.heads() <= 0.0 { return; }
     // Its woods keep its clerks as well as a tax does. While nobody governed, and by a law that taxes nothing nobody ever would, their rent lay in its chest for good.
-    let could = s.hall.brings_itself() + sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
+    let could = s.hall.brings_itself(look.books) + sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
     let stands = if s.book.forced {
         s.empty = None;
         true
@@ -181,7 +181,7 @@ fn lays_out(s: &State, look: &Look, force: &InForce) -> f64 {
 }
 
 /// What of that it has to find in taxes: its woods, its firms and what it has at the bank bring in the rest. Below nothing where they bring more.
-pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 { lays_out(s, look, force) - s.hall.brings_itself() }
+pub(crate) fn needs(s: &State, look: &Look, force: &InForce) -> f64 { lays_out(s, look, force) - s.hall.brings_itself(look.books) }
 
 /// All that it has to raise in a year. The chest is filled up, or run down, within about a year, and what the towns still wait for is paid.
 fn raises(s: &State, look: &Look, force: &InForce) -> Raises {
