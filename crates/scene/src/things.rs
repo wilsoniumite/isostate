@@ -264,8 +264,11 @@ fn streets_of(here: &Here, bounds: &Bounds, n: &mut Number) {
             n.put(h.build.0 as u64 | (h.count as u64) << 32);
             n.add(h.built);
             n.put(h.storeys as u64 | (h.material.map_or(0, |m| m.0 as u64 + 1)) << 8);
-            n.share(h.empty as f32 / h.count.max(1) as f32);
-            if h.empty > 0 { n.share(h.worn[1] as f32 / 1000.0); }
+        }
+        for ((build, built, storeys), empty, worn) in houses::let_go(s) {
+            n.put(build.0 as u64 | (built as u32 as u64) << 24 | (storeys as u64) << 56);
+            n.put(empty.to_bits());
+            n.put(worn.to_bits());
         }
         for f in &s.fallen { n.put(f.build.0 as u64 | (f.count as u64) << 32); }
         for (p, count) in here.ix.rising_in.get(&id).into_iter().flatten() {

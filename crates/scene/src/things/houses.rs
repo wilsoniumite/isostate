@@ -15,7 +15,7 @@ use base::*;
 use board::{ProjectState, Thing};
 use facts::{Build, BuildKind, Catalogue};
 use kit::{Detail, FarmPart, FieldPart, House, PieceWhat, State, Style, Vehicle, VehicleWhat};
-use land::StreetPlan;
+use land::{Houses, Street, StreetPlan};
 
 /// The forms of design page 17, by the names the facts give them. A house that is in the
 /// facts and not here is drawn as whatever it is most like.
@@ -153,33 +153,45 @@ pub(super) fn may_have_shop(all: &Catalogue, build: BuildId) -> bool {
     all.builds.get(build).is_some_and(|b: &Build| b.kind == BuildKind::Home && b.yard_m2 < 3.0 * b.floor_m2 && b.storeys[1] >= 2)
 }
 
+/// The houses of one sort in a street.
+type Sort = (BuildId, i32, u8);
+
+/// Houses of each sort that were let go: the share of them, and how far gone they are. A house that waits for its next tenant
+/// looks like those next door, whoever owns it keeps it up, and who is at home one cannot see from the street. Where nobody is
+/// expected any more it is mended no longer, and after some years it is further gone than those that are lived in. By the
+/// empty ones alone, one more let or left, a house was boarded up and lived in by turns.
+pub(super) fn let_go(s: &Street) -> Vec<(Sort, f64, f64)> {
+    // Of a street that all have left nothing is kept up.
+    let left = s.houses.iter().all(|h| h.empty >= h.count && h.worn[1] > 0);
+    let gone = |h: &Houses| h.empty > 0 && (left || seen::share((h.worn[1] as f32 - h.worn[0] as f32) / 1000.0) > 0.0);
+    let mut out: Vec<(Sort, [u32; 2], f64)> = Vec::new();
+    for h in &s.houses {
+        let sort = (h.build, h.built, h.storeys);
+        let n = out.iter().position(|e| e.0 == sort).unwrap_or_else(|| { out.push((sort, [0; 2], 0.0)); out.len() - 1 });
+        let (_, [empty, count], worn) = &mut out[n];
+        *count += h.count;
+        if gone(h) {
+            *empty += h.empty;
+            *worn = seen::share(h.worn[1] as f32 / 1000.0) as f64;
+        }
+    }
+    out.into_iter().map(|(sort, [empty, count], worn)| (sort, seen::share(empty as f32 / count.max(1) as f32) as f64, worn)).filter(|e| e.1 > 0.0).collect()
+}
+
 /// What a street tells of its houses today.
-pub(super) struct Today { empty: Vec<((BuildId, i32, u8), f64)>, worn: Vec<((BuildId, i32, u8), f64)>, shops: u32 }
+pub(super) struct Today { let_go: Vec<(Sort, f64, f64)>, shops: u32 }
 
 impl Today {
     pub fn of(here: &Here, id: StreetId, face: Option<&Face>) -> Today {
-        let s = &here.sight.land.streets[id];
-        let mut empty: Vec<((BuildId, i32, u8), (u32, u32))> = Vec::new();
-        for h in &s.houses {
-            let k = (h.build, h.built, h.storeys);
-            match empty.iter_mut().find(|e| e.0 == k) {
-                Some(e) => e.1 = (e.1.0 + h.empty, e.1.1 + h.count),
-                None => empty.push((k, (h.empty, h.count))),
-            }
-        }
-        let worn = s.houses.iter().filter(|h| h.empty > 0).map(|h| ((h.build, h.built, h.storeys), seen::share(h.worn[1] as f32 / 1000.0) as f64)).collect();
         let shops = face.and_then(|f| f.shops.get(&id)).map_or(0, |n| (*n as f64 / LARGE).ceil() as u32);
-        Today { worn, empty: empty.into_iter().map(|(k, (e, n))| (k, seen::share(e as f32 / n.max(1) as f32) as f64)).collect(), shops }
+        Today { let_go: let_go(&here.sight.land.streets[id]), shops }
     }
-    pub fn is_empty(&self, p: &Plot) -> bool {
-        let share = self.empty.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
-        p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < share
-    }
+    fn of_sort(&self, p: &Plot) -> (f64, f64) { self.let_go.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or((0.0, 0.0), |e| (e.1, e.2)) }
+    pub fn is_empty(&self, p: &Plot) -> bool { p.fell.is_some() || p.rising.is_none() && luck(p.key, "nobody lives there").unit() < self.of_sort(p).0 }
     /// How far gone an empty house is, from sound to fallen: the middle of its row, and it is a
     /// little better or worse than that.
     fn worn(&self, p: &Plot, own: Chance) -> f64 {
-        let row = self.worn.iter().find(|e| e.0 == (p.build, p.built, p.storeys)).map_or(0.0, |e| e.1);
-        row + own.why("how it is falling in").between(-1.0, 1.0) * land::Houses::UNLIKE / 1000.0
+        self.of_sort(p).1 + own.why("how it is falling in").between(-1.0, 1.0) * land::Houses::UNLIKE / 1000.0
     }
     /// The shops of a street are in the houses nearest to the market place.
     fn is_shop(&self, all: &Catalogue, p: &Plot) -> bool { p.behind == 0.0 && p.rising.is_none() && p.fell.is_none() && p.from_market < self.shops && may_have_shop(all, p.build) }
