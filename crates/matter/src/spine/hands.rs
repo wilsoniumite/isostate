@@ -30,6 +30,8 @@ pub(crate) struct Hands {
     /// Who does a task when nobody is named.
     usual: BTreeMap<Task, String>,
     can: BTreeMap<String, BTreeMap<Task, f64>>,
+    /// Tonnes of hand tools that each trade uses up in an hour.
+    kit: BTreeMap<String, f64>,
 }
 
 impl Hands {
@@ -48,7 +50,8 @@ impl Hands {
             }
         }
         let can = trades.iter().map(|t| (t.key.clone(), t.does.clone())).collect();
-        Hands { gravity, usual, can }
+        let kit = trades.iter().map(|t| (t.key.clone(), t.kit_g_h * 1e-6)).collect();
+        Hands { gravity, usual, can, kit }
     }
 
     /// Tasks that nobody at all can do. Their hours would be lost without a word.
@@ -83,6 +86,12 @@ impl Hands {
     fn best_at(&self, trade: &str, task: Task) -> bool {
         let good_at = self.skill(trade, task);
         good_at > 0.0 && self.can.get(trade).is_some_and(|does| does.values().all(|other| good_at >= *other))
+    }
+
+    /// Tonnes of hand tools that a crew uses up. In a pit whoever hauls is the hewer ([`Hands::who`]), and it is his pick that is blunt.
+    pub fn kit(&self, crew: &Crew, craft: Option<&str>, digs: bool) -> f64 {
+        let of = |trade: &str| self.kit.get(trade).copied().unwrap_or(0.0);
+        crew.iter().map(|((trade, task), hours)| hours * if digs && *task == Task::Hauling { craft.map_or_else(|| of(trade), of) } else { of(trade) }).sum()
     }
 
     /// Hours of one pair of hands to carry a load along the ground.

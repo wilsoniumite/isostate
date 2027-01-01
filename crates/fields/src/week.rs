@@ -155,6 +155,7 @@ fn week(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[u32],
     gather::pay_the_state(look, rows, town, tf, list, &mut out);
     gather::game(look, rows, town, tf, list, &mut changes);
     yards::plan(look, rows, town, tf, list, monthly, &mut out, &mut changes);
+    crate::spades::week(look, rows.lay, town, tf);
     hands::pays(look, rows.lay, town, tf, &mut out);
     let mut notary = owners::Notary::of(town);
     held::week(look, rows, town, tf, list, std::mem::take(&mut work.small), work.small_year, monthly, &mut notary, &mut out);
@@ -674,7 +675,8 @@ fn keep_back(look: &Look, rows: &Rows, town: TownId, tf: &mut TownFarm, list: &[
         // thousand tonnes of straw rotted beside it, which the teams ate as soon as the hay was gone.
         let mut lacks = n;
         for (g, times) in &feeds {
-            let Some(k) = lay.good(*g).map(|k| k as usize) else { continue };
+            // What does not grow here, twine and horseshoes, is bought as it is wanted.
+            let Some(k) = lay.good(*g).map(|k| k as usize) else { lacks = (lacks - has(*g) / times).max(0.0); continue };
             let free = (has(*g) - tf.hold[k] - seed::in_barn(lay, tf, k as u16)).max(0.0);
             let keeps = free.min(lacks * times);
             if keeps <= 0.0 { continue; }

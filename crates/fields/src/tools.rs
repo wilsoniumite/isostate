@@ -173,9 +173,12 @@ pub fn learn(all: &Catalogue, farmhand: Option<TradeId>, years: &dyn Fn(GoodId) 
             team.does *= b.pace as f32;
             // So many of them for each hour, beside those of a horse.
             let stand = b.many / b.hours.max(1e-6);
+            let worn = wears * stand * years(horse) / years(b.good);
+            team.burns.retain(|x| !all.goods[horse].uses_up.iter().any(|u| u.0 == x.0));
+            team.burns.extend(all.goods[b.good].uses_up.iter().map(|(g, much)| (*g, (worn * much) as f32)));
             for (g, much) in &mut team.burns {
                 let eaten = &all.goods[*g];
-                if *g == horse { (*g, *much) = (b.good, (wears * stand * years(horse) / years(b.good)) as f32); }
+                if *g == horse { (*g, *much) = (b.good, worn as f32); }
                 else if eaten.fodder.is_some_and(|f| f.rough > 0.0) { *much *= (stand * b.rough) as f32; }
                 else if eaten.fodder.is_some() || eaten.family == "food" { *much *= (stand * b.corn) as f32; }
             }
@@ -232,7 +235,7 @@ pub(crate) fn does_here(look: &Look, town: TownId, h: &HelperLay) -> f64 {
 pub(crate) fn an_hour(look: &Look, lay: &Lay, town: TownId, h: &HelperLay, wage: f64, price: f64, turns: Option<(GoodId, f32, f32)>) -> Option<f64> {
     let mut run = h.mind as f64 * wage;
     for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) {
-        run += feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).map(|p| p * times as f64)).min_by(f64::total_cmp)? * *n as f64;
+        run += feed(lay, *g).into_iter().filter_map(|(g, times)| cost::to_have(look, town, g).or(look.facts.is_kit(g).then_some(0.0)).map(|p| p * times as f64)).min_by(f64::total_cmp)? * *n as f64;
     }
     if h.kwh > 0.0 { run += h.kwh as f64 * turns?.2 as f64; }
     Some(run + price * (h.upkeep as f64 + 1.0) / h.life as f64)

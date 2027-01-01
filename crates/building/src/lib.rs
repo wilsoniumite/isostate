@@ -15,6 +15,7 @@
 //! | `project` | one project and its days, from the first coin to the last nail |
 //! | `begin` | a plan becomes a project: place, outline, bill |
 //! | `bill`, `buying`, `ground` | what it takes and when; going to market; having the ground |
+//! | `in_hand` | spades and trowels: what the hands of a yard use up, and buying new ones |
 //! | `unforeseen` | what nobody knew when it was drawn up, and what people say of such bills |
 //! | `review`, `ending`, `ruins`, `account` | read again each year; handed over; given up; remembered |
 //! | `promote`, `traffic`, `company` | which line is worth it, to whom, and who puts coin in |
@@ -62,6 +63,7 @@ mod given;
 mod ground;
 mod hand;
 mod hearing;
+mod in_hand;
 mod joins;
 mod links;
 mod menders;

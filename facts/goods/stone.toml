@@ -123,6 +123,7 @@ source = "washed and dried"
 [[recipe]]
 key = "building_stone.gathered"
 makes = { building_stone = 1.0 }
+wears = { tools = 0 }
 hours = { hauling = 9.0 }
 moves = [{ tonnes = 1.0, along_m = 200, up_m = 2 }]
 at_home = true
@@ -137,7 +138,7 @@ moves = [{ tonnes = 1.6, along_m = 60, up_m = 4 }]
 craft = "mason"
 plant = "quarry"
 runs_a_year = 1000
-wears = { explosives = 0.0001, tools = 0.0004 }
+wears = { explosives = 0.0001 }
 joins = true
 mark = "unchecked"
 source = "drilled by hand, split with plug and feathers, squared roughly; reckoned at 1.7 t a man and shift. 0.6 t of spalls to the tip"
@@ -152,7 +153,6 @@ power_kwh = 25
 asks = { edge_saw = 0.02 }
 plant = "quarry"
 runs_a_year = 4000
-wears = { tools = 0.0004 }
 water_m3 = 0.5
 knows = ["cemented_carbide"]
 joins = true
@@ -176,7 +176,6 @@ moves = [{ tonnes = 1.05, along_m = 80, up_m = 6 }]
 craft = "labourer"
 plant = "quarry"
 runs_a_year = 4000
-wears = { tools = 0.0001 }
 joins = true
 mark = "unchecked"
 source = "a stepped pit beside the kiln; reckoned at 10 t a man and shift loosened and loaded"
@@ -199,7 +198,7 @@ craft = "miner"
 power_kwh = 1.5
 plant = "quarry"
 runs_a_year = 2500
-wears = { explosives = 0.00015, tools = 0.0002 }
+wears = { explosives = 0.00015 }
 joins = true
 mark = "unchecked"
 source = "holes by hammer, black powder 150 g a tonne, broken and loaded by hand; reckoned at 4 t a man and shift. Power is for breaking"
@@ -213,7 +212,7 @@ craft = "miner"
 power_kwh = 1.0
 plant = "quarry"
 runs_a_year = 2500
-wears = { explosives = 0.0001, tools = 0.0002 }
+wears = { explosives = 0.0001 }
 joins = true
 mark = "unchecked"
 source = "softer than limestone, otherwise its kin"
@@ -227,7 +226,7 @@ craft = "miner"
 power_kwh = 4
 plant = "shaft_mine"
 runs_a_year = 6000
-wears = { explosives = 0.00015, tools = 0.0002, timber = 0.002 }
+wears = { explosives = 0.00015, timber = 0.002 }
 mark = "unchecked"
 source = "rooms and pillars in a dry thick bed; reckoned from limestone and rock salt"
 
@@ -265,7 +264,6 @@ craft = "labourer"
 power_kwh = 1.5
 plant = "quarry"
 runs_a_year = 6000
-wears = { tools = 0.0001 }
 water_m3 = 0.5
 mark = "unchecked"
 source = "dug, screened and washed"
@@ -319,7 +317,6 @@ craft = "labourer"
 power_kwh = 3
 plant = "quarry"
 runs_a_year = 4000
-wears = { tools = 0.0001 }
 water_m3 = 3
 mark = "unchecked"
 source = "dug, washed, sorted by size"
@@ -350,7 +347,7 @@ moves = [{ tonnes = 8.0, along_m = 30, up_m = 8 }]
 craft = "mason"
 plant = "quarry"
 runs_a_year = 400
-wears = { explosives = 0.0008, tools = 0.001 }
+wears = { explosives = 0.0008 }
 mark = "unchecked"
 source = "seven tonnes of waste for one of block fit to split, as in the large Welsh quarries; along on rails"
 
@@ -381,7 +378,7 @@ craft = "miner"
 power_kwh = 5
 plant = "shaft_mine"
 runs_a_year = 5000
-wears = { timber = 0.012, tools = 0.0003 }
+wears = { timber = 0.012 }
 mark = "unchecked"
 source = "won from the floor of a coal seam; its nearest kin is coal"
 
@@ -395,7 +392,6 @@ heat_mj = 2500
 heat_c = 150
 plant = "quarry"
 runs_a_year = 800
-wears = { tools = 0.0003 }
 water_m3 = 20
 days = 60
 mark = "unchecked"

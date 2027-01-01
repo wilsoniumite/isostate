@@ -74,6 +74,12 @@ fn machine_at(by: &Reckon, n: u16, does: f64, work: f64, wheels: Option<&Wheels>
         ..Sum::default()
     };
     for (good, amount) in &h.burns {
+        // A horse without shoes goes a little slower, and is no reason to dig.
+        if by.town.facts().is_kit(*good) {
+            let had = by.town.had(*good);
+            if had.can() { cost.wear += amount * had.each / does; }
+            continue;
+        }
         // What runs on current does nothing where none is sold. Whoever counted on it would wait
         // for a wire with the hands standing by (the same rule as for a motor, `power`).
         let by_wire = by.town.facts().goods[*good].travels == facts::Travels::Wire;
@@ -175,7 +181,8 @@ pub(crate) fn mix(by: &Reckon, kind: u32, a_year: f64, wheels: Option<&Wheels>, 
 /// An hour of a kind of work where a machine is only paid for while it is wanted.
 pub(crate) fn hired(by: &Reckon, kind: u32) -> f64 {
     let town = by.town;
-    mix(by, kind, f64::INFINITY, town.wheels(), |_, _, _| {}).cost.total()
+    let mix = mix(by, kind, f64::INFINITY, town.wheels(), |_, _, _| {});
+    mix.cost.total() + mix.left * town.kit(town.packed.kinds[kind as usize].trade)
 }
 
 /// All the work of one run or one building, done as it would be here: what it costs, whose
@@ -217,6 +224,8 @@ impl Crew {
                 }
             });
             crew.cost += mix.cost.times(*hours);
+            // No recipe says what a builder wears of his trowel. How much that is of it follows from his hours ([`facts::Catalogue::kit_worn`]).
+            if !times.is_finite() { crew.cost.wear += hours * mix.left * town.kit(trade); }
             crew.hands.push((trade, hours * mix.left));
             crew.kwh += hours * mix.kwh;
         }

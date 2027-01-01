@@ -366,6 +366,7 @@ impl TownFarm {
         if machines < wants && !cost::is_to_be_had(look, town, look.facts.helpers[h.helper].good) { part = machines / wants; }
         for (g, n) in h.burns.iter().filter(|b| cost::works_years(look, b.0).is_none()) {
             if part <= 0.0 { break; }
+            if look.facts.is_kit(*g) { continue; }
             // Oats, or whatever does in their place; and petrol.
             let feeds = feed(lay, *g);
             if feeds.iter().any(|f| cost::is_to_be_had(look, town, f.0)) { continue; }

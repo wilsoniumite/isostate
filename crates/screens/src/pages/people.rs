@@ -435,7 +435,7 @@ fn practice(c: &Ctx, town: TownId, h: &facts::Helper, novice: f64) -> Option<f64
 fn machine_hour(c: &Ctx, town: TownId, h: &facts::Helper, kwh: f64) -> Option<f64> {
     let price = tool::price(c.sight, town, h.good)?;
     let mut hour = price / h.life_hours.max(1.0) * (1.0 + h.upkeep_share);
-    for (g, n) in &h.burns { hour += n * tool::price(c.sight, town, *g)?; }
+    for (g, n) in &h.burns { hour += n * tool::price(c.sight, town, *g).or(c.facts().is_kit(*g).then_some(0.0))?; }
     hour += h.power_kwh.max(0.0) * kwh;
     for m in &h.minding { hour += m.hours * tool::hour(c.sight, town, m.trade)?; }
     Some(hour / h.does_hours.max(1e-6))

@@ -31,6 +31,9 @@ pub fn as_ever(look: &Look, town: TownId, ware: WareId) -> Option<f64> { line(lo
 /// Pounds for an hour of a trade. Everybody asks `cost`, so one question has one answer.
 pub fn wage(look: &Look, town: TownId, trade: TradeId) -> f64 { cost::wage(look, town, trade) }
 
+/// And what it costs whoever builds, with what he has in his hands.
+pub fn hour(look: &Look, town: TownId, trade: TradeId) -> f64 { wage(look, town, trade) + cost::kit(look, town, &[(trade, 1.0)]) }
+
 /// The trade of whoever has learnt nothing, and what an hour of it costs.
 pub fn common(look: &Look, town: TownId) -> Option<(TradeId, f64)> {
     let trade = look.facts.trades.iter().find(|(_, t)| t.usual_for.contains(&Task::Hauling)).map(|t| t.0)?;

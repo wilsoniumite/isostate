@@ -126,7 +126,7 @@ pub fn rate(look: &Look, town: TownId, id: WayKindId) -> Option<Rate> {
 fn a_km(look: &Look, town: TownId, c: &Carrier) -> Option<f64> {
     let crew: f64 = c.crew.iter().map(|(t, n)| n * prices::wage(look, town, *t)).sum::<f64>() / c.km_an_hour.max(0.5);
     let mut all = crew;
-    for (g, n) in &c.burns { all += prices::good(look, town, *g)? * n; }
+    for (g, n) in &c.burns { all += prices::good(look, town, *g).or(look.facts.is_kit(*g).then_some(0.0))? * n; }
     if let Some(v) = c.vehicle {
         // It wears by the kilometre, and waits for its price while it stands.
         let price = prices::good(look, town, v)?;

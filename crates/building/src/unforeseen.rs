@@ -118,7 +118,7 @@ impl Stage {
     /// Pounds for all of it at the prices of today, as far as anybody knows them.
     pub fn coin(&self, look: &Look, town: TownId) -> f64 {
         let goods: f64 = self.goods.iter().chain(&self.wear).map(|(g, n)| prices::good(look, town, *g).unwrap_or(0.0) * n).sum();
-        goods + self.hours.iter().map(|(t, h)| prices::wage(look, town, *t) * h).sum::<f64>()
+        goods + self.hours.iter().map(|(t, h)| prices::hour(look, town, *t) * h).sum::<f64>()
     }
 
     /// There is more of it than was drawn, by so much of what was drawn. What has been done stays done.

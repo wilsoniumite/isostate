@@ -257,6 +257,8 @@ pub struct TownFarm {
     pub told_seed: Day,
     /// When its villages last thought about where to sell.
     pub asked_where: Option<Day>,
+    /// What is in the hands of all who work on its land.
+    pub spades: crate::spades::Spades,
     /// The families of the town who work ground of their own, beside the farm that hires.
     pub small: Small,
     /// Those of its hands who have a part of their wage in corn. Who else is in its pay it asks the books each time ([`crate::week::held`]).
@@ -381,7 +383,7 @@ impl TownFarm {
             key: _, alive: _, began: _,
             // The barn, the coin and what lies about: it comes along with the land, by hectares, when purse and barn are open (`follows`, and
             // `ground::hand_over` for each tract).
-            purse: _, store: _, follows: _, first: _, ricks: _, gate: _, pens: _, slops: _, backlog: _, cleared_at: _, harvest: _, barns: _, let_share: _, farmed_ha: _, small: _, in_corn: _,
+            purse: _, store: _, follows: _, first: _, ricks: _, gate: _, pens: _, slops: _, backlog: _, cleared_at: _, harvest: _, barns: _, let_share: _, farmed_ha: _, spades: _, small: _, in_corn: _,
             // Counted anew on the land and in the barn that they have there: every day,
             need: _, level: _, bread: _, teams: _, hands: _, idle: _, ripe: _, heads: _, short: _, restock: _, corn_a_day: _, broke: _, breaks: _, carted: _, drew: _, account: _,
             // or every week, and the first time within a week.
@@ -521,7 +523,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let [theirs, on_new] = held::hands(look, &mut tf.small, wants, first);
             tf.small.hands = theirs;
             let on_new = if together { 0.0 } else { on_new * WORKING };
-            let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { theirs * WORKING - on_new }];
+            let mut left = [tf.hands * WORKING, if together { f32::INFINITY } else { theirs * WORKING - on_new }].map(|h| h * tf.spades.does(look));
+            let mut by_hand = [0.0f32; 2];
             let whole = left[0];
             // Nobody ploughs in April for next year's bread while this year's lies in the ricks and his children cry
             // for it. So much of the threshing comes before everything else, and only the rest of it waits for a wet day.
@@ -563,6 +566,8 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     let turns = tf.turns.filter(|_| h.kwh > 0.0).map(|(g, n, _)| (g, n * h.kwh));
                     for (g, n) in h.burns.iter().copied().chain(turns) {
                         if hours <= 0.0 { break; }
+                        // Without a shoe it goes all the same.
+                        if look.facts.is_kit(g) { continue; }
                         let has = look.books.has(store, g).to_f64() as f32;
                         if cost::works_years(look, g).is_some() {
                             // With half the beasts half of it gets done.
@@ -606,6 +611,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                     for (sum, x) in row.iter_mut().zip([both[side], done * part * got[side], hand * part * got[side], both[side] * (1.0 - got[side])]) { *sum += f64::from(x); }
                     let month = &mut tf.account.months[look.day.month().0 as usize % 12][side];
                     month[0] += f64::from(hand * part * got[side]);
+                    by_hand[side] += hand * part * got[side];
                     if IN_SEASON.contains(&job) { month[1] += f64::from(hand * part * (1.0 - got[side])); }
                 }
                 // So much of the work with teams was done, for the one and for the other.
@@ -639,6 +645,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 let wants = if n == 0 { tf.breaks[0] } else { tf.breaks[1] + tf.breaks[2] };
                 tf.broke[n] = (wants / crate::breaks::SEASON).min(*left);
                 *left -= tf.broke[n];
+                by_hand[n] += tf.broke[n];
             }
             for (n, had) in [tf.hands * WORKING, if together { 0.0 } else { tf.small.hands * WORKING }].into_iter().enumerate() {
                 let row = &mut tf.account.gave[n];
@@ -648,6 +655,7 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
             let (wants, done) = IN_SEASON.iter().fold((0.0, 0.0), |a, j| (a.0 + tf.need[*j], a.1 + tf.need[*j] * tf.got[*j]));
             if wants > 1.0 { tf.kept += (done / wants - tf.kept) / look.given(&CARE_DAYS) as f32; }
             tf.idle = if whole > 0.0 { left[0] / whole } else { 0.0 };
+            tf.small.owes += tf.spades.wears(look, lay, store, by_hand, &mut used);
             for (g, n) in &used.0 { if let Some(k) = lay.good(*g) { tf.leaves(k as usize, *n, *n); } }
             tf.account.took(lay, Way::Teams, &Load::default(), &used);
             use_up(&used, TownId(t as u32), store, &mut out);

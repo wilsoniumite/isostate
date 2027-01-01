@@ -166,6 +166,7 @@ impl Project {
                 for s in self.stakes.iter_mut().filter(|s| s.for_now) {
                     if let Some(site) = s.site.take() { tray.ground(Party::Project(self.id), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, owner) }); }
                 }
+                self.clear_by_hand(look, tray, line);
                 self.phase = Phase::Ending(4);
             }
             4 => {
@@ -189,6 +190,19 @@ impl Project {
                     if let Some(site) = s.site.take() { tray.ground(Party::Project(self.id), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, owner) }); }
                 }
                 self.over = Some(Over::Built);
+            }
+        }
+    }
+
+    /// For a line that the player lays nothing is staked. What stood in its way was cleared when he drew it, and in the days since somebody may have begun a yard there: that goes
+    /// like those before it, or the line would never have that ground.
+    fn clear_by_hand(&self, look: &Look, tray: &mut Tray, line: &LinePlan) {
+        let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| roads::holds_ground(k) && self.plan.why.word == Word::new("building.why.by_hand")) else { return };
+        for piece in chunks(look, line, kind.wide_m, &[], false) {
+            for site in look.land.clears(&piece.strip(kind.wide_m)).into_iter().filter_map(|c| if let land::Clears::Site(site) = c { Some(site) } else { None }) {
+                let s = &look.land.sites[site];
+                if matches!(s.what, SiteUse::Way(_) | SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir) || s.holder == self.plan.for_whom || s.holder == self.party() { continue; }
+                tray.ground(self.party(), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, s.holder) });
             }
         }
     }

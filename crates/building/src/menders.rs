@@ -20,7 +20,7 @@ use rayon::prelude::*;
 use crate::bill::{Stage, put, wear};
 use crate::buying::{self, Buyer, Need, WEEKS_AHEAD};
 use crate::project::{share_by_hours, spend_hours, tag};
-use crate::{Building, SELF, given, prices};
+use crate::{Building, SELF, given, in_hand, prices};
 use base::*;
 use board::{HousesToMend, Look, RowToMend, Tray};
 use cost::roll::Roll;
@@ -206,6 +206,7 @@ pub struct Menders {
     pub orders: Orders,
     pub jobs: Roll,
     pub rested: Vec<(TradeId, f64)>,
+    pub in_hand: in_hand::InHand,
     /// What is going in today.
     pub doing: Vec<Doing>,
     /// Pounds of orders in the last year, gliding; and the hours of them by trade, by which it goes who the masters are.
@@ -268,7 +269,7 @@ impl Menders {
             if cost::is_to_be_had(look, self.town, *g) { stuff += each * (n - spare(*g)).max(0.0); }
         }
         let hours: Vec<Part<TradeId>> = a.needs.hours.iter().map(|(t, h)| Part { of: *t, left: h * a.times, each: prices::as_ever(look, self.town, look.facts.ware(Ware::Hours(*t))).unwrap_or_else(|| prices::wage(look, self.town, *t)) }).filter(|h| h.left > CRUMB).collect();
-        let wages: f64 = hours.iter().map(|h| prices::wage(look, self.town, h.of) * h.left).sum();
+        let wages: f64 = hours.iter().map(|h| prices::hour(look, self.town, h.of) * h.left).sum();
         costs += wages;
         let whole = hours.iter().map(|h| h.each * h.left).sum::<f64>() + goods.iter().map(|g| g.each * g.left).sum::<f64>();
         if whole <= 0.0 || costs <= 0.0 { return; }
@@ -374,7 +375,10 @@ impl Menders {
     pub fn as_ever(&mut self, look: &Look, year: &board::Takes, tray: &mut Tray) {
         let (Some(purse), Some(yard)) = (self.purse, self.yard) else { return };
         let part = look.given(&given::MENDERS_WEEKS).max(1.0) / rate::WEEKS_IN_YEAR;
-        let goods: Vec<Part<GoodId>> = year.goods.iter().filter_map(|(g, n)| Some(Part { of: *g, left: n.0 * part, each: prices::good(look, self.town, *g)? })).collect();
+        // Spades and trowels go by the hours, and stand on no order. Of what these orders use up of them half lies there, as of the slates.
+        let is_kit = |g: GoodId| look.facts.is_kit(g);
+        let kit = year.goods.iter().filter(|g| is_kit(g.0)).map(|(g, n)| (*g, Amount::from_f64(n.0 * part * 0.5)));
+        let goods: Vec<Part<GoodId>> = year.goods.iter().filter(|g| !is_kit(g.0)).filter_map(|(g, n)| Some(Part { of: *g, left: n.0 * part, each: prices::good(look, self.town, *g)? })).collect();
         let hours: Vec<Part<TradeId>> = year.hours.iter().map(|(t, h)| Part { of: *t, left: h.0 * part, each: prices::wage(look, self.town, *t) }).collect();
         let stuff: f64 = goods.iter().map(|g| g.each * g.left).sum();
         let work: f64 = hours.iter().map(|h| h.each * h.left).sum();
@@ -385,7 +389,7 @@ impl Menders {
         self.a_year = (stuff + work) / part;
         self.crafts = year.hours.iter().map(|(t, h)| (*t, h.0)).collect();
         // What the masters have in hand themselves is a part of the coin that lies there.
-        let (coin, lies) = (stuff * 0.5 + work, goods.iter().map(|g| (g.of, Amount::from_f64(g.left * 0.5))).filter(|g| g.1.is_some()).collect::<Vec<_>>());
+        let (coin, lies) = (stuff * 0.5 + work, goods.iter().map(|g| (g.of, Amount::from_f64(g.left * 0.5))).chain(kit).filter(|g| g.1.is_some()).collect::<Vec<_>>());
         let paid = (coin - Self::in_hand(look, self.a_year)).max(0.0);
         self.orders.change().push(Order { tag: FIRST_ORDER + self.serial, asked: look.day, went_on: look.day, what: Minded::Houses(street, owner), owner: Party::Nobody, from: purse, goods, hours, costs: stuff + work, whole: stuff + work, done: 0.0, told: 0.0, paid, comes_to: 0.0, owes: 0.0, years: 0.0, sounder: 0.0, rows: Vec::new() });
         tray.book(self.party(), tag::OTHER, BookAct::Coin { purse, coin: Coin::from_f64(coin) });
@@ -490,12 +494,14 @@ impl Menders {
         let free = (look.books.can_pay(purse).to_f64() - spoken).max(0.0);
         if free <= 0.0 { return; }
         let all_in = look.given(&given::MENDERS_WEEKS).max(1.0);
-        let needs: Vec<Need> = self.orders.goods_left().iter().map(|&(g, n)| Need { good: g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: n, weeks_each: 0.0, holds_up: false }).collect();
+        let mut needs: Vec<Need> = self.orders.goods_left().iter().map(|&(g, n)| Need { good: g, soon: WEEKS_AHEAD.map(|w| n * (w / all_in).min(1.0)), whole: n, weeks_each: 0.0, holds_up: false }).collect();
+        let hours = self.hours_left();
+        let soon = WEEKS_AHEAD.map(|w| hours.iter().map(|(t, h)| (*t, h * (w / all_in).min(1.0))).collect::<Vec<_>>());
+        if let Some(kit) = in_hand::needs(look, soon.each_ref().map(Vec::as_slice)) { in_hand::beside(&mut needs, kit); }
         let by = Buyer { party: self.party(), town: self.town, purse, yard, habit: &self.habit };
         // A leaking roof can wait a week: nothing is lost by a dear one.
         buying::goods(look, tray, &by, &needs, free, 0.0);
-        let wants: Vec<(TradeId, f64, f64)> = self
-            .hours_left()
+        let wants: Vec<(TradeId, f64, f64)> = hours
             .iter()
             .map(|(t, h)| {
                 let hired: f64 = self.jobs.hours_after(*t, look.day + 6) * week;
@@ -518,7 +524,9 @@ impl Menders {
     fn mend(&mut self, look: &Look, tray: &mut Tray, yard: StoreId) -> Vec<(Minded, f32)> {
         if self.orders.is_empty() || !self.doing.is_empty() { return Vec::new(); }
         let shift = look.given(&given::MAKESHIFT);
+        self.in_hand.makes_do(look, &mut self.rested);
         let mut rested = self.rested.clone();
+        let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut lies: Vec<(GoodId, f64)> = self.orders.goods_left().iter().map(|&(g, _)| (g, look.books.has(yard, g).to_f64())).collect();
         let mut takes: Vec<(GoodId, f64)> = Vec::new();
         for o in self.orders.iter().filter(|o| o.owes <= 0.0) {
@@ -526,6 +534,7 @@ impl Menders {
             let hours = share_by_hours(&needs, &rested, 1.0, shift);
             if hours <= 1e-6 { continue; }
             spend_hours(&mut rested, &needs, hours, shift);
+            needs.iter().for_each(|(t, h)| put(&mut worked, *t, h * hours));
             let mut goods = Vec::new();
             for g in o.goods.iter().filter(|g| g.left > CRUMB) {
                 let Some(there) = lies.iter_mut().find(|l| l.0 == g.of).filter(|l| l.1 > 0.0) else { continue };
@@ -537,6 +546,7 @@ impl Menders {
             if goods.is_empty() && needs.is_empty() { continue; }
             self.doing.push(Doing { tag: o.tag, goods, hours });
         }
+        self.in_hand.use_up(look, tray, Party::Project(self.id), yard, &worked);
         let takes: Vec<(GoodId, Amount)> = takes.into_iter().map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g)))).filter(|t| t.1.is_some()).collect();
         if takes.is_empty() { return self.did(look, tray, 1.0); }
         // The old gutter comes down when the new one goes up.
@@ -569,7 +579,7 @@ impl Menders {
                 let n = h.left * share;
                 h.left -= n;
                 o.done += n * h.each;
-                o.comes_to += n * prices::wage(look, self.town, h.of) * on_top;
+                o.comes_to += n * prices::hour(look, self.town, h.of) * on_top;
             }
             o.went_on = look.day;
             done.extend(o.tells(tray));
@@ -656,6 +666,7 @@ impl Building {
             orders: Orders::default(),
             jobs: Roll::default(),
             rested: Vec::new(),
+            in_hand: Default::default(),
             doing: Vec::new(),
             a_year: 0.0,
             crafts: Vec::new(),

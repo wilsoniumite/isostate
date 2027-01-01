@@ -82,6 +82,9 @@ pub(crate) struct Closing<'c> {
     /// And of everything that comes of a run, for whoever shows a cost ([`board::Shown`]).
     shown: Vec<Option<Made>>,
     earnest: bool,
+    /// Hand tools and shoes for horses that nobody sells here or brings. Then they stand in no sum, from the first to the last: what the first way
+    /// cost without them and the next one with those that could be made here meanwhile would hang on which was asked first.
+    bare: Vec<GoodId>,
 }
 
 /// A plant of size 1 for a year: its wear, its ground and whoever minds it.
@@ -172,13 +175,12 @@ impl<'c> Closing<'c> {
             if let Some(asked) = town.offered(g).filter(|a| *a < brought.each) { brought = Had::here(asked); }
             if brought.can() && lately[g.index()] < brought.each { Had::here(lately[g.index()]) } else { brought }
         };
-        let had = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), |p| town.or_brought(g, p))).collect();
+        let had: Vec<Had> = facts.goods.ids().map(|g| town.price(g).map_or_else(|| fetched(g), |p| town.or_brought(g, p))).collect();
         fn blank<T>(n: usize) -> Vec<Cell<Option<T>>> {
             (0..n).map(|_| Cell::new(None)).collect()
         }
         Closing {
             town,
-            had,
             sold,
             lately,
             read: vec![Cell::new(false); facts.goods.len()],
@@ -195,6 +197,8 @@ impl<'c> Closing<'c> {
             fair: vec![None; facts.goods.len()],
             shown: vec![None; facts.goods.len()],
             earnest: false,
+            bare: facts.goods.ids().filter(|g| facts.is_kit(*g) && !had[g.index()].can()).collect(),
+            had,
         }
     }
 
@@ -312,6 +316,7 @@ impl<'c> Closing<'c> {
             sum.carriage += much * practice.takes * had.way;
         }
         for (good, much) in &r.wears {
+            if self.bare.contains(good) { continue; }
             let had = self.had(*good);
             if !had.can() {
                 return None;

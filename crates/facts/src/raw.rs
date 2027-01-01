@@ -568,6 +568,9 @@ pub struct Good {
     pub needs_at_home: Vec<String>,
     /// What using one measure takes: petrol for a car, power for a lamp.
     pub uses: Bill,
+    /// What one of it uses up by its work until it is worn out itself, beside its feed: a horse its shoes. Whatever takes so much of the one by the hour takes
+    /// so much of the other, and nobody has to write it a second time.
+    pub uses_up: Bill,
     /// What has to lie under or over the street before it comes to a house there: the build of
     /// one metre of it. Left out for whatever is carried to the door.
     pub laid_as: Option<String>,
@@ -1183,6 +1186,8 @@ pub struct Trade {
     pub at_home: bool,
     /// Killed at it in a year, of a thousand who do nothing else. Left out: as many as in most work.
     pub killed: Option<f64>,
+    /// Grams of hand tools ([`crate::load::KIT`]) that its hands use up in an hour of its work.
+    pub kit_g_h: f64,
     pub mark: Mark,
     /// Fields that are surer than the rest, by name. See `marks` of a good.
     pub marks: BTreeMap<String, Mark>,

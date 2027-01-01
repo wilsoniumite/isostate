@@ -1864,7 +1864,7 @@ craft = "miner"
 power_kwh = 6.49
 plant = "shaft_mine"
 runs_a_year = 3700
-wears = { explosives = 0.000162, tools = 0.000649, timber = 0.0243 }
+wears = { explosives = 0.000162, timber = 0.0243 }
 dug = { grade = 0.67 }
 mark = "worked_out"
 source = "1.62 t of rock at 67 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2"
@@ -1893,7 +1893,7 @@ craft = "miner"
 power_kwh = 96.2
 plant = "shaft_mine"
 runs_a_year = 1120
-wears = { explosives = 0.000534, tools = 0.00214, timber = 0.0801 }
+wears = { explosives = 0.000534, timber = 0.0801 }
 water_m3 = 16
 dug = { grade = 0.26 }
 mark = "worked_out"
@@ -1963,7 +1963,7 @@ craft = "miner"
 power_kwh = 4.68
 plant = "shaft_mine"
 runs_a_year = 5130
-wears = { explosives = 0.000117, tools = 0.000468, timber = 0.0175 }
+wears = { explosives = 0.000117, timber = 0.0175 }
 dug = { grade = 0.93 }
 mark = "worked_out"
 source = "1.17 t of rock at 93 in 100, hewn at 3.6 hours a tonne, timbered, pumped and aired at 1.2"
@@ -1988,7 +1988,7 @@ craft = "miner"
 power_kwh = 100
 plant = "shaft_mine"
 runs_a_year = 1080
-wears = { explosives = 0.000556, tools = 0.00222, timber = 0.0833 }
+wears = { explosives = 0.000556, timber = 0.0833 }
 water_m3 = 16.7
 dug = { grade = 0.25 }
 mark = "worked_out"
@@ -2030,7 +2030,7 @@ craft = "miner"
 power_kwh = 7.25
 plant = "shaft_mine"
 runs_a_year = 3310
-wears = { explosives = 0.000634, tools = 0.000725, timber = 0.0217 }
+wears = { explosives = 0.000634, timber = 0.0217 }
 dug = { grade = 0.6 }
 mark = "worked_out"
 source = "1.81 t of rock at 60 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
@@ -2055,7 +2055,7 @@ craft = "miner"
 power_kwh = 59.5
 plant = "shaft_mine"
 runs_a_year = 1810
-wears = { explosives = 0.00265, tools = 0.00132, timber = 0.0496 }
+wears = { explosives = 0.00265, timber = 0.0496 }
 water_m3 = 9.92
 dug = { grade = 0.42 }
 mark = "worked_out"
@@ -2081,7 +2081,7 @@ craft = "miner"
 power_kwh = 8.7
 plant = "shaft_mine"
 runs_a_year = 2760
-wears = { explosives = 0.000761, tools = 0.00087, timber = 0.0261 }
+wears = { explosives = 0.000761, timber = 0.0261 }
 dug = { grade = 0.5 }
 mark = "worked_out"
 source = "2.17 t of rock at 50 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
@@ -2106,7 +2106,7 @@ craft = "miner"
 power_kwh = 6.69
 plant = "shaft_mine"
 runs_a_year = 3590
-wears = { explosives = 0.000585, tools = 0.000669, timber = 0.0201 }
+wears = { explosives = 0.000585, timber = 0.0201 }
 dug = { grade = 0.65 }
 mark = "worked_out"
 source = "1.67 t of rock at 65 in 100, hewn at 6 hours a tonne, timbered, pumped and aired at 1.6"
@@ -2131,7 +2131,7 @@ craft = "miner"
 power_kwh = 7.91
 plant = "shaft_mine"
 runs_a_year = 3040
-wears = { explosives = 0.00158, tools = 0.000791, timber = 0.0296 }
+wears = { explosives = 0.00158, timber = 0.0296 }
 dug = { grade = 0.55 }
 mark = "worked_out"
 source = "1.98 t of rock at 55 in 100, hewn at 10 hours a tonne and half as much again for galleries and dead rock, timbered, drawn, pumped and aired at 8. What a tonne of hard rock takes stands at the head of metal.toml"

@@ -116,7 +116,7 @@ fn wanted(k: &Knowing, look: &Look) -> Vec<Wanted> {
 fn as_it_is<'a>(look: &Look<'a>, good: GoodId) -> impl Iterator<Item = (GoodId, f64)> + 'a {
     let facts = look.facts;
     facts.find.used_by[good].iter().map(|r| &facts.recipes[*r]).filter_map(move |r| {
-        let only = r.at_home && !r.forbidden && r.takes.len() == 1 && r.makes.len() == 1 && r.wears.is_empty() && r.heat_mj <= 0.0 && r.knows.is_empty();
+        let only = r.at_home && !r.forbidden && r.takes.len() == 1 && r.makes.len() == 1 && facts.begins_with(r).count() == 1 && r.heat_mj <= 0.0 && r.knows.is_empty();
         only.then(|| (r.makes[0].0, r.takes[0].1 / r.makes[0].1.max(1e-9)))
     })
 }

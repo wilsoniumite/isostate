@@ -82,9 +82,8 @@ base::givens! { pub(crate) GIVENS:
     /// Twice that below ground, where hewing takes longer too.
     MIND = 0.4, "hours a tonne", Unchecked, "between the quarries and the shafts of facts/goods/stone.toml";
     CRAMPED = 1.3, "times", Chosen, "a man on his knees against one who stands";
-    /// Used up for a tonne of hard rock: powder, steel off the drills, props.
+    /// Used up for a tonne of hard rock: powder and props. What the picks and drills lose goes by the hours of those who hold them.
     POWDER = 0.0002, "tonnes a tonne", Unchecked, "150 to 300 grams, as in facts/goods/stone.toml";
-    BLUNT = 0.0002, "tonnes a tonne", Unchecked, "as in facts/goods/stone.toml";
     PROPS = 0.012, "cubic metres a tonne", Unchecked, "as in facts/goods/metal.toml";
     /// Rock that a mine of size 1 brings up in a year.
     A_YEAR = 15_000.0, "tonnes", Unchecked, "two shafts, as in facts/goods/metal.toml";
@@ -524,9 +523,6 @@ impl<'a> Ground<'a> {
                 r.wears.insert(key.to_string(), amount);
             }
         };
-        if way == Way::Open || way == Way::Shaft {
-            wears("tools", BLUNT.value * rock);
-        }
         if way == Way::Shaft {
             wears(TIMBER, PROPS.value * rock);
         }

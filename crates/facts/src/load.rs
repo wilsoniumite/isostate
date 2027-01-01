@@ -250,6 +250,9 @@ fn odd_numbers(value: &Value, at: &str, found: &mut Vec<String>) {
 /// much of it.
 pub const TIMBER: &str = "timber";
 
+/// The good that is the hand tools of all trades: `kit_g_h` of a trade is so much of it.
+pub const KIT: &str = "tools";
+
 /// Air and water, which a recipe may name among what it takes, in tonnes, so that its
 /// weights come out. Nobody sells either by the tonne.
 pub fn is_free(key: &str) -> bool {
@@ -419,6 +422,9 @@ pub(crate) fn index(all: &mut Catalogue) {
         }
     }
 
+    find.kit = all.goods.iter().find(|(_, g)| g.name == KIT).map(|(id, _)| id);
+    find.is_kit = Table::filled(goods, false);
+    for good in find.kit.into_iter().chain(all.goods.rows().iter().flat_map(|g| &g.uses_up).map(|g| g.0)) { find.is_kit[good] = true; }
     find.raw = Table::filled(goods, false);
     for good in all.crops.rows().iter().flat_map(|c| &c.gives).map(|g| g.0) { find.raw[good] = true; }
     for herd in all.herds.rows() {

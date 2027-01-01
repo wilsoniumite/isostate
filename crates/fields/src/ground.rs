@@ -562,6 +562,7 @@ pub(crate) fn hand_over(old: &mut TownFarm, new: &mut TownFarm, [share, small]: 
         let n = *from * share;
         (*from, *to) = (*from - n, *to + n);
     }
+    old.spades.hand_over(&mut new.spades, share);
     let barns = old.barns * share;
     old.barns -= barns;
     new.barns += barns;

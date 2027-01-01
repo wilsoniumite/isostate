@@ -681,7 +681,7 @@ pub fn surface(look: &Look, town: TownId, kind: &WayKind, old: Option<&WayKind>,
 
 pub fn price_of(look: &Look, town: TownId, s: &bill::Stage) -> f64 {
     let goods: f64 = s.goods.iter().map(|(g, n)| prices::good(look, town, *g).unwrap_or(0.0) * n).sum();
-    goods + s.hours.iter().map(|(t, h)| prices::wage(look, town, *t) * h).sum::<f64>()
+    goods + s.hours.iter().map(|(t, h)| prices::hour(look, town, *t) * h).sum::<f64>()
 }
 
 fn finite(x: f64) -> f64 { if x.is_finite() { x.max(0.0) } else { 0.0 } }

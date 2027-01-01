@@ -1379,7 +1379,7 @@ craft = "miner"
 power_kwh = 6
 plant = "shaft_mine"
 runs_a_year = 20000
-wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+wears = { timber = 0.02, explosives = 0.00012 }
 water_m3 = 0.1
 mark = "worked_out"
 source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
@@ -1432,7 +1432,7 @@ craft = "miner"
 power_kwh = 6
 plant = "shaft_mine"
 runs_a_year = 20000
-wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+wears = { timber = 0.02, explosives = 0.00012 }
 water_m3 = 0.1
 mark = "worked_out"
 source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails. Held against 4.2 hours in 1745 and 7.75 in 1914, all hands (G. Clark and D. Jacks, Coal and the Industrial Revolution, 2006; read for the earlier version): with the lift bought as power it comes to about eight"
@@ -1485,7 +1485,7 @@ craft = "miner"
 power_kwh = 6
 plant = "shaft_mine"
 runs_a_year = 20000
-wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+wears = { timber = 0.02, explosives = 0.00012 }
 water_m3 = 0.1
 mark = "worked_out"
 source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails; harder than other coal"
@@ -1524,7 +1524,7 @@ craft = "miner"
 power_kwh = 6
 plant = "shaft_mine"
 runs_a_year = 20000
-wears = { timber = 0.02, explosives = 0.00012, tools = 0.0003 }
+wears = { timber = 0.02, explosives = 0.00012 }
 water_m3 = 0.1
 mark = "worked_out"
 source = "hewn by pick at 2 to 3 t a man and shift, with drivers, timbermen, air doors and surface hands about a tonne for each man on the books; the 60 m stand for 600 on rails"
@@ -1608,7 +1608,7 @@ craft = "miner"
 power_kwh = 4170
 plant = "shaft_mine"
 runs_a_year = 25.9
-wears = { explosives = 0.185, tools = 0.0926, timber = 3.47 }
+wears = { explosives = 0.185, timber = 3.47 }
 water_m3 = 694
 dug = { grade = 0.006 }
 mark = "worked_out"

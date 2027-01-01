@@ -551,8 +551,9 @@ impl Country {
         let felled = [by_cart(lay.ids.timber, look.given(&FELL_HOURS)), by_cart(lay.ids.firewood, look.given(&CORD_HOURS)), by_cart(lay.ids.bark, look.given(&CORD_HOURS))];
         let catch = self.catch(look);
         let yards: Vec<Vec<(RecipeId, ByYear<f64>)>> = (0..out.len()).map(|t| lay.yards.iter().filter(|y| stands_here(&self.f, look, y, t, self.stand[t])).map(|y| (y.recipe, ByYear::of(catch[t] / (y.gives[0].1 as f64).max(1e-6)))).collect()).collect();
-        for (((((year, (gives, used, hands)), yards), own), tf), grows) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns).zip(grows) {
+        for (((((year, (gives, mut used, hands)), yards), own), tf), grows) in out.iter_mut().zip(sums).zip(yards).zip(fields).zip(&self.f.towns).zip(grows) {
             year.gives = gives.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(k, n)| (lay.goods[k], ByYear::of(n))).collect();
+            if let Some((kit, worn)) = farmhand.and_then(|t| look.facts.kit_worn(&[(t, hands)])) { used[kit.index()] += worn; }
             year.takes = Takes {
                 goods: used.into_iter().enumerate().filter(|g| g.1 > 0.0).map(|(g, n)| (GoodId::new(g), ByYear::of(n))).collect(),
                 hours: farmhand.map(|t| (t, ByYear::of(hands))).into_iter().collect(),
@@ -1140,7 +1141,14 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
         for (g, n) in r.takes.iter().chain(&r.wears) { stores.add(*g, (n * r.runs_a_year) as f32 * y.size / 12.0); }
     }
 
+    // What is in the hands of those who work here, and what lies in the shed. Whoever has just landed has brought what will serve him for some years.
+    let on_land = year.into_iter().flat_map(|y| &y.folk).filter(|w| w.lives == board::LivesOn::Land).map(|w| w.hours.land * w.share).sum::<f64>() * people as f64;
+    let kit = lay.ids.farmhand.and_then(|t| look.facts.kit_worn(&[(t, on_land / rate::YEAR)]));
+    if let Some((good, a_day)) = kit {
+        stores.add(good, if new_land { on_land / look.given(&cost::YEAR_HOURS) * look.given(&BROUGHT) } else { a_day * look.given(&SHED_DAYS) } as f32);
+    }
     let tf = &mut f.towns[town];
+    tf.spades = crate::spades::Spades { a_day: kit.map_or(0.0, |k| k.1 as f32), owed: 0.0, each: kit.and_then(|k| cost::to_have(look, TownId(town as u32), k.0)).unwrap_or(0.0) as f32 };
     tf.yearly = yearly;
     tf.ricks = ricks;
     tf.sows = sows;

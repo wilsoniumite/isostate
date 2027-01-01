@@ -496,6 +496,9 @@ base::givens! { pub GIVENS:
     USUAL_LARGE = 150.0, "ha", Chosen, "a guess; the large farms of the south Midlands had 60 hectares and more (Allen 1992, in comparison/reading/holdings.md)";
     /// Of what a crop lives by, the part that comes back into the ground by itself.
     BY_ITSELF = 0.2, "share", Chosen, "a guess, for a farmer who weighs a new way of tending the ground; what really comes back is worked out in `soil`";
+    /// Days for which a farm has spades and scythes lying in its shed, and what a pair of hands takes along to new land.
+    SHED_DAYS = 90.0, "days", Chosen, "a season: the smith is seen to before the ploughing, the hay and the harvest";
+    BROUGHT = 0.010, "tonnes a hand", Unchecked, "from memory of what settlers were told to bring: two axes, a spade, a hoe or two, a scythe, a saw, an auger and wedges";
     /// What stands in a farmer's ricks and byres, in years of the pay for the work on his farm.
     RICKS = 0.5, "years", Chosen, "a guess, for how heavily the price of a machine weighs with him";
     /// Of the land that families do not work for themselves, the part in farms of less than a hundred

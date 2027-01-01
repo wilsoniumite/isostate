@@ -370,6 +370,10 @@ pub(crate) fn make(what: &str, given: &[Rgba], turn: u8) -> Option<Mesh> {
             h.tube([0.5, 0.0, 0.1], [-0.1, 1.0, -0.25], 0.04, 0.13, 7, c.or(1, BRASS), None);
             h.tube([-0.1, 1.0, -0.25], [-0.16, 1.1, -0.27], 0.24, 0.2, 9, c.or(1, BRASS), Some(shade(c.or(1, BRASS), 1.2)));
         }
+        "horseshoe" => {
+            arc(h, [0.0, 0.66], [0.36, 0.62], [-1.05, PI + 1.05], [-0.08, 0.08], c.or(0, STEEL));
+            for a in [-0.6f32, 0.0, 0.6, PI - 0.6, PI, PI + 0.6] { h.disc([0.49 * a.cos(), 0.66 + 0.49 * a.sin(), 0.09], 0.05, 8, HERE, ink(DARK)); }
+        }
         "magnet" => {
             let (z, m) = ([-0.16, 0.16], c.or(0, RED));
             arc(h, [0.0, 0.7], [0.26, 0.56], [0.0, PI], z, m);

@@ -61,6 +61,8 @@ pub(crate) fn run(town: &Town, ask: &RunAsk, built_for: Option<GoodId>, crew_apa
     for (good, much) in &r.wears {
         let had = town.had(*good);
         if !had.can() {
+            // Where nobody has a hammer to sell people make do, and ask for one. A thing costs what it costs all the same.
+            if facts.is_kit(*good) { takes.push((*good, *much)); continue; }
             return None;
         }
         sum.wear += much * (had.each - had.way);
@@ -342,6 +344,9 @@ pub fn needed(all: &facts::Catalogue, recipe: RecipeId, good: GoodId) -> bool {
     let (r, g) = (&all.recipes[recipe], &all.goods[good]);
     !helps(all, recipe, good) && (g.burns.is_some() || fleeting(g) || r.fuels.contains(&good) || r.takes.iter().any(|t| t.0 == good))
 }
+
+/// How much of a day's work gets done by whoever has put off new ones of this for longer than the old ones hold ([`PUT_OFF`]).
+pub fn blunt(look: &Look, good: GoodId) -> f64 { look.given(if look.facts.is_kit(good) { &MAKES_DO } else { &BLUNT }) }
 
 /// Does this do nothing in a run but the work of hands, by the hour and over a line: programs that somebody rents, a model,
 /// a clerk in another town? The recipe itself asks for none of it. Whoever gets none writes his letters himself, as he

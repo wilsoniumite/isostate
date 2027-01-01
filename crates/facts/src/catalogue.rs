@@ -71,6 +71,10 @@ pub struct Find {
     /// stand on a shelf with their price on them (`market`).
     pub raw: Table<GoodId, bool>,
     pub trade_ware: Table<TradeId, WareId>,
+    /// What people of every trade have in their hands and use up by the hour ([`load::KIT`]).
+    pub kit: Option<GoodId>,
+    /// Is a good that, or what a beast has on its feet ([`Good::uses_up`])?
+    pub is_kit: Table<GoodId, bool>,
 }
 
 /// Something a market trades. Goods, work, rooms, ground and loans all meet their
@@ -150,6 +154,8 @@ pub struct Good {
     pub lasts_years: f64,
     pub needs_at_home: Vec<GoodId>,
     pub uses: Vec<(GoodId, f64)>,
+    /// What one of it uses up by its work until it is worn out: a horse its shoes. It stands already on every list on which the horse stands.
+    pub uses_up: Vec<(GoodId, f64)>,
     /// A metre of the pipe or wire through which it comes to the houses of a street.
     pub laid_as: Option<BuildId>,
     pub novelty: bool,
@@ -446,6 +452,8 @@ pub struct Trade {
     pub at_home: bool,
     /// Killed at it in a year, of a thousand. None: as many as in most work.
     pub killed: Option<f64>,
+    /// Tonnes of hand tools ([`Find::kit`]) that its hands use up in an hour.
+    pub kit_t_h: f64,
 }
 
 impl Trade {
@@ -727,6 +735,16 @@ impl Catalogue {
             }
         }
     }
+    /// Is this what somebody has in his hands, the spade, the saw, the hammer, or what his horse has on its feet? Whoever lacks it borrows, mends and
+    /// makes do. So it makes work slower, a little, and nobody ever waits for it: no run, no wall, no field, and no sum of what a thing costs.
+    pub fn is_kit(&self, good: GoodId) -> bool { self.find.is_kit[good] }
+    /// What so many hours of these trades use up of it.
+    pub fn kit_worn(&self, hours: &[(TradeId, f64)]) -> Option<(GoodId, f64)> {
+        let worn: f64 = hours.iter().map(|(t, h)| self.trades[*t].kit_t_h * h).sum();
+        self.find.kit.filter(|_| worn > 0.0).map(|kit| (kit, worn))
+    }
+    /// All that a run cannot be begun without, the first time that anybody does it.
+    pub fn begins_with<'a>(&'a self, r: &'a Recipe) -> impl Iterator<Item = &'a (GoodId, f64)> { r.takes.iter().chain(r.wears.iter().filter(|w| !self.is_kit(w.0))) }
     /// A key for a ware that holds when goods are added or taken away.
     pub fn ware_key(&self, ware: WareId) -> Key {
         match self.wares[ware] {
