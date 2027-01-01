@@ -316,6 +316,8 @@ impl People {
             self.lives_away(s.from, s.at, -many);
             self.lives_away(s.from, to, many);
         }
+        // What has become of him stands on the card of his family like that of its other children.
+        if let Some(home) = self.group_mut(s.home) { home.sent_out(trade, n[0] + n[1]); }
         if learnt {
             let because = if to == s.at { "people.graduate.stays" } else if to == s.from { "people.graduate.home" } else { "people.graduate.elsewhere" };
             tray.tell(Happening {
