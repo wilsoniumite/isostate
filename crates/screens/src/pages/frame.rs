@@ -201,7 +201,9 @@ fn date(c: &Ctx) -> El<Act> {
     let run = c.run;
     let date = run.today().date();
     let playing = run.playing();
-    let when = c.say(&Said::new("date.day").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.day), Unit::Count)));
+    // Every day is lived, so the day stands there. It also shows how fast the years go by.
+    let when = c.st.words.date_in_full(run.today());
+    let about = tip("date").says(Said::new("date.of_year").with(Arg::Number(f64::from(run.today().of_year() + 1), Unit::Count)).with(Arg::Number(f64::from(calendar::DAYS_IN_YEAR), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
     // By the people and not by their towns: those of a market that was given up yesterday are still somewhere.
     let [people, towns] = *run.worked.heads.get(c.number, 0, || {
@@ -210,7 +212,7 @@ fn date(c: &Ctx) -> El<Act> {
     });
     let mut kids = vec![
         row(8.0, vec![
-            fill(El::Term { text: when, look: TextLook::Heading, tip: tip("date").part("date.of_year", f64::from(run.today().of_year() + 1), Unit::Count), act: None }),
+            fill(El::Term { text: when, look: TextLook::Heading, tip: about, act: None }),
             row(4.0, vec![
                 El::Icon { icon: c.icon("people"), size: 13.0, tip: None, act: None },
                 term(c.st.words.short(f64::from(people), Unit::Count), TextLook::Small, tip("term.all_people").figure(c.figure(crate::figures::ALL_PEOPLE, record::At::Region)).part("towns.card.people.town", f64::from(towns), Unit::Count).part("towns.card.people.land", f64::from(people - towns), Unit::Count)),
@@ -298,7 +300,7 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
     let free = c.st.free_window(run);
     if !run.hidden {
         panels.extend([room.find, room.rail, room.date, room.foot]);
-        if run.side.is_some() { panels.push(room.panel); }
+        if run.side.is_some() { panels.push(room.panel); } else if pages::questions::shown(c) { panels.push(pages::questions::card(c, room.panel).at); }
         if c.st.maps_shown(run) { panels.push(room.maps); }
         if run.graph_out { panels.push(room.graph); }
         panels.extend(pages::news::slides(c, room.maps.x - 12.0, 12.0).iter().map(|p| p.at));
@@ -356,7 +358,10 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let at = Spot::from_m(l.at[0], l.at[1]);
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
-        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };
+        // A works says what it makes, with the sign of it, and on another slip than a village has.
+        let works = if let (Thing::Works(w), false) = (l.of, on_face) { Some(w) } else { None };
+        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else if let Some(w) = works { c.names.works_in_full(w) } else { l.text.clone() };
+        let sign = works.and_then(|w| c.names.main_good(w)).and_then(|g| super::pictured::of(c, Thing::Good(g)));
         let is_chosen = Some(l.of) == chosen;
         let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {
@@ -367,9 +372,12 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             _ => None,
         });
         const PAD: f32 = 4.0;
+        /// The sign of a trade, and how far its name stands from it.
+        const SIGN: f32 = 15.0;
+        const SIGN_OFF: f32 = 3.0;
         let ruler = &c.st.ruler;
         let letters = ruler.wide(&text, look).max(under.map_or(0.0, |u| ruler.wide(u, TextLook::Faint)));
-        let wide = (letters + 2.0 * PAD + 3.0) * k;
+        let wide = (letters + 2.0 * PAD + 3.0 + if sign.is_some() { SIGN + SIGN_OFF } else { 0.0 }) * k;
         let high = (ruler.high(look) + if under.is_some() { ruler.high(TextLook::Faint) } else { 0.0 } + 2.0) * k;
         let above = if on_face { high / 2.0 } else { high + 6.0 };
         let mut rect = Rect { x: p[0] - wide / 2.0, y: p[1] - above, w: wide, h: high };
@@ -401,16 +409,27 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             of => match arg_of(of) { Some(a) => tip(kind_word(of)).title(a), None => tip(kind_word(of)) },
         };
         let middle = |el: El<Act>| row(0.0, vec![spring(), el, spring()]);
-        let name = middle(El::Term { text, look, tip: about, act: Some(act) });
+        let name = El::Term { text, look, tip: about, act: Some(act) };
+        let name = match sign { Some(icon) => row(SIGN_OFF, vec![El::Space(PAD), super::pictured::plain(icon, SIGN), name]), None => middle(name) };
         let el = match under {
             Some(u) => column(0.0, vec![name, middle(faint(u.clone()))]),
             None => name,
         };
         // The land's own names stand on the land, and all others on a slip of paper.
         let named = Some(id(&format!("{} {:?}", l.text, l.of)));
-        out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
+        out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else if works.is_some() && !is_chosen { El::Shade { pad: [0.0, 1.0], ink: Some(ui::Look::tan_warm()), kid: Box::new(el) } } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
     if to_put { leaves(&mut taken, &mut out); }
+    // The scale of a cut: the numbers beside its marks.
+    let scale = c.st.depths(run);
+    let times = run.cut.as_ref().and_then(|c| c.face.as_ref()).map_or(1.0, |f| f.times);
+    let about = || tip("maps.cut.scale").says(Said::new("maps.cut.times").with(Arg::Number(if times < 10.0 { (times * 10.0).round() / 10.0 } else { times.round() }, Unit::Count)));
+    for (p, m) in scale.iter().take(scale.len().saturating_sub(1)).skip(1) {
+        let text = c.num(*m, Unit::Metres);
+        let rect = Rect { x: p[0] + 12.0, y: p[1] - 9.0 * k, w: (c.st.ruler.wide(&text, TextLook::OnLand) + 8.0) * k, h: 18.0 * k };
+        if panels.iter().chain(&taken).any(|o| meet(&rect, o)) || rect.y + rect.h > h { continue; }
+        out.push(place(rect, term(text, TextLook::OnLand, about())));
+    }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
     out
 }

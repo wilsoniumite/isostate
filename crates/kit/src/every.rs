@@ -222,7 +222,7 @@ fn ways() -> Vec<Piece> {
     all.extend([190, 193, 198].map(|decade| WayPart::Pylon { decade }));
     all.push(WayPart::Substation);
     all.extend([0, 1, 2].map(|kind| WayPart::Lamp { kind }));
-    all.extend([WayPart::WindingHouse, WayPart::EngineShed, WayPart::TollHouse, WayPart::MarketStall]);
+    all.extend([WayPart::WindingHouse, WayPart::EngineShed, WayPart::TollHouse, WayPart::MarketStall, WayPart::StallPacked]);
     all.extend([192, 195, 199, 204].map(|decade| WayPart::PetrolStation { decade }));
     all.extend([WayPart::CoalDrops { bays: 5, ink: Ink::GreyStone }, WayPart::CoalDrops { bays: 3, ink: Ink::RedBrick }]);
     all.extend([(26, 30, 1, 191), (48, 52, 2, 191), (48, 52, 2, 199), (72, 76, 4, 196), (13, 24, 1, 190)].map(|(half, reach, tracks, decade)| WayPart::Overhead { half, reach, tracks, decade }));
@@ -234,7 +234,7 @@ fn people() -> Vec<Piece> {
     let mut all = Vec::new();
     use PersonState::*;
     for dress in 0..4 {
-        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting, Sowing, Hoeing, Flailing, Herding, Felling, Sitting, Sitting].into_iter().enumerate() {
+        for (n, state) in [Walking, Walking, Carrying, Carrying, Carrying, Carrying, Working, Digging, Barrow, Reaping, Reaping, Selling, Playing, Playing, Waiting, Waiting, Sowing, Hoeing, Flailing, Herding, Felling, Sitting, Sitting, Buying, Passing, Late].into_iter().enumerate() {
             all.push(piece(PieceWhat::Person { dress, state }, ((n * 3 + usize::from(dress)) % 8) as u8));
         }
     }

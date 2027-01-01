@@ -133,6 +133,10 @@ impl State {
                 for (name, value) in *turned {
                     if let Some(k) = planet::knobs().iter().find(|k| k.name == *name) { (k.set)(&mut self.globe.settings, *value); }
                 }
+                // Whoever clicks on "Lakes" wants to see lakes: a trial shows within seconds what comes of it.
+                self.globe.keep_as = None;
+                self.typed.remove("planet.name");
+                self.make_planet(true);
             },
             Act::Ready(n) => if let Some(which) = READY.get(n) {
                 // Asked for on the first page it opens the page of planets, where it can be watched.
@@ -163,7 +167,9 @@ impl State {
                 self.globe.kept = self.shelf.planets();
             }
             Act::PlanetSetting { knob, to } => if let Some(k) = planet::knobs().get(knob) { (k.set)(&mut self.globe.settings, to); self.globe.keep_as = None; },
+            Act::PlayAges => self.globe.play_ages(),
             Act::PlanetAge(age) => {
+                self.globe.film = None;
                 let n = self.globe.planet.as_ref().map_or(0, |p| p.ages.len());
                 self.globe.age = age.filter(|a| *a < n);
             }
@@ -455,6 +461,7 @@ impl State {
         {
             run.order(Order::Pause);
         }
+        if self.globe.film.is_some() { self.globe.play_ages(); }
         if to == Where::Start { self.leave(true); }
         self.at = to;
     }
@@ -503,13 +510,10 @@ impl State {
     }
 
     pub(crate) fn make_planet(&mut self, trial: bool) {
-        let Some(facts) = self.facts().cloned() else { return };
-        // The coarse planet behind the start page makes way for one that was asked for.
-        if let Some(m) = &self.globe.making {
-            m.stop();
-            self.globe.next = Some(trial);
-            return;
-        }
+        // The coarse planet behind the start page makes way for one that was asked for. And what is still being opened or
+        // saved, or the physics in the first seconds of the game, are waited for: no click is lost for that.
+        if let Some(m) = &self.globe.making { m.stop(); }
+        let Some(facts) = self.facts().cloned().filter(|_| !self.globe.busy()) else { self.globe.next = Some(trial); return };
         self.globe.make(&facts, trial);
     }
 

@@ -101,8 +101,8 @@ pub(crate) struct State {
     pub physics: Physics,
 
     /// The window, in points, and the seconds since the program began. `moves` stands still
-    /// while a game is paused, and carts, water and smoke with it: a paused region is a
-    /// picture, and the computer has peace.
+    /// while a game is paused, and people and carts with it, for they are the economy. Rain falls, smoke
+    /// rises and water glitters by the clock all the same.
     pub size: [f32; 2],
     pub clock: f64,
     pub moves: f32,
@@ -252,9 +252,10 @@ impl Inside {
         again |= st.take_pictures(painter, &sheet);
         if again { st.restless = st.clock; }
         // After any change a card may still be asked for and shapes be on their way to the
-        // graphics card, so a moment more is drawn. Then a paused region is left in peace.
+        // graphics card, so a moment more is drawn. Then a paused region in which there is neither
+        // water nor smoke nor rain is left in peace.
         let since = st.clock - st.restless;
-        again || st.lives() || st.waits() || since < 1.5 || (since < 4.0 && painter.wants_more())
+        again || (st.at == Where::Game && painter.blows()) || st.lives() || st.waits() || since < 1.5 || (since < 4.0 && painter.wants_more())
     }
 
     /// What would be painted now, as bytes of a png file of this size, with a dot for each
@@ -363,7 +364,7 @@ impl State {
             Where::Game => self.run.as_ref().is_some_and(|r| r.playing() || r.over_and_over.is_some() || r.camera.follow.is_some()),
             Where::Loading => true,
             Where::Start => self.behind.run.is_some() || self.globe.making.is_some(),
-            Where::Planets | Where::Beginning => self.globe.making.is_some(),
+            Where::Planets | Where::Beginning => self.globe.making.is_some() || self.globe.film.is_some(),
             _ => false,
         }
     }
@@ -408,7 +409,7 @@ impl State {
         let facts = self.facts().cloned();
         if facts.is_some() && let Some(n) = self.globe.wanted.take() { self.act(Act::Ready(n)); new = true; }
         new |= self.globe.take_in(facts.as_ref(), self.clock);
-        if self.globe.making.is_none() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
+        if facts.is_some() && self.globe.is_free() && let Some(trial) = self.globe.next.take() { self.make_planet(trial); }
         // One that comes with the game goes on the shelf as soon as it is there, whole and as it
         // was asked for: next time it opens in a moment.
         if !self.globe.busy() && let Some(name) = self.globe.keep_as.clone() {
@@ -493,7 +494,7 @@ impl State {
 
     /// The land, the planet or nothing, with the pages over it.
     fn drawn<'a>(&'a self, sheet: &'a draw::Sheet) -> Frame<'a> {
-        let seconds = self.moves;
+        let (seconds, air) = (self.moves, self.clock as f32);
         let hills = self.settings.hills;
         let run = match self.at {
             Where::Game => self.run.as_ref(),
@@ -504,12 +505,12 @@ impl State {
             && run.ready()
         {
             let chosen = if self.at == Where::Game { chosen_on_map(run) } else { None };
-            return Frame { what: region(run, hills, chosen, true, f64::from(seconds)), seconds, sheet };
+            return Frame { what: region(run, hills, chosen, true, f64::from(air)), seconds, air, sheet };
         }
         // The land that is gone down to is laid meanwhile.
         let next = self.coming.as_ref().filter(|_| self.at == Where::Loading).and_then(|c| c.land()).map(|run| (&run.stage, run.camera.now, hills));
         let what = self.globe.shown().map_or(Shown::Nothing, |(ball, eye)| Shown::Planet { ball, eye, next });
-        Frame { what, seconds, sheet }
+        Frame { what, seconds, air, sheet }
     }
 
     fn take_pictures(&mut self, painter: &mut Painter, pages: &draw::Sheet) -> bool {
@@ -519,7 +520,7 @@ impl State {
             if let Some((ball, eye)) = self.globe.shown() {
                 let empty = draw::Sheet { scale: 1.0, ..Default::default() };
                 let eye = scene::ball::BallEye { far_km: self.globe.radius_km() * 2.35, flat: false, ..eye };
-                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, sheet: &empty }, 480, 400);
+                let png = painter.picture(&Frame { what: Shown::Planet { ball, eye, next: None }, seconds: 0.0, air: 0.0, sheet: &empty }, 480, 400);
                 write(&picture, &png);
                 self.globe.wants_picture = false;
                 self.globe.kept = self.shelf.planets();
@@ -528,7 +529,7 @@ impl State {
         let Some(run) = &mut self.run else { self.shots = Shots::default(); return false };
         if !run.ready() { return false; }
         let empty = draw::Sheet { scale: 1.0, ..Default::default() };
-        let (hills, seconds) = (self.settings.hills, self.moves);
+        let (hills, seconds, air) = (self.settings.hills, self.moves, self.clock as f32);
         // How it looks now, for the list of kept games: soon after it was opened, and then every
         // two minutes while somebody is at it.
         const AGAIN_S: f64 = 120.0;
@@ -536,25 +537,25 @@ impl State {
             let last = *run.pictured.get_or_insert(self.clock - AGAIN_S + 6.0);
             if self.clock - last > AGAIN_S {
                 run.pictured = Some(self.clock);
-                let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(seconds)), seconds, sheet: &empty }, 480, 300);
+                let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, 480, 300);
                 write(&run.player.picture_path(), &png);
             }
         }
         for path in std::mem::take(&mut self.shots.of_view) {
-            let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(seconds)), seconds, sheet: &empty }, 1280, 720);
+            let png = painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, 1280, 720);
             write(&path, &png);
         }
         for path in std::mem::take(&mut self.shots.with_pages) {
             // The pages were laid out in the dots of this screen, so the picture has as many.
             let dots = self.size.map(|s| (s * pages.scale).round() as u32);
-            let png = painter.picture(&Frame { what: region(run, hills, None, true, f64::from(seconds)), seconds, sheet: pages }, dots[0], dots[1]);
+            let png = painter.picture(&Frame { what: region(run, hills, None, true, f64::from(air)), seconds, air, sheet: pages }, dots[0], dots[1]);
             write(&path, &png);
         }
         let film = crate::film::next(&mut self.shots.film, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(seconds)), seconds, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, wide, high)
         });
         film || maps::next_of_sheet(&mut self.shots.sheet, run, &self.words, &mut |run, wide, high| {
-            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(seconds)), seconds, sheet: &empty }, wide, high)
+            painter.picture(&Frame { what: region(run, hills, None, false, f64::from(air)), seconds, air, sheet: &empty }, wide, high)
         })
     }
 
@@ -796,7 +797,7 @@ impl State {
         let low = h - gap - foot;
         let grown = if graph { (h * 0.24 * k.sqrt()).clamp(130.0, 320.0) } else { 0.0 };
         let over = low - gap - if graph { grown + 8.0 } else { 0.0 };
-        // The date with its week, and the speed between its two buttons, have to stand on a line.
+        // The date with its day, and the speed between its two buttons, have to stand on a line.
         let side = (270.0 * k).min((w * 0.36).max(270.0));
         // With large letters the rail keeps to its pictures.
         let rail = if self.words_on_rail() { 88.0 * k.sqrt() } else { 60.0 * k };
@@ -883,7 +884,7 @@ impl State {
         let Some(sight) = &run.sight else { return scene::Heard::default() };
         let heard = run.stage.heard(sight, &run.camera.now);
         // The stage knows the month, and here one knows the hour of it: between two showers nobody hears rain.
-        let rain = sky(sight, &run.camera.now, run.light(), f64::from(self.moves)).rain;
+        let rain = sky(sight, &run.camera.now, run.light(), self.clock).rain;
         scene::Heard { rain: if heard.rain > 0.0 { rain } else { 0.0 }, ..heard }
     }
 

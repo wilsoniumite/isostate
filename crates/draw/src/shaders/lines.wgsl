@@ -157,7 +157,7 @@ fn paint_line(in: LineOut) -> @location(0) vec4<f32> {
         let apart = log2(dot_m * 64.0 * max(scene.overlay.z, 1.0));
         let step_m = exp2(floor(apart));
         let fade = fract(apart);
-        let moved = in.along - scene.skylight.w * step_m * 0.4;
+        let moved = in.along - scene.right.w * step_m * 0.4;
         // Arrow heads: the middle of the line runs ahead of its edges.
         let lean = off * dot_m * 0.9;
         let at = (moved + lean) / step_m;

@@ -63,8 +63,8 @@ impl LookRow {
 
 fn four(v: Vec3, w: f32) -> [f32; 4] { [v.x, v.y, v.z, w] }
 
-/// Everything but what a map view adds.
-pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades: Option<&[Shade; SHADES]>, narrow: bool, many: u32) -> SceneRow {
+/// Everything but what a map view adds. `goes` are the seconds of people and goods, and `seconds` those of water, smoke and clouds.
+pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, [goes, seconds]: [f64; 2], shades: Option<&[Shade; SHADES]>, narrow: bool, many: u32) -> SceneRow {
     let s = view.stands;
     let fine = |v: f64| v.rem_euclid(FINE_M) as f32;
     let cloud = |v: f64, pace: f64| (v / CLOUD_M + seconds * pace).rem_euclid(CLOUD_CELLS) as f32;
@@ -76,7 +76,7 @@ pub(crate) fn scene(view: &View, sun: &Sun, light: &Light, seconds: f64, shades:
         eye: [s.x as f32, s.y as f32, s.z as f32, view.far],
         fine: [fine(s.x), fine(s.z), view.dots[0], view.dots[1]],
         ahead: four(view.ahead, view.near),
-        right: four(view.right * view.half[0], 0.0),
+        right: four(view.right * view.half[0], (goes.rem_euclid(ROUND_S)) as f32),
         up: four(view.up * view.half[1], 0.0),
         sun: four(sun.way(), if shades.is_some() { light.dark } else { 0.0 }),
         sunlight: four(light.sun, sun.dark.clamp(0.0, 1.0)),

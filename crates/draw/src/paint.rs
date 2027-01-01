@@ -8,7 +8,7 @@ use crate::card::PICTURE;
 use crate::digest::Digest;
 use crate::eye::View;
 use crate::inks::light as to_light;
-use crate::inside::{FinishRow, Inside, Last, STEP, Targets, sheet_group};
+use crate::inside::{FinishRow, Inside, Last, STEP, Stirs, Targets, sheet_group};
 use crate::lists::Order;
 use crate::marks::Mark;
 use crate::patches::{OnCard, SLOTS};
@@ -48,7 +48,8 @@ impl Inside {
             && !coming
         {
             let gone = now.duration_since(l.at);
-            if frame.seconds == l.seconds || !(l.moves || l.calm) || (!l.moves && gone < CALM) { return; }
+            let (goes, blows) = (l.stirs.people && frame.seconds != l.seconds, frame.air != l.air);
+            if !goes && !(blows && (l.stirs.smoke || l.stirs.water && gone >= CALM)) { return; }
         }
         // The program itself keeps to the number of pictures the player allows. This only
         // stands in the way of two that come almost at once.
@@ -65,11 +66,11 @@ impl Inside {
             Some(t) if t.size == size => t,
             _ => self.make_targets(size),
         };
-        let (moves, calm) = self.compose(frame, view, &marks, &targets, &onto, self.card.format(), false);
+        let stirs = self.compose(frame, view, &marks, &targets, &onto, self.card.format(), false);
         self.targets = Some(targets);
         if let Some(w) = &self.card.window { w.pre_present_notify(); }
         self.card.queue.present(paper);
-        self.last = Some(Last { digest, marks, at: now, seconds: frame.seconds, moves: moves || coming, calm });
+        self.last = Some(Last { digest, marks, at: now, seconds: frame.seconds, air: frame.air, stirs: Stirs { smoke: stirs.smoke || coming, ..stirs } });
 
         // What is still being made on other threads has to come into a picture soon, even if
         // nothing else happens.
@@ -97,7 +98,7 @@ impl Inside {
             let (view, _) = self.bring(frame, dots, true);
             if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
                 let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
-                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, *chosen, self.count, &self.dress);
+                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, sun.dark, *chosen, self.count, &self.dress);
             }
             if !self.pieces.is_waiting() { break; }
             self.pieces.wait(&self.card);
@@ -153,9 +154,9 @@ impl Inside {
         self.pictures.begin();
         let (view, digest) = self.bring(frame, dots, false);
         let (marks, coming) = self.lay_sheet(frame, view.as_ref(), dots, false);
-        let (moves, calm) = self.compose(frame, view, &marks, &targets, &onto.create_view(&Default::default()), PICTURE, false);
+        let stirs = self.compose(frame, view, &marks, &targets, &onto.create_view(&Default::default()), PICTURE, false);
         self.targets = Some(targets);
-        self.last = Some(Last { digest, marks, at: Instant::now(), seconds: frame.seconds, moves: moves || coming, calm });
+        self.last = Some(Last { digest, marks, at: Instant::now(), seconds: frame.seconds, air: frame.air, stirs: Stirs { smoke: stirs.smoke || coming, ..stirs } });
         self.count += 1;
         OfAFilm {
             dots: crate::shot::read(&self.card, &onto, size),
@@ -193,7 +194,7 @@ impl Inside {
 
     /// Gives back whether anything in it moves by itself, and whether water glitters in it.
     #[allow(clippy::too_many_arguments)]
-    fn compose(&mut self, frame: &Frame, view: Option<View>, marks: &[Mark], targets: &Targets, onto: &wgpu::TextureView, format: wgpu::TextureFormat, whole: bool) -> (bool, bool) {
+    fn compose(&mut self, frame: &Frame, view: Option<View>, marks: &[Mark], targets: &Targets, onto: &wgpu::TextureView, format: wgpu::TextureFormat, whole: bool) -> Stirs {
         if !self.finals.iter().any(|f| f.format == format) { self.finals.push(Finals::new(&self.card, &self.layouts, format)); }
         let region = view.and_then(|v| self.ready_region(frame, v, whole));
         let dots = targets.size.map(|v| v as f32);
@@ -248,8 +249,8 @@ impl Inside {
         }
         self.card.queue.submit([words.finish()]);
         match &region {
-            Some(r) => (r.orders.moves || r.falls > 0 || self.layers.moves, r.orders.water || r.view.far < 60_000.0),
-            None => (false, false),
+            Some(r) => Stirs { people: r.orders.moves || self.layers.moves, smoke: r.plumes > 0 || r.falls > 0, water: r.orders.water || r.view.far < 60_000.0 },
+            None => Stirs::default(),
         }
     }
 

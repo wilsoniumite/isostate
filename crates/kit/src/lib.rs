@@ -244,6 +244,8 @@ pub enum PersonState {
     /// to sell, a child at play, somebody who waits with a bag, and somebody who sits on the ground beside
     /// all that they own.
     Digging, Barrow, Reaping, Selling, Playing, Waiting, Sitting,
+    /// With a basket among the stalls or along a street, by day, and on his way home across the empty place by night ([`Piece::hours`]).
+    Buying, Passing, Late,
     /// With a basket of seed at the hip, a hoe, a flail, a crook and an axe.
     Sowing, Hoeing, Flailing, Herding, Felling,
 }
@@ -282,6 +284,8 @@ pub enum WayPart {
     Station { size: u8, decade: u8 }, SignalBox, Signal { decade: u8 }, BufferStop, Crossing { decade: u8 },
     /// A landing stage of stone. The scene lays the long quays of a harbour as ground.
     Quay { long: u16 }, Lighthouse, HarbourCrane { decade: u8 }, Pylon { decade: u8 }, Substation, Lamp { kind: u8 }, TollHouse, PetrolStation { decade: u8 }, MarketStall,
+    /// The same when the market is over: its poles and boards on the ground, and the cloth rolled up on them.
+    StallPacked,
     /// The engine that winds wagons up a slope, and the shed of the one that pushes from behind.
     WindingHouse, EngineShed,
     /// Rails on piers, so many bays of them, from which wagons let their coal fall into the bays below; one
@@ -300,6 +304,27 @@ pub enum WayPart {
 
 /// Metres of line that one piece of [`WayPart::Overhead`] hangs over.
 pub const OVERHEAD_M: f32 = 50.0;
+
+/// When a thing is there to be seen.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hours { Always, Day, Night }
+
+impl Piece {
+    /// A market is over in the evening, and children are at home. The drawing shows such a piece by how dark it is and not by the day of the patch, so that nothing is laid anew at
+    /// dusk; and not all at one moment, but by how each is turned.
+    pub fn hours(&self) -> Hours {
+        match &self.what {
+            PieceWhat::Way(WayPart::MarketStall) | PieceWhat::Person { state: PersonState::Selling | PersonState::Buying | PersonState::Passing | PersonState::Playing, .. } => Hours::Day,
+            PieceWhat::Way(WayPart::StallPacked) | PieceWhat::Person { state: PersonState::Late, .. } => Hours::Night,
+            _ => Hours::Always,
+        }
+    }
+    /// Is it there when it is so dark, from 0 by day to 1 at night?
+    pub fn is_there(&self, dark: f32) -> bool {
+        let goes = 0.35 + 0.04 * f32::from(self.turn % 8);
+        match self.hours() { Hours::Always => true, Hours::Day => dark < goes, Hours::Night => dark >= goes }
+    }
+}
 
 pub trait Kit: Send + Sync {
     fn make(&self, piece: &Piece, detail: Detail) -> Mesh;

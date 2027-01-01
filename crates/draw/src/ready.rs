@@ -109,7 +109,7 @@ impl Inside {
             let mut fresh = Names::default();
             let names = if at_once { &mut fresh } else { &mut self.names };
             names.at_once = at_once;
-            coming = names.write(&mut marks, view, scale, labels, *slice, &self.layers.figures, *chosen, frame.seconds as f64);
+            coming = names.write(&mut marks, view, scale, labels, *slice, &self.layers.figures, *chosen, frame.air as f64);
         }
         marks.sheet(frame.sheet);
         (marks.all, coming)
@@ -142,11 +142,11 @@ impl Inside {
     /// `whole`: a picture that somebody keeps, in which nothing is a moment old.
     pub(crate) fn ready_region(&mut self, frame: &Frame, view: View, whole: bool) -> Option<Region> {
         let Shown::Region { sun, slice, chosen, .. } = &frame.what else { return None };
-        let seconds = frame.seconds as f64;
+        let (seconds, air) = (frame.seconds as f64, frame.air as f64);
         let light = sun::light(sun);
         let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.patches.lowest(&view), self.shades.dots));
         let (shades, stays) = self.take_turns(shades, &view, whole);
-        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, *chosen, self.count, &self.dress);
+        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, sun.dark, *chosen, self.count, &self.dress);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 
         // A row for each patch: where its corner lies, and how wide it is. Only of those of which a part is
@@ -172,7 +172,7 @@ impl Inside {
         }
 
         let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
-        let mut row = told::scene(&view, sun, &light, seconds, shades.as_ref(), self.quality.narrow_focus, self.pipes.many);
+        let mut row = told::scene(&view, sun, &light, [seconds, air], shades.as_ref(), self.quality.narrow_focus, self.pipes.many);
         if let Some(s) = slice { row.cut = told::cut_row(&view, s.ends); }
         row.overlay = [(self.layers.origin[0] - view.stands.x) as f32, (self.layers.origin[1] - view.stands.z) as f32, scale, 1.2 * scale];
         if let Some(at) = self.layers.parted { row.focus[2] = at * view.dots[0]; }
@@ -200,7 +200,7 @@ impl Inside {
         self.card.queue.write_buffer(&self.looks, 0, &bytes);
         self.card.queue.write_buffer(&self.scene, 0, bytemuck::bytes_of(&row));
 
-        let falls = self.let_fall(&view, sun, seconds);
+        let falls = self.let_fall(&view, sun, air);
         let pools = if sun.dark > LAMPS_FROM { self.light_lamps(&view, &orders, ((sun.dark - LAMPS_FROM) / 0.3).min(1.0)) } else { 0 };
         self.bind_again();
         Some(Region { view, sun: sun.way(), orders, nets, stays, falls, bow: sun.bow() > 0.01, pools, plumes: self.lists.plumes.len() as u32 })

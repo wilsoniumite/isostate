@@ -41,6 +41,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, id: LinkId, course: &Course, half:
                 mouth(b, here, Some(link), course, s.to, half, of);
             }
             Holds::Ferry => ferry(b, here, link, course, s, of),
+            Holds::Ford => super::fords::put(b, course, s, half),
             _ => {}
         }
     }

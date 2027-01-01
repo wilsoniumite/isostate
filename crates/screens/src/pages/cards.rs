@@ -40,8 +40,9 @@ pub(crate) fn thing(c: &Ctx, t: Thing) -> El<Act> {
 /// once: go there, pin it to the graph, read its story.
 pub(crate) fn head(c: &Ctx, t: Thing, under: Vec<El<Act>>) -> El<Act> {
     let mut line = Vec::new();
+    let name = if let Thing::Works(w) = t { c.names.works_in_full(w) } else { c.thing(t) };
     if let Some(icon) = pictured::of(c, t) { line.push(pictured::plain(icon, 36.0)); }
-    line.push(fill(super::editing::change(c, t, "", None, title(c.thing(t)))));
+    line.push(fill(super::editing::change(c, t, "", None, title(name))));
     if c.run.place_of(t).is_some() { line.push(mark(c.icon("goto"), 18.0, Act::GoTo(t), tip("card.go"))); }
     if let Thing::Town(_) = t { line.push(mark(c.icon("pin"), 18.0, Act::Pin(t), tip("graph.pin"))); }
     let attorney = matches!(t, Thing::Bank(b) if c.board().banks.get(b).is_some_and(|b| b.door == board::Door::Notary));

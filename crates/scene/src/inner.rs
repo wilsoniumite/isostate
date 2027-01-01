@@ -45,6 +45,8 @@ pub(crate) struct Bench<'a> {
     /// a wall of their own already.
     pub fronts: Vec<Ring>,
     pub quays: Vec<Ring>,
+    /// Where roads go through a river, whose water is shallow there.
+    pub fords: Vec<Ford>,
     /// Where heaps lie that are no works': nobody has a garden or a green there.
     pub tipped: Vec<Ring>,
     /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
@@ -54,6 +56,10 @@ pub(crate) struct Bench<'a> {
     /// Farmsteads, for `fields::work`, which knows what goes on in their yards in this week.
     pub steads: Vec<Stead>,
 }
+
+/// From one bank to the other along a road, metres on the sheet, and so far to either side of that.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Ford { pub ends: [[f64; 2]; 2], pub half: f64 }
 
 /// A tree that somebody planted by his house, so many times as large as from near by.
 pub(crate) struct Tree { pub at: Spot, pub key: Key, pub tall_m: f64, pub larger: f64 }

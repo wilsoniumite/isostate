@@ -411,6 +411,8 @@ impl State {
 
     fn pressed(&mut self, what: &str) {
         if what == "full_screen" { self.settings.full_screen = !self.settings.full_screen; return; }
+        // A planet has a past that plays as well.
+        if self.at == Where::Planets && what == "play" { self.act(Act::PlayAges); return; }
         if self.at != Where::Game { return; }
         match what {
             "play" => self.act(Act::PlayPause),
@@ -475,7 +477,40 @@ impl State {
         Some([p[0] * self.size[0], p[1] * self.size[1]])
     }
 
+    /// The scale at the left of the face of a cut: where the ground is, and where each round number of metres under it. The first is the
+    /// ground itself, and the last the foot.
+    pub(crate) fn depths(&self, run: &Running) -> Vec<([f32; 2], f64)> {
+        /// So far from the edge of the free window, and at least so far from one mark to the next.
+        const IN: f32 = 26.0;
+        const APART: f32 = 46.0;
+        let (Some(face), Some(sight)) = (run.cut.as_ref().and_then(|c| c.face.as_ref()), &run.sight) else { return Vec::new() };
+        let free = self.free_window(run);
+        let spot = |t: f64| Spot::from_m(face.ends[0][0] + (face.ends[1][0] - face.ends[0][0]) * t, face.ends[0][1] + (face.ends[1][1] - face.ends[0][1]) * t);
+        // Where along the face the scale stands: halved and halved again, for it is seen from left to right.
+        let (mut lo, mut hi) = (0.0f64, 1.0f64);
+        for _ in 0..24 {
+            let t = (lo + hi) / 2.0;
+            match self.seen(run, spot(t), 0.0) { Some(p) if p[0] > free.x + IN => hi = t, _ => lo = t }
+        }
+        // On the land, if that begins further to the right.
+        let Some(at) = (0..40).map(|n| spot(lo + (1.0 - lo) * 0.02 * f64::from(n))).find(|s| sight.land.tract_at(*s).is_some()) else { return Vec::new() };
+        let under = (f64::from(sight.land.height(at)) - face.foot_m) / face.times;
+        let place = |m: f64| self.seen(run, at, -m * face.times);
+        if under <= 0.0 { return Vec::new(); }
+        let (Some(top), Some(foot)) = (place(0.0), place(under)) else { return Vec::new() };
+        let least = f64::from(APART / (foot[1] - top[1]).max(1.0)) * under;
+        if least > under { return Vec::new(); }
+        let ten = 10f64.powf(least.log10().floor());
+        let step = [1.0, 2.0, 5.0, 10.0].map(|n| n * ten).into_iter().find(|s| *s >= least).unwrap_or(ten * 10.0);
+        (0..).map(|n| f64::from(n) * step).take_while(|m| *m <= under).chain(std::iter::once(under)).filter_map(|m| Some((place(m)?, m))).collect()
+    }
+
     fn over_region(&self, run: &Running, marks: &mut Vec<Shape>) {
+        let scale = self.depths(run);
+        if let (Some(first), Some(last)) = (scale.first(), scale.last()) {
+            marks.push(Shape::Line { points: vec![first.0, last.0], wide: 1.6, colour: inks::light(), dash: 0.0 });
+            for (p, _) in &scale[..scale.len() - 1] { marks.push(Shape::Line { points: vec![*p, [p[0] + 9.0, p[1]]], wide: 1.6, colour: inks::light(), dash: 0.0 }); }
+        }
         let line = |spots: &[Spot], closed: bool| -> Vec<Vec<[f32; 2]>> {
             let mut out = vec![Vec::new()];
             let all = spots.iter().chain(spots.first().filter(|_| closed));

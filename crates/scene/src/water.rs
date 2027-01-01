@@ -6,6 +6,10 @@
 //! surface. Where one runs into the other they stand equally high, and each piece of the
 //! ground lies under one of them only.
 
+mod springs;
+
+pub(crate) use springs::{Run, runs};
+
 use crate::ground::near::{Near, off_stretch, round};
 use crate::ground::relief::{Basin, Relief, basin};
 use base::geo::Bounds;
@@ -29,8 +33,9 @@ pub(crate) const FINE_M: [f64; 8] = [3.5, 6.0, 11.0, 20.0, 40.0, 76.0, 152.0, 30
 
 pub(crate) struct Course {
     pub reach: ReachId,
-    /// Half its width as it is drawn.
+    /// Half its width as it is drawn where all of it is there, and at each spot of its line: a stream begins as a hairline ([`springs`]).
     pub half: f64,
+    halves: Vec<f64>,
     pub line: Vec<[f64; 2]>,
     /// How high the water stands at each spot of the line.
     pub level: Vec<f64>,
@@ -49,6 +54,8 @@ pub(crate) struct Course {
 impl Course {
     /// It is drawn so much wider than it is that nothing is left of its own banks.
     pub fn is_a_line(&self) -> bool { self.half >= 2.0 * self.bed }
+    /// Half its width at a place on the stretch from one spot of its line to the next.
+    pub fn half_at(&self, k: usize, t: f64) -> f64 { maths::lerp(self.halves[k], self.halves[k + 1], t) }
 }
 
 /// What a spot is to the nearest river.
@@ -58,6 +65,8 @@ pub(crate) struct Bank {
     pub off: f64,
     pub level: f64,
     pub course: usize,
+    /// Half the width of the river there.
+    pub half: f64,
     /// The level of the sea or the lake in which the river lies here.
     still: Option<f64>,
 }
@@ -88,7 +97,7 @@ impl Courses {
         for (i, b) in relief.rivers.iter().enumerate() {
             let id = ReachId::new(i);
             if !b.meets(&wanted) || !is_drawn(land, id, size) { continue; }
-            list.push(course(land, id, &land.reaches[id], size));
+            list.push(course(land, id, &land.reaches[id], size, &relief.runs[i]));
         }
         let mut stretches = Vec::new();
         let mut near = None;
@@ -97,6 +106,7 @@ impl Courses {
             let mut drawer = Near::over([w, s, e, n], (reach_m / 2.0).max(40.0));
             for (c, course) in list.iter().enumerate() {
                 for (k, w) in course.line.windows(2).enumerate() {
+                    if course.halves[k].max(course.halves[k + 1]) <= 0.0 { continue; }
                     drawer.put(round(w[0], w[1], course.half + reach_m), stretches.len() as u32);
                     stretches.push((c as u32, k as u32));
                 }
@@ -114,10 +124,13 @@ impl Courses {
             let course = &self.list[c as usize];
             let k = k as usize;
             let (far, t) = off_stretch(course.line[k], course.line[k + 1], at);
-            let off = far - course.half;
+            let half = course.half_at(k, t);
+            // Thinner than any net can show.
+            if half < course.half * HAIR / 2.0 { continue; }
+            let off = far - half;
             if best.is_none_or(|b| off < b.off) {
                 let still = course.still[if t < 0.5 { k } else { k + 1 }];
-                best = Some(Bank { off, level: maths::lerp(course.level[k], course.level[k + 1], t), course: c as usize, still });
+                best = Some(Bank { off, level: maths::lerp(course.level[k], course.level[k + 1], t), course: c as usize, half, still });
             }
         }
         best
@@ -128,7 +141,7 @@ impl Courses {
     /// slope saw its upper wall and no water.
     pub fn surface(&self, b: &Bank, natural: f64) -> f64 {
         let c = &self.list[b.course];
-        let beyond = ((b.off.min(0.0) + c.half - c.bed) / c.bed.max(0.1)).clamp(0.0, 1.0);
+        let beyond = ((b.off.min(0.0) + b.half - c.bed) / c.bed.max(0.1)).clamp(0.0, 1.0);
         let lies = maths::lerp(b.level, natural - FREEBOARD_M, beyond);
         b.still.or(c.into).map_or(lies, |l| lies.max(l))
     }
@@ -147,7 +160,7 @@ impl Courses {
         // Out in the sea or a lake, and where it comes to one.
         let still = b.still.or(c.into);
         if b.off <= 0.0 {
-            let toward_middle = (-b.off / c.half).min(1.0);
+            let toward_middle = (-b.off / b.half).min(1.0);
             // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
             // one would see the line of its bank go on across the sea.
             let inland = still.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
@@ -156,17 +169,35 @@ impl Courses {
         // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
         // through the old shore, and none of that is left before it.
         // But for the bar that would lie just under the water on either side, with surf on it.
-        if let Some(l) = still.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
+        if let Some(l) = still.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (b.half * 0.7 + 15.0)).max(0.0)); }
         let wide = 0.02 * b.off * b.off;
         natural.clamp(water + 0.2 - 0.12 * b.off - wide, water + 0.35 + 0.45 * b.off + wide)
     }
 }
 
-fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
-    let mut line: Vec<[f64; 2]> = r.line.0.iter().map(|s| { let (x, y) = s.m(); [x, y] }).collect();
-    line.dedup();
+/// The part of its width with which a stream begins.
+const HAIR: f64 = 0.14;
+
+/// Which part of its width a river has where so much of it is above and so much below.
+fn part_of(above: f64, below: f64, half: f64) -> f64 {
+    /// So long it takes to come to all of it, and at the least. It ends at a cliff in less.
+    const WIDENS: f64 = 24.0;
+    const LEAST_M: f64 = 500.0;
+    const ENDS_IN: f64 = 0.35;
+    if above <= 0.0 || below <= 0.0 { return 0.0; }
+    let long = (half * WIDENS).max(LEAST_M);
+    (HAIR + (1.0 - HAIR) * (above / long).min(below / (long * ENDS_IN))).min(1.0)
+}
+
+fn course(land: &Land, id: ReachId, r: &Reach, size: u8, run: &Run) -> Course {
+    // Each spot with the river above and below it, so that corners are taken off both alike.
+    let mut whole: Vec<[f64; 4]> = r.line.0.iter().enumerate().map(|(k, s)| { let (x, y) = s.m(); [x, y, f64::from(run.above[k]), f64::from(run.below[k])] }).collect();
+    whole.dedup_by(|a, b| a[..2] == b[..2]);
     // From near by one more round is taken off its corners.
-    if size <= 2 && line.len() > 2 { line = rounder(&line); }
+    if size <= 2 && whole.len() > 2 { whole = rounder(&whole); }
+    let line: Vec<[f64; 2]> = whole.iter().map(|p| [p[0], p[1]]).collect();
+    let half = half_m(r, size);
+    let halves = whole.iter().map(|p| half * part_of(p[2], p[3], half)).collect();
     // How high the water may stand at a spot: a little below the ground, or level with the
     // lake that lies over it.
     let (still, mut level): (Vec<Option<f64>>, Vec<f64>) = line
@@ -190,7 +221,7 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), bed: r.bed_m() as f64 / 2.0, line, level, still, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
+    Course { reach: id, half, halves, bed: r.bed_m() as f64 / 2.0, line, level, still, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
 }
 
 /// How high a spot of the land is, and the sea or the lake under which it lies.
@@ -221,11 +252,11 @@ fn into(land: &Land, r: &Reach) -> Option<(f64, bool)> {
 fn lies_under(land: &Land, r: &Reach, level: f64) -> bool { r.line.0.iter().skip(1).all(|s| land.terrain.height_at(*s).is_some_and(|h| h < level)) }
 
 /// Every corner taken off once.
-fn rounder(line: &[[f64; 2]]) -> Vec<[f64; 2]> {
+fn rounder(line: &[[f64; 4]]) -> Vec<[f64; 4]> {
     let mut out = Vec::with_capacity(line.len() * 2);
     out.push(line[0]);
     for (i, w) in line.windows(2).enumerate() {
-        let at = |t: f64| [maths::lerp(w[0][0], w[1][0], t), maths::lerp(w[0][1], w[1][1], t)];
+        let at = |t: f64| [0, 1, 2, 3].map(|k| maths::lerp(w[0][k], w[1][k], t));
         if i > 0 { out.push(at(0.25)); }
         if i + 2 < line.len() { out.push(at(0.75)); }
     }

@@ -121,7 +121,7 @@ fn file(b: &mut Bench, here: &Here, gate: Spot, many: usize, state: PersonState,
     let dress = dress(seen::year(&b.bounds, b.when.day));
     for i in 0..many {
         let own = own.nth(i as i64);
-        let state = if state == PersonState::Walking && own.why("carries something").happens(0.2) { PersonState::Carrying } else { state };
+        let state = if state == PersonState::Walking { people::on_foot(own) } else { state };
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress, state }, turn: turn_of(own) });
         // They go there and back, so whoever has not set out yet is on the last of his way home.
         let begins = begins - (i as f64 * apart + own.why("a little behind").between(-1.0, 1.0)) / whole;

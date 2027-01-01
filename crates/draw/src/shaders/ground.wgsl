@@ -368,14 +368,71 @@ fn painted(in: GroundOut) -> Painted {
 
 // ---------------------------------------------------------------- the face of a cut
 
-// It stands in its own even light, because the sun never shone on it, and a little shade
-// under the turf tells where the ground ends.
+// How much of a line that is so wide lies in a dot, of lines a length of one apart.
+fn ruled(x: f32, wide: f32, soft: f32) -> f32 { return 1.0 - smoothstep(wide - soft, wide + soft, abs(fract(x) - 0.5)); }
+
+// The signs by which geologists tell rocks: crosses for granite, upright cracks for basalt, dashes for shale, slanting leaves for
+// slate, courses of blocks for limestone, dots for sandstone. `p` is along the face and up it, in signs; `soft` is a dot of the picture.
+fn sign_of(rock: u32, p: vec2<f32>, soft: f32) -> f32 {
+    let row = floor(p.y);
+    let odd = fract(row * 0.5) * 2.0;
+    let cell = vec2<f32>(floor(p.x + odd * 0.5), row);
+    let in_cell = vec2<f32>(fract(p.x + odd * 0.5), fract(p.y)) - 0.5;
+    switch rock {
+        case 23u: {
+            let off = in_cell - (vec2<f32>(hash(cell), hash(cell + 31.0)) - 0.5) * 0.45;
+            let cross = min(max(abs(off.x) - 0.15, abs(off.y)), max(abs(off.y) - 0.15, abs(off.x)));
+            return 1.0 - smoothstep(0.035 - soft, 0.035 + soft, cross);
+        }
+        case 24u: {
+            let own = (hash(cell) - 0.5) * 0.3;
+            return (1.0 - smoothstep(0.04 - soft, 0.04 + soft, abs(in_cell.x - own))) * (1.0 - smoothstep(0.36 - soft, 0.36 + soft, abs(in_cell.y)));
+        }
+        case 25u: {
+            return (1.0 - smoothstep(0.045 - soft, 0.045 + soft, abs(in_cell.y))) * (1.0 - smoothstep(0.3 - soft, 0.3 + soft, abs(in_cell.x - (hash(cell) - 0.5) * 0.3)));
+        }
+        case 26u: { return ruled(p.x * 0.8 + p.y * 1.3, 0.045, soft * 1.5); }
+        case 27u: {
+            let course = ruled(p.y, 0.035, soft);
+            let joint = ruled(p.x * 0.5 + odd * 0.5, 0.0175, soft * 0.5);
+            return max(course, joint);
+        }
+        case 28u: {
+            let off = in_cell - (vec2<f32>(hash(cell), hash(cell + 31.0)) - 0.5) * 0.6;
+            return 1.0 - smoothstep(0.075 - soft, 0.075 + soft, length(off));
+        }
+        case 29u: {
+            let off = in_cell - vec2<f32>((hash(cell) - 0.5) * 0.6, 0.0);
+            let dot_ = 1.0 - smoothstep(0.07 - soft, 0.07 + soft, length(off));
+            return max(dot_, ruled(p.y * 0.5, 0.0175, soft * 0.5));
+        }
+        default: { return 0.0; }
+    }
+}
+
+// It stands in its own even light, because the sun never shone on it. Every rock has its sign, as large on the picture from near and from far:
+// the signs lie still in the rock, and go over into those of twice the size by degrees. What is not known has none, and is darker.
 @fragment
 fn paint_face(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(three(in.inks.y), in.share, soft, 0.0, 0.0);
-    let col = ink.rgb * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
+    let inks = three(in.inks.y);
+    var ink = zones(inks, in.share, soft, 0.0, 0.0).rgb;
+    let place = scene.eye.xyz + in.rel;
+    let along = normalize(vec2<f32>(-scene.cut.y, scene.cut.x));
+    let at = vec2<f32>(dot(place.xz, along), place.y);
+    let size = log2(scene.eye.w * 0.028);
+    let dot_m = max(fwidth(at.x), fwidth(at.y));
+    var sign = 0.0;
+    for (var i: i32 = 0; i < 2; i = i + 1) {
+        let each = exp2(floor(size) + f32(i));
+        let much = select(1.0 - fract(size), fract(size), i == 1);
+        sign = sign + much * sign_of(inks.x, at / each, clamp(dot_m / each, 0.004, 0.3));
+    }
+    let pale = dot(ink, vec3<f32>(0.3, 0.6, 0.1));
+    ink = mix(ink, ink * select(1.9, 0.52, pale > 0.12), sign * 0.62);
+    if (inks.x == 22u) { ink = ink * 0.62; }
+    let col = ink * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
     var out: Painted;
     out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
     return out;
@@ -414,6 +471,12 @@ fn paint_water_passing(in: GroundOut, @location(5) at: vec2<f32>, @location(6) @
     return InPart(watered(in).colour, places);
 }
 
+// A swell that lies along the wind, which comes from the west and a little south: of its cells so many lie in 1024 metres along it and across.
+// Half as many across have to be a whole number of times those after which it comes round again, or there would be a seam.
+fn along_the_wind(p: vec2<f32>, cells: vec2<f32>) -> f32 {
+    return swell_by(vec2<f32>(p.x, p.y + 0.5 * p.x) * cells / 1024.0, vec2<f32>(cells.x, cells.y * 0.5));
+}
+
 fn watered(in: GroundOut) -> Painted {
     let dot_m = max(length(fwidth(in.rel.xz)), 1e-4);
     let deep = in.tone.x * in.tone.x * 40.0;
@@ -433,23 +496,45 @@ fn watered(in: GroundOut) -> Painted {
     let runs = f32(river) * (1.0 - joins);
     // A river is seen to the bed only along its edge, the sea and a lake as far as one can wade.
     var col = mix(pale, own, mix(smoothstep(0.8, 15.0, deep), smoothstep(-0.5, 0.7, deep), runs));
+    // Where a ford goes through a river one looks down on its gravel.
+    col = mix(col, palette.ground[20].now.rgb * vec3<f32>(1.16, 1.22, 1.14), (1.0 - smoothstep(0.0, 0.04, deep)) * runs * 0.55);
     col = mix(col, ground_ink(5u, 0.0).rgb, bare);
     col = mix(col, palette.ground[36].now.rgb, ice);
     let n = normalize(in.up);
     let p = scene.fine.xy + in.rel.xz;
 
-    // Two slow swells through one another. Where both are high the sky shows.
+    // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
+    let off = in.tone.y * 255.0;
+    // Out on open water it is a little darker here and a little paler there, in stretches as long as a town, and that is seen from higher up than all else.
+    let wide_water = f32(!river) * smoothstep(60.0, 250.0, off) * (1.0 - ice) * (1.0 - smoothstep(3.0, 9.0, dot_m));
+    if (wide_water > 0.0) { col = col * (1.0 + (along_the_wind(p + scene.wind.zw * 2.0, vec2<f32>(4.0, 12.0)) - 0.5) * 0.14 * wide_water); }
     let calm = 1.0 - smoothstep(1.5, 7.0, dot_m);
     if (calm > 0.0) {
-        let s = swell((p + scene.wind.zw) / 32.0, 32.0) * 0.55 + swell((p + scene.drift.xy) / 16.0, 64.0) * 0.45;
-        let glint = smoothstep(0.72, 0.75, s) * calm;
-        col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.24 * (1.0 - ice));
+        // Two slow swells through one another, long and thin along the wind. Where both are high the sky shows: in streaks out at sea, hardly any by the
+        // shore and in a harbour, and a few small ones on a river. A little way up they are gone.
+        let near = 1.0 - smoothstep(0.35, 1.9, dot_m);
+        if (near > 0.0) {
+            let s = along_the_wind(p + scene.wind.zw, vec2<f32>(16.0, 96.0)) * 0.55 + along_the_wind(p + scene.drift.xy, vec2<f32>(40.0, 144.0)) * 0.45;
+            let open = select(smoothstep(30.0, 240.0, off), 0.35, river);
+            let glint = smoothstep(0.0, 0.035, s - mix(0.86, 0.70, open)) * near;
+            col = mix(col, vec3<f32>(0.80, 0.90, 0.92), glint * 0.22 * (1.0 - ice));
+            // And small crests between them that come and go.
+            let crest = along_the_wind(p * 4.0 + scene.wind.zw * 4.0, vec2<f32>(64.0, 384.0));
+            col = mix(col, vec3<f32>(0.86, 0.93, 0.95), smoothstep(0.84, 0.90, crest) * 0.16 * (1.0 - ice) * (1.0 - smoothstep(0.12, 0.5, dot_m)) * open);
+        }
         // The rim breathes. It is as many metres wide whether the shore is steep or flat.
         let breath = sin(scene.skylight.w * 0.6283185 + swell(p / 64.0, 16.0) * 9.0);
-        // The sea and a lake are told how far off their shore is. A river runs by its banks and has none.
-        let off = in.tone.y * 255.0;
         let foam = (1.0 - smoothstep(5.5, 9.0, off - breath * 2.0)) * calm * f32(!river);
         col = mix(col, vec3<f32>(0.90, 0.93, 0.90), foam * 0.6 * (1.0 - ice));
+    }
+    // A river that runs down a slope is white with air, in streaks that run down with it.
+    let falls = smoothstep(0.16, 0.55, length(n.xz) / max(n.y, 0.05)) * f32(river) * (1.0 - ice);
+    if (falls > 0.0) {
+        let down = normalize(n.xz + vec2<f32>(1e-5, 0.0));
+        // So fast that they come round again in the ten minutes after which the seconds do.
+        let flows = vec2<f32>(dot(p, down) - scene.skylight.w * 6.8266667, dot(p, vec2<f32>(-down.y, down.x)) * 4.0);
+        let streak = mix(0.55, swell(flows / 8.0, 128.0), calm);
+        col = mix(col, vec3<f32>(0.90, 0.94, 0.95), falls * (0.55 + 0.4 * streak));
     }
     // Seen along the water, it gives back the sky.
     let along = 1.0 - clamp(dot(-normalize(in.rel), n), 0.0, 1.0);

@@ -80,12 +80,15 @@ pub(super) fn markets(b: &mut Bench, here: &Here) {
             left -= 1;
             let looks = angle + QUARTER * if v > 0.0 { -1.0 } else { 1.0 };
             Item::new(stall.clone(), spot, looks, of).turn(turn_of(own)).put(b);
+            Item::new(PieceWhat::Way(WayPart::StallPacked), spot, looks, of).turn(turn_of(own)).put(b);
             // Whoever sells stands behind the table, and looks out over it.
             if b.detail == Detail::Near { Item::new(PieceWhat::Person { dress: people::dress(here.year), state: PersonState::Selling }, spot.step(looks, -0.9 * LARGE), looks, of).turn(turn_of(own.why("who sells there"))).put(b); }
         }
         if b.detail == Detail::Near {
             let will_do = |s: Spot| off_the_cross(s, 0.8) && off_the_road(s, 0.5) && free(s);
-            people::about_where(b, at, [5.0, half * 0.9], stalls * 2, PersonState::Carrying, t.key, None, of, &will_do);
+            people::about_where(b, at, [5.0, half * 0.9], stalls * 2, PersonState::Buying, t.key, None, of, &will_do);
+            // At night two or three are on their way home.
+            people::about_where(b, at, [6.0, half * 0.8], if stalls > 6 { 3 } else { 2 }, PersonState::Late, t.key.and(7), None, of, &will_do);
             // Those who came hungry and on foot sit round the cross with their bags, until they have
             // found something: a month or so. One is drawn for a family.
             let came = sight.board.living.get(id).map_or(ByYear::NONE, |l| l.in_a_year[board::BY_ROAD]).a_month();

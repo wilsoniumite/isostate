@@ -223,15 +223,10 @@ impl Words {
         let d = day.date();
         self.dated("date.month", "{1} {0}", &[&d.year.to_string(), self.month(d.month)])
     }
-    /// "14 March 1861", where the day itself matters.
+    /// "14 March 1861", as the clock shows it, and where the day itself matters.
     pub fn date_in_full(&self, day: Day) -> String {
         let d = day.date();
         self.dated("date.day", "{2} {1} {0}", &[&d.year.to_string(), self.month(d.month), &d.day.to_string()])
-    }
-    /// "March 1861, week 3", as the clock shows it.
-    pub fn date_with_week(&self, day: Day) -> String {
-        let d = day.date();
-        self.dated("date.week", "{1} {0} · {2}", &[&d.year.to_string(), self.month(d.month), &d.week.to_string()])
     }
     fn dated(&self, key: &str, usual: &str, parts: &[&str]) -> String {
         let mut text = self.all.get(key).map_or(usual, String::as_str).to_string();

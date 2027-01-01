@@ -76,8 +76,10 @@ pub struct Quality {
 
 pub struct Frame<'a> {
     pub what: Shown<'a>,
-    /// Seconds since the program began: carts, water and smoke move by it.
+    /// Seconds in which the calendar ran: people, carts and the goods on a map go by it, and stop dead when it does, for they are the economy.
     pub seconds: f32,
+    /// Seconds since the program began: water, rain, clouds and smoke go by it, whether the calendar runs or not.
+    pub air: f32,
     pub sheet: &'a Sheet,
 }
 
@@ -172,4 +174,6 @@ impl Painter {
     /// Is there anything in the last picture that moves by itself or is still on its way?
     /// If not, the next one is wanted only when something else has changed.
     pub fn wants_more(&self) -> bool { self.inside.is_waiting() || self.inside.moves() }
+    /// Is there smoke, rain or water in the last picture, which go on while the calendar stands?
+    pub fn blows(&self) -> bool { self.inside.blows() }
 }

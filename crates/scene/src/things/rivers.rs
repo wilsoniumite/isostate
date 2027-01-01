@@ -32,13 +32,13 @@ fn cuts(b: &Bench, reach: ReachId, every_m: f64) -> Vec<Cut> {
             let (at, along) = line.at(m)?;
             // The level between the two corners it lies between.
             let mut left = m;
-            let mut level = *course.level.last()?;
+            let (mut level, mut half) = (*course.level.last()?, course.half);
             for (k, w) in line.0.windows(2).enumerate() {
                 let d = w[0].far(w[1]);
-                if left <= d { level = maths::lerp(course.level[k], course.level[k + 1], if d > 0.0 { left / d } else { 0.0 }); break; }
+                if left <= d { let t = if d > 0.0 { left / d } else { 0.0 }; (level, half) = (maths::lerp(course.level[k], course.level[k + 1], t), course.half_at(k, t)); break; }
                 left -= d;
             }
-            Some(Cut { at, along, half: course.half, level })
+            Some(Cut { at, along, half, level })
         })
         .collect()
 }

@@ -219,6 +219,11 @@ impl Course {
         course.of = Some(id);
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
+        // Where a road is paved nobody drives through a brook any more: it is led under the road, or goes under a small bridge.
+        if kind.medium == Medium::Road && matches!(super::inks::surface(&sight.facts, kind), crate::GroundInk::Tar | crate::GroundInk::Paving) {
+            const LED_UNDER_M: f64 = 30.0;
+            for s in course.spans.iter_mut().filter(|s| s.what == PieceWhat::Ford && s.to - s.from <= LED_UNDER_M) { s.what = PieceWhat::Bridge; }
+        }
         course.to_the_banks(&sight.land, super::around::half_way(sight, id));
         course.under_others(&sight.land);
         course.in_bays();

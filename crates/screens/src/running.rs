@@ -103,6 +103,7 @@ pub(crate) struct Cut {
     coming: Option<Later<SliceFace>>,
     /// Where the last one asked for was laid.
     asked: Option<([f64; 2], f64, f32, Day)>,
+    /// How many times too deep it is drawn; nought for as many as fill the face.
     pub times: f32,
     pub unknown_too: bool,
 }
@@ -635,7 +636,7 @@ impl Running {
     // ---------------------------------------------------------------- the cut
 
     pub fn open_cut(&mut self, open: bool) {
-        self.cut = open.then(|| Cut { face: None, coming: None, asked: None, times: 1.0, unknown_too: false });
+        self.cut = open.then(|| Cut { face: None, coming: None, asked: None, times: 0.0, unknown_too: false });
     }
 
     /// The cut runs across the middle of the view, moves as it moves and turns as it turns.
@@ -643,13 +644,14 @@ impl Running {
         let (Some(cut), Some(sight)) = (&mut self.cut, &self.sight) else { return };
         if let Some(face) = take(&mut cut.coming) { cut.face = Some(face); }
         let eye = self.camera.now;
+        // It goes along with the eye by less than a dot at a time. By a hundredth of the distance one saw it jump.
         let moved = cut.asked.is_none_or(|(at, far, turn, day)| {
-            (at[0] - eye.at[0]).hypot(at[1] - eye.at[1]) > eye.far * 0.01 || (far / eye.far).ln().abs() > 0.05 || (turn - eye.turn).abs() > 0.01 || day != sight.day
+            (at[0] - eye.at[0]).hypot(at[1] - eye.at[1]) > eye.far * 0.0006 || (far / eye.far).ln().abs() > 0.001 || (turn - eye.turn).abs() > 0.001 || day != sight.day
         });
         if !moved || cut.coming.is_some() { return; }
         cut.asked = Some((eye.at, eye.far, eye.turn, sight.day));
         let (sight, times, unknown) = (sight.clone(), cut.times, cut.unknown_too);
-        let ([from, to], deep) = cut_of(&eye, times);
+        let ([from, to], deep, times) = cut_of(&eye, times);
         cut.coming = Some(Later::start(move || scene::slice(&sight, from, to, deep, times, unknown)));
     }
     /// The switch or the depth was changed: cut again.
@@ -803,11 +805,15 @@ impl Running {
 }
 
 /// Where the land is cut for whoever looks from here, and how many metres deep: across the middle
-/// of the view, from its left hand to its right.
-pub(crate) fn cut_of(eye: &scene::Eye, times: f32) -> ([Spot; 2], f32) {
+/// of the view, from its left hand to its right. With nought for the times it gives as many as fill the face.
+pub(crate) fn cut_of(eye: &scene::Eye, times: f32) -> ([Spot; 2], f32, f32) {
+    /// As deep as anything is known.
+    const KNOWN_M: f64 = 3000.0;
     let long = eye.far * f64::from(eye.shape).max(1.0) * 1.3;
     let (s, c) = f64::from(eye.turn).sin_cos();
     let end = |side: f64| Spot::from_m(eye.at[0] + c * long / 2.0 * side, eye.at[1] - s * long / 2.0 * side);
     // From near, the first hundred metres fill the face; from far, all that can be known.
-    ([end(-1.0), end(1.0)], (eye.far * 0.35).clamp(60.0, 3000.0) as f32 / times.max(0.1))
+    let face = (eye.far * 0.35).max(60.0);
+    if times <= 0.0 { let deep = face.min(KNOWN_M); return ([end(-1.0), end(1.0)], deep as f32, (face / deep) as f32); }
+    ([end(-1.0), end(1.0)], face.min(KNOWN_M * f64::from(times)) as f32 / times.max(0.1), times)
 }

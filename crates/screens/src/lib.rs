@@ -37,6 +37,7 @@ use std::sync::Arc;
 use ui::Doing;
 
 pub mod act;
+mod ages;
 mod area;
 mod camera;
 mod doing;
@@ -89,9 +90,9 @@ pub fn sky(sight: &record::Sight, eye: &scene::Eye, when: scene::When) -> draw::
 pub fn ready_planets() -> Vec<(String, planet::Settings)> { globe::READY.iter().map(|p| (format!("planet.ready.{}", p.key), p.settings())).collect() }
 
 /// The cut through the land as the screens would lay it for this eye, for pictures by command.
-/// `times` is how many times too deep it is drawn.
+/// `times` is how many times too deep it is drawn, nought for as many as fill the face.
 pub fn cut(sight: &record::Sight, eye: &scene::Eye, times: f32, unknown_too: bool) -> scene::SliceFace {
-    let ([from, to], deep) = running::cut_of(eye, times);
+    let ([from, to], deep, times) = running::cut_of(eye, times);
     scene::slice(sight, from, to, deep, times, unknown_too)
 }
 

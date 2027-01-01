@@ -56,6 +56,9 @@ fn longest_m(size: u8) -> f64 { match size { 0 | 1 => 92.0, 2 => 110.0, _ => f64
 /// Ground that was made level or heaped up, where that can be seen.
 struct Dug { around: Bounds, sides: Vec<[f64; 2]> }
 
+/// How much finer the net is at the spring of a stream than beside a river.
+const FINEST: f64 = 0.2;
+
 struct Wants<'s, 'a> { scope: &'s Scope<'a>, dug: Vec<Dug>, longest: f64, shortest: f64 }
 
 impl Wants<'_, '_> {
@@ -63,7 +66,8 @@ impl Wants<'_, '_> {
     fn cut(&self, a: Spot, b: Spot) -> bool {
         let (a, b) = if a <= b { (a, b) } else { (b, a) };
         let long = a.far(b);
-        if long <= self.shortest { return false; }
+        // Only where a stream is thinner than it will be is the net finer than that.
+        if long <= self.shortest * FINEST { return false; }
         if long > self.longest { return true; }
         let m = half(a, b);
         let (x, y) = m.m();
@@ -71,12 +75,16 @@ impl Wants<'_, '_> {
             // As fine as the river is wide beside it, and coarser the further off. The bank of a
             // wide one is as steep as that of a brook, so there it is no coarser.
             let course = &self.scope.courses.list[bank.course];
-            let wide = course.half;
+            let wide = bank.half;
+            let shortest = self.shortest * (bank.half / course.half).clamp(FINEST, 1.0);
             let nearest = (bank.off.abs() - long / 2.0).max(0.0);
             // Beside one that is no more than a line on the land the ground is as it was, and has no bank to be bent over.
             let coarser = if course.is_a_line() { 1.6 } else { 0.7 };
-            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * coarser { return true; }
+            if long > (wide * 1.2).min(shortest * 3.0).max(shortest) + nearest * coarser { return true; }
         }
+        if long <= self.shortest { return false; }
+        // Where a river gets shallow for a ford its net is fine enough to show it.
+        if long > self.shortest * 1.5 && self.scope.fords.iter().any(|f| super::near::off_stretch(f.ends[0], f.ends[1], [x, y]).0 < f.half + 6.0 + long / 2.0) { return true; }
         for d in &self.dug {
             if !d.around.holds(m) && !d.around.meets(&Bounds::of(&[a, b])) { continue; }
             if long > self.shortest * 5.0 { return true; }

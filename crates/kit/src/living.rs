@@ -379,7 +379,7 @@ pub(crate) fn person(b: &mut Blocks, dress: u8, state: PersonState, turn: u8) {
     if long || b.far() {
         b.drum(Vec3::ZERO, 0.6, 0.32, hip, 5, cloth, None);
     } else {
-        let stride = if state == PersonState::Walking { 0.18 } else { 0.05 };
+        let stride = if matches!(state, PersonState::Walking | PersonState::Passing | PersonState::Late) { 0.18 } else { 0.05 };
         b.bar(vec3(-0.1, 0.0, -stride), vec3(-0.08, hip, 0.0), 0.16, Ink::DarkHide);
         b.bar(vec3(0.1, 0.0, stride), vec3(0.08, hip, 0.0), 0.16, Ink::DarkHide);
     }
@@ -394,8 +394,8 @@ pub(crate) fn person(b: &mut Blocks, dress: u8, state: PersonState, turn: u8) {
         return;
     }
     let hands = match state {
-        PersonState::Walking | PersonState::Playing | PersonState::Waiting | PersonState::Sitting => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
-        PersonState::Carrying | PersonState::Selling => [vec3(-0.2, t * 0.6, -0.35), vec3(0.2, t * 0.6, -0.35)],
+        PersonState::Walking | PersonState::Passing | PersonState::Late | PersonState::Playing | PersonState::Waiting | PersonState::Sitting => [vec3(-0.26, hip, 0.12), vec3(0.26, hip, -0.12)],
+        PersonState::Carrying | PersonState::Buying | PersonState::Selling => [vec3(-0.2, t * 0.6, -0.35), vec3(0.2, t * 0.6, -0.35)],
         _ => [vec3(-0.15, t * 0.42, -0.6), vec3(0.15, t * 0.42, -0.6)],
     };
     for (i, hand) in hands.into_iter().enumerate() {
@@ -403,7 +403,7 @@ pub(crate) fn person(b: &mut Blocks, dress: u8, state: PersonState, turn: u8) {
         b.bar(neck + vec3(x, -0.08, 0.0), hand, 0.12, cloth);
     }
     match state {
-        PersonState::Carrying | PersonState::Selling => b.cube(vec3(-0.28, t * 0.58, -0.62), vec3(0.28, t * 0.8, -0.28), Ink::Straw),
+        PersonState::Carrying | PersonState::Buying | PersonState::Selling => b.cube(vec3(-0.28, t * 0.58, -0.62), vec3(0.28, t * 0.8, -0.28), Ink::Straw),
         PersonState::Working => {
             let a = PI * 0.3;
             b.bar(vec3(0.0, 0.05, -0.95), vec3(0.0, a.sin() * 1.3, -0.3), 0.06, Ink::Timber);

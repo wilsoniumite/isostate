@@ -176,6 +176,7 @@ pub(crate) fn photograph(kit: &Arc<dyn Kit>, pieces: &[(Piece, String)], detail:
                 chosen: None,
             },
             seconds: 0.0,
+            air: 0.0,
             sheet: &Sheet { scale: 1.0, ..Default::default() },
         };
         let picture = painter.picture(&frame, dots, (dots as f32 / shape) as u32);

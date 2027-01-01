@@ -29,6 +29,8 @@ pub(super) struct Index {
     pub beside: BTreeMap<SiteId, (WorksId, Part)>,
     /// What is left for the first yard of those works.
     at_first: BTreeMap<WorksId, Vec<Part>>,
+    /// Who digs for a town and has no yard for it: the hands at its pits out in the country, by what they bring up.
+    pub diggers: BTreeMap<(TownId, GoodId), f64>,
     /// What is not done yet: on a site, along a street, as a way. On a site also from the day on which it is staked, and what was given up half built, for as
     /// long as its walls stand there. How far it is and whether anybody builds there says [`Here::rise`].
     pub rising_on: BTreeMap<SiteId, Vec<ProjectId>>,
@@ -105,6 +107,8 @@ impl Index {
                 Some(site) => ix.works_on.entry(site).or_default().push(id),
                 None => if w.plant.and_then(|b| sight.facts.builds.get(b)).is_some_and(|b| b.kind == BuildKind::Shop) { *ix.shops_of.entry(w.town).or_default() += w.how_many; },
             }
+            let dug = w.makes.iter().filter_map(|m| sight.facts.recipes.get(m.recipe)).find(|r| r.digs.is_some());
+            if w.site.is_none() && let Some(r) = dug { *ix.diggers.entry((w.town, r.main())).or_default() += super::mines::digging(w); }
         }
         for (id, p) in board.projects.iter() {
             let alive = matches!(p.state, ProjectState::Rising | ProjectState::Stopped);
