@@ -259,7 +259,7 @@ pub struct RunSum {
     pub gross: f64,
     /// Of that, what is not paid out of the purse of the shop: what the hours of its masters are worth to them, and what boys and journeymen eat at their table.
     pub own: f64,
-    /// Pounds for one measure of the main product, by-products and carting counted.
+    /// Pounds for one measure of the main product, by-products and carting counted, and of a pit what the landlord has of its price.
     pub each: f64,
     /// The same with a return on the plant, at the pace at which such plants usually go.
     pub full: f64,
