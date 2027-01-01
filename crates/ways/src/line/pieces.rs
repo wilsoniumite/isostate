@@ -148,16 +148,20 @@ pub(crate) fn plan(c: &Case, course: &Course, st: &[Station], levels: &[f64]) ->
             _ => 0.0,
         };
     }
-    let waters = |of: &dyn Fn(&Station) -> bool, begun: &[(f64, f64)]| {
+    // Where the water is deep further out the boat comes to the shore, and nobody wades to meet it.
+    let mut by_boat: Vec<bool> = st.iter().map(|s| s.afloat).collect();
+    for i in 1..n { by_boat[i] |= by_boat[i - 1] && st[i].wades; }
+    for i in (1..n).rev() { by_boat[i - 1] |= by_boat[i] && st[i - 1].wades; }
+    let waters = |of: &dyn Fn(usize) -> bool, begun: &[(f64, f64)]| {
         let mut out: Vec<(f64, f64)> = begun.to_vec();
-        out.extend(st.iter().filter(|s| of(s)).map(|s| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
+        out.extend(st.iter().enumerate().filter(|s| of(s.0)).map(|(_, s)| ((s.along - each / 2.0).max(0.0), (s.along + each / 2.0).min(long))));
         out.sort_by(|a, b| a.0.total_cmp(&b.0));
         out.dedup_by(|b, a| if b.0 <= a.1 + 1.0 { a.1 = a.1.max(b.1); true } else { false });
         out.into_iter().map(|w| from_shore_to_shore(c, course, w, each / 2.0)).collect::<Vec<_>>()
     };
     // Carts go through a shallow bay as they do through a river, with their wheels in the water.
-    for (from, to) in waters(&|s| s.wades, &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
-    for (from, to) in waters(&|s| s.afloat, &course.afloat) {
+    for (from, to) in waters(&|i| st[i].wades && !by_boat[i], &[]) { lay_over(&mut runs, Run { what: PieceWhat::Ford, from, to, high: 0.0 }); }
+    for (from, to) in waters(&|i| by_boat[i], &course.afloat) {
         lay_over(&mut runs, Run { what: PieceWhat::Ferry, from, to, high: 0.0 });
         pounds += bill.ferry.unwrap_or(0.0) * crate::Ways::ferries(to - from);
     }
