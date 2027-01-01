@@ -38,7 +38,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         if matches!(kind.medium, Medium::Pipe | Medium::Wire | Medium::Air) { continue; }
         // From higher up only what is large is seen: trains and ships.
         if b.detail == Detail::Far && side_km > 5.0 && !matches!(kind.medium, Medium::Rail | Medium::Sea) { continue; }
-        let Some(course) = Course::of(here, id) else { continue };
+        let Some(course) = (if b.detail == Detail::Far { Course::from_afar(here, id) } else { Course::of(here, id) }) else { continue };
         let all = streams(here, id, kind);
         // Where there is one track it is dealt out once among all trains, whatever they carry.
         let one_track = kind.medium == Medium::Rail && l.lanes < 2;

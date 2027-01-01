@@ -67,10 +67,14 @@ pub(super) struct Span {
 impl Course {
     /// A way as it is drawn: over a motorway that it meets it goes on a bridge (`junctions`), and where another way has a bridge
     /// already it goes over that.
-    pub fn of(here: &Here, id: LinkId) -> Option<Arc<Course>> { here.ix.course(id, || Course::made(here, id)) }
+    pub fn of(here: &Here, id: LinkId) -> Option<Arc<Course>> { here.ix.course(id, true, || Course::made(here, id, true)) }
 
-    fn made(here: &Here, id: LinkId) -> Option<Course> {
+    /// The same for a patch in which all ways of a region are threads: nobody has looked where it goes through water.
+    pub fn from_afar(here: &Here, id: LinkId) -> Option<Arc<Course>> { here.ix.course(id, false, || Course::made(here, id, false)) }
+
+    fn made(here: &Here, id: LinkId, near: bool) -> Option<Course> {
         let mut course = Course::plain(here.sight, id)?;
+        if near && here.sight.ways.links.get(id).and_then(|l| here.sight.facts.way_kinds.get(l.kind)).is_some_and(|k| k.worn) { course.wades(here); }
         course.shares(here.sight, id);
         if course.medium == Medium::Road {
             let junctions = here.ix.junctions(here);
@@ -208,7 +212,7 @@ impl Course {
         course.of = Some(id);
         if kind.medium == Medium::Canal { course.locks = course.drawn_locks(&link.pieces); }
         if kind.medium == Medium::Rail { for end in [0, 1] { if let Some(way) = goes_on(sight, id, end) { course.lean(end, way, kind.tightest_m); } } }
-        course.to_the_banks(&sight.land, super::around::half_way(sight, id), kind.worn);
+        course.to_the_banks(&sight.land, super::around::half_way(sight, id));
         course.in_bays();
         Some(course)
     }
@@ -250,7 +254,7 @@ impl Course {
         let mut course = Course::along(&plan.line, &plan.level_m, &plan.pieces, kind)?;
         // Nobody knows yet how wide it will be: at least a cart's width to either side.
         const HALF_M: f64 = 4.0;
-        course.to_the_banks(&sight.land, HALF_M, kind.worn);
+        course.to_the_banks(&sight.land, HALF_M);
         course.in_bays();
         Some(course)
     }
@@ -260,7 +264,7 @@ impl Course {
     /// stream; and a bridge stays as high as it is over the river until it is over all of it. But the ways look at
     /// a line every so many metres, and a ferry of theirs may begin a good way up the beach: it is drawn from
     /// where the water is.
-    fn to_the_banks(&mut self, land: &land::Land, half: f64, worn: bool) {
+    fn to_the_banks(&mut self, land: &land::Land, half: f64) {
         const STEP_M: f64 = 2.0;
         const MOST_M: f64 = 200.0;
         const RAMP_M: f64 = 14.0;
@@ -302,30 +306,45 @@ impl Course {
         for i in 0..self.spans.len() { if by_boat(self, i) { self.spans[i].what = PieceWhat::Ferry; } }
         self.spans.dedup_by(|b, a| { let one = a.what == PieceWhat::Ferry && b.what == a.what && b.from - a.to <= 2.0 * STEP_M; if one { a.to = b.to; } one });
         self.spans.retain(|s| s.to - s.from > 1.0);
-        if worn && self.medium == Medium::Road { self.wades(&afloat); }
     }
 
     /// A track that only wheels have made goes through whatever shallow water lies on it, along the edge of a stream or
     /// across a bay, whether the ways have a ford there or not. Nobody has banked it up there, so nothing of it is seen.
-    fn wades(&mut self, afloat: &dyn Fn(&Course, f64) -> bool) {
-        const STEP_M: f64 = 6.0;
-        let wades = |c: &Course, m: f64| !c.spans.iter().any(|s| s.from <= m && m <= s.to) && afloat(c, m);
+    pub fn wades(&mut self, here: &Here) {
+        /// Lakes and bays narrower than the one are not looked for. Where a river or the sea is near one looks at every so many metres of the other.
+        const COARSE_M: f64 = 48.0;
+        const FINE_M: f64 = 6.0;
+        const BY_THE_SEA_M: f32 = 1.5;
+        let land = &here.sight.land;
+        if self.medium != Medium::Road { return; }
+        let wades = |c: &Course, m: f64| !c.spans.iter().any(|s| s.from <= m && m <= s.to) && land.wet(c.at(m).0).is_some_and(|w| w != land::Wet::Dry);
+        let n = (self.long / COARSE_M).ceil().max(1.0) as usize;
+        let each = self.long / n as f64;
+        let mut places = vec![0.0];
+        for k in 0..n {
+            let (from, to) = (each * k as f64, each * (k + 1) as f64);
+            let (middle, _) = self.at((from + to) / 2.0);
+            let by_a_river = || here.ix.reaches_in(&base::geo::Bounds::of(&[middle]).grown(each)).into_iter().any(|(r, _)| { let r = &land.reaches[r]; r.line.nearest(middle).is_some_and(|x| x.2 < each / 2.0 + r.bed_m() as f64) });
+            if self.natural_level(from).min(self.natural_level(to)) < BY_THE_SEA_M || by_a_river() {
+                let fine = (each / FINE_M).ceil() as usize;
+                places.extend((1..fine).map(|i| from + each * i as f64 / fine as f64));
+            }
+            places.push(to);
+        }
         // To half a metre: where the water begins between a spot on dry land and one in it.
         let shore = |c: &Course, mut dry: f64, mut wet: f64| { while (wet - dry).abs() > 0.5 { let m = (dry + wet) / 2.0; if wades(c, m) { wet = m } else { dry = m } } wet };
-        let n = (self.long / STEP_M).ceil() as usize;
+        let ford = |from: f64, to: f64| Span { what: PieceWhat::Ford, from, to, over_a_way: false, bays: 0, on_another: false };
         let mut found: Vec<Span> = Vec::new();
-        let mut begun: Option<f64> = None;
-        let mut before = 0.0;
-        for k in 0..=n {
-            let m = self.long * k as f64 / n as f64;
+        let (mut begun, mut before): (Option<f64>, f64) = (None, 0.0);
+        for m in places {
             match (begun, wades(self, m)) {
-                (None, true) => begun = Some(if k == 0 { 0.0 } else { shore(self, before, m) }),
-                (Some(from), false) => { found.push(Span { what: PieceWhat::Ford, from, to: shore(self, m, before), over_a_way: false, bays: 0, on_another: false }); begun = None; }
+                (None, true) => begun = Some(if m == 0.0 { 0.0 } else { shore(self, before, m) }),
+                (Some(from), false) => { found.push(ford(from, shore(self, m, before))); begun = None; }
                 _ => {}
             }
             before = m;
         }
-        if let Some(from) = begun { found.push(Span { what: PieceWhat::Ford, from, to: self.long, over_a_way: false, bays: 0, on_another: false }); }
+        if let Some(from) = begun { found.push(ford(from, self.long)); }
         if found.is_empty() { return; }
         self.spans.extend(found);
         self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));

@@ -54,7 +54,7 @@ pub(super) struct Index {
     /// Streets that lie together, and where to find them.
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
     /// Ways as they are drawn ([`Course::of`]), those that somebody has asked about.
-    courses: Mutex<BTreeMap<LinkId, Option<Arc<Course>>>>,
+    courses: Mutex<BTreeMap<(LinkId, bool), Option<Arc<Course>>>>,
     /// How tall a piece is made, from its foot.
     talls: Mutex<BTreeMap<Piece, f32>>,
     /// Towns that somebody has asked about.
@@ -171,10 +171,10 @@ impl Index {
     }
 
     /// A way as it is drawn. It is laid out once for all patches that it runs through, and for whatever goes on it.
-    pub fn course(&self, id: LinkId, made: impl FnOnce() -> Option<Course>) -> Option<Arc<Course>> {
-        if let Ok(all) = self.courses.lock() && let Some(c) = all.get(&id) { return c.clone(); }
+    pub fn course(&self, id: LinkId, near: bool, made: impl FnOnce() -> Option<Course>) -> Option<Arc<Course>> {
+        if let Ok(all) = self.courses.lock() && let Some(c) = all.get(&(id, near)) { return c.clone(); }
         let new = made().map(Arc::new);
-        if let Ok(mut all) = self.courses.lock() { all.insert(id, new.clone()); }
+        if let Ok(mut all) = self.courses.lock() { all.insert((id, near), new.clone()); }
         new
     }
 

@@ -58,7 +58,7 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
     found.sort_unstable();
     for (_, id) in &here.ix.closed { old_line(b, here, *id, &reach); }
     for (_, id) in found {
-        let Some(course) = Course::of(here, id) else { continue };
+        let Some(course) = (if b.detail == Detail::Far { Course::from_afar(here, id) } else { Course::of(here, id) }) else { continue };
         let laid = how(b, here, id);
         let [own, rest] = here.ix.junctions(here).parts(id, course.long);
         // A canal ends in the basin before its wharf.
@@ -394,7 +394,8 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
         // One that is bettered where it lies goes on being used; nothing new is dug.
         if plan.in_place { continue; }
         let Some(kind) = sight.facts.way_kinds.get(plan.kind) else { continue };
-        let Some(course) = Course::planned(sight, plan) else { continue };
+        let Some(mut course) = Course::planned(sight, plan) else { continue };
+        if kind.worn { course.wades(here); }
         let of = Thing::Project(*pid);
         let come = course.long * seen::done(p.share_done) as f64;
         // Wires and what goes through the air have no bed.
