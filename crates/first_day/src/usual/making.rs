@@ -23,6 +23,8 @@ pub(super) struct Way {
     pub(super) hours: Vec<(TradeId, f64)>,
     /// Pounds for a measure of the main thing, everything counted.
     pub(super) each: f64,
+    /// Does what falls off beside it pay for all of it? Then that is what somebody takes for carrying it off, whatever goes into it.
+    pub(super) paid_for: bool,
     /// Which part of all that is made here is made in this way. Where it `hangs` on something that only falls off beside
     /// something else that is as far as there is enough of that ([`OldYear::fed`]), and the shares of the others are among themselves.
     pub(super) share: f64,
@@ -114,7 +116,7 @@ pub(super) fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, 
             let worth: f64 = run.hands.iter().map(|(t, h)| h * asks.folk.at_home(look, *t, cost::wage(look, town, *t), common)).sum();
             each += (worth - paid) / r.makes[0].1;
         }
-        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0, hangs: false, dam: None }); }
+        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, paid_for: run.whole + in_vain < run.each * r.makes[0].1 * 0.999, share: 0.0, hangs: false, dam: None }); }
     }
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
     // Ways that differ only in what they do without are one: where stainless steel is to be had nobody
@@ -127,7 +129,7 @@ pub(super) fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, 
         let Some(fall) = fall_for(look, town, id, build, least) else { continue };
         let r = &facts.recipes[id];
         let gives = fall.size * r.runs_a_year * r.makes[0].1 * look.given(&USE);
-        out.push(Way { recipe: id, place: Place::Plant(build), takes: fall.run.takes.clone(), hours: fall.run.hands.clone(), each: fall.each, share: 0.0, hangs: false, dam: Some((fall, gives)) });
+        out.push(Way { recipe: id, place: Place::Plant(build), takes: fall.run.takes.clone(), hours: fall.run.hands.clone(), each: fall.each, paid_for: false, share: 0.0, hangs: false, dam: Some((fall, gives)) });
     }
     out
 }
@@ -423,7 +425,7 @@ impl Plan<'_> {
             let here = (0..towns).map(|t| if self.travels(g) { country } else { mean(&mut gone[t].iter()).or(could[t].map(|w| w.each)).unwrap_or(country) }).collect();
             let all: Vec<(&Way, f64, f64)> = if gone.iter().all(|p| p.is_empty()) { best.map(|w| (w, 1.0, w.each)).into_iter().collect() } else { gone.into_iter().flatten().collect() };
             let (mut goes_in, much) = (Vec::new(), all.iter().map(|p| p.1).sum::<f64>());
-            for (w, n, _) in all {
+            for (w, n, _) in all.into_iter().filter(|p| !p.0.paid_for) {
                 let makes = &facts.recipes[w.recipe].makes;
                 let runs = n / much / makes[0].1;
                 for (x, n) in &w.takes { put(&mut goes_in, *x, n * runs); }

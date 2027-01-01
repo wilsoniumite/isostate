@@ -77,6 +77,8 @@ pub struct OldYear {
     left_to_burn: Vec<bool>,
     /// Goods that somebody here knows a way to make for their own sake.
     can_make: Vec<bool>,
+    /// By good: does it fetch less than making it costs, since so much of it falls off, grows or is dug? Then nobody makes any, and whoever gets none of it goes without.
+    not_worth_making: Vec<bool>,
     /// Of everything that can only fall off and is parted among those who would have it: how many times its price they could give before they made
     /// their thing in another way.
     rationed: Vec<(GoodId, f64)>,
@@ -144,6 +146,7 @@ impl OldYear {
             taken: vec![1.0; facts.goods.len()],
             left_to_burn: vec![false; facts.goods.len()],
             can_make: vec![false; facts.goods.len()],
+            not_worth_making: vec![false; facts.goods.len()],
             rationed: Vec::new(),
             could_dig: vec![0.0; facts.goods.len()],
             costs: none(),
@@ -280,17 +283,23 @@ impl OldYear {
         // as brings them to go another way. At a fifth of what its oil and its cake came to, cotton seed of
         // which there was not a pound to be had was the best business in the country of 1950.
         let shared = self.rationed.iter().filter(|(g, _)| !self.left_to_burn[g.index()]).copied();
-        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || dug(*g) && !self.make.iter().any(|t| t[*g] > 0.0) || ground.contains(&GoodId::new(*g)) && !self.can_make[*g]).filter(|g| need(*g) > 0.0 || there[*g] > 0.0).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).chain(of_woods).chain(shared).collect()
+        (0..there.len()).filter(|g| caught.iter().any(|c| c.0.index() == *g) || self.left_to_burn[*g] || dug(*g) && !self.can_make[*g] || ground.contains(&GoodId::new(*g)) && !self.can_make[*g]).filter(|g| need(*g) > 0.0 || there[*g] > 0.0).map(|g| (GoodId::new(g), need(g) / there[g].max(1e-9))).chain(of_woods).chain(shared).collect()
     }
 
-    /// Of each good that somebody could make and that falls off beside something else as well, or comes off the land: how many times what comes so is wanted in
-    /// the whole country. What is dug or felled, or cannot be made on purpose, is [`OldYear::wanted_over`]'s.
+    /// Nobody makes on purpose what fetches less than that costs. For petrol that a tenth too few refineries gave at a fifth of a pound the plan of 1990 once boiled a million
+    /// measures of spirits at fifty, out of four times the corn that there was, and in the next round none.
+    pub fn leave_unmade(&mut self, goods: Vec<bool>) { self.not_worth_making = goods; }
+
+    /// Is any of it made on purpose in this plan?
+    pub fn makes(&self, g: usize) -> bool { self.make.iter().any(|t| t[g] > 0.0) }
+
+    /// Of each good that somebody could make and that falls off beside something else as well, comes off the land or is dug: how many times what comes so, or could be dug, is wanted in
+    /// the whole country. What is felled, or cannot be made on purpose, is [`OldYear::wanted_over`]'s.
     pub fn falls_beside(&self, asks: &YearAsks) -> Vec<(GoodId, f64)> {
         let goods = self.need.first().map_or(0, Vec::len);
         let all = |rows: &[Vec<f64>], g: usize| rows.iter().map(|t| t[g]).sum::<f64>();
-        let dug = |g: usize| self.digs.get(g).is_some_and(|d| !d.is_empty());
-        (0..goods).filter(|g| self.can_make[*g] && !self.left_to_burn[*g] && !dug(*g)).filter_map(|g| {
-            let beside = all(&self.beside, g) + asks.land.iter().map(|l| of(&l.gives, GoodId::new(g)).0).sum::<f64>();
+        (0..goods).filter(|g| self.can_make[*g] && !self.left_to_burn[*g]).filter_map(|g| {
+            let beside = all(&self.beside, g) + self.could_dig[g] + asks.land.iter().map(|l| of(&l.gives, GoodId::new(g)).0).sum::<f64>();
             (beside > 0.0).then(|| (GoodId::new(g), all(&self.need, g) / beside))
         }).collect()
     }
@@ -510,6 +519,7 @@ impl<'a> Plan<'a> {
             return (out, digs);
         }
         if !self.travels(g) && digs.is_empty() {
+            if self.y.not_worth_making[g] { return (out, digs); }
             for t in 0..towns { if !self.ways[t][g].is_empty() { out[t] = lacks[t].max(0.0).min(self.could(t, g)); } }
             return (out, digs);
         }
@@ -520,6 +530,7 @@ impl<'a> Plan<'a> {
             let dug: f64 = digs.iter().sum();
             if dug >= all * 0.999 { return (out, digs); }
         }
+        if self.y.not_worth_making[g] { return (out, digs); }
         // Who uses much of it makes much of it, and more where hands are to be had. What goes sour
         // within the week is made where it is eaten.
         let near = quick(&self.look.facts.goods[good]);
