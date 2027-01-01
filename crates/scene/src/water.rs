@@ -7,7 +7,7 @@
 //! ground lies under one of them only.
 
 use crate::ground::near::{Near, off_stretch, round};
-use crate::ground::relief::{Relief, basin};
+use crate::ground::relief::{Basin, Relief, basin};
 use base::geo::Bounds;
 use base::*;
 use land::{Land, Reach, ReachEnd};
@@ -34,6 +34,8 @@ pub(crate) struct Course {
     pub line: Vec<[f64; 2]>,
     /// How high the water stands at each spot of the line.
     pub level: Vec<f64>,
+    /// The level of the sea or the lake under which a spot of the line lies. A river may end in one, begin in one, and meet another in the middle of it.
+    still: Vec<Option<f64>>,
     deep: f64,
     /// The level of the lake or sea it runs into, and whether that is a lake.
     pub into: Option<f64>,
@@ -49,6 +51,8 @@ pub(crate) struct Bank {
     pub off: f64,
     pub level: f64,
     pub course: usize,
+    /// The level of the sea or the lake in which the river lies here.
+    still: Option<f64>,
 }
 
 pub(crate) struct Courses {
@@ -105,7 +109,8 @@ impl Courses {
             let (far, t) = off_stretch(course.line[k], course.line[k + 1], at);
             let off = far - course.half;
             if best.is_none_or(|b| off < b.off) {
-                best = Some(Bank { off, level: maths::lerp(course.level[k], course.level[k + 1], t), course: c as usize });
+                let still = course.still[if t < 0.5 { k } else { k + 1 }];
+                best = Some(Bank { off, level: maths::lerp(course.level[k], course.level[k + 1], t), course: c as usize, still });
             }
         }
         best
@@ -116,17 +121,19 @@ impl Courses {
         const BANKS_M: f64 = 60.0;
         let Some(b) = self.bank(at).filter(|b| b.off < BANKS_M) else { return natural };
         let c = &self.list[b.course];
+        // Out in the sea or a lake, and where it comes to one.
+        let still = b.still.or(c.into);
         if b.off <= 0.0 {
             let toward_middle = (-b.off / c.half).min(1.0);
             // Inland its banks are steep under the water. Out in the bay it runs in a shallow bowl, or
             // one would see the line of its bank go on across the sea.
-            let inland = c.into.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
+            let inland = still.map_or(1.0, |l| maths::ease(0.0, SHELVES_M, natural - l));
             return natural.min(b.level - maths::lerp(BAR_M, 0.1, inland) - c.deep * maths::lerp(maths::ease(0.0, 1.0, toward_middle), maths::sqrt(toward_middle), inland));
         }
         // Beside its mouth the bed of the sea or the lake is as it was. The river has scoured a way
         // through the old shore, and none of that is left before it.
         // But for the bar that would lie just under the water on either side, with surf on it.
-        if let Some(l) = c.into.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
+        if let Some(l) = still.filter(|l| natural < *l) { return natural.min(l - BAR_M * (1.0 - b.off / (c.half * 0.7 + 15.0)).max(0.0)); }
         let wide = 0.02 * b.off * b.off;
         natural.clamp(b.level + 0.2 - 0.12 * b.off - wide, b.level + 0.35 + 0.45 * b.off + wide)
     }
@@ -139,13 +146,14 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
     if size <= 2 && line.len() > 2 { line = rounder(&line); }
     // How high the water may stand at a spot: a little below the ground, or level with the
     // lake that lies over it.
-    let stands = |p: [f64; 2]| {
-        let s = Spot::from_m(p[0], p[1]);
-        let Some(t) = land.terrain.triangle_at(s) else { return 0.0 };
-        let high = land.terrain.height_at(s).unwrap_or(0.0);
-        basin(land, t as u32).filter(|b| high < b.level).map_or(high - FREEBOARD_M, |b| b.level)
-    };
-    let mut level: Vec<f64> = line.iter().map(|p| stands(*p)).collect();
+    let (still, mut level): (Vec<Option<f64>>, Vec<f64>) = line
+        .iter()
+        .map(|p| match lies_in(land, Spot::from_m(p[0], p[1])) {
+            Some((_, Some(b))) => (Some(b.level), b.level),
+            Some((high, None)) => (None, high - FREEBOARD_M),
+            None => (None, 0.0),
+        })
+        .unzip();
     let into = into(land, r);
     let last = into.map_or_else(|| level.last().copied().unwrap_or(0.0), |i| i.0);
     // Out there it is as high as what it lies in from the start, or one would look under its edge.
@@ -159,17 +167,25 @@ fn course(land: &Land, id: ReachId, r: &Reach, size: u8) -> Course {
         *l = lowest;
     }
     if let Some(l) = level.last_mut() { *l = last; }
-    Course { reach: id, half: half_m(r, size), line, level, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
+    Course { reach: id, half: half_m(r, size), line, level, still, deep: (r.deep_m as f64).clamp(0.5, 4.0), into: into.map(|i| i.0), into_lake: into.is_some_and(|i| i.1), out_there }
 }
 
-/// The level of the sea or the lake that a stretch runs into, and whether it is a lake. One that is
-/// followed by a stretch which lies under the water from its first turn on has come to its mouth, though the
+/// How high a spot of the land is, and the sea or the lake under which it lies.
+fn lies_in(land: &Land, at: Spot) -> Option<(f64, Option<Basin>)> {
+    let t = land.terrain.triangle_at(at)?;
+    let high = land.terrain.height_on(t, at);
+    Some((high, basin(land, t as u32).filter(|b| high < b.level)))
+}
+
+/// The level of the sea or the lake that a stretch runs into, and whether it is a lake. One that meets another out there, or is
+/// followed by a stretch which lies under the water from its first turn on, has come to its mouth, though the
 /// books say that it ends in a river.
 fn into(land: &Land, r: &Reach) -> Option<(f64, bool)> {
     match r.ends {
         ReachEnd::Sea => Some((0.0, false)),
         ReachEnd::Lake(l) => land.lakes.get(l).map(|l| (l.level_m as f64, true)),
         ReachEnd::River => {
+            if let Some(b) = r.line.0.last().and_then(|s| lies_in(land, *s)?.1) { return Some((b.level, b.lake.is_some())); }
             let next = land.reaches.get(r.down?)?;
             let (level, lake) = into(land, next)?;
             lies_under(land, next, level).then_some((level, lake))
