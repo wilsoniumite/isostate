@@ -231,6 +231,8 @@ impl Trade {
                     let c = self.common.crowd_mut(town, good);
                     c.road = (c.road + by).max(0.0);
                 }
+                // While it stood in the list as come in, whoever thought of sending more took a town for empty before which boats full of the same lay in the ice.
+                Event::Waits { from, to, good, by, trip } => if let Some(n) = self.common.load_of(from, to, good, by, trip) { self.common.loads[n].comes = look.day + 1; },
                 Event::Shelf { town, good, by } => {
                     let c = self.common.crowd_mut(town, good);
                     c.shelves = (c.shelves as i32 + by).max(0) as u16;
