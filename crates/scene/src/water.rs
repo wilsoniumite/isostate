@@ -23,7 +23,7 @@ const BAR_M: f64 = 1.1;
 /// By the size of a patch: how wide a river has to be at its widest to be worth drawing in it; half the width
 /// that every river has there at least, or it would be too thin to see; and how fine the
 /// ground beside it has to be, so that a corner of it lies in the water at every turn.
-const LEAST_WIDE_M: [f32; 8] = [0.0, 0.0, 1.5, 5.0, 10.0, 18.0, 31.0, 47.0];
+const LEAST_WIDE_M: [f32; 8] = [0.0, 0.0, 1.5, 5.0, 10.0, 24.0, 40.0, 60.0];
 const LEAST_HALF_M: [f64; 8] = [3.0, 5.0, 9.0, 17.0, 34.0, 64.0, 128.0, 256.0];
 pub(crate) const FINE_M: [f64; 8] = [3.5, 6.0, 11.0, 20.0, 40.0, 76.0, 152.0, 304.0];
 
