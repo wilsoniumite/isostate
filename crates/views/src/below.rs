@@ -357,7 +357,8 @@ pub(crate) fn deposits(asked: &Asked) -> Laid {
     laid
 }
 
-/// Beds that are dug: as large as what is left in them, pale where it will soon be gone.
+/// Beds that are dug: as large as what is left in them, pale where it will soon be gone. Most of them last longer than anybody thinks ahead. These are small
+/// rings, or the one mine that will close could not be told among a hundred dark discs.
 pub(crate) fn what_is_left(asked: &Asked) -> Laid {
     let sight = asked.sight;
     let Some(shown) = shown(asked, asked.view()) else { return Laid::nothing(asked) };
@@ -375,16 +376,24 @@ pub(crate) fn what_is_left(asked: &Asked) -> Laid {
     if rows.is_empty() { return Laid::nothing(asked); }
     // From a single year to two centuries: beyond that nobody here will see the end of it.
     let ends = (1.0, 200.0);
+    let lasts = |years: f32| years > ends.1;
     let shades = Shades::new(asked.view().hooks.inks, ends, true);
-    let top = top_of(rows.iter().map(|r| r.2), 3);
+    let top = top_of(rows.iter().filter(|r| !lasts(r.3)).map(|r| r.2), 3);
+    let ring = colour::charcoal(0.55);
     let discs = rows
         .iter()
-        .map(|(id, at, tonnes, years)| Disc { at: *at, across: across(*tonnes, top, LARGEST_DISC * 0.8).max(5.0), square: false, ring: false, colour: shades.mark(*years), of: Some(Thing::Bed(*id)) })
+        .map(|(id, at, tonnes, years)| {
+            let (across, colour) = if lasts(*years) { (9.0, ring) } else { (across(*tonnes, top, LARGEST_DISC * 0.8).max(5.0), shades.mark(*years)) };
+            Disc { at: *at, across, square: false, ring: lasts(*years), colour, of: Some(Thing::Bed(*id)) }
+        })
         .collect();
     let mut key = key::bare(asked);
-    key::scale(&mut key, &shades, ends, true, Unit::Years);
-    key.sizes = Unit::Tonnes;
-    key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC * 0.8));
+    if rows.iter().any(|r| !lasts(r.3)) {
+        key::scale(&mut key, &shades, ends, true, Unit::Years);
+        key.sizes = Unit::Tonnes;
+        key.discs = key::sizes(top, |v| across(v, top, LARGEST_DISC * 0.8));
+    }
+    if rows.iter().any(|r| lasts(r.3)) { key.kinds.push((Said::new("view.kind.lasts").with(Arg::Number(ends.1 as f64, Unit::Years)), ring)); }
     Laid { layers: vec![Layer::Discs { discs }], key, towns: Vec::new() }
 }
 

@@ -264,7 +264,7 @@
 "tip.view.deposits" = "Ore that somebody has found, with closer lines where it is richer. A cross is a hole that found nothing. A switch adds, paler, what nobody has found."
 "view.left" = "What is left"
 "view.left.asks" = "When does this mine close?"
-"tip.view.left" = "A disc for each bed that is dug, as large as what is known to be left. Pale ones are gone in a few years at this year's pace."
+"tip.view.left" = "A disc for each bed that is dug, as large as what is known to be left. Pale ones are gone in a few years at this year's pace. A small ring is a bed that nobody here will see the end of."
 
 # ---------------------------------------------------------------- ideas
 
@@ -346,6 +346,7 @@
 "view.kind.other_ore" = "Other ores"
 "view.kind.not_found" = "Not found by anybody"
 "view.kind.dry_hole" = "Dry hole"
+"view.kind.lasts" = "Lasts more than {0}"
 "view.kind.other_rock" = "Other rock"
 "view.kind.build" = "{0}"
 "view.kind.other_public" = "Other public buildings"
