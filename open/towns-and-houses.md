@@ -29,7 +29,7 @@ Who builds where, who lives where, what a room lets for, what holds a building u
 * **Whoever weighs a house by his field leaves out the walk from a village that has beds enough: he counts it only where there is more work than beds** | `people/roofs.rs`, `wishes`, `by_the_field` | small | read in the code | own_roof
 * **Whoever puts up a cabin in a street asks nobody and pays the owner of the ground nothing** | `towns/farmsteads.rs`, `cabins_stand` | small | read in the code | own_roof
 * **Bare guesses that are no givens: 1.25, 4.0, 0.25, `SOME`; 800 and 1,500 m; `HALL_WITHIN_M`, `NEXT_STREET_M`, `STONES`** | `people/journeys.rs`; `towns/cottages.rs`, `founders.rs`, `sale.rs`; `building/ruins.rs` | small | read in the code | few_markets
-* **A works made into flats stands for ever, even where the flats are given up or fall** | `works/refit.rs`, `walls_taken` | small | read in the code | later_life
+* **A works made into flats stands for ever, even where the flats are given up or fall, and nobody can buy its ground** | `works/refit.rs`, `walls_taken`; `cost/ground.rs`, `site` | small | read in the code | later_life
 * **Nobody asks whether old walls suit what goes in: only the floor is counted** | `works/refit.rs`, `empty_walls`, `weigh` | small | a charcoal furnace moved into a coach works | later_life
 * **Nobody can order doors: who hears that the line is long goes away, and the joiner never learns of him** | `towns/streets.rs`, `would_come` | wish | orders without a day were tried and built fewer | houses_finished
 * **Huts that families who do not farm put up in a street are mended by nobody** | `towns` | broken | read in the code, 31 Dec | what-became-of-the-finds, towns
