@@ -135,7 +135,7 @@ pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut stea
     let side = crate::ground::side_m(scope.size);
     // Fields reach over the edge of the patch, so what stands there is looked up as well.
     let taken = Taken::over(taken, scope.from, [-400.0, -side - 400.0, side + 400.0, 400.0]);
-    let free = |at: [f64; 2], room: f64| !taken.near(scope.local(at), room) && !scope.is_wet(at) && scope.courses.bank(at).is_none_or(|b| b.off > room + 1.0);
+    let free = |at: [f64; 2], room: f64| !taken.near(scope.local(at), room) && !scope.is_beyond(at, room) && !scope.is_wet(at) && scope.courses.bank(at).is_none_or(|b| b.off > room + 1.0);
     // A way over open ground in short steps, if nothing is in it. It ends before the yard and not
     // in the middle of it.
     let way = |a: [f64; 2], b: [f64; 2], before: f64| -> Option<Arc<Vec<At>>> {

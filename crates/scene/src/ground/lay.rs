@@ -558,6 +558,7 @@ impl Cutting<'_, '_> {
                 let out_of_it = bed.corners().iter().map(|c| self.up.at(*c) - level.at(*c)).fold(0.0, f64::max);
                 let mud = out.cloth(Cloth::Plain(GroundInk::Mud));
                 flat(Sheet::Ground, &bed, &self.up.plus(-out_of_it - 0.2), &|p| self.looks_at(p), mud, &|_| [0; 2], self.tract, out);
+                self.cut_open(&bed, self.tract, out);
                 // A brook is as pale as its bed, and a river only along its edge; and where it runs
                 // into the sea its water becomes the sea's, over some lengths of its own width.
                 let mouth = course.into.and(course.line.last()).map(|m| self.scope.local(*m));
@@ -868,8 +869,12 @@ impl Cutting<'_, '_> {
         let cloth = out.cloth(cloth);
         let tone = out.tone;
         flat(Sheet::Ground, piece, &self.up, &|p| self.looks_at(p), cloth, &|_| tone, tract, out);
-        // At the edge of the region one sees that the land was cut out of a planet. The seam
-        // between two patches is hidden by the drawing, which lets the ground hang down there.
+        self.cut_open(piece, tract, out);
+    }
+
+    /// At the edge of the region one sees that the land was cut out of a planet. The seam
+    /// between two patches is hidden by the drawing, which lets the ground hang down there.
+    fn cut_open(&self, piece: &Poly, tract: TractId, out: &mut Laid) {
         for (a, b, made) in piece.edges() {
             if made != Side::Region { continue; }
             let rock = out.cloth(Cloth::Plain(self.spread.rock()));

@@ -231,7 +231,7 @@ pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
 fn gardens(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     for t in planted {
         let (x, y) = t.at.m();
-        if !scope.is_mine([x, y]) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0 * t.larger) { continue; }
+        if !scope.is_mine([x, y]) || scope.is_beyond([x, y], 2.0 * t.larger) || scope.is_wet([x, y]) || scope.courses.bank([x, y]).is_some_and(|b| b.off < 2.0 * t.larger) { continue; }
         let Some(tract) = scope.sight.land.tract_at(t.at) else { continue };
         let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(t.tall_m), hard: true, sheds: true, blooms: Some(3), tract, turn: (unit(t.key, 2) * 4.0) as u8 };
         let piece = out.piece(costume);
