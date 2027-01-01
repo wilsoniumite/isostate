@@ -50,7 +50,7 @@ pub(crate) fn figure(c: &Chosen, place: At) -> Option<Figure> {
 }
 
 /// How many points from a line or a mark the pointer may rest and still mean it.
-const NEAR_POINTS: f64 = 9.0;
+pub(crate) const NEAR_POINTS: f64 = 9.0;
 
 pub(crate) fn under(asked: &Asked, at: Spot) -> Option<(Figure, f32)> {
     let view = asked.view();

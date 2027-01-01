@@ -151,7 +151,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("rock", F::Ground, D::Ground).whole(drawn!(below::rock)).says(below::says_rock),
     view("ground_cost", F::Ground, D::Ground).own(below::ground_cost).ink(0).by_ratio().empty("view.empty.no_ground_cost"),
     view("deposits", F::Ground, D::Hatch).of("ore_left").may(GOOD).whole(drawn!(below::deposits)).says(below::says_ore).empty("view.empty.no_ore"),
-    view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_ore).empty("view.empty.no_mines"),
+    view("left", F::Ground, D::Discs).of("ore_years").may(GOOD).ink(5).by_ratio().whole(drawn!(below::what_is_left)).says(below::says_left).empty("view.empty.no_mines"),
     // Ideas.
     view("known", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_year").ink(3).all_years().empty("view.empty.nobody_knows_it"),
     view("used", F::Ideas, D::Ground).needs(Needs::Idea).of("idea_use").ink(3).even().empty("view.empty.nobody_uses_it"),
