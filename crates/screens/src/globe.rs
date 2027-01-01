@@ -686,3 +686,20 @@ pub(crate) fn outline(region: &Region, eye: &BallEye, radius_km: f64, shape: f32
     out.retain(|l| l.len() > 1);
     out
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The south-west corner, where the ring begins, was left open as soon as another part of the region lay behind the ball.
+    #[test]
+    fn the_first_corner_is_closed_though_a_part_is_hidden() {
+        let region = Region::rectangle(LatLon { lat: 0.0, lon: 0.0 }, 300.0, 200.0);
+        // Seen so far from the west that its eastern side lies behind the rim.
+        let eye = BallEye { at: LatLon { lat: 0.0, lon: -70.0 }, far_km: 1000.0, flat: false, month: 0.0 };
+        let first = on_window(&eye, 350.0, 1.5, region.to_way(region.outline.0[0], 350.0).lat_lon()).expect("it is in sight");
+        let pieces = outline(&region, &eye, 350.0, 1.5);
+        assert!(pieces.iter().all(|l| l.first() != l.last()), "none of it is hidden");
+        assert!(pieces.iter().any(|l| l[1..l.len() - 1].contains(&first)), "the line stops at the first corner");
+    }
+}
