@@ -332,34 +332,33 @@ impl Taken {
 }
 
 /// Looks for the ways out of some towns, all of them at once. `travels` says for what.
-pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels, when: When) -> Vec<(TownId, RoutesFrom)> {
+///
+/// Beside them, where there are some ways on which nobody drives for a town, those that it would have if somebody did.
+pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Travels, when: When) -> Vec<(TownId, RoutesFrom, Option<RoutesFrom>)> {
     let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
     towns
         .par_iter()
         .map(|town| {
             let hour = cost::travel_hour(look, wage(look, common, *town, common.labourer));
             let by = |rates: &Rates| look.ways.routes_from(nodes[town.index()], &nodes, rates, travels, hour, when, look.facts);
-            let Some(rates) = common.rates_of(look, *town).filter(|_| travels != Travels::Pipe) else { return (*town, by(&common.rates)) };
+            let Some(rates) = common.rates_of(look, *town).filter(|_| travels != Travels::Pipe) else { return (*town, by(&common.rates), None) };
             let (mut goes, would) = (by(&rates), by(&common.rates));
             // Where there is no other way it is told how one would go, and nobody does.
-            for (there, other) in [(&mut goes.loads, would.loads), (&mut goes.people, would.people)] {
+            for (there, other) in [(&mut goes.loads, &would.loads), (&mut goes.people, &would.people)] {
                 for (r, other) in there.rows_mut().iter_mut().zip(other.rows()) { if r.is_none() { *r = other.clone(); } }
             }
-            (*town, goes)
+            (*town, goes, Some(would))
         })
         .collect()
 }
 
 /// Where the loads and the people of a town would come on to each kind of way, if somebody drove there; and the legs of the ways by which loads would go for less than they do, if somebody here had an
 /// engine, a boat or a ship for it. By those he knows what he loses by having none ([`crate::carrier::Work::lost`]).
-pub(crate) fn hopes(look: &Look, common: &Common, from: TownId, usual: &RoutesFrom) -> (Vec<Option<NodeId>>, Vec<Leg>) {
+pub(crate) fn hopes(look: &Look, common: &Common, from: TownId, usual: &RoutesFrom, would: Option<&RoutesFrom>) -> (Vec<Option<NodeId>>, Vec<Leg>) {
     let mut stops = vec![None; look.facts.way_kinds.len()];
     let mut note = |r: &Route| for l in r.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) { stops[l.kind.index()].get_or_insert(l.ends[0]); };
     usual.loads.rows().iter().chain(usual.people.rows()).flatten().for_each(&mut note);
-    if common.rates_of(look, from).is_none() { return (stops, Vec::new()); }
-    let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
-    let hour = cost::travel_hour(look, wage(look, common, from, common.labourer));
-    let would = look.ways.routes_from(nodes[from.index()], &nodes, &common.rates, Travels::Sacks, hour, When::Usual, look.facts);
+    let Some(would) = would else { return (stops, Vec::new()) };
     would.loads.rows().iter().chain(would.people.rows()).flatten().for_each(&mut note);
     let fares = common.fares_of(from);
     let hopes = would.loads.iter().filter(|(to, _)| *to != from && alive(look, *to)).filter_map(|(to, r)| {

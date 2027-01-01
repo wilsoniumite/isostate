@@ -329,8 +329,9 @@ impl Trade {
             .map(|(t, _)| t)
             .collect();
         self.common.stale.clear();
-        self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual).into_iter().map(|(t, r)| (t, Arc::new(r))).collect();
-        let hopes: Vec<_> = self.fresh.routes.par_iter().map(|(town, usual)| (*town, legs::hopes(look, &self.common, *town, usual))).collect();
+        let found = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual);
+        let hopes: Vec<_> = found.par_iter().map(|(town, usual, would)| (*town, legs::hopes(look, &self.common, *town, usual, would.as_ref()))).collect();
+        self.fresh.routes = found.into_iter().map(|(t, r, _)| (t, Arc::new(r))).collect();
         for (town, (stops, hopes)) in hopes {
             if let Some(row) = self.common.hopes.get_mut(town) { *row = hopes; }
             if let Some(row) = self.common.stops.get_mut(town) { *row = stops; }
@@ -351,7 +352,7 @@ impl Trade {
             let (fresh, common) = (&self.fresh.routes, &self.common);
             self.fresh.detours = today
                 .into_par_iter()
-                .filter_map(|(town, today)| {
+                .filter_map(|(town, today, _)| {
                     let usual = fresh.iter().find(|f| f.0 == town).map(|f| &f.1).or_else(|| look.board.routes.get(town))?;
                     Some((town, Arc::new(Detours::beside(usual, &today))))
                 })
@@ -377,7 +378,7 @@ impl Trade {
                 let mut legs = usual.map_or(Vec::new(), |routes| legs::legs(look, common, fares, *town, routes, today, false));
                 let rests = usual.map_or((Vec::new(), 0.0), |routes| legs::rests(look, &legs, routes));
                 match piped.iter().find(|p| p.0 == *town) {
-                    Some((_, routes)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
+                    Some((_, routes, _)) => legs.extend(legs::legs(look, common, fares, *town, routes, None, true)),
                     // Not looked for today: what is known of pipes stands.
                     None if !due.contains(town) => legs.extend(common.legs.get(*town).into_iter().flatten().filter(|l| l.pipe).cloned()),
                     None => {}
