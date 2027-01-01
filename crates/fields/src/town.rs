@@ -549,17 +549,20 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
                 let theirs = both[1] / need;
                 // The team they mean to have, and beside it whatever other beasts stand in the yard:
-                // nobody digs because he would rather have horses than the oxen that are there.
+                // nobody digs because he would rather have horses than the oxen that are there. What is new they go behind only on the land of those who have
+                // taken to it: once every town with a horse in its yard had half of its weeding done by a hoe of which nobody there had heard.
                 let mean: Vec<(Tool, &HelperLay, f32)> = tf.using(job).filter_map(|(tool, part)| Some((tool, lay.helpers.get(tool.helper as usize)?, part))).collect();
+                let here = TownId(t as u32);
                 let others = lay.tools_for[job].iter().filter(|k| !mean.iter().any(|m| m.0.helper == **k)).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
+                let others: Vec<(&HelperLay, f32, f32, bool)> = others.map(|h| (h, does_here(look, here, h) as f32, tf.land_of(look, lay, here, h), false)).filter(|o| o.2 > 0.0).collect();
                 let level = (tf.level[job] + tf.small.level[job]).min(need);
                 let (mut done, mut minds, mut most) = (0.0, 0.0, 0.0);
                 tf.teams[job] = crate::afield::Teams::default();
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
                 // Each of the two that are meant has its own part of the land. Whatever else stands in
                 // the yards does what those leave.
-                let parts = mean.iter().map(|m| (m.1, m.0.does, m.2, true)).chain(others.map(|h| (h, h.does, 1.0, false)));
+                let parts = mean.iter().map(|m| (m.1, m.0.does, m.2, true)).chain(others);
                 for (h, does, part, own) in parts {
                     let whole = level * part * h.share / does;
                     let mut hours = (whole - if own { 0.0 } else { done / does }).max(0.0).min(machines[h.good as usize]);

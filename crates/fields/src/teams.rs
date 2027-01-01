@@ -191,9 +191,7 @@ impl<'a> Asks<'a> {
         for k in &lay.tools_for[job] {
             let h = &lay.helpers[*k as usize];
             let facts = &look.facts.helpers[h.helper];
-            if !crate::prices::knows(look, town, &facts.knows) || !cost::newest(look.facts, &facts.knows).is_none_or(uses) { continue; }
-            // A law may keep the work for people.
-            if lay.ids.farmhand.is_some_and(|t| cost::kept(look, town, t, facts.task)) { continue; }
+            if !may_use(look, lay, town, h) || !cost::newest(look.facts, &facts.knows).is_none_or(uses) { continue; }
             let Some(price) = cost::to_have(look, town, facts.good).filter(|p| p.is_finite()) else { continue };
             let does = does_here(look, town, h);
             let Some(run) = an_hour(look, lay, town, h, self.wage, price, self.turns) else { continue };
