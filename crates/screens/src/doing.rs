@@ -230,7 +230,6 @@ impl State {
 
             // ---------------------------------------------------- time
             Act::Order(order) => self.order(order),
-            Act::PlayPause if self.at == Where::Planets => self.globe.play_ages(),
             Act::PlayPause => if let Some(run) = &mut self.run {
                 run.over_and_over = None;
                 // In an earlier year the past runs on as it did, until it meets the present. To live

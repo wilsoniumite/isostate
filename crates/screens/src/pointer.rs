@@ -411,6 +411,8 @@ impl State {
 
     fn pressed(&mut self, what: &str) {
         if what == "full_screen" { self.settings.full_screen = !self.settings.full_screen; return; }
+        // A planet has a past that plays as well.
+        if self.at == Where::Planets && what == "play" { self.act(Act::PlayAges); return; }
         if self.at != Where::Game { return; }
         match what {
             "play" => self.act(Act::PlayPause),
