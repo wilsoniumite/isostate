@@ -991,8 +991,9 @@ pub(crate) fn would_cost(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
 
 /// The price of any good in a town, whether a home has a use for it or not. None while
 /// nobody sells it.
-pub(crate) fn price_of(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> {
-    let line = &ctx.look.board.wares[(town, ctx.look.facts.ware(Ware::Good(good)))];
+pub(crate) fn price_of(ctx: &Ctx, town: TownId, good: GoodId) -> Option<f64> { price_on(&ctx.look, town, good) }
+pub(crate) fn price_on(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
+    let line = &look.board.wares[(town, look.facts.ware(Ware::Good(good)))];
     line.price.or(line.next).filter(|p| p.0 > 0).map(|p| p.to_f64())
 }
 

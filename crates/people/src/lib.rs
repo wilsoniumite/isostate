@@ -367,7 +367,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
     }
     for (who, tag, tonnes) in found {
         let Some(n) = place(*who) else { continue };
-        let Some(store) = groups[n].store else { continue };
+        let (Some(store), purse) = (groups[n].store, groups[n].purse) else { continue };
         let Some(step) = making::step_of(&mut groups[n].sums.benches, *tag).and_then(|(b, at)| b.steps.get_mut(at)) else { continue };
         let Some(dig) = step.digs else { continue };
         step.pending = tonnes / step.tonnes.max(1e-12);
@@ -377,6 +377,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         tray.book(Party::Group(*who), *tag, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Dug, rest: books::Rest::Usual });
         making::wears(*who, store, step, step.pending, &mut tray);
         making::burns(*who, store, step, step.pending, &mut tray);
+        making::pays_dues(look, *who, purse, *id, step, &mut tray);
         tray.call(Call::Dug { town: *id, bed: dig.bed, tonnes: *tonnes, barren_t: look.facts.recipes[step.recipe].waste_t * step.pending });
     }
     // Bought today and spoiled within days, or stuff for a bench: which group, which good, how much and for how
