@@ -977,9 +977,9 @@ impl Carrier {
             // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`).
             let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
             self.worn_on[k] = c.burns.iter().filter(|b| late(b)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
-            if !takes.is_empty() {
-                out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual });
-            }
+            // Men with handcarts take nothing out of the yard, so the books have nothing to answer: all that they did this week had what it takes. While only
+            // an answer moved that figure, they went on at the pace of the horses that had starved before them.
+            if takes.is_empty() { self.ran(k, 1.0); } else { out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }
         }
 
         // Some of the steers have learnt to go under the yoke this week. Without hay they learn nothing.
