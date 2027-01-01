@@ -277,14 +277,17 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
     let family = matches!(founder.whose, Whose::Group(_));
     // Four hands who are left to themselves do little for people who live elsewhere, be that a firm or a family of another town. What a firm needs for its own works it builds there (`year`).
     let nobody_sits = |p: &Prospect| p.is_small(look) && p.lode.is_none() && !(family && p.town == founder.town);
+    // A plan as he could carry it out, however far he sees.
+    let his = |eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
+        let plan = weighed(eye, place, buyers, recipe, build)?;
+        if nobody_sits(&plan) { return Err(Not::Small); }
+        if !family || !plan.is_small(look) { return Ok(plan); }
+        // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
+        if !lets_in(all, look, &founder, place.town, recipe) { return Err(Not::Closed); }
+        if eye.far { weighed(&Eye { far: true, ..alone.clone() }, place, buyers, recipe, build) } else { weighed(&alone, place, buyers, recipe, build) }
+    };
     let sum = |place: &Place, buyers: &Buyers, recipe: RecipeId, build: BuildId| {
-        let mut said = weighed(&eye, place, buyers, recipe, build);
-        if said.as_ref().is_ok_and(|p| nobody_sits(p)) {
-            said = Err(Not::Small);
-        } else if family && said.as_ref().is_ok_and(|p| p.is_small(look)) {
-            // A small shop is for one family, that puts its own coin into it and sits there. Where the trade is closed it has to be let in.
-            said = if lets_in(all, look, &founder, place.town, recipe) { weighed(&alone, place, buyers, recipe, build) } else { Err(Not::Closed) };
-        }
+        let said = his(&eye, place, buyers, recipe, build);
         let good = look.facts.recipes[recipe].main();
         match &said {
             Ok(p) => unmade::note(look, place.town, good, Some(recipe), "pays", [p.each, p.price_left]),
@@ -298,7 +301,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         sums.extend(new);
         sums.extend(old);
     }
-    if far { sums.extend(in_earnest(Eye { far: true, ..eye.clone() }, &home).into_iter().filter(|p| !nobody_sits(p))); }
+    if far { sums.extend(in_earnest(Eye { far: true, ..eye.clone() }, &home, &his)); }
     sums.sort_by(|a, b| b.worth.total_cmp(&a.worth).then(a.recipe.cmp(&b.recipe)).then(a.town.cmp(&b.town)));
 
     let mut sums = sums.into_iter();
@@ -499,8 +502,8 @@ pub fn gap_of(look: &Look, town: TownId, good: GoodId) -> Option<Gap> {
 
 /// What somebody comes to who does not take the prices of today as given: he picks one of the gaps of his town and thinks of both ends of it.
 /// The furnace, for which he counts on somebody who will dig when it stands; or the pit, for which he counts on whoever will
-/// build a furnace when coal is cheap. These come round to it one after another, as to anything new.
-fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
+/// build a furnace when coal is cheap. These come round to it one after another, as to anything new. `his` weighs a plan as he could carry it out.
+fn in_earnest(eye: Eye, home: &Place, his: &dyn Fn(&Eye, &Place, &Buyers, RecipeId, BuildId) -> Result<Prospect, Not>) -> Vec<Prospect> {
     let look = eye.look;
     let gaps = gaps(look, home.town);
     let weights: Vec<f64> = gaps.iter().map(|g| maths::sqrt((g.price - g.earnest) * g.month.0)).collect();
@@ -512,7 +515,7 @@ fn in_earnest(eye: Eye, home: &Place) -> Vec<Prospect> {
             None if good == gap.makes => plant_for(look, place.town, gap.recipe).map(|b| (gap.recipe, b)).into_iter().collect(),
             None => look.facts.find.made_by[good].iter().filter(|r| look.facts.recipes[**r].digs.is_none() && look.facts.recipes[**r].main() == good).filter_map(|r| plant_for(look, place.town, *r).map(|b| (*r, b))).collect(),
         };
-        out.extend(ways.into_iter().take(look.given(&WAYS_SEEN) as usize).filter_map(|(recipe, build)| weigh(eye, place, buyers, recipe, build)));
+        out.extend(ways.into_iter().take(look.given(&WAYS_SEEN) as usize).filter_map(|(recipe, build)| his(eye, place, buyers, recipe, build).ok()));
     };
     one(&eye, home, &buyers(eye.all, look, &eye.mind, &home.towns, gap.makes, None).hoped(eye.hopes(gap.makes)), gap.makes, &mut out);
     // For so much a furnace could buy its coal and still pay.
