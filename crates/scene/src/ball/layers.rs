@@ -5,6 +5,7 @@ use super::BallLayer;
 use super::shape::Spread;
 use super::state::{State, step_between};
 use crate::GroundInk;
+use crate::ground::grain::unit;
 use base::*;
 use planet::{Bed, Climate, Net, Planet, Water, Way};
 use rayon::prelude::*;
@@ -138,9 +139,17 @@ fn between(months: &[f32; 12], month: f32) -> f32 {
     months[i] + (months[(i + 1) % 12] - months[i]) * at.fract()
 }
 
+/// Warmth at a time of the year, from the mean of the year and its one swing. The planet keeps each month in whole
+/// degrees, and with those of one month every degree was a ring of its own round the frozen sea. Of all twelve together
+/// no step is left that is wider than a quarter of a degree, and those are strewn over the points about them.
+fn warm_at(months: &[f32; 12], month: f32, p: usize) -> f32 {
+    let weigh = |m: usize| 1.0 + 2.0 * ((m as f32 + 0.5 - month) / 12.0 * std::f32::consts::TAU).cos();
+    months.iter().enumerate().map(|(m, c)| c * weigh(m)).sum::<f32>() / 12.0 + (unit(key_of("whole degrees"), p as u64) as f32 - 0.5) * 0.25
+}
+
 fn ground(state: &State, p: usize, water: Water, month: f32) -> (Rgb, GroundInk) {
     let (warmth, rain) = state.sky(p);
-    let now = between(&warmth, month);
+    let now = warm_at(&warmth, month, p);
     match water {
         Water::Ice => return (mix(ICE, SNOW, ease(4.0, -8.0, now)), GroundInk::Ice),
         Water::Sea => {
