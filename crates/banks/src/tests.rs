@@ -304,6 +304,28 @@ fn a_plan_in_another_town_is_paid_what_it_was_promised() {
 }
 
 #[test]
+fn a_plan_in_another_town_waits_for_those_at_the_counter() {
+    // Savers ask for forty pounds. The till has a hundred of silver and may write a thousand in notes; or it has ten, and somebody with fifty is out.
+    for (silver, out, notes, [builds, left_with_him, left]) in [(100, 0, 1000, [60, 0, 40]), (10, 50, 0, [20, 30, 10])] {
+        let mut small = Small::default();
+        let p = hall(&mut small, Party::Firm(FirmId(0)), ProjectState::Rising);
+        let (bank, site) = (Party::Bank(BankId(0)), Party::Project(p));
+        let [till, with_him, builders] = [(bank, 0), (bank, 1), (site, 1)].map(|(who, town)| small.books.open_purse(who, TownId(town)));
+        for (purse, pounds) in [(till, silver), (with_him, out)] { small.books.act(BookAct::Coin { purse, coin: Coin(pounds * ONE) }, Day(0)); }
+        small.books.act(BookAct::Paper { bank: BankId(0), till, most: Coin(notes * ONE), passes: vec![TownId(0)] }, Day(0));
+        let id = lent(&mut small, [site, bank], [builders, with_him], Pledge::Project(p));
+        let mut banks = houses(&[0]);
+        let b = &mut banks.banks[BankId(0)];
+        (b.door, b.purse, b.counted.claims) = (board::Door::Open, Some(till), Coin(40 * ONE));
+        b.loans.insert(id, Note { key: Key(7), read: true, project: Some(p), most: Coin(300 * ONE), ..Note::default() });
+        let mut tray = Tray::new();
+        b.keep_promises(&small.look(10), BankId(0), &Waiting::default(), &mut tray);
+        for (_, _, act) in tray.book { small.books.act(act, Day(10)); }
+        assert_eq!([builders, with_him, till].map(|p| small.books.coin(p)), [builds, left_with_him, left].map(|n| Coin(n * ONE)));
+    }
+}
+
+#[test]
 fn taxes_are_promised_once() {
     let mut small = Small::default();
     let council = Party::Council(TownId(1));

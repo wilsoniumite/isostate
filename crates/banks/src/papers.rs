@@ -199,14 +199,17 @@ impl Bank {
         let has = self.purse.map_or(Coin::NONE, |p| look.books.can_pay(p));
         // What savers and bearers of notes may well come for within the month stays where it is: builders can wait, and
         // they cannot. A bank that paid out its last coin on Saturday for somebody's roof has shut its doors by Monday.
-        let mut till = if open { (has - self.counted.claims - Coin::from_f64(self.restless())).at_least_none() } else { Coin::NONE };
+        let stays = self.counted.claims + Coin::from_f64(self.restless());
+        let mut till = if open { (has - stays).at_least_none() } else { Coin::NONE };
         let mut soon = Coin::NONE;
         let mut rising: Vec<(Day, DealId)> = self.loans.iter().filter(|(_, n)| n.project.is_some()).map(|(id, _)| (look.books.deal(*id).since, *id)).collect();
         rising.sort_unstable();
         let mut served: Vec<ProjectId> = Vec::new();
         // What lent a plan in another town is the purse of somebody of its own there, and the promise is paid out of that. What he lacks for it is sent to
-        // him first, in coin, since there are no notes of a house on itself.
-        let mut coin = self.purse.map_or(Coin::NONE, |p| look.books.coin(p));
+        // him first, in silver, since there are no notes of a house on itself: so what stays for savers has to be there in silver beside it, and not in notes
+        // that could still be written. And where the till is short of that his coin is sent for (`call_home`), and builders have what is over.
+        let mut silver = (self.purse.map_or(Coin::NONE, |p| look.books.metal(p)) - stays).at_least_none();
+        let mut short = (stays - has).at_least_none();
         let mut with_him: BTreeMap<PurseId, Coin> = BTreeMap::new();
         for (_, id) in rising {
             self.read_again(look, me, id, tray);
@@ -254,12 +257,17 @@ impl Bank {
             let (give, out_of_till) = match self.purse.filter(|p| *p != deal.to_purse) {
                 None => (want.min(till), want.min(till)),
                 Some(home) => {
-                    let there = with_him.entry(deal.to_purse).or_insert_with(|| look.books.coin(deal.to_purse));
-                    let sends = (want - *there).at_least_none().min(till).min(coin);
+                    let there = with_him.entry(deal.to_purse).or_insert_with(|| {
+                        let coin = look.books.coin(deal.to_purse);
+                        let comes_home = coin.min(short);
+                        short -= comes_home;
+                        coin - comes_home
+                    });
+                    let sends = (want - *there).at_least_none().min(till).min(silver);
                     if sends.is_some() { tray.book(who, 0, BookAct::Pay { from: home, to: deal.to_purse, most: sends, why: books::Why::Moved }); }
                     let give = want.min(*there + sends);
                     *there += sends - give;
-                    coin -= sends;
+                    silver -= sends;
                     (give, sends)
                 }
             };
