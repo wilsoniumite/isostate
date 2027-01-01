@@ -404,7 +404,8 @@ impl Eve<'_> {
                 let times = paces.goes(g, over, f64::INFINITY);
                 if now > 0.0 { fetch[g.index()] = Some(now * times).filter(|x| *x > 0.0 && *x < to_make[g.index()]); }
             }
-            year.leave_unmade(fetch.iter().zip(year.costs().first().into_iter().flatten()).map(|(f, costs)| f.is_some() && *costs > 0.0).collect());
+            // Fish is dearer than the catching, since there is only so much of it, and is caught all the same.
+            year.leave_unmade(fetch.iter().zip(&to_make).map(|(f, costs)| f.is_some_and(|f| f < *costs)).collect());
             // What is scarce or dug has its price by that, whatever it would cost to make.
             let said: Vec<Option<f64>> = in_all(&fetch, &at_the_pit, &made, &year).into_iter().enumerate().map(|(g, h)| h.filter(|_| fetch[g].is_some() || at_the_pit[g] > 0.0).map(|h| h * hour)).collect();
             let moved = made_for(&mut made, &year, &was, &said, &mut made_at);
