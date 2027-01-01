@@ -226,7 +226,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let line = path(b, here, id, course, from, to, off);
             let mut pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
             white_water(b, course.medium, half, &mut pieces);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
+            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, fades: [false; 2], larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
         }
         return;
     }
@@ -253,13 +253,15 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let Some((a, z)) = without_ferries(course, from, to) else { continue };
             let turns = (a, z) != (from, to);
             let line = path(b, here, id, course, a, z, off);
+            // Where the way itself ends nobody takes over.
+            let fades = if turns { [false; 2] } else { [if forth { p == 0 } else { p + 1 == parts }, if forth { p + 1 == parts } else { p == 0 }] };
             for i in 0..on_each {
                 // The same one on every stretch, so that nobody is another when the next begins.
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let mut pieces = pieces(b, here, s, way, own);
                 white_water(b, course.medium, half, &mut pieces);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
+                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, fades, larger: larger as f32, home: Vec::new(), dust, of: Thing::Link(id) });
             }
         }
     }

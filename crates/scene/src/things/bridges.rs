@@ -237,7 +237,7 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let piece = b.pieces.row(Piece { what: boat, turn: 0 });
     let mut pieces = vec![piece];
     super::traffic::white_water(b, Medium::River, over / 2.0, &mut pieces);
-    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: 0.0, of });
+    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, fades: [false; 2], larger: larger as f32, home: Vec::new(), dust: 0.0, of });
 }
 
 // ---------------------------------------------------------------- beside
