@@ -444,6 +444,7 @@
 "view.says.ore_dug" = "{0}, {1} down: {2} left, {3} at this pace"
 "view.says.ore_hidden" = "{0}, {1} down, not found by anybody"
 "view.says.public" = "{0}, built in {1}"
+"view.says.public_before" = "{0}, built before {1}"
 "view.says.public_town" = "{0}: {1} public buildings"
 
 # ---------------------------------------------------------------- graphs
