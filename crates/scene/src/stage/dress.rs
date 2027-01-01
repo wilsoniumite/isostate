@@ -8,6 +8,7 @@ use crate::ground::lay::{Cloth, Laid};
 use crate::ground::sky::blend;
 use crate::inner::Made;
 use crate::water::{by_month, dry, frozen};
+use crate::woods::flowers;
 use crate::{GroundInk, GroundMesh, Patch, Weather, When};
 use base::*;
 use kit::{Ink, Piece};
@@ -107,11 +108,10 @@ fn is_out(sight: &Sight, on: On, when: When) -> bool {
     match on {
         On::Always => true,
         On::Out { tract } => sight.land.tracts.get(tract).is_some_and(|t| snow(sight, tract, t, when) < 0.4),
-        On::Blooms { tract, month } => sight.land.tracts.get(tract).is_some_and(|t| {
-            let now = when.season * 12.0 + if crops::is_south(t) { 6.0 } else { 0.0 };
-            let off = (now - month).rem_euclid(12.0);
-            off.min(12.0 - off) < 0.9
-        }),
+        On::Blooms { tract, month } => {
+            const HALF: f32 = 0.9;
+            sight.land.tracts.get(tract).and_then(|t| flowers(t, month, HALF)).is_some_and(|m| { let off = (when.season * 12.0 - m).rem_euclid(12.0); off.min(12.0 - off) < HALF })
+        }
     }
 }
 
