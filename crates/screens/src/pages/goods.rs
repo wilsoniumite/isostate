@@ -73,7 +73,7 @@ impl GoodRow {
     /// By what an amount of it is to be multiplied: tonnes in one, or the pounds that one costs today. Nothing where it has neither: a kilowatt hour weighs nothing.
     pub(crate) fn each(&self, c: &Ctx, count: Count) -> Option<f64> {
         match count {
-            Count::Usual => Some(c.unit_of(figures::MADE, self.good).written().0),
+            Count::Usual => Some(c.written(self.good)),
             Count::Tonnes => Some(c.facts().goods[self.good].weight_t).filter(|t| *t > 0.0),
             Count::Pounds => self.price,
         }
