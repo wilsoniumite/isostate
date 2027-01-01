@@ -229,13 +229,6 @@ impl Board {
         known.filter(|key| *key != Key::default()).unwrap_or_else(|| books::key_of_party(party))
     }
 
-    /// A part writes down those of its own who have ended. `mine` says who they are.
-    pub fn have_ended(&mut self, mine: impl Fn(Party) -> bool, ended: impl IntoIterator<Item = (Party, Day)>) {
-        self.over.retain(|o| !mine(o.0));
-        self.over.extend(ended);
-        self.over.sort_unstable();
-    }
-
     /// What somebody is like who has it written on his line: a family, for whoever founds, lets or bores in its name.
     pub fn temper(&self, who: Party) -> Option<judging::Temper> {
         let Party::Group(id) = who else { return None };
@@ -362,8 +355,21 @@ impl Board {
         self.villages.iter().filter(|(_, v)| v.stands())
     }
     pub fn towns_alive(&self) -> impl Iterator<Item = (TownId, &TownLine)> + '_ {
-        self.towns.iter().filter(|(_, t)| t.gone.is_none())
+        self.custom().towns_alive()
     }
+    /// By what custom and law people work.
+    pub fn custom(&self) -> Custom<'_> { Custom { towns: &self.towns, living: &self.living, effects: &self.effects } }
+}
+
+/// What the hours of a year follow from: who lives where, by what custom, and under what law. For whoever asks for them while the board is being written;
+/// everybody else gives the board itself (`cost::year_on`, `cost::usual_day`).
+#[derive(Clone, Copy)]
+pub struct Custom<'a> { pub towns: &'a Table<TownId, TownLine>, pub living: &'a Table<TownId, LivingLine>, pub effects: &'a Effects }
+impl<'a> From<&'a Board> for Custom<'a> {
+    fn from(board: &'a Board) -> Self { board.custom() }
+}
+impl<'a> Custom<'a> {
+    pub fn towns_alive(self) -> impl Iterator<Item = (TownId, &'a TownLine)> { self.towns.iter().filter(|(_, t)| t.gone.is_none()) }
 }
 
 /// What kind of market is held at a place (TOY.md, 1). Whoever trades there need not care.
@@ -766,7 +772,7 @@ impl UseLine {
 pub struct WouldHave { pub good: GoodId, pub who: Users, pub many: f32, pub pounds: f32 }
 
 /// Puts one part's lines about a town in place of those it had there.
-pub fn put_would_have(all: &mut Table<TownId, Vec<WouldHave>>, town: TownId, who: Users, lines: impl Iterator<Item = (GoodId, f64, f64)>) {
+pub(crate) fn put_would_have(all: &mut Table<TownId, Vec<WouldHave>>, town: TownId, who: Users, lines: impl Iterator<Item = (GoodId, f64, f64)>) {
     all.grow_to(town.index() + 1, Vec::new());
     let here = &mut all[town];
     here.retain(|l| l.who != who);
@@ -821,7 +827,7 @@ impl Engines {
 }
 
 /// Puts one part's lines about a town in place of those it had there.
-pub fn put_uses(uses: &mut Table<TownId, Vec<UseLine>>, town: TownId, who: Users, lines: &[UseLine]) {
+pub(crate) fn put_uses(uses: &mut Table<TownId, Vec<UseLine>>, town: TownId, who: Users, lines: &[UseLine]) {
     uses.grow_to(town.index() + 1, Vec::new());
     let here = &mut uses[town];
     here.retain(|l| l.who != who);
@@ -1103,12 +1109,14 @@ pub struct OffLand {
 }
 
 impl Board {
-    pub fn off_land(&self, town: TownId, good: GoodId) -> Option<&OffLand> {
-        let list = self.off_land.get(town)?;
-        list.binary_search_by_key(&good, |x| x.good).ok().map(|n| &list[n])
-    }
+    pub fn off_land(&self, town: TownId, good: GoodId) -> Option<&OffLand> { known_off_land(&self.off_land, town, good) }
     /// What a measure of something off the land has to fetch in a town before anybody brings it.
     pub fn least(&self, town: TownId, good: GoodId) -> f64 { self.off_land(town, good).map_or(0.0, |x| x.least as f64) }
+}
+
+pub fn known_off_land(page: &Table<TownId, Vec<OffLand>>, town: TownId, good: GoodId) -> Option<&OffLand> {
+    let list = page.get(town)?;
+    list.binary_search_by_key(&good, |x| x.good).ok().map(|n| &list[n])
 }
 
 /// Kinds of work on ground that somebody holds ([`HoldLine::work`]).
@@ -1983,9 +1991,13 @@ pub enum Who { People(LivesOn), Works, Merchants, Banks, Councils, State, Projec
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 pub struct Effects {
     /// For the whole region, and for single towns. Sorted by name.
-    pub region: Vec<(String, Option<String>, Change)>,
-    pub towns: Table<TownId, Vec<(String, Option<String>, Change)>>,
+    pub region: Vec<EffectLine>,
+    pub towns: Table<TownId, Vec<EffectLine>>,
 }
+/// What is changed, of what where not of all of it, and how.
+pub type EffectLine = (String, Option<String>, Change);
+/// Does a line of this name come from a law, and not from an idea?
+pub fn is_law(name: &str) -> bool { name.starts_with("law.") }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub enum Change { Times(f64), To(f64) }
@@ -1997,7 +2009,7 @@ impl Effects {
     /// The product of everything that multiplies `what`, for the region and this town.
     pub fn times(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> f64 {
         // What was said without an `of` holds for every one of them.
-        let meant = |e: &&(String, Option<String>, Change)| e.0 == what && (e.1.is_none() || e.1.as_deref() == of);
+        let meant = |e: &&EffectLine| e.0 == what && (e.1.is_none() || e.1.as_deref() == of);
         self.region
             .iter()
             .chain(town.and_then(|t| self.towns.get(t)).into_iter().flatten())
@@ -2006,7 +2018,7 @@ impl Effects {
     }
     /// The last setting of `what`, the town's before the region's.
     pub fn to(&self, town: Option<TownId>, what: &str, of: Option<&str>) -> Option<f64> {
-        let last = |list: &[(String, Option<String>, Change)]| {
+        let last = |list: &[EffectLine]| {
             list.iter().rev().filter(|e| e.0 == what && (e.1.is_none() || e.1.as_deref() == of)).find_map(|e| match e.2 {
                 Change::To(n) => Some(n),
                 Change::Times(_) => None,
@@ -2016,7 +2028,7 @@ impl Effects {
     }
     /// Is there a law here that keeps any work for people?
     pub fn keeps_any(&self, town: TownId) -> bool {
-        let kept = |e: &(String, Option<String>, Change)| e.0 == KEPT && matches!(e.2, Change::To(n) if n >= 1.0);
+        let kept = |e: &EffectLine| e.0 == KEPT && matches!(e.2, Change::To(n) if n >= 1.0);
         self.region.iter().chain(self.towns.get(town).into_iter().flatten()).any(kept)
     }
     /// Does the law keep this work for people: all that a trade does, or one kind of work

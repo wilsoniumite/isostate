@@ -9,59 +9,59 @@ use crate::learning::pay_gap;
 use crate::purse::{LaidOut, last_and_next, lays_out, mouths};
 use crate::town::{Ages, Ctx, Town, step_of};
 use base::*;
-use board::{Block, Board, Card, Fact, GroupLine, GroupNow, Happening, LivesOn, LivingLine, Look, Night, Thing, TradeDone, Value, What};
+use board::{Block, Card, Fact, GroupLine, GroupNow, Happening, HoldLine, LivesOn, LivingLine, Look, Night, PeoplePages, Thing, TradeDone, Value, What};
 use rayon::prelude::*;
 
-pub(crate) fn post(me: &People, night: &Night, board: &mut Board) {
-    board.trust.retain(|l| !matches!(l.0, Party::Group(_)));
-    board.trust.extend(me.towns.iter().flat_map(|t| &t.groups).filter(|g| g.holds.trust.a_month.is_some()).map(|g| (g.party(), g.holds.trust)));
-    board.trust.sort_unstable_by_key(|l| l.0);
-    let enough: Vec<f64> = night.facts.wants.rows().iter().map(|w| w.enough.max(1e-9)).collect();
-    // A line that nobody has written yet has no name on it.
-    let blank = GroupLine { key: Key::default(), town: TownId(0), lives_on: LivesOn::Land, trade: None, born: 0, gone: None, heir: None, temper: Default::default(), inside: 0.0, now: Life::default() };
-    board.groups.grow_to(me.places.len(), blank);
-    // A group's line changes on the days it sat down over its affairs, and when somebody
-    // joined it: a few thousand of thirty on any day.
-    let seen = &board.groups;
-    let serves = me.kit.as_ref().and_then(|k| k.serves);
-    let fills = cost::eaten_at_home(night.facts);
-    let fills = &fills;
-    let lines: Vec<(GroupId, GroupLine)> = me
-        .towns
-        .par_iter()
-        .flat_map_iter(|t| {
-            let (enough, part) = (&enough, t.times.part);
-            t.groups.iter().filter(move |g| g.days.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, part, serves, fills)))
-        })
-        .collect();
-    for (id, line) in lines {
-        board.groups[id] = line;
-    }
-    for &(id, day) in &me.gone {
-        let l = &mut board.groups[id];
-        l.gone = Some(day);
-        // The dead have their heirs, and those have theirs: whoever comes after the heir is for the heir's line to say.
-        l.heir = me.places[id].into;
-        let l = &mut *l.now;
-        (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
-        (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.partners, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, 0.0, ByYear::NONE, 0.0, [0.0; 2]);
-        (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
-    }
-    if night.day.of_year() == 0 {
-        // Where fields are still written on somebody who is gone they are ploughed by his hours, until they have passed to others.
-        let Board { groups, holdings, .. } = board;
-        let has_fields = |id: GroupId| holdings.binary_search_by_key(&id, |h| h.group).is_ok();
-        for (_, l) in groups.iter_mut().filter(|(id, l)| l.gone.is_some_and(|d| board::is_long_gone(d, night.day)) && !has_fields(*id)) { l.now.end(); }
-    }
+impl People {
+    /// Its pages of the board. `holdings` are those of last night, for `fields` writes after it.
+    pub fn post<'p>(&'p self, night: &Night, mine: &mut PeoplePages<'p>, holdings: &[HoldLine]) {
+        mine.trust.extend(self.towns.iter().flat_map(|t| &t.groups).filter(|g| g.holds.trust.a_month.is_some()).map(|g| (g.id, g.holds.trust)));
+        let enough: Vec<f64> = night.facts.wants.rows().iter().map(|w| w.enough.max(1e-9)).collect();
+        // A line that nobody has written yet has no name on it.
+        let blank = GroupLine { key: Key::default(), town: TownId(0), lives_on: LivesOn::Land, trade: None, born: 0, gone: None, heir: None, temper: Default::default(), inside: 0.0, now: Life::default() };
+        mine.groups.grow_to(self.places.len(), blank);
+        // A group's line changes on the days it sat down over its affairs, and when somebody
+        // joined it: a few thousand of thirty on any day.
+        let seen = &*mine.groups;
+        let serves = self.kit.as_ref().and_then(|k| k.serves);
+        let fills = cost::eaten_at_home(night.facts);
+        let fills = &fills;
+        let lines: Vec<(GroupId, GroupLine)> = self
+            .towns
+            .par_iter()
+            .flat_map_iter(|t| {
+                let (enough, part) = (&enough, t.times.part);
+                t.groups.iter().filter(move |g| g.days.touched == night.day || seen[g.id].key != g.key).map(move |g| (g.id, line(night, g, t.times.rest, enough, part, serves, fills)))
+            })
+            .collect();
+        for (id, line) in lines {
+            mine.groups[id] = line;
+        }
+        for &(id, day) in &self.gone {
+            let l = &mut mine.groups[id];
+            l.gone = Some(day);
+            // The dead have their heirs, and those have theirs: whoever comes after the heir is for the heir's line to say.
+            l.heir = self.places[id].into;
+            let l = &mut *l.now;
+            (l.women, l.men, l.children, l.ages, l.at_work, l.looking) = (0, 0, 0, [0; 20], 0, 0);
+            (l.coin, l.rooms, l.hungry_months, l.income, l.stakes, l.partners, l.lays_by, l.one_home, l.to_spare) = (Coin::NONE, 0.0, 0.0, [ByYear::NONE; 5], 0.0, 0.0, ByYear::NONE, 0.0, [0.0; 2]);
+            (l.farm_rooms, l.own_rooms, l.roofless, l.roofless_since) = (0.0, 0.0, 0, None);
+        }
+        if night.day.of_year() == 0 {
+            // Where fields are still written on somebody who is gone they are ploughed by his hours, until they have passed to others.
+            let has_fields = |id: GroupId| holdings.binary_search_by_key(&id, |h| h.group).is_ok();
+            for (_, l) in mine.groups.iter_mut().filter(|(id, l)| l.gone.is_some_and(|d| board::is_long_gone(d, night.day)) && !has_fields(*id)) { l.now.end(); }
+        }
 
-    board.dearer = me.dearer.a_year as f32;
-    board.measure.home = me.ordinary.home();
-    board.living.grow_to(me.towns.len(), LivingLine::default());
-    board.wishes.grow_to(me.towns.len(), Vec::new());
-    for t in me.towns.iter().filter(|t| t.touched == night.day) {
-        board.living[t.id] = board::LivingLine { real_wage: me.first.beside(t.line.real_wage), ..t.line.clone() };
-        board.wishes[t.id].clone_from(&t.wishes);
-        if t.uses.0 == night.day { board::put_uses(&mut board.uses, t.id, board::Users::Homes, &t.uses.1); }
+        *mine.dearer = self.dearer.a_year as f32;
+        *mine.home = self.ordinary.home();
+        mine.living.grow_to(self.towns.len(), LivingLine::default());
+        mine.wishes.grow_to(self.towns.len(), Vec::new());
+        for t in self.towns.iter().filter(|t| t.touched == night.day) {
+            mine.living[t.id] = board::LivingLine { real_wage: self.first.beside(t.line.real_wage), ..t.line.clone() };
+            mine.wishes[t.id].clone_from(&t.wishes);
+            if t.uses.0 == night.day { mine.uses.push((t.id, &t.uses.1)); }
+        }
     }
 }
 

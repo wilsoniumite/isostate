@@ -75,7 +75,7 @@ pub fn could_run(facts: &facts::Catalogue, recipe: RecipeId) -> bool {
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Start, Thing, Tray, TreasuryLine, WareLine};
+use board::{Call, Card, Custom, Done, EditWhat, EffectLines, LivingLine, Look, Night, Opening, Part, Start, StatePages, Thing, TownLine, Tray, TreasuryLine, WareLine};
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Ware;
 use hall::Hall;
@@ -395,18 +395,55 @@ impl State {
     }
 }
 
-/// Writes the laws anew on a page of the board that holds the effects of ideas as well.
-fn put_laws(page: &mut Vec<(String, Option<String>, board::Change)>, laws: Vec<(String, Option<String>, board::Change)>) {
-    let is_law = |l: &(String, Option<String>, board::Change)| l.0.starts_with("law.");
-    if laws.is_empty() && !page.iter().any(is_law) { return; }
-    page.retain(|l| !is_law(l));
-    page.extend(laws);
-    // Even, so that settings of one name stay in the order they were posted in.
-    page.sort_by(|a, b| a.0.cmp(&b.0));
-}
-
 /// Is this one of the public purses?
 fn public(who: Party) -> bool { matches!(who, Party::State | Party::Council(_)) }
+
+impl State {
+    /// Its pages of the board. `towns` and `living` are those of last night, for both are written after the laws.
+    pub fn post(&self, night: &Night, mine: &mut StatePages, mut effects: EffectLines, towns: &Table<TownId, TownLine>, living: &Table<TownId, LivingLine>) {
+        *mine.laws = self.book.lines(|law| order::kept(self, night, towns, law));
+        let mut laws = self.book.posted(night.facts);
+        // How high the four taxes stand together: each takes its part in the mix times this.
+        if self.stands {
+            laws.push((board::TAX_LEVEL.to_string(), None, board::Change::To(self.level)));
+            laws.extend(self.would_take.iter().map(|(name, rate)| (name.clone(), None, board::Change::To(*rate))));
+        }
+        effects.put(None, laws.into_iter());
+        effects.grow_to(self.councils.len());
+        // What nobody upholds in a town stands on its own page, which is read before that of the region.
+        for (t, c) in self.councils.iter() { effects.put(Some(t), if self.book.forced { Vec::new() } else { order::posted(&c.order, night.facts) }.into_iter()); }
+
+        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.can_pay(p));
+        *mine.treasury = TreasuryLine {
+            coin: coin(&self.hall),
+            free: Coin::from_f64(self.hall.for_others(night.books, night.givens)),
+            owes: self
+                .hall
+                .loans(night.books)
+                .into_iter()
+                .filter_map(|d| match night.books.deal(d).terms {
+                    Terms::Loan { owed, .. } => Some(owed),
+                    _ => None,
+                })
+                .sum(),
+            took: self.hall.took.a_month(),
+            spent: self.hall.spent.a_month(),
+            seat: self.hall.town.filter(|_| self.stands),
+            court: self.court as f32,
+            mint: mints(night.givens, night.facts).filter(|_| self.stands),
+            clerks: if self.stands { self.clerks_there() as f32 } else { 0.0 },
+            hands: (self.hall.posts.hours() / cost::usual_day(night.givens, Custom { towns, living, effects: &effects })) as f32,
+        };
+        mine.councils.grow_to(self.councils.len(), Default::default());
+        mine.over.extend(self.councils.iter().filter_map(|(t, c)| Some((t, c.ended?))));
+        for (t, c) in self.councils.iter() { mine.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line(night.givens) }; }
+        // The churches of its villages stand on a council's list behind its own houses.
+        for (build, site, built) in &self.parish {
+            let Some(s) = night.land.sites.get(*site).filter(|s| s.gone.is_none()) else { continue };
+            if let Party::Council(t) = s.holder && let Some(line) = mine.councils.get_mut(t) { line.public.push((*build, *site, *built)); }
+        }
+    }
+}
 
 impl Part for State {
     fn name(&self) -> &'static str { "state" }
@@ -450,50 +487,6 @@ impl Part for State {
         self.passed.hear(look, done);
         deeds::hear(self, look, done, tray);
         self.trades(look, done, tray);
-    }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        board.laws = self.book.lines(|law| order::kept(self, night, board, law));
-        let mut laws = self.book.posted(night.facts);
-        // How high the four taxes stand together: each takes its part in the mix times this.
-        if self.stands {
-            laws.push((board::TAX_LEVEL.to_string(), None, board::Change::To(self.level)));
-            laws.extend(self.would_take.iter().map(|(name, rate)| (name.clone(), None, board::Change::To(*rate))));
-        }
-        put_laws(&mut board.effects.region, laws);
-        board.effects.towns.grow_to(self.councils.len(), Vec::new());
-        // What nobody upholds in a town stands on its own page, which is read before that of the region.
-        for (t, c) in self.councils.iter() { put_laws(&mut board.effects.towns[t], if self.book.forced { Vec::new() } else { order::posted(&c.order, night.facts) }); }
-
-        let coin = |h: &Hall| h.purse.map_or(Coin::NONE, |p| night.books.can_pay(p));
-        board.treasury = TreasuryLine {
-            coin: coin(&self.hall),
-            free: Coin::from_f64(self.hall.for_others(night.books, night.givens)),
-            owes: self
-                .hall
-                .loans(night.books)
-                .into_iter()
-                .filter_map(|d| match night.books.deal(d).terms {
-                    Terms::Loan { owed, .. } => Some(owed),
-                    _ => None,
-                })
-                .sum(),
-            took: self.hall.took.a_month(),
-            spent: self.hall.spent.a_month(),
-            seat: self.hall.town.filter(|_| self.stands),
-            court: self.court as f32,
-            mint: mints(night.givens, night.facts).filter(|_| self.stands),
-            clerks: if self.stands { self.clerks_there() as f32 } else { 0.0 },
-            hands: (self.hall.posts.hours() / cost::usual_day(night.givens, board)) as f32,
-        };
-        board.councils.grow_to(self.councils.len(), Default::default());
-        board.have_ended(|who| matches!(who, Party::Council(_)), self.councils.iter().filter_map(|(t, c)| Some((Party::Council(t), c.ended?))));
-        for (t, c) in self.councils.iter() { board.councils[t] = board::CouncilLine { coin: coin(&c.hall), poor: self.poor.get(t).map(|p| p.line).unwrap_or_default(), ..c.line(night.givens) }; }
-        // The churches of its villages stand on a council's list behind its own houses.
-        for (build, site, built) in &self.parish {
-            let Some(s) = night.land.sites.get(*site).filter(|s| s.gone.is_none()) else { continue };
-            if let Party::Council(t) = s.holder && let Some(line) = board.councils.get_mut(t) { line.public.push((*build, *site, *built)); }
-        }
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

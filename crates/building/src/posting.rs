@@ -6,56 +6,57 @@ use crate::menders::Menders;
 use crate::project::{Phase, Project};
 use crate::Building;
 use base::*;
-use board::{Board, Night, ProjectLine, ProjectState, ProjectWhat};
+use board::{BuildingPages, Night, ProjectLine, ProjectState, ProjectWhat};
 
 impl Building {
-    pub(crate) fn write_lines(&self, night: &Night, board: &mut Board) {
-        base::timed!("night/post/building/what came of plans", board.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF)));
-        let there = board.projects.len();
+    /// Its pages of the board, when it is known how long a day of work is from tonight.
+    pub fn post(&self, night: &Night, mine: &mut BuildingPages, hours: &cost::DayHours) {
+        base::timed!("night/post/building/what came of plans", *mine.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF)));
+        let there = mine.projects.len();
         let all = self.next.max(1) as usize;
-        if there < all { board.projects.grow_to(all, blank()); }
+        if there < all { mine.projects.grow_to(all, blank()); }
         let step = base::watch!("night/post/building/lines");
         let new = (there..all).map(ProjectId::new);
         let changed = self.awake().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
         for id in new.chain(changed) {
-            if let Some(line) = self.line_of(night, board, id) { board.projects[id] = line; }
+            if let Some(line) = self.line_of(night, hours, id) { mine.projects[id] = line; }
         }
         drop(step);
-        base::timed!("night/post/building/half built", board.half_built = self.half_built(night));
+        base::timed!("night/post/building/half built", *mine.half_built = self.half_built(night));
         let step = base::watch!("night/post/building/dams and lakes");
-        board.dams.clear();
-        board.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
-        board.town_lakes.clear();
+        mine.dams.clear();
+        mine.dams.extend(self.dams.iter().filter(|d| d.stands).filter_map(|d| Some(board::DamLine { reach: d.reach, site: d.site?, m3: d.m3 as f32 })));
+        mine.town_lakes.clear();
         // A lake lives as long as its dam.
-        board.town_lakes.extend(self.town_lakes.iter().filter(|l| night.land.sites.get(l.0).is_some_and(|s| s.gone.is_none())).map(|l| (l.1, l.2)));
+        mine.town_lakes.extend(self.town_lakes.iter().filter(|l| night.land.sites.get(l.0).is_some_and(|s| s.gone.is_none())).map(|l| (l.1, l.2)));
         drop(step);
         let step = base::watch!("night/post/building/what goes between");
-        board.town_works.clone_from(&self.town_works);
-        board.goes_between.clear();
-        board.goes_between.extend(self.traffic.lines());
+        mine.town_works.clone_from(&self.town_works);
+        mine.goes_between.clear();
+        mine.goes_between.extend(self.traffic.lines());
         drop(step);
         let _step = base::watch!("night/post/building/walls, wells, trams, nets");
-        board.walls.clear();
-        board.walls.extend(self.wall_lines());
-        board.wells = self.wells.seen();
-        board.have_ended(|who| matches!(who, Party::Project(_)), self.ended.iter().map(|(id, day)| (Party::Project(*id), *day)));
-        board.menders = self.menders.iter().map(|m| m.id).collect();
-        board.menders.sort_unstable();
-        board.trams.clear();
-        board.trams.extend(Self::tram_lines(&self.trams, night.ways));
-        board.buses.clear();
-        board.buses.extend(Self::tram_lines(&self.buses, night.ways));
-        board.nets.clear();
-        board.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
+        mine.walls.clear();
+        mine.walls.extend(self.wall_lines());
+        *mine.wells = self.wells.seen();
+        mine.over.extend(self.ended.iter().map(|(id, day)| (*id, *day)));
+        *mine.menders = self.menders.iter().map(|m| m.id).collect();
+        mine.menders.sort_unstable();
+        mine.trams.clear();
+        mine.trams.extend(Self::tram_lines(&self.trams, night.ways));
+        mine.buses.clear();
+        mine.buses.extend(Self::tram_lines(&self.buses, night.ways));
+        mine.nets.clear();
+        mine.nets.extend(self.nets.iter().filter(|n| n.metres > 0.0).map(|n| n.line()));
     }
 
     /// All plans but those that sleep, of which nothing is new.
     fn awake(&self) -> impl Iterator<Item = &Project> { self.live.iter().enumerate().filter(|(i, _)| self.naps.get(*i).is_none_or(|n| !n.sleeps())).map(|p| &**p.1) }
 
-    fn line_of(&self, night: &Night, board: &Board, id: ProjectId) -> Option<ProjectLine> {
+    fn line_of(&self, night: &Night, hours: &cost::DayHours, id: ProjectId) -> Option<ProjectLine> {
         if let Some(p) = self.project(id) { 
             // Under a law on the working day it takes more hands for the same hours.
-            return Some(of_project(night, p, cost::day_hours_on(night.givens, board, p.town)));
+            return Some(of_project(night, p, hours.of(p.town)));
         }
         if let Some(a) = self.past.get(&id) { return Some(a.line()); }
         if let Some(c) = self.companies.iter().find(|c| c.id == id) { return Some(of_company(c)); }
