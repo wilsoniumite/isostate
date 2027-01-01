@@ -20,7 +20,7 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 * **A glacier lies on its bed like a cloth, and its tongue has no thickness** | `scene/ground/zones.rs`, `iced` | not there yet | seen | drawn_rest
 * **A canyon needs a planet at full size, and planet 7 has only pieces of one or two km** | `planet/wear.rs` | not there yet | `iso-run look --counts`; tablelands with one deep river are made by no rule | drawn_rest
 * **The belt of flats between towers and terraces is thin, and two guesses say how broad it is** | `TOWN_TRIPS`, `CUSTOM_HOURS` | guess | `iso-run view --town`, 1950: 60 blocks in 300,000 people | town_look
-* **The hungry who sit round a market cross are drawn by the mean of twelve months, not by who came this month** | `scene/things/public.rs`:62 | small | read in the code | lives
+* **The hungry who sit round a market cross are drawn by the mean of twelve months, not by who came this month** | `scene/things/public.rs`, `markets` | small | read in the code | lives
 * **Behind a closed wall on flat land the water is drawn only up to the wall, and wall ends go over side streams** | `scene/things/rivers.rs`, `flood`, `wall` | small | read in the code | water_and_wires
 * **Lakes and the sea freeze by the weather for boats and by the usual month in the picture** | `fields/ice.rs`; `scene/water.rs`, `frozen` | small | read in the code | water_rest
 * **What is chosen is outlined in another orange than the panels have, so a street or a site can show both at once** | `draw/paint.rs`:206 beside `ui/look.rs`:34 | small | read in the code | none
@@ -48,3 +48,4 @@ What is drawn wrongly, slowly or not at all (`scene`, `draw`, `drawn`, `sound`),
 * **Coal lies under 2.4 in 100 of the land, where design page 3 says 4** | `planet/strata.rs` | small | planets 1 to 16, 23 December | sourced_numbers
 * **Nobody is seen building a cabin: it stands there on one evening** | `towns/farmsteads.rs`; `scene/things/farms.rs` | wish | read in the code | own_roof
 * **The relief of a planet hardly shows on the globe, and trees hide tablelands from afar** | `scene/ball/layers.rs`; `draw/shaders/ball.wgsl` | wish | a stronger shade of the hills would show it | none
+* **Where a house stands along its street is written nowhere: the picture works it out from the older ones, so when an old house is pulled down or a road beside it is widened a few younger ones in that street still move** | `scene/things/places.rs` | small | the plots of Averil's largest town month by month, 1 Jan 2027: mostly none of 2,500, at the most some thirty | none
