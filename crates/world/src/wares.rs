@@ -189,9 +189,13 @@ impl Cell {
     /// One more market: what those pay who use it, by this market, by the month where they bought less at it than they are used to, and by the
     /// year where that was so in all of the month.
     fn used(&mut self, had: f64, ln: f64) -> Option<Price> {
-        for (sum, stays) in self.uses.iter_mut().zip([1.0 - rate::WEEK / rate::MONTH, 1.0 - 1.0 / rate::WEEKS_IN_YEAR]) {
+        const STAYS: [f64; 2] = [1.0 - rate::WEEK / rate::MONTH, 1.0 - 1.0 / rate::WEEKS_IN_YEAR];
+        for (sum, stays) in self.uses.iter_mut().zip(STAYS) {
             *sum = [sum[0] * stays as f32 + had as f32, sum[1] * stays as f32 + ln as f32];
         }
+        // After three years in which nobody has bought any to use there is nothing left to be the mean of, as with the slow price. How long ago the last one came tells
+        // the month beside the year: at every market without him the one lets go of so much more than the other.
+        if had <= 0.0 && self.uses[0][0] as f64 <= self.uses[1][0] as f64 * maths::pow(STAYS[0] / STAYS[1], THREE_YEARS as f64) { self.uses = Default::default(); }
         let [month, year] = self.uses.map(|u| u.map(|x| x as f64));
         if year[0] <= 1e-9 { return None; }
         let a_week = year[0] / rate::WEEKS_IN_YEAR;
@@ -526,6 +530,18 @@ fn price_ran(town: TownId, good: GoodId, line: &WareLine, usual: Option<Price>, 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The last tanner has given up. For three years people remember what hides were worth to him, and then nobody does; one who buys a press in every other year is remembered.
+    #[test]
+    fn what_nobody_uses_any_more_is_worth_nothing_to_users() {
+        let mut cell = Cell::default();
+        cell.has_used(20.0, Price::from_f64(3.0));
+        let weeks = (0..400).take_while(|_| cell.used(0.0, 0.0).is_some()).count();
+        assert!((140..=156).contains(&weeks), "{weeks}");
+        assert!(cell.of_the_year().is_none() && cell.usually_used().is_none());
+        let mut cell = Cell::default();
+        for week in 0..500 { assert!(cell.used(if week % 104 == 0 { 1.0 } else { 0.0 }, 0.0).is_some()); }
+    }
 
     /// What is laid into a store on the evening before the first day lies there, and nobody has made it in the week after.
     #[test]
