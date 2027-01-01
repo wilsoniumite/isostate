@@ -28,7 +28,7 @@ use crate::place::Cause;
 use crate::today::{self, Today};
 use crate::villages::{self, Site};
 use base::*;
-use board::{Call, LivesOn, Look, Market, Plan, ProjectWhat, Tray};
+use board::{Call, LivesOn, Look, Market, Plan, ProjectState, ProjectWhat, Tray};
 use land::{GroundAct, PlotWant};
 use serde::{Deserialize, Serialize};
 
@@ -37,7 +37,7 @@ use serde::{Deserialize, Serialize};
 pub(crate) struct Ready {
     pub since: Day,
     pub cause: Cause,
-    /// Who began to pay for the hall, whoever he has moved in with since ([`board::now`]). None where nobody knows how to build one.
+    /// Who began to pay for the hall, whoever he has moved in with since ([`board::now`]). None where nobody knows how to build one, and where one stands already.
     pub by: Option<Party>,
     /// The part of it that stands, and its site.
     pub built: f32,
@@ -125,20 +125,22 @@ impl Towns {
         if self.hands_for(look, today, v.tract, &site.comes) < look.given(&FIRST_HANDS) { return; }
         let people: f64 = site.comes.iter().filter_map(|t| today.live.get(*t)).map(|l| (l[0] + l[1]) as f64).sum();
         // Where nobody has ever heard of a hall they meet under a tree.
-        let hall = look.facts.build("market_hall").filter(|b| look.facts.builds[*b].knows.iter().all(|i| crate::homes::knows(look, town, *i)));
-        let by = match hall {
-            Some(build) => match self.founder(look, today, site.village, town, build) {
-                Some((plan, who)) => { tray.call(Call::Build(Box::new(plan))); Some(who) }
+        let build = look.facts.build("market_hall").filter(|b| look.facts.builds[*b].knows.iter().all(|i| crate::homes::knows(look, town, *i)));
+        let (by, built, hall) = match (hall_there(look, v.at), build) {
+            (Some(there), _) => there,
+            (None, Some(build)) => match self.founder(look, today, site.village, town, build) {
+                Some((plan, who)) => { tray.call(Call::Build(Box::new(plan))); (Some(who), 0.0, None) }
                 None => return,
             },
-            None => None,
+            (None, None) => (None, 0.0, None),
         };
         tray.call(Call::MarketMeant { village: site.village, town, people: people.round() as u32 });
-        self.villages[site.village].ready = Some(Ready { since: look.day, cause: site.cause, by, built: 0.0, hall: None, dealers: 0 });
+        self.villages[site.village].ready = Some(Ready { since: look.day, cause: site.cause, by, built, hall, dealers: 0 });
     }
 
-    /// Would somebody pay for a hall in this village?
+    /// Is there a hall in this village, or would somebody pay for one?
     pub(crate) fn has_founder(&self, look: &Look, today: &Today, id: VillageId) -> bool {
+        if hall_there(look, self.villages[id].at).is_some() { return true; }
         let town = self.sells.get(self.villages[id].tract).copied().flatten().filter(|t| self.towns[*t].stands());
         town.zip(look.facts.build("market_hall")).is_some_and(|(t, b)| self.founder(look, today, id, t, b).is_some())
     }
@@ -179,8 +181,11 @@ impl Towns {
         for (_, v) in self.villages.iter_mut() {
             let (Some(r), at) = (&mut v.ready, v.at) else { continue };
             let Some(by) = r.by.map(|by| look.last_of(by)) else { continue };
+            // One that was rising there before anybody asked for a market again is known by its ground.
+            let (since, there) = (r.since, r.hall);
+            let meant = |p: &board::ProjectLine| p.since >= since || p.site.is_some() && p.site == there;
             // The builders hear within a week that a family has moved in with another, so both names are asked who goes by them now.
-            for (_, p) in look.board.projects.iter().filter(|(_, p)| p.since >= r.since && matches!(p.what, ProjectWhat::Public { build, .. } if build == hall) && look.last_of(p.for_whom) == by) {
+            for (_, p) in look.board.projects.iter().filter(|(_, p)| meant(p) && matches!(p.what, ProjectWhat::Public { build, .. } if build == hall) && look.last_of(p.for_whom) == by) {
                 let Some(site) = p.site.filter(|s| look.land.sites.get(*s).is_some_and(|s| s.gate.far(at) <= 2.0 * HALL_WITHIN_M)) else { continue };
                 (r.built, r.hall) = (p.share_done, Some(site));
             }
@@ -234,6 +239,20 @@ impl Towns {
             }
         }
     }
+}
+
+/// A hall that is in a village already, whole or rising: a market was held there once, or nobody came in time to the one that it was built for. Who pays for it as long as it
+/// is not whole, how much of it stands, and its site. Of one that was given up only walls are left, and a new plan goes on from those (`building`, ruins.rs).
+fn hall_there(look: &Look, at: Spot) -> Option<(Option<Party>, f32, Option<SiteId>)> {
+    let hall = look.facts.build("market_hall")?;
+    let around = base::geo::Bounds::of(&[at]).grown(2.0 * HALL_WITHIN_M);
+    look.land.sites_in(&around, look.day).into_iter().filter(|id| { let s = &look.land.sites[*id]; s.what == land::SiteUse::Public(hall) && s.gate.far(at) <= 2.0 * HALL_WITHIN_M }).find_map(|id| {
+        match look.board.projects.iter().rev().find(|(_, p)| p.site == Some(id)).map(|x| x.1) {
+            Some(p) if p.state == ProjectState::GivenUp => None,
+            Some(p) if p.state != ProjectState::Finished => Some((Some(p.for_whom), p.share_done, Some(id))),
+            _ => Some((None, 1.0, Some(id))),
+        }
+    })
 }
 
 /// A hall stands where the lanes of the village meet, or a few steps from there.
