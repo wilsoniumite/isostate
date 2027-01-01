@@ -549,17 +549,20 @@ pub(crate) fn hands(f: &mut Fields, look: &Look, tray: &mut Tray) {
                 }
                 let theirs = both[1] / need;
                 // The team they mean to have, and beside it whatever other beasts stand in the yard:
-                // nobody digs because he would rather have horses than the oxen that are there.
+                // nobody digs because he would rather have horses than the oxen that are there. What is new they go behind only on the land of those who have
+                // taken to it: once every town with a horse in its yard had half of its weeding done by a hoe of which nobody there had heard.
                 let mean: Vec<(Tool, &HelperLay, f32)> = tf.using(job).filter_map(|(tool, part)| Some((tool, lay.helpers.get(tool.helper as usize)?, part))).collect();
+                let here = TownId(t as u32);
                 let others = lay.tools_for[job].iter().filter(|k| !mean.iter().any(|m| m.0.helper == **k)).map(|k| &lay.helpers[*k as usize]);
                 let others = others.filter(|h| h.burns.iter().any(|(g, _)| cost::works_years(look, *g).is_some() && look.books.has(store, *g).is_some()));
+                let others: Vec<(&HelperLay, f32, f32, bool)> = others.map(|h| (h, does_here(look, here, h) as f32, tf.land_of(look, lay, here, h), false)).filter(|o| o.2 > 0.0).collect();
                 let level = (tf.level[job] + tf.small.level[job]).min(need);
                 let (mut done, mut minds, mut most) = (0.0, 0.0, 0.0);
                 tf.teams[job] = crate::afield::Teams::default();
                 let mut runs: Vec<(&HelperLay, f32)> = Vec::new();
                 // Each of the two that are meant has its own part of the land. Whatever else stands in
                 // the yards does what those leave.
-                let parts = mean.iter().map(|m| (m.1, m.0.does, m.2, true)).chain(others.map(|h| (h, h.does, 1.0, false)));
+                let parts = mean.iter().map(|m| (m.1, m.0.does, m.2, true)).chain(others);
                 for (h, does, part, own) in parts {
                     let whole = level * part * h.share / does;
                     let mut hours = (whole - if own { 0.0 } else { done / does }).max(0.0).min(machines[h.good as usize]);
@@ -762,9 +765,14 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     // What the horses and cows of the families lack that are worth it comes out of the same barn, or from the market through it, into their bins. They owe for it, as for
     // the days of the teams, and pay at the threshing.
     let had = eaten.clone();
-    let bought = tf.small.lacks * serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
+    serve(tf, &lay.corn, tf.small.lacks, &mut eaten);
     let costs: f64 = eaten.0.iter().filter_map(|(g, n)| Some((n - had.of(*g)) as f64 * tf.worth(lay.good(*g)?))).sum();
-    (tf.small.bin, tf.small.owes) = (tf.small.bin + bought, tf.small.owes + costs as f32);
+    for (b, (k, _)) in tf.small.bin.iter_mut().zip(&lay.corn) {
+        let good = lay.goods[*k as usize];
+        let n = eaten.of(good) - had.of(good);
+        *b = [b[0] + n, b[1] - n];
+    }
+    tf.small.owes += costs as f32;
     tf.account.took(lay, Way::Fed, &before, &eaten);
     // What the barn gave today is what they have in them tomorrow.
     tf.fed = [hay, corn, corn];
@@ -803,22 +811,23 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
             // Not those that draw his plough: they stand in the same yard, and every horse that was bought for a team went out onto
             // the grass the next morning, to be a mare, while the team was sent for again at any price.
             let there = look.books.has(store, good).to_f64() as f32 - eaten.of(good) - tf.hold[herd.good as usize];
-            let takes = there.min(lacks).max(0.0);
-            eaten.add(good, takes);
+            // One that is better bred stands in the barn for more than one of 1750, and is one in the pen.
+            let takes = (there / tf.meat[h]).min(lacks).max(0.0);
+            eaten.add(good, takes * tf.meat[h]);
             tf.pens[h] += takes;
         }
         tf.restock[h] = if d.short[h] > 0.0 { tf.pens[h].min(d.short[h]) / d.short[h] * 0.1 } else { 0.0 };
         let sold = (tf.pens[h] - d.short[h]).max(0.0) * 0.2;
         tf.pens[h] -= sold;
-        let sold = sold + d.sale[h];
-        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]).
-        let mut sold = sold * tf.meat[h];
+        // Some of the steers go under the yoke for a winter instead ([`crate::breed::yokes`]), each to be one ox.
+        let mut sold = sold + d.sale[h];
         for y in tf.yokes.iter_mut().filter(|y| y.from == herd.good) {
             let led = y.wants.min(sold);
             sold -= led;
             y.wants -= led;
             y.learns += led;
         }
+        let sold = sold * tf.meat[h];
         let [walks, killed] = crate::breed::past_it(lay, tf, h, d.aged[h], looks);
         let sold = sold + walks;
         comes[herd.good as usize] += sold * tf.on_foot[h];
@@ -924,6 +933,7 @@ fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: TownDay) -> 
     let gives = brought.whole();
     if !gives.is_empty() { out.book(who, TAG_DAILY, BookAct::Run { store, takes: Vec::new(), gives, why: Why::Grown, rest: books::Rest::Usual }); }
     crate::yards::run(look, lay, town, tf, store, &mut out);
+    if let Some(trade) = lay.ids.farmhand { work(tf, OTHER, crate::yards::wants(tf, trade), 0.0); }
     out
 }
 

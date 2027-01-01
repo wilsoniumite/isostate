@@ -1420,6 +1420,8 @@ pub struct Crop {
     pub fears: Vec<Fear>,
     /// Hours for a hectare in each part of the year's work.
     pub hours: BTreeMap<FieldWork, f64>,
+    /// It is heavy and wet, and lifted out of the field and not picked.
+    pub lifts: bool,
     /// Months north of the equator (1 to 12); turned round in the south.
     pub sown: u8,
     pub reaped: u8,

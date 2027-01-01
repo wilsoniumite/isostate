@@ -690,7 +690,9 @@ impl Eye<'_> {
         // Of the young that live some are brought up, to take the place of the old ones or to be
         // sold, and the others go to the butcher in their first weeks.
         let rears = gate.tf.rears.get(h).copied().unwrap_or(herd.reared);
-        let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit * gate.tf.meat[h] as f64;
+        // Each of them counts for more than one of 1750 where it is better bred.
+        let better = gate.tf.meat[h] as f64;
+        let born = herd.born as f64 * self.look.given(&YOUNG_LIVE) * fit * better;
         // What a beast will bring that is born this year, and not what one brings today.
         let (now, breed) = (gate.tf.price(herd.good), gate.tf.breed.get(h).copied().unwrap_or_default());
         let later = if breed.hopes > 0.0 && now > 0.0 { breed.hopes as f64 / now } else { 1.0 };
@@ -707,11 +709,11 @@ impl Eye<'_> {
         let hay_t = eats * grass * p.winter as f64 * (1.0 - self.look.given(&FOGGAGE)) * (1.0 - gate.tf.winters.moves());
         // On grass alone it would leave him less. He gives it corn where that costs less than he would lose, and else he goes without.
         let corn = if herd.shed { eats * (1.0 - grass) * gate.corn_t } else {
-            let [loses, pays] = crate::feed::without_corn(self.look, herd, eats, gate.corn_t, sold.max(0.0), living, young.max(0.0));
+            let [loses, pays] = crate::feed::without_corn(self.look, herd, eats, gate.corn_t, sold.max(0.0) * better, living, young.max(0.0));
             pays.min(loses)
         };
         let hay = hay_t * gate.hay_t;
-        let waits = self.patience * gate.tf.price(herd.good) * (1.0 + 0.5 * herd.born as f64 * rears as f64);
+        let waits = self.patience * gate.tf.price(herd.good) * better * (1.0 + 0.5 * herd.born as f64 * rears as f64);
         one.cost = one.work + hay + corn + waits;
         Some(Beast { all: one, brings: [living, young], hay, corn, waits, eats, hay_t, fit })
     }

@@ -434,11 +434,11 @@ impl Part for Fields {
                 };
                 let n = trade.amount.to_f64() as f32;
                 hands::hired(look, town, tf, trade, tray);
-                if let Some(h) = tf.hire.iter_mut().find(|h| h.trade == kind) { h.held += n; }
+                let had = tf.hire.iter_mut().find(|h| h.trade == kind).map_or(0.0, |h| { h.held += n; h.held - n });
                 if Some(kind) == self.lay.ids.farmhand {
                     tf.hands += n;
                 } else if let Some((_, skill)) = self.lay.ids.harvesters.filter(|h| h.0 == kind) {
-                    tf.hands += n * skill;
+                    tf.hands += (yards::leaves(tf, kind, had + n) - yards::leaves(tf, kind, had)) * skill;
                 }
             }
         }

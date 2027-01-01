@@ -84,11 +84,11 @@ pub struct Small {
     pub eaten: f32,
     /// How much it was when the town last talked of it.
     pub eaten_told: f32,
-    /// Dry tonnes of hay and straw in their stacks, and of corn that they keep for the beasts.
-    /// None of it ever leaves the farmyard, so the books do not know of it. And tonnes of corn a day that they have to buy for horses and cows, if what
-    /// lies there is to last until there is new.
+    /// Dry tonnes of hay and straw in their stacks. And corn that they keep for the beasts, in the order of [`Lay::corn`]: measures that lie in the bin, and those
+    /// that the beasts eat out of it in a month. None of it ever leaves the farmyard, so the books do not know of it; what is bought for the bin they do, and it does
+    /// not count as eaten a second time. And tonnes of corn a day that they have to buy for horses and cows, if what lies there is to last until there is new.
     pub rough: f32,
-    pub bin: f32,
+    pub bin: Vec<[f32; 2]>,
     pub lacks: f32,
     /// Dry tonnes of corn that are spared by what is in the pigs' bucket: what went bad in their larders ([`scraps`]).
     pub slops: f32,
@@ -180,6 +180,7 @@ impl Small {
             pens: vec![0.0; lay.herds.len()],
             restock: vec![0.0; lay.herds.len()],
             barn: [vec![0.0; lay.goods.len()], vec![0.0; lay.goods.len()]],
+            bin: vec![[0.0; 2]; lay.corn.len()],
             reaps: NONE,
             ..Small::default()
         }
@@ -212,7 +213,41 @@ impl Small {
         let ha = self.holds().max(1e-6);
         for h in &mut self.held { h.clears += hours * h.ha / ha; }
     }
+    /// Dry tonnes of corn that lie in the bin.
+    pub fn in_bin(&self, lay: &Lay) -> f32 { self.bin.iter().zip(&lay.corn).map(|(b, (_, dry))| b[0] * dry).sum() }
+    /// Measures of a good that lie in the bin, and those that go out of it in a month.
+    pub fn bin_of(&self, lay: &Lay, k: u16) -> [f32; 2] { lay.corn.iter().position(|r| r.0 == k).and_then(|n| self.bin.get(n)).copied().unwrap_or_default() }
+    /// The beasts want so many dry tonnes out of the bin, and eat of each kind by how much there is of it. Tells which part of it they get.
+    fn eats_of_bin(&mut self, lay: &Lay, wanted: f32) -> f32 {
+        if wanted <= 1e-6 { return 1.0; }
+        let there = self.in_bin(lay);
+        // Of each the same part, and all of it at the most: a bin that is below nought by a rounding would be further below it every day.
+        let part = if there > wanted { wanted / there } else { 1.0 };
+        for b in &mut self.bin {
+            let n = b[0] * part;
+            *b = [b[0] - n, b[1] + n];
+        }
+        (there / wanted).min(1.0)
+    }
     fn holds(&self) -> f32 { self.held.iter().map(|h| h.ha).sum() }
+    /// So many hectares fewer are in the hands of families. What nobody holds goes first, then what they have on lease, and what is their own only when all of
+    /// that is gone. It once went by all that each held: leases run out somewhere every week, and with them went the families' own fields, unpaid.
+    fn loses(&mut self, ha: f32) {
+        let open = [(self.open[0] - self.open[1]).max(0.0), self.open[1]];
+        let of_let = ha.min(open[0]);
+        let of_own = (ha - of_let).min(open[1]);
+        self.open = [(self.open[0] - of_let - of_own).max(0.0), open[1] - of_own];
+        let ha = ha - of_let - of_own;
+        let rows = || self.held.iter().chain(self.comes.iter().map(|c| &c.1));
+        let lets: f32 = rows().map(|h| (h.ha - h.owned).max(0.0)).sum();
+        let owns: f32 = rows().map(|h| h.owned.min(h.ha)).sum();
+        let left = |goes: f32, of: f32| if of > 0.0 { (1.0 - goes / of).max(0.0) } else { 1.0 };
+        let (lets, owns) = (left(ha, lets), left((ha - lets).max(0.0), owns));
+        for h in self.held.iter_mut().chain(self.comes.iter_mut().map(|c| &mut c.1)) {
+            let own = h.owned.min(h.ha) * owns;
+            (h.ha, h.owned) = ((h.ha - h.owned).max(0.0) * lets + own, own);
+        }
+    }
 }
 
 impl Held {
@@ -309,8 +344,9 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     // lies in the ricks, and the tail corn in any case.
     let until = until_new_corn(look, &s) as f32;
     let bin = d.corn * until;
+    for b in &mut s.bin { b[1] *= 1.0 - 1.0 / rate::MONTH as f32; }
     let ricks: f32 = lay.crops.iter().enumerate().map(|(c, crop)| (s.ricks[c] + d.reaped[c]) * crop.gives.iter().filter_map(|(k, n)| Some(n * lay.corn.iter().find(|r| r.0 == *k)?.1)).sum::<f32>()).sum();
-    let to_bin = ((bin - s.bin) / ricks.max(1e-6)).clamp(look.given(&TAIL_CORN) as f32, 1.0);
+    let to_bin = ((bin - s.in_bin(lay)) / ricks.max(1e-6)).clamp(look.given(&TAIL_CORN) as f32, 1.0);
     let more = 1.0 + look.given(&SMALL_HOURS) as f32;
     let thresh_days = look.given(&THRESH_DAYS) as f32 / 2.0;
     s.bread = 0.0;
@@ -344,11 +380,11 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
             //
             // They got nothing but the tail once, a third at the most of what was threshed on a day: horses worth a hundred times their feed starved in the yards
             // of families who had corn for years.
-            if let Some((_, dry)) = lay.corn.iter().find(|r| r.0 == *k && r.1 > 0.0) {
+            if let Some((at, (_, dry))) = lay.corn.iter().enumerate().find(|(_, r)| r.0 == *k && r.1 > 0.0) {
                 let feeds = lay.eaten[*k as usize];
                 let spare = if feeds > 0.0 { s.over.max(0.0) / feeds } else { f32::INFINITY };
-                let keeps = (n * to_bin).min((bin - s.bin).max(0.0) / dry).min(spare);
-                s.bin += keeps * dry;
+                let keeps = (n * to_bin).min((bin - s.in_bin(lay)).max(0.0) / dry).min(spare);
+                s.bin[at][0] += keeps;
                 s.over -= keeps * feeds;
                 tf.account.add(Way::Bin, *k as usize, keeps);
                 n -= keeps;
@@ -357,13 +393,9 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
         }
     }
 
-    let serve = |there: &mut f32, wanted: f32| {
-        if wanted <= 1e-6 { return 1.0; }
-        let takes = wanted.min(*there);
-        *there -= takes;
-        takes / wanted
-    };
-    let hay = serve(&mut s.rough, d.hay);
+    let eats = d.hay.min(s.rough);
+    s.rough -= eats;
+    let hay = if d.hay > 1e-6 { eats / d.hay } else { 1.0 };
     // Horses and cows first. Whoever has less corn than they need until there is new, with what will still go into the bin from the ricks, buys for them. But nobody
     // buys corn for a beast while his own bread will not last until then: a cow lives on grass alone and gives a little less. And for a pig nobody does at all:
     // pigs and hens live on what is over, and one that this does not feed goes to the butcher.
@@ -376,11 +408,12 @@ pub(crate) fn barn(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, d: &
     let part = |n: f32, of: f32| if of > 1e-6 { (n / of).min(1.0) } else { 0.0 };
     let [pigs, cows] = [part(fed, d.door), part((fed - d.door).max(0.0), graze)];
     let (graze, wants_door) = (graze * (1.0 - cows), d.door * (1.0 - pigs));
-    let beyond = ((s.bin + comes) / days - graze).max(0.0);
-    let corn = cows + (1.0 - cows) * serve(&mut s.bin, graze);
-    let door = pigs + (1.0 - pigs) * if wants_door > 1e-6 { serve(&mut s.bin, wants_door.min(beyond)) * wants_door.min(beyond) / wants_door } else { 1.0 };
+    let beyond = ((s.in_bin(lay) + comes) / days - graze).max(0.0);
+    let corn = cows + (1.0 - cows) * s.eats_of_bin(lay, graze);
+    let door = pigs + (1.0 - pigs) * if wants_door > 1e-6 { s.eats_of_bin(lay, wants_door.min(beyond)) * wants_door.min(beyond) / wants_door } else { 1.0 };
     s.fed = [hay, corn, door];
-    s.lacks = if s.over > 0.0 { (graze - (s.bin + comes) / days).max(graze - s.bin).max(0.0) } else { 0.0 };
+    let lies = s.in_bin(lay);
+    s.lacks = if s.over > 0.0 { (graze - (lies + comes) / days).max(graze - lies).max(0.0) } else { 0.0 };
     // Old hay rots, and what is more than all the beasts could eat in a winter goes to market.
     s.rough *= 1.0 - 1.0 / (4.0 * year);
     let winter: f32 = lay.herds.iter().zip(&d.heads).map(|(k, n)| n * k.eats * k.grass).sum::<f32>() * 0.8;
@@ -704,12 +737,7 @@ fn share_out(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, s: &mut Small,
         // Laid out for the first time: what no landlord has is their own.
         if !s.shared { s.open[1] = s.open[0] * (1.0 - tf.let_share); }
     } else if there > 0.0 {
-        let less = there - s.ha;
-        let of_open = less.min(s.open[0]);
-        if s.open[0] > 0.0 { s.open[1] *= 1.0 - of_open / s.open[0]; }
-        s.open[0] -= of_open;
-        let by = (1.0 - (less - of_open) / (s.holds() + coming).max(1e-6)).max(0.0);
-        for h in s.held.iter_mut().chain(s.comes.iter_mut().map(|c| &mut c.1)) { (h.ha, h.owned) = (h.ha * by, h.owned * by); }
+        s.loses(there - s.ha);
     }
 
     // Ground asks for hands. Whoever has not come to more than a part of it lets some go.
@@ -870,7 +898,8 @@ fn rents(look: &Look, town: TownId, tf: &TownFarm, s: &mut Small, out: &mut Tray
     // Nobody pays more for a field than it would take him to make one as good out of the wild, while
     // there is enough of that for all who look for ground.
     let clearing = clears(look, 1.0).iter().sum::<f32>() as f64 * s.hour.max(tf.wage * 0.2) as f64 * look.given(&cost::WAITING) / 10_000.0;
-    let fair = crate::owners::leaves_m2(tf);
+    // Their ground is in `s` and not in `tf` while their week is reckoned.
+    let fair = crate::owners::leaves_beside(tf, s);
     let fair = if s.free > s.wish { fair.min(clearing) } else { fair };
     let Some(tract) = crate::owners::home_tract(look, town) else { return };
     for h in &mut s.held {
@@ -1007,7 +1036,7 @@ pub(crate) fn hand_over(old: &mut Small, new: &mut Small, share: f32, today: Day
         (*a, *b) = (*a - n, *b + n);
     };
     part(&mut old.rough, &mut new.rough);
-    part(&mut old.bin, &mut new.bin);
+    for (from, to) in old.bin.iter_mut().flatten().zip(new.bin.iter_mut().flatten()) { part(from, to); }
     part(&mut old.slops, &mut new.slops);
     part(&mut old.over, &mut new.over);
     part(&mut old.owes, &mut new.owes);
@@ -1356,9 +1385,37 @@ pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPag
 /// Every number of it is one, and nobody holds more than there is.
 pub(crate) fn check(t: usize, tf: &TownFarm, out: &mut Vec<String>) {
     let s = &tf.small;
-    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain([s.rough, s.bin, s.slops, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01);
+    let sound = s.held.iter().flat_map(|h| [h.ha, h.owned, h.beasts, h.ricks, h.stands, h.care, h.seed, h.clears, h.claims, h.breaks, h.brings]).chain(s.open).chain(s.bin.iter().map(|b| b[0])).chain([s.rough, s.slops, s.owes, s.hour, s.idle, s.over_at, s.fresh, s.given]).chain(s.worth).chain(s.comes.iter().flat_map(|c| [c.1.ha, c.1.owned, c.1.clears])).chain(s.ricks.iter().chain(&s.seed).copied()).chain(s.barn.iter().flatten().copied()).all(|x| x.is_finite() && x >= -0.01) && s.bin.iter().all(|b| b[1].is_finite());
     if !sound { out.push(format!("fields: the families of town {t} hold a number that is none")); }
     if !s.turned.is_finite() { out.push(format!("fields: what town {t}'s families and its great farm owe one another for beasts is no number")); }
     if s.held.windows(2).any(|w| w[0].group >= w[1].group) { out.push(format!("fields: the holdings of town {t} are out of order")); }
     if let Some(h) = s.held.iter().find(|h| h.owned > h.ha * 1.001 + 0.01) { out.push(format!("fields: group {} of town {t} owns {} ha of the {} it holds", h.group.0, h.owned, h.ha)); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A bin that the beasts have emptied is empty, and not below nought by a rounding.
+    #[test]
+    fn a_bin_runs_empty() {
+        let mut lay = Lay::default();
+        lay.corn = vec![(0, 0.9), (1, 0.87), (2, 0.25)];
+        let mut s = Small { bin: vec![[554.5, 0.0], [322.1, 0.0], [1939.9, 0.0]], ..Small::default() };
+        let parts = [5000.0, 5000.0, 5000.0].map(|wants| s.eats_of_bin(&lay, wants));
+        assert!(parts[0] > 0.2 && parts[0] < 1.0 && parts[1..] == [0.0; 2], "{parts:?}");
+        assert!(s.bin.iter().all(|b| b[0] == 0.0) && (s.bin[2][1] - 1939.9).abs() < 0.01, "{:?}", s.bin);
+    }
+
+    /// When leases run out what nobody holds goes first, and then what is let, and nobody loses a field of his own.
+    #[test]
+    fn only_leases_run_out() {
+        let mut s = Small { open: [3.0, 1.0], ..Small::default() };
+        for (group, ha, owned) in [(0, 60.0, 50.0), (1, 40.0, 0.0)] { (s.row(GroupId(group)).ha, s.row(GroupId(group)).owned) = (ha, owned); }
+        s.loses(13.0);
+        assert_eq!((s.open, s.held[0].ha, s.held[0].owned, s.held[1].ha), ([0.0, 0.0], 58.0, 50.0, 32.0));
+        // A street is built over more than is let.
+        s.loses(65.0);
+        assert_eq!((s.held[0].ha, s.held[0].owned, s.held[1].ha), (25.0, 25.0, 0.0));
+    }
 }

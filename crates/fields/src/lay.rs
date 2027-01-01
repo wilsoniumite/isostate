@@ -365,28 +365,11 @@ impl Lay {
         let straw = all.good("straw");
         let manure = all.good("manure");
 
-        let heavy = look.given(&HEAVY_T_HA);
         for (id, c) in all.crops.iter() {
             let gives: Vec<(u16, f32)> = c.gives.iter().map(|(g, n)| (put(self, *g), *n as f32)).collect();
             let Some((main, _)) = c.gives.first().copied() else { continue };
-            // Whatever leaves straw is cut as corn is; what weighs many tonnes is lifted; the
-            // rest is picked.
-            let corn = c.gives.iter().any(|(g, _)| Some(*g) == straw);
-            let reap = if corn { REAPING } else if c.yields_t_ha > heavy && c.waits_years <= 0.0 { LIFTING } else { PICKING };
             let mut hours = [0.0f32; JOBS];
-            let mut hoed = 0.0;
-            for (work, h) in &c.hours {
-                let job = match work {
-                    FieldWork::Plough => PLOUGHING,
-                    FieldWork::Sow => SOWING,
-                    FieldWork::Weed => { hoed = *h; WEEDING }
-                    FieldWork::Water => WATERING,
-                    FieldWork::Reap => reap,
-                    FieldWork::Thresh => THRESHING,
-                    FieldWork::Hay => HAYING,
-                };
-                hours[job] += *h as f32;
-            }
+            for (work, h) in &c.hours { hours[job_of(c.on_farm(*work, straw))] += *h as f32; }
             let only_hay = c.hours.iter().all(|(w, _)| *w == FieldWork::Hay);
             let cover = if all.goods[main].family == "wood" {
                 PLANTED
@@ -411,7 +394,7 @@ impl Lay {
                 npk: c.takes_npk.map(|x| x as f32),
                 waits: c.waits_years as f32,
                 limits: c.limits,
-                rests: c.takes_npk[0] < 0.0 || hoed >= look.given(&CLEANS_FROM_H),
+                rests: c.takes_npk[0] < 0.0 || hours[WEEDING] as f64 >= look.given(&CLEANS_FROM_H),
             });
         }
         self.lucks = season::kinds(self.crops.iter().map(|c| all.crops[c.id].key));
@@ -654,7 +637,7 @@ impl Lay {
             let bears = |rain: f64, dry: f64| (climate_fit(&c.limits, &place, rain, dry) * 255.0) as u8;
             let led = (place.rain_year as f64).max(c.limits.rain_mm[0] * 1.6);
             fits.push(if place.water { [0; 2] } else { [bears(place.rain_year as f64, place.dry_months as f64), bears(led, 0.0)] });
-            days.push(calendar_of(look.givens, &place, &t.warmth_c, &t.rain_mm, crop.sown, crop.reaped));
+            days.push(calendar_of(look.givens, &place, &t.warmth_c, &t.rain_mm, [crop.sown, crop.reaped], c.waits > 0.0));
             let grows = fits.last().is_some_and(|f| f.iter().any(|x| *x > 0));
             means.push(if grows { season::means(&self.seasons, &place, c, days[days.len() - 1]) } else { [1.0; 2] });
         }
@@ -783,8 +766,11 @@ pub fn grass_grows(warmth: f32, rain_mm: f32, wet: f32) -> f32 {
 /// The facts say it for the north of a mild country. Where there is a winter, spring comes
 /// earlier or later: what is sown in spring moves with it, and what is sown in autumn moves
 /// the other way, since the cold comes sooner where it leaves later. Where there is no
-/// winter the rains decide.
-fn calendar_of(given: &Givens, p: &Place, warmth: &[f32; 12], rain: &[f32; 12], sown: Month, reaped: Month) -> [u16; 2] {
+/// winter the rains decide. What `stands` for years is not sown again.
+///
+/// Winter corn has to be off its ground a month before it is sown there again, so it is reaped no later for a late spring and sown no sooner than that.
+/// Both moved towards each other once: wherever April was colder than in England wheat was ripe on the day of its sowing, and reaped a month after it.
+fn calendar_of(given: &Givens, p: &Place, warmth: &[f32; 12], rain: &[f32; 12], [sown, reaped]: [Month; 2], stands: bool) -> [u16; 2] {
     let turn = if p.south { 6 } else { 0 };
     let (sow, reap) = ((sown.0 as i32 + turn).rem_euclid(12), (reaped.0 as i32 + turn).rem_euclid(12));
     let long = match (reap - sow).rem_euclid(12) { 0 => 12, n => n };
@@ -793,8 +779,8 @@ fn calendar_of(given: &Givens, p: &Place, warmth: &[f32; 12], rain: &[f32; 12], 
         let spring = (0..12).find(|k| warmth[((cold + k) % 12) as usize] as f64 >= given.get(&SPRING_C)).unwrap_or(6);
         let late = (spring - 3).clamp(-2, 2);
         let in_spring = (1..=6).contains(&(sow - cold).rem_euclid(12));
-        let sow = if in_spring { sow + late } else { sow - late };
-        (sow, reap + late.min(1))
+        let (sow, later) = if in_spring { (sow + late, 1) } else if stands { (sow - late, 1) } else { (sow - late.min((11 - long).max(0)), 0) };
+        (sow, reap + late.min(later))
     } else {
         // The months that hold most rain for the warmth they have.
         let good = |from: i32| -> f64 {
@@ -812,4 +798,20 @@ fn calendar_of(given: &Givens, p: &Place, warmth: &[f32; 12], rain: &[f32; 12], 
     // Six weeks is the least anything grows in.
     let (a, b) = (day(sow), day(reap));
     if long < 12 && days_between(a, b) < 42 { [a, ((a as i32 + 60) % DAYS) as u16] } else { [a, b] }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Where April is colder than in England winter corn still stands through the winter, and is off its ground a month before it is sown there again.
+    #[test]
+    fn winter_corn_in_a_late_spring() {
+        let warmth = [-3.0, -2.0, 1.0, 5.0, 11.0, 15.0, 17.0, 16.0, 12.0, 7.0, 2.0, -1.0];
+        let p = Place { coldest: -3.0, ..Place::default() };
+        for months in [[9, 7], [8, 7], [7, 6]] {
+            let [sow, reap] = calendar_of(&Givens::default(), &p, &warmth, &[50.0; 12], months.map(Month), false);
+            assert!(days_between(sow, reap) > 300 && days_between(reap, sow) >= 28, "sown on {sow} and ripe on {reap}");
+        }
+    }
 }

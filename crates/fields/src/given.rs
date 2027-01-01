@@ -4,7 +4,7 @@
 //! What a year's waiting is asked, how long people work and what the first hour was paid is
 //! the same for everybody and stands in `cost::given`.
 
-pub use cost::given::{HEAVY_T_HA, SPOILS_SOON, YOKE_DAYS, YOKE_HOURS};
+pub use cost::given::{SPOILS_SOON, YOKE_DAYS, YOKE_HOURS};
 
 base::givens! { pub GIVENS:
     // ------------------------------------------------ the sky

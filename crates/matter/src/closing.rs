@@ -33,7 +33,7 @@
 
 use crate::{Terms, spine::hands};
 use base::*;
-use facts::{Catalogue, Crop, FarmWork, FieldWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Task, TurnsBy, YEAR_HOURS, load};
+use facts::{Catalogue, FarmWork, GROUND_HOURS, HAND_KW, Hours, LEARNING, Task, TurnsBy, YEAR_HOURS, load};
 use std::collections::BTreeMap;
 
 base::givens! { pub(crate) GIVENS:
@@ -56,8 +56,6 @@ base::givens! { pub(crate) GIVENS:
     BESIDE = 0.25, "share", Unchecked, "about 1750 straw stood at an eighth of wheat, tallow and hides somewhat above beef, manure and slag at next to nothing: from memory, and the middle of a wide field";
     /// What a store of fodder may lose in a day and still feed a beast in spring.
     KEEPS = 0.004, "a day", Chosen, "leaves half of it after six months";
-    /// Tonnes from a hectare above which a crop is lifted out of the ground and not picked.
-    HEAVY = 6.0, "tonnes a hectare", Chosen, "between corn and roots; as in fields";
 }
 
 /// How often the shares in runs that give several goods are asked for again. Each time they go
@@ -895,22 +893,6 @@ fn fodder(all: &Catalogue) -> Vec<(GoodId, f64)> {
     goods.into_iter().filter(|g| eaten(&all.goods[*g])).map(|g| (g, 1.0 / all.goods[g].weight_t)).collect()
 }
 
-/// Which part of a farm's work something is that a crop asks for. Whatever leaves straw is
-/// cut as corn is, what weighs many tonnes is lifted, and the rest is picked. As in `fields`.
-fn on_farm(work: FieldWork, crop: &Crop, straw: Option<GoodId>) -> FarmWork {
-    match work {
-        FieldWork::Plough => FarmWork::Plough,
-        FieldWork::Sow => FarmWork::Sow,
-        FieldWork::Weed => FarmWork::Weed,
-        FieldWork::Thresh => FarmWork::Thresh,
-        FieldWork::Hay => FarmWork::Hay,
-        FieldWork::Water => FarmWork::Water,
-        FieldWork::Reap if crop.gives.iter().any(|(g, _)| Some(*g) == straw) => FarmWork::Reap,
-        FieldWork::Reap if crop.yields_t_ha > HEAVY.value && crop.waits_years <= 0.0 => FarmWork::Lift,
-        FieldWork::Reap => FarmWork::Pick,
-    }
-}
-
 /// Fields, herds and woods, each written as a run for a year.
 fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms, kinds: &mut Kinds<'_>, runs: &mut Vec<Run>) {
     // The files name who works in the fields. Without that trade it is whoever hauls.
@@ -925,7 +907,7 @@ fn on_the_land(all: &Catalogue, knows: &dyn Fn(&[IdeaId]) -> bool, terms: &Terms
 
     let straw = all.good("straw");
     for crop in all.crops.rows().iter().filter(|c| knows(&c.knows)) {
-        let work = crop.hours.iter().map(|(work, much)| kinds.on_farm(farmhand, on_farm(*work, crop, straw), *much)).collect();
+        let work = crop.hours.iter().map(|(work, much)| kinds.on_farm(farmhand, crop.on_farm(*work, straw), *much)).collect();
         let gives = crop.leaves(crop.yields_t_ha);
         // A vineyard is let and tended for years before it bears.
         push(gives, Run { work, ground: (1.0, false), waits: terms.patience * crop.waits_years, ..Default::default() });

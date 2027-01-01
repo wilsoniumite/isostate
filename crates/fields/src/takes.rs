@@ -35,6 +35,9 @@ pub(crate) fn goes_for(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, k: u
     crate::prices::line(look, town, ware).and_then(|l| l.slow.or(l.price)).map_or_else(|| tf.price(k), Price::to_f64) as f32
 }
 
+/// Pounds that one beast of a herd goes for: at the market it counts for as many of 1750 as it is better bred ([`TownFarm::meat`]).
+pub(crate) fn a_head(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, herd: usize) -> f32 { goes_for(look, lay, town, tf, lay.herds[herd].good) * tf.meat[herd] }
+
 /// What the families' beasts on a tract would go for, when they hold so large a part of its fields.
 pub(crate) fn beasts_on(look: &Look, f: &Fields, i: usize, town: TownId, own: f32) -> f32 {
     f.towns.get(town.index()).map_or(0.0, |tf| herd_of(look, &f.lay, town, tf, &f.lives[i], held::part_of_beasts(own, &f.ground[i], held::on_common(look, tf))))
@@ -43,7 +46,7 @@ pub(crate) fn beasts_on(look: &Look, f: &Fields, i: usize, town: TownId, own: f3
 /// What so large a part of the herds of a tract would go for.
 fn herd_of(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, live: &Live, part: f32) -> f32 {
     if part <= 0.0 { return 0.0; }
-    live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.0).map(|h| h.heads * goes_for(look, lay, town, tf, lay.herds[h.kind as usize].good)).sum::<f32>() * part
+    live.herds.iter().filter(|h| h.kind != NONE && h.heads > 0.0).map(|h| h.heads * a_head(look, lay, town, tf, h.kind as usize)).sum::<f32>() * part
 }
 
 /// What the families' beasts on all the tracts of a town would go for, when they have so large a part of what grazes on a common.
@@ -56,7 +59,7 @@ pub(crate) fn reckon(look: &Look, rows: &crate::week::Rows, town: TownId, tf: &T
     let lay = rows.lay;
     let price = |k: u16| if k == NONE { 0.0 } else { goes_for(look, lay, town, tf, k) };
     let hour = if s.hour > 0.0 { s.hour } else { tf.wage } * (1.0 + look.given(&SMALL_HOURS) as f32);
-    let beasts = lay.herds.iter().zip(&s.heads).filter(|(_, n)| **n > 0.0).map(|(h, n)| n * price(h.good)).sum();
+    let beasts = s.heads.iter().enumerate().filter(|(_, n)| **n > 0.0).map(|(h, n)| n * a_head(look, lay, town, tf, h)).sum();
     // A rick is worth its corn less the flail.
     let mut ricks = 0.0;
     let mut loft = 0.0;

@@ -59,7 +59,7 @@ pub fn order(woods: f32, fields: f32) -> [usize; JOBS] { if woods > fields && fi
 pub const IN_SEASON: [usize; 9] = [BEASTS, PLOUGHING, SOWING, WEEDING, WATERING, REAPING, LIFTING, PICKING, HAYING];
 
 /// The job that the facts mean by a part of a farm's work. Each helper names those it takes.
-fn job_of(work: FarmWork) -> usize {
+pub(crate) fn job_of(work: FarmWork) -> usize {
     match work {
         FarmWork::Plough => PLOUGHING,
         FarmWork::Sow => SOWING,
@@ -241,9 +241,21 @@ pub(crate) fn an_hour(look: &Look, lay: &Lay, town: TownId, h: &HelperLay, wage:
     Some(run + price * (h.upkeep as f64 + 1.0) / h.life as f64)
 }
 
+/// Is all of it known in a town, and does no law keep its work for people?
+pub(crate) fn may_use(look: &Look, lay: &Lay, town: TownId, h: &HelperLay) -> bool {
+    let facts = &look.facts.helpers[h.helper];
+    crate::prices::knows(look, town, &facts.knows) && !lay.ids.farmhand.is_some_and(|t| cost::kept(look, town, t, facts.task))
+}
+
 // ---------------------------------------------------------------- taking to a new one
 
 impl TownFarm {
+    /// On which part of the land a team or a machine may be found at work: that of the farms which have taken to it, and all of it where there is nothing new about it.
+    pub(crate) fn land_of(&self, look: &Look, lay: &Lay, town: TownId, h: &HelperLay) -> f32 {
+        if !may_use(look, lay, town, h) { return 0.0; }
+        cost::newest(look.facts, &look.facts.helpers[h.helper].knows).map_or(1.0, |idea| self.part_with(look, idea))
+    }
+
     /// What the farms of a town do a job with, and on which part of the land each: the newest that
     /// some have taken to, and what the rest go on with.
     pub fn using(&self, job: usize) -> impl Iterator<Item = (Tool, f32)> + use<> {
@@ -337,9 +349,11 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
             let pace = cost::pace(look, Some(town), &i.branch, gain);
             let share = now.share[s] as f64;
             now.share[s] = if first {
-                // It has been about for as long as somebody here has known it: in the old country for
+                // It has been about for as long as somebody here has known all that it takes: in the old country for
                 // years before anybody looked.
-                cost::share_after(look.givens, pace, look.day.years_since(known.since))
+                let whole = |h: &HelperLay| facts.helpers[h.helper].knows.iter().map(|i| look.board.known[(town, *i)].since).max();
+                let since = jobs_of(lay, look, idea).filter(|(_, h)| may_use(look, lay, town, h)).filter_map(|(_, h)| whole(h)).min();
+                cost::share_after(look.givens, pace, look.day.years_since(since.unwrap_or(known.since)))
             } else {
                 share + (1.0 - share) * cost::takes_to_it(look.givens, pace, known.seen as f64, 1.0)
             } as f32;
@@ -374,10 +388,8 @@ fn would_pay(look: &Look, lay: &Lay, town: TownId, tf: &TownFarm, idea: IdeaId, 
     // What a farmer owns: his beasts and ricks, and what he could borrow on the lease or the land.
     let hours_a_year: f64 = tf.yearly.iter().map(|h| *h as f64).sum::<f64>() * of_farm;
     let owns = (tf.rent.max(0.0) as f64 / patience.max(0.01) * ha + hours_a_year * wage * look.given(&RICKS)).max(1.0);
-    let known = |h: &HelperLay| crate::prices::knows(look, town, &look.facts.helpers[h.helper].knows);
     jobs_of(lay, look, idea)
-        .filter(|(job, h)| tf.yearly[*job] > 0.0 && known(h))
-        .filter(|(_, h)| lay.ids.farmhand.is_none_or(|t| !cost::kept(look, town, t, look.facts.helpers[h.helper].task)))
+        .filter(|(job, h)| tf.yearly[*job] > 0.0 && may_use(look, lay, town, h))
         .filter_map(|(job, h)| {
             let good = look.facts.helpers[h.helper].good;
             let price = cost::to_have(look, town, good).filter(|p| p.is_finite())?;

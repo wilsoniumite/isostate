@@ -923,8 +923,7 @@ fn plant(f: &mut Fields, look: &Look, i: usize, v: choose::Verdict) {
             s.theirs = f.farms[i].own;
         } else if yearly && f.lay.crops[crop as usize].hours[PLOUGHING] > 0.0 {
             // The ground for spring corn has been open since the autumn, as far as it is by this day.
-            let waits = (sow as i32 - sow_days * 2 / 3 - today).rem_euclid(DAYS);
-            let open = ha * if waits >= DAYS - sow_days / 2 { 1.0 } else { (1.0 - waits as f32 / opens_ahead).clamp(0.0, 1.0) };
+            let open = ha * (1.0 - s.opens_in(today, sow_days) as f32 / opens_ahead).clamp(0.0, 1.0);
             s.opened = [open * (1.0 - f.farms[i].own), open * f.farms[i].own];
         }
         f.slots[i][n] = s;
@@ -1092,12 +1091,12 @@ fn store_up(f: &mut Fields, look: &Look, town: usize, first: &board::FirstTown, 
     let larder: f64 = year.into_iter().flat_map(|y| &y.larder).map(|(good, n)| n * food[good.index()]).sum();
     let lies: f32 = lay.corn.iter().map(|(k, _)| small.barn[0][*k as usize] * lay.eaten[*k as usize]).sum::<f32>() + crate::held::in_ricks(lay, &small);
     small.over = lies - first.country_people as f32 * (look.given(&cost::EATS) as f32 * days / DAYS as f32 - larder as f32);
-    for (k, dry) in lay.corn.iter().filter(|c| c.1 > 0.0) {
+    for (at, (k, dry)) in lay.corn.iter().enumerate().filter(|(_, c)| c.1 > 0.0) {
         let feeds = lay.eaten[*k as usize];
         let spare = if feeds > 0.0 { small.over.max(0.0) / feeds } else { f32::INFINITY };
-        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.bin).max(0.0) / dry).min(spare);
+        let n = (small.barn[0][*k as usize] * look.given(&TAIL_CORN) as f32).min((mouths * 0.6 - small.in_bin(lay)).max(0.0) / dry).min(spare);
         small.barn[0][*k as usize] -= n;
-        small.bin += n * dry;
+        small.bin[at][0] += n;
         small.over -= n * feeds;
     }
     if let Some(k) = lay.ids.timber { stores.add(lay.goods[k as usize], people as f32 * 0.1); }

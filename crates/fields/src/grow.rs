@@ -212,9 +212,8 @@ pub fn stands_for(rules: &SoilRules, lay: &Lay, day: Day, tract: usize, works: [
     let c = s.crop as usize;
     let crop = &lay.crops[c];
     let b = soil::bears(rules, lay, tract, works, soil, c, tf.yields.get(c).copied().unwrap_or(1.0) as f64);
-    let n = s.days.max(1) as f64;
     let sky = served(lay, day, tract, works[1], s).map_or(1.0, |x| x.sky);
-    let tended = 1.0 - rules.weeds * (1.0 - s.care as f64 / n).clamp(0.0, 1.0);
+    let tended = 1.0 - rules.weeds * (1.0 - s.minded() as f64);
     let again = if crop.cover == PLOUGH { 1.0 - rules.again * share as f64 } else { 1.0 };
     let usual = b.tonnes * again * s.bears as f64;
     (usual * sky * tended, usual)
@@ -402,14 +401,12 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
         }
         match s.stage {
             Stage::Bare => {
-                // Ground is opened from some weeks before its day to some weeks after.
-                let since = (today - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
-                if since >= r.sow_days / 2 || s.ha <= 0.01 {
+                let waits = s.opens_in(today, r.sow_days);
+                if waits > 0 {
                     // It wants seed if it comes to be sown before there is new corn.
                     if (s.sow as i32 - today).rem_euclid(DAYS) < (s.reap as i32 - today).rem_euclid(DAYS) { sum.part(own, s.ha.max(0.0) * crop.seed.1, |x| &mut x.sows[c]); }
                     // Until then the ground is opened for it, a little each day, where nothing stands on
                     // it and it is not frozen.
-                    let waits = DAYS - since;
                     if waits <= r.ahead && now.c > 0.0 && crop.hours[PLOUGHING] > 0.0 {
                         let ha = s.ha.min(g[PLOUGH] - used).max(0.0);
                         for (n, (part, more)) in [(1.0 - own, 1.0), (own, r.more)].into_iter().enumerate() {
@@ -423,11 +420,13 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 let ha = s.ha.min(g[PLOUGH] - used);
                 if ha <= 0.01 { continue; }
                 used += ha;
-                *s = Slot { stage: Stage::Sowing, todo: ha, stands: 0.0, sky: 1.0, theirs: own, care: 0.0, days: 0, bears: 1.0, gives: 0.0, ..*s };
+                *s = Slot { stage: Stage::Sowing, todo: ha, stands: 0.0, sky: 1.0, theirs: own, care: s.minded(), days: 1, bears: 1.0, gives: 0.0, ..*s };
                 sum.part(own, ha * crop.seed.1, |x| &mut x.sows[c]);
             }
             Stage::Sowing => {
-                let since = (today - s.sow as i32 + r.sow_days * 2 / 3).rem_euclid(DAYS);
+                // Until it stands it is thought to be hoed as the last was.
+                s.care += s.minded();
+                s.days += 1;
                 // A quarter quicker than it has to be, so that a wet week can be made up.
                 // Each as far as its hands and its seed reach.
                 let own = both.own;
@@ -452,10 +451,12 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                 s.todo -= done;
                 s.stands += done;
                 sum.part(own, s.todo.max(0.0) * crop.seed.1, |x| &mut x.sows[c]);
-                if s.todo <= 0.01 || since >= r.sow_days {
-                    // What was not sown in its weeks is not sown this year.
+                if s.todo <= 0.01 || s.days as i32 > r.sow_days {
+                    // What was not sown in its weeks is not sown this year. They count from the day on which the ground was begun: rye follows the last rye of a tract within a
+                    // month, and as long as they ended on a day of the year a fifth of it was never sown, and after a slow harvest nothing.
                     s.todo = 0.0;
                     s.opened = [0.0; 2];
+                    (s.care, s.days) = (0.0, 0);
                     s.stage = if s.stands > 0.01 { Stage::Growing } else { Stage::Bare };
                 }
             }
@@ -478,7 +479,7 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     s.todo = s.stands;
                     s.stage = Stage::Ripe;
                     if yearly {
-                        let tended = 1.0 - r.soil.weeds * (1.0 - s.care as f64 / s.days.max(1) as f64).clamp(0.0, 1.0);
+                        let tended = 1.0 - r.soil.weeds * (1.0 - s.minded() as f64);
                         let again = if crop.cover == PLOUGH { 1.0 - r.soil.again * share as f64 } else { 1.0 };
                         let soil = tonnes / (f64::from(s.sky) * tended * again * f64::from(s.bears)).max(1e-6);
                         let row = &mut sum.sides[0].turned;
@@ -525,7 +526,8 @@ fn crops(r: &Rules, lay: &Lay, i: usize, farm: &Farm, g: &Ground, both: &Both, s
                     if yearly {
                         s.stands = 0.0;
                     } else {
-                        s.care = 0.0;
+                        // A rich year that somebody has given by hand is over with its harvest.
+                        (s.care, s.bears) = (0.0, s.bears.min(1.0));
                         s.stands = s.ha;
                     }
                 }

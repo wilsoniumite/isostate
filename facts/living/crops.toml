@@ -28,6 +28,8 @@
 #          settler with a spade can begin, and a rule needs to know nothing about 1750.
 #          Digging a hectare a spade deep takes a man 34 days of ten hours, and light
 #          ground with a hoe half of that.
+# lifts    `reap` is lifting: roots, cane and cabbages, heavy and wet. Whatever leaves straw is cut,
+#          and all else is picked piece by piece.
 # npk      Kilograms for each tonne of the main good, straw taken off as well. Clover brings
 #          nitrogen out of the air: its is below nought, which means that the ground has more
 #          after it. Beans fetch theirs from there too and carry nearly all of it to the barn.
@@ -157,6 +159,7 @@ yields_t_ha = 11.0
 seed_t_ha = { potatoes = 1.43 }
 fears = [{ side = "dry", months = [6, 7], costs = 0.15 }, { side = "wet", months = [8, 9], costs = 0.15 }]
 hours = { plough = 340.0, sow = 150.0, weed = 130.0, reap = 430.0, thresh = 60.0 }
+lifts = true
 sown = 4
 reaped = 9
 takes_npk = [4.5, 0.7, 6.0]
@@ -170,6 +173,7 @@ limits = { coldest_month_c = [17.0, 30.0], warmest_month_c = [21.0, 35.0], warm_
 yields_t_ha = 8.0
 fears = [{ side = "dry", months = [6, 7, 8], costs = 0.08 }]
 hours = { plough = 230.0, sow = 90.0, weed = 330.0, reap = 260.0, thresh = 120.0 }
+lifts = true
 sown = 4
 reaped = 2
 takes_npk = [2.5, 0.5, 4.0]
@@ -184,6 +188,7 @@ yields_t_ha = 18.0
 seed_t_ha = { vegetables = 0.005 }
 fears = [{ side = "dry", months = [5, 6, 7, 8], costs = 0.12 }, { side = "cold", months = [3, 4], costs = 0.06 }]
 hours = { plough = 500.0, sow = 350.0, weed = 750.0, reap = 800.0, water = 300.0 }
+lifts = true
 sown = 3
 reaped = 9
 takes_npk = [3.5, 0.6, 4.5]
@@ -355,6 +360,7 @@ yields_t_ha = 45.0
 seed_t_ha = { sugar_cane = 2.7 }
 fears = [{ side = "dry", months = [6, 7, 8, 9], costs = 0.15 }]
 hours = { plough = 700.0, sow = 160.0, weed = 650.0, reap = 800.0 }
+lifts = true
 sown = 10
 reaped = 2
 takes_npk = [1.1, 0.25, 1.6]
@@ -370,6 +376,7 @@ yields_t_ha = 18.0
 seed_t_ha = { sugar_beet = 0.018 }
 fears = [{ side = "dry", months = [6, 7, 8], costs = 0.18 }, { side = "cold", months = [4, 5], costs = 0.06 }]
 hours = { plough = 380.0, sow = 40.0, weed = 420.0, reap = 340.0 }
+lifts = true
 sown = 4
 reaped = 10
 takes_npk = [4.0, 0.7, 5.5]
@@ -548,6 +555,7 @@ yields_t_ha = 2.8
 seed_t_ha = { clover_roots = 0.003 }
 fears = [{ side = "dry", months = [6, 7, 8], costs = 0.20 }]
 hours = { plough = 340.0, sow = 15.0, weed = 150.0, reap = 170.0 }
+lifts = true
 sown = 6
 reaped = 11
 takes_npk = [24.0, 4.0, 40.0]

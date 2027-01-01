@@ -66,6 +66,7 @@ pub struct Slot {
     /// Days of the year on which it is sown and ripe in this place.
     pub sow: u16,
     pub reap: u16,
+    /// Days that it has stood; and while it is sown, those since its ground was begun.
     pub days: u16,
     /// Hectares meant for it, still to be sown or reaped, and standing.
     pub ha: f32,
@@ -78,7 +79,7 @@ pub struct Slot {
     /// The part of what is sown and stands that is the families' own. It is reaped by whoever sowed
     /// it, whatever becomes of the leases in between.
     pub theirs: f32,
-    /// Share of the hoeing and watering that was done, summed over its days.
+    /// Share of the hoeing and watering that was done, summed over its days ([`Slot::minded`]).
     pub care: f32,
     /// For what stands for years: the share that is old enough to bear.
     pub bears: f32,
@@ -97,6 +98,15 @@ impl Slot {
     /// The part of it that is the families', where they hold `own` of the tract. Hay and trees are not
     /// sown, and go with the ground.
     pub fn families(&self, yearly: bool, own: f32) -> f32 { if yearly && self.stage != Stage::Bare { self.theirs } else { own } }
+    /// Days from `today` until its ground may be made ready and sown, and nought as long as that may still be begun: from some weeks before its day to some weeks
+    /// after, `sow_days` in all.
+    pub fn opens_in(&self, today: i32, sow_days: i32) -> i32 {
+        let since = (today - self.sow as i32 + sow_days * 2 / 3).rem_euclid(DAYS);
+        if since < sow_days { 0 } else { DAYS - since }
+    }
+    /// The part of its hoeing and watering that is done: on a mean of its days so far, of the last crop as long as the new one is not sown, and all of it where there was
+    /// none before.
+    pub fn minded(&self) -> f32 { if self.days == 0 { 1.0 } else { (self.care / self.days as f32).clamp(0.0, 1.0) } }
     /// Of so many hectares sown by either side, those that have to be ploughed first.
     pub fn to_open(&self, sown: [f32; 2]) -> [f32; 2] { [0, 1].map(|n| (sown[n] - self.opened[n]).max(0.0)) }
     /// Ground it keeps others from using now.
@@ -289,5 +299,24 @@ impl Farm {
     pub fn works(&self, tilled: f32) -> [f64; 3] {
         let of = |ha: f32| if ha <= 0.0 { 0.0 } else { (ha / tilled.max(ha)) as f64 };
         [of(self.drained), of(self.watered), of(self.stepped)]
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Rye is reaped a month before it is sown again. Its ground may be begun until two weeks after its day, so a slow harvest does not cost the next one.
+    #[test]
+    fn rye_behind_rye() {
+        let rye = Slot { crop: 0, sow: 257, reap: 226, ..Slot::default() };
+        assert_eq!([230, 231, 251, 270, 271].map(|day| rye.opens_in(day, 40)), [1, 0, 0, 0, 325]);
+    }
+
+    /// What nobody could hoe yet is not badly hoed.
+    #[test]
+    fn not_hoed_yet() {
+        assert_eq!(Slot::default().minded(), 1.0);
+        assert_eq!(Slot { days: 10, care: 5.0, ..Slot::default() }.minded(), 0.5);
     }
 }

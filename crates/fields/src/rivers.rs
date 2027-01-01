@@ -20,6 +20,7 @@
 //!
 //! Nothing here is drawn from a generator: whoever asks for the rain of a week gets the same again.
 
+use crate::account::Way;
 use crate::given::*;
 use crate::lay::{Lay, Place};
 use crate::plot::*;
@@ -298,15 +299,24 @@ impl Fields {
         self.wet_barns(look, &barns, tray);
     }
 
-    /// Ricks and barns on the low ground lose the bottom of what lies in them.
-    fn wet_barns(&self, look: &Look, wet: &[f64], tray: &mut Tray) {
+    /// Ricks and barns on the low ground lose the bottom of what lies in them, and so do the bins of the families' beasts. Their seed lies under the roof.
+    fn wet_barns(&mut self, look: &Look, wet: &[f64], tray: &mut Tray) {
         let mut all = vec![0.0f64; self.towns.len()];
         for i in 0..self.farms.len() { if let Some(a) = all.get_mut(self.town_of[i] as usize) { *a += (self.ground[i][PLOUGH] + self.ground[i][MEADOW]) as f64; } }
         for (t, ha) in wet.iter().enumerate().filter(|(_, ha)| **ha > 0.0) {
-            let Some(store) = self.towns[t].store else { continue };
             // Few build a barn where the water comes every other year.
             let share = (ha / all[t].max(1.0)).min(1.0) * look.given(&BARNS_LOW);
             let spoils = |g: GoodId| matches!(look.facts.goods[g].family.as_str(), "food");
+            let (tf, lay) = (&mut self.towns[t], &self.lay);
+            for b in &mut tf.small.bin { b[0] *= 1.0 - share as f32; }
+            for (c, crop) in lay.crops.iter().enumerate().filter(|(_, crop)| spoils(lay.goods[crop.gives[0].0 as usize])) {
+                for ricks in [&mut tf.ricks, &mut tf.small.ricks] {
+                    let gone = ricks[c] * share as f32;
+                    ricks[c] -= gone;
+                    for (k, n) in &crop.gives { tf.account.add(Way::Drowned, *k as usize, gone * n); }
+                }
+            }
+            let Some(store) = tf.store else { continue };
             let takes: Vec<(GoodId, Amount)> = look.books.store(store).goods.iter().filter(|(g, _)| spoils(*g)).map(|(g, a)| (*g, a.share(share))).filter(|x| x.1.is_some()).collect();
             if takes.is_empty() { continue; }
             tray.book(Party::Farms(TownId(t as u32)), TAG_FLOOD, BookAct::Run { store, takes, gives: Vec::new(), why: Why::Spoiled, rest: books::Rest::Usual });

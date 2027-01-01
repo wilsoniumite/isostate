@@ -146,7 +146,7 @@ fn machines_do(lay: &Lay, tf: &TownFarm, level: f32) -> f32 {
 fn harvest(f: &Fields, lay: &Lay, day: Day, i: usize) -> f64 {
     let (mut sum, mut ha) = (0.0, 0.0);
     let works = f.farms[i].works(tilled(&f.ground[i]));
-    for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.days > 20) {
+    for s in f.slots[i][..FIELDS_KEPT].iter().filter(|s| !s.is_free() && s.stage != Stage::Sowing && s.days > 20) {
         let sky = if s.stage == Stage::Growing { grow::served(lay, day, i, works[1], s).map_or(1.0, |x| x.sky) } else { s.sky as f64 };
         sum += s.ha as f64 * sky;
         ha += s.ha as f64;
@@ -530,7 +530,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     let s = &tf.small;
     let kept: f32 = s.held.iter().map(|h| h.ha * h.care).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6);
-    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.bin), ("over", s.over), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("sown", s.held.iter().map(|h| h.stands).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6)), ("sown_least", s.held.iter().filter(|h| h.ha > 1.0).map(|h| h.stands / h.ha).fold(1.0, f32::min)), ("worth.beasts", s.worth[0]), ("worth.ricks", s.worth[1]), ("worth.fields", s.worth[2]), ("worth.loft", s.worth[3]), ("turned", s.turned), ("given", s.given), ("stock_ha", s.stock_ha()), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("fed_door", s.fed[2]), ("lacks", s.lacks), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("breaks", tf.breaks[1]), ("claims", tf.breaks[2]), ("broke", tf.broke[1]), ("could", tf.could[1]), ("idle", s.idle), ("over_at", s.over_at), ("keeps", s.keeps), ("fresh", s.fresh), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year().0 as f32).sum())] {
+    for (n, x) in [("ha", s.ha), ("common", s.common), ("open", s.open[0]), ("owned", s.owned()), ("wish", s.wish), ("free", s.free), ("eats", s.eats), ("hour", s.hour), ("a_hectare", s.a_hectare), ("hands", s.hands), ("rough", s.rough), ("bin", s.in_bin(lay)), ("over", s.over), ("seed", s.seed.iter().sum()), ("sows", s.sows.iter().sum()), ("seed_eaten", s.eaten), ("sown", s.held.iter().map(|h| h.stands).sum::<f32>() / s.held.iter().map(|h| h.ha).sum::<f32>().max(1e-6)), ("sown_least", s.held.iter().filter(|h| h.ha > 1.0).map(|h| h.stands / h.ha).fold(1.0, f32::min)), ("worth.beasts", s.worth[0]), ("worth.ricks", s.worth[1]), ("worth.fields", s.worth[2]), ("worth.loft", s.worth[3]), ("turned", s.turned), ("given", s.given), ("stock_ha", s.stock_ha()), ("fed_hay", s.fed[0]), ("fed_corn", s.fed[1]), ("fed_door", s.fed[2]), ("lacks", s.lacks), ("owes", s.owes), ("care", kept), ("holders", s.held.len() as f32), ("clears", s.held.iter().map(|h| h.clears).sum()), ("breaks", tf.breaks[1]), ("claims", tf.breaks[2]), ("broke", tf.broke[1]), ("could", tf.could[1]), ("idle", s.idle), ("over_at", s.over_at), ("keeps", s.keeps), ("fresh", s.fresh), ("brings", s.held.iter().map(|h| h.brings).sum()), ("pays", look.books.is_owed(who).iter().map(|d| look.books.deal(*d)).filter(|d| matches!(d.from, Party::Group(_))).map(|d| d.a_year().0 as f32).sum())] {
         out.push((format!("small.{n}"), x as f64));
     }
     // Which part of its corn each kind is worth, and dry tonnes that all of the great farm's beasts want in a day.
@@ -687,7 +687,7 @@ pub(crate) fn thinks(f: &Fields, look: &Look, who: Party) -> Vec<(String, f64)> 
     }
     for y in &tf.yards {
         let name = &look.facts.recipes[lay.yards[y.kind as usize].recipe].name;
-        for (what, x) in [("size", y.size), ("rising", y.rising), ("runs", y.runs), ("hands", if y.runs > 0.0 { crate::yards::at_hand(look, tf, y) } else { 0.0 })] { out.push((format!("yard.{name}.{what}"), x as f64)); }
+        for (what, x) in [("size", y.size), ("rising", y.rising), ("runs", y.runs), ("hands", if y.runs > 0.0 { crate::yards::at_hand(look, lay, tf, y) } else { 0.0 })] { out.push((format!("yard.{name}.{what}"), x as f64)); }
         for (what, x) in &y.why { out.push((format!("yard.{name}.{what}"), *x as f64)); }
     }
     for h in &tf.hire {

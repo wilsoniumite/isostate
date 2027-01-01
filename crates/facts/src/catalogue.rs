@@ -573,6 +573,8 @@ pub struct Crop {
     pub seed_t_ha: Vec<(GoodId, f64)>,
     pub fears: Vec<Fear>,
     pub hours: Vec<(FieldWork, f64)>,
+    /// Is it lifted, as roots, cane and cabbages are, and not picked piece by piece?
+    pub lifts: bool,
     pub sown: Month,
     pub reaped: Month,
     pub takes_npk: [f64; 3],
@@ -603,6 +605,19 @@ pub enum Anchor {
 }
 
 impl Crop {
+    /// Which part of a farm's work something is that it asks for. Whatever leaves straw is cut as corn is.
+    pub fn on_farm(&self, work: FieldWork, straw: Option<GoodId>) -> FarmWork {
+        match work {
+            FieldWork::Plough => FarmWork::Plough,
+            FieldWork::Sow => FarmWork::Sow,
+            FieldWork::Weed => FarmWork::Weed,
+            FieldWork::Thresh => FarmWork::Thresh,
+            FieldWork::Hay => FarmWork::Hay,
+            FieldWork::Water => FarmWork::Water,
+            FieldWork::Reap if self.gives.iter().any(|g| Some(g.0) == straw) => FarmWork::Reap,
+            FieldWork::Reap => if self.lifts { FarmWork::Lift } else { FarmWork::Pick },
+        }
+    }
     /// What a hectare leaves that bears so many tonnes of the main good, when the seed for the
     /// next one is taken off it.
     pub fn leaves(&self, tonnes: f64) -> Vec<(GoodId, f64)> {
