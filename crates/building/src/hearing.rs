@@ -84,6 +84,26 @@ impl Building {
         }
     }
 
+    /// What the menders did today and what they were paid. They hear it before anybody calls: if their town ends tonight, what an owner has paid today goes back to him with what he
+    /// paid before, and is not taken for the masters' own.
+    pub(crate) fn hear_menders(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for (who, which, answer) in &done.book {
+            let Party::Project(id) = who else { continue };
+            let Some(i) = self.menders.iter().position(|m| m.id == *id) else { continue };
+            match answer {
+                BookDone::Ran(share) if *which == tag::USE => {
+                    let finished = self.menders[i].did(look, tray, *share);
+                    self.mended(finished);
+                }
+                // Nothing could be taken: the week's work is not done, and nothing is lost.
+                _ if *which == tag::USE => self.menders[i].doing.clear(),
+                BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
+                BookDone::Refused => self.menders[i].paid(*which, Coin::NONE),
+                _ => {}
+            }
+        }
+    }
+
     pub(crate) fn hear_answers(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for (who, which, answer) in &done.book {
             let Party::Project(id) = who else { continue };
@@ -102,18 +122,6 @@ impl Building {
                 if let BookDone::Paid(coin) = answer {
                     if *which == tag::HOME { p.at_home += *coin; }
                     if *which == tag::AGAIN { p.at_home = (p.at_home - *coin).at_least_none(); }
-                }
-            } else if let Some(i) = self.menders.iter().position(|m| m.id == *id) {
-                match answer {
-                    BookDone::Ran(share) if *which == tag::USE => {
-                        let finished = self.menders[i].did(look, tray, *share);
-                        self.mended(finished);
-                    }
-                    // Nothing could be taken: the week's work is not done, and nothing is lost.
-                    _ if *which == tag::USE => self.menders[i].doing.clear(),
-                    BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
-                    BookDone::Refused => self.menders[i].paid(*which, Coin::NONE),
-                    _ => {}
                 }
             }
         }
