@@ -14,7 +14,6 @@ use base::*;
 use board::{Gains, Look};
 use books::{Leased, Terms};
 use facts::Ware;
-use land::Use;
 use serde::{Deserialize, Serialize};
 
 /// Pounds a year.
@@ -87,8 +86,9 @@ pub fn along(look: &Look, gains: &Gains, town: TownId) -> Along {
     Along { land: land.at_least_none(), trade: all * gains.tonne * look.given(&MERCHANTS_KEEP) / 2.0 }
 }
 
-/// Whose the fields and the grass of a town are, without the common: of families what is their own, of landlords what they let to the great farm, and of those who own that farm by
-/// parts what is left. What a family only rents is its landlord's or the farm's. Looked up once for whoever goes through all groups.
+/// Whose the farmed ground of a town is: of families what is their own, of landlords what they let to the great farm, and of those who own that farm by parts what is left. What a
+/// family only rents is its landlord's or the farm's. The common is in it, for the leases are measured by all that the town farms (`fields/owners.rs`). Looked up once for whoever goes
+/// through all groups.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct Ground {
     town: Option<TownId>,
@@ -101,15 +101,14 @@ pub struct Ground {
 
 impl Ground {
     pub fn of(look: &Look, town: TownId) -> Ground {
-        let is_field = |u: &Use| matches!(u, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard);
-        let fields: i64 = look.board.tracts_in(town).filter_map(|(id, _)| look.land.tracts.get(id)).flat_map(|t| &t.held).filter(|h| is_field(&h.what)).map(|h| h.m2).sum();
+        let farmed: i64 = look.board.tracts_in(town).filter_map(|(id, _)| look.land.tracts.get(id)).map(|t| t.farmed_m2()).sum();
         let of_families: f64 = look.board.holdings.iter().filter(|h| h.town == town).map(|h| h.owned as f64).sum();
         let farm = Party::Farms(town);
         let lets = |id: DealId| { let d = look.books.deal(id); if let Terms::Lease { what: Leased::Farm { m2, .. }, .. } = d.terms { Some((d.to, m2 as f64 / 10_000.0)) } else { None } };
         let mut parts: Vec<(Party, f64)> = look.books.owes(farm).into_iter().filter_map(lets).collect();
         let is_let: f64 = parts.iter().map(|p| p.1).sum();
-        // Leases are measured once a year, and may be a little ahead of the fields.
-        let others = (fields as f64 / 10_000.0 - of_families).max(is_let);
+        // Each lease is measured once a year, and may be a little behind what is farmed today.
+        let others = (farmed as f64 / 10_000.0 - of_families).max(is_let);
         let owners = look.books.owners(farm);
         let sum: f64 = owners.iter().map(|o| o.3 as f64).sum();
         parts.extend(owners.iter().map(|o| (o.1, (others - is_let) * o.3 as f64 / sum.max(1.0))));
