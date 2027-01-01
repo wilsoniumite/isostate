@@ -524,7 +524,10 @@ impl Carrier {
         let weeks = look.given(&FEED_WEEKS);
         // What people of the time buy when they buy one: nobody has anything in the yard yet by which to choose.
         let of_old = Fleet { on: self.fares.iter().map(|f| f.buys.map(|at| if at == NOBODY { Vec::new() } else { vec![(at, 1.0)] })).collect(), takes: Vec::new() };
-        let gives: Vec<(GoodId, Amount)> = self.needs(look, common, &of_old).goods.iter().map(|(good, a_day, stands)| (*good, Amount::from_f64(a_day * 7.0 * weeks + stands))).filter(|g| g.1.is_some()).collect();
+        // Whoever keeps an engine or a ship keeps a whole one, if it stands idle for most of the week, and lends it out. A country that had as many hundredths of one as its usual loads take
+        // had no boat for the first load more than usual, and nobody builds a hundredth of a ship.
+        let whole = |g: GoodId, n: f64| if common.manger.vehicles().contains(&g) && n > 0.0 && !cost::lent(look, self.town, g) { n.ceil() } else { n };
+        let gives: Vec<(GoodId, Amount)> = self.needs(look, common, &of_old).goods.iter().map(|(good, a_day, stands)| (*good, Amount::from_f64(whole(*good, a_day * 7.0 * weeks + stands)))).filter(|g| g.1.is_some()).collect();
         if !gives.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual }); }
     }
 
