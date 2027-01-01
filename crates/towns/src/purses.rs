@@ -140,7 +140,7 @@ struct Kind {
 impl Kind {
     fn of(look: &Look, today: &Today, town: TownId, h: &Home, rate: f64, luck: Chance) -> Kind {
         // Of the kind of house and not of its height: how high to build is the ground's to say.
-        let taste = luck.nth(h.build.index() as i64).around(1.0, look.given(&DIFFER));
+        let taste = luck.who(look.facts.builds[h.build].key).around(1.0, look.given(&DIFFER));
         let hope = |a_year: f64, scrap: f64| Hope { a_year: ByYear::of(a_year), scrap, ..streets::hope(look.givens, h, today.takes_months(town, h), 0.0, 0.0, 0.0, rate) }.worth();
         // A level floor on a slope: twice as wide takes eight times the earth.
         Kind { home: *h, taste, a_year: hope(1.0, 0.0), scrap: hope(0.0, 1.0), wide: maths::sqrt(h.floor_m2 as f64 / 2.0) }

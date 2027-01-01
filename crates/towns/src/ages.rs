@@ -479,7 +479,7 @@ impl Town<'_> {
             let Some(parent) = (0..self.rows.len()).filter(|i| self.rows[*i].spent_m > LEAST_DEEP_M + 0.1 && !shut[*i]).min_by(|a, b| self.rows[*a].way_m.total_cmp(&self.rows[*b].way_m).then(a.cmp(b))) else { break };
             let of_parent = self.a.luck.why("an estate").nth(parent as i64 * 1000 + year as i64);
             let edge = self.laid[parent].line.at(self.laid[parent].line.length_m() / 2.0).map_or(middle, |m| m.0);
-            let Some(home) = likely(&homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, self.a.luck.why("the way of the town"), g) else { break };
+            let Some(home) = likely(self.a.all, &homes, &curve, self.rows[parent].saves, self.slope(edge), rate, of_parent, self.a.luck.why("the way of the town"), g) else { break };
             let count = (left / home.rooms as f64).clamp(2.0, (at_once * 1.5).max(2.0)) as u32;
             let wheels = (past.pace)(year) < 1.0 / g.get(&WHEELED);
             let plan = if village { StreetPlan::Lane } else { plan_for(g, wheels, &home, count, self.slope(edge), self.a.surveyed, of_parent) };
@@ -544,7 +544,7 @@ impl Town<'_> {
             r.houses.retain(|h| h.count > 0);
             if ground <= 0.0 { continue; }
             let luck = luck.why("a whole piece of the street");
-            let Some(new) = likely(homes, curve, r.saves, r.slope, rate, luck, habit, g) else { continue };
+            let Some(new) = likely(self.a.all, homes, curve, r.saves, r.slope, rate, luck, habit, g) else { continue };
             let (is, was) = ((room - new.a_year(rate)) * new.rooms as f64 / new.plot_m2 as f64, (brings / ground).max(1e-6));
             if is <= was { continue; }
             let pieces = ANEW * years * (is / was).min(4.0) * r.front_m / new.front_m();
@@ -584,7 +584,7 @@ impl Town<'_> {
             let free = holds - self.rows[i].used_m;
             if put >= left { break; }
             let luck = luck.nth(k);
-            let Some(home) = alike.or_else(|| likely(homes, curve, saves, slope, rate, luck, habit, g)) else { break };
+            let Some(home) = alike.or_else(|| likely(self.a.all, homes, curve, saves, slope, rate, luck, habit, g)) else { break };
             // A street laid out for cottages has no room behind them for a block of flats.
             let home = if home.plot_m2 as f64 / home.front_m() > deep * 1.6 { homes.iter().filter(|h| h.plot_m2 as f64 / h.front_m() <= deep * 1.6).min_by(|a, b| (a.a_year(rate)).total_cmp(&b.a_year(rate))).copied().unwrap_or(home) } else { home };
             let fits = (free / home.front_m()).floor();
@@ -775,7 +775,7 @@ impl Town<'_> {
 
 /// The house that somebody would most likely have built there.
 #[allow(clippy::too_many_arguments)]
-fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, habit: Chance, g: &Givens) -> Option<Home> {
+fn likely(all: &Catalogue, homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck: Chance, habit: Chance, g: &Givens) -> Option<Home> {
     let let_out = 1.0 - g.get(&EMPTY_USUAL);
     let room = (curve.edge_room as f64 + saves) * let_out;
     let worth = |h: &Home, times: f64| {
@@ -789,7 +789,7 @@ fn likely(homes: &[Home], curve: &Curve, saves: f64, slope: f64, rate: f64, luck
     // reckoned mostly like his neighbours, about the kind of house, and one of planks does not
     // stand by itself among a thousand of brick. How many storeys it got was the ground's to say:
     // chance alone would set a house of four storeys among the cottages at the last field.
-    let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").nth(kind.index() as i64).around(1.0, g.get(&DIFFER) * share);
+    let differ = |of: Chance, kind: BuildId, share: f64| of.why("how they reckoned").who(all.builds[kind].key).around(1.0, g.get(&DIFFER) * share);
     let mut best: Option<(f64, Home)> = None;
     for of_a_kind in homes.chunk_by(|a, b| a.build == b.build) {
         let Some(h) = of_a_kind.iter().max_by(|a, b| worth(a, 1.0).total_cmp(&worth(b, 1.0))) else { continue };

@@ -30,7 +30,7 @@ pub struct Premises { pub what: BuildId, pub built: i32, pub edge: Ring, pub gat
 
 /// One kind at one height, for each square metre of its floors.
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Kind { pub build: BuildId, pub shop: bool, pub storeys: u32, pub a_year: f64 }
+pub(crate) struct Kind { pub build: BuildId, pub key: Key, pub shop: bool, pub storeys: u32, pub a_year: f64 }
 
 /// Ground that stays open round a house in the middle, beside what its walls stand on.
 const BESIDE: f64 = 0.12;
@@ -62,7 +62,7 @@ pub(crate) fn known(all: &Catalogue, hours: &[f64], knew: &dyn Fn(IdeaId) -> boo
         for storeys in heights(b) {
             let floor = b.floor_m2 * storeys as f64;
             let times = crate::homes::times(b, storeys) * (1.0 + g.get(&STOREY_DEARER) * (storeys - b.storeys[0].max(1)) as f64);
-            out.push(Kind { build: id, shop, storeys, a_year: (cost / maths::annuity(rate, years) + keep) * times / floor });
+            out.push(Kind { build: id, key: b.key, shop, storeys, a_year: (cost / maths::annuity(rate, years) + keep) * times / floor });
         }
     }
     out
@@ -83,7 +83,7 @@ impl Kind {
 pub(crate) fn best(all: &[Kind], shop: bool, ground: f64, luck: Chance, g: &Givens) -> Option<Kind> {
     all.iter()
         .filter(|k| k.shop == shop)
-        .map(|k| (k.asks(ground) * luck.why("what they think of such a house").nth(k.build.index() as i64).around(1.0, g.get(&DIFFER)), k))
+        .map(|k| (k.asks(ground) * luck.why("what they think of such a house").who(k.key).around(1.0, g.get(&DIFFER)), k))
         .min_by(|a, b| a.0.total_cmp(&b.0))
         .map(|k| *k.1)
 }
