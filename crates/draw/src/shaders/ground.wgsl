@@ -51,13 +51,15 @@ fn stood(in: GroundIn) -> GroundOut {
 fn stand(in: GroundIn) -> GroundOut { return stood(in); }
 
 // The coarsest ground of all, for wherever nothing else lies yet. It is seen at the same spots of the window and lies
-// further off, by more metres than it can stand higher than the finer ground round a hole.
-const FURTHER_M: f32 = 300.0;
+// so many times as far off: behind all finer ground, however much higher than that it may stand, and before itself as it
+// was. Some metres were not enough. In mountains its sides, a kilometre long, came through as slabs of sand, and in
+// deep valleys it lay over the river.
+const FURTHER: f32 = 1000.0;
 
 @vertex
 fn stand_under(in: GroundIn) -> GroundOut {
     var out = stood(in);
-    out.spot = look.to_window * vec4<f32>(out.rel * (1.0 + FURTHER_M / max(length(out.rel), 1.0)), 1.0);
+    out.spot = look.to_window * vec4<f32>(out.rel * FURTHER, 1.0);
     return out;
 }
 

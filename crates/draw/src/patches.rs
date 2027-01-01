@@ -13,7 +13,7 @@
 //! houses together, and nothing lies in something else.
 //!
 //! Where the eye turns to before anything lies there, the largest patches of all are seen, if there are any
-//! ([`scene::Stage::under`]): their ground alone, drawn some way behind everything else, so that they fill holes and
+//! ([`scene::Stage::under`]): their ground alone, drawn far behind everything else, so that they fill holes and
 //! stand in nothing.
 //!
 //! A patch of which all is there is drawn as it is, and that is nearly every one. Of the others the card
