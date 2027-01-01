@@ -84,29 +84,25 @@ pub(crate) fn still_needs(asked: &Asked) -> Option<Said> {
 }
 
 /// Why there is nothing on the map. For a good it is worth looking closer: nobody sells
-/// it, nobody makes it, nobody knows how, or the ground does not hold it.
+/// it, nobody makes it, nobody knows how, or the ground does not hold it. Its name stands
+/// above in the key, and a name fits into no such sentence: nobody makes smartphone.
 pub(crate) fn why_empty(asked: &Asked) -> Said {
     if let Some(lacks) = still_needs(asked) { return lacks; }
-    let plain = asked.view().hooks.empty;
+    let plain = Said::new(asked.view().hooks.empty);
     let (sight, all) = (asked.sight, &asked.sight.facts);
     if let Some(good) = asked.good() {
-        let name = Arg::Good(good);
         let made = |r: &RecipeId| all.recipes.get(*r).filter(|r| !r.forbidden);
         let ways: Vec<_> = all.find.made_by.get(good).into_iter().flatten().filter_map(made).collect();
         let grown = all.crops.iter().any(|c| c.1.gives.iter().any(|g| g.0 == good)) || all.herds.iter().any(|h| h.1.good == good || h.1.gives.iter().chain(&h.1.killed).any(|g| g.0 == good));
-        if ways.is_empty() && !grown { return Said::new("view.empty.no_way").with(name); }
+        if ways.is_empty() && !grown { return Said::new("view.empty.no_way"); }
         let known = |r: &&facts::Recipe| sight.board.towns_alive().any(|(t, _)| r.knows.iter().all(|i| sight.board.knows(t, *i)));
         let ways: Vec<_> = ways.into_iter().filter(known).collect();
-        if ways.is_empty() && !grown { return Said::new("view.empty.nobody_knows").with(name); }
+        if ways.is_empty() && !grown { return Said::new("view.empty.nobody_knows"); }
         // Every way that is known digs for something nobody has found.
         let found = |ore: OreId| sight.board.lodes.iter().any(|(b, l)| l.found.is_some() && sight.land.beds.get(b).is_some_and(|b| b.bed.ore == ore));
-        if !grown && ways.iter().all(|r| r.digs.is_some_and(|o| !found(o))) { return Said::new("view.empty.not_found").with(name); }
-        return Said::new(plain).with(name);
+        if !grown && ways.iter().all(|r| r.digs.is_some_and(|o| !found(o))) { return Said::new("view.empty.not_found"); }
     }
-    match asked.chosen.idea {
-        Some(idea) if asked.view().needs == Needs::Idea => Said::new(plain).with(Arg::Idea(idea)),
-        _ => Said::new(plain),
-    }
+    plain
 }
 
 // ---------------------------------------------------------------- round figures
