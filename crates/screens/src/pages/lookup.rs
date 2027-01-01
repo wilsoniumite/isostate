@@ -157,7 +157,7 @@ const FRONT: [(&str, Option<&str>); 7] = [
 
 fn front(c: &Ctx) -> El<Act> {
     let begun = c.record.first();
-    let col = 50.0;
+    let col = 44.0;
     let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
     let mut out = vec![row(6.0, vec![
         fill(term(c.w("figures.front"), TextLook::Heading, tip("figures.front"))),
