@@ -137,11 +137,11 @@ impl Bank {
     }
 
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.
-    pub fn offer_away(&self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub fn offer_away(&self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         for (purse, town) in self.purses_away(look, me) {
             for kind in Ware::LOANS {
                 let ware = look.facts.ware(Ware::Loan(kind));
-                let has = look.books.coin(purse);
+                let has = look.books.coin(purse) - goes.there.get(&purse).copied().unwrap_or_default();
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
                 let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);

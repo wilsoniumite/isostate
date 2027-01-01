@@ -224,8 +224,8 @@ impl Bank {
     }
 
     /// Closes the month: the ledger is gone through, savers and owners are paid, and the bank
-    /// learns from its losses.
-    pub fn close_month(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
+    /// learns from its losses. Where builders are paid on the same morning (`goes`) that is out of the till already.
+    pub fn close_month(&mut self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         let who = Party::Bank(me);
         let Some(purse) = self.purse else { return };
         self.look_through(look, me, tray);
@@ -282,8 +282,8 @@ impl Bank {
         // The same of what it keeps with other houses.
         self.lived.risks(look.givens, look.day, On::Bank, (self.counted.to_banks - self.counted.away).to_f64().max(0.0) * days / rate::YEAR, lost_there);
 
-        self.pay_owners(look, me, purse, part, tray);
-        self.send(look, me, purse, tray);
+        self.pay_owners(look, me, purse, part + goes.out.to_f64(), tray);
+        self.send(look, me, purse, goes, tray);
     }
 
     /// An attorney lives on what borrowers pay him for the papers. It goes to people of the town who live by such work.
@@ -371,7 +371,7 @@ impl Bank {
     // ------------------------------------------------------------ other banks
 
     /// Lets idle coin go where it is wanted, and calls it back when it is wanted here.
-    fn send(&mut self, look: &Look, me: BankId, purse: PurseId, tray: &mut Tray) {
+    fn send(&mut self, look: &Look, me: BankId, purse: PurseId, goes: &Goes, tray: &mut Tray) {
         let who = Party::Bank(me);
         let all = |till: Coin, savers: Coin, own: Coin| (till.to_f64(), (savers + own.at_least_none()).to_f64().max(1.0));
         let (till, held) = all(self.counted.till, self.counted.savers, self.counted.own());
@@ -393,12 +393,12 @@ impl Bank {
         if let Some((there, to)) = self.keeps_with(look, me) {
             // A week's asking stays in the till, twice over; the rest is safer and of more use there.
             let week = self.counted.on_demand().to_f64() * maths::sqrt(self.unrest);
-            let metal = look.books.metal(purse).to_f64() - self.counted.claims.to_f64() - self.counted.soon.to_f64() - self.owners_wait.to_f64();
+            let metal = self.metal_left(look, goes).to_f64() - self.counted.claims.to_f64() - self.counted.soon.to_f64() - self.owners_wait.to_f64();
             self.elsewhere = (look.board.banks[there].pays as f64 - cost).max(0.0);
             if metal > 3.0 * week {
                 self.put_with(look, me, purse, there, to, Coin::from_f64(metal - 2.0 * week), tray);
             } else if metal < week {
-                self.fetch(look, me, Coin::from_f64(2.0 * week - metal), &Goes::default(), tray);
+                self.fetch(look, me, Coin::from_f64(2.0 * week - metal), goes, tray);
             }
             return;
         }
@@ -428,7 +428,9 @@ impl Bank {
             weights.push(gains * nearness * gap);
         }
 
-        let idle = self.counted.free().to_f64() - 2.0 * self.restless() - self.lent_there(look).0;
+        // Builders of the town are paid in notes as long as there are any, and only what is left of silver goes to another bank.
+        let goes_out = look.books.metal(purse) - self.metal_left(look, goes);
+        let idle = (self.counted.free() - goes_out).to_f64() - 2.0 * self.restless() - self.lent_there(look).0;
         if idle > 0.0
             && let Some(at) = look.luck(self.key, "whom to send coin").pick(&weights)
         {

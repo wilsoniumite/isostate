@@ -54,6 +54,7 @@
 
 use crate::given;
 use crate::memory::{Bank, at};
+use crate::papers::Goes;
 use crate::worth::{self, line};
 use base::*;
 use board::{Look, Tray};
@@ -301,7 +302,7 @@ impl Bank {
     pub fn most_asked(&self, look: &Look) -> f64 { cost::interest_most(look).unwrap_or(f64::INFINITY).min(cost::in_coin(look, cost::partners_ask(look, self.town))) }
 
     /// Offers what is free on the days on which loans meet in this town.
-    pub fn offer(&mut self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub(crate) fn offer(&mut self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         let Some(purse) = self.purse else { return };
         // A house that people talk about keeps its coin for those who will come.
         if cost::fear_for(look, me) > 0.0 {
@@ -315,9 +316,9 @@ impl Bank {
                 continue;
             }
             // As it is tonight, and not at the last count: nobody can lend what went
-            // out yesterday. What its owners have earned is theirs, and is not lent to anybody.
+            // out yesterday, or goes to builders this morning. What its owners have earned is theirs, and is not lent to anybody.
             let c = self.counted;
-            let mut free = (look.books.can_pay(purse) - c.claims - c.soon - self.owners_wait).at_least_none();
+            let mut free = (look.books.can_pay(purse) - goes.out - c.claims - c.soon - self.owners_wait).at_least_none();
             if kind == LoanKind::Venture {
                 // Merchants come before new plans: what they will want until next week stays.
                 let safe = line(look, self.town, look.facts.ware(Ware::Loan(LoanKind::Safe)));
