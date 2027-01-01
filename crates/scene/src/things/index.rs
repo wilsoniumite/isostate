@@ -12,7 +12,7 @@ use base::geo::Bounds;
 use base::*;
 use board::{Board, ProjectLine, ProjectState, ProjectWhat, WorksState};
 use facts::{BuildKind, Medium, Travels};
-use kit::Ink;
+use kit::{Detail, Ink, Kit, Piece};
 use land::SiteUse;
 use record::Sight;
 use std::collections::BTreeMap;
@@ -55,6 +55,8 @@ pub(super) struct Index {
     places: OnceLock<(Vec<(Vec<StreetId>, Bounds)>, Option<Near>)>,
     /// Ways as they are drawn ([`Course::of`]), those that somebody has asked about.
     courses: Mutex<BTreeMap<LinkId, Option<Arc<Course>>>>,
+    /// How tall a piece is made, from its foot.
+    talls: Mutex<BTreeMap<Piece, f32>>,
     /// Towns that somebody has asked about.
     faces: Mutex<BTreeMap<TownId, Option<Arc<Face>>>>,
 }
@@ -174,6 +176,13 @@ impl Index {
         let new = made().map(Arc::new);
         if let Ok(mut all) = self.courses.lock() { all.insert(id, new.clone()); }
         new
+    }
+
+    pub fn tall(&self, kit: &dyn Kit, piece: &Piece) -> f32 {
+        if let Ok(all) = self.talls.lock() && let Some(t) = all.get(piece) { return *t; }
+        let tall = kit.make(piece, Detail::Far).points.iter().map(|p| p[1]).fold(0.0, f32::max);
+        if let Ok(mut all) = self.talls.lock() { all.insert(piece.clone(), tall); }
+        tall
     }
 
     /// Where motorways end, meet and are crossed.

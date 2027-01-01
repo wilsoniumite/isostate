@@ -67,11 +67,26 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
         // Between the last roundabout and the town a motorway is a road like any other.
         for part in rest { lay(b, here, &course, &Laid { half: laid.half.min(junctions::GOES_ON_M), parted: false, paved: laid.paved.clone(), ..laid }, &reach, part); }
         // Not as wide as the line is drawn from very far, or a brook would lie under a roof.
+        opens_the_wall(b, &course, laid.half);
         bridges::put(b, here, id, &course, laid.half.min(25.0));
     }
     let line = b.detail == Detail::Near;
     let slip = Laid { ink: GroundInk::Tar, half: junctions::SLIP_M, medium: Medium::Road, rails: 0, line, parted: false, paved: Vec::new() };
     here.ix.junctions(here).put(b, here, &mut |b, course| lay(b, here, course, &slip, &reach, [0.0, course.long]));
+}
+
+/// Where a way comes to the water in a town nobody has put the town's wall across it.
+fn opens_the_wall(b: &mut Bench, course: &Course, half: f64) {
+    /// The wall is as straight between two spots as the net of the ground is fine.
+    const BESIDE_M: f64 = 2.0;
+    const ALONG_M: f64 = 12.0;
+    if b.size > 3 { return; }
+    for m in course.spans.iter().filter(|s| !s.over_a_way && s.what != PieceWhat::Tunnel).flat_map(|s| [s.from, s.to]) {
+        let (at, along) = course.at(m);
+        let f = Frame::new(at, along);
+        let ring = f.ring(Oblong { u0: -ALONG_M, u1: ALONG_M, v0: -half - BESIDE_M, v1: half + BESIDE_M });
+        if touches(b, &ring.0) { b.quays.push(ring); }
+    }
 }
 
 /// Half the width that a railway has at least in a patch of a size.
@@ -108,7 +123,7 @@ fn how(b: &Bench, here: &Here, id: LinkId) -> Laid {
 #[derive(Clone, Copy)]
 struct Section { m: f64, at: Spot, angle: f64, level: f32, half: f64, feet: [(Spot, f32); 2], off: f32, paving: Option<GroundInk> }
 
-fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
+fn section(b: &Bench, here: &Here, course: &Course, m: f64, half: f64) -> Section {
     let land = &here.sight.land;
     let (at, angle) = course.at(m);
     // Between the houses of a street a road is no wider than the street, and nobody has left it as mud there
@@ -116,7 +131,7 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
     let street = in_a_street(here, at);
     let half = half.min(street.map_or(f64::INFINITY, |s| s.0));
     let paving = street.and_then(|s| here.face(s.1)).map(|f| f.paving);
-    let level = course.level(m);
+    let level = level_at(b, course, m);
     let ground = land.height(at);
     // Within a metre of the land a canal is said to lie on it, and the land is as it was before anybody dug. It would lie over the water, so that stands a hand higher.
     let level = if course.medium == Medium::Canal {
@@ -127,14 +142,36 @@ fn section(here: &Here, course: &Course, m: f64, half: f64) -> Section {
     };
     let feet = [1.0, -1.0].map(|side| {
         let out = angle + side * QUARTER;
+        // On the ground as it is drawn: beside a river that is its bank.
         let mut far = half + 0.5;
-        for _ in 0..3 { far = half + 0.5 + ((level - land.height(at.step(out, far))).abs() as f64 * given::LEANS.value).min(70.0); }
+        for _ in 0..3 { far = half + 0.5 + ((level - b.ground(at.step(out, far))).abs() as f64 * given::LEANS.value).min(70.0); }
         let foot = at.step(out, far);
-        (foot, land.height(foot))
+        (foot, b.ground(foot))
     });
     let edges = [1.0, -1.0].map(|side| level - land.height(at.step(angle + side * QUARTER, half)));
     let off = [level - ground, edges[0], edges[1]].into_iter().fold(0.0f32, |a, b| if b.abs() > a.abs() { b } else { a });
     Section { m, at, angle, level, half, feet, off, paving }
+}
+
+/// How high a way is at a place. To a boat and into a ford a road comes down the bank, which is lower as it is drawn than the land
+/// knows, and it begins with that early enough that a cart can do it.
+pub(super) fn level_at(b: &Bench, course: &Course, m: f64) -> f32 {
+    const GENTLE: f64 = 1.0 / 8.0;
+    const STEEP: f64 = 0.4;
+    const FAR_M: f64 = 90.0;
+    let mut level = course.level(m);
+    if course.medium != Medium::Road { return level; }
+    for (i, s) in course.spans.iter().enumerate().filter(|s| matches!(s.1.what, PieceWhat::Ferry | PieceWhat::Ford)) {
+        for (shore, out) in [(s.from, -1.0), (s.to, 1.0)] {
+            let (far, end) = ((m - shore) * out, if out < 0.0 { i.checked_sub(1).map_or(0.0, |k| course.spans[k].to) } else { course.spans.get(i + 1).map_or(course.long, |n| n.from) });
+            let room = (end - shore).abs();
+            if !(0.0..=FAR_M.min(room)).contains(&far) || room < 1.0 { continue; }
+            let foot = b.ground(course.at(shore).0);
+            let slope = GENTLE.max((course.level(end) - foot) as f64 / room);
+            if slope < STEEP { level = level.min(foot + (far * slope) as f32); }
+        }
+    }
+    level
 }
 
 /// Half of the street that runs here, if one does, and whose street it is.
@@ -171,7 +208,7 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
             last = None;
             continue;
         }
-        let mut now = section(here, course, m, laid.half);
+        let mut now = section(b, here, course, m, laid.half);
         now.paving = now.paving.or(laid.paved.iter().find(|p| p.0[0] as f64 <= m && m <= p.0[1] as f64).map(|p| p.1));
         if let Some(before) = last.take() {
             let middle = (before.m + now.m) / 2.0;
@@ -209,7 +246,7 @@ fn lay(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, reach: &Bounds,
 
 /// The end of a bed that lies higher than the land. `way` is 1 where the bed ends here, and -1 where it begins.
 fn faced(b: &mut Bench, s: &Section, way: f64) {
-    let ground = b.sight.land.height(s.at);
+    let ground = b.ground(s.at);
     if s.level - ground < 0.1 || !touches(b, &[s.at]) { return; }
     let edge = |by: f64| s.at.step(s.angle + QUARTER, by);
     let quad = [at_level(b, edge(s.half), s.level + 0.06), at_level(b, edge(-s.half), s.level + 0.06), at_level(b, s.feet[1].0, s.feet[1].1.min(ground) - 0.5), at_level(b, s.feet[0].0, s.feet[0].1.min(ground) - 0.5)];

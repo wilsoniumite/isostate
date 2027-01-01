@@ -142,7 +142,7 @@ impl Default for Settings {
             full_screen: false,
             quality: "usual".to_string(),
             at_most: Some(60),
-            hills: 1.6,
+            hills: scene::HILLS,
             text: 1.0,
             papers: "day".to_string(),
             apart: false,

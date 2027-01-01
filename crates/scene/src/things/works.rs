@@ -20,11 +20,12 @@ use super::yard::Yard;
 use super::{given, inks, people, public, scaffolds, seen};
 use crate::{GroundInk, Placed};
 use crate::inner::{Bench, Tree};
+use base::geo::Bounds;
 use base::*;
 use board::{Power, ProjectWhat, SentBy, Thing, WorksLine, WorksState};
 use facts::{BuildKind, Good};
 use kit::{Detail, Ink, Load, PersonState, Piece, PieceWhat, PlantPart, PlantWhat, Public, State, Vehicle, VehicleWhat, WayPart};
-use land::{Site, Wet};
+use land::{Site, SiteUse, Wet};
 
 /// One part of the plant, as it was built at one time.
 struct Wing<'a> {
@@ -780,8 +781,14 @@ impl Making<'_, '_, '_> {
             let along = out + QUARTER;
             let wet = |s: Spot| land.under(s).is_some_and(|u| u.wet != Wet::Dry);
             if wet(at) && wet(at.step(along, 20.0)) && wet(at.step(along, -20.0)) && wet(at.step(out, 4.0)) {
+                let boat = PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load });
+                // Small works stand side by side along a bank, and a boat is longer than one of them. So she lies before the oldest of those
+                // that share her length.
+                let (long, f) = (takes(self.b, &boat)[1], Frame::new(at, along));
+                let older = |s: SiteId| { let s = &land.sites[s]; s.what == SiteUse::Works && f.uv(s.edge.middle())[0].abs() < long && s.edge.0.iter().any(|c| f.uv(*c)[1].abs() < 30.0) };
+                if land.sites_in(&Bounds::of(&[at]).grown(long + 60.0), self.here.sight.day).into_iter().any(|s| s < id && older(s)) { return; }
                 let level = afloat(self.b, at).unwrap_or(0.0);
-                Item::new(PieceWhat::Vehicle(Vehicle { what: VehicleWhat::Barge, decade: decade(year.min(1949)), load }), at.step(out, 2.0), along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
+                Item::new(boat, at.step(out, 2.0), along, of).turn(4 + turn_of(luck(self.site.key, "the boat at the wharf")) % 4).level(level).put(self.b);
                 return;
             }
         }

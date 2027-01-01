@@ -24,6 +24,8 @@ use ::ways::{Link, NodeWhat, PieceWhat as Holds};
 /// The deck of the kit's bridges, and the size of its lock, in metres.
 const DECK_M: f64 = 6.0;
 const LOCK_M: [f64; 2] = [30.0, 9.0];
+/// So far up the bank a landing stage begins.
+const ASHORE_M: f64 = 2.5;
 /// The dark arch of its tunnel mouth.
 const ARCH_M: f64 = 7.0;
 
@@ -207,7 +209,8 @@ fn link_of(of: Thing) -> LinkId { if let Thing::Link(l) = of { l } else { LinkId
 fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of: Thing) {
     let long = s.to - s.from;
     let middle = course.at((s.from + s.to) / 2.0).0;
-    if !b.mine(middle) || long < 12.0 { return; }
+    // Each landing stage belongs to the patch in which it lies, and the boat to that of the middle of the water.
+    if long < 12.0 || !(b.mine(middle) || touches(b, &[course.at(s.from).0]) || touches(b, &[course.at(s.to).0])) { return; }
     let year = here.year;
     let what = if long < 400.0 || year < 1830 { VehicleWhat::Rowboat } else { VehicleWhat::Ferry };
     let boat = PieceWhat::Vehicle(Vehicle { what, decade: decade(year - 10), load: Load::Empty });
@@ -226,22 +229,26 @@ fn ferry(b: &mut Bench, here: &Here, link: &Link, course: &Course, s: &Span, of:
     let ashore = |mut m: f64, by: f64| { for _ in 0..60 { if !wet(m + by) { break; } m += by; } m };
     let (from, to) = (ashore(s.from, -1.5), ashore(s.to, 1.5));
     let over = to - from;
-    // She turns round before the stage and not on it.
-    let keeps = (whole * larger * 0.55).max((over * 0.3).min(16.0)).min(over * 0.3);
+    // A landing stage on either bank, smaller by a narrow water, with its top a step over that. She turns round before it and not on it.
+    let stage = (over / 60.0).clamp(0.35, 1.0);
+    let reach = takes(b, &PieceWhat::Way(WayPart::Quay { long: 40 }))[1] * stage - ASHORE_M;
+    let keeps = (whole * larger * 0.55 + reach).min(over * 0.42);
     let steps = (over / 25.0).ceil().max(2.0) as usize;
     let line: Vec<[f32; 3]> = (0..=steps).map(|k| at_level(b, place(from + keeps + (over - 2.0 * keeps) * k as f64 / steps as f64).0, level)).collect();
-    // A landing stage on either bank.
     if b.detail != Detail::Far {
-        for (m, back) in [(from + 3.0, maths::PI), (to - 3.0, 0.0)] {
+        let middle = (reach - ASHORE_M) / 2.0;
+        for (m, back) in [(from + middle, maths::PI), (to - middle, 0.0)] {
             let (at, angle) = place(m);
             let long = if what == VehicleWhat::Ferry { 90 } else { 40 };
-            Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).level(level - 1.4 * LARGE as f32).put(b);
+            // The water is as high as the hills are drawn, and the stage itself is not.
+            Item::new(PieceWhat::Way(WayPart::Quay { long }), at, angle + back + maths::PI, of).scaled(stage).level(level - 1.4 * (LARGE * stage) as f32 / crate::HILLS).put(b);
         }
     }
-    let piece = b.pieces.row(Piece { what: boat, turn: 0 });
-    let mut pieces = vec![piece];
-    super::traffic::white_water(b, Medium::River, over / 2.0, &mut pieces);
-    b.movers.push(Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: 0.0, of });
+    if !b.mine(middle) { return; }
+    // She draws no wake: it would lie on the quay behind her whenever she sets out.
+    let pieces = vec![b.pieces.row(Piece { what: boat, turn: 0 })];
+    let boat = Mover { pieces, line: Arc::new(line), metres_a_second: if what == VehicleWhat::Ferry { 7.0 } else { 2.5 }, begins: luck(link.key, "the ferry").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: 0.0, of };
+    sails(b, boat, middle);
 }
 
 // ---------------------------------------------------------------- beside

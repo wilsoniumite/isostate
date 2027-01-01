@@ -40,7 +40,13 @@ pub(super) struct Course {
     pub formed: Vec<[f64; 2]>,
     /// Which link it is, if it is one that the ways have.
     pub of: Option<LinkId>,
+    /// Bridges over it, where it is a river.
+    pub low: Vec<Low>,
 }
+
+/// A bridge for whoever goes on the water below: from where to where it lies over that, and how many metres there are under it.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct Low { pub from: f64, pub to: f64, pub clear: f32 }
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Lock { pub at: f64, pub half: f64, pub from: f32, pub to: f32 }
@@ -75,8 +81,39 @@ impl Course {
             }
         }
         course.in_bays();
+        if course.medium == Medium::River { course.goes_under(here); }
         Some(course)
     }
+
+    /// Finds the bridges under which a river runs.
+    fn goes_under(&mut self, here: &Here) {
+        /// What a deck and its beams take off the height under it, and how far the water stands below the banks.
+        const THICK_M: f32 = 0.7;
+        let sight = here.sight;
+        let spots: Vec<Spot> = self.spots.iter().map(|s| s.0).collect();
+        for id in sight.ways.links_in(&base::geo::Bounds::of(&spots), sight.day) {
+            let l = &sight.ways.links[id];
+            if !l.pieces.iter().any(|p| matches!(p.what, PieceWhat::Bridge | PieceWhat::Viaduct)) { continue; }
+            let Some(over) = Course::of(here, id) else { continue };
+            let half = super::around::half_way(sight, id) + 1.0;
+            for s in over.spans.iter().filter(|s| matches!(s.what, PieceWhat::Bridge | PieceWhat::Viaduct) && !s.over_a_way && !s.on_another) {
+                for k in 0..s.bays.max(1) {
+                    let m = |k: usize| maths::lerp(s.from, s.to, k as f64 / s.bays.max(1) as f64);
+                    let (p, q) = (over.at(m(k)).0, over.at(m(k + 1)).0);
+                    let around = base::geo::Bounds::of(&[p, q]);
+                    for w in self.spots.windows(2).filter(|w| base::geo::Bounds::of(&[w[0].0, w[1].0]).meets(&around) && base::geo::cross(w[0].0, w[1].0, p, q)) {
+                        let (a, b) = (w[0].0.side(p, q) as f64, w[1].0.side(p, q) as f64);
+                        let at = maths::lerp(w[0].1, w[1].1, if a == b { 0.5 } else { (a / (a - b)).clamp(0.0, 1.0) });
+                        let water = (self.natural_level(at) - super::traffic::BELOW_BANKS_M).max(0.0);
+                        self.low.push(Low { from: at - half, to: at + half, clear: over.level(m(k)).min(over.level(m(k + 1))) - THICK_M - water });
+                    }
+                }
+            }
+        }
+    }
+
+    /// Where whoever goes along it is carried over water on a boat.
+    pub fn ferries(&self) -> impl Iterator<Item = (f64, f64)> + '_ { self.spans.iter().filter(|s| s.what == PieceWhat::Ferry).map(|s| (s.from, s.to)) }
 
     /// A road that nobody but the picture knows: spots, and how high it is at each.
     pub fn drawn(line: &[(Spot, f32)]) -> Option<Course> {
@@ -88,7 +125,7 @@ impl Course {
             spots.push((s.0, sum));
         }
         let levels = spots.iter().zip(line).map(|(s, l)| (s.1, l.1)).collect();
-        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new(), formed: Vec::new(), of: None })
+        (sum > 1.0).then_some(Course { long: sum, medium: Medium::Road, spots, levels, locks: Vec::new(), spans: Vec::new(), formed: Vec::new(), of: None, low: Vec::new() })
     }
 
     /// How far along it comes nearest to a spot.
@@ -374,7 +411,7 @@ impl Course {
         }
         if sum < 1.0 { return None; }
         let levels = along.iter().enumerate().map(|(i, m)| (*m, level_m.get(i).or(level_m.last()).copied().unwrap_or(0.0))).collect();
-        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum), formed: Vec::new(), of: None })
+        Some(Course { long: sum, medium: kind.medium, spots: rounded(&line.0, &along, kind.tightest_m.max(4.0)), levels, locks: Vec::new(), spans: spans(pieces, sum), formed: Vec::new(), of: None, low: Vec::new() })
     }
 
     /// The spot so many metres along, and the direction there.

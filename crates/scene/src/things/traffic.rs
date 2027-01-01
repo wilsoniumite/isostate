@@ -186,6 +186,8 @@ const SHORTEST_M: f64 = 700.0;
 /// Metres of way to one that is drawn, there and back together.
 fn metres_to_one(s: &Stream) -> f64 { 1000.0 * s.stands_for / (s.a_day[0] + s.a_day[1]).max(1e-9) }
 
+/// How far below its banks a river stands.
+pub(super) const BELOW_BANKS_M: f32 = 0.45;
 /// How deep a cart goes into a ford.
 const WADES_M: f32 = 0.6;
 
@@ -211,6 +213,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     // Nobody raises any who has to go through water.
     let raised = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
     let dust = |from: f64, to: f64| if course.spans.iter().any(|s| s.what == ::ways::PieceWhat::Ford && s.to > from.min(to) && s.from < from.max(to)) { 0.0 } else { raised };
+    let shut = shut_to(b, here, course, s);
     // Metres of way to one drawn vehicle, each way.
     let apart = s.a_day.map(|n| if n > 0.0 { 1000.0 * s.stands_for / n } else { f64::INFINITY });
 
@@ -227,11 +230,11 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             if !b.mine(course.at(from).0) { continue; }
             let forth = s.a_day[1] <= 0.0 || own.why("more go one way").happens(s.a_day[0] / (s.a_day[0] + s.a_day[1]));
             let off = lane(course, kind, half, tracks, one_track, true, s.what);
-            let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
+            let Some((from, to)) = without(&shut, from, from + reach) else { continue };
             let line = path(b, here, id, course, from, to, off);
             let mut pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
             white_water(b, course.medium, half, &mut pieces);
-            b.movers.push(Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: dust(from, to), of: Thing::Link(id) });
+            sets_out(b, course, (from + to) / 2.0, Mover { pieces, line, metres_a_second: s.pace as f32, begins: own.why("where it is").unit() as f32, back: true, larger: larger as f32, home: Vec::new(), dust: dust(from, to), of: Thing::Link(id) });
         }
         return;
     }
@@ -254,8 +257,8 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             // Stretches are counted in the direction in which they are driven.
             let (from, to) = if forth { (long * p as f64, long * (p + 1) as f64) } else { (long * (p + 1) as f64, long * p as f64) };
             if !b.mine(course.at(from).0) { continue; }
-            // At a ferry they turn round: the boat goes to and fro by itself.
-            let Some((a, z)) = without_ferries(course, from, to) else { continue };
+            // At a ferry they turn round: the boat goes to and fro by itself. And so do boats before a bridge under which they cannot go.
+            let Some((a, z)) = without(&shut, from, to) else { continue };
             let turns = (a, z) != (from, to);
             let line = path(b, here, id, course, a, z, off);
             for i in 0..on_each {
@@ -264,17 +267,29 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
                 if !seen_from_afar(own.nth(p as i64)) { continue; }
                 let mut pieces = pieces(b, here, s, way, own);
                 white_water(b, course.medium, half, &mut pieces);
-                b.movers.push(Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust: dust(a, z), of: Thing::Link(id) });
+                sets_out(b, course, (a + z) / 2.0, Mover { pieces, line: line.clone(), metres_a_second: s.pace as f32, begins: ((i as f64 + phase) / on_each as f64).fract() as f32, back: turns, larger: larger as f32, home: Vec::new(), dust: dust(a, z), of: Thing::Link(id) });
             }
         }
     }
 }
 
-/// The longest part of a stretch on which nobody has to be carried over water, in the direction
+/// Whoever goes on water that freezes is not seen there on the ice.
+fn sets_out(b: &mut Bench, course: &Course, m: f64, who: Mover) { if course.medium == Medium::River { sails(b, who, course.at(m).0) } else { b.movers.push(who) } }
+
+/// Where such a traveller cannot go by himself: over water where there is a ferry, and for a boat under a bridge that is lower than she is.
+fn shut_to(b: &Bench, here: &Here, course: &Course, s: &Stream) -> Vec<(f64, f64)> {
+    let What::Alone(what, _) = s.what else { return course.ferries().collect() };
+    if course.low.is_empty() { return course.ferries().collect(); }
+    let ship = Piece { what: PieceWhat::Vehicle(Vehicle { what, decade: decade(here.year), load: Load::Empty }), turn: 0 };
+    let (tall, half) = (here.ix.tall(b.kit, &ship) * crate::LARGER / crate::HILLS, takes(b, &ship.what)[1] / 2.0);
+    course.low.iter().filter(|l| l.clear < tall).map(|l| (l.from - half, l.to + half)).collect()
+}
+
+/// The longest part of a stretch that is not shut, in the direction
 /// in which it was asked for. None if hardly any is left.
-fn without_ferries(course: &Course, from: f64, to: f64) -> Option<(f64, f64)> {
+fn without(shut: &[(f64, f64)], from: f64, to: f64) -> Option<(f64, f64)> {
     let (lo, hi) = (from.min(to), from.max(to));
-    let mut wet: Vec<(f64, f64)> = course.spans.iter().filter(|s| s.what == ::ways::PieceWhat::Ferry && s.to > lo && s.from < hi).map(|s| (s.from, s.to)).collect();
+    let mut wet: Vec<(f64, f64)> = shut.iter().copied().filter(|s| s.1 > lo && s.0 < hi).collect();
     if wet.is_empty() { return Some((from, to)); }
     wet.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut best = (lo, lo);
@@ -303,13 +318,13 @@ fn lane(course: &Course, kind: &WayKind, half: f64, tracks: usize, one_track: bo
 /// A spot on a way or beside it, so many metres along, as high as whoever goes there is drawn.
 pub(super) fn stands(b: &Bench, course: &Course, m: f64, at: Spot) -> [f32; 3] {
     let land = &b.sight.land;
-    let level = course.level(m);
+    let level = laid::level_at(b, course, m);
     let up = match course.medium {
         // Water is as high as it is drawn, and a boat floats on it.
         Medium::Canal => level,
         Medium::Sea => level.max(0.0),
         // The ways know the height of the banks; the water stands a little below it.
-        Medium::River => (level - 0.45).max(0.0),
+        Medium::River => (level - BELOW_BANKS_M).max(0.0),
         Medium::Rail => if (level - land.height(at)).abs() < LIES_M.value as f32 && course.span(m).is_none() { land.height(at) + 0.25 } else { level + 0.2 },
         // Through a ford they wade on its bed, and never deeper than to the axle.
         _ if course.span(m) == Some(::ways::PieceWhat::Ford) => { let bed = b.ground(at); afloat(b, at).map_or(bed, |w| bed.max(w - WADES_M)) }
