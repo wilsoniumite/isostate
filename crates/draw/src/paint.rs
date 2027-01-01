@@ -98,7 +98,7 @@ impl Inside {
             let (view, _) = self.bring(frame, dots, true);
             if let (Some(view), Shown::Region { chosen, sun, .. }) = (&view, &frame.what) {
                 let shades = sun::shades(view, sun.way(), self.patches.lowest(view), self.shades.dots);
-                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, *chosen, self.count);
+                self.lists.gather(&self.card, &self.patches, &mut self.pieces, view, Some(&shades), [false; SHADES], &self.quality, frame.seconds as f64, sun.dark, *chosen, self.count);
             }
             if !self.pieces.is_waiting() { break; }
             self.pieces.wait(&self.card);

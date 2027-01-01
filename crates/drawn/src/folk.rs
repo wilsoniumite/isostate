@@ -87,7 +87,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let n = h.by(7, 5, 4);
 
     // ---- below the waist
-    let stride = match state { Walking | Barrow | Playing | Sowing => 0.24, Digging | Reaping | Hoeing | Felling | Flailing => 0.2, Working => 0.14, Carrying => 0.16, _ => 0.04 } * k * if turn % 4 < 2 { 1.0 } else { -1.0 };
+    let stride = match state { Walking | Passing | Late | Barrow | Playing | Sowing => 0.24, Digging | Reaping | Hoeing | Felling | Flailing => 0.2, Working => 0.14, Carrying | Buying => 0.16, _ => 0.04 } * k * if turn % 4 < 2 { 1.0 } else { -1.0 };
     if does.is_none() {
         for m in [-1.0f32, 1.0] { limb(h, &[[m * 0.08 * k, hip, 0.0], [m * 0.1 * k, hip - 0.02, 0.38 * k]], 0.085 * k, l.below); limb(h, &[[m * 0.1 * k, hip - 0.02, 0.38 * k], [m * 0.1 * k, hip - 0.42 * k, 0.46 * k]], 0.065 * k, l.below); h.block([m * 0.1 * k, hip - 0.5 * k, 0.5 * k], [0.1 * k, 0.25 * k, 0.09 * k], l.shoe); }
     } else if state == Sitting {
@@ -167,7 +167,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
     let straw = *h.pal.thatch.farmhouse;
     let sway = stride * 0.9;
     match state {
-        Walking => {
+        Walking | Passing | Late => {
             for m in [-1.0f32, 1.0] { arm(h, m, [m * 0.27 * k, hip + up * 0.42, -m * sway * 0.5], [m * 0.27 * k, hip - 0.03, -m * sway * 1.1 + 0.05]); }
             if turn % 4 == 2 && l.dress < 3 { h.bar([0.28 * k, hip, 0.12], [0.3 * k, 0.0, 0.3], 0.035, wood); }
             if turn % 4 == 3 { let bag = [-0.3 * k, hip - 0.3, sway + 0.05]; h.soft(bag, [0.12, 0.32, 0.26], 0.03, *h.pal.vehicles.horse); }
@@ -190,7 +190,7 @@ fn body(h: &mut Hand, l: &Looks, does: Option<PersonState>, turn: u8) {
             for m in [-1.0f32, 1.0] { arm(h, m, on(m * 0.3, 0.42, 0.14 * k), [m * 0.05 * k, 0.32 * k, 0.45 * k]); }
             h.soft([-0.46 * k, 0.0, 0.1], [0.36, 0.42, 0.3], 0.12, [*h.pal.goods.bales, *h.pal.vehicles.horse, shade(l.coat, 0.8), *h.pal.timber.door][usize::from(turn / 2) % 4]);
         }
-        Carrying => match (turn / 2) % 4 {
+        Carrying | Buying => match (turn / 2) % 4 {
             // A sack on the shoulder, a basket on the arm, a box before one, a yoke with two pails.
             0 => { let q = on(0.2, 1.28, -0.02); arm(h, 1.0, [0.36 * k, hip + up * 1.05, 0.12], [0.24 * k, hip + up * 1.45, 0.16]); arm(h, -1.0, [-0.28 * k, hip + up * 0.42, 0.04], [-0.27 * k, hip - 0.03, 0.1]); h.within([q[0], q[1] - 0.12, q[2]], 0.15, |h| h.soft([0.02, 0.0, 0.0], [0.36, 0.86, 0.34], 0.14, *h.pal.goods.bales)); }
             1 => { arm(h, -1.0, [-0.3 * k, hip + up * 0.4, 0.05], on(-0.2, 0.42, 0.24 * k)); arm(h, 1.0, [0.28 * k, hip + up * 0.42, -0.03], [0.27 * k, hip - 0.03, -0.06]); let q = [-0.3 * k, hip - 0.08, 0.24]; h.drum(q, 0.15, 0.21, 0.2, n, straw, Some(*h.pal.foliage.vegetables)); h.bars(&[[q[0], q[1] + 0.2, q[2] - 0.2], [q[0], q[1] + 0.4, q[2]], [q[0], q[1] + 0.2, q[2] + 0.2]], 0.03, straw); if h.near() { for a in 0..4 { let b = a as f32 * 1.6; h.dome([q[0] + b.cos() * 0.09, q[1] + 0.18, q[2] + b.sin() * 0.09], 0.07, 0.09, 5, if a % 2 == 0 { *h.pal.walls.lighthouse_red } else { *h.pal.roofs.tile_orange }); } } }

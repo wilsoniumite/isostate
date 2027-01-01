@@ -43,7 +43,8 @@ pub(super) fn in_the_street(b: &mut Bench, here: &Here, id: StreetId, houses: us
         // The patch in which a walker sets out has the whole walk.
         let Some((from, _)) = s.line.at(long * begins) else { continue };
         if !b.mine(from) || lines[i % 2].len() < 2 { continue; }
-        let state = if own.why("carries something").happens(0.25) { PersonState::Carrying } else { PersonState::Walking };
+        // One in four is still out at night.
+        let state = match (own.why("carries something").happens(0.25), own.why("out late").happens(0.25)) { (true, true) => PersonState::Carrying, (false, true) => PersonState::Walking, (true, false) => PersonState::Buying, (false, false) => PersonState::Passing };
         let piece = b.pieces.row(Piece { what: PieceWhat::Person { dress: dress(seen::year(&b.bounds, b.when.day)), state }, turn: turn_of(own) });
         b.movers.push(Mover {
             pieces: vec![piece],

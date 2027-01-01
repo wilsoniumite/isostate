@@ -140,7 +140,7 @@ impl Inside {
         let light = sun::light(sun);
         let shades = (self.quality.shadows > 0).then(|| sun::shades(&view, sun.way(), self.patches.lowest(&view), self.shades.dots));
         let (shades, stays) = self.take_turns(shades, &view, whole);
-        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, *chosen, self.count);
+        let orders = self.lists.gather(&self.card, &self.patches, &mut self.pieces, &view, shades.as_ref(), stays, &self.quality, seconds, sun.dark, *chosen, self.count);
         self.plumes.write(&self.card, bytemuck::cast_slice(&self.lists.plumes));
 
         // A row for each patch: where its corner lies, and how wide it is. Only of those of which a part is
