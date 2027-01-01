@@ -84,6 +84,7 @@ impl Council {
             // Filled in by whoever has the books at hand, and the poor by those who went round (`relief`).
             coin: Coin::NONE,
             rate: self.rate as f32,
+            gives_back: ByYear::of(Coin::from_f64(self.hall.back)),
             brings: if self.stands { ByYear::of(sums::comes_in(givens, self.rate) * self.base).kept() } else { ByYear::NONE },
             poor: board::PoorLine::default(),
             water: self.shown.water,
@@ -257,9 +258,14 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     // loans, a chest for some months, and what it saves for. The poor have a rate of their own, by the week
     // ([`crate::relief`]).
     let loans = (c.hall.debts(look.books) - law_loans).max(0.0);
-    let chest = c.hall.need / 12.0 * look.given(&IN_HAND) - c.hall.at_hand(look);
     let own = build::saving_for_itself(&c.hall, look);
-    let need = c.hall.need - c.hall.of_law + mending + loans + chest + saving * (1.0 - of_wish) + own;
+    let lays_out = c.hall.need - c.hall.of_law + mending + loans + saving * (1.0 - of_wish) + own;
+    let raises = hall::Raises::new(look, &c.hall, lays_out, c.hall.need, c.hall.at_hand(look));
+    let (need, chest) = (raises.all(), raises.fills);
+    // What is there beyond all that pays its debts first, and what is still over goes to everybody.
+    c.hall.pays_back(look, tray, (-need).min(c.hall.at_hand(look)));
+    c.hall.gives_back(look, &raises, 0.0, moves);
+    c.told.gives_back(look, tray, Some(t), c.hall.back, lays_out);
     let wants = hall::bearable(look, &c.hall, &[sums::Laid::new(base_of(s, look, t), 1.0)], sums::level(look, &[sums::Laid::new(c.base, 1.0)], need));
     c.rate += (wants - c.rate) * moves;
     // The poor have a rate of their own, and pensions, the sick and the schools are the government's.
@@ -357,7 +363,7 @@ fn change(c: &mut Council, look: &Look, tray: &mut Tray, t: TownId, stands: bool
         c.hall.posts.all_go(|act| tray.book(c.hall.who, crate::slips::NO_ANSWER, act));
         c.hall.chores.clear();
         (c.hall.purse, c.hall.store, c.hall.asked) = (None, None, None);
-        c.rate = 0.0;
+        (c.rate, c.hall.back) = (0.0, 0.0);
         (c.grant, c.once, c.unpaid) = (0.0, 0.0, 0.0);
         c.claim = 0.0;
         c.shown = Shown::default();

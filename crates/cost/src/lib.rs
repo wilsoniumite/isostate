@@ -57,6 +57,8 @@ pub mod more;
 pub mod masters;
 mod packed;
 mod page;
+pub mod parts;
+pub use parts::Part;
 mod power;
 pub mod roll;
 mod run;

@@ -281,8 +281,10 @@ pub(crate) struct Note {
     /// In the books such a debt has nothing behind, because it was agreed anew.
     pub waits: bool,
     /// How much of the debt the bank still counts on, by its last look through the ledger. None:
-    /// all of it.
+    /// all of it. And what was owed on that day. What has been paid since came first out of what he counted on, and
+    /// whatever comes beyond it comes back of what he had lost ([`Note::comes_back`]).
     pub counts: Option<Coin>,
+    pub owed: Coin,
     /// Lent on something that is still rising.
     pub project: Option<ProjectId>,
     /// The most that is lent on this thing in all, by every loan on it. Until a plant
@@ -301,8 +303,28 @@ pub(crate) struct Note {
 }
 
 impl Note {
+    /// Paid since the last look through the ledger, if so much is owed now.
+    fn paid(&self, owed: Coin) -> Coin { (self.owed - owed).at_least_none() }
+
     /// Of so much that is owed on it, what the bank counts on.
-    pub fn good(&self, owed: Coin) -> Coin { self.counts.map_or(owed, |c| c.min(owed)) }
+    pub fn good(&self, owed: Coin) -> Coin { self.counts.map_or(owed, |c| (c - self.paid(owed)).at_least_none().min(owed)) }
+
+    /// Of what he had given up for lost, what has been paid since the last look after all.
+    pub fn comes_back(&self, owed: Coin) -> Coin { self.counts.map_or(Coin::NONE, |c| (self.paid(owed) - c).at_least_none()) }
+
+    /// Writes down what he counts on of so much that is owed today, and says what he has lost by it since the last time: below nothing if it came back.
+    pub fn counts_on(&mut self, owed: Coin, good: Coin) -> Coin {
+        let lost = self.good(owed) - good - self.comes_back(owed);
+        (self.counts, self.owed) = ((good < owed).then_some(good), owed);
+        lost
+    }
+
+    /// Of `owed` pounds so many are still owed when the rest is let go, which is no payment: what he has lost by that.
+    pub fn lets_go(&mut self, owed: Coin, still: Coin) -> Coin {
+        let (good, back) = (self.good(owed), self.comes_back(owed));
+        (self.counts, self.owed) = ((good < still).then_some(good), still);
+        good - good.min(still) - back
+    }
 }
 
 /// Plans on the board that have not begun. Projects are never taken off the board, so

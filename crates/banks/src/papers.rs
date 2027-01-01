@@ -267,7 +267,7 @@ impl Bank {
                 tray.book(who, 0, BookAct::Settle { deal: id, coin: -give });
                 till -= give;
                 // What is paid out today lies in the builders' purse, and is not lost with the rest.
-                if let Some(counts) = &mut note.counts { *counts += give; }
+                if let Some(counts) = &mut note.counts { *counts += give; note.owed += give; }
             }
             // What it could not give now, and another month.
             soon += (want - give) + Coin::from_f64(month).min(may - want);
@@ -396,7 +396,8 @@ fn best_waiting(look: &Look, town: TownId, waiting: &Waiting) -> Option<(Party, 
             let has: Coin = look.books.purses_of(who).into_iter().map(|p| look.books.can_pay(p)).sum();
             line.for_whom != who && has < line.bill
         })
-        .map(|(_, line)| (line.for_whom, (line.a_year.to_f64().0 / line.bill.to_f64()) as f32))
+        // By the name of today. The farms of a town that was given up build nothing any more, though their plan is still on the list.
+        .filter_map(|(_, line)| Some((look.who_now(line.for_whom)?, (line.a_year.to_f64().0 / line.bill.to_f64()) as f32)))
         .max_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)))
 }
 

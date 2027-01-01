@@ -204,7 +204,8 @@ impl Takes for Down<'_> {
     fn take<T: serde::Serialize>(&mut self, name: &str, what: &T) { if let Err(e) = json::apart(self.0, name, what) { self.1 = Some(format!("{name}: {e}")); } }
 }
 
-fn state(world: &World, out: &Path) -> Result<(), String> {
+/// Every page of the board, of the books and of what the parts remember, as tables in a folder.
+pub(super) fn state(world: &World, out: &Path) -> Result<(), String> {
     std::fs::create_dir_all(out).map_err(bad)?;
     let mut down = Down(out, None);
     world.hand_over(&mut down);

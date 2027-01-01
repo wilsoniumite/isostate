@@ -32,6 +32,15 @@ pub fn whose(board: &Board, who: Party) -> Whose {
     }
 }
 
+impl crate::World {
+    /// For a trial, and no rule of the game: between two days every purse has `times` what lies in it, notes and all, and what is made out of nothing
+    /// is metal. Below one as much metal goes as there is. Nobody is told. How many pounds more there are.
+    pub fn every_purse(&mut self, times: f64) -> Coin {
+        let all: Vec<(PurseId, Coin)> = self.books.purses().filter(|(_, p)| !p.closed && p.coin.0 > 0).map(|(id, p)| (id, Coin((p.coin.0 as f64 * (times - 1.0)).round() as i64))).collect();
+        all.into_iter().filter(|x| x.1.0 != 0).map(|(purse, coin)| match self.books.act(books::BookAct::Coin { purse, coin }, self.day) { books::BookDone::Paid(c) => c, _ => Coin::NONE }).sum()
+    }
+}
+
 /// Counted once a week, and at once where nobody has counted yet.
 pub(crate) fn count(books: &Books, board: &mut Board, day: Day) {
     if day.0.rem_euclid(WEEK) != 0 && board.lies != CoinLies::default() { return; }

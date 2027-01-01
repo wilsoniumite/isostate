@@ -201,7 +201,7 @@ fn from(s: &Sight, put: Put<ByYear<f32>>, source: usize) {
     mean_by_town(s, put, &sums);
 }
 
-/// Pounds that everybody has got as his part of the rent of the ground.
+/// Pounds that everybody has got, each head as much: his part of the rent of the ground, and what a government or a town gave back.
 fn dividend(s: &Sight) -> ByYear<f32> {
     let coin: ByMonth<f64> = s.board.paid.iter().filter(|l| l.why == Why::Dividend && matches!(l.to, Who::People(_))).map(|l| l.coin.to_f64()).sum();
     let all: f64 = alive(s).map(|(_, g)| heads(g)).sum();

@@ -6,7 +6,7 @@
 //! What it does is a list of [`Chore`]s. Each says which hands it takes, what it uses up in
 //! a month and what comes of it, and is done as far as hands and goods reach.
 
-use crate::given::*;
+use crate::{given::*, sums::MONTH};
 use base::*;
 use board::{Look, Tray};
 use cost::roll::{Goes, Roll};
@@ -64,6 +64,8 @@ pub(crate) struct Hall {
     pub in_an_inn: f64,
     /// Chores left out for want of money, at the last reckoning.
     pub cut: u16,
+    /// Pounds a year that it gives back to its people, to each head alike: what it has to raise in a year came out below nothing ([`Hall::gives_back`]).
+    pub back: f64,
 }
 
 /// A public building.
@@ -190,7 +192,42 @@ pub(crate) fn bearable(look: &Look, hall: &Hall, laid: &[crate::sums::Laid], wan
     if hall.comes_in() < 0.5 { wants.min(crate::sums::level(look, laid, 2.0 * hall.took.of(Why::Tax))) } else { wants }
 }
 
+/// What a public purse has to raise in a year, and how a council and the government both reckon it: what it lays out and lays by, so much more in the chest that this lasts
+/// for the months which it keeps in hand, less what lies there and what it has without asking anybody. It can come out below nothing. Then nobody is asked for a tax,
+/// and what is over goes back ([`Hall::gives_back`]).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Raises { pub lays_out: f64, pub itself: f64, pub fills: f64 }
+
+impl Raises {
+    pub fn new(look: &Look, hall: &Hall, lays_out: f64, keeps_for: f64, lies: f64) -> Raises { Raises { lays_out, itself: hall.brings_itself(), fills: keeps_for / 12.0 * look.given(&IN_HAND) - lies } }
+    pub fn all(&self) -> f64 { self.lays_out + self.fills - self.itself }
+}
+
 impl Hall {
+    /// Pounds that came in within a year without a tax: rent of its woods and houses, its part of what its firms earn, and interest on what it has at a bank or has lent.
+    pub fn brings_itself(&self) -> f64 { [Why::Rent, Why::Share, Why::Interest].iter().map(|w| self.took.of(*w)).sum() }
+
+    /// Half of the way (`moves`) to giving back in a year what lies there beyond all that a year asks of it. What it owes is paid back before anybody is given
+    /// anything, and `waits` is what somebody else is to have of it first.
+    ///
+    /// A rate cannot fall below nothing, and until this stood here what was over then lay there for good: in new lands the woods brought the government more than it
+    /// needed, and after some forty years it had a third of all coin and in one land three quarters.
+    pub fn gives_back(&mut self, look: &Look, raises: &Raises, waits: f64, moves: f64) {
+        let over = (-raises.all() - self.owes(look.books) - waits).max(0.0);
+        self.back += (over - self.back) * moves;
+    }
+
+    /// Pays the oldest of its loans back, as far as `most` goes. One at a time.
+    pub fn pays_back(&self, look: &Look, tray: &mut Tray, most: f64) {
+        let Some(d) = self.loans(look.books).first().copied() else { return };
+        let Terms::Loan { owed, .. } = look.books.deal(d).terms else { return };
+        let back = Coin::from_f64(most).at_least_none().min(owed);
+        if back.is_some() { tray.book(self.who, crate::slips::NO_ANSWER, BookAct::Settle { deal: d, coin: back }); }
+    }
+
+    /// What somebody has of that on his day of the month, if so many of all heads are his.
+    pub fn hands_back(&self, heads: f64, of_all: f64) -> f64 { if of_all > 0.0 { self.back * MONTH as f64 / rate::YEAR * (heads / of_all).min(1.0) } else { 0.0 } }
+
     pub fn new(who: Party, key: Key, town: TownId) -> Hall { Hall { who, key, town: Some(town), ..Hall::default() } }
 
     /// Asks for a purse and a store in its town, once.
@@ -221,6 +258,8 @@ impl Hall {
         all.sort_by_key(|d| (books.deal(*d).since, *d));
         all
     }
+    /// Pounds that it still owes on all of them.
+    pub fn owes(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| if let Terms::Loan { owed, .. } = books.deal(d).terms { owed.to_f64() } else { 0.0 }).sum() }
     /// Pounds a year that it pays on them, as they were agreed.
     pub fn debts(&self, books: &Books) -> f64 { self.loans(books).into_iter().map(|d| books.deal(d).a_year().0).sum() }
 

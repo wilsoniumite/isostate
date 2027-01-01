@@ -182,7 +182,7 @@ impl Bank {
     /// Loans that ended with something still owed on them: the borrower was wound up, and a
     /// claim on an empty purse is worth nothing. What is written off while a borrower goes on
     /// is heard on the day itself (`fail`). Of either only that is lost now which the bank had
-    /// still counted on.
+    /// still counted on. And of one that ended paid, though it had been marked down, the bank has back what it had not counted on.
     fn went_under(&mut self, look: &Look, who: Party) {
         let mut lost = Vec::new();
         for (id, note) in &self.loans {
@@ -192,7 +192,7 @@ impl Bank {
                 && deal.to == who
                 && deal.ended.is_some()
             {
-                lost.push((kind, note.good(owed).to_f64()));
+                lost.push((kind, (note.good(owed) - note.comes_back(owed)).to_f64()));
             }
         }
         for (kind, coin) in lost { self.loses_on(kind, coin); }

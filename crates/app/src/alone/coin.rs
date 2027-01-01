@@ -35,13 +35,21 @@ leases of fields, what each town's farms reckon with, and the menders' yards.
   iso-run coin --quick --number 7 --cut 120,160 --take-up D:/x/seven/1775.world --to 1785 --luck 2 --out D:/x/seven-b
 
   --to YEAR           lives until the end of the year before it (default 1760)
-  --out FOLDER        writes years.csv, goods.csv (every good in every year: made, sold, for how much, used at home)
-                      and vitals.csv (`run --out` says what that is) there, and with --keep-at the country itself
+  --out FOLDER        writes years.csv, goods.csv (every good in every year: made, sold, for how much, used at home), ways.csv (who made
+                      and used it how), paid.csv (who paid whom for what), works.csv (hands and works by what they make), ended.csv
+                      (what works and firms opened and ended, by the reason that was told) and vitals.csv (`run --out` says what that is) there, and with --keep-at the country itself
   --keep-at Y,Y       puts the whole country away as it stands when these years begin, for --take-up
+  --state-at Y,Y      lays the state out as tables when these years begin, as `iso-run opened --state` does: state-YEAR/, with what every council and
+                      the government have, wish for and lay by
   --a-head X          a trial, and no rule of the game: whenever there are fewer pounds of coin a head than this, as much is
                       made out of nothing as is lacking, once a month. 0: as many as on the first evening lived here
   --at-once N         with --a-head: what is lacking on the first day comes in so many months (default 1)
   --times X           a trial too: on the first day every purse has X times what lies in it (0.5: half of it is gone)
+  --list FILE:YEAR    says of each year what the goods sold in YEAR would cost now, all of them together, beside what they cost then: one list of goods
+                      for the whole life. FILE is the goods.csv of an earlier life
+  --hold X            with --list, a trial and no rule: once a week every purse has so many times what lies in it as brings that list to X times what
+                      it cost, and what is lacking to it is made out of nothing
+  --every-year X      a trial as well: every purse has X in 100 a year more, little by little every week
   --into WHOSE        with --a-head: purses (each by what lies in it, the default), heads (every family alike), state (its chest)
   --edits FILE        changes made on the way; `iso-run edits --help` says how they look
 ",
@@ -114,6 +122,70 @@ struct Year {
     given: f64,
     lost: f64,
     begun: [f64; 3],
+    /// Pounds from whom to whom and for what.
+    by_whom: BTreeMap<(String, String, String), f64>,
+    /// By what they make, small shops and large works apart: how many stand and run, hands, hours of the masters themselves, and what they make in a month.
+    works_of: BTreeMap<(String, &'static str), [f64; 5]>,
+    /// What was told of works and firms, by the good and the reason: how often, and how large it was.
+    ended: BTreeMap<(String, String, String), [f64; 2]>,
+}
+
+impl Year {
+    fn tells(&mut self, world: &World, facts: &Catalogue, h: &board::Happening) {
+        use board::What::*;
+        if !matches!(h.what, WorksOpened | WorksGrew | WorksChanged | WorksSlack | WorksClosed | WorksSold | WorksReopened | FirmFounded | FirmFailed | BankFailed | BankShort | ProjectStopped | MineSunk | MineSpent) { return; }
+        let works = h.of.iter().find_map(|t| if let board::Thing::Works(w) = t { world.board().works.get(*w) } else { None });
+        let good = works.and_then(|w| w.makes.first()).and_then(|o| facts.recipes.get(o.recipe)).and_then(|r| r.makes.first()).map(|m| facts.goods[m.0].name.clone())
+            .or_else(|| h.said.args.iter().chain(h.because.iter().flat_map(|b| &b.args)).find_map(|a| if let Arg::Good(g) = a { Some(facts.goods[*g].name.clone()) } else { None })).unwrap_or_default();
+        let why = h.because.as_ref().map_or_else(|| format!("({})", h.said.word.0), |b| b.word.0.to_string());
+        let row = self.ended.entry((format!("{:?}", h.what), good, why)).or_default();
+        (row[0], row[1]) = (row[0] + 1.0, row[1] + h.weight as f64);
+    }
+}
+
+/// One list of goods for a whole life: what was sold of each in a year, and what it cost.
+struct List(Vec<[f64; 2]>);
+
+impl List {
+    fn read(what: &str, facts: &Catalogue) -> Result<List, String> {
+        let (file, year) = what.rsplit_once(':').ok_or("--list takes FILE:YEAR")?;
+        let text = std::fs::read_to_string(file).map_err(|e| format!("{file}: {e}"))?;
+        let mut out = vec![[0.0; 2]; facts.goods.len()];
+        for l in text.lines().skip(1) {
+            let c: Vec<&str> = l.split(',').collect();
+            if c.len() < 8 || c[0] != year || c[1] == "silver" || c[1] == "gold" { continue; }
+            let (Some(good), Ok(sold), Ok(paid)) = (facts.good(c[1]), c[5].parse::<f64>(), c[6].parse::<f64>()) else { continue };
+            if sold > 0.0 && paid > 0.0 { out[good.index()] = [sold, paid / sold]; }
+        }
+        if out.iter().all(|x| x[0] == 0.0) { return Err(format!("{file} has nothing of {year}")); }
+        Ok(List(out))
+    }
+    /// What it costs in the market of these weeks, beside then. What nobody sells just now is left out on both sides.
+    fn now(&self, world: &World, facts: &Catalogue) -> f64 {
+        let board = world.board();
+        let (mut then, mut now) = (0.0, 0.0);
+        for (g, [many, each]) in self.0.iter().enumerate().filter(|x| x.1[0] > 0.0) {
+            let (mut sold, mut paid) = (0.0, 0.0);
+            for (town, _) in board.towns_alive().filter(|t| t.0.index() < board.wares.rows()) {
+                let l = &board.wares[(town, facts.ware(Ware::Good(GoodId::new(g))))];
+                if let Some(p) = l.going { sold += l.sold.to_f64().0; paid += l.sold.to_f64().0 * p.to_f64(); }
+            }
+            if sold > 0.0 { then += many * each; now += many * paid / sold; }
+        }
+        if then > 0.0 { now / then } else { 1.0 }
+    }
+}
+
+/// Whoever holds prices by coin: he sees how far they are off, and remembers how much it has taken so far.
+struct Holds { of: f64, sum: f64, weeks: f64 }
+
+impl Holds {
+    /// Half a year for what is lacking today, and two years for what has been lacking all along: prices follow coin by some months.
+    fn week(&mut self, aim: f64, is: f64) -> f64 {
+        let off = maths::ln(aim / is.max(1e-9)) / 26.0;
+        self.of += off / 100.0;
+        maths::exp(off + self.of)
+    }
 }
 
 fn month(world: &World, facts: &Catalogue, y: &mut Year) {
@@ -131,7 +203,15 @@ fn month(world: &World, facts: &Catalogue, y: &mut Year) {
     }
     for p in &board.paid {
         let why = match p.why { Why::Bought(w) => match facts.wares[w] { Ware::Good(_) => "goods".to_string(), other => format!("{other:?}").chars().take_while(|c| c.is_alphabetic()).collect::<String>().to_lowercase() }, other => format!("{other:?}").to_lowercase() };
+        let who = |w: board::Who| format!("{w:?}").to_lowercase().replace(['(', ')'], " ").trim().to_string();
+        *y.by_whom.entry((who(p.from), who(p.to), why.clone())).or_default() += p.coin.to_f64().0;
         *y.paid.entry(why).or_default() += p.coin.to_f64().0;
+    }
+    for (_, w) in board.works.iter().filter(|(_, w)| !matches!(w.state, WorksState::Gone | WorksState::Rising) && w.how_many > 0) {
+        let good = w.makes.first().and_then(|o| facts.recipes.get(o.recipe)).and_then(|r| r.makes.first()).map_or("", |m| facts.goods[m.0].name.as_str());
+        let how = if w.own.shops > 0.0 || w.own.sits > 0.0 { "shop" } else { "works" };
+        let row = y.works_of.entry((good.to_string(), how)).or_default();
+        for (sum, x) in row.iter_mut().zip([w.how_many as f64, if w.state == WorksState::Running { w.how_many as f64 } else { 0.0 }, w.hands as f64, w.own.sits as f64, w.makes.iter().map(|o| o.a_month.0 as f64).sum()]) { *sum += x; }
     }
     let mut people = 0.0;
     for (_, g) in board.groups_alive() {
@@ -160,16 +240,24 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
     let setup = Setup::from(args)?;
     let to: i32 = args.number("to", 1760)?;
     let out = args.text("out")?.map(PathBuf::from);
+    let state_at: Vec<i32> = args.numbers("state-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect();
     let keep_at: Vec<i32> = args.numbers("keep-at")?.unwrap_or_default().into_iter().map(|y| y as i32).collect();
     let a_head: Option<f64> = args.text("a-head")?.map(|t| t.parse().map_err(|_| format!("--a-head takes pounds, and not {t}"))).transpose()?;
     let at_once: f64 = args.number("at-once", 1.0)?;
     let times: f64 = args.number("times", 1.0)?;
     let into = args.text("into")?.unwrap_or_else(|| "purses".to_string());
     if !["purses", "heads", "state"].contains(&into.as_str()) { return Err(format!("--into {into}: there is purses, heads and state")); }
+    let list = args.text("list")?;
+    let hold: Option<f64> = args.text("hold")?.map(|t| t.parse().map_err(|_| format!("--hold takes a number, and not {t}"))).transpose()?;
+    let every_year: f64 = args.number("every-year", 0.0)?;
     let edits = Edits::from(args)?;
     args.done()?;
     let mut world = begin(&setup)?;
     let facts = setup.facts.clone();
+    let list = list.map(|l| List::read(&l, &facts)).transpose()?;
+    if hold.is_some() && list.is_none() { return Err("--hold wants a --list".to_string()); }
+    let mut holds = Holds { of: 0.0, sum: 0.0, weeks: 0.0 };
+    let (mut made_how, mut payments, mut trades_of, mut ended) = (String::from("year,who,why,good,many,pounds_at_first\n"), String::from("year,from,to,why,pounds\n"), String::from("year,good,how,works,running,hands,own_hours,made_a_month\n"), String::from("year,what,good,because,told,weight\n"));
     let first = prices_of(&world, &setup)?;
     if let Some(out) = &out { std::fs::create_dir_all(out).map_err(|e| e.to_string())?; }
     super::streams::begin(&mut world);
@@ -211,11 +299,19 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
             *gap = (*gap - *gap / at_once.max(1.0)).max(0.0);
             if lets > 1.0 { y.given += lets; due.extend(given(&world, &into, lets).into_iter().map(|what| Edit { day, what, off: false })); }
         }
+        if day.0.rem_euclid(7) == 0 {
+            let is = list.as_ref().map(|l| l.now(&world, &facts));
+            if let Some(is) = is { holds.sum += is; holds.weeks += 1.0; }
+            let mut times = maths::exp(maths::ln(1.0 + every_year / 100.0) * 7.0 / 365.25);
+            if let (Some(aim), Some(is)) = (hold, is) { times *= holds.week(aim, is); }
+            if times != 1.0 { y.given += world.every_purse(times).to_f64(); }
+        }
         let done = world.day(&due).map_err(|why| why_stopped(&why, &setup, world.board()))?;
         y.lost += world.let_go().iter().map(|l| l.1.to_f64()).sum::<f64>();
         for h in &done.happenings {
             match h.what { board::What::FirmFounded => y.begun[0] += 1.0, board::What::WorksOpened => y.begun[1] += 1.0, board::What::FirmFailed => y.begun[2] += 1.0, _ => {} }
         }
+        for h in &done.happenings { y.tells(&world, &facts, h); }
         if done.month_end { month(&world, &facts, &mut y); alarm.month(&world, &facts, &first); }
         counts.evening(&world, done.happenings);
         if !day.is_year_end() { continue; }
@@ -230,6 +326,7 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         let (mut built, mut spoiled, mut struck) = (0.0, 0.0, 0.0);
         for ((who, why, good), n) in world.sums() {
             let g = good.index();
+            if n != 0.0 { let _ = writeln!(made_how, "{},{who},{why},{},{n:.6},{:.4}", day.year(), facts.goods[good].name.replace(',', ";"), n * first[g]); }
             if Some(good) == silver && why == "usedup" && who == "state" { continue; }
             let worth = n * first[g];
             let home = who == "people" && !why.starts_with("made");
@@ -243,6 +340,9 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
             else if why == "built" || who == "projects" { built -= worth; sums[g][1] -= n; }
             else { sums[g][1] -= n; *value.entry(sector(who, &why)).or_default() += worth; }
         }
+        for ((from, to, why), c) in &y.by_whom { let _ = writeln!(payments, "{},{from},{to},{why},{c:.2}", day.year()); }
+        for ((good, how), v) in &y.works_of { let m = y.months.max(1.0); let _ = writeln!(trades_of, "{},{good},{how},{:.3},{:.3},{:.3},{:.3},{:.6}", day.year(), v[0] / m, v[1] / m, v[2] / m, v[3] / m, v[4] / m); }
+        for ((what, good, why), v) in &y.ended { let _ = writeln!(ended, "{},{what},{good},{why},{},{:.3}", day.year(), v[0], v[1]); }
         for (g, good) in facts.goods.iter() {
             let i = g.index();
             if sums[i] != [0.0; 3] || y.sold[i][0] > 0.0 { let _ = writeln!(by_good, "{},{},{},{:.6},{:.6},{:.6},{:.4},{:.6}", day.year(), good.name, good.family, sums[i][0], sums[i][1], y.sold[i][0], y.sold[i][1], sums[i][2]); }
@@ -289,6 +389,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         // ---- prices beside the first day's, each kind by what of it was sold in this year
         let index = |pick: &dyn Fn(usize) -> bool| { let (a, b) = (0..goods).filter(|i| pick(*i) && first[*i] > 0.0 && Some(GoodId::new(*i)) != silver).fold((0.0, 0.0), |s, i| (s.0 + y.sold[i][1], s.1 + y.sold[i][0] * first[i])); a / b.max(1e-9) };
         put("prices of what was sold", index(&|_| true));
+        if list.is_some() { put("prices by the one list", holds.sum / f64::max(holds.weeks, 1.0)); }
+        (holds.sum, holds.weeks) = (0.0, 0.0);
         for (n, f) in families.iter().enumerate() { if ["food", "cloth", "wood", "fuel", "house", "service", "stone", "metal"].contains(&f.as_str()) { put(&format!("  {f} price"), index(&|i| family[i] == n)); } }
         put("wage, pounds in 1000 hours", 1000.0 * y.wages[0] / y.wages[1].max(1e-9));
         for t in ["farmhand", "labourer", "mason", "weaver", "teacher"] { if let Some((id, _)) = facts.trades.iter().find(|(_, x)| x.name == t) { let s = y.trades[id.index()]; put(&format!("  {t}"), 1000.0 * s[0] / s[1].max(1e-9)); } }
@@ -389,7 +491,8 @@ fn run(args: &mut super::args::Args) -> Result<(), String> {
         eprintln!("{}", super::dear::line(&world, &facts, &first));
         sheet.rows.push((day, row));
         if let Some(out) = &out {
-            std::fs::write(out.join("years.csv"), sheet.write()).and_then(|_| std::fs::write(out.join("goods.csv"), &by_good)).map_err(|e| e.to_string())?;
+            std::fs::write(out.join("years.csv"), sheet.write()).and_then(|_| std::fs::write(out.join("goods.csv"), &by_good)).and_then(|_| std::fs::write(out.join("ways.csv"), &made_how)).and_then(|_| std::fs::write(out.join("paid.csv"), &payments)).and_then(|_| std::fs::write(out.join("works.csv"), &trades_of)).and_then(|_| std::fs::write(out.join("ended.csv"), &ended)).map_err(|e| e.to_string())?;
+            if state_at.contains(&(day.year() + 1)) { super::opened::state(&world, &out.join(format!("state-{}", day.year() + 1)))?; }
             if keep_at.contains(&(day.year() + 1)) { put_away(&world, &first, &out.join(format!("{}.world", day.year() + 1)))?; }
         }
     }

@@ -48,10 +48,10 @@ branch = "organising"
 year = 1855
 in_use = [["steam_engine", "rails", "steel_rails", "cast_iron"]]
 craft = "companies"
-effects = [{ what = "share.least", to = 0.5 }]
+effects = [{ what = "share.hours", times = 0.1 }]
 wikipedia = "Limited liability"
 mark = "chosen"
-source = "Year from memory: the Limited Liability Act, 1855. What the law of it does stands in `laws.toml`; the idea is that a firm is cut into so many equal shares that a clerk can have one. Shares of ten shillings: a guess, pounds were as usual, half paid up."
+source = "Year from memory: the Limited Liability Act, 1855. What the law of it does stands in `laws.toml`; the idea is that a firm is cut into so many equal shares that a clerk can have one. Such a share is bought at a counter and its dividend sent: an hour, where a partner had lost a day at the attorney's. A guess."
 
 [[idea]]
 key = "office_machines"

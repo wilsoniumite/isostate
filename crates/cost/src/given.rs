@@ -22,6 +22,10 @@ base::givens! { pub GIVENS:
 
     /// The part of what somebody has beyond his drawer that he puts into one venture that earns without end.
     INTO_ONE = 0.3, "share", Chosen, "a guess: one bad mill should ruin nobody";
+    /// Hours that go to joining in what somebody begins: to town, to hear the articles read, to pay and to sign.
+    JOINS = 10.0, "hours", Chosen, "a day at the attorney's. Looked for on 31 December 2026 and nothing found that says how long it took; a deed of some fifteen sheets of 72 words is written fair in about three hours";
+    /// Hours of a lawyer or an accountant that a firm wants in a year for each home that has a part in it.
+    PART_PAPERS = 2.0, "hours a year", Chosen, "a guess: his part has to be written out and proved";
     /// How much more whoever hires alone offers in each week in which he had the coin and nobody came.
     KEENER = 0.04, "a week", Chosen, "a guess";
     /// What somebody gives over what hands come for who has more of them before him than he needs, to have the better ones.

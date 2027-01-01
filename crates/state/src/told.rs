@@ -19,6 +19,8 @@ pub(crate) struct Told {
     at: f64,
     on: Option<Day>,
     parts: Parts,
+    /// When it was last told that something is given back.
+    back_on: Option<Day>,
     /// Pounds borrowed since that was last told of, and the day of it.
     owes: f64,
     /// And of these, what towns had asked it for.
@@ -27,16 +29,13 @@ pub(crate) struct Told {
 }
 
 impl Told {
-    /// A new height that nobody needs to be told of: that of the first day.
-    pub fn first(at: f64, day: Day, parts: Parts) -> Told { Told { at, on: Some(day), parts, ..Told::default() } }
-
     /// Tells that a tax or a rate has risen or fallen, if it has gone far enough. `town` is None for the government; `brings` is what it brings
     /// in a year now.
     pub fn moved(&mut self, look: &Look, tray: &mut Tray, town: Option<TownId>, at: f64, brings: f64, parts: Parts) {
         /// It has to be higher by a half, or lower by a third, and to bring in something at all.
         const FAR: f64 = 1.5;
         const LEAST: f64 = 10.0;
-        let Some(on) = self.on else { *self = Told::first(at, look.day, parts); return };
+        let Some(on) = self.on else { *self = Told { at, on: Some(look.day), parts, ..*self }; return };
         if look.day.years_since(on) < 0.5 || brings.max(self.parts.iter().sum::<f64>()) < LEAST { return; }
         let (up, down) = (at > self.at * FAR && at > 1e-6, at * FAR < self.at);
         if !up && !down { return; }
@@ -55,6 +54,23 @@ impl Told {
             weight: if town.is_some() { 0.4 } else { 2.0 },
         });
         (self.at, self.on, self.parts) = (at, Some(look.day), parts);
+    }
+
+    /// Tells once a year that a purse which asks for nothing any more gives back so many pounds a year, if that is more than it lays out in a month.
+    pub fn gives_back(&mut self, look: &Look, tray: &mut Tray, town: Option<TownId>, back: f64, lays_out: f64) {
+        if back <= lays_out / 12.0 || !Coin::from_f64(back).is_some() || self.back_on.is_some_and(|d| look.day - d < calendar::DAYS_IN_YEAR) { return; }
+        self.back_on = Some(look.day);
+        let mut said = Said::new(if town.is_some() { "state.gives_back.town" } else { "state.gives_back" }).with(Arg::Coin(Coin::from_f64(back)));
+        if let Some(t) = town { said = said.with(Arg::Town(t)); }
+        tray.tell(Happening {
+            day: look.day,
+            what: What::LawChanged,
+            of: vec![town.map_or(Thing::Region, Thing::Town)],
+            at: town.and_then(|t| look.board.towns.get(t)).map(|l| l.middle),
+            said,
+            because: Some(if Coin::from_f64(lays_out).is_some() { Said::new("state.because.too_full").with(Arg::Coin(Coin::from_f64(lays_out))) } else { Said::new("state.because.spends_nothing") }),
+            weight: if town.is_some() { 0.4 } else { 2.0 },
+        });
     }
 
     /// The government has borrowed today. Lenders come with small sums, week after week, so the first is told, and then all of
