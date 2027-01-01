@@ -672,15 +672,7 @@ impl Project {
 
     /// The kind of loan it can ask for, and against what.
     fn loan(&self) -> (LoanKind, Pledge) {
-        if self.for_all() {
-            // What taxes stand for.
-            (LoanKind::Safe, Pledge::Taxes)
-        } else if matches!(self.plan.what, ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } | ProjectWhat::Ground { .. }) {
-            // As good as sold: walls with rooms in them, drained land.
-            (LoanKind::Safe, Pledge::Project(self.id))
-        } else {
-            (LoanKind::Venture, Pledge::Project(self.id))
-        }
+        (cost::lent_on_as(self.plan.for_whom, &self.plan.what), if self.for_all() { Pledge::Taxes } else { Pledge::Project(self.id) })
     }
 
     fn is_loan_day(&self, look: &Look) -> bool { look.meets(self.town, look.facts.ware(Ware::Loan(self.loan().0))) }

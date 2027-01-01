@@ -54,7 +54,7 @@ pub(crate) fn large(look: &Look) -> Vec<Large> {
         let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.can_pay(x).to_f64()).sum();
         let wants = rest - has;
         if wants <= may { continue; }
-        let kind = if matches!(p.what, board::ProjectWhat::Homes { .. } | board::ProjectWhat::Ground { .. } | board::ProjectWhat::Public { .. } | board::ProjectWhat::Net { .. }) { LoanKind::Safe } else { LoanKind::Venture };
+        let kind = cost::lent_on_as(p.for_whom, &p.what);
         match out.iter_mut().find(|l| l.town == p.town && l.kind == kind) {
             Some(l) => (l.wants, l.since) = (l.wants + wants - may, l.since.min(p.since)),
             None => out.push(Large { town: p.town, kind, wants: wants - may, since: p.since }),

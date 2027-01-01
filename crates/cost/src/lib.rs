@@ -660,6 +660,14 @@ pub fn lent_to_one(look: &Look, town: TownId) -> f64 {
     look.board.banks.iter().filter(|(_, b)| lends(b)).map(|(_, b)| (b.till.to_f64() * if b.town == town { 1.0 } else { 0.5 }).min(to_one_name(look, b.own))).sum()
 }
 
+/// On which of the two days of loans whoever has something built asks for one. What is built for all stands on what taxes bring, and walls with rooms
+/// in them and drained land are as good as sold; anything else has to earn first what it is to pay.
+pub fn lent_on_as(for_whom: Party, what: &board::ProjectWhat) -> facts::LoanKind {
+    use board::ProjectWhat::{Farmhouse, Ground, Homes};
+    let safe = matches!(for_whom, Party::Council(_) | Party::State) || matches!(what, Homes { .. } | Farmhouse { .. } | Ground { .. });
+    if safe { facts::LoanKind::Safe } else { facts::LoanKind::Venture }
+}
+
 /// What a bank asks for a loan in some town: what it asks at home, and the ride. No more than the law lets it take or
 /// than a partner there would want. None where it lends nothing on such things, and where the ride takes all of it: then nobody rides.
 pub fn bank_asks(look: &Look, home: TownId, asks: f64, town: TownId) -> Option<f64> {
