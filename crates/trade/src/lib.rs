@@ -318,6 +318,9 @@ impl Trade {
     fn find_ways(&mut self, look: &Look, tray: &mut Tray) {
         let every = look.given(&given::ROUTES_DAYS) as i32;
         let none = |t: TownId| look.board.routes.get(t).is_none_or(|r| r.loads.is_empty());
+        // Whoever goes round by a road that was taken up looks for another.
+        let closed = |id: &LinkId| look.ways.links.get(*id).is_none_or(|l| l.closed.is_some());
+        self.common.stale.extend(self.common.round_by.iter().filter(|(_, by)| by.iter().any(|r| r.1.links.iter().any(|(id, _)| closed(id)))).map(|(t, _)| t));
         let due: Vec<TownId> = look
             .board
             .towns_alive()
