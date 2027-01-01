@@ -126,7 +126,8 @@ pub(crate) enum Post { Felling { tract: TractId, at: At, key: Key }, Flock { tra
 /// Gives back the clearings that the woodcutters have made, on which no tree is to be planted.
 pub(crate) fn survey(scope: &Scope, taken: &[(Ring, crate::GroundInk)], mut steads: Vec<Stead>, out: &mut Laid) -> Vec<Ring> {
     let mut clearings = Vec::new();
-    for (id, plan) in &scope.plans {
+    // From afar the fields of a tract are not told from one another (`Year::of`).
+    for (id, plan) in scope.plans.iter().filter(|_| scope.size <= crate::ground::net::LAST_FINE) {
         out.order.insert(*id, plan.order());
         if let Some(l) = plan.lots.iter().find(|l| l.newest && l.what == Use::Plough) { out.newest.insert(*id, l.at()); }
     }

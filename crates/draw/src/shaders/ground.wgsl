@@ -129,13 +129,23 @@ fn ground_ink(k: u32, dry: f32) -> vec4<f32> {
     return vec4<f32>(mix(row.now.rgb, row.dry.rgb, dry), row.now.w);
 }
 
+// Further off than this a square of the land is one field (`tree.rs` and `net.rs` of `scene`). What is seen only where each
+// field is laid out for itself is gone by then, or the one would be parted from the other by a straight line.
+const FAR_M: vec2<f32> = vec2<f32>(13000.0, 26000.0);
+
+// No ground shows any more between the trees of a wood.
+fn ink_so_far(k: u32, dry: f32, far: f32) -> vec4<f32> {
+    if (far <= 0.0 || k != 3u) { return ground_ink(k, dry); }
+    return mix(ground_ink(3u, dry), ground_ink(49u, dry), far);
+}
+
 // Where three inks meet in a triangle each keeps a clean zone of its own, and the line
 // between two of them runs smoothly from one triangle to the next.
-fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32) -> vec4<f32> {
-    let a = ground_ink(inks.x, dry);
+fn zones(inks: vec3<u32>, share: vec3<f32>, soft: f32, dry: f32, far: f32) -> vec4<f32> {
+    let a = ink_so_far(inks.x, dry, far);
     if (inks.x == inks.y && inks.y == inks.z) { return a; }
-    let b = ground_ink(inks.y, dry);
-    let c = ground_ink(inks.z, dry);
+    let b = ink_so_far(inks.y, dry, far);
+    let c = ink_so_far(inks.z, dry, far);
     var w = share;
     if (inks.x == inks.y) { w = vec3<f32>(w.x + w.y, 0.0, w.z); }
     else if (inks.x == inks.z) { w = vec3<f32>(w.x + w.z, w.y, 0.0); }
@@ -204,7 +214,10 @@ fn painted(in: GroundOut) -> Painted {
 
     let n = normalize(in.up);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(in.inks, in.share, soft, in.weather.y);
+    let far = smoothstep(FAR_M.x, FAR_M.y, length(in.rel));
+    var ink = zones(in.inks, in.share, soft, in.weather.y, far);
+    // The foot of a hedge is lost in what lies beside it (`GroundMesh::tone`).
+    if (far > 0.0 && in.weather.w <= 0.0 && in.weather.z > 0.0) { ink = mix(ink, ground_ink(u32(round(in.weather.z * 255.0)) - 1u, in.weather.y), far); }
     var col = ink.rgb;
 
     // A fine, even grain, the same everywhere, gone before it could flicker.
@@ -285,7 +298,7 @@ fn painted(in: GroundOut) -> Painted {
 fn paint_face(in: GroundOut) -> Painted {
     let wide = fwidth(in.share);
     let soft = clamp(max(wide.x, max(wide.y, wide.z)) * 1.4, 0.004, 0.5);
-    let ink = zones(in.inks, in.share, soft, 0.0);
+    let ink = zones(in.inks, in.share, soft, 0.0, 0.0);
     let col = ink.rgb * mix(vec3<f32>(0.93, 0.90, 0.86), vec3<f32>(0.30, 0.33, 0.42), scene.sunlight.w);
     var out: Painted;
     out.colour = vec4<f32>(hazy(col, in.rel), blur_of(in.rel));
@@ -296,7 +309,7 @@ fn paint_face(in: GroundOut) -> Painted {
 @fragment
 fn paint_hollow(in: GroundOut) -> Painted {
     var out: Painted;
-    let ink = zones(in.inks, in.share, 0.02, 0.0).rgb;
+    let ink = zones(in.inks, in.share, 0.02, 0.0, 0.0).rgb;
     out.colour = vec4<f32>(hazy(ink * 0.10 + vec3<f32>(0.018, 0.014, 0.011), in.rel), blur_of(in.rel));
     return out;
 }

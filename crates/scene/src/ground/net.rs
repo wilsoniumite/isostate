@@ -18,7 +18,7 @@ pub(crate) const LAST_FINE: u8 = 4;
 /// The largest patch in which one sees what people dug.
 const LAST_DUG: u8 = 2;
 /// Sides of a strewn net along one patch.
-const STREWN: i32 = 56;
+pub(crate) const STREWN: i32 = 56;
 /// The land does not go on for ever: this far below the sea is its floor where it is not
 /// known.
 const UNKNOWN_M: f64 = -40.0;
@@ -42,8 +42,8 @@ pub(crate) struct Facet {
     pub knots: [u32; 3],
     pub on: Option<u32>,
     pub water: Option<Basin>,
-    /// Which square of a strewn net it is a part of: from afar that is a field.
-    pub square: Key,
+    /// The middle of the square of a strewn net it is a part of: from afar that is a field.
+    pub square: Option<Spot>,
 }
 
 #[derive(Default)]
@@ -92,10 +92,10 @@ fn half(a: Spot, b: Spot) -> Spot {
     Spot::new((a.x as i64 + b.x as i64).div_euclid(2) as i32, (a.y as i64 + b.y as i64).div_euclid(2) as i32)
 }
 
-/// A triangle, the one of the land it is cut from, and the square of a strewn net it lies in.
-type Cut = ([Spot; 3], Option<u32>, Key);
+/// A triangle, the one of the land it is cut from, and the middle of the square of a strewn net it lies in.
+type Cut = ([Spot; 3], Option<u32>, Option<Spot>);
 
-fn finer(out: &mut Vec<Cut>, t: [Spot; 3], on: Option<u32>, square: Key, wants: &Wants, deep: u8) {
+fn finer(out: &mut Vec<Cut>, t: [Spot; 3], on: Option<u32>, square: Option<Spot>, wants: &Wants, deep: u8) {
     let cut = [wants.cut(t[0], t[1]), wants.cut(t[1], t[2]), wants.cut(t[2], t[0])];
     let n = cut.iter().filter(|c| **c).count();
     if n == 0 || deep > 14 { return out.push((t, on, square)); }
@@ -165,7 +165,7 @@ pub(crate) fn net(scope: &Scope) -> Net {
     let mut out: Vec<Cut> = Vec::new();
     if scope.size <= LAST_FINE {
         for i in scope.relief.triangles_in(t, &scope.bounds) {
-            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), Key(0), &wants, 0);
+            finer(&mut out, t.triangles[i as usize].map(|c| t.points[c as usize]), Some(i), None, &wants, 0);
         }
         // Whatever fell outside while it was made finer.
         out.retain(|(c, ..)| Bounds::of(c).meets(&scope.bounds));
@@ -179,9 +179,8 @@ pub(crate) fn net(scope: &Scope) -> Net {
                 let at = |a: i32, b: i32| strewn(i + a, j + b, step, of);
                 let (a, b, c, d) = (at(0, 0), at(1, 0), at(1, 1), at(0, 1));
                 // Leaning now one way and now the other.
-                let square = of.and(i as u32 as u64).and(j as u32 as u64);
-                let two = if grain::unit(square, 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
-                for t in two { finer(&mut out, t, None, square, &wants, 0); }
+                let two = if grain::unit(of.and(i as u32 as u64).and(j as u32 as u64), 3) < 0.5 { [[a, b, c], [a, c, d]] } else { [[a, b, d], [b, c, d]] };
+                for t in two { finer(&mut out, t, None, Some(Spot::from_m((i as f64 + 0.5) * step, (j as f64 + 0.5) * step)), &wants, 0); }
             }
         }
     }

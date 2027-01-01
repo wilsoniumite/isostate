@@ -15,7 +15,7 @@ use crate::fields::{On, Seasonal};
 use crate::ground::grain::{slow, sway, unit};
 use crate::ground::lay::Laid;
 use crate::ground::net::LAST_FINE;
-use crate::ground::zones::{Footing, footing, is_far_wood};
+use crate::ground::zones::{Footing, footing};
 use crate::ground::Scope;
 use crate::inner::Tree;
 use crate::water::by_month;
@@ -26,7 +26,7 @@ use facts::{Plant, PlantShape};
 use kit::{AnimalState, FieldPart, Ink, Piece, PieceWhat, TreeState};
 use land::{Tract, Use};
 use record::Sight;
-use stands::{Stand, choose, stand_of};
+use stands::{SHADE_YEARS, Stand, choose, stand_of};
 use std::collections::BTreeMap;
 
 /// Metres from one wood to the next where half the land is wooded.
@@ -34,6 +34,8 @@ pub(crate) const WAVE_M: f64 = 650.0;
 /// Metres between the places where a tree may stand.
 const TREE_M: f64 = 17.0;
 const SHRUB_M: f64 = 25.0;
+/// The largest patch in which one sees that planted trees stand in rows.
+const ROWS_TO: u8 = 3;
 /// Trees in a wood are of all ages; the usual one is so tall beside a grown one.
 const USUAL: f64 = 0.74;
 
@@ -132,8 +134,15 @@ fn drawn(size: u8) -> (u32, f64, f64) {
 struct Stands<'a, 's> { scope: &'a Scope<'s>, trees: BTreeMap<(i64, i64), Stand>, plants: BTreeMap<(i64, i64), Stand> }
 
 impl Stands<'_, '_> {
+    /// The stand or drift that a spot belongs to, and its middle. From high up one stand speaks for all of so wide a square:
+    /// more kinds could not be told apart.
+    fn place(&self, at: [f64; 2], trees: bool) -> ((i64, i64), [f64; 2]) {
+        let square = crate::ground::side_m(self.scope.size) / 32.0;
+        stand_of(if square > stands::STAND_M { at.map(|m| ((m / square).floor() + 0.5) * square) } else { at }, !trees)
+    }
+
     fn at(&mut self, at: [f64; 2], trees: bool) -> Stand {
-        let (id, middle) = stand_of(at, !trees);
+        let (id, middle) = self.place(at, trees);
         let known = if trees { &mut self.trees } else { &mut self.plants };
         if let Some(s) = known.get(&id) { return *s; }
         // The ground in the middle of a stand decides, or the ground here if that is water.
@@ -190,13 +199,13 @@ fn put(scope: &Scope, g: Growing, out: &mut Laid) {
     }
 }
 
-/// Everything that grows in a patch and is not a crop.
+/// Everything that grows in a patch and is not a crop. Of the woods of a whole country, seen from so high that nobody can
+/// tell one field from the next, the trees are the same that stand there from near by, but few and each for hundreds.
 pub(crate) fn plant(scope: &Scope, planted: &[Tree], out: &mut Laid) {
     gardens(scope, planted, out);
-    if scope.size > LAST_FINE { return far_trees(scope, out); }
     let mut stands = Stands { scope, trees: BTreeMap::new(), plants: BTreeMap::new() };
     trees(scope, &mut stands, out);
-    if scope.size <= 3 { rows(scope, &mut stands, out); }
+    if scope.size <= ROWS_TO { rows(scope, &mut stands, out); }
     if scope.size <= 1 { shrubs(scope, &mut stands, out); }
 }
 
@@ -250,11 +259,14 @@ fn years_idle(t: &Tract, when: When) -> f64 {
 
 /// Trees on open ground stand near one another, with wide clearings between: where one seeds
 /// itself there will be more. The mean over the land is one.
-fn clumps(at: [f64; 2], wave_m: f64, of: Key) -> f64 { 4.2 * maths::ease(0.52, 0.86, slow(at, wave_m, of)) }
+fn clumps(at: [f64; 2], wave_m: f64, of: Key) -> f64 { THICKEST * maths::ease(0.52, 0.86, slow(at, wave_m, of)) }
+const THICKEST: f64 = 4.2;
 
 fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], key: Key) -> Grown {
     let luck = unit(key, 9);
     let clump = || clumps(at, 230.0, key_of("trees by themselves"));
+    // Nearly nobody has such luck, and only he is asked where he stands.
+    let by_itself = |share: f64| luck < share * THICKEST && luck < share * clump();
     let age = USUAL * (0.8 + 0.4 * unit(key, 10));
     match lot.what {
         Use::Wood => {
@@ -275,12 +287,14 @@ fn grown(scope: &Scope, plan: &Plan, lot: &Lot, foot: &Footing, at: [f64; 2], ke
                 if foot.cover > 0.02 && luck < 0.4 * maths::ease(2.0, 25.0, years) * clump() { return Grown::Sapling; }
             }
             // A few stand by themselves on open ground.
-            if luck < 0.05 * foot.cover.max(0.0) * clump() { Grown::Tree(age * 0.85) } else { Grown::Nothing }
+            if by_itself(0.05 * foot.cover.max(0.0)) { Grown::Tree(age * 0.85) } else { Grown::Nothing }
         }
         // In the hedges, over the cattle, and in gardens.
-        Use::Pasture if luck < 0.012 * clump() => Grown::Tree(age),
+        Use::Pasture if by_itself(0.012) => Grown::Tree(age),
         Use::Meadow | Use::Plough if luck < 0.0035 && lot.strips.is_none() => Grown::Tree(age),
-        Use::Town if luck < 0.012 * clump() => Grown::Tree(age * 0.8),
+        Use::Town if by_itself(0.012) => Grown::Tree(age * 0.8),
+        // Near by they stand in their rows.
+        Use::Planted if scope.size > ROWS_TO && plan.planted >= SHADE_YEARS => Grown::Tree(age),
         _ => Grown::Nothing,
     }
 }
@@ -303,11 +317,14 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let all = &scope.sight.facts;
     places(scope, TREE_M, level, key_of("trees"), |at, key| {
         if few < 1.0 && unit(key, 5) >= few { return; }
-        let Some((plan, lot)) = scope.lot_at(at) else { return };
-        if matches!(lot.what, Use::Planted | Use::Orchard | Use::Site | Use::Way | Use::Water) { return; }
-        let Some(foot) = footing(scope, at) else { return };
+        let Some((plan, lot)) = scope.field_at(at) else { return };
+        if matches!(lot.what, Use::Orchard | Use::Site | Use::Way | Use::Water) { return; }
+        let wooded = matches!(lot.what, Use::Wood | Use::Wild | Use::Common | Use::Idle);
+        // How the edge of a wood steps over a line cannot be seen from afar.
+        let spills = scope.size <= LAST_FINE;
+        let foot = if wooded || spills { let Some(f) = footing(scope, at) else { return }; f } else { Footing { damp: 0.0, cover: 0.0, grain: 1.0 } };
         let mut what = grown(scope, plan, lot, &foot, at, key);
-        if matches!(what, Grown::Nothing) && matches!(lot.what, Use::Pasture | Use::Common | Use::Wild | Use::Idle) && spills_over(scope, at, &foot) {
+        if matches!(what, Grown::Nothing) && spills && matches!(lot.what, Use::Pasture | Use::Common | Use::Wild | Use::Idle) && spills_over(scope, at, &foot) {
             what = Grown::Tree(USUAL * (0.7 + 0.4 * unit(key, 10)));
         }
         if matches!(what, Grown::Nothing) { return; }
@@ -318,6 +335,8 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64;
         let spread = (TREE_M / room.max(1.0)).min(1.0);
         if unit(key, 6) >= (spread * spread * 1.25).max(0.12) { return; }
+        // From afar it is so large that it would hide the roofs of a town it stands by.
+        if scope.near_town(at, 6.0) { return; }
         // Its crown may hang over a stream but not over a road, or the road is gone from sight.
         if scope.taken.near(scope.local(at), 1.0 + room * larger.min(2.0) * 0.4) || !scope.is_free(at, 2.0 + room * 0.22) { return; }
         let (tall, state) = match what {
@@ -330,34 +349,6 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
         // Stumps and saplings are nothing to be seen from afar.
         if state.is_some() && scope.size > 2 { return; }
         put(scope, Growing { id, plant, at, key, tall_m: tall, state, tract: plan.tract, larger }, out);
-    });
-}
-
-/// The woods of a whole country, seen from so high that nobody can tell one field from the
-/// next. The trees are the same that stand there from near by, but few and each for hundreds.
-fn far_trees(scope: &Scope, out: &mut Laid) {
-    let (level, _, larger) = drawn(scope.size);
-    let all = &scope.sight.facts;
-    let land = &scope.sight.land;
-    // One kind of tree to each of so many squares: more could not be told apart.
-    let square = crate::ground::side_m(scope.size) / 20.0;
-    let mut kinds: BTreeMap<(i64, i64), Stand> = BTreeMap::new();
-    places(scope, TREE_M, level, key_of("trees"), |at, key| {
-        if !is_far_wood(scope, at) || !scope.is_free(at, 0.0) { return; }
-        let p = [at[0] + square * 0.4 * sway(at, square, key_of("stand")), at[1] + square * 0.4 * sway(at, square, key_of("stand").and(1))];
-        let id = ((p[0] / square).floor() as i64, (p[1] / square).floor() as i64);
-        let stand = *kinds.entry(id).or_insert_with(|| {
-            let Some((on, _)) = scope.natural(at) else { return Stand::default() };
-            let Some(t) = land.tract_at(Spot::from_m(at[0], at[1])).and_then(|t| land.tracts.get(t)) else { return Stand::default() };
-            choose(all, t, id, land.terrain.rock[land.terrain.triangles[on as usize][0] as usize], t.wet as f64, t.slope as f64, true)
-        });
-        let Some(id) = stand.kind(key) else { return };
-        let plant = &all.plants[id];
-        let room = crown(plant.shape) * plant.tall_m * USUAL * LARGER as f64;
-        let spread = (TREE_M / room.max(1.0)).min(1.0);
-        if unit(key, 6) >= (spread * spread * 1.25).max(0.12) || scope.near_town(at, 6.0) { return; }
-        let tract = land.tract_at(Spot::from_m(at[0], at[1])).unwrap_or(crate::ground::lay::NO_TRACT);
-        put(scope, Growing { id, plant, at, key, tall_m: plant.tall_m * USUAL * (0.8 + 0.4 * unit(key, 10)), state: None, tract, larger }, out);
     });
 }
 
@@ -391,12 +382,10 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let natural = |p: [f64; 2]| scope.natural(p).map_or(0.0, |n| n.1);
     let every = match scope.size { 0 | 1 => 1.0, 2 => 1.4, _ => 2.6 };
     for (id, plan) in &scope.plans {
-        let Some(t) = scope.sight.land.tracts.get(*id) else { continue };
         let planted = plan.lots.iter().any(|l| l.what == Use::Planted);
         let fruit = plan.lots.iter().any(|l| l.what == Use::Orchard);
         if !planted && !fruit { continue; }
         let timber = if planted { stands.at([plan.lots[0].middle[0], plan.lots[0].middle[1]], true).kinds[0] } else { None };
-        let since = t.held.iter().filter(|h| h.what == Use::Planted).map(|h| scope.when.day.years_since(h.since)).fold(0.0, f64::max);
         // What bears within a few years is a bush, a vine or tea; the rest are trees.
         let bush = scope.line(*id).is_some_and(|l| {
             l.crops.iter().filter_map(|c| all.crops.get(c.0)).find(|c| c.waits_years > 0.0 && crate::fields::crops::stands_on(all, c) == Use::Orchard).is_some_and(|c| c.waits_years < 4.0)
@@ -426,7 +415,7 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                     if lot.what == Use::Planted {
                         let Some(kind) = timber else { continue };
                         let plant = &all.plants[kind];
-                        let grown = ((since + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL);
+                        let grown = ((plan.planted + 1.5) / plant.grown_years.max(5.0)).clamp(0.06, USUAL);
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
                     } else if bush {
