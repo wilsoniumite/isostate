@@ -30,7 +30,7 @@ pub(crate) fn ends(asked: &Asked, view: &View, now: &Numbers) -> Option<((f32, f
         Scale::Sides => middle(now) > 0.0,
         _ => asked.chosen.ratio.unwrap_or(scale == Scale::Ratio),
     };
-    let here = of_values(now.at.iter().map(|a| a.1), ratio, LEFT_OUT);
+    let here = of_numbers(now, ratio);
     let found = if view.hooks.whole_extent {
         of_values(now.at.iter().map(|a| a.1), ratio, 0.0)
     } else if view.hooks.own.is_some() {
@@ -77,16 +77,36 @@ fn no_narrower((lo, hi): (f32, f32), unit: Unit) -> (f32, f32) {
 pub(crate) fn middle(numbers: &Numbers) -> f32 { if numbers.unit == Unit::Ratio { 1.0 } else { 0.0 } }
 
 /// The ends of some values, so large a share of them left out at either side.
-pub(crate) fn of_values(values: impl Iterator<Item = f32>, ratio: bool, leave_out: f32) -> Option<(f32, f32)> {
+pub(crate) fn of_values(values: impl Iterator<Item = f32>, ratio: bool, leave_out: f32) -> Option<(f32, f32)> { of_sorted(&sorted(values, ratio), leave_out) }
+
+fn sorted(values: impl Iterator<Item = f32>, ratio: bool) -> Vec<f32> {
     let mut v: Vec<f32> = values.filter(|v| v.is_finite() && (!ratio || *v > 0.0)).collect();
-    if v.is_empty() { return None; }
     v.sort_unstable_by(f32::total_cmp);
+    v
+}
+
+fn of_sorted(v: &[f32], leave_out: f32) -> Option<(f32, f32)> {
+    if v.is_empty() { return None; }
     let at = |share: f32| {
         let i = share * (v.len() - 1) as f32;
         let (a, b) = (v[i as usize], v[(i as usize + 1).min(v.len() - 1)]);
         a + (b - a) * i.fract()
     };
     Some((at(leave_out), at(1.0 - leave_out)))
+}
+
+/// The ends of the numbers of a view, with the few most extreme places left out.
+///
+/// Of what is counted on the ground (people, hands, beasts) the thinnest places are left out that hold as small a share of them all. Half of
+/// the land has next to nobody at work on it, and by ratio a tract with a hundredth of a hand took as many steps of the scale as a full valley.
+fn of_numbers(numbers: &Numbers, ratio: bool) -> Option<(f32, f32)> {
+    let v = sorted(numbers.at.iter().map(|a| a.1), ratio);
+    let (lo, hi) = of_sorted(&v, LEFT_OUT)?;
+    if !ratio || !matches!(numbers.unit, Unit::PerSquareKm | Unit::PerHectare) { return Some((lo, hi)); }
+    let all: f64 = v.iter().map(|x| *x as f64).sum();
+    let mut thin = 0.0;
+    let from = v.iter().copied().find(|x| { thin += *x as f64; thin >= all * LEFT_OUT as f64 });
+    Some((from.map_or(lo, |f| f.clamp(lo, hi)), hi))
 }
 
 fn over_years(asked: &Asked, view: &View, ratio: bool) -> Option<(f32, f32)> {
@@ -146,7 +166,7 @@ fn of_year(asked: &Asked, view: &View, ratio: bool, day: Day) -> Option<(f32, f3
         // By ratio nothing at nought may count, and an amount for each km² or a figure added
         // up by town is not what the record has the ends of: these are worked out from the
         // places themselves.
-        on(asked, view, day).and_then(|n| of_values(n.at.iter().map(|a| a.1), ratio, LEFT_OUT))
+        on(asked, view, day).and_then(|n| of_numbers(&n, ratio))
     };
     if let Ok(mut kept) = KEPT.lock() {
         if kept.len() > 40_000 { kept.clear(); }
@@ -200,5 +220,42 @@ fn settle((lo, hi): (f32, f32), scale: Scale, middle: f32, ratio: bool) -> (f32,
         }
         _ if hi - lo > 1e-6 * hi.abs().max(1e-6) => (lo, hi),
         _ => (lo - 0.05 * lo.abs().max(1e-3), hi + 0.05 * hi.abs().max(1e-3)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::colour::{Inks, Shades};
+
+    #[test]
+    fn remainders_do_not_stretch_a_scale() {
+        // Half the land with a millionth of a hand, and the rest with a half to fifty.
+        let at = (0..1000usize).map(|i| (At::Tract(TractId::new(i)), if i < 500 { 1e-6 } else { (i - 499) as f32 / 10.0 })).collect();
+        let numbers = Numbers { over: record::Over::Tracts, unit: Unit::PerSquareKm, scale: Scale::Ratio, at };
+        let (lo, hi) = of_numbers(&numbers, true).unwrap();
+        assert!(lo > 1.0 && hi > 40.0, "{lo} {hi}");
+    }
+
+    #[test]
+    fn a_key_begins_at_nought_or_at_what_it_says() {
+        use crate::key::round_ends;
+        assert_eq!(round_ends((0.000_005, 240.0), false, Unit::PerHectare), (0.0, 240.0));
+        assert_eq!(round_ends((-1.0, 140.0), false, Unit::Share), (-1.0, 140.0));
+        assert_eq!(round_ends((0.005, 0.28), false, Unit::Share), (0.005, 0.28));
+        assert_eq!(round_ends((1.9, 440.0), true, Unit::PerSquareKm), (1.9, 440.0));
+    }
+
+    /// Steel at seventy times its cost made a key that ran down to minus 7,200 per cent, and a loss of a tenth was white on it.
+    #[test]
+    fn nobody_loses_more_than_all_of_it() {
+        let (lo, hi) = sides(72.0, Unit::Share, true);
+        assert_eq!((lo, hi), (-1.0, 72.0));
+        let shades = Shades::new(Inks::Sides, (lo, hi), false);
+        let (none, all, most) = (shades.of(0.0), shades.of(-1.0), shades.of(72.0));
+        assert!(none[2] > all[2] && all[0] > all[2] && most[2] > most[0]);
+        // Minus a half is as far along the red as half the most along the blue.
+        assert_eq!(shades.of(-0.5), shades.bar()[2]);
+        assert_eq!(shades.of(36.0), shades.bar()[6]);
     }
 }
