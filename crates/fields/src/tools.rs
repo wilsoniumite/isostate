@@ -349,9 +349,11 @@ pub(crate) fn take_up(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm) {
             let pace = cost::pace(look, Some(town), &i.branch, gain);
             let share = now.share[s] as f64;
             now.share[s] = if first {
-                // It has been about for as long as somebody here has known it: in the old country for
+                // It has been about for as long as somebody here has known all that it takes: in the old country for
                 // years before anybody looked.
-                cost::share_after(look.givens, pace, look.day.years_since(known.since))
+                let whole = |h: &HelperLay| facts.helpers[h.helper].knows.iter().map(|i| look.board.known[(town, *i)].since).max();
+                let since = jobs_of(lay, look, idea).filter(|(_, h)| may_use(look, lay, town, h)).filter_map(|(_, h)| whole(h)).min();
+                cost::share_after(look.givens, pace, look.day.years_since(since.unwrap_or(known.since)))
             } else {
                 share + (1.0 - share) * cost::takes_to_it(look.givens, pace, known.seen as f64, 1.0)
             } as f32;
