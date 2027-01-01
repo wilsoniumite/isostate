@@ -5,6 +5,7 @@
 //! no more than twice a second, so that they can be read while the years fly.
 
 use crate::act::Side;
+use crate::area::Area;
 use crate::camera::{Camera, FIELD, Follow};
 use crate::figures::Lines;
 use crate::given::Given;
@@ -171,7 +172,7 @@ pub(crate) struct Running {
     pub tool: Option<Tool>,
     pub placing: Option<Placing>,
     /// What was drawn round on the map.
-    pub area: Option<Arc<crate::area::Area>>,
+    pub area: Option<Arc<Area>>,
     pub preview: Option<Preview>,
     pub edit_day: Option<Day>,
 
@@ -371,6 +372,9 @@ impl Running {
         self.pins = self.pins.iter().filter_map(|p| find(*p)).collect();
         for v in &mut self.views { v.town = v.town.and_then(town); }
         self.tool = self.tool.take().filter(|t| find(t.thing) == Some(t.thing));
+        // An area is known by its edge. The ground in it was cut up otherwise here.
+        let present = self.player.present();
+        self.area = self.area.take().and_then(|a| Area::of(&a.edge.0, present.as_deref().unwrap_or(now))).map(Arc::new);
         self.mover = None;
         self.camera.follow = None;
         self.slides.clear();

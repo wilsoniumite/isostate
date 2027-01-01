@@ -10,9 +10,13 @@ use crate::figures::Points;
 use base::*;
 use record::{At, Figure, MeasureId, Record, Sight};
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicU64, Ordering};
+
+/// So many were made since the program began.
+static MADE: AtomicU64 = AtomicU64::new(0);
 
 pub(crate) struct Area {
-    /// Tells one from another, for whatever was worked out of it.
+    /// Tells one from another, for whatever was worked out of it: also from the same edge laid over another history.
     pub number: u64,
     pub edge: Ring,
     /// The ground whose middle lies in it, without open water, and the km² of each piece.
@@ -60,8 +64,7 @@ impl Area {
             (share > 0.0).then_some((id, share))
         };
         let towns = present.board.towns_alive().filter_map(part).collect();
-        let number = edge.0.iter().fold(key_of("area"), |k, s| k.and(s.x as u32 as u64).and(s.y as u32 as u64)).0;
-        Some(Area { number, edge, tracts, towns })
+        Some(Area { number: MADE.fetch_add(1, Ordering::Relaxed), edge, tracts, towns })
     }
 
     pub fn holds(&self, at: Spot) -> bool { self.edge.holds(at) }
