@@ -171,7 +171,7 @@ pub struct Prospect {
     /// Only its walls are, and something else is put into them ([`crate::refit`]).
     pub refits: bool,
     pub before: Vec<Before>,
-    /// For the sake of what most people would have it, and how many homes that is: lamps for
+    /// For the sake of what most people would have it, and how many homes within reach that is: lamps for
     /// current, a telephone for the line. And what is to be made along with it, because nobody
     /// would have the one without the other.
     pub sake: Option<(GoodId, f64)>,

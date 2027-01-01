@@ -104,7 +104,7 @@ pub struct Buyers {
     pub with: Option<(GoodId, f64)>,
     /// Months until those have come round who have never had it, on the mean.
     pub waits: f64,
-    /// What most of them would have it for, and how many homes that is.
+    /// What most of them would have it for, and how many homes that is, in all towns together to which it could be brought.
     pub for_the_sake: Option<(GoodId, f64)>,
     bends: f64,
     others_bend: f64,
@@ -245,21 +245,9 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
             _ if lacking.is_some() => line.would_pay().unwrap_or(0.0),
             _ => 0.0,
         };
-        let mut wishes: Vec<Curve> = Vec::new();
         // Where it is on the shelf nobody has to guess.
-        if line.price.is_none() && line.next.is_none() {
-            for w in wholes(all, look, mind, towns, *town, good, with) {
-                let (at, month) = w.curve.best();
-                let here = at * month;
-                new_coin += here;
-                if let Some((_, each)) = w.lacks { goes_with = (goes_with.0 + each * month, goes_with.1 + month); }
-                match sakes.iter_mut().find(|s| s.0 == w.thing) {
-                    Some(s) => (s.1, s.2) = (s.1 + here, s.2 + w.homes),
-                    None => sakes.push((w.thing, here, w.homes)),
-                }
-                wishes.push(w.curve);
-            }
-        }
+        let wholes = if line.price.is_none() && line.next.is_none() { wholes(all, look, mind, towns, *town, good, with) } else { Vec::new() };
+        let mut wishes: Vec<Curve> = wholes.iter().map(|w| w.curve.clone()).collect();
         let price = wishes.iter().filter_map(|c| c.0.first()).map(|s| s.0).fold(asked, f64::max);
         // Those who go without would buy at the price at which they were counted, and as many fewer above that as say so themselves
         // ([`WareLine::would_buy`]). Set beside the high price of a shortage it would count the same want twice.
@@ -267,6 +255,17 @@ fn buyers_with(all: &Works, look: &Look, mind: &Habit, towns: &[TownId], good: G
         let way = if n == 0 { 0.0 } else { cost::carriage(look, home, *town, good).unwrap_or(f64::INFINITY) };
         let makers = makers(all, look, home, *town, good, but);
         if n > 0 && (price <= 0.0 || !way.is_finite() || way >= price) { continue; }
+        // Only of those to whom it can be brought. A home that would have it for two ends is one home.
+        let mut homes: Vec<(GoodId, f64)> = Vec::new();
+        for w in &wholes {
+            let (at, month) = w.curve.best();
+            let here = at * month;
+            new_coin += here;
+            if let Some((_, each)) = w.lacks { goes_with = (goes_with.0 + each * month, goes_with.1 + month); }
+            match sakes.iter_mut().find(|s| s.0 == w.thing) { Some(s) => s.1 += here, None => sakes.push((w.thing, here, 0.0)) }
+            match homes.iter_mut().find(|h| h.0 == w.thing) { Some(h) => h.1 = h.1.max(w.homes), None => homes.push((w.thing, w.homes)) }
+        }
+        for (thing, many) in homes { if let Some(s) = sakes.iter_mut().find(|s| s.0 == thing) { s.2 += many; } }
         let made = made_there(all, look, home, *town, good);
         let from_home = if n == 0 { ByMonth::NONE } else { sent(look, good, home, *town) };
         let used = (line.sold - line.went).to_f64().at_least_none();
