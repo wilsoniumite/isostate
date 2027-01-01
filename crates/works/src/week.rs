@@ -75,10 +75,12 @@ pub fn set_out(w: &mut Workplace, look: &Look) {
         .collect();
     for s in &mut w.shelves {
         let makes = w.lines.iter().any(|l| facts.recipes[l.recipe].makes.iter().any(|m| m.0 == s.good));
+        // What is bought teaches him by each purchase what it usually costs ([`crate::hear`]). What he has only ever made himself costs what it costs here now, or it would keep the price of the year in which the works was founded.
+        let own = s.made && s.need <= w.lines.iter().map(|l| l.runs * of(&facts.recipes[l.recipe].makes, s.good)).sum::<f64>();
+        if s.usual <= 0.0 || own { s.usual = cost::to_have(look, w.town, s.good).unwrap_or(s.usual); }
         // Whoever only begins to make something has not waited for buyers yet.
         if makes && !s.made { s.last = look.day; }
         s.made = makes;
-        if s.usual <= 0.0 { s.usual = cost::to_have(look, w.town, s.good).unwrap_or(0.0); }
     }
     let mut before = std::mem::take(&mut w.posts);
     w.posts = trades
