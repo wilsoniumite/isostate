@@ -999,8 +999,13 @@ impl Carrier {
         for k in 0..self.week.len() {
             let km = std::mem::take(&mut self.week[k].km);
             let Some(c) = self.sends(look, k, false).filter(|_| km > 0.0) else { continue };
-            // That went with the boats of another town.
-            if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
+            // That went with the boats of another town, and nothing was lacking here. Whoever had lost his last horse in a hungry winter went on at its pace, and one who never had a
+            // horse did not.
+            if c.vehicle.is_some() && self.work[k].sound <= 0.0 {
+                self.worn_on[k] = 1.0;
+                self.ran(k, 1.0);
+                continue;
+            }
             let drives = km as f64 / c.carries_t.max(1e-6);
             let mut takes = Vec::new();
             let teams = self.teams(look, common, k, false);
