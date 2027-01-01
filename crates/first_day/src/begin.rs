@@ -154,8 +154,8 @@ pub fn begin<W: Evening>(planet: &Planet, region: &Region, facts: Arc<Catalogue>
     told.laying(Said::new("world.begin.opening").with(Arg::Number(towns as f64, Unit::Count)), OPENING)?;
     lay_out(&mut world, &opening);
     world.eve().lay_ways_of_old();
+    world.eve().date_the_fields(&opening);
     if beginning.is_later() {
-        world.eve().date_the_fields(&opening);
         told.laying(Said::new("world.begin.ways"), OPENING + (1.0 - OPENING) * 0.4)?;
         lay_ways_since(&mut world, &opening);
     } else {
