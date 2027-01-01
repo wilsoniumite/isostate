@@ -5,7 +5,7 @@ use crate::begin::{own_deal, weight};
 use crate::given::*;
 // Also a line on the ground, in `base`. Here it is a plant.
 use crate::memory::{Lean, Line};
-use crate::sums::{day_hours, if_kept};
+use crate::sums::{day_hours, if_kept, may_run};
 use crate::{road, water, week};
 use base::*;
 use board::{Happening, Look, Thing, Tray, What};
@@ -201,7 +201,8 @@ impl Works {
         let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
         // Nor is a cold one lit that cannot get at its ore any more, or where those that run have the market filled: the same questions as once a year (`year`). As long as nobody asked for the ore a mine that had closed for its depth was
         // lit every quarter with new coin, and closed within the month.
-        let in_vain = |l: &Line| !l.is_lit() && (!crate::mine::gets_at_it(w, l, look) || crate::year::for_nobody(w, l, look, self, id));
+        // And none for which there is no leave: a mill that a law had stopped hired hands again and again, and made nothing.
+        let in_vain = |l: &Line| !may_run(look, w.town, l.recipe) || !l.is_lit() && (!crate::mine::gets_at_it(w, l, look) || crate::year::for_nobody(w, l, look, self, id));
         let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !in_vain(l) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);

@@ -149,7 +149,7 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
                 // And only by whoever can pay for the first week.
                 let coin = w.spare(look) + all.firms[w.firm].free(look);
                 let begins = coin > look.given(&FIRST_SALES) * l.most(facts) * gross;
-                if brings > gross * light && begins && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
+                if brings > gross * light && begins && may_run(look, w.town, l.recipe) && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
                 } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && beside {
