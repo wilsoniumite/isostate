@@ -847,8 +847,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
     plant_for(look, w.town, line.recipe)?;
     // Nobody buys pits for ore that they do not reach. What it takes to get at that is for
     // whoever has the mine to find out (`year`).
-    let r = &look.facts.recipes[line.recipe];
-    if r.digs.is_some() && !w.lode.is_some_and(|l| l.is_won_by(r, look) && l.depth_m as f64 <= cost::winds_to(look, w.town, line.build)) { return None; }
+    if !mine::gets_at_it(w, line, look) { return None; }
     let out = line.out(look.facts);
     let could = line.full(look.facts) * out * look.given(&USE);
     let (sum, _) = reckon(line, w, look)?;

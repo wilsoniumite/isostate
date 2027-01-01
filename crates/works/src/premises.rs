@@ -59,20 +59,23 @@ fn has(id: WorksId, w: &mut Workplace, look: &Look) -> (f64, f64) {
     (all, lasting)
 }
 
+/// Rooms for those of its shops that stand. Those for a bench that is still being built are on the list already, so that they are there in time.
+fn needs(w: &Workplace) -> f64 { (w.rents - w.coming.iter().map(|c| c.rooms).sum::<f64>()).max(0.0) }
+
 /// The part of its shops that have a roof over them.
 pub fn roofed(id: WorksId, w: &mut Workplace, look: &Look) -> f64 {
-    if w.rents <= 0.0 { return 1.0; }
+    let needs = needs(w);
+    if needs <= 0.0 { return 1.0; }
     let all: f64 = w.lines.iter().map(|l| l.size).sum();
     let hired: f64 = w.lines.iter().map(|l| l.size * l.hired as f64).sum::<f64>() / all.max(1e-9);
-    1.0 - hired * (1.0 - (has(id, w, look).0 / w.rents).min(1.0))
+    1.0 - hired * (1.0 - (has(id, w, look).0 / needs).min(1.0))
 }
 
-/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more. Those for a bench that is still being built are on the list already, and stay there.
+/// So large a part of one of its plants goes, and the rooms in which that stands are looked for no more. Those for what is still being built stay on the list.
 pub fn wants_less(w: &mut Workplace, line: usize, part: f64) {
     let of = |l: &Line| l.size * l.hired as f64;
     let all: f64 = w.lines.iter().map(of).sum();
-    let to_come: f64 = w.coming.iter().map(|c| c.rooms).sum();
-    if all > 0.0 { w.rents = (w.rents - (w.rents - to_come).max(0.0) * of(&w.lines[line]) * part / all).max(0.0); }
+    if all > 0.0 { w.rents = (w.rents - needs(w) * of(&w.lines[line]) * part / all).max(0.0); }
 }
 
 /// On the day on which shop rooms are let: hires what is lacking, and gives back what no shop is in any more.

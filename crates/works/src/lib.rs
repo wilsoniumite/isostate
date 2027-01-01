@@ -606,6 +606,9 @@ impl Part for Works {
             self.uses[town] = (look.day, lines);
         }
 
+        // Before any list closes: what is put by for a plan is not the owners' on the day on which it is paid out or goes back.
+        let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
+        base::timed!("act/works/shares out", for id in due { self.share_out(id, look, tray); });
         base::timed!("act/works/go on", self.go_on(look, tray));
         base::timed!("act/works/adrift", self.settle_adrift(look, tray));
         base::timed!("act/works/asks for more", self.ask_for_more(look, tray));
@@ -616,8 +619,6 @@ impl Part for Works {
         base::timed!("act/works/seen off", self.see_off(look, tray));
         base::timed!("act/works/handed on", self.hand_on(look, tray));
         base::timed!("act/works/sold out of it", self.sold_out_of_it(look, tray));
-        let due: Vec<FirmId> = self.firms.rows().par_iter().enumerate().filter(|(_, f)| f.gone.is_none() && look.turn(f.key, 91, "shares out")).map(|(n, _)| FirmId(n as u32)).collect();
-        base::timed!("act/works/shares out", for id in due { self.share_out(id, look, tray); });
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) { hear::hear(self, look, done, tray) }

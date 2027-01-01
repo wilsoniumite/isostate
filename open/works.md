@@ -26,7 +26,7 @@ Who founds, what runs and what stands still. What a thing is made of and costs i
 * **Benches at home make 70 in 100 of all shoes and 95 of all tools, since hands there reckon their hours at next to nothing** | `people/making.rs` | guess | page of a good, planet 7, June 1753 | own_masters, on_credit
 * **A soap works may be as large as its town: nobody has found out why** | `works/prospect.rs`, `weigh` | small | Stella's game of 0.16.0: three near Teakcove at 0 in 100 | stella_plays_0.16, mad_prices
 * **Whoever is asked for coin for a works goes by his own temper and not by what he has heard of works** | `people/stakes.rs`, `week` (`hopes`) | small | read in the code, 28 Dec | heard_hope
-* **A works that is taken down disappoints nobody any more, so those that stand are told of more than those that failed** | `works/came.rs` | small | from the report, not measured | heard_hope
+* **A works that is taken down, or a shop of a row that closes, disappoints nobody any more, so those that stand are told of more than those that failed** | `works/came.rs` | small | from the report, not measured | heard_hope
 * **Elsewhere it is known at once that a mill was pulled down or went to another market** | `works/demand.rs`, `made_there` | small | read in the code, 28 Dec | who_hears
 * **Several firms that begin in one spring each dig a pit of their own for the same ore, and close with the works it was dug for** | `works/begin.rs`, `mine.rs` | small | borax, fluorite and barite, 24 Dec | every_need
 * **A works that waits for its whole outfit lives on its coin meanwhile** | `works/machine.rs`, `outfit` | small | seen on 24 Dec; makers are asked for first since (`makers_first`) | every_need

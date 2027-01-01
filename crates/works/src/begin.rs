@@ -212,14 +212,19 @@ impl Works {
         });
     }
 
-    /// Lays out the list, once there is a purse to pay into. What comes in is known by the
-    /// firm it comes to, so a firm has one list out at a time.
+    /// Has a firm a list out? What comes in is known by the firm it comes to and by nothing else, so it has one at a time, and whoever means to lay out another waits until that is settled: for a plan, for an owner who wants to be
+    /// out of it ([`Works::hand_on`]), or for coin to go on with (`ending.rs`). As long as each of them asked only for some of the others, a family that paid for a shop of its own had paid an owner for his part in the old ones.
+    pub(crate) fn has_a_list_out(&self, firm: FirmId) -> bool {
+        self.firms[firm].sells.is_some() || self.adrift.iter().any(|a| a.firm == firm) || self.begun.iter().any(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_)))
+    }
+
+    /// Lays out the list, once there is a purse to pay into and no other list of the firm is out.
     fn gather(&mut self, at: usize, look: &Look, tray: &mut Tray) {
         let b = &self.begun[at];
         let firm = b.firm;
         let Some(purse) = self.firms[firm].purse else { return };
         if self.works[b.works].purse.is_none() || b.mines.iter().any(|m| self.works[m.0].purse.is_none()) { return; }
-        if self.begun.iter().any(|o| o.firm == firm && matches!(o.stage, Stage::Gathering(_))) { return; }
+        if self.has_a_list_out(firm) { return; }
         let others = b.means.others();
         let parts = self.parts_for(firm, others.to_f64(), b.means.whose.map(|_| b.prospect.size), look);
         let until = look.day + look.given(&LIST_OPEN) as i32;
@@ -273,16 +278,16 @@ impl Works {
         if has == 0 || stands <= 0.0 { 1000 } else { (has as f64 * coin / (stands - f.owes).max(1e-9)).clamp(1.0, 1.0e6) as u32 }
     }
 
-    /// Somebody has paid into a firm that has a list out.
+    /// Somebody has paid into a firm that has a list out: for a plan, or to go on with. Until the list closes his coin is put by, and may yet go back to him.
     pub(crate) fn paid_in(&mut self, firm: FirmId, from: Party, coin: Coin, look: &Look, tray: &mut Tray) {
-        let Some(at) = self.begun.iter().position(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_))) else { return };
+        let plan = self.begun.iter_mut().find(|b| b.firm == firm && matches!(b.stage, Stage::Gathering(_))).map(|b| (&mut b.backers, b.parts, b.means.others().to_f64()));
+        let Some((backers, parts, asks)) = plan.or_else(|| self.adrift.iter_mut().find(|a| a.firm == firm).map(|a| (&mut a.backers, a.parts, a.asks))) else { return };
         let Some(theirs) = look.books.purses_of(from).first().copied() else { return };
-        let b = &mut self.begun[at];
-        match b.backers.iter_mut().find(|x| x.who == from) {
+        match backers.iter_mut().find(|x| x.who == from) {
             Some(x) => x.paid += coin,
-            None => b.backers.push(Backer { who: from, purse: theirs, paid: coin }),
+            None => backers.push(Backer { who: from, purse: theirs, paid: coin }),
         }
-        let parts = (b.parts as f64 * coin.to_f64() / b.means.others().to_f64().max(1e-9)) as u32;
+        let parts = (parts as f64 * coin.to_f64() / asks.max(1e-9)) as u32;
         self.firms[firm].pledged += coin;
         // People write down their own parts. For a firm that goes in with another it is done
         // here.
@@ -363,7 +368,7 @@ impl Works {
         }
         let founds = b.new_works || b.prospect.buys.is_some() || b.prospect.by != Party::Firm(b.firm);
         let mines: Vec<WorksId> = b.mines.iter().map(|m| m.0).collect();
-        self.promises(b.works, &b.prospect, founds, &mines, look);
+        self.promises(b.works, &b.prospect, b.since, founds, &mines, look);
         if !b.new_works { self.works[b.works].told = Some(Box::new(told(&b.prospect, b.next.as_deref(), look))); }
         if b.prospect.refits { self.refit(b, had, from, look, tray) } else if b.prospect.buys.is_some() { self.buy_old(b, had, from, look, tray) } else { self.call_builders(b, had, from, look, tray) }
     }
@@ -497,32 +502,20 @@ impl Works {
             let w = &mut self.works[b.works];
             w.coming.retain(|c| c.since != b.since || c.project.is_some());
             w.nothing_more_comes(look.day);
+            self.comes_to_nothing(b.works, b.since, b.prospect.recipe, look);
             if b.new_works { self.fold(b.works, None, look, tray); }
             return;
         }
-        let of = Party::Firm(b.firm);
         let had: Coin = b.backers.iter().map(|x| x.paid).sum();
         crate::unmade::note(look, b.prospect.town, b.prospect.good, Some(b.prospect.recipe), "given up for want of coin", [(b.means.own + b.means.others()).to_f64(), (had + b.means.own).to_f64()]);
         let f = &mut self.firms[b.firm];
-        f.pledged = (f.pledged - had - b.means.own).at_least_none();
-        if let Some(from) = f.purse {
-            for x in b.backers.iter().filter(|x| x.paid.is_some()) {
-                // For a family it is the stake that comes home, for a firm its own coin.
-                let why = if matches!(x.who, Party::Firm(_)) { Why::Moved } else { Why::Founded };
-                tray.book(of, 0, BookAct::Pay { from, to: x.purse, most: x.paid, why });
-            }
-        }
+        f.pledged = (f.pledged - b.means.own).at_least_none();
+        self.gives_back(b.firm, &b.backers, b.parts, b.means.others().to_f64(), look, tray);
         if let Some((id, coin)) = b.means.partner
             && !b.backers.iter().any(|x| x.who == Party::Firm(id))
         {
             let f = &mut self.firms[id];
             f.pledged = (f.pledged - coin).at_least_none();
-        }
-        for (deal, who, _, has) in look.books.owners(of) {
-            let Some(x) = b.backers.iter().find(|x| x.who == who) else { continue };
-            let got = (b.parts as f64 * x.paid.to_f64() / b.means.others().to_f64().max(1e-9)).round() as u32;
-            let act = if has <= got + 1 { BookAct::End { deal } } else { BookAct::Alter { deal, terms: Terms::Owned { of, parts: has - got }, until: None } };
-            tray.book(of, 0, act);
         }
         let forget = |w: &mut Workplace| w.coming.retain(|c| c.since != b.since || c.project.is_some());
         forget(&mut self.works[b.works]);
@@ -533,13 +526,43 @@ impl Works {
         if b.new_works { self.fold(b.works, None, look, tray); }
     }
 
+    /// A list has closed and too little has come, or nothing is left to do with it: everybody has back what he paid in, and gives back the parts that he had for it. So many `parts` were to be had for `asks` pounds.
+    pub(crate) fn gives_back(&mut self, firm: FirmId, backers: &[Backer], parts: u32, asks: f64, look: &Look, tray: &mut Tray) {
+        let of = Party::Firm(firm);
+        let f = &mut self.firms[firm];
+        f.pledged = (f.pledged - backers.iter().map(|x| x.paid).sum()).at_least_none();
+        if let Some(from) = f.purse {
+            for x in backers.iter().filter(|x| x.paid.is_some()) {
+                // For a family it is the stake that comes home, for a firm its own coin.
+                let why = if matches!(x.who, Party::Firm(_)) { Why::Moved } else { Why::Founded };
+                tray.book(of, 0, BookAct::Pay { from, to: x.purse, most: x.paid, why });
+            }
+        }
+        // Whoever had a part of it before keeps that: what was written down last goes first.
+        let mut owners = look.books.owners(of);
+        owners.sort_by_key(|o| std::cmp::Reverse(look.books.deal(o.0).since));
+        for x in backers {
+            let mut got = (parts as f64 * x.paid.to_f64() / asks.max(1e-9)).round() as u32;
+            // What is given back for one is not there for the next: two who have both paid in may be one household by now.
+            for (deal, _, _, has) in owners.iter_mut().filter(|o| o.1 == x.who && o.3 > 0) {
+                if got == 0 { break; }
+                let left = if *has <= got + 1 { 0 } else { *has - got };
+                let act = if left == 0 { BookAct::End { deal: *deal } } else { BookAct::Alter { deal: *deal, terms: Terms::Owned { of, parts: left }, until: None } };
+                tray.book(of, 0, act);
+                got = got.saturating_sub(*has);
+                *has = left;
+            }
+        }
+    }
+
     /// A works is not to have what was planned for it: builders are called off, and lists that
     /// lie open for it are taken in.
     pub(crate) fn call_off(&mut self, id: WorksId, why: &Said, look: &Look, tray: &mut Tray) {
         let w = &mut self.works[id];
         w.later.clear();
         w.rents = (w.rents - w.coming.iter().map(|c| c.rooms).sum::<f64>()).max(0.0);
-        for c in w.coming.drain(..) {
+        for c in std::mem::take(&mut w.coming) {
+            self.comes_to_nothing(id, c.since, c.recipe, look);
             // One that has no number yet is called off when its number is known.
             if let Some(project) = c.project { tray.call(Call::Halt { project, how: board::Halt::GiveUp, why: why.clone() }); }
         }

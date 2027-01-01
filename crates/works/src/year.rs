@@ -86,6 +86,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
     // Plant by plant: does a run pay, and has it long enough?
     let light = look.given(&LIGHT_AGAIN);
     let mut warm = 0;
+    // An old plant is pulled down beside one that burns. Where none does they all stay, for whoever buys the works or lights it again: each of them had stood for as long as the others, and all went on one day.
+    let beside = w.small || w.lines.iter().any(Line::is_lit);
     for (n, l) in w.lines.iter().enumerate() {
         let brings = brings(l, w, look);
         let gross = l.sum.gross.max(1e-9);
@@ -140,17 +142,17 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             Some(since) => {
                 let years = look.day.years_since(since);
                 // A plant that cannot get at the ore any more is not lit for that.
-                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && w.lode.is_some_and(|x| x.is_won_by(&facts.recipes[l.recipe], look) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))) {
-                    if years > look.given(&RUIN_YEARS) && (w.lines.len() > 1 || w.small) { steps.push(Step::Scrap { line: n }); }
+                if facts.recipes[l.recipe].digs.is_some() && !(ore_left && mine::gets_at_it(w, l, look)) {
+                    if years > look.given(&RUIN_YEARS) && beside { steps.push(Step::Scrap { line: n }); }
                     continue;
                 }
                 // And only by whoever can pay for the first week.
                 let coin = w.spare(look) + all.firms[w.firm].free(look);
                 let begins = coin > look.given(&FIRST_SALES) * l.most(facts) * gross;
-                if brings > gross * light && begins && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
+                if brings > gross * light && begins && may_run(look, w.town, l.recipe) && (l.fit() > look.given(&LIT_WITH) || worth_mending(w, n, look).is_some()) && !for_nobody(w, l, look, all, id) {
                     steps.push(Step::Light { line: n });
                     warm += 1;
-                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && (w.lines.len() > 1 || w.small) {
+                } else if years > look.given(if w.small { &SMALL_CLEARED } else { &RUIN_YEARS }) && beside {
                     steps.push(Step::Scrap { line: n });
                 }
             }
@@ -172,7 +174,8 @@ pub fn look(all: &Works, look: &Look, id: WorksId) -> Vec<Step> {
             // Nobody asks the full price again because the roof has fallen in meanwhile.
             let empty = if w.state() == WorksState::Derelict { look.given(&RUIN_YEARS) + stood } else { stood };
             let asked = w.standing() * maths::pow(look.given(&ASKED_FALLS), empty);
-            if !w.small && asked <= broken_up(w, look) { return vec![Step::Fold]; }
+            // But a mine with ore in it waits for a better price or a better pump, whatever its engine would fetch.
+            if !w.small && !ore_left && asked <= broken_up(w, look) { return vec![Step::Fold]; }
             steps.push(Step::AskLess { coin: Coin::from_f64(asked) });
         }
         return steps;
@@ -616,8 +619,10 @@ impl Works {
         let many = many.min(l.count) as f64;
         if many < 1.0 { return false; }
         let part = many / l.count as f64;
+        let paid = l.paid * part;
         // Those who had hired theirs are no likelier to go than those who own them.
         crate::premises::wants_less(w, line, part);
+        crate::came::shops_go(w, paid);
         let l = &mut w.lines[line];
         let mut old = Line { size: l.size * part, count: many as u32, ..l.clone() };
         for (theirs, ours) in old.machines.iter_mut().zip(&mut l.machines) {
@@ -643,6 +648,8 @@ impl Works {
         let w = &mut self.works[id];
         if line >= w.lines.len() { return; }
         crate::premises::wants_less(w, line, 1.0);
+        let paid = w.lines[line].paid;
+        crate::came::shops_go(w, paid);
         let l = w.lines.remove(line);
         if l.count > 0 {
             let goods = mend::all_of(look, w.town, &l, w.mind.patience);

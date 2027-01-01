@@ -184,14 +184,20 @@ impl Workplace {
 
     // ------------------------------------------------------------ single plants
 
-    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does, and what it makes has waited for no buyer yet.
+    /// The fire is lit in a plant that stood cold. It begins like a new one, with a clear head, means to make what a new one does, and what it makes has waited for no buyer yet. As much as all that are lit mean to make
+    /// of it is asked for in the first weeks. By the sales of its last weeks, which were next to none, it made a tenth of what it could and paid a crew for four times that.
     fn warm(&mut self, n: usize, look: &Look) {
+        let facts = look.facts;
         let l = &mut self.lines[n];
         l.fire = Fire(None);
         l.clear_head();
-        l.wished = look.given(&FIRST_SALES) * l.most(look.facts);
-        let main = l.main(look.facts);
-        if let Some(s) = self.shelf(main) { self.shelves[s].last = look.day; }
+        l.wished = look.given(&FIRST_SALES) * l.most(facts);
+        let main = l.main(facts);
+        let means: f64 = self.lines.iter().filter(|l| l.is_lit() && l.main(facts) == main).map(|l| l.wished * l.out(facts)).sum();
+        if let Some(s) = self.shelf(main) {
+            let s = &mut self.shelves[s];
+            (s.last, s.flow) = (look.day, s.flow.max(means));
+        }
     }
 
     /// One plant is let go cold, whatever becomes of the others: on the day for large decisions, or because its ore has gone deeper than it can follow. Nothing is made there from today, its hands go home when the hours are counted again
@@ -498,7 +504,7 @@ impl Works {
         // What is over when it is paid for is its first coin.
         let paid = self.pays_for(b.works, (b.firm, from), asked, had, look, tray);
         if let Some(to) = self.works[b.works].purse { tray.book(Party::Firm(b.firm), 0, BookAct::Pay { from, to, most: had - paid, why: Why::Moved }); }
-        self.passes_to(b.works, b.firm, look);
+        self.passes_to(b.works, b.firm, look, tray);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,
@@ -527,7 +533,7 @@ impl Works {
         w.mind = Habit { patience: self.firms[b.firm].temper.patience(), ..w.mind };
         let (town, at) = (w.town, w.at);
         let paid = self.pays_for(id, (b.firm, from), asked, had, look, tray);
-        self.passes_to(id, b.firm, look);
+        self.passes_to(id, b.firm, look, tray);
         tray.tell(Happening {
             day: look.day,
             what: What::WorksSold,

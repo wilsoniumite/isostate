@@ -58,15 +58,15 @@ impl Works {
     }
 
     /// Once a week: an owner who has moved in with others is written down under their name, and not under his own until the firm looks its owners up on its day of the quarter.
-    /// So is whoever has put his coin into a plan: it comes back to those who have his other coin now, if nothing comes of it.
+    /// So is whoever has put his coin into a list that lies open: it comes back to those who have his other coin now, if nothing comes of it.
     pub(crate) fn owners_follow(&mut self, look: &Look) {
         if look.day.of_week() != 4 { return; }
+        for x in self.begun.iter_mut().flat_map(|b| &mut b.backers).chain(self.adrift.iter_mut().flat_map(|a| &mut a.backers)).filter(|x| look.board.gone_since(x.who).is_some()) {
+            let Some(who) = look.who_now(x.who) else { continue };
+            let Some(purse) = look.books.purses_of(who).first().copied() else { continue };
+            (x.who, x.purse) = (who, purse);
+        }
         for b in &mut self.begun {
-            for x in b.backers.iter_mut().filter(|x| look.board.gone_since(x.who).is_some()) {
-                let Some(who) = look.who_now(x.who) else { continue };
-                let Some(purse) = look.books.purses_of(who).first().copied() else { continue };
-                (x.who, x.purse) = (who, purse);
-            }
             if let Some(Party::Group(g)) = b.means.whose.and_then(|g| look.who_now(Party::Group(g))) { b.means.whose = Some(g); }
             for p in std::iter::once(&mut b.prospect).chain(&mut b.next) { p.by = look.last_of(p.by); }
         }
@@ -95,7 +95,9 @@ impl Works {
         f.touched = look.day;
         f.worth = worth;
         f.owes = owes;
-        f.earned = f.earned * 0.75 + f.quarter;
+        // Entered once, also where nobody owns it yet or nothing is left to run.
+        let quarter = std::mem::take(&mut f.quarter);
+        f.earned = f.earned * 0.75 + quarter;
         let whole: u32 = owners.iter().map(|o| o.3).sum();
         f.owners.clear();
         for (_, party, _, parts) in &owners { f.owners.push((*party, *parts)); }
@@ -118,8 +120,7 @@ impl Works {
         // themselves.
         let keep = unpaid(look, who) + self.waited_for(id, look);
         let f = &mut self.firms[id];
-        let plans = (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
-        f.quarter = 0.0;
+        let plans = (quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
         // What was kept and no plan came for goes to the owners too, by and by.
         f.saving *= 0.75;
         let out = (coin - keep - plans).max(0.0) * look.given(&SHARED_OUT);
@@ -179,10 +180,10 @@ impl Works {
     pub(crate) fn hand_on(&mut self, look: &Look, tray: &mut Tray) {
         for id in self.firms.ids().collect::<Vec<_>>() {
             let f = &self.firms[id];
-            if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) { continue; }
+            if f.gone.is_some() || !look.turn(f.key, 365, "who wants to be out of it") || self.begun.iter().any(|b| b.firm == id) || self.has_a_list_out(id) { continue; }
             // Shops with masters in them are handed on at home (`people/shop.rs`).
             let small = !f.works.is_empty() && f.works.iter().all(|w| self.works[*w].small && !self.works[*w].has_masters());
-            let Some(purse) = f.purse.filter(|_| small && f.sells.is_none() && f.worth > f.owes) else { continue };
+            let Some(purse) = f.purse.filter(|_| small && f.worth > f.owes) else { continue };
             let who = Party::Firm(id);
             let owners = look.books.owners(who);
             let whole: u32 = owners.iter().map(|o| o.3).sum();

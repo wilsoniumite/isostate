@@ -512,6 +512,7 @@ fn given_up(all: &mut Works, id: WorksId, project: ProjectId, recipe: Option<Rec
     w.nothing_more_comes(look.day);
     w.touched = look.day;
     let (town, spot, small, firm) = (w.town, w.at, w.small, w.firm);
+    all.comes_to_nothing(id, gone.since, gone.recipe, look);
     if !small {
         tray.tell(Happening {
             day: look.day,

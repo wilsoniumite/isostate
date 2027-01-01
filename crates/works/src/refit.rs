@@ -24,7 +24,8 @@ use crate::memory::Line;
 use crate::mend;
 use crate::prospect::{Eye, Place, Prospect, at_size};
 use base::*;
-use board::{Look, indoors_m2};
+use board::{Look, Tray, indoors_m2};
+use books::BookAct;
 use facts::BuildKind;
 
 /// Pounds that the walls, floors and roof of a plant cost of its whole bill, for somebody of this
@@ -94,13 +95,20 @@ pub(crate) fn weigh(eye: &Eye, place: &Place, buyers: &Buyers, recipe: RecipeId,
 
 impl Works {
     /// A works comes under another firm.
-    pub(crate) fn passes_to(&mut self, id: WorksId, firm: FirmId, look: &Look) {
+    pub(crate) fn passes_to(&mut self, id: WorksId, firm: FirmId, look: &Look, tray: &mut Tray) {
         let old = self.works[id].firm;
         if old == firm { return; }
         self.firms[old].works.retain(|x| *x != id);
         self.firms[old].touched = look.day;
         self.works[id].firm = firm;
+        self.is_a_new_face(id, look, tray);
         if !self.firms[firm].works.contains(&id) { self.firms[firm].works.push(id); }
         self.firms[firm].touched = look.day;
+    }
+
+    /// Whoever has it now is a new face to those who let the last one have goods: what was said of how that one paid is forgotten, good and bad, and his years are not counted. What is still owed stays owed.
+    pub(crate) fn is_a_new_face(&mut self, id: WorksId, look: &Look, tray: &mut Tray) {
+        tray.book(Party::Works(id), 0, BookAct::Anew { who: Party::Works(id) });
+        self.works[id].tab.line.since = look.day;
     }
 }
