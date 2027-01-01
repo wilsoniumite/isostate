@@ -237,7 +237,9 @@ impl Knowing {
                     if know[t].is_some() { continue; }
                     let heard: Vec<f64> = (0..towns).map(|s| know[s].map_or(0.0, |y| talk[t][s] * able(g, idea.year, y, year))).collect();
                     let sum: f64 = heard.iter().sum();
-                    let a_year = g.get(&PASSES) * sum * ready * (1.0 + 0.5 * g.get(&ALIKE)) * spreads;
+                    // It takes as much longer for each forerunner that the town lacks as in the game. What was old when the calendar began is not in this list, and counts as known.
+                    let unheard = idea.after.iter().filter(|a| facts.ideas[**a].year > calendar::FIRST_YEAR && came[t][a.index()].is_none()).count();
+                    let a_year = g.get(&PASSES) * sum * ready * (1.0 + 0.5 * g.get(&ALIKE)) * spreads * coming::rarer(g, unheard);
                     let luck = luck.who(idea.key).nth(year as i64).nth(t as i64);
                     if !luck.happens(1.0 - maths::exp(-a_year)) { continue; }
                     came[t][id.index()] = Some((year, luck.nth(1).pick(&heard)));
