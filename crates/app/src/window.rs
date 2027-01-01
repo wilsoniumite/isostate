@@ -15,7 +15,7 @@ use draw::{Painter, Quality};
 use game::Shelf;
 use screens::{Screens, Settings};
 use sound::Sound;
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -24,7 +24,7 @@ use winit::application::ApplicationHandler;
 use winit::dpi::{LogicalSize, PhysicalPosition, PhysicalSize};
 use winit::event::{ElementState, Ime, MouseButton, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
-use winit::keyboard::ModifiersState;
+use winit::keyboard::{KeyCode, ModifiersState, PhysicalKey};
 use winit::window::{Fullscreen, Window, WindowId};
 
 /// Everything fits a window of this size, in points (design page 18).
@@ -66,7 +66,8 @@ pub struct Program {
     told: Told,
     seen: Seen,
     looked: Instant,
-    held: BTreeSet<KeyName>,
+    /// The keys that are down, each with the name under which it went down.
+    held: BTreeMap<PhysicalKey, KeyName>,
     with: ModifiersState,
     /// Why the program had to end before it began.
     pub trouble: Option<String>,
@@ -96,7 +97,7 @@ impl Program {
             told: Told { focused: true, occluded: false, empty: false },
             seen: Seen::Front,
             looked: now(),
-            held: BTreeSet::new(),
+            held: BTreeMap::new(),
             with: ModifiersState::empty(),
             trouble: None,
         }
@@ -154,8 +155,8 @@ impl Program {
         self.pace.touch();
     }
 
-    fn key(&mut self, key: KeyName, down: bool) {
-        if down { self.held.insert(key); } else { self.held.remove(&key); }
+    fn key(&mut self, place: PhysicalKey, key: KeyName, down: bool) {
+        if down { self.held.insert(place, key); } else { self.held.remove(&place); }
         let doing = Doing::Key { key, down, shift: self.with.shift_key(), ctrl: self.commands() };
         self.hear(doing);
     }
@@ -166,7 +167,7 @@ impl Program {
     /// A window that loses the keyboard is not told that a key was let go, and the view
     /// would drift on for ever.
     fn let_go(&mut self) {
-        for key in std::mem::take(&mut self.held) { self.hear(Doing::Key { key, down: false, shift: false, ctrl: false }); }
+        for key in std::mem::take(&mut self.held).into_values() { self.hear(Doing::Key { key, down: false, shift: false, ctrl: false }); }
         if self.commands() { self.hear(Doing::Changing(false)); }
         self.with = ModifiersState::empty();
     }
@@ -310,7 +311,9 @@ impl ApplicationHandler for Program {
                 // Keys that were already down when the window came to the front are not meant
                 // for it.
                 if is_synthetic && down { return; }
-                if let Some(key) = keys::key(&event) && (!event.repeat || keys::repeats(key)) { self.key(key, down); }
+                // It comes up under the name under which it went down: Shift may have been let go of first, and then it writes another sign.
+                let name = self.held.get(&event.physical_key).copied().filter(|_| !down).or_else(|| keys::key(&event));
+                if let Some(key) = name && (!event.repeat || keys::repeats(key)) { self.key(event.physical_key, key, down); }
                 if down && let Some(text) = keys::typed(&event, self.commands() || self.with.alt_key()) { self.hear(Doing::Typed(text)); }
             }
             WindowEvent::Ime(Ime::Commit(text)) => self.hear(Doing::Typed(text)),
@@ -324,7 +327,7 @@ impl ApplicationHandler for Program {
                 match (button, keys::button(button)) {
                     (_, Some(button)) => self.hear(if down { Doing::Press(button) } else { Doing::Release(button) }),
                     // The thumb goes back, as it does everywhere else.
-                    (MouseButton::Back, None) => self.key(KeyName::Back, down),
+                    (MouseButton::Back, None) => self.key(PhysicalKey::Code(KeyCode::BrowserBack), KeyName::Back, down),
                     _ => {}
                 }
             }
