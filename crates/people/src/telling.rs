@@ -397,11 +397,11 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
         }));
     }
     if let Some(t) = g.kind.trade {
-        let (effect, open) = pay_gap(ctx, town, t);
+        let [strength, places, open] = pay_gap(ctx, town, t);
         blocks.push(Block::Fact(Fact {
             term: Word::new("people.card.her_pay"),
-            value: Value::Number(effect * open, Unit::Ratio),
-            parts: vec![(Word::new("people.her_pay.strength"), effect), (Word::new("people.her_pay.closed"), open)],
+            value: Value::Number(strength * places * open, Unit::Ratio),
+            parts: vec![(Word::new("people.her_pay.strength"), strength), (Word::new("people.her_pay.places"), places), (Word::new("people.her_pay.closed"), open)],
             measure: None,
         }));
     }
