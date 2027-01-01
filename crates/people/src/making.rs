@@ -431,7 +431,7 @@ impl Bench {
     /// Runs of the first step in a week as it has worked or as it sells, whichever is more, and at first a small lot. In a
     /// week in which the shelf is full nothing is made, and next week again as much as ever: whoever bought no
     /// yarn because of that one week would leave the spinner sitting there for three.
-    fn runs_a_week(&self) -> f64 {
+    pub fn runs_a_week(&self) -> f64 {
         let Some(first) = self.steps.first().filter(|_| self.run_hours > 0.0) else { return 0.0 };
         let sells = self.outs.iter().find(|o| o.good == first.gives[0].0).map_or(0.0, |o| o.pace / first.gives[0].1.max(1e-12));
         (self.hours.max(self.lot) / self.run_hours).max(sells)

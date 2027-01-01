@@ -324,16 +324,38 @@ impl People {
 }
 
 /// Tonnes of raw coal that would smoke as much as what somebody has bought to burn, as far as he burns
-/// it in the town itself. Merchants carry it on, and what a village burns blows over its fields.
+/// it in the town itself. Merchants carry it on, and what a village burns blows over its fields. Of what a family has bought for its bench not all is burnt: that is told where its
+/// basket is parted ([`hear_in`]).
 fn smoke_of(look: &Look, t: &board::TradeDone) -> f64 {
     let Ware::Good(good) = look.facts.wares[t.ware] else { return 0.0 };
-    let g = &look.facts.goods[good];
-    let Some(burns) = g.burns.filter(|b| b.smoke > 0.0) else { return 0.0 };
-    if !matches!(t.buyer, Party::Group(_) | Party::Works(_) | Party::Council(_)) { return 0.0; }
+    let each = smokes(look.facts, good);
+    if each <= 0.0 || !matches!(t.buyer, Party::Group(_) | Party::Works(_) | Party::Council(_)) { return 0.0; }
+    let burns = if let Party::Works(w) = t.buyer { look.board.works.get(w).map_or(1.0, |w| 1.0 - worked_up(look.facts, good, w.makes.iter().map(|m| (m.recipe, m.a_month.0 as f64 / look.facts.recipes[m.recipe].makes[0].1)))) } else { 1.0 };
+    t.amount.to_f64() * each * burns * (1.0 - look.board.out_there(t.buyer, look.land))
+}
+
+/// The same for a measure of a good that is burnt.
+fn smokes(all: &facts::Catalogue, good: GoodId) -> f64 {
     // Raw coal has 27 gigajoules a tonne and is what a fuel's smoke is measured by
     // (facts/goods/fuel.toml).
     const COAL_MJ: f64 = 27_000.0;
-    t.amount.to_f64() * burns.mj / COAL_MJ * burns.smoke * (1.0 - look.board.out_there(t.buyer, look.land))
+    all.goods[good].burns.map_or(0.0, |b| b.mj / COAL_MJ * b.smoke)
+}
+
+/// Of a good that somebody buys who does so many runs of each of these, the part that goes into what he makes: timber at the saw, and black coal that is sold on as coal and burnt by
+/// whoever buys that. All the rest is burnt: under a pan, in an engine, where a recipe asks for heat and for no fuel since the fire is in what it takes (coke among the ore), and where
+/// nothing that weighs anything comes of it (current, or a ride).
+fn worked_up(all: &facts::Catalogue, good: GoodId, runs: impl Iterator<Item = (RecipeId, f64)>) -> f64 {
+    let (mut goes_in, mut burns) = (0.0, 0.0);
+    for (id, runs) in runs {
+        // A works that has made nothing yet buys for what it means to make.
+        let (r, runs) = (&all.recipes[id], runs.max(1e-9));
+        let takes: f64 = r.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum();
+        let fire = r.heat_c > 0.0 && r.heat_mj <= 0.0 || r.makes.iter().all(|m| all.goods[m.0].weight_t <= 0.0);
+        *(if fire { &mut burns } else { &mut goes_in }) += takes * runs;
+        if r.fuels.contains(&good) { burns += r.heat_mj / all.goods[good].burns.map_or(f64::INFINITY, |b| b.mj) * runs; }
+    }
+    if goes_in > 0.0 { goes_in / (goes_in + burns) } else { 0.0 }
 }
 
 /// What one town hears of today's trades. `trades` are places in `done.trades`, `ran` the
@@ -341,7 +363,7 @@ fn smoke_of(look: &Look, t: &board::TradeDone) -> f64 {
 #[allow(clippy::too_many_arguments)]
 fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32], away: &[(GroupId, group::Held)], flows: &[(GroupId, Flow)], ran: &[(GroupId, u32, f64)], found: &[(GroupId, u32, f64)]) -> Tray {
     let mut tray = Tray::new();
-    let Town { id, groups, trades: work, shelf, told, .. } = town;
+    let Town { id, groups, trades: work, shelf, told, burnt, .. } = town;
     // Their numbers side by side: whoever is looked for among the groups themselves is looked for in a kilobyte and more of each.
     let ids: Vec<GroupId> = groups.iter().map(|g| g.id).collect();
     let place = |id: GroupId| ids.binary_search(&id).ok();
@@ -482,6 +504,12 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         // Whoever has no use for it keeps nothing of it, unless a rounding makes it look as if less than nothing had been there.
         let kept = g.sums.benches.iter().filter(|b| b.goods.has(good) || before < 0.0).map(|b| if fresh.is_some() { b.keeps_fresh(good, before, bought) } else { b.keeps_of(good) }).sum::<f64>();
         let kept = if fresh.is_some() { kept } else { (kept - before.max(0.0)).max(0.0) }.min(bought);
+        // And what they work up of the bench's is not burnt.
+        let smoke = smokes(look.facts, good);
+        if smoke > 0.0 {
+            let runs = g.sums.benches.iter().filter(|b| b.goods.has(good)).flat_map(|b| b.steps.iter().map(|s| (s.recipe, s.per * b.runs_a_week())));
+            *burnt -= kept * smoke * worked_up(look.facts, good, runs) * (1.0 - look.board.out_there(g.party(), look.land));
+        }
         if bought > 0.0 { g.sums.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }
         let Some(h) = fresh else { continue };
         let eaten = Amount::from_f64(bought - kept);
