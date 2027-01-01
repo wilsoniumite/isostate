@@ -142,7 +142,7 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
     // What a thing would cost in earnest hangs on the ground and on what people can do, and not on this week's market. So it is
     // reckoned once in four weeks, and stands as it was meanwhile, but for what has no cost any more.
     let was = town.last_week();
-    let this_week = look_up_week(town);
+    let this_week = look_up_week(town) || town.look.board.towns.get(town.id).is_some_and(|t| knows_since_today(t, town.look.day));
     if !this_week && was.iter().any(|c| c.earnest.is_some()) {
         for (line, was) in lines.iter_mut().zip(was).filter(|(line, _)| line.cost.is_some()) { (line.earnest, line.earnest_by) = (was.earnest, was.earnest_by); }
         return lines;
@@ -154,6 +154,9 @@ pub(crate) fn of_town(town: &Town) -> Vec<CostLine> {
     }
     lines
 }
+
+/// Was this town founded yesterday? On its first evening nothing was known there, so that all that takes an idea had no cost.
+pub fn knows_since_today(town: &board::TownLine, day: Day) -> bool { day - town.founded == 1 }
 
 /// Is it the week in which this town reckons what things would cost in earnest?
 fn look_up_week(town: &Town) -> bool {
