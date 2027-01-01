@@ -282,7 +282,7 @@ fn goes_out(times: f64, differ: f64) -> f64 {
 ///
 /// It stands for longer than a good stays dear, so he goes by what its fish or ice will fetch from then on, as whoever plants an orchard does ([`judging::Ahead`]), and by
 /// what is bought at that in a year: what is to lie ready for some weeks is made once and not every month. And he asks for no more of it than he can pay for, with what a
-/// lender gives for his part; next year he may add to it. In a country of 50,000 people with a quarter of a million pounds a pond of a hundred hectares was asked
+/// lender gives for his part; next year he may add to it. In a country of 70,000 people with a quarter of a million pounds a pond of a hundred hectares was asked
 /// for once, and for three years all that the farms had to spare lay in its purse.
 #[allow(clippy::too_many_arguments)]
 fn grow_one(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, kind: u16, harder: f64, ask: &dyn Fn(bool, f64) -> cost::RunAsk<'static>, patience: f64, out: &mut Tray) {
