@@ -67,6 +67,7 @@ pub mod twins;
 
 pub use chronicle::{Beside, Chronicle};
 pub use heaps::MANY;
+pub use list::earned_and_moved;
 pub use measures::{ALL, At, Empty, Grain, Measure, MeasureId, Over, Scale, Sum, Two, WHOLE, measures, owner_of, use_of};
 pub use news::{Item, Story, Turn};
 pub use says::{HAPPENED, Says};

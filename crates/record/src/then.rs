@@ -282,14 +282,15 @@ fn board_of(record: &Record, later: &Sight, day: Day) -> Board {
     council("public_worth", |l, v| l.worth = v as f32);
     if let Some(v) = of.region("treasury") { b.treasury.coin = Coin::from_f64(v); }
     if let Some(v) = of.region("state_owes") { b.treasury.owes = Coin::from_f64(v); }
-    let silver = crate::list::silver(&b.treasury, &later.facts);
     // What it took in taxes and paid out, each line as large beside the others as at the end of the year.
     let to = |lines: &mut Vec<(Why, ByMonth<Coin>)>, is: Option<f64>, counts: &dyn Fn(Why) -> bool| {
         let was: ByMonth<f64> = lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum();
         if let Some(is) = is.filter(|_| was.is_some()) { for l in lines.iter_mut().filter(|l| counts(l.0)) { l.1 = ByMonth::of(l.1.to_f64().0 * is / rate::MONTHS_IN_YEAR / was.0).kept(); } }
     };
     to(&mut b.treasury.took, of.region("taxes"), &|w| w == Why::Tax);
-    to(&mut b.treasury.spent, of.region("state_spends"), &|w| Some(w) != silver);
+    let mut spent = std::mem::take(&mut b.treasury.spent);
+    to(&mut spent, of.region("state_spends"), &|w| !crate::list::only_moves(&b.treasury, &later.facts, w));
+    b.treasury.spent = spent;
     if let Some(v) = of.region("state_hands") { b.treasury.hands = v as f32; }
     if let Some(v) = of.region("state_clerks") { b.treasury.clerks = v as f32; }
     for w in board::Whose::ALL {

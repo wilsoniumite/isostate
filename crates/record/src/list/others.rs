@@ -71,13 +71,12 @@ pub(super) const LIST: &[Measure] = &[
     Measure::new("order", Unit::Share, Towns, Scale::Even, Mean, WeighedBy("people"), |s, put| councils(s, put, |c| c.order as f64)),
     Measure::new("treasury", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.coin.to_f64() as f32)),
     Measure::new("state_owes", Unit::Pounds, Region, Scale::Ratio, Last, Last, |s, put| put(At::Region, s.board.treasury.owes.to_f64() as f32)),
-    // Taxes alone, and everything that went out, by the year; but for the silver of the mint, which is coin again two days later.
+    // Taxes alone, and everything that was spent, by the year.
     Measure::passes("taxes", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| {
         put(At::Region, coin(&s.board.treasury.took, |w| w == Why::Tax));
     }),
     Measure::passes("state_spends", Unit::Pounds, Region, Scale::Ratio, Mean, Last, |s, put| {
-        let silver = silver(&s.board.treasury, &s.facts);
-        put(At::Region, coin(&s.board.treasury.spent, |w| Some(w) != silver));
+        put(At::Region, coin(&s.board.treasury.spent, |w| !only_moves(&s.board.treasury, &s.facts, w)));
     }),
     Measure::new("state_hands", Unit::Count, Region, Scale::Ratio, Mean, Last, |s, put| put(At::Region, s.board.treasury.hands)),
     Measure::new("state_clerks", Unit::Share, Region, Scale::Even, Mean, Last, |s, put| put(At::Region, s.board.treasury.clerks)),
@@ -137,8 +136,17 @@ fn councils(s: &Sight, put: Put, of: impl Fn(&CouncilLine) -> f64) {
     towns(s, put, |t, _| s.board.councils.get(t).filter(|c| c.stands).map(&of));
 }
 
-/// Why the government pays for silver.
-pub(crate) fn silver(t: &board::TreasuryLine, all: &facts::Catalogue) -> Option<Why> { t.mint.map(|m| Why::Bought(all.find.good_ware[m.0])) }
+/// Coin that the government neither earns nor spends: what is lent and comes back, what is laid by and fetched again, and the silver of its mint, which is
+/// coin again two days later. All of it goes both ways, and with one way alone counted a treasury looks empty that only paid back a loan with the next one.
+pub(crate) fn only_moves(t: &board::TreasuryLine, all: &facts::Catalogue, why: Why) -> bool {
+    matches!(why, Why::Lent | Why::Repaid | Why::Saved | Why::Drawn) || t.mint.is_some_and(|m| why == Why::Bought(all.find.good_ware[m.0]))
+}
+
+/// What the government took in or paid out, and beside it what of that only moved ([`only_moves`]).
+pub fn earned_and_moved<'a>(t: &board::TreasuryLine, all: &facts::Catalogue, lines: &'a [(Why, ByMonth<Coin>)]) -> [Vec<&'a (Why, ByMonth<Coin>)>; 2] {
+    let (moved, earned) = lines.iter().filter(|l| l.1.is_some()).partition(|l| only_moves(t, all, l.0));
+    [earned, moved]
+}
 
 fn coin(lines: &[(Why, ByMonth<Coin>)], counts: impl Fn(Why) -> bool) -> ByYear<f32> {
     lines.iter().filter(|l| counts(l.0)).map(|l| l.1.to_f64()).sum::<ByMonth<f64>>().a_year().kept()
