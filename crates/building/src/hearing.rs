@@ -84,6 +84,26 @@ impl Building {
         }
     }
 
+    /// What the menders did today and what they were paid. They hear it before anybody calls: if their town ends tonight, what an owner has paid today goes back to him with what he
+    /// paid before, and is not taken for the masters' own.
+    pub(crate) fn hear_menders(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        for (who, which, answer) in &done.book {
+            let Party::Project(id) = who else { continue };
+            let Some(i) = self.menders.iter().position(|m| m.id == *id) else { continue };
+            match answer {
+                BookDone::Ran(share) if *which == tag::USE => {
+                    let finished = self.menders[i].did(look, tray, *share);
+                    self.mended(finished);
+                }
+                // Nothing could be taken: the week's work is not done, and nothing is lost.
+                _ if *which == tag::USE => self.menders[i].doing.clear(),
+                BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
+                BookDone::Refused => self.menders[i].paid(*which, Coin::NONE),
+                _ => {}
+            }
+        }
+    }
+
     pub(crate) fn hear_answers(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for (who, which, answer) in &done.book {
             let Party::Project(id) = who else { continue };
@@ -103,25 +123,16 @@ impl Building {
                     if *which == tag::HOME { p.at_home += *coin; }
                     if *which == tag::AGAIN { p.at_home = (p.at_home - *coin).at_least_none(); }
                 }
-            } else if let Some(i) = self.menders.iter().position(|m| m.id == *id) {
-                match answer {
-                    BookDone::Ran(share) if *which == tag::USE => {
-                        let finished = self.menders[i].did(look, tray, *share);
-                        self.mended(finished);
-                    }
-                    // Nothing could be taken: the week's work is not done, and nothing is lost.
-                    _ if *which == tag::USE => self.menders[i].doing.clear(),
-                    BookDone::Paid(coin) => self.menders[i].paid(*which, *coin),
-                    BookDone::Refused => self.menders[i].paid(*which, Coin::NONE),
-                    _ => {}
-                }
             }
         }
         let mut staking: Vec<ProjectId> = Vec::new();
         for (who, which, answer) in &done.ground {
             let Party::Project(id) = who else { continue };
             let Some(p) = self.project_mut(*id) else { continue };
-            if *which >= tag::STAKE {
+            if *which >= tag::LAKE {
+                p.water_answer(*which - tag::LAKE, answer);
+                continue;
+            } else if *which >= tag::STAKE {
                 p.staked(tray, (*which - tag::STAKE) as usize, answer);
             } else if *which == tag::STREET {
                 p.street_laid(answer);
@@ -162,7 +173,8 @@ impl Building {
         for e in &done.errands {
             if let Party::Project(id) = e.who && let Some(p) = self.project_mut(id) { p.spent += e.freight; }
         }
-        for kept in &done.kept {
+        // Also for the days since the last payday of those who have gone today. Until 1 January 2027 nobody entered these: they were paid for and had neither laid a stone nor cost anything.
+        for kept in done.kept.iter().chain(&done.ended) {
             let deal = look.books.deal(kept.deal);
             let Party::Project(id) = deal.from else { continue };
             match &deal.terms {
@@ -207,6 +219,8 @@ impl Building {
         let late: std::collections::BTreeSet<TownId> = self.live.iter().map(|p| p.town).chain(self.menders.iter().map(|m| m.town)).chain(self.wears.keys().map(|w| w.0)).filter(|t| !prices::stands(look, *t)).collect();
         for town in late { self.town_gone(look, tray, town, look.town_now(town)); }
         self.walls_follow(look);
+        // The lake of a town that is no more is that of the council which has the dam and the pumps now.
+        for l in &mut self.town_lakes { l.1 = match look.land.sites.get(l.0).map(|s| s.holder) { Some(Party::Council(t)) => t, _ => look.town_now(l.1).unwrap_or(l.1) }; }
         let owners: std::collections::BTreeSet<Party> = self.live.iter().map(|p| p.plan.for_whom).chain(self.ruins.iter().map(|r| r.holder)).chain(self.nets.iter().map(|n| n.owner)).collect();
         for who in owners { if let Some(to) = look.who_now(who).filter(|to| *to != who) { self.somebody_failed(look, tray, who, to); } }
         // And what is built for one who is no more and in whose place nobody goes on is given up. So is what was to be added to a works that has been torn down. A council that can
@@ -322,12 +336,12 @@ impl Building {
 
         // What stands there now, and by whom it was built, for its card and its keeping.
         for s in &p.stakes { if let (Some(site), false) = (s.site, s.for_now) { self.of_site.insert(site, p.id); } }
-        let first = p.stakes.len() - p.also.len().min(p.stakes.len());
+        let first = p.first_beside();
         for (i, a) in p.also.iter().enumerate() {
             let Some(site) = p.stakes.get(first + i).and_then(|s| s.site) else { continue };
             self.also_built.insert(site, (a.build, a.size));
             // A lake beside a works is the town's to drink. One that fills the locks of a canal is not.
-            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some()) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
+            if let (Party::Council(town), ProjectWhat::Public { .. }, true) = (p.plan.for_whom, &p.plan.what, a.lake.is_some() && !p.is_dry(first + i)) { self.town_lakes.push((site, town, (a.size * 1.0e6) as f32)); }
         }
         if let Some(link) = p.link {
             self.way_opened(look, &p, link, first);
@@ -347,8 +361,10 @@ impl Building {
         self.laid(look, &p, tray);
         self.wall_built(look, &p, true, tray);
         self.well_sunk(p.id, true);
-        self.dam_built(p.id, p.site());
-        if let (Party::Council(town), ProjectWhat::Dam { build, reach, along_m, high_m, .. }, Some(site)) = (p.plan.for_whom, &p.plan.what, p.site()) && let Some(size) = crate::water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64) { self.town_lakes.push((site, town, (size * 1.0e6) as f32)); }
+        // A dam without water is no lake for the fields, nor for a town.
+        let holds = p.site().filter(|_| !p.is_dry(0));
+        self.dam_built(p.id, holds);
+        if let (Party::Council(town), ProjectWhat::Dam { build, reach, along_m, high_m, .. }, Some(site)) = (p.plan.for_whom, &p.plan.what, holds) && let Some(size) = crate::water::dam_size(look, *build, *reach, *along_m as f64, *high_m as f64) { self.town_lakes.push((site, town, (size * 1.0e6) as f32)); }
         self.reach_the_gate(look, &p);
 
         let told = match &p.plan.what {
@@ -376,6 +392,10 @@ impl Building {
                 because: Some(p.plan.why.clone()),
                 weight: p.weight(look),
             });
+        }
+        if !p.floods.is_empty() {
+            let at = p.floods.first().map(|f| f.1.middle());
+            tray.tell(Happening { day: look.day, what: What::ProjectStopped, of: vec![Thing::Project(p.id), Thing::Town(p.town)], at, said: Said::new("building.told.no_lake").with(Arg::Town(p.town)), because: Some(Said::new("building.why.taken")), weight: p.weight(look) });
         }
         self.talked_of(look, &p, true);
         let account = Account::of(&p, ProjectState::Finished, look.day, None);

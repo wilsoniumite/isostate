@@ -32,6 +32,9 @@ use market::Habit;
 use serde::{Deserialize, Serialize};
 use std::sync::OnceLock;
 
+#[cfg(test)]
+mod tests;
+
 pub mod tag {
     //! What an answer is an answer to.
     pub const OPEN: u32 = 1;
@@ -45,6 +48,8 @@ pub mod tag {
     pub const AGAIN: u32 = 10;
     pub const OTHER: u32 = 9;
     pub const STAKE: u32 = 1000;
+    /// Water behind a dam, by the number of the dam among the stakes.
+    pub const LAKE: u32 = 1_000_000;
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -120,7 +125,7 @@ pub struct Project {
     pub town: TownId,
     pub since: Day,
     pub phase: Phase,
-    /// The day something was last asked for, and the day the work last went forward.
+    /// The day something was last asked for, or from which coin is what a work that stands still lacks; and the day the work last went forward.
     pub asked: Day,
     pub moved: Day,
     pub purse: Option<PurseId>,
@@ -148,7 +153,7 @@ pub struct Project {
     pub ground: Ground,
     pub stakes: Vec<Stake>,
     pub also: Vec<Also>,
-    /// Sites that will stand under water, by the stake of their dam.
+    /// Valleys that are still to be filled, by the stake of their dam.
     pub floods: Vec<(u32, Ring, f32)>,
 
     /// Pounds, as first drawn up; pounds a year to keep it; years it should last.
@@ -441,7 +446,7 @@ impl Project {
             _ => return Nap::default(),
         };
         if self.over.is_some() || self.fresh { return Nap::default(); }
-        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0)));
+        let days = 1 << (self.key.0 % 7) | 1 << look.market_day(self.town, look.facts.ware(Ware::Loan(self.loan().0))) | self.orders_on(look);
         // Whoever would rather have something else asks for it every day ([`Project::ask_round`]).
         let markets = if purse.is_none() { 0 } else if self.asks_round() { !0 } else { self.stages.market_days(look, self.town) };
         Nap { sleeps: true, days, markets, key: self.key, purse, spoken: 2.0 * self.wages_a_week() }
@@ -459,8 +464,9 @@ impl Project {
         let Some(purse) = self.purse else { return };
         // What was promised is on its way from the asker's purse on the first days.
         if look.day - self.asked < 2 { return; }
-        // It adds up its bill on the days on which it could do something about it.
-        if !self.is_weekday(look.day) && !self.is_loan_day(look) { return; }
+        // It adds up its bill on the days on which it could do something about it. On the market day of what it waits for it only orders that.
+        let adds_up = self.is_weekday(look.day) || self.is_loan_day(look);
+        if !adds_up && self.orders_on(look) >> look.day.of_week() & 1 == 0 { return; }
         // What can be made in one way only, of something that nobody has, is ordered before anybody
         // breaks ground. The walls would stand in the rain until somebody makes it.
         let nowhere = self.nowhere(look, today);
@@ -476,6 +482,7 @@ impl Project {
             if self.is_weekday(look.day) { self.takes_home(look, tray, purse, nowhere[0].1 * nowhere[0].2); }
             return;
         }
+        if !adds_up { return; }
         self.why = None;
         let needs = self.to_begin(look);
         let has = look.books.can_pay(purse).to_f64();
@@ -494,6 +501,13 @@ impl Project {
                 if self.debts(look) <= 0.0 { self.takes_home(look, tray, purse, 0.0); }
             }
         }
+    }
+
+    /// The weekdays on which a plan that waits for something that nobody has orders it, a bit for each: those on which its goods are sold. Until 1 January 2027 it
+    /// looked only on its own weekday and on the one for loans, so that three plans in four never told anybody that the thing was wanted.
+    fn orders_on(&self, look: &Look) -> u8 {
+        let waits = self.phase == Phase::Gathering && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_good"));
+        if waits { self.stages.sold_on(look, self.town) } else { 0 }
     }
 
     /// No lender has come for a month. What was put together lies idle meanwhile, and whoever wants the
@@ -887,7 +901,7 @@ impl Project {
         self.in_hand.makes_do(look, &mut hours);
         let mut worked: Vec<(TradeId, f64)> = Vec::new();
         let mut left: Vec<(GoodId, f64)> = Vec::new();
-        let mut takes: Vec<(GoodId, f64)> = Vec::new();
+        let (mut lays, mut wears): (Vec<(GoodId, f64)>, Vec<(GoodId, f64)>) = (Vec::new(), Vec::new());
         // Where the stage at hand is not far enough yet, what follows it there has to wait.
         let mut waits = vec![false; self.stages.places()];
         for (i, stage) in self.stages.iter().enumerate() {
@@ -905,9 +919,9 @@ impl Project {
             if share > 1e-6 {
                 for (g, n) in &stage.goods {
                     if let Some(l) = left.iter_mut().find(|l| l.0 == *g) { l.1 -= n * share; }
-                    put(&mut takes, *g, n * share);
+                    put(&mut lays, *g, n * share);
                 }
-                stage.wear.iter().for_each(|(g, n)| put(&mut takes, *g, n * share * (1.0 - stage.lacks)));
+                stage.wear.iter().for_each(|(g, n)| put(&mut wears, *g, n * share * (1.0 - stage.lacks)));
                 spend_hours(&mut hours, &needs, share, shift);
                 needs.iter().for_each(|(t, h)| put(&mut worked, *t, h * share));
                 self.doing.push((i as u32, share));
@@ -919,16 +933,16 @@ impl Project {
         self.rested = hours;
         if self.doing.is_empty() { return; }
         self.in_hand.use_up(look, tray, Party::Project(self.id), yard, &worked);
-        let takes: Vec<(GoodId, Amount)> = takes
-            .into_iter()
-            .map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g))))
-            .filter(|t| t.1.is_some())
-            .collect();
-        if takes.is_empty() {
+        let there = |all: Vec<(GoodId, f64)>| all.into_iter().map(|(g, n)| (g, Amount::from_f64(n).min(look.books.has(yard, g)))).filter(|t| t.1.is_some()).collect::<Vec<(GoodId, Amount)>>();
+        let (lays, wears) = (there(lays), there(wears));
+        if lays.is_empty() {
             self.did(look, tray, 1.0);
         } else {
-            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
+            tray.book(self.party(), tag::USE, BookAct::Run { store: yard, takes: lays, gives: Vec::new(), why: Why::Built, rest: books::Rest::Stands });
         }
+        // What the machines burnt and the horses ate is in no wall, nor is the iron that came off a shovel. Each thing by itself: oats and coal do not need one another, and a run does only as
+        // much of all as there is of the scarcest when the walls and the hands have had theirs.
+        for one in wears { tray.book(self.party(), tag::OTHER, BookAct::Run { store: yard, takes: vec![one], gives: Vec::new(), why: Why::UsedUp, rest: books::Rest::Usual }); }
     }
 
     /// The books have said which share of the week's goods really went in.
@@ -975,7 +989,7 @@ impl Project {
         // It stands still already, and by now perhaps for another reason: the coin has come and the doors have not, or the other way round.
         if self.why.as_ref() != Some(&why) {
             // Until last week coin was not what it lacked. So whoever is asked for some has a year from today to find it ([`Project::has_run_dry`]).
-            if why.word == Word::new("building.stopped.no_coin") { self.moved = look.day; }
+            if why.word == Word::new("building.stopped.no_coin") { self.asked = look.day; }
             (self.why, self.fresh) = (Some(why), true);
         }
     }
@@ -1092,6 +1106,11 @@ impl Project {
             (None, Phase::Stopped) => ProjectState::Stopped,
         }
     }
+
+    /// Where among the stakes those begin of what is built beside the main thing.
+    pub fn first_beside(&self) -> usize { self.stakes.len() - self.also.len().min(self.stakes.len()) }
+    /// Has the dam with this number among the stakes no water behind it?
+    pub fn is_dry(&self, stake: usize) -> bool { self.floods.iter().any(|f| f.0 as usize == stake) }
 
     pub fn site(&self) -> Option<SiteId> { self.stakes.iter().filter(|s| !s.for_now).find_map(|s| s.site) }
 

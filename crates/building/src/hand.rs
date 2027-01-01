@@ -5,7 +5,7 @@
 //! carried out. So what is laid is what was shown. A sketch changes nothing and remembers nothing:
 //! it is made from the board alone, on whichever thread has the time.
 
-use crate::company::{Leg, Stop, Venture};
+use crate::company::{self, Leg, Stop, Venture};
 use crate::project::{Also, Reckons};
 use crate::promote::Payer;
 use crate::traffic::{self, Case, Traffic};
@@ -50,8 +50,9 @@ pub struct Sketch {
     pub saves: f64,
     pub toll: [Price; 2],
     pub layer: Layer,
-    /// What it would be worth to whoever laid it, by the income of a year less its upkeep.
+    /// What it would be worth to whoever laid it, by the income of a year less its upkeep, and by what it leaves to those along it, who put in coin for that.
     pub worth: f64,
+    pub(crate) gains: Option<board::Gains>,
     /// What is built along with it.
     pub(crate) also: Vec<Also>,
     /// Nobody here knows yet how to lay it. Then the prices are what it costs in hours where
@@ -162,7 +163,10 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
     let weeks = crate::bill::weeks_left(&drawn.stages);
     let layer = match me.payer(look, town, k) { Some(Payer::Company) => Layer::Company, Some(Payer::State) => Layer::County, None => Layer::Nobody };
     let brings = if layer == Layer::County { takings.saves } else { takings.tolls };
-    let worth = me.hope(look, town, brings - drawn.upkeep, weeks).worth();
+    // As of a line that a promoter has found (`Building::leg`): what goes by pipe or wire saves nobody any carting.
+    let left = |i: usize| (case.now[i] - would[i] - takings.toll[i] * km).max(0.0);
+    let gains = (layer == Layer::Company && town != other && !matches!(k.medium, facts::Medium::Pipe | facts::Medium::Wire)).then(|| board::Gains { towns: [town, other], tonne: left(0), person: left(1), was: case.now[0] });
+    let worth = me.hope(look, town, brings - drawn.upkeep + company::beside(look, &gains), weeks).worth();
     let ProjectWhat::Way { line, .. } = plan.what else { return None };
     Some(Sketch {
         line,
@@ -182,6 +186,7 @@ pub fn sketch(look: &Look, kind: WayKindId, points: &[Spot], ahead: bool) -> Opt
         toll: takings.toll.map(Price::from_f64),
         layer,
         worth,
+        gains,
         also,
         ahead,
     })
@@ -225,8 +230,6 @@ impl Building {
         let hope = self.hope(look, s.towns[0], brings, s.weeks);
         let why = Said::new("building.why.proposed").with(Arg::WayKind(s.line.kind));
         let toll = if payer == Payer::State { [Price::default(); 2] } else { s.toll };
-        let left = |i: usize| (s.pays[i] - s.would[i] - toll[i].to_f64() * s.line.length_m / 1000.0).max(0.0);
-        let gains = (payer == Payer::Company && s.towns[0] != s.towns[1]).then(|| board::Gains { towns: s.towns, tonne: left(0), person: left(1), was: s.pays[0] });
         let leg = Leg {
             towns: s.towns,
             ends,
@@ -240,8 +243,8 @@ impl Building {
             lanes: 1,
             also: s.also,
             instead_of: None,
-            reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: 0.0, uses: [0.0; 2] },
-            gains,
+            reckons: Reckons { grows: hope.grows, patience: hope.patience, beside: company::beside(look, &s.gains), uses: [0.0; 2] },
+            gains: s.gains,
             line: *s.line,
         };
         Some((Venture { home: s.towns[0], medium: k.medium, leg, later: Vec::new(), why, by: None }, payer))

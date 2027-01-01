@@ -502,7 +502,7 @@ pub(crate) fn add_place(hall: &mut Hall, look: &Look, build: BuildId, size: f64,
 
 /// Houses that somebody else had built and has given to the hall: the market hall of the founders of a
 /// town. The churches of its villages (`parish`) are on a list of their own. Walls that were given up half built are the hall's too, and
-/// no house: it goes on wishing for one, and whoever builds it goes on from them.
+/// no house: it goes on wishing for one, and whoever builds it goes on from them. Nor does a council find a court on the day before that passes to the government.
 pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i16)]) {
     let only_walls = |site: SiteId| look.board.projects.iter().rev().find(|(_, p)| p.site == Some(site)).is_some_and(|(_, p)| p.state == ProjectState::GivenUp);
     let given: Vec<(BuildId, f64, SiteId, i16)> = look
@@ -512,7 +512,7 @@ pub(crate) fn finds(hall: &mut Hall, look: &Look, parish: &[(BuildId, SiteId, i1
         .filter(|(id, s)| s.gone.is_none() && s.holder == hall.who && !hall.places.iter().any(|p| p.site == *id) && !parish.iter().any(|p| p.1 == *id))
         .filter_map(|(id, s)| {
             let SiteUse::Public(build) = s.what else { return None };
-            if only_walls(id) { return None; }
+            if only_walls(id) || !Service::of_build(look.facts, build).is_some_and(|s| chores::is_ours(hall, &SERVICES[s])) { return None; }
             let b = &look.facts.builds[build];
             Some((build, (s.edge.area_m2() / (b.floor_m2 + b.yard_m2).max(1.0)).clamp(b.sizes[0], b.sizes[1]), id, s.since.year() as i16))
         })

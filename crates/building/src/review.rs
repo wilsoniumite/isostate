@@ -92,7 +92,7 @@ impl Project {
     /// It has stood still for long because nobody has any coin for it: not its lender and not its owner, who has
     /// been asked each month.
     fn has_run_dry(&self, look: &Look) -> bool {
-        self.phase == Phase::Stopped && look.day.years_since(self.moved) > look.given(&given::RUN_DRY) && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
+        self.phase == Phase::Stopped && look.day.years_since(self.moved.max(self.asked)) > look.given(&given::RUN_DRY) && self.why.as_ref().is_some_and(|w| w.word == Word::new("building.stopped.no_coin"))
     }
 
     /// Does a law want it? Whoever pays for it says so every month for as long as that law stands.

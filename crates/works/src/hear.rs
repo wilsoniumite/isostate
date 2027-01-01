@@ -246,17 +246,17 @@ fn errands(all: &mut Works, done: &Done) {
     }
 }
 
-/// Wages, interest and repayments that fell due this morning.
+/// Wages, interest and repayments that fell due this morning, and the last wages and rents of what has ended today.
 fn paid(all: &mut Works, look: &Look, done: &Done, tray: &mut Tray) {
     let mut short: Vec<WorksId> = Vec::new();
-    for k in &done.kept {
+    for (k, last) in done.kept.iter().map(|k| (k, false)).chain(done.ended.iter().map(|k| (k, true))) {
         let deal = look.books.deal(k.deal);
         let Party::Works(id) = deal.from else { continue };
         let Some(w) = all.works.get_mut(id) else { continue };
         match deal.terms {
             Terms::Job { .. } => {
                 w.accounts.month.wages += k.paid.to_f64();
-                if k.paid < k.due && short.last() != Some(&id) { short.push(id); }
+                if !last && k.paid < k.due && short.last() != Some(&id) { short.push(id); }
             }
             Terms::Loan { .. } => w.accounts.month.lenders += k.paid.to_f64(),
             Terms::Lease { .. } | Terms::Dues { .. } => w.accounts.month.dues += k.paid.to_f64(),

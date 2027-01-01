@@ -58,6 +58,7 @@
 "building.told.stopped" = "Work on a {0} in {1} has stopped"
 "building.told.given_up" = "{0} in {1} given up half built"
 "building.told.hall_fell" = "{0} in {1} fell into ruin"
+"building.told.no_lake" = "The new dam at {0} has no lake: something in the valley could not be cleared away"
 
 # ------------------------------------------------------------------ what and who
 

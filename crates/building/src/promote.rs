@@ -382,10 +382,13 @@ impl Building {
             // One man walks each stretch, all on the same day.
             let walks: Vec<_> = stops.par_windows(2).with_max_len(1).map(|pair| { let mut learnt = Vec::new(); (walk(pair, &mut learnt, true), learnt) }).collect();
             for (leg, by_him) in walks {
-                learnt.extend(by_him);
                 match leg {
                     Ok(leg) => legs.push(leg),
-                    Err(why) => stuck = stuck.or(Some(why)),
+                    // Of a stretch for which he has a line, its own price counts, and not that of a dearer course which he looked at as well.
+                    Err(why) => {
+                        learnt.extend(by_him);
+                        stuck = stuck.or(Some(why));
+                    }
                 }
             }
             let key: Looking = looking(here, idea.to, idea.kind);
@@ -517,12 +520,14 @@ impl Building {
 
     /// Kilometres of the way that loads take now between two ends, and how many of them are as
     /// good already as a way of some kind would be. None where they go over open ground.
-    fn as_good(&self, look: &Look, kind: WayKindId, a: End, b: End) -> Option<(f64, f64)> {
+    fn as_good(&self, look: &Look, kind: WayKindId, a: End, b: End) -> Option<(f64, f64)> { self.as_good_or(look, kind, a, b, |_| false) }
+    /// The same with those links that will do for another reason.
+    fn as_good_or(&self, look: &Look, kind: WayKindId, a: End, b: End, will_do: impl Fn(LinkId) -> bool) -> Option<(f64, f64)> {
         let new = look.facts.way_kinds.get(kind)?;
         // Beside a common road a motorway is another thing. Of the others, what this one would
         // better is not as good, and the rest is.
         let good = |id: WayKindId| look.facts.way_kinds.get(id).is_some_and(|k| k.medium == new.medium && !k.worn && (id == kind || k.medium != Medium::Road || !roads::is_own_line(new) && !new.betters.contains(&id)));
-        let sum = |r: &ways::Route| (r.km as f64, r.links.iter().filter_map(|(l, _)| look.ways.links.get(*l)).filter(|l| good(l.kind)).map(|l| l.length_m / 1000.0).sum::<f64>());
+        let sum = |r: &ways::Route| (r.km as f64, r.links.iter().filter_map(|(l, _)| Some((*l, look.ways.links.get(*l)?))).filter(|(id, l)| good(l.kind) || will_do(*id)).map(|(_, l)| l.length_m / 1000.0).sum::<f64>());
         if b.works.is_some() { return look.ways.route(look.land, b.spot, a.spot, &look.board.rates, Travels::Loose, look.facts).map(|r| sum(&r)); }
         look.board.routes.get(a.town).and_then(|r| r.loads.get(b.town)).and_then(Option::as_ref).map(sum)
     }
@@ -540,7 +545,8 @@ impl Building {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
-        self.as_good(look, kind, a, b).is_some_and(|(km, good)| good > km * 0.6)
+        // Where somebody takes a toll on a lesser one it is for him to better it, and nobody lays his own over that.
+        self.as_good_or(look, kind, a, b, |id| links::is_its_owners_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
     }
 
     /// Is somebody at it already, or about to be?
@@ -732,6 +738,9 @@ impl Building {
         let as_it_lies = if is_road && !roads::is_own_line(k) { self.where_it_lies(look, town, kind, &rate, ends[0], ends[1], case) } else { None };
         let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone(), loads).ok());
         let afresh = found.and_then(|line| {
+            // On the bed of somebody's lesser line only he can lay it, and it has to bring him more than that one does.
+            if !matches!((payer, &links::whose_bed(look, &line)[..]), (_, []) | (Payer::Company, [Party::Project(_)])) { return Err(EndOfIt::NotToBeHad); }
+            let leaves = links::leaves_now(look, town, &line, [case.tonnes + through.tonnes, case.people + through.people]);
             let mut also = also;
             // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
             let mut dry: Option<Loads> = None;
@@ -754,7 +763,8 @@ impl Building {
                 for i in 0..2 { new.pays[i] += held[i] * among_km; }
                 new.hours += rate.hours_among * among_km;
             }
-            let leg = draw_up(line, new, also, dry.as_ref().unwrap_or(loads))?;
+            let mut leg = draw_up(line, new, also, dry.as_ref().unwrap_or(loads))?;
+            leg.a_year -= leaves;
             if dry.is_some() && self.hope(look, town, leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth() < leg.cost { return Err(EndOfIt::NoWater); }
             Ok(leg)
         });
@@ -880,7 +890,8 @@ pub fn by_the_gate(look: &Look, w: &board::WorksLine) -> Option<[f64; 2]> {
     for o in &w.makes {
         let r = &look.facts.recipes[o.recipe];
         let one: f64 = r.makes.iter().chain(&r.takes).map(|(g, n)| look.facts.goods[*g].weight_t * n).sum();
-        tonnes += (one * o.a_month.to_f64()).a_year().0;
+        // The board counts what comes out of it, and one run may make a thousand of that or a thousandth.
+        tonnes += (one / r.makes[0].1.max(1e-9) * o.a_month.to_f64()).a_year().0;
         coin += prices::line(look, w.town, look.facts.ware(facts::Ware::Good(r.main()))).and_then(|l| l.price).map_or(0.0, |p| p.to_f64()) * o.a_month.to_f64().0 * 12.0;
     }
     (tonnes > 0.0).then_some([tonnes, coin])
@@ -920,13 +931,14 @@ fn as_laid(look: &Look, town: TownId, k: &WayKind, rate: &Rate, line: &LinePlan,
     new
 }
 
-/// What a canal or a railway that is being laid between two towns would take in by the loads of today, in pounds a year; what it leaves to those along it; and
-/// its toll. None for any other way, where only a part of the line is being laid, and where nobody can say.
+/// What a canal or a railway that is being laid between two towns would take in by the loads of today, in pounds a year, beyond what it leaves its owner now where it takes the bed of a lesser one of his; what it leaves to those along it; and
+/// its toll. None for any other way, where only a part of the line is being laid, and where nobody can say. Nor for what is bettered where it lies: that was begun for what it brings on top
+/// of what its owner has there already, and the loads between two towns do not tell the one from the other.
 pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Option<(f64, Gains, [Price; 2])> {
     let ProjectWhat::Way { line, ends: spots, .. } = &p.plan.what else { return None };
     let towns = *me.leg_towns.get(&p.id)?;
     let k = look.facts.way_kinds.get(line.kind).filter(|k| matches!(k.medium, Medium::Rail | Medium::Canal))?;
-    if towns[0] == towns[1] { return None; }
+    if towns[0] == towns[1] || line.in_place { return None; }
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
     let rate = roads::rate(look, p.town, line.kind)?;
     let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], traffic::case(look, &me.traffic, towns[0], towns[1])?);
@@ -935,7 +947,8 @@ pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Op
     let water = if p.also.iter().any(|a| a.lake.is_some()) { None } else { look.ways.water_for(line) };
     let t = traffic::takings(look, &case, new, km, &loads.no_more_than(water.map_or(f64::INFINITY, |t| t * rate::YEAR)));
     let left = |i: usize| (case.now[i] - new.pays[i] - t.toll[i] * km).max(0.0);
-    Some((t.tolls, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
+    let had = links::leaves_now(look, p.town, line, [case.tonnes, case.people]);
+    Some((t.tolls - had, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
 }
 
 /// One piece of a line that a company has planned, by the traffic there is now, if it costs

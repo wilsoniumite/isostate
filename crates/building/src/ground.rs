@@ -37,6 +37,7 @@ pub struct Ground {
     pub is_had: bool,
     /// Whoever had works or yards there has been paid and has gone.
     pub cleared: bool,
+    /// Places that were tried in vain; and when the dam stands, how often water was to be let in behind it.
     pub tries: u8,
     /// Another place is looked for tomorrow, and why this one was not to be had.
     pub elsewhere: Option<Said>,
@@ -183,19 +184,47 @@ impl Project {
             if matches!(s.what, SiteUse::Way(_)) || s.holder == me || s.holder == self.plan.for_whom { continue; }
             if !goes.iter().any(|g| g.0 == *id) { goes.push((*id, s.holder)); }
         }
-        for (id, holder) in &goes {
-            // Whatever comes of the rest of the ground, these walls are down.
-            tray.ground(me, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, *holder) });
-            let worth = site_worth(look, self.town, *id, self.ground.forced);
-            self.ground.pays = (self.ground.pays - worth).max(0.0);
-            if let (Some(from), Some(to)) = (self.purse, prices::purse_of(look.books, *holder, self.town)) {
-                let most = Coin::from_f64(worth);
-                tray.book(me, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Compensation });
-                self.spent += most;
-            }
-        }
+        // Whatever comes of the rest of the ground, these walls are down.
+        for (id, holder) in &goes { self.buys_out(look, tray, *id, *holder, site_worth(look, self.town, *id, self.ground.forced)); }
         for w in &mut self.ground.works { w.clears.retain(|c| !matches!(c, Clears::Site(id) if goes.iter().any(|g| g.0 == *id))); }
         !goes.is_empty()
+    }
+
+    /// Somebody leaves his yard, and has what it is worth to him.
+    fn buys_out(&mut self, look: &Look, tray: &mut Tray, site: SiteId, holder: Party, worth: f64) {
+        let (me, most) = (self.party(), Coin::from_f64(worth));
+        tray.ground(me, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, holder) });
+        self.ground.pays = (self.ground.pays - worth).max(0.0);
+        if let (Some(from), Some(to), true) = (self.purse, prices::purse_of(look.books, holder, self.town), most.is_some()) {
+            tray.book(me, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Compensation });
+            self.spent += most;
+        }
+    }
+
+    /// Is there something in a valley that nobody can take down: a station, a quay, another dam, or whatever else belongs to this work?
+    pub(crate) fn is_barred(&self, look: &Look, lake: &Ring, dam: SiteId) -> bool {
+        let stays = |id: SiteId| matches!(look.land.sites[id].what, SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir) || self.stakes.iter().any(|s| s.site == Some(id));
+        look.land.clears(lake).into_iter().any(|c| matches!(c, Clears::Site(id) if id != dam && stays(id)))
+    }
+
+    /// Nobody holds a valley while the dam rises, for its fields are worked until the water comes. Whoever has put up something there since it was bought is paid now and
+    /// goes, and what is the builder's own goes too. What the purse has not got for that whoever it is built for puts in.
+    pub(crate) fn clear_valley(&mut self, look: &Look, tray: &mut Tray, lake: &Ring, dam: SiteId) {
+        let is_closed = |l: LinkId| look.ways.links.get(l).is_none_or(|l| l.closed.is_some());
+        let mut goes: Vec<(SiteId, Party, f64)> = Vec::new();
+        for c in look.land.clears(lake) {
+            let Clears::Site(id) = c else { continue };
+            let s = &look.land.sites[id];
+            // Ways are taken up with their ground (`take_up_roads`), and here only what is left of one that has grown over.
+            if id == dam || matches!(s.what, SiteUse::Way(l) if !is_closed(l)) { continue; }
+            let is_own = s.holder == self.plan.for_whom || matches!(s.what, SiteUse::Way(_));
+            goes.push((id, s.holder, if is_own { 0.0 } else { site_worth(look, self.town, id, true) }));
+        }
+        if let Some(purse) = self.purse {
+            let short = Coin::from_f64(goes.iter().map(|g| g.2).sum::<f64>()) - look.books.can_pay(purse);
+            if short.is_some() && self.plan.purse != purse { tray.book(self.party(), tag::OWN, BookAct::Pay { from: self.plan.purse, to: purse, most: short, why: Why::Founded }); }
+        }
+        for (id, holder, worth) in goes { self.buys_out(look, tray, id, holder, worth); }
     }
 
     /// From the day on which the plans of a line lie open nobody builds in its way, whether it waits for its coin or for a court: the
@@ -217,8 +246,7 @@ impl Project {
     /// In whose town a stake stands. A line has a station or a basin at both of its ends, and the one is not the other's: a quay forty kilometres
     /// off was once entered as Stenwood's, where no water is.
     fn town_of_stake(&self, i: usize) -> TownId {
-        let first = self.stakes.len() - self.also.len().min(self.stakes.len());
-        i.checked_sub(first).and_then(|n| self.also.get(n)).map_or(self.town, |a| a.town)
+        i.checked_sub(self.first_beside()).and_then(|n| self.also.get(n)).map_or(self.town, |a| a.town)
     }
 
     fn ask_for_ground(&mut self, look: &Look, tray: &mut Tray) {
@@ -369,7 +397,7 @@ impl Project {
         if matches!(self.plan.what, ProjectWhat::Homes { street: None, .. }) { return; }
         if self.waits_for_a_court() { return self.go_to_court(look); }
         self.pay_for_ground(look, tray);
-        self.ground.is_had = true;
+        (self.ground.is_had, self.ground.tries) = (true, 0);
         // What the player puts there needs no work.
         self.phase = if self.stages.is_empty() { Phase::Ending(0) } else { Phase::Rising };
         self.draw_hidden(look);

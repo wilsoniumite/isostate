@@ -81,6 +81,8 @@ mod ruins;
 mod since;
 mod stages;
 mod stretch;
+#[cfg(test)]
+mod tests;
 mod traffic;
 mod unforeseen;
 mod usual;
@@ -493,9 +495,10 @@ impl Part for Building {
     }
 
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
+        self.hear_menders(look, done, tray);
         for call in &done.calls { self.hear_call(look, call, tray); }
         self.hear_answers(look, done, tray);
-        // After them, for the same reason: what went into a roof today is entered before its landlord orders the next year's mending.
+        // After them all: what went into a roof today is entered before its landlord orders the next year's mending.
         self.mend_houses(look, tray, &done.calls);
         self.hear_stakes(look, done, tray);
         self.hear_markets(look, done);
@@ -530,13 +533,14 @@ impl Part for Building {
             ("companies.next_why", "why it lays the next piece"),
             ("ruins.project", "what was built there"),
             ("wells.have", "a well stays when its village goes"),
+            ("wells.sunk", "which work was the well of a village: by that one sees whether it is still there"),
             ("live.ground.before", "who had the ground before the stakes: whose it is now is asked when it is given back"),
             ("live.ground.works.clears", "what the surveyor found: who has it now is asked when it is paid for"),
             ("live.plan.plot", "the plot as it was walked over"),
             ("live.also.plot", "the same"),
             ("live.plan.what.Way.line.work", "the line as it was walked over"),
             ("live.stakes.what", "under which way a stretch is staked: it is entered as the new one's when that opens"),
-            ("nets.owner", "the mains of a firm that is no more lie in the ground until whoever sells there next takes them, or they rot"),
+            ("nets.owner", "the mains of a firm or a company that is no more lie in the ground until whoever sells there next takes them, or they rot"),
             ("live.plan.what.Farmhouse.tract", "the land itself puts the house on the piece that has most of the fields"),
         ]
     }

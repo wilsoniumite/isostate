@@ -11,7 +11,7 @@ use base::*;
 use board::{Look, ProjectWhat, Tray};
 use books::BookAct;
 use facts::Medium;
-use land::{GroundAct, SiteUse, Use};
+use land::{Clears, GroundAct, GroundDone, Refused, SiteUse, Use};
 use ways::{LinePlan, NodeWhat, PieceWhat, WayAct, WayDone, WayRefused};
 
 /// Does a line run over some ground, if only across a corner of it?
@@ -24,7 +24,7 @@ impl Project {
     pub fn end_step(&mut self, look: &Look, tray: &mut Tray, step: u8) {
         if step == 0 {
             self.let_go(tray);
-            self.last_works(look, tray);
+            if self.lets_water_in(look, tray) { return; }
         }
         if matches!(self.plan.what, ProjectWhat::Way { .. }) {
             self.end_of_way(look, tray, step);
@@ -35,23 +35,36 @@ impl Project {
         }
     }
 
-    /// What has to be entered in the ground before anybody can use it.
-    fn last_works(&mut self, look: &Look, tray: &mut Tray) {
-        // Taken out, so that no valley is filled twice.
-        for (stake, edge, level_m) in std::mem::take(&mut self.floods) {
+    /// What has to be entered in the ground before anybody can use it: the water behind a dam. The land will not have it where anything stands. Until 1 January 2027 nobody listened to that, and
+    /// where a village had fenced its pit in the valley meanwhile the dam stood dry for ever. So it is tried again on the next days, and if something is in the way that cannot go the
+    /// work ends without its lake and says so. False when there is nothing to be let in any more.
+    fn lets_water_in(&mut self, look: &Look, tray: &mut Tray) -> bool {
+        const TRIES: u8 = 3;
+        if self.floods.is_empty() || self.ground.tries >= TRIES { return false; }
+        self.ground.tries += 1;
+        for (stake, edge, level_m) in self.floods.clone() {
             let Some(dam) = self.stakes.get(stake as usize).and_then(|s| s.site) else { continue };
+            // Nobody is sent away, and no road taken up, for water that cannot come.
+            if self.is_barred(look, &edge, dam) { continue; }
             self.take_up_roads(look, tray, &edge);
-            tray.ground(self.party(), tag::OTHER, GroundAct::Flood { dam, edge, level_m });
+            self.clear_valley(look, tray, &edge, dam);
+            tray.ground(self.party(), tag::LAKE + stake, GroundAct::Flood { dam, edge, level_m });
         }
+        true
     }
 
-    /// The roads through a valley go before the water comes. Their owners have been paid for
+    /// The land has let the water in, or has not.
+    pub fn water_answer(&mut self, stake: u32, answer: &Result<GroundDone, Refused>) { if answer.is_ok() { self.floods.retain(|f| f.0 != stake); } }
+
+    /// The roads through a valley go before the water comes, and those of which a corner lies in it. Their owners have been paid for
     /// a new course; where it runs is for carts to find.
     fn take_up_roads(&mut self, look: &Look, tray: &mut Tray, lake: &Ring) {
         let me = self.party();
+        let stands: Vec<SiteId> = look.land.clears(lake).into_iter().filter_map(|c| if let Clears::Site(s) = c { Some(s) } else { None }).collect();
         for id in look.ways.links_in(&lake.bounds(), look.day) {
             let l = &look.ways.links[id];
-            if look.ways.is_natural(id) || !comes_through(&l.line, lake) || self.cut.iter().any(|c| c.0 == id) { continue; }
+            let lies_there = || comes_through(&l.line, lake) || links::ground_of(look, id).iter().any(|s| stands.contains(s));
+            if look.ways.is_natural(id) || self.cut.iter().any(|c| c.0 == id) || !lies_there() { continue; }
             tray.way(me, tag::OTHER, WayAct::Close { link: id });
             for site in links::ground_of(look, id) { tray.ground(me, tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, l.owner) }); }
             self.cut.push((id, l.ends));
@@ -69,7 +82,7 @@ impl Project {
                     // The same line with another surface, another track, or another owner. What has
                     // meanwhile become as good, or somebody else's who takes a toll there, is left.
                     let betters = |k: WayKindId| k == line.kind || look.facts.way_kinds.get(line.kind).is_some_and(|n| n.betters.contains(&k));
-                    let theirs = |p: Party| p != owner && matches!(p, Party::Project(_) | Party::Firm(_) | Party::Works(_));
+                    let theirs = |p: Party| p != owner && links::is_private(p);
                     let mut lie = stretch::lies_under(look, line);
                     lie.retain(|l| { let l = &look.ways.links[*l]; betters(l.kind) && !theirs(l.owner) });
                     let Some(first) = lie.first().copied() else {
@@ -145,7 +158,7 @@ impl Project {
                         l.kind == line.kind && l.owner == owner && l.opened == opened
                     })
                     .collect();
-                let water: f32 = self.also.iter().filter(|a| a.lake.is_some()).map(|a| water::gives_m3_s(look, a.size)).sum();
+                let water: f32 = self.also.iter().enumerate().filter(|(i, a)| a.lake.is_some() && !self.is_dry(self.first_beside() + i)).map(|(_, a)| water::gives_m3_s(look, a.size)).sum();
                 for link in &all {
                     if self.toll.iter().any(|t| t.0 > 0) { tray.way(self.party(), tag::OTHER, WayAct::Toll { link: *link, toll: self.toll }); }
                     if water > 0.0 && look.ways.links[*link].top_water.is_some() { tray.way(self.party(), tag::OTHER, WayAct::Feed { link: *link, m3_s: water }); }
@@ -199,7 +212,7 @@ impl Project {
     fn clear_by_hand(&self, look: &Look, tray: &mut Tray, line: &LinePlan) {
         let Some(kind) = look.facts.way_kinds.get(line.kind).filter(|k| roads::holds_ground(k) && self.plan.why.word == Word::new("building.why.by_hand")) else { return };
         for piece in chunks(look, line, kind.wide_m, &[], false) {
-            for site in look.land.clears(&piece.strip(kind.wide_m)).into_iter().filter_map(|c| if let land::Clears::Site(site) = c { Some(site) } else { None }) {
+            for site in look.land.clears(&piece.strip(kind.wide_m)).into_iter().filter_map(|c| if let Clears::Site(site) = c { Some(site) } else { None }) {
                 let s = &look.land.sites[site];
                 if matches!(s.what, SiteUse::Way(_) | SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir) || s.holder == self.plan.for_whom || s.holder == self.party() { continue; }
                 tray.ground(self.party(), tag::OTHER, GroundAct::Leave { site, to: (Use::Idle, s.holder) });
@@ -242,10 +255,9 @@ impl Project {
 
     /// Where the node of an end goes and what stands there.
     fn end_place(&self, look: &Look, end: u8, spot: Spot, kind: WayKindId) -> (Spot, NodeWhat) {
-        let first = self.stakes.len() - self.also.len().min(self.stakes.len());
         for (i, a) in self.also.iter().enumerate() {
             if a.end != Some(end) { continue; }
-            if let Some(site) = self.stakes.get(first + i).and_then(|s| s.site) {
+            if let Some(site) = self.stakes.get(self.first_beside() + i).and_then(|s| s.site) {
                 let what = if a.what == SiteUse::Harbour { NodeWhat::Quay(site) } else { NodeWhat::Station(site) };
                 return (spot, what);
             }

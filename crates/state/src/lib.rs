@@ -344,6 +344,13 @@ impl State {
         }
     }
 
+    /// Whose a house is that has been built. What the player puts down in a town is for its council; but judges are the government's, and where there is one it sends them to
+    /// no court but its own.
+    fn whose(&self, look: &Look, for_whom: Party, what: &board::ProjectWhat) -> Party {
+        let is_of_the_seat = matches!(what, board::ProjectWhat::Public { build, .. } if services::Service::of_build(look.facts, *build).is_some_and(|s| services::SERVICES[s].whose == services::Whose::Seat));
+        if is_of_the_seat && self.stands && self.hall.purse.is_some() { Party::State } else { for_whom }
+    }
+
     fn calls(&mut self, look: &Look, done: &Done, tray: &mut Tray) {
         for call in &done.calls {
             match call {
@@ -359,7 +366,9 @@ impl State {
                     }
                 }
                 Call::Built { for_whom, what, site, cost, .. } if public(*for_whom) => {
-                    if let Some(h) = self.hall_of(*for_whom) { build::built(h, look, what, *site, *cost); }
+                    let whose = self.whose(look, *for_whom, what);
+                    if let Some(site) = site.filter(|_| whose != *for_whom) { tray.ground(*for_whom, NO_ANSWER, GroundAct::Hand { site, to: whose }); }
+                    if let Some(h) = self.hall_of(whose) { build::built(h, look, what, *site, *cost); }
                 }
                 Call::GivenUp { for_whom, what, .. } if public(*for_whom) => {
                     if let Some(h) = self.hall_of(*for_whom) { build::given_up(h, what); }

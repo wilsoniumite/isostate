@@ -380,14 +380,14 @@ impl Building {
     }
 
     /// The owners of the houses behind a wall pay what it costs in a year, each by the rooms that
-    /// stay dry.
+    /// stay dry. It is a due for the wall and no rate: by the rates that come in of all that it has asked for a council judges how high the next has to be.
     fn collect(&self, look: &Look, tray: &mut Tray, w: &Wall, town: TownId) {
         let Some(to) = prices::purse_of(look.books, w.holder, town) else { return };
         let mut owners: BTreeMap<Party, f64> = BTreeMap::new();
         let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && w.stands.is_none_or(|(m, left)| l.left == left && (m[0] as f64..=m[1] as f64).contains(&l.along_m));
         for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(behind) {
             for h in &look.land.streets[low.what].houses {
-                *owners.entry(h.owner).or_default() += look.facts.builds.get(h.build).map_or(0.0, |b| b.rooms) * h.count as f64 * h.storeys.max(1) as f64;
+                *owners.entry(h.owner).or_default() += cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;
             }
         }
         let all: f64 = owners.values().sum();
@@ -395,7 +395,7 @@ impl Building {
             if who == w.holder || who == Party::Nobody || all <= 0.0 { continue; }
             let Some(from) = prices::purse_of(look.books, who, town) else { continue };
             let most = Coin::from_f64(w.a_year * rooms / all);
-            if most.is_some() { tray.book(who, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Tax }); }
+            if most.is_some() { tray.book(who, tag::OTHER, BookAct::Pay { from, to, most, why: Why::Toll }); }
         }
     }
 

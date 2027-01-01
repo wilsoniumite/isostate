@@ -21,7 +21,8 @@ pub struct Wells {
     /// Those that began before anybody looked have had one for ever, unless it was new land.
     looked: bool,
     pub have: Vec<VillageId>,
-    sinking: BTreeMap<ProjectId, VillageId>,
+    /// Which work was or is to be the well of a village that had none. Such a well has a yard of its own and is there for as long as that; those of old have none.
+    sunk: BTreeMap<ProjectId, VillageId>,
 }
 
 /// The well, as the facts name it.
@@ -38,13 +39,24 @@ impl Building {
             // Nobody has dug for anybody on land that was settled yesterday.
             if self.old_country { self.wells.have = look.board.villages_alive().map(|v| v.0).collect(); }
         }
-        let today: Vec<VillageId> = look.board.villages_alive().filter(|(id, v)| look.turn(v.key, 365, "is there a well") && self.wells.have.binary_search(id).is_err()).map(|v| v.0).collect();
-        for id in today { self.sink_a_well(look, tray, id); }
+        let today: Vec<VillageId> = look.board.villages_alive().filter(|(_, v)| look.turn(v.key, 365, "is there a well")).map(|v| v.0).collect();
+        for id in today {
+            self.well_gone(look, id);
+            if self.wells.have.binary_search(&id).is_err() { self.sink_a_well(look, tray, id); }
+        }
+    }
+
+    /// Somebody has bought its yard for his line, or the player has closed it: then they fetch water again.
+    fn well_gone(&mut self, look: &Look, village: VillageId) {
+        let is_gone = |p: &ProjectId| self.past.get(p).is_some_and(|a| a.site.and_then(|s| look.land.sites.get(s)).is_none_or(|s| s.gone.is_some()));
+        let Some(p) = self.wells.sunk.iter().find(|(p, v)| **v == village && is_gone(p)).map(|w| *w.0) else { return };
+        self.wells.sunk.remove(&p);
+        if let Ok(at) = self.wells.have.binary_search(&village) { self.wells.have.remove(at); }
     }
 
     fn sink_a_well(&mut self, look: &Look, tray: &mut Tray, id: VillageId) {
         let v = &look.board.villages[id];
-        if self.wells.sinking.values().any(|x| *x == id) { return; }
+        if self.wells.sunk.values().any(|x| *x == id) { return; }
         let (Some(town), Some(build)) = (v.town.filter(|t| prices::stands(look, *t)), shaft(look.facts)) else { return };
         let b = &look.facts.builds[build];
         let homes = v.people as f64 / look.given(&given::IN_A_HOUSE);
@@ -67,12 +79,12 @@ impl Building {
         let has = look.books.can_pay(purse).to_f64() * look.given(&given::PARISH_PUTS);
         if (gains - upkeep) * years < cost || has < cost { return; }
         (plan.cost, plan.a_year, plan.own) = (Coin::from_f64(cost), ByYear::of(gains - upkeep).kept(), Coin::from_f64(cost));
-        if let Some(p) = self.begin(look, plan, begin::Extra::default(), tray) { self.wells.sinking.insert(p, id); }
+        if let Some(p) = self.begin(look, plan, begin::Extra::default(), tray) { self.wells.sunk.insert(p, id); }
     }
 
     /// It is dug, or was given up.
     pub(crate) fn well_sunk(&mut self, project: ProjectId, stands: bool) {
-        let Some(id) = self.wells.sinking.remove(&project) else { return };
-        if stands && let Err(at) = self.wells.have.binary_search(&id) { self.wells.have.insert(at, id); }
+        let Some(id) = self.wells.sunk.get(&project).copied() else { return };
+        if !stands { self.wells.sunk.remove(&project); } else if let Err(at) = self.wells.have.binary_search(&id) { self.wells.have.insert(at, id); }
     }
 }

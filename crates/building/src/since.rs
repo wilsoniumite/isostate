@@ -185,8 +185,8 @@ impl Building {
         true
     }
 
-    /// Stretches of a public road that carry so much that a better one where they lie would pay: from the end
-    /// of a motorway into the town, or past the works before it.
+    /// Stretches of a road that carry so much that a better one where they lie would pay: from the end of a motorway into the town, or past the works before it. A turnpike is its
+    /// owner's to better in these years as in any other, by what he can ask more for it ([`Building::best_better`]), for nobody else may.
     fn stretches_worth_bettering(&self, look: &Look, since: &mut Since) -> Vec<(Party, Leg, Said)> {
         /// So many tonnes a day, ten travellers for one, and so many stretches at once.
         const BUSY: f64 = 20.0;
@@ -195,9 +195,9 @@ impl Building {
         let mut seen: BTreeSet<LinkId> = BTreeSet::new();
         let mut busy: Vec<(TownId, stretch::Chain, LinkId)> = Vec::new();
         for (id, l) in look.ways.links.iter() {
-            let is_public = matches!(l.owner, Party::Nobody | Party::Council(_) | Party::State);
+            let is_somebodys = links::is_private(l.owner) || matches!(l.owner, Party::Nobody | Party::Council(_) | Party::State);
             let is_road = look.facts.way_kinds.get(l.kind).is_some_and(|k| k.medium == Medium::Road && !roads::is_fenced(k));
-            if l.closed.is_some() || !is_public || !is_road || seen.contains(&id) || l.a_day()[0] + l.a_day()[1] * 0.1 < BUSY { continue; }
+            if l.closed.is_some() || !is_somebodys || !is_road || seen.contains(&id) || l.a_day()[0] + l.a_day()[1] * 0.1 < BUSY { continue; }
             let chain = stretch::along(look, id);
             seen.extend(chain.iter().map(|c| c.0));
             if since.good_enough.get(&chain[0].0) == Some(&since.year) { continue; }
@@ -224,8 +224,9 @@ impl Building {
                 let line = stretch::in_place(look, &chain, b.to)?;
                 let ends = [*line.line.0.first()?, *line.line.0.last()?];
                 let why = Said::new("building.line.better").with(Arg::WayKind(b.to)).with(Arg::Coin(Coin::from_f64(b.saves)));
-                let leg = Leg { towns: [town, town], ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, first: b.cost, upkeep: 0.0, weeks: 0.0, a_year: b.saves, toll: [Price(0); 2], instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
-                Some((if county { Party::State } else { Party::Council(town) }, leg, why))
+                let (first, was) = (chain[0].0, look.ways.links[chain[0].0].owner);
+                let leg = Leg { towns: self.link_towns.get(&first).copied().unwrap_or([town, town]), ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, first: b.cost, upkeep: 0.0, weeks: 0.0, a_year: b.gains, toll: b.toll, instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
+                Some((if links::is_private(was) { was } else if county { Party::State } else { Party::Council(town) }, leg, why))
             })
             .collect()
     }
@@ -372,10 +373,11 @@ impl Building {
         if let Some(c) = self.companies.iter_mut().find(|c| c.party() == owner) { (c.under_way, c.laid_out) = (Some(id), c.laid_out + leg.cost); }
     }
 
-    /// The company that would have laid it: one that has a line of the kind at one of its ends, or a new
+    /// The company that would have laid it: the one on whose lesser line it lies, one that has a line of the kind at one of its ends, or a new
     /// one. Its purse is opened tonight, and those who live from property own it ([`Self::settle_since`]).
     fn company_of_old(&mut self, look: &Look, home: TownId, medium: Medium, leg: &Leg, tray: &mut Tray) -> Party {
         let near = |c: &Company| c.medium == medium && (leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| leg.towns.contains(t))));
+        if let Some(who) = links::whose_bed(look, &leg.line).first() { return *who; }
         if let Some(c) = self.companies.iter().find(|c| near(c)) { return c.party(); }
         let mut key = look.board.towns.get(home).map_or(key_of("company"), |t| t.key).and(key_of("company of old").0);
         while self.companies.iter().any(|c| c.key == key) { key = key.and(1); }
