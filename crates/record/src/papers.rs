@@ -6,7 +6,7 @@ use crate::known::BEGINS;
 use crate::lately::PAPERS;
 use crate::scale::{FED, FLOOD, Touches};
 use crate::told::TOP;
-use crate::{At, Figure, Item, Record, Sight, ask};
+use crate::{At, Figure, Item, Record, ask};
 use base::*;
 use board::{Happening, Thing, What};
 use std::collections::BTreeSet;
@@ -25,7 +25,7 @@ const SLIDE_IN_A_YEAR: usize = 4;
 /// And no more than so many of one kind in one year. When all prices run at once, the first few say it.
 const SLIDE_OF_ONE_KIND: usize = 3;
 
-pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
+pub(crate) fn news(r: &Record, from: Day, to: Day) -> Vec<Item> {
     let told = r.told.between(from, to);
     if told.is_empty() { return Vec::new(); }
     let last = r.months.last().or(r.years.last()).map_or(0, |p| p.id);
@@ -44,20 +44,20 @@ pub(crate) fn news(r: &Record, s: &Sight, from: Day, to: Day) -> Vec<Item> {
         let slides = size >= slides_from.1 && h.what != What::ByHand && slid.iter().filter(|w| **w == h.what).count() < SLIDE_OF_ONE_KIND;
         if slides { slid.push(h.what); }
         if h.day <= from { continue; }
-        out.push(item(r, s, h, r.told.is_first(i as usize), slides, great.contains(&i)));
+        out.push(item(r, h, r.told.is_first(i as usize), slides, great.contains(&i)));
     }
     r.lately.desk().papers.put(name, Arc::new(out.clone()), PAPERS);
     out
 }
 
-pub(crate) fn greats(r: &Record, s: &Sight) -> Vec<Item> {
+pub(crate) fn greats(r: &Record) -> Vec<Item> {
     let all = r.told.all();
     let (Some(first), Some(last)) = (all.first(), all.last()) else { return Vec::new() };
     great_ones(r, first.day.year(), last.day.year())
         .into_iter()
         .map(|i| {
             let i = i as usize;
-            item(r, s, &all[i], r.told.is_first(i), r.told.size(i) >= SLIDES, true)
+            item(r, &all[i], r.told.is_first(i), r.told.size(i) >= SLIDES, true)
         })
         .collect()
 }
@@ -195,7 +195,7 @@ fn head_args(h: &Happening) -> Option<Vec<Arg>> {
     })
 }
 
-fn item(r: &Record, s: &Sight, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
+fn item(r: &Record, h: &Happening, first: bool, slides: bool, great: bool) -> Item {
     // What the record tells of deaths is a headline as it stands.
     let as_it_stands = h.said.word.0.starts_with("record.died");
     let own = match (heads(h).filter(|_| !as_it_stands), head_args(h)) {

@@ -394,7 +394,7 @@ impl Running {
         // year, for while a decade lasts a greater thing can still take a lesser one's place.
         let live = self.standing.looking_at.is_none();
         if live && self.great_of != Some(to.year()) && clock - self.great_at > 1.5 {
-            self.great = read.record.greats(&read.sight);
+            self.great = read.record.greats();
             self.great_of = Some(to.year());
             self.great_at = clock;
         }
@@ -405,7 +405,7 @@ impl Running {
         let begins = from.is_none() && read.record.first() == Some(to);
         let from = if begins { Some(to - 1) } else { from.filter(|f| *f < to && self.standing.playing.is_some()) };
         let Some(from) = from else { return };
-        let mut fresh = read.record.news(&read.sight, from, to);
+        let mut fresh = read.record.news(from, to);
         // The page begins with the newest, and here the first stands on top.
         if begins { fresh.reverse(); }
         for item in fresh {

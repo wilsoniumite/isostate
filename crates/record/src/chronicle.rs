@@ -1,7 +1,7 @@
 //! The chronicle of the region (design page 18): the first year beside the last, one graph,
 //! the great events, and the player's edits among them.
 
-use crate::{At, Figure, Item, MeasureId, Record, Sight, WHOLE};
+use crate::{At, Figure, Item, MeasureId, Record, WHOLE};
 use base::*;
 use board::{LivesOn, What};
 use serde::{Deserialize, Serialize};
@@ -34,7 +34,7 @@ const ASKED: [&str; 14] = [
 impl Record {
     /// The region's story on one page: its first year beside its last, or, until two years are over,
     /// its first month beside its last. None before there are two.
-    pub fn chronicle(&self, sight: &Sight) -> Option<Chronicle> {
+    pub fn chronicle(&self) -> Option<Chronicle> {
         let (from, to) = (self.first()?, self.last()?);
         if to - from < 28 { return None; }
         let by_months = self.years.len() < 2;
@@ -46,10 +46,10 @@ impl Record {
         let asked = ASKED.iter().filter_map(|key| Figure::of(key, At::Region));
         let farmers = Figure::of("group_share", At::Living(WHOLE, LivesOn::Land as u8));
         let beside = asked.chain(farmers).map(ends).filter(|b| b.first.is_some() || b.last.is_some()).collect();
-        let mut items = self.greats(sight);
+        let mut items = self.greats();
         // Between the great ones what the player did, for that is part of the history too.
         let before = Day(from.0 - calendar::DAYS_IN_YEAR);
-        items.extend(self.news(sight, before, to).into_iter().filter(|i| i.what == What::ByHand && !i.great));
+        items.extend(self.news(before, to).into_iter().filter(|i| i.what == What::ByHand && !i.great));
         items.sort_by_key(|i| i.day);
         Some(Chronicle { from, to, beside, line: Figure::of("all_people", At::Region).map_or(Vec::new(), |f| self.drawn(&[f], None)), items })
     }

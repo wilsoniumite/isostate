@@ -83,7 +83,7 @@ fn reason(c: &Ctx, b: &Said) -> El<Act> {
 /// The first year beside the last, one graph, the great events, and the player's edits
 /// among them. What belongs on it the record decides.
 pub(crate) fn chronicle(c: &Ctx) -> El<Act> {
-    let told_of = c.run.worked.chronicle.get(c.number, 0, || c.so_far().chronicle(c.sight));
+    let told_of = c.run.worked.chronicle.get(c.number, 0, || c.so_far().chronicle());
     let Some(all) = &*told_of else { return column(8.0, vec![heading(c.w("chronicle")), small(c.w("chronicle.not_yet"))]) };
     // The first years are told by their months.
     let name = |d: Day| if all.to - all.from < 2 * calendar::DAYS_IN_YEAR { c.month(d) } else { d.year().to_string() };

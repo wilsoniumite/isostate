@@ -24,7 +24,7 @@ pub(crate) fn story(r: &Record, s: &Sight, of: Thing) -> Story {
     let mut turns = match of {
         Thing::Town(t) => town(r, s, t, figure),
         Thing::Good(g) => good(r, s, g, figure),
-        Thing::Region => region(r, s, figure),
+        Thing::Region => region(r, figure),
         Thing::Idea(i) => idea(r, s, i),
         _ => told(r, of),
     };
@@ -155,8 +155,8 @@ fn good(r: &Record, s: &Sight, g: GoodId, figure: Option<Figure>) -> Vec<Turn> {
     out
 }
 
-fn region(r: &Record, s: &Sight, figure: Option<Figure>) -> Vec<Turn> {
-    let mut out: Vec<Turn> = r.greats(s).into_iter().map(|i| Turn { day: i.day, said: i.head, because: i.body.into_iter().collect() }).collect();
+fn region(r: &Record, figure: Option<Figure>) -> Vec<Turn> {
+    let mut out: Vec<Turn> = r.greats().into_iter().map(|i| Turn { day: i.day, said: i.head, because: i.body.into_iter().collect() }).collect();
     if let Some(f) = figure { out.extend(people_turned(r, f).iter().map(|b| turn(None, f, b, causes::region(r, b)))); }
     out
 }

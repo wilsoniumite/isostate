@@ -41,9 +41,9 @@ impl Record {
     /// `slides` compares a thing with the ten years before it and never changes. `great`
     /// compares it with its own decade, so while a decade lasts a greater thing can still
     /// take its place.
-    pub fn news(&self, sight: &Sight, from: Day, to: Day) -> Vec<Item> { papers::news(self, sight, from, to) }
+    pub fn news(&self, from: Day, to: Day) -> Vec<Item> { papers::news(self, from, to) }
     /// The few of each decade that a history would keep, for the ticks on the timeline.
-    pub fn greats(&self, sight: &Sight) -> Vec<Item> { papers::greats(self, sight) }
+    pub fn greats(&self) -> Vec<Item> { papers::greats(self) }
     /// What sold where, what carriage cost and when buyers began to do without: the
     /// story of a town, a works, a good or the region.
     ///
