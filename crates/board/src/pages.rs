@@ -36,7 +36,7 @@ pub struct Board {
     pub villages: Table<VillageId, VillageLine>,
     /// Of which village each street is a lane. None: it is one of a town's own.
     pub lane_of: Table<StreetId, Option<VillageId>>,
-    /// The village or the town whose fields each piece of land are: the nearest, if it lies no further than one village from the next. They sell where it
+    /// The village or the town whose fields each piece of land are: the town of which streets run there, or the nearest, if it lies no further than one village from the next. They sell where it
     /// sells, for those who work them live there. None: a farm that lies by itself, or no farm at all.
     pub belongs: Arc<Table<TractId, Option<VillageId>>>,
     /// By the world, from the market meetings: every ware in every town.
