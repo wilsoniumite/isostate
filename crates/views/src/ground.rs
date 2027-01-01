@@ -100,12 +100,13 @@ pub(crate) fn from_afar(asked: &Asked, values: &[f32]) -> Vec<f32> {
 
 /// The same figures by town: a town's own, or the mean over the land that sells there.
 ///
-/// Of what is none where nothing is written down (snow, timber, beasts) the bare land counts as well. The mean of the white tracts
-/// alone said 60 in a hundred of a town without a flake near it. A share of itself has no such nought, and stays with the land that has one.
+/// Of what is none where nothing is written down (snow, timber, beasts, and whatever is counted on the ground) the bare land counts as well. The mean
+/// of the white tracts alone said 60 in a hundred of a town without a flake near it. A share of itself has no such nought, and stays with the land that has one.
 pub(crate) fn by_town(asked: &Asked, numbers: &Numbers) -> Vec<(TownId, f32)> {
     if numbers.over != Over::Tracts { return numbers.towns().filter(|(_, v)| v.is_finite()).collect(); }
     let by_ratio = asked.since().is_some() && asked.view().hooks.scale.or(measure_of(asked.view()).map(|m| m.1.scale)) == Some(Scale::Ratio);
-    let bare_too = !by_ratio && !asked.chosen.against && measure_of(asked.view()).is_some_and(|m| m.1.empty == Empty::Nought);
+    let none_is_nought = matches!(numbers.unit, Unit::PerSquareKm | Unit::PerHectare) || measure_of(asked.view()).is_some_and(|m| m.1.empty == Empty::Nought);
+    let bare_too = none_is_nought && !by_ratio && !asked.chosen.against;
     let mut sums = vec![(0.0f64, 0.0f64); asked.sight.board.towns.len()];
     let values = by_tract(asked, numbers);
     for ((id, tract), market) in asked.sight.land.tracts.iter().zip(markets(asked)) {
