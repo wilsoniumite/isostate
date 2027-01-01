@@ -16,7 +16,8 @@ use serde::{Deserialize, Serialize};
 use ways::Link;
 
 /// Of the towns that have a council the nearest to each link, for a post has nobody who could mend a road. Found when a link is new, and looked at again
-/// once a year, a few each day, because towns come and go.
+/// once a year, a few each day, because towns come and go. None where no council is within two days with a cart: there is nobody who upholds its laws there either
+/// ([`crate::order`]), and the first council on new land would pay for the roads of the whole country.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub(crate) struct Minders {
     of: Table<LinkId, Option<TownId>>,
@@ -27,7 +28,8 @@ pub(crate) struct Minders {
 /// `minds` says which towns have a council.
 fn nearest(look: &Look, link: LinkId, minds: &dyn Fn(TownId) -> bool) -> Option<TownId> {
     let link = &look.ways.links[link];
-    look.board.nearest_town(link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?, minds)
+    let at = link.line.at(link.length_m / 2.0).map(|s| s.0).or(link.line.0.first().copied())?;
+    look.board.nearest_town(at, minds).filter(|t| look.board.towns[*t].middle.far(at) <= look.given(&cost::given::FAR_KM) * 1000.0)
 }
 
 impl Minders {

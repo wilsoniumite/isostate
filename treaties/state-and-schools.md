@@ -36,7 +36,7 @@ For whoever works on `state` or `knowing`: laws and who upholds them, councils a
 
 ## Binding here, and written elsewhere
 
-* *Mending ways* (10), `ways-and-water.md`: councils mend what belongs to nobody.
+* *Mending ways* (10), `ways-and-water.md`: councils mend what belongs to nobody, each road by the nearest town that has one, no further off than two days with a cart (`state/roads.rs`).
 * *Whose people* (36), `towns-and-houses.md`: councils plan for those in the town itself.
 * *Work kept for people* (64), `works-and-founders.md`: work that a law keeps for people.
 * *How good a works is* (101), `works-and-founders.md`: how good a town is at a trade follows from its works.
