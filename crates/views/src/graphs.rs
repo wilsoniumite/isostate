@@ -11,6 +11,8 @@ mod making;
 mod over_time;
 mod rings;
 
+pub use making::grown;
+
 use base::*;
 use board::Thing;
 use record::{At, Figure, Record, Sight, WHOLE};

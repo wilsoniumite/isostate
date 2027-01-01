@@ -11,7 +11,7 @@ use crate::parts::*;
 use crate::tool;
 use base::*;
 use board::{Block, Thing};
-use facts::Catalogue;
+use facts::{BuildKind, Catalogue};
 use std::collections::{BTreeMap, BTreeSet};
 use ui::{El, LinkKind, TextLook};
 use views::Fold;
@@ -23,7 +23,7 @@ const WHY_DEAR: &str = "merchant.why_dear";
 
 /// Who makes a good, who takes it, and by which ways, in the region or one town.
 pub(crate) struct OfGood {
-    /// By the year.
+    /// By the year. What is made goes by the last month, as the works do that are held against it, and what is used by the last twelve.
     pub made: f64,
     pub used: f64,
     pub makers: Vec<(TownId, f64)>,
@@ -32,7 +32,9 @@ pub(crate) struct OfGood {
     /// Goods it goes into, with how much of it each takes, and what is left for people and
     /// builders.
     pub into: Vec<(GoodId, f64)>,
+    /// How much works make by which way, and how much families make for themselves or to sell.
     pub ways: Vec<(RecipeId, f64)>,
+    pub at_home: f64,
 }
 
 pub(crate) fn of(c: &Ctx, good: GoodId, town: Option<TownId>) -> std::sync::Arc<OfGood> {
@@ -52,7 +54,10 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
         let (m, u) = (of(&made_in), of(&wanted_in) - of(&unmet_in));
         if m > 0.0 { makers.push((t, m)); }
         if u > 0.0 { takers.push((t, u)); }
-        if town.is_none_or(|x| x == t) { made += m; used += u; }
+        if town.is_none_or(|x| x == t) {
+            used += u;
+            if t.index() < b.wares.rows() { made += b.wares[(t, ware)].made.a_year().0; }
+        }
     }
     let most = |list: &mut Vec<(TownId, f64)>| list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     most(&mut makers);
@@ -64,9 +69,10 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
         let mut here = 0.0;
         for o in &w.makes {
             let Some(r) = f.recipes.get(o.recipe) else { continue };
-            let a_year = o.a_month.a_year().0;
-            if r.main() == good { here += a_year; *ways.entry(o.recipe).or_default() += a_year; }
-            if let Some((_, n)) = r.takes.iter().find(|x| x.0 == good) { *into.entry(r.main()).or_default() += a_year / r.makes[0].1.max(1e-9) * n; }
+            let runs = o.a_month.a_year().0 / r.makes[0].1.max(1e-9);
+            // Also where it only comes along beside something else.
+            if let Some((_, n)) = r.makes.iter().find(|x| x.0 == good) { here += runs * n; *ways.entry(o.recipe).or_default() += runs * n; }
+            if let Some((_, n)) = r.takes.iter().find(|x| x.0 == good) { *into.entry(r.main()).or_default() += runs * n; }
         }
         if here > 0.0 { works.push((id, here)); }
     }
@@ -75,8 +81,17 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
     into.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
     let mut ways: Vec<(RecipeId, f64)> = ways.into_iter().collect();
     ways.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
-    OfGood { made, used, makers, works, takers, into, ways }
+    // What works do not make is made at benches and hearths, if nobody else can have made it: no field or beast, no yard of a farm and no school or
+    // hospital of a council. Nor is it made when it is only picked up where something has worn out.
+    let others = |r: RecipeId| f.recipes[r].plant.is_some_and(|p| matches!(f.builds[p].kind, BuildKind::Farm | BuildKind::Public));
+    let known = || f.find.made_by.get(good).into_iter().flatten().copied().filter(|r| is_known(c, *r));
+    let by_families = f.goods[good].left_of.is_none() && !views::graphs::grown(f).contains(&good) && known().any(|r| f.recipes[r].at_home) && !known().any(others);
+    let at_home = if by_families { (made - ways.iter().map(|w| w.1).sum::<f64>()).max(0.0) } else { 0.0 };
+    OfGood { made, used, makers, works, takers, into, ways, at_home }
 }
+
+/// Does some town know all that a way of making takes?
+fn is_known(c: &Ctx, r: RecipeId) -> bool { c.facts().recipes[r].knows.iter().all(|i| c.board().towns_alive().any(|(t, _)| c.board().knows(t, *i))) }
 
 /// Is one made of the other, by any way there is? Then a step from one to the other goes on
 /// with a chain.
@@ -214,7 +229,7 @@ fn who_makes(c: &Ctx, good: GoodId, o: &OfGood) -> El<Act> {
     if o.makers.is_empty() {
         // Why not: nobody knows how, or an ore is missing, or nobody would buy it.
         out.push(small(c.w("good.nobody_makes")));
-        let knows = c.facts().find.made_by.get(good).is_some_and(|l| l.iter().any(|r| c.facts().recipes[*r].knows.iter().all(|i| c.board().towns_alive().any(|(t, _)| c.board().knows(t, *i)))));
+        let knows = c.facts().find.made_by.get(good).is_some_and(|l| l.iter().any(|r| is_known(c, *r)));
         if !knows { out.push(faint(c.w("good.nobody_knows"))); }
     }
     out.push(column(2.0, shares(c, good, &o.makers, all)));
@@ -274,12 +289,9 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     let (b, f) = (c.board(), c.facts());
     let Some(at) = town.or_else(|| o.makers.first().map(|m| m.0)).or_else(|| b.towns_alive().next().map(|t| t.0)) else { return El::Nothing };
     let all = f.find.made_by.get(good).cloned().unwrap_or_default();
-    let known = |r: RecipeId| f.recipes[r].knows.iter().all(|i| b.towns_alive().any(|(t, _)| b.knows(t, *i)));
-    // Of all that is made: works say how much they make by which way, and what they do not make is made at benches at home.
-    let in_works: f64 = o.ways.iter().map(|w| w.1).sum();
-    let whole = in_works.max(o.made);
+    let whole = o.ways.iter().map(|w| w.1).sum::<f64>().max(o.made);
     let kwh = tool::power(c.sight, at, &tool::IN_A_WORKS);
-    let mut sorted: Vec<(RecipeId, Option<f64>, f64)> = all.iter().copied().filter(|r| known(*r)).map(|r| (r, run_cost(c, at, r, kwh), o.ways.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1 / whole.max(1e-9)))).collect();
+    let mut sorted: Vec<(RecipeId, Option<f64>, f64)> = all.iter().copied().filter(|r| is_known(c, *r)).map(|r| (r, run_cost(c, at, r, kwh), o.ways.iter().find(|w| w.0 == r).map_or(0.0, |w| w.1 / whole.max(1e-9)))).collect();
     sorted.sort_by(|a, b| b.2.total_cmp(&a.2).then_with(|| a.1.unwrap_or(f64::INFINITY).total_cmp(&b.1.unwrap_or(f64::INFINITY))).then(a.0.cmp(&b.0)));
     // One way of digging is written out for many depths, and one of making for each metal that would do
     // and for each thing that it can do without. The one most used stands for all, or the cheapest. What is done at home and what is done so in a shop stand apart.
@@ -293,7 +305,7 @@ fn recipes(c: &Ctx, good: GoodId, town: Option<TownId>, o: &OfGood) -> El<Act> {
     }
     let unknown = all.iter().map(|r| way(*r)).collect::<BTreeSet<(&str, bool)>>().len() - rows.len();
     let mut out = vec![El::Rule, term(c.w("good.recipes"), TextLook::Heading, tip("good.recipes"))];
-    if whole - in_works > 0.01 * whole { out.push(pair(term(c.w("good.recipes.at_home"), TextLook::Body, tip("good.recipes.at_home")), small(c.num((whole - in_works) / whole, Unit::Share)))); }
+    if o.at_home > 0.01 * whole { out.push(pair(term(c.w("good.recipes.at_home"), TextLook::Body, tip("good.recipes.at_home")), small(c.num(o.at_home / whole, Unit::Share)))); }
     for (r, cost, share, kinds) in rows.iter().take(8) {
         let recipe = &f.recipes[*r];
         let look = if recipe.forbidden { TextLook::Bad } else { TextLook::Body };

@@ -157,13 +157,18 @@ fn worth(ask: &Asking, town: TownId, good: GoodId) -> f64 {
     line.went_for().or(line.slow).or_else(cost).map_or(0.0, |p| p.to_f64())
 }
 
+/// What fields and beasts give, and what no recipe makes, so that it can come from nowhere else.
+pub fn grown(all: &facts::Catalogue) -> BTreeSet<GoodId> {
+    let mut grown: BTreeSet<GoodId> = all.crops.iter().flat_map(|c| c.1.gives.iter().map(|g| g.0)).collect();
+    grown.extend(all.herds.iter().flat_map(|h| h.1.leaves().chain([h.1.good])));
+    grown.extend(all.goods.ids().filter(|g| all.find.made_by.get(*g).is_none_or(|r| r.is_empty())));
+    grown
+}
+
 fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) -> Vec<Sums> {
     let (board, all) = (&ask.sight.board, &ask.sight.facts);
     let mut goods = vec![Sums::default(); all.goods.len()];
-    // What grows. A good that no recipe makes can come from nowhere else.
-    let mut grown: BTreeSet<GoodId> = all.crops.iter().flat_map(|c| c.1.gives.iter().map(|g| g.0)).collect();
-    grown.extend(all.herds.iter().flat_map(|h| h.1.leaves().chain([h.1.good])));
-    let from_land = |g: GoodId| grown.contains(&g) || all.find.made_by.get(g).is_none_or(|r| r.is_empty());
+    let grown = grown(all);
 
     // Out of works and into them.
     let mut by_works: BTreeMap<(TownId, GoodId), f64> = BTreeMap::new();
@@ -195,7 +200,7 @@ fn sums(ask: &Asking, only: Option<TownId>, knots: &BTreeMap<WorksId, usize>) ->
             let each = worth(ask, t, g);
             let s = &mut goods[g.index()];
             let rest = (line.made.a_year().0 * each - by_works.get(&(t, g)).copied().unwrap_or(0.0)).max(0.0);
-            if from_land(g) { s.land += rest; } else { s.home += rest; }
+            if grown.contains(&g) { s.land += rest; } else { s.home += rest; }
             s.used += line.used.a_year().0 * each;
             s.came += line.came.a_year().0 * each;
             s.went += line.went.a_year().0 * each;
