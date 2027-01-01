@@ -438,3 +438,31 @@ fn whoever_is_called_on_for_two_debts_spares_his_coin_once() {
     // The first is paid, and what he could not pay of the second is still asked of him.
     assert_eq!(b.called.iter().map(|c| c.left).collect::<Vec<_>>(), vec![Coin(30 * ONE)]);
 }
+
+#[test]
+fn owners_of_the_farms_are_not_asked_for_what_the_land_is_taken_for() {
+    let (land, barn) = (Pledge::Ground(TractId(0)), Pledge::Goods(StoreId(0)));
+    // By whom it was lent and on what: whether owners are called on today, and whether the lender is told today what he has lost.
+    for (of_bank, against, called, told) in [(true, land, false, false), (false, land, false, false), (true, barn, true, false), (false, barn, false, true)] {
+        let mut small = Small::default();
+        let [farms, owner, bank] = [Party::Farms(TownId(0)), Party::Group(GroupId(0)), Party::Bank(BankId(0))];
+        let lender = if of_bank { bank } else { Party::Group(GroupId(1)) };
+        let [from_purse, theirs, purse, to_purse] = [farms, owner, bank, lender].map(|p| small.books.open_purse(p, TownId(0)));
+        let promise = |to: Party, to_purse: PurseId, terms: Terms| Deal { key: Key(7), from: farms, from_purse, to, to_purse, terms, since: Day(0), until: Some(Day(365)), every: 30, behind: Coin::NONE, missed: 0, ended: None };
+        small.books.act(BookAct::Agree(promise(owner, theirs, Terms::Owned { of: farms, parts: 10 })), Day(0));
+        let lent = Terms::Loan { kind: facts::LoanKind::Safe, lent: Coin(100 * ONE), owed: Coin(100 * ONE), rate: Price(0), days: 365, against };
+        let BookDone::Agreed(id) = small.books.act(BookAct::Agree(promise(lender, to_purse, lent)), Day(0)) else { panic!("the books refuse a loan") };
+        // They have nothing when the first part of it falls due.
+        small.books.fall_due(Day(30));
+        let mut banks = houses(&[0]);
+        let b = &mut banks.banks[BankId(0)];
+        (b.door, b.purse) = (board::Door::Open, Some(purse));
+        b.loans.insert(id, Note { key: Key(7), minded: !of_bank, ..Note::default() });
+        let mut tray = Tray::new();
+        b.look_into(&small.look(31), BankId(0), &[], &mut tray);
+        let taken: Coin = tray.calls.iter().map(|c| if let Call::GroundTaken { by, coin, .. } = c { assert_eq!(*by, lender); *coin } else { Coin::NONE }).sum();
+        assert_eq!(taken, if against == land { Coin(100 * ONE) } else { Coin::NONE });
+        assert_eq!(b.called.iter().map(|c| c.left).sum::<Coin>(), if called { Coin(100 * ONE) } else { Coin::NONE });
+        assert_eq!(tray.calls.iter().any(|c| matches!(c, Call::NotPaid { .. })), told);
+    }
+}
