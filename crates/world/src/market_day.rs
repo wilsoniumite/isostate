@@ -166,6 +166,8 @@ pub(crate) struct Hall {
     /// The same by buyer and seller, in their order: how much somebody trusts somebody holds for all that he fetches there today.
     between: Vec<((Party, Party), Coin)>,
     order: Vec<(u64, WareId)>,
+    /// How much of what each asks for is gone to those before, where only whole ones are given.
+    parted: Vec<Amount>,
     /// What is offered already at a stall, by shelf or by purse, in the order of their ids.
     before: Vec<(u32, Amount)>,
     /// What nobody has bought of the wares that somebody in another town has sent for, the cheapest first.
@@ -317,7 +319,9 @@ impl Hall {
         if meeting.price.is_none() { return met; }
         let mut coin = Coins::default();
         let first = self.promised.len();
-        for (n, t) in meeting.trades.iter().enumerate() {
+        self.parted.clear();
+        self.parted.resize(self.asks.len(), Amount::NONE);
+        for t in &meeting.trades {
             let (ask, bid, price) = (self.asks[t.ask], self.bids[t.bid], t.price);
             let done = TradeDone { town, ware, buyer: bid.who, seller: ask.who, amount: t.amount, coin: Coin::NONE, later: Coin::NONE, deal: None };
             match kind {
@@ -369,9 +373,9 @@ impl Hall {
                     if ask.who == bid.who { continue; }
                     let amount = match (kind, ask.what) {
                         (Ware::Hours(_), _) => t.amount,
-                        // Rooms are let whole. What is over is one more room or none, by
-                        // luck, so that on the whole everybody has what they agreed to.
-                        (Ware::Room(_), Some(Leased::Rooms { .. })) => Amount(whole(t.amount, luck.why("half a room").nth(n as i64)) * ONE),
+                        // Rooms are let whole. What is over is one more room or none, by luck, so that on the whole everybody has what they
+                        // agreed to. It is drawn once for all who share the rooms of one landlord, or two halves would make two rooms.
+                        (Ware::Room(_), Some(Leased::Rooms { .. })) => Amount(whole(&mut self.parted[t.ask], t.amount, luck.why("half a room").nth(t.ask as i64)) * ONE),
                         (Ware::Ground(_), Some(_)) => Amount(t.amount.0 / ONE * ONE),
                         _ => Amount::NONE,
                     };
@@ -479,10 +483,13 @@ impl Coins {
     }
 }
 
-/// So many whole ones of an amount: the part that is over counts by luck.
-fn whole(amount: Amount, luck: Chance) -> i64 {
-    let over = (amount.0 % ONE) as f64 / ONE as f64;
-    amount.0 / ONE + i64::from(luck.happens(over))
+/// So many whole ones of an amount, for the next of those who share something of which so much is `gone`: the part that is over counts by a luck that is one and the same for all of them. All
+/// together have no more than there is, and each on the mean what he agreed to.
+fn whole(gone: &mut Amount, amount: Amount, luck: Chance) -> i64 {
+    let over = luck.below(ONE as u64) as i64;
+    let before = (gone.0 + over) / ONE;
+    *gone += amount;
+    (gone.0 + over) / ONE - before
 }
 
 // ---------------------------------------------------------------- promises
@@ -721,5 +728,24 @@ impl World {
         self.note_served();
         in_order(&self.bench.trades, |t| books::key_of_party(t.buyer).0, &mut self.bench.marks, &mut done.trades);
         self.bench.halls = halls;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two families share the last three rooms of a house, and five the last two.
+    #[test]
+    fn no_more_rooms_are_let_than_there_are() {
+        for round in 0..500 {
+            for (rooms, families) in [(3, 2), (2, 5)] {
+                let (mut gone, each) = (Amount::NONE, Amount(rooms * ONE / families));
+                let mut let_to = || whole(&mut gone, each, Chance::new(round));
+                let all: Vec<i64> = (0..families).map(|_| let_to()).collect();
+                assert_eq!(all.iter().sum::<i64>(), rooms, "{all:?}");
+                assert!(all.iter().all(|n| (n * ONE - each.0).abs() < ONE));
+            }
+        }
     }
 }
