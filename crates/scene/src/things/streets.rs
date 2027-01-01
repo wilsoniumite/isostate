@@ -215,7 +215,7 @@ fn left_open(b: &mut Bench, here: &Here, place: &Place) {
     let near = b.bounds.grown(40.0);
     for o in &place.open {
         let middle = { let [u, v] = o.ground.middle(); o.frame.spot(u, v) };
-        if !near.holds(middle) { continue; }
+        if !near.holds(middle) || b.tipped.iter().any(|h| h.overlaps(&o.frame.ring(o.ground))) { continue; }
         let Some(face) = here.face(here.sight.land.streets[o.street].town) else { continue };
         let own = luck(o.key, "what is made of open ground");
         let out = middle.far(place.reach.middle) / place.reach.round_m.max(1.0);

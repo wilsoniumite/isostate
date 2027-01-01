@@ -42,6 +42,8 @@ pub(crate) struct Bench<'a> {
     /// a wall of their own already.
     pub fronts: Vec<Ring>,
     pub quays: Vec<Ring>,
+    /// Where heaps lie that are no works': nobody has a garden or a green there.
+    pub tipped: Vec<Ring>,
     /// Outlines of towns as they are drawn, for whatever keeps its distance from them.
     pub towns: Vec<Ring>,
     /// What is being put down is drawn larger, because it is seen from afar (`things::afar`).
