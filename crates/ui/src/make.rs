@@ -98,10 +98,12 @@ pub(crate) struct Maker<'a> {
     z: f32,
     /// What is made next lies in something that scrolls, and is as high as it likes.
     loose: bool,
+    /// It lies in a cell of a table, whose rows are all equally high: each text keeps to one line and is cut where that is too long.
+    in_cell: bool,
 }
 
 impl<'a> Maker<'a> {
-    pub(crate) fn new(layouts: &'a mut Layouts, folds: &'a BTreeMap<u64, bool>, z: f32) -> Maker<'a> { Maker { layouts, folds, z, loose: false } }
+    pub(crate) fn new(layouts: &'a mut Layouts, folds: &'a BTreeMap<u64, bool>, z: f32, in_cell: bool) -> Maker<'a> { Maker { layouts, folds, z, loose: false, in_cell } }
 
     /// Lays things beside the boxes that stood there before. Says as well what they need, and
     /// whether the boxes are the same ones as before.
@@ -138,7 +140,7 @@ impl<'a> Maker<'a> {
             grows: mods.fills,
             evenly: mods.fills && above == Way::Along && !is_words,
             keeps: loose || along.is_some(),
-            narrows: mods.fills && above == Way::Along,
+            narrows: above == Way::Along && (mods.fills || self.in_cell && is_words),
             ..Form::default()
         };
         // What this box is to whoever holds it, and how it is laid out for that.
@@ -163,13 +165,14 @@ impl<'a> Maker<'a> {
             }
             El::Row { gap, kids: els } => {
                 let tall = els.iter().any(is_tall);
-                let fills = els.iter().any(|e| peel(e).1.fills);
+                // What only pushes the others apart does not keep them on one line where there is no room for them.
+                let fills = els.iter().map(peel).any(|(core, mods)| mods.fills && !is_absent(core));
                 let (kids, needs, same) = self.kids(els, before, Way::Along);
                 let form = Form {
                     way: Way::Along,
                     gap: gap * z,
                     across: if tall { Across::Stretch } else { Across::Middle },
-                    turns: !tall && !fills,
+                    turns: !tall && !fills && !self.in_cell,
                     ..form
                 };
                 let (form, needs) = fit(form, needs);
@@ -307,6 +310,7 @@ impl<'a> Maker<'a> {
 
     fn text(&mut self, old: Option<Laid>, form: Form, text: &str, look: TextLook, one_line: bool) -> Laid {
         // The size of the letters is in the mark, so that a new size is measured anew.
+        let one_line = one_line || self.in_cell;
         let m = mix(mark(look.index() as u64 + 1, text), (self.z * 64.0) as u64 * 2 + one_line as u64) | 1;
         self.layouts.settle(old, form, m, || Say::Text { text: text.to_string(), look, one_line }, Vec::new(), true)
     }

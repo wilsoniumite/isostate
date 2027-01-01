@@ -95,8 +95,7 @@ fn on_day(c: &Ctx, names: &[&str], town: Option<TownId>, day: Day) -> BTreeMap<W
     c.record.everywhere(measure, of, day).into_iter().filter_map(|(at, v)| Some((ware(at)?, f64::from(v)))).collect()
 }
 
-/// The mean of the twelve months up to so many years ago, by the year. Of the first year, that of the months there are; and
-/// before the first of them is over, nothing.
+/// The mean of the last twelve months that were over so many years ago, by the year. Of the first year, that of the months there are.
 fn of_a_year(c: &Ctx, names: &[&str], town: Option<TownId>, years: i32) -> BTreeMap<WareId, f64> { over_months(c, years, |day| on_day(c, names, town, day)) }
 
 /// The same of one good, in every town.
@@ -118,11 +117,13 @@ fn over_months<K: Ord + Copy>(c: &Ctx, years: i32, of: impl Fn(Day) -> BTreeMap<
     let last = Day::of(last.year - years, last.month, 15);
     let mut all: BTreeMap<K, f64> = BTreeMap::new();
     let mut months = 0;
-    for n in 0..12 {
+    // The month at hand counts when it is over. In its first week it would stand for a whole one, and the harvest of that month a year ago
+    // would be gone. Only where there is no month before it, it has to do.
+    let at_hand = c.record.told_on(c.day()).is_some_and(|d| !d.is_month_end() || d.month_count() < c.day().month_count());
+    let from = i32::from(at_hand && first.month_count() < c.day().month_count());
+    for n in from..from + 12 {
         let day = last - n * calendar::DAYS_IN_YEAR / 12;
         if day.month_count() < first.month_count() { break; }
-        // The month at hand is told when it is over.
-        if n == 0 && years == 0 && !c.record.has_month(day) && c.record.last().is_some_and(|l| l.month_count() < day.month_count()) { continue; }
         months += 1;
         for (k, v) in of(day) { *all.entry(k).or_default() += v; }
     }
@@ -244,15 +245,19 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
         .collect();
     // The list is what the page is for. Where there is little height, as under large letters or
     // over an open graph, the lines above it go first.
-    let high = c.st.room(c.run.graph_out).panel.h / c.st.settings.text.max(1.0);
     column(8.0, vec![
         row(8.0, vec![fill(heading(head)), tipped(c.w("matter.page"), Act::Show(Side::Matter(None)), tip("matter.page")), tipped(c.w("making"), Act::Show(Side::Making(town)), tip("making"))]),
-        if high > 440.0 { largest(c, &rows, town) } else { El::Nothing },
+        if c.st.is_low(c.run.graph_out) { El::Nothing } else { largest(c, &rows, town) },
         // Both hang in lists: side by side they would take the room of six rows.
         row(6.0, {
-            // Large letters leave room for the lists alone.
-            let named = |word: &'static str| if c.st.settings.text > 1.3 { El::Nothing } else { term(c.w(word), TextLook::Faint, tip(word)) };
-            vec![named("goods.family"), hanging("goods.families", families), spring(), named("goods.count"), hanging("goods.count", count_by(c)), spring(), named("goods.sort"), hanging("goods.sort", sorts)]
+            // Large letters leave room for the lists alone. In a narrow panel each name stands over its list.
+            let narrow = c.st.panel_inside(c.run.graph_out) < 480.0;
+            let named = |word: &'static str, list: El<Act>| {
+                if c.st.settings.text > 1.3 { return list; }
+                let name = term(c.w(word), TextLook::Faint, tip(word));
+                if narrow { column(0.0, vec![name, list]) } else { row(6.0, vec![name, list]) }
+            };
+            vec![named("goods.family", hanging("goods.families", families)), spring(), named("goods.count", hanging("goods.count", count_by(c))), spring(), named("goods.sort", hanging("goods.sort", sorts))]
         }),
         fill(list(c, shown, town, table, by, family)),
     ])

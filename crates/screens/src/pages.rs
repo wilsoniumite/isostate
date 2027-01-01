@@ -59,7 +59,7 @@ use crate::kept::Kept;
 use crate::keys::Down;
 use crate::later::Later;
 use crate::naming::Names;
-use crate::parts::E;
+use crate::parts::{E, column, fill, scroll};
 use crate::pointer::{ENTERED, Mouse};
 use crate::running::{Other, Running};
 use crate::{Page, Settings, Tongue, Tongues};
@@ -598,7 +598,7 @@ pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
 
 fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {
     let eye = run.camera.now;
-    let when = run.when();
+    let when = run.light();
     Shown::Region {
         stage: &run.stage,
         eye,
@@ -795,6 +795,10 @@ impl State {
             graph: Rect { x: gap, y: low - 8.0 - grown, w: w - 2.0 * gap, h: grown },
         }
     }
+    /// The panel is so low, under large letters or over an open graph, that a list with lines above it would have next to no room left.
+    pub fn is_low(&self, graph: bool) -> bool { self.room(graph).panel.h / self.settings.text.max(1.0) <= 440.0 }
+    /// How wide the panel is inside, beside its scroll bar, in points at the usual size of text.
+    pub fn panel_inside(&self, graph: bool) -> f32 { self.room(graph).panel.w / self.settings.text.max(1.0) - 35.0 }
     pub fn words_on_rail(&self) -> bool { self.settings.text < 1.4 }
     /// A page of its own in the middle of the window.
     pub fn middle(&self, wide: f32, high: f32) -> Rect {
@@ -802,6 +806,24 @@ impl State {
         let (wide, high) = (wide.min(w - 24.0), high.min(h - 24.0));
         Rect { x: (w - wide) / 2.0, y: (h - high) / 2.0, w: wide, h: high }
     }
+}
+
+/// A list with lines above it. They stay where they are while it scrolls; where the panel is too low for that, all of it scrolls together.
+pub(crate) fn over_a_list(c: &Ctx, name: &str, mut above: Vec<E>, list: E) -> E {
+    let low = c.st.is_low(c.run.graph_out);
+    above.push(if low { list } else { fill(list) });
+    let all = column(6.0, above);
+    if low { scroll(name, all) } else { all }
+}
+
+/// How many of these headings find room beside a name so wide, in columns that are all as wide as the widest of them, and how wide each
+/// is then. Columns stand four points apart.
+pub(crate) fn columns_beside(c: &Ctx, name: f32, heads: &[String]) -> (usize, f32) {
+    // A point less than there is, or the last would fall down a line for a hair.
+    let room = c.st.panel_inside(c.run.graph_out) - 1.0 - name;
+    let needs = |n: usize| heads[..n].iter().map(|h| c.st.ruler.wide(h, ui::TextLook::Faint).ceil()).fold(30.0, f32::max) + 4.0;
+    let many = (1..=heads.len()).rev().find(|n| needs(*n) * *n as f32 <= room).unwrap_or(1);
+    (many, room / many as f32 - 4.0)
 }
 
 pub(crate) fn place(at: Rect, el: E) -> Place<Act> { Place { at, el, shown: 1.0, named: None } }

@@ -1,7 +1,7 @@
 //! The game at hand: the player behind it, the region on show, what is chosen, which maps
 //! lie over it, and what the pages have worked out of the last month.
 //!
-//! The land shows every month as soon as it is there. The panels read one that is changed
+//! The land shows every month as soon as it is there, and every week while the years run slowly. The panels read one that is changed
 //! no more than twice a second, so that they can be read while the years fly.
 
 use crate::act::Side;
@@ -265,6 +265,15 @@ impl Running {
     pub fn playing(&self) -> bool { self.standing.playing.is_some() }
     /// The day on show: an earlier one while somebody looks back.
     pub fn day(&self) -> Day { self.sight.as_ref().map_or(self.standing.day, |s| s.day) }
+    /// The day it is, for the date and the light. The region is put up once a week or a month, and the world is as much further on; the
+    /// calendar and the sun go on by the day, and do not stand still until the next one comes.
+    pub fn today(&self) -> Day {
+        let shown = self.day();
+        if self.standing.looking_at.is_some() { return shown; }
+        let lived = self.standing.histories.iter().find(|h| h.0 == self.standing.shown).map_or(shown, |h| h.2);
+        // Years that are lived again run up from behind, and so do those that whoever writes the record has still to put up.
+        lived.clamp(shown, shown + 31)
+    }
     pub fn order(&self, order: Order) { self.player.order(order) }
     /// Is an earlier year being fetched, a cut laid, a line looked for?
     pub fn waits(&self) -> bool {
@@ -406,10 +415,13 @@ impl Running {
         }
         // Looking back, nothing happens that has not happened before.
         if !live { return; }
-        let from = self.told_to.replace(to);
+        // What has happened by the time the clock stands still is told when it goes on.
+        let playing = self.standing.playing.is_some();
+        let from = self.told_to;
+        if playing || from.is_none_or(|f| f > to) { self.told_to = Some(to); }
         // On the first evening of a country the paper says who lives here, though the clock stands still.
         let begins = from.is_none() && read.record.first() == Some(to);
-        let from = if begins { Some(to - 1) } else { from.filter(|f| *f < to && self.standing.playing.is_some()) };
+        let from = if begins { Some(to - 1) } else { from.filter(|f| *f < to && playing) };
         let Some(from) = from else { return };
         let mut fresh = read.record.news(from, to);
         // The page begins with the newest, and here the first stands on top.
@@ -641,10 +653,11 @@ impl Running {
         self.look_at(Some(next));
     }
 
-    pub fn when(&self) -> When {
-        let day = self.day();
-        When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: self.hour }
-    }
+    /// For what stands on the land: the day that is on show.
+    pub fn when(&self) -> When { self.on(self.day()) }
+    /// For the sun over it, the sky and the colour of the leaves, which glide from one day on show to the next.
+    pub fn light(&self) -> When { self.on(self.today()) }
+    fn on(&self, day: Day) -> When { When { day, season: self.season.unwrap_or(day.of_year() as f32 / calendar::DAYS_IN_YEAR as f32), hour: self.hour } }
 
     // ---------------------------------------------------------------- what is chosen
 

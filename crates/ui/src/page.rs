@@ -66,7 +66,7 @@ impl<Act: Clone> Show<'_, Act> {
             }
             El::Fold { id: name, head, open_at_first, kid } => self.fold(named(*name), head, *open_at_first, kid, laid, at),
             El::Table(t) => self.table(t, at),
-            El::Text { .. } | El::Term { .. } | El::Link { .. } => self.words_in(core, at, id, None),
+            El::Text { .. } | El::Term { .. } | El::Link { .. } => self.words_in(core, at, id, self.in_cell.then_some(Side::Left)),
             El::Button { text, icon, on, off, act, tip } => self.button(text, *icon, *on, *off, act, tip.as_ref(), at, id),
             El::Check { text, on, one, off, act, tip } => self.check(text, *on, *one, *off, act, tip.as_ref(), at, id),
             El::Icon { icon, tip, act, .. } => self.icon_el(*icon, tip.as_ref(), act.as_ref(), at, id),

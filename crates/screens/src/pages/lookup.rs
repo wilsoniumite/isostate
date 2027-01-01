@@ -159,12 +159,12 @@ const FRONT: [(&str, Option<&str>); 7] = [
 
 fn front(c: &Ctx) -> El<Act> {
     let begun = c.record.first();
-    let col = 44.0;
-    let right = |el: El<Act>| wide(col, row(0.0, vec![spring(), el]));
+    // As wide as four figures and a sign want it, and wider in the one row that says "93 of 148": then its short name gives way and no other.
+    let end = |text: String, look: TextLook| right(c.st.ruler.wide(&text, look).ceil().max(44.0), El::Text { text, look });
     let mut out = vec![row(6.0, vec![
         fill(term(c.w("figures.front"), TextLook::Heading, tip("figures.front"))),
-        right(faint(begun.map_or_else(String::new, |d| d.year().to_string()))),
-        right(faint(c.day().year().to_string())),
+        end(begun.map_or_else(String::new, |d| d.year().to_string()), TextLook::Faint),
+        end(c.day().year().to_string(), TextLook::Faint),
     ])];
     let all = c.run.worked.front.get(c.number, 0, || {
         let so_far = c.so_far();
@@ -187,8 +187,8 @@ fn front(c: &Ctx) -> El<Act> {
         let about = match figure.last { Some(v) => about.number(if of.is_some() { f64::from(v).round() } else { f64::from(v) }, unit), None => about };
         out.push(row(6.0, vec![
             fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: about, act: Some(Act::Put("figures.first".to_string(), s.write())) }),
-            right(small(shown(figure.first, out_of.and_then(|o| o.first)))),
-            right(El::Text { text: shown(figure.last, out_of.and_then(|o| o.last)), look: TextLook::Number }),
+            end(shown(figure.first, out_of.and_then(|o| o.first)), TextLook::Small),
+            end(shown(figure.last, out_of.and_then(|o| o.last)), TextLook::Number),
         ]));
     }
     out.push(El::Rule);
@@ -251,8 +251,10 @@ fn graph(c: &Ctx, all: &Chosen, high_pt: f32, turn: Option<El<Act>>) -> El<Act> 
     for (n, s) in lines.iter().enumerate() {
         // A long line ends with the mean of twelve months, and not with its last one.
         let of_year = by_years && all.lines[n].about().months != record::Sum::Last;
+        // And that of the last one that is over.
+        let month = |day: Day| c.month(if day.is_month_end() || !(of_year || all.over_a_year) { day } else { Day::of_month_count(day.month_count()) - 1 });
         let (value, when, change) = match last(s) {
-            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(c.month(day)))) } else { c.month(day) }, change),
+            Some((day, v, change)) => (c.num(f64::from(v), s.unit), if of_year { c.say(&Said::new("figures.twelve_months").with(Arg::Name(month(day)))) } else { month(day) }, change),
             None => ("–".to_string(), String::new(), None),
         };
         let change = change.filter(|_| all.how != Turned::Change).map(|by| c.say(&Said::new("figures.on_a_year").with(Arg::Name(c.st.words.change(f64::from(by), Unit::Share)))));

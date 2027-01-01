@@ -131,6 +131,8 @@ pub(crate) struct Show<'a, Act> {
     pub level: usize,
     /// How many panels one is inside of.
     pub depth: usize,
+    /// What is drawn just now stands in a cell of a table.
+    pub in_cell: bool,
     pub z: f32,
     pub seconds: f32,
     pub picture: u32,
@@ -239,6 +241,7 @@ impl Inside {
             dropped: None,
             level: 0,
             depth: 0,
+            in_cell: false,
             z: self.times,
             seconds,
             picture: self.picture,
@@ -339,7 +342,7 @@ impl<Act: Clone> Show<'_, Act> {
         let high = if place.at.h > 0.0 { place.at.h } else { (self.window[1] - place.at.y).max(0.0) };
         let room = [Some(place.at.w), Some(high)];
         let kids_before = std::mem::take(&mut r.laid.kids);
-        let mut maker = Maker::new(&mut *self.layouts, &self.memory.folds, self.z);
+        let mut maker = Maker::new(&mut *self.layouts, &self.memory.folds, self.z, false);
         let (kids, _, same) = maker.kids(std::slice::from_ref(&place.el), kids_before, Way::Down);
         let form = Form { wide: room[0], high: room[1], ..Form::default() };
         r.laid = self.layouts.settle(Some(r.laid), form, 0, || Say::Nothing, kids, same);
@@ -358,7 +361,7 @@ impl<Act: Clone> Show<'_, Act> {
     pub(crate) fn alone(&mut self, el: &El<Act>, old: Option<Laid>, form: Form) -> (Laid, [f32; 2]) {
         let mut old = old.unwrap_or_else(|| self.layouts.settle(None, form, 0, || Say::Nothing, Vec::new(), true));
         let kids_before = std::mem::take(&mut old.kids);
-        let mut maker = Maker::new(&mut *self.layouts, &self.memory.folds, self.z);
+        let mut maker = Maker::new(&mut *self.layouts, &self.memory.folds, self.z, self.in_cell);
         let (kids, _, same) = maker.kids(std::slice::from_ref(el), kids_before, form.way);
         let laid = self.layouts.settle(Some(old), form, 0, || Say::Nothing, kids, same);
         if self.layouts.changed() {

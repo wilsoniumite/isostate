@@ -200,8 +200,10 @@ impl Lines {
     /// What a figure was in the month a day lies in: the month whose figures cards and maps show on
     /// that day as well.
     pub fn value(&self, history: u32, record: &Record, figure: Figure, day: Day) -> Option<f32> {
-        // Its last day: every day of it asks for the same page.
-        let day = Day::of_month_count(day.month_count() + 1) - 1;
+        // Its last day: every day of it asks for the same page. Of the month that is not over it is the last that is written down,
+        // or what was read in its first week would stand until the next month.
+        let end = Day::of_month_count(day.month_count() + 1) - 1;
+        let day = record.last().map_or(end, |last| end.min(last));
         if let Some(v) = self.values.borrow().get(&(history, figure, day)) { return *v; }
         let v = record.value(figure, day);
         let mut values = self.values.borrow_mut();

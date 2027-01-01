@@ -169,7 +169,8 @@ fn forced(c: &Ctx) -> El<Act> {
     let on = super::rules::given(c, KEY).is_some_and(|x| x > 0.5);
     let set = |value: f64| Act::Edit(EditWhat::Given { key: KEY.to_string(), value });
     row(8.0, vec![
-        fill(term(c.w("law.forced"), TextLook::Small, tip("law.forced"))),
+        term(c.w("law.forced"), TextLook::Small, tip("law.forced")),
+        spring(),
         choices("law.forced", vec![(c.w("law.forced.no"), set(0.0), !on), (c.w("law.forced.yes"), set(1.0), on)]),
     ])
 }
@@ -305,13 +306,17 @@ fn councils(c: &Ctx) -> El<Act> {
     list.sort_by_key(|(t, _)| std::cmp::Reverse(b.towns[*t].people));
     if list.is_empty() { return small(c.w("government.no_councils")); }
     let words = ["council.order", "council.water", "council.drains", "council.schools", "council.beds"];
-    let mut heads = vec![wide(120.0, El::Nothing), wide(50.0, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
-    heads.extend(words.iter().map(|w| fill(term(c.w(&format!("{w}.short")), TextLook::Faint, tip(*w)))));
-    let mut out = vec![row(6.0, heads)];
+    const NAME: f32 = 100.0;
+    const RATE: f32 = 36.0;
+    let short = words.map(|w| c.w(&format!("{w}.short")));
+    let (many, cell) = super::columns_beside(c, NAME + RATE + 8.0, &short);
+    let mut heads = vec![wide(NAME, El::Nothing), wide(RATE, term(c.w("council.rate"), TextLook::Faint, tip("council.rate")))];
+    heads.extend(words.iter().zip(short).take(many).map(|(w, short)| wide(cell, term(short, TextLook::Faint, tip(*w)))));
+    let mut out = vec![row(4.0, heads)];
     for (t, x) in list.into_iter().take(80) {
-        let mut kids = vec![wide(120.0, cards::thing_link(c, Thing::Town(t))), wide(50.0, small(c.num(f64::from(x.rate), Unit::Share)))];
-        kids.extend([x.order, x.water, x.drains, x.schools, x.beds].iter().zip(words).map(|(n, w)| fill(El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
-        out.push(row(6.0, kids));
+        let mut kids = vec![wide(NAME, cards::thing_link(c, Thing::Town(t))), wide(RATE, small(c.st.words.short(f64::from(x.rate), Unit::Share)))];
+        kids.extend([x.order, x.water, x.drains, x.schools, x.beds].iter().zip(words).take(many).map(|(n, w)| wide(cell, El::Bar { parts: vec![(n.clamp(0.0, 1.0), inks::part(2), Some(tip(w).number(f64::from(*n), Unit::Share))), ((1.0 - n).clamp(0.0, 1.0), inks::pale(), None)], high: 8.0 })));
+        out.push(row(4.0, kids));
     }
     column(4.0, out)
 }
