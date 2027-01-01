@@ -126,7 +126,8 @@ pub(crate) fn turn(me: &Towns, look: &Look, today: &Today, sid: StreetId) -> Dee
     let fell = wear::a_year(look, today, a, t, sid, s, lets, look.luck(s.key, "a street's wear"), &mut deed.tray);
     if !t.stands() || !today::posted(look, a.town) || t.homes.is_empty() || a.clearing.is_some() { return deed; }
     let Some(hour) = today.hour(look, a.town) else { return deed };
-    let since = s.fallen.iter().map(|f| f.fell).fold(s.laid, Day::max);
+    // Since the last house fell, or was pulled down or washed away, for those leave no walls behind by which one could tell.
+    let since = s.fallen.iter().map(|f| f.fell).chain(a.empty_since).fold(s.laid, Day::max);
     // While the walls stand in the grass one still sees that there was a street between them.
     let lasts = if s.fallen.is_empty() { look.given(&GROWN_OVER) } else { land::walls_stand() };
     if s.houses.is_empty() && walls(look, sid).is_empty() && look.day.years_since(since) > lasts && !today.on_street.contains_key(&sid) {

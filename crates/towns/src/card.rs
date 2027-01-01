@@ -381,7 +381,7 @@ fn street(me: &Towns, look: &Look, id: StreetId) -> Option<Vec<Block>> {
         out.push(fact("towns.card.clearing", Value::Said(c.then.why.clone())));
         out.push(fact("towns.card.then", Value::Said(Said::new("towns.card.build_of").with(Arg::Number(c.then.count as f64, Unit::Count)).with(Arg::Build(c.then.build)).with(Arg::Year(look.day.year())))));
         out.push(number("towns.card.old_left", c.count as f64, Unit::Count));
-    } else if let Some(d) = a.empty_since {
+    } else if let Some(d) = a.empty_since.filter(|_| !s.houses.is_empty()) {
         out.push(number("towns.card.empty_since", d.year() as f64, Unit::Year));
     }
     if let Some(from) = look.board.effects.to(Some(a.town), "law.old_buildings", None).filter(|years| *years >= 1.0) {

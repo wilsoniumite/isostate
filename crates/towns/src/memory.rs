@@ -208,6 +208,7 @@ pub(crate) struct Along {
     /// What was asked for a room a month at the last market, and when.
     pub ask: Price,
     pub asked: Option<Day>,
+    /// Since when a house in it has stood without a tenant, or since when there has been none in it at all.
     pub empty_since: Option<Day>,
     pub clearing: Option<Clearing>,
     /// When somebody last looked in vain for a way for another street from here.

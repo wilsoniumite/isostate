@@ -212,9 +212,9 @@ pub(crate) fn market(me: &Towns, look: &Look, today: &Today, id: TownId, meets: 
             let walks = lane.map_or(0.0, |v| a_km * v.at.far(t.at) / 1000.0 * look.given(&WINDS));
             let work = a.village.and_then(|v| to_work.get(&v)).map_or(0.0, |n| n - usual_work);
             let mut told = Told { rooms: (rooms + his_own) as f32, let_out: (let_out + his_own) as f32, ask: None, empty_since: None, clearing: a.clearing.clone() };
-            if let Some(r) = rows.iter().map(|r| r.rooms_each).reduce(f64::min) {
-                if free >= r { told.empty_since = a.empty_since.or(Some(look.day)); }
-            }
+            // A street without a house waits for people as well ([`Along::empty_since`]), and its years begin when the last one is gone.
+            let (bare, was_bare) = (rows.is_empty(), a.rooms <= 0.0);
+            if bare || rows.iter().map(|r| r.rooms_each).reduce(f64::min).is_some_and(|r| free >= r) { told.empty_since = a.empty_since.filter(|_| bare == was_bare).or(Some(look.day)); }
 
             // Houses that are to make way are let no more, and come down one by one as their
             // leases run out. Nobody is put on the street: the families look for other rooms
