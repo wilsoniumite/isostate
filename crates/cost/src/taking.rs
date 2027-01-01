@@ -125,6 +125,10 @@ pub fn had_for(look: &Look, idea: IdeaId, town: TownId) -> Option<f64> {
     (years > 0.0).then_some(years)
 }
 
+/// The same for a thing that takes some ideas together: nobody began on it before a town had the last of them, whichever that was. A binder waits for cheap
+/// steel however long reapers have been known.
+pub fn all_had_for(look: &Look, ideas: &[IdeaId], town: TownId) -> Option<f64> { ideas.iter().map(|i| had_for(look, *i, town)).reduce(|a, b| Some(a?.min(b?))).flatten() }
+
 /// How much sooner or later an idea comes to a town for what it would bring there. Sellers and
 /// copiers go first where the gain is. Where that cannot be said it travels as fast as talk does.
 pub fn draws(givens: &Givens, pays: Option<f64>) -> f64 {
