@@ -263,7 +263,7 @@ fn meet(s: &mut State, c: &mut Council, look: &Look, tray: &mut Tray, force: &In
     let raises = hall::Raises::new(look, &c.hall, lays_out, c.hall.need, c.hall.at_hand(look));
     let (need, chest) = (raises.all(), raises.fills);
     // What is there beyond all that pays its debts first, and what is still over goes to everybody.
-    c.hall.pays_back(look, tray, -need);
+    c.hall.pays_back(look, tray, (-need).min(c.hall.at_hand(look)));
     c.hall.gives_back(look, &raises, 0.0, moves);
     c.told.gives_back(look, tray, Some(t), c.hall.back, lays_out);
     let wants = hall::bearable(look, &c.hall, &[sums::Laid::new(base_of(s, look, t), 1.0)], sums::level(look, &[sums::Laid::new(c.base, 1.0)], need));
