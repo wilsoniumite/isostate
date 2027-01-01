@@ -749,6 +749,7 @@
 "name.attorney" = "Attorney of {0}"
 "name.firm" = "A firm in {0}"
 "name.works" = "{0}, {1}"
+"name.works.makes" = "{0}, {1}"
 "name.recipe" = "A way of making {0:low}"
 "name.recipe.of" = "{0} ({1:low})"
 "name.recipe.hired_hands" = "in a shop"

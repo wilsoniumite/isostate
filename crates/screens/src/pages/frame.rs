@@ -358,7 +358,10 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
         let at = Spot::from_m(l.at[0], l.at[1]);
         let up = l.at[2] - f64::from(sight.land.height(at));
         let Some(p) = c.st.seen(run, at, up) else { continue };
-        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else { l.text.clone() };
+        // A works says what it makes, with the sign of it, and on another slip than a village has.
+        let works = if let (Thing::Works(w), false) = (l.of, on_face) { Some(w) } else { None };
+        let text = if on_face { c.w(&l.text) } else if l.lie.is_some() { c.names.lie(&l.text) } else if let Some(w) = works { c.names.works_in_full(w) } else { l.text.clone() };
+        let sign = works.and_then(|w| c.names.main_good(w)).and_then(|g| super::pictured::of(c, Thing::Good(g)));
         let is_chosen = Some(l.of) == chosen;
         let look = if let Some(lie) = l.lie.filter(|_| !is_chosen) { if lie.is_water() { TextLook::OnWater } else { TextLook::OnLand } } else if is_chosen { TextLook::Title } else if l.weight > 0.6 && !on_face { TextLook::Heading } else { TextLook::Small };
         let under = l.under.as_ref().or(match l.of {
@@ -369,9 +372,12 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             _ => None,
         });
         const PAD: f32 = 4.0;
+        /// The sign of a trade, and how far its name stands from it.
+        const SIGN: f32 = 15.0;
+        const SIGN_OFF: f32 = 3.0;
         let ruler = &c.st.ruler;
         let letters = ruler.wide(&text, look).max(under.map_or(0.0, |u| ruler.wide(u, TextLook::Faint)));
-        let wide = (letters + 2.0 * PAD + 3.0) * k;
+        let wide = (letters + 2.0 * PAD + 3.0 + if sign.is_some() { SIGN + SIGN_OFF } else { 0.0 }) * k;
         let high = (ruler.high(look) + if under.is_some() { ruler.high(TextLook::Faint) } else { 0.0 } + 2.0) * k;
         let above = if on_face { high / 2.0 } else { high + 6.0 };
         let mut rect = Rect { x: p[0] - wide / 2.0, y: p[1] - above, w: wide, h: high };
@@ -403,14 +409,15 @@ fn labels(c: &Ctx) -> Vec<Place<Act>> {
             of => match arg_of(of) { Some(a) => tip(kind_word(of)).title(a), None => tip(kind_word(of)) },
         };
         let middle = |el: El<Act>| row(0.0, vec![spring(), el, spring()]);
-        let name = middle(El::Term { text, look, tip: about, act: Some(act) });
+        let name = El::Term { text, look, tip: about, act: Some(act) };
+        let name = match sign { Some(icon) => row(SIGN_OFF, vec![El::Space(PAD), super::pictured::plain(icon, SIGN), name]), None => middle(name) };
         let el = match under {
             Some(u) => column(0.0, vec![name, middle(faint(u.clone()))]),
             None => name,
         };
         // The land's own names stand on the land, and all others on a slip of paper.
         let named = Some(id(&format!("{} {:?}", l.text, l.of)));
-        out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
+        out.push(Place { shown, named, ..place(rect, if look == TextLook::OnLand || look == TextLook::OnWater { el } else if works.is_some() && !is_chosen { El::Shade { pad: [0.0, 1.0], ink: Some(ui::Look::tan_warm()), kid: Box::new(el) } } else { El::Panel { pad: 1.0, kid: Box::new(el) } }) });
     }
     if to_put { leaves(&mut taken, &mut out); }
     *run.names.borrow_mut() = crate::running::Names { here, at: c.st.clock };
