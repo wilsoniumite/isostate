@@ -918,7 +918,7 @@ pub fn weigh_old(eye: &Eye, place: &Place, buyers: &Buyers, id: WorksId) -> Opti
 
 /// Goes out and looks for the ground: the plot on which walls, neighbours and the carting
 /// of a lifetime come to least. False when there is none, or when it eats up the gain.
-pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> bool {
+pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot) -> bool {
     let look = eye.look;
     let facts = look.facts;
     let b = &facts.builds[p.build];
@@ -957,7 +957,6 @@ pub fn stake(eye: &Eye, p: &mut Prospect, near: Spot, mine_: Option<Party>) -> b
         on_water: on_water.clone(),
         over: p.lode.map(|l| l.bed),
         within_m,
-        mine: mine_,
     };
     // Every tonne that comes in or goes out has to be carted from the gate to the market
     // or from it, year after year.

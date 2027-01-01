@@ -306,7 +306,7 @@ pub fn look_about(all: &Works, look: &Look, founder: Founder) -> Option<Found> {
         // A shop is a house among houses. A pit is where the ore is, and takes ground.
         let seen = best.buys.is_some() || (best.hands < look.given(&SEEN_FROM) && best.lode.is_none()) || {
             let near = best.at;
-            stake(&eye, &mut best, near, None)
+            stake(&eye, &mut best, near)
         };
         if !seen {
             unmade::note(look, best.town, best.good, Some(best.recipe), "no ground for it", [0.0; 2]);

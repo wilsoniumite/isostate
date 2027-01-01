@@ -565,8 +565,6 @@ pub struct PlotWant {
     pub over: Option<BedId>,
     /// Metres round the starting spot to look in.
     pub within_m: f64,
-    /// Sites that count as empty ground because the asker owns them.
-    pub mine: Option<Party>,
 }
 
 /// What water a plot has to lie on.

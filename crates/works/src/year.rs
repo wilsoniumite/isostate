@@ -382,20 +382,20 @@ fn on_its_ground(eye: &Eye, w: &Workplace, mut p: Prospect, change: bool) -> Opt
     // A pit lies where the ore is, and is a works by itself.
     if p.lode.is_some_and(|l| w.lode.is_none_or(|own| own.bed != l.bed)) {
         let near = p.at;
-        return stake(eye, &mut p, near, None).then(|| Step::Build { prospect: Box::new(p), change: false, apart: true });
+        return stake(eye, &mut p, near).then(|| Step::Build { prospect: Box::new(p), change: false, apart: true });
     }
     // Beside its own walls if there is room, and else on a plot of its own.
     let mut apart = false;
     if !w.small {
         if !w.site.is_some_and(|site| wider(look, &mut p, site)) {
             apart = true;
-            if !stake(eye, &mut p, w.at, None) { return None; }
+            if !stake(eye, &mut p, w.at) { return None; }
         }
     } else if p.hands >= look.given(&SEEN_FROM) {
         // In a trade of many small ones, a plan for a large plant is a works of its own.
         apart = true;
         let near = p.at;
-        if !stake(eye, &mut p, near, None) { return None; }
+        if !stake(eye, &mut p, near) { return None; }
     } else if let Some(site) = w.site {
         // A few pits more, beside those that are there.
         let _ = wider(look, &mut p, site);

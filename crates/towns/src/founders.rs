@@ -161,7 +161,7 @@ impl Towns {
             luck.pick(&some.iter().map(|c| c.2).collect::<Vec<_>>()).map(|i| (some[i].0, some[i].1))
         })?;
         let who = Party::Group(group);
-        let want = PlotWant { floor_m2: b.floor_m2 * size, yard_m2: b.yard_m2 * size, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: None, over: None, within_m: HALL_WITHIN_M, mine: Some(who) };
+        let want = PlotWant { floor_m2: b.floor_m2 * size, yard_m2: b.yard_m2 * size, steepest: b.steepest, weighs_t_m2: b.weighs_t_m2, on_water: None, over: None, within_m: HALL_WITHIN_M };
         // As near to where the lanes meet as there is ground for it.
         let plot = [0.12, 0.25, 0.5, 1.0].iter().find_map(|near| {
             let want = PlotWant { within_m: HALL_WITHIN_M * near, ..want.clone() };

@@ -200,7 +200,6 @@ fn plots_by(look: &Look, town: TownId, b: &Build, size: f64, near: Spot, within_
         on_water,
         over,
         within_m,
-        mine: Some(mine),
     };
     look.land
         .plots(near, &want, look.facts, luck)
