@@ -23,7 +23,8 @@ const WHY_DEAR: &str = "merchant.why_dear";
 
 /// Who makes a good, who takes it, and by which ways, in the region or one town.
 pub(crate) struct OfGood {
-    /// By the year. What is made goes by the last month, as the works do that are held against it, and what is used by the last twelve.
+    /// By the year. What is made goes by the last month, as the works do that are held against it. What grows, and what is used, goes by the
+    /// last twelve: a harvest is reaped in one of them.
     pub made: f64,
     pub used: f64,
     pub makers: Vec<(TownId, f64)>,
@@ -49,6 +50,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
     let (made_in, wanted_in, unmet_in) = (super::goods::by_town(c, figures::MADE, ware), super::goods::by_town(c, figures::DEMAND, ware), super::goods::by_town(c, &["unmet"], ware));
     let (mut makers, mut takers) = (Vec::new(), Vec::new());
     let (mut made, mut used) = (0.0, 0.0);
+    let grows = views::graphs::grown(f).contains(&good);
     for (t, _) in b.towns_alive() {
         let of = |list: &BTreeMap<TownId, f64>| list.get(&t).copied().unwrap_or(0.0);
         let (m, u) = (of(&made_in), of(&wanted_in) - of(&unmet_in));
@@ -56,7 +58,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
         if u > 0.0 { takers.push((t, u)); }
         if town.is_none_or(|x| x == t) {
             used += u;
-            if t.index() < b.wares.rows() { made += b.wares[(t, ware)].made.a_year().0; }
+            if grows { made += m; } else if t.index() < b.wares.rows() { made += b.wares[(t, ware)].made.a_year().0; }
         }
     }
     let most = |list: &mut Vec<(TownId, f64)>| list.sort_by(|a, b| b.1.total_cmp(&a.1).then(a.0.cmp(&b.0)));
@@ -85,7 +87,7 @@ fn work_out(c: &Ctx, good: GoodId, town: Option<TownId>) -> OfGood {
     // hospital of a council. Nor is it made when it is only picked up where something has worn out.
     let others = |r: RecipeId| f.recipes[r].plant.is_some_and(|p| matches!(f.builds[p].kind, BuildKind::Farm | BuildKind::Public));
     let known = || f.find.made_by.get(good).into_iter().flatten().copied().filter(|r| is_known(c, *r));
-    let by_families = f.goods[good].left_of.is_none() && !views::graphs::grown(f).contains(&good) && known().any(|r| f.recipes[r].at_home) && !known().any(others);
+    let by_families = f.goods[good].left_of.is_none() && !grows && known().any(|r| f.recipes[r].at_home) && !known().any(others);
     let at_home = if by_families { (made - ways.iter().map(|w| w.1).sum::<f64>()).max(0.0) } else { 0.0 };
     OfGood { made, used, makers, works, takers, into, ways, at_home }
 }
