@@ -181,6 +181,8 @@ fn front(c: &Ctx) -> El<Act> {
             (Some(v), None) => c.st.words.short(f64::from(v), unit),
         };
         let about = tip(s.about().word()).title(Arg::Name(name_of(c, s))).figure(Some(figure.figure()));
+        // Headed by the number beside it, which is of a year, and not by the month.
+        let about = match figure.last { Some(v) => about.number(if of.is_some() { f64::from(v).round() } else { f64::from(v) }, unit), None => about };
         out.push(row(6.0, vec![
             fill(El::Term { text: name_of(c, s), look: TextLook::Small, tip: about, act: Some(Act::Put("figures.first".to_string(), s.write())) }),
             right(small(shown(figure.first, out_of.and_then(|o| o.first)))),
