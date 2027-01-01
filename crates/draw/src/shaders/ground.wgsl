@@ -377,7 +377,8 @@ fn stand_above(in: GroundIn) -> AboveOut {
         line = select(row.lines.xy, row.lines.zw, look.more.x > 0.5);
     }
     out.figure = vec4<f32>(ink.rgb * ink.a, ink.a);
-    out.value = vec4<f32>(line.x * line.y, line.y, 1.0, 1.0);
+    // The third says how much of what lies around is land: water lies in no tract.
+    out.value = vec4<f32>(line.x * line.y, line.y, f32(in.tract != 0xffffffffu), 1.0);
     return out;
 }
 
