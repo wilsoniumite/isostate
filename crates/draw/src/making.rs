@@ -13,9 +13,10 @@ use std::sync::Arc;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
-pub(crate) struct GroundPoint { at: [f32; 3], /// And which corner it is, with [`LIFTS`] if it goes up with what stands there.
+pub(crate) struct GroundPoint { at: [f32; 3], /// And which corner it is, with [`LIFTS`] if it goes up with what stands there, and [`WOODED`] if its tone says how much wood there is.
     up: [i8; 4], wears: [u16; 3], tone: [u8; 2], tract: u32 }
 const LIFTS: u8 = 4;
+const WOODED: u8 = 8;
 
 /// Equal pieces in one corner of a patch, which are seen or left out together.
 #[derive(Clone, Copy, Debug)]
@@ -293,10 +294,10 @@ impl Ground {
 
     fn point(mesh: &GroundMesh, n: usize, wears: [u16; 3], corner: u8) -> GroundPoint {
         let face = mesh.faces.get(n).copied().unwrap_or([0.0, 1.0, 0.0]);
-        let lifts = if mesh.wears.get(n).is_some_and(|w| w & GroundMesh::LIFTED != 0) { LIFTS } else { 0 };
+        let is = |mark: u16, as_this: u8| if mesh.wears.get(n).is_some_and(|w| w & mark != 0) { as_this } else { 0 };
         GroundPoint {
             at: mesh.points[n],
-            up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), (corner | lifts) as i8],
+            up: [snorm(face[0]), snorm(face[1]), snorm(face[2]), (corner | is(GroundMesh::LIFTED, LIFTS) | is(GroundMesh::WOODED, WOODED)) as i8],
             wears,
             tone: mesh.tone.get(n).copied().unwrap_or_default(),
             tract: mesh.tract.get(n).copied().unwrap_or(u32::MAX),
@@ -305,7 +306,7 @@ impl Ground {
 
     /// What a point wears: its ink, or the place in the list of its patch.
     fn wear(mesh: &GroundMesh, n: usize) -> u16 {
-        mesh.wears.get(n).map_or_else(|| mesh.inks.get(n).copied().unwrap_or_default() as u16, |w| w & !GroundMesh::LIFTED)
+        mesh.wears.get(n).map_or_else(|| mesh.inks.get(n).copied().unwrap_or_default() as u16, |w| w & !(GroundMesh::LIFTED | GroundMesh::WOODED))
     }
 
     /// Triangles that wear one thing share their corners. Where two meet, each corner has to know

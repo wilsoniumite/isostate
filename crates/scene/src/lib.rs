@@ -53,7 +53,7 @@ mod woods;
 pub use ball::Ball;
 pub use drawn::pictures;
 pub use layer::*;
-pub use season::{Airs, Season};
+pub use season::{Airs, Grain, Season};
 pub use things::GIVENS;
 
 use base::*;
@@ -172,6 +172,7 @@ pub struct GroundMesh {
     /// By point; `u32::MAX` where no tract lies.
     pub tract: Vec<u32>,
     /// By point, what an ink alone does not say; empty where there is nothing more to say.
+    /// Of land seen from so far that no wood has an edge, how much of it is wood ([`GroundMesh::WOODED`]), and its shade.
     /// Of a field: which way its rows run, from east round to west in 255 steps, and its own
     /// shade among its neighbours, 1 to 255 (nought is no field). Of the foot of a hedge one more than the number of
     /// the ink beside it, in which it is lost from afar, and nought. Of water: how deep it is, by
@@ -185,6 +186,9 @@ pub struct GroundMesh {
 impl GroundMesh {
     pub const WORN: u16 = 64;
     pub const LIFTED: u16 = 1 << 15;
+    /// The first number of the tone of the point is which share of the land there is wood, in 255ths: it lies where [`season::Grain`] is
+    /// less than that.
+    pub const WOODED: u16 = 1 << 14;
     /// The tone of water so many metres deep: fine steps in the shallows, where one sees them.
     /// It lies far from any shore.
     pub fn deep(m: f64) -> [u8; 2] { [((m.max(0.0) / 40.0).sqrt().min(1.0) * 255.0) as u8, 255] }

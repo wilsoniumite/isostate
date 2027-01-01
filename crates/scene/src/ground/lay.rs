@@ -81,6 +81,8 @@ pub(crate) struct Laid {
     pub roaming: Vec<(Mover, On)>,
     /// The tone of the ground that is being put down ([`GroundMesh::tone`]).
     tone: [u8; 2],
+    /// It is fields and open land, seen from so far that woods are not cut out of it: trees may stand on it.
+    is_open: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -112,6 +114,7 @@ impl Laid {
             seasonal: Vec::new(),
             roaming: Vec::new(),
             tone: [0; 2],
+            is_open: false,
         }
     }
     pub fn piece(&mut self, costume: Costume) -> u32 {
@@ -152,7 +155,7 @@ impl Laid {
         if let Some(n) = self.wear_of.get(&cloth) { return *n; }
         let n = GroundMesh::WORN + self.worn.len() as u16;
         // More fields than can be told apart in one patch there are not. If there ever were, the rest would be grass.
-        if n >= GroundMesh::LIFTED - 1 { return GroundInk::Meadow as u16; }
+        if n >= GroundMesh::WOODED { return GroundInk::Meadow as u16; }
         self.worn.push(cloth);
         self.wear_of.insert(cloth, n);
         n
@@ -504,12 +507,14 @@ impl Cutting<'_, '_> {
         if self.scope.size > net::LAST_FINE {
             // What lies there is what is found when one comes closer.
             let nowhere = Lean::even(0.0);
+            out.is_open = true;
             for p in ground {
                 match self.field.or_else(|| self.scope.lot_at(self.scope.sheet(p.middle()))) {
                     Some((plan, lot)) => self.lot(p, plan, lot, &Path::NONE, &nowhere, &nowhere, out, runs),
                     None => self.open(p, None, self.tract, out),
                 }
             }
+            out.is_open = false;
             return;
         }
         // Tracts, and what each is used for
@@ -824,7 +829,9 @@ impl Cutting<'_, '_> {
         }
         let Some(p) = rest else { return };
         if matches!(lot.what, Use::Plough | Use::Meadow | Use::Pasture | Use::Orchard) { out.tone = lot.tone; }
+        let from_afar = size > net::LAST_FINE;
         match lot.what {
+            Use::Wood | Use::Planted | Use::Wild | Use::Idle | Use::Common | Use::Site | Use::Way | Use::Water if from_afar => self.open(p, None, tract, out),
             Use::Plough => match lot.strips {
                 // From further off the strips run together into the field they are parts of.
                 Some([from, wide]) if size <= 2 => self.strips(p, plan, lot, v, from, wide, out),
@@ -970,7 +977,13 @@ impl Cutting<'_, '_> {
     fn put(&self, piece: &Poly, cloth: Cloth, tract: TractId, out: &mut Laid) {
         let cloth = out.cloth(cloth);
         let tone = out.tone;
-        flat(Sheet::Ground, piece, &self.up, &|p| self.looks_at(p), cloth, &|_| tone, tract, out);
+        if out.is_open && self.spread.touches(WOODED) {
+            // The net is too wide from here to cut woods out along their edges. The drawing finds them for every dot.
+            let much = self.spread.lean(WOODED);
+            flat(Sheet::Ground, piece, &self.up, &|p| self.looks_at(p), cloth | GroundMesh::WOODED, &|c| [(much.at(c).clamp(0.0, 1.0) * 255.0) as u8, tone[1]], tract, out);
+        } else {
+            flat(Sheet::Ground, piece, &self.up, &|p| self.looks_at(p), cloth, &|_| tone, tract, out);
+        }
         self.cut_open(piece, tract, out);
     }
 

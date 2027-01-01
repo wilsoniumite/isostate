@@ -12,7 +12,7 @@ struct TractRow { left: vec4<f32>, right: vec4<f32>, lines: vec4<f32> }
 
 struct GroundIn {
     @location(0) at: vec3<f32>,
-    @location(1) up: vec4<f32>,       // and which corner of its triangle this is, and 4 more if it is lifted by what stands there
+    @location(1) up: vec4<f32>,       // and which corner of its triangle this is, 4 more if it is lifted by what stands there, and 8 if it says how much wood there is
     // What the three corners of the triangle wear: an ink, or a place in the list of its patch. And two more bytes: of a field which
     // way its rows run and its own shade, of water its depth.
     @location(2) wears: vec4<u32>,
@@ -25,7 +25,7 @@ struct GroundOut {
     @location(0) rel: vec3<f32>,
     @location(1) up: vec3<f32>,
     @location(2) share: vec3<f32>,
-    @location(3) tone: vec3<f32>,     // and how high it lies, in metres as tall as life
+    @location(3) tone: vec4<f32>,     // and how high it lies, in metres as tall as life, and which share of it is wood
     // The inks of the three corners, one upon the other: now, and next.
     @location(4) @interpolate(flat) inks: vec2<u32>,
 }
@@ -44,8 +44,8 @@ fn corner_of(in: GroundIn) -> u32 { return u32(round(in.up.w * 127.0)); }
 // How high a corner lies with what stands on it.
 fn lifted(in: GroundIn) -> vec3<f32> {
     let corner = corner_of(in);
-    if (corner < 4u) { return in.at; }
-    let w = look_up(in.wears[corner - 4u], in.slot);
+    if ((corner & 4u) == 0u) { return in.at; }
+    let w = look_up(in.wears[corner & 3u], in.slot);
     return in.at + vec3<f32>(0.0, mix(f32(w.z), f32(w.w), scene.season.x) / 64.0, 0.0);
 }
 
@@ -67,7 +67,9 @@ fn stood(in: GroundIn) -> GroundOut {
     // The land is stretched upward, and what leans leans more.
     out.up = normalize(vec3<f32>(in.up.x, in.up.y / scene.bounce.w, in.up.z) + vec3<f32>(0.0, 1e-5, 0.0));
     out.share = corner_share(corner_of(in) & 3u);
-    out.tone = vec3<f32>(f32(in.wears.w & 0xFFu) / 255.0, f32(in.wears.w >> 8u) / 255.0, at.y);
+    let first = f32(in.wears.w & 0xFFu) / 255.0;
+    let wooded = (corner_of(in) & 8u) != 0u;
+    out.tone = vec4<f32>(select(first, 0.0, wooded), f32(in.wears.w >> 8u) / 255.0, at.y, select(0.0, first, wooded));
     let a = look_up(in.wears.x, in.slot);
     let b = look_up(in.wears.y, in.slot);
     let c = look_up(in.wears.z, in.slot);
@@ -97,7 +99,7 @@ struct PassingOut {
     @location(0) rel: vec3<f32>,
     @location(1) up: vec3<f32>,
     @location(2) share: vec3<f32>,
-    @location(3) tone: vec3<f32>,
+    @location(3) tone: vec4<f32>,
     @location(4) @interpolate(flat) inks: vec2<u32>,
     @location(5) at: vec2<f32>,
     @location(6) @interpolate(flat) slot: u32,
@@ -284,6 +286,12 @@ fn painted(in: GroundOut) -> Painted {
     var ink = ink_of(in.inks, in.share, soft, air.w, far);
     // The foot of a hedge is lost in what lies beside it (`GroundMesh::tone`).
     if (far > 0.0 && in.tone.y <= 0.0 && in.tone.x > 0.0) { ink = mix(ink, ground_ink(u32(round(in.tone.x * 255.0)) - 1u, air.w), far); }
+    if (in.tone.w > 0.0) {
+        // A wood lies where the land comes earlier in the order of trees than so much of it is wood. What is smaller than a dot evens out.
+        let first = textureSampleLevel(order_of_trees, evenly, (in.rel.xz - scene.weather_at.xy) * scene.weather_at.zw, 0.0).x;
+        let edge = clamp(dot_m / 900.0, 0.02, 0.35);
+        ink = mix(ink, ground_ink(49u, air.w), smoothstep(-edge, edge, in.tone.w - first));
+    }
     var col = ink.rgb;
 
     // A fine, even grain, the same everywhere, gone before it could flicker.

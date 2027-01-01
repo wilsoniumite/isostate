@@ -6,13 +6,15 @@
 //! is blended over some kilometres, so no line runs where a tract ends.
 
 use super::grain::{patches, sway};
-use super::net::{Facet, Knot, LAST_FINE, Net};
+use super::net::{Facet, Knot, LAST_FINE, Net, STREWN};
 use super::poly::{Flat, Lean, Poly, Side};
 use super::relief::weights;
 use super::sky::{HOT, OPEN_SEA, RAINY, TREES};
 use super::{Scope, side_m};
 use crate::GroundInk;
-use crate::woods::WAVE_M;
+use crate::woods::{SCRUB, WAVE_M};
+use crate::woods::stands::SHADE_YEARS;
+use land::Use;
 use base::*;
 
 /// Above nought where rock stands bare.
@@ -36,7 +38,10 @@ pub(crate) const LUSH: usize = 11;
 /// Above nought where ice lies all year and flows, and where it is torn open.
 pub(crate) const GLACIER: usize = 12;
 pub(crate) const TORN: usize = 13;
-const HOW_MANY: usize = 14;
+/// From so far that the net is wider than a field: the share under trees as above, but the mean of what really lies round about. The
+/// drawing holds it against the order of trees for every dot ([`crate::season::Grain`]).
+pub(crate) const WOODED: usize = 14;
+const HOW_MANY: usize = 15;
 
 /// Further than anybody asks.
 pub(crate) const FAR_OFF: f64 = 1.0e4;
@@ -99,6 +104,7 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
     score[GRAIN] = patches(k.at, WAVE_M, key_of("woods"));
 
     let wide = if scope.size > LAST_FINE { side_m(scope.size) / 14.0 } else { 620.0 };
+    if scope.size > LAST_FINE { score[WOODED] = wooded(scope, k.at, score[COVER]); }
     score[LUSH] = 0.85 * whim(wide, "lush") + 0.45 * whim(wide / 2.9, "lush, small") + 1.2 * (damp - 0.45);
 
     score[SHORE] = shore;
@@ -110,6 +116,23 @@ fn of_knot(scope: &Scope, k: &Knot, shore: f64) -> Traits {
         _ => GroundInk::Sand,
     } };
     Traits { score, rock: family, desert }
+}
+
+/// The share under trees round a knot, seen from so far that a square of the net holds several fields: by what really lies at some
+/// spots round about and not by the one field that the square is drawn as.
+fn wooded(scope: &Scope, at: [f64; 2], cover: f64) -> f64 {
+    let step = side_m(scope.size) / STREWN as f64;
+    let share = |p: [f64; 2]| match scope.lot_at(p) {
+        Some((plan, lot)) => match lot.what {
+            Use::Wood => plan.stock.held as f64,
+            Use::Planted if plan.planted >= SHADE_YEARS => 1.0,
+            Use::Idle if plan.stock.come_up as f64 <= SCRUB => 0.0,
+            Use::Wild | Use::Idle | Use::Common => cover.clamp(0.0, 1.0),
+            _ => 0.0,
+        },
+        None => 0.0,
+    };
+    [[-0.25, -0.25], [0.25, -0.25], [-0.25, 0.25], [0.25, 0.25]].map(|o: [f64; 2]| share([at[0] + o[0] * step, at[1] + o[1] * step])).iter().sum::<f64>() / 4.0
 }
 
 /// How much of a triangle's corners lie under ice, by how near they are to a spot in it.

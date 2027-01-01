@@ -51,7 +51,7 @@ impl Layouts {
         };
         let shadow = B::Texture { sample_type: wgpu::TextureSampleType::Depth, view_dimension: wgpu::TextureViewDimension::D2Array, multisampled: false };
         Layouts {
-            told: layout("told", &[(both, numbers(Kind::Uniform, false)), (both, numbers(Kind::Uniform, false)), (both, texture(true, true)), (both, sampler())]),
+            told: layout("told", &[(both, numbers(Kind::Uniform, false)), (both, numbers(Kind::Uniform, false)), (both, texture(true, true)), (both, sampler()), (Stage::FRAGMENT, texture(false, true))]),
             mixing: layout("mixing", &[(Stage::FRAGMENT, numbers(Kind::Uniform, false)), (Stage::FRAGMENT, texture(true, false))]),
             maps: layout("maps", &[
                 (Stage::FRAGMENT, shadow),

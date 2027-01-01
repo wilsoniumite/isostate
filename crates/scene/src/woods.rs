@@ -361,7 +361,9 @@ fn trees(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
     let (mut stacks, mut low): (Vec<[f64; 2]>, Vec<Growing>) = (Vec::new(), Vec::new());
     places(scope, TREE_M, level, key_of("trees"), |at, key| {
         if few < 1.0 && unit(key, 5) >= few { return; }
-        let Some((plan, lot)) = scope.field_at(at) else { return };
+        // By the field it really stands in, also from where the ground is laid in larger squares: so the trees of a wood are the same from
+        // near and from far.
+        let Some((plan, lot)) = scope.lot_at(at) else { return };
         if matches!(lot.what, Use::Orchard | Use::Site | Use::Way | Use::Water) { return; }
         let wooded = matches!(lot.what, Use::Wood | Use::Wild | Use::Common | Use::Idle);
         // How the edge of a wood steps over a line cannot be seen from afar.

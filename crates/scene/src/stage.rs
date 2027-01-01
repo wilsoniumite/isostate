@@ -28,7 +28,7 @@ use crate::ground::relief::Relief;
 use crate::ground::{Fenced, LARGEST, Scope, Taken, TakenRing, bounds_of, detail_of, side_m};
 use crate::inner::{Bench, Made, PieceBook};
 use crate::woods::Costume;
-use crate::{Airs, Eye, GroundInk, GroundMesh, Part, Patch, PatchKey, Season, Stage, When, Worn, fields, things, wild, woods};
+use crate::{Airs, Eye, Grain, GroundInk, GroundMesh, Part, Patch, PatchKey, Season, Stage, When, Worn, fields, things, wild, woods};
 use kit::{Kit, Piece};
 use dress::{Dressed, dress};
 use land::Terrain;
@@ -92,6 +92,8 @@ pub(crate) struct Inside {
     another: bool,
     begun: Option<Instant>,
     came: Arc<Mutex<Vec<Came>>>,
+    /// The order of trees of this region, as soon as somebody has worked it out.
+    grain: Option<Arc<Grain>>,
     /// When the news last went up, and how long it took until all in view showed it.
     since: Option<(Instant, Option<Duration>)>,
     /// A newer sight that waits until the last one is drawn.
@@ -119,7 +121,7 @@ struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 
 struct Dress { number: u64, sight: Arc<Sight>, when: When, over_s: f32 }
 
 /// It is worked out: the map of the region, and for each patch that lay ready then what it wears.
-struct Came { region: u64, dress: Arc<Dress>, airs: Airs, patches: Vec<(PatchKey, Arc<Laid>, Option<Dressed>)> }
+struct Came { region: u64, dress: Arc<Dress>, airs: Airs, grain: Arc<Grain>, patches: Vec<(PatchKey, Arc<Laid>, Option<Dressed>)> }
 
 /// The height of the ground on which the eye stands: it comes after the ground it looks at as if by a spring,
 /// and never swings beyond it.
@@ -220,6 +222,7 @@ impl Inside {
             another: false,
             begun: None,
             came: Arc::default(),
+            grain: None,
             since: None,
             held: None,
             region: 0,
@@ -263,7 +266,7 @@ impl Inside {
     fn forget(&mut self) {
         self.region += 1;
         self.held = None;
-        (self.dress, self.wears, self.begun) = (None, None, None);
+        (self.dress, self.wears, self.begun, self.grain) = (None, None, None, None);
         (self.dressing, self.another) = (false, false);
         self.ready.clear();
         self.in_work.clear();
@@ -311,12 +314,13 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     let before = inside.dress.as_deref();
     let on = before.map_or(-1, |d| sight.day.0 - d.sight.day.0);
     let gone = inside.begun.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f32());
-    let over_s = if (0..=NEXT_DAYS).contains(&on) { gone.clamp(CHANGES_S[0], CHANGES_S[1]) } else { LEAPS_S };
+    // Of two that come close upon one another after a long wait the second would leap, so each goes half by the one before.
+    let over_s = if (0..=NEXT_DAYS).contains(&on) { before.map_or(gone, |d| (d.over_s + gone) / 2.0).clamp(CHANGES_S[0], CHANGES_S[1]) } else { LEAPS_S };
     let dress_ = Arc::new(Dress { number: before.map_or(1, |d| d.number + 1), sight: sight.clone(), when, over_s });
     // The first patches of all are made before anything was worn, and wear this.
     if inside.dress.is_none() { inside.dress = Some(dress_.clone()); }
     let list: Vec<(PatchKey, Arc<Laid>, Arc<Vec<Worn>>, u64)> = inside.ready.iter().map(|(k, r)| (*k, r.laid.clone(), r.worn.clone(), r.look)).collect();
-    let (region, out) = (inside.region, inside.came.clone());
+    let (region, out, grain) = (inside.region, inside.came.clone(), inside.grain.clone());
     let task = move || {
         let airs = Airs::of(&dress_.sight, dress_.when);
         let one = |(key, laid, worn, look): (PatchKey, Arc<Laid>, Arc<Vec<Worn>>, u64)| {
@@ -324,7 +328,8 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
             (key, laid, dressed)
         };
         let patches = list.into_par_iter().map(one).collect();
-        if let Ok(mut out) = out.lock() { out.push(Came { region, dress: dress_, airs, patches }); }
+        let grain = grain.unwrap_or_else(|| Arc::new(Grain::of(&airs)));
+        if let Ok(mut out) = out.lock() { out.push(Came { region, dress: dress_, airs, grain, patches }); }
     };
     match &inside.pool { Some(pool) => pool.spawn(task), None => rayon::spawn(task) }
 }
@@ -339,7 +344,8 @@ fn put_on(stage: &mut Stage) -> bool {
         stage.inside.dressing = false;
         let (number, sight, when) = (c.dress.number, &c.dress.sight, c.dress.when);
         let south = sight.land.region.middle.lat < 0.0;
-        stage.season = Arc::new(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s: c.dress.over_s, airs: Arc::new(c.airs) });
+        stage.season = Arc::new(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s: c.dress.over_s, airs: Arc::new(c.airs), grain: c.grain.clone() });
+        stage.inside.grain = Some(c.grain);
         for (key, laid, dressed) in c.patches { if let Some(d) = dressed { dress_up(stage, key, &laid, d, number); } }
         stage.inside.dress = Some(c.dress);
     }

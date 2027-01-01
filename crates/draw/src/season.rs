@@ -28,6 +28,8 @@ pub(crate) struct Dress {
     new_is_first: bool,
     mixed: wgpu::Texture,
     onto: Vec<wgpu::TextureView>,
+    /// Where trees come first ([`scene::Grain`]), which never changes.
+    grain: wgpu::TextureView,
     how: wgpu::Buffer,
     mixing: wgpu::BindGroup,
     /// The share at which it was last mixed. Nothing has to be done again for one that has come.
@@ -45,16 +47,26 @@ impl Dress {
     }
 
     fn sized(card: &Card, layouts: &Layouts, airs: &Airs, season: Arc<Season>) -> Dress {
+        let g = &season.grain;
+        let grain = card.texture("order of trees", [g.wide as u32, g.high as u32], 1, 1, wgpu::TextureFormat::R8Unorm, wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST);
+        card.queue.write_texture(
+            wgpu::TexelCopyTextureInfo { texture: &grain, mip_level: 0, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+            &g.spots,
+            wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(g.wide as u32), rows_per_image: Some(g.high as u32) },
+            wgpu::Extent3d { width: g.wide as u32, height: g.high as u32, depth_or_array_layers: 1 },
+        );
+        let grain = grain.create_view(&Default::default());
         let size = [airs.wide as u32, airs.high as u32];
         let both = card.texture("weather, last and next", size, LAYERS * 2, 1, SEASON, wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST);
         let mixed = card.texture("weather", size, LAYERS, 1, SEASON, wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT);
         let how = card.room("how far it has come", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let mixing = bound(card, "mixing", &layouts.mixing, &[how.as_entire_binding(), wgpu::BindingResource::TextureView(&all_layers(&both))]);
         let onto = (0..LAYERS).map(|n| one_layer(&mixed, n)).collect();
-        Dress { from: season.clone(), to: season, share: 1.0, last: Instant::now(), both, new_is_first: false, mixed, onto, how, mixing, done: None, version: 0 }
+        Dress { from: season.clone(), to: season, share: 1.0, last: Instant::now(), both, new_is_first: false, mixed, onto, grain, how, mixing, done: None, version: 0 }
     }
 
     pub fn map(&self) -> wgpu::TextureView { all_layers(&self.mixed) }
+    pub fn grain(&self) -> &wgpu::TextureView { &self.grain }
 
     /// Follows the stage. True if it has begun to put on something else: then the patches have to as well.
     pub fn follow(&mut self, card: &Card, layouts: &Layouts, season: &Arc<Season>, at_once: bool) -> bool {

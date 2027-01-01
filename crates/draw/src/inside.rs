@@ -278,7 +278,7 @@ impl ShadeMaps {
 }
 
 pub(crate) fn told_group(card: &Card, layouts: &Layouts, scene: &wgpu::Buffer, inks: &wgpu::Buffer, dress: &Dress, even: &wgpu::Sampler) -> wgpu::BindGroup {
-    bound(card, "told", &layouts.told, &[scene.as_entire_binding(), inks.as_entire_binding(), wgpu::BindingResource::TextureView(&dress.map()), wgpu::BindingResource::Sampler(even)])
+    bound(card, "told", &layouts.told, &[scene.as_entire_binding(), inks.as_entire_binding(), wgpu::BindingResource::TextureView(&dress.map()), wgpu::BindingResource::Sampler(even), wgpu::BindingResource::TextureView(dress.grain())])
 }
 
 pub(crate) fn maps_group(card: &Card, layouts: &Layouts, shades: &ShadeMaps, beyond: &wgpu::Sampler, even: &wgpu::Sampler, above: &Above) -> wgpu::BindGroup {

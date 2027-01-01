@@ -10,7 +10,8 @@
 
 use crate::When;
 use crate::fields::crops::is_today;
-use crate::woods::AWAKE_C;
+use crate::ground::grain::patches;
+use crate::woods::{AWAKE_C, WAVE_M};
 use crate::water::by_month;
 use base::*;
 use land::Tract;
@@ -57,6 +58,28 @@ const NOWHERE: Air = [-1.0, 0.0, 0.0, 0.0, 15.0, 15.0, 1.0, 0.0, 3.0, 0.0, 0.0, 
 #[derive(Clone, Debug)]
 pub struct Airs { pub from: [f64; 2], pub step_m: f64, pub wide: usize, pub high: usize, pub spots: Vec<Air> }
 
+/// Where trees come first, and where there are any only if woods cover nearly all: a number for every spot of the land, in 255ths. There is
+/// wood where the share under trees is more. It is the same that the woods near by are cut out by, and the same for ever. It covers
+/// what the map of the weather does.
+#[derive(Clone, Debug)]
+pub struct Grain { pub wide: usize, pub high: usize, pub spots: Vec<u8> }
+
+impl Grain {
+    /// So many spots to one of the map of the weather, each way.
+    const FINER: usize = 4;
+    pub fn even() -> Grain { Grain { wide: 1, high: 1, spots: vec![255] } }
+    /// `like` says where.
+    pub fn of(like: &Airs) -> Grain {
+        let (wide, high, step) = (like.wide * Grain::FINER, like.high * Grain::FINER, like.step_m / Grain::FINER as f64);
+        let mut spots = vec![0u8; wide * high];
+        spots.par_chunks_mut(wide).enumerate().for_each(|(j, row)| for (i, s) in row.iter_mut().enumerate() {
+            let at = [like.from[0] + (i as f64 + 0.5) * step, like.from[1] - (j as f64 + 0.5) * step];
+            *s = (patches(at, WAVE_M, key_of("woods")) * 255.0).round() as u8;
+        });
+        Grain { wide, high, spots }
+    }
+}
+
 /// What the whole land wears at a time, and how long it takes to come to that.
 #[derive(Clone, Debug)]
 pub struct Season {
@@ -69,13 +92,14 @@ pub struct Season {
     /// Seconds from the last of them to this one: as long as it is until the next.
     pub over_s: f32,
     pub airs: std::sync::Arc<Airs>,
+    pub grain: std::sync::Arc<Grain>,
 }
 
 impl Season {
     /// The same everywhere and all the time, for sheets on which single things are judged.
     pub fn even(snow: f32, season: f32) -> Season {
         let air = Air::from(std::array::from_fn(|k| match k { COLD | MOST_SNOW => snow, _ => NOWHERE[k] }));
-        Season { number: 1, month: season * 12.0, south: false, over_s: 0.0, airs: std::sync::Arc::new(Airs { from: [-1.0e5, 1.0e5], step_m: 2.0e5, wide: 1, high: 1, spots: vec![air] }) }
+        Season { number: 1, month: season * 12.0, south: false, over_s: 0.0, airs: std::sync::Arc::new(Airs { from: [-1.0e5, 1.0e5], step_m: 2.0e5, wide: 1, high: 1, spots: vec![air] }), grain: std::sync::Arc::new(Grain::even()) }
     }
 }
 

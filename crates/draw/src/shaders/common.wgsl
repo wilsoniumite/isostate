@@ -51,6 +51,7 @@ struct Look { to_window: mat4x4<f32>, more: vec4<f32> }
 @group(0) @binding(1) var<uniform> palette: Palette;
 @group(0) @binding(2) var weather_map: texture_2d_array<f32>;
 @group(0) @binding(3) var evenly: sampler;
+@group(0) @binding(4) var order_of_trees: texture_2d<f32>;
 
 @group(1) @binding(0) var shadows: texture_depth_2d_array;
 @group(1) @binding(1) var beyond: sampler_comparison;
