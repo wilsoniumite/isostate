@@ -95,7 +95,9 @@ impl Works {
         f.touched = look.day;
         f.worth = worth;
         f.owes = owes;
-        f.earned = f.earned * 0.75 + f.quarter;
+        // Entered once, also where nobody owns it yet or nothing is left to run.
+        let quarter = std::mem::take(&mut f.quarter);
+        f.earned = f.earned * 0.75 + quarter;
         let whole: u32 = owners.iter().map(|o| o.3).sum();
         f.owners.clear();
         for (_, party, _, parts) in &owners { f.owners.push((*party, *parts)); }
@@ -118,8 +120,7 @@ impl Works {
         // themselves.
         let keep = unpaid(look, who) + self.waited_for(id, look);
         let f = &mut self.firms[id];
-        let plans = (f.quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
-        f.quarter = 0.0;
+        let plans = (quarter.max(0.0) * look.given(&SAVES)).max(f.saving);
         // What was kept and no plan came for goes to the owners too, by and by.
         f.saving *= 0.75;
         let out = (coin - keep - plans).max(0.0) * look.given(&SHARED_OUT);
