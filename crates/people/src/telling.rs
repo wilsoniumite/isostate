@@ -368,15 +368,16 @@ fn group_card(me: &People, ctx: &Ctx, g: &Group) -> Vec<Block> {
 
     blocks.push(Block::Heading(Word::new("people.card.work")));
     let days = |hours: f32| hours as f64 / town.times.day_hours.max(1.0);
-    let [own, other] = g.at_work();
+    let (all, away) = (g.at_work(), crate::season::at_work_away(ctx, g));
+    let here = |n: usize| (all[n] - away[n] as f32).max(0.0);
     let bench = g.at_benches() as f32 / books::WORKING_DAYS as f32;
     blocks.push(Block::Shares {
         term: Word::new("people.card.hours"),
         parts: vec![
             (Said::new("people.hours.shop"), days(g.in_shops().iter().sum())),
-            (Said::new("people.hours.trade"), days(own)),
-            (Said::new("people.hours.other"), days((other as f64 - crate::season::at_work_away(ctx, g)).max(0.0) as f32)),
-            (Said::new("people.hours.away"), days(crate::season::at_work_away(ctx, g) as f32)),
+            (Said::new("people.hours.trade"), days(here(0))),
+            (Said::new("people.hours.other"), days(here(1))),
+            (Said::new("people.hours.away"), days(away.iter().sum::<f64>() as f32)),
             (Said::new("people.hours.bench"), days(bench)),
             (Said::new("people.hours.ground"), days(g.on_ground().iter().sum::<f64>() as f32)),
             (Said::new("people.hours.house"), days(g.sums.able.house)),

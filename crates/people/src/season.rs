@@ -32,9 +32,11 @@ pub(crate) struct Away {
     pub least: f32,
 }
 
-/// Hours a day that people of a group are at work in other towns.
-pub(crate) fn at_work_away(ctx: &Ctx, g: &Group) -> f64 {
-    g.holds.jobs.iter().filter(|j| ctx.look.books.get_deal(j.deal).and_then(|d| ctx.look.books.get_purse(d.to_purse)).is_some_and(|p| p.home != g.kind.town)).map(|j| j.hours as f64).sum()
+/// Hours a day that people of a group are at work in other towns, in its own trade and in others.
+pub(crate) fn at_work_away(ctx: &Ctx, g: &Group) -> [f64; 2] {
+    let mut sums = [0.0; 2];
+    for j in g.holds.jobs.iter().filter(|j| ctx.look.books.get_deal(j.deal).and_then(|d| ctx.look.books.get_purse(d.to_purse)).is_some_and(|p| p.home != g.kind.town)) { sums[(Some(j.trade) != g.kind.trade) as usize] += j.hours as f64; }
+    sums
 }
 
 /// Once a week: whether to go anywhere, and what those who are away send home.
@@ -67,7 +69,7 @@ fn looks_out(ctx: &Ctx, town: &Town, g: &Group) -> Option<Away> {
     if g.habits.idle_weeks < ctx.given(&IDLE_BEFORE_AWAY) as f32 { return None; }
     let able = (g.sums.able.own + g.sums.able.other) as f64;
     // Some of the men go, and the rest stay with the house and the children.
-    let most = (able * ctx.given(&GOES_AWAY) - at_work_away(ctx, g)).min(g.idle());
+    let most = (able * ctx.given(&GOES_AWAY) - at_work_away(ctx, g).iter().sum::<f64>()).min(g.idle());
     if most < town.times.day_hours { return None; }
     let gives_up = ctx.given(&WORTH_OF_HOME);
     let free = g.free();

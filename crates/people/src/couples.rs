@@ -332,7 +332,7 @@ pub(crate) fn told(ctx: &Ctx, town: &Town, groups: &[Group]) -> board::HomesLine
         let single = (g.women() - g.wed()) as f64;
         if ctx.now - (g.kind.born as f64) < 45.0 { (alone, ready) = (alone + single, ready + single * means(ctx, town, g)); }
     }
-    let away: f64 = groups.iter().map(|g| crate::season::at_work_away(ctx, g)).sum::<f64>() / town.times.day_hours.max(1.0);
+    let away: f64 = groups.iter().flat_map(|g| crate::season::at_work_away(ctx, g)).sum::<f64>() / town.times.day_hours.max(1.0);
     let of = |x: f64, all: f64| if all > 0.0 { (x / all) as f32 } else { 0.0 };
     board::HomesLine {
         wed: of(wed, women),
