@@ -70,9 +70,12 @@ impl Wants<'_, '_> {
         if let Some(bank) = self.scope.courses.bank([x, y]) {
             // As fine as the river is wide beside it, and coarser the further off. The bank of a
             // wide one is as steep as that of a brook, so there it is no coarser.
-            let wide = self.scope.courses.list[bank.course].half;
+            let course = &self.scope.courses.list[bank.course];
+            let wide = course.half;
             let nearest = (bank.off.abs() - long / 2.0).max(0.0);
-            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * 0.7 { return true; }
+            // Beside one that is no more than a line on the land the ground is as it was, and has no bank to be bent over.
+            let coarser = if course.is_a_line() { 1.6 } else { 0.7 };
+            if long > (wide * 1.2).min(self.shortest * 3.0).max(self.shortest) + nearest * coarser { return true; }
         }
         for d in &self.dug {
             if !d.around.holds(m) && !d.around.meets(&Bounds::of(&[a, b])) { continue; }
@@ -227,10 +230,14 @@ fn knot(scope: &Scope, spot: Spot, hint: Option<u32>, shortest: f64) -> Knot {
     let lean = |k: usize| (0..3).map(|i| scope.relief.lean[c[i] as usize][k] as f64 * w[i]).sum::<f64>();
     let (mut east, mut north) = (lean(0), lean(1));
     let steep = maths::hypot(east, north);
-    if (up - natural).abs() > 0.02 {
-        // What people and rivers have cut has a light of its own.
-        let d = shortest.max(3.0) / 2.0;
-        let high = |dx: f64, dy: f64| scope.height([x + dx, y + dy]);
+    // What people and rivers have cut has a light of its own. The slope of a bank is shared by every corner that stands as near to it as the next one may be: the net does not run
+    // along a bank, so one stands on it and the next on the level, and the light between them had teeth that were plain to see on snow. From far off no bank is seen.
+    let bank = scope.courses.bank(at);
+    let (near, beside) = (shortest.max(3.0) / 2.0, shortest.max(3.0) * 1.5);
+    let by_a_bank = scope.size <= LAST_DUG && bank.is_some_and(|b| b.off < beside && !scope.courses.list[b.course].is_a_line());
+    if (by_a_bank || (up - natural).abs() > 0.02) && bank.is_none_or(|b| b.off > 0.0) {
+        let d = if by_a_bank { beside } else { near };
+        let high = |dx: f64, dy: f64| { let at = [x + dx, y + dy]; scope.courses.seen(at, land.height(Spot::from_m(at[0], at[1])) as f64) };
         east = (high(d, 0.0) - high(-d, 0.0)) / (2.0 * d);
         north = (high(0.0, d) - high(0.0, -d)) / (2.0 * d);
     }

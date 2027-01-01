@@ -20,6 +20,8 @@ pub struct Named {
     /// Barns and byres. They stand on the farms they belong to, one here and one there, on ground
     /// that is a farm's already, and never all in one yard outside the town.
     pub farmyard: Option<BuildId>,
+    /// The beach from which the fishers of a town go out.
+    pub landing: Option<BuildId>,
 }
 
 /// Is this something of which ways are made, or with which they end? Whatever a kind of way
@@ -49,6 +51,7 @@ impl Named {
             reservoir: all.build("reservoir_dam"),
             borehole: all.build("borehole_metre"),
             farmyard: all.build("farmyard"),
+            landing: all.build("fish_landing"),
         }
     }
 

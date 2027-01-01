@@ -38,7 +38,7 @@ impl Stake {
 }
 
 impl Waterside {
-    fn has(&self, river: ReachId) -> bool { match self { Waterside::Any => true, Waterside::Rivers(these) => these.contains(&river) } }
+    fn has(&self, land: &Land, river: ReachId) -> bool { match self { Waterside::Any => ask::carries_boats(land, river), Waterside::Rivers(these) => these.contains(&river) } }
 }
 
 struct Search<'a> { land: &'a Land, want: &'a PlotWant, all: &'a Catalogue, near: Spot, m2: f64, soft_hours: f64 }
@@ -161,7 +161,7 @@ impl Search<'_> {
     /// Does a yard come down to the water? One that was staked along it does, whatever stood there.
     fn on_the_bank(&self, side: &Waterside, edge: &Ring) -> bool {
         let shore = |at: Spot| self.land.near.shore.nearest_within(at, BY_WATER_M, |s| Some(s.far(at))).is_some_and(|s| s.1 <= BY_WATER_M);
-        river_along(self.land, edge, |r| side.has(r)).is_some() || *side == Waterside::Any && round(edge).any(shore)
+        river_along(self.land, edge, |r| side.has(self.land, r)).is_some() || *side == Waterside::Any && round(edge).any(shore)
     }
 
     /// Here and there: spots on a widening turn, each a little off by luck. They lie as
@@ -232,7 +232,7 @@ impl Search<'_> {
         // Long side to the water.
         let along = maths::sqrt(self.m2 * 2.0);
         let across = self.m2 / along;
-        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(*r)) {
+        for id in self.land.near.reaches.meeting(around).into_iter().filter(|r| side.has(self.land, *r)) {
             let r = &self.land.reaches[id];
             let step = (within / 10.0).max(along);
             let mut at = chance.why("along the river").who(r.key).unit() * step;
@@ -289,6 +289,8 @@ impl Search<'_> {
         // Nobody shuts a street, and a yard keeps off its paving.
         let shuts = |s: &crate::Street| shapes::line_meets(&s.line, &edge) || looks.iter().any(|l| shapes::off_line_m(&s.line, *l) < s.half_m as f64);
         if streets.iter().any(|id| shuts(&self.land.streets[*id])) { return None; }
+        // A river may pass between the nine spots that are looked at below.
+        if ask::river_through(self.land, &edge) { return None; }
         let mut high = [0.0f64; 9];
         let (mut hours_m3, mut damp) = (0.0f64, 0.0f64);
         for (i, at) in looks.iter().enumerate() {
@@ -350,6 +352,80 @@ mod tests {
         let yard = |from_bank: f64| Ring::rectangle(Spot::from_m(300.0, bank_m + from_bank + 25.0), 100.0, 50.0, 0.0);
         assert_eq!([FROM_BANK_M, 300.0].map(|m| land.river_along(&yard(m))), [Some(river), None]);
         assert_eq!(river_along(&land, &yard(FROM_BANK_M), |r| r != river), None);
+    }
+
+    /// A level land four kilometres wide with a river through its middle, from west to east.
+    fn by_a_river() -> (Land, f64) { by_a_river_that_runs(&[(-2000.0, 0.0), (2000.0, 0.0)]) }
+
+    fn by_a_river_that_runs(along: &[(f64, f64)]) -> (Land, f64) {
+        let edge = Ring::rectangle(Spot::default(), 4000.0, 4000.0, 0.0);
+        let mut land = Land::default();
+        land.region.outline = edge.clone();
+        land.terrain = std::sync::Arc::new(Terrain {
+            points: edge.0.clone(), height_m: vec![20.0; 4], rock: vec![RockId(0); 4], cover_m: vec![5.0; 4], water: vec![Wet::Dry; 4], soil: vec![100; 4], damp: vec![0; 4],
+            triangles: vec![[0, 1, 2], [0, 2, 3]], tract: vec![TractId(0); 2], ..Terrain::default()
+        });
+        land.tracts.add(Tract {
+            key: Key(1), edge, area_m2: 16_000_000, middle: Spot::default(), beside: Vec::new(), rock: RockId(0), soil: 0.4, slope: 0.0, height_m: 20.0, wet: 0.0, warmth_c: [0.0; 12], rain_mm: [0.0; 12],
+            river: None, by_sea: false, old_land: 0, held: vec![Holding { what: Use::Wild, m2: 16_000_000, holder: Party::Nobody, since: Day(0) }], homes: Vec::new(), from: None, since: Day(0), into: Vec::new(),
+        });
+        let line = Line(along.iter().map(|(x, y)| Spot::from_m(*x, *y)).collect());
+        let river = land.reaches.add(Reach { key: Key(1), line, down: None, ends: ReachEnd::LeavesRegion, flow: [1.0; 12], wide_m: 20.0, deep_m: 1.0, fall_m: 2.0, tidal: false, salt: false });
+        land.wake();
+        let bank_m = land.reaches[river].bed_m() as f64 / 2.0;
+        (land, bank_m)
+    }
+
+    /// A works as wide as a street is long got ground on both banks: the river ran between the nine spots that are looked at, and its halls stood in the water.
+    #[test]
+    fn no_yard_lies_across_a_river() {
+        let (land, bank_m) = by_a_river();
+        let (want, all) = (PlotWant::default(), Catalogue::default());
+        let search = Search { land: &land, want: &want, all: &all, near: Spot::default(), m2: 40_000.0, soft_hours: 1.0 };
+        let stake = |north: f64| Stake { middle: Spot::from_m(0.0, north), along: 200.0, across: 200.0, angle: 0.0 };
+        assert!(search.judge(&stake(50.0)).is_none());
+        assert!(search.judge(&stake(bank_m + 104.0)).is_some());
+    }
+
+    /// The fence round a pit beside a river comes down to the bank and no further, and goes round it where nothing is in its way.
+    #[test]
+    fn a_fence_stops_at_the_bank() {
+        let (land, bank_m) = by_a_river();
+        let fence = |at: Spot| Ring((0..7).map(|k| at.step(maths::TAU * k as f64 / 7.0, 120.0)).collect());
+        let by_it = Spot::from_m(0.0, 50.0);
+        let stops = land.up_to_the_water(by_it, &fence(by_it)).unwrap();
+        assert!(stops.0.iter().all(|s| s.m().1 >= bank_m - 0.1) && stops.0.iter().any(|s| s.m().1 < bank_m + 1.5), "{stops:?}");
+        assert!(stops.holds(by_it) && !ask::river_through(&land, &stops));
+        let off_it = Spot::from_m(0.0, 400.0);
+        assert_eq!(land.up_to_the_water(off_it, &fence(off_it)), Some(fence(off_it)));
+        assert_eq!(land.up_to_the_water(Spot::default(), &fence(Spot::default())), None);
+    }
+
+    /// From a pit close to where a river begins one sees the far corners of its fence just past the bank or just not, however little it is turned. Where a side was led along the
+    /// bank it was halved for ever there, and the game ended without a word.
+    #[test]
+    fn a_fence_round_the_end_of_a_river_has_an_end() {
+        let (land, bank_m) = by_a_river_that_runs(&[(0.0, 0.0), (700.0, 30.0), (2000.0, 0.0)]);
+        let spot = Spot::from_m(-5.0, -bank_m - 2.0);
+        for turn in 0..5_000 {
+            let fence = Ring((0..7).map(|k| spot.step(maths::TAU * (k as f64 + turn as f64 / 5_000.0) / 7.0, 300.0)).collect());
+            let stops = land.up_to_the_water(spot, &fence).unwrap();
+            assert!(stops.0.len() < 40, "{}", stops.0.len());
+        }
+    }
+
+    /// A pit in whose side a river bends is widened every year for twenty years, and gets all the ground it wants on the side away from the water.
+    #[test]
+    fn a_pit_by_a_river_goes_on_growing() {
+        let (land, bank_m) = by_a_river_that_runs(&[(-2000.0, -900.0), (0.0, 0.0), (2000.0, -900.0)]);
+        let spot = Spot::from_m(0.0, 60.0);
+        let mut pit = land.up_to_the_water(spot, &Ring((0..7).map(|k| spot.step(maths::TAU * k as f64 / 7.0, 120.0)).collect())).unwrap();
+        for _ in 0..20 {
+            let wants = pit.area_m2() * 1.25;
+            pit = land.widened(&pit, wants).unwrap();
+            assert!(pit.area_m2() > wants * 0.97 && !ask::river_through(&land, &pit));
+            assert!(pit.0.iter().all(|s| shapes::off_line_m(&land.reaches[ReachId(0)].line, *s) >= bank_m - 0.1));
+        }
     }
 
     /// A hillside with one level place on it, and on that stands the council's own church. Its next hall goes beside it, and the land gives the ground.

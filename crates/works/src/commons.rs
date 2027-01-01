@@ -92,7 +92,8 @@ pub fn spots(look: &Look, bed: BedId) -> Vec<Spot> {
     // One walks round a heap, and it is the same from every side.
     if lode.heap.is_some() { return vec![middle]; }
     let inside = lode.edge.0.iter().flat_map(|c| [c.toward(middle, 0.1), c.toward(middle, 0.4)]);
-    inside.chain([middle]).filter(|s| lode.edge.holds(*s)).collect()
+    // Nobody digs on the bed of a river or a lake.
+    inside.chain([middle]).filter(|s| lode.edge.holds(*s) && look.land.wet(*s).is_none_or(|w| w == land::Wet::Dry)).collect()
 }
 
 /// Whose what is dug there is: whoever owns the heap, or holds the ground over the bed.
@@ -283,13 +284,14 @@ impl Works {
             match c.site.and_then(|s| Some((s, look.land.sites.get(s).filter(|x| x.gone.is_none())?))) {
                 Some((site, s)) => {
                     let has = s.edge.area_m2().max(1.0);
-                    if wants > has * 1.1 { tray.ground(who.0, who.1, GroundAct::Grow { site, edge: mine::swollen(&s.edge, maths::sqrt((wants / has).min(1.5))) }); }
+                    if wants > has * 1.1 && let Some(edge) = look.land.widened(&s.edge, wants.min(has * 1.5)) { tray.ground(who.0, who.1, GroundAct::Grow { site, edge }); }
                 }
                 None => {
                     let wide = maths::sqrt(wants / maths::PI);
                     // Seven corners, one a little farther out than the next: nobody dug it round.
                     let luck = look.chance.who(key).why("the edge of the pits");
                     let edge = Ring((0..7).map(|k| c.at.step(maths::TAU * k as f64 / 7.0, wide * luck.nth(k).between(0.85, 1.25))).collect());
+                    let Some(edge) = look.land.up_to_the_water(c.at, &edge) else { continue };
                     let level_m = look.land.height(c.at);
                     // The ground stays with whoever has it, also round an old hole from which nobody is paid for anything any more.
                     tray.ground(who.0, who.1, GroundAct::Take { holder: whose(look, c.bed, c.at), what: SiteUse::Pit, gate: edge.0[0], edge, level_m, town: Some(c.town) });

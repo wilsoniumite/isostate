@@ -1006,7 +1006,8 @@ pub fn wider(look: &Look, p: &mut Prospect, site: SiteId) -> bool {
     let b = &look.facts.builds[p.build];
     let has = s.edge.area_m2().max(1.0);
     let more = (b.floor_m2 + b.yard_m2) * p.size;
-    let edge = mine::swollen(&s.edge, maths::sqrt((has + more) / has));
+    // On a strip between a river and a hill there may not be room for it.
+    let Some(edge) = look.land.widened(&s.edge, has + more).filter(|e| e.area_m2() > has + more * 0.9) else { return false };
     if edge.0.iter().any(|c| look.land.tract_at(*c).is_none()) { return false; }
     let mut work = look.land.ground_work(&edge, b.weighs_t_m2, look.facts);
     // Its own ground is neither bought nor cleared again.

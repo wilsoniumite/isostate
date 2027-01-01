@@ -52,7 +52,7 @@ fn of_the_land<'a>(land: &'a land::Land, eye: &Eye, watch: &Watch, names: &mut V
         // A river has its name in several places: the nearest to the eye is taken of those where
         // it is drawn at all.
         let drawn = |n: usize| match lie.reach.get(n) {
-            Some(r) => { let (x, y) = lie.at[n].m(); land.reaches.get(*r).is_some_and(|r| water::is_drawn(r, watch.size_at([x, y]))) }
+            Some(r) => { let (x, y) = lie.at[n].m(); water::is_drawn(land, *r, watch.size_at([x, y])) }
             None => true,
         };
         // The nearest first: only of that one, and of the next where it is not, has it to be asked.

@@ -582,7 +582,7 @@ impl Cutting<'_, '_> {
         let Some(nearest) = nearest else { return pieces };
         let course = &self.scope.courses.list[nearest.course];
         // A corner that knows of no river takes the level of the one that does.
-        let level = self.flat.lean(knots.map(|k| self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).map_or(nearest.level, |b| b.level)));
+        let level = self.flat.lean(knots.map(|k| self.scope.courses.surface(&self.scope.courses.bank(k.at).filter(|b| b.course == nearest.course || b.off < 30.0).unwrap_or(nearest), k.natural)));
         let water = out.cloth(Cloth::River { reach: course.reach, tract: self.tract });
         let mut dry = Vec::new();
         for p in pieces {
