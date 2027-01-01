@@ -121,6 +121,8 @@ pub(crate) struct Work {
     /// Hands' hours a day of such loads for which it has vehicles and beasts, if they all went there or on the other ways on which the same
     /// carts go. Nought where it has none, and neighbours have none to lend either.
     pub could_h: f32,
+    /// And hours of loads for which there is coal or oil in the yard, where it takes some.
+    pub fuel_h: f32,
     /// How many times its cost he asks there, at least once. More loads than carts, and those go to whom it is worth most.
     pub dear: f32,
     /// The same hours by the place that was paid for on the cart ([`PLACES`]), what is handed in for each in a day, gliding over a month, and today's.
@@ -194,7 +196,7 @@ impl Carrier {
             ranks: Vec::new(),
             stood: Vec::new(),
             repriced: false,
-            work: vec![Work { sound: 1.0, dear: 1.0, could_h: ALL_THERE_IS, ..Work::default() }; kinds],
+            work: vec![Work { sound: 1.0, dear: 1.0, could_h: ALL_THERE_IS, fuel_h: ALL_THERE_IS, ..Work::default() }; kinds],
             today: vec![Work::default(); kinds],
             week: vec![Work::default(); kinds],
             walks: [0.0; 2],
@@ -376,7 +378,8 @@ impl Carrier {
         let rest = 1.0 - walks / hands;
         let whole = carts;
         let able: Vec<f64> = self.fed_on.iter().map(|fed| self.able(look, *fed as f64) * rest).collect();
-        let fuel: Vec<f64> = (0..self.work.len()).map(|k| self.has_fuel_for(look, k)).collect();
+        // What was taken on since the yard was looked over is to be burnt for as well.
+        let fuel: Vec<f64> = self.work.iter().zip(&self.today).zip(&self.fares).map(|((w, t), f)| w.fuel_h as f64 - t.km as f64 * hours_of_km(look, f)).chain(std::iter::repeat(f64::INFINITY)).take(self.work.len()).collect();
         let clears = look.given(&CLEARS_DAYS);
         // Whoever has paid for a better place goes first, today and on every day until the others are gone. So a load at the end of the line waits
         // for all that stand before it, and for those that will still come and go past it. Hours that wait at each place or before it, on all ways.
@@ -572,14 +575,12 @@ impl Carrier {
         if at == NOBODY { None } else { facts.way_kinds.rows().get(kind)?.carriers.get(at as usize) }
     }
 
-    /// Hands' hours of loads on a kind of way for which there is coal or oil in the yard, beside those that were taken on since it was last burnt: it is taken out of the yard once a week.
-    /// No end to them where a cart can go, and for what comes by wire.
-    fn has_fuel_for(&self, look: &Look, kind: usize) -> f64 {
-        let (Some(ranks), Some(f), Some(store)) = (self.ranks.get(kind), self.fares.get(kind), self.store) else { return f64::INFINITY };
-        if cost::by_anybody(look, self.town, WayKindId::new(kind)) { return f64::INFINITY; }
-        let fuels = |c: &Kind| c.burns.iter().filter(|b| look.facts.goods[b.0].burns.is_some() && keeps(look, b.0)).map(|(g, n)| look.books.has(store, *g).to_f64() / n.max(1e-12) * c.carries_t).fold(f64::INFINITY, f64::min);
-        let km: f64 = ranks[0].iter().map(|at| fuels(&look.facts.way_kinds.rows()[kind].carriers[*at as usize])).sum();
-        (km - (self.week[kind].km + self.today[kind].km) as f64).max(0.0) * hours_of_km(look, f)
+    /// Tonne-kilometres on a kind of way for which there is coal or oil in the yard, beside those that were taken on since it was last burnt: it is taken out of the yard once a week. Each of
+    /// those who go there has his own, and none does more than his part of `most`. That is all there is for a horse, which eats one thing or another, and for what comes by wire.
+    fn has_fuel_for(&self, look: &Look, goes: &[(&Kind, f64)], kind: usize, most: f64) -> f64 {
+        let Some(store) = self.store else { return 0.0 };
+        let lies = |c: &Kind| c.burns.iter().filter(|b| look.facts.goods[b.0].burns.is_some() && keeps(look, b.0)).map(|(g, n)| look.books.has(store, *g).to_f64() / n.max(1e-12) * c.carries_t).fold(f64::INFINITY, f64::min);
+        goes.iter().map(|(c, part)| (lies(c) - part * self.week[kind].km as f64).min(part * most).max(0.0)).sum()
     }
 
     /// Which part of the work each kind of beast does that stands in the yard.
@@ -1335,6 +1336,10 @@ impl Carrier {
             self.work[k].sound = if vehicle.is_none() && fare.stands[0] { 1.0 } else { there(0) as f32 };
             self.work[k].could_h = if vehicle.is_none() && fare.stands[0] { ALL_THERE_IS } else {
                 (self.could_km(look, common, fleet, &same, k, false) * hours_of_km(look, &fare)).max(if borrows { family } else { 0.0 }).min(ALL_THERE_IS as f64) as f32
+            };
+            self.work[k].fuel_h = if cost::by_anybody(look, self.town, WayKindId::new(k)) { ALL_THERE_IS } else {
+                let hours = hours_of_km(look, &fare).max(1e-12);
+                (self.has_fuel_for(look, &self.goes(look, common, fleet, k, false), k, self.work[k].could_h as f64 * look.given(&CLEARS_DAYS) / hours) * hours).min(ALL_THERE_IS as f64) as f32
             };
             self.week[k].sound = there(1) as f32;
             self.week[k].idle = (self.could_km(look, common, fleet, &same, k, true) - self.yard_km(look, k, true)).clamp(0.0, ALL_THERE_IS as f64) as f32;
