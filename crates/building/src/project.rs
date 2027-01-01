@@ -123,7 +123,7 @@ pub struct Project {
     pub town: TownId,
     pub since: Day,
     pub phase: Phase,
-    /// The day something was last asked for, and the day the work last went forward.
+    /// The day something was last asked for, or from which coin is what a work that stands still lacks; and the day the work last went forward.
     pub asked: Day,
     pub moved: Day,
     pub purse: Option<PurseId>,
@@ -987,7 +987,7 @@ impl Project {
         // It stands still already, and by now perhaps for another reason: the coin has come and the doors have not, or the other way round.
         if self.why.as_ref() != Some(&why) {
             // Until last week coin was not what it lacked. So whoever is asked for some has a year from today to find it ([`Project::has_run_dry`]).
-            if why.word == Word::new("building.stopped.no_coin") { self.moved = look.day; }
+            if why.word == Word::new("building.stopped.no_coin") { self.asked = look.day; }
             (self.why, self.fresh) = (Some(why), true);
         }
     }
