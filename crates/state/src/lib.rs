@@ -216,6 +216,8 @@ impl State {
                 c.hall.ask_for_purse(look, tray);
                 let people = town.people as f64;
                 let mut keys: Vec<&str> = services::OF_OLD.to_vec();
+                // A house for its council where ground was kept for one when the streets were drawn. At the seat the government sits in it.
+                if seat != Some(i) && town.kept.iter().any(|k| services::Service::of_build(look.facts, k.what).is_some_and(|n| services::SERVICES[n].key == services::HALL)) { keys.push(services::HALL); }
                 // In a later year what the town has given itself since.
                 for p in &town.public { if let Some(k) = services::Service::of_build(look.facts, p.what).map(|n| services::SERVICES[n].key).filter(|k| !keys.contains(k)) { keys.push(k); } }
                 s.of_old.push(build::OfOld::new(c.hall.who, town, &keys, people, 0.0));

@@ -83,7 +83,7 @@ pub(crate) static SERVICES: [Service; 16] = [
     at(Stands::Quarter, plain("care_home", "care_home", Size::Heads(&CARE_BEDS), &WORTH_CARE)),
     plain("market", "market_hall", Size::Heads(&STALLS), &WORTH_MARKET),
     plain("lamps", "lamp_posts", Size::Streets(&LAMPS_KM), &WORTH_LAMPS),
-    plain("hall", "town_hall", Size::Clerks, &WORTH_HALL),
+    plain(HALL, "town_hall", Size::Clerks, &WORTH_HALL),
     // The parson has been to school longer than anybody else in the place, and mostly teaches there too.
     Service { staff: Some((TEACHER, &PARSON_A_SEAT)), ..plain("church", "church", Size::Heads(&SEATS_IN_CHURCH), &WORTH_CHURCH) },
     at(Stands::Edge, plain("park", "park", Size::Heads(&PARK_HA), &WORTH_PARK)),
@@ -104,9 +104,11 @@ pub(crate) static SERVICES: [Service; 16] = [
     },
 ];
 
-/// What stood in an old town on the first day, and what beside it at the seat.
+/// What stood in every old town on the first day, and what beside it at the seat. The larger ones have a house for their council as well (`State::open`).
 pub(crate) const OF_OLD: [&str; 2] = ["church", "market"];
-pub(crate) const OF_OLD_AT_SEAT: [&str; 2] = ["court", "hall"];
+pub(crate) const OF_OLD_AT_SEAT: [&str; 2] = ["court", HALL];
+/// The house in which clerks have their desks.
+pub(crate) const HALL: &str = "hall";
 
 /// Who teaches, where no recipe says it.
 pub(crate) const TEACHER: &str = "teacher";
