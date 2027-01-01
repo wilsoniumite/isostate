@@ -24,8 +24,8 @@ pub struct Years<'a> {
     facts: &'a Catalogue,
     givens: &'a Givens,
     luck: Chance,
-    /// Ores that a shovel or a shaft gets at somewhere here, with how deep they lie and how rich.
-    ores: Vec<Vec<(f64, f64)>>,
+    /// Ores that a shovel or a shaft gets at somewhere here, with how they were formed, how deep they lie and how rich.
+    ores: Vec<Vec<(facts::Origin, f64, f64)>>,
     /// By good: could anybody here have it by now?
     had: Vec<bool>,
     ideas: Table<IdeaId, Option<i32>>,
@@ -35,10 +35,10 @@ impl<'a> Years<'a> {
     /// As the calendar begins: what was old by then is known, and whatever can be made with it is
     /// there.
     pub fn begin(facts: &'a Catalogue, givens: &'a Givens, land: &Land, chance: Chance) -> Years<'a> {
-        let mut ores: Vec<Vec<(f64, f64)>> = vec![Vec::new(); facts.ores.len()];
+        let mut ores: Vec<Vec<(facts::Origin, f64, f64)>> = vec![Vec::new(); facts.ores.len()];
         for (_, lode) in land.beds.iter() {
             let b = &lode.bed;
-            if let Some((_, grade)) = lode.next() { ores[b.ore.index()].push((if b.shows { 0.0 } else { b.top_m.max(0.0) as f64 }, grade)); }
+            if let Some((_, grade)) = lode.next() { ores[b.ore.index()].push((b.origin, if b.shows { 0.0 } else { b.top_m.max(0.0) as f64 }, grade)); }
         }
         let ideas = Table::from_vec(facts.ideas.rows().iter().map(|i| (i.year <= calendar::FIRST_YEAR).then_some(i.year)).collect());
         let mut years = Years { facts, givens, luck: chance.why("what came to be known"), ores, had: vec![false; facts.goods.len()], ideas };
@@ -121,7 +121,7 @@ impl<'a> Years<'a> {
             .rows()
             .iter()
             .filter(|r| !r.forbidden && !r.makes.is_empty() && knows(&r.knows) && r.plant.is_none_or(|b| knows(&facts.builds[b].knows)))
-            .filter(|r| r.digs.is_none_or(|ore| self.ores[ore.index()].iter().any(|(d, grade)| *d <= deep && suits(r, *d, *grade))))
+            .filter(|r| r.digs.is_none_or(|ore| self.ores[ore.index()].iter().any(|(origin, d, grade)| *d <= deep && suits(r, *origin, *d, *grade))))
             .collect();
         loop {
             let mut more = false;

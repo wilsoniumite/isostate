@@ -620,8 +620,8 @@ fn places<'a>(ctx: &'a Ctx, town: TownId) -> impl Iterator<Item = Dig> + 'a {
     let commons = &ctx.look.board.commons;
     let from = commons.partition_point(|c| c.town < town);
     commons[from..].iter().take_while(move |c| c.town == town).filter_map(move |c| {
-        let ore = ctx.look.land.beds.get(c.bed)?.bed.ore;
-        let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(ore) && facts::load::suits(&all.recipes[*r], c.depth_m as f64, c.grade as f64))?;
+        let bed = &ctx.look.land.beds.get(c.bed)?.bed;
+        let recipe = ctx.kit.digs.iter().copied().find(|r| all.recipes[*r].digs == Some(bed.ore) && facts::load::suits(&all.recipes[*r], bed.origin, c.depth_m as f64, c.grade as f64))?;
         let r = &all.recipes[recipe];
         let sent = ctx.look.board.towns.get(town).filter(|t| t.is_out(c.at)).map_or(1.0, |t| t.sent_in(&all.goods[r.main()]));
         Some(Dig { recipe, bed: c.bed, class: c.class, cart: c.cart as f64 * r.makes[0].1 * all.goods[r.main()].weight_t, sent, owner: c.owner })

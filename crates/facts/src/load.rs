@@ -295,7 +295,7 @@ pub fn way_name(name: &str) -> &str {
     name.split('@').next().unwrap_or(name)
 }
 
-/// Where a way of digging belongs: from and to how deep, and how rich.
+/// Where a way of digging belongs: from and to how deep, how rich, and whether only to what lies loose.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Lies {
     pub from_m: f64,
@@ -303,6 +303,8 @@ pub struct Lies {
     /// Share of clean ore in the rock.
     pub from_grade: f64,
     pub to_grade: f64,
+    /// Written for gravel: a sluice and a dredge win nothing out of rock, however lean it is.
+    pub loose: bool,
 }
 
 impl Lies {
@@ -310,8 +312,8 @@ impl Lies {
     pub fn written(&self) -> String {
         format!("@{}-{}m@{}-{}", self.from_m, self.to_m, self.from_grade, self.to_grade)
     }
-    pub fn holds(&self, depth_m: f64, grade: f64) -> bool {
-        depth_m >= self.from_m && depth_m < self.to_m && grade > self.from_grade && grade <= self.to_grade
+    pub fn holds(&self, origin: crate::Origin, depth_m: f64, grade: f64) -> bool {
+        (origin.is_loose() || !self.loose) && depth_m >= self.from_m && depth_m < self.to_m && grade > self.from_grade && grade <= self.to_grade
     }
 }
 
@@ -322,10 +324,10 @@ pub fn lies(recipe: &Recipe) -> Option<Lies> {
     recipe.lies
 }
 
-/// Is this the recipe for ore that lies so deep and is so rich? True for whatever does
+/// Is this the recipe for ore that was formed like this, lies so deep and is so rich? True for whatever does
 /// not dig.
-pub fn suits(recipe: &Recipe, depth_m: f64, grade: f64) -> bool {
-    lies(recipe).is_none_or(|l| l.holds(depth_m, grade))
+pub fn suits(recipe: &Recipe, origin: crate::Origin, depth_m: f64, grade: f64) -> bool {
+    lies(recipe).is_none_or(|l| l.holds(origin, depth_m, grade))
 }
 
 /// The share of clean ore in all the rock that is broken for it, where the bed itself is so rich and so thick.

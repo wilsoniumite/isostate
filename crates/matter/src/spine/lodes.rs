@@ -408,7 +408,7 @@ impl<'a> Ground<'a> {
             let at_m = if (from_m..to_m).contains(&meant.deep_m) { meant.deep_m } else { at_m };
             for (from_grade, to_grade, grade) in &classes {
                 let mut one = self.at(recipe, meant, at_m, *grade);
-                let lies = Lies { from_m, to_m, from_grade: *from_grade, to_grade: *to_grade };
+                let lies = Lies { from_m, to_m, from_grade: *from_grade, to_grade: *to_grade, loose: washed(meant.formed) };
                 one.key = format!("{}{which}{}", recipe.key, lies.written());
                 let buried = if way == Way::Open { at_m / meant.thick_m() } else { 0.0 };
                 // From a well comes what was wanted, and the rock stays below.
@@ -667,5 +667,15 @@ mod tests {
             let r = file.recipe.iter().find(|r| r.key == name).unwrap_or_else(|| panic!("{name} is not in the facts"));
             assert!((r.instead[BREAKS].hours.hauling / r.hours.hauling - (BY_WEDGE.value - 1.0)).abs() < 1e-9, "{name}");
         }
+    }
+
+    /// The leanest vein has no more gold in it than the best gravel. A sluice wins that out of gravel alone, and a shaft does it in rock.
+    #[test]
+    fn a_sluice_wins_nothing_out_of_a_vein() {
+        let file = crate::earth().unwrap_or_else(|t| panic!("{} troubles in the facts", t.len())).facts;
+        let (all, _) = spread(&file, &Here::default());
+        let wins = |name: &str, origin: Origin| all.iter().any(|d| d.recipe.key.starts_with(name) && d.lies.holds(origin, 20.0, 2.5e-6));
+        assert_eq!(["native_gold.sluiced", "native_gold.shaft"].map(|n| wins(n, Origin::Vein)), [false, true]);
+        assert!(wins("native_gold.sluiced", Origin::RiverGravel));
     }
 }

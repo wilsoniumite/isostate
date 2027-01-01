@@ -6,7 +6,6 @@ use super::{OldYear, Plan};
 use base::*;
 use board::{Look, Opening, Takes};
 use cost::WAITING;
-use facts::load::suits;
 use works::HORIZON;
 use works::plan::{Outcrop, WINDS, Workings, after_years, gone_over, ideas_of, known, ore_near, plant_of, tonnes};
 
@@ -32,7 +31,7 @@ pub(super) fn pits_of(look: &Look, good: GoodId, shows: &[Outcrop], old: &Workin
         let ore = look.land.beds[s.bed].bed.ore;
         let lode = dug_at.get(&(s.bed, s.at)).and_then(|t| after_years(look, old, s.bed, s.at, *t)).unwrap_or(s.lode);
         let s = &Outcrop { lode, ..*s };
-        let ways = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].digs == Some(ore) && suits(&facts.recipes[**r], s.lode.depth_m as f64, s.lode.grade as f64));
+        let ways = facts.find.made_by[good].iter().filter(|r| facts.recipes[**r].digs == Some(ore) && s.lode.is_won_by(&facts.recipes[**r], look));
         let mut ways: Vec<(f64, RecipeId, BuildId, cost::RunCost)> = ways
             .filter_map(|r| {
                 let recipe = &facts.recipes[*r];

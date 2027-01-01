@@ -250,7 +250,7 @@ fn dug_from(look: &Look, town: TownId, plan: &Plan, bed: BedId, at: Spot) -> Opt
     let lode = look.land.beds.get(bed)?;
     let deep = look.land.lode_top_m(bed, at)?;
     let rich = lode.next()?.1;
-    let digs = recipes.iter().map(|r| &look.facts.recipes[*r]).any(|r| facts::load::suits(r, deep, rich));
+    let digs = recipes.iter().map(|r| &look.facts.recipes[*r]).any(|r| facts::load::suits(r, lode.bed.origin, deep, rich));
     if digs { cost::shaft(look, town, *build, *size as f64, deep).map(|b| b.coin) } else { None }
 }
 

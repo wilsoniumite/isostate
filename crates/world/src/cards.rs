@@ -129,7 +129,7 @@ fn heap(w: &World, id: HeapId) -> Option<Card> {
         for (ore_id, ore) in w.facts.ores.iter().filter(|(_, o)| o.old.is_some()) {
             let Some((tonnes, grade)) = w.lies_of(h, ore, all).filter(|x| x.0 > 0.01) else { continue };
             let good = &w.facts.goods[ore.good];
-            let ways = w.facts.find.made_by[ore.good].iter().map(|r| &w.facts.recipes[*r]).filter(|r| r.at_home && r.digs == Some(ore_id) && r.lies.is_some_and(|l| l.holds(0.0, grade)));
+            let ways = w.facts.find.made_by[ore.good].iter().map(|r| &w.facts.recipes[*r]).filter(|r| r.at_home && r.digs == Some(ore_id) && r.lies.is_some_and(|l| l.holds(facts::Origin::LeftByPeople, 0.0, grade)));
             let Some(hours) = ways.map(|r| r.hours.iter().map(|h| h.hours).sum::<f64>() / (r.makes[0].1 * good.weight_t).max(1e-12)).min_by(f64::total_cmp) else { continue };
             let line = &w.board.wares[(town, w.facts.find.good_ware[ore.good])];
             let Some(price) = line.going.or(line.price).or(line.next).map(|p| p.to_f64()) else { continue };

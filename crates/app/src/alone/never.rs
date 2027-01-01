@@ -431,7 +431,7 @@ impl<'a> Seen<'a> {
         if beds.is_empty() { return "none lies here".to_string(); }
         if found.is_empty() { return "it lies here, and nobody has found it".to_string(); }
         // Where it comes to the surface it is begun there.
-        let suits = |l: &&&land::Lode| ways.iter().map(|r| &facts.recipes[*r]).any(|r| r.digs == Some(l.bed.ore) && l.bed.grade.iter().any(|g| facts::load::suits(r, if l.bed.shows { 0.0 } else { f64::from(l.bed.top_m) }, f64::from(*g))));
+        let suits = |l: &&&land::Lode| ways.iter().map(|r| &facts.recipes[*r]).any(|r| r.digs == Some(l.bed.ore) && l.bed.grade.iter().any(|g| facts::load::suits(r, l.bed.origin, if l.bed.shows { 0.0 } else { f64::from(l.bed.top_m) }, f64::from(*g))));
         match found.iter().filter(suits).count() { 0 => "the lodes that are known are begun another way", _ => "the large towns know of no lode that it could dig" }.to_string()
     }
 
