@@ -39,6 +39,12 @@ pub struct Common {
 }
 
 impl Common {
+    /// Its yard is no more. Where nobody digs any longer that is because the hole was filled, with rubbish or by whoever levelled the ground to build on it, and a full hole wants no other fence. What was dug there is gone all the same. Where they
+    /// still dig the hole is as large as it was.
+    fn has_no_fence(&mut self) {
+        self.site = None;
+        if self.left { (self.lode.hole_m3, self.lode.tip_m3) = (0.0, 0.0); }
+    }
     pub fn line(&self) -> Option<CommonLine> {
         (!self.left).then_some(CommonLine {
             town: self.town,
@@ -234,7 +240,7 @@ impl Works {
             for c in &mut self.commons {
                 if c.left { c.owner = Party::Nobody; }
                 if look.board.gone_since(c.owner).is_some() { c.owner = look.who_now(c.owner).unwrap_or_else(|| whose(look, c.bed, c.at)); }
-                if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.site = None; }
+                if c.site.is_some_and(|s| look.gone_since(Name::Site(s)).is_some()) { c.has_no_fence(); }
             }
         }
         let due = |every: i32, why: &str| -> Vec<TownId> { look.board.towns_alive().filter(|(_, t)| look.turn(t.key, every, why)).map(|t| t.0).collect() };
@@ -271,7 +277,8 @@ impl Works {
                     let luck = look.chance.who(key).why("the edge of the pits");
                     let edge = Ring((0..7).map(|k| c.at.step(maths::TAU * k as f64 / 7.0, wide * luck.nth(k).between(0.85, 1.25))).collect());
                     let level_m = look.land.height(c.at);
-                    tray.ground(who.0, who.1, GroundAct::Take { holder: c.owner, what: SiteUse::Pit, gate: edge.0[0], edge, level_m, town: Some(c.town) });
+                    // The ground stays with whoever has it, also round an old hole from which nobody is paid for anything any more.
+                    tray.ground(who.0, who.1, GroundAct::Take { holder: whose(look, c.bed, c.at), what: SiteUse::Pit, gate: edge.0[0], edge, level_m, town: Some(c.town) });
                 }
             }
         }
