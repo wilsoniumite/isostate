@@ -346,12 +346,14 @@ pub(crate) fn built(k: &mut Knowing, look: &Look, tray: &mut Tray, what: &Projec
             let mut into: Vec<OreId> = look.land.beds.iter().filter_map(goes_into).collect();
             into.sort_unstable();
             into.dedup();
+            // What lay there as he had hoped and was known by then is no find, and the hole is not dry.
+            let met = sought.as_ref().map_or(!into.is_empty(), |b| into.contains(&b.ore));
             k.below.sunk.push(Sunk { day: look.day, at: *at, deep_m: *deep_m, into });
             for bed in &beds {
                 let because = Said::new("knowing.because.bore").with(Arg::Number(*deep_m as f64, Unit::Metres));
                 find(k, look, tray, *bed, Some(town), Some(*at), because);
             }
-            if beds.is_empty() {
+            if beds.is_empty() && !met {
                 let mut said = Said::new(if sought.is_some() { "knowing.dry.sought" } else { "knowing.dry" }).with(Arg::Number(*deep_m as f64, Unit::Metres));
                 if let Some(b) = sought { said = said.with(Arg::Ore(b.ore)); }
                 let of = look.land.tract_at(*at).map(Thing::Tract).into_iter().chain([Thing::Town(town)]).collect();
