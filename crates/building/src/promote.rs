@@ -740,7 +740,7 @@ impl Building {
         let afresh = found.and_then(|line| {
             // On the bed of somebody's lesser line only he can lay it, and it has to bring him more than that one does.
             if !matches!((payer, &links::whose_bed(look, &line)[..]), (_, []) | (Payer::Company, [Party::Project(_)])) { return Err(EndOfIt::NotToBeHad); }
-            let leaves = links::leaves_now(look, town, &line);
+            let leaves = links::leaves_now(look, town, &line, [case.tonnes + through.tonnes, case.people + through.people]);
             let mut also = also;
             // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
             let mut dry: Option<Loads> = None;
@@ -931,13 +931,14 @@ fn as_laid(look: &Look, town: TownId, k: &WayKind, rate: &Rate, line: &LinePlan,
     new
 }
 
-/// What a canal or a railway that is being laid between two towns would take in by the loads of today, in pounds a year; what it leaves to those along it; and
-/// its toll. None for any other way, where only a part of the line is being laid, and where nobody can say.
+/// What a canal or a railway that is being laid between two towns would take in by the loads of today, in pounds a year, beyond what it leaves its owner now where it takes the bed of a lesser one of his; what it leaves to those along it; and
+/// its toll. None for any other way, where only a part of the line is being laid, and where nobody can say. Nor for what is bettered where it lies: that was begun for what it brings on top
+/// of what its owner has there already, and the loads between two towns do not tell the one from the other.
 pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Option<(f64, Gains, [Price; 2])> {
     let ProjectWhat::Way { line, ends: spots, .. } = &p.plan.what else { return None };
     let towns = *me.leg_towns.get(&p.id)?;
     let k = look.facts.way_kinds.get(line.kind).filter(|k| matches!(k.medium, Medium::Rail | Medium::Canal))?;
-    if towns[0] == towns[1] { return None; }
+    if towns[0] == towns[1] || line.in_place { return None; }
     let ends = [End::of(look, towns[0])?, End::of(look, towns[1])?];
     let rate = roads::rate(look, p.town, line.kind)?;
     let (case, loads) = me.loads(look, k.medium, towns[0], towns[1], traffic::case(look, &me.traffic, towns[0], towns[1])?);
@@ -946,7 +947,8 @@ pub fn brings_now(me: &Building, look: &Look, p: &crate::project::Project) -> Op
     let water = if p.also.iter().any(|a| a.lake.is_some()) { None } else { look.ways.water_for(line) };
     let t = traffic::takings(look, &case, new, km, &loads.no_more_than(water.map_or(f64::INFINITY, |t| t * rate::YEAR)));
     let left = |i: usize| (case.now[i] - new.pays[i] - t.toll[i] * km).max(0.0);
-    Some((t.tolls, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
+    let had = links::leaves_now(look, p.town, line, [case.tonnes, case.people]);
+    Some((t.tolls - had, Gains { towns, tonne: left(0), person: left(1), was: case.now[0] }, t.toll.map(Price::from_f64)))
 }
 
 /// One piece of a line that a company has planned, by the traffic there is now, if it costs

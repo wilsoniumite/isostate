@@ -149,9 +149,14 @@ pub fn whose_bed(look: &Look, line: &LinePlan) -> Vec<Party> {
     all
 }
 
-/// Pounds a year that these ways of his leave him now, which he has no more when the new line lies there.
-pub fn leaves_now(look: &Look, town: TownId, line: &LinePlan) -> f64 {
-    let one = |id: &LinkId| { let l = &look.ways.links[*id]; Some(income(look, *id) - keeps_a_year(look, town, look.facts.way_kinds.get(l.kind)?) * l.length_m * l.lanes.max(1) as f64) };
+/// Pounds a year that these ways of his leave him now from those who are counted for the new line, so many tonnes and travellers a year (`goes`), which he has no more when they pay the
+/// new toll. Whoever goes there only a part of the way goes on the new one as he went on the old (`ways`, `open`), and what he pays is neither won nor lost by it.
+pub fn leaves_now(look: &Look, town: TownId, line: &LinePlan, goes: [f64; 2]) -> f64 {
+    let one = |id: &LinkId| {
+        let (l, kept) = (&look.ways.links[*id], keeps_a_year(look, town, look.facts.way_kinds.get(look.ways.links[*id].kind)?));
+        let pays: f64 = (0..2).map(|i| (l.a_day()[i] * rate::YEAR).min(goes[i]) * l.toll[i].to_f64()).sum();
+        Some(pays * l.length_m / 1000.0 - kept * l.length_m * l.lanes.max(1) as f64)
+    };
     line.on.iter().filter(|id| is_its_owners_to_better(look, **id, line.kind)).filter_map(one).sum()
 }
 
@@ -165,7 +170,7 @@ fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
 
 /// What would be done to a way where it lies. `gains` is what it brings its owner in a year beyond what he has of it now, after the upkeep that comes on top: as
 /// much more as he can ask for it, or where nobody asks a toll what everybody saves. `toll` is all that he asks then.
-pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, gains: f64, toll: [Price; 2], pub net: f64 }
+pub(crate) struct Better { pub to: WayKindId, pub lanes: u8, pub cost: f64, pub saves: f64, pub gains: f64, pub toll: [Price; 2], pub net: f64 }
 
 impl Building {
     pub(crate) fn mind_links(&mut self, look: &Look, tray: &mut Tray) {
@@ -710,3 +715,29 @@ pub fn price_of(look: &Look, town: TownId, s: &bill::Stage) -> f64 {
 }
 
 fn finite(x: f64) -> f64 { if x.is_finite() { x.max(0.0) } else { 0.0 } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::tests::Small;
+
+    /// Ten tonnes a day go all the way, and ninety more go only as far as the old line leads. These go on by the new one.
+    #[test]
+    fn whoever_goes_only_a_part_of_the_way_is_not_lost_to_the_new_line() {
+        let mut small = Small::default();
+        let kind = |name: &str, betters: Vec<WayKindId>| WayKind { key: key_of(name), name: name.to_string(), medium: Medium::Rail, wide_m: 10.0, steepest: 0.03, tightest_m: 300.0, metre: Vec::new(), bridge: None, wider: Vec::new(), viaduct: None, tunnel: None, lock: None, ferry: None, rope: None, deepest_cut_m: 0.0, carriers: Vec::new(), worn: false, fades_years: 0.0, betters, knows: Vec::new() };
+        let old = small.facts.way_kinds.add(kind("old", Vec::new()));
+        let new = small.facts.way_kinds.add(kind("new", vec![old]));
+        let spots = [Spot::new(0, 0), Spot::new(1_000_000, 0)];
+        let plan = |kind: WayKindId, on: Vec<LinkId>| LinePlan { kind, line: Line(spots.to_vec()), level_m: vec![0.0; 2], pieces: Vec::new(), length_m: spots[0].far(spots[1]), climb_m: [0.0; 2], work: GroundWork::default(), on, in_place: false, via: Vec::new(), guess: 0.0 };
+        let ends = spots.map(|at| match small.ways.act(WayAct::Node { at, what: NodeWhat::Landing }, Day(0)) { Ok(ways::WayDone::Node(n)) => n, x => panic!("{x:?}") });
+        let id = match small.ways.act(WayAct::Open { plan: Box::new(plan(old, Vec::new())), ends, owner: Party::Project(ProjectId(1)), lanes: 1 }, Day(0)) { Ok(ways::WayDone::Link(l)) => l, x => panic!("{x:?}") };
+        small.ways.links[id].carries([100.0, 0.0], [0.0; 2]);
+        small.ways.links[id].toll = [Price::from_f64(0.01), Price::default()];
+        let whole = income(&small.look(0), id);
+        let leaves = |tonnes: f64, of: WayKindId| leaves_now(&small.look(0), TownId(0), &plan(of, vec![id]), [tonnes * rate::YEAR, 0.0]);
+        assert!(whole > 0.0 && (leaves(10.0, new) - whole / 10.0).abs() < 1e-6 * whole);
+        assert!((leaves(500.0, new) - whole).abs() < 1e-6 * whole, "and nobody loses more than all of it");
+        assert_eq!(leaves(10.0, old), 0.0, "a line of the same kind goes over it and takes nobody's place");
+    }
+}
