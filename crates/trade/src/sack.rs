@@ -173,8 +173,9 @@ impl House {
         if s.sells > 0.0 || s.sold > 0.0 {
             // And whoever sold all that he put out has not seen that he would sell no more, though it was little
             // because the rest is on the road still. Else a shelf that has just been begun would be given up
-            // before the first cart has come.
-            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
+            // before the first cart has come. So it is with one that stood empty on the last market day and has been filled since: it had nothing to put out, and
+            // nobody has told him that nobody wants it.
+            let ran_out = have <= 0.1 * s.sold as f64 || s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64;
             let custom = (s.sold - s.passed).max(0.0) as f64;
             s.goes += ((custom - s.goes as f64) / rate::WEEKS_IN_YEAR) as f32;
             let seen = if ran_out {
@@ -189,6 +190,8 @@ impl House {
             s.sells += ((seen - s.sells as f64) * look.given(&FOLLOWS)) as f32;
             (s.sold, s.passed) = (0.0, 0.0);
         }
+        // Today all that lies here is put out, though nobody may name a price for it.
+        s.put = have as f32;
 
         crate::stores::lived(look, &mut s, &line);
         self.shelves[at] = s;
@@ -293,7 +296,6 @@ impl House {
             let over = ((has - every_day) / (has + every_day)).max(0.0) * (1.0 - by_season);
             ask.times(maths::pow(fair / ask.to_f64(), self.habit.made.cost.clamp(0.0, 1.0) * over)).max(Price::from_f64(elsewhere))
         } else { ask };
-        self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, floor.min(ask).max(Price(1))) };
         let tag = tag.max(look.board.mints(town, s.good).unwrap_or(Price(0)));
         self.shelves[at].tag = tag;
