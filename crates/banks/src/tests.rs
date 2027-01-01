@@ -326,6 +326,22 @@ fn a_plan_in_another_town_waits_for_those_at_the_counter() {
 }
 
 #[test]
+fn an_attorney_takes_nothing_for_what_goes_back() {
+    let mut small = Small::default();
+    let [council, lender, attorney] = [Party::Council(TownId(0)), Party::Group(GroupId(0)), Party::Bank(BankId(0))];
+    let [town, theirs, office] = [council, lender, attorney].map(|p| small.books.open_purse(p, TownId(0)));
+    // A council that takes no taxes has none to pledge.
+    let id = lent(&mut small, [council, lender], [town, theirs], Pledge::Taxes);
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.purse = Some(office);
+    let mut tray = Tray::new();
+    b.minds(&small.look(0), BankId(0), id, &mut tray);
+    assert!(tray.book.iter().any(|(_, _, act)| matches!(act, BookAct::End { deal } if *deal == id)));
+    assert_eq!(goes(&tray, town, office), Coin::NONE);
+}
+
+#[test]
 fn taxes_are_promised_once() {
     let mut small = Small::default();
     let council = Party::Council(TownId(1));

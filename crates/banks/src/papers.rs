@@ -111,27 +111,27 @@ impl Bank {
         let deal = look.books.deal(id);
         let Terms::Loan { rate, lent, .. } = deal.terms else { return };
         self.loans.insert(id, Note { key: deal.key, minded: true, agreed: rate, looked: look.day, ..Note::default() });
-        self.read_papers(look, me, id, tray);
-        if let Some(purse) = self.purse {
-            tray.book(deal.from, 0, BookAct::Pay { from: deal.from_purse, to: purse, most: lent.share(look.given(&given::PAPERS)), why: books::Why::Interest });
+        let stays = lent - self.read_papers(look, me, id, tray);
+        if let (Some(purse), true) = (self.purse, stays.is_some()) {
+            tray.book(deal.from, 0, BookAct::Pay { from: deal.from_purse, to: purse, most: stays.share(look.given(&given::PAPERS)), why: books::Why::Interest });
         }
     }
 
-    /// Values the pledge and sends back what it does not bear.
-    pub fn read_papers(&mut self, look: &Look, me: BankId, id: DealId, tray: &mut Tray) {
+    /// Values the pledge and sends back what it does not bear. Tells how much that is.
+    pub fn read_papers(&mut self, look: &Look, me: BankId, id: DealId, tray: &mut Tray) -> Coin {
         let who = Party::Bank(me);
         let deal = look.books.deal(id);
-        let Terms::Loan { kind, owed, rate, days, against, .. } = deal.terms else { return };
+        let Terms::Loan { kind, owed, rate, days, against, .. } = deal.terms else { return Coin::NONE };
         let patience = self.patience;
         let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
         let one_name = cost::to_one_name(look, self.counted.own());
         // One year's taxes can be promised only once, whatever they are to pay for.
         let promised = if against == Pledge::Taxes { on_taxes(look, deal.from).to_f64() } else { 0.0 };
-        let Some(note) = self.loans.get_mut(&id) else { return };
+        let Some(note) = self.loans.get_mut(&id) else { return Coin::NONE };
         let mut bears = match deal.from {
             Party::Project(p) => {
                 // Not on the board yet: read tomorrow.
-                let Some(line) = look.board.projects.get(p) else { return };
+                let Some(line) = look.board.projects.get(p) else { return Coin::NONE };
                 note.project = Some(p);
                 if against == Pledge::Taxes {
                     worth::taxes(look, line.for_whom) - promised
@@ -172,7 +172,7 @@ impl Bank {
             let nights = (look.day - deal.since).max(0) + 1;
             tray.book(who, 0, BookAct::End { deal: id });
             tray.book(who, 0, BookAct::WriteOff { deal: id, coin: Coin::from_f64(owed.to_f64() * rate.to_f64() * nights as f64 / rate::YEAR) + Coin(1) });
-            return;
+            return owed;
         }
         if back.is_some() {
             tray.book(who, 0, BookAct::Settle { deal: id, coin: back });
@@ -183,6 +183,7 @@ impl Bank {
             // Only what is still being built may go without a day on which it is to be paid.
             tray.book(who, 0, BookAct::Alter { deal: id, terms: deal.terms.clone(), until: Some(look.day + days.max(30)) });
         }
+        back.at_least_none()
     }
 
     /// Once a week: fills the purses of plants that are rising, the oldest promise first.
