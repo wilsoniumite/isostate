@@ -302,16 +302,21 @@ impl People {
         let coin = g.sums.last_coin.at_least_none().share(share);
         g.sums.last_coin -= coin;
         g.sums.part_income(&[crate::group::RELIEF], share);
-        let mut p = Pass::from(g, Kind { town: to, lives: kit.lives(trade), trade, born: decade(s.born) }, PassWhy::Graduates);
+        let mut p = Pass::from(g, Kind { town: to, lives: kit.lives(trade), trade, born: decade(s.born) }, if to == s.from && to != s.at { PassWhy::WentHome } else { PassWhy::Graduates });
         g.recount = true;
         g.tidy();
         p.grown = vec![Cell { born: s.born, n, ..Cell::default() }];
         (p.skill, p.learnt, p.school, p.coin) = (0.0, if learnt { [1.0; 2] } else { [0.0; 2] }, s.school + s.had.min(s.needs), coin);
         // They reckon with what their work is said to pay beginners.
         p.income[WAGES] = ((n[WOMEN] as f64 * pay[WOMEN] + n[MEN] as f64 * pay[MEN]) * look.given(&LEARNER)) as f32;
+        let (many, why) = ((n[0] + n[1]) as f64, p.why);
         self.pass(look, kit, p, tray);
+        // His people have him in another town from now on.
+        if why == PassWhy::Graduates && to != s.at {
+            self.lives_away(s.from, s.at, -many);
+            self.lives_away(s.from, to, many);
+        }
         if learnt {
-            let many = (n[0] + n[1]) as f64;
             let because = if to == s.at { "people.graduate.stays" } else if to == s.from { "people.graduate.home" } else { "people.graduate.elsewhere" };
             tray.tell(Happening {
                 day: look.day,

@@ -41,6 +41,15 @@ pub(crate) enum PassWhy {
     Inherits,
 }
 
+/// So many more of a town in a list, or fewer.
+fn more(list: &mut Vec<(TownId, f64)>, town: TownId, n: f64) {
+    match list.iter_mut().find(|(t, _)| *t == town) {
+        Some(x) => x.1 = (x.1 + n).max(0.0),
+        None if n > 0.0 => list.push((town, n)),
+        None => {}
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(crate) struct Pass {
     pub from: GroupId,
@@ -462,20 +471,19 @@ impl People {
         if matches!(p.why, PassWhy::MovedAway | PassWhy::WentHome | PassWhy::ByRoad | PassWhy::LeftHome | PassWhy::Studies | PassWhy::Graduates) && home != p.to.town {
             let n = p.heads() as f64;
             let into = p.to.town;
-            let more = |list: &mut Vec<(TownId, f64)>, town: TownId, n: f64| match list.iter_mut().find(|(t, _)| *t == town) {
-                Some(x) => x.1 = (x.1 + n).max(0.0),
-                None if n > 0.0 => list.push((town, n)),
-                None => {}
-            };
+            // Whoever goes home is at home again. Everybody else has kin in two places now. Whoever has studied comes from another town than that of his university
+            // ([`People::leaves_university`]).
+            match p.why {
+                PassWhy::WentHome => self.lives_away(into, home, -n),
+                PassWhy::Graduates => {}
+                _ => self.lives_away(home, into, n),
+            }
             let from = &mut self.towns[home.index()];
             from.counted.add(Turn::Left, n);
             more(&mut from.went_to, into, n);
-            // Whoever goes home is at home again. Everybody else has kin in two places now.
-            if p.why == PassWhy::WentHome { more(&mut from.roots, into, -n) } else { more(&mut from.kin, into, n) }
             let fevers = from.fevers.clone();
             let country = self.group(p.from).map_or(0.0, |g| 1.0 - g.means.inside as f64);
             let to_town = &mut self.towns[into.index()];
-            if p.why == PassWhy::WentHome { more(&mut to_town.kin, home, -n) } else { more(&mut to_town.roots, home, n) }
             to_town.counted.add(Turn::Came, n);
             if p.why == PassWhy::WentHome { to_town.counted.add(Turn::Back, n); }
             if p.why == PassWhy::ByRoad { to_town.counted.add(Turn::ByRoad, n); }
@@ -509,6 +517,13 @@ impl People {
             self.wills.push(Will { from: p.from, to, coin: p.coin, goods: p.goods, deals: p.deals, houses: p.houses, homes: p.homes, with_their_land: p.why == PassWhy::District, why });
         }
         Some(to)
+    }
+
+    /// So many more who come from one town live in another, or fewer: the one has kin there, and the other has people from there.
+    pub(crate) fn lives_away(&mut self, from: TownId, at: TownId, n: f64) {
+        if from == at { return; }
+        more(&mut self.towns[from.index()].kin, at, n);
+        more(&mut self.towns[at.index()].roots, from, n);
     }
 
     /// With coin goes what was lived through with it, pound for pound: whoever leaves with a tenth of what a
