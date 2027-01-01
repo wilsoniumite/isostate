@@ -172,12 +172,18 @@ pub(crate) fn shops_go(w: &mut Workplace, paid: f64) {
     if let Some(p) = &mut w.promised { p.shrinks((paid / all).min(1.0), |since| w.coming.iter().any(|c| c.since == since)); }
 }
 
-/// Nothing comes of a plan: its founder has thought better of it, or the builders have given it up. Not of a step that was only to serve it.
-pub(crate) fn comes_to_nothing(w: &mut Workplace, since: Day, recipe: RecipeId, look: &Look) {
-    if look.facts.recipes[recipe].main() == w.good { w.promised = w.promised.take().and_then(|p| p.without(since)); }
-}
-
 impl Works {
+    /// Nothing comes of a plan of that day: its founder has thought better of it, or the builders have given it up. Not of a step that was only to serve it. A pit that was dug for it goes on by itself, and nobody promised anything of that alone.
+    pub(crate) fn comes_to_nothing(&mut self, id: WorksId, since: Day, recipe: RecipeId, look: &Look) {
+        let w = &mut self.works[id];
+        if look.facts.recipes[recipe].main() != w.good { return; }
+        w.promised = w.promised.take().and_then(|p| p.without(since));
+        for pit in &self.firms[w.firm].works {
+            let p = &mut self.works[*pit].promised;
+            if p.as_ref().is_some_and(|p| p.with == Some(id) && p.since == since) { *p = None; }
+        }
+    }
+
     /// Somebody's plan of that day goes ahead: from here on what comes of it is held against it. `founds`: whoever had the thought is no part of what stands there.
     pub(crate) fn promises(&mut self, works: WorksId, p: &Prospect, since: Day, founds: bool, mines: &[WorksId], look: &Look) {
         if !founds { return; }

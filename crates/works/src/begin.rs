@@ -14,7 +14,7 @@ use crate::given::*;
 use crate::memory::*;
 use crate::prospect::*;
 use crate::found::{self, Found, Whose};
-use crate::{Works, came, names, prospect, road, tag, water};
+use crate::{Works, names, prospect, road, tag, water};
 use base::*;
 use board::{Call, Happening, Look, Plan, Power, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, Deal, Terms, Why};
@@ -501,8 +501,8 @@ impl Works {
             // Its coin has gone into the works and the mines, and the owners have their parts for it. What was to stand above is left; the mines go on by themselves.
             let w = &mut self.works[b.works];
             w.coming.retain(|c| c.since != b.since || c.project.is_some());
-            came::comes_to_nothing(w, b.since, b.prospect.recipe, look);
             w.nothing_more_comes(look.day);
+            self.comes_to_nothing(b.works, b.since, b.prospect.recipe, look);
             if b.new_works { self.fold(b.works, None, look, tray); }
             return;
         }
@@ -559,7 +559,7 @@ impl Works {
         w.later.clear();
         w.rents = (w.rents - w.coming.iter().map(|c| c.rooms).sum::<f64>()).max(0.0);
         for c in std::mem::take(&mut w.coming) {
-            came::comes_to_nothing(w, c.since, c.recipe, look);
+            self.comes_to_nothing(id, c.since, c.recipe, look);
             // One that has no number yet is called off when its number is known.
             if let Some(project) = c.project { tray.call(Call::Halt { project, how: board::Halt::GiveUp, why: why.clone() }); }
         }
