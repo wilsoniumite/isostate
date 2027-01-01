@@ -475,24 +475,28 @@ impl Building {
         let case = case_of(look, town, l, [0.0; 2]);
         let saves = case.tonnes * rate.tonne_load * look.given(&given::FERRY_LOAD) + case.people * hour * look.given(&given::FERRY_WAIT);
         let years = maths::annuity(self.patience_of(look, town, l), look.given(&given::RECKONS));
-        // From dry ground to dry ground, a cart's length up each bank.
-        let (from, to) = ((wet.from_m as f64 - 10.0).max(0.0), (wet.to_m as f64 + 10.0).min(l.length_m));
-        let Some(build) = cost::bridge_for(look, town, kind, to - from, wet.high_m.max(3.0) as f64) else { return false };
-        let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
-        let metres = (to - from).max(least);
-        if saves * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
+        // From dry ground to dry ground, with both its sides, and as far up each bank as its foot takes. Where the road joins another
+        // in the water there is no bank to build it from.
+        let is_dry = |m: f64| l.line.at(m).is_some_and(|(s, along)| [-0.5, 0.0, 0.5].iter().all(|k| look.land.wet(s.step(along + maths::PI / 2.0, k * kind.wide_m)) == Some(land::Wet::Dry)));
+        let bank = |mut m: f64, out: f64| { while !is_dry(m) { m += out; if m < 0.0 || m > l.length_m { return None; } } Some((m + out * look.given(&ways::ABUT_M)).clamp(0.0, l.length_m)) };
+        let (Some(from), Some(to)) = (bank(wet.from_m as f64, -1.0), bank(wet.to_m as f64, 1.0)) else { return false };
         let (Some((a, _)), Some((b, _))) = (l.line.at(from), l.line.at(to)) else { return false };
+        // A track may have wound through the water.
+        let long = a.far(b);
+        let Some(build) = cost::bridge_for(look, town, kind, long, wet.high_m.max(3.0) as f64) else { return false };
+        let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
+        let metres = long.max(least);
+        if saves * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
         if a.far(b) < 5.0 { return false; }
         let (up, down) = (look.land.height(a), look.land.height(b));
-        // It stands a little downstream, so that the ford serves until it is open.
-        let aside = |s: Spot| s.step(maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64) - maths::PI / 2.0, kind.wide_m * 1.5);
-        let course = Line(vec![a, aside(a.toward(b, 0.1)), aside(a.toward(b, 0.9)), b]);
+        // Straight from the one to the other. The ford serves until it is open.
+        let course = Line(vec![a, b]);
         // Whose fields its two ends take. The road it leaves is no hindrance to it.
         let mut clears = look.land.clears(&course.strip(kind.wide_m));
         clears.retain(|c| !matches!(c, Clears::Site(s) if matches!(look.land.sites[*s].what, SiteUse::Way(_))));
         let line = LinePlan {
             kind: l.kind,
-            level_m: vec![up, maths::lerp(up as f64, down as f64, 0.1) as f32, maths::lerp(up as f64, down as f64, 0.9) as f32, down],
+            level_m: vec![up, down],
             pieces: vec![Piece { what: PieceWhat::Bridge, from_m: 0.0, to_m: metres as f32, high_m: wet.high_m.max(3.0), material: None, by: (Some(build) != kind.bridge).then_some(build) }],
             length_m: course.length_m(),
             line: course,
