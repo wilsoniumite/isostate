@@ -1311,10 +1311,10 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 // ---------------------------------------------------------------- the board
 
-pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPages, wares: &Cross<TownId, WareId, board::WareLine>) {
-    mine.holdings.clear();
+/// What everybody in a town knows of what comes off the land, with what lies there by tonight's prices.
+pub(crate) fn off_land(f: &Fields, night: &board::Night, wares: &Cross<TownId, WareId, board::WareLine>) -> Table<TownId, Vec<board::OffLand>> {
     let a_week = rate::WEEK_IN_YEARS;
-    let off_land: Vec<Vec<board::OffLand>> = f.towns.iter().enumerate().map(|(t, tf)| {
+    Table::from_vec(f.towns.iter().enumerate().map(|(t, tf)| {
         let line = |good: GoodId| (t < wares.rows()).then(|| &wares[(TownId(t as u32), night.facts.find.good_ware[good])]);
         let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).enumerate().filter(|(_, ((_, least), lies))| **least > 0.0 || lies.weeks > 0.0).map(|(k, ((g, least), lies))| {
             // Where nobody uses any there is no telling for how many weeks it is, and there is what lies in the stores.
@@ -1324,8 +1324,11 @@ pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPag
         }).collect();
         list.sort_unstable_by_key(|x| x.good);
         list
-    }).collect();
-    *mine.off_land = Table::from_vec(off_land);
+    }).collect())
+}
+
+pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPages) {
+    mine.holdings.clear();
     *mine.to_farm = Table::from_vec(f.towns.iter().map(crate::takes::to_farm).collect());
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;

@@ -113,7 +113,7 @@ pub use open::{ASKED, Country};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Call, Card, Custom, Done, EditWhat, FieldsPages, Happening, Look, Night, Opening, Part, Thing, Tray, WareLine, What};
+use board::{Call, Card, Done, EditWhat, FieldsPages, Happening, Look, Night, OffLand, Opening, Part, Thing, Tray, WareLine, What};
 use books::{BookAct, Why};
 use facts::Ware;
 use land::{GroundAct, Use};
@@ -350,11 +350,14 @@ impl Fields {
 }
 
 impl Fields {
-    /// Its pages of the board: by the custom and the law of tonight, and by what the markets of today have said of the stores.
-    pub fn post<'p>(&'p self, night: &Night, mine: &mut FieldsPages<'p>, custom: Custom, wares: &Cross<TownId, WareId, WareLine>) {
-        show::post(self, night, mine, custom, wares);
+    /// The first of its pages, by what the markets of today have said of the stores. Merchants read it while the others are written.
+    pub fn post_off_land(&self, night: &Night, off_land: &mut Table<TownId, Vec<OffLand>>, wares: &Cross<TownId, WareId, WareLine>) { *off_land = held::off_land(self, night, wares); }
+
+    /// Its other pages of the board, when it is known how long a day of work is from tonight.
+    pub fn post<'p>(&'p self, night: &Night, mine: &mut FieldsPages<'p>, hours: &cost::DayHours) {
+        show::post(self, night, mine, hours.usual);
         mine.trust.extend(self.towns.iter().enumerate().filter(|(_, tf)| tf.alive && tf.trust.days > 0).map(|(t, tf)| (TownId(t as u32), tf.trust)));
-        afield::post(self, night, mine, custom);
+        afield::post(self, night, mine, hours.usual);
     }
 }
 

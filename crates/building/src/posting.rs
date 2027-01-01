@@ -6,11 +6,11 @@ use crate::menders::Menders;
 use crate::project::{Phase, Project};
 use crate::Building;
 use base::*;
-use board::{BuildingPages, Custom, Night, ProjectLine, ProjectState, ProjectWhat};
+use board::{BuildingPages, Night, ProjectLine, ProjectState, ProjectWhat};
 
 impl Building {
-    /// Its pages of the board. By the custom and the law of tonight a hand has so many hours.
-    pub fn post(&self, night: &Night, mine: &mut BuildingPages, custom: Custom) {
+    /// Its pages of the board, when it is known how long a day of work is from tonight.
+    pub fn post(&self, night: &Night, mine: &mut BuildingPages, hours: &cost::DayHours) {
         base::timed!("night/post/building/what came of plans", *mine.came_to = self.tell_what_came(night.day, night.givens.get(&crate::given::TALKED_OF)));
         let there = mine.projects.len();
         let all = self.next.max(1) as usize;
@@ -19,7 +19,7 @@ impl Building {
         let new = (there..all).map(ProjectId::new);
         let changed = self.awake().filter(|p| p.fresh).map(|p| p.id).chain(self.fresh.iter().copied()).filter(|id| id.index() < there);
         for id in new.chain(changed) {
-            if let Some(line) = self.line_of(night, custom, id) { mine.projects[id] = line; }
+            if let Some(line) = self.line_of(night, hours, id) { mine.projects[id] = line; }
         }
         drop(step);
         base::timed!("night/post/building/half built", *mine.half_built = self.half_built(night));
@@ -53,10 +53,10 @@ impl Building {
     /// All plans but those that sleep, of which nothing is new.
     fn awake(&self) -> impl Iterator<Item = &Project> { self.live.iter().enumerate().filter(|(i, _)| self.naps.get(*i).is_none_or(|n| !n.sleeps())).map(|p| &**p.1) }
 
-    fn line_of(&self, night: &Night, custom: Custom, id: ProjectId) -> Option<ProjectLine> {
+    fn line_of(&self, night: &Night, hours: &cost::DayHours, id: ProjectId) -> Option<ProjectLine> {
         if let Some(p) = self.project(id) { 
             // Under a law on the working day it takes more hands for the same hours.
-            return Some(of_project(night, p, cost::day_hours_on(night.givens, custom, p.town)));
+            return Some(of_project(night, p, hours.of(p.town)));
         }
         if let Some(a) = self.past.get(&id) { return Some(a.line()); }
         if let Some(c) = self.companies.iter().find(|c| c.id == id) { return Some(of_company(c)); }

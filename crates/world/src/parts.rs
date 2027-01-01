@@ -54,6 +54,17 @@ fn laid<T>(at: usize, open: impl FnOnce(&mut Tray) -> T) -> (T, Tray) {
     (part, tray)
 }
 
+/// One part writes, and the stopwatch runs.
+fn step(at: usize, write: impl FnOnce()) {
+    let _step = POST[at].begin();
+    write();
+}
+
+/// Two things at once, or one after the other where each is measured by itself.
+fn side_by_side(one: impl FnOnce() + Send, other: impl FnOnce() + Send) {
+    if base::watch::apart() { one(); other(); } else { rayon::join(one, other); }
+}
+
 impl Parts {
     pub(crate) fn all(&self) -> [&dyn Part; MANY] {
         [&self.people, &self.works, &self.fields, &self.trade, &self.building, &self.towns, &self.banks, &self.state, &self.knowing]
@@ -136,21 +147,42 @@ impl Parts {
         self.each().into_par_iter().zip(trays.par_iter_mut()).with_max_len(1).for_each(|(part, tray)| part.house(look, opening, tray));
     }
 
-    /// Everybody's pages, one after another.
+    /// Everybody's pages. Each is lent his own and no other, and beside them those of others that he reads. The compiler sees that nobody reads a page while it is written; of
+    /// which night it is he does not see, and this is where it is settled:
+    ///
+    /// | who writes | what he reads of tonight | and of last night, since it is written after him |
+    /// |---|---|---|
+    /// | `state` | | the towns and how people live there: who keeps the laws, and how long a day of work is |
+    /// | `knowing` | the laws, among which it writes its ideas | how many towns there are |
+    /// | `towns` | the seat of the government | who lives where (`people`) |
+    /// | `people` | | who holds which fields (`fields`) |
+    /// | `works`, `building`, `fields` | how long a day of work is, which follows from the towns, from how people live there and from the laws | |
+    /// | `trade` | the towns, what comes off the land, and who hears of whom | |
+    /// | `banks` | | |
+    ///
+    /// What the markets said was written before all of them. So first come the laws, then whoever needs no more than those, `people` behind `towns`, and then the rest.
+    /// Who is done sooner changes nothing.
     pub(crate) fn post(&self, night: &Night, board: &mut Board) {
         let mut b = board.taken_apart();
-        let begin = |at: usize| POST[at].begin();
         let stood = b.towns.towns.len();
-        { let _step = begin(STATE); self.state.post(night, &mut b.state, b.effects.of_laws(), b.towns.towns, b.people.living); }
-        { let _step = begin(KNOWING); self.knowing.post(night, &mut b.knowing, b.effects.of_ideas(), stood); }
-        { let _step = begin(TOWNS); self.towns.post(night, &mut b.towns, b.people.groups, b.state.treasury.seat); }
-        { let _step = begin(PEOPLE); self.people.post(night, &mut b.people, b.fields.holdings); }
-        let custom = Custom { towns: b.towns.towns, living: b.people.living, effects: &b.effects };
-        { let _step = begin(WORKS); self.works.post(night, &mut b.works, custom); }
-        { let _step = begin(FIELDS); self.fields.post(night, &mut b.fields, custom, &b.trade.wares); }
-        { let _step = begin(TRADE); self.trade.post(night, &mut b.trade, b.towns.towns, b.fields.off_land, b.knowing.hears(b.towns.towns.len())); }
-        { let _step = begin(BUILDING); self.building.post(night, &mut b.building, custom); }
-        { let _step = begin(BANKS); self.banks.post(&mut b.banks); }
+        step(STATE, || self.state.post(night, &mut b.state, b.effects.of_laws(), b.towns.towns, b.people.living));
+        side_by_side(
+            || {
+                step(TOWNS, || self.towns.post(night, &mut b.towns, b.people.groups, b.state.treasury.seat));
+                step(PEOPLE, || self.people.post(night, &mut b.people, b.fields.holdings));
+            },
+            || {
+                step(KNOWING, || self.knowing.post(night, &mut b.knowing, b.effects.of_ideas(), stood));
+                step(FIELDS, || self.fields.post_off_land(night, b.off_land, &b.trade.wares));
+                step(BANKS, || self.banks.post(&mut b.banks));
+            },
+        );
+        let hours = &cost::DayHours::on(night.givens, Custom { towns: b.towns.towns, living: b.people.living, effects: &b.effects });
+        let hears = b.knowing.hears(b.towns.towns.len());
+        side_by_side(
+            || side_by_side(|| step(FIELDS, || self.fields.post(night, &mut b.fields, hours)), || step(WORKS, || self.works.post(night, &mut b.works, hours))),
+            || side_by_side(|| step(TRADE, || self.trade.post(night, &mut b.trade, b.towns.towns, b.off_land, hears)), || step(BUILDING, || self.building.post(night, &mut b.building, hours))),
+        );
         b.put_together();
     }
 

@@ -85,11 +85,29 @@ pub fn by_daylight(look: &Look) -> f64 {
 /// The same for the whole region: the mean of its people. For whoever reckons for all towns at once.
 pub fn usual_day<'a>(givens: &Givens, on: impl Into<Custom<'a>>) -> f64 {
     let on = on.into();
+    mean_day(givens, on, |town| day_hours_on(givens, on, town))
+}
+
+fn mean_day(givens: &Givens, on: Custom, hours_in: impl Fn(TownId) -> f64) -> f64 {
     let (mut hours, mut people) = (0.0, 0.0);
     for (id, t) in on.towns_alive() {
         let n = t.everybody() as f64;
-        hours += day_hours_on(givens, on, id) * n;
+        hours += hours_in(id) * n;
         people += n;
     }
     if people > 0.0 { hours / people } else { usual_year(givens).all().0 / WORK_DAYS }
+}
+
+/// Hours of a full day in every town and on the mean, worked out once: for whoever asks it of each works and each plan while the board is being written.
+pub struct DayHours { towns: Table<TownId, f64>, elsewhere: f64, pub usual: f64 }
+
+impl DayHours {
+    pub fn on(givens: &Givens, on: Custom) -> DayHours {
+        let rows = on.towns.len().max(on.living.len()).max(on.effects.towns.len());
+        let towns: Table<TownId, f64> = Table::from_vec((0..rows).map(|t| day_hours_on(givens, on, TownId::new(t))).collect());
+        let usual = mean_day(givens, on, |town| towns[town]);
+        // Where there is no town by that number nobody has a custom yet, and the law of the region holds.
+        DayHours { elsewhere: day_hours_on(givens, on, TownId::new(rows)), towns, usual }
+    }
+    pub fn of(&self, town: TownId) -> f64 { self.towns.get(town).copied().unwrap_or(self.elsewhere) }
 }

@@ -6,11 +6,11 @@ use crate::Works;
 use crate::memory::*;
 use crate::sums::day_hours;
 use base::*;
-use board::{Custom, FirmLine, FirmNow, Look, Night, Output, WorksLine, WorksNow, WorksPages, WorksState};
+use board::{FirmLine, FirmNow, Look, Night, Output, WorksLine, WorksNow, WorksPages, WorksState};
 
 impl Works {
-    /// Its pages of the board. By the custom and the law of tonight a hand has so many hours.
-    pub fn post<'p>(&'p self, night: &Night, mine: &mut WorksPages<'p>, custom: Custom) {
+    /// Its pages of the board, when it is known how long a day of work is from tonight.
+    pub fn post<'p>(&'p self, night: &Night, mine: &mut WorksPages<'p>, hours: &cost::DayHours) {
         let facts = night.facts;
         mine.trust.extend(self.works.iter().filter(|(_, w)| w.stands() && w.tab.line.days > 0).map(|(id, w)| (id, w.tab.line)));
         mine.at_table.clear();
@@ -28,7 +28,7 @@ impl Works {
             if new {
                 mine.works.add(WorksLine { key: w.key, name: w.name.clone(), firm: w.firm, town: w.town, site: w.site, state: w.state(), since: w.since(), lode: None, now: Life::new(WorksNow::default()) });
             }
-            let full = cost::day_hours_on(night.givens, custom, w.town);
+            let full = hours.of(w.town);
             let line = &mut mine.works[id];
             if line.name != w.name { line.name.clone_from(&w.name); }
             (line.firm, line.town, line.site, line.state, line.since) = (w.firm, w.town, w.site, w.state(), w.since());

@@ -14,12 +14,12 @@ use crate::winter;
 use crate::tools::*;
 use base::*;
 use facts::Strays;
-use board::{Block, Card, Custom, Fact, FieldsPages, Look, Night, Thing, TractLine, Value, WareLine};
+use board::{Block, Card, Fact, FieldsPages, Look, Night, Thing, TractLine, Value};
 use rayon::prelude::*;
 
 /// Snow, the season and what is growing are new every night. The rest of a line is written
-/// afresh once a week, a seventh of the tracts each night.
-pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>, custom: Custom, wares: &Cross<TownId, WareId, WareLine>) {
+/// afresh once a week, a seventh of the tracts each night. `day` is the hours of a mean day of work.
+pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>, day: f64) {
     mine.ditches.clone_from(&f.drawn);
     for (t, (day, lines)) in f.uses.iter().enumerate() {
         if *day == night.day {
@@ -28,7 +28,7 @@ pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>,
             mine.would_have.push((TownId(t as u32), would_have));
         }
     }
-    held::post(f, night, mine, wares);
+    held::post(f, night, mine);
     mine.floods.clone_from(&f.floods);
     mine.carries.clone_from(&f.carries);
     *mine.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();
@@ -45,7 +45,6 @@ pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>,
     }
     let weekday = night.day.of_week() as usize;
     let rules = SoilRules::of(night.givens);
-    let day = cost::usual_day(night.givens, custom);
     mine.tracts.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
         if f.farms[i].gone {
             if line.market.is_some() || !line.crops.is_empty() || line.timber_m3 > 0.0 { *line = TractLine::default(); }
@@ -61,7 +60,6 @@ pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>,
     });
 }
 
-/// `day` is the hours of a mean day of work.
 fn write(f: &Fields, lay: &Lay, (night, day): (&Night, f64), rules: &SoilRules, i: usize, line: &mut TractLine) {
     let given = night.givens;
     let (farm, g, soil, live, p) = (&f.farms[i], &f.ground[i], &f.soils[i], &f.lives[i], &lay.place[i]);
