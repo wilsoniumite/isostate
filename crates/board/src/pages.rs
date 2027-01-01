@@ -1756,7 +1756,7 @@ pub struct CarterLine {
     /// Kilometres in an hour that somebody comes who buys a seat in the town, from door to door.
     /// Nought where there is none that is faster than one's feet.
     pub seat_kmh: f32,
-    /// Where those pay who ride on the trams of the town. None where nobody drives.
+    /// Where those pay who go along themselves, on the trams of the town or over the sea. None where nobody carries. Whether a car stands in the yard is another question.
     pub rides: Option<PurseId>,
 }
 
