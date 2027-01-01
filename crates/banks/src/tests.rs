@@ -88,11 +88,13 @@ fn what_a_house_minded_for_others_goes_to_the_next_of_its_town() {
         let b = &mut banks.banks[BankId(0)];
         b.loans.insert(DealId(5), Note { minded: true, ..Note::default() });
         b.loans.insert(DealId(6), Note::default());
+        b.refused = Some((Party::Farms(TownId(0)), 0.1));
         b.called.push(Called { since: Day(0), left: Coin(ONE), owners: Vec::new(), lenders: Vec::new() });
         goes_over(&mut banks, 0, into);
         banks.hand_over(&small.look(3), BankId(0));
         let has = |n: u32| (banks.banks[BankId(n)].loans.keys().map(|d| d.0).collect::<Vec<_>>(), banks.banks[BankId(n)].called.len());
         assert_eq!(has(1), (vec![5], 1));
+        assert!(banks.banks[BankId(0)].refused.is_none());
         // Its own loans go with its books, and to nobody where these did.
         assert_eq!(has(2), (if into.is_some() { vec![6] } else { Vec::new() }, 0));
     }

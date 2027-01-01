@@ -378,6 +378,8 @@ impl Banks {
         let minds = self.house_of(crate::on_trust::judged_in(look, self.banks[gone].town)).or(heir);
         let b = &mut self.banks[gone];
         let (loans, stakes, called) = (std::mem::take(&mut b.loans), std::mem::take(&mut b.stakes), std::mem::take(&mut b.called));
+        // Whom it had last turned away is of no use to anybody any more, and would stand there when he is long dead.
+        b.refused = None;
         let (minded, own): (Vec<_>, Vec<_>) = loans.into_iter().partition(|(_, note)| note.minded);
         if let Some(to) = minds {
             self.banks[to].loans.extend(minded);
