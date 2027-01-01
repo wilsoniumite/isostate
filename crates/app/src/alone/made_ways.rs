@@ -545,15 +545,27 @@ fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 
     let [from, to] = [a, b].map(|t| world.board().towns[t].middle);
     let straight = Line(vec![from, to]);
     let long = from.far(to);
-    // The one nearest to the straight line between the two, well away from both ends.
-    let yard = world
+    // Those nearest to the straight line between the two, well away from both ends. Where the ground of one bears no railway the next is taken: that is no fault of the yard.
+    const TRIED: usize = 5;
+    let mut yards: Vec<(f64, SiteId)> = world
         .land()
         .sites
         .iter()
         .filter(|(_, s)| s.gone.is_none() && matches!(s.what, land::SiteUse::Works | land::SiteUse::Mine | land::SiteUse::Pit) && s.edge.middle().far(from).min(s.edge.middle().far(to)) > long * 0.2)
         .filter_map(|(id, s)| Some((straight.nearest(s.edge.middle())?.2, id)))
-        .min_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
-    let Some((_, yard)) = yard else { return Err("there is no yard between the two nearest towns".to_string()) };
+        .collect();
+    yards.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+    if yards.is_empty() { return Err("there is no yard between the two nearest towns".to_string()); }
+    let mut why = String::new();
+    for (_, yard) in yards.into_iter().take(TRIED).filter(|y| world.land().sites[y.1].gone.is_none()).collect::<Vec<_>>() {
+        match through_this_yard(world, kind, [from, to], yard)? { Ok(told) => return Ok(told), Err(not) => why = not }
+    }
+    Err(why)
+}
+
+/// The same through one yard: what became of it, or why no railway could be laid there. An error where one was laid and is not as it should be.
+fn through_this_yard(world: &mut World, kind: WayKindId, [from, to]: [Spot; 2], yard: SiteId) -> Result<Result<String, String>, String> {
+    let (straight, long) = (Line(vec![from, to]), from.far(to));
     let before = world.ways().links.len();
     let drawn = world.today() + 1;
     let edit = Edit { day: drawn, what: EditWhat::Way { kind, from, via: vec![world.land().sites[yard].edge.middle()], to, offered: false }, off: false };
@@ -566,13 +578,13 @@ fn through_a_yard(world: &mut World, facts: &Catalogue, pairs: &[(f64, [TownId; 
     if new.is_empty() {
         let s = &world.land().sites[yard];
         let of_ways: Vec<&String> = said.iter().filter(|s| s.to_lowercase().contains("way") || s.contains("ByHand") || s.contains("line")).take(12).collect();
-        return Err(format!("no railway came through the yard: {:?} of {:.0} m2, {:.0} m from the straight line of {long:.0} m, gone since {:?}; still in hand: {:?}; told: {of_ways:?}", s.what, s.edge.area_m2(), straight.nearest(s.edge.middle()).map_or(0.0, |n| n.2), s.gone,
-            world.board().projects.iter().filter(|(_, p)| format!("{:?}", p.what).contains("Way")).map(|(id, p)| format!("P{} {:?} since {:?}", id.0, p.state, p.since)).collect::<Vec<_>>()));
+        return Ok(Err(format!("no railway came through the yard: {:?} of {:.0} m2, {:.0} m from the straight line of {long:.0} m, gone since {:?}; still in hand: {:?}; told: {of_ways:?}", s.what, s.edge.area_m2(), straight.nearest(s.edge.middle()).map_or(0.0, |n| n.2), s.gone,
+            world.board().projects.iter().filter(|(_, p)| format!("{:?}", p.what).contains("Way")).map(|(id, p)| format!("P{} {:?} since {:?}", id.0, p.state, p.since)).collect::<Vec<_>>())));
     }
     let (own, theirs, all) = new.iter().map(|l| on_whose_ground(world, *l, drawn)).fold((0.0, 0.0, 0.0), |s, x| (s.0 + x.0, s.1 + x.1, s.2 + x.2));
     let stands = world.land().sites[yard].gone.is_none();
     if stands || theirs > 0.0 || own < all * 0.95 { return Err(format!("a railway through a yard: the yard stands {stands}; of {all:.0} m above ground {own:.0} are the line's, and on {theirs:.0} stands something else")); }
-    Ok(format!("and a railway of {:.0} km through somebody's yard, which has gone", all / 1000.0))
+    Ok(Ok(format!("and a railway of {:.0} km through somebody's yard, which has gone", all / 1000.0)))
 }
 
 /// Metres of a line above ground that lie on ground entered as a way's, those on which something else stands that stood there before the line was drawn, and all of them. The yards at its ends are its own. A yard that somebody

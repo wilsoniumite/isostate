@@ -2,7 +2,7 @@
 //! parted among them.
 //!
 //! What a run costs is asked of `cost`, how far a new way has got of `works`, and what can be made at home of `people`. Here they are held against
-//! each other. Nobody plans a plant that would stand idle more than half of the time, or a ring that eats what it makes.
+//! each other. Nobody plans a ring that eats what it makes, or a plant that would stand idle more than half of the time where anything else does the same for less.
 
 use super::harvests::Harvests;
 use super::{OldYear, Plan};
@@ -23,6 +23,8 @@ pub(super) struct Way {
     pub(super) hours: Vec<(TradeId, f64)>,
     /// Pounds for a measure of the main thing, everything counted.
     pub(super) each: f64,
+    /// Does what falls off beside it pay for all of it? Then that is what somebody takes for carrying it off, whatever goes into it.
+    pub(super) paid_for: bool,
     /// Which part of all that is made here is made in this way. Where it `hangs` on something that only falls off beside
     /// something else that is as far as there is enough of that ([`OldYear::fed`]), and the shares of the others are among themselves.
     pub(super) share: f64,
@@ -50,9 +52,8 @@ pub(super) fn least_of(facts: &facts::Catalogue, way: &Way) -> f64 {
 
 /// Does it work up a crop that is sour within days? Cane is cut in one month and sour in the next week. Whoever presses it works for some weeks of the year, and the plan
 /// of a whole one cannot live by him: it had half a hundredweight of sugar a head in 1900, a fifth of all food, and lived
-/// not a stalk of it came to a mill. So nothing costs what it would cost that way either. As long as sugar stood at the price of cane while all of it was to be
-/// boiled of beets, a country asked for beets at any price, and they went to seven million pounds.
-pub(crate) fn sours_first(facts: &Catalogue, r: &Recipe) -> bool {
+/// not a stalk of it came to a mill.
+fn sours_first(facts: &Catalogue, r: &Recipe) -> bool {
     r.takes.iter().any(|t| facts.goods[t.0].spoils_a_day > books::FRESH[0] && facts.crops.rows().iter().any(|c| c.gives.first().is_some_and(|g| g.0 == t.0)))
 }
 
@@ -114,7 +115,7 @@ pub(super) fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, 
             let worth: f64 = run.hands.iter().map(|(t, h)| h * asks.folk.at_home(look, *t, cost::wage(look, town, *t), common)).sum();
             each += (worth - paid) / r.makes[0].1;
         }
-        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, share: 0.0, hangs: false, dam: None }); }
+        if each.is_finite() && each > 0.0 { out.push(Way { recipe: *id, place, takes: run.takes, hours: run.hands, each, paid_for: run.whole + in_vain < run.each * r.makes[0].1 * 0.999, share: 0.0, hangs: false, dam: None }); }
     }
     out.sort_by(|a, b| a.each.total_cmp(&b.each).then(a.recipe.cmp(&b.recipe)));
     // Ways that differ only in what they do without are one: where stainless steel is to be had nobody
@@ -127,7 +128,7 @@ pub(super) fn ways_of(look: &Look, asks: &YearAsks, town: TownId, good: GoodId, 
         let Some(fall) = fall_for(look, town, id, build, least) else { continue };
         let r = &facts.recipes[id];
         let gives = fall.size * r.runs_a_year * r.makes[0].1 * look.given(&USE);
-        out.push(Way { recipe: id, place: Place::Plant(build), takes: fall.run.takes.clone(), hours: fall.run.hands.clone(), each: fall.each, share: 0.0, hangs: false, dam: Some((fall, gives)) });
+        out.push(Way { recipe: id, place: Place::Plant(build), takes: fall.run.takes.clone(), hours: fall.run.hands.clone(), each: fall.each, paid_for: false, share: 0.0, hangs: false, dam: Some((fall, gives)) });
     }
     out
 }
@@ -323,7 +324,7 @@ impl Plan<'_> {
     }
 
     /// Of everything that can only fall off beside something else and is parted among those who make a thing of it ([`Plan::ration`]): at how many times its price they
-    /// would as soon make their thing in another way. Whoever only wants a fire goes by its price, so what burns is not among them.
+    /// would as soon make their thing in another way, or buy it where it is made for less. Whoever only wants a fire goes by its price, so what burns is not among them.
     pub(super) fn rationed(&self) -> Vec<(GoodId, f64)> {
         let look = self.look;
         (0..self.falls_off.len()).filter(|g| self.falls_off[*g] && self.look.facts.goods[GoodId::new(*g)].burns.is_none()).filter_map(|g| {
@@ -332,12 +333,13 @@ impl Plan<'_> {
             for (t, ways) in self.ways.iter().enumerate() {
                 let price = self.price(t, good);
                 if price <= 0.0 { continue; }
-                let worth = |list: &Vec<Way>| {
+                let worth = |(makes, list): (usize, &Vec<Way>)| {
                     let other = list.iter().filter(|w| !w.hangs).map(|w| w.each).fold(f64::INFINITY, f64::min);
+                    let other = if other.is_finite() && self.travels(makes) { other.min(self.price(t, GoodId::new(makes))) } else { other };
                     let by = list.iter().filter(|w| w.hangs && made_of(look.facts, w.recipe) == Some(good) && other.is_finite());
                     by.filter_map(|w| { let n = of(&w.takes, good); (n > 0.0).then(|| (1.0 + (other - w.each) * look.facts.recipes[w.recipe].makes[0].1 / (n * price), self.y.fed[w.recipe.index()])) }).max_by(|a, b| a.0.total_cmp(&b.0))
                 };
-                if let Some((times, gets)) = ways.iter().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
+                if let Some((times, gets)) = ways.iter().enumerate().filter_map(worth).max_by(|a, b| a.0.total_cmp(&b.0)) { (sum, towns, fed) = (sum + times.clamp(0.1, 10.0), towns + 1.0, fed.max(gets)); }
             }
             (towns > 0.0 && fed < 0.95).then(|| (good, sum / towns))
         }).collect()
@@ -355,8 +357,14 @@ impl Plan<'_> {
     /// the time.
     pub(super) fn least(&self, way: &Way) -> f64 { least_of(self.look.facts, way) }
 
+    /// What a measure costs in a plant that has to live by making so few of them, standing idle for the rest of the year.
+    fn for_so_few(&self, way: &Way, much: f64) -> f64 { way.each * (self.least(way) / much.max(f64::MIN_POSITIVE)).max(1.0) }
+
     /// What is made of a good in a town, parted among the ways of making it. One that would hardly
-    /// keep its plant busy leaves its part to the others: first that which has least of it, and of two alike the dearer.
+    /// keep its plant busy leaves its part to the others, unless it costs less than they do even so: first that which has least of it, and of two alike the dearer.
+    ///
+    /// A press that stood idle more than half of the time once left every book to those who copy them by hand, at thirty times the price, and at that price nobody
+    /// asked for enough books to keep a press busy.
     pub(super) fn parts(&self, t: usize, g: usize, much: f64) -> Vec<(&Way, f64)> {
         let (dams, mut list): (Vec<&Way>, Vec<&Way>) = self.ways[t][g].iter().partition(|w| w.dam.is_some());
         // The river first: it is there day and night.
@@ -375,25 +383,74 @@ impl Plan<'_> {
             let of_hang = if firm > 0.0 { hang.min(1.0) } else { 1.0 };
             let part = |w: &Way| if w.hangs { w.share * self.y.fed[w.recipe.index()] / hang.max(f64::MIN_POSITIVE) * of_hang } else { w.share / firm.max(f64::MIN_POSITIVE) * (1.0 - of_hang) };
             // The one goes first that has least of it, the dearer of two.
-            match (0..list.len()).filter(|n| much * part(list[*n]) < self.least(list[*n])).min_by(|a, b| part(list[*a]).total_cmp(&part(list[*b])).then(b.cmp(a))) {
+            // For whom another would make it for less, with what he makes already.
+            let leaves = |n: usize| { let has = part(list[n]); (0..list.len()).filter(|m| *m != n).any(|m| self.for_so_few(list[m], much * (part(list[m]) + has)) <= self.for_so_few(list[n], much * has)) };
+            match (0..list.len()).filter(|n| much * part(list[*n]) < self.least(list[*n]) && leaves(*n)).min_by(|a, b| part(list[*a]).total_cmp(&part(list[*b])).then(b.cmp(a))) {
                 Some(n) if list.len() > 1 => { list.remove(n); }
                 _ => { out.extend(list.iter().map(|w| (*w, much * part(w)))); return out; }
             }
         }
     }
 
-    /// What a measure of current, gas and whatever else comes by wire or pipe alone costs in each town in which works make it, on the mean of what comes by each of the ways in which
-    /// they do. Current out of a dam costs next to nothing, and there is only so much of it, so the price is made by those who burn coal. Nought for everything else.
-    pub(super) fn made_at(&self) -> Vec<Vec<f64>> {
-        let goods = &self.look.facts.goods;
-        let one = |t: usize, g: usize| {
-            let much = self.y.make[t][g];
-            if much <= 0.0 || !matches!(goods[GoodId::new(g)].travels, Travels::Wire | Travels::Pipe) { return 0.0; }
-            let parts = self.parts(t, g, much);
-            let works = parts.iter().filter(|p| p.0.dam.is_none() && matches!(p.0.place, Place::Plant(_)));
-            let (sum, all) = works.fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
-            if all > 0.0 { sum / all } else { 0.0 }
+    /// Pounds for a measure of a good where so much of it is made in a town, on the mean of the ways that are gone there. Never where nobody knows how.
+    pub(super) fn costs_in(&self, t: usize, g: usize, much: f64) -> f64 {
+        let (sum, all) = self.parts(t, g, much).iter().fold((0.0, 0.0), |s, (w, n)| (s.0 + w.each * n, s.1 + n));
+        if all > 0.0 { sum / all } else { f64::INFINITY }
+    }
+
+    /// What a measure of each good costs in each town by the ways in which this plan makes it: the mean of them all, each by how much comes that way, so that whoever makes it has
+    /// his costs and no more. Current out of a dam costs next to nothing, and there is only so much of it, so its price is made by those who burn coal; whoever lives by the cheaper
+    /// way has the difference. What is sent from town to town costs the same in all of them, and the rest what it costs where it is used. What nobody makes yet costs
+    /// what the cheapest way would. What a hall sells ([`board::Sold`]) is one of those ways: when it was left out the water of a town with
+    /// pumps at work stood at what carriers ask for it by the pail, ten times as much, and hardly anybody opened a tap. Nought for what nobody here knows how to make.
+    ///
+    /// The first prices once went by the cheapest way that was known in any town, as if there were as much as one likes of all that goes into it, and nobody heard what the plan
+    /// itself made it for. Paper stood at a pound, by the wood pulp that one town knew, while the others made it of hemp at thirteen thousand pounds and wanted more hemp at any price.
+    ///
+    /// Whoever reckons for the first time takes each thing at what it costs where enough of it is bought: at the price of a copyist nobody asks for so many books that one could see
+    /// whether a press would live.
+    ///
+    /// Beside it stands what goes into a measure of each, on the mean of the country. What falls off beside it is heard of a round later and not at once: indium pays for the zinc
+    /// beside it and the zinc for the indium, 25,000 measures of the one for each of the other, and followed round at once nothing would make that less each time.
+    pub(super) fn costs(&self) -> (Vec<Vec<f64>>, Vec<Vec<(GoodId, f64)>>) {
+        let (towns, facts) = (self.towns(), self.look.facts);
+        let first = self.y.costs.iter().all(|t| t.iter().all(|x| *x <= 0.0));
+        let one = |g: usize| {
+            // By each way that is gone: pounds and measures.
+            let gone: Vec<Vec<(&Way, f64)>> = (0..towns).map(|t| {
+                let much = if first || self.felled[g] > 0.0 { 0.0 } else { self.y.make[t][g] };
+                let mut parts = if much > 0.0 { self.parts(t, g, much) } else { Vec::new() };
+                if parts.iter().any(|p| p.0.dam.is_none()) { parts.retain(|p| p.0.dam.is_none()); }
+                parts
+            }).collect();
+            let could: Vec<Option<&Way>> = self.ways.iter().map(|t| t[g].iter().min_by(|a, b| a.each.total_cmp(&b.each))).collect();
+            // And by the halls: pounds for one, and measures.
+            let halls: Vec<Option<(f64, f64)>> = self.asks.sold.iter().zip(&self.y.halls).map(|(sold, n)| {
+                let (sum, all) = sold.iter().filter(|s| s.good.index() == g).fold((0.0, 0.0), |x, s| (x.0 + s.each * s.much.0, x.1 + s.much.0));
+                (all > 0.0).then(|| (sum / all, if first { 0.0 } else { n[g] }))
+            }).collect();
+            // Whoever has a plant and few customers asks for it what those who need none would ask at the most. Where nobody can do without one nobody reckons with that.
+            let benches: Vec<bool> = self.ways.iter().map(|t| t[g].iter().any(|w| self.least(w) <= 0.0)).collect();
+            let gone: Vec<Vec<(&Way, f64, f64)>> = gone.into_iter().zip(&benches).map(|(p, bench)| p.into_iter().map(|(w, n)| (w, n, if *bench { self.for_so_few(w, n) } else { w.each })).collect()).collect();
+            let mean = |parts: &mut dyn Iterator<Item = &(&Way, f64, f64)>| { let (sum, all) = parts.fold((0.0, 0.0), |s, (_, n, each)| (s.0 + each * n, s.1 + n)); (all > 0.0).then(|| sum / all) };
+            let best = could.iter().flatten().min_by(|a, b| a.each.total_cmp(&b.each)).copied();
+            let Some(country) = mean(&mut gone.iter().flatten()).or(best.map(|w| w.each)) else { return (vec![0.0; towns], Vec::new()) };
+            let in_town = |t: usize| {
+                let (made, much) = (mean(&mut gone[t].iter()), gone[t].iter().map(|p| p.1).sum::<f64>());
+                let Some((each, n)) = halls[t] else { return made.or(could[t].map(|w| w.each)).unwrap_or(country) };
+                if much + n > 0.0 { (made.unwrap_or(0.0) * much + each * n) / (much + n) } else { could[t].map_or(each, |w| w.each.min(each)) }
+            };
+            let here = (0..towns).map(|t| if self.travels(g) { country } else { in_town(t) }).collect();
+            let all: Vec<(&Way, f64, f64)> = if gone.iter().all(|p| p.is_empty()) { best.map(|w| (w, 1.0, w.each)).into_iter().collect() } else { gone.into_iter().flatten().collect() };
+            let (mut goes_in, much) = (Vec::new(), all.iter().map(|p| p.1).sum::<f64>());
+            for (w, n, _) in all.into_iter().filter(|p| !p.0.paid_for) {
+                let makes = &facts.recipes[w.recipe].makes;
+                let runs = n / much / makes[0].1;
+                for (x, n) in &w.takes { put(&mut goes_in, *x, n * runs); }
+            }
+            (here, goes_in)
         };
-        (0..self.towns()).into_par_iter().map(|t| (0..goods.len()).map(|g| one(t, g)).collect()).collect()
+        let (costs, goes_in): (Vec<Vec<f64>>, Vec<_>) = facts.goods.ids().map(|g| g.index()).collect::<Vec<_>>().into_par_iter().map(one).unzip();
+        ((0..towns).map(|t| costs.iter().map(|g| g[t]).collect()).collect(), goes_in)
     }
 }

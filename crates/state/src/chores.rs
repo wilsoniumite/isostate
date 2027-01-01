@@ -115,6 +115,9 @@ fn asks_in_vain(look: &Look, hall: &Hall, p: &Place) -> Vec<GoodId> {
     c.goods.iter().filter(|(g, m)| *m > 0.0 && !p.without.contains(g) && cost::needed(look.facts, now, *g) && lies(*g) < m * 0.02).map(|g| g.0).collect()
 }
 
+/// What serves a want is sold in the market. The rest is for whoever it is meant for.
+pub(crate) fn is_sold(all: &facts::Catalogue, good: GoodId) -> bool { !all.goods[good].serves.is_empty() }
+
 /// One run of what is done in a public house. Whoever minds the house is not in it ([`crew`]).
 pub(crate) fn one_run(look: &Look, town: TownId, recipe: RecipeId) -> Option<cost::RunCost> { run_without(look, town, recipe, &[]) }
 
@@ -201,9 +204,8 @@ pub(crate) fn place(look: &Look, hall: &Hall, n: usize, p: &Place, town: TownId,
     if let Some((recipe, run)) = p.recipe.and_then(|r| Some((r, run_without(look, town, r, &p.without)?))) {
         let r = &look.facts.recipes[recipe];
         let (good, makes) = r.makes[0];
-        // What serves a want is sold in the market. The rest is for whoever it is meant for.
         // A place at a university is for whoever pays for it.
-        let sells = !look.facts.goods[good].serves.is_empty() || matches!(s.size, Size::Students);
+        let sells = is_sold(look.facts, good) || matches!(s.size, Size::Students);
         // Pumps lift no more than the river has today, and the lake.
         let could = r.runs_a_year * size / 12.0 * if r.water_m3 > 0.0 { river_has(look, hall, p, town) } else { 1.0 };
         could_make = could * makes;
