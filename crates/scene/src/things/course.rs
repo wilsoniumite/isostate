@@ -59,6 +59,10 @@ impl Course {
                 course.evens_out(&here.sight.land, middle, radius, level);
                 if !lies { course.formed.extend(course.within(middle, radius + EVENS_M)); }
             }
+            for (at, half, level) in junctions.gates(id) {
+                course.evens_out(&here.sight.land, at, half, level);
+                course.formed.extend(course.within(at, half + EVENS_M));
+            }
         }
         Some(course)
     }
@@ -144,8 +148,11 @@ impl Course {
         self.levels.extend(new);
         self.levels.sort_by(|x, y| x.0.total_cmp(&y.0));
         self.levels.dedup_by(|b, a| b.0 - a.0 < 0.01);
-        self.spans.push(Span { what: PieceWhat::Bridge, from, to, by_a_way: true });
-        self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+        // One that ends at its roundabout beside a motorway is as high as the others, and has no bridge.
+        if o.half > 0.0 {
+            self.spans.push(Span { what: PieceWhat::Bridge, from, to, by_a_way: true });
+            self.spans.sort_by(|x, y| x.from.total_cmp(&y.from));
+        }
     }
 
     /// The same as the ways have it, crossing whatever it crosses on the level.

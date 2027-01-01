@@ -208,6 +208,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     let dust = if b.detail == Detail::Far { 0.0 } else { raises(here, kind, s.what) };
     // Metres of way to one drawn vehicle, each way.
     let apart = s.a_day.map(|n| if n > 0.0 { 1000.0 * s.stands_for / n } else { f64::INFINITY });
+    let gone = here.ix.junctions(here).gone(id);
 
     if dealt.is_some() || metres_to_one(s) > LONGEST_M / 2.0 {
         // So few that each has its own part of the line.
@@ -222,7 +223,7 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             if !b.mine(course.at(from).0) { continue; }
             let forth = s.a_day[1] <= 0.0 || own.why("more go one way").happens(s.a_day[0] / (s.a_day[0] + s.a_day[1]));
             let off = lane(course, kind, half, tracks, one_track, true, s.what);
-            let Some((from, to)) = without_ferries(course, from, from + reach) else { continue };
+            let Some((from, to)) = unbroken(course, gone, from, from + reach) else { continue };
             let line = path(b, here, id, course, from, to, off);
             let mut pieces = pieces(b, here, s, if forth { 0 } else { 1 }, own);
             white_water(b, course.medium, half, &mut pieces);
@@ -250,11 +251,11 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
             let (from, to) = if forth { (long * p as f64, long * (p + 1) as f64) } else { (long * (p + 1) as f64, long * p as f64) };
             if !b.mine(course.at(from).0) { continue; }
             // At a ferry they turn round: the boat goes to and fro by itself.
-            let Some((a, z)) = without_ferries(course, from, to) else { continue };
+            let Some((a, z)) = unbroken(course, gone, from, to) else { continue };
             let turns = (a, z) != (from, to);
-            let line = path(b, here, id, course, a, z, off);
             // Where the way itself ends nobody takes over.
             let fades = if turns { [false; 2] } else { [if forth { p == 0 } else { p + 1 == parts }, if forth { p + 1 == parts } else { p == 0 }] };
+            let line = path(b, here, id, course, a, z, off);
             for i in 0..on_each {
                 // The same one on every stretch, so that nobody is another when the next begins.
                 let own = luck(key, "one of a stream").nth((way * 1000 + i) as i64);
@@ -267,11 +268,12 @@ fn send(b: &mut Bench, here: &Here, id: LinkId, course: &Course, kind: &WayKind,
     }
 }
 
-/// The longest part of a stretch on which nobody has to be carried over water, in the direction
-/// in which it was asked for. None if hardly any is left.
-fn without_ferries(course: &Course, from: f64, to: f64) -> Option<(f64, f64)> {
+/// The longest part of a stretch on which nobody has to be carried over water and the road is not `gone`, in the
+/// direction in which it was asked for. None if hardly any is left.
+fn unbroken(course: &Course, gone: &[[f64; 2]], from: f64, to: f64) -> Option<(f64, f64)> {
     let (lo, hi) = (from.min(to), from.max(to));
-    let mut wet: Vec<(f64, f64)> = course.spans.iter().filter(|s| s.what == ::ways::PieceWhat::Ferry && s.to > lo && s.from < hi).map(|s| (s.from, s.to)).collect();
+    let ferries = course.spans.iter().filter(|s| s.what == ::ways::PieceWhat::Ferry).map(|s| (s.from, s.to));
+    let mut wet: Vec<(f64, f64)> = ferries.chain(gone.iter().map(|g| (g[0], g[1]))).filter(|(a, b)| *b > lo && *a < hi).collect();
     if wet.is_empty() { return Some((from, to)); }
     wet.sort_by(|a, b| a.0.total_cmp(&b.0));
     let mut best = (lo, lo);
