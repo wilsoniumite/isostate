@@ -125,7 +125,9 @@ impl Lands {
         let lives = |l: TractId| -> f64 { world.board().live.iter().filter(|(id, _)| isle[id.index()] == Some(l)).map(|(_, n)| (n[0] + n[1]) as f64).sum() };
         large.sort_by(|a, b| lives(b.0).total_cmp(&lives(a.0)).then(b.1.cmp(&a.1)));
         let of: Vec<(Spot, String)> = large.iter().enumerate().map(|(n, l)| (land.tracts[l.0].middle, if n == 0 { "old".to_string() } else if lives(l.0) < 1.0 { "empty".to_string() } else { format!("land {}", n + 1) })).collect();
-        Lands { spent: BTreeMap::new(), laid_out: vec![[0.0; 3]; of.len() + 1], of }
+        // Of a country that was fetched all that was ever built stands on the board.
+        let spent = world.board().projects.iter().map(|(id, p)| (id, p.spent.to_f64())).collect();
+        Lands { spent, laid_out: vec![[0.0; 3]; of.len() + 1], of }
     }
 
     /// By tract: which of the lands it is part of, the islands last. None for water.
@@ -144,10 +146,12 @@ impl Lands {
         world.board().towns.iter().map(|(_, t)| on(t.middle).unwrap_or(self.of.len())).collect()
     }
 
-    /// What was laid out on what is being built, month by month: whatever is finished leaves the list.
+    /// What was laid out on what is being built, month by month. What is finished stays on the board with what it cost.
     fn month(&mut self, world: &World) {
         let towns = self.by_town(world, &self.by_tract(world));
         for (id, p) in world.board().projects.iter() {
+            // A company enters the bill of each of its lines as its own when that is ready, and the line has told of it.
+            if p.for_whom == Party::Project(id) { continue; }
             let kind = match p.what {
                 ProjectWhat::Plant { .. } | ProjectWhat::Bore { .. } | ProjectWhat::Dam { .. } => 0,
                 ProjectWhat::Homes { .. } | ProjectWhat::Farmhouse { .. } => 1,
