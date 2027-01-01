@@ -28,7 +28,7 @@ Games that were saved by 0.18.38 or earlier do not open in this version.
 
 **How the country lives.**
 
-* **Countries that begin between about 1840 and 1870** could be ruined on their first morning: in about one of six a tonne of rags or linen was priced at billions, and whoever held one was rich beyond all sense. That is stopped.
+* **Countries that begin after 1750 have true prices on their first morning.** The game reckoned a thing by the cheapest way anybody knew and then made it by another. In one small country of eight, and in most of those of 1865, the price of rags, hemp or linen ran away to billions, and some stopped within weeks. Now a thing costs what it costs to make there. Later countries also begin with sugar, beets and eggs, which hardly any of them had, with more land under the plough and more hands in works. More of their people live on the land at first than before, and fewer in towns.
 * **No room is let twice.** A house that was sold or inherited came without word of its tenants, and its rooms were let again.
 * **Farms plan ponds and boats that they can pay for,** by what fish will fetch. One country had £422,000 of ponds on paper.
 * **Coin is spent once.** What goes to builders in the morning is not lent, sent away or paid out the same day, and of two town halls that borrow on one tax the first keeps its loan.
@@ -37,7 +37,7 @@ Games that were saved by 0.18.38 or earlier do not open in this version.
 
 And nearly two hundred more, each too small for a line of its own.
 
-What to look at with suspicion: **countries that begin in the later twentieth century are far too poor.** Homes there have less than in 1750. That was so before, and it is the next thing to be looked into. Trains still often run without anybody paying for an engine or its coal, which makes railways too cheap; that is being mended now.
+What to look at with suspicion: **countries that begin in the later twentieth century are far too poor.** Homes there use less than in 1750. That is a little better than it was, and the next thing to be looked into. A country of 1990 without any iron in its ground still opens with absurd prices for scrap. An old country of 1750 begins with an eighth to a fifth fewer workshops than before. And trains still often run without anybody paying for an engine or its coal, which makes railways too cheap; that is being mended now.
 
 ## What 0.18.38 brought
 
