@@ -17,8 +17,7 @@ const HAPPENINGS: usize = 14;
 pub(crate) fn story(r: &Record, s: &Sight, of: Thing) -> Story {
     let figure = chief(s, of);
     let line = match of {
-        // What all its works earn, together.
-        Thing::Firm(f) => r.sum_line(&s.board.firms.get(f).map_or(Vec::new(), |f| f.works.iter().filter_map(|w| Figure::of("earns", At::Works(*w))).collect())),
+        Thing::Firm(f) => s.board.firms.get(f).map_or(Vec::new(), |line| firm_earned(r, f, line, |list| r.sum_line(list))),
         _ => figure.map_or(Vec::new(), |f| r.line(f)),
     };
     let mut turns = match of {
@@ -30,6 +29,35 @@ pub(crate) fn story(r: &Record, s: &Sight, of: Thing) -> Story {
     };
     turns.sort_by_key(|t| t.day);
     Story { of, line, turns }
+}
+
+/// What all works of a firm earned together, each as long as it was the firm's: an old mill has its losses under those who had it then, and whoever sold it has them still.
+pub(crate) fn firm_earned(r: &Record, id: FirmId, firm: &board::FirmLine, line: impl Fn(&[Figure]) -> Vec<(Day, Option<f32>)>) -> Vec<(Day, Option<f32>)> {
+    // Each sale names who bought before who sold.
+    let sales: Vec<(WorksId, Day, bool)> = r
+        .told
+        .about(Thing::Firm(id))
+        .into_iter()
+        .filter(|h| h.what == What::WorksSold)
+        .filter_map(|h| {
+            let works = h.of.iter().find_map(|t| if let Thing::Works(w) = t { Some(*w) } else { None })?;
+            Some((works, h.day, h.of.iter().find(|t| matches!(t, Thing::Firm(_))) == Some(&Thing::Firm(id))))
+        })
+        .collect();
+    let mut all: Vec<WorksId> = firm.works.iter().copied().chain(sales.iter().map(|s| s.0)).collect();
+    all.sort_unstable();
+    all.dedup();
+    let mut out = line(&[]);
+    for works in all {
+        let Some(earns) = Figure::of("earns", At::Works(works)) else { continue };
+        let of_it: Vec<(Day, bool)> = sales.iter().filter(|s| s.0 == works).map(|s| (s.1, s.2)).collect();
+        let had = |day: Day| match of_it.partition_point(|s| s.0 <= day) {
+            0 => day >= firm.founded && of_it.first().is_none_or(|s| !s.1),
+            n => of_it[n - 1].1,
+        };
+        for (to, (day, v)) in out.iter_mut().zip(line(&[earns])) { if let Some(v) = v.filter(|_| had(day)) { *to.1.get_or_insert(0.0) += v; } }
+    }
+    out
 }
 
 /// The figure that tells most about a thing.

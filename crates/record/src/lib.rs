@@ -194,12 +194,13 @@ impl Record {
     pub fn line(&self, figure: Figure) -> Vec<(Day, Option<f32>)> { ask::line(self, figure) }
     /// The same by whole years, without months: also for the last ten years.
     pub fn yearly(&self, figure: Figure) -> Vec<(i32, Option<f32>)> { ask::yearly(self, figure) }
-    /// Several figures added up over time, such as what all works of a firm earn. A gap only
-    /// where none of them is known.
+    /// Several figures added up over time. A gap only where none of them is known.
     pub fn sum_line(&self, figures: &[Figure]) -> Vec<(Day, Option<f32>)> { ask::sum_line(self, figures) }
     /// The same to be drawn from a day on, or from the first: one kind of point from end to end. By the months where all of them are kept, and
     /// otherwise by the years, whose last point is that of the twelve months that ended last. Whoever wants the months asks for ten years.
     pub fn drawn(&self, figures: &[Figure], from: Option<Day>) -> Vec<(Day, Option<f32>)> { ask::drawn(self, figures, from) }
+    /// What the works of a firm earned together, each as long as it was the firm's, to be drawn in the same way.
+    pub fn firm_earned(&self, id: FirmId, firm: &board::FirmLine, from: Option<Day>) -> Vec<(Day, Option<f32>)> { story::firm_earned(self, id, firm, |list| self.drawn(list, from)) }
     /// Is that told by its years?
     pub fn drawn_by_years(&self, from: Option<Day>) -> bool { ask::by_years(self, from) }
     /// The day on which the page ends that tells of a day: the last of its month, or of its year

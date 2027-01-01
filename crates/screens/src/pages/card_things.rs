@@ -51,12 +51,11 @@ fn firm(c: &Ctx, id: FirmId, out: &mut Vec<El<Act>>) {
         super::editing::change(c, Thing::Firm(id), "coin", None, one(c, "firm.coin", f.coin.to_f64(), Unit::Pounds)),
         one(c, "firm.owes", f.owes.to_f64(), Unit::Pounds),
     ]));
-    // Its profits over time: what all its works earned, added up.
-    let mine: Vec<record::Figure> = f.works.iter().filter_map(|w| c.figure(figures::EARNS, At::Works(*w))).collect();
-    if !mine.is_empty() {
+    // Its profits over time.
+    if !f.works.is_empty() {
         // One line for the firm, and each large works faint behind it.
         let from = c.run.span.zip(c.record.last()).map(|(y, to)| to - y * calendar::DAYS_IN_YEAR);
-        let points = c.record.drawn(&mine, from);
+        let points = c.record.firm_earned(id, f, from);
         let mut g = graph(c, Vec::new(), c.run.span, false);
         g.from_nought = false;
         g.unit = Some(Unit::PoundsAYear);
