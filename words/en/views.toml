@@ -220,6 +220,7 @@
 "view.way.rail" = "Railway"
 "view.way.water" = "River and sea"
 "view.way.pipe" = "Pipe, wire and air"
+"view.way.ferry" = "Ferry"
 
 # ---------------------------------------------------------------- water and sky
 
@@ -432,6 +433,7 @@
 "view.says.lending" = "{0}: {1} saved, {2} lent, a venture loan costs {3}"
 "view.says.lending_safe" = "{0}: {1} saved, {2} lent, nobody makes venture loans"
 "view.says.way" = "{0}, {3}: {1} a year, {2} full"
+"view.says.ferry" = "Ferry ({0}, {3}): {1} a year, {2} full"
 "view.says.water_way" = "{0}: {1} a year, {2} full"
 "view.says.hours" = "{0} from {1}"
 "view.says.river" = "{0} of water, {1} wide, {2} deep"

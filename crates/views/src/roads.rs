@@ -19,6 +19,7 @@ use scene::{Colour, FlowLine, Layer};
 use std::cmp::Reverse;
 use std::collections::{BTreeMap, BinaryHeap};
 use std::sync::{self, Mutex};
+use ways::PieceWhat;
 
 // ---------------------------------------------------------------- kinds of way
 
@@ -61,6 +62,35 @@ fn streams(asked: &Asked, loads: &[Load], ink: &dyn Fn(LinkId) -> Colour) -> Vec
         .collect()
 }
 
+/// A ferry is a piece of a road, and by its look on a map one would drive over the sea there.
+const FERRY: u32 = 0x86c5dd;
+
+/// The ferries on these links laid over their lines, those that are long enough to be seen, and their word in the key.
+fn ferries(asked: &Asked, loads: &[Load], solid: f32, key: &mut crate::KeyCard) -> Vec<FlowLine> {
+    let mut lines = Vec::new();
+    for l in loads {
+        let link = &asked.sight.ways.links[l.link];
+        for p in link.pieces.iter().filter(|p| p.what == PieceWhat::Ferry && (p.to_m - p.from_m) as f64 > l.wide as f64 * asked.metres_a_point) {
+            lines.push(FlowLine { line: part(&link.line, p.from_m as f64, p.to_m as f64), wide: [l.wide; 2], colour: colour::hex(FERRY, solid), moving: false, arc: false, of: Some(Thing::Link(l.link)) });
+        }
+    }
+    let named = (Said::new("view.way.ferry"), colour::hex(FERRY, 1.0));
+    if !lines.is_empty() && !key.kinds.contains(&named) { key.kinds.push(named); }
+    lines
+}
+
+/// So much of a line, from so many metres along it to so many.
+fn part(line: &Line, from_m: f64, to_m: f64) -> Vec<Spot> {
+    let mut out: Vec<Spot> = line.at(from_m).map(|a| a.0).into_iter().collect();
+    let mut along = 0.0;
+    for w in line.0.windows(2) {
+        along += w[0].far(w[1]);
+        if along > from_m && along < to_m { out.push(w[1]); }
+    }
+    out.extend(line.at(to_m).map(|a| a.0));
+    out
+}
+
 /// Every way as wide as its load, all goods or one, on a kind of way or on all.
 pub(crate) fn traffic(asked: &Asked) -> Laid {
     let sight = asked.sight;
@@ -100,7 +130,7 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
     let top = top_of(rows.iter().map(|r| r.1), 12);
     let all_km: f64 = rows.iter().map(|r| r.1 as f64 * r.2).sum();
     let mut drawn_km = 0.0;
-    let mut lines = Vec::new();
+    let (mut lines, mut over_water) = (Vec::new(), Vec::new());
     // Kind by kind, so that a stream of carts does not run on along the rails.
     for kind in 0..KINDS.len() {
         let loads: Vec<Load> = rows
@@ -112,7 +142,9 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
         drawn_km += rows.iter().filter(|r| r.3 == kind && wide(r.1, top, closer) >= THINNEST).map(|r| r.1 as f64 * r.2).sum::<f64>();
         lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.92)));
         key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+        over_water.extend(ferries(asked, &loads, 0.95, &mut key));
     }
+    lines.extend(over_water);
     if lines.is_empty() { return Laid::nothing(asked); }
     // Marks move along the ways where the most passes, and say that this is not a map of
     // roads but of what goes on them.
@@ -163,7 +195,7 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
     let width = |kind: usize| closer * [1.1, 2.4, 2.4, 1.4, 1.4][kind.min(4)];
     let mut key = key::bare(asked);
     let load = |r: &(LinkId, usize, f32)| Load { link: r.0, forth: true, much: width(r.1), wide: width(r.1), aside_m: 0.0 };
-    let mut lines = Vec::new();
+    let (mut lines, mut over_water) = (Vec::new(), Vec::new());
     if asked.chosen.way_kind.is_some() {
         let Some((lo, hi)) = ends::of_values(rows.iter().map(|r| r.2), false, 0.0) else { return Laid::nothing(asked) };
         let ends = (lo.min(hi - 1.0), hi);
@@ -181,7 +213,9 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
             if loads.is_empty() { continue; }
             lines.extend(streams(asked, &loads, &|_| kind_ink(kind, 0.95)));
             key.kinds.push((Said::new(KINDS[kind]), kind_ink(kind, 1.0)));
+            over_water.extend(ferries(asked, &loads, 1.0, &mut key));
         }
+        lines.extend(over_water);
         key.unit = Unit::Kilometres;
     }
     Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() }
@@ -237,7 +271,9 @@ pub(crate) fn says_way(asked: &Asked, at: Spot) -> Option<Said> {
     let kind = asked.sight.ways.kind_on(id, asked.day).unwrap_or(l.kind);
     let full = asked.sight.ways.full(id, &asked.sight.facts);
     let natural = asked.sight.ways.is_natural(id);
-    let said = Said::new(if natural { "view.says.water_way" } else { "view.says.way" })
+    let along = l.line.nearest(at).map_or(0.0, |n| n.1 as f32);
+    let ferry = l.pieces.iter().any(|p| p.what == PieceWhat::Ferry && (p.from_m..=p.to_m).contains(&along));
+    let said = Said::new(if natural { "view.says.water_way" } else if ferry { "view.says.ferry" } else { "view.says.way" })
         .with(Arg::WayKind(kind))
         .with(Arg::Number((l.tonnes[0] + l.tonnes[1]) as f64 * rate::YEAR, Unit::Tonnes))
         .with(Arg::Number(full, Unit::Share));
