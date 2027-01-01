@@ -230,8 +230,10 @@ fn a_house_that_was_closed_by_hand_does_not_open_again() {
         (banks.banks[BankId(0)].door, banks.banks[BankId(0)].purse) = (board::Door::Open, Some(purse));
         banks.banks[BankId(0)].count(&small.look(10), BankId(0));
         let mut tray = Tray::new();
-        if fails { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), Said::new("banks.shut"), &mut tray); }
+        if fails { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), true, Said::new("banks.shut.no_coin"), &mut tray); }
         if closed { assert!(banks.merge(&small.look(10), BankId(0), None, &mut tray)); }
+        // And only of one that has failed the paper says so.
+        assert_eq!(tray.tells[0].said.word.0, if fails { "banks.shut" } else { "banks.closed" });
         for (_, _, act) in std::mem::take(&mut tray.book) { small.books.act(act, Day(10)); }
         let b = &mut banks.banks[BankId(0)];
         b.count(&small.look(40), BankId(0));
@@ -351,6 +353,30 @@ fn a_plan_in_another_town_waits_for_those_at_the_counter() {
 }
 
 #[test]
+fn silver_for_a_plan_in_another_town_is_fetched_although_notes_could_be_written() {
+    let mut small = Small::default();
+    let p = hall(&mut small, Party::Firm(FirmId(0)), ProjectState::Rising);
+    let (bank, other, site) = (Party::Bank(BankId(0)), Party::Bank(BankId(1)), Party::Project(p));
+    let [till, with_him, builders, theirs] = [(bank, 0), (bank, 1), (site, 1), (other, 2)].map(|(who, town)| small.books.open_purse(who, TownId(town)));
+    for (purse, pounds) in [(till, 550), (with_him, 20)] { small.books.act(BookAct::Coin { purse, coin: Coin(pounds * ONE) }, Day(0)); }
+    small.books.act(BookAct::Paper { bank: BankId(0), till, most: Coin(1000 * ONE), passes: vec![TownId(0)] }, Day(0));
+    let keeps = Deal { key: Key(8), from: other, from_purse: theirs, to: bank, to_purse: till, terms: Terms::Savings { owed: Coin(500 * ONE) }, since: Day(0), until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    small.books.act(BookAct::Agree(keeps), Day(0));
+    let id = lent(&mut small, [site, bank], [builders, with_him], Pledge::Project(p));
+    let mut banks = houses(&[0, 2]);
+    let b = &mut banks.banks[BankId(0)];
+    (b.door, b.purse) = (board::Door::Open, Some(till));
+    b.loans.insert(id, Note { key: Key(7), read: true, project: Some(p), most: Coin(300 * ONE), ..Note::default() });
+    for (day, builds) in [(10, 70), (17, 200)] {
+        let mut tray = Tray::new();
+        let goes = b.keep_promises(&small.look(day), BankId(0), &Waiting::default(), &mut tray);
+        b.call_home(&small.look(day), BankId(0), &goes, &mut tray);
+        for (_, _, act) in tray.book { small.books.act(act, Day(day)); }
+        assert_eq!(small.books.coin(builders), Coin(builds * ONE));
+    }
+}
+
+#[test]
 fn an_attorney_takes_nothing_for_what_goes_back() {
     let mut small = Small::default();
     let [council, lender, attorney] = [Party::Council(TownId(0)), Party::Group(GroupId(0)), Party::Bank(BankId(0))];
@@ -384,9 +410,30 @@ fn taxes_are_promised_once() {
     for (_, _, act) in tray.book { small.books.act(act, Day(10)); }
     assert!(small.books.deal(id).until.is_some() && b.loans[&id].project.is_none());
     // Whoever comes for the next one is told of it, and the town itself of what the next one owes, whoever lent that.
-    assert_eq!(crate::papers::on_taxes(&small.look(11), site), Coin(10 * ONE));
+    assert_eq!(crate::papers::on_taxes(&small.look(11), site, None), Coin(10 * ONE));
     lent(&mut small, [site, Party::Group(GroupId(0))], [builders, town], Pledge::Taxes);
-    assert_eq!(crate::papers::on_taxes(&small.look(11), council), Coin(10 * ONE));
+    assert_eq!(crate::papers::on_taxes(&small.look(11), council, None), Coin(10 * ONE));
+}
+
+#[test]
+fn of_two_halls_that_borrow_on_one_day_the_first_keeps_what_it_has() {
+    let mut small = with_farmland();
+    let council = Party::Council(TownId(0));
+    let sites = [0, 1].map(|_| Party::Project(hall(&mut small, council, ProjectState::Rising)));
+    let bank = Party::Bank(BankId(0));
+    let [till, first, second] = [bank, sites[0], sites[1]].map(|who| small.books.open_purse(who, TownId(0)));
+    // Its taxes bear fifteen pounds, and each has been lent ten this morning.
+    let years = small.look(0).given(&crate::given::TAX_YEARS);
+    small.board.councils.add(board::CouncilLine { brings: ByYear::of(Coin::from_f64(15.0 / years)), ..Default::default() });
+    let loans = [(sites[0], first), (sites[1], second)].map(|(site, purse)| lent(&mut small, [site, bank], [purse, till], Pledge::Taxes));
+    let mut banks = houses(&[0]);
+    let b = &mut banks.banks[BankId(0)];
+    b.purse = Some(till);
+    let back = loans.map(|id| {
+        b.loans.insert(id, Note { key: Key(7), ..Note::default() });
+        b.read_papers(&small.look(0), BankId(0), id, &mut Tray::new()).to_f64().round()
+    });
+    assert_eq!(back, [0.0, 5.0]);
 }
 
 #[test]

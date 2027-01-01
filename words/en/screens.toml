@@ -1490,7 +1490,7 @@
 "bank.notes" = "Notes"
 "tip.bank.notes" = "Paper of this bank that goes from hand to hand like coin. It owes coin to whoever brings it."
 "bank.attorney" = "An attorney, who brings people together who lend and borrow. There is no bank here"
-"bank.shut" = "It has failed. Savers and noteholders are waiting for their share"
+"bank.shut" = "It has closed its doors. Savers and noteholders are waiting for their share"
 "bank.till" = "Cash"
 "tip.bank.till" = "Coin at hand for savers who come."
 "bank.pays" = "Interest"

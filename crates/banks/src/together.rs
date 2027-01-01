@@ -14,6 +14,7 @@
 //! comes to the counter today: if there is too little for them it is sent for ([`Bank::call_home`]).
 
 use crate::memory::{Bank, at};
+use crate::papers::Goes;
 use base::*;
 use board::{Look, ProjectState, Tray};
 use books::{BookAct, Terms, Why};
@@ -35,24 +36,29 @@ const ASKED_LONG: i32 = 60;
 
 /// Which plans of which towns are too large for the bank there. Looked up once for all banks that count on a day.
 pub(crate) fn large(look: &Look) -> Vec<Large> {
-    let mut one_name = vec![0.0f64; look.board.towns.len()];
+    // What the bank of a town lends to one name, and what lies in its till.
+    let mut theirs = vec![(0.0f64, 0.0f64); look.board.towns.len()];
     for (_, b) in look.board.banks.iter().filter(|(_, b)| b.serves()) {
-        if let Some(n) = one_name.get_mut(b.town.index()) { *n = n.max(cost::to_one_name(look, b.own)); }
+        if let Some(n) = theirs.get_mut(b.town.index()) { *n = (n.0.max(cost::to_one_name(look, b.own)), n.1.max(b.till.to_f64())); }
     }
     let mut out: Vec<Large> = Vec::new();
     for (id, p) in look.board.projects_alive().filter(|(_, p)| matches!(p.state, ProjectState::Waiting | ProjectState::Rising | ProjectState::Stopped)) {
         let rest = (p.bill - p.spent).to_f64();
-        let one = one_name.get(p.town.index()).copied().unwrap_or(0.0);
+        let (one, till) = theirs.get(p.town.index()).copied().unwrap_or_default();
         // Most things that are built are small, and their purses need not be looked into.
         if p.bill.to_f64() <= one.max(cost::least_deed(look) * 10.0) { continue; }
-        // What the bank of the place has lent it is gone from what it may.
-        let lent: f64 = look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
+        // What the bank of the place has lent it is gone from what it may. On taxes it lends as much as they bear, whatever it owns (`papers`), and only its till sets an
+        // end to that: coin of other banks would lie in the town for years beside a hall for which the bank there pays.
+        let lent = || look.books.owes(Party::Project(id)).into_iter().map(|d| look.books.deal(d)).filter_map(|d| match (d.to, &d.terms) {
             (Party::Bank(b), Terms::Loan { owed, .. }) if look.board.banks.get(b).is_some_and(|b| b.town == p.town) => Some(owed.to_f64()),
             _ => None,
-        }).sum();
-        let may = (one - lent).max(0.0);
+        }).sum::<f64>();
+        let on_taxes = matches!(p.for_whom, Party::Council(_) | Party::State);
+        let may = if on_taxes { till } else { (one - lent()).max(0.0) };
         let has: f64 = look.books.purses_of(Party::Project(id)).into_iter().map(|x| look.books.can_pay(x).to_f64()).sum();
         let wants = rest - has;
+        // And what the one hall will have out of it is not there for the next.
+        if let (true, Some(n)) = (on_taxes, theirs.get_mut(p.town.index())) { n.1 -= wants.min(may).max(0.0); }
         if wants <= may { continue; }
         let kind = cost::lent_on_as(p.for_whom, &p.what);
         match out.iter_mut().find(|l| l.town == p.town && l.kind == kind) {
@@ -85,26 +91,26 @@ impl Bank {
     }
 
     /// Once a week: who is sent where with how much, and who comes home.
-    pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], tray: &mut Tray) {
+    pub fn send_agents(&mut self, look: &Look, me: BankId, large: &[Large], goes: &Goes, tray: &mut Tray) {
         let (Some(till), who) = (self.purse, Party::Bank(me)) else { return };
         let away = self.purses_away(look, me);
         // However far it is, as long as a road leads there and the ride is paid for. A longer one is a dearer loan, so whoever is near
         // is asked first.
         // Nobody rides before he has heard of it.
         let heard = |l: &Large| look.board.has_heard(self.town, board::LivesOn::Business, l.town, l.since);
-        let goes = |l: &Large| l.town != self.town && heard(l) && self.asks_there(look, l.town, l.kind).is_some();
+        let rides = |l: &Large| l.town != self.town && heard(l) && self.asks_there(look, l.town, l.kind).is_some();
         let sound = cost::fear_for(look, me) <= 0.0;
         // Coin that is not wanted there any more, and what was paid back there.
         for (purse, town) in &away {
-            let wanted: f64 = if sound { large.iter().filter(|l| l.town == *town && goes(l)).map(|l| l.wants).sum() } else { 0.0 };
+            let wanted: f64 = if sound { large.iter().filter(|l| l.town == *town && rides(l)).map(|l| l.wants).sum() } else { 0.0 };
             let over = look.books.coin(*purse) - Coin::from_f64(wanted);
             if over.is_some() { tray.book(who, 0, BookAct::Pay { from: *purse, to: till, most: over, why: Why::Moved }); }
         }
         if !sound { return; }
         // The coin that a usual month at home does not ask for, and half of that at once at the most.
         let c = self.counted;
-        let mut idle = (look.books.metal(till) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
-        let mut plans: Vec<&Large> = large.iter().filter(|l| goes(l)).collect();
+        let mut idle = (self.metal_left(look, goes) - c.claims - c.soon - self.owners_wait).to_f64() - self.restless();
+        let mut plans: Vec<&Large> = large.iter().filter(|l| rides(l)).collect();
         plans.sort_by(|a, b| b.wants.total_cmp(&a.wants).then(a.town.cmp(&b.town)));
         let one_name = cost::to_one_name(look, self.counted.own());
         for l in plans {
@@ -131,11 +137,11 @@ impl Bank {
     }
 
     /// On the day on which loans meet there: he offers what he has with him, a little dearer than the bank does at home.
-    pub fn offer_away(&self, look: &Look, me: BankId, tray: &mut Tray) {
+    pub fn offer_away(&self, look: &Look, me: BankId, goes: &Goes, tray: &mut Tray) {
         for (purse, town) in self.purses_away(look, me) {
             for kind in Ware::LOANS {
                 let ware = look.facts.ware(Ware::Loan(kind));
-                let has = look.books.coin(purse);
+                let has = look.books.coin(purse) - goes.there.get(&purse).copied().unwrap_or_default();
                 if !has.is_some() || !look.meets(town, ware) { continue; }
                 let Some(least) = self.asks_there(look, town, kind) else { continue };
                 let one = Amount(Coin::from_f64(cost::to_one_name(look, self.counted.own())).0);

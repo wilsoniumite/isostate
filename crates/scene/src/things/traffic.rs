@@ -112,7 +112,7 @@ fn streams(here: &Here, id: LinkId, kind: &WayKind) -> Vec<Stream> {
         Medium::Rail => if let Some(c) = riders.iter().rfind(|c| hauler.is_some_and(|h| drawn_by(h) == drawn_by(c))).or(riders.last()) {
             let (what, a) = if narrow { (What::Alone(VehicleWhat::Tram, since(here, c)), 0.5) } else { (What::Train { people: true, since: since(here, c), engine: drawn_by(c).unwrap_or(VehicleWhat::Engine) }, 1.0) };
             // A train is seldom more than half full.
-            out.push(Stream { what, a_day: people.map(|p| p / (c.seats * a)), stands_for: if narrow { TRAINS.value * 1.5 } else { TRAINS.value }, pace: if narrow { 8.0 } else { pace(VehicleWhat::Carriage) }, load: nothing() });
+            out.push(Stream { what, a_day: people.map(|p| p / (c.seats * a)), stands_for: TRAINS.value, pace: if narrow { 8.0 } else { pace(VehicleWhat::Carriage) }, load: nothing() });
         },
         Medium::Road => {
             let cars = cars_near(here, id);

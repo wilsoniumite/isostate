@@ -46,7 +46,9 @@ fn chosen(c: &Ctx) -> Chosen {
         "from" => Turned::From(year(c)),
         _ => Turned::AsItIs,
     };
-    let over_a_year = match c.st.put("figures.over_a_year") { "yes" => true, "no" => false, _ => lines.iter().any(|s| shelf::has_seasons(*s)) };
+    // In the first months of a country no twelve of them are over, and the page opens with what there is: a graph without a line says nothing to anybody.
+    let has_a_year = |s: Series| shelf::over_a_year(&c.drawn(s.at(town).0, c.run.span), 12).iter().any(|p| p.1.is_some());
+    let over_a_year = match c.st.put("figures.over_a_year") { "yes" => true, "no" => false, _ => lines.iter().any(|s| shelf::has_seasons(*s) && has_a_year(*s)) };
     Chosen { lines, over_a_year, by: read(c.st.put("figures.by")), how, town }
 }
 

@@ -75,14 +75,30 @@ pub(crate) fn others_on(look: &Look, who: Party, against: Pledge, but: DealId) -
 fn rest_of(line: &ProjectLine) -> f64 { line.bill.to_f64() * (1.0 - line.share_done as f64).clamp(0.0, 1.0) }
 
 /// What is owed against the taxes behind a loan already, by others than whoever asks: the
-/// town or the state itself, and what else is being built for it, whoever lent the coin.
-pub(crate) fn on_taxes(look: &Look, asks: Party) -> Coin {
+/// town or the state itself, and what else is being built for it, whoever lent the coin. For whoever reads the papers of a loan that is agreed (`of`)
+/// only what was agreed before it: of two halls that borrow on one day the second gives way to the first, and not both to one another.
+pub(crate) fn on_taxes(look: &Look, asks: Party, of: Option<DealId>) -> Coin {
     let behind = match asks {
         Party::Project(p) => look.board.projects.get(p).map_or(asks, |line| line.for_whom),
         _ => asks,
     };
     let built = look.board.projects_alive().filter(|(_, line)| line.for_whom == behind).map(|(p, _)| Party::Project(p));
-    std::iter::once(behind).chain(built).filter(|who| *who != asks).map(|who| others_on(look, who, Pledge::Taxes, DealId(u32::MAX)).0).sum()
+    let age = |id: DealId| (look.books.deal(id).since, id);
+    let loans = std::iter::once(behind).chain(built).filter(|who| *who != asks).flat_map(|who| look.books.owes(who));
+    let counts = loans.filter(|id| of.is_none_or(|of| age(*id) < age(of))).map(|id| &look.books.deal(id).terms);
+    counts.map(|t| if let Terms::Loan { owed, against: Pledge::Taxes, .. } = t { *owed } else { Coin::NONE }).sum()
+}
+
+/// What a bank pays today on what it has promised to builders. Those in another town are paid by somebody of its own there, and what goes to him is silver.
+#[derive(Default)]
+pub(crate) struct Goes {
+    /// Out of the till, in notes as well; and the silver in that which is sent to other towns.
+    pub out: Coin,
+    pub sent: Coin,
+    /// Out of each purse in another town, of what lay in it this morning.
+    pub there: BTreeMap<PurseId, Coin>,
+    /// Silver that is still to be sent to other towns until another month is over.
+    pub to_send: Coin,
 }
 
 /// Of a plan that is finished: what it was, its ground or its way, and what it came to.
@@ -129,7 +145,7 @@ impl Bank {
         let lends = if self.lends[at(kind)] > 0.0 { self.lends[at(kind)] } else { 1.0 };
         let one_name = cost::to_one_name(look, self.counted.own());
         // One year's taxes can be promised only once, whatever they are to pay for.
-        let promised = if against == Pledge::Taxes { on_taxes(look, deal.from).to_f64() } else { 0.0 };
+        let promised = if against == Pledge::Taxes { on_taxes(look, deal.from, Some(id)).to_f64() } else { 0.0 };
         let Some(note) = self.loans.get_mut(&id) else { return Coin::NONE };
         let mut bears = match deal.from {
             Party::Project(p) => {
@@ -189,8 +205,8 @@ impl Bank {
         back.at_least_none()
     }
 
-    /// Once a week: fills the purses of plants that are rising, the oldest promise first.
-    pub fn keep_promises(&mut self, look: &Look, me: BankId, waiting: &Waiting, tray: &mut Tray) {
+    /// Once a week: fills the purses of plants that are rising, the oldest promise first. Tells what goes out for them.
+    pub fn keep_promises(&mut self, look: &Look, me: BankId, waiting: &Waiting, tray: &mut Tray) -> Goes {
         let who = Party::Bank(me);
         let unread: Vec<DealId> = self.loans.iter().filter(|(_, n)| !n.read).map(|l| *l.0).collect();
         for id in unread {
@@ -215,6 +231,7 @@ impl Bank {
         let mut silver = (self.purse.map_or(Coin::NONE, |p| look.books.metal(p)) - stays).at_least_none();
         let mut short = (stays - has).at_least_none();
         let mut with_him: BTreeMap<PurseId, Coin> = BTreeMap::new();
+        let mut goes = Goes::default();
         for (_, id) in rising {
             self.read_again(look, me, id, tray);
             let deal = look.books.deal(id);
@@ -271,6 +288,8 @@ impl Bank {
                     if sends.is_some() { tray.book(who, 0, BookAct::Pay { from: home, to: deal.to_purse, most: sends, why: books::Why::Moved }); }
                     let give = want.min(*there + sends);
                     *there += sends - give;
+                    *goes.there.entry(deal.to_purse).or_default() += give - sends;
+                    goes.sent += sends;
                     silver -= sends;
                     (give, sends)
                 }
@@ -278,15 +297,19 @@ impl Bank {
             if give.is_some() {
                 tray.book(who, 0, BookAct::Settle { deal: id, coin: -give });
                 till -= out_of_till;
+                goes.out += out_of_till;
                 // What is paid out today lies in the builders' purse, and is not lost with the rest.
                 if let Some(counts) = &mut note.counts { *counts += give; note.owed += give; }
             }
             // What it could not give now, and another month.
-            soon += (want - give) + Coin::from_f64(month).min(may - want);
+            let later = (want - give) + Coin::from_f64(month).min(may - want);
+            soon += later;
+            if self.purse != Some(deal.to_purse) { goes.to_send += later; }
         }
         self.counted.soon = soon;
         self.find_the_works(look, me, tray);
         self.refused = best_waiting(look, self.town, waiting);
+        goes
     }
 
     /// What is still to be paid out for things that are rising: what their builders lack until they are done, as far as it lends on them. What it would lend

@@ -2,10 +2,11 @@
 
 use crate::build::{Sum, hears, saving, think};
 use crate::chores::Reach;
-use crate::hall::{Hall, Raises, Wish, Wished};
+use crate::council::Council;
+use crate::hall::{Hall, Place, Raises, Wish, Wished};
 use crate::laws::InForce;
 use crate::sums::{self, Kind};
-use crate::{State, treasury};
+use crate::{State, services, treasury};
 use base::*;
 use board::{Board, Call, Done, Look, TownWork, TownWorkWhat, Tray};
 use books::{BookAct, Books, Deal, Pledge, Terms, Why};
@@ -141,6 +142,23 @@ fn governs() -> State {
     s.hall = Hall { need: 1000.0, ..Hall::new(Party::State, Key(1), TOWN) };
     s.sums.kinds[0] = Kind { heads: 1000.0, taxed_wages: 10_000.0, bought: 15_000.0, ..Kind::default() };
     s
+}
+
+#[test]
+fn a_court_that_was_there_before_the_government_becomes_its_own() {
+    let small = Small::default();
+    let mut s = governs();
+    s.hall.purse = Some(PurseId(0));
+    let mut c = Council::new(&small.look(), TOWN);
+    for (n, key) in ["court", "school"].into_iter().enumerate() {
+        let Some(service) = services::Service::find(key) else { continue };
+        c.hall.places.push(Place { service: service as u8, build: BuildId(0), site: SiteId(n as u32), size: 1.0, built: 1800, cost: 0.0, upkeep: 0.0, recipe: None, without: Vec::new() });
+    }
+    s.councils.add(c);
+    let mut tray = Tray::new();
+    treasury::takes_over(&mut s, &mut tray);
+    let sites = |h: &Hall| h.places.iter().map(|p| p.site.0).collect::<Vec<_>>();
+    assert_eq!((sites(&s.hall), sites(&s.councils[TOWN].hall), tray.ground.len()), (vec![0], vec![1], 1));
 }
 
 #[test]

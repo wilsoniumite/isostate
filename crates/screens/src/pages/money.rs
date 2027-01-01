@@ -273,6 +273,8 @@ impl Failed {
             let word = &*h.said.word.0;
             // What a bank tells after its doors were shut has the same kind. That it opens them again is no failure.
             if h.what == What::BankFailed && !matches!(word, "banks.shut" | "banks.wound_up") { continue; }
+            // Nor is it one when a house that was closed is wound up and has paid everybody.
+            if word == "banks.wound_up" && coin(h) <= 0.0 { continue; }
             let many = word.starts_with(record::MANY);
             let size = record.how_large(h);
             // A month's small ones stand together, however much they come to. A firm has a name and a card, and is told by itself.
