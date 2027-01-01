@@ -137,7 +137,7 @@ pub(crate) fn card(c: &Ctx, good: GoodId) -> El<Act> {
         out.push(row(6.0, vec![
             set(tile(c.w("term.supply"), shown(r.made), TextLook::Heading, supply)),
             set(tile(c.w("term.demand"), shown(r.demand), TextLook::Heading, demand)),
-            tile(c.w("term.balance"), each.map_or_else(|| "–".to_string(), |e| words.short_change((r.made - r.demand) * e, unit)), if look == TextLook::Faint { TextLook::Heading } else { look }, balance),
+            tile(c.w("term.balance"), each.map_or_else(|| "–".to_string(), |e| words.short_change(r.over() * e, unit)), if look == TextLook::Faint { TextLook::Heading } else { look }, balance),
             tile(c.w("term.price"), r.price.map_or_else(|| "–".to_string(), |p| words.short(p, c.unit_of(figures::PRICE, good))), TextLook::Heading, price),
         ]));
         // A price that is shown is one at which somebody can buy today.

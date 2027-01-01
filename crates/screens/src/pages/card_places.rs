@@ -105,7 +105,7 @@ fn town(c: &Ctx, id: TownId, out: &mut Vec<El<Act>>) {
     let heads = |n: f64| if n < 99_999.5 { c.num(n, Unit::Count) } else { c.st.words.short(n, Unit::Count) };
     let mut tiles = vec![change(c, Thing::Town(id), "people", None, one("term.people", heads(f64::from(t.people)), ten_years(tip("term.people").figure(people), f64::from(t.people))))];
     // Its market serves those on its land as well.
-    if t.country > 0 { tiles.push(one("town.country", heads(f64::from(t.country)), tip("town.country").figure(c.figure(figures::ALL_PEOPLE, at)))); }
+    if t.country > 0 { tiles.push(one("town.country", heads(f64::from(t.country)), tip("town.country").number(f64::from(t.country), Unit::Count).figure(c.figure(figures::ALL_PEOPLE, at)))); }
     if let Some(l) = living {
         tiles.push(result("change.result.town", one("term.real_wage", if l.real_wage > 0.0 { c.num(f64::from(l.real_wage), Unit::Ratio) } else { "–".to_string() }, tip("term.real_wage").figure(c.figure(figures::REAL_WAGE, at)))));
         tiles.push(result("change.result.town", one("town.lives_to", c.num(f64::from(l.lives_to).round(), Unit::Count), tip("term.lives_to").figure(c.figure(figures::LIVES_TO, at)))));
