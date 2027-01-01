@@ -450,11 +450,17 @@ fn rows(scope: &Scope, stands: &mut Stands, out: &mut Laid) {
                         let state = (grown < 0.25).then_some(TreeState::Young);
                         put(scope, Growing { id: kind, plant, at, key, tall_m: plant.tall_m * grown, state, tract: *id, larger: every }, out);
                     } else if bush {
-                        let on = plan.sheet([uv[0] + 1.0, uv[1]], natural);
-                        let along = maths::atan2(on[1] - at[1], on[0] - at[0]);
+                        // A piece is as long as the way to the next, and each half of it is set where it has room
+                        // to its end: no road, no bank and no other field under it.
+                        let ends = [-0.48, 0.48].map(|u| [uv[0] + u * step, uv[1]]);
+                        let [a, b] = ends.map(|uv| plan.sheet(uv, natural));
+                        let between = |a: [f64; 2], b: [f64; 2]| [(a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0];
+                        let fits = |uv: [f64; 2], end: [f64; 2]| plan.lot(uv).is_some_and(|l| l.key == lot.key) && [end, between(at, end)].into_iter().all(|p| scope.is_free(p, 2.0) && scope.is_of(p, *id));
+                        let along = maths::atan2(b[1] - a[1], b[0] - a[0]);
+                        let (long, at) = match [fits(ends[0], a), fits(ends[1], b)] { [true, true] => (1.0, at), [true, false] => (0.5, between(at, a)), [false, true] => (0.5, between(at, b)), _ => continue };
                         let piece = out.piece(Costume::Same(Piece { what: PieceWhat::Field(FieldPart::Row { ink: Ink::DarkLeaf, tall: 13 }), turn: (unit(key, 2) * 8.0) as u8 }));
                         let size = (LARGER as f64 * every) as f32;
-                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
+                        out.patch.placed.push(Placed { piece, at: scope.stand(at, -0.1), turn: along as f32, size: [size * long, size * (0.9 + 0.2 * unit(key, 3)) as f32, size], of: Thing::Tract(*id), risen: 1.0, lit: Lit::default(), climbs: 0.0 });
                     } else {
                         let costume = Costume::Tree { key: Key(0), shape: PlantShape::Broadleaf, tall: decimetres(set.tall), hard: true, sheds: true, blooms: Some(set.blooms), tract: *id, turn: if unit(key, 2) < 0.8 { set.shade } else { (set.shade + 1) % 4 } };
                         let piece = out.piece(costume);
