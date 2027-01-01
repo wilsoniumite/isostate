@@ -199,8 +199,10 @@ impl Works {
         let w = &self.works[id];
         if !w.stands() || w.has_homes() || w.is_shut() || w.has_masters() || w.is_half_done() || w.lode.is_some() && crate::mine::is_spent(w, &self.dug, look) { return None; }
         let pays = |l: &Line| crate::sums::brings(l, w, look) / l.sum.gross.max(1e-9);
-        // Nor is a cold one lit where those that run have the market filled: the same question as once a year (`year`).
-        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !(!l.is_lit() && crate::year::for_nobody(w, l, look, self, id)) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
+        // Nor is a cold one lit that cannot get at its ore any more, or where those that run have the market filled: the same questions as once a year (`year`). As long as nobody asked for the ore a mine that had closed for its depth was
+        // lit every quarter with new coin, and closed within the month.
+        let in_vain = |l: &Line| !l.is_lit() && (!crate::mine::gets_at_it(w, l, look) || crate::year::for_nobody(w, l, look, self, id));
+        let (n, l) = w.lines.iter().enumerate().filter(|(_, l)| l.fit() > look.given(&LIT_WITH) && !in_vain(l) && pays(l) > (1.0 + look.given(&EITHER_WAY)) * if !l.is_lit() { look.given(&LIGHT_AGAIN) } else { 1.0 }).max_by(|a, b| pays(a.1).total_cmp(&pays(b.1)).then(b.0.cmp(&a.0)))?;
         let sells = l.most(look.facts) * look.given(&FIRST_SALES);
         let needs = (l.sum.gross - l.sum.own) * sells * look.given(&FIRST_STOCK);
         if l.runs > 0.05 * l.most(look.facts) || w.spare(look) > needs * look.given(&HELPED_FROM) { return None; }

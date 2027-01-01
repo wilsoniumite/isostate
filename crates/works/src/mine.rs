@@ -199,6 +199,12 @@ pub fn follow(w: &mut Workplace, dug: &Workings, look: &Look) {
     for n in stops { w.lets_go(n, look.day); }
 }
 
+/// Could a plant that stands cold get at the ore where it lies now, with a rope that is to be had? True for whatever does not dig.
+pub fn gets_at_it(w: &Workplace, l: &Line, look: &Look) -> bool {
+    let r = &look.facts.recipes[l.recipe];
+    r.digs.is_none() || w.lode.is_some_and(|x| suits(r, x.depth_m as f64, x.grade as f64) && x.depth_m as f64 <= cost::winds_to(look, w.town, l.build))
+}
+
 /// Is there ore within reach of a mine, though none that its plant could win?
 pub fn too_deep(w: &Workplace, dug: &Workings, look: &Look) -> bool {
     let Some(lode) = w.lode else { return false };
