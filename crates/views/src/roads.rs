@@ -3,7 +3,8 @@
 
 use crate::colour::{self, Inks, Shades};
 use crate::folk::{Arc, arcs};
-use crate::goods::{on_ways, sent, strands};
+use crate::goods::{on_ways, over_open_ground, sent, strands};
+use crate::journeys::{Leg, legs};
 use crate::lay::{Laid, THINNEST, ground_layer, nearness, top_of, wide};
 use crate::numbers::shown;
 use crate::places::link_at;
@@ -79,14 +80,16 @@ pub(crate) fn traffic(asked: &Asked) -> Laid {
             for (i, both) in on.by_link.iter_mut().enumerate() {
                 if sight.ways.links[LinkId::new(i)].kind != only { *both = [0.0; 2]; }
             }
+            on.open.clear();
         }
-        let top = top_of(on.by_link.iter().flatten().copied(), 12);
+        let top = top_of(on.loads(), 12);
         let (lines, share) = strands(asked, &on, top);
         if lines.is_empty() { return Laid::nothing(asked); }
         key.unit = if pounds { Unit::PoundsAYear } else { Unit::TonnesAYear };
         key.sizes = key.unit;
         key.shown = Some(share.min(1.0));
         key.widths = key::three_sizes(top).map(|v| (wide(v, top, closer), v)).to_vec();
+        if !on.open.is_empty() { key.kinds.push((Said::new("view.kind.open_ground"), over_open_ground(1.0))); }
         return Laid { layers: vec![Layer::Flows { lines }], key, towns: Vec::new() };
     }
     // All goods: what the record has for the day.
@@ -310,6 +313,9 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
         }
     };
     if let Some(line) = sight.board.towns.get(town) { set_down(line.middle, 0.0, &mut best); }
+    let open = sight.board.rates.open.hours_km as f32;
+    let open = if open > 0.0 { open } else { ON_FOOT_H_KM };
+    let from = sight.board.towns.get(town).map(|l| l.node);
     if let Some(routes) = sight.board.routes.get(town) {
         for (there, route) in routes.people.iter() {
             let (Some(route), Some(line)) = (route, sight.board.towns.get(there)) else { continue };
@@ -317,13 +323,28 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
             set_down(line.middle, route.hours, &mut best);
             // The hours of a journey are shared out over its kilometres by how fast each kind
             // of way is, and made to add up to what the whole takes.
-            let pace = |l: &ways::Link| sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.to_go_m() / 1000.0) as f32;
-            let links: Vec<(&ways::Link, bool)> = route.links.iter().filter_map(|(id, forth)| sight.ways.links.get(*id).map(|l| (l, *forth))).collect();
-            let all: f32 = links.iter().map(|(l, _)| pace(l)).sum();
+            let legs: Vec<(Leg, f32)> = from
+                .map(|from| legs(&sight.ways, route, from, line.node))
+                .unwrap_or_default()
+                .into_iter()
+                .map(|leg| {
+                    (leg, match leg {
+                        Leg::Link(id, _) => {
+                            let l = &sight.ways.links[id];
+                            sight.board.rates.by_kind.get(l.kind).map_or(0.0, |r| r.hours_km as f32).max(0.005) * (l.to_go_m() / 1000.0) as f32
+                        }
+                        Leg::Open(a, b) => open * (sight.ways.over_open(a, b).length_m() / 1000.0) as f32,
+                    })
+                })
+                .collect();
+            let all: f32 = legs.iter().map(|l| l.1).sum();
             if all <= 0.0 { continue; }
             let mut hour = 0.0;
-            for (l, forth) in links {
-                let takes = pace(l) / all * route.hours;
+            for (leg, pace) in legs {
+                let takes = pace / all * route.hours;
+                // Over open ground one spreads out from wherever one is, which is reckoned below.
+                let Leg::Link(id, forth) = leg else { hour += takes; continue };
+                let l = &sight.ways.links[id];
                 // One can step down anywhere from a coach or a barge, not from a train.
                 if matches!(medium(asked, l.kind), Medium::Road | Medium::Canal | Medium::River) {
                     let stops = (l.length_m / 1500.0).ceil().max(1.0) as usize;
@@ -337,8 +358,6 @@ fn hours_from(asked: &Asked, town: TownId) -> sync::Arc<Vec<f32>> {
             }
         }
     }
-    let open = sight.board.rates.open.hours_km as f32;
-    let open = if open > 0.0 { open } else { ON_FOOT_H_KM };
     while let Some(Reverse((t, id))) = queue.pop() {
         let here = best[id.index()];
         if t > ticks(here) { continue; }

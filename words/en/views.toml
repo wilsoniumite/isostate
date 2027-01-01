@@ -330,6 +330,7 @@
 "view.kind.mines" = "Mines"
 "view.kind.used_up" = "Used up"
 "view.kind.sends" = "Sends its own"
+"view.kind.open_ground" = "Over open ground, where no road leads"
 "view.kind.moved" = "Moved to another town"
 "view.kind.from_sea" = "Came by sea"
 "view.kind.first_hand" = "Found it by themselves"

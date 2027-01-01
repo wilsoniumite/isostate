@@ -436,6 +436,13 @@ impl Ways {
     pub fn trip(&self, land: &Land, from: Spot, to: Spot, rates: &Rates, travels: Travels, all: &Catalogue) -> Option<Trip> {
         trip::trip(self, land, from, to, rates, travels, all)
     }
+    /// About where one goes from one node to another over open ground, round whatever water lies between: for whoever draws it.
+    pub fn over_open(&self, from: NodeId, to: NodeId) -> Line {
+        let [a, b] = [from, to].map(|n| self.nodes[n].at);
+        let spot = |n: NodeId| self.near().home.get(n.index()).copied().flatten().map(|h| h.0);
+        let walk = spot(from).zip(spot(to)).and_then(|(a, b)| self.ground.walk(a, b)).unwrap_or_default();
+        Line(std::iter::once(a).chain(walk.into_iter().map(|s| self.ground.spots[s as usize])).chain([b]).collect())
+    }
     /// The nearest node that a cart can start from.
     pub fn nearest(&self, at: Spot) -> Option<NodeId> {
         let on_land = |n: NodeId| {
