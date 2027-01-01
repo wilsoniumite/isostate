@@ -259,6 +259,7 @@ impl Towns {
             let (rooms, empty) = (a.rooms, (a.rooms - a.let_out).max(0.0));
             let l = &mut self.towns[id].lanes;
             *l = [(l[0] - rooms).max(0.0), (l[1] - empty).max(0.0)];
+            if let Some((middle, _)) = land.streets[*s].line.at(land.streets[*s].line.length_m() / 2.0) { self.takes_in(land, id, middle); }
         }
         if lanes.is_empty() { self.first_streets(look, id, tray); }
 
