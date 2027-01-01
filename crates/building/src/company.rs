@@ -421,11 +421,11 @@ impl Building {
     fn upkeep_of(&self, c: &Company) -> f64 { c.links.iter().filter_map(|l| self.costs_a_year.get(l)).map(|u| *u as f64).sum() }
 
     /// What a company would be sold for: its lines by what they leave, its coin, and what
-    /// its owners have put into the piece under way, less its debts.
+    /// its owners have put into the piece under way and have not had back, less its debts.
     fn worth_of(&self, look: &Look, c: &Company) -> f64 {
         let leaves = c.links.iter().map(|l| links::income(look, *l)).sum::<f64>() - self.upkeep_of(c);
         let lines = leaves.max(0.0) * maths::annuity(c.habit.patience.max(0.01), look.given(&given::RECKONS));
-        let rising = c.under_way.and_then(|p| self.project(p)).map_or(0.0, |p| p.paid_in.to_f64());
+        let rising = c.under_way.and_then(|p| self.project(p)).map_or(0.0, |p| (p.paid_in - p.at_home).at_least_none().to_f64());
         c.purse.map_or(0.0, |p| look.books.can_pay(p).to_f64()) + lines + rising - c.owes(look)
     }
 
