@@ -26,7 +26,7 @@ pub(crate) fn version() -> &'static str { env!("CARGO_PKG_VERSION") }
 /// written in another form would be read as nonsense. The mends of 31 December 2026 changed what is kept (form 76) and what an order holds.
 ///
 /// Until 30 December 2026 a program read only files of its own version, though nothing in them had changed, and whoever took a new one lost his game.
-const READS_FROM: [u32; 3] = [0, 18, 38];
+const READS_FROM: [u32; 3] = [0, 18, 39];
 
 /// Can this program read what that version has written? Nothing of a later one: what it kept nobody here knows.
 pub(crate) fn reads(written_by: &str) -> bool {
