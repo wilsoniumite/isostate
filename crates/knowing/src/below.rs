@@ -66,6 +66,11 @@ fn apart(a: &Bounds, s: Spot) -> f64 {
     Spot::new(s.x.clamp(a.lo.x, a.hi.x.max(a.lo.x)), s.y.clamp(a.lo.y, a.hi.y.max(a.lo.y))).far(s)
 }
 
+/// Would a hole so deep at a spot go into this bed, and is there any of it left? Whoever bores into old workings has found nothing.
+pub(crate) fn goes_into(land: &Land, bed: BedId, at: Spot, deep_m: f64) -> bool {
+    land.beds.get(bed).is_some_and(|l| l.next().is_some() && l.edge.holds(at)) && land.lode_top_m(bed, at).is_some_and(|top| top <= deep_m)
+}
+
 impl Below {
     /// Follows the land: beds can be laid down by the player's hand, and what lies in a heap becomes one when it is worth digging.
     ///
@@ -117,7 +122,7 @@ impl Below {
     /// Beds nobody knows of that a hole of this depth would go into.
     pub fn hidden_under(&self, land: &Land, at: Spot, deep_m: f64) -> Vec<BedId> {
         let mut beds = self.hidden_near(land, at, 0.0);
-        beds.retain(|b| land.beds[*b].edge.holds(at) && land.lode_top_m(*b, at).is_some_and(|top| top <= deep_m));
+        beds.retain(|b| goes_into(land, *b, at, deep_m));
         beds
     }
 
@@ -342,8 +347,7 @@ pub(crate) fn built(k: &mut Knowing, look: &Look, tray: &mut Tray, what: &Projec
         ProjectWhat::Bore { at, deep_m } => {
             let sought = k.below.boring.iter().position(|b| b.at == *at).map(|i| k.below.boring.remove(i));
             let beds = k.below.hidden_under(look.land, *at, *deep_m as f64);
-            let goes_into = |(id, l): (BedId, &land::Lode)| (l.edge.bounds().holds(*at) && l.edge.holds(*at) && look.land.lode_top_m(id, *at).is_some_and(|top| top <= *deep_m as f64)).then_some(l.bed.ore);
-            let mut into: Vec<OreId> = look.land.beds.iter().filter_map(goes_into).collect();
+            let mut into: Vec<OreId> = look.land.beds.iter().filter(|(id, _)| goes_into(look.land, *id, *at, *deep_m as f64)).map(|(_, l)| l.bed.ore).collect();
             into.sort_unstable();
             into.dedup();
             // What lay there as he had hoped and was known by then is no find, and the hole is not dry.
