@@ -259,7 +259,10 @@ pub(crate) fn lay(asked: &[Asked]) -> (Vec<Layer>, Vec<KeyCard>) {
     }
     // One number under each name: that of the view put on last which has one for towns.
     if let Some(l) = laid.iter().rev().find(|l| !l.towns.is_empty()) {
-        let figures = l.towns.iter().filter(|t| t.1.is_finite()).map(|(t, v)| (*t, figure(*v, l.key.unit, l.key.middle.is_some()))).collect();
+        let towns: Vec<(TownId, f32)> = l.towns.iter().copied().filter(|t| t.1.is_finite()).collect();
+        // All of a map in one measure, or 684 kg would look more than 2.3 t: in kilograms where the key has them for the largest of them.
+        let kilos = matches!(l.key.unit, Unit::Tonnes | Unit::TonnesAYear) && towns.iter().all(|t| t.1.abs() < 0.95);
+        let figures = towns.into_iter().map(|(t, v)| (t, figure(v, l.key.unit, l.key.middle.is_some(), kilos))).collect();
         layers.push(Layer::Figures { figures });
     }
     let keys = laid
@@ -349,17 +352,19 @@ pub(crate) fn gives_way(on: &[Chosen], new: ViewId) -> Vec<usize> {
     there.into_iter().take(too_many).collect()
 }
 
-/// A number short enough to stand under a name. The card has the exact one.
-pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
+/// A number short enough to stand under a name. The card has the exact one. Tonnes are written as they are, or as `kilos`.
+pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool, kilos: bool) -> String {
     let sign = if v < 0.0 { "\u{2212}" } else if two_sided && v > 0.0 && unit != Unit::Ratio { "+" } else { "" };
     let a = v.abs();
     if matches!(unit, Unit::Share | Unit::ShareAYear) {
         let p = a * 100.0;
+        if p > 0.0 && p < 0.05 { return format!("{sign}<0.1%"); }
         return if p < 9.95 { format!("{sign}{p:.1}%") } else { format!("{sign}{p:.0}%") };
     }
     if unit == Unit::Year { return format!("{v:.0}"); }
     // A wage in 1750 is less than a penny an hour.
     if unit == Unit::PoundsAnHour && a > 0.0 && a < 0.0995 { return if a < 0.0095 { format!("{sign}{:.2}p", a * 100.0) } else { format!("{sign}{:.1}p", a * 100.0) }; }
+    let a = if kilos { a * 1e3 } else { a };
     let money = matches!(unit, Unit::Pounds | Unit::PoundsAYear | Unit::PoundsEach | Unit::PoundsATonneKm | Unit::PoundsATonne | Unit::PoundsACubicMetre | Unit::PoundsAnHour | Unit::PoundsAHead | Unit::PoundsAHectare | Unit::PoundsASquareKm);
     let n = if a >= 9.995e8 {
         format!("{:.1}bn", a / 1e9)
@@ -374,7 +379,8 @@ pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
         format!("{a:.0}")
     } else if money || (a < 1.0 && a > 0.0) {
         // Pence count in 1750, when a day's wage is a shilling.
-        if a < 0.095 { format!("{a:.3}") } else { format!("{a:.2}") }
+        // However little it is, two of its figures are shown: towns that all say 0.001 say nothing.
+        if a < 0.0095 && a > 0.0 { format!("{a:.0$}", (1.0 - a.log10().floor()) as usize) } else if a < 0.095 { format!("{a:.3}") } else { format!("{a:.2}") }
     } else if a < 9.95 && a.fract() != 0.0 {
         format!("{a:.1}")
     } else {
@@ -382,7 +388,7 @@ pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
     };
     // These signs are the same in every language that the game may come to speak.
     let behind = match unit {
-        Unit::Tonnes | Unit::TonnesAYear => " t",
+        Unit::Tonnes | Unit::TonnesAYear => if kilos { " kg" } else { " t" },
         Unit::CubicMetres | Unit::CubicMetresAYear => " m³",
         Unit::SquareKm => " km²",
         Unit::Hectares => " ha",
@@ -399,3 +405,33 @@ pub(crate) fn figure(v: f32, unit: Unit, two_sided: bool) -> String {
 
 /// The ink of a mark that stands for less or for more.
 pub(crate) fn side_ink(v: f32, solid: f32) -> Colour { if v < 0.0 { colour::red_side(solid) } else { colour::blue_side(solid) } }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Six towns of 1752 all said 0.001 t of glass, over six different blues.
+    #[test]
+    fn a_label_is_never_all_noughts() {
+        assert_eq!(figure(0.00053, Unit::TonnesAYear, false, true), "0.53 kg");
+        assert_eq!(figure(0.0016, Unit::TonnesAYear, false, true), "1.6 kg");
+        assert_eq!(figure(0.587, Unit::TonnesAYear, false, true), "587 kg");
+        assert_eq!(figure(0.684, Unit::TonnesAYear, false, false), "0.68 t");
+        assert_eq!(figure(1_504.0, Unit::TonnesAYear, false, false), "1,504 t");
+        assert_eq!(figure(0.00042, Unit::PoundsEach, false, false), "£0.00042");
+        assert_eq!(figure(0.06, Unit::PoundsEach, false, false), "£0.060");
+        assert_eq!(figure(-0.00031, Unit::OfGoodAYear, true, false), "\u{2212}0.00031");
+        assert_eq!(figure(0.0002, Unit::Share, false, false), "<0.1%");
+    }
+
+    /// Near by two lines of a key were cut to the same width and stood for 200 and for 50 cubic metres a second.
+    #[test]
+    fn no_two_sizes_of_a_key_are_alike() {
+        for closer in [1.0, 2.0, 3.5] {
+            for top in [1.0, 87.0, 640.0, 23_000.0] {
+                let w = key::sizes(top, |v| wide(v, top, closer));
+                assert!(w[0].0 > w[1].0 && w[1].0 > w[2].0 && w[0].1 > w[1].1 && w[1].1 > w[2].1, "{w:?}");
+            }
+        }
+    }
+}
