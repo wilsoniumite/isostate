@@ -217,7 +217,8 @@ fn what_is_left_when_all_are_paid_belongs_to_the_owners() {
 
 #[test]
 fn a_house_that_was_closed_by_hand_does_not_open_again() {
-    for by_hand in [true, false] {
+    // One that has failed means to open again, but not if its town ends after that.
+    for (fails, closed) in [(true, false), (false, true), (true, true)] {
         let mut small = Small::default();
         let [bank, saver] = [Party::Bank(BankId(0)), Party::Group(GroupId(0))];
         let [purse, theirs] = [bank, saver].map(|p| small.books.open_purse(p, TownId(0)));
@@ -229,14 +230,15 @@ fn a_house_that_was_closed_by_hand_does_not_open_again() {
         (banks.banks[BankId(0)].door, banks.banks[BankId(0)].purse) = (board::Door::Open, Some(purse));
         banks.banks[BankId(0)].count(&small.look(10), BankId(0));
         let mut tray = Tray::new();
-        if by_hand { assert!(banks.merge(&small.look(10), BankId(0), None, &mut tray)); } else { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), Said::new("banks.shut"), &mut tray); }
+        if fails { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), Said::new("banks.shut"), &mut tray); }
+        if closed { assert!(banks.merge(&small.look(10), BankId(0), None, &mut tray)); }
         for (_, _, act) in std::mem::take(&mut tray.book) { small.books.act(act, Day(10)); }
         let b = &mut banks.banks[BankId(0)];
         b.count(&small.look(40), BankId(0));
         b.wind_up(&small.look(40), BankId(0), None, &mut tray);
-        assert_eq!(b.door, if by_hand { board::Door::Shut } else { board::Door::Open });
+        assert_eq!(b.door, if closed { board::Door::Shut } else { board::Door::Open });
         // And nobody waits two years for what lies there.
-        assert_eq!(tray.book.iter().any(|(_, _, act)| matches!(act, BookAct::PayOut { .. })), by_hand);
+        assert_eq!(tray.book.iter().any(|(_, _, act)| matches!(act, BookAct::PayOut { .. })), closed);
     }
 }
 

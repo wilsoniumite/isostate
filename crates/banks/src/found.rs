@@ -306,10 +306,10 @@ impl Banks {
     /// A bank whose town is gone, or that the player closes, goes to another with everything
     /// it holds and owes.
     pub(crate) fn merge(&mut self, look: &Look, from: BankId, into: Option<TownId>, tray: &mut Tray) -> bool {
-        if self.banks.get(from).is_none_or(|b| b.gone.is_some() || b.door == Door::Shut) {
-            return false;
-        }
-        let door = self.banks[from].door;
+        let Some(b) = self.banks.get_mut(from).filter(|b| b.gone.is_none()) else { return false };
+        // One that has failed already is being wound up, and does not open again after this either.
+        if b.door == Door::Shut { return b.failed.take().is_some(); }
+        let door = b.door;
         let here = look.board.towns.get(self.banks[from].town).map(|t| t.middle);
         let far = |b: &Bank| match (here, look.board.towns.get(b.town)) {
             (Some(a), Some(t)) => a.far(t.middle),
