@@ -258,17 +258,21 @@ fn owners_of_the_farms_answer_for_what_the_land_did_not_cover() {
 
 #[test]
 fn what_owners_pay_comes_off_the_loans_on_which_it_was_lost() {
-    let small = Small::default();
+    let small = with_farmland();
     let look = small.look(40);
     let mut banks = houses(&[0]);
     let b = &mut banks.banks[BankId(0)];
+    b.door = board::Door::Open;
     b.lived.risks(look.givens, look.day, judging::On::Safe, 0.0, 60.0);
     b.loses_on(facts::LoanKind::Safe, 20.0);
     b.loses_on(facts::LoanKind::Venture, 30.0);
-    b.regains(&look, 50.0);
-    assert_eq!(b.lost, [-30.0, 30.0]);
-    b.regains(&look, 40.0);
-    assert_eq!(b.lost, [-60.0, 20.0]);
+    let mut pays = |pounds: i64| {
+        let called = Received { to: Party::Bank(BankId(0)), purse: PurseId(0), from: Party::Group(GroupId(0)), why: Why::Called, coin: Coin(pounds * ONE) };
+        banks.paid_in(&look, &Done { received: vec![called], ..Done::default() });
+        banks.banks[BankId(0)].lost
+    };
+    assert_eq!(pays(50), [-30.0, 30.0]);
+    assert_eq!(pays(40), [-60.0, 20.0]);
 }
 
 /// A hall for two hundred pounds that is being built in the second town, or is finished, for somebody.
