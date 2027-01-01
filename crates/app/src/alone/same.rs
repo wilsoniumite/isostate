@@ -113,8 +113,10 @@ fn told(a: &World, b: &World, tell: usize) -> bool {
     true
 }
 
+/// For two worlds that are not the same.
 pub(crate) fn lines(apart: &[Apart]) -> Vec<String> {
     let mut out = Vec::new();
+    if apart.is_empty() { out.push("none of what `World::differs` looks at: something is kept that is missing in its list (world/differ.rs)".to_string()); }
     for part in apart {
         out.push(format!("{}: {} figures", part.part, part.leaves));
         out.extend(part.first.iter().map(|d| format!("    {d}")));
