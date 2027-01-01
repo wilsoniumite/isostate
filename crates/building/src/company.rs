@@ -721,6 +721,8 @@ impl Building {
         let own = self.companies[i].free(look, self.upkeep_of(&self.companies[i]));
         let c = &mut self.companies[i];
         let (Some(purse), Some(leg)) = (c.purse, c.next.take()) else { return };
+        // Its row on the board told of what that would cost.
+        self.fresh.push(c.id);
         let leg = *leg;
         if own < leg.first * 0.99 {
             // What there was for it has gone elsewhere meanwhile. A work that would stop

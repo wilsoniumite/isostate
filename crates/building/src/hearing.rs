@@ -417,6 +417,7 @@ impl Building {
             if let Some(c) = self.companies.iter_mut().find(|c| c.id == owner) {
                 for l in links { if !c.links.contains(&l) { c.links.push(l); } }
                 c.laid_out += p.spent.to_f64();
+                self.fresh.push(owner);
             }
         }
         let Some(kind) = look.facts.way_kinds.get(line.kind) else { return };
