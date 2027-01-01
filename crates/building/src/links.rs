@@ -136,10 +136,27 @@ pub(crate) fn pieces_of(look: &Look, owner: Party) -> Vec<LinkId> { look.ways.li
 pub fn is_private(owner: Party) -> bool { matches!(owner, Party::Project(_) | Party::Firm(_) | Party::Works(_)) }
 
 /// Would such a kind take the place of a link that is its owner's own business? Then nobody else lays it there.
-pub fn is_anothers_to_better(look: &Look, id: LinkId, kind: WayKindId) -> bool {
+pub fn is_its_owners_to_better(look: &Look, id: LinkId, kind: WayKindId) -> bool {
     let betters = |old: WayKindId| look.facts.way_kinds.get(kind).is_some_and(|k| k.betters.contains(&old));
     look.ways.links.get(id).is_some_and(|l| l.closed.is_none() && is_private(l.owner) && betters(l.kind))
 }
+
+/// Those whose lesser ways a line would take the place of. Only such an owner can lay it: whoever else opened it would have taken the bed of a line from him without a word.
+pub fn whose_bed(look: &Look, line: &LinePlan) -> Vec<Party> {
+    let mut all: Vec<Party> = line.on.iter().filter(|id| is_its_owners_to_better(look, **id, line.kind)).map(|id| look.ways.links[*id].owner).collect();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
+/// Pounds a year that these ways of his leave him now, which he has no more when the new line lies there.
+pub fn leaves_now(look: &Look, town: TownId, line: &LinePlan) -> f64 {
+    let one = |id: &LinkId| { let l = &look.ways.links[*id]; Some(income(look, *id) - keeps_a_year(look, town, look.facts.way_kinds.get(l.kind)?) * l.length_m * l.lanes.max(1) as f64) };
+    line.on.iter().filter(|id| is_its_owners_to_better(look, **id, line.kind)).filter_map(one).sum()
+}
+
+/// What a metre of a kind takes in a year to keep, whatever it lies on, in pounds.
+fn keeps_a_year(look: &Look, town: TownId, k: &WayKind) -> f64 { k.metre.iter().filter_map(|(b, n)| bill::wear(look, town, *b, 1.0, true, look.given(&cost::WAITING)).map(|w| price_of(look, town, &w) * n)).sum() }
 
 fn case_of(look: &Look, town: TownId, l: &Link, now: [f64; 2]) -> Case {
     let [tonnes, people] = l.a_day().map(|x| x * rate::YEAR);
@@ -559,12 +576,10 @@ impl Building {
             hours: rate.hours_km * km * slow + held_hours,
             hour,
         };
-        let waits = look.given(&cost::WAITING);
         let patience = self.patience_of(look, town, l);
         let is_owners = is_private(l.owner);
         let hope = |a_year: f64| cost::Hope { a_year: ByYear::of(a_year), grows: 0.0, years: look.given(&given::RECKONS), wait: 0.5, scrap: 0.0, patience }.worth();
-        // What a metre of a kind takes in a year, whatever it lies on.
-        let keeps = |k: &WayKind| k.metre.iter().filter_map(|(b, n)| bill::wear(look, town, *b, 1.0, true, waits).map(|w| price_of(look, town, &w) * n)).sum::<f64>() * metres;
+        let keeps = |k: &WayKind| keeps_a_year(look, town, k) * metres;
         let old = look.facts.way_kinds.get(l.kind)?;
         let mut best: Option<Better> = None;
         // What a load pays now and would pay then is told without the toll. So all that the best toll says is what can be asked on top of the one that is asked already: until 1 January 2027

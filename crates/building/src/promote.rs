@@ -546,7 +546,7 @@ impl Building {
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
         // Where somebody takes a toll on a lesser one it is for him to better it, and nobody lays his own over that.
-        self.as_good_or(look, kind, a, b, |id| links::is_anothers_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
+        self.as_good_or(look, kind, a, b, |id| links::is_its_owners_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
     }
 
     /// Is somebody at it already, or about to be?
@@ -738,8 +738,9 @@ impl Building {
         let as_it_lies = if is_road && !roads::is_own_line(k) { self.where_it_lies(look, town, kind, &rate, ends[0], ends[1], case) } else { None };
         let as_it_lies = as_it_lies.and_then(|(line, new)| draw_up(line, new, also.clone(), loads).ok());
         let afresh = found.and_then(|line| {
-            // Whoever opened it would take the bed of somebody else's line from him.
-            if line.on.iter().any(|id| links::is_anothers_to_better(look, *id, kind)) { return Err(EndOfIt::NotToBeHad); }
+            // On the bed of somebody's lesser line only he can lay it, and it has to bring him more than that one does.
+            if !matches!((payer, &links::whose_bed(look, &line)[..]), (_, []) | (Payer::Company, [Party::Project(_)])) { return Err(EndOfIt::NotToBeHad); }
+            let leaves = links::leaves_now(look, town, &line);
             let mut also = also;
             // Without a lake above its top a canal takes as many boats as the streams there will lock through, and no more. That may be few, and enough.
             let mut dry: Option<Loads> = None;
@@ -762,7 +763,8 @@ impl Building {
                 for i in 0..2 { new.pays[i] += held[i] * among_km; }
                 new.hours += rate.hours_among * among_km;
             }
-            let leg = draw_up(line, new, also, dry.as_ref().unwrap_or(loads))?;
+            let mut leg = draw_up(line, new, also, dry.as_ref().unwrap_or(loads))?;
+            leg.a_year -= leaves;
             if dry.is_some() && self.hope(look, town, leg.a_year + company::beside(look, &leg.gains), leg.weeks).worth() < leg.cost { return Err(EndOfIt::NoWater); }
             Ok(leg)
         });

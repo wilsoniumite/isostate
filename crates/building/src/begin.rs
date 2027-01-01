@@ -524,7 +524,7 @@ fn ends_again(look: &Look, p: &mut Project, tries: i64, shuns: &[Spot]) -> bool 
             known: roads::known_builds(look, p.town),
         };
         let seen = cost::Prices::new(*look, p.town);
-        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen).filter(|new| !new.on.iter().any(|id| links::is_anothers_to_better(look, *id, new.kind))) else { return false };
+        let Some(new) = look.ways.find_line(look.land, look.facts, &ask, &seen).filter(|new| links::whose_bed(look, new).iter().all(|who| *who == p.plan.for_whom)) else { return false };
         p.plan.what = ProjectWhat::Way { lanes: *lanes, ends, line: Box::new(new) };
     }
     true

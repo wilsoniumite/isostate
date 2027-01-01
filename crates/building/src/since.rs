@@ -372,10 +372,11 @@ impl Building {
         if let Some(c) = self.companies.iter_mut().find(|c| c.party() == owner) { (c.under_way, c.laid_out) = (Some(id), c.laid_out + leg.cost); }
     }
 
-    /// The company that would have laid it: one that has a line of the kind at one of its ends, or a new
+    /// The company that would have laid it: the one on whose lesser line it lies, one that has a line of the kind at one of its ends, or a new
     /// one. Its purse is opened tonight, and those who live from property own it ([`Self::settle_since`]).
     fn company_of_old(&mut self, look: &Look, home: TownId, medium: Medium, leg: &Leg, tray: &mut Tray) -> Party {
         let near = |c: &Company| c.medium == medium && (leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| leg.towns.contains(t))));
+        if let Some(who) = links::whose_bed(look, &leg.line).first() { return *who; }
         if let Some(c) = self.companies.iter().find(|c| near(c)) { return c.party(); }
         let mut key = look.board.towns.get(home).map_or(key_of("company"), |t| t.key).and(key_of("company of old").0);
         while self.companies.iter().any(|c| c.key == key) { key = key.and(1); }

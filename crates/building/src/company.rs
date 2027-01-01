@@ -463,7 +463,10 @@ impl Building {
         let enough = |has: f64, towns: &[TownId]| would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, years) >= need - has && would_come(look, towns, &v.leg.gains, stake_earns(look, v.home, earns, own), need - has, 0.0) >= first - has;
         let is_free = |c: &Company| c.standing == Standing::Running && c.under_way.is_none() && c.next.is_none() && c.purse.is_some();
         let near = |c: &Company| c.town == v.home || v.leg.towns.contains(&c.town) || c.links.iter().filter_map(|l| self.link_towns.get(l)).any(|t| t.iter().any(|t| v.leg.towns.contains(t)));
-        let there = match v.by {
+        // A company that has a lesser line there lays this one itself, or nobody does.
+        let bed = match links::whose_bed(look, &v.leg.line)[..] { [] => None, [Party::Project(id)] => Some(id), _ => return false };
+        if v.by.is_some_and(|by| bed.is_some_and(|bed| bed != by)) { return false; }
+        let there = match v.by.or(bed) {
             // Nobody else lays a second track beside theirs.
             Some(id) => match self.companies.iter().position(|c| c.id == id && is_free(c)) {
                 Some(i) => Some(i),
