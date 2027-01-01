@@ -172,7 +172,7 @@ pub(crate) fn kinds(asked: &Asked) -> Laid {
         for (year, loads) in &by_year { lines.extend(streams(asked, loads, &|_| ink(*year as f32))); }
         key.unit = Unit::Year;
         key.ends = Some(ends);
-        key.bar = shades.bar().into_iter().rev().collect();
+        key.bar = shades.bar().into_iter().rev().map(|c| colour::solid(c, 0.95)).collect();
     } else {
         for kind in 0..KINDS.len() {
             let loads: Vec<Load> = rows.iter().filter(|r| r.1 == kind).map(load).collect();
