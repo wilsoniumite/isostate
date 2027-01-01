@@ -561,8 +561,9 @@ impl People {
             };
             if w.coin.is_some() {
                 tray.book(Party::Group(w.from), TAG_PASS, BookAct::Pay { from, to, most: w.coin, why: w.why });
-                // It lies there tonight. Whoever has not sat down over his purse here yet does not do so this morning, or he would take himself for a beggar for a month.
-                if let Some(g) = self.group_mut(w.to).filter(|g| g.days.reckoned < g.days.since) { g.coming.coin_comes = Some(look.day); }
+                // It lies there tonight. Whoever has nothing in his purse and has not sat down over it here yet does not do so this morning, or he would take himself for a beggar for
+                // a month. Whoever has some does not wait: to the young of a large town somebody brings his portion every day.
+                if look.books.can_pay(to).is_none() && let Some(g) = self.group_mut(w.to).filter(|g| g.days.reckoned < g.days.since) { g.coming.coin_comes = Some(look.day); }
             }
             crate::along::carry(look, w.from, self.group(w.to).and_then(|g| g.store), &w.goods, w.why, tray);
             if w.with_their_land && let Some(g) = self.group(w.to) {
