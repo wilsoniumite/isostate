@@ -480,13 +480,19 @@ impl Building {
         let Some(build) = cost::bridge_for(look, town, kind, to - from, wet.high_m.max(3.0) as f64) else { return false };
         let least = look.facts.builds.get(build).map_or(0.0, |b| b.sizes[0]);
         let metres = (to - from).max(least);
-        if saves * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
         let (Some((a, _)), Some((b, _))) = (l.line.at(from), l.line.at(to)) else { return false };
         if a.far(b) < 5.0 { return false; }
-        let (up, down) = (look.land.height(a), look.land.height(b));
         // It stands a little downstream, so that the ford serves until it is open.
         let aside = |s: Spot| s.step(maths::atan2(b.y as f64 - a.y as f64, b.x as f64 - a.x as f64) - maths::PI / 2.0, kind.wide_m * 1.5);
         let course = Line(vec![a, aside(a.toward(b, 0.1)), aside(a.toward(b, 0.9)), b]);
+        // Where somebody takes a toll he pays by what he can ask on his bridge beside it, and not by what is left to those who go over it.
+        let asks = is_private(l.owner).then(|| asks_on_a_bridge(look, l, &rate, &case, wet.what, course.length_m()));
+        let worth = match asks {
+            Some((tolls, _)) => tolls - bill::wear(look, town, build, metres, true, look.given(&cost::WAITING)).map_or(0.0, |w| price_of(look, town, &w)),
+            None => saves,
+        };
+        if worth * years < cost::build(look, town, build, metres).map_or(f64::INFINITY, |b| b.coin) { return false; }
+        let (up, down) = (look.land.height(a), look.land.height(b));
         // Whose fields its two ends take. The road it leaves is no hindrance to it.
         let mut clears = look.land.clears(&course.strip(kind.wide_m));
         clears.retain(|c| !matches!(c, Clears::Site(s) if matches!(look.land.sites[*s].what, SiteUse::Way(_))));
@@ -504,7 +510,10 @@ impl Building {
             guess: 0.0,
         };
         let why = Said::new("building.line.bridge").with(Arg::WayKind(l.kind)).with(Arg::Number(case.people / rate::YEAR, Unit::Count)).with(Arg::Number(case.tonnes, Unit::Tonnes));
-        self.pay_for_road(look, tray, town, line, l.lanes, [a, b], saves, Some(id), l.owner, l.toll, why)
+        match asks {
+            Some((_, toll)) => self.pay_as_owner(look, tray, town, line, l.lanes, [a, b], worth, Some(id), l.owner, toll, why),
+            None => self.pay_for_road(look, tray, town, line, l.lanes, [a, b], saves, Some(id), why),
+        }
     }
 
     /// A better surface where the road lies, or another track beside the one that is full: for
@@ -527,7 +536,7 @@ impl Building {
         if kind.medium != Medium::Road || is_private(l.owner) {
             // Its own owner's business, and its own tolls'.
             let (gains, toll) = (best.gains, best.toll);
-            if self.pay_as_owner(look, tray, town, line.clone(), best.lanes, ends, gains, l.owner, toll, why.clone()) { return; }
+            if self.pay_as_owner(look, tray, town, line.clone(), best.lanes, ends, gains, None, l.owner, toll, why.clone()) { return; }
             // What it takes in goes to its owners every quarter, so it seldom has the coin for a
             // second track by itself. Then it asks for it, as it did for the first.
             let Party::Project(company) = l.owner else { return };
@@ -539,7 +548,7 @@ impl Building {
         }
         // Where the parish cannot, a company may lay the whole road for a toll. It is founded for a
         // road from town to town or to a pit, and never for one stretch of it (`promote`).
-        self.pay_for_road(look, tray, town, line, best.lanes, ends, best.saves, None, l.owner, l.toll, why);
+        self.pay_for_road(look, tray, town, line, best.lanes, ends, best.saves, None, why);
     }
 
     /// What whoever would pay for work on a link asks for waiting.
@@ -627,8 +636,7 @@ impl Building {
     /// A public road is paid for by whoever the law says: the parish out of its own purse,
     /// or the county. False when nobody has the coin.
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn pay_for_road(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], saves: f64, instead_of: Option<LinkId>, owner: Party, toll: [Price; 2], why: Said) -> bool {
-        if matches!(owner, Party::Project(_) | Party::Firm(_)) { return self.pay_as_owner_for(look, tray, town, line, lanes, ends, saves, instead_of, owner, toll, why); }
+    pub(crate) fn pay_for_road(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], saves: f64, instead_of: Option<LinkId>, why: Said) -> bool {
         for (who, purse) in payers(look, town) {
             // One after another. A council that puts a part into each of ten roads and waits for ten
             // lenders has ten plans and no road.
@@ -656,12 +664,7 @@ impl Building {
 
     /// Whoever takes the tolls pays, if it is worth it to them.
     #[allow(clippy::too_many_arguments)]
-    fn pay_as_owner(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], gains: f64, owner: Party, toll: [Price; 2], why: Said) -> bool {
-        self.pay_as_owner_for(look, tray, town, line, lanes, ends, gains, None, owner, toll, why)
-    }
-
-    #[allow(clippy::too_many_arguments)]
-    fn pay_as_owner_for(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], gains: f64, instead_of: Option<LinkId>, owner: Party, toll: [Price; 2], why: Said) -> bool {
+    fn pay_as_owner(&mut self, look: &Look, tray: &mut Tray, town: TownId, line: LinePlan, lanes: u8, ends: [Spot; 2], gains: f64, instead_of: Option<LinkId>, owner: Party, toll: [Price; 2], why: Said) -> bool {
         if gains <= 0.0 { return false; }
         let Some(purse) = prices::purse_of(look.books, owner, town) else { return false };
         let what = ProjectWhat::Way { line: Box::new(line), lanes, ends };
@@ -673,6 +676,17 @@ impl Building {
         plan.own = own;
         self.begin(look, plan, begin::Extra { toll, instead_of, ..begin::Extra::default() }, tray).is_some()
     }
+}
+
+/// What the owner of a road can ask for a bridge of so many metres in the place of a ford or a ferry: pounds a year on top of what the road brings him, and the toll on the bridge with
+/// that of the road in it. It is less than what the water costs those who go there as they choose their way (`PieceWhat::waits_km`), or they would go round.
+fn asks_on_a_bridge(look: &Look, l: &Link, rate: &ways::Rate, case: &Case, wet: PieceWhat, metres: f64) -> (f64, [Price; 2]) {
+    let goes = |km: f64| Goes { pays: roads::over(rate, km, (l.climb_m[0] + l.climb_m[1]) as f64 / 2.0, case.hour), hours: rate.hours_km * km };
+    let km = l.length_m / 1000.0;
+    let now = goes(km + wet.waits_km());
+    let case = Case { now: now.pays, worth_t: now.pays[0] * 4.0, hours: now.hours, ..*case };
+    let t = traffic::takings(look, &case, goes(km), metres / 1000.0, &Loads::only(look, &case));
+    (t.tolls, [0, 1].map(|i| Price::from_f64(l.toll[i].to_f64() + t.toll[i])))
 }
 
 /// Pounds for a line without stations, with the ground it still needs, pounds a year to keep it, and weeks
@@ -739,5 +753,15 @@ mod tests {
         assert!(whole > 0.0 && (leaves(10.0, new) - whole / 10.0).abs() < 1e-6 * whole);
         assert!((leaves(500.0, new) - whole).abs() < 1e-6 * whole, "and nobody loses more than all of it");
         assert_eq!(leaves(10.0, old), 0.0, "a line of the same kind goes over it and takes nobody's place");
+
+        // Were it a road with a ferry, its company would ask for a bridge less than the boat costs those who go there, and not have all that they save.
+        let (look, l) = (small.look(0), &small.ways.links[id]);
+        let rate = ways::Rate { tonne_km: 0.05, hours_km: 0.2, ..ways::Rate::default() };
+        let case = Case { tonnes: 3650.0, people: 36_500.0, hour: 0.01, ..Case::default() };
+        let (tolls, toll) = asks_on_a_bridge(&look, l, &rate, &case, PieceWhat::Ferry, 50.0);
+        let waits = [rate.tonne_km, rate.person(case.hour)].map(|x| x * PieceWhat::Ferry.waits_km());
+        let on_top = [0, 1].map(|i| (toll[i].to_f64() - l.toll[i].to_f64()) * 0.05);
+        assert!((0..2).all(|i| on_top[i] > 0.0 && on_top[i] < waits[i]), "{on_top:?} of {waits:?}");
+        assert!(tolls > 0.0 && tolls < case.tonnes * waits[0] + case.people * waits[1]);
     }
 }
