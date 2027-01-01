@@ -119,7 +119,7 @@
 
 "view.people" = "People"
 "view.people.asks" = "Where does everybody live?"
-"tip.view.people" = "People on each square kilometre of the country as a colour, and a disc for each town by its size."
+"tip.view.people" = "Country people on each square kilometre as a colour, and a disc for each town by its size."
 "view.growth" = "Growth"
 "view.growth.asks" = "Which towns rise?"
 "tip.view.growth" = "People gained or lost in a year beside all who live there: births, deaths, and those who came or left."
@@ -428,6 +428,8 @@
 "view.says.market" = "Sells in {0}, {1} away"
 "view.says.owner" = "{0}, {1} of the ground"
 "view.says.owner_near" = "{0}, {1} of the ground, near {2}"
+"view.says.town_people" = "{0}: {1} people"
+"view.says.country_people" = "Country people: {0}"
 "view.says.works" = "{0}: {1} workers, {2} in use"
 "view.says.workshops" = "{1} in {0}: {2} workers in small works"
 "view.says.lending" = "{0}: {1} saved, {2} lent, a venture loan costs {3}"

@@ -109,7 +109,7 @@ pub(crate) static VIEWS: &[View] = &[
     view("pale", F::Land, D::Land).whole(drawn!(country::pale)),
     view("relief", F::Land, D::Land).whole(drawn!(country::relief)),
     // People.
-    view("people", F::People, D::Ground).of("people_km2").ink(1).by_ratio().whole(drawn!(folk::people)),
+    view("people", F::People, D::Ground).of("people_km2").ink(1).by_ratio().whole(drawn!(folk::people)).says(folk::says_people),
     view("growth", F::People, D::Ground).of("growth").sides(),
     view("moving", F::People, D::Arcs).of("arrivals").may(TOWN).whole(drawn!(folk::moving)).empty("view.empty.nobody_moves"),
     view("larder", F::People, D::Ground).of("larder").ink(4).by_ratio(),

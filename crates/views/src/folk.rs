@@ -4,8 +4,8 @@
 use crate::colour::{self, Shades, solid, tint};
 use crate::goods::sent;
 use crate::lay::{self, LARGEST_DISC, LARGEST_SQUARE, Laid, across, nearness, top_of, wide};
-use crate::numbers::{Numbers, fetch, town_of};
-use crate::places::{town_at, works_near};
+use crate::numbers::{Numbers, fetch, shown, town_of};
+use crate::places::{says_number, streets_at, town_at, works_near};
 use crate::{Asked, ends, key};
 use base::*;
 use board::{Thing, WorksLine, WorksState};
@@ -32,6 +32,14 @@ pub(crate) fn people(asked: &Asked) -> Laid {
     // Under a name stands how many live there, which is what one asks of a town.
     laid.towns = towns;
     laid
+}
+
+/// The colour counts country people alone. In the streets of a town one asks for those who live there.
+pub(crate) fn says_people(asked: &Asked, at: Spot) -> Option<Said> {
+    if asked.since().is_some() || asked.chosen.against { return says_number(asked, at); }
+    if let Some(t) = streets_at(asked, at) { return Some(Said::new("view.says.town_people").with(Arg::Town(t)).with(Arg::Number(asked.sight.board.towns[t].people as f64, Unit::Count))); }
+    let here = shown(asked, asked.view())?.ground(asked).get(asked.sight.land.tract_at(at)?.index()).copied().filter(|v| v.is_finite())?;
+    Some(Said::new("view.says.country_people").with(Arg::Number(here as f64, Unit::PerSquareKm)))
 }
 
 // ---------------------------------------------------------------- arcs
