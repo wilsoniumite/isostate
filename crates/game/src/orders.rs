@@ -101,12 +101,16 @@ impl Life {
     }
 
     fn pause(&mut self) {
-        self.doing = Doing::Rest;
+        let was = std::mem::replace(&mut self.doing, Doing::Rest);
         if self.resume.is_some() { self.resume = Some(Doing::Rest); }
         // Years that are being lived again stop where they are, and that is the present
         // from now on. A new history first has to come to the day it begins on.
         if self.again.is_some_and(|a| !a.turns) {
             self.no_longer_on_the_way();
+            self.show();
+        } else if was != Doing::Rest && self.again.is_none() && !self.looks_back() {
+            // Whoever stops in the middle of a month sees that day, on the land and in every figure. That it has stopped is said before.
+            self.tell();
             self.show();
         }
         sheet(&self.inside);

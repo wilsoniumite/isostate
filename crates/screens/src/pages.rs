@@ -598,7 +598,7 @@ pub(crate) fn sky(sight: &Sight, eye: &scene::Eye, when: scene::When) -> Sun {
 
 fn region(run: &Running, hills: f32, chosen: Option<Thing>, cut: bool) -> Shown<'_> {
     let eye = run.camera.now;
-    let when = run.when();
+    let when = run.light();
     Shown::Region {
         stage: &run.stage,
         eye,

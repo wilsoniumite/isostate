@@ -199,8 +199,7 @@ fn trail(c: &Ctx, side: Side) -> El<Act> {
 
 fn date(c: &Ctx) -> El<Act> {
     let run = c.run;
-    let shown = run.day();
-    let date = shown.date();
+    let date = run.today().date();
     let playing = run.playing();
     let when = c.say(&Said::new("date.week").with(Arg::Year(date.year)).with(Arg::Phrase(Word::from(format!("month.{}", MONTHS[date.month.0 as usize % 12])))).with(Arg::Number(f64::from(date.week), Unit::Count)));
     let speed = format!("speed.{}", crate::name_of_speed(run.speed));
@@ -236,7 +235,7 @@ fn date(c: &Ctx) -> El<Act> {
     } else {
         let focus = c.st.settings.narrow_focus;
         kids.push(row(5.0, vec![
-            toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.when().season) }), Some(tip("season.hold"))),
+            toggle(c.w("season.hold"), run.season.is_some(), Act::Season(if run.season.is_some() { None } else { Some(run.light().season) }), Some(tip("season.hold"))),
             toggle(c.w("light.night"), run.hour.is_some(), Act::Hour(if run.hour.is_some() { None } else { Some(crate::EVENING) }), Some(tip("light.night"))),
             toggle(c.w("light.focus"), focus, Act::Setting("narrow_focus".to_string(), if focus { "no" } else { "yes" }.to_string()), Some(tip("light.focus"))),
         ]));

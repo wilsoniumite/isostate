@@ -36,6 +36,9 @@ const AT_REST: Duration = Duration::from_secs(2);
 const LONG: Duration = Duration::from_secs(3600);
 /// When days come late by more than this they are not made up for: the date slows down.
 const LATE: Duration = Duration::from_millis(250);
+/// A week that lasts so many seconds is seen to pass: the land is put up at its end as well, and not only at the end of a month. Where
+/// it is shorter the months follow one another as fast.
+const SEEN_S: f32 = 1.0;
 /// Seconds a year of the past takes when it runs as fast as it goes. It only has to be
 /// fetched, and faster nobody could follow it.
 const PAST_YEAR: f32 = 2.0;
@@ -165,7 +168,7 @@ impl Life {
     pub(crate) fn present(&self) -> Day { self.again.map(|a| a.to).or(self.line.as_ref().map(|l| l.lived)).unwrap_or(self.inside.first_day()) }
 
     /// How the time stands, for whoever asks.
-    fn tell(&self) {
+    pub(crate) fn tell(&self) {
         let playing = match self.doing {
             Doing::Rest => None,
             Doing::Play(speed) => Some(speed),
@@ -256,10 +259,15 @@ impl Life {
             self.doing = Doing::Rest;
             if !shown { self.show(); }
             sheet(&inside);
-        } else if lived.edited && !shown {
+        } else if !shown && (lived.edited || day.of_week() == 0 && self.weeks_are_seen()) {
             self.show();
         }
         if lived.shown { inside.beside.ring(); }
+    }
+
+    fn weeks_are_seen(&self) -> bool {
+        let a_year = if let Doing::Play(speed) = self.doing { speed.seconds_a_year() } else { None };
+        a_year.is_some_and(|s| s * 7.0 / calendar::DAYS_IN_YEAR as f32 >= SEEN_S)
     }
 
     /// Puts up the region as it stands.
