@@ -84,8 +84,6 @@ base::givens! { pub GIVENS:
     OPEN_HARDER = 1.4, "ratio", Chosen, "a guess: hedges, brooks and soft ground";
     /// Hours that go by for somebody who changes from one carrier to the next, or gets on.
     CHANGE_HOURS = 0.75, "hours", Chosen, "a guess: the walk to the station and the wait for the next one";
-    /// Whoever gets less than this part of the coal that his trains burn says that he has none: loads that stay away count as lost to him, and he asks for coal for them too.
-    NO_FUEL = 0.5, "share", Chosen, "a guess: half of them stand";
     /// Somebody on a journey, his bag with him. What takes more weight of people than of goods goes for the people, and nobody sends corn by it.
     PERSON_T = 0.07, "tonnes", Unchecked, "from memory: 60 kg and a bag";
     /// Days that a load stands each time it is put on or taken off.
