@@ -119,7 +119,7 @@ pub(crate) fn posted(order: &Order, all: &Catalogue) -> Vec<(String, Option<Stri
 }
 
 /// The part of the people of the region among whom a law is kept, and the towns where it is not.
-pub(crate) fn kept(s: &State, look: &board::Night, board: &board::Board, id: LawId) -> (f32, Vec<TownId>) {
+pub(crate) fn kept(s: &State, look: &board::Night, towns: &Table<TownId, board::TownLine>, id: LawId) -> (f32, Vec<TownId>) {
     let Some(law) = look.facts.laws.get(id) else { return (0.0, Vec::new()) };
     // "Their families keep them" orders nobody to do anything, and nobody can fail to keep it.
     if s.book.forced || !s.book.differs(look.facts, id) { return (1.0, Vec::new()); }
@@ -131,7 +131,7 @@ pub(crate) fn kept(s: &State, look: &board::Night, board: &board::Board, id: Law
         Some(Upholds::Court) => (if s.book.is_loose(id) { 0.0 } else { 1.0 }, Vec::new()),
         Some(_) => {
             let (mut all, mut keep, mut loose) = (0.0, 0.0, Vec::new());
-            for (t, line) in board.towns_alive() {
+            for (t, line) in towns.iter().filter(|(_, t)| t.gone.is_none()) {
                 let n = line.everybody() as f64;
                 all += n;
                 if s.councils.get(t).is_some_and(|c| c.order.loose.contains(&id)) { loose.push(t); } else { keep += n; }

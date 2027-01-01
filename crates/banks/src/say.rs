@@ -4,15 +4,16 @@ use crate::memory::{Bank, at, on, told};
 use crate::papers::others_on;
 use crate::{Banks, given};
 use base::*;
-use board::{BankLine, Block, Board, Card, Door, Fact, Look, Thing, Value};
+use board::{BankLine, BanksPages, Block, Card, Door, Fact, Look, Thing, Value};
 use books::Terms;
 use facts::LoanKind;
 
 impl Banks {
-    pub(crate) fn write(&self, board: &mut Board) {
+    /// Its page of the board.
+    pub fn post(&self, mine: &mut BanksPages) {
         // One row for every bank there ever was, each as it was last counted, so that till
         // and loans on one side and savers and owners on the other always agree.
-        board.banks = Table::from_vec(self.banks.rows().iter().map(line).collect());
+        *mine.banks = Table::from_vec(self.banks.rows().iter().map(line).collect());
     }
 }
 

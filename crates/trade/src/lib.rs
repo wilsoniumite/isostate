@@ -66,7 +66,7 @@ pub use shops::Shop;
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, CarterLine, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Call, Card, CarterLine, Done, EditWhat, Hears, Look, Night, OffLand, Opening, Part, Thing, TownLine, TradePages, Tray};
 use books::{BookAct, BookDone, Why};
 use carrier::Carrier;
 use common::{Common, Hauler};
@@ -710,6 +710,40 @@ impl House {
     }
 }
 
+impl Trade {
+    /// Its pages of the board. It reads three of tonight: who has a market, what lies in the barns, and who has heard what.
+    pub fn post(&self, night: &Night, mine: &mut TradePages, towns: &Table<TownId, TownLine>, off_land: &Table<TownId, Vec<OffLand>>, hears: Hears) {
+        *mine.rates = self.common.rates.clone();
+        mine.trust.extend(self.houses.iter().filter(|h| h.gone.is_none() && h.trust.days > 0).map(|h| (h.id, h.trust)));
+        let houses = self.houses.iter().filter_map(|h| Some((h.id, h.gone?)));
+        let carriers = self.carriers.iter().filter_map(|c| Some((c.id, c.gone?)));
+        mine.over.extend(houses.chain(carriers).filter(|o| !night.books.purses_of(Party::Merchant(o.0)).is_empty()));
+        let rows = self.fresh.routes.iter().map(|r| r.0.index() + 1).max().unwrap_or(0).max(towns.len());
+        mine.routes.grow_to(rows, Arc::new(RoutesFrom::default()));
+        for (town, routes) in &self.fresh.routes {
+            mine.routes[*town] = routes.clone();
+        }
+        mine.detours.grow_to(rows, Arc::new(Detours::default()));
+        for (town, detours) in &self.fresh.detours { mine.detours[*town] = detours.clone(); }
+        *mine.ahead = ice::ahead(self, &mine.wares, night.facts);
+        if let Some(reach) = &self.fresh.reach {
+            *mine.reach = reach.clone();
+        }
+        *mine.flows = self.flows.page();
+        mouths::post(&self.common, night, &mut mine.wares, towns, off_land, hears);
+        *mine.travels = self.travels.iter().filter(|(t, _)| towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: ByMonth::of(*a_month) })).collect();
+        mine.travels.sort_by_key(|t| (t.from, t.to));
+        mine.carters.grow_to(towns.len(), CarterLine::default());
+        mine.carters.rows_mut().fill(CarterLine::default());
+        for c in self.carriers.iter().filter(|c| c.stands()) {
+            // Nobody waits longer than from one round to the next. While the carriers are further
+            // behind than that, villagers go with a cart of their own.
+            let comes = c.round_waits <= 7.0;
+            if let Some(line) = mine.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: ByDay::of(c.rounds[0]).a_month().kept(), seat_kmh: c.pace, rides: c.purse }; }
+        }
+    }
+}
+
 impl Part for Trade {
     fn name(&self) -> &'static str { "trade" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
@@ -784,39 +818,6 @@ impl Part for Trade {
         for c in self.common.carted.iter().filter(|c| c.link.0 % 7 == weekday) { near.pass(c.link, c.forth, c.tonnes as f64 * 7.0, c.people as f64 * 7.0); }
         base::timed!("hear/trade/on foot", self.on_foot(look, weekday, &mut passing));
         for all in [passing, near] { all.tell(look, |act| tray.way(Party::Nobody, 0, act)); }
-    }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        board.rates = self.common.rates.clone();
-        board.trust.retain(|l| !matches!(l.0, Party::Merchant(_)));
-        board.trust.extend(self.houses.iter().filter(|h| h.gone.is_none() && h.trust.days > 0).map(|h| (h.party(), h.trust)));
-        board.trust.sort_unstable_by_key(|l| l.0);
-        let houses = self.houses.iter().filter_map(|h| Some((h.party(), h.gone?)));
-        let carriers = self.carriers.iter().filter_map(|c| Some((c.party(), c.gone?)));
-        board.have_ended(|who| matches!(who, Party::Merchant(_)), houses.chain(carriers).filter(|o| !night.books.purses_of(o.0).is_empty()));
-        let towns = self.fresh.routes.iter().map(|r| r.0.index() + 1).max().unwrap_or(0).max(board.towns.len());
-        board.routes.grow_to(towns, Arc::new(RoutesFrom::default()));
-        for (town, routes) in &self.fresh.routes {
-            board.routes[*town] = routes.clone();
-        }
-        board.detours.grow_to(towns, Arc::new(Detours::default()));
-        for (town, detours) in &self.fresh.detours { board.detours[*town] = detours.clone(); }
-        board.ahead = ice::ahead(self, board, night.facts);
-        if let Some(reach) = &self.fresh.reach {
-            board.reach = reach.clone();
-        }
-        board.flows = self.flows.page();
-        mouths::post(&self.common, night, board);
-        board.travels = self.travels.iter().filter(|(t, _)| board.towns.get(*t).is_some_and(|t| t.gone.is_none())).flat_map(|(from, to)| to.iter().map(move |(to, a_month)| board::Travel { from, to: *to, a_month: ByMonth::of(*a_month) })).collect();
-        board.travels.sort_by_key(|t| (t.from, t.to));
-        board.carters.grow_to(board.towns.len(), CarterLine::default());
-        board.carters.rows_mut().fill(CarterLine::default());
-        for c in self.carriers.iter().filter(|c| c.stands()) {
-            // Nobody waits longer than from one round to the next. While the carriers are further
-            // behind than that, villagers go with a cart of their own.
-            let comes = c.round_waits <= 7.0;
-            if let Some(line) = board.carters.get_mut(c.town) { *line = CarterLine { purse: c.purse.filter(|_| comes), tonne: c.round, a_month: ByDay::of(c.rounds[0]).a_month().kept(), seat_kmh: c.pace, rides: c.purse }; }
-        }
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

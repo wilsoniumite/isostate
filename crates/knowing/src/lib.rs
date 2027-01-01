@@ -48,7 +48,7 @@ pub use past::Years;
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, EditWhat, Happening, Known, Look, Night, Opening, Part, ProjectWhat, Thing, Tray, What};
+use board::{Call, Card, Done, EditWhat, EffectLines, Happening, KnowingPages, Known, Look, Night, Opening, Part, ProjectWhat, Thing, Tray, What};
 use serde::{Deserialize, Serialize};
 use skill::Heard;
 
@@ -212,6 +212,30 @@ impl Knowing {
     }
 }
 
+impl Knowing {
+    /// Its pages of the board. So many towns stood on it last night: of those that begin tonight it hears tomorrow.
+    pub fn post<'p>(&'p self, night: &Night, mine: &mut KnowingPages<'p>, effects: EffectLines, towns: usize) {
+        let (rows, wide) = (self.known.rows(), self.known.columns());
+        let anew = mine.known.columns() != wide;
+        if anew { *mine.known = Cross::new(rows, wide); }
+        let had = if anew { 0 } else { mine.known.rows() };
+        mine.known.grow_to(rows);
+        for t in (0..rows).map(TownId::new) {
+            if t.index() >= had || self.fresh[t] >= night.day - 1i32 { mine.known.row_mut(t).copy_from_slice(self.known.row(t)); }
+        }
+        mine.hearing.towns.grow_to(rows, board::HearLine::default());
+        mine.hearing.own_kind = night.givens.get(&given::OWN_KIND) as f32;
+        for (t, line) in &self.hears { mine.hearing.towns[*t] = line.clone(); }
+        mine.look_who_hears(towns);
+        telling::post(self, night.day, mine.hearing, towns);
+        for (t, (day, lines)) in self.lines.iter() {
+            if *day >= night.day - 1i32 { mine.uses.push((t, lines)); }
+        }
+        self.said.post(night, effects);
+        self.below.post(night.land, mine.lodes);
+    }
+}
+
 impl Part for Knowing {
     fn name(&self) -> &'static str { "knowing" }
     fn givens(&self) -> &'static [&'static Given] { GIVENS }
@@ -260,27 +284,6 @@ impl Part for Knowing {
                 _ => {}
             }
         }
-    }
-
-    fn post(&self, night: &Night, board: &mut Board) {
-        let (rows, wide) = (self.known.rows(), self.known.columns());
-        let anew = board.known.columns() != wide;
-        if anew { board.known = Cross::new(rows, wide); }
-        let had = if anew { 0 } else { board.known.rows() };
-        board.known.grow_to(rows);
-        for t in (0..rows).map(TownId::new) {
-            if t.index() >= had || self.fresh[t] >= night.day - 1i32 { board.known.row_mut(t).copy_from_slice(self.known.row(t)); }
-        }
-        board.hearing.towns.grow_to(rows, board::HearLine::default());
-        board.hearing.own_kind = night.givens.get(&given::OWN_KIND) as f32;
-        for (t, line) in &self.hears { board.hearing.towns[*t] = line.clone(); }
-        board.look_who_hears();
-        telling::post(self, night.day, board);
-        for (t, (day, lines)) in self.lines.iter() {
-            if *day >= night.day - 1i32 { board::put_uses(&mut board.uses, t, board::Users::All, lines); }
-        }
-        self.said.post(night, board);
-        below::post(self, night, board);
     }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {

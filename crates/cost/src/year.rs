@@ -20,7 +20,7 @@
 
 use crate::given::{DAYLIGHT, WORKED_DAY, YEAR_HOURS};
 use base::*;
-use board::{Board, Look, YearOfWork};
+use board::{Custom, Look, YearOfWork};
 
 /// Days on which people could work in a year: all but the Sundays.
 pub const WORK_DAYS: f64 = books::WORKING_DAYS as f64 * rate::WEEKS_IN_YEAR;
@@ -46,11 +46,12 @@ pub fn under_law(custom: YearOfWork, most: Option<f64>, free: Option<f64>) -> Ye
     year
 }
 
-/// The year of a town as the board has it, under the law in force there. For whoever writes the board
-/// and has no [`Look`] yet.
-pub fn year_on(givens: &Givens, board: &Board, town: TownId) -> YearOfWork {
-    let custom = board.living.get(town).map(|l| l.year).filter(|y| y.hours > 0.0).unwrap_or_else(|| usual_year(givens));
-    let law = |what: &str| board.effects.to(Some(town), what, None);
+/// The year of a town as the board has it, under the law in force there: of the board itself, or of its three pages for whoever writes
+/// while others do.
+pub fn year_on<'a>(givens: &Givens, on: impl Into<Custom<'a>>, town: TownId) -> YearOfWork {
+    let on = on.into();
+    let custom = on.living.get(town).map(|l| l.year).filter(|y| y.hours > 0.0).unwrap_or_else(|| usual_year(givens));
+    let law = |what: &str| on.effects.to(Some(town), what, None);
     under_law(custom, law("law.day_hours"), law("law.free_days"))
 }
 
@@ -63,7 +64,7 @@ pub fn year_hours(look: &Look, town: TownId) -> ByYear<f64> { year(look, town).a
 /// Hours of a full day in a town: those of the year over all days but Sundays, so that days on which
 /// nobody works are in it. The books pay by it.
 pub fn day_hours(look: &Look, town: TownId) -> f64 { year(look, town).all().0 / WORK_DAYS }
-pub fn day_hours_on(givens: &Givens, board: &Board, town: TownId) -> f64 { year_on(givens, board, town).all().0 / WORK_DAYS }
+pub fn day_hours_on<'a>(givens: &Givens, on: impl Into<Custom<'a>>, town: TownId) -> f64 { year_on(givens, on, town).all().0 / WORK_DAYS }
 
 /// How much longer than on the mean of the year a day is for whoever works by daylight, on this day in
 /// this land: about eleven hours in an English summer and nine in winter, where the mean is ten.
@@ -82,11 +83,12 @@ pub fn by_daylight(look: &Look) -> f64 {
 }
 
 /// The same for the whole region: the mean of its people. For whoever reckons for all towns at once.
-pub fn usual_day(givens: &Givens, board: &Board) -> f64 {
+pub fn usual_day<'a>(givens: &Givens, on: impl Into<Custom<'a>>) -> f64 {
+    let on = on.into();
     let (mut hours, mut people) = (0.0, 0.0);
-    for (id, t) in board.towns_alive() {
+    for (id, t) in on.towns_alive() {
         let n = t.everybody() as f64;
-        hours += day_hours_on(givens, board, id) * n;
+        hours += day_hours_on(givens, on, id) * n;
         people += n;
     }
     if people > 0.0 { hours / people } else { usual_year(givens).all().0 / WORK_DAYS }

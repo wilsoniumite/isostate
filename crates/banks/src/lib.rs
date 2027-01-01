@@ -56,7 +56,7 @@ pub use lend::{Read, read};
 
 use base::keep::Unreadable;
 use base::*;
-use board::{Board, Call, Card, Done, Door, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Call, Card, Done, Door, EditWhat, Look, Opening, Part, Thing, Tray};
 use books::Why;
 use facts::{LoanKind, Ware};
 use memory::{Bank, Hurt, Waiting};
@@ -266,7 +266,6 @@ impl Part for Banks {
         }
     }
 
-    fn post(&self, _night: &Night, board: &mut Board) { self.write(board) }
 
     fn edit(&mut self, look: &Look, edit: &EditWhat, tray: &mut Tray) -> bool {
         match edit {

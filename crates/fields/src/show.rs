@@ -14,39 +14,39 @@ use crate::winter;
 use crate::tools::*;
 use base::*;
 use facts::Strays;
-use board::{Block, Board, Card, Fact, Look, Night, Thing, TractLine, Value};
+use board::{Block, Card, Custom, Fact, FieldsPages, Look, Night, Thing, TractLine, Value, WareLine};
 use rayon::prelude::*;
 
 /// Snow, the season and what is growing are new every night. The rest of a line is written
 /// afresh once a week, a seventh of the tracts each night.
-pub(crate) fn post(f: &Fields, night: &Night, board: &mut Board) {
-    board.ditches.clone_from(&f.drawn);
+pub(crate) fn post<'p>(f: &'p Fields, night: &Night, mine: &mut FieldsPages<'p>, custom: Custom, wares: &Cross<TownId, WareId, WareLine>) {
+    mine.ditches.clone_from(&f.drawn);
     for (t, (day, lines)) in f.uses.iter().enumerate() {
         if *day == night.day {
-            board::put_uses(&mut board.uses, TownId(t as u32), board::Users::Farms, lines);
-            let would_have = f.towns.get(t).into_iter().flat_map(|tf| &tf.newer).filter_map(|n| n.would_have).map(|(g, many, pounds)| (g, many as f64, pounds as f64));
-            board::put_would_have(&mut board.would_have, TownId(t as u32), board::Users::Farms, would_have);
+            mine.uses.push((TownId(t as u32), lines));
+            let would_have = f.towns.get(t).into_iter().flat_map(|tf| &tf.newer).filter_map(|n| n.would_have).map(|(g, many, pounds)| (g, many as f64, pounds as f64)).collect();
+            mine.would_have.push((TownId(t as u32), would_have));
         }
     }
-    held::post(f, night.facts, night.givens, board);
-    board.floods.clone_from(&f.floods);
-    board.carries.clone_from(&f.carries);
-    board.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();
-    board.thirst = crate::rivers::thirst(f, night.givens);
+    held::post(f, night, mine, wares);
+    mine.floods.clone_from(&f.floods);
+    mine.carries.clone_from(&f.carries);
+    *mine.ice = f.river_frost.iter().map(|c| c.map_or(0.0, |c| c.0.min(0.0).abs())).collect();
+    *mine.thirst = crate::rivers::thirst(f, night.givens);
     let lay = &f.lay;
     let ready = lay.place.len().min(f.farms.len());
-    let known = board.tracts.len();
-    board.tracts.grow_to(ready, TractLine::default());
+    let known = mine.tracts.len();
+    mine.tracts.grow_to(ready, TractLine::default());
     // A piece cut from a larger one keeps its hedges: until tonight they were those of the whole.
     for i in known..ready {
         let id = TractId(i as u32);
-        let whole = night.land.tracts.get(id).and_then(|t| t.from).and_then(|p| board.tracts.get(p)).map_or(0.0, |l| l.field_ha);
-        if let Some(l) = board.tracts.get_mut(id) { l.field_ha = whole; }
+        let whole = night.land.tracts.get(id).and_then(|t| t.from).and_then(|p| mine.tracts.get(p)).map_or(0.0, |l| l.field_ha);
+        if let Some(l) = mine.tracts.get_mut(id) { l.field_ha = whole; }
     }
     let weekday = night.day.of_week() as usize;
     let rules = SoilRules::of(night.givens);
-    let day = cost::usual_day(night.givens, board);
-    board.tracts.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
+    let day = cost::usual_day(night.givens, custom);
+    mine.tracts.rows_mut().par_iter_mut().enumerate().take(ready).for_each(|(i, line)| {
         if f.farms[i].gone {
             if line.market.is_some() || !line.crops.is_empty() || line.timber_m3 > 0.0 { *line = TractLine::default(); }
             return;

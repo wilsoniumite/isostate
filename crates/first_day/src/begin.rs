@@ -616,9 +616,12 @@ impl Eve<'_> {
             ways: &self.ways,
             chance: Chance::new(self.seed),
         };
-        board::Part::post(&knowing, &night, &mut self.board);
+        // Nobody else is there yet, so nobody trusts anybody and nobody has ended.
+        let mut pages = self.board.taken_apart();
+        knowing.post(&night, &mut pages.knowing, pages.effects.of_ideas(), pages.towns.towns.len());
+        pages.put_together();
         let laws = state::laws_of(&look!(self), opening.beginning.start);
-        self.board.effects.region.retain(|l| !l.0.starts_with("law."));
+        self.board.effects.region.retain(|l| !board::is_law(&l.0));
         self.board.effects.region.extend(laws);
         self.board.effects.region.sort_by(|a, b| a.0.cmp(&b.0));
     }
@@ -651,7 +654,7 @@ impl Eve<'_> {
         let (hour, learning) = (self.givens.get(&cost::FIRST_WAGE), self.givens.get(&cost::LEARNING));
         // A machine stands still as long as those who mind it are at home.
         let of_1750 = self.givens.get(&cost::YEAR_HOURS);
-        let now = if self.board.living.is_empty() { of_1750 } else { cost::usual_day(&self.givens, &self.board) * cost::WORK_DAYS };
+        let now = if self.board.living.is_empty() { of_1750 } else { cost::usual_day(&self.givens, &*self.board) * cost::WORK_DAYS };
         let (patience, year_hours) = (self.givens.get(&cost::WAITING), now.max(1.0));
         let terms = matter::Terms { learning, patience, year_hours, ..matter::Terms::default() };
         let known = |idea: IdeaId| (0..self.board.known.rows()).any(|t| self.board.knows(TownId::new(t), idea));

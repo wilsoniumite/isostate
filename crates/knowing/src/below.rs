@@ -8,7 +8,7 @@
 use crate::{Knowing, given::*, seen::ROUND};
 use base::geo::Bounds;
 use base::*;
-use board::{Board, Call, Happening, LodeLine, Look, Night, Opening, ProjectWhat, Start, Thing, Tray, What, WorksState};
+use board::{Call, Happening, LodeLine, Look, Opening, ProjectWhat, Start, Thing, Tray, What, WorksState};
 use land::Land;
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
@@ -148,11 +148,11 @@ impl Below {
         (0..PLACES).map(left).sum::<f64>() / PLACES as f64
     }
 
-    pub fn post(&self, land: &Land, board: &mut Board) {
-        board.lodes.grow_to(self.beds.len(), LodeLine::default());
+    pub fn post(&self, land: &Land, lodes: &mut Table<BedId, LodeLine>) {
+        lodes.grow_to(self.beds.len(), LodeLine::default());
         for (bed, v) in self.beds.iter() {
             let known_t = if v.found.is_some() && land.beds.get(bed).is_some() { self.known_t(land, bed) } else { 0.0 };
-            board.lodes[bed] = LodeLine {
+            lodes[bed] = LodeLine {
                 found: v.found,
                 by: v.by,
                 known_t,
@@ -361,6 +361,3 @@ pub(crate) fn built(k: &mut Knowing, look: &Look, tray: &mut Tray, what: &Projec
         _ => {}
     }
 }
-
-/// Night asks for nothing but the ground.
-pub(crate) fn post(k: &Knowing, night: &Night, board: &mut Board) { k.below.post(night.land, board); }

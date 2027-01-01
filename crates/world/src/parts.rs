@@ -7,7 +7,7 @@
 use crate::Parts;
 use base::keep::Unreadable;
 use base::watch::Step;
-use board::{Board, Call, Card, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
+use board::{Board, Call, Card, Custom, Done, EditWhat, Look, Night, Opening, Part, Thing, Tray};
 use rayon::prelude::*;
 
 pub(crate) const MANY: usize = 9;
@@ -136,15 +136,22 @@ impl Parts {
         self.each().into_par_iter().zip(trays.par_iter_mut()).with_max_len(1).for_each(|(part, tray)| part.house(look, opening, tray));
     }
 
-    /// Everybody's pages, one after another, because they share one board. Laws and ideas
-    /// come first, since works look up how long the law lets people work, and towns second,
-    /// since merchants need a row for each.
+    /// Everybody's pages, one after another.
     pub(crate) fn post(&self, night: &Night, board: &mut Board) {
-        let all = self.all();
-        for at in [STATE, KNOWING, TOWNS, PEOPLE, WORKS, FIELDS, TRADE, BUILDING, BANKS] {
-            let _step = POST[at].begin();
-            all[at].post(night, board);
-        }
+        let mut b = board.taken_apart();
+        let begin = |at: usize| POST[at].begin();
+        let stood = b.towns.towns.len();
+        { let _step = begin(STATE); self.state.post(night, &mut b.state, b.effects.of_laws(), b.towns.towns, b.people.living); }
+        { let _step = begin(KNOWING); self.knowing.post(night, &mut b.knowing, b.effects.of_ideas(), stood); }
+        { let _step = begin(TOWNS); self.towns.post(night, &mut b.towns, b.people.groups, b.state.treasury.seat); }
+        { let _step = begin(PEOPLE); self.people.post(night, &mut b.people, b.fields.holdings); }
+        let custom = Custom { towns: b.towns.towns, living: b.people.living, effects: &b.effects };
+        { let _step = begin(WORKS); self.works.post(night, &mut b.works, custom); }
+        { let _step = begin(FIELDS); self.fields.post(night, &mut b.fields, custom, &b.trade.wares); }
+        { let _step = begin(TRADE); self.trade.post(night, &mut b.trade, b.towns.towns, b.fields.off_land, b.knowing.hears(b.towns.towns.len())); }
+        { let _step = begin(BUILDING); self.building.post(night, &mut b.building, custom); }
+        { let _step = begin(BANKS); self.banks.post(&mut b.banks); }
+        b.put_together();
     }
 
     /// Shows a change to every part. True if it was somebody's to make.

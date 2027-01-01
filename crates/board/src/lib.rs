@@ -9,7 +9,7 @@
 //!    left last night ([`Look`]), and its own memory;
 //! 2. **acts**: puts what it wants done on its [`Tray`]. It changes nothing itself;
 //! 3. **hears** what came of it ([`Done`]);
-//! 4. **posts** its own pages of the board for tomorrow.
+//! 4. **posts** its own pages of the board for tomorrow, and can write on no other ([`whose`]).
 //!
 //! Nobody sees what another decides today, so it does not matter which part goes
 //! first, all of them can work at once, and one can be taken out and the rest still
@@ -30,6 +30,7 @@ pub mod now;
 pub mod opening;
 pub mod pages;
 pub mod today;
+pub mod whose;
 
 pub use afield::*;
 pub use calls::*;
@@ -42,6 +43,7 @@ pub use judging::{Of, On};
 pub use opening::*;
 pub use pages::*;
 pub use today::{BedLeft, Today};
+pub use whose::*;
 
 use base::*;
 use books::{BookAct, BookDone, Books, Kept};
@@ -131,7 +133,7 @@ macro_rules! look {
     };
 }
 
-/// A look without the board, for the time when the board is being written.
+/// A look without the board, for the time when the board is being written ([`Board::taken_apart`]).
 #[derive(Clone, Copy)]
 pub struct Night<'a> {
     pub day: Day,
@@ -293,9 +295,8 @@ pub trait Part: Send + Sync {
     /// Learn what came of it, and what others called. What it wants done about that goes
     /// on the tray it is given and is carried out tomorrow.
     fn hear(&mut self, look: &Look, done: &Done, tray: &mut Tray);
-    /// Put its own pages in order for tomorrow. The board is being written, so there is
-    /// no [`Look`] here; everything else that a look holds is in [`Night`].
-    fn post(&self, night: &Night, board: &mut Board);
+    // And every part has a `post(&self, night, mine, ..)`, which puts its own pages in order for tomorrow. It stands in none of the lines here, because each is
+    // lent pages of its own ([`Apart`]) and, beside them, those of others that it reads while they are written.
 
     /// On the evening on which an old country is laid out, when everybody's purse is open. A country
     /// that has stood for centuries is a going concern, and its people were taken on long ago: whoever

@@ -1311,12 +1311,11 @@ pub(crate) fn feeds(look: &Look, lay: &Lay) -> Vec<f32> {
 
 // ---------------------------------------------------------------- the board
 
-pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board: &mut board::Board) {
-    board.holdings.clear();
+pub(crate) fn post(f: &Fields, night: &board::Night, mine: &mut board::FieldsPages, wares: &Cross<TownId, WareId, board::WareLine>) {
+    mine.holdings.clear();
     let a_week = rate::WEEK_IN_YEARS;
-    let wares = &board.wares;
     let off_land: Vec<Vec<board::OffLand>> = f.towns.iter().enumerate().map(|(t, tf)| {
-        let line = |good: GoodId| (t < wares.rows()).then(|| &wares[(TownId(t as u32), facts.find.good_ware[good])]);
+        let line = |good: GoodId| (t < wares.rows()).then(|| &wares[(TownId(t as u32), night.facts.find.good_ware[good])]);
         let mut list: Vec<board::OffLand> = f.lay.goods.iter().zip(&tf.least).zip(&tf.lies).enumerate().filter(|(_, ((_, least), lies))| **least > 0.0 || lies.weeks > 0.0).map(|(k, ((g, least), lies))| {
             // Where nobody uses any there is no telling for how many weeks it is, and there is what lies in the stores.
             let much = if lies.weeks.is_finite() { lies.weeks * tf.goes.get(k).map_or(0.0, |x| x.max(0.0) as f64) * a_week } else { 0.0 };
@@ -1326,17 +1325,17 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
         list.sort_unstable_by_key(|x| x.good);
         list
     }).collect();
-    board.off_land = Table::from_vec(off_land);
-    board.to_farm = Table::from_vec(f.towns.iter().map(crate::takes::to_farm).collect());
+    *mine.off_land = Table::from_vec(off_land);
+    *mine.to_farm = Table::from_vec(f.towns.iter().map(crate::takes::to_farm).collect());
     for (t, tf) in f.towns.iter().enumerate().filter(|(_, t)| t.alive) {
         let s = &tf.small;
         let ha = s.holds().max(1e-6);
         let ricks = in_ricks(&f.lay, s);
         // As [`barn`] has them threshed.
-        let a_week = (7.0 * 2.0 / givens.get(&THRESH_DAYS) as f32).min(1.0) * s.got[THRESHING].clamp(0.0, 1.0);
+        let a_week = (7.0 * 2.0 / night.givens.get(&THRESH_DAYS) as f32).min(1.0) * s.got[THRESHING].clamp(0.0, 1.0);
         let kept: f32 = s.held.iter().map(|h| h.ricks).sum::<f32>().max(1e-6);
         let ground = tf.land_m2() * 10_000.0;
-        board.holdings.extend(s.held.iter().map(|h| {
+        mine.holdings.extend(s.held.iter().map(|h| {
             let mut work = [(tf.wage, h.breaks); board::HOLD_WORK];
             work[..5].copy_from_slice(&s.work);
             for w in &mut work[..4] { w.1 *= h.ha / ha; }
@@ -1344,11 +1343,11 @@ pub(crate) fn post(f: &Fields, facts: &facts::Catalogue, givens: &Givens, board:
             HoldLine { group: h.group, town: TownId(t as u32), ha: h.ha, owned: h.owned, stakes: h.claims, beasts: h.beasts, worth: crate::takes::worth(s, h, ground), work, care: h.care, brings: ByYear::of(h.brings), reaps: s.reaps, due: ricks * h.ricks / kept, threshed: ByWeek::of(ricks * a_week * h.ricks / kept) }
         }));
     }
-    board.board_wages.clear();
-    board.board_wages.extend(f.towns.iter().filter(|t| t.alive).flat_map(|t| t.in_corn.iter().map(|p| (p.deal, p.in_kind as f32))));
-    board.board_wages.sort_by_key(|b| b.0);
-    board.holdings.sort_by_key(|h| h.group);
-    board.holdings.dedup_by_key(|h| h.group);
+    mine.board_wages.clear();
+    mine.board_wages.extend(f.towns.iter().filter(|t| t.alive).flat_map(|t| t.in_corn.iter().map(|p| (p.deal, p.in_kind as f32))));
+    mine.board_wages.sort_by_key(|b| b.0);
+    mine.holdings.sort_by_key(|h| h.group);
+    mine.holdings.dedup_by_key(|h| h.group);
 }
 
 /// Every number of it is one, and nobody holds more than there is.
