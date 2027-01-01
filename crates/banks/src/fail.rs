@@ -540,7 +540,7 @@ impl Bank {
         } else {
             Said::new("banks.shut.no_coin").with(Arg::Coin(c.claims)).with(Arg::Coin(c.till))
         };
-        self.shuts(look, me, because, tray);
+        self.shuts(look, me, true, because, tray);
     }
 
     /// Partners put in what the bank lacks, if together they can and the law lets anybody ask them; and beyond that as
@@ -570,14 +570,14 @@ impl Bank {
         true
     }
 
-    /// The doors shut, for whatever reason, and what it owes becomes a claim on what it has.
-    pub fn shuts(&mut self, look: &Look, me: BankId, because: Said, tray: &mut Tray) {
+    /// The doors shut, and what it owes becomes a claim on what it has: because it has failed, or because somebody closed it or its town has ended.
+    pub fn shuts(&mut self, look: &Look, me: BankId, failed: bool, because: Said, tray: &mut Tray) {
         let who = Party::Bank(me);
         let c = self.counted;
         let claims = c.on_demand();
         self.door = Door::Shut;
         self.winding = Some(Winding { since: look.day, claims, ..Winding::default() });
-        self.failed = Some(look.day);
+        self.failed = failed.then_some(look.day);
         self.owners_wait = Coin::NONE;
         self.asks = [0.0; 2];
         tray.book(who, 0, BookAct::Shut { bank: me });
@@ -591,7 +591,7 @@ impl Bank {
             what: What::BankFailed,
             of: vec![Thing::Bank(me), Thing::Town(self.town)],
             at: look.board.towns.get(self.town).map(|t| t.middle),
-            said: Said::new("banks.shut").with(Arg::Town(self.town)).with(Arg::Coin(claims)).with(Arg::Number(lose, Unit::Share)),
+            said: Said::new(if failed { "banks.shut" } else { "banks.closed" }).with(Arg::Town(self.town)).with(Arg::Coin(claims)).with(Arg::Number(lose, Unit::Share)),
             because: Some(because),
             // It is news by what lay there: beside a pound for everybody in the town. A bank with nothing of its own and
             // next to nothing of others is a crumb short now and then, and nobody but its clerk would ever hear of it.

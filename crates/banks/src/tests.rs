@@ -230,8 +230,10 @@ fn a_house_that_was_closed_by_hand_does_not_open_again() {
         (banks.banks[BankId(0)].door, banks.banks[BankId(0)].purse) = (board::Door::Open, Some(purse));
         banks.banks[BankId(0)].count(&small.look(10), BankId(0));
         let mut tray = Tray::new();
-        if fails { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), Said::new("banks.shut"), &mut tray); }
+        if fails { banks.banks[BankId(0)].shuts(&small.look(10), BankId(0), true, Said::new("banks.shut.no_coin"), &mut tray); }
         if closed { assert!(banks.merge(&small.look(10), BankId(0), None, &mut tray)); }
+        // And only of one that has failed the paper says so.
+        assert_eq!(tray.tells[0].said.word.0, if fails { "banks.shut" } else { "banks.closed" });
         for (_, _, act) in std::mem::take(&mut tray.book) { small.books.act(act, Day(10)); }
         let b = &mut banks.banks[BankId(0)];
         b.count(&small.look(40), BankId(0));

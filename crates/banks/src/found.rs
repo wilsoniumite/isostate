@@ -329,8 +329,7 @@ impl Banks {
         let Some(to) = to else {
             if door != Door::Open { return false; }
             let why = Said::new(if into.is_some() || look.board.towns.get(self.banks[from].town).is_none_or(|t| t.gone.is_some()) { "banks.shut.town_gone" } else { "banks.shut.by_hand" });
-            self.banks[from].shuts(look, from, why, tray);
-            self.banks[from].failed = None;
+            self.banks[from].shuts(look, from, false, why, tray);
             return true;
         };
         if door == Door::Notary {

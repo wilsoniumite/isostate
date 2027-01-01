@@ -189,7 +189,7 @@ pub(crate) fn touches(h: &Happening, c: &Country) -> Option<Touches> {
         WayOpened | WayBettered if word != "building.told.buses" => Some(People(years * 2.0)),
         PublicOpened if word == "building.told.opened" || word == "building.told.wall" => Some(People(years * 2.0)),
         // Savings behind a shut door are not gone, and nobody can buy bread with them; what is gone is gone.
-        BankFailed if word == "banks.shut" => coin(0, 0.3 + 0.7 * share().unwrap_or(0.0).clamp(0.0, 1.0)),
+        BankFailed if matches!(word, "banks.shut" | "banks.closed") => coin(0, 0.3 + 0.7 * share().unwrap_or(0.0).clamp(0.0, 1.0)),
         BankFailed => coin(0, 0.3),
         // Savers who wait at the counter, and a bank that waits at the door of another.
         BankShort => coin(0, 0.3),
