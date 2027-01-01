@@ -272,6 +272,8 @@ pub(crate) enum Event {
     /// Handed to the carriers of one of the two towns, for this place on the cart.
     Sent { load: crate::common::Load, way: crate::legs::Way, tonnes: f64 },
     Road { town: TownId, good: GoodId, by: f64 },
+    /// A load that was due is held by the ice, and not here before tomorrow.
+    Waits { from: TownId, to: TownId, good: GoodId, by: MerchantId, trip: u32 },
     Shelf { town: TownId, good: GoodId, by: i32 },
     /// Somebody would set up for themselves, with one of these desks or, where none of their towns has room, with one family of goods.
     Part { parent: MerchantId, desks: Vec<u8>, family: Option<u8> },
@@ -466,6 +468,8 @@ impl House {
             // The boat lies in the ice with everything that is in it.
             if t.left && crate::ice::holds(look, t.ice) {
                 self.trips[at].comes = look.day + 1;
+                let (from, to) = (self.desks[t.from as usize].town, self.desks[t.to as usize].town);
+                out.events.push(Event::Waits { from, to, good: t.good, by: self.id, trip: t.id });
                 at += 1;
                 continue;
             }

@@ -73,7 +73,8 @@ fn of_good(trade: &Trade, look: &Look, good: GoodId) -> Option<Vec<Block>> {
         for at in shelves {
             lies += h.lies(look, at);
             road += h.shelves[at].road as f64;
-            sells += h.shelves[at].sells as f64;
+            // What he really sells, and not what he believes that he would have sold while his shelf was empty.
+            sells += h.shelves[at].goes as f64;
         }
     }
     // Also where nobody deals in it: that milk does not keep for the way is why it is dear.

@@ -2112,7 +2112,7 @@ fn by_their_work() -> Result<String, String> {
 
 /// From the market place of the largest town outward for a mile and a half. The towns of 1750 are so
 /// small that nobody would wait for a tram, so here everybody does who lives a hundred metres out. The
-/// town's carriers run the cars, so there are riders only where the board says who is paid for it.
+/// town's carriers run the cars: until they have one nobody rides, and nobody pays. Then the town knows how they are made, and a merchant has one for sale.
 fn a_tram() -> Result<String, String> {
     let mut setup = common()?.starting(Start::Settled);
     for (key, value) in [("building::given::TRAM_FROM_KM", 0.0), ("building::given::TRAM_ALL_KM", 0.1)] { setup.givens.set(key, value); }
@@ -2131,11 +2131,26 @@ fn a_tram() -> Result<String, String> {
     }
     let link = lies.ok_or("no rails lie in any street")?;
     live(&mut world, 45, &setup)?;
-    let km = world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km.0);
+    let seen = |world: &World| {
+        let l = &world.ways().links[link];
+        (world.board().trams.iter().find(|t| t.link == link).map_or(0.0, |t| t.km.0), l.people[0] + l.people[1])
+    };
+    let (km, rides) = seen(&world);
+    if km <= 0.0 || rides > 0.0 { return Err(format!("there is no car, {km:.0} km a day would be ridden, and {rides:.1} people pass on the rails")); }
+    let carriers = world.board().carters.get(town).and_then(|c| c.rides).and_then(|p| world.books().get_purse(p)).map(|p| p.owner).ok_or("nobody would drive the cars")?;
+    // Nobody can say what a car costs who cannot say it of its motor, so the town hears of all that is ever known.
+    let day = world.today() + 1;
+    let taught: Vec<Edit> = setup.facts.ideas.iter().map(|(idea, _)| Edit { day, what: EditWhat::Teach { town, idea }, off: false }).collect();
+    world.day(&taught).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 14, &setup)?;
+    let car = setup.facts.good("electric_train").ok_or("there are no cars")?;
+    let day = world.today() + 1;
+    let given = [EditWhat::GiveCoin { to: carriers, coin: Coin::from_f64(50_000.0) }, EditWhat::GiveGoods { town, good: car, amount: Amount::from_f64(1.0) }];
+    world.day(&given.map(|what| Edit { day, what, off: false })).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+    live(&mut world, 45, &setup)?;
+    let (km, rides) = seen(&world);
+    if km <= 0.0 || rides <= 0.0 { return Err(format!("a car is for sale, {km:.0} km a day would be ridden, and {rides:.1} people pass on the rails")); }
     let l = &world.ways().links[link];
-    let rides = l.people[0] + l.people[1];
-    if km <= 0.0 || rides <= 0.0 { return Err(format!("{km:.0} km a day are ridden, and {rides:.1} people pass on the rails")); }
-    if world.board().carters.get(town).is_none_or(|c| c.rides.is_none()) { return Err("nobody drives the cars, and people ride in them".to_string()); }
     Ok(format!("{:.1} km of rails, {km:.0} km ridden in a day, {rides:.0} people over the whole of them", l.length_m / 1000.0))
 }
 
@@ -2330,7 +2345,7 @@ fn old_waters() -> Result<String, String> {
 }
 
 /// Where boats have landed loads for as long as anybody remembers there is a quay on the first day, at the beach before the town and not
-/// where the ground was cheap, and within weeks the loads go over it.
+/// where the ground was cheap, and within weeks the loads go over it. Where the player closes one they are landed on the bare bank.
 fn a_quay() -> Result<String, String> {
     let setup = common()?.starting(Start::HalfSettled);
     let mut world = begun(&setup)?;
@@ -2341,7 +2356,15 @@ fn a_quay() -> Result<String, String> {
         let quays: Vec<f64> = world.ways().nodes.iter().filter(|(_, n)| n.gone.is_none() && matches!(n.what, ways::NodeWhat::Quay(_))).map(|(_, n)| n.links.iter().filter_map(|l| world.ways().links.get(*l)).filter(|l| water(l)).map(|l| l.a_day()[0]).sum()).collect();
         let lands: f64 = quays.iter().sum();
         stand = quays.len();
-        if lands > 1.0 { return Ok(format!("{} quays, and {lands:.0} t a day over them by {}", quays.len(), written(world.today()))); }
+        if lands <= 1.0 { continue; }
+        let by = written(world.today());
+        let (node, site) = world.ways().nodes.iter().find_map(|(id, n)| if let (ways::NodeWhat::Quay(site), None) = (n.what, n.gone) { Some((id, site)) } else { None }).ok_or("the quay is gone")?;
+        let shut = Edit { day: world.today() + 1, what: EditWhat::Close { thing: board::Thing::Site(site) }, off: false };
+        world.day(&[shut]).map_err(|why| why_stopped(&why, &setup, world.board()))?;
+        live(&mut world, 1, &setup)?;
+        let now = world.ways().nodes[node].what;
+        if now != ways::NodeWhat::Landing { return Err(format!("a quay has been closed, and the boats land at {now:?}")); }
+        return Ok(format!("{} quays, and {lands:.0} t a day over them by {by}; one that is closed is a bare bank", quays.len()));
     }
     Err(format!("{stand} quays stand in a country with an old harbour, and nothing goes over them in four months"))
 }

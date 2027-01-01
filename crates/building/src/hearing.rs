@@ -12,7 +12,7 @@ use base::*;
 use board::{Call, Done, EditWhat, Happening, Look, Plan, ProjectState, ProjectWhat, Thing, Tray, What};
 use books::{BookAct, BookDone, Terms, Why};
 use facts::Medium;
-use land::{GroundAct, Plot, SiteUse, Use};
+use land::{Plot, SiteUse};
 use ways::{NodeWhat, WayAct};
 
 impl Building {
@@ -567,7 +567,7 @@ impl Building {
                 let Some(s) = look.land.sites.get(*id).filter(|s| s.gone.is_none()) else { return false };
                 // A works is closed by whoever runs works.
                 if !matches!(s.what, SiteUse::Public(_) | SiteUse::Station | SiteUse::Harbour | SiteUse::Reservoir | SiteUse::Park) { return false; }
-                tray.ground(SELF, tag::OTHER, GroundAct::Leave { site: *id, to: (Use::Idle, s.holder) });
+                crate::ground::leave(tray, SELF, *id, s);
                 self.stops.retain(|x| x.site != Some(*id));
                 if let (SiteUse::Harbour, Some(town)) = (s.what, s.town) { if !self.shut_quays.contains(&town) { self.shut_quays.push(town); } }
                 true

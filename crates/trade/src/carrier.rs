@@ -25,6 +25,7 @@ use facts::{Carrier as Kind, Medium, Travels, Ware};
 use judging::{Ahead, Lies};
 use market::{Ask, Bid, Habit};
 use serde::{Deserialize, Serialize};
+use ways::WayAct;
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub(crate) struct Carrier {
@@ -434,7 +435,7 @@ impl Carrier {
         self.hire(look, common, &needs, purse, store, out);
         self.buy(look, common, &needs, purse, store, out);
         self.coaches(look, common, purse, store, out);
-        self.trams(look, common, store, out);
+        self.trams(look, common, purse, store, out);
         if look.day.of_week() as u8 == self.reckons {
             self.reckon(look, common, &needs, purse, store, out);
         }
@@ -942,44 +943,80 @@ impl Carrier {
         out.tray.ask(self.town, ware, Ask { who: self.party(), purse, store: Some(store), amount: seats, least, each: None, what: None });
     }
 
-    /// The trams and buses that run along the streets of the town. Who rides is counted by `building`
+    /// The trams and buses that run along the streets of the town. Who would ride is counted by `building`
     /// (`Board::trams`), and the riders pay by the week what a kilometre in a car costs. The crews are
     /// hired and the cars bought with everything else that this yard needs.
-    fn trams(&mut self, look: &Look, common: &Common, store: StoreId, out: &mut Out) {
+    fn trams(&mut self, look: &Look, common: &Common, purse: PurseId, store: StoreId, out: &mut Out) {
         for t in look.board.trams.iter().chain(&look.board.buses).filter(|t| t.town == self.town && t.km.is_some()) {
-            let Some(k) = look.ways.links.get(t.link).map(|l| l.kind.index()) else { continue };
+            let Some(l) = look.ways.links.get(t.link).filter(|l| l.closed.is_none()) else { continue };
+            let k = l.kind.index();
             if self.sends(look, k, true).is_none() { continue; }
             self.today[k].people += t.km.0;
+            // By that he knows what cars he lacks. Only those that stand in the yard are driven, and where there is none nobody rides, and nobody pays.
+            let km = t.km.to_f64().0 * self.week[k].sound as f64;
+            if km <= 0.0 { continue; }
             let mut takes = Vec::new();
             for (c, part) in self.teams(look, common, k, true) {
-                for (g, n) in used_up(look, common, store, c, part * t.km.to_f64().0 / c.seats.max(1e-6), &mut self.owed) { add(&mut takes, g, n); }
+                for (g, n) in used_up(look, common, store, c, part * km / c.seats.max(1e-6), &mut self.owed) { add(&mut takes, g, n); }
             }
             let gives = from_the_butcher(common, &takes);
             if !takes.is_empty() { out.tray.book(self.party(), 0, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }
+            // Each street pays on a weekday of its own.
+            if (t.link.0 % 7) as i32 == look.day.of_week() { self.take_fares(look, t.link, l, 7.0 * km, purse, out); }
+        }
+    }
+
+    /// A week of rides along one street: they pass over it, and everybody who lives in the town pays the carriers for the seats, and whoever has the rails, or a gate on the road, his toll.
+    fn take_fares(&self, look: &Look, link: LinkId, l: &ways::Link, km: f64, purse: PurseId, out: &mut Out) {
+        // As many over the whole length as make up all the kilometres that were ridden.
+        let through = km * 1000.0 / l.length_m.max(1.0);
+        for forth in [true, false] { out.tray.way(Party::Nobody, 0, WayAct::Pass { link, forth, tonnes: 0.0, people: (through / 2.0) as f32, near: true }); }
+        let gate = look.books.purse_at(l.owner, self.town).or_else(|| look.books.purses_of(l.owner).first().copied()).filter(|_| l.owner != Party::Nobody);
+        let due = [(gate, km * l.toll[1].to_f64()), (Some(purse), km * self.fares[l.kind.index()].seat_km as f64)];
+        // Whoever lives out in the villages walks into town and not through it.
+        let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f64 * g.inside as f64;
+        let all: f64 = look.board.groups_in(self.town).map(|(_, g)| heads(g)).sum::<f64>().max(1.0);
+        for (id, g) in look.board.groups_in(self.town) {
+            let who = Party::Group(id);
+            let Some(from) = look.books.purse_at(who, self.town) else { continue };
+            for (to, pounds) in due.iter().filter_map(|(to, pounds)| Some(((*to)?, *pounds))) {
+                let most = Coin::from_f64(pounds * heads(g) / all);
+                if most.is_some() { out.tray.book(who, 0, BookAct::Pay { from, to, most, why: Why::Toll }); }
+            }
         }
     }
 
     /// Once a week: what the week's work used up, tolls, and what is left over.
     fn reckon(&mut self, look: &Look, common: &Common, needs: &Needs, purse: PurseId, store: StoreId, out: &mut Out) {
         let me = self.party();
+        // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`). What is owed is owed by the whole yard, so it is held against what all its
+        // ways wear out in a week, coaches and trams with them: by the use of one way alone the path on which a horse goes once a month was half a year behind after one.
+        let late = |owed: &[(GoodId, f32)], g: GoodId| {
+            let a_week = needs.goods.iter().find(|n| n.0 == g).map_or(0.0, |n| n.1 * 7.0);
+            a_week > 0.0 && owed.iter().any(|o| o.0 == g && o.1 as f64 > a_week * look.given(&cost::PUT_OFF))
+        };
         // Each kind of way by itself: for want of a sail no cart stands still.
         for k in 0..self.week.len() {
             let km = std::mem::take(&mut self.week[k].km);
             let Some(c) = self.sends(look, k, false).filter(|_| km > 0.0) else { continue };
-            // That went with the boats of another town.
-            if c.vehicle.is_some() && self.work[k].sound <= 0.0 { continue; }
+            // That went with the boats of another town, and nothing was lacking here. Whoever had lost his last horse in a hungry winter went on at its pace, and one who never had a
+            // horse did not.
+            if c.vehicle.is_some() && self.work[k].sound <= 0.0 {
+                self.worn_on[k] = 1.0;
+                self.ran(k, 1.0);
+                continue;
+            }
             let drives = km as f64 / c.carries_t.max(1e-6);
             let mut takes = Vec::new();
-            for (t, part) in self.teams(look, common, k, false) {
+            let teams = self.teams(look, common, k, false);
+            for (t, part) in &teams {
                 for (g, n) in used_up(look, common, store, t, part * drives, &mut self.owed) { add(&mut takes, g, n); }
             }
             let gives = from_the_butcher(common, &takes);
-            // An old sail still draws, for some months. After that it holds half as well (`fields/yards.rs`).
-            let late = |(g, n): &(GoodId, f64)| self.owed.iter().any(|o| o.0 == *g && o.1 as f64 > n * drives * look.given(&cost::PUT_OFF));
-            self.worn_on[k] = c.burns.iter().filter(|b| late(b)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
-            if !takes.is_empty() {
-                out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual });
-            }
+            self.worn_on[k] = teams.iter().flat_map(|t| &t.0.burns).filter(|b| late(&self.owed, b.0)).map(|b| cost::blunt(look, b.0) as f32).fold(1.0, f32::min);
+            // Men with handcarts take nothing out of the yard, so the books have nothing to answer: all that they did this week had what it takes. While only
+            // an answer moved that figure, they went on at the pace of the horses that had starved before them.
+            if takes.is_empty() { self.ran(k, 1.0); } else { out.tray.book(me, RUN + k as u32, BookAct::Run { store, takes, gives, why: Why::UsedUp, rest: books::Rest::Usual }); }
         }
 
         // Some of the steers have learnt to go under the yoke this week. Without hay they learn nothing.
@@ -1166,11 +1203,15 @@ fn used_up(look: &Look, common: &Common, store: StoreId, c: &Kind, drives: f64, 
             add(&mut takes, *g, Amount::from_f64(now));
             continue;
         }
+        // Each team is written out with its own beast.
+        if common.manger.is_beast(*g) { add(&mut takes, *g, Amount::from_f64(n * drives)); continue; }
         // Hay that does for oats is not there for the hay a second time.
         let has = |g: GoodId| (look.books.has(store, g) - takes.iter().find(|t| t.0 == g).map_or(Amount::NONE, |t| t.1)).at_least_none().to_f64();
         for (g, n) in common.manger.takes(*g, n * drives, has) { add(&mut takes, g, n); }
     }
-    if let Some(v) = c.vehicle { add(&mut takes, v, Amount::from_f64(drives / c.life_km.max(1.0))); }
+    // Under a pack go whatever beasts stand in the yard, as they are counted when it is looked over, and each grows old by its part. While only a horse
+    // was taken for it, a yard of oxen had none to take: not a sack left by the path, and nobody saw that anything was lacking.
+    if let Some(v) = c.vehicle { for (g, n) in common.manger.takes(v, drives / c.life_km.max(1.0), |g| look.books.has(store, g).to_f64()) { add(&mut takes, g, n); } }
     takes.retain(|t| t.1.is_some());
     takes
 }

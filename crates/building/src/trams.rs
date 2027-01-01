@@ -17,14 +17,12 @@
 //! rails are laid any more, and those that lie there are taken up when what they bring no longer
 //! keeps them.
 
-use crate::project::tag;
-use crate::{Building, SELF, begin, given, links, prices, roads};
+use crate::{Building, begin, given, links, prices, roads};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
-use books::{BookAct, Why};
 use facts::{Medium, WayKind};
 use serde::{Deserialize, Serialize};
-use ways::{LineAsk, WayAct};
+use ways::LineAsk;
 
 /// A line that runs.
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -112,7 +110,6 @@ impl Building {
         for i in 0..self.trams.len() {
             let Some(key) = look.board.towns.get(self.trams[i].town).map(|t| t.key.and(i as u64)) else { continue };
             if self.trams[i].riders <= 0.0 || look.turn(key, 30, "who rides on the tram") { self.count_riders(look, i); }
-            if look.day.of_week() as usize == i % 7 { self.fares(look, tray, &self.trams[i]); }
             if look.turn(key, 365, "does the tram keep itself") { self.judge_tram(look, tray, i); }
         }
     }
@@ -247,38 +244,6 @@ impl Building {
             let long: f64 = t.links.iter().filter_map(lies).map(|l| l.1).sum::<f64>().max(1.0);
             t.links.iter().filter_map(lies).map(move |(link, m)| board::TramLine { town: t.town, link, km: ByDay::of(t.km as f64 * m / long).kept() })
         })
-    }
-
-    /// A week of rides: they pass over the rails, and everybody who lives in the town pays for them.
-    pub(crate) fn fares(&self, look: &Look, tray: &mut Tray, t: &Tram) {
-        // Where nobody drives a car nobody rides in one.
-        let Some(carriers) = look.board.carters.get(t.town).and_then(|c| c.rides) else { return };
-        let (mut due, mut for_the_ride) = (0.0, 0.0);
-        let long: f64 = t.links.iter().filter_map(|l| look.ways.links.get(*l)).map(|l| l.length_m).sum::<f64>().max(1.0);
-        for id in &t.links {
-            let Some(l) = look.ways.links.get(*id).filter(|l| l.closed.is_none()) else { continue };
-            // As many over the whole length as make up all the kilometres that were ridden.
-            let through = t.km as f64 * 1000.0 / long;
-            for forth in [true, false] { tray.way(SELF, tag::OTHER, WayAct::Pass { link: *id, forth, tonnes: 0.0, people: (through * 7.0 / 2.0) as f32, near: true }); }
-            let km = t.km as f64 * l.length_m / long * 7.0;
-            due += km * l.toll[1].to_f64();
-            for_the_ride += km * roads::rate(look, t.town, l.kind).map_or(0.0, |r| r.person_km);
-        }
-        // Who has the rails, or the road where one pays at a gate.
-        let owner = t.links.iter().filter_map(|l| look.ways.links.get(*l)).map(|l| l.owner).find(|o| *o != Party::Nobody);
-        let to = owner.and_then(|o| prices::purse_of(look.books, o, t.town));
-        if due + for_the_ride <= 0.0 { return; }
-        // Whoever lives out in the villages walks into town and not through it.
-        let heads = |g: &board::GroupLine| (g.women + g.men + g.children) as f64 * g.inside as f64;
-        let of_town: Vec<(GroupId, f64)> = look.board.groups_in(t.town).map(|(id, g)| (id, heads(g))).collect();
-        let all: f64 = of_town.iter().map(|g| g.1).sum::<f64>().max(1.0);
-        for (id, n) in of_town {
-            let Some(from) = prices::purse_of(look.books, Party::Group(id), t.town) else { continue };
-            for (to, pounds, why) in to.map(|to| (to, due, Why::Toll)).into_iter().chain([(carriers, for_the_ride, Why::Toll)]) {
-                let most = Coin::from_f64(pounds * n / all);
-                if most.is_some() { tray.book(Party::Group(id), tag::OTHER, BookAct::Pay { from, to, most, why }); }
-            }
-        }
     }
 
     /// Once a year: do the fares still keep the rails? After some lean years they are taken up.

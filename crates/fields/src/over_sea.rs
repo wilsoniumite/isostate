@@ -112,9 +112,10 @@ pub(crate) fn sail(look: &Look, c: &Crossing, by: GroupId, town: TownId, hours: 
     let Some(g) = look.board.groups.get(by) else { return };
     let grown = (g.women + g.men).max(1) as f64;
     let heads = (g.women + g.men + g.children) as f64 * (hours / (grown * cost::year_hours(look, town).0)).min(1.0);
-    let (from, to) = (look.books.purse_at(Party::Group(by), town), look.board.carters.get(town).and_then(|c| c.purse));
+    let (from, to) = (look.books.purse_at(Party::Group(by), town), look.board.carters.get(town).and_then(|c| c.rides));
     // Where nobody carries for others they go in a boat of their own.
     let (Some(from), Some(to)) = (from, to) else { return };
     let most = Coin::from_f64(heads * c.fare);
-    if most.is_some() { tray.book(Party::Group(by), TAG_PAY, BookAct::Pay { from, to, most, why: Why::Freight }); }
+    // A fare, like that of a tram. What families pay as freight is for the round through the villages, and the carriers took twenty people for hundreds of tonnes of it.
+    if most.is_some() { tray.book(Party::Group(by), TAG_PAY, BookAct::Pay { from, to, most, why: Why::Toll }); }
 }

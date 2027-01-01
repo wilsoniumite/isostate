@@ -616,6 +616,8 @@ pub enum WayAct {
     Among { link: LinkId, parts: Vec<[f32; 2]> },
     /// A reservoir or a new ditch brings so much more water to the top of a canal.
     Feed { link: LinkId, m3_s: f32 },
+    /// A quay is closed or has fallen. Boats land on the bare bank there from now on.
+    LoseQuay { site: SiteId },
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

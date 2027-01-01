@@ -186,6 +186,8 @@ impl Trade {
     /// The goods and coin of the old house in this town go to the new one, for the goods that
     /// it deals in now.
     fn hand_down(&mut self, look: &Look, parent: usize, child: usize, d: usize, tray: &mut Tray) {
+        // A desk that has set up alone only buys where it came from. What lies there is on the shelves of the old house, which goes on selling it.
+        if d != 0 && self.houses[child].home() != self.houses[parent].home() { return; }
         let town = self.houses[child].desks[d].town;
         let Some((to_purse, to_store)) = self.houses[child].desks[d].open() else { return };
         let p = &self.houses[parent];
@@ -302,8 +304,9 @@ impl Trade {
                 let same = |i: usize| self.houses[i].families.iter().any(|f| families.contains(f));
                 near(*a).cmp(&near(*b)).then(same(*a).cmp(&same(*b))).then(self.houses[*a].worth.total_cmp(&self.houses[*b].worth)).then(b.cmp(a))
             });
-        // The last merchant of a town that lives on stays, poor as it is.
+        // The last merchant of a town that lives on stays, poor as it is, and asks for partners as any other does.
         if heir.is_none() && into.is_none() {
+            self.houses[at].venture = None;
             return;
         }
         let me = self.houses[at].party();

@@ -125,7 +125,6 @@ impl Manger {
     /// all of it together each is asked for in the measure in which it is there, so that what the books
     /// can give is the part that was fed.
     pub fn takes(&self, good: GoodId, amount: f64, has: impl Fn(GoodId) -> f64) -> Vec<(GoodId, Amount)> {
-        if self.is_beast(good) { return vec![(good, Amount::from_f64(amount))]; }
         let lies: Vec<(GoodId, f64, f64)> = self.instead(good).into_iter().map(|(g, times)| (g, times, has(g) / times)).filter(|l| l.2 > 0.0).collect();
         let all: f64 = lies.iter().map(|l| l.2).sum();
         if all <= 0.0 { return vec![(good, Amount::from_f64(amount))]; }

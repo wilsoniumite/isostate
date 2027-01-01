@@ -120,10 +120,9 @@ impl Building {
         let (mut houses, mut fell) = (0u32, 0u32);
         if !f.held {
             let mut each: BTreeMap<(TownId, BuildId), f64> = BTreeMap::new();
-            for low in cost::low_streets(look, f.reach, rise) {
+            for low in cost::flooded_streets(look, f) {
                 let Some(streets) = of(look, &low).filter(|s| prices::stands(look, s.town)) else { continue };
                 let town = streets.town;
-                if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let (falls, wet) = cost::wet_house(look, low.deep_m);
                 let street = &look.land.streets[low.what];
                 for h in &street.houses {
@@ -138,9 +137,8 @@ impl Building {
                     self.make_good(look, tray, town, h.owner, h.build, Minded::Houses(low.what, h.owner), mended, 0.0, vec![row]);
                 }
             }
-            for low in cost::low_sites(look, f.reach, rise) {
+            for low in cost::flooded_sites(look, f) {
                 let Some(town) = low.town.filter(|t| prices::stands(look, *t)) else { continue };
-                if look.board.walled(f.reach, low.along_m, low.left) as f64 >= rise { continue; }
                 let Some(worth) = self.worth_of_site(look, town, low.what) else { continue };
                 let (_, wet) = cost::wet_house(look, low.deep_m);
                 *by_side.entry(Streets { town, village: None, left: low.left }).or_default() += worth * wet;
@@ -384,7 +382,7 @@ impl Building {
     fn collect(&self, look: &Look, tray: &mut Tray, w: &Wall, town: TownId) {
         let Some(to) = prices::purse_of(look.books, w.holder, town) else { return };
         let mut owners: BTreeMap<Party, f64> = BTreeMap::new();
-        let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && w.stands.is_none_or(|(m, left)| l.left == left && (m[0] as f64..=m[1] as f64).contains(&l.along_m));
+        let behind = |l: &cost::Low<StreetId>| l.town == Some(town) && board::is_behind(w.stands, l.along_m, l.left);
         for low in cost::low_streets(look, w.reach, w.high_m as f64).into_iter().filter(behind) {
             for h in &look.land.streets[low.what].houses {
                 *owners.entry(h.owner).or_default() += cost::rooms_in(look.facts, h.build, h.storeys) * h.count as f64;

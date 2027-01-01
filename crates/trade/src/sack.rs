@@ -173,8 +173,9 @@ impl House {
         if s.sells > 0.0 || s.sold > 0.0 {
             // And whoever sold all that he put out has not seen that he would sell no more, though it was little
             // because the rest is on the road still. Else a shelf that has just been begun would be given up
-            // before the first cart has come.
-            let ran_out = have <= 0.1 * s.sold as f64 || (have <= 0.0 && s.sold <= 0.0) || (s.put > 0.0 && s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64);
+            // before the first cart has come. So it is with one that stood empty on the last market day and has been filled since: it had nothing to put out, and
+            // nobody has told him that nobody wants it.
+            let ran_out = have <= 0.1 * s.sold as f64 || s.sold as f64 >= look.given(&AS_GOOD_AS_ALL) * s.put as f64;
             let custom = (s.sold - s.passed).max(0.0) as f64;
             s.goes += ((custom - s.goes as f64) / rate::WEEKS_IN_YEAR) as f32;
             let seen = if ran_out {
@@ -189,6 +190,8 @@ impl House {
             s.sells += ((seen - s.sells as f64) * look.given(&FOLLOWS)) as f32;
             (s.sold, s.passed) = (0.0, 0.0);
         }
+        // Today all that lies here is put out, though nobody may name a price for it.
+        s.put = have as f32;
 
         crate::stores::lived(look, &mut s, &line);
         self.shelves[at] = s;
@@ -274,11 +277,14 @@ impl House {
         // It is the whole town's stock that counts, whoever has it: all of it has to be sold before the last of his is. With more there than can go before the next harvest
         // it is worth as much less as the last sack has to wait longer. In a usual year nobody keeps corn over for long, and after a cheap one he does: that is
         // what a corn factor lives by.
-        let kept = cost::if_kept(look, town, s.good, years, self.habit.patience.max(0.0) + crate::thieves::take(look, town), cost::lies(look, town, s.good));
+        let lies = cost::lies(look, town, s.good);
+        let kept = cost::if_kept(look, town, s.good, years, self.habit.patience.max(0.0) + crate::thieves::take(look, town), lies);
         let floor = Price::from_f64(kept.max(elsewhere));
-        // For what comes once a year all of it has to last until the same harvest.
+        // For what comes once a year all of it has to last until the same harvest. What of it is in the ricks still is corn as well: by the stores alone a full town
+        // was half empty to him until midwinter, and he asked the most when there was the most.
         let use_a_week = line.used.to_f64().max(line.sold.to_f64()).a_week().0;
-        let town_weeks = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
+        let in_stores = if use_a_week > 0.0 { line.stored.to_f64() / use_a_week } else { own_weeks };
+        let town_weeks = if lies.every > 0.0 && lies.weeks.is_finite() { lies.weeks } else { in_stores };
         let in_stock = own_weeks * (1.0 - by_season) + town_weeks * by_season;
         let wanted = (shelf_weeks + (season_weeks + winter_weeks).max(lasting(look, holds, keeps))).max(1.0 / 7.0);
         // What is made he sells at the price on his door, all of it, and changes that only when it is
@@ -293,7 +299,6 @@ impl House {
             let over = ((has - every_day) / (has + every_day)).max(0.0) * (1.0 - by_season);
             ask.times(maths::pow(fair / ask.to_f64(), self.habit.made.cost.clamp(0.0, 1.0) * over)).max(Price::from_f64(elsewhere))
         } else { ask };
-        self.shelves[at].put = have as f32;
         let tag = if raw { ask } else { self.habit.tag(s.tag, ask, floor.min(ask).max(Price(1))) };
         let tag = tag.max(look.board.mints(town, s.good).unwrap_or(Price(0)));
         self.shelves[at].tag = tag;
