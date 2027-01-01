@@ -345,7 +345,7 @@ fn smokes(all: &facts::Catalogue, good: GoodId) -> f64 {
 /// Measures of a good in a run of a recipe that go into what is made of it: timber at the saw, and black coal that is sold on as coal and burnt by whoever buys that. All else is burnt:
 /// under a pan, in an engine, where a recipe asks for heat and for no fuel since the fire is in what it takes (coke among the ore), and where nothing that weighs anything comes of it
 /// (current, or a ride).
-fn goes_in(all: &facts::Catalogue, r: &facts::Recipe, good: GoodId) -> f64 {
+pub(crate) fn goes_in(all: &facts::Catalogue, r: &facts::Recipe, good: GoodId) -> f64 {
     if r.heat_c > 0.0 && r.heat_mj <= 0.0 || r.makes.iter().all(|m| all.goods[m.0].weight_t <= 0.0) { return 0.0; }
     r.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum()
 }
@@ -514,10 +514,7 @@ fn hear_in(look: &Look, kit: &Kit, done: &Done, town: &mut Town, trades: &[u32],
         // And what they work up of the bench's is not burnt.
         let smoke = smokes(look.facts, good);
         if smoke > 0.0 {
-            let (into, takes) = g.sums.benches.iter().flat_map(|b| b.steps.iter().map(|s| (s, s.per * b.runs_a_week()))).fold((0.0, 0.0), |sum, (s, runs)| {
-                let takes: f64 = s.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum();
-                (sum.0 + goes_in(look.facts, &look.facts.recipes[s.recipe], good) * runs, sum.1 + takes * runs)
-            });
+            let (into, takes) = g.sums.benches.iter().map(|b| (b.sells_on(look.facts, good), b.runs_a_week())).fold((0.0, 0.0), |sum, ([into, takes], runs)| (sum.0 + into * runs, sum.1 + takes * runs));
             if takes > 0.0 { *burnt -= kept * smoke * into / takes * (1.0 - look.board.out_there(g.party(), look.land)); }
         }
         if bought > 0.0 { g.sums.week.stuff += Coin::from_f64(basket.iter().map(|x| x.3).sum::<Coin>().to_f64() * kept / bought); }

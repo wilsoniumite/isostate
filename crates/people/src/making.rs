@@ -310,6 +310,16 @@ impl Bench {
     fn lies_there(&self) -> Vec<GoodId> { self.needs.iter().map(|n| n.0).chain(self.steps.iter().skip(1).flat_map(|s| s.gives.iter().map(|g| g.0))).collect() }
     /// Does it take this for what it makes?
     pub fn works_up(&self, good: GoodId) -> bool { !self.steps.is_empty() && self.needs.iter().any(|n| n.0 == good) }
+    /// Of a good that it takes for a run of the first step, the measures that go into what it sells, and all of them. What goes into its own fire does not, by whatever steps it comes
+    /// there: timber that is split for the oven, or black coal that is laid on the forge as coal.
+    pub fn sells_on(&self, all: &facts::Catalogue, good: GoodId) -> [f64; 2] {
+        self.steps.iter().enumerate().fold([0.0; 2], |[into, takes], (at, s)| {
+            let much: f64 = s.takes.iter().filter(|t| t.0 == good).map(|t| t.1).sum();
+            if much <= 0.0 { return [into, takes]; }
+            let sold = if at == 0 { 1.0 } else { let [sold, used] = self.sells_on(all, s.gives[0].0); if used > 0.0 { sold / used } else { 1.0 } };
+            [into + s.per * crate::goes_in(all, &all.recipes[s.recipe], good) * sold, takes + s.per * much]
+        })
+    }
     /// Stuff of a kind that it means to have beside it: until the next market day, and what it keeps beyond that.
     pub fn keeps_of(&self, good: GoodId) -> f64 {
         // Asked of every bench for every good, and nearly always of one that it has no use for.
