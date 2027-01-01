@@ -437,11 +437,13 @@ fn pit(b: &mut Bench, here: &Here, site: &Site, m: &Mine) {
     // A hole that nobody pumps fills with water.
     let left = m.works.is_some_and(|w| matches!(w.state, WorksState::Derelict)) && m.state != State::InUse;
     if owns {
-        floor(b, &Ring(bottom.clone()), floor_level, GroundInk::Dirt, tract);
+        // Its outline has hollows. Laid from one corner the floor would reach out under the land there, and take that away.
+        let flat = |b: &mut Bench, ring: &[Spot], level: f32, ink: GroundInk| for i in 0..ring.len() { floor(b, &Ring(vec![mouth_middle, ring[i], ring[(i + 1) % ring.len()]]), level, ink, tract); };
+        flat(b, &bottom, floor_level, GroundInk::Dirt);
         if left {
             let up = 0.45 * rows as f64 * step_m;
             let water: Vec<Spot> = narrower((out - bench_m).max(0.0) * 0.6);
-            floor(b, &Ring(water), floor_level + up as f32, GroundInk::Lake, tract);
+            flat(b, &water, floor_level + up as f32, GroundInk::Lake);
         }
         road_down(b, &rings, &deep_at, rows, tract);
     }
@@ -532,12 +534,14 @@ fn road_down(b: &mut Bench, rings: &[Vec<Spot>], deep_at: &dyn Fn(usize) -> f32,
     const WIDE_M: f64 = 6.0;
     for k in 0..rows {
         let (outer, inner) = (&rings[k], &rings[k + 1]);
-        // Along two corners of the hole, from the edge of one step to the next below it.
-        let i = (k * 3) % n;
-        let j = (i + 2) % n;
-        let (top, foot) = (outer[i], inner[j]);
-        let along = toward(top, foot);
-        let side = |s: Spot, by: f64| s.step(along + QUARTER, by);
+        // Past one corner of the hole, from the edge of one step to the next below it. Where the edge bends into the hole there that would
+        // lead through the land beside it, and one would look into the cut behind the face: then it goes down a corner further on.
+        let side = |from: Spot, to: Spot, s: Spot, by: f64| s.step(toward(from, to) + QUARTER, by);
+        let ends = |i: usize| (outer[i % n], inner[(i + 2) % n]);
+        let hole = Ring(outer.clone());
+        let in_the_hole = |i: &usize| { let (p, q) = ends(*i); (1..8).all(|t| [WIDE_M / 2.0, -WIDE_M / 2.0].iter().all(|by| hole.holds(side(p, q, p.toward(q, t as f64 / 8.0), *by)))) };
+        let (top, foot) = ends((0..n).map(|more| k * 3 + more).find(in_the_hole).unwrap_or(k * 3));
+        let side = |s: Spot, by: f64| side(top, foot, s, by);
         let (z0, z1) = (deep_at(k) + 0.15, deep_at(k + 1) + 0.15);
         let deck = [at_level(b, side(top, WIDE_M / 2.0), z0), at_level(b, side(top, -WIDE_M / 2.0), z0), at_level(b, side(foot, -WIDE_M / 2.0), z1), at_level(b, side(foot, WIDE_M / 2.0), z1)];
         face(&mut b.shaped, &deck, GroundInk::Gravel, tract, Vec3::Y);
