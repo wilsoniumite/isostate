@@ -6,7 +6,7 @@
 //! where it is banked and up where it is cut. Before a tunnel the earth is held by walls.
 //! Whatever stands in the air or goes under the earth is in `bridges`.
 
-use super::around::{half_of, half_way};
+use super::around::{half_way, rising};
 use super::course::{Course, Span};
 use super::index::Here;
 use super::put::*;
@@ -15,7 +15,7 @@ use crate::GroundInk;
 use crate::inner::Bench;
 use base::geo::Bounds;
 use base::*;
-use board::{ProjectState, ProjectWhat, Thing};
+use board::{ProjectState, Thing};
 use facts::Medium;
 use glam::Vec3;
 use kit::{Detail, Ink, PersonState, PieceWhat as Kit};
@@ -333,13 +333,13 @@ fn raised(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, [from, to]: 
         // Two flat halves: its four corners seldom lie in one plane.
         face(&mut b.shaped, &[slope[0], slope[1], slope[2]], ink, tract, Vec3::Y);
         face(&mut b.shaped, &[slope[0], slope[2], slope[3]], ink, tract, Vec3::Y);
-        hem(b, land, [fa, fc], Open::Both, ink, tract);
+        hem(b, [fa, fc], Open::Both, ink, tract);
         for (end, (line, beyond)) in ends.into_iter().zip([([a, fa], from.m - 1.0), ([c, fc], to.m + 1.0)]) {
             match end {
                 // There the earth is held by a wall already.
-                End::GoesOn if !walled && course.by_a_mouth(beyond, WALLED_M) => hem(b, land, line, Open::Above, GroundInk::Masonry, tract),
-                End::Lies => hem(b, land, line, Open::Both, ink, tract),
-                End::Stops(_) => hem(b, land, line, Open::Below, ink, tract),
+                End::GoesOn if !walled && course.by_a_mouth(beyond, WALLED_M) => hem(b, line, Open::Above, GroundInk::Masonry, tract),
+                End::Lies => hem(b, line, Open::Both, ink, tract),
+                End::Stops(_) => hem(b, line, Open::Below, ink, tract),
                 End::GoesOn => {}
             }
         }
@@ -348,40 +348,18 @@ fn raised(b: &mut Bench, here: &Here, course: &Course, laid: &Laid, [from, to]: 
         let line = [corner(k, 1.0, up), corner(k, -1.0, up)];
         match end {
             // A motorway comes to the land on either side of its middle strip, and that by itself.
-            End::Lies => for w in (if laid.parted { &[1.0, 0.09, -0.09, -1.0][..] } else { &[1.0, -1.0] }).windows(2) { hem(b, land, [corner(k, w[0], up), corner(k, w[1], up)], Open::Both, ink_at(laid, to), tract); },
+            End::Lies => for w in (if laid.parted { &[1.0, 0.09, -0.09, -1.0][..] } else { &[1.0, -1.0] }).windows(2) { hem(b, [corner(k, w[0], up), corner(k, w[1], up)], Open::Both, ink_at(laid, to), tract); },
             // Over the mouth of a tunnel the hill begins.
             End::Stops(Some(PieceWhat::Tunnel)) => {
                 let s = [from, to][k];
                 let top = s.level + bridges::mouth_m(here, course, s.m, s.half) as f32;
-                hem(b, land, line.map(|(at, _)| (at, top)), Open::Above, GroundInk::Masonry, tract);
+                hem(b, line.map(|(at, _)| (at, top)), Open::Above, GroundInk::Masonry, tract);
             }
-            End::Stops(by) => hem(b, land, line, Open::Below, if by.is_some() { GroundInk::Masonry } else { GroundInk::Grass }, tract),
+            End::Stops(by) => hem(b, line, Open::Below, if by.is_some() { GroundInk::Masonry } else { GroundInk::Grass }, tract),
             End::GoesOn => {}
         }
     }
     on_top(b, laid, from, to, |_, _, t, by| { let [a, c] = [0, 1].map(|k| high(k, by, 0.0)); a + (c - a) * t as f32 + 0.14 });
-}
-
-/// What of an edge is to be closed.
-#[derive(Clone, Copy, PartialEq)]
-enum Open { Both, Below, Above }
-
-/// Ground of one's own ends along a straight line, and the land is no plane: here it rises over that line and there it lies
-/// below. What is open between the two is closed by an upright face.
-fn hem(b: &mut Bench, land: &land::Land, [from, to]: [(Spot, f32); 2], open: Open, ink: GroundInk, tract: u32) {
-    const PARTS: usize = 4;
-    const SEEN_M: f32 = 0.03;
-    let all: [(Spot, f32, f32); PARTS + 1] = std::array::from_fn(|k| {
-        let t = k as f64 / PARTS as f64;
-        let (s, line) = (from.0.toward(to.0, t), from.1 + (to.1 - from.1) * t as f32);
-        let ground = land.height(s);
-        (s, line, match open { Open::Both => ground, Open::Below => ground.min(line), Open::Above => ground.max(line) })
-    });
-    if all.iter().all(|p| (p.1 - p.2).abs() < SEEN_M) { return; }
-    for w in all.windows(2) {
-        let quad = [at_level(b, w[0].0, w[0].1), at_level(b, w[1].0, w[1].1), at_level(b, w[1].0, w[1].2), at_level(b, w[0].0, w[0].2)];
-        face(&mut b.shaped, &quad, ink, tract, Vec3::Y);
-    }
 }
 
 /// Rails, and the line down the middle of a tarred road. `height` is asked for a spot, by how far along the stretch
@@ -420,18 +398,13 @@ pub(super) fn being_built(b: &mut Bench, here: &Here) {
     if b.detail == Detail::Far { return; }
     let sight = here.sight;
     let reach = b.bounds.grown(REACH_M);
-    for pid in &here.ix.rising_ways {
-        let p = &sight.board.projects[*pid];
-        let ProjectWhat::Way { line: plan, lanes, .. } = &p.what else { continue };
-        if !plan.line.bounds().meets(&reach) { continue; }
-        // One that is bettered where it lies goes on being used; nothing new is dug.
-        if plan.in_place { continue; }
-        let Some(kind) = sight.facts.way_kinds.get(plan.kind) else { continue };
+    // One that is bettered where it lies goes on being used, and nothing new is dug.
+    for (pid, kind, plan, half) in rising(here, &reach) {
+        let p = &sight.board.projects[pid];
         let Some(course) = Course::planned(sight, plan) else { continue };
-        let of = Thing::Project(*pid);
+        let of = Thing::Project(pid);
         let come = course.long * seen::done(p.share_done) as f64;
         // Wires and what goes through the air have no bed.
-        let half = half_of(kind, *lanes);
         if half > 0.0 && come > 0.0 {
             let laid = Laid { ink: GroundInk::Dirt, half, medium: if kind.medium == Medium::Canal { Medium::Canal } else { Medium::Road }, rails: 0, line: false, parted: false, paved: Vec::new() };
             lay(b, here, &course, &laid, &reach, [0.0, come]);

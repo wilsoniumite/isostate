@@ -181,6 +181,30 @@ pub(super) fn between(b: &mut Bench, outer: &[Spot], outer_level: f32, inner: &[
     }
 }
 
+/// What of an edge is to be closed.
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Open { Both, Below, Above }
+
+/// Ground of one's own ends along a straight line, and the land is no plane: here it rises over that line and there it lies
+/// below. What is open between the two is closed by an upright face.
+pub(super) fn hem(b: &mut Bench, [from, to]: [(Spot, f32); 2], open: Open, ink: GroundInk, tract: u32) {
+    /// The land bends where two of its triangles meet, and a short line meets few of them.
+    const EACH_M: f64 = 25.0;
+    const SEEN_M: f32 = 0.03;
+    let parts = (from.0.far(to.0) / EACH_M).ceil().clamp(4.0, 40.0) as usize;
+    let all: Vec<(Spot, f32, f32)> = (0..=parts).map(|k| {
+        let t = k as f64 / parts as f64;
+        let (s, line) = (from.0.toward(to.0, t), from.1 + (to.1 - from.1) * t as f32);
+        let ground = b.sight.land.height(s);
+        (s, line, match open { Open::Both => ground, Open::Below => ground.min(line), Open::Above => ground.max(line) })
+    }).collect();
+    if all.iter().all(|p| (p.1 - p.2).abs() < SEEN_M) { return; }
+    for w in all.windows(2) {
+        let quad = [at_level(b, w[0].0, w[0].1), at_level(b, w[1].0, w[1].1), at_level(b, w[1].0, w[1].2), at_level(b, w[0].0, w[0].2)];
+        face(&mut b.shaped, &quad, ink, tract, Vec3::Y);
+    }
+}
+
 /// A box of masonry from one height to another.
 pub(super) fn block(b: &mut Bench, ring: &Ring, from: f32, to: f32, side: GroundInk, top: GroundInk, tract: u32) {
     let middle = ring.middle();
