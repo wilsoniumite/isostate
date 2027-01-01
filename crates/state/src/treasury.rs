@@ -79,9 +79,9 @@ fn take_seat(s: &mut State, look: &Look, tray: &mut Tray) {
     }
 }
 
-/// New land begins without a government. One comes when the taxes of the law would keep a chamber of clerks,
+/// New land begins without a government. One comes when the taxes of the law and what it has without them would keep a chamber of clerks,
 /// when enough people at its seat can write to fill it, and when the councils of the towns have put together
-/// what its clerks are paid until the first taxes are in. It goes when its taxes would not keep half
+/// what its clerks are paid until the first taxes are in. It goes when both would not keep half
 /// of the chamber, or when nobody has sat there for a year.
 fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let Some(town) = s.hall.town else { return };
@@ -89,7 +89,8 @@ fn stand(s: &mut State, look: &Look, tray: &mut Tray, force: &InForce) {
     let least = clerk * look.given(&LEAST_CLERKS);
     // Before the first round of counting is over nobody can say.
     if s.sums.heads() <= 0.0 { return; }
-    let could = sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
+    // Its woods keep its clerks as well as a tax does. While nobody governed, and by a law that taxes nothing nobody ever would, their rent lay in its chest for good.
+    let could = s.hall.brings_itself() + sums::most(look, &sums::laid(&s.sums, force, &s.wide)) * if s.stands { s.hall.comes_in() } else { 1.0 };
     let stands = if s.book.forced {
         s.empty = None;
         true
