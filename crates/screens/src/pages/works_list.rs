@@ -129,7 +129,7 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
                     term(if w.margin.is_finite() { c.num(w.margin, Unit::Share) } else { "–".to_string() }, look(w.margin), tip("great.margin").part("term.earns", w.earns, Unit::PoundsAYear).part("great.makes", w.makes, Unit::PoundsAYear)),
                     term(c.st.words.short(w.comes + w.goes, Unit::Tonnes), TextLook::Small, tonnes),
                     small(if w.ha > 0.0 { c.num((w.ha.max(0.01) * 100.0).round() / 100.0, Unit::Hectares) } else { "–".to_string() }),
-                    term(w.first_in.map_or_else(|| "–".to_string(), |s| c.num(s.1, Unit::Share)), TextLook::Small, share),
+                    term(w.first_in.map_or_else(|| "–".to_string(), |s| c.st.words.short(s.1, Unit::Share)), TextLook::Small, share),
                 ],
                 act: Some(Act::Choose(thing)),
                 grey: false,

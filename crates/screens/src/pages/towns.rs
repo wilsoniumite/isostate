@@ -77,7 +77,8 @@ pub(crate) fn page(c: &Ctx) -> El<Act> {
     let held = c.st.orders.arrange(table, 0, by, ranked);
     let heads = vec![
         head(c, "kind.town", 96.0, false, Some(Act::Sort(table, 0))),
-        head(c, "term.people", 54.0, true, Some(Act::Sort(table, 1))),
+        // Wide enough for a town of some hundred thousand.
+        head(c, "term.people", 60.0, true, Some(Act::Sort(table, 1))),
         head(c, "term.real_wage", 62.0, true, Some(Act::Sort(table, 2))),
         spare(head(c, "goods.ten_years", 54.0, true, Some(Act::Sort(table, 3))), 4),
         spare(head(c, "town.trade", 114.0, false, Some(Act::Sort(table, 4))), 2),
