@@ -2,7 +2,7 @@
 //! its own; what a merchant keeps of them is a short list of towns worth thinking about.
 
 use crate::common::{Common, alive, heads, wage};
-use crate::fares::{Fare, NOBODY, NO_WAY, by_anybody, from_elsewhere};
+use crate::fares::{Fare, NOBODY, NO_WAY, from_elsewhere};
 use crate::given::*;
 use base::*;
 use board::Look;
@@ -386,7 +386,7 @@ pub(crate) fn rounds(look: &Look, common: &Common, fares: &[Fare], from: TownId,
 pub(crate) fn roads_round(look: &Look, common: &Common, routes: &[(TownId, Arc<RoutesFrom>)]) -> Vec<(TownId, Vec<(TownId, Route)>)> {
     let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
     routes.par_iter().map(|(from, usual)| {
-        let shut: Vec<bool> = (0..look.facts.way_kinds.len()).map(|k| !by_anybody(look, common, *from, k)).collect();
+        let shut: Vec<bool> = (0..look.facts.way_kinds.len()).map(|k| !cost::by_anybody(look, *from, WayKindId::new(k))).collect();
         let asks = |r: &Route| r.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)).any(|l| shut[l.kind.index()]);
         let to: Vec<TownId> = usual.loads.iter().filter(|(t, r)| t != from && alive(look, *t) && r.as_ref().is_some_and(asks)).map(|r| r.0).collect();
         if to.is_empty() { return (*from, Vec::new()); }

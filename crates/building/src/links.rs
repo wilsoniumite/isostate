@@ -542,7 +542,7 @@ impl Building {
             let Party::Project(company) = l.owner else { return };
             if gains <= 0.0 || !self.companies.iter().any(|c| c.id == company) { return; }
             let Some((cost, _, weeks)) = whole_cost(look, town, &line, best.lanes, ends).filter(|c| worth(gains) > c.0) else { return };
-            let leg = Leg { towns, ends, line, lanes: best.lanes, also: Vec::new(), cost, first: cost, upkeep: 0.0, weeks, a_year: gains, toll, instead_of: None, reckons, gains: None };
+            let leg = Leg { towns, ends, line, lanes: best.lanes, also: Vec::new(), cost, first: cost, engines: Vec::new(), upkeep: 0.0, weeks, a_year: gains, toll, instead_of: None, reckons, gains: None };
             self.undertake(look, Venture { home: town, medium: kind.medium, leg, later: Vec::new(), why, by: Some(company) }, tray);
             return;
         }

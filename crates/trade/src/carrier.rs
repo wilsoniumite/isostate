@@ -11,8 +11,8 @@
 //! carriers hire more. The two pull against each other and meet.
 
 use crate::common::{Common, alive, heads, line, price_of, wage};
-use crate::drives::Aside;
-use crate::fares::{by_anybody, first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, in_yard, kilometre, lent, loader, seen_from, worn_road};
+use crate::drives::{Aside, Driver};
+use crate::fares::{first_rounds, Fare, Kilometre, NO_WAY, NOBODY, Sees, driven, fares, in_yard, kilometre, loader, seen_from, worn_road};
 use crate::given::*;
 use crate::house::{Event, Out, RUN, SEATS};
 use crate::legs::{Homeward, Inn, Leg, PLACES, person_toll, places, rides};
@@ -265,7 +265,9 @@ impl Carrier {
         for ((kind, km, loads), part) in on.iter().zip(parts) {
             let hours = tonnes * all_hours as f64 * if whole > 0.0 { part / whole } else { 1.0 / on.len() as f64 };
             let (km, loads) = (tonnes * *km as f64 * more, tonnes * *loads as f64);
-            if let Some((by, fare)) = of(*kind).and_then(|d| Some((d.loads.filter(|by| *by != self.town)?, d.fare))) {
+            // With its own as long as there is room, and then with the next yard that has some.
+            let other = |d: &Driver| d.loads.filter(|by| *by != self.town).or(d.then.filter(|_| !self.has_room_for(kind.index(), hours)));
+            if let Some((by, fare)) = of(*kind).and_then(|d| Some((other(d)?, d.fare))) {
                 asides.push(Aside { by, kind: *kind, km, loads, hours, place: place as u8, people: false });
                 owes.push((by, ((km / more * fare.rate.tonne_km + loads * fare.rate.tonne_load) * pays) as f32));
                 continue;
@@ -297,13 +299,8 @@ impl Carrier {
         self.today[k].loads += a.loads as f32;
     }
 
-    /// So many tonnes would have gone by rail or by water, and did not because nobody has a train or a boat for them there. Where it was hands that were lacking an engine would not
-    /// have helped.
-    pub fn misses(&mut self, look: &Look, common: &Common, leg: &Leg, tonnes: f64) {
-        let inns = common.inns.get(self.town);
-        let few = |k: usize| common.driver(self.town, WayKindId::new(k)).is_none() || inns.and_then(|i| i.get(k)).is_some_and(|i| i.few);
-        for (kind, km, _) in &leg.on { let k = kind.index(); if few(k) && !by_anybody(look, common, self.town, k) { self.work[k].new_lost += (tonnes * *km as f64) as f32; } }
-    }
+    /// Tonne-kilometres of loads that would have gone by rail or by water, if he had a train or a boat for them.
+    pub fn misses(&mut self, kind: WayKindId, km: f64) { self.work[kind.index()].new_lost += km as f32; }
 
     /// Once a day: how many of its carts come home with room on them. And once a week what is asked for that: less from week to
     /// week while they come home half empty, down to what a load costs the horse, and more again when they are full.
@@ -663,13 +660,21 @@ impl Carrier {
         let buys = f.buys[people as usize];
         let vehicle = |at: u8| look.facts.way_kinds.rows()[kind].carriers.get(at as usize).and_then(|c| c.vehicle);
         let there: f64 = of.iter().map(|p| p.1).sum();
-        // Nobody has to buy a pair of feet.
-        let walks = of.is_empty() && f.stands[people as usize] && !f.better[people as usize] && vehicle(f.rate.carrier).is_none() && !people;
-        let (new, lacks) = if walks { (f.rate.carrier, 1.0) } else if f.better[people as usize] { (buys, 1.0 - of.iter().filter(|p| vehicle(p.0) == vehicle(buys)).map(|p| p.1).sum::<f64>()) } else { (buys, 1.0 - there) };
+        // Nobody has to buy a pair of feet, and he who goes with a neighbour's cart wants one of his own.
+        let on_foot = of.is_empty() && f.stands[people as usize] && !people && vehicle(f.rate.carrier).is_none();
+        let new = if on_foot { f.rate.carrier } else { buys };
+        let rather = Some(f.rather[people as usize]).filter(|at| *at != NOBODY);
         let mut out: Vec<(&'a Kind, f64, bool)> = Vec::new();
-        let mut want = |at: u8, part: f64, again: bool| if part > 0.0 { out.extend(self.teams_of(look, common, kind, at).into_iter().map(|(c, of_it)| (c, of_it * part, again))); };
-        for (at, part) in of { want(*at, *part, vehicle(*at) == vehicle(new)); }
-        if new != NOBODY { want(new, lacks.max(0.0), true); }
+        let mut want = |at: u8, part: f64, again: bool| if at != NOBODY && part > 0.0 { out.extend(self.teams_of(look, common, kind, at).into_iter().map(|(c, of_it)| (c, of_it * part, again))); };
+        for (at, part) in of { want(*at, *part, rather.is_none() && vehicle(*at) == vehicle(new)); }
+        match rather {
+            Some(better) => {
+                want(better, 1.0 - of.iter().filter(|p| vehicle(p.0) == vehicle(better)).map(|p| p.1).sum::<f64>(), true);
+                // Until somebody makes those he does not go without.
+                if vehicle(better) != vehicle(new) { want(new, 1.0 - there, true); }
+            }
+            None => want(new, 1.0 - there, true),
+        }
         out
     }
 
@@ -892,7 +897,7 @@ impl Carrier {
         let lacks = should - has - if common.manger.is_beast(needed) { common.manger.broken(look, self.town).map(learn).sum() } else { 0.0 };
         if lacks <= 0.0 { return; }
         // Pounds that each of those in the yard earns until then beyond what the way costs.
-        let uses = |k: usize| self.fares.get(k).is_some_and(|f| [f.rate.carrier, f.buys[0]].iter().filter_map(|at| look.facts.way_kinds.rows()[k].carriers.get(*at as usize)).any(|c| c.vehicle == Some(needed) || c.burns.iter().any(|b| b.0 == needed)));
+        let uses = |k: usize| self.fares.get(k).is_some_and(|f| [f.rate.carrier, f.buys[0], f.rather[0]].iter().filter_map(|at| look.facts.way_kinds.rows()[k].carriers.get(*at as usize)).any(|c| c.vehicle == Some(needed) || c.burns.iter().any(|b| b.0 == needed)));
         let over: f64 = self.work.iter().zip(&self.fares).enumerate().filter(|(k, _)| uses(*k)).map(|(_, (w, f))| w.km as f64 * f.rate.tonne_km * (1.0 - 1.0 / (w.dear as f64).max(1.0))).sum();
         let earns = over / has.max(1.0) * look.given(&DEAR_LASTS);
         for (good, times) in common.manger.instead(needed) {
@@ -993,7 +998,7 @@ impl Carrier {
             for (k, loads, _) in goes {
                 let Some(f) = self.fares.get(k) else { continue };
                 // What he goes with today, or what he would buy next.
-                let place = [if loads { f.rate.carrier } else { f.rider }, f.buys[!loads as usize]].into_iter().filter(|at| *at != NOBODY).find(|at| {
+                let place = [if loads { f.rate.carrier } else { f.rider }, f.buys[!loads as usize], f.rather[!loads as usize]].into_iter().filter(|at| *at != NOBODY).find(|at| {
                     let c = &look.facts.way_kinds.rows()[k].carriers[*at as usize];
                     c.vehicle == Some(good) || c.burns.iter().any(|b| common.manger.instead(b.0).iter().any(|i| i.0 == good))
                 });
@@ -1181,7 +1186,7 @@ impl Carrier {
             // That went with what a neighbour has lent, who feeds his own horse, and nothing was lacking here. Whoever had lost his last horse in a hungry winter went on at its
             // pace, and one who never had a horse did not.
             if teams.is_empty() || self.work[k].sound <= 0.0 {
-                if !by_anybody(look, common, self.town, k) { self.work[k].bare = km; }
+                if !cost::by_anybody(look, self.town, WayKindId::new(k)) { self.work[k].bare = km; }
                 self.worn_on[k] = 1.0;
                 self.ran(k, 1.0);
                 continue;
@@ -1300,13 +1305,13 @@ impl Carrier {
     fn look_over(&mut self, look: &Look, common: &Common, fleet: &Fleet) {
         let same = self.same_carts(look);
         // What the family itself can drive goes on any day, with a neighbour's cart if need be. But no neighbour has an engine to lend, and where there is none nothing goes
-        // ([`crate::fares::lent`]).
+        // ([`cost::lent`]).
         let family = look.given(&FAMILY_HOURS) * look.given(&UNDER_WAY);
         for k in 0..self.work.len() {
             let there = |u: usize| fleet.on[k][u].iter().map(|p| p.1).sum::<f64>().min(1.0);
             let fare = self.fares.get(k).copied().unwrap_or_default();
             let vehicle = self.sends(look, k, false).and_then(|c| c.vehicle);
-            let borrows = vehicle.is_some_and(|v| lent(look, common, self.town, v));
+            let borrows = vehicle.is_some_and(|v| cost::lent(look, self.town, v));
             self.work[k].sound = if vehicle.is_none() && fare.stands[0] { 1.0 } else { there(0) as f32 };
             self.work[k].could_h = if vehicle.is_none() && fare.stands[0] { ALL_THERE_IS } else {
                 // Hours of hands for a tonne-kilometre, those of putting it on and taking it off among them.
@@ -1340,6 +1345,7 @@ impl Work {
     /// So many hands' hours of loads more, for this place on the cart.
     fn hand_in(&mut self, place: usize, hours: f32) {
         self.waits_h += hours;
+        self.inn.room_h[0] -= hours;
         self.queue[place] += hours;
         self.new[place] += hours;
     }

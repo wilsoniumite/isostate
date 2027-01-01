@@ -21,7 +21,7 @@ use crate::traffic::{Traffic, Went};
 use crate::{Building, SELF, begin, given, links, roads, stretch};
 use base::*;
 use board::{Look, Plan, ProjectWhat, Tray};
-use books::BookAct;
+use books::{BookAct, Why};
 use facts::Medium;
 use judging::Answered;
 use market::Habit;
@@ -225,7 +225,7 @@ impl Building {
                 let ends = [*line.line.0.first()?, *line.line.0.last()?];
                 let why = Said::new("building.line.better").with(Arg::WayKind(b.to)).with(Arg::Coin(Coin::from_f64(b.saves)));
                 let (first, was) = (chain[0].0, look.ways.links[chain[0].0].owner);
-                let leg = Leg { towns: self.link_towns.get(&first).copied().unwrap_or([town, town]), ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, first: b.cost, upkeep: 0.0, weeks: 0.0, a_year: b.gains, toll: b.toll, instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
+                let leg = Leg { towns: self.link_towns.get(&first).copied().unwrap_or([town, town]), ends, line, lanes: b.lanes, also: Vec::new(), cost: b.cost, first: b.cost, engines: Vec::new(), upkeep: 0.0, weeks: 0.0, a_year: b.gains, toll: b.toll, instead_of: None, reckons: Reckons { grows: 0.0, patience: look.given(&cost::WAITING), beside: 0.0, uses: [0.0; 2] }, gains: None };
                 Some((if links::is_private(was) { was } else if county { Party::State } else { Party::Council(town) }, leg, why))
             })
             .collect()
@@ -400,6 +400,7 @@ impl Building {
             later: Vec::new(),
             under_way: None,
             links: Vec::new(),
+            engines: Vec::new(),
             gains: None,
             laid_out: 0.0,
             why: Said::new("building.line.between").with(Arg::WayKind(leg.line.kind)).with(Arg::Town(leg.towns[0])).with(Arg::Town(leg.towns[1])).with(Arg::Number(0.0, Unit::Tonnes)).with(Arg::Coin(Coin::from_f64(leg.a_year))),
@@ -412,6 +413,21 @@ impl Building {
     /// those who live from what they own in the towns along its lines, to each by what is in his purse.
     pub fn settle_since(&mut self, look: &Look, since: &Since, towns: &[board::FirstTown], tray: &mut Tray) {
         self.nets_of_old(look, towns, &|ideas| ideas.iter().filter_map(|i| since.ideas.get(*i).copied().flatten()).max().unwrap_or(calendar::FIRST_YEAR));
+        // The engines came with the rails, and have been in the company's shed since.
+        for c in &mut self.companies {
+            let Some(yard) = look.books.store_at(c.party(), c.town) else { continue };
+            let mut engines: Vec<(GoodId, f64)> = Vec::new();
+            for l in c.links.iter().filter(|l| self.link_towns.get(l).is_some_and(|t| t[0] != t[1])).filter_map(|l| look.ways.links.get(*l)) {
+                // Where nothing goes by the plan one stands there all the same.
+                let loads = [l.tonnes, l.people].map(|n| ((n[0] + n[1]) as f64 * rate::YEAR).max(1.0));
+                for (g, n) in crate::engines::for_loads(look, c.town, l.kind, l.length_m / 1000.0, loads) { crate::bill::put(&mut engines, g, n); }
+            }
+            if engines.is_empty() { continue; }
+            let engines = crate::engines::whole(engines);
+            let gives = engines.iter().map(|(g, n)| (*g, Amount::from_f64(*n))).collect();
+            tray.book(c.party(), tag::OTHER, BookAct::Run { store: yard, takes: Vec::new(), gives, why: Why::ByHand, rest: books::Rest::Usual });
+            c.engines = engines.into_iter().map(|e| (e.0, 0.0)).collect();
+        }
         for c in &self.companies {
             let Some(purse) = c.purse else { continue };
             if !look.books.owners(c.party()).is_empty() { continue; }

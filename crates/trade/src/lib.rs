@@ -168,7 +168,16 @@ impl Trade {
     fn give_aside(&mut self, a: &drives::Aside) { if let Some(h) = self.common.hauler(a.by) { self.carriers[h.at as usize].take_aside(a); } }
     fn misses(&mut self, look: &Look, from: TownId, to: TownId, good: GoodId, tonnes: f64) {
         if look.facts.goods[good].travels == Travels::OnFoot { return; }
-        if let (Some(h), Some(leg)) = (self.common.hauler(from), self.common.goes(look, from, to, good)) { self.carriers[h.at as usize].misses(look, &self.common, leg, tonnes); }
+        let (common, carriers) = (&self.common, &mut self.carriers);
+        let Some(leg) = common.goes(look, from, to, good) else { return };
+        // So many tonnes would have gone by rail or by water, and did not because nobody has a train or a boat for them there. Where it was hands that were lacking an
+        // engine would not have helped.
+        // And nobody buys one without coal for it.
+        let sure = |k: WayKindId| common.drives.get(from).and_then(|d| d.get(k.index())).is_some_and(|d| d.fare.sure);
+        let few = |k: WayKindId| common.driver(from, k).is_none() && sure(k) || common.inns.get(from).and_then(|i| i.get(k.index())).is_some_and(|i| i.few);
+        for (kind, km, _) in leg.on.iter().filter(|on| few(on.0) && !cost::by_anybody(look, from, on.0)) {
+            if let Some(h) = common.hauler(common.who_buys(from, *kind)) { carriers[h.at as usize].misses(*kind, tonnes * *km as f64); }
+        }
     }
 
     /// As it stands when the old country is laid out. Purses, stores and sites are asked

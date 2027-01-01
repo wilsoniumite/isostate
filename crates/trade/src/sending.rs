@@ -103,7 +103,9 @@ impl House {
                 let load = Load { to, good: here.good, from, sent: look.day, comes: trip.comes, by: self.id, trip: trip.id, much: amount as f32 };
                 out.events.push(Event::Sent { load, way, tonnes: amount * common.load_t[here.good] as f64 });
             }
-            if rest > crumb && coin > 0.0 { out.events.push(Event::Stays { from, to, good: here.good, tonnes: rest * common.load_t[here.good] as f64 }); }
+            // What nobody had room for would have gone. He asks again next week, and has no use for more of it in a week than he sells there.
+            let sells = self.find(here.good, p.desk).map_or(0.0, |s| self.shelves[s].sells as f64);
+            if rest > crumb && coin > 0.0 { out.events.push(Event::Stays { from, to, good: here.good, tonnes: rest.min(sells) * common.load_t[here.good] as f64 }); }
         }
     }
 }

@@ -709,6 +709,9 @@ impl Building {
                 why: Said::new("building.line.between"),
             };
             let begin::Whole { coin: cost, upkeep, weeks, first } = begin::whole(look, &plan, &also).ok_or(EndOfIt::NotToBeHad)?;
+            let towns = [ends[0].town, ends[1].town];
+            let engines = if matches!(payer, Payer::Company) { crate::engines::first(self, look, town, kind, towns, if let ProjectWhat::Way { line, .. } = &plan.what { line.length_m / 1000.0 } else { 0.0 }, [t.tonnes, t.people]) } else { Vec::new() };
+            let (cost, first) = { let all = crate::engines::costs(look, town, &engines); (cost + all, first + all) };
             let ProjectWhat::Way { line, .. } = plan.what else { return Err(EndOfIt::NoLine) };
             // What is left to whoever sends something by it, beside the toll. Only where it leads from
             // market to market: at the gate of a works all of it is the works' own.
@@ -724,6 +727,7 @@ impl Building {
                 also,
                 cost,
                 first,
+                engines,
                 upkeep,
                 weeks: weeks + FIRST_WEEKS,
                 a_year: t.tolls - upkeep,

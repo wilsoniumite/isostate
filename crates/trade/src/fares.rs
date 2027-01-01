@@ -43,10 +43,10 @@ pub(crate) struct Fare {
     pub seats: f32,
     pub seat_km: f32,
     pub seat_hours: f32,
-    /// Whom he would buy a vehicle for when he needs one more, for loads and for people, and does that one cost less with its price than what stands
-    /// in the yard costs without? Then he wants it for all that he carries.
+    /// Whom he would buy a vehicle for when he needs one more, for loads and for people: whichever costs least, its price counted, of those that somebody has for sale or makes.
+    /// And whom he would rather have than what stands in the yard, because it costs less with its price than that does without: for all that he carries. Nobody if there is none such.
     pub buys: [u8; 2],
-    pub better: [bool; 2],
+    pub rather: [u8; 2],
     /// Does anything that could go there stand in the yard, or with a neighbour who would lend it? Where not the carrier above is the one he would buy.
     pub stands: [bool; 2],
 }
@@ -71,6 +71,8 @@ pub(crate) struct Sees<'a> {
     pub load: &'a dyn Fn(Medium) -> (f64, f64),
     /// Is there such a vehicle in the yard already?
     pub has: &'a dyn Fn(GoodId) -> bool,
+    /// Could he buy one within the season?
+    pub sold: &'a dyn Fn(GoodId) -> bool,
     /// Or would a neighbour lend him one ([`lent`])?
     pub lent: &'a dyn Fn(GoodId) -> bool,
     pub hour: f64,
@@ -209,10 +211,7 @@ pub(crate) fn fares(sees: &Sees, all: &Catalogue) -> Vec<Fare> {
 /// The carriers of a kind of way whose vehicles stand in the yard, for loads or for people, by what a kilometre costs with them beside what is paid for.
 pub(crate) fn in_yard(sees: &Sees, place: usize, kind: &facts::WayKind, people: bool) -> Vec<u8> {
     let carries = |c: &Kind| if people { c.seats } else { c.carries_t };
-    // A coach takes a parcel along, and nobody sends corn by it, unless nothing but coaches goes there at all.
-    let for_people = |c: &Kind| c.seats * sees.person_t > c.carries_t;
-    let parcels = people || kind.carriers.iter().all(for_people);
-    let mut all: Vec<(f64, u8)> = kind.carriers.iter().enumerate().filter(|(_, c)| carries(c) > 0.0 && (parcels || !for_people(c)) && c.vehicle.is_some_and(|v| (sees.has)(v)) && goes_here(sees, c)).map(|(at, c)| {
+    let mut all: Vec<(f64, u8)> = kind.carriers.iter().enumerate().filter(|(_, c)| is_for(sees, kind, c, people) && c.vehicle.is_some_and(|v| (sees.has)(v)) && goes_here(sees, c)).map(|(at, c)| {
         let k = driven(sees, place, at, c);
         let time = if people { k.hours * sees.time } else { 2.0 * c.load_hours_t * (sees.load)(kind.medium).0 / sees.haul_km };
         ((k.whole() - k.vehicle - k.waiting) / carries(c) + time + if k.sure { 0.0 } else { NO_WAY }, at as u8)
@@ -224,21 +223,30 @@ pub(crate) fn in_yard(sees: &Sees, place: usize, kind: &facts::WayKind, people: 
     all.into_iter().map(|a| a.1).collect()
 }
 
+/// A coach takes a parcel along and a wagon somebody who is tired. But nobody sends corn by the coach or looks for a seat in a wagon, unless nothing else goes there at all.
+fn is_for(sees: &Sees, kind: &facts::WayKind, c: &Kind, people: bool) -> bool {
+    let (carries, mostly) = (|c: &Kind| if people { c.seats } else { c.carries_t }, |c: &Kind| (c.seats * sees.person_t > c.carries_t) == people);
+    carries(c) > 0.0 && (mostly(c) || !kind.carriers.iter().any(|o| o.vehicle.is_some() && carries(o) > 0.0 && mostly(o)))
+}
+
 fn goes_here(sees: &Sees, c: &Kind) -> bool { c.knows.iter().all(|i| (sees.knows)(*i)) && (sees.may)(&c.spares) }
 
 fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
     let (hour, hands) = (sees.load)(kind.medium);
-    let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, buys: [NOBODY; 2], km_day: 10.0, carries_t: 1.0, ..Fare::default() };
+    let mut best = Fare { rate: Rate { tonne_km: NO_WAY, person_km: NO_WAY, hours_km: 1.0, ..Rate::default() }, rider: NOBODY, buys: [NOBODY; 2], rather: [NOBODY; 2], km_day: 10.0, carries_t: 1.0, ..Fare::default() };
     // What he asks goes by what he can go with today. What somebody has heard of and nobody here has is a reason to buy one, and none to stand still beside a
     // sound cart: as long as the newest engine was taken for the one that stands in the yard, every yard with an older one counted as having none.
     let to_hand = |c: &Kind| c.vehicle.is_none_or(|v| (sees.has)(v) || (sees.lent)(v));
     let known = || kind.carriers.iter().filter(|c| goes_here(sees, c));
-    let stands = [known().any(|c| c.carries_t > 0.0 && to_hand(c)), known().any(|c| c.seats > 0.0 && c.vehicle.is_some() && to_hand(c))];
+    let stands = [known().any(|c| c.carries_t > 0.0 && to_hand(c)), known().any(|c| c.vehicle.is_some() && is_for(sees, kind, c, true) && to_hand(c))];
     let mut least = f64::INFINITY;
     let mut quickest = f64::INFINITY;
     let mut seated = f64::INFINITY;
     // With the price of a vehicle, as whoever buys one reckons, and the same of the one he goes with today without what is paid for.
     let (mut anew, mut today) = ([f64::INFINITY; 2], [f64::INFINITY; 2]);
+    // What nobody makes yet costs a reckoned sum. He asks for it, and buys what there is.
+    let mut to_be_had = [f64::INFINITY; 2];
+    let not_sold = |c: &Kind| if c.vehicle.is_none_or(|v| (sees.has)(v) || (sees.sold)(v)) { 0.0 } else { NO_WAY };
     for (at, c) in kind.carriers.iter().enumerate() {
         if !goes_here(sees, c) { continue; }
         let k = driven(sees, place, at, c);
@@ -255,7 +263,8 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
             let load = c.load_hours_t * hour;
             let whole = far + tonne_km * sees.haul_km + 2.0 * load;
             let asks = whole - paid / c.carries_t * sees.haul_km;
-            if whole < anew[0] { (anew[0], best.buys[0]) = (whole, at as u8); }
+            if whole < anew[0] { (anew[0], best.rather[0]) = (whole, at as u8); }
+            if whole + not_sold(c) < to_be_had[0] { (to_be_had[0], best.buys[0]) = (whole + not_sold(c), at as u8); }
             if asks < least && (to_hand(c) || !stands[0]) {
                 (least, today[0]) = (asks, asks);
                 best.rate.carrier = at as u8;
@@ -274,9 +283,11 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
         if c.seats > 0.0 {
             // On foot costs nothing but time, and everybody can. But an hour of it is a longer hour.
             let on_foot = c.vehicle.is_none();
-            if !on_foot {
+            let sells = !on_foot && is_for(sees, kind, c, true);
+            if sells {
                 let whole = far + k.whole() / c.seats + sees.time / speed;
-                if whole < anew[1] { (anew[1], best.buys[1]) = (whole, at as u8); }
+                if whole < anew[1] { (anew[1], best.rather[1]) = (whole, at as u8); }
+                if whole + not_sold(c) < to_be_had[1] { (to_be_had[1], best.buys[1]) = (whole + not_sold(c), at as u8); }
                 if !to_hand(c) && stands[1] { continue; }
             }
             let person_km = if on_foot { 0.0 } else { k.whole() / c.seats };
@@ -291,7 +302,7 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
                 best.rate.hours_load = if on_foot { 0.0 } else { sees.change_hours };
             }
             // Somebody with more coin than time takes a seat where others walk.
-            if !on_foot && asks - paid / c.seats < seated {
+            if sells && asks - paid / c.seats < seated {
                 (seated, today[1]) = (asks - paid / c.seats, asks - paid / c.seats);
                 best.rider = at as u8;
                 best.seats = c.seats as f32;
@@ -300,7 +311,7 @@ fn fare(sees: &Sees, place: usize, kind: &facts::WayKind) -> Fare {
         }
     }
     best.stands = stands;
-    best.better = [0, 1].map(|n| stands[n] && anew[n] < today[n]);
+    for n in 0..2 { if !stands[n] || anew[n] >= today[n] { best.rather[n] = NOBODY; } }
     if quickest == f64::INFINITY && least < f64::INFINITY {
         // Nobody rides here; whoever must, goes along with a load.
         best.rate.person_km = best.rate.tonne_km;
@@ -318,19 +329,6 @@ fn to_be_had_for(look: &Look, town: TownId, good: GoodId) -> Option<f64> {
     if look.facts.goods[good].measure != facts::Measure::Piece || line(look, town, look.facts.ware(Ware::Good(good))).sold.to_f64().0 >= 1.0 { return has; }
     let made = if town.index() < look.board.costs.rows() { look.board.costs[(town, good)].cost.map(Price::to_f64) } else { None };
     has.into_iter().chain(made).reduce(f64::max)
-}
-
-/// Would a neighbour lend it to a carrier whose own is broken, or who has none? He can lend what a family can own: something that costs no more than hands like his earn in a
-/// year, by what it has cost for years. That is a cart, a pack horse, and one day a motor car; no engine, no steamer, no ship and no lorry. Whoever lacks one of those gives the load
-/// to the carriers of the next town that have one ([`crate::drives`]).
-pub(crate) fn lent(look: &Look, common: &Common, town: TownId, vehicle: GoodId) -> bool {
-    let costs = line(look, town, look.facts.ware(Ware::Good(vehicle))).slow.map(Price::to_f64).or_else(|| cost::to_have(look, town, vehicle));
-    costs.is_some_and(|c| c <= wage(look, common, town, common.labourer) * cost::year_hours(look, town).0)
-}
-
-/// Can loads go on a kind of way with what any carrier has or can borrow? Everywhere else somebody has to have an engine, a ship or a lorry.
-pub(crate) fn by_anybody(look: &Look, common: &Common, town: TownId, kind: usize) -> bool {
-    look.facts.way_kinds.rows()[kind].carriers.iter().any(|c| c.carries_t > 0.0 && c.vehicle.is_none_or(|v| lent(look, common, town, v)) && c.knows.iter().all(|i| town.index() < look.board.known.rows() && look.board.knows(town, *i)))
 }
 
 /// What the carriers of one town see. Calls `with` with it, because it borrows closures.
@@ -356,7 +354,8 @@ pub(crate) fn seen_from<R>(look: &Look, common: &Common, town: TownId, patience:
         may: &|spares| cost::may_spare(look, town, spares),
         load: &load,
         has,
-        lent: &|g| lent(look, common, town, g),
+        sold: &|g| cost::is_to_be_had(look, town, g),
+        lent: &|g| cost::lent(look, town, g),
         hour,
         patience,
         work_days: cost::WORK_DAYS,
@@ -386,6 +385,7 @@ pub(crate) fn first(look: &Look) -> Rates {
         may: &|_| true,
         load: &|_| (hour, 1.0),
         has: &|_| false,
+        sold: &|_| true,
         lent: &|_| true,
         hour,
         patience: look.given(&cost::WAITING),
@@ -424,6 +424,7 @@ pub(crate) fn usual_carts(look: &Look) -> Takes<f64> {
         may: &|_| true,
         load: &|_| (hour, 1.0),
         has: &|_| false,
+        sold: &|_| true,
         lent: &|_| true,
         hour,
         patience: look.given(&cost::WAITING),
