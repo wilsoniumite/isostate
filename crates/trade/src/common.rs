@@ -90,6 +90,10 @@ pub(crate) struct Common {
     /// that they are reckoned from.
     pub round: Table<TownId, Vec<Leg>>,
     pub round_by: Table<TownId, Vec<(TownId, ways::Route)>>,
+    /// How loads would go to some towns for less, if somebody here had a train, a boat or a ship ([`crate::legs::hopes`]).
+    pub hopes: Table<TownId, Vec<Leg>>,
+    /// By town and kind of way: where its loads or its people come on to it, or would if somebody drove there.
+    pub stops: Table<TownId, Vec<Option<NodeId>>>,
     /// Who drives for each town on each kind of way ([`crate::drives`]).
     pub drives: Table<TownId, Vec<crate::drives::Driver>>,
     /// By town and then by town: what a tonne costs by ways that are open all the year, where the usual
@@ -229,6 +233,8 @@ impl Common {
         self.legs.grow_to(towns, Vec::new());
         self.round.grow_to(towns, Vec::new());
         self.round_by.grow_to(towns, Vec::new());
+        self.hopes.grow_to(towns, Vec::new());
+        self.stops.grow_to(towns, Vec::new());
         self.always.grow_to(towns, Vec::new());
         self.rests.grow_to(towns, Vec::new());
         self.haulers.grow_to(towns, None);

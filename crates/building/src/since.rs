@@ -441,7 +441,7 @@ impl Building {
     fn has_one(&self, look: &Look, kind: WayKindId, a: TownId, b: TownId) -> bool { self.serves(look, kind, a, b) || self.lies_between(look, kind, a, b) }
 
     /// Does a line that was laid for these two lie there, of a kind as good?
-    fn lies_between(&self, look: &Look, kind: WayKindId, a: TownId, b: TownId) -> bool {
+    pub(crate) fn lies_between(&self, look: &Look, kind: WayKindId, a: TownId, b: TownId) -> bool {
         let new = &look.facts.way_kinds[kind];
         self.link_towns.iter().any(|(l, t)| t.contains(&a) && t.contains(&b) && look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| Some((l.kind, look.facts.way_kinds.get(l.kind)?))).is_some_and(|(id, k)| k.medium == new.medium && (id == kind || !new.betters.contains(&id) && k.medium != Medium::Road)))
     }

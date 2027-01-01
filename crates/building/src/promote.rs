@@ -557,6 +557,8 @@ impl Building {
             let stands = |l: &LinkId| look.ways.links.get(*l).filter(|l| l.closed.is_none()).and_then(|l| look.facts.way_kinds.get(l.kind)).is_some_and(|k| Some(k.medium) == medium);
             return self.link_towns.iter().any(|(l, t)| t.contains(&a.town) && t.contains(&b.town) && stands(l));
         }
+        // A railway on which nobody has a train yet lies there all the same.
+        if matches!(medium, Some(Medium::Rail | Medium::Canal)) && self.lies_between(look, kind, a.town, b.town) { return true; }
         // Where somebody takes a toll on a lesser one it is for him to better it, and nobody lays his own over that.
         self.as_good_or(look, kind, a, b, |id| links::is_its_owners_to_better(look, id, kind)).is_some_and(|(km, good)| good > km * 0.6)
     }

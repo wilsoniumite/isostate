@@ -52,19 +52,19 @@ impl Common {
     pub fn driver(&self, town: TownId, kind: WayKindId) -> Option<TownId> { self.drives.get(town)?.get(kind.index())?.loads }
 
     /// Every morning, when each yard has been looked over: whose vehicles go for each town, and what is said at its inn for them. Names the towns for which that is another than yesterday, or
-    /// asks something else.
+    /// asks something else. Where nobody drove yesterday and somebody does today, or the other way round, the ways are looked for anew.
     pub fn who_drives(&mut self, look: &Look, carriers: &[Carrier]) -> Vec<TownId> {
         let kinds = look.facts.way_kinds.len();
         self.drives.grow_to(look.board.towns.len(), Vec::new());
         let yards: Vec<&Carrier> = carriers.iter().filter(|c| c.stands() && !c.fares.is_empty()).collect();
         // Where each town comes on to each kind of way: by that one knows whether two of them are on the same rails.
-        let nets = Nets::of(look, self, &yards);
+        let nets = &Nets::of(look, self, &yards);
         let common = &*self;
         let new: Vec<(TownId, Vec<Driver>)> = yards.par_iter().map(|c| {
             let drives = (0..kinds).map(|k| {
                 let mut d = Driver { loads: c.drives(k).then_some(c.town), then: None, buys: c.town, people: c.seats_on(k).then_some(c.town), seats_km: 0.0, fare: c.fares[k] };
                 if cost::by_anybody(look, c.town, WayKindId::new(k)) { d.loads = Some(c.town); return d; }
-                let goes = common.legs.get(c.town).is_some_and(|l| l.iter().any(|l| l.on.iter().any(|on| on.0.index() == k)));
+                let goes = common.stops.get(c.town).and_then(|s| s.get(k)).is_some_and(|s| s.is_some());
                 if goes {
                     // The nearest of those with room for a sack; and where all of them are full, whoever has an engine at all.
                     let others = || yards.iter().filter(|o| o.town != c.town && o.drives(k) && nets.joined(c.town, o.town, k));
@@ -91,8 +91,9 @@ impl Common {
                 }
                 // And so with whoever wants to travel. He has to buy a seat in the train that there is.
                 if c.week[k].sound < 1.0 && c.fares[k].buys[1] != NOBODY {
-                    let others = yards.iter().filter(|o| o.town != c.town && o.seats_on(k) && o.week[k].idle > 0.0 && nets.joined(c.town, o.town, k));
-                    if let Some(o) = nearest(look, c.town, others) {
+                    // Whoever has empty ones, and where all are taken the nearest all the same: he has to wait for the next.
+                    let others = |idle: bool| yards.iter().filter(move |o| o.town != c.town && o.seats_on(k) && (o.week[k].idle > 0.0 || !idle) && nets.joined(c.town, o.town, k));
+                    if let Some(o) = nearest(look, c.town, others(true)).or_else(|| if d.people.is_none() { nearest(look, c.town, others(false)) } else { None }) {
                         (d.people, d.seats_km) = (Some(o.town), o.week[k].idle);
                         if !c.seats_on(k) { let theirs = o.fares[k]; d.fare.of_people(&theirs); }
                     }
@@ -131,6 +132,8 @@ impl Common {
         for ((town, drives), inns) in all.into_iter().zip(all_inns) {
             let was = &self.drives[town];
             if was.len() != drives.len() || was.iter().zip(&drives).any(|(a, b)| (a.loads, a.fare) != (b.loads, b.fare)) { others.push(town); }
+            let goes = |d: &Driver| (d.loads.is_some(), d.people.is_some());
+            if was.len() != drives.len() || was.iter().zip(&drives).any(|(a, b)| goes(a) != goes(b)) { self.stale.insert(town); }
             self.drives[town] = drives;
             if let Some(row) = self.inns.get_mut(town) { *row = inns; }
         }
@@ -155,7 +158,7 @@ impl Nets {
         let towns = look.board.towns.len();
         // Only where the loads of somebody go.
         let mut used = vec![false; kinds.len()];
-        for l in yards.iter().filter_map(|c| common.legs.get(c.town)).flatten() { for on in &l.on { used[on.0.index()] = true; } }
+        for s in yards.iter().filter_map(|c| common.stops.get(c.town)) { for (used, s) in used.iter_mut().zip(s) { *used |= s.is_some(); } }
         let of = (0..kinds.len()).map(|k| {
             if yards.len() < 2 || !used[k] || kinds[k].carriers.iter().any(|c| c.vehicle.is_none() && c.carries_t > 0.0) { return None; }
             // A steamer goes from the river into the lake, and an engine wherever its own rails go.
@@ -168,8 +171,8 @@ impl Nets {
             }
             let mut piece = vec![None; towns];
             for c in yards {
-                // Where its loads come on to these ways; and at the town itself if none do.
-                let first = look.board.routes.get(c.town).and_then(|r| r.loads.rows().iter().flatten().flat_map(|r| &r.links).find_map(|(id, _)| look.ways.links.get(*id).filter(|l| l.closed.is_none() && goes[l.kind.index()])).map(|l| l.ends[0]));
+                // Where its loads come on to these ways. A bargeman's own river may lead into the lake.
+                let first = common.stops.get(c.town).and_then(|s| s.iter().zip(&goes).filter(|s| *s.1).find_map(|s| *s.0));
                 let node = first.unwrap_or(look.board.towns[c.town].node);
                 piece[c.town.index()] = Some(top(&mut up, node.0));
             }

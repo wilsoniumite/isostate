@@ -10,7 +10,7 @@ use facts::{Medium, Travels};
 use rayon::prelude::*;
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
-use ways::{Carted, Detours, Rate, Reaching, Route, RoutesFrom, When};
+use ways::{Carted, Detours, Rate, Rates, Reaching, Route, RoutesFrom, When};
 
 /// The same way in the other direction, as the same carriers would do it: what was uphill is downhill. The tolls are those of the leg.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -135,6 +135,24 @@ impl Common {
     /// The way that a load goes on which some carriers have agreed with its owner.
     pub fn taken_by(&self, look: &Look, from: TownId, to: TownId, by: TownId, good: GoodId, round: bool) -> Option<(&Leg, bool)> {
         if round { self.by_road(from, to, by) } else { self.as_reckoned(look, from, to, by, good) }
+    }
+    /// What carriers ask, for whoever looks for the ways out of a town from which nobody drives on some of them: there nothing goes, whatever it would cost. As long as the sea stood
+    /// in this list for a town without a ship its loads were to go by sea, had nobody to take them, and went round by the roads beside railways with empty trains. None where somebody drives
+    /// everywhere, and for as long as no yard has been looked over.
+    fn rates_of(&self, look: &Look, town: TownId) -> Option<Rates> {
+        let drives = self.drives.get(town)?;
+        let walks = |k: usize| look.facts.way_kinds.rows()[k].carriers.iter().any(|c| c.seats > 0.0 && c.vehicle.is_none());
+        let shut = |k: usize, d: &crate::drives::Driver| [d.loads.is_none(), d.people.is_none() && !walks(k)];
+        // Only what is on his way anyhow: nobody goes round a railway at the other end of the country.
+        let stops = self.stops.get(town)?;
+        if !drives.iter().zip(stops).enumerate().any(|(k, (d, s))| s.is_some() && shut(k, d) != [false; 2]) { return None; }
+        let mut rates = self.rates.clone();
+        for (k, (d, r)) in drives.iter().zip(rates.by_kind.rows_mut()).enumerate() {
+            let [loads, people] = shut(k, d);
+            if loads { r.tonne_km = NO_WAY; }
+            if people { r.person_km = NO_WAY; }
+        }
+        Some(rates)
     }
     /// Does somebody drive for the carriers of a town on every kind of way that a leg goes over?
     fn is_driven(&self, by: TownId, on: &[(WayKindId, f32, f32)]) -> bool { self.drives.get(by).is_none_or(|d| on.iter().all(|on| d.get(on.0.index()).is_none_or(|d| d.loads.is_some()))) }
@@ -320,9 +338,36 @@ pub(crate) fn search(look: &Look, common: &Common, towns: &[TownId], travels: Tr
         .par_iter()
         .map(|town| {
             let hour = cost::travel_hour(look, wage(look, common, *town, common.labourer));
-            (*town, look.ways.routes_from(nodes[town.index()], &nodes, &common.rates, travels, hour, when, look.facts))
+            let by = |rates: &Rates| look.ways.routes_from(nodes[town.index()], &nodes, rates, travels, hour, when, look.facts);
+            let Some(rates) = common.rates_of(look, *town).filter(|_| travels != Travels::Pipe) else { return (*town, by(&common.rates)) };
+            let (mut goes, would) = (by(&rates), by(&common.rates));
+            // Where there is no other way it is told how one would go, and nobody does.
+            for (there, other) in [(&mut goes.loads, would.loads), (&mut goes.people, would.people)] {
+                for (r, other) in there.rows_mut().iter_mut().zip(other.rows()) { if r.is_none() { *r = other.clone(); } }
+            }
+            (*town, goes)
         })
         .collect()
+}
+
+/// Where the loads and the people of a town would come on to each kind of way, if somebody drove there; and the legs of the ways by which loads would go for less than they do, if somebody here had an
+/// engine, a boat or a ship for it. By those he knows what he loses by having none ([`crate::carrier::Work::lost`]).
+pub(crate) fn hopes(look: &Look, common: &Common, from: TownId, usual: &RoutesFrom) -> (Vec<Option<NodeId>>, Vec<Leg>) {
+    let mut stops = vec![None; look.facts.way_kinds.len()];
+    let mut note = |r: &Route| for l in r.links.iter().filter_map(|(id, _)| look.ways.links.get(*id)) { stops[l.kind.index()].get_or_insert(l.ends[0]); };
+    usual.loads.rows().iter().chain(usual.people.rows()).flatten().for_each(&mut note);
+    if common.rates_of(look, from).is_none() { return (stops, Vec::new()); }
+    let nodes: Vec<NodeId> = look.board.towns.iter().map(|(_, t)| t.node).collect();
+    let hour = cost::travel_hour(look, wage(look, common, from, common.labourer));
+    let would = look.ways.routes_from(nodes[from.index()], &nodes, &common.rates, Travels::Sacks, hour, When::Usual, look.facts);
+    would.loads.rows().iter().chain(would.people.rows()).flatten().for_each(&mut note);
+    let fares = common.fares_of(from);
+    let hopes = would.loads.iter().filter(|(to, _)| *to != from && alive(look, *to)).filter_map(|(to, r)| {
+        let (r, usual) = (r.as_ref().filter(|r| r.tonne.is_finite())?, usual.loads.get(to)?.as_ref()?);
+        let l = leg(look, common, &fares, &[], to, r, false);
+        (r.tonne < usual.tonne && !common.is_driven(from, &l.on)).then_some(l)
+    }).collect();
+    (stops, hopes)
 }
 
 /// What a tonne costs from a town to every other by ways that are open all the year, for those to which

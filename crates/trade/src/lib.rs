@@ -160,16 +160,18 @@ impl Trade {
         let (out, there) = if by == from { (true, to) } else { (false, from) };
         // By the roads for want of an engine, and it would have cost less by rail: whoever sent it knows that.
         let misses = round && self.common.goes(look, from, to, good).is_some_and(|usual| usual.tonne < leg.0.tonne);
+        let hopes = self.common.hopes.get(from).is_some_and(|h| h.iter().any(|l| l.to == to.0));
         let asides = self.carriers[at].take_on(look, &self.common, leg, out, there, good, tonnes, place, home);
         for a in asides { self.give_aside(&a); }
-        if misses { self.misses(look, from, to, good, tonnes); }
+        if misses || hopes { self.misses(look, from, to, good, tonnes); }
         true
     }
     fn give_aside(&mut self, a: &drives::Aside) { if let Some(h) = self.common.hauler(a.by) { self.carriers[h.at as usize].take_aside(a); } }
     fn misses(&mut self, look: &Look, from: TownId, to: TownId, good: GoodId, tonnes: f64) {
         if look.facts.goods[good].travels == Travels::OnFoot { return; }
         let (common, carriers) = (&self.common, &mut self.carriers);
-        let Some(leg) = common.goes(look, from, to, good) else { return };
+        let hoped = common.hopes.get(from).and_then(|h| h.iter().find(|l| l.to == to.0));
+        let Some(leg) = hoped.or_else(|| common.goes(look, from, to, good)) else { return };
         // So many tonnes would have gone by rail or by water, and did not because nobody has a train or a boat for them there. Where it was hands that were lacking an
         // engine would not have helped; and nobody buys one where there is no coal for it at any price.
         let sure = |k: WayKindId| common.drives.get(from).and_then(|d| d.get(k.index())).is_some_and(|d| d.fare.sure);
@@ -328,6 +330,11 @@ impl Trade {
             .collect();
         self.common.stale.clear();
         self.fresh.routes = legs::search(look, &self.common, &due, Travels::Sacks, When::Usual).into_iter().map(|(t, r)| (t, Arc::new(r))).collect();
+        let hopes: Vec<_> = self.fresh.routes.par_iter().map(|(town, usual)| (*town, legs::hopes(look, &self.common, *town, usual))).collect();
+        for (town, (stops, hopes)) in hopes {
+            if let Some(row) = self.common.hopes.get_mut(town) { *row = hopes; }
+            if let Some(row) = self.common.stops.get_mut(town) { *row = stops; }
+        }
         // And how one gets there without them, where the usual way takes an engine or a ship.
         for (town, by) in legs::roads_round(look, &self.common, &self.fresh.routes) { if let Some(row) = self.common.round_by.get_mut(town) { *row = by; } }
         // Pipes are a net of their own, where there are any.

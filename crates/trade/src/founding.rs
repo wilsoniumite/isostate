@@ -425,9 +425,9 @@ impl Trade {
         for c in &mut self.carriers { c.homes.retain(|h| h.town != town.0); }
         for row in self.common.legs.rows_mut() { row.retain(|l| l.to != town.0); }
         if let Some(row) = self.common.legs.get_mut(town) { row.clear(); }
-        for row in self.common.round.rows_mut() { row.retain(|l| l.to != town.0); }
+        for row in self.common.round.rows_mut().iter_mut().chain(self.common.hopes.rows_mut()) { row.retain(|l| l.to != town.0); }
         for row in self.common.round_by.rows_mut() { row.retain(|r| r.0 != town); }
-        for row in [self.common.round.get_mut(town).map(|r| r.clear()), self.common.round_by.get_mut(town).map(|r| r.clear()), self.common.drives.get_mut(town).map(|r| r.clear())] { let _ = row; }
+        for row in [self.common.round.get_mut(town).map(|r| r.clear()), self.common.round_by.get_mut(town).map(|r| r.clear()), self.common.drives.get_mut(town).map(|r| r.clear()), self.common.hopes.get_mut(town).map(|r| r.clear()), self.common.stops.get_mut(town).map(|r| r.clear())] { let _ = row; }
         for table in [&mut self.common.always, &mut self.travels] {
             if let Some(row) = table.get_mut(town) { row.clear(); }
             for row in table.rows_mut() { row.retain(|t| t.0 != town); }
