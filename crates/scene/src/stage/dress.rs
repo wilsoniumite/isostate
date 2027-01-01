@@ -46,12 +46,14 @@ fn snow(sight: &Sight, id: TractId, t: &Tract, when: When) -> f32 {
 /// So much ice is seen from afar, though a boat may still break it.
 const WHITE_CM: f32 = 2.0;
 
-/// How bleached the grass is, 0 to 1: rain of the last weeks beside what the sun takes.
+/// How bleached the grass is, 0 to 1: rain of the last two months beside what the sun takes. It bleaches
+/// and greens over weeks, and where one sees it rain it is green.
 fn drought(t: &Tract, when: When) -> f32 {
     let month = when.season * 12.0;
-    let (warm, wet) = (by_month(&t.warmth_c, month - 0.3), by_month(&t.rain_mm, month - 0.7));
+    let warm = by_month(&t.warmth_c, month - 0.3);
     if warm < 6.0 { return 0.0; }
-    (1.25 - (wet + 30.0 * t.wet) / (2.2 * warm)).clamp(0.0, 1.0)
+    let wet = [0.2, 0.8, 1.4, 2.0].map(|ago| by_month(&t.rain_mm, month - ago)).iter().sum::<f32>() / 4.0;
+    (1.25 - (wet + 30.0 * t.wet) / (2.2 * warm)).clamp(0.0, 1.0) * (1.0 - 4.0 * crate::falls(by_month(&t.rain_mm, month))).max(0.0)
 }
 
 /// How dusty a dirt road is, 0 to 1: what the sun takes in a month beside the rain that fell in it. Where the
