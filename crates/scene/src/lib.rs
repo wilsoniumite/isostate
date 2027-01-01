@@ -313,12 +313,13 @@ pub struct Stage {
     pub(crate) under: Vec<Arc<Patch>>,
     pub(crate) doings: Vec<Part>,
     pub(crate) season: Arc<Season>,
+    pub(crate) fields: (u64, f32),
     pub(crate) inside: stage::Inside,
 }
 
 impl Stage {
     pub fn new(kit: Arc<dyn Kit>) -> Stage {
-        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), under: Vec::new(), doings: Vec::new(), season: Arc::new(Season::even(0.0, 0.5)), inside: stage::Inside::new() }
+        Stage { kit, pieces: Vec::new(), patches: Vec::new(), parts: Vec::new(), under: Vec::new(), doings: Vec::new(), season: Arc::new(Season::even(0.0, 0.5)), fields: (0, 0.0), inside: stage::Inside::new() }
     }
     /// A stage with the kit the game comes with, for whoever knows nothing of kits. All of
     /// them share one, so that a shape that lies on the card for one serves the next.
@@ -372,9 +373,11 @@ impl Stage {
     /// What goes on upon the land in this week and is gone in another, in patches without ground: hands at work, stooks, beasts
     /// at grass, boats. They come and go by themselves and never make the land anew.
     pub fn doings(&self) -> &[Part] { &self.doings }
-    /// What the whole land wears, and how long it takes to come to that from what it wore before.
+    /// The weather of the whole land, and how long it takes to come to that from the last.
     pub fn season(&self) -> &Arc<Season> { &self.season }
-    /// What the fields and rivers of a patch wear in it. None if nobody knows the patch any more.
+    /// A number that is another when what is worn in the fields is, and how many seconds it takes to come to that.
+    pub fn fields(&self) -> (u64, f32) { self.fields }
+    /// What the fields and rivers of a patch wear. None if nobody knows the patch any more.
     pub fn worn(&self, patch: &Patch) -> Option<&Arc<Vec<Worn>>> { stage::worn(self, patch) }
     /// Every piece in use. A row never changes, and new ones are added at the end.
     pub fn pieces(&self) -> &[Piece] { &self.pieces }

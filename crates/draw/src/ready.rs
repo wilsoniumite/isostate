@@ -61,7 +61,7 @@ impl Inside {
                 self.pieces.take_in(&self.card);
                 let hills = hills.clamp(0.1, 20.0);
                 let ground = stage.stands_at() as f32;
-                let turns = self.dress.follow(&self.card, &self.layouts, stage.season(), wait);
+                let turns = self.dress.follow(&self.card, &self.layouts, stage, wait);
                 self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, ground, hills, dots), wait);
                 self.patches.wear(&self.card, stage, &self.dress, turns);
                 let view = View::of(eye, ground, hills, dots);
@@ -87,7 +87,7 @@ impl Inside {
                 d.add(self.patches.version);
                 d.add(self.pieces.version);
                 d.add(self.dress.to.number);
-                d.number(self.dress.share);
+                d.numbers(&[self.dress.share, self.dress.worn]);
                 d.add(self.layers.digest());
                 d.add(slice.map_or(0, face::digest));
                 let mut hasher = std::collections::hash_map::DefaultHasher::new();

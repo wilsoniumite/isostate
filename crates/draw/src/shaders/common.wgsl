@@ -39,7 +39,7 @@ struct Scene {
     above_at: array<vec4<f32>, 2>,    // the same for heights and hatching
     side: array<Side, 2>,
     weather_at: vec4<f32>,   // the map of the weather: its corner, east and south; what goes across it in a metre
-    season: vec4<f32>,       // how far the next one has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up; 1 in the north, -1 in the south
+    season: vec4<f32>,       // how far what the fields wear next has come, 0 to 1; the month, 0 to 12; nearer to snow with each metre up; 1 in the north, -1 in the south
 }
 
 struct InkRow { now: vec4<f32>, dry: vec4<f32> }

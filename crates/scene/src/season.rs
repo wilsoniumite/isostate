@@ -10,7 +10,7 @@
 
 use crate::When;
 use crate::fields::crops::is_today;
-use crate::ground::grain::patches;
+use crate::ground::grain::Patches;
 use crate::woods::{AWAKE_C, WAVE_M};
 use crate::water::by_month;
 use base::*;
@@ -71,10 +71,10 @@ impl Grain {
     /// `like` says where.
     pub fn of(like: &Airs) -> Grain {
         let (wide, high, step) = (like.wide * Grain::FINER, like.high * Grain::FINER, like.step_m / Grain::FINER as f64);
+        let order = Patches::over([like.from[0], like.from[1] - high as f64 * step, like.from[0] + wide as f64 * step, like.from[1]], WAVE_M, key_of("woods"));
         let mut spots = vec![0u8; wide * high];
         spots.par_chunks_mut(wide).enumerate().for_each(|(j, row)| for (i, s) in row.iter_mut().enumerate() {
-            let at = [like.from[0] + (i as f64 + 0.5) * step, like.from[1] - (j as f64 + 0.5) * step];
-            *s = (patches(at, WAVE_M, key_of("woods")) * 255.0).round() as u8;
+            *s = (order.at([like.from[0] + (i as f64 + 0.5) * step, like.from[1] - (j as f64 + 0.5) * step]) * 255.0).round() as u8;
         });
         Grain { wide, high, spots }
     }

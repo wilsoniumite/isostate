@@ -344,10 +344,10 @@ impl Patches {
     }
 
     /// Lets the fields go on to what the stage says they wear now, where the whole land does (`turns`), and plants to the parts of them that
-    /// are there then.
-    pub fn wear(&mut self, card: &Card, stage: &Stage, dress: &Dress, turns: bool) {
+    /// are there in another weather (`weather`).
+    pub fn wear(&mut self, card: &Card, stage: &Stage, dress: &Dress, [weather, turns]: [bool; 2]) {
         // Until the land turns to the next week what the stage says already is not worn yet.
-        let as_told = dress.to.number == stage.season().number;
+        let as_told = dress.fields.0 == stage.fields().0;
         for o in &mut self.on_card {
             if as_told && !o.doing && !o.wears.is_empty() {
                 let now = stage.worn(&o.patch).filter(|w| w.len() == o.wears.len()).unwrap_or(&o.wears).clone();
@@ -359,7 +359,7 @@ impl Patches {
                     if another { self.version += 1; }
                 }
             }
-            if turns || o.fresh {
+            if weather || o.fresh {
                 o.fresh = false;
                 let from = o.patch.from;
                 for g in o.groups.iter_mut().filter(|g| g.year.is_some()) { g.wears = parts_of(g, from, dress); }

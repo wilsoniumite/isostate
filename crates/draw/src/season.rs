@@ -9,7 +9,7 @@ use crate::card::{Card, all_layers, one_layer};
 use crate::eye::View;
 use crate::pipes::{Layouts, Pipes, SEASON, bound};
 use scene::season::{HOW_MANY, SNOW_A_METRE};
-use scene::{Airs, Season};
+use scene::{Airs, Season, Stage};
 use std::sync::Arc;
 use std::time::Instant;
 
@@ -22,6 +22,9 @@ pub(crate) struct Dress {
     pub to: Arc<Season>,
     /// How far it has come, 0 to 1.
     pub share: f32,
+    /// The same of what is worn in the fields: which number it comes to, in how many seconds, and how far that has come.
+    pub fields: (u64, f32),
+    pub worn: f32,
     last: Instant,
     /// Both, in turn: the first layers hold the one and the last the other. Which of them is the new one.
     both: wgpu::Texture,
@@ -62,23 +65,35 @@ impl Dress {
         let how = card.room("how far it has come", 16, wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST);
         let mixing = bound(card, "mixing", &layouts.mixing, &[how.as_entire_binding(), wgpu::BindingResource::TextureView(&all_layers(&both))]);
         let onto = (0..LAYERS).map(|n| one_layer(&mixed, n)).collect();
-        Dress { from: season.clone(), to: season, share: 1.0, last: Instant::now(), both, new_is_first: false, mixed, onto, grain, how, mixing, done: None, version: 0 }
+        Dress { from: season.clone(), to: season, share: 1.0, fields: (0, 0.0), worn: 1.0, last: Instant::now(), both, new_is_first: false, mixed, onto, grain, how, mixing, done: None, version: 0 }
     }
 
     pub fn map(&self) -> wgpu::TextureView { all_layers(&self.mixed) }
     pub fn grain(&self) -> &wgpu::TextureView { &self.grain }
 
-    /// Follows the stage. True if it has begun to put on something else: then the patches have to as well.
-    pub fn follow(&mut self, card: &Card, layouts: &Layouts, season: &Arc<Season>, at_once: bool) -> bool {
+    /// Follows the stage. Says whether another weather has begun to come, and another dress of the fields: then the patches have to change as well.
+    pub fn follow(&mut self, card: &Card, layouts: &Layouts, stage: &Stage, at_once: bool) -> [bool; 2] {
         // After a long picture it goes on from where it was, and does not leap.
         let gone = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
+        let weather = self.change(card, layouts, stage.season(), gone, at_once);
+        let whole = |over_s: f32| at_once || over_s <= 0.0;
+        self.worn = if whole(self.fields.1) { 1.0 } else { (self.worn + gone / self.fields.1).min(1.0) };
+        let fields = stage.fields().0 != self.fields.0 && (self.worn >= 1.0);
+        if fields {
+            self.fields = stage.fields();
+            self.worn = if whole(self.fields.1) { 1.0 } else { 0.0 };
+        }
+        [weather, fields]
+    }
+
+    fn change(&mut self, card: &Card, layouts: &Layouts, season: &Arc<Season>, gone: f32, at_once: bool) -> bool {
         self.share = if self.to.over_s <= 0.0 || at_once { 1.0 } else { (self.share + gone / self.to.over_s).min(1.0) };
         if Arc::ptr_eq(season, &self.to) || (self.share < 1.0 && !at_once) { return false; }
         let (a, b) = (&season.airs, &self.to.airs);
-        if (a.wide, a.high, a.from, a.step_m) != (b.wide, b.high, b.from, b.step_m) {
+        if (a.wide, a.high, a.from, a.step_m) != (b.wide, b.high, b.from, b.step_m) || !Arc::ptr_eq(&season.grain, &self.to.grain) {
             // Another region: nothing goes over into anything.
-            *self = Dress { version: self.version + 1, ..Dress::sized(card, layouts, a, season.clone()) };
+            *self = Dress { version: self.version + 1, fields: self.fields, worn: self.worn, ..Dress::sized(card, layouts, a, season.clone()) };
         } else {
             self.from = std::mem::replace(&mut self.to, season.clone());
             self.share = if at_once || season.over_s <= 0.0 { 1.0 } else { 0.0 };
@@ -129,12 +144,12 @@ impl Dress {
         let corner = view.from_eye(a.from[0], 0.0, a.from[1]);
         let off = (self.to.month - self.from.month + 6.0).rem_euclid(12.0) - 6.0;
         let month = (self.from.month + off * self.share).rem_euclid(12.0);
-        [[corner.x, corner.z, (1.0 / (a.step_m * a.wide as f64)) as f32, (1.0 / (a.step_m * a.high as f64)) as f32], [self.share, month, SNOW_A_METRE, if self.to.south { -1.0 } else { 1.0 }]]
+        [[corner.x, corner.z, (1.0 / (a.step_m * a.wide as f64)) as f32, (1.0 / (a.step_m * a.high as f64)) as f32], [self.worn, month, SNOW_A_METRE, if self.to.south { -1.0 } else { 1.0 }]]
     }
 
-    pub fn is_changing(&self) -> bool { self.share < 1.0 }
+    pub fn is_changing(&self) -> bool { self.share < 1.0 || self.worn < 1.0 }
     /// In steps that are seen in the shadow of a wood. The wide sheets are not drawn anew for each leaf.
-    pub fn steps(&self) -> u64 { self.to.number << 4 | (self.share * 8.0) as u64 }
+    pub fn steps(&self) -> u64 { self.to.number << 32 | self.fields.0 << 8 | ((self.share * 8.0) as u64) << 4 | (self.worn * 8.0) as u64 }
     /// A number of the map at a spot, metres east and north, as it is in this picture.
     pub fn at(&self, p: [f64; 2], what: usize) -> f32 {
         let (a, b) = (self.from.airs.at(p)[what], self.to.airs.at(p)[what]);
