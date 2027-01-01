@@ -186,6 +186,8 @@ impl Trade {
     /// The goods and coin of the old house in this town go to the new one, for the goods that
     /// it deals in now.
     fn hand_down(&mut self, look: &Look, parent: usize, child: usize, d: usize, tray: &mut Tray) {
+        // A desk that has set up alone only buys where it came from. What lies there is on the shelves of the old house, which goes on selling it.
+        if d != 0 && self.houses[child].home() != self.houses[parent].home() { return; }
         let town = self.houses[child].desks[d].town;
         let Some((to_purse, to_store)) = self.houses[child].desks[d].open() else { return };
         let p = &self.houses[parent];
