@@ -312,7 +312,10 @@ fn grow_one(look: &Look, lay: &Lay, town: TownId, tf: &mut TownFarm, kind: u16, 
     if now <= costs { return; }
     let at = (costs + now) / 2.0;
     let Some(market) = cost::more::Market::at(look, town, lay.goods[main as usize]) else { return };
-    let lacks = market.bought(at).a_year().0 / each * harder.min(1.0) / runs_a_year.max(1e-6) - size;
+    // What his yards make is sold, as far as so much is bought.
+    let one = each * runs_a_year.max(1e-6);
+    let his = market.used.min(ByYear::of(size * one).a_month());
+    let lacks = market.room_of(his, at).a_year().0 / one * harder.min(1.0) - size;
     let new = lacks.min(build.sizes[1]);
     if new < build.sizes[0].max(0.02) || new < size * 0.15 { return; }
     let Some(bill) = cost::build(look, town, yard.build, new) else { return };
