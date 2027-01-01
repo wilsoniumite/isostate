@@ -526,6 +526,9 @@ impl People {
         let wills = std::mem::take(&mut self.wills);
         // Hours that are left of each place of which some go to another town this evening.
         let mut left: BTreeMap<DealId, Amount> = BTreeMap::new();
+        // And the part of each share, loan and field that is still there. Two wills of one morning may name the same one: some of a family have died, and others of it begin
+        // to live on what they own, or their land sells elsewhere. The books say of it what they said last night until all have acted.
+        let mut there: BTreeMap<DealId, f64> = BTreeMap::new();
         // Who has come along with his land as whom: a house keeps those who serve in it.
         let came: Vec<(GroupId, GroupId)> = wills.iter().filter(|w| w.with_their_land).map(|w| (self.now(w.from), self.now(w.to))).collect();
         for mut w in wills {
@@ -561,16 +564,23 @@ impl People {
                 if deal.ended.is_some() || deal.to != Party::Group(w.from) {
                     continue;
                 }
+                let rest = there.entry(id).or_insert(1.0);
+                let goes = *rest * part as f64;
+                *rest -= goes;
+                if goes <= 0.0 { continue; }
+                let stays = *rest > 0.0;
                 // A share is written anew in the name of the heir. A loan is not: it would be called in.
                 if matches!(deal.terms, Terms::Loan { .. }) {
                     tray.book(Party::Group(w.from), TAG_PASS, BookAct::Bequeath { deal: id, to: Party::Group(w.to), purse: to });
                     continue;
                 }
                 let mut new = Deal { key: deal.key.and(look.day.0 as i64 as u64), to: Party::Group(w.to), to_purse: to, since: look.day, ..deal.clone() };
-                match &mut new.terms {
-                    Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if part < 1.0 => {
-                        (*m2, *a_month) = ((*m2 as f64 * part as f64) as i64, ByMonth::of(a_month.0.share(part as f64)));
-                        if *m2 <= 0 { continue; }
+                if let Terms::Lease { what: Leased::Farm { m2, .. }, a_month } = &mut new.terms && goes < 1.0 {
+                    (*m2, *a_month) = ((*m2 as f64 * goes) as i64, ByMonth::of(a_month.0.share(goes)));
+                    if *m2 <= 0 { continue; }
+                }
+                match &new.terms {
+                    Terms::Lease { what: Leased::Farm { m2, .. }, a_month } if stays => {
                         tray.book(Party::Group(w.from), TAG_PASS, BookAct::Fields { deal: id, m2: -*m2, a_month: -*a_month, until: None });
                     }
                     _ => tray.book(Party::Group(w.from), TAG_PASS, BookAct::End { deal: id }),

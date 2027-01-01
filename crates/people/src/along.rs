@@ -179,7 +179,7 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Opti
     let own = own_homes(look, g, land);
     let homes = homes_of(look, g, &own, land, share);
     let mut houses: Vec<SomeHouses> = own.into_iter().filter(|h| h.0).map(|(_, street, h)| SomeHouses { street, build: h.build, built: h.built, count: h.own, home: Some(h.row()) }).collect();
-    let (deals, lets) = owned(look, g, share);
+    let (deals, lets) = owned(look, g, to, share);
     houses.extend(lets);
     let pass = Pass { grown, kids, coin: goes.sums.last_coin, goods, deals, homes, houses, ..Pass::from(g, Kind { town: to, ..g.kind }, PassWhy::District) };
     Some(Part { pass, goes, share })
@@ -187,8 +187,9 @@ fn cut(look: &Look, g: &mut Group, to: TownId, part: f64, land: &Ground) -> Opti
 
 /// What a group has out in the rent of fields, in shares, in loans and in houses in which others live: whoever goes has as large a part of that as of its coin, and is paid from afar
 /// where it lies elsewhere, like whoever stays. Nobody has written down which of its families it is whose field or whose loan that is. But not the shops in which some of them work.
-fn owned(look: &Look, g: &Group, share: f64) -> (Vec<(DealId, f32)>, Vec<SomeHouses>) {
-    let luck = look.luck(g.key, "what goes along");
+fn owned(look: &Look, g: &Group, to: TownId, share: f64) -> (Vec<(DealId, f32)>, Vec<SomeHouses>) {
+    // Land may go to two towns on one evening, and who goes to the second does not draw again what has gone to the first.
+    let luck = look.luck(g.key, "what goes along").nth(to.0 as i64);
     let deals = look.books.is_owed(g.party()).into_iter().enumerate().filter_map(|(n, id)| {
         let d = look.books.deal(id);
         if d.ended.is_some() || !can_pass(&d.terms) || g.holds.shops.iter().any(|s| s.deal == id) { return None; }
