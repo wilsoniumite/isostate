@@ -43,7 +43,8 @@ pub(crate) fn rings(land: &Land, area: &[u32], ink: &dyn Fn(u32) -> Colour) -> V
             let from = next[at] as usize;
             match (from..edges.len()).take_while(|i| edges[*i].0 == mine && edges[*i].1 == end).find(|i| !used[*i]) {
                 Some(n) => at = n,
-                None => break,
+                // No ring: closed as one it would be a straight stroke across the land.
+                None => { ring.clear(); break }
             }
         }
         if ring.len() >= 3 { out.push((Ring(ring), ink(mine))); }
@@ -51,13 +52,12 @@ pub(crate) fn rings(land: &Land, area: &[u32], ink: &dyn Fn(u32) -> Colour) -> V
     out
 }
 
-/// The edges of a tract that no neighbour in the same area shares.
+/// The edges of a tract that no neighbour in the same area shares. Each is looked at: by how long the borders are it
+/// cannot be told whether any is left, for they were measured on the crooked net, and a short side at the end of the
+/// region was lost.
 fn rim(land: &Land, mine: u32, tract: &Tract, of: &dyn Fn(TractId) -> u32) -> Vec<Edge> {
     let p = &tract.edge.0;
     let within = || tract.beside.iter().filter(|b| of(b.tract) == mine);
-    // Mostly every neighbour is in the same area, and together they cover the whole outline.
-    let covered: f64 = within().map(|b| b.border_m as f64).sum();
-    if tract.beside.iter().all(|b| of(b.tract) == mine) && covered >= tract.edge.round_m() * 0.995 { return Vec::new(); }
     // The tract's own edges in small drawers, so that an edge of a neighbour finds its twin
     // at the first look or the second.
     let size = (p.len() * 2).next_power_of_two();
