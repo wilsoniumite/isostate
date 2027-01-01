@@ -3,7 +3,7 @@
 use crate::Banks;
 use crate::memory::{Bank, Called, Note, Winding};
 use base::*;
-use board::{Board, Done, GroupLine, LivesOn, Look, Received, Tray};
+use board::{Board, Call, Done, GroupLine, LivesOn, Look, Part, Received, Tray};
 use books::{BookAct, BookDone, Books, Deal, Kept, Pledge, Terms, Why};
 use facts::Catalogue;
 use land::Land;
@@ -238,4 +238,18 @@ fn a_house_that_was_closed_by_hand_does_not_open_again() {
         // And nobody waits two years for what lies there.
         assert_eq!(tray.book.iter().any(|(_, _, act)| matches!(act, BookAct::PayOut { .. })), by_hand);
     }
+}
+
+#[test]
+fn owners_of_the_farms_answer_for_what_the_land_did_not_cover() {
+    let mut small = with_farmland();
+    let [farms, owner, bank] = [Party::Farms(TownId(0)), Party::Group(GroupId(0)), Party::Bank(BankId(0))];
+    let [from_purse, to_purse, _] = [farms, owner, bank].map(|p| small.books.open_purse(p, TownId(0)));
+    let share = Deal { key: Key(7), from: farms, from_purse, to: owner, to_purse, terms: Terms::Owned { of: farms, parts: 10 }, since: Day(0), until: None, every: 30, behind: Coin::NONE, missed: 0, ended: None };
+    small.books.act(BookAct::Agree(share), Day(0));
+    let mut banks = houses(&[0]);
+    let told = Call::NotPaid { who: farms, to: bank, lost: Coin(30 * ONE), lent: Some(facts::LoanKind::Safe) };
+    banks.hear(&small.look(2), &Done { calls: vec![told], ..Done::default() }, &mut Tray::new());
+    let called = &banks.banks[BankId(0)].called;
+    assert_eq!((called.len(), called[0].left, called[0].lenders.as_slice()), (1, Coin(30 * ONE), &[(bank, 1.0)][..]));
 }

@@ -207,7 +207,8 @@ fn into_hands(tf: &mut TownFarm, to: Party, works: bool, ha: f32) -> f32 {
 
 /// A lender (`by`, with his purse) takes ground of `from` for a debt that was not paid. It is his at what it would have
 /// fetched, and whoever worked it works it on and pays him rent until he has sold it: the farms, or the family whose field
-/// it was, who are his tenants from tonight. A neighbour is told what the ground does not cover, for only that is lost to him.
+/// it was, who are his tenants from tonight. He is told what the ground does not cover, for only that is lost to him, and only for that
+/// the owners of the farms are called on (`banks`).
 pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, [(by, to_purse), (from, _)]: [(Party, PurseId); 2], coin: Coin, notary: &mut Notary, out: &mut Tray) {
     let price = tf.land_m2();
     let own = notary.own as f64;
@@ -215,7 +216,7 @@ pub(crate) fn taken(look: &Look, town: TownId, tf: &mut TownFarm, [(by, to_purse
     let has = if let Party::Group(g) = from { tf.small.row(g).owned.max(0.0) as f64 * 10_000.0 } else { (unlet(tf, notary.leases(look)) - own).max(0.0) };
     let m2 = if price > 0.0 { (coin.to_f64() / price).min(has) as i64 } else { 0 };
     let lost = coin - Coin::from_f64(m2 as f64 * price);
-    if matches!(by, Party::Group(_)) && lost >= Coin(ONE) { out.call(Call::NotPaid { who: from, to: by, lost, lent: Some(LoanKind::Safe) }); }
+    if lost >= Coin(ONE) { out.call(Call::NotPaid { who: from, to: by, lost, lent: Some(LoanKind::Safe) }); }
     if m2 <= 0 { return; }
     if let Party::Group(g) = from { tf.small.row(g).owned -= m2 as f32 / 10_000.0; } else { notary.own += m2; }
     notary.more(look, by, to_purse, m2);

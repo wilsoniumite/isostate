@@ -318,15 +318,18 @@ impl Bank {
             let lost = *owed - owed.share(bears);
             // A promise that was passed on goes back to whoever is good for it, and he loses by it.
             let (loser, _) = on_trust::stands_for(look, *loan);
-            lost_by.push((loser, lost.to_f64()));
+            // A lender on farmland has the land for what it does not get back, and sells it.
+            let has_the_land = matches!((who, &deal.terms), (Party::Farms(_) | Party::Group(_), Terms::Loan { against: Pledge::Ground(_), .. }));
+            // What the land does not cover of a loan to the farms only `fields` knows, and tells the lender. So their owners are called on for
+            // what a lender is told he has lost, on the evening on which he is told (`lib.rs`, hear), and here for the rest.
+            let told = matches!((who, &deal.terms), (Party::Farms(_), Terms::Loan { .. })) && (has_the_land || !matches!(deal.to, Party::Bank(_)));
+            if !told { lost_by.push((loser, lost.to_f64())); }
             if matches!(deal.terms, Terms::Trust { .. }) {
                 if loser != deal.to { tray.book(me_party, 0, BookAct::GoesBack { deal: *loan }); }
                 if lost.is_some() { tray.call(Call::NotPaid { who: deal.from, to: loser, lost, lent: None }); }
                 if bears > 0.0 { tray.book(me_party, 0, BookAct::Alter { deal: *loan, terms: deal.terms.clone(), until: Some(look.day + on_trust::GIVEN_TIME) }); }
             }
             tray.book(me_party, LETS_GO + loan.0, BookAct::WriteOff { deal: *loan, coin: lost });
-            // A lender on farmland has the land for what it does not get back, and sells it.
-            let has_the_land = matches!((who, &deal.terms), (Party::Farms(_) | Party::Group(_), Terms::Loan { against: Pledge::Ground(_), .. }));
             // A neighbour who lent has to be told. A bank reads it in its own ledger (`let_go`). Of what was lent on land
             // `fields` tells him, who knows how much of it the land covers.
             if let Terms::Loan { kind, .. } = deal.terms && !matches!(deal.to, Party::Bank(_)) && lost.is_some() && !has_the_land {
@@ -454,7 +457,7 @@ impl Bank {
     // ------------------------------------------------------------ those who owned it
 
     /// What a firm could not pay is asked of those who owned it, as far as the law lets anybody.
-    fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(Party, f64)>) {
+    pub fn call_on_owners(&mut self, look: &Look, who: Party, lost_by: Vec<(Party, f64)>) {
         let all: f64 = lost_by.iter().map(|l| l.1).sum();
         let owners = look.books.owners(who);
         let law = cost::owners_owe(look);
