@@ -56,20 +56,23 @@ pub(crate) fn card(planet: &Planet, region: &Region, all: &Catalogue) -> RegionC
 
     let ores = grounds(planet, &sheet, &land, all, land_km2);
     let area_km2 = region.outline.area_m2() / 1.0e6;
+    // The sum of nothing is less than nought by a hair, and would be shown so.
+    let land_share = if all_km2 > 0.0 { (land_km2 / all_km2).max(0.0) + 0.0 } else { 0.0 };
+    // Told as the card tells it. The points of the net inside the outline come to a thousandth more or less than what is inside it.
+    let told = Arg::Number(area_km2 * land_share, Unit::SquareKm);
     let mut warnings = Vec::new();
     // Whoever takes a small one knows that it is small, and is warned when even for that it is little.
     if land_km2 < least_land_km2(Size::Small) {
-        warnings.push(Said::new("planet.card.little_land").with(Arg::Number(land_km2, Unit::SquareKm)));
+        warnings.push(Said::new("planet.card.little_land").with(told));
     } else if land_km2 > LAND_MOST_KM2.value {
-        warnings.push(Said::new("planet.card.much_land").with(Arg::Number(land_km2, Unit::SquareKm)));
+        warnings.push(Said::new("planet.card.much_land").with(told));
     }
     if refused.is_none() {
         warnings.extend(lacks(all, &ores));
     }
     RegionCard {
         area_km2,
-        // The sum of nothing is less than nought by a hair, and would be shown so.
-        land_share: if all_km2 > 0.0 { (land_km2 / all_km2).max(0.0) + 0.0 } else { 0.0 },
+        land_share,
         highest_m,
         mean_m: share(metres),
         climates,
