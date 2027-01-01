@@ -94,7 +94,8 @@ impl Stands {
     /// How stiff the spring is, for each second: half a second and it is there.
     const PULLS: f64 = 10.0;
 
-    pub fn lag(&self) -> f32 { self.is.as_ref().map_or(0.0, |s| (s.at - s.there) as f32) }
+    pub fn lag(&self) -> f64 { self.is.as_ref().map_or(0.0, |s| s.at - s.there) }
+    pub fn at(&self) -> f64 { self.is.as_ref().map_or(0.0, |s| s.at) }
 
     /// True while it is on its way.
     // A picture is made for somebody who looks at it, and goes by his clock.
@@ -205,7 +206,7 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
     let step = |w: &When| ((w.season * SEASONS).floor() as i32, w.day.0.div_euclid(365));
     let fresh = inside.last.as_ref().is_none_or(|l| !Arc::ptr_eq(&l.sight, sight) || step(&l.when) != step(&when));
     if fresh { inside.news += 1; }
-    let leans = inside.stands.follow(eye, crate::pick::ground_m(&sight.land, eye.at));
+    let leans = inside.stands.follow(eye, crate::pick::looked_at_m(&sight.land, eye.at));
     let goal = inside.goal.take().map(|g| further_on(eye, &g)).filter(|g| g != eye);
     let moved = fresh || inside.last.as_ref().is_none_or(|l| l.eye != *eye || l.hills != inside.hills);
     if moved {

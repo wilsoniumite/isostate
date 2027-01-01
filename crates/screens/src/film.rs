@@ -118,6 +118,7 @@ pub(crate) fn next(film: &mut Option<Film>, run: &mut Running, words: &Words, sh
     // else meanwhile, so all of it is laid at once and not a few patches with each picture.
     if let Some(sight) = run.sight.clone() {
         let when = run.when();
+        run.camera.now.tip = run.camera.now.tip.max(run.stage.least_tip(&sight, &run.camera.now));
         run.stage.look(&sight, &run.camera.now, when);
         run.stage.finish();
     }

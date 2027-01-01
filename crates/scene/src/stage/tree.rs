@@ -4,9 +4,11 @@
 
 use crate::ground::{LARGEST, bounds_of, side_m, detail_of};
 use crate::{Eye, PatchKey};
+use base::Spot;
 use base::geo::Bounds;
 use glam::{DVec3, dvec3};
-use land::Land;
+use land::{Land, Terrain};
+use std::sync::Arc;
 
 /// A patch is taken apart when the eye is nearer to it than so many of its sides.
 const NEARER: f64 = 1.6;
@@ -35,14 +37,13 @@ pub(crate) fn roots(land: &Land) -> Vec<PatchKey> {
 }
 
 /// Where the eye is and what it can see, in metres: x east, y up as drawn, z north.
-#[derive(Clone, Copy, Debug)]
-pub(crate) struct Watch { pub stands: DVec3, ground: f64, sides: [DVec3; 4] }
+pub(crate) struct Watch { pub stands: DVec3, ground: f64, sides: [DVec3; 4], hills: f64, terrain: Arc<Terrain> }
 
 impl Watch {
     pub fn of(eye: &Eye, land: &Land, hills: f32) -> Watch {
-        let ground = land.height(base::Spot::from_m(eye.at[0], eye.at[1])) as f64 * hills as f64;
+        let ground = crate::pick::looked_at_m(land, eye.at) * hills as f64;
         let v = crate::pick::aim::Aim::of(eye, ground);
-        Watch { stands: v.stands, ground, sides: v.sides() }
+        Watch { stands: v.stands, ground, sides: v.sides(), hills: hills as f64, terrain: land.terrain.clone() }
     }
     /// Metres from the eye to the nearest ground of a patch.
     fn far(&self, k: PatchKey) -> f64 {
@@ -65,8 +66,12 @@ impl Watch {
         let b = bounds_of(k);
         let ((w, s), (e, n)) = (b.lo.m(), b.hi.m());
         let side = e - w;
-        let middle = dvec3((w + e) / 2.0, self.ground, (s + n) / 2.0) - self.stands;
-        // Mountains stand higher than the ground looked at, and by more the wider the patch.
+        let (x, y) = ((w + e) / 2.0, (s + n) / 2.0);
+        // At the height of its own ground: a mountain close before the eye stands far above the ground looked at, and
+        // was taken for out of view.
+        let high = self.terrain.height_at(Spot::from_m(x, y)).map_or(0.0, |h| h.max(0.0) * self.hills);
+        let middle = dvec3(x, high, y) - self.stands;
+        // Parts of it stand higher, and by more the wider the patch.
         let round = side * 0.71 + side.min(4000.0) * 0.4;
         self.sides.iter().all(|o| o.dot(middle) + round > 0.0)
     }

@@ -56,10 +56,9 @@ impl Inside {
                 self.globe.leave();
                 self.pieces.take_in(&self.card);
                 let hills = hills.clamp(0.1, 20.0);
-                self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, self.ground, hills, dots), wait);
-                self.ground = self.patches.height(eye.at[0], eye.at[1]).unwrap_or(self.ground - self.lag) + stage.lag();
-                self.lag = stage.lag();
-                let view = View::of(eye, self.ground, hills, dots);
+                let ground = stage.stands_at() as f32;
+                self.patches.follow(&self.card, &mut self.pieces, stage, &View::of(eye, ground, hills, dots), wait);
+                let view = View::of(eye, ground, hills, dots);
 
                 let scale = if frame.sheet.scale > 0.0 { frame.sheet.scale } else { 1.0 };
                 self.layers.follow(&self.card, layers, &view, scale);
@@ -75,7 +74,7 @@ impl Inside {
 
                 d.add(3);
                 for v in [eye.at[0], eye.at[1], eye.far] { d.long(v); }
-                d.numbers(&[eye.turn, eye.tip, hills, self.ground, when.season]);
+                d.numbers(&[eye.turn, eye.tip, hills, ground, when.season]);
                 d.numbers(&sun.from);
                 d.numbers(&[sun.warm, sun.haze, sun.rain, sun.snow]);
                 d.numbers(&[sun.dark, sun.up, sun.latitude]);

@@ -8,6 +8,7 @@
 
 pub(crate) mod aim;
 
+use crate::ground::near::off_stretch;
 use crate::ground::relief::basin;
 use crate::{Eye, LARGER, Stage, WIDER};
 use aim::Aim;
@@ -31,6 +32,38 @@ pub(crate) fn ground_m(land: &Land, at: [f64; 2]) -> f64 {
         None => high.max(0.0),
         Some(t) => basin(land, t as u32).map_or(high, |b| high.max(b.level)),
     }
+}
+
+/// The same of the spot that an eye looks at. Beyond the edge of the region there is none, and there it goes by the rim:
+/// else an eye that glides out over the edge fell as far as the land is high.
+pub(crate) fn looked_at_m(land: &Land, at: [f64; 2]) -> f64 {
+    let edge = &land.region.outline.0;
+    if edge.is_empty() || land.region.outline.holds(Spot::from_m(at[0], at[1])) { return ground_m(land, at); }
+    let side = |n: usize| [edge[n], edge[(n + 1) % edge.len()]].map(|s| { let (x, y) = s.m(); [x, y] });
+    let near = (0..edge.len()).map(|n| { let [a, b] = side(n); (off_stretch(a, b, at), n) }).min_by(|a, b| a.0.0.total_cmp(&b.0.0));
+    near.map_or(0.0, |((_, t), n)| { let [a, b] = side(n); ground_m(land, [0, 1].map(|i| maths::lerp(a[i], b[i], t))) })
+}
+
+/// How steeply an eye has to look down at the least, so that it stands over the land and not within a hill, from where
+/// one saw the country from beneath. `stands_m` is the height from which the eye is reckoned.
+///
+/// What lies close behind the spot it looks at may hide that spot, as in life. And a hill behind the eye has a say
+/// before the eye comes to it, or it would leap up where the hill begins.
+pub(crate) fn least_tip(land: &Land, eye: &Eye, stands_m: f64, hills: f64) -> f32 {
+    const STEPS: usize = 20;
+    // So much over the land. The picture begins a thirtieth of the way off from the eye, and what is nearer is not drawn.
+    const CLEAR: f64 = 0.05;
+    // All of the land round the eye counts, and less of it toward these shares of the way, from the spot on.
+    const COUNTS: [f64; 4] = [0.1, 0.35, 1.05, 1.4];
+    let back = eye.far * maths::cos(eye.tip as f64);
+    let (s, c) = (maths::sin(eye.turn as f64), maths::cos(eye.turn as f64));
+    let rises = |n: usize| {
+        let way = maths::lerp(COUNTS[0], COUNTS[3], n as f64 / STEPS as f64);
+        let counts = maths::ease(COUNTS[0], COUNTS[1], way) * (1.0 - maths::ease(COUNTS[2], COUNTS[3], way));
+        let off = (back * way).max(1.0);
+        (ground_m(land, [eye.at[0] - s * off, eye.at[1] - c * off]) - stands_m) * hills / off * counts
+    };
+    (maths::atan2((1..=STEPS).map(rises).fold(f64::MIN, f64::max), 1.0) + CLEAR).min(std::f64::consts::FRAC_PI_2) as f32
 }
 
 /// Where a ray from the eye comes down on the land: metres along it, and the spot.

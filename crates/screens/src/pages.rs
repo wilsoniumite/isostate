@@ -444,8 +444,8 @@ impl State {
         run.camera.turn(down.pull("turn_left", "turn_right") as f32, down.pull("tip_down", "tip_up") as f32, seconds);
         let nearer = down.pull("nearer", "further");
         if nearer != 0.0 { run.camera.zoom((nearer * f64::from(seconds) * 1.6).exp(), None); }
-        let mut again = run.camera.step(seconds, moves);
         run.stage.hills(self.settings.hills);
+        let mut again = run.step(seconds, moves);
         if let Some(sight) = run.sight.clone() {
             run.stage.heads_for(&run.camera.to);
             again |= run.stage.look(&sight, &run.camera.now, run.when());

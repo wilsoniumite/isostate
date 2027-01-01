@@ -89,7 +89,8 @@ impl State {
             }
         }
         run.camera.spin(seconds * 0.02, 0.0);
-        let moving = run.camera.step(seconds, self.moves);
+        run.stage.hills(self.settings.hills);
+        let moving = run.step(seconds, self.moves);
         // Its past goes by, over and over.
         let first = run.read.as_ref().and_then(|r| r.record.first()).unwrap_or(Day::FIRST);
         let long = f64::from((run.standing.day - first).max(calendar::DAYS_IN_YEAR));
@@ -97,7 +98,6 @@ impl State {
         // By the year, as the past is kept.
         let year = (gone.min(long) / f64::from(calendar::DAYS_IN_YEAR)) as i32;
         run.look_at(Some(first + year * calendar::DAYS_IN_YEAR));
-        run.stage.hills(self.settings.hills);
         if let Some(s) = run.sight.clone() { run.stage.look(&s, &run.camera.now, run.when()); }
         moving
     }

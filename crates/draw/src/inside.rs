@@ -110,10 +110,6 @@ pub(crate) struct Inside {
 
     /// Pictures so far.
     pub count: u64,
-    /// How high the point looked at lies, for when no patch is there to ask.
-    pub ground: f32,
-    /// So much higher than that ground it still stands ([`scene::Stage::lag`]); it is in `ground` already.
-    pub lag: f32,
     pub last: Option<Last>,
 }
 
@@ -211,8 +207,6 @@ impl Inside {
             finish: card.room("finish", size_of::<FinishRow>() as u64, uniform),
             targets: None,
             count: 0,
-            ground: 0.0,
-            lag: 0.0,
             last: None,
             even,
             layouts,
@@ -230,7 +224,6 @@ impl Inside {
                 new.letters = old.moved(&new.card);
                 let old = std::mem::replace(&mut self.pictures, Letters::new(&new.card, Dots::Colour));
                 new.pictures = old.moved(&new.card);
-                new.ground = self.ground;
                 *self = new;
             }
             // Perhaps the driver is still being put in. The next picture tries again.

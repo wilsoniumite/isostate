@@ -21,6 +21,9 @@ const NEAREST_M: f64 = 90.0;
 const PAN: f64 = 0.75;
 const TURN: f32 = 1.3;
 const TIP: f32 = 0.7;
+/// It never looks quite straight down, and may come so much nearer to a hill while it moves than where it rests.
+const STEEPEST: f32 = 1.55;
+const SOFT: f32 = 0.02;
 
 #[derive(Clone, Debug)]
 pub(crate) struct Camera {
@@ -30,6 +33,8 @@ pub(crate) struct Camera {
     pub to: Eye,
     /// The player's own tilt, over the one that comes with the distance.
     lean: f32,
+    /// Both together. Where land stands in the way the eye looks more steeply, for as long as it does.
+    tip: f32,
     /// While zooming: the place on the window and the ground that stays under it.
     anchor: Option<([f32; 2], [f64; 2])>,
     pub follow: Option<Follow>,
@@ -112,14 +117,14 @@ impl Camera {
     pub fn over(half: [f64; 2], shape: f32) -> Camera {
         let far = half[0].max(half[1]) * 2.3;
         let eye = Eye { at: [0.0, 0.0], far, turn: 0.0, tip: tip_at(far), shape };
-        Camera { now: eye, to: eye, lean: 0.0, anchor: None, follow: None, half }
+        Camera { now: eye, to: eye, lean: 0.0, tip: eye.tip, anchor: None, follow: None, half }
     }
 
     /// Puts both eyes somewhere at once.
     pub fn set(&mut self, eye: Eye) {
         self.now = eye;
         self.to = eye;
-        self.lean = eye.tip - tip_at(eye.far);
+        (self.tip, self.lean) = (eye.tip, eye.tip - tip_at(eye.far));
         self.anchor = None;
         self.follow = None;
     }
@@ -165,8 +170,7 @@ impl Camera {
     pub fn zoom(&mut self, times: f64, pointer: Option<[f32; 2]>) {
         let far = (self.to.far * times).clamp(NEAREST_M, self.furthest());
         if self.follow.is_some() {
-            self.to.far = far;
-            self.to.tip = self.tip(far);
+            self.goes_to(far);
             return;
         }
         let pointer = pointer.unwrap_or([0.5, 0.5]);
@@ -175,8 +179,7 @@ impl Camera {
             Some((p, g)) if (p[0] - pointer[0]).abs() + (p[1] - pointer[1]).abs() < 0.004 => Some(g),
             _ => ground(&self.now, pointer).filter(|g| (g[0] - self.now.at[0]).hypot(g[1] - self.now.at[1]) < self.now.far * 3.0),
         };
-        self.to.far = far;
-        self.to.tip = self.tip(far);
+        self.goes_to(far);
         self.anchor = held.map(|g| (pointer, g));
         if let Some(g) = held { self.to.at = under(&self.to, pointer, g); }
     }
@@ -189,7 +192,7 @@ impl Camera {
         self.anchor = None;
         self.to.turn += turn;
         self.lean = (self.lean + lean).clamp(-0.9, 0.9);
-        self.to.tip = self.tip(self.to.far);
+        self.goes_to(self.to.far);
     }
 
     /// Goes to a place, coming nearer if it is too far off to see it, and never leaping back.
@@ -197,8 +200,7 @@ impl Camera {
         self.follow = None;
         self.anchor = None;
         self.to.at = at;
-        if let Some(far) = far { self.to.far = far.clamp(NEAREST_M, self.furthest()); }
-        self.to.tip = self.tip(self.to.far);
+        self.goes_to(far.map_or(self.to.far, |far| far.clamp(NEAREST_M, self.furthest())));
         self.keep_in();
     }
 
@@ -208,16 +210,22 @@ impl Camera {
         self.go([0.0, 0.0], Some(self.half[0].max(self.half[1]) * 2.3));
     }
 
-    fn tip(&self, far: f64) -> f32 { (tip_at(far) + self.lean).clamp(0.16, 1.55) }
+    fn goes_to(&mut self, far: f64) {
+        self.tip = (tip_at(far) + self.lean).clamp(0.16, STEEPEST);
+        (self.to.far, self.to.tip) = (far, self.tip);
+    }
 
     /// A little beyond the edge one may look, and no further.
     fn keep_in(&mut self) {
         for i in 0..2 { self.to.at[i] = self.to.at[i].clamp(-self.half[i] * 1.15, self.half[i] * 1.15); }
     }
 
-    /// A step nearer to where it is going. True while it is still on its way.
-    pub fn step(&mut self, seconds: f32, clock: f32) -> bool {
+    /// A step nearer to where it is going. True while it is still on its way. `least` is how steeply an eye has to
+    /// look down where it stands, so as not to stand within a hill.
+    pub fn step(&mut self, seconds: f32, clock: f32, least: &dyn Fn(&Eye) -> f32) -> bool {
         if let Some(f) = &self.follow { self.to.at = f.at(clock).0; }
+        let over_land = |eye: &Eye, tip: f32| least(&Eye { tip, ..*eye }).min(STEEPEST);
+        self.to.tip = self.tip.max(over_land(&self.to, self.tip));
         let share = f64::from(1.0 - (-seconds * COMES).exp());
         let off = |c: &Camera| {
             let d = (c.to.at[0] - c.now.at[0]).hypot(c.to.at[1] - c.now.at[1]) / c.now.far;
@@ -233,6 +241,8 @@ impl Camera {
         self.now.far *= (self.to.far / self.now.far).powf(share);
         self.now.turn += (self.to.turn - self.now.turn) * share as f32;
         self.now.tip += (self.to.tip - self.now.tip) * share as f32;
+        // It follows softly over most hills, and in no picture does it stand within one.
+        self.now.tip = self.now.tip.max(over_land(&self.now, self.tip) - SOFT);
         match self.anchor {
             Some((p, g)) => {
                 self.now.at = under(&self.now, p, g);
@@ -310,3 +320,22 @@ pub(crate) fn on_window(eye: &Eye, at: [f64; 2], up: f64) -> Option<([f32; 2], f
 /// How much of the height of the window the eye takes in, in radians. The same as that of
 /// the drawing and of what a click hits.
 pub(crate) const FIELD: f32 = 0.6;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Beside a mountain the eye looks down more steeply than the player has it, and goes back to his tilt once it is past.
+    #[test]
+    fn the_eye_stays_out_of_hills() {
+        let mut camera = Camera::over([50_000.0; 2], 1.6);
+        camera.set(Eye { at: [0.0; 2], far: 1000.0, turn: 0.0, tip: 0.5, shape: 1.6 });
+        for _ in 0..200 { camera.step(0.03, 0.0, &|_| 0.9); }
+        assert_eq!(camera.now.tip, 0.9);
+        for _ in 0..200 { camera.step(0.03, 0.0, &|_| 0.1); }
+        assert_eq!(camera.now.tip, 0.5);
+        // However steep, the eye never looks over its own head; and in no picture on the way is it far below the land.
+        camera.step(0.001, 0.0, &|_| 3.0);
+        assert!(camera.now.tip <= STEEPEST && camera.now.tip >= STEEPEST - SOFT - 1.0e-3);
+    }
+}

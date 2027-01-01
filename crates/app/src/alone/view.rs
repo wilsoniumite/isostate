@@ -348,6 +348,9 @@ pub(crate) fn wait<T>(player: &Player, what: &str, ready: impl Fn(&Player) -> Op
 
 fn eye_of(sight: &Sight, camera: &Camera, size: [u32; 2]) -> Result<Eye, String> { walk::eye_at(sight, camera.at.as_deref(), camera.far, camera.turn, camera.tip, size) }
 
+/// Nobody can look from within a hill: the eye looks down as steeply as it takes, as in the window.
+fn out_of_the_hill(stage: &Stage, sight: &Sight, eye: Eye) -> Eye { Eye { tip: eye.tip.max(stage.least_tip(sight, &eye)), ..eye } }
+
 pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Record, sight: &Arc<Sight>, camera: &Camera, [wide, high]: [u32; 2]) -> Result<Vec<u8>, String> {
     let changed = camera.as_if.as_deref().map(|to| as_if(sight, to)).transpose()?;
     let sight = changed.as_ref().unwrap_or(sight);
@@ -367,6 +370,7 @@ pub(crate) fn photograph(painter: &mut Painter, stage: &mut Stage, record: &Reco
     painter.quality(draw::Quality { narrow_focus: camera.focus, ..fine() });
     let begun = now();
     stage.hills(camera.hills);
+    let eye = if camera.cut.is_some() { eye } else { out_of_the_hill(stage, sight, eye) };
     stage.look(sight, &eye, when);
     // Nobody is waiting in front of a screen, so everything may be there first.
     stage.finish();
@@ -455,6 +459,7 @@ fn fly(painter: &mut Painter, stage: &mut Stage, sight: &Arc<Sight>, camera: &Ca
         let times = if wave >= 0.0 { 0.1f32.powf(wave) } else { 6.0f32.powf(-wave) };
         let eye = walk::eye_at(sight, camera.at.as_deref(), Some(far * f64::from(times)), camera.turn + 360.0 * through, camera.tip, size)?;
         let begun = now();
+        let eye = out_of_the_hill(stage, sight, eye);
         stage.look(sight, &eye, when);
         let seen = begun.elapsed();
         let labels = stage.labels(sight, &eye);

@@ -370,26 +370,6 @@ impl Patches {
     /// Is anything still on its way?
     pub fn is_waiting(&self) -> bool { !self.asked.is_empty() || !self.ready.is_empty() || self.is_passing() }
 
-    /// How high the ground is at a place, as tall as life. A near patch and a far one do not follow the land
-    /// equally closely. While they change places it is between the two, or the whole picture would leap: the
-    /// eye stands on it.
-    pub fn height(&self, east: f64, north: f64) -> Option<f32> {
-        let there: Vec<(&OnCard, f32, f32)> = self
-            .shown()
-            .map(|o| { let (u, v) = o.share(east, north); (o, u, v) })
-            .filter(|(_, u, v)| (0.0..=1.0).contains(u) && (0.0..=1.0).contains(v))
-            .collect();
-        // Just on an edge the finest of those that meet there tells it.
-        if !there.iter().any(|o| o.0.is_in_part()) { return there.iter().min_by(|a, b| a.0.patch.wide_m.total_cmp(&b.0.patch.wide_m)).map(|(o, u, v)| o.tall.at(*u, *v)); }
-        let (mut sum, mut all) = (0.0, 0.0);
-        for (o, u, v) in there {
-            let much = o.much_at(u, v);
-            sum += o.tall.at(u, v) * much;
-            all += much;
-        }
-        (all > 0.0).then(|| sum / all)
-    }
-
     /// The square of land that patches cover: its corner in the north-west and its side.
     pub fn reach(&self) -> Option<([f64; 2], f64)> {
         let (mut lo, mut hi) = ([f64::MAX; 2], [f64::MIN; 2]);
@@ -487,10 +467,6 @@ impl OnCard {
         std::array::from_fn(|n| { let [from, to] = b[n].map(|v| (v * 255.0).round() as u32); from << 8 | to })
     }
 
-    fn share(&self, east: f64, north: f64) -> (f32, f32) {
-        let wide = self.patch.wide_m.max(1.0) as f64;
-        (((east - self.patch.from[0]) / wide) as f32, ((self.patch.from[1] - north) / wide) as f32)
-    }
     /// Its corner, measured from the eye, with nought metres above the sea.
     pub fn corner(&self, view: &View) -> Vec3 { view.from_eye(self.patch.from[0], 0.0, self.patch.from[1]) }
     /// The ball round all of it, measured from the eye.
