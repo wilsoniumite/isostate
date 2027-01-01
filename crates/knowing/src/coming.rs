@@ -68,11 +68,17 @@ pub(crate) fn odds(k: &Knowing, look: &Look, id: IdeaId) -> Option<f64> {
     Some(rarer(look.givens, waits.len()))
 }
 
-/// How often in a year an idea for which nothing is missing comes to this region.
+/// How often in a year an idea for which nothing is missing comes to this region. What makes ideas come sooner (a laboratory) does so for as many people as live
+/// in the towns that have it.
 pub(crate) fn how_often(k: &Knowing, look: &Look, branch: &str) -> f64 {
-    let people: f64 = look.board.towns_alive().map(|(_, t)| t.everybody() as f64).sum();
+    let (mut people, mut sooner) = (0.0, 0.0);
+    for (id, t) in look.board.towns_alive() {
+        let here = t.everybody() as f64;
+        people += here;
+        sooner += here * look.board.effects.times(Some(id), "idea.pace", Some(branch));
+    }
     if people <= 0.0 { return 0.0; }
-    a_year(look.givens, people, k.seen.study_in_all() / people * 1000.0) * look.board.effects.times(None, "idea.pace", Some(branch))
+    a_year(look.givens, people, k.seen.study_in_all() / people * 1000.0) * sooner / people
 }
 
 pub(crate) fn today(k: &mut Knowing, look: &Look, tray: &mut Tray) {
