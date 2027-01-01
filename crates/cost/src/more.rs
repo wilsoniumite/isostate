@@ -106,6 +106,12 @@ impl Market {
         Some(Market::new(look, price, (line.sold - line.went).to_f64().at_least_none(), line.sold.to_f64().at_least_none(), without(look, line, good).into_iter().collect()))
     }
 
+    /// How much would be bought in all if one cost so much, whoever brings it.
+    pub fn bought(&self, at: f64) -> ByMonth<f64> {
+        let here = if self.price > 0.0 { self.used * maths::pow(at.max(1e-9) / self.price, -self.bends) } else { ByMonth::NONE };
+        here + self.without.iter().map(|c| c.at(at)).sum()
+    }
+
     /// How much would be bought of somebody new if one cost so much: more is bought because it is cheaper, others bring less, and those who had none take theirs.
     pub fn room(&self, at: f64) -> ByMonth<f64> {
         let at = at.max(1e-9);

@@ -48,16 +48,15 @@ pub fn nearest_first(sources: &mut [Source], price: f64, want: f64) -> Vec<(usiz
     out
 }
 
-/// How much of a good is bought in a town in a day, with what was lacking, as far as it would still be bought at such a price ([`board::WareLine::lacking_at`]).
-pub fn bought_a_day(look: &Look, town: TownId, good: GoodId, price: f64) -> ByDay<f64> {
-    prices::line(look, town, look.facts.ware(facts::Ware::Good(good))).map_or(ByDay::NONE, |l| (l.sold.to_f64() + l.lacking_at(l.short, price)).a_day())
-}
-
-/// How much of a good a town would take in a day of these weeks beyond what comes in by itself: what is bought there, and enough to have some weeks' worth lying ready.
+/// How much of a good a town would take in a day of these weeks beyond what comes in by itself: what it
+/// bought and what it lacked, and enough to have some weeks' worth lying ready.
 pub fn wanted_a_day(look: &Look, town: TownId, tf: &TownFarm, good: GoodId, price: f64) -> ByDay<f64> {
     let days = look.given(&STOCK_DAYS);
     let there = tf.store.map_or(0.0, |s| look.books.has(s, good).to_f64());
-    let sales = bought_a_day(look, town, good, price);
+    let Some(l) = prices::line(look, town, look.facts.ware(facts::Ware::Good(good))) else { return ByDay::NONE };
+    // What was lacking, as far as it would still be bought at what it costs by now ([`board::WareLine::lacking_at`]).
+    let lacks = l.lacking_at(l.short, price);
+    let sales = (l.sold.to_f64() + lacks).a_day();
     (sales + ByDay::of((sales.over(days) - there) / days)).at_least_none()
 }
 
