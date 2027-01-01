@@ -94,7 +94,18 @@ impl Plot {
 pub(super) struct Open { pub key: Key, pub street: StreetId, pub frame: Frame, pub ground: Oblong }
 
 /// Streets that lie together, and the houses along them.
-pub(super) struct Place { pub plots: Vec<Plot>, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, (u64, Arc<Seen>)>> }
+pub(super) struct Place { pub plots: Vec<Plot>, near: Near, pub open: Vec<Open>, pub around: Bounds, pub reach: Reach, pub afar: Mutex<BTreeMap<u8, (u64, Arc<Seen>)>> }
+
+impl Place {
+    /// Does a house stand there, or so near? But for the one that asks.
+    pub fn is_built(&self, at: Spot, room_m: f64, own: Key) -> bool {
+        let (x, y) = at.m();
+        self.near.meeting([x - room_m, y - room_m, x + room_m, y + room_m]).into_iter().map(|i| &self.plots[i as usize]).any(|p| {
+            let ([u, v], g) = (p.frame().uv(at), p.ground());
+            p.key != own && p.fell.is_none() && u > g.u0 - room_m && u < g.u1 + room_m && v > g.v0 - room_m && v < g.v1 + room_m
+        })
+    }
+}
 
 /// Places as they were last worked out, by the name of their first street, with the number of all
 /// that decided them. Most of them stay the same from one sight to the next.
@@ -157,7 +168,9 @@ pub(super) fn place(here: &Here, streets: &[StreetId], around: &Bounds) -> Arc<P
         let mut filling = Filling::of(here, streets, around);
         let plots = filling.fill(&groups);
         let open = if own.is_some() { filling.left_open(&plots) } else { Vec::new() };
-        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, open, around: *around, afar: Mutex::default() })
+        let mut near = Near::over(box4(around), 24.0);
+        for (i, p) in plots.iter().enumerate() { near.put(box4(&p.frame().ring(p.ground()).bounds()), i as u32); }
+        Arc::new(Place { reach: Reach::of(&plots, own, around), plots, near, open, around: *around, afar: Mutex::default() })
     };
     let Ok(mut kept) = KEPT.lock() else { return work_out() };
     let slot = match kept.get(&name) {

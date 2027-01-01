@@ -229,8 +229,8 @@ pub(super) fn from_afar(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plo
     Item::new(PieceWhat::House(what), block.at, block.faces, of).turn(own % 4).sized([block.long / wide, high, block.deep / HOUSE_M[1]]).put(b);
 }
 
-/// Puts up a house.
-pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot) {
+/// Puts up a house. `free`: may something small stand on a spot of its yard?
+pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today, p: &Plot, free: &dyn Fn(Spot) -> bool) {
     let at = p.stands();
     if !b.mine(at) { return; }
     let all = &*here.sight.facts;
@@ -277,7 +277,7 @@ pub(super) fn put(b: &mut Bench, here: &Here, face: Option<&Face>, today: &Today
         if !left { super::scaffolds::round(b, at, faces, [p.body.wide, p.body.deep, p.storeys.max(1) as f64 * 3.0 + 2.0], level, done, here.year, of); }
         return;
     }
-    if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own); }
+    if b.detail != Detail::Far { round_it(b, here, face, p, state, level, own, free); }
 }
 
 /// A street empties before its houses go, and a house that nobody has lived in for long
@@ -337,7 +337,8 @@ pub(super) fn garage(b: &Bench, here: &Here, face: Option<&Face>, p: &Plot) -> O
 }
 
 /// Hedge, shed, woodpile, privy and car.
-fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance) {
+#[allow(clippy::too_many_arguments)]
+fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: State, level: f32, own: Chance, free: &dyn Fn(Spot) -> bool) {
     if p.behind > 0.0 { return; }
     let street = p.street;
     let of = Thing::Street(street);
@@ -370,12 +371,15 @@ fn round_it(b: &mut Bench, here: &Here, face: Option<&Face>, p: &Plot, state: St
     }
     if let Some(g) = garage(b, here, face, p) { Item::new(PieceWhat::Farm(FarmPart::Garage { decade: g.decade }), f.spot(g.u, side * g.v), if g.aside { p.angle } else { to_street }, of).turn(turn_of(own.why("which garage"))).put(b); }
     if b.detail != Detail::Near || gap < 3.2 { return; }
-    let behind = side * (p.body.reach - 3.0);
-    if year < 1930 && face.is_none_or(|f| f.piped < 0.5) && lived_in {
-        Item::new(PieceWhat::Farm(FarmPart::Privy), f.spot(-half + 1.8, behind), to_street, of).turn(turn_of(own)).level(level).put(b);
+    // At a corner the one side of the house is a street, or a brook runs there: then it stands on the other, if there is room.
+    let beside = |u: f64, v: f64| [u, -u].into_iter().map(|u| f.spot(u, side * v)).find(|s| free(*s));
+    // Water comes to one house after the other, and it is always the same ones that have it first.
+    let has_water = face.is_some_and(|f| own.why("water in the house").unit() < f.piped as f64);
+    if year < 1930 && !has_water && lived_in {
+        if let Some(at) = beside(-half + 1.8, p.body.reach - 3.0) { Item::new(PieceWhat::Farm(FarmPart::Privy), at, to_street, of).turn(turn_of(own)).level(level).put(b); }
     }
     if matches!(p.body.style, Style::Cabin | Style::Sod | Style::Cottage | Style::SteepNorth) && year < 1950 && lived_in {
-        Item::new(PieceWhat::Farm(FarmPart::Woodpile), f.spot(half - 1.6, side * (p.body.back + 5.0)), p.angle, of).turn(turn_of(own)).put(b);
+        if let Some(at) = beside(half - 1.6, p.body.back + 5.0) { Item::new(PieceWhat::Farm(FarmPart::Woodpile), at, p.angle, of).turn(turn_of(own)).put(b); }
     }
 }
 

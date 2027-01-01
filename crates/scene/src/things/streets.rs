@@ -5,6 +5,7 @@
 //! deep on either side. All of it is drawn as the town's, so that no field comes up to a back
 //! door, and whatever is not built on is somebody's yard or garden.
 
+use super::around::Around;
 use super::index::{Face, Here};
 use super::places::{self, Place};
 use super::afar::{self, Seen};
@@ -46,13 +47,17 @@ pub(super) fn put(b: &mut Bench, here: &Here) {
 /// The houses of a place that a patch has to put up.
 fn stand(b: &mut Bench, here: &Here, place: &Place, reach: &Bounds) {
     let mut today: BTreeMap<StreetId, (houses::Today, Option<std::sync::Arc<Face>>, usize)> = BTreeMap::new();
+    // What stands in a yard is seen from near by only, and there it is asked what runs past.
+    let near = (b.detail == Detail::Near).then(|| Around::of(here, &b.bounds.grown(20.0)));
+    const ROOM_M: f64 = 1.5;
     for p in &place.plots {
         if !reach.holds(p.at) { continue; }
+        let free = |at: Spot| near.as_ref().is_some_and(|n| n.is_free(here.sight, at, at, &|s| s.half_m + ROOM_M)) && !place.is_built(at, ROOM_M, p.key);
         let (t, face, lived_in) = today.entry(p.street).or_insert_with(|| {
             let face = here.face(here.sight.land.streets[p.street].town);
             (houses::Today::of(here, p.street, face.as_deref()), face, 0)
         });
-        houses::put(b, here, face.as_deref(), t, p);
+        houses::put(b, here, face.as_deref(), t, p, &free);
         if p.rising.is_none() && !t.is_empty(p) { *lived_in += 1; }
     }
     if b.detail == Detail::Near { for (id, (_, _, n)) in today { people::in_the_street(b, here, id, n); } }
@@ -135,6 +140,9 @@ fn ground(b: &mut Bench, here: &Here, id: StreetId) {
     }
 }
 
+/// How far the crown of a garden tree reaches from its trunk, beside its height.
+const CROWN: f64 = 0.3;
+
 /// Yards and gardens from the paving to the end of the plots.
 fn yards(b: &mut Bench, here: &Here, place: &Place) {
     let near = b.bounds.grown(90.0);
@@ -191,7 +199,10 @@ fn yards(b: &mut Bench, here: &Here, place: &Place) {
             let own = own.why("a tree").nth(k);
             let at = f.spot(own.why("along").between(-half * 0.7, half * 0.7), p.side * own.why("back").between(p.body.reach + 5.0, (p.deep - 1.0).max(p.body.reach + 5.5)));
             if let Some(g) = &garage { let [u, v] = f.uv(at); if (u - g.u).abs() < g.size[0] / 2.0 + 1.5 && (v.abs() - g.v).abs() < g.size[1] / 2.0 + 1.5 { continue; } }
-            b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m: own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 }), larger: 1.0 });
+            let tall_m = own.why("how tall").between(4.0, if gardened { 8.0 } else { 6.0 });
+            // The house of the next street may stand there, and no crown grows through a roof.
+            if place.is_built(at, CROWN * tall_m * LARGE, p.key) { continue; }
+            b.trees.push(Tree { at, key: p.key.and(0x7ee).and(k as u64), tall_m, larger: 1.0 });
         }
     }
 }
