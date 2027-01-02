@@ -220,9 +220,9 @@ fn cold(t: &Tract, month: f32, snow: Option<f32>) -> (f32, f32) {
     let (warm, wet) = (by_month(&t.warmth_c, month - 0.6), by_month(&t.rain_mm, month - 0.6));
     let (cold, wet) = ((1.0 - warm) / SNOW_IN_C, (wet / 25.0).clamp(0.0, 1.0));
     match snow.map(|s| s.clamp(0.0, 1.0)) {
-        None => (cold.clamp(-1.0, 1.5), wet),
+        None => (cold.clamp(-2.0, 1.5), wet),
         // It tells no more of a tract without any snow than that it has none. Whether the hills above it are white goes by how warm it is.
-        Some(s) if s <= 0.0 => (cold.clamp(-1.0, 0.0), wet),
+        Some(s) if s <= 0.0 => (cold.clamp(-2.0, 0.0), wet),
         Some(s) if s >= 1.0 => (cold.clamp(1.0, 1.5), 1.0),
         Some(s) => (s / wet.max(s), wet.max(s)),
     }
