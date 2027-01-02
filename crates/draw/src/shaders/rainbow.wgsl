@@ -14,7 +14,9 @@ fn hump(x: f32, at: f32, wide: f32) -> f32 { let t = (x - at) / wide; return exp
 
 // From violet, 0, to red, 1.
 fn colours(t: f32) -> vec3<f32> {
-    return vec3<f32>(hump(t, 0.88, 0.24) + 0.35 * hump(t, 0.02, 0.10), hump(t, 0.56, 0.20), hump(t, 0.22, 0.18)) * smoothstep(-0.15, 0.1, t) * (1.0 - smoothstep(0.95, 1.2, t));
+    let pure = vec3<f32>(hump(t, 0.88, 0.26) + 0.35 * hump(t, 0.02, 0.12), hump(t, 0.56, 0.22), hump(t, 0.22, 0.20));
+    // The sun is no point, and neighbouring colours run into one another: pale, and never as bright as paint.
+    return mix(pure, vec3<f32>(dot(pure, vec3<f32>(0.3, 0.5, 0.2))), 0.3) * smoothstep(-0.25, 0.25, t) * (1.0 - smoothstep(0.8, 1.25, t));
 }
 
 @fragment
@@ -27,6 +29,6 @@ fn paint(in: Out) -> @location(0) vec4<f32> {
     // Within the bow the sky is lighter.
     let inside = 0.05 * (1.0 - smoothstep(36.0, 40.0, off));
     // Few drops hang before what lies close under the eye.
-    let down = 1.0 - 0.7 * smoothstep(0.1, 0.7, -way.y);
-    return vec4<f32>((first + second + inside) * 0.27 * scene.dusk.w * down * scene.sunlight.rgb, 0.0);
+    let down = 1.0 - 0.85 * smoothstep(0.02, 0.45, -way.y);
+    return vec4<f32>((first + second + inside) * 0.19 * scene.dusk.w * down * scene.sunlight.rgb, 0.0);
 }
