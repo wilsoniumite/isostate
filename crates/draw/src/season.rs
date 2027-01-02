@@ -112,7 +112,8 @@ impl Dress {
         let first = if self.new_is_first { 0 } else { LAYERS };
         for layer in 0..LAYERS {
             let at = layer as usize * 4;
-            let dots: Vec<u16> = airs.spots.iter().flat_map(|s| [s[at], s[at + 1], s[at + 2], s[at + 3]]).map(half).collect();
+            let mut dots = vec![0u16; airs.spots.len() * 4];
+            for (dot, spot) in dots.chunks_exact_mut(4).zip(&airs.spots) { for k in 0..4 { dot[k] = half(spot[at + k]); } }
             card.queue.write_texture(
                 wgpu::TexelCopyTextureInfo { texture: &self.both, mip_level: 0, origin: wgpu::Origin3d { x: 0, y: 0, z: first + layer }, aspect: wgpu::TextureAspect::All },
                 bytemuck::cast_slice(&dots),
@@ -161,18 +162,12 @@ impl Dress {
     }
 }
 
-/// A number in half the bits, as the card keeps them.
+/// A number in half the bits, as the card keeps them. Both kinds count their steps alike, only this one from 2^112 times further up: so it
+/// is made smaller by that much and its last bits are left out. Two millions of them are written at once, before a picture.
 fn half(v: f32) -> u16 {
-    let bits = v.to_bits();
-    let (sign, up, rest) = ((bits >> 16) as u16 & 0x8000, (bits >> 23 & 0xFF) as i32 - 112, bits & 0x7F_FFFF);
-    if up >= 31 { return sign | 0x7BFF; }
-    if up <= 0 {
-        // Smaller than can be written in full.
-        if up < -10 { return sign; }
-        let whole = rest | 0x80_0000;
-        return sign | (whole + (1 << (13 - up)) >> (14 - up)) as u16;
-    }
-    sign | (((up as u32) << 10 | rest >> 13) + (rest >> 12 & 1)) as u16
+    const LARGEST: f32 = 65504.0;
+    let small = v.abs().min(LARGEST) * f32::from_bits((127 - 112) << 23);
+    (v.to_bits() >> 16) as u16 & 0x8000 | (small.to_bits() + 0x1000 >> 13) as u16
 }
 
 #[cfg(test)]

@@ -229,14 +229,16 @@ impl Patches {
     fn put_down(&mut self, card: &Card, pieces: &mut Pieces, stage: &Stage, mut r: Ready) -> bool {
         let Some(slot) = self.free_slots.pop() else { return false };
         for t in &mut r.things { t.slot = slot; }
-        let Some(things_at) = self.things.put(card, bytemuck::cast_slice(&r.things)) else {
+        // It comes in what the land wears already, and goes on with it from the next week on.
+        let wears = stage.worn(&r.patch).cloned().unwrap_or_default();
+        let worn_at = self.worn.reserve(card, wears.len() as u32);
+        let things_at = worn_at.and_then(|_| self.things.put(card, bytemuck::cast_slice(&r.things)));
+        let (Some(worn_at), Some(things_at)) = (worn_at, things_at) else {
             eprintln!("the graphics card has no room for another patch");
+            if let Some(at) = worn_at { self.worn.give(at, wears.len() as u32); }
             self.free_slots.push(slot);
             return false;
         };
-        // It comes in what the land wears already, and goes on with it from the next week on.
-        let wears = stage.worn(&r.patch).cloned().unwrap_or_default();
-        let worn_at = self.worn.reserve(card, wears.len() as u32).unwrap_or(0);
         self.worn.write(card, slot, bytemuck::bytes_of(&worn_at));
         self.worn.write(card, worn_at, bytemuck::cast_slice(&packed(&wears, &wears)));
         let doing = self.next.iter().any(|n| n.2 && n.0 == name_of(&r.patch));
