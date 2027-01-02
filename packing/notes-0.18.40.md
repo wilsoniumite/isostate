@@ -25,10 +25,8 @@ Games that were saved by 0.18.39 or earlier do not open in this version.
 **How the country lives.**
 
 * **Nothing goes by rail or sea without an engine or a ship, and something for it to burn.** In some countries most trains ran with nobody having bought an engine or its coal. Now the company orders the first engines along with the line, and a town without one sends its goods with the nearest that has. Freight costs what it costs, so some works of 1870 and 1920 have a few hands fewer.
-@@WOODS@@
-@@WIRES@@
 
-What to look at with suspicion: **countries that begin in the later twentieth century are still far too poor.** Why is being looked into. From more than thirty kilometres up fields are still drawn as coarse squares. And a country so large that even the fastest speed takes more than half a minute for a year keeps its nights and seasons there.
+What to look at with suspicion: **countries that begin in the later twentieth century are still far too poor,** with two to three times what people of 1750 have, where in life it was some ten times. The causes are found and being mended. Most woods of an old country are still felled within two years. From more than thirty kilometres up fields are still drawn as coarse squares. And a country so large that even the fastest speed takes more than half a minute for a year keeps its nights and seasons there.
 
 ## What 0.18.39 brought
 
