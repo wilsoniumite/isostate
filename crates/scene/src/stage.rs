@@ -127,28 +127,32 @@ struct Last { sight: Arc<Sight>, eye: Eye, when: When, watch: Watch, hills: f32 
 struct Dress { number: u64, sight: Arc<Sight>, when: When, over_s: f32 }
 
 /// Something that is worked out again and again: whether it is being done just now and whether it has to be done once more, when it was
-/// begun last, and in how many seconds the drawing goes from the last to the next.
+/// begun last, and in how many seconds the drawing goes from the last to the next. `leaps`: what is to be done once more is not the next
+/// week of the same years.
 #[derive(Default)]
-struct Track { busy: bool, another: bool, begun: Option<Instant>, over_s: Option<f32> }
+struct Track { busy: bool, another: bool, leaps: bool, begun: Option<Instant>, over_s: Option<f32> }
 
 impl Track {
-    /// True if it is to be begun now. Of several that were asked for meanwhile only the newest is done. `leaps`: this is not the next week of the same years.
-    fn begins(&mut self, leaps: bool, days: i32) -> bool {
-        if !self.another || self.busy { return false; }
+    /// Something newer is asked for. It may have to wait, and whoever leaped before it is begun has leaped.
+    fn asks(&mut self, leaps: bool) { (self.another, self.leaps) = (true, self.leaps || leaps); }
+    /// True if it is to be begun now, and whether it is a leap. Of several that were asked for meanwhile only the newest is done.
+    fn begins(&mut self, days: i32) -> Option<bool> {
+        if !self.another || self.busy { return None; }
+        let leaps = std::mem::take(&mut self.leaps);
         (self.another, self.busy) = (false, true);
         let gone = self.begun.replace(Instant::now()).map_or(0.0, |t| t.elapsed().as_secs_f32());
         // By how long the last ones were apart. A wait says nothing of it: after a pause the first week would come as slowly as the pause was long, and
         // all after it would have to wait for that. And of two that come close upon one another the second would leap.
         let last = self.over_s.unwrap_or(LEAPS_S / 2.0);
         self.over_s = Some(if leaps { LEAPS_S } else { ((last + gone.min(last * 2.5)) / 2.0).clamp(CHANGES_S[0].max(days as f32 * A_DAY_S), CHANGES_S[1]) });
-        true
+        Some(leaps)
     }
 }
 
 /// What has been worked out.
 enum Came {
-    /// And whether that is what it comes to, or only on the way there ([`Airs::comes_from`]).
-    Weather(Season, bool),
+    /// `there`: that is what it comes to, and not only on the way ([`Airs::comes_from`]).
+    Weather { month: f32, south: bool, over_s: f32, airs: Arc<Airs>, there: bool },
     /// The order of trees, which is the same for ever and worked out once.
     Grain(Grain),
     /// What each patch wears that was seen when this was begun.
@@ -223,8 +227,8 @@ enum Outcome {
     /// The eye had moved on before anybody began.
     Dropped,
     Made { made: Made, laid: Arc<Laid>, shape: u64, dressed: Dressed, of: u64 },
-    /// It is where it was, and wears what the rest does.
-    Dressed { laid: Arc<Laid>, dressed: Dressed, of: u64 },
+    /// It is where it was, and wears what the rest does. `looked`: whether it still is where it was has been looked at too.
+    Dressed { laid: Arc<Laid>, dressed: Dressed, of: u64, looked: bool },
     Failed,
 }
 
@@ -318,6 +322,8 @@ pub(crate) fn look(stage: &mut Stage, sight: &Arc<Sight>, eye: &Eye, when: When)
         inside.highs = Arc::new(Highs::of(&sight.land.terrain));
         inside.roots = tree::roots(&sight.land);
         inside.last = None;
+        // Nor does it have the weather of that one, or its woods.
+        stage.season = Arc::new(Season { number: stage.season.number + 1, ..Season::even(0.0, 0.5) });
     }
     wear(stage, sight, when);
     match stage.inside.not_yet(sight) {
@@ -344,19 +350,20 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
     let leaps = !(0..=NEXT_DAYS).contains(&days);
     let (weather, fields) = inside.wears.as_ref().map_or((true, true), |(s, w)| {
         let fields = !same(s) || step(w.fields) != step(when.fields) || w.day.0.div_euclid(365) != when.day.0.div_euclid(365) || step(w.season) != step(when.season) || held;
-        (!same(s) || step(w.season) != step(when.season) || held, fields)
+        // A season that is held still is that of a usual year, and the same however many years go by under it.
+        (!same(s) && !when.held || step(w.season) != step(when.season) || held, fields)
     });
     if weather || fields { inside.wears = Some((sight.clone(), when)); }
-    inside.weather.another |= weather;
-    inside.fields.another |= fields;
+    if weather { inside.weather.asks(leaps); }
+    if fields { inside.fields.asks(leaps); }
     // Whoever holds the season by hand moves it without a day passing.
     let shown = inside.wears.as_ref().map_or(0.0, |_| { let off = (when.season - inside.worn.1).rem_euclid(1.0); off.min(1.0 - off) * 365.0 });
     let (region, out) = (inside.region, inside.came.clone());
     let tell = move |what: Came| if let Ok(mut out) = out.lock() { out.push((region, what)); };
     let start = |task: Box<dyn FnOnce() + Send>| match &inside.dressers { Some(pool) => pool.spawn(task), None => rayon::spawn(task) };
-    if inside.weather.begins(leaps, days) {
+    if let Some(leaps) = inside.weather.begins(days) {
         let (sight, tell) = (sight.clone(), tell.clone());
-        let (number, over_s, grain) = (stage.season.number + 1, inside.weather.over_s.unwrap_or(LEAPS_S), stage.season.grain.clone());
+        let over_s = inside.weather.over_s.unwrap_or(LEAPS_S);
         // No fewer days than make a step that one sees, for what is still on its way while the clock stands.
         let days_on = ((sight.day.0 - inside.worn.0).max(0) as f32).max(shown).max(4.0);
         inside.worn = (sight.day.0, when.season);
@@ -366,11 +373,11 @@ fn wear(stage: &mut Stage, sight: &Arc<Sight>, when: When) {
             let mut airs = Airs::of(&sight, when);
             let there = before.is_none_or(|b| airs.comes_from(&b, days_on));
             let airs = Arc::new(airs);
-            tell(Came::Weather(Season { number, month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s, airs: airs.clone(), grain }, there));
+            tell(Came::Weather { month: (when.season * 12.0 + if south { 6.0 } else { 0.0 }) % 12.0, south, over_s, airs: airs.clone(), there });
             if first { tell(Came::Grain(Grain::of(&airs))); }
         }));
     }
-    if !inside.fields.begins(leaps, days) { return; }
+    if inside.fields.begins(days).is_none() { return; }
     let now = Arc::new(Dress { number: inside.dress.as_ref().map_or(1, |d| d.number + 1), sight: sight.clone(), when, over_s: inside.fields.over_s.unwrap_or(LEAPS_S) });
     // The first patches of all are made before anything was worn, and wear this.
     if inside.dress.is_none() { inside.dress = Some(now.clone()); }
@@ -394,11 +401,10 @@ fn put_on(stage: &mut Stage) -> bool {
         if region != stage.inside.region { continue; }
         any = true;
         match what {
-            Came::Weather(season, there) => {
+            Came::Weather { month, south, over_s, airs, there } => {
                 stage.inside.weather.busy = false;
                 stage.inside.weather.another |= !there;
-                let grain = if season.grain.spots.len() < stage.season.grain.spots.len() { stage.season.grain.clone() } else { season.grain.clone() };
-                stage.season = Arc::new(Season { grain, ..season });
+                stage.season = Arc::new(Season { number: stage.season.number + 1, month, south, over_s, airs, grain: stage.season.grain.clone() });
             }
             Came::Grain(grain) => stage.season = Arc::new(Season { number: stage.season.number + 1, grain: Arc::new(grain), ..(*stage.season).clone() }),
             Came::Fields(dress, patches) => {
@@ -502,8 +508,9 @@ fn take_in(stage: &mut Stage, most: usize) -> bool {
                 // What stood there before stays, and is not asked about until there is news.
                 if let Some(r) = stage.inside.ready.get_mut(&f.key) { (r.news, r.checked) = (f.news, calls); }
             }
-            Outcome::Dressed { laid, dressed, of } => {
+            Outcome::Dressed { laid, dressed, of, looked } => {
                 dress_up(stage, f.key, &laid, dressed, of);
+                if looked && let Some(r) = stage.inside.ready.get_mut(&f.key) { (r.news, r.checked) = (f.news, calls); }
                 new = true;
             }
             Outcome::Made { made, laid, shape, dressed, of } => {
@@ -578,7 +585,7 @@ fn hand_out(stage: &mut Stage, most: usize, at_once: bool) {
     start.extend(old.into_iter().take(free).map(|o| o.1));
     let (Some((_, relief)), Some(now)) = (&inside.ground, &inside.dress) else { return };
     // What was made while all the others changed their dress, and still wears the last one.
-    let late = inside.ready.iter().filter(|(k, r)| r.of != now.number && !inside.fields.busy && inside.showing.contains(*k) && !inside.in_work.contains(*k)).map(|(k, _)| *k);
+    let late = inside.ready.iter().filter(|(k, r)| r.of != now.number && !inside.fields.busy && inside.showing.contains(*k) && idle(*k)).map(|(k, _)| *k);
     let late: BTreeSet<PatchKey> = late.filter(|k| !start.contains(k)).collect();
     let jobs: Vec<Job> = start
         .iter()
@@ -730,7 +737,7 @@ struct Old { laid: Arc<Laid>, shape: u64, worn: Arc<Vec<Worn>>, look: u64, of: u
 
 fn make(job: &Job) -> Outcome {
     let now = &*job.dress;
-    let wears_it = |old: &Old| Outcome::Dressed { laid: old.laid.clone(), dressed: dress(&old.laid, &now.sight, now.when, Some((&old.worn, old.look))), of: now.number };
+    let wears_it = |old: &Old| Outcome::Dressed { laid: old.laid.clone(), dressed: dress(&old.laid, &now.sight, now.when, Some((&old.worn, old.look))), of: now.number, looked: !job.only_dress };
     if let Some(old) = job.old.as_ref().filter(|_| job.only_dress) { return wears_it(old); }
     let relief = job.relief.get_or_init(|| Relief::of(&job.sight.land));
     let shape = marks::shape(&job.sight, relief, job.key, job.when);
